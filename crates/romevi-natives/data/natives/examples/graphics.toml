@@ -250,3 +250,14 @@ Command.Register('aspect', function(player)
     print(result)
 end)
 '''
+
+[["ref:native/WASH_DECALS_FROM_VEHICLE"]]
+title = "Wash the car's decals a little"
+lua = '''
+-- Each decal loses that much of its strength, down to none.
+Command.Register('wash', function(player)
+    if not player then return end
+    local vehicle = Vehicle.Create('airbus', player:GetPosition())
+    player.Native.Graphics.WASH_DECALS_FROM_VEHICLE(vehicle, 0.5)
+end)
+'''

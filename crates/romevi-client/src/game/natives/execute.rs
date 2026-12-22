@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use super::fault::{CALLING, RUNNING, faulted, running_name};
 use super::memory::{MEMORY, with_memory};
-use super::named::NativeName;
+use super::named::{NativeName, native};
 
 /// The framework's own calls.
 pub(crate) const FRAMEWORK: &str = "ROME VI";
@@ -91,6 +91,12 @@ pub(crate) unsafe fn execute(
     native: &romevi_natives::Native,
     args: &[Value],
 ) -> Result<Vec<Value>, String> {
+    if resource != FRAMEWORK && native.own_ped_only() {
+        // SAFETY: the caller's promise.
+        let own = unsafe { run(image, native!("PLAYER_PED_ID"), &[]) }.ok();
+        let own = own.as_ref().and_then(|results| results.first());
+        romevi_natives::check_own_ped(native, args, own)?;
+    }
     // Leaked once per resource name: few, and kept for the game's life.
     let name = running_name(resource);
     let previous = RUNNING.with(|running| running.replace(name));

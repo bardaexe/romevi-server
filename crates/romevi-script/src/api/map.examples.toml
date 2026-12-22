@@ -61,3 +61,66 @@ for _, name in ipairs(Map.List()) do
     end
 end
 '''
+
+[["ref:function/Map.SetPartShown"]]
+title = "Show a map part with a command (placeholder name)"
+lua = '''
+Command.Register('part_on', function()
+    local ok, why = Map.SetPartShown('your_map_part', true)
+    if not ok then return 'Not now: ' .. why end
+    return 'The part shows for everyone'
+end, { restricted = true })
+'''
+
+[["ref:function/Map.ResetPart"]]
+title = "Give a map part back to the game with a command (placeholder name)"
+lua = '''
+Map.SetPartShown('your_map_part', false)
+
+Command.Register('part_reset', function()
+    if Map.ResetPart('your_map_part') then
+        return 'The part is the game\'s again'
+    end
+    return 'This resource did not change it'
+end, { restricted = true })
+'''
+
+[["ref:function/Map.GetPartShown"]]
+title = "Say whether a map part is shown (placeholder name)"
+lua = '''
+Command.Register('part', function()
+    local shown = Map.GetPartShown('your_map_part')
+    if shown == nil then return 'No resource holds it' end
+    return shown and 'Shown' or 'Hidden'
+end, { restricted = true })
+'''
+
+[["ref:function/Map.HideObject"]]
+title = "Take a rope barrier the game placed away for everyone"
+lua = '''
+local barrier = Vector3(-990.0, -2700.0, 20.0)
+local ok, why = Map.HideObject('prop_am_barrier_rope_01c', barrier)
+if not ok then
+    print('Not hidden: ' .. why)
+end
+'''
+
+[["ref:function/Map.ShowObject"]]
+title = "Put a hidden rope barrier back with a command"
+lua = '''
+local barrier = Vector3(-990.0, -2700.0, 20.0)
+Map.HideObject('prop_am_barrier_rope_01c', barrier)
+
+Command.Register('barrier_back', function()
+    Map.ShowObject('prop_am_barrier_rope_01c', barrier)
+    return 'The barrier is back'
+end, { restricted = true })
+'''
+
+[["ref:function/Map.IsObjectHidden"]]
+title = "Say whether a rope barrier is hidden"
+lua = '''
+local barrier = Vector3(-990.0, -2700.0, 20.0)
+Map.HideObject('prop_am_barrier_rope_01c', barrier)
+print(Map.IsObjectHidden('prop_am_barrier_rope_01c', barrier))
+'''

@@ -424,6 +424,79 @@ Command.Register('ghost', function(player)
 end)
 '''
 
+[["ref:method/Player:Carry"]]
+title = "Carry a wounded teammate with a command"
+lua = '''
+Command.Register('carry', function(player, args)
+    local other = Player.Get(args[1])
+    if not other then return end
+    local ok, why = player:Carry(other)
+    if not ok then print(player.Name, 'cannot carry', other.Name, why) end
+end, { params = { { name = 'player', type = 'integer' } } })
+'''
+
+[["ref:method/Player:Drop"]]
+title = "Put down whoever you carry"
+lua = '''
+Command.Register('putdown', function(player)
+    if not player:Drop() then print(player.Name, 'carries nobody') end
+end)
+'''
+
+[["ref:method/Player:GetCarrier"]]
+title = "Tell a carried player who carries them"
+lua = '''
+Command.Register('carrier', function(player)
+    local carrier = player:GetCarrier()
+    print(player.Name, 'is carried by', carrier and carrier.Name or 'nobody')
+end)
+'''
+
+[["ref:method/Player:GetCarried"]]
+title = "Print whom a player carries"
+lua = '''
+Command.Register('carried', function(player)
+    local carried = player:GetCarried()
+    print(player.Name, 'carries', carried and carried.Name or 'nobody')
+end)
+'''
+
+[["ref:method/Player:Spectate"]]
+title = "Let a dead player watch their killer until they respawn"
+lua = '''
+Player.OnDied(function(player, death)
+    if Player.Is(death.killer) then
+        player:Spectate(death.killer)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    player:StopSpectating()
+end)
+'''
+
+[["ref:method/Player:StopSpectating"]]
+title = "Watch the airport from above, and come back with a command"
+lua = '''
+Command.Register('overview', function(player)
+    player:Spectate(Vector3(-990.0, -2700.0, 45.0), Vector3(-985.0, -2690.0, 20.0))
+end)
+
+Command.Register('back', function(player)
+    player:StopSpectating()
+end)
+'''
+
+[["ref:method/Player:IsSpectating"]]
+title = "Keep spectators out of a race's start list"
+lua = '''
+Command.Register('racers', function()
+    for _, player in ipairs(Player.All()) do
+        if not player:IsSpectating() then print(player.Name) end
+    end
+end)
+'''
+
 [["ref:method/Player:SetTeam"]]
 title = "Put every player who spawns in the red team"
 lua = '''
@@ -510,6 +583,22 @@ title = "Print each hit a player takes"
 lua = '''
 Player.OnDamaged(function(player, hit)
     print(player.Name, 'took', hit.damage, 'and has', hit.health, 'left')
+end)
+'''
+
+[["ref:hook/Player.OnCarried"]]
+title = "Announce a carry"
+lua = '''
+Player.OnCarried(function(carrier, carried)
+    print(carrier.Name, 'picked up', carried.Name)
+end)
+'''
+
+[["ref:hook/Player.OnCarryEnded"]]
+title = "Log why a carry ended"
+lua = '''
+Player.OnCarryEnded(function(carrier, carried, reason)
+    print(carrier.Name, 'no longer carries', carried.Name, '(' .. reason .. ')')
 end)
 '''
 
@@ -781,6 +870,38 @@ Player.OnSpawned(function(player)
 end)
 '''
 
+[["ref:method/Player:SetAttributeRank"]]
+title = "Give a player who finishes a training more stamina on this server"
+lua = '''
+-- 31 looks like the most stamina in the game's data; not yet checked in the game.
+local STAMINA = 31
+
+Command.Register('trained', function(player)
+    if not player then return end
+    -- From the rank this server set before; the first training sets 60.
+    local rank = player:GetAttributeRank(STAMINA)
+    player:SetAttributeRank(STAMINA, rank and math.min(rank + 10, 100) or 60)
+end)
+'''
+
+[["ref:method/Player:GetAttributeRank"]]
+title = "Print the stamina rank this server keeps for a player"
+lua = '''
+Command.Register('stamina', function(player)
+    if not player then return end
+    print(player.Name, 'has', player:GetAttributeRank(31) or 'the game\'s own', 'stamina rank')
+end)
+'''
+
+[["ref:method/Player:ClearAttributeRank"]]
+title = "Give a player's stamina back to the game's own"
+lua = '''
+Command.Register('untrain', function(player)
+    if not player then return end
+    player:ClearAttributeRank(31)
+end)
+'''
+
 [["ref:hook/Player.OnDataChanged"]]
 title = "Tell a player's page when their job changes"
 lua = '''
@@ -832,5 +953,35 @@ Nui.OnCallback('ok', function(player)
     Nui.SetFocus(player, false, false)
     player:SetSpawnHold(false)
     return true
+end)
+'''
+
+[["ref:function/Player.GetArrivals"]]
+title = "List everyone connecting now"
+lua = '''
+Command.Register('arrivals', function()
+    for _, arrival in ipairs(Player.GetArrivals()) do
+        print(tostring(arrival), arrival:IsWaiting())
+    end
+end)
+'''
+
+[["ref:hook/Player.OnConnecting"]]
+title = "Refuse players whose name is taken by a moderator"
+lua = '''
+local reserved = { Admin = true, Moderator = true }
+
+Player.OnConnecting(function(arrival)
+    if reserved[arrival.Name] then
+        return arrival:Refuse('That name is reserved.')
+    end
+end)
+'''
+
+[["ref:hook/Player.OnConnectingEnded"]]
+title = "Log how each held wait ended"
+lua = '''
+Player.OnConnectingEnded(function(arrival, outcome)
+    print(arrival.Name, 'connecting ended:', outcome)
 end)
 '''

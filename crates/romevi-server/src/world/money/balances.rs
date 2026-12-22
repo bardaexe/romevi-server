@@ -33,7 +33,7 @@ impl Purse {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[allow(
     dead_code,
-    reason = "purchases, transfers and spends come from the players' games later"
+    reason = "the players' games do not tell a purchase from another spend yet"
 )]
 pub(crate) enum Cause {
     /// A resource changed it.

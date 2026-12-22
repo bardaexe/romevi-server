@@ -24,6 +24,9 @@
 //! - The jump is written while every other thread of the process is stopped and none is inside
 //!   the bytes it replaces (`patch`).
 //!
+//! One fault no stub can guard, a read through a list pointer that is not null but points at
+//! nothing, is taken by an exception handler instead (`scan_list`).
+//!
 //! The stubs are tested by running them (`stub_tests`); whether each guard keeps the game
 //! running where it crashed before can only be seen in the game.
 
@@ -41,6 +44,7 @@ pub mod patch;
 mod ped_arrays;
 pub mod place;
 mod plausible;
+mod scan_list;
 mod sites;
 mod streams;
 mod title;
@@ -89,6 +93,7 @@ pub fn install(image: &Image) -> Vec<(&'static str, Outcome)> {
             done.push((name, Outcome::Skipped(engine::NO_COUNTERS)));
         }
     }
+    done.push(("target-scan list", scan_list::install(base, &read)));
     done
 }
 

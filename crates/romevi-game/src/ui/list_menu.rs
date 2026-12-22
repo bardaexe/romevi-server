@@ -5,7 +5,7 @@
 //! builds a list menu row only from a text label, so a few labels the game rarely shows are
 //! pointed at our words while a menu is open, and pointed back when it closes. The rows are then
 //! made with the natives as the game's own scripts make them (the client does that:
-//! `_CREATE_LOCALIZED_TEXT(0, label, 0)`, `_INSERT_LIST_MENU_ITEM`, `_OPEN_LIST_MENU_AT_COORDS`).
+//! `_CREATE_LOCALIZED_TEXT(0, label, nil)`, `_INSERT_LIST_MENU_ITEM`, `_OPEN_LIST_MENU_AT_COORDS`).
 //!
 //! A label's entry in the text table is `{vtable, words}`; only plain entries (whose words getter
 //! is the plain one) are lent. The table is read and written under its own lock, the one

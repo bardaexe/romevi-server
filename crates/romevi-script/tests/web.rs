@@ -241,7 +241,7 @@ fn a_profile_is_a_promise_of_what_is_shared_and_refused() {
     let errors = printed(&runtime.drain());
     let expected = [
         "A profile has no 'emial'. Did you mean 'email'?",
-        "player:GetProfile: ask for one or more of avatar, username, nickname, email, about",
+        "player:GetProfile: ask for one or more of avatar, username, nickname, email, about, screenshots",
         "player:GetProfile: argument 1 (fields) must be a list of field names, such as { 'username' }, not number",
         "Player.GetProfile: call it on a player, with a colon: player:GetProfile(...)",
         "Player.GetProfile: call it on a player, with a colon: player:GetProfile(...)",

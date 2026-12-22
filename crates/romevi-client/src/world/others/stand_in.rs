@@ -15,6 +15,7 @@ use super::acts::Acting;
 use crate::game::arming::Armed;
 use crate::game::making::Body;
 use crate::game::native;
+use crate::game::settling::Settling;
 use crate::game::{Game, entity};
 use crate::world::registry;
 
@@ -72,8 +73,14 @@ pub(super) struct StandIn {
     /// (`super::phone`).
     pub(super) phone: Option<i32>,
     pub(super) phone_at: Option<Instant>,
+    /// The phone model it was given last (`super::phone`).
+    pub(super) phone_model: u64,
     /// The look it was dressed in (`super::look`).
     pub(super) worn: super::look::Worn,
+    /// Its ped's wait before it may be shown dead (`crate::game::settling`).
+    pub(super) settling: Settling,
+    /// The sit it plays of its player's (`super::sit`).
+    pub(super) sitting: super::sit::Sitting,
 }
 
 impl StandIn {
@@ -103,7 +110,10 @@ impl StandIn {
             snapped: false,
             phone: None,
             phone_at: None,
+            phone_model: 0,
             worn: None,
+            settling: Settling::default(),
+            sitting: super::sit::Sitting::default(),
         }
     }
 
@@ -238,6 +248,7 @@ pub(super) fn restart(stand_in: &mut StandIn, ped: Body, making: u32) -> Option<
     stand_in.told = "nothing";
     stand_in.phone = None;
     stand_in.phone_at = None;
+    stand_in.sitting = super::sit::Sitting::default();
     stand_in.car.take().and_then(|(_, car)| car.live())
 }
 

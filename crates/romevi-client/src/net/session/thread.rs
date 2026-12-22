@@ -19,6 +19,9 @@ use crate::platform::settings;
 
 use super::seat::{Entry, Seat};
 
+/// A whole, in percent.
+const PERCENT: f32 = 100.0;
+
 /// How often the game tells the launcher it is still running.
 const PING_EVERY: Duration = Duration::from_secs(2);
 
@@ -93,10 +96,16 @@ impl Session {
         if let Some(path) = romevi_link::quic::keylog::path() {
             tracing::warn!("{}", romevi_link::quic::keylog::warning(&path));
         }
-        let mut connection = seat.enter(joined).map_err(|error| match error {
+        let entered = seat.enter(joined, &mut |held| self.held(held));
+        crate::pages::notice::hide_hold();
+        let mut connection = entered.map_err(|error| match error {
             Entry::Trust(message) => message,
             Entry::Session(romevi_session::Error::Io(error)) => unreachable(address, &error),
-            Entry::Session(error @ romevi_session::Error::Identity) => error.to_string(),
+            Entry::Session(
+                error @ (romevi_session::Error::Identity
+                | romevi_session::Error::Refused(_)
+                | romevi_session::Error::Kicked(_)),
+            ) => error.to_string(),
             Entry::Session(error) => format!("The server refused to let you in: {error}."),
         })?;
         tracing::info!("joined {server} as player {}", connection.player_id);
@@ -156,6 +165,30 @@ impl Session {
         Ok(launcher_lost)
     }
 
+    /// A resource of the server holds the join: the player is told what it says (the notice
+    /// over the game, drawn over the loading screen too), and the status says so.
+    pub(super) fn held(&self, held: &romevi_session::Held) {
+        let percent = held
+            .progress
+            .map(|progress| (progress.clamp(0.0, 1.0) * PERCENT).round() as u8);
+        let status = Status::Held {
+            message: held.message.clone(),
+            progress: percent,
+        };
+        if self.status() != status {
+            tracing::info!(
+                "join: held by the server ({})",
+                if held.message.is_empty() {
+                    "no message"
+                } else {
+                    &held.message
+                }
+            );
+        }
+        crate::pages::notice::show_hold(&held.message, percent);
+        self.set_status(status);
+    }
+
     /// The connection to the server dropped: get back on within [`reconnect::WINDOW`], with the
     /// notice over the game counting down, or give up and say why.
     pub(super) fn reconnect(
@@ -176,7 +209,7 @@ impl Session {
         connection: &mut Connection,
         seat: &mut Seat,
         launcher_lost: &AtomicBool,
-        window: Window,
+        mut window: Window,
     ) -> Result<(), String> {
         let mut way = Way::Resume;
         loop {
@@ -196,7 +229,7 @@ impl Session {
             std::thread::sleep(reconnect::RETRY_EVERY.min(left));
             let tried = match way {
                 Way::Resume => connection.resume(),
-                Way::Join => match seat.join_again() {
+                Way::Join => match self.join_again(seat, &mut window) {
                     Ok(joined) => {
                         *connection = joined;
                         Ok(())
@@ -233,6 +266,25 @@ impl Session {
                 }
             }
         }
+    }
+}
+
+impl Session {
+    /// Join again on the way back (the seat was gone). While the server holds the join, its
+    /// words show and `window` does not count down: it is moved on by the time held.
+    fn join_again(&self, seat: &mut Seat, window: &mut Window) -> Result<Connection, Entry> {
+        let mut held_since = None;
+        let joined = seat.join_again(&mut |held| {
+            held_since.get_or_insert_with(Instant::now);
+            self.held(held);
+        });
+        if let Some(since) = held_since {
+            crate::pages::notice::hide_hold();
+            self.set_status(Status::Connecting);
+            *window = window.paused(since.elapsed());
+            crate::pages::notice::show(window.deadline());
+        }
+        joined
     }
 }
 

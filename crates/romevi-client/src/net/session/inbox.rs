@@ -216,6 +216,8 @@ pub(super) fn turn(
     // The server's own radio station, played when a car near is tuned to it.
     crate::pages::radio::receive(orders);
     crate::pages::radio::tick();
+    // Photos of the frame the server asked for, once the player shares screenshots with it.
+    crate::pages::photo::receive(orders);
     crate::world::orders(orders);
     // This player's shots, and what exploded, was launched or caught fire here, with the
     // server's time of what the game shows; once a session, whether the game hooks are on.
@@ -239,6 +241,7 @@ pub(super) fn turn(
             Err(error) => tracing::warn!("asking for a vehicle or a seat: {error}"),
         }
     }
+    send_photos(connection)?;
     // Each answer to a spawn on its own: one the server refuses does not take the others along.
     for answer in crate::world::answers() {
         match connection.push(&romevi_session::packet::ToServer::Spawned(answer)) {
@@ -248,6 +251,22 @@ pub(super) fn turn(
         }
     }
     Ok(())
+}
+
+/// The parts of the photos the server asked for, a few at a time.
+fn send_photos(connection: &mut Connection) -> Result<(), String> {
+    let photos = crate::pages::photo::requests();
+    if photos.is_empty() {
+        return Ok(());
+    }
+    match connection.push_all(&photos) {
+        Ok(_) => Ok(()),
+        Err(error) if final_error(&error) => Err(error.to_string()),
+        Err(error) => {
+            tracing::warn!("sending a photo: {error}");
+            Ok(())
+        }
+    }
 }
 
 /// The routing bucket the player is in now, when it is not the one before (on the same
