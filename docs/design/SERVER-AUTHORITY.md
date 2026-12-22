@@ -444,6 +444,14 @@ Without them it cannot withhold its own fire damage, so ordered fires burn its p
 game's own damage and the server orders no burn damage to them; ordered explosions are shown
 there at scale 0, so their damage stays the server's.
 
+Causes: an explosion or a fire claimed farther than `blast_claim_reach` (150 m) from its claimer
+needs a cause the server knows of (`world/blasts/causes.rs`): the end of the claimer's launch, a
+line of one of their shots of the last 10 s, a shared vehicle their game simulates, or a blast
+within 30 m in the last 20 s which had a cause itself (so a chain ends after one step). Without
+one, or past `blast_claims_per_minute`, `blast_claim_check` says: `off`, `log` (the default, until
+it is tried in the game) or `refuse` (`Refusal::Cause`, `Refusal::Budget`). What a rule finds goes
+to the log through `Decisions::findings`, a line a player and rule every 10 s.
+
 Phase 4, also protocol 15 (additive: vehicles' bytes are unchanged). Peds and objects are
 registry entities (`world/entities/`) with a detail the views carry (part bit 6, which vehicles use
 for their seats): a ped's weapon, relationship group, maximum health, flags (invincible, frozen,

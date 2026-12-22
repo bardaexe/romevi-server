@@ -5,9 +5,11 @@
 use std::time::Duration;
 
 use crate::app::Hub;
+use crate::world::blasts::{ClaimRules, causes};
 use crate::world::buckets::{
     DEFAULT_IDLE, MAX_WEATHER_CHANGE_SECONDS, MainSky, RESOURCES_SET_WEATHER_TIME,
 };
+use crate::world::checks::Check;
 use crate::world::entities::{self, limits::Limits};
 use crate::world::fights;
 use crate::world::rules::blasts::Timing;
@@ -34,6 +36,25 @@ impl Hub {
         Timing {
             moment: self.moment(),
             window: self.rewind_window(),
+            claims: self.blast_rules(),
+        }
+    }
+
+    /// The owner's rules of the blasts games report: `blast_claim_check`, `blast_claim_reach`
+    /// and `blast_claims_per_minute`, each its default when not set.
+    fn blast_rules(&self) -> ClaimRules {
+        let default = ClaimRules::default();
+        let Ok(convars) = self.convars.read() else {
+            return default;
+        };
+        let whole = |name: &str| convars.get(name)?.trim().parse::<u32>().ok();
+        ClaimRules {
+            check: convars
+                .get(causes::CHECK)
+                .and_then(|word| Check::parse(word))
+                .unwrap_or_default(),
+            reach: whole("blast_claim_reach").map_or(default.reach, |metres| metres as f32),
+            per_minute: whole("blast_claims_per_minute").unwrap_or(default.per_minute),
         }
     }
 

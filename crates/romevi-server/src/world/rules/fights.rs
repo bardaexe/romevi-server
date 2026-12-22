@@ -15,6 +15,9 @@ use crate::world::fights::{self, Claim, Death, Fighter, Refusal, Shot, died};
 use crate::world::roster::{Requester, Sight};
 use crate::world::{Moment, World};
 
+/// A shot's line is kept when it left this near who fired it (they may be in a fast vehicle).
+const RAY_ORIGIN: f32 = 25.0;
+
 impl<L: Sight> World<L> {
     /// Who is told about player `target`: its own game, `other`'s, and every game that has it
     /// in view.
@@ -47,6 +50,7 @@ impl<L: Sight> World<L> {
             Some(id) => Some(EntityId::new(u64::from(id)).ok_or(Error::BadFrame)?),
         };
         self.rate_shot(member, shooter, moment.now)?;
+        self.keep_ray(member.id, shooter, &claim, moment.now);
         let Some(hit) = claim.hit else {
             return Ok(decisions);
         };
@@ -193,6 +197,29 @@ impl<L: Sight> World<L> {
             return Err(Error::Rate);
         }
         Ok(())
+    }
+
+    /// Keep the shot's line with `player`'s seat when it left near who fired it: a blast it set
+    /// off is theirs (`crate::world::blasts`).
+    fn keep_ray(
+        &mut self,
+        player: PlayerId,
+        shooter: Option<EntityId>,
+        claim: &Claim,
+        now: Instant,
+    ) {
+        let from = match shooter {
+            None => self.pose(player).map(|pose| pose.position()),
+            Some(ped) => self
+                .entities
+                .get(ped)
+                .filter(|entity| entity.simulator == Some(player))
+                .map(|entity| entity.position()),
+        };
+        let near = from.is_some_and(|from| fights::distance(from, claim.origin) <= RAY_ORIGIN);
+        if near && let Some(seat) = self.seats.get_mut(&player) {
+            seat.standing.rays.push(claim.origin, claim.direction, now);
+        }
     }
 
     /// Whether player `id` is in the fight's world: seated, the current world loaded and, where

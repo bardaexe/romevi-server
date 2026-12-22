@@ -864,6 +864,8 @@ no other files. The console takes the same commands while the server runs, where
 | `set population_crowd n`, `set population_traffic n` | The streets' pedestrians and traffic, 0 to 1.5 (1) | `set` |
 | `set telemetry on\|off` | Players' telemetry to the portal (on) | `set` |
 | `set hit_rewind_ms n` | How far back a shot is judged, 0 to 1000 ms (200) | `set` |
+| `set blast_claim_check off\|log\|refuse` | An explosion or a fire a game reports with no cause the server knows of: not checked, logged, or refused (log) | `set` |
+| `set blast_claim_reach n`, `set blast_claims_per_minute n` | How near its player a blast needs no cause, 0 to 1500 m (150); how many a game reports in a minute, 0 (no limit) to 1200 (120) | `set` |
 | `set vehicle_abandon_seconds n` | An abandoned vehicle stays, 0 (for ever) to 604800 s (600) | `set` |
 | `set ped_dead_remove_seconds n` | A dead ped or street wreck stays, 0 (for ever) to 604800 s (60) | `set` |
 | `set resource_entity_limit n`, `set resource_ped_limit n` | Entities and peds one resource may have, 0 to 4096 (1024, 128) | `set` |
