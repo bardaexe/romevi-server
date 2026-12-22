@@ -1769,6 +1769,24 @@ datagram lane (protocol 20); the server's relay hands each frame on at once.
   talking))`: the start at the first frame the relay takes, the stop from the resources' turn
   once the hang passed. A speaker the relay refuses is not talking; one muted for everyone is.
   The indicator is the resource's (a page); the framework's own badge stays.
+- Effects (protocol 49), optional and off until a resource defines and assigns one:
+  `Voice.SetEffect(name, options)` (the whole definition; up to 64), `Voice.RemoveEffect(name)`,
+  `Voice.GetEffect(name)`, `Voice.GetEffects()`. An effect is a set of numbers for one fixed chain
+  of stages: `highpass`, `drive`, `noise`, `squelch`, `lowpass`, `reverb` and `room`, `volume`, and
+  `fade`, the exponent of a near voice's fade. No effect is built in; the guide has recipes.
+- Where an effect applies: `Voice.SetChannelEffect(channel, effect?)` (up to 1,024 channels, kept
+  while the channel is empty), `Voice.SetPlayerEffect(player, effect?)` (as heard near),
+  `Voice.SetListenerEffect(listener, effect?, scope?)` with `scope` `'near'` (default) or `'all'`,
+  `Voice.SetPairEffect(listener, speaker, effect)` (a name, `false` for plain, nil to clear), and
+  the `Get...` of each. One plays per voice: near, the pair's, else the listener's, else the
+  speaker's; on a channel, the listener's with `'all'`, else that of the channel whose volume
+  counts. `Voice.GetHeardEffect(listener, speaker, channel?)` answers that rule. An unknown effect
+  is `invalid`; an assignment keeps the name, so it plays again once the effect is made again.
+- The server decides and the listener's game processes (`romevi-voice`, `effects/`): the order
+  `voiceEffects` carries the table to every game when its push stream opens and on a change, and
+  each relayed frame names the effect it is heard through (byte 22; 0 for none). An effect is how a
+  voice sounds, never whether it is heard: privacy is muting and routing. Effects and channels'
+  effects are the server's; a player's go when they leave.
 - In-game half (`sides = ["server", "ingame"]`): `Voice.SetLocalMuted(speaker, muted)`,
   `Voice.IsLocalMuted(speaker)`, `Voice.SetLocalVolume(speaker, percent)`,
   `Voice.GetLocalVolume(speaker)`, kept in that game until it leaves the server; they reach the

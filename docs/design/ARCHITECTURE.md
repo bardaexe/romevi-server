@@ -173,6 +173,7 @@ src/
   pages/        host/, compose/, files, notice, profile_prompt, voice_badge (the voice's sign)
   voice/        proximity voice in this game: run (the settings thread and the engine's life),
                 carrier (the seat's voice lane), talk (the key), scene, settings, report,
+                effects (the server's table of voice effects, for the engine),
                 speech/ (GPL: noise suppression, levelling, the open microphone's gate)
   ingame/       mailbox, scripts
   gameui/       mod.rs (GPL), menu, runner, interactions

@@ -315,6 +315,10 @@ title = "Make a radio sound and give it to a channel"
 lua = '''
 Voice.SetEffect('radio', { highpass = 350, lowpass = 3000, drive = 35, noise = 8, squelch = 60 })
 Voice.SetChannelEffect('police', 'radio')
+
+Player.OnSpawned(function(player)
+    Voice.JoinChannel(player, 'police', 'radio')
+end)
 '''
 
 [["ref:function/Voice.RemoveEffect"]]
@@ -330,7 +334,9 @@ title = "Print an effect's numbers"
 lua = '''
 Voice.SetEffect('muffled', { lowpass = 700, volume = 80 })
 local muffled = Voice.GetEffect('muffled')
-print('cuts above', muffled.lowpass, 'Hz at', muffled.volume .. '%')
+if muffled then
+    print('cuts above', muffled.lowpass, 'Hz at', muffled.volume .. '%')
+end
 '''
 
 [["ref:function/Voice.GetEffects"]]
@@ -359,7 +365,9 @@ end, { params = { { name = 'id', type = 'integer' } } })
 [["ref:function/Voice.GetChannelEffect"]]
 title = "Say what a channel sounds like"
 lua = '''
-print(Voice.GetChannelEffect('police') or 'the police channel sounds plain')
+Command.Register('policesound', function()
+    print('police:', Voice.GetChannelEffect('police') or 'plain')
+end)
 '''
 
 [["ref:function/Voice.SetPlayerEffect"]]
