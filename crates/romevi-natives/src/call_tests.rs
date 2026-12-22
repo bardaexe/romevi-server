@@ -227,7 +227,7 @@ fn a_script_s_numbers_are_32_bits_and_model_keys_64() {
     // flag masks, packed location slots, packed kit entries, item keys, navmesh swap names,
     // interior types, packed argument blocks, the leave-vehicle option pair, the tag natives'
     // option bytes, crime ids (batch 52) and other 64-bit values.
-    assert_eq!(keyed, 286);
+    assert_eq!(keyed, 301);
     // GET_ENTITY_MODEL gives a key back whole, for the next native.
     let get = table.find("GET_ENTITY_MODEL").unwrap();
     let mut call = marshal(get, &[Value::Null], &mut scratch).unwrap();

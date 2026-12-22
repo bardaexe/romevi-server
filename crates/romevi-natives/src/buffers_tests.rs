@@ -82,7 +82,11 @@ const LAYOUTS: [(&str, &str, &str); 65] = [
     ("_REMOVE_INVENTORY_ITEMS_BY_GUID", "guid", "in10"),
     ("_REMOVE_INVENTORY_ITEM_BY_GUID", "guid", "in10"),
     ("_SET_ITEM_FOR_ENTITY", "guid", "in10"),
-    ("_TASK_VEHICLE_TRANSFER_INVENTORY_ITEM", "any4", "in10"),
+    (
+        "_TASK_VEHICLE_TRANSFER_INVENTORY_ITEM",
+        "secondItem",
+        "in10",
+    ),
     ("_TASK_VEHICLE_TRANSFER_INVENTORY_ITEM", "inData", "in10"),
     ("_TOGGLE_PED_WEAPON_BY_GUID", "guid", "in10"),
     // Batch 36: structs a resource fills (structs.toml): the audit's clean read-only
@@ -101,7 +105,7 @@ const LAYOUTS: [(&str, &str, &str); 65] = [
     ("_INVERSE_KINEMATICS_REQUEST_LOOK_AT", "args", "in78"),
     ("_START_ITEM_INTERACTION", "args", "in60,ptr48"),
     // Batch 40: two more read structs (structs.toml).
-    ("CAN_START_ITEM_INTERACTION", "ref1", "in48"),
+    ("CAN_START_ITEM_INTERACTION", "args", "in48"),
     ("_ROPE_ADD_ATTACHMENT", "attachment", "ind8"),
 ];
 

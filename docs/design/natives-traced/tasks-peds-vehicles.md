@@ -570,3 +570,745 @@ Read in the C a decompiler makes of the handlers and of what they call, each nam
 |  | `duration` | `f4` | the same `+0x304` |
 | `WAYPOINT_RECORDING_GET_CLOSEST_WAYPOINT` | `firstPoint` | `i3` | the search starts at this point (`+0x53532E0`) |
 |  | `lastPoint` | `i4` | the search ends there; -1 for the recording's end (`+0x4A98200`) |
+
+## PED
+
+What each handler does with the cell, read in the code; nothing here was tried in the game. A name such as `wellValue80` says where the game keeps a number whose reader was not found; `unusedN` is not read.
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_ADD_LISTENER_TO_PED_BLACKBOARD_KEY` | `callback` | `ref2` | the script's callback object |
+| `_ADD_PED_DRUNKNESS` | `amount` | `f1` | added to the ped's drunkness (`+0x512920`) |
+|  | `duration` | `f2` | must be above 0 (`+0x4BEF7E0`) |
+| `_ADD_PED_STAY_OUT_AREA` | `area` | `i1` | compared with the ped's list and kept in its first free place; 0 does nothing (`+0x4BEF7A0`) |
+| `_ADD_POPULATION_BLOCKING_AREA` | `unused08:int` | `unused08` | no function reads the cell |
+| `_ADJUST_PED_INTELLIGENCE_STATE` | `state` | `i1` | one byte kept at `+0x450` (`+0x451CD50`) |
+| `APPLY_DAMAGE_TO_PED` | `boneId` | `p2` | looked up among the ped's bones (`+0x16A100`, `+0x10A630`); -1 for none (`+0x4BE15B0`) |
+|  | `damageOption` | `p3` | picks another set of damage flags (`+0x2B836F0`) |
+| `_APPLY_GROUP_FORMATION_FLAG` | `flag` | `b1` | kept at `+0x12DF` of the group (`+0x4BEF650`) |
+| `APPLY_PED_BLOOD_DAMAGE_BY_ZONE` | `bloodValue1` | `p1` | handed to the blood damage of the ped (`+0x4BEF5D0`) |
+|  | `bloodValue2` | `p2` | above 0 or not decides how it is applied; scales `+0x978` |
+|  | `bloodValue3` | `p3` | handed to the same worker |
+|  | `bloodMode` | `p4` | compared with 2.0 at `+0x4BEF5D0` |
+| `_ARE_PED_MELEE_ACTION_DISABLE_FLAGS_SET` | `flags` | `ref1` | a script array of flag numbers (`+0x4BEF450`) |
+| `_ARE_PED_TARGET_ACTION_DISABLE_FLAGS_SET` | `flags` | `any1` | a script array of flag numbers (`+0x4BEF3D0`) |
+| `_ATTACH_VOLUME_TO_ENTITY` | `attachFlag` | `p9` | handed to the shared attach call |
+| `_CAN_PERSCHAR_OWNERSHIP_BE_CLAIMED` | `priority` | `i1` | TRUE when nobody owns the character or this is below the owner's priority (`+0x2145D90`) |
+| `_CHANGE_PED_DEFERRED_VALUE` | `flag` | `b2` | kept beside the value (`+0x4BEED80`) |
+| `_CLEAR_ALL_PED_POPULATION` | `clearPeds` | `b0` | FALSE leaves out the first pass (`+0x2673540`) |
+|  | `includeProtected` | `b1` | FALSE keeps the peds with bit 0 of `+0xED` set |
+|  | `includeComponentPeds` | `b2` | FALSE looks at one more component before a ped goes (`+0x4DE6230`) |
+| `CLEAR_AREA_OF_PEDS` | `clearNow` | `b2` | FALSE leaves out the loop that removes the peds (`+0x5B84460`) |
+|  | `includeProtected` | `b3` | FALSE keeps the peds with bit 0 of `+0xED` set (`+0x5B84460`) |
+|  | `unused6` | `b4` | handed over, not among the arguments the worker reads (`+0x5B84460`) |
+| `CLEAR_FLOATING_HELP` | `helpId:Hash` | `i0` | looked up in the table of floating helps (`+0x19BAD0`) |
+|  | `clearMode` | `i1` | given to the clearing call with the help (`+0x4BEEA00`) |
+| `_CLEAR_FORCED_FACING` | `clearFlag1` | `b1` | TRUE clears bit 1 of the facing flags (`+0x4ABB950`) |
+|  | `clearFlags2And3` | `b2` | TRUE clears bits 2 and 3; with both FALSE nothing happens |
+| `_CLEAR_PED_COMBAT_STYLE` | `priority` | `p1` | 0, 1 or 2, turned into the style's place by a table (`+0x18DA820`) |
+| `CLEAR_PED_DAMAGE_DECAL_BY_ZONE` | `decal:Hash` | `p2` | compared with each decal's hash; 0 and 0x45835226 take every one (`+0x39E1760`) |
+| `_CLEAR_PED_MELEE_STYLE_DAMAGE_PACK` | `flags` | `i2` | bits 0x1B are kept, 4 is always added (`+0x4BEE580`) |
+| `_CLEAR_PED_SPECIFIC_DAMAGE_PACK` | `fadeOut` | `b2` | FALSE removes the marks at once, TRUE fades them (`+0x4BEE440`) |
+| `_CLEAR_PERSCHAR_OUTFIT` | `outfit` | `i1` | only cleared when it is the one set (`+0x5884700`) |
+| `_CLONE_PED_ALT_ASYNC` | `cloneOption1` | `b1` | given to the shared clone call (`+0x5C4F370`) |
+|  | `cloneOption2` | `b2` | given to the shared clone call; FALSE copies more of the ped (`+0x1E703F0`) |
+|  | `cloneOption3` | `b4` | given to the shared clone call |
+| `_CLONE_PED_ASYNC` | `cloneOption1` | `b1` | given to the shared clone call (`+0x5C4F370`) |
+|  | `cloneOption2` | `b2` | as in _CLONE_PED_ALT_ASYNC |
+|  | `cloneOption3` | `b4` | given to the shared clone call |
+| `_COUNT_RELATIONSHIP_GROUP_MEMBERS_IN_AREA` | `includeState1` | `b3` | TRUE also counts members with bit 1 of `+0x2C` set, not only bit 2 (`+0x1B7E840`) |
+| `_COUNT_RELATIONSHIP_GROUP_MEMBERS_IN_COMBAT_IN_AREA` | `checkState` | `b3` | TRUE looks at the member's state first (`+0x24D1800`) |
+| `CREATE_GRAVITY_WELL` | `wellValue80` | `f2` | kept in the well at `+0x80` (`+0x3C4FF60`) |
+|  | `wellValue84` | `f3` | kept at `+0x84` |
+|  | `wellValue88` | `f4` | kept at `+0x88` |
+|  | `wellValue8C` | `f5` | kept at `+0x8C` |
+|  | `wellValue90` | `f6` | kept at `+0x90` |
+|  | `wellValue98` | `f7` | kept at `+0x98` |
+|  | `wellFlag` | `b8` | kept in the well's settings (`+0x3C37550`) |
+|  | `zoneType:Hash` | `i0` | looked up in the table of zone types (`+0x50F80C0`), as _GET_ALL_ZONES_OF_TYPE_AT_COORD's zoneType |
+| `_CREATE_PED_GROUP_WITH_FORMATION` | `formationAnd04:Hash64` | `ref0` | two numbers by value, kept at `+0x4B4` and `+0x4BC` of the group (`+0x127F2F0`, `+0x127F300`) |
+|  | `groupFlag9AB` | `formation` | one byte kept at `+0x9AB` of the group (`+0x4BEDB60`) |
+| `_CREATE_PED_OUTFIT` | `outfitRequest:Hash64` | `any6` | as in VI_CREATE_PED_ASYNC |
+|  | `outfitRequestPart` | `i7` | as in VI_CREATE_PED_ASYNC |
+|  | `scriptHost` | `b4` | only counts with networked, then the script's own check runs (`+0x4BED600`) |
+|  | `addHeightOffset` | `b8` | as in VI_CREATE_PED_ASYNC |
+|  | `networked` | `b3` | the network choice (`+0x115B2F0`, its sixth argument) |
+| `_CREATE_PED_POPULATION_SET` | `tags` | `any6` | a script array of up to 16 values (`+0x115AF50`, `+0x115B2F0`) |
+|  | `createValue` | `f8` | a number spread into the creation's settings |
+|  | `addHeightOffset` | `b5` | as in VI_CREATE_PED_ASYNC |
+|  | `createOption362` | `b7` | kept in the creation's settings, as in VI_CREATE_PED_ASYNC |
+|  | `cancelToken` | `any9` | the cell before the task type's token, handed on with it (`+0x115AB20`) |
+|  | `networked` | `b3` | the network choice (`+0x115AF50`, `+0x115B2F0`) |
+|  | `scriptHost` | `b4` | only counts with networked, as in _CREATE_PED_OUTFIT |
+| `_CREATE_PED_VARIANT` | `tags` | `any6` | as in _CREATE_PED_POPULATION_SET |
+|  | `createValue` | `f8` | as in _CREATE_PED_POPULATION_SET |
+|  | `addHeightOffset` | `b5` | as in VI_CREATE_PED_ASYNC |
+|  | `createOption362` | `b7` | kept in the creation's settings, as in VI_CREATE_PED_ASYNC |
+|  | `cancelToken` | `any9` | the cell before the task type's token, handed on with it (`+0x115AB20`) |
+|  | `networked` | `b3` | the network choice (`+0x115AF50`, `+0x115B2F0`) |
+|  | `scriptHost` | `b4` | only counts with networked, as in _CREATE_PED_OUTFIT |
+| `_CREATE_PED_WITH_FLAGS` | `flags` | `i0` | given where _CREATE_PED_POPULATION_SET gives its set (`+0x115AB20`) |
+|  | `tags` | `any6` | as in _CREATE_PED_POPULATION_SET |
+|  | `createValue` | `f8` | as in _CREATE_PED_POPULATION_SET |
+|  | `addHeightOffset` | `b5` | as in VI_CREATE_PED_ASYNC |
+|  | `createOption362` | `b7` | kept in the creation's settings, as in VI_CREATE_PED_ASYNC |
+|  | `cancelToken` | `any9` | the cell before the task type's token, handed on with it (`+0x115AB20`) |
+|  | `networked` | `b3` | the network choice (`+0x115AF50`, `+0x115B2F0`) |
+|  | `scriptHost` | `b4` | only counts with networked, as in _CREATE_PED_OUTFIT |
+| `_DELETE_GRAVITY_WELL` | `gravityWell` | `i1` | compared with each well's own number (`+0x3C37520`), what CREATE_GRAVITY_WELL returns |
+|  | `zoneType:Hash` | `i0` | looked up in the table of zone types (`+0x50F80C0`) |
+| `DETACH_CARRIABLE_ENTITY` | `activatePhysics` | `p2` | bit 0 of the detach flags (`+0x4BED430`, `+0x1DFBE60`) |
+| `DETECT_PLAYER_SHOT_NEAR_PED` | `durationMs` | `i1` | the shot counts when it is younger (`+0x4BED380`) |
+| `_DISABLE_PED_AMBIENT_INTERACTIONS` | `flags` | `i1` | bits 0 and 1 go to two of the ped's flag words (`+0x20F4F40`) |
+| `_DOES_GRAVITY_WELL_EXIST` | `gravityWell` | `i1` | compared with the well's `+0xA8` (`+0x3C50510`) |
+|  | `zoneType:Hash` | `i0` | looked up in the table of zone types (`+0x50F80C0`) |
+| `_FADE_PED_DAMAGE_BY_ZONE` | `fadeAmount` | `f2` | 0 or more, the decals' new limit (`+0x39E0610`) |
+| `_FAKE_SET_PED_LOCO_INJURED` | `strength` | `f2` | handed to the same worker as the switch (`+0x4BECAA0`) |
+| `_FIND_BEST_TARGET_FOR_PED` | `fromKnownTargets` | `b1` | TRUE leaves out the ped's own search results (`+0x4C0BE30`) |
+| `_FIND_CLOSEST_NAVMESH_POINT` | `flags` | `i2` | bits 0 and 1 change the search's flags (`+0x4BEC9D0`) |
+| `FORCE_PED_AI_AND_ANIMATION_UPDATE` | `secondUpdate` | `p1` | picks another of the two updates (`+0x4BEC7B0`) |
+| `_FORCE_SET_PED_ARMOUR_ON_BODY_PART` | `onlyWhenEmpty` | `b3` | TRUE changes it only when the part has no armour (`+0x4BE2490`) |
+| `_GET_BEST_ROUTE_TO_COORD_EXISTS` | `routeValue` | `f2` | the last value of the route search (`+0x433B2C0`) |
+| `GET_CLOSEST_PED` | `includeOnFoot` | `p4` | first of the checks each ped goes through (`+0x4BEBA70`) |
+|  | `includeFlagged` | `p5` | FALSE leaves out peds whose `+0xE8` bits 19 to 21 are 3 (`+0x4BEBA70`) |
+|  | `includeMission` | `p7` | FALSE leaves out peds of the kind bit 1 of the entity kinds marks (`+0x4E238F0`) |
+|  | `includeDead` | `p8` | FALSE leaves out fatally injured peds (`+0x4E23920`, IS_PED_FATALLY_INJURED's test) |
+|  | `includeBusy` | `p9` | TRUE takes peds whatever task they run (`+0x4BEBA70`) |
+| `_GET_DEGREE_OF_PED_FOCUS_ON_ENTITY` | `focusOption` | `b3` | the worker's last argument (`+0x4AB2AB0`) |
+| `_GET_EXTENDED_PED_CUFFED_STATE` | `otherState` | `b1` | FALSE reads bit 3 of the ped's `+0x10` (`+0x4BEB610`) |
+| `GET_GROUP_SIZE` | `outHasLeader` | `p1` | 1 when the group has a leader, else 0 (`+0x4BEB500`) |
+| `_GET_OWNING_THREAD_OF_PERSCHAR` | `outThreadId` | `ref1` | the owning script's id, 0 for none (`+0x1310390`) |
+|  | `outPriority:int*` | `ref2` | the owner's priority as a number, -1 for none (`+0x1310390`) |
+| `GET_PED_ATTITUDE` | `otherGroup:Hash` | `i1` | hashed and looked up in the ped's table of attitudes (`+0x4BEA770`) |
+| `_GET_PED_HAS_ANY_CARRIED_ENTITY` | `includeAttached` | `b1` | TRUE also looks at what is attached to the ped (`+0x4BE9B30`) |
+| `_GET_PED_HAS_INTERACTED_WITH_PLAYER` | `entryIndex` | `i1` | below the count of entries, else nothing (`+0x53AAEA0`) |
+| `_GET_PED_KILLER` | `outWeapon` | `any1` | the weapon or cause beside the killer (`+0x37FFA10`) |
+| `_GET_POINT_FOR_PED_ITEM_INTERACTION` | `secondPoint` | `b2` | picks the second of the interaction's two points, 0x80 further on (`+0x308A050`) |
+| `_GET_PROSPECTIVE_ENTRY_VEHICLE` | `includeRidePoints` | `b0` | the first switch of the search (`+0x5282ED0`) |
+|  | `excludeCurrent` | `b1` | only matters with the first (`+0x4BE9110`) |
+| `_GET_TIME_SINCE_PED_LAST_NOTICED` | `secondTimer` | `b1` | picks the second of two times, 4 bytes further on (`+0x4BE8B60`) |
+| `GIVE_PED_HASH_COMMAND` | `runNow` | `b1` | TRUE also runs it at once (`+0x4BE8B40`) |
+|  | `command:Hash` | `i2` | kept at `+0x78` of the ped's component; 0 takes a default |
+| `GIVE_PED_PICKUP_OBJECT` | `pickupFlag4Off` | `b2` | FALSE sets bit 4 of the pickup's `+0x100` (`+0x4BE8AF0`) |
+| `_HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY_RECENTLY` | `minDamage` | `f3` | 0 for any (`+0x4BE8A80`) |
+| `_IS_FRIENDLY_WITH_PED` | `useRelationships` | `b2` | reads the two groups' relationship (`+0x4FE0120`) |
+|  | `friendOption1` | `b3` | bit 1 of the shared test's options (`+0x4FE0660`) |
+| `_IS_INCAPACITATED` | `excludeState132` | `b1` | TRUE does not count a ped with the event kind 0x132 (`+0x4BE8120`) |
+|  | `includeState12F` | `b2` | TRUE counts the event kind 0x12F |
+| `_IS_META_PED_VARIATION_REQUEST_VALID` | `request:Hash64` | `request` | the 8 bytes of a request id, passed on by value (`+0x3E8BFD0`) |
+|  | `requestPart` | `i1` | the request's last 4 bytes |
+| `IS_PED_CARRYING_SOMETHING` | `carryType` | `hash1` | looked up in the sorted table of carry kinds (`+0x3004D0`) |
+| `_IS_PED_DOING_FORCED_ENTRY` | `entryState` | `i1` | 1: the forced entry's bit 5 is set; 0: it is not (`+0x5E8FD80`) |
+| `IS_PED_GROUP_MEMBER` | `asCurrentGroup` | `p2` | TRUE also wants it to be the ped's current group (`+0x4BE7A90`) |
+| `IS_PED_HEADING_TOWARDS_POSITION` | `maxDistance` | `p4` | the distance must be below it (`+0x4BE77F0`) |
+| `IS_PED_IN_ANY_VEHICLE` | `includeExiting` | `b2` | with includeEntering off: the vehicle the ped is leaving counts (`+0xB435F0`) |
+| `IS_PED_IN_GROUP` | `includeFollowers` | `b1` | TRUE also looks at the ped's follower links (`+0x4BE7780`, `+0x4F93220`) |
+| `_IS_PED_IN_POINT` | `perceptionOption` | `p5` | given to the shared can-perceive test (`+0xCAD6D0`) |
+| `IS_PED_IN_VEHICLE` | `includeExiting` | `b3` | as in IS_PED_IN_ANY_VEHICLE (`+0x14A1BE0`) |
+| `_IS_PED_LEADING_ANY_GROUP` | `includeFollowers` | `b1` | TRUE goes on when the ped has no group (`+0x4BE75B0`) |
+| `IS_PED_ON_VEHICLE` | `excludeRidePoints` | `p1` | TRUE looks at the ped's `+0x928` as well (`+0x4C069B0`) |
+| `IS_PED_PERFORMING_MELEE_ACTION` | `action` | `p2` | not 0: must be the running action's `+0x10` (`+0x4BE73C0`) |
+| `_IS_PED_RIDING_ON_ENTITY` | `checkRideState` | `b1` | TRUE also looks at what the found place is (`+0x21449E0`) |
+| `IS_PED_RUNNING_MOBILE_PHONE_TASK` | `includeState5` | `b1` | FALSE leaves out the task's state 5 (`+0x2144990`) |
+| `_IS_PED_TARGETTING_ENTITY` | `excludeUnavailable` | `b2` | TRUE leaves out a target its component rules out (`+0x4BE6E70`) |
+| `IS_PED_USING_ANY_SCENARIO` | `includeEntering` | `b1` | TRUE counts bit 1 of the scenario state as well as bit 0 (`+0x20F3240`) |
+| `_IS_PED_USING_VEHICLE_RIDE_POINT` | `fromScenario` | `b1` | TRUE answers from the ped's scenario point, FALSE from the vehicle search (`+0x2146410`) |
+| `_IS_PED_WEARING_ITEM_WITH_TAG` | `category:Hash` | `i1` | looked up by hash in the worn items' tables (`+0x3EA0270`) |
+| `_IS_SPORTS_PED_ACTIVE` | `checkFlagA` | `b1` | first of the two switches of the test (`+0x44F3EF0`) |
+|  | `checkFlagB` | `b2` | second of them |
+| `KNOCK_OFF_PED_PROP` | `knockProp1` | `p2` | or'ed with p4: the ped's props of one kind (`+0x4BE69B0`) |
+|  | `knockProp2` | `p3` | the ped's props of another kind (`+0x27ADD20`) |
+|  | `knockProp3` | `p4` | the same as p2 |
+| `_LOAD_PED_ITEM_INTERACTION` | `item:Hash` | `i1` | the first value of the interaction's request (`+0x44F3640`) |
+|  | `interaction:Hash` | `i2` | looked up by hash; unknown gives -1 (`+0x44F3640`) |
+|  | `requestValue30` | `i3` | kept at `+0x30` of the request |
+| `_PED_ADD_TO_RELATIONSHIP_GROUP` | `alternateAdd` | `b2` | picks another way of adding the ped to the group (`+0x4BE6600`) |
+| `_PED_CLEAR_SIMPLE_PLAYER_MEMORY` | `memory` | `i1` | 0 to 70, more does nothing (`+0x4BE6400`) |
+| `_PED_SET_INTERACTED_WITH_PLAYER` | `entryIndex` | `i1` | below the count of entries, else nothing (`+0x4BE61C0`) |
+|  | `flag` | `i2` | below the entry's count, else nothing; where the getter has its flag |
+| `_POPULATION_PLACE_PERSCHAR_AT_COORDS_FACING` | `args` | `any0` | a block that starts with the coordinates (`+0x2865520`) |
+| `_QUERY_PED_ITEM_INTERACTION` | `outData` | `ref1` | 0x48 bytes and more written, a kind (2 or 3) at `+0x44` (`+0x3C2A5C0`) |
+| `_REACT_TO_PED` | `onlyWhenIdle` | `b3` | TRUE does nothing while the ped already reacts (`+0x44F2180`) |
+| `REFRESH_CARRIED_PED_FOR_PED` | `entryIndex` | `i1` | below the count of entries, else nothing (`+0x3600F60`) |
+|  | `flagIndex` | `i2` | below the entry's count of flags, else nothing |
+|  | `value` | `b3` | the byte written |
+| `REGISTER_HATED_TARGETS_AROUND_PED` | `registerFlag` | `b2` | given to the shared search (`+0x3CDF980`) |
+| `REGISTER_HATED_TARGETS_IN_AREA` | `registerFlag` | `b3` | given to the shared search (`+0x3CDF980`) |
+| `_REGISTER_PEDS_IN_AREA_AS_TARGETS` | `allPeds` | `b4` | TRUE goes over every ped found, by the flags (`+0x3CDF570`) |
+| `REGISTER_TARGET` | `addToTargetList` | `p2` | TRUE also adds it to the ped's list of targets (`+0x1289CA0`) |
+| `_RELEASE_DEEPLINK` | `keepPending` | `b0` | TRUE only clears the link's ready byte (`+0x5B3CFB0`) |
+| `_RELEASE_PERSCHAR_OWNERSHIP` | `threadId` | `i1` | compared with the owner's id (`+0x1310340`) |
+|  | `priority` | `i2` | compared with the owner's priority |
+|  | `newThreadId` | `i3` | not 0: who gets it next (`+0x54BFED0`) |
+|  | `newPriority` | `i4` | -1 for nobody; the next owner's priority (`+0x2857D20`) |
+| `_REMOVE_CONTENT_TAG` | `content:Hash` | `i0` | looked up in a table keyed by hash (`+0x3CDF440`) |
+| `_REMOVE_FOLLOWER_FROM_PED` | `removeBothWays` | `b2` | TRUE takes the link out on both peds (`+0x39A7210`) |
+|  | `removeSecondList` | `b3` | TRUE clears a second list too (`+0x39A7440`) |
+| `_REMOVE_FROM_PED_BLACKBOARD_KEY_LISTENERS` | `listener:Hash64` | `any1` | what _ADD_LISTENER_TO_PED_BLACKBOARD_KEY returns: hashed whole and compared as the key of the listener table (`+0x1BED9F0`) |
+| `_REMOVE_MEMBER_FROM_AI_GROUP` | `resetMember` | `b2` | TRUE also resets the member's group state (`+0x1A987A0`) |
+| `_REMOVE_MEMBER_FROM_AI_GROUPS` | `resetMember` | `b1` | as in _REMOVE_MEMBER_FROM_AI_GROUP |
+| `_REMOVE_PED_ACTIVE_ITEM` | `removeItem` | `b1` | TRUE takes the item away (`+0x4BE5870`) |
+|  | `resetHands` | `b2` | TRUE resets the ped's hands (`+0xD303A0`) |
+| `REMOVE_PED_FROM_MOUNT` | `playExit` | `p1` | TRUE only counts when the mount is not in the task it checks (`+0x4BE55B0`) |
+|  | `exitFlag2` | `p2` | bit 2 of the exit's flags (`+0x2DB3FC0`) |
+| `_REPORT_EVENT_TO_PED` | `eventValueC8` | `hash4` | kept in the event at `+0xC8` when not 0 (`+0x3C29520`) |
+|  | `eventSubtype:Hash` | `i5` | `+0xC4`, compared with the event kind's list of hashes (`+0x1325D0`) |
+| `_REQUEST_PED_ATTACH_SLOT_PROPS_VISIBILITY` | `slots` | `any1` | a script array of slots (`+0x3C29240`) |
+| `_REQUEST_PED_FLINCH_AT_ENTITY` | `reaction:Hash` | `i1` | a value of the reaction's request (`+0x4BE50F0`) |
+|  | `strength` | `f3` | the reaction's last number |
+| `_REQUEST_PED_TIMED_STATE` | `state:Hash64` | `state` | kept and compared by value as a key, its low half hashed (`+0x55A1D0`) |
+| `_REQUEST_RAGDOLL_FOR_PED` | `args` | `any1` | a block of more than 0x80 bytes: its kind by hash at 0, two times at 4 and 8, a bone at `+0x50` (`+0x4BE4600`) |
+| `_RESET_ATTACH_SLOT_PROPS_VISIBILITY` | `slots` | `any1` | a script array of slots (`+0x3C28E30`) |
+| `_RESET_EFFECT_LEVEL_FOR_PED` | `secondEffect` | `b1` | picks the second of two effects, 12 or 13 (`+0x5E8EEE0`) |
+| `_SET_BLOCK_EVENTS_FOR_BUDDY_PEDS` | `blockListA` | `b2` | TRUE adds the buddy to one list (`+0x39A6CD0`) |
+|  | `blockListB` | `b3` | TRUE adds it to the other (`+0x39A6DE0`) |
+| `_SET_EFFECT_LEVEL_FOR_PED` | `secondEffect` | `b2` | picks the second of two effects, 12 or 13 (`+0x4BE3330`) |
+| `SET_ENABLE_HANDCUFFS` | `alternateCuffs` | `p2` | picks another way of cuffing (`+0x4BE31D0`) |
+| `SET_IK_TARGET` | `flags` | `p7` | its bits go into the flags of the head, arm or leg target by ikIndex (`+0x4BE2D50`) |
+| `_SET_INTERACTION_ITEM_FOR_PED` | `itemIndex` | `i2` | goes with the inventory into the item's id (`+0x4BE29E0`) |
+| `_SET_KNOCKED_OUT_STATE` | `knockedOut` | `b1` | the state itself, bit 28 of the component's flags (`+0x4BE2880`) |
+|  | `immediate` | `b2` | TRUE makes the component at once, FALSE queues it |
+| `_SET_PARTNER_PED_TARGET` | `partnerFlag3` | `b2` | bit 3 of the target's `+0x12D` (`+0x4BE2610`) |
+| `_SET_PED_ACTIVATE_WOUND_EFFECT` | `effect` | `p1` | kept at `+0x134` of the wound (`+0x4BBD2C0`) |
+|  | `offset` | `vec3` | first of the wound's two vectors (`+0x4BBD2C0`) |
+|  | `normal` | `vec4` | second of them |
+|  | `strength` | `p9` | 0 to 1, else nothing (`+0x4BE3AB0`) |
+| `SET_PED_BOUNDS_ORIENTATION` | `orientation` | `p2` | kept at `+0x24` of the ped's component; above 0 it starts over (`+0x4BE1FE0`) |
+| `SET_PED_CAN_PLAY_GESTURE_ANIMS` | `priority` | `p2` | 1 to 6, else nothing; a lower one does not undo a higher (`+0x62FB00`) |
+| `SET_PED_CAPSULE` | `movementFlag5` | `b2` | bit 5 of the movement component's `+0xB79` (`+0x4BE1990`) |
+| `_SET_PED_COMBAT_STYLE` | `priority` | `p2` | 0, 1 or 2, as in _CLEAR_PED_COMBAT_STYLE |
+| `_SET_PED_CYLINDER_DEFENSIVE_AREA` | `areaFlag3C` | `b4` | kept at `+0x3C` of the defensive area |
+|  | `setAnimalArea` | `b6` | as in SET_PED_DEFENSIVE_AREA_VOLUME (`+0x3CDD4D0`) |
+| `_SET_PED_DEFENSIVE_AREA_SHAPE` | `areaFlag3C` | `b2` | kept at `+0x3C` of the defensive area (`+0x18F8340`) |
+| `SET_PED_DEFENSIVE_AREA_VOLUME` | `areaFlag3C` | `p2` | kept at `+0x3C` of the defensive area (`+0x18F83C0`) |
+|  | `setAnimalArea` | `p4` | TRUE also gives the area to an animal's own component (`+0x3CDD3A0`) |
+| `_SET_PED_DEFENSIVE_SPHERE_ATTACHED_TO_ENTITY` | `useSecondaryArea` | `p6` | picks the ped's area, 0 or 1 (`+0x9E4B70`) |
+|  | `turnWithEntity` | `p7` | given to the attached sphere's parts (`+0x1C3C870`) |
+| `_SET_PED_GAMEPLAY_FLAG` | `secondSet` | `b3` | picks the second word of flags, 4 bytes further on (`+0x21446D0`) |
+| `_SET_PED_GAMEPLAY_RESPONSE_FLAG` | `secondSet` | `b3` | picks the second word of flags, 4 bytes further on (`+0x4BE11F0`) |
+| `_SET_PED_JUDGEMENT_DIALOGUE_PARAMS` | `dialogue:Hash` | `i1` | kept at `+0x2E8`; 0 takes a default (`+0x4BE0DC0`) |
+| `_SET_PED_MELEE_ATTACK_TIMER` | `timerName` | `hash2` | the worker's key beside the timer (`+0x4BE06F0`, `+0xD5D4B0`) |
+| `_SET_PED_MELEE_MOVESET` | `flags` | `i2` | bits 0x1B are kept, 4 is always added, as _CLEAR_PED_MELEE_STYLE_DAMAGE_PACK's (`+0x4BE0680`) |
+| `_SET_PED_MODE_TYPE` | `immediate` | `b2` | TRUE changes the mode at once, as TASK_SET_CROUCH_MOVEMENT's (`+0x4BE0420`) |
+| `_SET_PED_ROLE` | `roleValue140` | `i2` | kept at `+0x140` of the ped's component (`+0x2144540`) |
+| `SET_PED_SPHERE_DEFENSIVE_AREA` | `areaFlag3C` | `p5` | kept at `+0x3C` of the defensive area (`+0x18F83C0`) |
+|  | `setAnimalArea` | `p7` | as in SET_PED_DEFENSIVE_AREA_VOLUME (`+0x1C3C6D0`) |
+| `SET_PED_USING_ACTION_MODE` | `durationMs` | `p2` | -1 without an end, else times 0.001 (`+0x4BDFF80`) |
+| `_SET_PERSCHAR_COORDS` | `coords:Vector3` | `entity2` | each part is compared with 100000 as a position's (`+0x4BDFC10`); never looked up as an entity |
+| `_SET_PLAYER_FACIAL_MOOD` | `priority` | `i2` | 0 to 6, turned into a place by a table; more does nothing (`+0x4BDF8E0`) |
+| `_SET_REMOVE_PED_NETWORKED` | `delayMs` | `p1` | below 0 takes 5000, else its low 16 bits (`+0x190E9E0`) |
+| `_SHOOT_TRIGGER_AT_COORDS` | `shotFlag1` | `p4` | bit 1 of the shot's flags (`+0x4BDE9F0`) |
+|  | `shotValue` | `p5` | kept in the shot beside a number fixed at -1 |
+|  | `shotValue2` | `p7` | the worker's last number |
+| `_SHOULD_PED_DEFER_INTERACTION` | `includeBusyFlag` | `b1` | TRUE also answers yes for the byte `+0x248` (`+0x21444B0`) |
+| `_SHUN_PLAYER_FOR_TIME` | `entryIndex` | `i1` | the low byte, below the count of entries, as in _PED_SET_INTERACTED_WITH_PLAYER (`+0x4BDE970`) |
+| `SPAWNPOINTS_START_SEARCH` | `height` | `p4` | the box's half height (`+0x3A925B0`) |
+|  | `searchValue68` | `p6` | kept in the search beside its duration |
+|  | `searchValueC0` | `f6` | kept in the search |
+|  | `searchValueC4` | `p8` | kept in the search |
+| `_START_PED_SCRIPTED_REACTION` | `setReactionFlag` | `b1` | TRUE sets bit 2 of the component's `+0x4C` when the reaction starts (`+0x4A9A9C0`) |
+| `_TRIGGER_PED_FLINCH_AT_COORD` | `direction` | `i2` | 0 to 5; for some of them the side is drawn at random (`+0x4BDDD80`) |
+| `_UNLOAD_PED_ITEM_INTERACTION` | `interactionId` | `i1` | what _LOAD_PED_ITEM_INTERACTION returns: found in the ped's table by it (`+0x44D2600`) |
+| `_UPDATE_PED_POPULATION_IN_POP_CONTROL_SPHERE` | `enabled` | `b0` | one global switch (`+0x4BDD900`) |
+| `VI_CREATE_PED_ASYNC` | `networked` | `b4` | the network choice every creation native has before its host choice (`+0x115B2F0`) |
+|  | `scriptHost` | `b5` | TRUE is needed for the script's own check (`+0x4BED600`) |
+|  | `outfitRequest:Hash64` | `any8` | the first 8 bytes of a 12-byte request, copied whole (`+0x115B2F0`) |
+|  | `outfitRequestPart` | `i9` | its last 4 bytes |
+|  | `createOption362` | `b3` | kept in the creation's settings (`+0x115B2F0`, its fifth argument) |
+|  | `addHeightOffset` | `b10` | TRUE adds the model's own height above the ground to the position (`+0x4BED600`); at a height of -200 or less the ground is looked up |
+
+## VEHICLE
+
+What each handler does with the cell, read in the code; nothing here was tried in the game. A name such as `wellValue80` says where the game keeps a number whose reader was not found; `unusedN` is not read.
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_ACTIVATE_VEHICLE_FLAG_OVERRIDE` | `value` | `b2` | the byte beside the override (`+0x4ABE190`) |
+| `_ADD_PICK_UP_ROPE_TARGET_FOR_TOW_TRUCK` | `towTruck:Vehicle` | `entity` | resolved as a vehicle (`+0x4ABDF20`) |
+|  | `target` | `entity2` | the entity its rope may pick up |
+| `ADD_VEHICLE_STUCK_CHECK_WITH_WARP` | `checkValue24` | `f1` | kept at `+0x24` of the vehicle's stuck check (`+0x29E26A0`) |
+|  | `checkValue28` | `i2` | kept at `+0x28` of the same |
+|  | `checkFlag1` | `b3` | first of the check's three switches |
+|  | `checkFlag2` | `b4` | second of them |
+|  | `checkFlag3` | `b5` | third of them |
+|  | `warpNodeCount` | `i6` | not 0, else nothing; one byte kept at `+0x31` (`+0x4ABDCA0`) |
+| `_ADD_VEHICLE_TO_STORED_STATES` | `detailed` | `b1` | FALSE keeps less of the vehicle's state (`+0x4ABDC30`) |
+| `ARE_ANY_VEHICLE_SEATS_FREE` | `includeReserved` | `b1` | FALSE does not count seats somebody is on the way to (`+0x575ED60`) |
+| `ATTACH_ENTITY_TO_CARGOBOB` | `cargobob:Vehicle` | `entity` | resolved as a vehicle (`+0x4ABD210`) |
+|  | `cargo` | `entity2` | resolved as any entity and tested for its kind |
+| `_ATTACH_ENTITY_TO_TOW_TRUCK` | `target` | `entity2` | resolved as any entity (`+0x4ABD150`) |
+|  | `attachAtOnce` | `b2` | picks another way of attaching |
+|  | `hookIndex` | `i3` | below the count of hooks (`+0x388D5A0`) |
+|  | `attachPart` | `i4` | 0 finds the part itself (`+0x18927B0`) |
+| `ATTACH_VEHICLE_ON_TO_TRAILER` | `attachPoint` | `i2` | -1 takes the vehicle's own (`+0x1B2BCC0`) |
+| `ATTACH_VEHICLE_TO_CARGOBOB` | `cargobob:Vehicle` | `entity` | resolved as a vehicle (`+0x4ABD040`) |
+|  | `vehicle:Vehicle` | `entity2` | resolved as a vehicle |
+| `_BAKE_VEHICLE_SETUP_FROM_DATA` | `storedState` | `i0` | looked up among the stored vehicle states (`+0x24EF650`) |
+|  | `preset:Hash` | `i1` | binary search by hash in the sorted presets (`+0x4ABCD10`) |
+|  | `items` | `any2` | a script array of item hashes |
+| `_BAKE_VEHICLE_SETUP_FROM_STORED_STATE` | `storedState` | `i0` | looked up among the stored vehicle states (`+0x24EF650`) |
+| `BRING_VEHICLE_TO_HALT` | `haltFlag4D` | `b3` | kept at `+0x4D` of the halt (`+0x3D55610`) |
+|  | `haltFlag58` | `p3` | kept at `+0x58` of the halt; TRUE also looks at the vehicle's engine component |
+| `_BRING_VEHICLE_TO_HALT_FOR_PED` | `ped` | `entity2` | who the halt is for (`+0x4ABCB40`) |
+|  | `durationMs` | `i3` | times 0.001, where BRING_VEHICLE_TO_HALT has its duration |
+|  | `haltFlag4D` | `b4` | as in BRING_VEHICLE_TO_HALT |
+|  | `haltFlag58` | `b5` | as in BRING_VEHICLE_TO_HALT |
+|  | `haltValue5C` | `i6` | kept at `+0x5C` of the halt |
+| `_BRING_VEHICLE_TO_HALT_MS` | `haltFlag4D` | `b3` | as in BRING_VEHICLE_TO_HALT |
+|  | `haltFlag58` | `b4` | as in BRING_VEHICLE_TO_HALT |
+| `_CLEAR_CARGO_FROM_VEHICLE` | `clearAttached` | `b1` | TRUE also goes over what is attached (`+0x4ABBA30`) |
+| `_CLEAR_NAMED_VEHICLE_CONTROL_INPUT` | `timing` | `i2` | 0 at once, 1 after a random time up to the last value, 2 after exactly it; more counts as 0 (`+0x6C4F0`, `+0x6D1B0`) |
+|  | `delayMs` | `i3` | the time timing 1 and 2 use |
+| `_CLEAR_VEHICLE_SMOULDERING` | `stopEffect` | `b1` | TRUE also stops the running effect (`+0x4ABB6A0`) |
+| `_CREATE_TRAIN_ASYNC` | `unused1:int` | `any1` | no function reads the cell |
+| `DELETE_MISSION_TRAIN` | `train:Entity*` | `train` | the train's 16 bytes, read and then emptied (`+0x4AB7140`), as DELETE_ENTITY's |
+| `DETACH_ENTITY_FROM_CARGOBOB` | `cargobob:Vehicle` | `entity` | resolved as a vehicle (`+0x4AB7050`) |
+|  | `cargo` | `entity2` | resolved as any entity |
+| `_FLAG_VEHICLE_FOR_DELETION` | `vehicle:Entity*` | `ref0` | the vehicle's 16 bytes, read and then emptied (`+0x4AB5E20`) |
+| `_FORCE_VEHICLE_THEFT_BY_PED` | `alertVehicle` | `b2` | TRUE also runs `+0xFC5030` on the vehicle (`+0x4AB5A20`) |
+| `_GET_ALL_STORED_VEHICLE_STATES` | `detailed` | `b1` | picks which of the states count (`+0x4AB5700`) |
+| `_GET_DEPENDENT_PARTS_FOR_VEHICLE_MOD_ITEM` | `item:Hash` | `i1` | binary search by hash in the sorted items; 0 does nothing (`+0x4C08A50`) |
+|  | `outSecondParts` | `ref2` | a script array that gets the second list |
+|  | `outFirstParts` | `ref3` | a script array that gets the first list |
+| `_GET_ENTRY_POINT_POSITION` | `vehicle` | `entity2` | resolved, its entry points looked at (`+0x4C08610`) |
+|  | `seat` | `i2` | -1 for the driver's, below that nothing: 1 more is the game's own seat number |
+| `_GET_IS_VEHICLE_ELIGIBLE_FOR_TRACKED_TYPE` | `trackedType:Hash` | `i1` | binary search by hash in the tracked types (`+0xD35AF0`) |
+| `_GET_MOD_ITEMS_FOR_SLOT` | `excludedItems` | `any2` | a script array of item hashes (`+0x4AB0790`) |
+| `_GET_NUMBER_OF_VEHICLES_BETWEEN_LINKED_VEHICLES` | `otherVehicle` | `entity2` | resolved as a vehicle (`+0x4AAEA40`) |
+|  | `maxCount` | `i2` | above 0, how many links are followed |
+| `_GET_NUM_AVAILABLE_VEHICLE_SEATS` | `ignoreOccupants` | `b1` | TRUE counts the seats themselves, FALSE only the empty ones (`+0x1B99FF0`) |
+| `_GET_PHYSICAL_HOOK_OF_TOW_TRUCK` | `hookIndex` | `i1` | -1 for the first (`+0x20611A0`) |
+| `_GET_POSSIBLE_PRESETS_FOR_VEHICLE_ITEM` | `filters` | `any1` | a script array, empty for no filter (`+0x4AAE220`) |
+| `_GET_PREDEFINED_VEHICLE_HASH` | `ignoreCustomFlag` | `b1` | FALSE answers 0 for a vehicle whose data has bit 1 of `+0x4E9` (`+0x4AAE1A0`) |
+| `_GET_PURCHASABLE_PAINT_RGB` | `outRed:int*` | `outRed` | one 32-bit number written, 0 to 255 (`+0x4AADA80`) |
+|  | `outGreen:int*` | `outGreen` | one 32-bit number written, 0 to 255 |
+|  | `outBlue:int*` | `outBlue` | one 32-bit number written, 0 to 255 |
+| `_GET_RANDOM_VEHICLE_IN_XY_AREA` | `x1` | `f0` | the first corner (`+0x4AAD180`) |
+|  | `y1` | `f1` | the first corner |
+|  | `x2` | `f2` | the other corner |
+|  | `y2` | `f3` | the other corner |
+|  | `modelKey:Hash64` | `any4` | handed to the model lookup (`+0x4AAD180`, `+0xBF810`); 0 for any model |
+| `_GET_RESULT_OF_VEHICLE_QUERY_ASYNC` | `query` | `i1` | kept at `+0x4` of the request (`+0x582FD40`) |
+|  | `queryFlag0` | `b2` | bit 0 of the request's flags |
+|  | `queryFlag1` | `b3` | bit 1 of the request's flags |
+| `_GET_SEGMENT_SPEED_LIMIT_FOR_VEHICLE` | `inOtherUnit` | `b1` | TRUE converts the limit when there is one (`+0x4AACE10`) |
+| `_GET_VEHICLE_DOORWAY_POSITION` | `option` | `b1` | given to the vehicle's own position call (`+0x4AABEF0`) |
+| `_GET_VEHICLE_MAKE_TEXT_INFO_FROM_MODEL` | `outMakeText` | `ref1` | gets 8 bytes, the make's text ids (`+0x4AAB580`) |
+|  | `outModelText:int*` | `ref2` | one 32-bit number written (`+0x4AAB580`) |
+| `_GET_VEHICLE_MODEL_SLOT_ITEMS` | `vehicleKit:Hash` | `i0` | binary search by hash (`+0x4AAAB00`) |
+|  | `slot` | `i1` | compared with the kit's slots (`+0x32EBC70`) |
+| `_GET_VEHICLE_PED_WOULD_STEAL` | `vehicle:Vehicle` | `entity` | resolved as a vehicle (`+0x213C4B0`) |
+|  | `ped:Ped` | `entity2` | resolved as a ped |
+| `_GET_VEHICLE_PERCENT_HEALTH` | `includeAllParts` | `b1` | FALSE leaves parts out of the sum (`+0x5B94DF0`) |
+| `_GET_VEHICLE_PRESET_MAKE_ITEM` | `preset:Hash` | `i0` | binary search by hash in the sorted presets (`+0x4AAA790`) |
+| `_GET_VEHICLE_TOWING_VEHICLE` | `outVehicle:Entity*` | `outVehicle` | an entity's 16 bytes written (`+0x2A6520`) |
+| `GET_VEHICLE_TRAILER_VEHICLE` | `trailer:Entity*` | `trailer` | an entity's 16 bytes written (`+0x2A6520`) |
+| `_HAS_SEAT_FREE_IN_VEHICLE` | `ignoreOccupants` | `b1` | TRUE counts the seats another way than by who sits there (`+0x4AA9430`) |
+| `_IS_BOAT_GROUNDED` | `minSpeed` | `f1` | compared at the end; below 0 it counts as none (`+0x4AA8A30`) |
+|  | `depth` | `f2` | 0 or more, the distance given to the boat's own test |
+| `IS_HELI_PART_BROKEN` | `firstRotor` | `p1` | looks at the first rotor (`+0x3DDA50`) |
+|  | `secondRotor` | `p2` | looks at the second rotor (`+0x3DDA80`) |
+|  | `tailPart` | `p3` | looks at a part of the body found by its bone (`+0x3DDAB0`) |
+| `_IS_ROUTE_VEHICLE_GOING_WRONG_WAY` | `outFacingWrongWay` | `any1` | one of the two answers (`+0x4AA7DC0`) |
+|  | `outMovingWrongWay` | `any2` | the other |
+| `IS_VEHICLE_A_CONVERTIBLE` | `includeOtherRoofs` | `p1` | TRUE goes on with the vehicle's other roof settings (`+0x213BB30`) |
+| `IS_VEHICLE_DRIVEABLE` | `checkEngineState` | `p2` | TRUE with isOnFireCheck's answer also runs `+0x1095B20` |
+| `_IS_VEHICLE_IN_SIREN_STATE` | `secondState` | `b1` | asks for the state 0xE91D4563 in place of 0xF9C8D7FC (`+0x4AA7640`) |
+| `IS_VEHICLE_WHEEL_DESTROYED` | `outWheel` | `ref1` | gets the wheel's number, 0 for none (`+0x11CF470`) |
+| `_OVERRIDE_VEHICLE_SEAT_RESERVATION` | `reservationIndex` | `i1` | below the count of the model's reservations (`+0x4C05B50`) |
+| `_PICK_VEHICLE_MODEL_FROM_POPULATION_SET` | `outModelKey` | `ref1` | 8 bytes, all ones for none (`+0x213B970`) |
+|  | `outVariation` | `ref2` | -1 for none |
+| `_PROCESS_VEHICLE_DUMMY_CONVERSION` | `allow` | `b1` | FALSE clears bit 8 of the component's flags (`+0x213B910`) |
+| `_RACE_SET_GLOBAL_RUBBER_BANDING` | `rubberBandingA` | `f0` | one of the two numbers every racing playback gets (`+0x2E507F0`) |
+|  | `rubberBandingB` | `f1` | the other |
+| `_RECORD_VEHICLE_DAMAGE_EVENT` | `damageInfo` | `ref1` | a script block (`+0x2B7A160`) |
+|  | `eventValue` | `i2` | put beside it in the event |
+| `_SELECT_WORLD_EVENT_ASYNC` | `selection` | `i0` | one byte kept in the request (`+0x2B2FDF0`) |
+| `_SET_ACTIVE_FISHING_LINE_TARGET` | `target` | `entity2` | resolved as any entity (`+0x4AA46F0`) |
+|  | `lineValue90` | `f2` | kept at `+0x90` of the line |
+|  | `lineValue94` | `f3` | kept at `+0x94` of the line |
+| `_SET_ALL_VEHICLE_GENERATORS_ACTIVE_IN_VOLUME` | `generatorOption` | `b3` | the worker's last argument (`+0x4AA4570`) |
+| `_SET_ALL_VEHICLE_GENERATORS_DISABLED_FOR_VOLUME` | `generatorOption` | `b1` | kept beside the toggle (`+0x4AA4530`) |
+| `SET_BOAT_REMAINS_ANCHORED_WHILE_PLAYER_IS_DRIVER` | `remainAnchored` | `p1` | bit 2 of the anchor's flags (`+0x4AA37E0`) |
+|  | `anchorFlag5` | `p2` | bit 5 of the anchor's flags |
+| `_SET_CARGO_COMPARTMENT_LOCKED` | `compartment` | `i2` | 0 for all, 1 for the first; others by number (`+0x4AA3480`) |
+| `_SET_CARGO_COMPARTMENT_OPEN` | `open` | `b1` | the state the doors get (`+0x4AA3270`) |
+|  | `atOnce` | `b2` | TRUE runs the same call as SET_VEHICLE_DOOR_LATCHED's kind (`+0x5D2E20`) |
+|  | `compartment` | `i3` | 0 for all, 1 for the first; others by number |
+| `_SET_CUSTOM_VEHICLE_SPEED_MULTIPLIERS` | `speedMultiplier1` | `f1` | kept at `+0xCD0` (`+0x4AA2DC0`) |
+|  | `speedMultiplier2` | `f2` | kept at `+0xCD4` |
+|  | `speedMultiplier3` | `f3` | kept at `+0xCD8` |
+| `_SET_DETAILED_STORED_VEHICLE_STATE` | `detailed` | `b1` | FALSE drops the detailed state (`+0x4AA2C60`) |
+| `_SET_EMERGENCY_VEHICLE_SIREN_STATE` | `sirenState` | `i1` | 0 to 5, more does nothing (`+0x4AA26A0`) |
+|  | `timing` | `i2` | as in _CLEAR_NAMED_VEHICLE_CONTROL_INPUT |
+|  | `delayMs` | `i3` | as in _CLEAR_NAMED_VEHICLE_CONTROL_INPUT |
+| `_SET_ENTITY_ACCESS_TO_VEHICLE` | `access` | `i2` | the number kept beside the entity in the vehicle's list (`+0x4DC42F0`) |
+| `_SET_FORCED_FACING_ANGLE` | `facingFlag3` | `b2` | bit 3 of the ped's facing flags (`+0x2DB04D0`), what _CLEAR_FORCED_FACING clears |
+| `_SET_HEADLIGHT_STATE_OF_VEHICLE` | `headlightState` | `i1` | 0 to 3, more does nothing (`+0x5E8B870`) |
+|  | `timing` | `i2` | as in _CLEAR_NAMED_VEHICLE_CONTROL_INPUT |
+|  | `delayMs` | `i3` | as in _CLEAR_NAMED_VEHICLE_CONTROL_INPUT |
+| `_SET_LIGHTS_STATE` | `on` | `b2` | the state the lights get (`+0x4AA1570`) |
+|  | `timing` | `i3` | as in _CLEAR_NAMED_VEHICLE_CONTROL_INPUT |
+|  | `delayMs` | `i4` | as in _CLEAR_NAMED_VEHICLE_CONTROL_INPUT |
+| `_SET_LIGHTS_TO_CONTROL_INPUT_STATE` | `flag:Hash` | `i1` | looked up by hash, as _SET_LIGHTS_STATE's (`+0x6BEE0`) |
+|  | `on` | `b2` | the state the lights get |
+|  | `timing` | `i3` | as in _CLEAR_NAMED_VEHICLE_CONTROL_INPUT |
+|  | `delayMs` | `i4` | as in _CLEAR_NAMED_VEHICLE_CONTROL_INPUT |
+| `_SET_LOCATION_CONTENT_RESTRICTED_UNTIL` | `content` | `i1` | goes with the location into the restriction's key (`+0x1224220`) |
+|  | `untilTime` | `i2` | 0 takes the restriction away |
+| `_SET_LOCATION_POPULATION_RESTRICTED_UNTIL` | `population` | `i1` | goes with the location into the restriction's key (`+0x1224220`) |
+|  | `untilTime` | `i2` | 0 takes the restriction away |
+| `_SET_LONGARM_CARRY_LIMIT` | `limit` | `i1` | kept at `+0x234`; not below the count at `+0x24C` (`+0x1AAC8D0`) |
+| `SET_MISSION_TRAIN_AS_NO_LONGER_NEEDED` | `train:Entity*` | `train` | the train's 16 bytes, read and then emptied (`+0x4AA1290`) |
+| `SET_MISSION_TRAIN_COORDS` | `heading` | `f2` | radians: its sine and cosine turn the train (`+0x4AA10A0`) |
+| `SET_PICKUP_ROPE_LENGTH_FOR_CARGOBOB` | `ropeFlag6` | `b3` | bit 6 of the rope's `+0x130` (`+0x388D960`) |
+| `_SET_PICKUP_ROPE_LENGTH_FOR_VEHICLE` | `ropeFlag6` | `b3` | bit 6 of the rope's `+0x130` (`+0x4AA05F0`) |
+|  | `ropeIndex` | `i4` | below 0 for every rope of the vehicle, else below their count |
+| `SET_PLANE_TURBULENCE_MULTIPLIER` | `applyNow` | `b2` | TRUE also changes the plane's running value (`+0x4AA0550`) |
+| `_SET_RESPAWN_TIME_FOR_VEHICLE_GENERATOR` | `respawnTime:int` | `hash1` | written as it is into the generator (`+0x4AA0430`) |
+| `_SET_SCRIPT_HASH_PAIR_FLAG` | `firstHash:Hash` | `i0` | the high half of the pair the table is keyed by (`+0x4AA0260`) |
+|  | `secondHash:Hash` | `i1` | the low half |
+| `_SET_SCRIPT_HASH_STATE` | `hash:Hash` | `i0` | the key of the table (`+0x2B30300`) |
+| `_SET_SPORTS_PED_CONTROL_SCALE` | `enable` | `b1` | bit 20 of the component's flags; the scale is only kept when TRUE (`+0x4AA0020`) |
+| `_SET_VEHICLE_ACTION_CALLBACKS` | `actionA` | `any1` | 0 clears the vehicle's first list (`+0x5A82370`) |
+|  | `actionB` | `any2` | 0 clears its second list |
+|  | `actionC` | `any3` | 0 clears its third list |
+| `_SET_VEHICLE_ACTION_STATE` | `state` | `i1` | kept in the action's place (`+0x3826C00`) |
+|  | `delayMs` | `i2` | added to the time |
+|  | `actionSlot` | `i3` | 1 or more, which action |
+| `_SET_VEHICLE_ACTIVITY_RESTRICTED_UNTIL` | `untilTime` | `i1` | 0 takes the restriction away (`+0x1224220`) |
+| `SET_VEHICLE_AUTOMATICALLY_ATTACHES` | `automaticallyAttaches` | `p1` | kept at `+0x70` of the attach component (`+0x4A9EE70`) |
+|  | `vehicleFlag1` | `p2` | bit 1 of another component's flags |
+| `_SET_VEHICLE_CONTROL_INPUT_FLOAT` | `flags` | `i3` | or'ed with 0x1000 (`+0x5D96B10`) |
+| `_SET_VEHICLE_CONTROL_INPUT_INT` | `flags` | `i3` | or'ed with 0x1000 (`+0x5D96A80`) |
+| `SET_VEHICLE_DAMAGE_SCALES` | `damageScale1` | `b1` | first of four bytes put together (`+0x4A9E430`) |
+|  | `damageScale2` | `b2` | second of them |
+|  | `damageScale3` | `b3` | third of them |
+|  | `damageScale4` | `b4` | fourth of them |
+| `SET_VEHICLE_DOOR_LATCHED` | `latched` | `p2` | TRUE latches the door, FALSE lets it go (`+0x4A9DD60`) |
+|  | `doorFlag1` | `p3` | bit 1 of the door's flags `+0x58` |
+|  | `atOnce` | `p4` | TRUE does it without the door's movement (`+0x5D4FA0`) |
+| `SET_VEHICLE_FORWARD_SPEED` | `withoutPhysicsJolt` | `b2` | FALSE lets the change count as a jolt above 3 and gives the brake no limit (`+0x1E38C0`) |
+| `SET_VEHICLE_LIGHT_MULTIPLIER` | `lightFlag1` | `b1` | bit 1 of the light component's `+0x63` (`+0x4A9CEF0`); a switch, no number |
+| `_SET_VEHICLE_MAXIMUM_AND_MINIMUM_GEAR` | `maxGear` | `i1` | -1 for the vehicle's own, held below its count (`+0x4A9CD60`) |
+|  | `minGear` | `i2` | held to 0 or more, the running gear raised to it |
+| `SET_VEHICLE_ON_GROUND_PROPERLY` | `groundOption1` | `b1` | inverted into the placing's options, only for vehicle kinds of 7 and above (`+0xF26720`) |
+|  | `unused3` | `i2` | handed over, not found among what the worker reads (`+0xF26720`) |
+|  | `groundOption2` | `p1` | sets another of the placing's options |
+| `_SET_VEHICLE_PART_DAMAGE` | `includeChildren` | `b3` | TRUE also goes over the part's own parts (`+0x205BBE0`) |
+|  | `damageOption` | `b4` | given to the same call |
+|  | `culprit` | `entity2` | resolved as any entity (`+0x2B79A20`) |
+|  | `cause:Hash` | `i6` | the high half of the damage's cause |
+| `_SET_VEHICLE_PART_DAMAGE_STATE` | `damageOption` | `b3` | given where _SET_VEHICLE_PART_DAMAGE gives its own (`+0x37FD400`) |
+|  | `culprit` | `entity2` | resolved as any entity (`+0x2B79BA0`) |
+|  | `cause:Hash` | `i5` | the high half of the damage's cause |
+| `_SET_VEHICLE_PART_GROUP_DAMAGE` | `includeChildren` | `b3` | as in _SET_VEHICLE_PART_DAMAGE (`+0x1D64C00`) |
+|  | `damageOption` | `b4` | as in _SET_VEHICLE_PART_DAMAGE |
+|  | `culprit` | `entity2` | resolved as any entity (`+0x5B3B140`) |
+|  | `cause:Hash` | `i6` | the high half of the damage's cause |
+| `_SET_VEHICLE_PART_GROUP_DAMAGE_STATE` | `damageOption` | `b3` | as in _SET_VEHICLE_PART_DAMAGE_STATE (`+0x37FD500`) |
+|  | `cause:Hash` | `i5` | the high half of the damage's cause |
+| `SET_VEHICLE_PROVIDES_COVER` | `coverFlag0` | `b1` | bit 0 beside toggle's bit 1 in the component's `+0x160` (`+0x5E8B3B0`) |
+| `SET_VEHICLE_SEARCHLIGHT` | `searchlightOn` | `b1` | the light's own state (`+0xB26D30`) |
+|  | `lightFlagE5` | `b2` | kept at `+0xE5` of the searchlight (`+0x43C0670`) |
+|  | `lightFlagE6` | `b3` | kept at `+0xE6` of the searchlight |
+| `_SET_VEHICLE_SECONDARY_PREFETCH_COORDS` | `prefetchValue` | `i1` | the worker's last argument (`+0x18B4C30`) |
+| `SET_VEHICLE_SHOOT_AT_TARGET` | `targetEntity` | `p2` | resolved as any entity; empty takes the coordinates (`+0x4A9C5A0`) |
+|  | `targetCoords:Vector3` | `p3` | handed on as the position to fire at, never looked up as an entity (`+0x4A9C5A0`) |
+|  | `shootOption1` | `p4` | first switch of the weapon's fire call |
+|  | `shootOption2` | `p5` | second switch of the weapon's fire call |
+| `_SET_VEHICLE_STUCK_TIMER_LIMITS` | `stuckLimit1` | `i1` | 16 bits kept at `+0x20` of the stuck check (`+0x4119F10`) |
+|  | `stuckLimit2` | `i2` | 16 bits kept at `+0x22` |
+|  | `stuckLimit3` | `i3` | 16 bits kept at `+0x24` |
+|  | `stuckLimit4` | `i4` | 16 bits kept at `+0x26` |
+| `_SET_VEHICLE_WEAPON_AIM_AT_COORD` | `seat` | `i1` | 1 more is the game's own seat number (`+0x4A9B810`) |
+|  | `weapon` | `hash2` | compared with the seat's weapons (`+0x2510270`) |
+|  | `fire` | `b4` | FALSE only aims (`+0x4A9B810`) |
+|  | `turnAtOnce` | `b5` | TRUE sets the weapon's direction without its movement (`+0x12E7380`) |
+|  | `shootOption1` | `b6` | as SET_VEHICLE_SHOOT_AT_TARGET's first switch |
+| `_START_FOLLOW_VEHICLE_OFFSET` | `targetVehicle:Vehicle` | `entity2` | resolved as a vehicle, not the follower itself (`+0x4A9AA20`) |
+|  | `followValue4` | `f2` | the follow's settings, `+0x4` (`+0x49FEAD0`) |
+|  | `followValue8` | `f3` | `+0x8` of the settings |
+|  | `followValueC` | `f4` | `+0xC` of the settings |
+|  | `followValue10` | `f5` | `+0x10` of the settings |
+|  | `followValue14` | `f6` | `+0x14` of the settings |
+|  | `followValue18` | `f7` | `+0x18` of the settings |
+|  | `followValue1C` | `f8` | `+0x1C` of the settings |
+|  | `followValue20` | `f9` | `+0x20` of the settings |
+|  | `followValue24` | `f10` | `+0x24` of the settings |
+|  | `followFlag28` | `b11` | `+0x28` of the settings |
+|  | `followFlag29` | `b12` | `+0x29` of the settings |
+|  | `followFlag2A` | `b13` | `+0x2A` of the settings |
+| `_TRIGGER_LOCALIZED_DIRT_AT_COORD` | `radius` | `f2` | kept beside the position (`+0x3D3B440`) |
+|  | `dirtOption` | `b3` | picks another of the vehicle's dirt places |
+| `_TRIGGER_PED_VEHICLE_LOCK_ACTION` | `lock` | `b2` | picks the lock or the unlock bit (`+0x4A99690`) |
+| `_TRIGGER_TRAIN_WHISTLE` | `onlyWhenAllowed` | `p2` | TRUE asks first whether the train may whistle now (`+0x5B11E20`) |
+|  | `force` | `p3` | TRUE leaves that question out |
+| `_UPDATE_KEPT_VEHICLE_STATE` | `detailed` | `b2` | FALSE drops the detailed state first (`+0x4A98D00`) |
+| `VI_CREATE_VEHICLE_ASYNC` | `float50` | `f50` | the block's word at `+0x50` |
+|  | `unused58:int` | `unused58` | no function reads the cell |
+
+## WEAPON
+
+What each handler does with the cell, read in the code; nothing here was tried in the game. A name such as `wellValue80` says where the game keeps a number whose reader was not found; `unusedN` is not read.
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_CAN_ENABLE_PED_WEAPON_GUID` | `outAlreadyEnabled` | `ref2` | the second answer (`+0x255ABD0`) |
+| `_DISABLE_WEAPON_SELECTION_FOR_PED` | `reason` | `i2` | handed to the shared worker (`+0x4AB6100`) |
+| `_GET_AMMO_IN_CLIP_BY_INVENTORY_UID` | `inventoryUid:InventoryGuid*` | `inventoryUid` | 16 bytes read as four numbers (`+0x10FF7B0`) |
+| `GET_BEST_PED_SHORTARM_GUID` | `weaponOption1` | `p2` | handed over with the ped (`+0x4AB4300`) |
+|  | `weaponOption2` | `p3` | handed over with the ped (`+0x4AB4300`) |
+|  | `outGUID:InventoryGuid*` | `outGUID` | 16 bytes written as four numbers (`+0x1079700`) |
+| `GET_BEST_PED_WEAPON` | `weaponOption1` | `p1` | handed over with the ped (`+0x5E8C190`) |
+|  | `weaponOption2` | `p2` | handed over with the ped (`+0x5E8C190`) |
+| `_GET_BEST_PED_WEAPON_IN_GROUP` | `searchOption` | `p2` | one byte of the search's settings (`+0x2563AB0`) |
+|  | `firstKind` | `p3` | the search's kind is 2, or 1 with TRUE (`+0x4AB4270`) |
+| `_GET_BEST_PED_WEAPON_IN_INVENTORY` | `weaponOption1` | `p1` | handed over with the ped (`+0x4AB40F0`) |
+|  | `weaponOption2` | `b3` | handed over with the ped (`+0x4AB40F0`) |
+|  | `guidPrimary:InventoryGuid*` | `guidPrimary` | 16 bytes written as four numbers (`+0x1079700`) |
+| `_GET_BEST_PED_WEAPON_IN_INVENTORY_BY_GROUP` | `searchOption` | `b3` | as in _GET_BEST_PED_WEAPON_IN_GROUP |
+|  | `firstKind` | `b4` | as in _GET_BEST_PED_WEAPON_IN_GROUP |
+|  | `outGuid:InventoryGuid*` | `outGuid` | 16 bytes written as four numbers (`+0x4AB41D0`) |
+| `_GET_CURRENT_PED_WEAPON_GUID` | `outGuid:InventoryGuid*` | `outGuid` | 16 bytes written as four numbers (`+0x1079700`) |
+| `_GET_DEFAULT_AMMO_LIST_FOR_INVENTORY_ITEM` | `outAmmo` | `any2` | a script array, made anew when it is too small (`+0x4AB3340`) |
+| `_GET_DEFAULT_AMMO_LIST_FOR_WEAPON_OBJECT` | `outAmmo` | `any1` | a script array, made anew when it is too small (`+0x4AB32D0`) |
+| `GET_MAX_AMMO_BY_TYPE` | `ammoType:Hash` | `i2` | binary search by hash in the sorted ammo types (`+0x4AB12B0`) |
+| `_GET_PREDEFINED_WEAPON_AMMO_ITEMS` | `ammoType:Hash` | `i0` | compared with the ammo type of each item (`+0x4AADF40`) |
+|  | `outItems` | `any1` | a script array |
+| `_GET_PREFERRED_PED_WEAPON_GUID_IN_GROUP` | `searchOption` | `b3` | the search's last switch (`+0x4AADE80`) |
+|  | `outGuid:InventoryGuid*` | `outGuid` | 16 bytes written as four numbers (`+0x1079700`) |
+| `_GET_WEAPON_GUID_EQUIPPED_IN_INVENTORY` | `outGuid:InventoryGuid*` | `outGuid` | 16 bytes written as four numbers |
+| `_GET_WEAPON_OBJECT_GUID` | `outGuid:InventoryGuid*` | `outGuid` | 16 bytes written as four numbers (`+0x3EAF2D0`) |
+| `_GET_WIELDED_PED_WEAPON` | `searchOption` | `b1` | one byte of the search's settings (`+0x4AA9850`) |
+| `HAS_PED_GOT_WEAPON` | `where` | `p2` | 0 or below the ped's weapons, 1 a wider search, 3 another place (`+0x1AEE780`); the scripts pass -1 |
+| `_HAS_WEAPON_ASSETS_LOADED_FOR_PED` | `interactionId` | `i1` | found in the table _UNLOAD_PED_ITEM_INTERACTION looks in (`+0x504440`) |
+| `_MAKE_PED_DROP_ALL_WEAPONS` | `unused2` | `b1` | not among what is handed on (`+0x4AA64F0`) |
+|  | `viaEvent` | `b2` | TRUE drops them through the ped's event 0xF2F70B03 (`+0x2556890`) |
+| `MAKE_PED_DROP_WEAPON` | `dropFlag4` | `p1` | bit 4 of the drop's flags (`+0x4AA6320`) |
+|  | `keepPosition` | `p3` | only counts for attach point 0 (`+0x4AA61C0`) |
+|  | `detachNow` | `p4` | TRUE detaches the weapon at once (`+0x4AA6320`) |
+| `_MAKE_PED_DROP_WEAPON_BY_GUID` | `dropFlag4` | `b2` | as in MAKE_PED_DROP_WEAPON |
+|  | `detachNow` | `b3` | as in MAKE_PED_DROP_WEAPON |
+| `_REMOVE_PED_WEAPONS_OF_TYPE` | `weaponType:Hash` | `i1` | compared with each weapon's type (`+0x2EE6AD0`) |
+| `_SET_AMMO_TYPE_FOR_PED_WEAPON_OBJECT` | `weaponObject:Object` | `entity2` | resolved as an object (`+0x133BBD0`) |
+| `SET_CURRENT_PED_WEAPON` | `equipFlag1` | `b4` | bit 1 of the request's flags (`+0x255D6A0`) |
+|  | `equipFlag2` | `b5` | bit 2 of them; TRUE leaves out the test that the ped can take it now (`+0x4AA2E50`) |
+|  | `mode` | `i6` | 1 runs one more check before (`+0x94F250`) |
+| `SET_CURRENT_PED_WEAPON_BY_GUID` | `equipFlag1` | `p3` | as in SET_CURRENT_PED_WEAPON (`+0x4AA2F10`) |
+|  | `equipFlag2` | `p4` | as in SET_CURRENT_PED_WEAPON |
+|  | `mode` | `p5` | as in SET_CURRENT_PED_WEAPON |
+| `_SET_ENTITY_WEAPON_STORAGE` | `storageOwner` | `entity2` | resolved as any entity (`+0x44EF440`) |
+| `SET_PED_CURRENT_WEAPON_VISIBLE` | `evenWhenEmpty` | `p3` | with the weapon hidden: goes on without looking at what is held (`+0x4AA0AC0`) |
+|  | `includeAttached` | `p4` | TRUE also changes what is attached (`+0xBA2F00`) |
+| `SET_PED_DROPS_WEAPONS_WHEN_DEAD` | `weaponKinds` | `i1` | bits set or cleared in the ped's `+0x3B1` (`+0x4AA0710`); the scripts pass 1, 2, 4 and 8 |
+| `VI_GIVE_ITEM_TO_PED_ASYNC` | `unused2:int` | `requestPrefixLo` | the first 16 bytes of the request are not read (`+0x192CE10`) |
+|  | `unused3:int` | `requestPrefixHi` | the first 16 bytes of the request are not read (`+0x192CE10`) |
+|  | `packedItemKeys:Hash64` | `packedItemKeys` | two 32-bit numbers by value: the item's key and the preset key |
+|  | `packedCountAndOption:Hash64` | `packedCountAndOption` | two 32-bit numbers by value: the mode and the amount |
+|  | `packedReasonAndOption:Hash64` | `packedReasonAndOption` | two 32-bit numbers by value: an option and the reason |
+|  | `packedRequestFlags:Hash64` | `packedRequestFlags` | two 32-bit numbers by value: two more options |
+
+## Events, population, transport, collectables and what was left
+
+What each handler does with the cell, read in the code; nothing here was tried in the game. A name such as `wellValue80` says where the game keeps a number whose reader was not found; `unusedN` is not read. Several event fields carry the name the game's own code writes them under.
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_ADD_AMBIENT_AVOIDANCE_RESTRICTION` | `zoneType` | `p3` | looked up in the table of zone types (`+0x50F80C0`) |
+|  | `restrictionValue` | `p6` | the worker's last argument (`+0x5C038F0`) |
+| `ADD_AMBIENT_SPAWN_RESTRICTION` | `includeFlags` | `hash1` | 29 bits, as _ADD_AMBIENT_AVOIDANCE_RESTRICTION's (`+0x1C29100`) |
+|  | `excludeFlags` | `i2` | 29 bits, as there |
+|  | `zoneType:Hash` | `i3` | looked up in the table of zone types (`+0x50F80C0`) |
+|  | `restrictionValue` | `i6` | the worker's last argument |
+| `_ADD_MODEL_TO_EVENT_MONITOR` | `monitorFlag10` | `p1` | the byte at `+0x10` of the model's entry (`+0x1BBA720`) |
+|  | `monitorFlag11` | `p2` | the byte at `+0x11` of the model's entry |
+| `ADD_SHOCKING_EVENT_AT_POSITION` | `eventSetting0` | `f2` | first of the event's eight numbers, in the order of its settings (`+0x3C37EC0`) |
+|  | `eventSetting1` | `f3` | second of them |
+|  | `eventSetting2` | `f4` | third of them |
+|  | `eventSetting3` | `f5` | fourth of them |
+|  | `eventSetting4` | `f6` | fifth of them |
+|  | `eventSetting5` | `f7` | sixth of them |
+|  | `eventSetting6` | `f8` | seventh of them |
+|  | `offset` | `vec9` | added to the coordinates |
+|  | `eventSetting7` | `f10` | eighth of them |
+|  | `eventValue74` | `i11` | kept in the event at `+0x74` |
+|  | `eventValue78` | `i12` | kept in the event at `+0x78` |
+| `ADD_SHOCKING_EVENT_FOR_ENTITY` | `eventSetting0` | `f2` | as in ADD_SHOCKING_EVENT_AT_POSITION (`+0x3C37C50`) |
+|  | `eventSetting1` | `f3` | as in ADD_SHOCKING_EVENT_AT_POSITION |
+|  | `eventSetting2` | `f4` | as in ADD_SHOCKING_EVENT_AT_POSITION |
+|  | `eventSetting3` | `f5` | as in ADD_SHOCKING_EVENT_AT_POSITION |
+|  | `eventSetting4` | `f6` | as in ADD_SHOCKING_EVENT_AT_POSITION |
+|  | `eventSetting5` | `f7` | as in ADD_SHOCKING_EVENT_AT_POSITION |
+|  | `eventSetting6` | `f8` | as in ADD_SHOCKING_EVENT_AT_POSITION |
+|  | `offset` | `vec9` | added to the entity's position |
+|  | `eventSetting7` | `f10` | as in ADD_SHOCKING_EVENT_AT_POSITION |
+|  | `eventNumber` | `f11` | given to the event's own setter (its virtual `+0x4E8`) |
+|  | `eventFlag6` | `b12` | bit 6 of the event's `+0x112` (`+0x5EB97B0`) |
+|  | `eventValue74` | `i13` | kept in the event at `+0x74` |
+|  | `eventValue78` | `i14` | kept in the event at `+0x78` |
+| `_ANIMSCRIPT_APPLY_ENTITY_ANIM_PARAM` | `target` | `any1` | a script object, its id at 8 (`+0x4F950D0`) |
+|  | `values` | `any3` | one to four numbers, by the parameter's kind |
+|  | `context` | `ref6` | a script object, its first pointer used |
+| `_COLLECTABLE_CATEGORY_GET_COLLECTABLES` | `field` | `hash2` | given to the category's own list call (`+0x208DF20`) |
+| `_COLLECTABLE_INCREMENT_NUM_FOUND_WITH_FLAG` | `amount` | `i1` | given to the collectable's own count call (its virtual `+0x78`, `+0x3CE9D40`) |
+|  | `flag` | `b2` | given beside it to the same call |
+| `COLLECTABLE_INCREMENT_NUM_TURNED_IN` | `notify` | `b0` | TRUE marks the collectables as changed (`+0x33EB210`) |
+| `_CREATE_PROPERTY_LISTENER` | `property` | `any0` | the property's own object (`+0x976E30`) |
+| `_DECLARE_BLACKBOARD_KEY` | `name:Hash` | `i1` | the key's 32 bits at 0 of its entry (`+0x5B58A30`) |
+|  | `kind` | `i2` | one byte kept at 8 of the entry |
+|  | `unused3` | `i3` | handed over and not kept |
+|  | `entryValueC` | `i4` | one byte kept at `+0xC` of the entry |
+|  | `firstMode` | `b5` | the entry's mode is 2, or 1 with TRUE |
+| `_DELETE_PROP_SET` | `keepEntities` | `p1` | TRUE first goes over the set's own entities (`+0x99FDE0`) |
+| `_DELETE_SCENARIO_POINT` | `scenarioPoint:Entity*` | `scenarioPoint` | the scenario point's 16 bytes, read (`+0x44872C0`) |
+| `DISABLE_AMBIENT_ROAD_POPULATION` | `roadOption` | `unk` | kept beside the calling script's id (`+0x451A520`) |
+| `_EMIT_FISHING_EVENT` | `itemName:Hash` | `i0` | the event writes it under the game's own field name ItemName (`+0x1CB3B90`) |
+|  | `contents` | `any1` | a script array of up to 10 numbers (`+0x44F6EA0`, `+0x1F93100`) |
+|  | `groupNumber` | `i2` | the event's field GroupNb |
+|  | `groupLast` | `b3` | the event's field GroupLast |
+| `_EMIT_GAME_FLOW_EVENT` | `actionSubtype:Hash` | `i0` | the event's own field name is AxnSubType (`+0x4E3090`) |
+|  | `actionState` | `i1` | AxnSt: -1 for none, else above 0 or not (`+0x44F6D10`) |
+|  | `data1` | `i2` | the event's field Data1; -1 for none |
+|  | `data2` | `i3` | the event's field Data2; -1 for none |
+| `_EMIT_INVENTORY_FLOW_EVENT` | `actionSubtype:Hash` | `i0` | as in _EMIT_GAME_FLOW_EVENT |
+|  | `actionState` | `i1` | as in _EMIT_GAME_FLOW_EVENT |
+|  | `data1` | `i2` | as in _EMIT_GAME_FLOW_EVENT |
+|  | `data2` | `i3` | as in _EMIT_GAME_FLOW_EVENT |
+| `_EMIT_MISSION_FLOW_EVENT` | `actionSubtype:Hash` | `i0` | as in _EMIT_GAME_FLOW_EVENT |
+|  | `actionState` | `i1` | as in _EMIT_GAME_FLOW_EVENT |
+|  | `data1` | `i2` | as in _EMIT_GAME_FLOW_EVENT |
+|  | `data2` | `i3` | as in _EMIT_GAME_FLOW_EVENT |
+| `_EMIT_PROGRESS_FLOW_EVENT` | `actionSubtype:Hash` | `i0` | as in _EMIT_GAME_FLOW_EVENT |
+|  | `actionState` | `i1` | as in _EMIT_GAME_FLOW_EVENT |
+|  | `data1` | `i2` | as in _EMIT_GAME_FLOW_EVENT |
+|  | `data2` | `i3` | as in _EMIT_GAME_FLOW_EVENT |
+| `_EMIT_WORLD_FLOW_EVENT` | `actionSubtype:Hash` | `i0` | as in _EMIT_GAME_FLOW_EVENT |
+|  | `actionState` | `i1` | as in _EMIT_GAME_FLOW_EVENT |
+|  | `data1` | `i2` | as in _EMIT_GAME_FLOW_EVENT |
+|  | `data2` | `i3` | as in _EMIT_GAME_FLOW_EVENT |
+| `_EVALUATE_NODE_TRANSFORMS` | `nodes` | `any0` | a script array of 0x1C and more bytes an item (`+0x3ED6FF0`) |
+|  | `outTransforms` | `any1` | a script array indexed by each node's own number |
+|  | `context` | `any2` | a script object with the skeleton at `+0x50` |
+|  | `weight` | `f3` | 1.0 for the whole pose, less for a share of it |
+| `_EVENT_CHECK_PED_TRACKED_EVENTS_FROM_PED` | `eventTypes:Hash64` | `any2` | a 64-bit mask, each bit tested against the event types (`+0x3C32D00`) |
+|  | `outEventTypes` | `ref3` | gets the bits that matched, 8 bytes |
+|  | `checkOption` | `b4` | given to the shared check (`+0x1517720`) |
+| `_EVENT_CHECK_PED_TRACKED_EVENT_FROM_PED` | `checkOption` | `b3` | given to the shared check (`+0x1517720`) |
+| `_EVENT_GET_SOURCE_ENTITY_FROM_EVENT` | `half` | `p2` | picks one of the tracker's two halves (`+0x271A280`) |
+| `_EVENT_GET_TIME_SINCE_EVENT` | `half` | `p2` | picks one of the tracker's two halves (`+0x271A260`) |
+| `_EVENT_HAS_PED_TRACKED_EVENT_WITHIN_TIME` | `half` | `i3` | picks one of the tracker's two halves (`+0x271A260`) |
+| `_EVENT_SET_PED_BLOCKED_RESPONSES` | `responses:Hash64` | `responses` | 51 bits by value, kept inverted (`+0x3C32A00`); the scripts pass masks such as 0x82001001 |
+| `_FIND_AMBIENT_SPAWN_GROUP_AT_COORDS` | `ignoreHeight` | `b1` | TRUE takes the group's own height for the position's (`+0x5206B00`) |
+| `_FIND_CLOSEST_AMBIENT_SPAWN_GROUP` | `onlyFlagged` | `b2` | TRUE wants bit 8 of the group's `+0xBC` (`+0x1DE9010`) |
+| `_FIRE_GAME_EVENT_WITH_PARAMS` | `progressType:Hash` | `i0` | the event writes it as GameProgType (`+0x1CB3B90`) |
+|  | `itemName:Hash` | `i4` | the event's field ItemName |
+|  | `contents` | `any5` | a script array of up to 10 numbers |
+|  | `groupNumber` | `i6` | the event's field GroupNb (`+0x44F6650`) |
+|  | `groupLast` | `b8` | the event's field GroupLast |
+|  | `collectableTotal` | `i10` | the event's field CollNbTot |
+| `_FORCE_POPULATION_REFRESH` | `flags` | `i0` | bit 0 is tested (`+0x1DB7310`) |
+| `_FORCE_POPULATION_REFRESH_AT_COORDS` | `flags` | `i1` | as in _FORCE_POPULATION_REFRESH |
+| `_FORCE_POPULATION_REFRESH_AT_COORDS_TASK` | `flags` | `i1` | only the lowest two bits are kept (`+0x4AB5D70`) |
+| `_FORCE_POPULATION_REFRESH_TASK` | `flags` | `i0` | as in _FORCE_POPULATION_REFRESH_AT_COORDS_TASK |
+| `_GET_ENTITIES_FROM_PROP_SET` | `includeSubsets` | `p3` | TRUE also takes the entities of the sets inside it (`+0x2C06FC0`) |
+|  | `onlySubsets` | `p4` | only counts without p3's TRUE (`+0x4518940`) |
+| `_GET_IS_ROOM_IN_PED_POOLS` | `pedCount` | `i0` | taken from what is free in the pool (`+0x8AC850`) |
+|  | `extraCount` | `i1` | not 0: a second number of places wanted |
+| `_GET_TRANSPORT_ACCESS_FOR_SEAT` | `outSeatFlag15` | `any2` | bit 15 of the seat's flags (`+0x1FDAEF0`) |
+|  | `outSeatFlag16` | `any3` | bit 16 of the seat's flags |
+| `IS_PED_ENTERING_TRANSPORT` | `excludeLeaving` | `p2` | TRUE also looks at the state of the way in (`+0x21466D0`) |
+| `_MARK_TEXTURE_DICTS_AS_NO_LONGER_NEEDED` | `textureDict:Hash64` | `textureDict` | hashed whole and compared as the key of a table (`+0x44F3010`) |
+| `REMOVE_ALL_SHOCKING_EVENTS` | `onlyOneKind` | `p0` | TRUE keeps the events for which `+0x4FC30B0` is false (`+0x26B8670`) |
+| `REMOVE_ALL_SHOCKING_EVENTS_OF_TYPE` | `onlyOneKind` | `p1` | as in REMOVE_ALL_SHOCKING_EVENTS (`+0x3C29FF0`) |
+| `_SET_PED_SHOULD_IGNORE_AVOIDANCE_VOLUMES` | `mode` | `p1` | 0, 1 or 2, more does nothing (`+0x4511A80`) |
+| `_SET_PED_USE_TRANSPORT_SEAT_PREFERENCE` | `flags` | `p3` | 0 for none; bit 2 is set by the native itself (`+0x5E8FA00`) |
+| `TASK_ENTER_COVER` | `float48` | `f48` | the block's word at `+0x48` |
+| `TASK_FOLLOW_WAYPOINT_RECORDING_ADVANCED` | `unused58:int` | `unused58` | no function reads the cell |
+| `TASK_LEAD_AND_CONVERSE` | `unused58:int` | `unused58` | no function reads the cell |
+|  | `unused78:int` | `unused78` | no function reads the cell |
+| `_TASK_LEAD_PED` | `unused08:int` | `unused08` | no function reads the cell |
+|  | `unused58:int` | `unused58` | no function reads the cell |
+|  | `unused78:int` | `unused78` | no function reads the cell |
+| `_TASK_LEAD_PED_WITH_SPEED` | `unused08:int` | `unused08` | no function reads the cell |
+|  | `unused58:int` | `unused58` | no function reads the cell |
+|  | `unused78:int` | `unused78` | no function reads the cell |
+| `TASK_SWAP_FISHING_BAIT` | `baitKey:Hash64` | `callback` | compared with the key of the bait on the line (`+0x2555040`) |
+| `_UPDATE_TASK_LEAD_AND_CONVERSE_DATA` | `unused08:int` | `unused08` | no function reads the cell |
+|  | `unused58:int` | `unused58` | no function reads the cell |
+|  | `unused78:int` | `unused78` | no function reads the cell |
+
+## Parameters that stay `Any` or `Any*`
+
+The types that could not be made narrower, and why. Not the full list of what is open.
+
+**Refused natives.** They take a script's own array, a list the game fills or a callback object, and a resource has none; the parameter is named, and no layout was worked out for a native nobody can call.
+
+`_ANIMSCRIPT_APPLY_ENTITY_ANIM_PARAM.target`, `_ANIMSCRIPT_APPLY_ENTITY_ANIM_PARAM.context`, `_ANIMSCRIPT_SET_HEADING_LIMITS.context`, `_ANIMSCRIPT_SET_PITCH_LIMITS.context`, `_ANIMSCRIPT_SET_ROLL_LIMITS.context`, `_ANIMSCRIPT_SET_TWIST_LIMITS.context`, `_ANIMSCRIPT_SET_VECTOR2_PARAMS.context`, `_ANIMSCRIPT_SET_VECTOR2_PARAMS.params`, `_ANIMSCRIPT_SET_VECTOR_PARAMS.context`, `_ANIMSCRIPT_SET_VECTOR_PARAMS.params`, `_EVALUATE_NODE_TRANSFORMS.nodes`, `_EVALUATE_NODE_TRANSFORMS.outTransforms`, `_EVALUATE_NODE_TRANSFORMS.context`, `_TALLY_GET_COLLECTABLES_IN_GROUP.outCollectables`, `_ADD_LISTENER_TO_PED_BLACKBOARD_KEY.callback`, `_ARE_PED_MELEE_ACTION_DISABLE_FLAGS_SET.flags`, `_ARE_PED_TARGET_ACTION_DISABLE_FLAGS_SET.flags`, `_CLEAR_PED_MELEE_ACTION_DISABLE_FLAGS.flags`, `_CLEAR_PED_TARGET_ACTION_DISABLE_MULTIPLE_FLAGS.flags`, `_REGISTER_ON_ANY_DOOR_EVENT.callback`, `_REGISTER_ON_DOOR_ENTITY_CHANGED.callback`, `_REGISTER_ON_DOOR_EVENT.callback`, `_REGISTER_ON_DOOR_FLAG_CHANGED.callback`, `_REGISTER_ON_DOOR_OPEN_RATIO_CHANGED.callback`, `_REQUEST_PED_ATTACH_SLOT_PROPS_VISIBILITY.slots`, `_RESET_ATTACH_SLOT_PROPS_VISIBILITY.slots`, `_SET_PED_MELEE_ACTION_DISABLE_MASK.mask`, `_SET_PED_TARGET_ACTION_DISABLE_MASK.mask`, `_ENABLE_PED_CONVERSE_ALLOWED_AREAS.areas`, `_ENABLE_PED_CONVERSE_ALLOWED_VOLUMES.volumes`, `_ENABLE_PED_CONVERSE_BLOCKED_AREAS.areas`, `_ENABLE_PED_CONVERSE_BLOCKED_VOLUMES.volumes`, `_GET_RADAR_BLIPS_BY_CATEGORY.outCategory0`, `_GET_RADAR_BLIPS_BY_CATEGORY.outCategory1`, `_GET_RADAR_BLIPS_BY_CATEGORY.outCategory2`, `_GET_RADAR_BLIPS_BY_CATEGORY.outCategory3`, `_GET_RADAR_BLIPS_BY_CATEGORY.outCategory4`, `_GET_RADAR_BLIPS_BY_CATEGORY.outCategory5`, `_GET_RADAR_BLIPS_BY_CATEGORY.outCategory6`, `_GET_RADAR_BLIPS_BY_CATEGORY.outCategory12`, `_SET_EFFECTS_PREVIEW_FOR_ITEMS.items`, `_BAKE_VEHICLE_SETUP_FROM_DATA.items`, `_DOES_VEHICLE_HAVE_ALL_TAGS.tags`, `_DOES_VEHICLE_HAVE_ANY_TAG.tags`, `_DOES_VEHICLE_MODEL_HAVE_ALL_TAGS.tags`, `_DOES_VEHICLE_MODEL_HAVE_ANY_TAG.tags`, `_GET_ALL_STORED_VEHICLE_STATES.outStates`, `_GET_ALL_VEHICLE_MODEL_TAGS.outTags`, `_GET_ALL_VEHICLE_PARTS_IN_GROUP.outParts`, `_GET_ALL_VEHICLE_TAGS.outTags`, `_GET_INVENTORY_ITEMS_OF_VEHICLE.outItems`, `_GET_MOD_ITEMS_FOR_SLOT.excludedItems`, `_GET_MOD_ITEMS_FOR_SLOT.outItems`, `_GET_MOD_ITEMS_IN_SLOT_ON_VEHICLE.outItems`, `_GET_MOD_ITEMS_ON_VEHICLE.outItems`, `_GET_MOD_KIT_ITEMS.outItems`, `_GET_MOD_SLOTS_FOR_VEHICLE.outSlots`, `_GET_POSSIBLE_PRESETS_FOR_VEHICLE.outPresets`, `_GET_POSSIBLE_PRESETS_FOR_VEHICLE_ITEM.filters`, `_GET_POSSIBLE_PRESETS_FOR_VEHICLE_ITEM.outPresets`, `_GET_SHOP_TYPES_FOR_MOD_ITEM.outShopTypes`, `_GET_SHOP_TYPES_FOR_VEHICLE_ITEM.outShopTypes`, `_GET_SHOP_VEHICLE_PRESETS.outPresets`, `_GET_VEHICLE_CHILD_MOD_ITEMS.outItems`, `_GET_VEHICLE_MODEL_SLOT_ITEMS.outItems`, `_SET_ACTIVITY_CALLBACK.callback`, `_SET_INSTANCE_CALLBACK.callback`, `_GET_AMMO_TYPES_FOR_WEAPON_ITEM.outAmmoTypes`, `_GET_AMMO_TYPES_FOR_WEAPON_TYPE.outAmmoTypes`, `_GET_AVAILABLE_VEHICLE_WEAPONS_FOR_PED.outWeapons`, `_GET_MAX_AMMO_IN_CLIP_FOR_ITEM.outAmmo`, `_GET_MAX_AMMO_IN_CLIP_WITH_COMPONENTS.components`, `_GET_MODIFICATIONS_OF_WEAPON_ITEM.outModifications`, `_GET_MODIFIER_KEYS_OF_OBJECT.outKeys`, `_GET_PREDEFINED_WEAPON_AMMO_ITEMS.outItems`, `_REMOVE_WEAPON_OBJECT_COMPONENTS.components`, `_SET_ENTITY_WEAPON_STORAGE.storage`.
+
+**Script arrays.** The items are behind the first 8 bytes and their count at 8 (the filling natives make the items anew). `Any*` says a buffer; there is no list type in the table.
+
+`_EMIT_FISHING_EVENT.contents`, `_FIRE_GAME_EVENT_WITH_PARAMS.contents`, `GET_PED_NEARBY_PEDS.sizeAndPeds`, `GET_PED_NEARBY_VEHICLES.sizeAndVehs`, `_CREATE_PED_POPULATION_SET.tags`, `_CREATE_PED_VARIANT.tags`, `_CREATE_PED_WITH_FLAGS.tags`, `_DOES_VARIATION_FILTER_MATCH_PED.filter`, `_GET_CHARACTER_BUDDIES.outBuddies`, `_SET_ATTENTION_TARGETS_FOR_PED.targets`, `GET_SCENARIO_POINTS_IN_AREA.scenariosInRadius`, `_FIND_SCENARIO_POINTS_IN_SCRIPT_AREA.outPoints`, `_FIND_SCENARIO_POINTS_IN_VOLUME.outPoints`, `_GET_SCENARIO_POINT_ARRAY_FROM_ENTITY.outScenarioPoints`, `_SELECT_ANIM_ITEM.excludedItems`, `_SYNC_TAKE_PED_SCENARIO_SEARCH_RESULTS.outResults`, `VI_CREATE_VEHICLE_ASYNC.hashList`, `_GET_DEPENDENT_PARTS_FOR_VEHICLE_MOD_ITEM.outSecondParts`, `_GET_DEPENDENT_PARTS_FOR_VEHICLE_MOD_ITEM.outFirstParts`, `_GET_MOD_ITEM_LINKED_ITEMS.outItems`, `_GET_VEHICLE_ACTIONS.outActions`, `_ADD_WEAPON_OBJECT_COMPONENTS.components`, `_GET_DEFAULT_AMMO_LIST_FOR_INVENTORY_ITEM.outAmmo`, `_GET_DEFAULT_AMMO_LIST_FOR_WEAPON_OBJECT.outAmmo`, `_GET_WEAPON_LINKED_ITEMS.outItems`.
+
+**Listeners.** The game's script blackboard and a callback object of the game's own scripts; what they hold was not read further than their first fields.
+
+`_CREATE_BLACKBOARD_BOOL_LISTENER.blackboard`, `_CREATE_BLACKBOARD_BOOL_LISTENER.callback`, `_CREATE_BLACKBOARD_FLOAT_LISTENER.blackboard`, `_CREATE_BLACKBOARD_FLOAT_LISTENER.callback`, `_CREATE_BLACKBOARD_QUATERNION_LISTENER.blackboard`, `_CREATE_BLACKBOARD_QUATERNION_LISTENER.callback`, `_CREATE_BLACKBOARD_VECTOR2_LISTENER.blackboard`, `_CREATE_BLACKBOARD_VECTOR2_LISTENER.callback`, `_CREATE_BLACKBOARD_VECTOR_LISTENER.blackboard`, `_CREATE_BLACKBOARD_VECTOR_LISTENER.callback`, `_CREATE_PROPERTY_LISTENER.callback`, `_REGISTER_PED_EVENT_CALLBACK.callback`.
+
+**Animation script context.** The game hands its animation scripts this object; the handlers follow its first 8 bytes to the entity.
+
+`_ANIMSCRIPT_GET_PED_BREATH_PHASE.context`, `_ANIMSCRIPT_GET_SUSPENSION_COMPRESSION.context`, `_ANIMSCRIPT_GET_TARGET_MOVE_BLEND_RATIO.context`, `_ANIMSCRIPT_GET_VEHICLE_WHEEL_RADIUS.context`, `_ANIMSCRIPT_IS_PED_IN_ANY_VEHICLE.context`, `_ANIMSCRIPT_IS_PED_MALE.context`.
+
+**Tokens.** Cancel tokens, a task's context, action callbacks and an override handle: 64 bits handed on or kept whole. 0 is none; what a value other than 0 belongs to was not found, so they stay `Any`.
+
+`VI_CREATE_PED_ASYNC.cancelToken`, `_CLONE_PED_ALT_ASYNC.cancelToken`, `_CLONE_PED_ASYNC.cancelToken`, `_CREATE_PED_OUTFIT.cancelToken`, `_CREATE_PED_POPULATION_SET.cancelToken`, `_CREATE_PED_VARIANT.cancelToken`, `_CREATE_PED_WITH_FLAGS.cancelToken`, `_FORCE_POPULATION_REFRESH_AT_COORDS_TASK.cancelToken`, `_FORCE_POPULATION_REFRESH_TASK.cancelToken`, `_SET_PED_ITEM_INTERACTION_OVERRIDE.overrideHandle`, `VI_CREATE_VEHICLE_ASYNC.cancelToken`, `_CREATE_TRAIN_ASYNC.cancelToken`, `_GET_RESULT_OF_VEHICLE_QUERY_ASYNC.cancelToken`, `_SELECT_WORLD_EVENT_ASYNC.cancelToken`, `_SET_VEHICLE_ACTION_CALLBACKS.actionA`, `_SET_VEHICLE_ACTION_CALLBACKS.actionB`, `_SET_VEHICLE_ACTION_CALLBACKS.actionC`, `GIVE_LOADOUT_TO_PED.cancelToken`, `VI_CREATE_WORLD_ITEM_ASYNC.cancelToken`, `VI_GIVE_ITEM_TO_PED_ASYNC.taskContext`.
+
+**Blocks.** A struct of the native's own, passed as a buffer. The extent is what the handler and the functions it calls were seen to touch; the meaning of the fields is known only where `structs.toml` names them.
+
+| Native | Parameter | Extent |
+|---|---|---|
+| `TASK_ENTER_TRANSPORT` | `args` | 0x98 bytes seen read |
+| `TASK_EXIT_TRANSPORT` | `args` | 0xB0 bytes seen read |
+| `_COLLECTABLE_CATEGORY_GET_DATA_ANY` | `outData` | 0x8 bytes seen written |
+| `_COLLECTABLE_GET_DATA_ANY` | `outData` | 0x8 bytes seen written |
+| `_COLLECTABLE_GET_DATA_GUID` | `outData` | 0x10 bytes seen written |
+| `_CREATE_SHOCKING_EVENT` | `args` | `in98` in `layouts.tsv` |
+| `_EVENT_CHECK_PED_TRACKED_EVENTS_FROM_PED` | `outEventTypes` | 0x8 bytes seen read and written |
+| `_ADD_BUDDY_AREA` | `area` | 0x30 bytes seen read |
+| `_GET_COMBAT_GROUP_DEFINITION` | `outDefinition` | 0x7E bytes seen read and written |
+| `_GET_SPORTS_PED_DATA` | `outData` | 0x68 bytes seen written |
+| `_POPULATION_PLACE_PERSCHAR_AT_COORDS_FACING` | `args` | 0x20 bytes seen read |
+| `_QUERY_PED_ATTACHED_IN_LEFT_HAND` | `outInfo` | 0x28 bytes seen written |
+| `_QUERY_PED_ATTACHED_IN_RIGHT_HAND` | `outInfo` | 0x28 bytes seen written |
+| `_QUERY_PED_ITEM_INTERACTION` | `outData` | 0x48 bytes seen written |
+| `_REQUEST_RAGDOLL_FOR_PED` | `args` | 0xC bytes seen read |
+| `CAN_START_ITEM_INTERACTION` | `args` | `in48` in `layouts.tsv` |
+| `PLAY_ENTITY_SCRIPTED_ANIM` | `args` | `in90` in `layouts.tsv` |
+| `TASK_CONFRONT` | `args` | 0x24 bytes seen read |
+| `TASK_ENTER_ANIM_SCENE` | `animScene` | 0x3C bytes seen read |
+| `TASK_FOLLOW_NAV_MESH_TO_COORD` | `args` | `at8,in78,ptr70` in `layouts.tsv` |
+| `TASK_GRAPPLE` | `settings` | `in48` in `layouts.tsv` |
+| `TASK_MELEE` | `settings` | `in48` in `layouts.tsv` |
+| `TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE` | `settings` | `in48` in `layouts.tsv` |
+| `TASK_PUT_PED_DIRECTLY_INTO_MELEE` | `args` | `in48` in `layouts.tsv` |
+| `TASK_SHOOT_WITH_WEAPON` | `args` | `in68` in `layouts.tsv` |
+| `_FIND_CLOSEST_POINT_ON_ROAD` | `args` | 0x54 bytes seen read and written |
+| `_FIND_CLOSEST_VEHICLE_NODE` | `args` | 0x50 bytes seen read |
+| `_GET_ITEM_INTERACTION_TARGET_DATA` | `outData` | 0x40 bytes seen written |
+| `_START_ITEM_INTERACTION` | `args` | `in60,ptr48` in `layouts.tsv` |
+| `_TASK_CHECK_ITEM_INTERACTION_STATE` | `conditions` | 0x14 bytes seen read |
+| `_TASK_DROP_ENTITY` | `args` | 0x80 bytes seen read |
+| `_TASK_ENTER_NEAREST_VEHICLE` | `pedAndVehicle` | 0x20 bytes seen read |
+| `_TASK_ENTITY_INTERACTION` | `args` | 0x5C bytes seen read |
+| `_TASK_HANDOVER` | `args` | 0x60 bytes seen read |
+| `_TASK_LEAD_PED_WITH_SPEED` | `speedSettings` | 0x14 bytes seen read |
+| `_TASK_VEHICLE_DOOR_INTERACT` | `args` | 0x60 bytes seen read |
+| `_TASK_VEHICLE_ENTRY_INTERACT` | `args` | 0x60 bytes seen read |
+| `_TASK_VEHICLE_STORAGE_INTERACTION` | `args` | 0x5C bytes seen read |
+| `_TASK_VEHICLE_TRANSFER_INVENTORY_ITEM` | `args` | 0x60 bytes seen read |
+| `_TASK_WANDER_WITH_SPEED` | `speedSettings` | 0x14 bytes seen read |
+| `_UPDATE_PED_TASK_TRAVEL_SPEED` | `speedSettings` | 0x14 bytes seen read |
+| `_GET_VEHICLE_MAKE_TEXT_INFO_FROM_MODEL` | `outMakeText` | 0x8 bytes seen written |
+| `_PICK_VEHICLE_MODEL_FROM_POPULATION_SET` | `outModelKey` | 0x8 bytes seen written |
+| `_RECORD_VEHICLE_DAMAGE_EVENT` | `damageInfo` | 0x58 bytes seen read |
+| `_SET_SPORTS_PED_DATA` | `data` | 0x68 bytes seen read |
+| `_SET_VEHICLE_PART_PARAMETER` | `value` | 0xC bytes seen read |

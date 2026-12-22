@@ -194,7 +194,7 @@ fn only_model_keys_take_names() {
             models += usize::from(parameter.takes_model());
         }
     }
-    assert_eq!(models, 62);
+    assert_eq!(models, 63);
 }
 
 /// The natives whose handlers read a text argument as the game's script string object: every
