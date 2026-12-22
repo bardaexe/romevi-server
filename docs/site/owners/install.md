@@ -31,6 +31,7 @@ The folder then holds:
 | `server.cfg.example`, `permissions.cfg.example` | Starter configuration |
 | `natives/` | The list of the game's natives |
 | `resources/[examples]/` | Example resources, not started unless you ask for them |
+| `server-mcp`, inside `tools` | A tool that lets an AI assistant drive a development server: see [Driving a dev server from an AI assistant](../developers/ai-dev-server.md) |
 
 The package also holds a few notes for offline reading. These pages say everything you need:
 [server.cfg](server-cfg.md), [Resources](resources.md), [Permissions](permissions.md) and

@@ -24,6 +24,7 @@ pub mod surface;
 pub use blasts::Blast;
 use classes::command::{self as commands, spec};
 pub use classes::discord as presence;
+pub use classes::photo::Taken as Photo;
 use classes::player as players;
 pub use classes::primitives;
 pub use classes::profile as profiles;

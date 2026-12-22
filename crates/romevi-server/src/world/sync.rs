@@ -106,8 +106,12 @@ impl<L> World<L> {
             happenings.extend(self.take_reports(id, sync, moment));
         }
         happenings.extend(self.maintain_entities(moment.now, moment.requires_spawn, lifetimes));
+        self.keep_feed(id);
         let mut decisions = Decisions::default();
         told(happenings, &mut decisions);
+        if !self.carries.is_empty() {
+            decisions.extend(self.check_carries(moment.requires_spawn));
+        }
         let entities = &self.entities;
         if let Some(gone) = self
             .vehicle_looks
@@ -115,6 +119,7 @@ impl<L> World<L> {
         {
             decisions.everyone.push(gone);
         }
+        self.follow_sits(id, &mut decisions);
         Ok(Synced {
             decisions,
             death,
@@ -215,15 +220,16 @@ impl<L> World<L> {
 
     /// What player `id`'s view is made of; a player not `seeing` the world sees nothing of it.
     /// A player standing still is shown as they were shown before, for a while
-    /// ([`crate::world::motion::IdlePose`]). The other players are those of the viewer's
-    /// bucket the grid finds near them, in id order.
+    /// ([`crate::world::motion::IdlePose`]). A spectator's view is made from their feed, and
+    /// nobody is shown a spectator's parked body. The other players are those of the viewer's
+    /// bucket the grid finds near the view, in id order.
     pub(in crate::world) fn view_parts(
         &self,
         id: PlayerId,
         seeing: bool,
         moment: Moment,
     ) -> ViewParts {
-        let at = if seeing { self.pose(id) } else { None };
+        let at = if seeing { self.viewpoint(id) } else { None };
         let bucket = self.entities.routing.bucket_of(id);
         let near = at.map_or_else(Vec::new, |at| {
             self.player_grid.near(at.position(), LEAVE_RADIUS)
@@ -233,6 +239,7 @@ impl<L> World<L> {
             .iter()
             .filter_map(|other| self.players.get(other))
             .filter(|other| other.id != id && self.entities.routing.bucket_of(other.id) == bucket)
+            .filter(|other| !self.spectating(other.id))
             .map(|other| {
                 let pose = other.motion.and_then(|motion| motion.transform);
                 let shown = pose.map(|pose| match self.seats.get(&other.id) {

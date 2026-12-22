@@ -2,15 +2,18 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The game-system primitives of `Player` (`player:SetGameSystem`, `IsGameSystemEnabled`,
-//! `GetGameSystems`): a place type or a game system turned on or off in one player's game, laid
-//! over the owner's switches (`crate::app::Hub::set_game_system`). Only with the server's world.
+//! `GetGameSystems`): this resource's rule for a place type or a game system in one player's
+//! game, laid over their bucket's rules and the owner's switches
+//! (`crate::app::Hub::set_game_system`). Only with the server's world.
 //!
 //! - `P.setGameSystem(id, name, on)`: `true`; `false, 'gone'`; or `false, 'unknown', closest`
-//!   when `name` is no place type and no game system. `on` nil gives it back to the owner.
+//!   when `name` is no place type and no game system. `on` nil takes this resource's rule back.
 //! - `P.gameSystem(id, name)`: what the player's game is told, or `nil, closest` for an unknown
 //!   name. A player who is not here reads the owner's switches.
 //! - `P.gameSystems(id)`: every place type and game system with its switch, as above.
 use crate::app::Hub;
+use crate::world::features::rules::Scope;
+use crate::world::rules::systems::Refused;
 use romevi_script::mlua;
 use romevi_session::PlayerId;
 use std::sync::Weak;
@@ -36,6 +39,7 @@ fn told(hub: &Hub, id: i64) -> crate::world::features::Features {
 }
 
 pub(super) fn systems(
+    resource: &str,
     lua: &mlua::Lua,
     primitives: &mlua::Table,
     world: Option<&Weak<Hub>>,
@@ -43,19 +47,20 @@ pub(super) fn systems(
     let Some(world) = world else {
         return Ok(());
     };
-    let hub = world.clone();
+    let (hub, resource) = (world.clone(), resource.to_owned());
     primitives.set(
         "setGameSystem",
         lua.create_function(move |_, (id, name, on): (i64, String, Option<bool>)| {
-            use crate::app::systems::Refused;
             let (Some(id), Some(shared)) = (player(id), hub.upgrade()) else {
                 return Ok((false, Some(GONE), None));
             };
-            Ok(match shared.set_game_system(id, &name, on) {
-                Ok(()) => (true, None, None),
-                Err(Refused::Gone) => (false, Some(GONE), None),
-                Err(Refused::Unknown { closest }) => (false, Some(UNKNOWN), Some(closest)),
-            })
+            Ok(
+                match shared.set_game_system(&resource, Scope::Player(id), &name, on) {
+                    Ok(()) => (true, None, None),
+                    Err(Refused::Gone) => (false, Some(GONE), None),
+                    Err(Refused::Unknown { closest }) => (false, Some(UNKNOWN), Some(closest)),
+                },
+            )
         })?,
     )?;
     let hub = world.clone();

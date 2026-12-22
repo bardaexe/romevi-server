@@ -1,13 +1,14 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The address the per-address limits count a connection under.
+//! Addresses: the one the per-address limits count a connection under, and the one a client's
+//! socket is bound to.
 //!
 //! An IPv4 address is one subscriber. An IPv6 subscriber is handed a whole network, at least a
 //! /64, and can send from any address in it: counting each IPv6 address on its own would give one
 //! machine billions of fresh limits. So an IPv6 address is counted as its /64 network.
 
-use std::net::{IpAddr, Ipv6Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 /// The bits of an IPv6 address that name its network: the /64 every subscriber is given at
 /// least (RFC 4291's interface identifiers are the other 64).
@@ -20,6 +21,19 @@ pub(super) fn counted(ip: IpAddr) -> IpAddr {
         IpAddr::V4(v4) => IpAddr::V4(v4),
         IpAddr::V6(v6) => IpAddr::V6(network(v6)),
     }
+}
+
+/// The local address a client toward `server` binds (any free port): the loopback of its family
+/// for a server on this PC, every address of its family otherwise. A socket on the loopback
+/// is never offered to the firewall, so a client that only talks to this PC asks for nothing.
+pub(super) fn local_toward(server: SocketAddr) -> SocketAddr {
+    let ip: IpAddr = match server.ip() {
+        IpAddr::V4(v4) if v4.is_loopback() => Ipv4Addr::LOCALHOST.into(),
+        IpAddr::V6(v6) if v6.is_loopback() => Ipv6Addr::LOCALHOST.into(),
+        IpAddr::V4(_) => Ipv4Addr::UNSPECIFIED.into(),
+        IpAddr::V6(_) => Ipv6Addr::UNSPECIFIED.into(),
+    };
+    SocketAddr::new(ip, 0)
 }
 
 /// The /64 network of an IPv6 address.
@@ -56,5 +70,19 @@ mod tests {
             counted_text("2001:db8:1:2::1"),
             counted_text("2001:db8:1:3::1")
         );
+    }
+
+    #[test]
+    fn a_client_binds_the_loopback_for_a_server_on_this_pc_only() {
+        let local = |server: &str| local_toward(server.parse().unwrap()).to_string();
+        assert_eq!(local("127.0.0.1:46060"), "127.0.0.1:0");
+        assert_eq!(local("127.8.9.10:46060"), "127.0.0.1:0");
+        assert_eq!(local("[::1]:46060"), "[::1]:0");
+        for elsewhere in ["203.0.113.7:46060", "[2001:db8::1]:46060"] {
+            let server: SocketAddr = elsewhere.parse().unwrap();
+            let bound = local_toward(server);
+            assert!(bound.ip().is_unspecified(), "{elsewhere}");
+            assert_eq!((bound.is_ipv4(), bound.port()), (server.is_ipv4(), 0));
+        }
     }
 }

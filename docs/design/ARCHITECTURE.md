@@ -80,7 +80,8 @@ src/
                       (`views/seeing.rs`), `views/grid.rs` finds the players near a viewer, and
                       `rules/sight.rs` is its rules (boxes, marks, hit and blast cover)
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
-                      permissions
+                      permissions, arrivals.rs (players connecting while resources hold
+                      them: pure, the cap and the clock given)
   portal/             the license lease, the server list, profile calls, the published
                       occlusion map (`occlusion.rs`; `app/occlusion.rs` loads a map at start)
   update/             newer server builds: the portal's newest, checked, staged in
@@ -88,8 +89,9 @@ src/
   resources/          the script host: service.rs (the thread), host/, catalog, entry,
                       api/ (one file per class, named as the class), hooks.rs, listing.rs
                       (what it publishes for the console)
-  net/                connections and streams: accept, connection, control/, push, files,
-                      datagrams, voice, discovery, load
+  net/                connections and streams: accept, connection, control/ (join.rs,
+                      held.rs: a join waiting for the resources, its HELD lines), push,
+                      files, datagrams, voice, discovery, load
   console/            editor, completion, painting, commands/
   app/                the composition root: server.rs, hub.rs (what every thread shares),
                       dispatch.rs (carries decisions out), lobby.rs (a seat's connection side),
@@ -97,6 +99,7 @@ src/
                       through the resources' thread first), entities.rs (the script API's
                       calls of the rules), settings.rs (the convars the rules are given),
                       buckets.rs (bucket 0's sky), money/ (the balances' database),
+                      arrivals.rs (the arrivals' desk: what each waiting join is told),
                       update.rs (the updater's worker), tests/ (the server's tests of the rules over loopback)
   reference.rs        typed tables for romevi-api
 ```
@@ -163,13 +166,17 @@ src/
                 recorder/ (the flight recorder: ring.rs pure, file.rs the CSV)
   frame/        schedule.rs (the per-frame order, in one place), free_roam, probe, telemetry
   game/         calls.rs (the `Game` facade), local, census, making (an entity made step by step),
-                motion (put or walked after a pose), ped_flags (the flags that hold a ped to a walk)
+                motion (put or walked after a pose), ped_flags (the flags that hold a ped to a walk),
+                settling (when a newly bound ped's health may first be written)
   natives/      natives the server runs in this game (their queue and trace; running one is
                 game/natives/)
   world/        the shared world in this game: mod.rs (orders, requests, clear, moved),
                 registry.rs (server id to game handle, for every kind), spawn/, look/, others/,
                 vehicles/ (with looks.rs: resources' vehicle looks), peds/, objects/, streets/,
-                places/, indoors, marks/ (blips and markers), plates (name plates),
+                places/, indoors, marks/ (blips and markers), plates (name plates), money/
+                (the server's money in the game's own, and the game's own changes reported),
+                interiors, map_parts, scenery/ (the game's own world as resources change it),
+                roll/ (GPL: the combat roll),
                 occlusion_bake/ (a developer switch: the occlusion map baked from the game's
                 rays, `bake.rs` and `store.rs` plain code, `probe.rs` the game's rays)
   combat/       fight, hits, blasts/
@@ -318,6 +325,19 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   `Marker.OnEntered`/`OnLeft`. The game (`world/marks/`) keeps blips (`blips.rs`, at most 16
   made a frame) and the 16 nearest markers within 75 m (`markers.rs`, made with
   `_CREATE_MARKER` from an object built in `game.rs`).
+
+## Sits (protocol 27)
+
+- `romevi_session::sit` (`Sit`: the scenario's type or 0, the seat's place, a heading of
+  `0..360`; `check` the shape, `holds_at` within 2 m). The game (`world/sitting/`, `watch.rs`
+  pure) tells `player.sit` when its player settles in a scenario and when the sit ends. The
+  server (`world/sits.rs` pure, `world/rules/sits.rs`) takes it from a player on foot and alive
+  within 2 m of their state, at most four new seats in ten seconds, ends it itself after a sync
+  whose state leaves the seat or when the player is gone, and tells every game `sits` (all of
+  them when a push stream opens). The game (`world/others/sit.rs`) starts the sit on the
+  stand-in at the game's nearest scenario point (a type from the network reaches a task only
+  when the game finds a point of it there), reads it back, and stops it gently; while it plays
+  the stand-in is neither walked nor put.
 
 ## Sizes
 

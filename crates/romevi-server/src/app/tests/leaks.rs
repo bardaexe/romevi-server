@@ -62,6 +62,12 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         | Order::FlightRecord(_)
         | Order::Phone(_)
         | Order::PhonePicture(_)
+        | Order::AttributeRanks(_)
+        | Order::Money(_)
+        | Order::Photo(_)
+        // The game's own map, as a resource set it.
+        | Order::MapPart(_)
+        | Order::SceneryHide(_)
         | Order::Look(_)
         | Order::BlipDrop(_)
         | Order::MarkerDrop(_)
@@ -112,6 +118,24 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
             .map(|(player, ..)| *player)
             .collect()),
         Order::PassThrough(pass) => Ids(pass.players.clone()),
+        Order::PhoneModels(phones) => Ids(phones.players.iter().map(|(player, _)| *player).collect()),
+        Order::Carries(carries) => Ids(carries
+            .pairs
+            .iter()
+            .flat_map(|(carrier, carried)| [*carrier, *carried])
+            .collect()),
+        Order::Sits(sits) => place(
+            sits.players.iter().map(|(player, _)| *player).collect(),
+            sits.players
+                .iter()
+                .filter_map(|(_, sit)| sit.map(|sit| sit.at))
+                .collect(),
+        ),
+        // A spectator's camera: where it is, what it looks at, and whom it follows.
+        Order::Spectate(spectate) => place(
+            vec![spectate.player, u64::from(spectate.entity)],
+            std::iter::once(spectate.at).chain(spectate.look).collect(),
+        ),
         Order::Explosion(blast) => place(
             vec![blast.owner, blast.projectile, blast.vehicle],
             vec![blast.at],
@@ -139,8 +163,9 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
 
 /// Orders that may name a hidden player and why (`docs/site/owners/visibility.md`, "What stays
 /// visible"): the ids of the players the viewer passes through (its own collisions; ids only),
-/// and the players' looks and weapon attachments and the vehicles' looks, which every game is
-/// sent until they follow the view.
+/// and the players' looks and weapon attachments, the vehicles' looks, the phones players take
+/// out, who carries whom and where players sit, which every game is sent until they follow the
+/// view.
 fn kept(order: &Order) -> bool {
     matches!(
         order,
@@ -148,6 +173,9 @@ fn kept(order: &Order) -> bool {
             | Order::Looks(_)
             | Order::WeaponAttachments(_)
             | Order::VehicleLooks(_)
+            | Order::PhoneModels(_)
+            | Order::Carries(_)
+            | Order::Sits(_)
     )
 }
 

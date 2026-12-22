@@ -171,6 +171,12 @@ Seats are the game's numbers: `-1` is the driver's, `0` to `15` the passengers'.
 for by the player's game and given by the server. It must be free, the vehicle unlocked, the
 player within 10 m, and no resource may refuse it.
 
+The game's enter button heads for the driver's seat. When another player holds the seat it heads
+for (most often the driver's), the player's game stops there instead of pulling them out and
+asks for the first free passenger seat; once the server gives it, the player is put in it. So a
+resource sees that request as an ordinary request for a passenger seat. With no free seat
+nothing is asked.
+
 | Call | Returns | Meaning |
 | --- | --- | --- |
 | [`vehicle:GetOccupant(seat)`](ref:method/Vehicle:GetOccupant) | `Player\|Ped\|nil` | Who sits in a seat. |
@@ -220,6 +226,32 @@ Command.Register('serverradio', function(player)
     local vehicle = player:GetVehicle()
     if vehicle and player:GetSeat() == -1 then
         vehicle:SetRadioStation('server')
+    end
+end)
+```
+
+## Emergency vehicles
+
+An emergency vehicle is one the game's traffic gives way to: in every player's game, the cars
+the game drives pull over or stop for it as they do for a car with its siren on. It needs no
+siren, lights or horn, and marking a car does not give it any: a police car's own siren and
+lights work as usual, and the driver switches them with the game's controls.
+
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:IsEmergency()`](ref:method/Vehicle:IsEmergency) | `boolean` | Whether traffic gives way to it. |
+| [`vehicle:SetEmergency(on)`](ref:method/Vehicle:SetEmergency) | `boolean, reason?` | Makes it an emergency vehicle (`true`) or an ordinary one (`false`). |
+
+The server keeps the mark, as it keeps a lock or a radio station: players who join later see
+traffic give way too, and so does a player whose game makes the car again (after it was out of
+range) or who starts driving it. The mark lasts until `false` or until the vehicle is gone; it
+does not end when the driver gets out. It changes only how other traffic drives; players' own
+cars are not moved.
+
+```lua
+Vehicle.OnEntered(function(vehicle, player, seat)
+    if seat == -1 and player:GetTeam() == 'police' then
+        vehicle:SetEmergency(true)
     end
 end)
 ```

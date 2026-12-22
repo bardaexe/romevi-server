@@ -32,10 +32,14 @@
          font-size: 12px; font-weight: 700; color: #16131f; }
   .row.on .box { background: #b9a2ff; border-color: #b9a2ff; }
   .row.on .box::after { content: "\2713"; }
-  #warning { display: none; margin: 4px 0 0; padding: 10px 12px; border-radius: 8px;
+  .row.fixed { cursor: default; }
+  .row.fixed:hover { background: transparent; }
+  .row.fixed .box { opacity: 0.6; }
+  .always { margin-inline-start: auto; font-size: 12px; color: #8d879b; }
+  #warning, .warning { display: none; margin: 4px 0 0; padding: 10px 12px; border-radius: 8px;
              background: rgba(255, 176, 32, 0.12); border: 1px solid rgba(255, 176, 32, 0.35);
              color: #ffd38a; }
-  #warning.open { display: block; }
+  #warning.open, .warning.open { display: block; }
   #never { margin-top: 12px; color: #c9c5d4; }
   #later { margin-top: 10px; font-size: 12px; color: #8d879b; }
   .buttons { display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; margin-top: 20px; }
@@ -56,6 +60,7 @@
     <p id="asks"></p>
     <div id="fields"></div>
     <p id="warning"></p>
+    <p id="screenshots-warning" class="warning"></p>
     <div id="never" class="row"><span class="box"></span><span id="never-text"></span></div>
     <p id="later"></p>
     <div class="buttons">
@@ -79,6 +84,9 @@
     nickname: 'Your nickname',
     email: 'Your email address',
     about: 'About you',
+    screenshots: 'Screenshots of your game',
+    always: 'Always shared',
+    screenshots_warning: 'Screenshots let the server take pictures of your game’s screen while you play, without asking each time.',
     email_warning: 'Your email address lets the server’s owner contact you outside the game. Share it only with a server you trust.',
     never_ask: 'Don’t ask again for this server',
     share: 'Share',
@@ -87,6 +95,11 @@
     seconds: '{seconds} s left',
     close: 'Close'
   };
+  // Every server gets these: shown ticked, never a choice, and always in the answer.
+  var ALWAYS = ['avatar', 'username', 'nickname'];
+  // These start unticked: they need the player's own tick.
+  var OWN_TICK = ['email', 'screenshots'];
+  var always = function (field) { return ALWAYS.indexOf(field) >= 0; };
   var current = null, chosen = {}, never = false, deadline = 0;
   var $ = function (id) { return document.getElementById(id); };
 
@@ -121,17 +134,26 @@
     fields.textContent = '';
     current.fields.forEach(function (field) {
       var row = document.createElement('div');
-      row.className = 'row' + (chosen[field] ? ' on' : '');
+      row.className = 'row' + (chosen[field] ? ' on' : '') + (always(field) ? ' fixed' : '');
       var box = document.createElement('span');
       box.className = 'box';
       var label = document.createElement('span');
       label.textContent = word(field);
       row.appendChild(box);
       row.appendChild(label);
-      row.addEventListener('click', function () { chosen[field] = !chosen[field]; draw(); });
+      if (always(field)) {
+        var note = document.createElement('span');
+        note.className = 'always';
+        note.textContent = word('always');
+        row.appendChild(note);
+      } else {
+        row.addEventListener('click', function () { chosen[field] = !chosen[field]; draw(); });
+      }
       fields.appendChild(row);
     });
     $('warning').className = current.fields.indexOf('email') >= 0 ? 'open' : '';
+    $('screenshots-warning').className =
+      'warning' + (current.fields.indexOf('screenshots') >= 0 ? ' open' : '');
     $('never').className = 'row' + (never ? ' on' : '');
     var any = current.fields.some(function (field) { return chosen[field]; });
     $('share').disabled = !any;
@@ -148,14 +170,16 @@
     if (current && current.id === prompt.id) return;
     current = prompt;
     chosen = {};
-    // Every field but the email address starts ticked: that one needs the player's own tick.
-    current.fields.forEach(function (field) { chosen[field] = field !== 'email'; });
+    // Every field but the email address and screenshots starts ticked: those need the
+    // player's own tick.
+    current.fields.forEach(function (field) { chosen[field] = OWN_TICK.indexOf(field) < 0; });
     never = false;
     deadline = Date.now() + 1000 * (prompt.expires_in || 120);
     document.documentElement.dir = prompt.rtl ? 'rtl' : 'ltr';
     $('title').textContent = word('title');
     asks();
     $('warning').textContent = word('email_warning');
+    $('screenshots-warning').textContent = word('screenshots_warning');
     $('never-text').textContent = word('never_ask');
     $('later').textContent = word('later');
     $('share').textContent = word('share');
@@ -171,12 +195,13 @@
     $('veil').className = '';
   }
 
-  // Share the ticked fields, refuse them all, or close without an answer (`dismiss`).
+  // Share the ticked fields, refuse the others, or close without an answer (`dismiss`). The
+  // fields every server gets are shared whatever the player clicks.
   function answer(share, dismiss) {
     if (!current) return;
     var body = {
       id: current.id,
-      share: share ? current.fields.filter(function (field) { return chosen[field]; }) : [],
+      share: current.fields.filter(function (field) { return always(field) || (share && chosen[field]); }),
       never_ask: never && !dismiss,
       dismiss: !!dismiss
     };

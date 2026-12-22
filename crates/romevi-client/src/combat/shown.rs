@@ -3,13 +3,15 @@
 
 //! How the server's damage order is shown in this game: as a hit the game plays itself
 //! (`APPLY_DAMAGE_TO_PED` with the order's weapon, bone and attacker: its flinch, its reaction
-//! by weapon and body part, its death), then the health set to exactly what the server ordered.
+//! by weapon and body part, its death), then the health set to exactly what the server ordered,
+//! and the local player's armour too: the server keeps it, and this build has no native that
+//! reads it, so it is set to the order's (`SET_PED_ARMOUR`) whatever the hit took of it here.
 //!
 //! The server stays the referee. The amount given to the game is measured against the health the
 //! game shows, never more than leaves the ped alive unless the server ordered the death, and the
 //! health is corrected right after the hit when the game's own sums differ (armour, a body part's
-//! multiplier). For a while after a hit the local player's health is held at the server's
-//! ([`Settle`]): damage the game applies a few frames later for that hit is undone.
+//! multiplier). For a while after a hit the local player's health and armour are held at the
+//! server's ([`Settle`]): damage the game applies a few frames later for that hit is undone.
 
 use serde_json::{Value, json};
 
@@ -77,35 +79,63 @@ pub(super) fn weapon_argument(weapon: u32) -> i64 {
     }
 }
 
-/// The local player's health held at the server's for a few frames after a hit.
+/// The order's armour as `SET_PED_ARMOUR` takes it: whole units, none below 0.
+pub(super) fn armour_argument(armour: f32) -> i64 {
+    (armour.round() as i64).max(0)
+}
+
+/// The local player's health and armour held at the server's for a few frames after a hit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Settle {
     pub health: i64,
+    /// The server's armour; none when the order carried none.
+    pub armour: Option<i64>,
     pub frames: u32,
 }
 
+/// What one frame of [`Settle`] sets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Held {
+    /// The health to set: only when the game shows less than the server's.
+    pub health: Option<i64>,
+    /// The armour to set: the server's, every frame it is held (the game's is not readable).
+    pub armour: Option<i64>,
+    /// Whether to go on.
+    pub going: bool,
+}
+
 impl Settle {
-    /// After showing `shown`: held unless the server ordered the death.
-    pub(super) fn after(shown: Shown, dead: bool) -> Option<Self> {
+    /// After showing `shown` with the server's `armour`: held unless the server ordered the
+    /// death.
+    pub(super) fn after(shown: Shown, dead: bool, armour: Option<i64>) -> Option<Self> {
         (!dead).then_some(Self {
             health: shown.health,
+            armour,
             frames: SETTLE_FRAMES,
         })
     }
 
-    /// One frame with the game showing `current`: the health to set (only when the game shows
-    /// less than the server's; the game's own healing is left alone), and whether to go on. A
-    /// player the game shows dead is left so: a death of their own world (a fall) is the game's.
-    pub(super) fn step(&mut self, current: Option<i64>) -> (Option<i64>, bool) {
+    /// One frame with the game showing `current` health: what to set (the game's own healing
+    /// is left alone). A player the game shows dead is left so: a death of their own world (a
+    /// fall) is the game's.
+    pub(super) fn step(&mut self, current: Option<i64>) -> Held {
         if current.is_some_and(|current| current <= 0) {
             self.frames = 0;
-            return (None, false);
+            return Held {
+                health: None,
+                armour: None,
+                going: false,
+            };
         }
         self.frames = self.frames.saturating_sub(1);
-        let set = current
+        let health = current
             .filter(|current| *current < self.health)
             .map(|_| self.health);
-        (set, self.frames > 0)
+        Held {
+            health,
+            armour: self.armour,
+            going: self.frames > 0,
+        }
     }
 }
 
@@ -156,6 +186,11 @@ pub(super) fn set_health(game: &Game, ped: &Value, health: i64, killer: &Value) 
             json!(false),
         ],
     );
+}
+
+/// Set `ped`'s armour to `armour` (whole units).
+pub(super) fn set_armour(game: &Game, ped: &Value, armour: i64) {
+    game.run(native!("SET_PED_ARMOUR"), &[ped.clone(), json!(armour)]);
 }
 
 /// Whether the game shows `ped` dead or dying.
@@ -259,22 +294,53 @@ mod tests {
         assert_eq!(weapon_argument(0xA271_9263), 0xA271_9263);
     }
 
+    /// What a frame of [`Settle`] sets, as `(health, armour, going)`.
+    fn held(settle: &mut Settle, current: Option<i64>) -> (Option<i64>, Option<i64>, bool) {
+        let Held {
+            health,
+            armour,
+            going,
+        } = settle.step(current);
+        (health, armour, going)
+    }
+
     #[test]
     fn the_health_is_held_for_a_while_against_later_damage_only() {
         let shown = plan(Some(200), 150.0, false, 50.0);
-        assert_eq!(Settle::after(shown, true), None, "a death is not held");
-        let mut settle = Settle::after(shown, false).unwrap();
+        assert_eq!(
+            Settle::after(shown, true, None),
+            None,
+            "a death is not held"
+        );
+        let mut settle = Settle::after(shown, false, None).unwrap();
         // A queued damage of the hit lands a frame later: undone.
-        assert_eq!(settle.step(Some(120)), (Some(150), true));
+        assert_eq!(held(&mut settle, Some(120)), (Some(150), None, true));
         // The game's own healing is left alone.
-        assert_eq!(settle.step(Some(160)), (None, true));
-        assert_eq!(settle.step(None), (None, true));
+        assert_eq!(held(&mut settle, Some(160)), (None, None, true));
+        assert_eq!(held(&mut settle, None), (None, None, true));
         for _ in 3..SETTLE_FRAMES {
             settle.step(Some(150));
         }
-        assert_eq!(settle.step(Some(150)), (None, false), "held no longer");
+        assert_eq!(
+            held(&mut settle, Some(150)),
+            (None, None, false),
+            "held no longer"
+        );
         // A death of the player's own world meanwhile is not undone.
-        let mut settle = Settle::after(shown, false).unwrap();
-        assert_eq!(settle.step(Some(0)), (None, false));
+        let mut settle = Settle::after(shown, false, None).unwrap();
+        assert_eq!(held(&mut settle, Some(0)), (None, None, false));
+    }
+
+    #[test]
+    fn the_server_s_armour_is_set_every_frame_it_is_held() {
+        assert_eq!(armour_argument(29.6), 30);
+        assert_eq!(armour_argument(-1.0), 0);
+        let shown = plan(Some(200), 200.0, false, 30.0);
+        let mut settle = Settle::after(shown, false, Some(20)).unwrap();
+        // The game's armour cannot be read: the server's is set whatever it shows.
+        assert_eq!(held(&mut settle, Some(200)), (None, Some(20), true));
+        assert_eq!(held(&mut settle, Some(190)), (Some(200), Some(20), true));
+        // A death of the player's own world: nothing is set.
+        assert_eq!(held(&mut settle, Some(0)), (None, None, false));
     }
 }

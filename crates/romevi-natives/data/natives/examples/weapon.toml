@@ -46,12 +46,15 @@ end)
 '''
 
 [["ref:native/GET_WEAPONTYPE_GROUP"]]
-title = "Print the group of a weapon"
+title = "Check whether a weapon is a pistol by its group"
 lua = '''
+-- A group is the hash of GROUP_<NAME>: GROUP_UNARMED, GROUP_MELEE, GROUP_PISTOL, GROUP_REVOLVER,
+-- GROUP_RIFLE, GROUP_SHOTGUN, GROUP_SNIPER, GROUP_SMG, GROUP_MG, GROUP_LAUNCHER, GROUP_HEAVY,
+-- GROUP_THROWN, GROUP_STUNGUN, GROUP_HELD, and a few whose names are not known. 0: no weapon.
 Command.Register('typegroup', function(player)
     if not player then return end
     local group = player.Native.Await.Weapon.GET_WEAPONTYPE_GROUP('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
-    print(group)
+    print('a pistol:', group == Hash.Of('GROUP_PISTOL'))
 end)
 '''
 
