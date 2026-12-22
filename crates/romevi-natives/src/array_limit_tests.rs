@@ -117,7 +117,7 @@ const HELD: &[(&str, &str, Option<f64>, Option<f64>)] = &[
     ),
     (
         "_QUEUE_BINK_MOVIE_DISPLAY_MEDIA",
-        "i0",
+        "displaySlot",
         Some(0.0),
         Some(7.0),
     ),

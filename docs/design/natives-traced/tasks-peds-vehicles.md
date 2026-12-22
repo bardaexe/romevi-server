@@ -1612,3 +1612,191 @@ CAM and CAMERA, taken over from the world lane. What each handler does with the 
 |  | `catchUpFlags` | `p2` | handed on; the scripts pass 31, 19, 5 and 3 |
 |  | `catchUpOption` | `p3` | handed on as one byte (`+0x3CDBFB0`) |
 | `STOP_SCRIPT_GLOBAL_SHAKING` | `immediate` | `b0` | FALSE lets it run out, as in STOP_CAM_SHAKING (`+0x3CDBF90`, `+0x14EB7C0`) |
+
+## Graphics, textures, clock and the small namespaces
+
+GRAPHICS, SHAPETEST, FIRE, WATER, INTERIOR, CLOCK, TXD, DECORATOR and BUILTIN, taken over from the world lane. What each handler does with the cell, read in the code; nothing here was tried in the game.
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `ACTIVATE_INTERIOR_ENTITY_SET` | `setFlags` | `p2` | one byte kept with the set; bit 6 leaves out what comes after (`+0x3EB97B0`) |
+|  | `refreshOption` | `b3` | TRUE goes over the interior's loaded entities at once, when a global switch allows it (`+0x3EB97B0`) |
+| `_ADD_BLOOD_POOLS_FOR_PED_WITH_PARAMS` | `poolValueA` | `p1` | the number before the size in the pool's request (`+0x3C393B0`) |
+|  | `poolValueB` | `p3` | the number after the size |
+|  | `poolType:Hash` | `i4` | 0 takes 0x6686685C (`+0x3C393B0`) |
+| `_ADD_BLOOD_POOL_2` | `poolValueA` | `p3` | as in _ADD_BLOOD_POOLS_FOR_PED_WITH_PARAMS (`+0x3C394E0`) |
+|  | `poolValueB` | `p5` | as in _ADD_BLOOD_POOLS_FOR_PED_WITH_PARAMS |
+|  | `poolFlag` | `p8` | one byte of the pool's request (`+0x3C394E0`) |
+| `ADD_DECAL` | `decalValue` | `f11` | handed on with the decal's size (`+0xB6E2C0`) |
+|  | `decalOption1` | `b12` | with the next three picks which kind of place the decal goes to (`+0x3C38E20`) |
+|  | `decalOption2` | `b13` | as there |
+|  | `decalOption3` | `b14` | as there |
+|  | `decalOption4` | `b15` | as there |
+| `_ADD_FISHING_HOTSPOT` | `hotspotValue0` | `i0` | the first 32 bits of the hotspot's block (`+0x4ABE050`) |
+|  | `hotspotBlock08` | `any1` | 8 bytes of the block, copied as they are |
+|  | `hotspotBlock10` | `any2` | 8 bytes of the block, copied as they are |
+|  | `hotspotBlock18` | `any3` | 8 bytes of the block, copied as they are |
+|  | `hotspotBlock20` | `any4` | 8 bytes of the block, copied as they are |
+| `_ADD_OBJECT_MONITOR` | `monitorFlag8` | `b1` | kept at `+0x8` of the monitored entry (`+0x29E6D40`) |
+|  | `monitorFlag9` | `b2` | kept at `+0x9` of the same |
+| `_ADD_OBJECT_VOLUME_MONITOR` | `monitorFlag8` | `b1` | as in _ADD_OBJECT_MONITOR (`+0x29E6190`) |
+|  | `monitorFlag9` | `b2` | as in _ADD_OBJECT_MONITOR |
+| `ADD_PETROL_TRAIL_DECAL_INFO` | `alphaScale` | `p3` | multiplies the trail's alpha for this point (`+0x39D2580`) |
+| `_ADD_PREFETCH_AREA` | `x` | `f0` | made into a position with the next (`+0x3C38510`) |
+|  | `y` | `f1` | the position's second part |
+|  | `radius` | `f2` | kept with its square (`+0x2FEB480`) |
+| `_ADD_PREFETCH_FRUSTUM` | `coords` | `vec0` | where the frustum starts (`+0x3C381C0`) |
+|  | `direction` | `vec1` | made one long before it is used (`+0x3C381C0`) |
+|  | `fieldOfView` | `f2` | degrees: half of it is made radians (`+0x51D15D0`); the scripts pass 30 to 50 |
+|  | `nearClip` | `f3` | the smaller of the two distances beside the field of view (`+0x51D15D0`); the scripts pass 0.1 |
+| `_ADD_PREFETCH_FRUSTUM_TIMED` | `coords` | `vec0` | as in _ADD_PREFETCH_FRUSTUM |
+|  | `direction` | `vec1` | as in _ADD_PREFETCH_FRUSTUM |
+|  | `fieldOfView` | `f2` | as in _ADD_PREFETCH_FRUSTUM (`+0x3C38390`) |
+|  | `nearClip` | `f3` | as in _ADD_PREFETCH_FRUSTUM |
+|  | `time` | `f5` | held to 60 at most (`+0x3C38390`); the scripts pass 2 to 15 |
+| `_ADD_TURF_TASK_PROGRESS` | `amount` | `i2` | added to the task's progress (`+0x3C37C20`) |
+| `_ADD_UNIQUE_HASH_OVERRIDE` | `hash:Hash` | `i0` | the first of the pair; an entry with the same one is used again (`+0x3C37C00`) |
+|  | `override:Hash` | `i1` | the second of the pair |
+| `_ADD_VALUE_TO_TRACKED_ACTIVITY` | `activity` | `i0` | the key of the table of activities (`+0x3CEB040`) |
+| `_ALLOCATE_RENDER_TARGET` | `width` | `i0` | the first of the pair (`+0x2615F50`); the scripts pass 512 |
+|  | `height` | `i1` | the second of the pair; the scripts pass 512 |
+|  | `format` | `i2` | kept beside the size (`+0x2615F50`); the scripts pass 28 |
+|  | `targetOption` | `b3` | picks another of the two ways the target is made (`+0x2615F50`) |
+| `_ANIMPOSTFX_SET_POTENCY` | `potencyIndex` | `p1` | one byte kept beside the potency (`+0x2911250`); the scripts pass 0, 1 and 2 |
+| `_CREATE_DYNAMIC_TRACKING_TRAIL` | `trailVector0` | `vec0` | kept in the trail's settings (`+0x3C35B10`) |
+|  | `trailVector1` | `vec1` | kept in the trail's settings |
+|  | `trailValue2` | `f2` | kept in the trail's settings |
+|  | `trailValue3` | `f3` | kept in the trail's settings |
+|  | `trailFlag4` | `b4` | kept in the trail's settings |
+|  | `trailValue5` | `f5` | kept in the trail's settings |
+|  | `trailValue6` | `f6` | kept in the trail's settings |
+|  | `trailValue7` | `f7` | kept in the trail's settings |
+|  | `needsEntity` | `b8` | TRUE makes nothing without an entity (`+0x35A16D0`) |
+|  | `trailValue10` | `f10` | kept in the trail's settings; the scripts pass 1000 |
+|  | `trailValue11` | `f11` | kept in the trail's settings; the scripts pass 1 |
+|  | `trailValue12` | `f12` | kept in the trail's settings; the scripts pass 0.25 |
+|  | `trailValue13` | `f13` | kept in the trail's settings; the scripts pass 2.5 |
+| `_CREATE_MARKER` | `params` | `any0` | a script object, its class told apart by its hash (`+0x29EB250`) |
+| `DEACTIVATE_INTERIOR_ENTITY_SET` | `immediate` | `p2` | FALSE only marks the set to go, TRUE goes on to take it out (`+0x3E94020`) |
+| `DECOR_SET_PLAYER_INDEX` | `propertyName:Hash` | `i1` | the decorator's name, as in DECOR_SET_INT (`+0x267ED90`) |
+| `DRAW_BINK_MOVIE` | `blue` | `b` | held to 0..255, the third part of the colour (`+0x3C34710`) |
+| `_DRAW_SCRIPT_SPRITE_WITH_UV` | `blue` | `b` | held to 0..255, the third part of the colour (`+0x3C34710`) |
+|  | `u1` | `f11` | as in _DRAW_SPRITE_WITH_UV (`+0x3C34A60`) |
+|  | `v1` | `f12` | as there |
+|  | `u2` | `f13` | as there |
+|  | `v2` | `f14` | as there |
+| `DRAW_SPRITE_ARX_WITH_UV` | `textureName` | `any0` | looked up in the dictionary (`+0x44FB010`) |
+|  | `blue` | `b` | held to 0..255, the third part of the colour (`+0x3C34710`) |
+|  | `spriteValue` | `i11` | handed on after the alpha (`+0x3C34910`) |
+|  | `u1` | `f12` | the first corner of the texture that is drawn (`+0x3C34710`) |
+|  | `v1` | `f13` | as there |
+|  | `u2` | `f14` | the other corner |
+|  | `v2` | `f15` | as there |
+| `_DRAW_SPRITE_WITH_UV` | `textureName` | `any0` | looked up in the dictionary (`+0x44FB010`) |
+|  | `blue` | `b` | held to 0..255, the third part of the colour (`+0x3C34710`) |
+|  | `u1` | `f11` | the first corner of the texture that is drawn (`+0x3C34710`); the scripts pass 0, 0, 1, 1 |
+|  | `v1` | `f12` | as there |
+|  | `u2` | `f13` | the other corner |
+|  | `v2` | `f14` | as there |
+| `FORCE_PARTICLE_FX_IN_VEHICLE_INTERIOR` | `incidentFlag1AC4` | `b1` | kept at `+0x1AC4` of the incident (`+0x3EB38F0`) |
+| `_GET_CURRENT_NUMBER_OF_TYPED_DECALS_ON_ENTITY` | `decalValue` | `f2` | handed to the count (`+0x3C312C0`); the scripts pass 0 |
+| `GET_POSIX_TIME` | `outPart5` | `ref4` | the fifth of six numbers one call of the system's clock fills (`+0x3CE1B70`) |
+|  | `outPart6` | `ref5` | the sixth of them; the order of the six was not proven |
+| `_GET_SCRIPT_RENDER_ID_OF_MAP_ENTITY` | `renderTarget:Hash` | `i1` | compared with the names of the entity's render targets (`+0x2610C70`); the scripts pass _GET_RENDERTARGET_HASH_OF_MAP_ENTITY's answer |
+| `_GET_TYPE_HANDLE` | `object` | `ref0` | the script object whose class is asked for (`+0x3DDF140`, `+0x3DDFC30`) |
+| `_IS_FIRE_IN_SCRIPT_AREA` | `onlySecondList` | `b1` | FALSE looks through the first list of fires before the second one (`+0x3C2BC50`) |
+| `_OVERRIDE_OCEAN_BEAUFORT_SCALE` | `oceanFlag` | `b1` | kept in a global beside the scale (`+0x4AA5B40`) |
+| `_OVERRIDE_PROP_VISIBILITY_GROUP` | `visible` | `b1` | the state the group and all under it get (`+0x18E30F0`) |
+| `_OVERRIDE_PROP_VISIBILITY_GROUP_ITEM` | `visible` | `b2` | the state the item gets, bit 0 of its `+0x14` (`+0x3C2AD90`) |
+| `_QUEUE_BINK_MOVIE_DISPLAY_MEDIA` | `displaySlot` | `i0` | which of the entries of media is filled (`+0x3A1AD40`) |
+|  | `mediaValue8` | `i2` | kept at `+0x8` of the entry (`+0x3A15DB0`) |
+|  | `mediaValue0` | `f3` | kept at the start of the entry; the scripts pass 0 |
+|  | `mediaValue4` | `f4` | kept at `+0x4` of the entry |
+|  | `mediaFlag54` | `b5` | kept at `+0x54` of the entry |
+| `REMOVE_VEG_MODIFIER_SPHERE` | `removeOption` | `p1` | FALSE looks at the modifier's flags before it goes, TRUE takes another way (`+0x12FFF20`) |
+| `_REQUEST_LOAD_GALLERY_PHOTO_TEXTURE` | `secondTexture` | `b1` | picks the texture 0x400 further on (`+0x28C0D90`) |
+| `_REQUEST_SCRIPTED_DECAL_TEXTURES` | `decalType` | `i0` | the key of the table of decals; 0 does nothing (`+0x39D5FA0`) |
+| `REQUEST_STREAMED_TEXTURE_DICT` | `requestOption` | `p1` | kept with each request of the array (`+0x3C29170`) |
+| `_REQUEST_TEXTURE_DICTS_ASYNC` | `textureDicts` | `any0` | a script array: count at 8, item size at `+0x10`, items from `+0x28` (`+0x44F14C0`) |
+| `_REQUEST_UNLOAD_GALLERY_PHOTO_TEXTURE` | `secondTexture` | `b1` | as in _REQUEST_LOAD_GALLERY_PHOTO_TEXTURE (`+0x28C0D90`) |
+| `_RESET_RADAR_GPS_SETTING` | `setting` | `i0` | 0 or 1: which of two settings is reset (`+0x3C28A90`) |
+| `SET_CLOCK_TIME` | `convertTime` | `b3` | TRUE runs `+0x263A630` over the three numbers before the clock is set (`+0x3CDE5E0`) |
+| `_SET_CLOCK_TIME_FROM_DAY_FRACTION` | `nextDayIfEarlier` | `b1` | TRUE moves the date on by one day when the new time is earlier than the present one (`+0x3CDE620`) |
+| `_SET_DECAL_LEVEL` | `decal` | `i0` | compared with each decal's own number (`+0x39DD500`) |
+| `_SET_ENCODED_DATE_TIME` | `outTimestamp` | `ref0` | gets the six numbers as one (`+0x208D9F0`) |
+| `_SET_HIGHLIGHT_FOR_ENTITY` | `highlightVector` | `vec2` | handed on with the entity and the switch (`+0x3C25010`) |
+| `SET_PARTICLE_FX_LOOPED_COLOUR` | `blue` | `b` | the third part of the colour (`+0x3C21A40`) |
+| `SET_PARTICLE_FX_LOOPED_EMITTER_SIZE` | `override` | `b1` | FALSE puts the effect's own size back (`+0x2985690`) |
+|  | `size:Vector3` | `entity` | 16 bytes copied as numbers to `+0x3A0` of the effect; never looked up as an entity (`+0x2985690`) |
+| `_SET_PARTICLE_FX_LOOPED_INSTANCE_DATA` | `instanceFlag19` | `b1` | TRUE sets bit 19 of the effect's `+0x3BC`, FALSE clears it and the next (`+0x2985710`) |
+|  | `instanceFlag20` | `b2` | only with the one before: bit 20 in place of bit 19 |
+|  | `instanceVector:Vector3` | `entity` | four numbers kept as half floats at `+0xC48` of the effect; never looked up as an entity (`+0x2985710`) |
+|  | `useInstanceVector` | `i4` | only bit 0: without it a fixed number takes the vector's place (`+0x3C219D0`) |
+| `SET_PARTICLE_FX_NON_LOOPED_COLOUR` | `blue` | `b` | the third part of the colour (`+0x3C23480`) |
+| `_SET_PINNED_MAP_ENTITY_RENDER_TARGETS` | `targetsA` | `any1` | a script array of 32-bit numbers, one of three that go together (`+0x3C246E0`) |
+|  | `targetsB` | `any3` | the second of the three |
+|  | `targetsC` | `any4` | the third of the three |
+|  | `count` | `i5` | how many of each array are taken (`+0x3C246E0`) |
+|  | `targetOption1` | `b6` | handed on (`+0x260E570`) |
+|  | `targetOption2` | `b7` | handed on |
+| `_SET_PORTABLE_ENTITY_CARRY_OFFSET` | `carryOption` | `b2` | handed to the carry component (`+0x3BE6680`, `+0x3BE64B0`) |
+|  | `carryValue11C` | `f3` | 0 or more: kept at `+0x11C` of the carry component (`+0x3C242A0`) |
+|  | `carryFlag5` | `b4` | bit 5 of the carry component's flags (`+0x3C242A0`) |
+| `_SET_SIGN_TEXT_DIGITS` | `textSlot` | `i1` | which of the sign's texts, as in _SET_SIGN_TEXT_LABEL (`+0x3C237D0`) |
+|  | `digitOption` | `b2` | changes how each digit is written (`+0x3C237D0`) |
+|  | `digit1` | `i3` | 0 or more a digit; -1 and -2 have a meaning of their own (`+0x3C237D0`) |
+|  | `digit2` | `i4` | as there |
+|  | `digit3` | `i5` | as there |
+|  | `digit4` | `i6` | as there |
+|  | `digit5` | `i7` | as there |
+|  | `digit6` | `i8` | as there |
+|  | `digit7` | `i9` | as there |
+|  | `digit8` | `i10` | as there |
+| `_SET_SIGN_TEXT_LABEL` | `textSlot` | `i1` | below the count of the sign's texts, else nothing (`+0x3C23750`) |
+| `_SET_STATE_FLAG_OF_COMPOUND` | `eventValueAC` | `i3` | kept at `+0xAC` of the event that tells of the change (`+0x270B100`) |
+| `_SET_TOTAL_OF_TERRITORY_STAT` | `stat` | `i1` | 6, 8, 9 or 10: which of the compound's four totals (`+0x2AFA8B0`) |
+|  | `total` | `i2` | the number it gets (`+0x2AFA8B0`) |
+| `_SET_TRIGGERED_PARTICLE_FX_NON_LOOPED_EVOLUTION` | `evolution:Hash` | `i0` | kept beside its value for the effects that are started (`+0x2984FB0`) |
+| `_SET_VOLUME_RENDER_SETTINGS` | `renderValue48` | `i1` | kept at `+0x48` of the renderer; 0 turns it off (`+0x25D4260`) |
+|  | `renderVector2` | `vec2` | handed to `+0x25D45F0` |
+|  | `renderVector3` | `vec3` | handed to `+0x25D45F0` |
+|  | `renderVector4` | `vec4` | handed to `+0x25D45F0` |
+|  | `renderValue5` | `f5` | handed to `+0x25D45F0`; the scripts pass -0.2 |
+|  | `renderValue6` | `f6` | handed to `+0x25D45F0`; the scripts pass 1 |
+|  | `renderValue7` | `f7` | handed to `+0x25D45F0`; the scripts pass 0.1 |
+|  | `renderFlag8` | `b8` | handed to `+0x25D45F0` |
+| `_START_BLOOD_DECALS` | `bloodValue` | `f0` | handed to `+0x338BFA0` |
+| `_START_PARTICLE_FX_NON_LOOPED_ON_ENTITY` | `ptfxValue` | `i9` | the last number of the shared start call (`+0x3C22040`); the scripts pass 0 and 50 |
+| `_START_PARTICLE_FX_NON_LOOPED_ON_ENTITY_BONE` | `ptfxValue` | `i10` | the last number of the shared start call (`+0x29849E0`) |
+| `START_PETROL_TRAIL_DECALS` | `decalType` | `p0` | looked up as the trail's kind of decal (`+0x39D2510`) |
+|  | `trailValue` | `p1` | kept for the trail (`+0x39D2510`), where _START_SCRIPT_TRAIL_DECALS has its own |
+| `_START_PLAYER_HANDOFF_SWITCH` | `args` | `ref0` | a block: an entity at 0, more 16 bytes at `+0x10`, numbers at `+0x20` (`+0x447E070`) |
+| `_START_PLAYER_MULTI_SWITCH` | `args` | `any0` | a block: 16 bytes at 0 and at `+0x10`, numbers from `+0x20` (`+0x447E010`) |
+| `_START_PLAYER_SWITCH_LONG` | `args` | `any0` | a block: 16 bytes at 0 and at `+0x10`, flags at `+0x38` (`+0x447DFA0`) |
+| `_START_PTFX_LOOPED_AT_COORD` | `ptfxValue` | `i8` | the last number of the shared start call (`+0x2985040`) |
+| `_START_PTFX_LOOPED_ON_ENTITY` | `ptfxValue` | `i9` | the last number of the shared start call (`+0x3C22E40`) |
+| `_START_PTFX_LOOPED_ON_ENTITY_BONE` | `ptfxValue` | `i10` | the last number of the shared start call (`+0x2985040`) |
+| `START_SCRIPT_FIRE` | `fireValueA` | `p4` | handed on with the position (`+0x3C22D80`); the scripts pass 60 and 1000 |
+|  | `fireValueB` | `p7` | handed on; the scripts pass 5 and 10 |
+|  | `fireValueC` | `p8` | handed on; the scripts pass 0 and 4 |
+| `_START_SCRIPT_TRAIL_DECALS` | `trailValue` | `f0` | kept for the trail (`+0x39D2510`); the scripts pass 3 |
+| `_START_SHAPE_TEST_BOX_EXCLUDING_ENTITIES` | `coords` | `startCoords` | where the box is (`+0x5E51960`) |
+|  | `size` | `endCoords` | the box's extents, each at least 0.01; not a second position (`+0x5E51960`) |
+|  | `rotation` | `vec2` | turned into the box's axes with the rotation order (`+0x1B3AEA0`) |
+| `_STATUS_OF_LOAD_GALLERY_PHOTO_TEXTURE` | `secondTexture` | `b1` | as in _REQUEST_LOAD_GALLERY_PHOTO_TEXTURE (`+0x28C0D90`) |
+| `STOP_ENTITY_FIRE` | `fullCleanup` | `p0` | TRUE also runs `+0xF96B70` on the entity (`+0x3C226A0`) |
+|  | `fireFlag17Off` | `p1` | FALSE sets bit 17 of each fire's flags (`+0xF190C0`) |
+| `_TEXTURE_REQUEST_ASYNC` | `requestValue14C` | `i0` | kept at `+0x14C` of the request (`+0x4C189F0`) |
+|  | `requestValue154` | `i1` | kept at `+0x154` of the request |
+| `_TEXTURE_REQUEST_HAS_FAILED` | `requestPart` | `i1` | goes with the request to find its state (`+0x4C188F0`) |
+| `_TEXTURE_REQUEST_HAS_LOADED` | `requestPart` | `i1` | goes with the request to find its state (`+0x4C188E0`) |
+| `_TRIGGER_PARTICLE_FX_NON_LOOPED_AT_COORD` | `ptfxValue` | `i8` | the last number of the shared start call (`+0x29849E0`) |
+| `_UPDATE_RENDER_TARGET_ON_ENTITY` | `renderTargetId` | `i2` | -1 for none (`+0x1A01960`) |
+| `_UPDATE_SCRIPTED_PREFETCH_FRUSTUM` | `coords` | `vec1` | as in _ADD_PREFETCH_FRUSTUM (`+0x3C217C0`) |
+|  | `direction` | `vec2` | as in _ADD_PREFETCH_FRUSTUM |
+|  | `fieldOfView` | `f3` | as in _ADD_PREFETCH_FRUSTUM |
+|  | `nearClip` | `f4` | as in _ADD_PREFETCH_FRUSTUM |
+| `_UPDATE_VISUAL_STATE_ON_ENTITY` | `visualOption` | `b2` | TRUE leaves out the first look at the entity's present state (`+0x16553B0`) |
+| `VI_ADD_PETROL_TRAIL_DECAL_INFO_ALIAS` | `alphaScale` | `f1` | as in ADD_PETROL_TRAIL_DECAL_INFO (`+0x39D2580`) |
+| `WASH_DECALS_IN_RANGE` | `washAmount` | `p4` | taken from each decal's level, not below 0 (`+0x39DF400`) |
+| `_WEAPON_GET_OBJECT_FROM_INVENTORY_ITEM` | `itemData` | `any1` | a block the native goes by; what it holds was not read (`+0x3E940C0`) |
