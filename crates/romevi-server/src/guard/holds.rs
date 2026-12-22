@@ -184,6 +184,15 @@ impl Holds {
             .collect()
     }
 
+    /// The effects `key` has now, by player.
+    pub(crate) fn of(&self, key: Key) -> BTreeMap<u64, u32> {
+        self.open
+            .iter()
+            .filter(|((_, open), _)| *open == key)
+            .map(|((player, _), effects)| (*player, *effects))
+            .collect()
+    }
+
     /// A resource or an admin exempts a player: the exemption's number. None when whoever it is
     /// holds [`MAX_STATED`] already.
     pub(crate) fn state(&mut self, stated: Stated) -> Option<(u64, About)> {

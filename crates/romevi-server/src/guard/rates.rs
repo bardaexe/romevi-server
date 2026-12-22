@@ -11,6 +11,8 @@ use std::time::{Duration, Instant};
 pub(crate) enum Lane {
     /// The words of the anti-cheat on the player's PC.
     Notes,
+    /// Its questions to the player's PC.
+    Asks,
     /// What in-game code did.
     Effects,
     /// What this resource says of the player.
@@ -21,7 +23,7 @@ impl Lane {
     /// How long a count goes on before it starts again.
     fn window(&self) -> Duration {
         match self {
-            Self::Notes | Self::Effects => Duration::from_secs(1),
+            Self::Notes | Self::Asks | Self::Effects => Duration::from_secs(1),
             Self::Reports(_) => Duration::from_secs(60),
         }
     }
