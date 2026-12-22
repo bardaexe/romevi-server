@@ -45,6 +45,17 @@ pub(super) static DONE: Mutex<Done> = Mutex::new(Done {
     passes: 0,
 });
 
+/// What exists in this game (the map, the places), from `events`: kept for the main thread
+/// (this module).
+pub(crate) fn features(received: &[romevi_session::Order]) {
+    let before = crate::platform::features::current();
+    if let Err(error) = crate::platform::features::receive(received) {
+        tracing::warn!("the server's features were not understood: {error}");
+    }
+    let after = crate::platform::features::current();
+    self::received(before.as_ref(), after.as_ref());
+}
+
 /// From the session thread, after a synchronisation: say what changed.
 pub(crate) fn received(before: Option<&Features>, now: Option<&Features>) {
     let Some(now) = now else {

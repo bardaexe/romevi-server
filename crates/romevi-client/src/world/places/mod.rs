@@ -46,4 +46,4 @@ mod tick;
 mod tests;
 
 pub(crate) use holds::holds;
-pub(crate) use tick::{clear, received, tick};
+pub(crate) use tick::{clear, features, received, tick};
