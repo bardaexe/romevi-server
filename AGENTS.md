@@ -17,15 +17,16 @@ request conflicts with a hard rule, the rule wins: stop and say so in your answe
 | `crates/romevi-session/` | The protocol as plain types and codecs (no sockets, threads or statics; uses no other crate of ours) |
 | `crates/romevi-link/`, `romevi-quic/` | The protocol over QUIC, and the QUIC transport |
 | `crates/romevi-natives/` | The natives table (`data/natives.tsv`), argument checks, call layout |
-| `crates/romevi-script/` | The Lua runtime and the script API's classes (`src/api/<class>.lua`, `.api.toml`, `.examples.toml`) |
+| `crates/romevi-script/` | The script runtime (Pluto) and the script API's classes (`src/api/<class>.lua`, `.api.toml`, `.examples.toml`) |
 | `crates/romevi-client/`, `romevi-game/`, `romevi-abi/`, `romevi-prompts/` | The in-game framework DLL, game knowledge, the runtime contract, key prompts (GPL) |
-| `crates/romevi-script-plugin/`, `romevi-script-loader/` | The in-game Lua DLL and its loader |
+| `crates/romevi-script-plugin/`, `romevi-script-loader/` | The in-game script DLL and its loader |
 | `crates/romevi-nui/` | The page host for resources' pages |
 | `crates/romevi-api/` | Generates the reference (`docs/api/`) from the code |
 | `crates/romevi-voice/` | Proximity voice |
+| `crates/romevi-guard-api/` | The interface to the anti-cheat (a separate program, not in this repository) and its stub (MIT) |
 | `docs/site/` | The guides published on the docs site (synced to romevi-docs) |
 | `docs/design/` | Design notes: ARCHITECTURE, SCRIPT-API, GAME-NETWORK, SERVER-AUTHORITY and others |
-| `scripts/` | Checks (`check-licenses.py`, `check-layers.py`, `check-sizes.py`, `pins.py`, `check-tests.py`, `rustscan.py` under them), license map, release scripts |
+| `scripts/` | Checks (`check-licenses.py`, `check-layers.py`, `check-sizes.py`, `check-packaging.py`, `pins.py`, `check-tests.py`, `rustscan.py` under them), license map, release scripts |
 | `tools/` | The editor extension (`vscode/`) and the AI skills (`skills/`) |
 | `examples/` | Example resources (MIT) |
 
@@ -35,8 +36,11 @@ request conflicts with a hard rule, the rule wins: stop and say so in your answe
    license keys, account files, tokens, `server.cfg` with a real key, names, emails or home-folder
    paths in commits, logs, tests or docs. Look at `git diff --staged` before every commit.
 2. **Licenses follow the path** (`LICENSE`, `scripts/license-map.toml`). Code ported from a GPL
-   project goes only into the GPL paths, with its notice and a `NOTICE.md` row. GPL files are
-   moved whole at most and edited beyond `use` paths never. A new file starts with its path's
+   project goes only into the GPL paths, with its notice and a `NOTICE.md` row. GPL files
+   stay in their GPL path and under their license; they may be edited where a fix needs it, with
+   the change noted in the file's header. Code taken from another project is
+   adapted to this codebase and its conventions (our modules, layers, names, wire and script
+   API), never pasted in as it was. A new file starts with its path's
    header: `python scripts/check-licenses.py --fix` writes it (`LicenseRef-ROMEVI-1.0` by
    default; MIT for examples and API files, CC-BY-4.0 for the natives table).
 3. **Never translate GTA V hashes or names** (weapons, vehicles, objects, animations) to this
@@ -45,9 +49,10 @@ request conflicts with a hard rule, the rule wins: stop and say so in your answe
    no compatibility layer for other platforms. Shipped text (code, comments, messages, docs)
    names no other multiplayer platform; only the porting guide (`docs/PORTING.md`,
    `docs/site/developers/porting.md`) and the porting skill in `tools/skills/` do. The API has no
-   method that only runs a native in one player's game: scripts call that native themselves
-   (`player.Native`); a method earns its place when the server stores, decides, syncs or
-   re-applies something.
+   method that only runs one native in one player's game: scripts call that native themselves
+   (`player.Native`). A method may wrap a native when it does more than that call: the server
+   stores, decides, syncs or re-applies something, or the method does work a single native
+   doesn't (several natives, checks, a give-back when the resource stops).
 5. **Every server setting is a `server.cfg` command.** Reuse an existing name before adding one
    (`sv_maxclients`, `sv_hostname`, `set voice_radius`).
 6. **Don't touch the workflows, the release scripts or the license files** unless the owner asked
@@ -92,6 +97,7 @@ cargo run -p romevi-api --locked -- --check
 python scripts/check-licenses.py
 python scripts/check-layers.py
 python scripts/check-sizes.py
+python scripts/check-packaging.py
 python scripts/pins.py --check
 ```
 
@@ -109,7 +115,7 @@ python scripts/pins.py --check
 
 - A change to the script API, a setting, a command or a guide is documented in the same work:
   the guide in `docs/site/`, the reference regenerated with `cargo run -p romevi-api` (then
-  `npm run sync` in `tools/vscode`). A rename that resource authors or server owners notice goes
+  `npm run sync` and `npm test` in `tools/vscode`). A rename that resource authors or server owners notice goes
   in the migration page, `docs/site/developers/migrating.md`.
 - The docs site stands on its own: a page never sends readers to a repository file (`docs/...`,
   a README, a source file). Write the explanation into the page.

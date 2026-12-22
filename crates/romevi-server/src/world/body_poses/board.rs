@@ -79,13 +79,13 @@ pub(crate) struct Board {
 }
 
 impl Board {
-    /// Player `sender`'s pose `bytes`, numbered `sequence` by their game, which came at `now`.
-    /// Without `clips` the pose is kept without the clips it carries.
+    /// Player `sender`'s pose `bytes`, numbered `sequence` by their game, which came at `now`,
+    /// kept as it came, with the clips it carries.
     pub(crate) fn arrived(
         &mut self,
         sender: PlayerId,
         sequence: u32,
-        (bytes, clips): (&[u8], bool),
+        bytes: &[u8],
         now: Instant,
     ) -> Result<(), Refused> {
         if let Some(last) = self.latest.get(&sender) {
@@ -97,7 +97,7 @@ impl Board {
                 return Err(Refused::Old);
             }
         }
-        let kept = kept(bytes, clips).ok_or(Refused::Malformed)?;
+        let kept = kept(bytes).ok_or(Refused::Malformed)?;
         self.latest.insert(
             sender,
             Latest {
@@ -163,28 +163,18 @@ impl Board {
         }
     }
 
-    /// Everything forgotten: the owner turned the poses off.
-    pub(crate) fn clear(&mut self) {
-        self.latest.clear();
-        self.watchers.clear();
-    }
-
     /// How many players' poses are kept.
+    #[cfg(test)]
     pub(crate) fn players(&self) -> usize {
         self.latest.len()
     }
 }
 
-/// The bytes kept of a pose that came: the same, or without its clips when `clips` is off; none
-/// when it is not a pose.
-fn kept(bytes: &[u8], clips: bool) -> Option<Arc<[u8]>> {
+/// The bytes kept of a pose that came: the same; none when it is not a pose.
+fn kept(bytes: &[u8]) -> Option<Arc<[u8]>> {
     if bytes.len() > MAX_BODY_POSE {
         return None;
     }
-    let mut pose = BodyPose::decode(bytes).ok()?;
-    if clips || pose.clips.is_empty() {
-        return Some(Arc::from(bytes));
-    }
-    pose.clips.clear();
-    pose.encode().ok().map(Arc::from)
+    BodyPose::decode(bytes).ok()?;
+    Some(Arc::from(bytes))
 }

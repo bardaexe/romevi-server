@@ -1,8 +1,10 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A game's control stream: `JOIN` or `RESUME` first, then its requests. The seat it holds is a
+//! A game's control stream: `JOIN` (perhaps held by the resources first) or `RESUME` first,
+//! then its requests. The seat it holds is a
 //! [`Member`] until the stream ends.
+mod held;
 mod join;
 mod requests;
 mod resume;
@@ -54,6 +56,7 @@ impl Drop for Member<'_> {
         if let Some(player) = lobby.players.get_mut(&self.id) {
             player.motion = None;
         }
+        lobby.file_player(self.id);
         lobby.roster_changed();
         debug!(
             "player",
@@ -87,7 +90,7 @@ impl Hub {
         let taken = if hello.split_whitespace().next() == Some("RESUME") {
             self.resume(hello)
         } else {
-            self.join(hello)
+            self.join_over(&mut wire, hello)
         };
         let (member, token) = match taken {
             Ok(taken) => taken,
@@ -99,6 +102,18 @@ impl Hub {
         };
         // Bound before the answer: the game may open its other streams as soon as it reads it.
         self.bind(link, member.id, member.connection);
+        if let Some(quic) = &link.quic
+            && let Some(relay) = quic.via()
+        {
+            let from = quic
+                .remote_address()
+                .map_or_else(String::new, |address| format!(" from {address}"));
+            info!(
+                "player",
+                "player {} is in{from} via the relay at {relay}",
+                member.id.get()
+            );
+        }
         wire.write(&format!("JOINED {} {token}", member.id.get()))?;
         // Whatever ends the requests, the member is dropped on the way out.
         self.serve_requests(&mut wire, &member)

@@ -9,15 +9,17 @@
 //! `look:`, so one log tells what happened. Other players' looks are `world::others`'.
 
 mod change;
+mod leftovers;
 mod orders;
 mod own;
 mod preview;
+mod vitals;
 
 #[cfg(test)]
 mod tests;
 
 pub(crate) use orders::{clear, orders, requests};
-pub(crate) use own::busy;
+pub(crate) use own::{body_changes, busy};
 
 use std::time::Instant;
 
@@ -26,14 +28,44 @@ use romevi_game::outfit::Source;
 use crate::game::{Game, dress, every_style};
 use orders::Wanted;
 
-/// Once a frame, on the main thread: the player's own look, the preview person, the styles
-/// brought in and fitted, then the dresser's one step.
+/// Once a frame, on the main thread: the player's own look, the preview person, the people given
+/// up on (`leftovers`), the styles brought in and fitted, then the dresser's one step.
 pub(crate) fn tick(game: &Game, in_world: bool) {
     let now = Instant::now();
     own::tick(game, in_world, now);
     preview::tick(game, in_world, now);
+    leftovers::tick(game, now);
     every_style::step(game);
     dress::step(game);
+}
+
+/// Leaving the server for another (a switch): the player is the story character again, the
+/// preview people go, the styles brought in are given back and the dresser's work dropped,
+/// then the orders are forgotten.
+pub(crate) fn leave(game: &Game) {
+    let now = Instant::now();
+    own::leave(game, now);
+    preview::tick(game, false, now);
+    every_style::clear();
+    every_style::step(game);
+    dress::clear();
+    orders::clear();
+}
+
+/// Whether anything of a server's looks is still in the game: the player's made person, a
+/// preview, or a style brought into the game's store.
+pub(crate) fn holds() -> bool {
+    own::holds() || preview::holds() || !romevi_game::every_style::store::people().is_empty()
+}
+
+/// Once a frame while the world is put back: the people given up on are followed until gone.
+pub(crate) fn give_back(game: &Game) {
+    leftovers::tick(game, Instant::now());
+}
+
+/// Whether a person given up on is still followed.
+pub(crate) fn giving_back() -> bool {
+    leftovers::any()
 }
 
 /// Dress `ped` in `wanted`'s pieces, in their colours.

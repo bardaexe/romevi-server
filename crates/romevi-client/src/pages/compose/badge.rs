@@ -27,13 +27,13 @@ impl Compose {
         list: &ID3D12GraphicsCommandList,
         target: &ID3D12Resource,
         present: &Present,
-        (notice, badge): (Option<[String; 2]>, Option<Badge>),
+        (notice, badge): (Option<crate::pages::notice::Shown>, Option<Badge>),
         keep: &dyn Fn(*mut c_void),
     ) -> bool {
         let mut drawn = false;
-        if let Some(lines) = notice {
+        if let Some(shown) = notice {
             // SAFETY: the caller's contract.
-            drawn |= unsafe { self.draw_notice(device, list, target, present, lines, keep) }
+            drawn |= unsafe { self.draw_notice(device, list, target, present, shown, keep) }
                 .unwrap_or_else(|error| {
                     tracing::warn!("the framework's notice was not drawn: {error}");
                     false

@@ -10,6 +10,8 @@ use romevi_session::nui;
 use romevi_session::resource::{self, NameProblem, ResourceInfo, cache::CachedResource};
 mod files;
 mod index;
+mod movies;
+mod walk;
 
 use files::{Folders, Pages, Source, load_page};
 pub(super) use index::Index;
@@ -17,6 +19,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
 };
+
 /// A loaded resource.
 pub(super) struct Bundle {
     /// Its name and version, as players see them.
@@ -83,11 +86,16 @@ pub(super) enum LoadError {
     )]
     Escapes(PathBuf),
     #[error(
-        "{} has no manifest.lua; every resource needs one, listing its scripts \
-         (scripts {{ 'server.lua' }})",
+        "{} has no manifest.pluto (or manifest.lua); every resource needs one, listing its \
+         scripts (scripts {{ 'server.pluto' }})",
         .0.display()
     )]
     NoManifest(PathBuf),
+    #[error("{} {both}", .folder.display())]
+    BothManifests {
+        folder: PathBuf,
+        both: manifest::Both,
+    },
     #[error("{0}")]
     Manifest(ManifestError),
     #[error("`{list}` names {path}, which does not exist in {folder}")]
@@ -127,8 +135,8 @@ pub(super) enum LoadError {
     PageSize(usize),
     #[error("its page could not be listed: {0}")]
     PageList(String),
-    #[error("`{0}` lists manifest.lua; leave it out: the server makes the players' copy itself")]
-    ManifestListed(&'static str),
+    #[error("`{list}` lists {file}; leave it out: the server makes the players' copy itself")]
+    ManifestListed { list: &'static str, file: String },
     #[error("it depends on `{name}`, which did not load: {reason}")]
     Dependency { name: String, reason: String },
     #[error(
@@ -139,12 +147,9 @@ pub(super) enum LoadError {
     #[error("{0}")]
     Again(String),
     #[error("{0}")]
+    Movie(String),
+    #[error("{0}")]
     Assets(ScanProblem),
-    #[error(
-        "more than {} resources would run; that is the most a server runs",
-        resource::MAX_RESOURCES
-    )]
-    Limit,
 }
 
 impl From<NameProblem> for LoadError {
@@ -199,7 +204,6 @@ pub(super) fn load_with_assets(
         bundles: BTreeMap::new(),
         order: Vec::new(),
         failed: BTreeMap::new(),
-        chain: Vec::new(),
     };
     let wanted = wanted(&mut loader, root, names);
     for name in &wanted {
@@ -301,7 +305,8 @@ fn take_in_order(
     }
 }
 
-/// One loading of resources: a depth-first walk over their dependencies.
+/// One loading of resources: a depth-first walk over their dependencies ([`walk`]), kept on a
+/// list of its own rather than the thread's stack, so a chain of any depth loads.
 struct Loader<'a, 'b> {
     folders: Folders,
     assets: &'a Assets,
@@ -312,71 +317,9 @@ struct Loader<'a, 'b> {
     order: Vec<String>,
     /// What did not load, and why.
     failed: BTreeMap<String, String>,
-    /// The names being loaded, outermost first: a name met again here is a cycle.
-    chain: Vec<String>,
 }
 
 impl Loader<'_, '_> {
-    /// Load `name` within the walk.
-    fn visit(&mut self, name: &str) -> Result<(), LoadError> {
-        resource::check_name(name)?;
-        if self.bundles.contains_key(name) {
-            return Ok(());
-        }
-        if let Some(reason) = self.failed.get(name) {
-            return Err(LoadError::Again(reason.clone()));
-        }
-        if let Some(first) = self.chain.iter().position(|n| n == name) {
-            let mut cycle = self.chain[first..].to_vec();
-            cycle.push(name.to_owned());
-            return Err(LoadError::Cycle(cycle));
-        }
-        self.chain.push(name.to_owned());
-        let loaded = self.load_one(name);
-        self.chain.pop();
-        if let Err(error) = &loaded {
-            self.failed.insert(name.to_owned(), error.to_string());
-        }
-        loaded
-    }
-
-    /// Load `name` from its asset or folder, its dependencies first.
-    fn load_one(&mut self, name: &str) -> Result<(), LoadError> {
-        if self.chain.len() > resource::MAX_RESOURCES || self.order.len() >= resource::MAX_RESOURCES
-        {
-            return Err(LoadError::Limit);
-        }
-        let source = match self.assets.get(name) {
-            Some(files) => Source::Memory(files),
-            None => {
-                let (folder, shown) = self.folders.locate(name)?;
-                Source::Folder(folder, shown)
-            }
-        };
-        let text = source.manifest()?;
-        let manifest = Manifest::parse(&text)?;
-        self.load_dependencies(&manifest)?;
-        let (files, ui) = read_listed(&source, &manifest, text)?;
-        let streamed = self.streamed(&source, &manifest)?;
-        let info = ResourceInfo {
-            name: name.to_owned(),
-            version_hash: version_of(&manifest, ui.as_ref(), &streamed),
-        };
-        let bundle = Bundle {
-            scripts: CachedResource {
-                info: info.clone(),
-                files,
-            },
-            info,
-            manifest,
-            ui,
-            streamed,
-        };
-        self.bundles.insert(name.to_owned(), bundle);
-        self.order.push(name.to_owned());
-        Ok(())
-    }
-
     /// The resource's streamed assets: read from its folder; the portal's copies stream none.
     fn streamed(
         &mut self,
@@ -399,38 +342,24 @@ impl Loader<'_, '_> {
             }
         }
     }
-
-    /// Load what `manifest` depends on first.
-    fn load_dependencies(&mut self, manifest: &Manifest) -> Result<(), LoadError> {
-        for dependency in &manifest.dependencies {
-            match self.visit(dependency) {
-                Ok(()) => {}
-                Err(cycle @ LoadError::Cycle(_)) => return Err(cycle),
-                Err(error) => {
-                    return Err(LoadError::Dependency {
-                        name: dependency.clone(),
-                        reason: error.to_string(),
-                    });
-                }
-            }
-        }
-        Ok(())
-    }
 }
 
 /// A resource's files by path.
 type Files = BTreeMap<String, Vec<u8>>;
 
-/// The files and scripts `manifest` lists, with the manifest's own `text`, and its page.
+/// The files and scripts `manifest` lists, with the manifest's own file and text, and its page.
 fn read_listed(
     source: &Source,
     manifest: &Manifest,
-    text: Vec<u8>,
+    (file, text): (&'static str, Vec<u8>),
 ) -> Result<(Files, Option<Ui>), LoadError> {
     let mut files = BTreeMap::new();
     for path in &manifest.files {
-        if path == manifest::FILE {
-            return Err(LoadError::ManifestListed("files"));
+        if manifest::is_manifest(path) {
+            return Err(LoadError::ManifestListed {
+                list: "files",
+                file: path.clone(),
+            });
         }
         files.insert(path.clone(), source.read("files", path)?);
     }
@@ -450,10 +379,13 @@ fn read_listed(
     } else {
         None
     };
-    files.insert(manifest::FILE.to_owned(), text);
+    files.insert(file.to_owned(), text);
     for path in &manifest.scripts {
-        if path == manifest::FILE {
-            return Err(LoadError::ManifestListed("scripts"));
+        if manifest::is_manifest(path) {
+            return Err(LoadError::ManifestListed {
+                list: "scripts",
+                file: path.clone(),
+            });
         }
         files.insert(path.clone(), source.read("scripts", path)?);
     }
@@ -466,8 +398,13 @@ fn read_listed(
 
 /// A resource's version. Players see a resource through its pages and its streamed assets, so
 /// they name it: a changed page or asset is a changed resource. A resource with only a page
-/// over the screen keeps the version it always had.
-fn version_of(manifest: &Manifest, ui: Option<&Ui>, streamed: &[ScannedFile]) -> String {
+/// over the screen keeps the version it always had. Its game movies name it too.
+fn version_of(
+    manifest: &Manifest,
+    ui: Option<&Ui>,
+    streamed: &[ScannedFile],
+    movies: &[(String, String)],
+) -> String {
     let mut text = String::new();
     if let Some(ui) = ui {
         if let Some(page) = &manifest.ui_page {
@@ -483,6 +420,9 @@ fn version_of(manifest: &Manifest, ui: Option<&Ui>, streamed: &[ScannedFile]) ->
             "asset {} {}\n",
             scanned.file.path, scanned.file.hash
         ));
+    }
+    for (path, hash) in movies {
+        text.push_str(&format!("gfx_movie {path} {hash}\n"));
     }
     resource::hash(text.as_bytes())
 }

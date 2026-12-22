@@ -21,7 +21,7 @@
 -- failures are on the console already, or were asked for).
 local api, P = ...
 local select, error, rawequal, type, tostring, xpcall, setmetatable =
-    select, error, rawequal, type, tostring, xpcall, setmetatable
+    select, error, rawequal, type, tostring, P.xpcall, P.setmetatable
 local pack, unpack = table.pack, table.unpack
 local data, traceback, quiet = api.DataTable, P.traceback, P.quiet
 
@@ -111,18 +111,18 @@ local function caught(why)
 end
 
 local meta = Promise.meta
-local function new()
+local function create()
     local promise = setmetatable({}, meta)
     data[promise] = { state = PENDING }
     return promise
 end
-api.NewPromise = new
+api.NewPromise = create
 
 Promise:Function('New', function(executor)
     if executor ~= nil and type(executor) ~= 'function' then
         api.Arg('Promise.New', 1, executor, 'function?', 'executor')
     end
-    local promise = new()
+    local promise = create()
     if executor then
         local ok, why = xpcall(executor, caught, function(...) resolve(promise, ...) end,
             function(reason) reject(promise, reason) end)
@@ -152,11 +152,11 @@ local function list(where, value)
     if api.ClassOf(value) then
         api.Fail('%s: argument 1 must be a list of promises, not a %s', where, api.ClassOf(value))
     end
-    return value
+    return api.WholeList(where, 'promises', value)
 end
 
 local function all(items)
-    local promise, results, count, done = new(), {}, #items, 0
+    local promise, results, count, done = create(), {}, #items, 0
     for i = 1, count do
         local item = items[i]
         if api.Is(item, 'Promise') then
@@ -178,7 +178,7 @@ Promise:Function('All', function(items) return all(list('Promise.All', items)) e
 
 Promise:Function('First', function(items)
     items = list('Promise.First', items)
-    local promise = new()
+    local promise = create()
     for i = 1, #items do
         local item = items[i]
         if api.Is(item, 'Promise') then
@@ -192,12 +192,13 @@ end)
 
 Promise:Function('Map', function(items, fn)
     api.Arg('Promise.Map', 1, items, 'table', 'items')
+    api.WholeList('Promise.Map', 'items', items)
     api.Arg('Promise.Map', 2, fn, 'function', 'fn')
     local mapped = {}
     for i = 1, #items do
         local ok, value = xpcall(fn, caught, items[i])
         if not ok then
-            local failed = new()
+            local failed = create()
             reject(failed, value, lastTrace)
             return failed
         end
@@ -221,7 +222,7 @@ end
 Promise:Method('Then', function(self, onResolved, onRejected)
     api.Arg('promise:Then', 1, onResolved, 'function?', 'onResolved')
     api.Arg('promise:Then', 2, onRejected, 'function?', 'onRejected')
-    local child = new()
+    local child = create()
     follow(self, function(...)
         if onResolved then call(child, onResolved, ...) else resolve(child, ...) end
     end, function(reason)
@@ -247,7 +248,7 @@ Promise:ToString(function(self) return 'Promise (' .. data[self].state .. ')' en
 Promise:Transfer(function(promise)
     return function(onResolved, onRejected) follow(promise, onResolved, onRejected) end
 end, function(subscribe)
-    local promise = new()
+    local promise = create()
     subscribe(function(...) resolve(promise, ...) end, function(reason) reject(promise, reason) end)
     return promise
 end)

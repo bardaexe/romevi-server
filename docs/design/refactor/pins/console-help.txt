@@ -11,12 +11,12 @@ Server
 Players
   players                             Who is on the server
   kick <player> [reason...]           Remove a player; they can join again
-  ban <player> [reason...]            Remove a player and keep their account out
+  ban <player> [length] [reason...]   Remove a player and keep their account out, for ever or for a while
   unban <account>                     Let a banned account back in
   flightrecord [player]               Ask a player's game (or every game) to write its flight recorder: the last 90 s of where it put the other players and vehicles
   admins                              Who may run admin commands
   admin <add|remove> <account>        Let a portal account run admin commands, or stop it (until restart)
-  money <player> [cash|bank] [set|add|remove] [amount]  A player's cash and bank, or change one
+  money <player> [cash|bank] [set|add|remove] [amount]  A player's cash and bank, or change one, while the server keeps money
   skin_clear <player>                 Remove the skin this server keeps for a player's account, or every kept skin
 
 Permissions
@@ -37,13 +37,19 @@ Resources
   refresh                             Restart every resource from its files
 
 Server
-  reach                               How players reach the server: the home network, UPnP, and the address outside (punchable or not)
+  reach                               How players reach the server: the home network, UPnP, and the address outside (punchable or not) or the relay in front
+  relays                              The relays in front of the server (sv_relay): each one's link, where players connect, the round trip, its players and what it refused
 
 Settings
   sv_hostname [name...]               The server's name, or change it
   sv_maxclients [slots]               Player slots, or change them
   set [variable] [value...]           List variables and settings, show one, or set it
   unset <variable>                    Remove a variable
+
+Visibility
+  occluder <name> <x> <y> <z> <sizeX> <sizeY> <sizeZ> [heading]  A box that blocks sight and cover, in every bucket; the same name replaces it
+  occluder_remove <name>              Take a box of server.cfg or the console away
+  visibility [why] [viewer] [target]  What hides what: boxes, pairs shown and hidden, rays, cover; `visibility why <viewer> <target>` says why
 
 Tab completes, → accepts a hint, ↑ goes back through history. help <command> explains one.
 
@@ -92,9 +98,10 @@ kick <player> [reason...]
   reason        Shown to them
 
 # help ban
-ban <player> [reason...]
-  Remove a player and keep their account out
+ban <player> [length] [reason...]
+  Remove a player and keep their account out, for ever or for a while
   player        The player's id (players lists them)
+  length        How long it lasts: 30m, 12h or 7d (up to 3650d); none for ever
   reason        Shown to them and kept with the ban
 
 # help unban
@@ -119,7 +126,7 @@ admin <add|remove> <account>
 
 # help money
 money <player> [cash|bank] [set|add|remove] [amount]
-  A player's cash and bank, or change one
+  A player's cash and bank, or change one, while the server keeps money
   player        The player's id (players lists them)
   account       cash or bank (cash, bank)
   action        set, add or remove (set, add, remove)
@@ -200,7 +207,11 @@ refresh
 
 # help reach
 reach
-  How players reach the server: the home network, UPnP, and the address outside (punchable or not)
+  How players reach the server: the home network, UPnP, and the address outside (punchable or not) or the relay in front
+
+# help relays
+relays
+  The relays in front of the server (sv_relay): each one's link, where players connect, the round trip, its players and what it refused
 
 # help sv_hostname
 sv_hostname [name...]
@@ -222,6 +233,30 @@ set [variable] [value...]
 unset <variable>
   Remove a variable
   variable      A variable set before
+
+# help occluder
+occluder <name> <x> <y> <z> <sizeX> <sizeY> <sizeZ> [heading]
+  A box that blocks sight and cover, in every bucket; the same name replaces it
+  name          The box's name
+  x             Its centre
+  y             Its centre
+  z             Its centre
+  sizeX         Its full side, in metres
+  sizeY         Its full side, in metres
+  sizeZ         Its height, in metres
+  heading       Degrees about the up axis
+
+# help occluder_remove
+occluder_remove <name>
+  Take a box of server.cfg or the console away
+  name          The box's name
+
+# help visibility
+visibility [why] [viewer] [target]
+  What hides what: boxes, pairs shown and hidden, rays, cover; `visibility why <viewer> <target>` says why
+  why           Why one player is shown another (why)
+  viewer        The player who looks
+  target        A player's or an entity's id
 
 # commands: name, group, aliases, run by the resource worker
 help | Server | ? | here
@@ -253,7 +288,11 @@ restart | Resources |  | forwarded
 ensure | Resources |  | forwarded
 refresh | Resources |  | forwarded
 reach | Server |  | here
+relays | Server |  | here
 sv_hostname | Settings |  | here
 sv_maxclients | Settings |  | here
 set | Settings | setr sets | here
 unset | Settings |  | here
+occluder | Visibility |  | here
+occluder_remove | Visibility |  | here
+visibility | Visibility |  | here

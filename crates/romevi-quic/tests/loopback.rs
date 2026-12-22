@@ -455,7 +455,8 @@ fn a_64_mib_stream_while_datagrams_keep_flowing() {
             let received = read_to_end(&stream, None).unwrap().len();
             stream.finish().unwrap();
             stream.wait_finished(None).unwrap();
-            received
+            // Kept until the pinger is done: a connection let go of closes under its last ping.
+            (connection, received)
         })
     };
     {
@@ -506,7 +507,8 @@ fn a_64_mib_stream_while_datagrams_keep_flowing() {
     let elapsed = start.elapsed();
     done.store(true, Ordering::Release);
     let longest_gap = pinger.join().unwrap();
-    assert_eq!(sink.join().unwrap(), SIZE);
+    let (_connection, received) = sink.join().unwrap();
+    assert_eq!(received, SIZE);
     let rate = SIZE as f64 / elapsed.as_secs_f64() / (1024.0 * 1024.0);
     let echoes = echoes.load(Ordering::Relaxed);
     println!(

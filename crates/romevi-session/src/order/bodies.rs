@@ -51,6 +51,34 @@ pub struct SpawnHeld {
     pub held: bool,
 }
 
+/// A resource made this game's player a spectator, moved their feed, or let them go (protocol
+/// 26). While `on`, the game parks its player's body where it is (hidden, frozen, out of harm)
+/// and shows the world from a camera of its own: from `at` looking at `look` (level and north
+/// without one), or following `player` or the shared `entity` (0: none) once its copy is in the
+/// game, from `at` until then. Each order is the whole answer: it replaces the one before. Off,
+/// the camera and the body are the player's again.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Spectate {
+    pub on: bool,
+    #[serde(default)]
+    pub at: [f32; 3],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<[f32; 3]>,
+    #[serde(default)]
+    pub player: u64,
+    #[serde(default)]
+    pub entity: u32,
+}
+
+/// The server's balances for the player, in whole dollars (0 to 2,147,483,647 each): the game
+/// puts them in its own money, the wallet's cash and the bank, so its HUD, its ATMs and its shops
+/// read what the server keeps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Money {
+    pub cash: i64,
+    pub bank: i64,
+}
+
 /// A resource moved the player to `position`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Teleport {
@@ -67,6 +95,34 @@ pub struct GiveWeapon {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Armour {
     pub amount: i64,
+}
+
+/// How many character attributes the game has, numbered from 0 (protocol 27). Seen in the game's
+/// character attribute data, not yet checked in the game.
+pub const ATTRIBUTES: u8 = 41;
+/// The highest rank of a character attribute; the lowest is 0. As the game's attribute data has
+/// it, not yet checked in the game.
+pub const MAX_ATTRIBUTE_RANK: u8 = 100;
+
+/// Every attribute rank the server keeps for the player on this server (protocol 27): an
+/// attribute's number ([`ATTRIBUTES`]) and its rank (0 to [`MAX_ATTRIBUTE_RANK`]), by attribute.
+/// The game puts them on the player's character and back to its default each attribute it set
+/// that the list no longer has. Sent when a resource changes one, at a join, after each spawn and
+/// after a skin is made.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AttributeRanks {
+    pub ranks: Vec<(u8, u8)>,
+}
+
+impl AttributeRanks {
+    /// The ranks with every pair out of range left out.
+    pub fn checked(&self) -> Vec<(u8, u8)> {
+        self.ranks
+            .iter()
+            .copied()
+            .filter(|(attribute, rank)| *attribute < ATTRIBUTES && *rank <= MAX_ATTRIBUTE_RANK)
+            .collect()
+    }
 }
 
 /// What hurt a player when no hit did.
@@ -88,14 +144,16 @@ impl Cause {
 }
 
 /// `target`'s health is now `health` (the game's units); `dead` when it died. `target` is a
-/// player's id or a shared ped's entity id.
+/// player's id or a shared ped's entity id. Its armour is the server's too: `armour` is what it
+/// is now (protocol 27).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Damage {
     pub target: u64,
     /// The player (or ped) blamed; 0 for none.
     pub attacker: u64,
     pub weapon: u32,
-    /// What was taken; 0 when a resource set the health.
+    /// What was taken, from the armour and the health together; 0 when a resource set the
+    /// health.
     pub damage: f32,
     pub health: f32,
     pub dead: bool,
@@ -104,6 +162,10 @@ pub struct Damage {
     /// An explosion's or a fire's damage; none for a hit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cause: Option<Cause>,
+    /// The target's armour now (a player's or a shared ped's), the game's units; none from a
+    /// server that sends none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub armour: Option<f32>,
 }
 
 /// Player `player`'s ped plays `clip` (none: the script's animation stops), as a resource asked:
@@ -137,6 +199,25 @@ pub struct InteriorSet {
     pub at: [f32; 3],
     pub set: u32,
     pub on: bool,
+}
+
+/// A map part of the game's own world (its 64-bit key) is shown or hidden as a resource asked;
+/// `shown` none: no running resource holds it any more, and each game gives it back to what it
+/// was before the server first changed it. Sent to every game in the world (protocol 27).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MapPart {
+    pub part: u64,
+    pub shown: Option<bool>,
+}
+
+/// One of the game's own scenery objects, named by its model's 64-bit key and its place (whole
+/// centimetres, in metres), is hidden as a resource asked, or given back (`hidden` false): sent
+/// to every game in the world (protocol 27).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SceneryHide {
+    pub model: u64,
+    pub at: [f32; 3],
+    pub hidden: bool,
 }
 
 /// A hit on `target` the server did not take, and why (the referee's refusal code).
@@ -220,11 +301,15 @@ pub struct Seat {
     pub code: u32,
 }
 
-/// A resource put the player in `seat` of `entity`; none: out of it.
+/// A resource put the player in `seat` of `entity`; none: out of it. Out with `jump`
+/// (protocol 36), they jump out at once, the vehicle moving or not, instead of the vehicle
+/// stopping first.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SeatOrder {
     pub entity: u32,
     pub seat: Option<i8>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub jump: bool,
 }
 
 /// The relationship groups by hash, with the name the game adds each by, and each
@@ -316,6 +401,18 @@ pub struct Looks {
     pub variants: Vec<(u64, Vec<(u32, u32)>)>,
 }
 
+/// What these shared peds are drawn as (protocol 28): `(entity, model, pieces)`, a
+/// [`crate::Look`] a resource gave the ped. An entry with model 0 or no pieces: the ped has no
+/// look of a resource's any more (it went, or its look was cleared), and is drawn in its model's
+/// own look. `variants`: `(entity, colours)` for the peds of `looks` with pieces in another colour
+/// than their normal one; a ped not in it has none.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PedLooks {
+    pub looks: Vec<(u32, u64, Vec<u32>)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub variants: Vec<(u32, Vec<(u32, u32)>)>,
+}
+
 /// What these shared vehicles look like: `(entity, preset, parts)` (a
 /// [`crate::VehicleLook`]'s fields). An entry with preset 0 and no parts: the vehicle has no
 /// look of a resource's any more (it went, or its look was cleared).
@@ -335,10 +432,135 @@ pub struct PassThrough {
     pub players: Vec<u64>,
 }
 
+/// The phone these players take out (protocol 27): `(player, model)`, the model one of
+/// [`crate::phone::MODELS`]; model 0: the game picks the phone again. A game gives its own
+/// player the phone of its own entry, and the copies of the others theirs.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PhoneModels {
+    pub players: Vec<(u64, u64)>,
+}
+
+impl PhoneModels {
+    /// These entries into `table` (player to model): model 0, or a key that is not one of the
+    /// game's phones, removes that player's.
+    pub fn apply(&self, table: &mut std::collections::BTreeMap<u64, u64>) {
+        for &(player, model) in &self.players {
+            if crate::phone::is_model(model) {
+                table.insert(player, model);
+            } else {
+                table.remove(&player);
+            }
+        }
+    }
+}
+
 /// The attachments on these players' weapons: `(player, weapon, attachments)`, each list checked
 /// by [`crate::weapon_attachments::check`]. An empty list: that player's weapon has none of a
 /// resource's any more (they were taken off, the weapon was taken, or the player left).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WeaponAttachments {
     pub players: Vec<(u64, u32, Vec<u32>)>,
+}
+
+/// Who carries whom (protocol 27): `(carrier, carried)`, player ids, for every carry the server
+/// keeps. Each order is the whole list and replaces the one before; an empty list: nobody
+/// carries anybody. A game shows each pair whose two players it has (its own player among
+/// them) and lets go of a pair no longer listed.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Carries {
+    #[serde(default)]
+    pub pairs: Vec<(u64, u64)>,
+}
+
+/// Where these players sit (protocol 27): `(player, sit)`, each sit checked by
+/// [`crate::sit::Sit::check`]. None: that player sits no longer (they stood up, went, or the
+/// server let the sit go).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Sits {
+    pub players: Vec<(u64, Option<crate::sit::Sit>)>,
+}
+
+/// What the server holds of this game's player's own body (protocol 28): the bits of
+/// [`crate::entity::player_flag`]. Each order is the whole state: it replaces the one before.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Condition {
+    pub flags: u8,
+}
+
+/// The most replacements of the game's textures a server keeps.
+pub const MAX_TEXTURE_REPLACEMENTS: usize = 4096;
+/// The longest name of a streamed texture (the stem of its `.dds` file, at most the asset name's
+/// 80 bytes less the extension).
+pub const MAX_TEXTURE_NAME: usize = 76;
+
+/// Which of the game's textures show a streamed one instead (protocol 29): always the whole map,
+/// when the push stream opens and whenever it changes.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TextureReplacements {
+    pub entries: Vec<TextureReplacement>,
+}
+
+/// One replacement: the texture of key `original` (the game's own or a streamed one's) shows the
+/// streamed texture `texture`, the lowercase name of a `.dds` file a running resource streams.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TextureReplacement {
+    pub original: u64,
+    pub texture: String,
+}
+
+impl TextureReplacements {
+    /// Whether every value is in bounds: at most [`MAX_TEXTURE_REPLACEMENTS`] entries, each
+    /// original once, and every name a lowercase streamed name.
+    pub fn checked(&self) -> bool {
+        let mut originals = std::collections::BTreeSet::new();
+        self.entries.len() <= MAX_TEXTURE_REPLACEMENTS
+            && self
+                .entries
+                .iter()
+                .all(|entry| originals.insert(entry.original) && texture_name(&entry.texture))
+    }
+}
+
+/// A streamed texture's name: lowercase ASCII letters, digits, `_` and `-`, not empty.
+fn texture_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= MAX_TEXTURE_NAME
+        && name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '-'))
+}
+
+/// Objects of the map and the state each must have (protocol 32): at most
+/// [`crate::map_object::MAX_MAP_OBJECTS`]. State 0 puts the object back whole.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MapObjects {
+    pub objects: Vec<crate::map_object::MapObject>,
+}
+
+/// One player fastened to a target (protocol 36): `subject` (a player's id; the shape lets an
+/// entity be one later) is attached to `target` (a player's id, or a shared entity's above
+/// `ENTITY_BASE`) at `bone` (the game's bone tag or name hash; 0 for the target's origin),
+/// `offset` metres and `rotation` degrees in that bone's space, colliding with nothing unless
+/// `collision`.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Fastening {
+    pub subject: u64,
+    pub target: u64,
+    #[serde(default)]
+    pub bone: u32,
+    #[serde(default)]
+    pub offset: [f32; 3],
+    #[serde(default)]
+    pub rotation: [f32; 3],
+    #[serde(default)]
+    pub collision: bool,
+}
+
+/// Who is fastened to what (protocol 36): always the whole list of what the game is told of, the
+/// subjects and targets it shows (its own player among them). A subject no longer listed is let
+/// go.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Fastened {
+    #[serde(default)]
+    pub all: Vec<Fastening>,
 }

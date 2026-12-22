@@ -20,8 +20,9 @@ use crate::world::registry;
 use super::controls::Written;
 use super::craft::{Craft, Kept};
 use super::orders::Order;
-use super::shown::Shown;
+use super::shown::{HeldDoors, Shown};
 use super::track::Track;
+use super::wake::Waking;
 
 /// This game's copy of a shared vehicle.
 pub(super) struct Copy {
@@ -37,6 +38,8 @@ pub(super) struct Copy {
     pub(super) generation: u32,
     /// Shown as a wreck here.
     pub(super) wrecked: bool,
+    /// The doors it opened or shut for the server, still swinging, while this game simulates it.
+    pub(super) held: HeldDoors,
     /// How it follows its driver's car, and what it shows of it.
     pub(super) following: Following,
 }
@@ -54,6 +57,8 @@ pub(super) struct Following {
     pub(super) kept: Kept,
     /// How its driver's controls were last written to it.
     pub(super) controls: Written,
+    /// When it was woken while asleep, and its driver's speed then.
+    pub(super) waking: Waking,
 }
 
 #[derive(Default)]
@@ -71,6 +76,9 @@ pub(super) struct Vehicles {
     pub(super) kept: BTreeSet<u128>,
     /// The seat asked for and not answered.
     pub(super) asked: Option<(EntityId, i8, Instant)>,
+    /// The passenger seat asked for in place of one another player holds (`super::board`), and
+    /// when: put in when granted.
+    pub(super) boarding: Option<(EntityId, i8, Instant)>,
     /// Since when the game shows the player out of the vehicle the server seats them in, and
     /// whether the server was told.
     pub(super) out: Option<(Instant, bool)>,
@@ -86,6 +94,13 @@ pub(super) struct Vehicles {
     /// What this game did with each copy's radio (`super::radio`), and when it last looked.
     pub(super) radios: BTreeMap<EntityId, super::radio::Tuning>,
     pub(super) radio_checked: Option<Instant>,
+    /// The copies this game made traffic give way to (`super::emergency`).
+    pub(super) yielding: super::emergency::Yielding,
+    /// What this game put on each copy of what the server keeps of its vehicle
+    /// (`super::state`): its engine lock, dirt and plate.
+    pub(super) states: super::state::States,
+    /// What this game broke and repaired on each copy (`super::condition`).
+    pub(super) conditions: super::condition::Conditions,
 }
 
 pub(super) static VEHICLES: LazyLock<Mutex<Vehicles>> = LazyLock::new(Mutex::default);
@@ -144,6 +159,7 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         simulating: None,
         generation: 0,
         wrecked: false,
+        held: HeldDoors::default(),
         following: Following::default(),
     });
     let adopted = match copy.body {

@@ -254,6 +254,9 @@ const HELD: &[(&str, &str, Option<f64>, Option<f64>)] = &[
         Some(0.0),
         Some(11.0),
     ),
+    ("IS_VEHICLE_TYRE_BURST", "wheelIndex", Some(0.0), Some(7.0)),
+    ("SET_VEHICLE_TYRE_BURST", "wheelIndex", Some(0.0), Some(7.0)),
+    ("SET_VEHICLE_TYRE_FIXED", "wheelIndex", Some(0.0), Some(7.0)),
     ("GET_CURRENT_PED_WEAPON", "attachPoint", None, Some(63.0)),
     (
         "GET_CURRENT_PED_WEAPON_ENTITY_INDEX",
@@ -306,6 +309,7 @@ const HELD: &[(&str, &str, Option<f64>, Option<f64>)] = &[
         Some(0.0),
         Some(5.0),
     ),
+    ("SET_PED_INTO_VEHICLE", "seatIndex", Some(-2.0), Some(14.0)),
 ];
 
 /// Natives that change a ped's flag sets from a script array whose every element is used as an
@@ -327,14 +331,26 @@ pub(crate) fn given(native: &Native, at: usize, value: f64) -> Vec<Value> {
         .enumerate()
         .map(|(index, parameter)| match parameter.kind {
             _ if index == at => json!(value),
-            Kind::Guid | Kind::Pointer(_) => Value::Null,
-            Kind::Vector => json!({"x": 0, "y": 0, "z": 0}),
-            Kind::Bool => json!(false),
-            Kind::Text | Kind::ScriptString => json!(""),
-            Kind::Float => json!(0.0),
-            _ => json!(0),
+            kind => plain(kind),
         })
         .collect()
+}
+
+/// Every argument of `native` at a plain value of its kind.
+pub(crate) fn plain_arguments(native: &Native) -> Vec<Value> {
+    native.parameters.iter().map(|p| plain(p.kind)).collect()
+}
+
+/// A plain value of `kind`: nil for handles and buffers, zero or empty for the rest.
+fn plain(kind: Kind) -> Value {
+    match kind {
+        Kind::Guid | Kind::Pointer(_) => Value::Null,
+        Kind::Vector => json!({"x": 0, "y": 0, "z": 0}),
+        Kind::Bool => json!(false),
+        Kind::Text | Kind::ScriptString => json!(""),
+        Kind::Float => json!(0.0),
+        _ => json!(0),
+    }
 }
 
 #[test]
@@ -412,4 +428,19 @@ fn the_reference_note_names_every_limited_parameter() {
     ] {
         assert!(note.contains(part), "{note}");
     }
+}
+
+#[test]
+fn a_dirt_level_is_held_to_what_the_game_takes() {
+    // `+0x5E8B733` ignores a level below 0.0 or above 1.0 (batch 54).
+    let native = named("SET_VEHICLE_DIRT_LEVEL");
+    assert_eq!(native.parameters[1].name, "dirtLevel");
+    for kept in [0.0, 0.5, 1.0] {
+        assert!(prepare(native, &given(native, 1, kept)).is_ok(), "{kept}");
+    }
+    for past in [-0.5, 1.5, 15.0] {
+        let error = prepare(native, &given(native, 1, past)).unwrap_err();
+        assert!(error.contains("may not be"), "{past}: {error}");
+    }
+    assert!(native.limit_note().unwrap().contains("`dirtLevel`"));
 }

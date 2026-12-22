@@ -22,9 +22,12 @@
 //!   back after the resource's respawn time (`romevi:pickupRespawned` `{pickup}`), or, without
 //!   one, leaves the world. What a pickup gives is the resource's to decide.
 //!
-//! Map props (lamp posts, fences) are not shared.
+//! Map props (lamp posts, fences) are not shared as entities; the map's objects that a player
+//! breaks or loots (a display case, a till) are held by their model and place (`map`).
 //!
-//! Here: the pickups' events and limits (`pickups`); the `World` methods are `world::rules::objects`.
+//! Here: the pickups' events and limits (`pickups`), the map's broken and looted objects
+//! (`map`); the `World` methods are `world::rules::objects` and `world::rules::map_objects`.
+pub(crate) mod map;
 mod pickups;
 
 pub(crate) use pickups::{

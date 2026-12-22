@@ -16,6 +16,7 @@
 
 use std::{
     io::{BufRead, BufReader, Read, Write},
+    sync::{Arc, OnceLock, atomic::AtomicU64},
     time::Duration,
 };
 
@@ -26,6 +27,15 @@ use sha2::Sha256;
 
 /// What players see when the launcher is not there.
 pub const REQUIRED: &str = "Keep the ROME VI launcher open to play online.";
+/// The code of a launcher's refusal when the ROME VI portal cannot be reached, so no server can
+/// be joined.
+const PORTAL_UNREACHABLE: &str = "portal_unreachable";
+/// How a launcher's refusal begins when the portal cannot be reached, for launchers that give no
+/// code: the words of launchers from now on, and those of older ones.
+const PORTAL_UNREACHABLE_WORDS: [&str; 2] = [
+    "The ROME VI portal cannot be reached",
+    "Could not reach the ROME VI portal",
+];
 /// The launcher's own frame limit (8 KiB), and room for the line's other fields.
 const LINE_LIMIT: usize = 8192 + 256;
 /// The launcher's secret: 32 bytes, given as hex.
@@ -66,6 +76,18 @@ pub enum Error {
     /// Telemetry is off at the portal (`telemetry_disabled`).
     #[error("telemetry is off")]
     Disabled,
+    /// The launcher cannot reach the ROME VI portal, so no server can be joined: its words, and
+    /// whether it found the player's own internet connection down.
+    #[error("{words}")]
+    Portal { words: String, offline: bool },
+}
+
+/// The numbers of the game's requests, for the whole game run: the launcher takes a request
+/// only with a number above every one before it, so the sessions of one run (a switch starts a
+/// new one) and the switch's own thread count on together.
+pub fn counter() -> Arc<AtomicU64> {
+    static COUNTER: OnceLock<Arc<AtomicU64>> = OnceLock::new();
+    COUNTER.get_or_init(Arc::default).clone()
 }
 
 /// The pipe and secret, from the environment the launcher started the game with.
@@ -168,17 +190,35 @@ impl Link {
             Reply {
                 ok: true, value, ..
             } => Ok(value.unwrap_or(serde_json::Value::Null)),
-            Reply {
-                code: Some(code), ..
-            } if code == "telemetry_disabled" => Err(Error::Disabled),
-            Reply { error, .. } => Err(Error::Refused(
-                error
-                    .unwrap_or_default()
-                    .chars()
-                    .take(MAX_REFUSAL)
-                    .collect(),
-            )),
+            refused => Err(refusal(refused)),
         }
+    }
+}
+
+/// What a launcher's refusal means for the game.
+fn refusal(reply: Reply) -> Error {
+    let words: String = reply
+        .error
+        .unwrap_or_default()
+        .chars()
+        .take(MAX_REFUSAL)
+        .collect();
+    match reply.code.as_deref() {
+        Some("telemetry_disabled") => Error::Disabled,
+        Some(PORTAL_UNREACHABLE) => Error::Portal {
+            words,
+            offline: reply.offline,
+        },
+        _ if PORTAL_UNREACHABLE_WORDS
+            .iter()
+            .any(|start| words.starts_with(start)) =>
+        {
+            Error::Portal {
+                words,
+                offline: reply.offline,
+            }
+        }
+        _ => Error::Refused(words),
     }
 }
 
@@ -188,9 +228,19 @@ impl Link {
 pub enum Request {
     /// Sign in to `address` and open its lease; answered with [`Joined`].
     /// `role` is always [`romevi_session::PLAYER_ROLE`]; released launchers require it.
-    Join { address: String, role: String },
+    /// `protocol` is this build's [`romevi_session::VERSION`]: a launcher refuses the join, with
+    /// words for the player, when the server speaks another. An older launcher ignores it.
+    Join {
+        address: String,
+        role: String,
+        protocol: String,
+    },
     /// Give the lease back.
     Leave { lease: String },
+    /// Whether the ROME VI portal can be reached now, before the game takes its seat back:
+    /// answered with nothing, or refused with [`Error::Portal`]. An older launcher does not know
+    /// it and refuses.
+    Portal,
     /// A telemetry token for this player on this server, from the portal (romevi-portal
     /// `docs/telemetry.md`): answered `{token, expires_in, url}`. A launcher whose player turned
     /// telemetry off answers `telemetry_disabled` without asking the portal.
@@ -221,11 +271,80 @@ pub enum Request {
         never_ask: bool,
         dismiss: bool,
     },
+    /// The player's answers about this server's pages reaching sites on the web (the
+    /// launcher's Settings › Privacy keeps them): answered `{server, allowed, refused}`, the
+    /// server's name and the sites (`https://host`) the player allowed and refused for it
+    /// (`crate::pages::site_consent`). An older launcher does not know it and refuses.
+    SiteConsent,
+    /// The player's answer about one site, given in the game: whether this server's pages may
+    /// reach it.
+    SiteAnswer { site: String, allow: bool },
     /// The server is reached through its router ([`Joined::punch`]): this is where the game's
     /// new socket is seen from outside (`ip:port`), for the launcher to give the portal, which
     /// has the server knock on it. Answered once the server has been asked. An older launcher
     /// never asks the game to punch, so never hears this.
     Punch { outside: String },
+    /// Whether the player chose another server to switch to (the launcher's Switch button):
+    /// answered with [`SwitchAnswer`]. Asked about once a second by the switch's thread for the
+    /// game's whole run, which also tells what the game can do now: switch in place
+    /// (`in_place`, or `why` not), whether the player is in a server's world (`in_world`), and
+    /// the build's protocol. An older launcher does not know it and refuses; the thread stops.
+    Switch {
+        protocol: String,
+        in_place: bool,
+        why: Option<String>,
+        in_world: bool,
+    },
+    /// How far switch `id` got: `covered`, `left`, `cleared`, `joining`, `done` or `failed`
+    /// (with the reason). Answered `{}`.
+    SwitchState {
+        id: u64,
+        stage: String,
+        reason: Option<String>,
+    },
+}
+
+/// The launcher's answer to [`Request::Switch`]: none, or the server to go to.
+#[derive(Debug, Deserialize)]
+pub struct SwitchAnswer {
+    #[serde(default)]
+    pub switch: Option<SwitchTo>,
+}
+
+/// A server the player chose to switch to, and how.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct SwitchTo {
+    /// The launcher's number for this switch, told back in [`Request::SwitchState`].
+    pub id: u64,
+    /// `host:port`, as `ROMEVI_SERVER` names a server.
+    pub address: String,
+    /// The server's world (32 hex), as `ROMEVI_SERVER_WORLD`.
+    #[serde(default)]
+    pub world: Option<String>,
+    /// The server's name, for the cover.
+    pub name: String,
+    /// Whether the player allows telemetry, as `ROMEVI_TELEMETRY`.
+    #[serde(default = "allowed")]
+    pub telemetry: bool,
+    /// Whether voice starts on, as `ROMEVI_PROXIMITY_VOICE`.
+    #[serde(default = "allowed")]
+    pub proximity_voice: bool,
+    pub way: SwitchWay,
+}
+
+fn allowed() -> bool {
+    true
+}
+
+/// How the launcher switches.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum SwitchWay {
+    /// The game cleans up and joins the new server itself.
+    InPlace,
+    /// The launcher closes the game and starts it into the new server; the game only covers
+    /// the screen until then.
+    Restart,
 }
 
 /// The launcher's answer to [`Request::Join`].
@@ -259,6 +378,10 @@ struct Reply {
     value: Option<serde_json::Value>,
     error: Option<String>,
     code: Option<String>,
+    /// With [`PORTAL_UNREACHABLE`]: the player's own internet connection is down. Left out by a
+    /// launcher that cannot tell, and by older ones.
+    #[serde(default)]
+    offline: bool,
 }
 
 pub struct Presence {
@@ -392,16 +515,86 @@ mod tests {
         assert_eq!(punched.punch.unwrap().stun, ["stun.example.net:3478"]);
     }
 
+    fn refused(error: &str, code: Option<&str>) -> Error {
+        refusal(Reply {
+            ok: false,
+            value: None,
+            error: Some(error.into()),
+            code: code.map(Into::into),
+            offline: false,
+        })
+    }
+
+    #[test]
+    fn a_refusal_because_the_portal_cannot_be_reached_is_told_apart() {
+        assert!(matches!(
+            refused("Le portail est injoignable.", Some("portal_unreachable")),
+            Error::Portal { words, offline: false } if words == "Le portail est injoignable."
+        ));
+        // The launcher found the player's own connection down.
+        let offline: Reply = serde_json::from_value(serde_json::json!({
+            "ok": false, "error": "", "code": "portal_unreachable", "offline": true
+        }))
+        .unwrap();
+        assert!(matches!(
+            refusal(offline),
+            Error::Portal { offline: true, .. }
+        ));
+        // Launchers that give no code: by their words, the new ones and the older ones.
+        for words in [
+            "The ROME VI portal cannot be reached, so no server can be joined right now.",
+            "Could not reach the ROME VI portal: timed out",
+        ] {
+            assert!(
+                matches!(refused(words, None), Error::Portal { .. }),
+                "{words}"
+            );
+        }
+        assert!(matches!(
+            refused("telemetry is turned off", Some("telemetry_disabled")),
+            Error::Disabled
+        ));
+        assert!(matches!(
+            refused("the server is full", None),
+            Error::Refused(words) if words == "the server is full"
+        ));
+    }
+
+    #[test]
+    fn a_switch_answer_is_none_or_a_server_and_a_way() {
+        let none: SwitchAnswer =
+            serde_json::from_value(serde_json::json!({"switch": null})).unwrap();
+        assert!(none.switch.is_none());
+        let to: SwitchAnswer = serde_json::from_value(serde_json::json!({"switch": {
+            "id": 7, "address": "203.0.113.4:46060", "world": "ab".repeat(16), "name": "B",
+            "telemetry": false, "proximity_voice": true, "way": "in-place"
+        }}))
+        .unwrap();
+        let to = to.switch.unwrap();
+        assert_eq!(to.id, 7);
+        assert_eq!(to.way, SwitchWay::InPlace);
+        assert!(!to.telemetry && to.proximity_voice);
+        let restart: SwitchTo = serde_json::from_value(serde_json::json!({
+            "id": 8, "address": "203.0.113.4:46060", "name": "B", "way": "restart"
+        }))
+        .unwrap();
+        assert_eq!(restart.way, SwitchWay::Restart);
+        assert_eq!(restart.world, None);
+        assert!(restart.telemetry && restart.proximity_voice);
+    }
+
     #[test]
     fn requests_serialize_as_the_launcher_expects() {
         let join = serde_json::to_value(Request::Join {
             address: "1.2.3.4:46060".into(),
             role: "guest".into(),
+            protocol: "25".into(),
         })
         .unwrap();
         assert_eq!(
             join,
-            serde_json::json!({"op": "join", "address": "1.2.3.4:46060", "role": "guest"})
+            serde_json::json!({"op": "join", "address": "1.2.3.4:46060", "role": "guest",
+                "protocol": "25"})
         );
         let leave = serde_json::to_value(Request::Leave {
             lease: "l1.x".into(),
@@ -411,6 +604,10 @@ mod tests {
         assert_eq!(
             serde_json::to_value(Request::Telemetry).unwrap(),
             serde_json::json!({"op": "telemetry"})
+        );
+        assert_eq!(
+            serde_json::to_value(Request::Portal).unwrap(),
+            serde_json::json!({"op": "portal"})
         );
         assert_eq!(
             serde_json::to_value(Request::TelemetryConsent).unwrap(),
@@ -434,6 +631,27 @@ mod tests {
             .unwrap(),
             serde_json::json!({"op": "profile-answer", "id": "0193b7d2-aaaa-7000-8000-000000000001",
                 "share": ["nickname"], "never_ask": false, "dismiss": false})
+        );
+        assert_eq!(
+            serde_json::to_value(Request::Switch {
+                protocol: "25".into(),
+                in_place: false,
+                why: Some("streamed".into()),
+                in_world: true,
+            })
+            .unwrap(),
+            serde_json::json!({"op": "switch", "protocol": "25", "in_place": false,
+                "why": "streamed", "in_world": true})
+        );
+        assert_eq!(
+            serde_json::to_value(Request::SwitchState {
+                id: 7,
+                stage: "covered".into(),
+                reason: None,
+            })
+            .unwrap(),
+            serde_json::json!({"op": "switch-state", "id": 7, "stage": "covered",
+                "reason": null})
         );
         assert_eq!(
             serde_json::to_value(Request::Punch {

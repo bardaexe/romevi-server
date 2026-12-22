@@ -2,7 +2,8 @@ name: Checks
 
 # Every pull request: formatting, lints, every test, the API reference, licenses, and the layer,
 # size and pin rules of docs/design/ARCHITECTURE.md. No secrets. The client and the game DLL
-# build for Windows only, so this runs on Windows.
+# build for Windows only, so this runs on Windows. The dev server MCP tool (plain Node) is tested
+# on Linux beside it.
 
 on:
   pull_request:
@@ -35,6 +36,8 @@ jobs:
         run: python scripts/check-layers.py
       - name: Sizes
         run: python scripts/check-sizes.py
+      - name: Example files the server package takes
+        run: python scripts/check-packaging.py
       - name: Pins
         run: python scripts/pins.py --check
       - name: Formatting
@@ -45,3 +48,30 @@ jobs:
         run: cargo test --workspace --locked
       - name: The API reference matches the code
         run: cargo run -p romevi-api --locked -- --check
+
+  server-mcp:
+    name: Dev server MCP tool
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Tests of the dev server MCP tool
+        run: node --test tools/server-mcp/test/*.test.mjs
+
+  vscode:
+    name: Editor extension
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/vscode
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Packages from the lock file
+        run: npm ci --no-audit --no-fund
+      - name: Tests of the editor extension (the shipped examples among them)
+        run: npm test

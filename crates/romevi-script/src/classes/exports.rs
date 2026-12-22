@@ -87,11 +87,13 @@ pub(crate) fn register(
 }
 
 /// Values crossing from `origin`'s state into `target`'s. The functions among them become
-/// proxies that check `alive`.
+/// proxies that check `alive`; a proxy's call runs for the target (`Resource.GetCaller`).
 pub(crate) struct Transfer<'a> {
     pub origin: &'a Lua,
     pub target: &'a Lua,
     pub alive: Arc<AtomicBool>,
+    /// The resources of `origin` and of `target`, by name.
+    pub names: (&'a str, &'a str),
 }
 
 impl Transfer<'_> {
@@ -147,10 +149,12 @@ impl Transfer<'_> {
     }
 
     /// A function of the target's that calls `function` in the origin's state, while the
-    /// resource `alive` stands for runs.
+    /// resource `alive` stands for runs. The call runs on a thread of its own, marked as run
+    /// for the target, which cannot wait (as a call from the host never could).
     fn proxy(&self, function: Function) -> mlua::Result<Function> {
         let origin = self.origin.weak();
         let alive = Arc::clone(&self.alive);
+        let (from, to) = (self.names.0.to_owned(), self.names.1.to_owned());
         self.target
             .create_function(move |caller, args: MultiValue| {
                 if !alive.load(Ordering::Relaxed) {
@@ -163,13 +167,22 @@ impl Transfer<'_> {
                     origin: caller,
                     target: &origin,
                     alive: Arc::clone(&alive),
+                    names: (&to, &from),
                 }
                 .values(args)?;
-                let results: MultiValue = function.call(args)?;
+                let thread = origin.create_thread(function.clone())?;
+                crate::classes::resource::set_caller(&origin, &thread, &to)?;
+                let results: MultiValue = thread.resume(args)?;
+                if thread.status() == ThreadStatus::Resumable {
+                    return Err(mlua::Error::runtime(
+                        "attempt to yield across a C-call boundary",
+                    ));
+                }
                 Transfer {
                     origin: &origin,
                     target: caller,
                     alive: Arc::clone(&alive),
+                    names: (&from, &to),
                 }
                 .values(results)
             })
@@ -197,7 +210,7 @@ fn failed(lua: &Lua, message: String) -> mlua::Result<MultiValue> {
 /// results, `'wait', id, ms` when it waits (the caller waits too, then calls `resumeExport`), or
 /// `'error', message`. The thread is resumed as it is, so the caller's instruction budget goes on.
 fn step(
-    caller: &Lua,
+    (caller, calling): (&Lua, &str),
     (registry, resource): (&ExportRegistry, &str),
     (target, thread, alive): (&Lua, Thread, Arc<AtomicBool>),
     args: MultiValue,
@@ -235,6 +248,7 @@ fn step(
                 origin: target,
                 target: caller,
                 alive,
+                names: (resource, calling),
             }
             .values(values)?;
             reply(caller, "done", back)
@@ -251,8 +265,8 @@ pub(crate) fn primitives(
     budget: Arc<AtomicUsize>,
 ) -> mlua::Result<()> {
     own_exports(primitives, lua, owner, &registry)?;
-    call_export(primitives, lua, &registry, &budget)?;
-    resumed_exports(primitives, lua, registry, budget)
+    call_export(primitives, (lua, owner), &registry, &budget)?;
+    resumed_exports(primitives, (lua, owner), registry, budget)
 }
 
 /// `export`, `exportNames` and `ownExport`.
@@ -304,14 +318,14 @@ fn own_exports(
     Ok(())
 }
 
-/// `callExport`.
+/// `callExport`: the export's thread runs for `owner`, the calling resource.
 fn call_export(
     primitives: &Table,
-    lua: &Lua,
+    (lua, owner): (&Lua, &str),
     registry: &ExportRegistry,
     budget: &Arc<AtomicUsize>,
 ) -> mlua::Result<()> {
-    let (exports, limit) = (registry.clone(), Arc::clone(budget));
+    let (exports, limit, calling) = (registry.clone(), Arc::clone(budget), owner.to_owned());
     primitives.set(
         "callExport",
         lua.create_function(
@@ -336,12 +350,14 @@ fn call_export(
                     origin: caller,
                     target: &target,
                     alive: Arc::clone(&alive),
+                    names: (&calling, &resource),
                 }
                 .values(args)?;
                 let thread = target.create_thread(function)?;
                 crate::classes::waitable(&target, &thread)?;
+                crate::classes::resource::set_caller(&target, &thread, &calling)?;
                 step(
-                    caller,
+                    (caller, &calling),
                     (&exports, &resource),
                     (&target, thread, alive),
                     args,
@@ -356,11 +372,11 @@ fn call_export(
 /// `resumeExport` and `abandonExport`.
 fn resumed_exports(
     primitives: &Table,
-    lua: &Lua,
+    (lua, owner): (&Lua, &str),
     registry: ExportRegistry,
     budget: Arc<AtomicUsize>,
 ) -> mlua::Result<()> {
-    let exports = registry.clone();
+    let (exports, calling) = (registry.clone(), owner.to_owned());
     primitives.set(
         "resumeExport",
         lua.create_function(move |caller, (resource, id): (String, u64)| {
@@ -382,7 +398,7 @@ fn resumed_exports(
                 );
             };
             step(
-                caller,
+                (caller, &calling),
                 (&exports, &resource),
                 (&target, thread, alive),
                 MultiValue::new(),

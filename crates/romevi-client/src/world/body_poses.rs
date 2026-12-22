@@ -3,13 +3,12 @@
 
 //! Other players' bodies as their own games drew them (`romevi_session::body_pose`).
 //!
-//! Each frame, while the server shares poses (its `features` order, `bodyPoses`) and the game's
-//! pose hooks are in place (`romevi_game::pose`): the local player's body is read and its pose
+//! Each frame, in a server's world (its `features` order came) while the game's pose hooks are in
+//! place (`romevi_game::pose`): the local player's body is read and its pose
 //! made ready for the session thread at most every [`SEND_EVERY`], while another player is within
 //! [`AUDIENCE`] ([`send`]); the poses that came are kept, and each stand-in is given its
 //! player's at that player's delay, as the hooks write it into the body the game builds
-//! ([`show`]). The clips each body plays go with it when the server shares them too
-//! (`bodyPoseClips`).
+//! ([`show`]). The clips each body plays always go with it.
 //!
 //! The session thread sends the newest pose with its sync ([`outgoing`]) and hands over what
 //! came ([`arrived`]); nothing else crosses.
@@ -95,6 +94,26 @@ pub(crate) fn clear() {
     romevi_game::pose::target::set(HashMap::new());
 }
 
+/// Leaving the server for another (a switch): the pose hooks are turned off and the clips
+/// stopped, then what was kept is forgotten.
+pub(crate) fn leave(game: &Game) {
+    if let Ok(mut state) = STATE.lock()
+        && let Some(state) = state.as_mut()
+        && state.on
+    {
+        romevi_game::pose::enable(false);
+        show::stop_clips(game, &mut state.showing);
+    }
+    clear();
+}
+
+/// Whether the pose hooks are on for a server.
+pub(crate) fn holds() -> bool {
+    STATE
+        .lock()
+        .is_ok_and(|state| state.as_ref().is_some_and(|state| state.on))
+}
+
 /// How much of its player's pose a stand-in shows, `since` a hit was shown on it (none: no hit).
 pub(crate) fn weight(since: Option<Duration>) -> f32 {
     match since {
@@ -112,24 +131,19 @@ pub(crate) fn watched(me: [f32; 3], others: &[(PlayerId, Transform)]) -> bool {
     })
 }
 
-/// Once a frame, after the stand-ins: the local player's pose read, and the stand-ins' given.
+/// Once a frame, after the stand-ins: the combat roll's step (`crate::world::roll`), the local
+/// player's pose read, and the stand-ins' given.
 pub(crate) fn tick(game: &Game, session: &Session, view: &FrameView, reading: Option<&Reading>) {
     let (others, in_world) = (&view.others, view.in_world);
-    let features = crate::platform::features::current();
-    let poses = in_world
-        && features
-            .as_ref()
-            .is_some_and(|features| features.body_poses);
-    let clips = poses
-        && features
-            .as_ref()
-            .is_some_and(|features| features.body_pose_clips);
+    // The combat roll's pose goes to the pose hooks with the stand-ins' poses.
+    crate::world::roll::tick(game, in_world, reading);
+    let poses = in_world && crate::platform::features::current().is_some();
     let hooked = romevi_game::pose::installed().is_some_and(|report| report.poses());
     let Ok(mut state) = STATE.lock() else { return };
     let state = state.get_or_insert_default();
     if !(poses && hooked) {
         if state.on {
-            tracing::info!("body poses off (the server's switch, or out of the world)");
+            tracing::info!("body poses off (out of the server's world)");
             romevi_game::pose::enable(false);
             show::stop_clips(game, &mut state.showing);
             *state = State::default();
@@ -138,15 +152,14 @@ pub(crate) fn tick(game: &Game, session: &Session, view: &FrameView, reading: Op
     }
     if !state.on {
         tracing::info!(
-            "body poses on: this game sends its player's and shows the others' (clips {})",
-            if clips { "on" } else { "off" }
+            "body poses on: this game sends its player's and shows the others', with their clips"
         );
         romevi_game::pose::enable(true);
         state.on = true;
     }
     let now = Instant::now();
     if let Some(reading) = reading
-        && let Some(pose) = send::send(game, &mut state.sending, reading, (others, clips), now)
+        && let Some(pose) = send::send(game, &mut state.sending, reading, others, now)
         && let Ok(mut outgoing) = OUTGOING.lock()
     {
         *outgoing = Some(pose);
@@ -158,7 +171,6 @@ pub(crate) fn tick(game: &Game, session: &Session, view: &FrameView, reading: Op
     let context = show::Context {
         delays: session.delays(),
         hits: crate::combat::fight::stand_in_hits(),
-        clips,
         now,
         local: crate::platform::session::clock(),
     };

@@ -105,6 +105,11 @@ impl Functions {
         }
     }
 
+    /// Whether the runtime is loaded (resources' functions may be running).
+    pub fn is_open(&self) -> bool {
+        self.plugin.is_some()
+    }
+
     /// The session ended: every resource's functions go with the runtime's states.
     pub fn close(&mut self) {
         self.plugin = None;
@@ -136,7 +141,11 @@ fn refuse(why: &str, packets: Vec<ToClient>, callbacks: Vec<Callback>, turn: &mu
 fn hand_over(plugin: &mut Plugin, packets: Vec<ToClient>, turn: &mut Turn) {
     for packet in packets {
         let result = match &packet {
-            ToClient::Define { resource, function } => plugin.define(resource, function),
+            ToClient::Define {
+                resource,
+                function,
+                compatible,
+            } => plugin.define(resource, function, *compatible),
             ToClient::Forget { resource } => plugin.forget(resource),
             ToClient::Run {
                 resource,

@@ -22,9 +22,10 @@ use super::answers::{answered, dealt, drive};
 use super::appearance::dress;
 use super::cover;
 use super::deletions::{check_deletions, delete};
+use super::leaving::{Leaving, drain, leave};
 use super::look::Look;
 use super::orders::Order;
-use super::state::{STATE, Streets, distance, guid};
+use super::state::{Proposed, STATE, Streets, distance, guid};
 
 /// An accepted one the views do not list within this is let go.
 pub(super) const LISTED_WITHIN: Duration = Duration::from_secs(2);
@@ -39,7 +40,7 @@ pub(super) const MAKING_REACH: f32 = 5.0;
 /// Once a frame, before the copies are made: answers taken up, this game's population dealt
 /// with when a census was taken (`population`), street drivers given their drive. `entities`
 /// are the shared ones near the player. The registry says afterwards whether the player's
-/// routing bucket has no population.
+/// routing bucket has no population, and the population at the source has its rule.
 pub(crate) fn tick(
     game: &Game,
     me: Option<PlayerId>,
@@ -51,6 +52,9 @@ pub(crate) fn tick(
     advance(game, me, shown, entities, reading, population);
     if let Ok(streets) = STATE.lock() {
         registry::write_streets_empty(streets.empty);
+        if let Some(mode) = crate::platform::settings::population_at_source() {
+            super::source::hand_over(mode, shown, &streets, Instant::now());
+        }
     }
 }
 
@@ -93,7 +97,7 @@ fn advance(
 
 /// The streets are this game's own again: everything kept goes, the orders not taken yet too
 /// when the session ended.
-fn reset(streets: &mut Streets) {
+pub(super) fn reset(streets: &mut Streets) {
     let orders = std::mem::take(&mut streets.orders);
     *streets = Streets {
         orders: if streets.reset {
@@ -101,6 +105,7 @@ fn reset(streets: &mut Streets) {
         } else {
             orders
         },
+        plates: streets.plates,
         ..Streets::default()
     };
 }
@@ -154,7 +159,7 @@ fn adopt_accepted(
                 _ => crate::world::peds::adopt(game, id, own.guid, own.model),
             };
         } else if now.saturating_duration_since(own.since) > LISTED_WITHIN {
-            delete(game, streets, own.handle, own.guid, now);
+            never_listed(game, streets, own, now);
         } else {
             waiting.push((id, own));
         }
@@ -162,9 +167,21 @@ fn adopt_accepted(
     streets.accepted = waiting;
 }
 
+/// An accepted one the views never listed goes: a car queued (`super::leaving`), a pedestrian
+/// at once.
+fn never_listed(game: &Game, streets: &mut Streets, own: Proposed, now: Instant) {
+    if own.kind == Kind::Vehicle {
+        let leaving = Leaving::new(own.guid, Kind::Vehicle, now);
+        leave(streets, own.handle, leaving);
+    } else {
+        delete(game, streets, own.handle, own.guid, now);
+    }
+}
+
 /// This game's population dealt with at a census: what went forgotten, deletions checked, what
-/// waits for a copy deleted once one stands for it (`listed` are the shared entities near), and
-/// what two censuses in a row agree on proposed, held, or swept away in an empty bucket.
+/// waits for a copy queued to go once one stands for it (`listed` are the shared entities near),
+/// what two censuses in a row agree on proposed, held, or swept away in an empty bucket, and the
+/// queue of what is to go dealt with (`super::leaving`).
 fn deal_with_population(
     game: &Game,
     streets: &mut Streets,
@@ -180,6 +197,7 @@ fn deal_with_population(
         // Not shared: the game's own population is its own again, nothing waits to go.
         streets.seen.clear();
         streets.clearing.clear();
+        streets.leaving.clear();
         return;
     }
     let census = Census { vehicles, peds };
@@ -187,22 +205,17 @@ fn deal_with_population(
     // What is the framework's, or near what it is making, is never deleted.
     let known = framework_known(game, reading);
     let making = making();
-    check_deletions(
-        game,
-        streets,
-        &census,
-        &Framework {
-            known: &known,
-            making: &making,
-        },
-        now,
-    );
+    let framework = Framework {
+        known: &known,
+        making: &making,
+    };
+    check_deletions(game, streets, &census, &framework, now);
     streets
         .own
         .retain(|_, since| now.saturating_duration_since(*since) < KEEP_OWN);
     let covered = cover::covered(cover::made_copies(listed), streets.size);
     let empty = streets.empty;
-    cover::clear(game, streets, &census, &covered, (empty, now));
+    cover::clear(streets, &census, &covered, (empty, now));
     let seen: BTreeSet<u32> = census.ambient().map(|(_, found)| found.handle).collect();
     let agreed: BTreeSet<u32> = seen.intersection(&streets.seen).copied().collect();
     streets.seen = seen;
@@ -226,6 +239,7 @@ fn deal_with_population(
             });
         }
     }
+    drain(game, streets, (&census, &framework), reading.position, now);
 }
 
 /// Both pools of one census, trusted.

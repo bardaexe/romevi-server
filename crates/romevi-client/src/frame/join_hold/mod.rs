@@ -9,8 +9,13 @@
 //! `ROMEVI_JOIN_HOLD=0`); [`rule`] decides when it comes down, and this takes it down
 //! (`SHUTDOWN_LOADING_SCREEN`, which passes the released gate). When the game asked is also when
 //! free roam ends the story ([`world_up_since`]).
+//!
+//! A switch to another server arms the hold again ([`arm_for_switch`]): its "screen up" is the
+//! switch's cover (`crate::frame::switch`), and the release lowers the cover instead of the
+//! game's loading screen.
 
 mod rule;
+mod switching;
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -22,6 +27,8 @@ use crate::platform::join;
 
 use rule::{Facts, Rule, Stage, Step};
 
+pub(crate) use switching::{arm_for_switch, released};
+
 /// The hold, and what the log was last told.
 struct Hold {
     rule: Rule,
@@ -31,6 +38,8 @@ struct Hold {
     look_done: Option<Instant>,
     placed: Option<Instant>,
     landed: Option<Instant>,
+    /// Armed for a switch to another server: the cover is the screen.
+    switching: bool,
 }
 
 static HOLD: Mutex<Hold> = Mutex::new(Hold {
@@ -39,6 +48,7 @@ static HOLD: Mutex<Hold> = Mutex::new(Hold {
     look_done: None,
     placed: None,
     landed: None,
+    switching: false,
 });
 
 fn hold() -> std::sync::MutexGuard<'static, Hold> {
@@ -47,17 +57,28 @@ fn hold() -> std::sync::MutexGuard<'static, Hold> {
 }
 
 /// When the game asked to take its loading screen down (or, without the gate, when it went
-/// down): free roam ends the story half a second later.
+/// down) and the server had let the player in, the later of the two: free roam ends the story
+/// half a second later. While a resource of the server holds the join, the story waits.
 pub(super) fn world_up_since() -> Option<Instant> {
-    hold().rule.asked_at()
+    hold().rule.ready_since()
 }
 
-/// This frame's facts.
-fn facts(game: &Game, isolated: bool) -> Facts {
+/// This frame's facts. For a switch the cover is the screen, and the gate is the cover.
+fn facts(game: &Game, isolated: bool, joined: bool, switching: bool) -> Facts {
+    let (asked, gate, screen_up) = if switching {
+        (true, true, join::covered())
+    } else {
+        (
+            loading::asked(),
+            loading::held(),
+            game.bool(native!("GET_IS_LOADING_SCREEN_ACTIVE"), &[]),
+        )
+    };
     Facts {
-        asked: loading::asked(),
-        gate: loading::held(),
-        screen_up: game.bool(native!("GET_IS_LOADING_SCREEN_ACTIVE"), &[]),
+        joined,
+        asked,
+        gate,
+        screen_up,
         isolated,
         look_busy: crate::world::look::busy(),
         spawn_placed: crate::world::spawn::placed(),
@@ -67,13 +88,13 @@ fn facts(game: &Game, isolated: bool) -> Facts {
 }
 
 /// Once a frame, right after the world's step: take the loading screen down when the join is
-/// done. `isolated`: free roam's story is ended.
-pub(super) fn tick(game: &Game, isolated: bool) {
+/// done. `isolated`: free roam's story is ended; `joined`: the server let the player in.
+pub(super) fn tick(game: &Game, isolated: bool, joined: bool) {
     let mut hold = hold();
     if hold.rule.stage() == Stage::Shown {
         return;
     }
-    let facts = facts(game, isolated);
+    let facts = facts(game, isolated, joined, hold.switching);
     let now = Instant::now();
     let step = hold.rule.step(facts, now);
     note(&mut hold, &facts, now);
@@ -130,6 +151,9 @@ fn release(
     missing: Option<&[&'static str]>,
 ) {
     join::shown();
+    if hold.switching {
+        return switching::lowered(game, hold, waited, missing);
+    }
     if !facts.gate {
         if join::enabled() {
             tracing::info!("join: the game took its loading screen down; the pages are shown");

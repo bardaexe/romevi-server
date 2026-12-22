@@ -13,6 +13,12 @@ message below. Messages are shown as the server prints them.
 
 ## The server does not start
 
+### Windows says MSVCP140.dll or VCRUNTIME140_1.dll was not found
+
+The server needs Microsoft's Visual C++ runtime, and this PC does not have it, or has an old one.
+Install the current **Visual C++ Redistributable** for x64 from Microsoft and start the server again. A
+PC that runs the game has it already.
+
 ### No license key
 
 ```text
@@ -199,6 +205,29 @@ how the server is reached ([Reach](server-cfg.md#reach)):
   to the virtual network, and a network that carries no broadcasts (Tailscale) does not show the
   server in the list ([Virtual networks](server-cfg.md#reach)).
 
+**The relay is not linked.** `relays` on the console, and the log, say why:
+
+- `did not prove the secret`: server.cfg's `sv_relay_secret` and relay.cfg's `relay_secret`
+  are not the same. Copy the one from relay.cfg into server.cfg, exactly, and restart the
+  server.
+- `did not answer`: the relay is not running, `sv_relay` names the wrong address or port, or
+  the relay machine's firewall (or its provider's) blocks the link port, 46070 by default. Open
+  it for UDP.
+- `does not carry 1244-byte datagrams`: something between your server and the relay drops
+  large datagrams (some VPNs and tunnels do). Run the server without that VPN, or host the
+  relay where the path carries full-size packets.
+- `speaks another link version`: update the relay and the server to builds of the same time.
+
+**Listed through the relay, but nobody gets in.** The relay's players' port (46060 by default)
+is closed: open it for UDP in the relay machine's firewall and its provider's. If relay.cfg sets
+`relay_public`, that address must lead to the relay's players' port.
+
+**Players lag through the relay.** The relay adds the way from the player to the relay and from
+the relay to your server. `relays` shows the round trip between your server and the relay: put
+the relay closer to your server, or between your server and most players. If `relays` shows
+many refusals while real players are in, raise relay.cfg's limits (see
+[Hosting behind a relay](relay.md#relaycfg)).
+
 **Players wait about a minute on the loading screen at every join.** A player's game keeps its
 loading screen up until the server has spawned them, their character is made and the ground
 around them is loaded; past a minute it comes down all the same. When it takes the full minute
@@ -216,7 +245,7 @@ loading screen then comes down for that screen and does not wait.
 | `the server is full` | Every slot is taken: raise `sv_maxclients` (up to 128). Also shown when one address opens too many connections at once (an IPv6 address counts as its whole /64 network) |
 | `This server's identity does not match what the ROME VI portal lists. You were not connected. ...` | The server that answered does not have the server key the portal lists. Right after you moved the server, or lost its `db` folder, the portal lists the new key at its next start: players try again a minute later. If it stays, another machine answers on your address and port |
 | `Update the ROME VI launcher to join this server.` | Their launcher is too old to give the game your server's key. They update the launcher |
-| `incompatible session protocol` | Their game build and your server speak different protocols. This server build speaks protocol 24: a protocol 23 game cannot join it, and a protocol 24 game cannot join an older server. Update the server to the newest build, and the players their game build in the launcher; see [Updating](updating.md#which-games-can-join-which-servers) |
+| `incompatible session protocol` | Their game build and your server speak different protocols. This server build speaks protocol 38: a protocol 37 game cannot join it, and a protocol 38 game cannot join an older server. Update the server to the newest build, and the players their game build in the launcher; see [Updating](updating.md#which-games-can-join-which-servers) |
 | `This account is banned from this server.` | You banned them |
 | `the sign-in ticket is not valid or has expired` | Their join ticket did not check out. Usually the PC's clock is far off, or they took too long: try again |
 | `Keep launcher open to play online.` | They closed the launcher. It must stay open while they play |
@@ -229,8 +258,8 @@ loading screen then comes down for that screen and does not wait.
 The console says why, with the file and the line:
 
 ```text
-resource  error: jobs did not start: server.lua line 42: attempt to index a nil value (local 'job')
-resource  error: shops did not start: it depends on `money`, which did not load: `scripts` names money.lua, which does not exist in resources/[core]/money
+resource  error: jobs did not start: server.pluto line 42: attempt to index a nil value (local 'job')
+resource  error: shops did not start: it depends on `money`, which did not load: `scripts` names money.pluto, which does not exist in resources/[core]/money
 ```
 
 `resources` on the console lists every resource with its reason. Some common ones:
@@ -241,31 +270,50 @@ resource  error: shops did not start: it depends on `money`, which did not load:
 | ``<name> is not running (`resources` lists what runs)`` | It was never started, or it failed: see `resources` |
 | `<other> depends on <name>; stop it first` | Stop the dependant first, or restart the whole category |
 | ``<name> depends on `<missing>`, which is not running; start it first`` | Start the dependency first, or list it earlier in `server.cfg` |
-| `a script ran too long without returning (100,000 Lua instructions); move long work into Thread.Create and Thread.Wait between steps` | A script does too much work at once. Tell its author |
-| `it used more than 16 MiB of memory; keep less in Lua tables` | A script keeps too much. Tell its author |
+| `a script ran too long without returning (100,000 instructions); move long work into Thread.Create and Thread.Wait between steps` | A script does too much work at once. Tell its author |
+| `it used more than 16 MiB of memory; keep less in tables` | A script keeps too much. Tell its author |
 | `<call> waits, so it runs only in a thread: ...` | A script bug. Tell its author |
 
 Two folders with one name anywhere in `resources` are refused, naming both. Rename one.
 
-### The folder has no manifest.lua
+### The folder has no manifest
 
 ```text
-resource  error: spawn did not start: resources/spawn has no manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })
+resource  error: spawn did not start: resources/spawn has no manifest.pluto (or manifest.lua); every resource needs one, listing its scripts (scripts { 'server.pluto' })
 ```
 
-Every resource is a folder with a `manifest.lua`, and only that name is read. A folder without
-one is not a resource for this server. If you made the resource, add a `manifest.lua` (see
-[Resources](resources.md)). If someone else made it, it was not written for this
-server: ask its author for a version that is.
+Every resource is a folder with a `manifest.pluto` or a `manifest.lua`, and only those names are
+read. A folder without one is not a resource for this server. If you made the resource, add a
+`manifest.pluto` (see [Resources](resources.md)). If someone else made it, it was not written for
+this server: ask its author for a version that is.
 
-### An unknown key in manifest.lua
+### The folder has two manifests
 
 ```text
-resource  error: spawn did not start: manifest.lua:2: unknown key 'game'
-resource  error: spawn did not start: manifest.lua:1: unknown key 'scirpt' (did you mean 'script'?)
+resource  error: spawn did not start: resources/spawn has both manifest.pluto and manifest.lua: delete one
 ```
 
-A manifest takes eleven keys and no others; the message names the key and its line. A key
+Usually a new version was unpacked over an old one. Delete the old file (`manifest.lua`), and the old
+`.lua` scripts that have a `.pluto` file of the same name beside them.
+
+### This is not valid Pluto
+
+```text
+resource  error: shops did not start: server.lua line 2: this is not valid Pluto: function arguments expected near '<eof>'. 'new' is a keyword of Pluto: rename it, or put compatible_mode 'on' in the manifest to write this resource as plain Lua
+```
+
+The resource was written before ROME VI's scripts became Pluto, and uses one of its new keywords
+as a name. Add the line `compatible_mode 'on'` to its manifest and start it again. If the message
+names no keyword, the script has a mistake: tell its author.
+
+### An unknown key in the manifest
+
+```text
+resource  error: spawn did not start: manifest.pluto:2: unknown key 'game'
+resource  error: spawn did not start: manifest.pluto:1: unknown key 'scirpt' (did you mean 'script'?)
+```
+
+A manifest takes fourteen keys and no others; the message names the key and its line. A key
 that is not one of them is a typing mistake, or comes from a resource written for an older
 version of ROME VI, or not for ROME VI at all. You cannot make the server accept it: the resource
 must be updated by its author. If it is your own resource, fix the line; the developer guide's
@@ -288,13 +336,13 @@ were too: its author must update it. Renaming the key fixes the manifest, not th
 ### attempt to call a nil value
 
 ```text
-resource  error: shops did not start: server.lua line 3: attempt to call a nil value (global '<name>')
+resource  error: shops did not start: server.pluto line 3: attempt to call a nil value (global '<name>')
 ```
 
 The script calls a function that does not exist on this server. If the resource worked on an
 older version of ROME VI, it was written for its old scripting API, and its author must update
 it for this one: see [Updating](updating.md#this-version-has-a-new-scripting-api). If it is
-your own script, check the name against the reference; Lua names are case-sensitive.
+your own script, check the name against the reference; names are case-sensitive.
 
 ## A resource stops working while the server runs
 
@@ -302,7 +350,7 @@ Errors that happen later (in an event, a command, a page callback) are logged un
 `script` topic with the resource's name:
 
 ```text
-12:31:07  script    error: shops/Player.OnDied: server.lua line 88: attempt to compare nil with number
+12:31:07  script    error: shops/Player.OnDied: server.pluto line 88: attempt to compare nil with number
 ```
 
 A resource written for an older version of ROME VI may start and then fail like this, with
@@ -312,6 +360,22 @@ time a player does something. Its author must update it; see
 
 Raise the log for that topic to see more: `verbosity debug script`, or `verbosity debug
 hook` to see every hook the resources handle.
+
+## A player is missing from another player's game
+
+With boxes that block sight up (`occluder`, or a resource's), the server leaves a player out of
+the games that cannot see them. If someone should be seen and is not, ask the console why:
+
+```text
+romevi › visibility why 3 7
+  player 7 is not shown to player 3: hidden
+```
+
+`hidden` means a box stands between them from everywhere the server tried: check the box with
+`visibility` and your `occluder` lines (a box that sticks out past a corner or covers a door
+hides too much). `never shown` means a resource said so (`SetShownTo`). "Not judged" means they
+are out of range or in another routing bucket. `set visibility off` sends everything in range
+again while you look.
 
 ## A resource cannot run a command
 

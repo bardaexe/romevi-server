@@ -28,7 +28,9 @@ script natives. `tools/framework-re` holds the scripts used to study the previou
    before the game starts. The DLL checks it knows this game build, fills in the settings the
    launcher left out and installs its frame driver.
 4. Once the player is in the world, the DLL starts its own script thread and asks the launcher to
-   join the server. The launcher signs the player in and opens the server's lease; the DLL joins
+   join the server (`{"op":"join","address":…,"role":…,"protocol":…}`, `protocol` being the
+   build's `romevi_session::VERSION`: a launcher refuses a server on another protocol with words
+   for the player). The launcher signs the player in and opens the server's lease; the DLL joins
    with the ticket and lease it gets back, and with the server's key (`Joined.key`, 64 hex, the
    key the portal lists): it connects only to a server that proves that key. Without a key (an
    older launcher) it joins only a server on this PC, and otherwise says "Update the ROME VI
@@ -105,10 +107,27 @@ host is down.
 3. Back on, the notice goes, the seat starts outside the world again (free roam is reported
    anew) and the pages are listed again. A kick, a ban, a server of another protocol version or
    the launcher closing end the tries at once.
+4. Nobody comes on a server while the ROME VI portal cannot be reached, back on a seat neither.
+   Before each try to come back the game asks the launcher (`{"op":"portal"}`). When the launcher says the portal cannot be reached (the
+   refusal's code `portal_unreachable`, with `offline: true` when it found the player's own
+   connection down; or its words, for launchers without the code), the game does not try: the
+   notice stays and it asks again a second later. A launcher that does not answer within 10
+   seconds, or an older one that does not know the question, does not hold the seat back.
 
 When the 60 seconds are over without getting back on, the game closes as below with "The
 connection to the server was lost." If a try is still under way 10 seconds after the window (a
-join the launcher is slow to answer), the game's frame closes it all the same.
+join the launcher is slow to answer), the game's frame closes it all the same. When the portal
+could not be reached at the last try, it says so instead: "The ROME VI portal cannot be reached,
+so the game could not join again.", or "Your internet connection is down, so the game could not
+get back on the server."
+
+**The build's protocol.** `romevi-client.dll` keeps the bytes
+`ROMEVI-SESSION-PROTOCOL=<VERSION>;` in its data (`romevi_session::mark`, kept by a `#[used]`
+static in `attach/exports.rs`). The launcher reads them from the file before it starts the
+game, compares them with the protocol the server tells in its public answer, and says before
+the start that a server of another protocol cannot be joined. A build without the mark (older
+ones) is of an unknown protocol to the launcher, which then learns it from the join's
+`protocol`. There is no negotiation: a game and a server talk only on equal protocols.
 
 There is no single player and no in-game server browser: the game only ever starts into a server.
 A game that is not on its server (the join failed, or the server or the launcher was lost for
@@ -410,6 +429,16 @@ players together see one crowd.
   A street car's driver this game simulates is told `TASK_VEHICLE_DRIVE_WANDER` once a
   generation; a pedestrian it simulates gets the server's task, wander.
 
+- **Refused at the source** (an experiment, off by default). With the developer switch
+  `ROMEVI_POPULATION_AT_SOURCE` set before the game starts, the game's own population creators
+  are patched (`romevi_game::hooks::population`) and the streets hand them a rule each tick
+  (`streets/source.rs`): `observe` only counts what the game makes and checks the peds' fields;
+  `empty` also has the game not make its own pedestrians or cars (types 2 to 5 and 2 to 3) in an
+  empty routing bucket or at a density of 0; `cells` also not in cells another game populates.
+  Not in the world, nothing is refused. Everything above runs as without it; a
+  `population at source (MODE): ...` line every minute compares its counts with the streets'
+  deletions.
+
 Verified without the game: the pool, entity, seat-component and native-lock layouts by
 disassembly of the supported build (`GAME.md`, "The entity pools and seats" and "The native
 lock"); the census's self-checks, the seat lookup and the lock rule by unit tests over fake
@@ -546,6 +575,10 @@ stream opens, every minute and when its owner changes a setting. Every frame the
 - sets the pedestrian and vehicle densities to the owner's `population_crowd` and
   `population_traffic` (0 to 1.5, 1 the game's own; they replace the player's own density
   setting on a server: the runtime leaves it off when online);
+- scales the fuel every vehicle's engine takes from its tank to the owner's `vehicle_fuel_use`
+  (0 to 10, 1 the game's own; `romevi_game::fuel` replaces the engine's calls to the game's
+  "take from this tank"; at 0 a leak takes nothing either), and gives the game's own back when
+  the session ends;
 - turns the police off: no wanted level, the server keeps none.
 
 The natives it uses are the table's (`romevi-natives/data/natives.tsv`), each run under the
@@ -862,6 +895,14 @@ that call fails as in any other program and the pages go on; what is given up is
 defence in depth (a stale handle use is no longer stopped on the spot), and the rest of the
 sandbox is unchanged. Turn it off only when pages keep crashing with `0xc0000008` in
 `framework.log`, which says at each host start which way it is.
+
+**The drawing layer off (a safe start).** `ROMEVI_DRAWING_LAYER=0`, read once at attach
+(`platform/settings.rs`), turns off everything the framework draws over the game:
+`romevi_present_v1` returns at once (no pages, no pages in the world, no name plates, no
+notices, no voice sign, and no frame is counted), and the pages' host is never started, so a
+page a resource sends is not shown. `framework.log` says so once, at attach. The launcher sets
+it for a safe start, after the game failed to start several times in a row; anything else
+leaves it unset, and the layer is on.
 
 **The engine.** `romevi-nui.exe` runs Servo 0.9 (the `servo` crate) off-screen with a
 transparent background. Everything outside `romevi-nui`'s `main.rs` is engine-neutral (files,

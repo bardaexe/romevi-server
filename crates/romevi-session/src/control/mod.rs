@@ -9,6 +9,6 @@ mod join;
 mod roster;
 mod sync;
 
-pub use join::parse_joined;
+pub use join::{Answer, HELD_EVERY, Held, MAX_HELD_MESSAGE, held_line, parse_answer, parse_joined};
 pub use roster::{Snapshot, parse_snapshot};
 pub use sync::{Deltas, Update};

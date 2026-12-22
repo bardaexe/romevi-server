@@ -23,13 +23,17 @@ const SECONDS_PER_MINUTE: u32 = 60;
 
 /// The primitives of the `Bucket` class (`romevi-script/src/api/bucket.lua`): what it needs of
 /// the routing buckets, by number. The class checks its arguments; these trust them.
-pub(in crate::resources) fn primitives(lua: &Lua, world: &Weak<Hub>) -> mlua::Result<()> {
+pub(in crate::resources) fn primitives(
+    resource: &str,
+    lua: &Lua,
+    world: &Weak<Hub>,
+) -> mlua::Result<()> {
     let primitives = romevi_script::primitives(lua)?;
     listing(lua, &primitives, world)?;
     weather(lua, &primitives, world)?;
     clock(lua, &primitives, world)?;
     membership(lua, &primitives, world)?;
-    Ok(())
+    systems::primitives(resource, lua, &primitives, world)
 }
 
 /// The open buckets, and who and what is in one.
@@ -218,6 +222,8 @@ pub(in crate::resources) fn hooks(
         runtime.fire("Bucket.OnClosed", &event.args);
     }
 }
+
+mod systems;
 
 #[cfg(test)]
 mod calls_tests;

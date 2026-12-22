@@ -5,6 +5,7 @@
 //! the connection that holds a seat ([`Sight`]).
 use crate::world::fights::Standing;
 use crate::world::motion::{IdlePose, MotionCheck};
+use crate::world::sight::{Reason, Subject};
 use romevi_session::{PlayerId, entity::EntityId};
 use std::time::{Duration, Instant};
 
@@ -28,9 +29,15 @@ pub(crate) trait Sight {
     fn shows(&self, id: PlayerId) -> bool;
     /// The game has entity `id` in range.
     fn in_range(&self, id: EntityId) -> bool;
+    /// The game had `subject` at `now` or within `within` before: in view, or dropped from it
+    /// that lately (`crate::world::sight`).
+    fn saw(&self, subject: Subject, now: Instant, within: Duration) -> bool;
+    /// Sight's last verdict of `subject` for this game, if it was judged.
+    fn reason(&self, subject: Subject) -> Option<Reason>;
 }
 
-/// A seat whose server side sees nothing: the world's own tests.
+/// A seat whose server side sees nothing: the world's own tests. It has seen every target, so
+/// a hit is never refused as unseen there.
 #[cfg(test)]
 impl Sight for () {
     fn shows(&self, _: PlayerId) -> bool {
@@ -39,6 +46,14 @@ impl Sight for () {
 
     fn in_range(&self, _: EntityId) -> bool {
         false
+    }
+
+    fn saw(&self, _: Subject, _: Instant, _: Duration) -> bool {
+        true
+    }
+
+    fn reason(&self, _: Subject) -> Option<Reason> {
+        None
     }
 }
 
@@ -67,6 +82,13 @@ pub(crate) struct Seat<L> {
     pub(crate) model: u64,
     /// Health as the server keeps it.
     pub(crate) standing: Standing,
+    /// Whether resources made the player invincible or frozen
+    /// (`romevi_session::entity::player_flag` bits): kept with the seat, through spawns and a
+    /// `RESUME`.
+    pub(crate) condition: u8,
+    /// The shared thing (a player's id or an entity's) their game last said they aim at, as the
+    /// server took it (`crate::world::fights::aim`).
+    pub(crate) aim: Option<u64>,
     /// When a sync of this seat was last read.
     pub(crate) heard: Option<Instant>,
     /// The profile a sign-in ticket proved.
@@ -91,6 +113,8 @@ impl<L> Seat<L> {
             idle: IdlePose::default(),
             model: 0,
             standing: Standing::default(),
+            condition: 0,
+            aim: None,
             heard: None,
             profile: None,
             account: None,
@@ -99,8 +123,8 @@ impl<L> Seat<L> {
     }
 
     /// The seat starts over on `connection` with a new `link`, as at `JOIN` save for what stays
-    /// with the player (profile, account, health, model, when they joined). The connection that held it until now
-    /// (0 for none) comes back.
+    /// with the player (profile, account, health, condition, model, when they joined). The
+    /// connection that held it until now (0 for none) comes back.
     pub(crate) fn restart(&mut self, link: L, connection: u64, now: Instant) -> u64 {
         let mut fresh = Seat::new(link, connection, now);
         fresh.profile = self.profile;
@@ -108,6 +132,7 @@ impl<L> Seat<L> {
         fresh.model = self.model;
         fresh.account = self.account.take();
         fresh.standing = std::mem::take(&mut self.standing);
+        fresh.condition = self.condition;
         // The checker keeps what it learned of the player, only starting its watch again.
         fresh.motion = std::mem::take(&mut self.motion);
         fresh.motion.restart();

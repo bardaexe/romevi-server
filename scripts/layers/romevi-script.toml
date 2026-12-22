@@ -4,7 +4,7 @@
 # Layers of romevi-script for scripts/check-layers.py (docs/design/ARCHITECTURE.md, "Crates").
 
 [crate]
-uses = ["romevi-session", "romevi-natives"]
+uses = ["romevi-session", "romevi-natives", "romevi-pluto"]
 
 # One class, one stem: a class's Rust half is named as the class.
 [[stems]]

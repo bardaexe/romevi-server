@@ -41,18 +41,25 @@ pub fn drawn_lately() -> bool {
     drawn != 0 && FRAMES.load(Ordering::Acquire).saturating_sub(drawn) <= LATELY
 }
 
+/// The count of the frame presented now; none in a safe start (the drawing layer is off):
+/// nothing of the framework's is presented then, and no frame is counted.
+fn next_frame() -> Option<u64> {
+    if !crate::platform::settings::drawing_layer() {
+        return None;
+    }
+    crate::pages::stats::presented();
+    Some(FRAMES.fetch_add(1, Ordering::AcqRel) + 1)
+}
+
 /// One frame: draw the pages over `present`'s back buffer, if there is anything to show.
 /// True when something was drawn.
 ///
 /// # Safety
 /// `present` is valid for the call, as `romevi_present_v1` says.
 pub unsafe fn present(present: *const Present) -> bool {
-    let frame = FRAMES.fetch_add(1, Ordering::AcqRel) + 1;
-    crate::pages::stats::presented();
-    // Nothing of the framework's over the join's loading screen.
-    if crate::platform::join::hides_ui() {
+    let Some(frame) = next_frame() else {
         return false;
-    }
+    };
     if present.is_null() || BROKEN.load(Ordering::Acquire) {
         return false;
     }
@@ -61,24 +68,19 @@ pub unsafe fn present(present: *const Present) -> bool {
     let (Some(hand_over), false) = (present.keep, unusable(present)) else {
         return false;
     };
-    let picture = crate::pages::host::picture();
-    let notice = crate::pages::notice::notice(std::time::Instant::now());
-    let plates = crate::platform::plates::current();
-    let duis = crate::pages::dui::drawn(present.width, present.height);
-    let badge = crate::pages::voice_badge::current();
-    let nothing = picture.is_none() && notice.is_none() && duis.is_empty() && plates.is_empty();
-    if nothing && badge.is_none() {
-        return false;
-    }
-    // SAFETY: live COM objects the runtime lends for the call; borrowed, not released.
-    let (device, list, target) = unsafe {
-        (
-            ID3D12Device::from_raw_borrowed(&present.device),
-            ID3D12GraphicsCommandList::from_raw_borrowed(&present.list),
-            ID3D12Resource::from_raw_borrowed(&present.target),
-        )
+    let keep = |object: *mut c_void| {
+        // SAFETY: the runtime takes its own reference to a live object of ours.
+        unsafe { hand_over(present.keep_context, object) };
     };
-    let (Some(device), Some(list), Some(target)) = (device, list, target) else {
+    // A photo for the server first, of the frame as the game drew it.
+    // SAFETY: the caller's contract; nothing is drawn into the back buffer yet.
+    unsafe { super::photo::frame(present, &keep) };
+    let Some(content) = shown(present) else {
+        super::phone_screen::off();
+        return false;
+    };
+    // SAFETY: the caller's contract.
+    let Some((device, list, target)) = (unsafe { lent(present) }) else {
         return false;
     };
     let mut slot = COMPOSE.lock().unwrap_or_else(|e| e.into_inner());
@@ -88,16 +90,13 @@ pub unsafe fn present(present: *const Present) -> bool {
     let Some(compose) = slot.as_mut() else {
         return false;
     };
-    let keep = |object: *mut c_void| {
-        // SAFETY: the runtime takes its own reference to a live object of ours.
-        unsafe { hand_over(present.keep_context, object) };
-    };
+    // SAFETY: an open list on `device`; what it reads is kept until it has run.
+    unsafe { super::phone_screen::frame(device, list, content.phone.as_deref(), &keep) };
     // The pages in the world first: the pages over the screen stay on top of them.
     // SAFETY: as below.
-    let mut drawn = unsafe { compose.draw_quads(device, list, target, present, &duis, &keep) };
-    // SAFETY: as below; over the pages in the world, under the pages over the screen.
-    drawn |= unsafe { compose.draw_plates(device, list, target, present, &plates, &keep) };
-    if let Some(picture) = picture {
+    let mut drawn =
+        unsafe { compose.draw_quads(device, list, target, present, &content.duis, &keep) };
+    if let Some(picture) = content.picture {
         let focused = crate::pages::host::focused();
         // SAFETY: an open list on `device`, live objects, the back buffer in the render-target
         // state the contract promises; what the list reads is kept until it has run.
@@ -113,8 +112,74 @@ pub unsafe fn present(present: *const Present) -> bool {
             });
     }
     // SAFETY: as above; the framework's own signs, over the pages.
-    drawn |= unsafe { compose.draw_signs(device, list, target, present, (notice, badge), &keep) };
+    drawn |= unsafe {
+        compose.draw_signs(
+            device,
+            list,
+            target,
+            present,
+            (content.notice, content.badge),
+            &keep,
+        )
+    };
     drawn
+}
+
+/// The device, its open list and the back buffer the runtime lends for the call.
+///
+/// # Safety
+/// `present` holds live COM objects, as `romevi_present_v1` says.
+pub(super) unsafe fn lent(
+    present: &Present,
+) -> Option<(&ID3D12Device, &ID3D12GraphicsCommandList, &ID3D12Resource)> {
+    // SAFETY: live COM objects the runtime lends for the call; borrowed, not released.
+    unsafe {
+        Some((
+            ID3D12Device::from_raw_borrowed(&present.device)?,
+            ID3D12GraphicsCommandList::from_raw_borrowed(&present.list)?,
+            ID3D12Resource::from_raw_borrowed(&present.target)?,
+        ))
+    }
+}
+
+/// What one frame draws of the framework's.
+struct Shown {
+    picture: Option<&'static romevi_nui::shm::Shared>,
+    notice: Option<crate::pages::notice::Shown>,
+    duis: Vec<crate::pages::dui::Drawn>,
+    badge: Option<crate::pages::voice_badge::Badge>,
+    phone: Option<std::sync::Arc<crate::pages::dui::Memory>>,
+}
+
+/// What this frame shows, or nothing (then a page on the phone's screen is let go). Over the
+/// join's loading screen only the notice of a server's hold (a queue, a check), nothing else of
+/// the framework's; under a switch's cover only the cover.
+fn shown(present: &Present) -> Option<Shown> {
+    let notice = crate::pages::notice::shown(std::time::Instant::now());
+    let covered = notice.as_ref().is_some_and(|notice| notice.whole);
+    let hidden = covered || crate::platform::join::hides_ui();
+    if hidden && !covered && !crate::pages::notice::holding() {
+        return None;
+    }
+    let shown = if hidden {
+        Shown {
+            picture: None,
+            notice,
+            duis: Vec::new(),
+            badge: None,
+            phone: None,
+        }
+    } else {
+        Shown {
+            picture: crate::pages::host::picture(),
+            notice,
+            duis: crate::pages::dui::drawn(present.width, present.height),
+            badge: crate::pages::voice_badge::current(),
+            phone: crate::pages::dui::on_phone(),
+        }
+    };
+    let nothing = shown.picture.is_none() && shown.notice.is_none() && shown.duis.is_empty();
+    (!nothing || shown.badge.is_some() || shown.phone.is_some()).then_some(shown)
 }
 
 impl Compose {
@@ -225,19 +290,19 @@ impl Compose {
         list: &ID3D12GraphicsCommandList,
         target: &ID3D12Resource,
         present: &Present,
-        lines: [String; 2],
+        shown: crate::pages::notice::Shown,
         keep: &dyn Fn(*mut c_void),
     ) -> windows::core::Result<bool> {
-        let panel = crate::pages::notice::panel(present.width, present.height);
+        let panel = crate::pages::notice::place(&shown, present.width, present.height);
         if panel.width == 0 || panel.height == 0 {
             return Ok(false);
         }
         let current = self
             .notice
             .as_ref()
-            .is_some_and(|(_, words, made)| *words == lines && *made == panel);
+            .is_some_and(|(_, drawn, made)| *drawn == shown && *made == panel);
         if !current {
-            let Some(pixels) = crate::pages::notice::paint(&lines, panel.width, panel.height)
+            let Some(pixels) = crate::pages::notice::paint_shown(&shown, panel.width, panel.height)
             else {
                 static TOLD: std::sync::atomic::AtomicBool =
                     std::sync::atomic::AtomicBool::new(false);
@@ -269,7 +334,7 @@ impl Compose {
             let Some(texture) = texture else {
                 return Ok(false);
             };
-            self.notice = Some((texture, lines, panel));
+            self.notice = Some((texture, shown, panel));
         }
         let Some(resource) = self.notice.as_ref().map(|(t, _, _)| t.resource.clone()) else {
             return Ok(false);
@@ -338,8 +403,6 @@ impl Compose {
     }
 }
 
-/// Whether the runtime's `present` is one this cannot draw with: its size or version unknown,
-/// an object missing, or a frame of no size.
 fn unusable(present: &Present) -> bool {
     (present.size as usize) < std::mem::size_of::<Present>()
         || present.version != VERSION

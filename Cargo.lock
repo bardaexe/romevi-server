@@ -3882,25 +3882,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
-name = "lua-src"
-version = "550.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e836dc8ae16806c9bdcf42003a88da27d163433e3f9684c52f0301258004a4fb"
-dependencies = [
- "cc",
-]
-
-[[package]]
-name = "luajit-src"
-version = "210.6.6+707c12b"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a86cc925d4053d0526ae7f5bc765dbd0d7a5d1a63d43974f4966cb349ca63295"
-dependencies = [
- "cc",
- "which",
-]
-
-[[package]]
 name = "mach2"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4044,8 +4025,6 @@ dependencies = [
  "cc",
  "cfg-if",
  "libc",
- "lua-src",
- "luajit-src",
  "pkg-config",
 ]
 
@@ -5569,10 +5548,12 @@ name = "romevi-client"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "blake3",
  "getrandom 0.3.4",
  "hex",
  "hmac",
  "nnnoiseless",
+ "png",
  "romevi-abi",
  "romevi-game",
  "romevi-link",
@@ -5602,6 +5583,10 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
 ]
+
+[[package]]
+name = "romevi-guard-api"
+version = "0.1.0"
 
 [[package]]
 name = "romevi-link"
@@ -5643,6 +5628,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "romevi-pluto"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "memchr",
+ "mlua",
+ "mlua-sys",
+]
+
+[[package]]
 name = "romevi-prompts"
 version = "0.1.0"
 
@@ -5651,6 +5646,7 @@ name = "romevi-quic"
 version = "0.1.0"
 dependencies = [
  "bytes",
+ "chacha20poly1305",
  "mio",
  "quinn-proto",
  "quinn-udp",
@@ -5658,14 +5654,34 @@ dependencies = [
  "rustls",
  "rustls-webpki",
  "sha2 0.10.9",
+ "zeroize",
+]
+
+[[package]]
+name = "romevi-relay"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "clap",
+ "ctrlc",
+ "getrandom 0.3.4",
+ "hex",
+ "hkdf",
+ "hmac",
+ "romevi-quic",
+ "sha2 0.10.9",
+ "zeroize",
 ]
 
 [[package]]
 name = "romevi-script"
 version = "0.1.0"
 dependencies = [
+ "memchr",
  "mlua",
  "romevi-natives",
+ "romevi-pluto",
  "romevi-session",
  "serde",
  "serde_json",
@@ -5715,9 +5731,11 @@ dependencies = [
  "nu-ansi-term",
  "redb",
  "reedline",
+ "romevi-guard-api",
  "romevi-link",
  "romevi-natives",
  "romevi-quic",
+ "romevi-relay",
  "romevi-script",
  "romevi-session",
  "romevi-voice",
@@ -9579,15 +9597,6 @@ name = "weezl"
 version = "0.1.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
-
-[[package]]
-name = "which"
-version = "8.0.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "02dcfab1bfc27ac683a5d3575510a6790986484b7ff56ccfc0aece0ec490f7db"
-dependencies = [
- "libc",
-]
 
 [[package]]
 name = "winapi"

@@ -3,7 +3,7 @@
 
 //! Reading the lines of server.cfg and the files it runs: each line's directive, and the limits
 //! on nesting and size.
-use super::{Registry, Settings, retired, values, words};
+use super::{Registry, Settings, retired, text, values, words};
 use anyhow::{Context, bail};
 use romevi_session::resource;
 use std::{
@@ -102,6 +102,7 @@ impl Settings {
                 };
                 self.setting(registry, key, value)?;
             }
+            "occluder" | "occluder_remove" => self.occluder(name, rest)?,
             "add_blocked_name" => {
                 let [word] = rest else {
                     bail!("add_blocked_name takes one word");
@@ -129,9 +130,9 @@ impl Settings {
         if fs::metadata(&path)?.len() > MAX_FILE {
             bail!("config file exceeds 64 KiB");
         }
-        let text = fs::read_to_string(&path)?;
+        let bytes = fs::read(&path)?;
         // It may have grown since it was measured.
-        if text.len() as u64 > MAX_FILE {
+        if bytes.len() as u64 > MAX_FILE {
             bail!("config file exceeds 64 KiB");
         }
         // Errors name the file as the owner knows it: its place in server.cfg's folder.
@@ -140,6 +141,7 @@ impl Settings {
             .unwrap_or(&path)
             .display()
             .to_string();
+        let text = text::decode(&bytes).with_context(|| shown.clone())?;
         stack.push(path);
         let result = self.lines(registry, root, &shown, &text, stack);
         stack.pop();
@@ -175,9 +177,6 @@ impl Settings {
         if self.starts.iter().any(|started| started == name) {
             return Ok(());
         }
-        if self.starts.len() >= resource::MAX_RESOURCES {
-            bail!("resource limit exceeded");
-        }
         self.starts.push(name.to_owned());
         Ok(())
     }
@@ -197,6 +196,22 @@ impl Settings {
     }
 
     /// `add_blocked_name`: one word, trimmed.
+    /// An `occluder` line (a box by name; the same name replaces it) or an `occluder_remove`.
+    fn occluder(&mut self, name: &str, rest: &[String]) -> anyhow::Result<()> {
+        if name == "occluder_remove" {
+            let [name] = rest else {
+                bail!("occluder_remove takes the box's name");
+            };
+            self.occluders.retain(|known| &known.name != name);
+            return Ok(());
+        }
+        let words: Vec<&str> = rest.iter().map(String::as_str).collect();
+        let line = super::occluder::parse(&words).map_err(anyhow::Error::msg)?;
+        self.occluders.retain(|known| known.name != line.name);
+        self.occluders.push(line);
+        Ok(())
+    }
+
     fn block_name(&mut self, word: &str) -> anyhow::Result<()> {
         let word = word.trim();
         let max = values::MAX_PLAYER_NAME;

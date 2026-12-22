@@ -4,7 +4,8 @@
 //! The join's loading screen, as the rest of the framework reads it: whether the framework's UI
 //! is hidden (pages, pages in the world, plates, notices, the voice badge, and their input) and
 //! whether the join spawn still arrives under the game's held loading screen. The join hold
-//! (`crate::frame::join_hold`) decides; once per game run.
+//! (`crate::frame::join_hold`) decides; once per game run. A switch to another server
+//! (`crate::frame::switch`) hides the UI the same way while its cover is up.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -12,6 +13,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 static ENABLED: AtomicBool = AtomicBool::new(false);
 /// Whether the game's loading screen is still up for the join: the framework's UI is hidden.
 static LOADING: AtomicBool = AtomicBool::new(false);
+/// Whether a switch's cover is up: the framework's UI is hidden as under the loading screen.
+static COVERED: AtomicBool = AtomicBool::new(false);
 
 /// At attach: the join hold runs, and the UI is hidden until the loading screen comes down.
 pub(crate) fn begin() {
@@ -29,9 +32,20 @@ pub(crate) fn enabled() -> bool {
     ENABLED.load(Ordering::Acquire)
 }
 
-/// Whether the framework's UI is hidden and takes no input: the join's loading screen is up.
+/// Whether the framework's UI is hidden and takes no input: the join's loading screen is up,
+/// or a switch's cover.
 pub(crate) fn hides_ui() -> bool {
-    LOADING.load(Ordering::Acquire)
+    LOADING.load(Ordering::Acquire) || COVERED.load(Ordering::Acquire)
+}
+
+/// A switch's cover went up (`true`) or came down.
+pub(crate) fn set_covered(covered: bool) {
+    COVERED.store(covered, Ordering::Release);
+}
+
+/// Whether a switch's cover is up.
+pub(crate) fn covered() -> bool {
+    COVERED.load(Ordering::Acquire)
 }
 
 /// Whether the join spawn arrives under the loading screen, and its answer to the server waits

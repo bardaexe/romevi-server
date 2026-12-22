@@ -110,14 +110,14 @@ fn colour_of(word: Option<String>) -> Result<Option<u32>, Problem> {
 fn maybe<T: for<'de> Deserialize<'de>>(lua: &Lua, value: Value) -> mlua::Result<Option<T>> {
     match value {
         Value::Nil | Value::Boolean(false) => Ok(None),
-        value => lua.from_value(value).map(Some),
+        value => romevi_script::from_lua(lua, value).map(Some),
     }
 }
 
 fn new_blip(lua: &Lua, spec: Table) -> mlua::Result<Result<NewBlip, Problem>> {
     let visible = audience(lua, spec.get::<Value>("visibleTo")?)?;
     spec.set("visibleTo", Value::Nil)?;
-    let spec: SpecIn = lua.from_value(Value::Table(spec))?;
+    let spec: SpecIn = romevi_script::from_lua(lua, Value::Table(spec))?;
     let colour = match colour_of(spec.colour) {
         Ok(colour) => colour,
         Err(why) => return Ok(Err(why)),
@@ -138,16 +138,16 @@ fn new_blip(lua: &Lua, spec: Table) -> mlua::Result<Result<NewBlip, Problem>> {
 
 fn change(lua: &Lua, key: &str, value: Value) -> mlua::Result<Result<BlipChange, Problem>> {
     Ok(Ok(match key {
-        "position" => BlipChange::Position(lua.from_value(value)?),
-        "target" => match target(lua.from_value(value)?) {
+        "position" => BlipChange::Position(romevi_script::from_lua(lua, value)?),
+        "target" => match target(romevi_script::from_lua(lua, value)?) {
             Ok((Some(target), _)) => BlipChange::Target(target),
             Ok((None, at)) => BlipChange::Position(at),
             Err(why) => return Ok(Err(why)),
         },
         "sprite" => BlipChange::Sprite(maybe(lua, value)?),
-        "scale" => BlipChange::Scale(lua.from_value(value)?),
-        "radius" => BlipChange::Radius(lua.from_value(value)?),
-        "flashing" => BlipChange::Flashing(lua.from_value(value)?),
+        "scale" => BlipChange::Scale(romevi_script::from_lua(lua, value)?),
+        "radius" => BlipChange::Radius(romevi_script::from_lua(lua, value)?),
+        "flashing" => BlipChange::Flashing(romevi_script::from_lua(lua, value)?),
         "label" => BlipChange::Label(maybe(lua, value)?),
         "colour" => match colour_of(maybe(lua, value)?) {
             Ok(colour) => BlipChange::Colour(colour),

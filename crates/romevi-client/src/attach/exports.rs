@@ -13,6 +13,11 @@ use super::setup::attach;
 
 static ATTACHED: AtomicBool = AtomicBool::new(false);
 
+/// The build's session protocol, kept in the DLL's data for the launcher to read from the file
+/// before it starts the game (`romevi_session::mark`). Nothing reads it in the game.
+#[used]
+static PROTOCOL_MARK: romevi_session::mark::Mark = romevi_session::PROTOCOL_MARK;
+
 /// Results the runtime understands.
 const OK: i32 = 0;
 const REFUSED: i32 = -1;
@@ -67,6 +72,7 @@ pub unsafe extern "C" fn romevi_input_v1(input: *const crate::pages::host::Input
 }
 
 /// A frame is about to be presented: the pages are drawn over it (`crate::pages::compose`).
+/// With the drawing layer off (`ROMEVI_DRAWING_LAYER=0`, a safe start) it returns at once.
 ///
 /// # Safety
 /// `present` is valid for the call, as `crate::pages::compose::Present` says.

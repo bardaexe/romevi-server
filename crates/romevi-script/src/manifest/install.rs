@@ -6,15 +6,17 @@
 
 use super::*;
 use mlua::{Lua, Value};
-use romevi_session::nui;
+use romevi_session::{gfx, nui};
 use std::sync::Arc;
 
 /// The key functions, and an error for every other name the manifest reads.
 pub(super) fn install(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
     install_lists(lua, reading)?;
     install_texts(lua, reading)?;
+    install_compatible_mode(lua, reading)?;
     install_page(lua, reading)?;
     install_dui_pages(lua, reading)?;
+    install_gfx_movies(lua, reading)?;
     install_sites(lua, reading)?;
     super::streamed::install_data_files(lua, reading)?;
     refuse_unknown(lua, reading)
@@ -77,6 +79,27 @@ fn install_texts(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
     Ok(())
 }
 
+/// `compatible_mode 'on'` or `'off'`: whether Pluto's new keywords are plain names in every
+/// script of the resource.
+fn install_compatible_mode(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
+    key(lua, reading, COMPATIBLE_MODE, |reading, _, value| {
+        let words = format!("`{COMPATIBLE_MODE}` is '{ON}' or '{OFF}'");
+        let Value::String(text) = value else {
+            return Ok(Err(format!("{words}, not {}", kind(value))));
+        };
+        let on = match text.to_string_lossy().as_str() {
+            ON => true,
+            OFF => false,
+            other => return Ok(Err(format!("{words}, not '{other}'"))),
+        };
+        if reading.compatible.is_some() {
+            return Ok(Err(format!("`{COMPATIBLE_MODE}` is set twice")));
+        }
+        reading.compatible = Some(on);
+        Ok(Ok(()))
+    })
+}
+
 /// `ui_page`: the resource's page.
 fn install_page(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
     key(lua, reading, "ui_page", |reading, at, value| {
@@ -104,6 +127,34 @@ fn install_page(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
         reading.page = Some((path, at));
         Ok(Ok(()))
     })?;
+    Ok(())
+}
+
+/// `gfx_movies` and `gfx_movie`: the game movies the resource may show over the game.
+fn install_gfx_movies(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
+    for name in ["gfx_movies", "gfx_movie"] {
+        key(lua, reading, name, move |reading, _, value| {
+            let movies = match names("gfx_movies", "gfx_movie", value)? {
+                Ok(movies) => movies,
+                Err(why) => return Ok(Err(why)),
+            };
+            for movie in movies {
+                if let Err(why) = gfx::check_name(&movie) {
+                    return Ok(Err(format!("in `{name}`, {why}")));
+                }
+                if !reading.gfx_movies.contains(&movie) {
+                    reading.gfx_movies.push(movie);
+                }
+            }
+            if reading.gfx_movies.len() > gfx::limits::MAX_LISTED {
+                return Ok(Err(format!(
+                    "a resource lists at most {} game movies",
+                    gfx::limits::MAX_LISTED
+                )));
+            }
+            Ok(Ok(()))
+        })?;
+    }
     Ok(())
 }
 

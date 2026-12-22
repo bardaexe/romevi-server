@@ -11,17 +11,19 @@
 use super::{Book, Players, book};
 use romevi_script::mlua;
 use romevi_session::order::{InteriorSet, Order};
+use std::cell::Cell;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// The most entity sets the server keeps for all resources together.
 pub(super) const MAX_INTERIOR_SETS: usize = 1024;
 
 /// A place rounded to whole centimetres, as a key.
-type Spot = [i32; 3];
+pub(super) type Spot = [i32; 3];
 /// Centimetres in a metre, for [`Spot`].
-const CENTIMETRES: f32 = 100.0;
+pub(super) const CENTIMETRES: f32 = 100.0;
 
-fn spot(at: [f32; 3]) -> Spot {
+pub(super) fn spot(at: [f32; 3]) -> Spot {
     at.map(|metres| (metres * CENTIMETRES).round() as i32)
 }
 
@@ -63,6 +65,15 @@ impl Book {
         self.interiors.insert(key, changed);
         self.tell_all(&Order::InteriorSet(InteriorSet { at, set, on }));
         true
+    }
+
+    /// The resource that keeps the most changed sets, and how many.
+    pub(super) fn most_interiors(&self) -> Option<(&str, usize)> {
+        let mut kept = BTreeMap::<&str, usize>::new();
+        for changed in self.interiors.values() {
+            *kept.entry(&changed.resource).or_default() += 1;
+        }
+        kept.into_iter().max_by_key(|(_, sets)| *sets)
     }
 
     /// Whether set `set` of the interior at `at` is on, as resources set it; none when no
@@ -112,6 +123,15 @@ impl Book {
     }
 }
 
+/// The console's line when `refused` is refused a set: who keeps the most of them (`most`).
+fn full(refused: &str, most: Option<(&str, usize)>) {
+    let (keeper, sets) = most.unwrap_or((refused, 0));
+    warn!(
+        "resource",
+        "{refused}: an interior's entity set was not changed: the server keeps {MAX_INTERIOR_SETS} for all resources together, and {keeper} has {sets} of them"
+    );
+}
+
 /// The primitives of `api/interior.lua`, for resource `name`.
 pub(super) fn primitives(
     name: &str,
@@ -120,10 +140,17 @@ pub(super) fn primitives(
     players: &Players,
 ) -> mlua::Result<()> {
     let (book_of, owner) = (Arc::clone(players), name.to_owned());
+    // Said once each time the resource runs: a script may ask in a loop.
+    let told = Cell::new(false);
     primitives.set(
         "setInteriorSet",
         lua.create_function(move |_, (x, y, z, set, on): (f32, f32, f32, u32, bool)| {
-            Ok(book(&book_of).set_interior(&owner, [x, y, z], set, on))
+            let mut book = book(&book_of);
+            let kept = book.set_interior(&owner, [x, y, z], set, on);
+            if !kept && !told.replace(true) {
+                full(&owner, book.most_interiors());
+            }
+            Ok(kept)
         })?,
     )?;
     let book_of = Arc::clone(players);

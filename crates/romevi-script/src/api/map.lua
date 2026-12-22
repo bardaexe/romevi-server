@@ -5,8 +5,14 @@
 -- placements; each becomes an object of this resource, frozen unless it says otherwise, and every
 -- game near it shows it. The maps the manifest lists load before the resource's scripts run; the
 -- objects go with the resource, or with `Map.Unload`.
+--
+-- Map parts and scenery: the game's own world. A resource shows or hides one of the game's map
+-- parts (`Map.SetPartShown`) or hides one of its scenery objects (`Map.HideObject`); the server
+-- keeps who holds what, every game in the world applies it, and what a resource held is given
+-- back when it stops (`P.setMapPart`, `P.hideScenery` and the rest: the server's
+-- `player/map_parts.rs` and `player/scenery.rs`). Without the server those calls raise.
 local api, P = ...
-local type, ipairs, pairs, tostring = type, ipairs, pairs, tostring
+local type, ipairs, pairs, tostring, mathtype = type, ipairs, pairs, tostring, math.type
 
 local Map = api.Group('Map')
 
@@ -16,15 +22,17 @@ local MAX_PLACEMENTS = 1024
 local MAP_EXTENT = 30000
 -- The keys a placement may have.
 local KEYS = { 'model', 'position', 'heading', 'frozen' }
+-- The longest map part name, in bytes.
+local MAX_PART_NAME = 128
 
 -- The loaded maps: their path, and the objects made for them.
 local loaded = {}
 
--- The manifest's map file for `name`: its path, or its file name without `.lua`.
+-- The manifest's map file for `name`: its path, or its file name without its extension.
 local function pathOf(where, name)
     api.Arg(where, 1, name, 'string', 'name')
     for _, path in ipairs(P.mapFiles or {}) do
-        local stem = path:match('([^/]+)%.lua$')
+        local stem = path:match('([^/]+)%.pluto$') or path:match('([^/]+)%.lua$')
         if path == name or stem == name then return path end
     end
     api.Fail("%s: '%s' is not one of the maps the manifest lists (`maps`)", where, name)
@@ -77,6 +85,7 @@ local function load(where, path)
     if loaded[path] then return #loaded[path] end
     local list, why = P.mapPlacements(path)
     if not list then api.Fail('%s: %s: %s', where, path, why) end
+    api.WholeList(where, path, list)
     if #list > MAX_PLACEMENTS then
         api.Fail('%s: %s has %d placements; a map file has at most %d', where, path, #list, MAX_PLACEMENTS)
     end
@@ -136,4 +145,75 @@ Map:Function('GetObjects', function(name)
         if object:Exists() then list[#list + 1] = object end
     end
     return list
+end)
+
+-- The game's world needs the server: it keeps what resources hold.
+local function server(where)
+    if not P.setMapPart then api.Fail('%s: the game\'s map parts and scenery need the server', where) end
+end
+
+-- A map part's name or 64-bit key, as the key.
+local function partKey(where, value)
+    if type(value) == 'string' then
+        if #value < 1 or #value > MAX_PART_NAME then
+            api.Fail('%s: argument 1 (part) is a name of 1 to %d bytes', where, MAX_PART_NAME)
+        end
+        return P.modelKey(value)
+    end
+    if mathtype(value) == 'integer' and value ~= 0 then return value end
+    api.Fail("%s: argument 1 (part) must be a map part's name or its 64-bit key, not %s", where,
+        tostring(value))
+end
+
+Map:Function('SetPartShown', function(part, shown)
+    local where = 'Map.SetPartShown'
+    local key = partKey(where, part)
+    api.Arg(where, 2, shown, 'boolean', 'shown')
+    server(where)
+    if not P.setMapPart(key, shown) then return false, 'limit' end
+    return true
+end)
+
+Map:Function('ResetPart', function(part)
+    local where = 'Map.ResetPart'
+    local key = partKey(where, part)
+    server(where)
+    return P.resetMapPart(key)
+end)
+
+Map:Function('GetPartShown', function(part)
+    local where = 'Map.GetPartShown'
+    local key = partKey(where, part)
+    server(where)
+    return P.mapPart(key)
+end)
+
+-- A scenery object's model key and place, checked.
+local function scenery(where, model, at)
+    local key = api.Model(where, 1, model)
+    if api.Is(at, 'Vector4') then at = at:ToVector3() end
+    local v = api.AsVector(3, where, 2, at, 'position')
+    for _, n in ipairs({ v.x, v.y, v.z }) do
+        if n ~= n or n < -MAP_EXTENT or n > MAP_EXTENT then
+            api.Fail('%s: argument 2 (position) must be on the map, within %d m of its centre', where, MAP_EXTENT)
+        end
+    end
+    server(where)
+    return key, v
+end
+
+Map:Function('HideObject', function(model, position)
+    local key, at = scenery('Map.HideObject', model, position)
+    if not P.hideScenery(key, at.x, at.y, at.z) then return false, 'limit' end
+    return true
+end)
+
+Map:Function('ShowObject', function(model, position)
+    local key, at = scenery('Map.ShowObject', model, position)
+    return P.showScenery(key, at.x, at.y, at.z)
+end)
+
+Map:Function('IsObjectHidden', function(model, position)
+    local key, at = scenery('Map.IsObjectHidden', model, position)
+    return P.sceneryHidden(key, at.x, at.y, at.z)
 end)

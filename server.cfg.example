@@ -33,10 +33,22 @@ endpoint_add_udp "127.0.0.1:46060"
 # even when no port is forwarded (most home routers). Two public ones when this is left out.
 # set sv_stun "stun.cloudflare.com:3478 stun.l.google.com:19302"
 
+# Relays you host on a machine with a public address (romevi-relay): the server connects out to
+# them, so no port is forwarded and players see the relay's address, not yours. The secret is
+# the one `romevi-relay init` printed. Behind relays, only this PC and the home network connect
+# to the server directly unless sv_relay_direct is on.
+# set sv_relay "203.0.113.5:46070"
+# set sv_relay_secret "romevi_rs_..."
+# set sv_relay_direct off
+
 # --- Players ----------------------------------------------------------------------------
 
 # Player slots, 1 to 2048. Every server may use them all: the portal has no paid plans.
 sv_maxclients 8
+
+# How many players may wait to join at once while a resource holds them (a queue, a check
+# of their account), 0 to 2048; 0 lets nobody wait. 128 when this is left out.
+# set sv_connecting_max 128
 
 # Words no player's name may contain, besides the server's short default list.
 # add_blocked_name admin
@@ -47,6 +59,32 @@ set voice_radius 30
 # How far back a shot is judged against where its target was, in milliseconds (0 to 1000),
 # so a player on a slow connection is not punished.
 set hit_rewind_ms 200
+
+# --- Visibility and cover ---------------------------------------------------------------
+
+# What a player cannot see is not sent to their game. Boxes block sight: put one inside each
+# wall you want to count (centre, full sides in metres, heading in degrees). Without boxes,
+# everything in range is sent.
+# occluder warehouse -1010.0 -2690.0 25.0 40.0 30.0 15.0
+# Takes a box away again, for a box of a file this one runs with exec.
+# occluder_remove warehouse
+set visibility on
+# How far ahead (ms) and how far round (m) the server looks before it hides someone, how long a
+# player stays shown after they were seen (ms), and the distance within which all is shown (m).
+set visibility_lookahead_ms 750
+set visibility_margin 3
+set visibility_hold_ms 1500
+set visibility_near 10
+# The most sight checks one view may cost (50 to 5000); past it, the rest are shown.
+set visibility_rays 600
+# A hit through a box: off (not checked), log (taken and logged) or refuse. An explosion never
+# hurts a player a box shields, unless this is off.
+set hit_cover log
+# The baked map of the world's own hills, walls and roofs: your own bake beside this file, else
+# the one ROME VI publishes (off: only your own). The memory its answers may take, in MB.
+set occlusion_map occlusion.rvo
+set occlusion_published on
+set visibility_cache_mb 64
 
 # --- World ------------------------------------------------------------------------------
 
@@ -59,6 +97,10 @@ set hit_rewind_ms 200
 # up to 1.5.
 set population_crowd 1
 set population_traffic 1
+
+# How much fuel vehicles use: 1 is the game's own amount, 0 none (tanks stay full), up to 10.
+# The game's gas stations do not fill a tank on a server yet: 0, or a resource that refuels.
+set vehicle_fuel_use 1
 
 # Shared streets: what a 128 m cell holds (scaled by the population settings above), and the
 # most one player's game simulates; parked cars count apart from the cars that drive. Set
@@ -74,6 +116,9 @@ set street_player_parked 64
 # within 300 m) stays, in seconds. 0 keeps them for ever.
 set ped_dead_remove_seconds 60
 set vehicle_abandon_seconds 600
+# How long an object of the map a player broke or looted (a display case, a till) stays so, in
+# seconds, before the server puts it back whole for everyone. 0: until a resource puts it back.
+set map_object_reset_seconds 1800
 
 # Routing buckets (worlds side by side that resources make): how long one no player is in
 # stays open, in seconds, before it closes with its vehicles, peds and objects. 0: only
@@ -85,10 +130,8 @@ set weather_change_seconds 0
 
 # --- Map and places ---------------------------------------------------------------------
 
-# The whole map uncovered (no fog), and whether the game's own "Explore Leonida" entry stays
-# on the map.
+# The whole map uncovered (no fog). The game's own "Explore Leonida" entry is always removed.
 set map_revealed on
-set map_idle_entry off
 
 # Each kind of place, on or off. Not yet active: places open in a later update.
 set gun_shops on
@@ -113,19 +156,23 @@ set garages on
 set real_estate off
 set activities off
 set world_events off
-
-# Other players' bodies as their own games drew them (on), and the clips each body plays (off).
-set body_poses on
-set body_pose_clips off
+# The game's scooter rentals, the goods in cars' trunks and its personal vehicles.
+set rentals on
+set trunk_loot on
+# Off: nobody can search a person who is dead or knocked out.
+set body_loot on
+# Off: nobody leaves a weapon behind when they die or are knocked out.
+set weapon_drops on
+set personal_vehicles on
 
 # --- Game systems -----------------------------------------------------------------------
 
 # Parts of the game every player has, on or off. A resource can change one for one player
-# (player:SetGameSystem). robberies is not yet active.
+# (player:SetGameSystem). robberies is not yet active. The story's character wheel is always
+# disabled, and other players' bodies always show as their own games drew them.
 set phone on
 set phone_camera on
 set weapon_wheel on
-set character_wheel off
 set emote_wheel on
 set stunt_jumps on
 set collectibles on
@@ -134,12 +181,64 @@ set police_incidents on
 # On: each player's game runs its own police, not shared with the others.
 set police off
 set robberies off
+# The game's own prompts; off switches the action behind one off.
+set vehicle_call_prompt on
+set trunk_prompt on
+set rob_prompt on
+set loot_prompt on
+set pickup_prompt on
+set seat_rest_prompt on
+set order_food_prompt on
+set tip_prompt on
+set lift_prompt on
+set hold_hands_prompt on
+set restrain_prompt on
+set talk_prompt on
+set hail_prompt on
+set pick_lock_prompt on
+set clone_key_prompt on
+set revive_prompt on
+set surrender_prompt on
+set hand_over_weapon_prompt on
+set photo_studio_prompt on
+set security_system_prompt on
+# Off: no Wasted text or red screen while the player is dead.
+set wasted_screen on
 # Off: the cash and bank leave the HUD.
 set money_hud on
+# Off: the health bar leaves the HUD.
+set health_hud on
 # Off: stamina never runs out and its bar leaves the HUD.
 set stamina on
-# Other players' names over their heads: the four nearest within 50 m.
-set name_plates on
+# Off: the game's own HUD or its minimap leaves the screen whole.
+set game_hud on
+set minimap on
+# On: the game's grey death look stays on screen while the player is dead.
+set death_filter off
+# On: the minimap hides when the player stands still, as the player's own setting says.
+set minimap_auto_hide off
+# On: the doors the game's story keeps locked stay locked. Off opens them, but never a door a
+# resource locks.
+set story_door_locks off
+# On: Jump while aiming rolls (a dodge roll the game does not have).
+set combat_roll off
+# What the game locks behind story progress is open to every player. Off: the game's own locks
+# count again, and on a server nothing opens them but a resource (player:SetGameSystem). An
+# unlock starts no mission, shop or event.
+set unlock_weapons on
+set unlock_weapon_attachments on
+set unlock_weapon_skins on
+set unlock_vehicle_parts on
+set unlock_vehicle_liveries on
+set unlock_vehicle_wheels on
+set unlock_vehicle_paints on
+set unlock_clothing on
+set unlock_hair on
+set unlock_makeup on
+set unlock_tattoos on
+
+# On: the vehicle a player drives takes less damage. The player's own game setting has no effect.
+set reduced_vehicle_damage off
 # The phone's stock apps; off hides one. Contacts' tile opens nothing (or a resource's contacts).
 set phone_contacts on
 set phone_app_messages on
@@ -172,6 +271,9 @@ set money_start_bank 0
 # Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts.
 set money_from_game on
 
+# Off: the server keeps no money (for resources that keep their own); the balances stay.
+set money_enabled on
+
 # --- Resources --------------------------------------------------------------------------
 
 # How many vehicles, peds and objects one resource may have at once, and how many of them
@@ -183,6 +285,11 @@ set resource_ped_limit 128
 # holds at once, and one resource may have (0 to 65536 each).
 set interaction_limit 2048
 set interaction_resource_limit 256
+
+# How many pages resources may put in the game's pause menu, on the whole server and one
+# resource (0 to 4096 each).
+set pause_page_limit 64
+set pause_page_resource_limit 16
 
 # Streamed assets: a resource's stream/ folder (models, textures, maps, animations) and its
 # data_files. Players' games download them before they play and keep them by hash. off: a
@@ -199,6 +306,12 @@ set assets_max_files 4096
 # How fast one player and every player together download them, in KiB a second; 0 no limit.
 set assets_download_kib_player 0
 set assets_download_kib_total 0
+
+# Resources' own files (Files), kept in db/files/<resource>/: the largest file (MiB, at most 8),
+# the most one resource keeps together (MiB), and how many files one resource keeps.
+set files_max_file_mb 4
+set files_max_resource_mb 256
+set files_max_count 1000
 
 # Resources start in the order listed. `ensure [category]` starts every resource in a
 # [category] folder.

@@ -21,7 +21,7 @@ use crate::{
     runtime::{Resource, Runtime, State},
     surface::ClassRecord,
 };
-use mlua::{Function, Lua, LuaSerdeExt, MultiValue, Table, ThreadStatus, Value};
+use mlua::{Function, Lua, MultiValue, Table, ThreadStatus, Value};
 use romevi_session::resource::cache::CachedResource;
 use std::{
     sync::{Arc, Mutex, MutexGuard, atomic::AtomicUsize},
@@ -133,6 +133,7 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
     lua.set_named_registry_value(PRIMITIVES, &primitives)?;
     core(lua, &primitives, context.name)?;
     primitives.set("quiet", crate::failure::QUIET)?;
+    crate::sandbox::give_api_functions(lua, &primitives)?;
     part(lua, "the core's threads", || threads(resource, &primitives))?;
     part(lua, "the core's server", || {
         server(resource, &primitives, &context)
@@ -157,6 +158,9 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
     part(lua, "profiles.rs", || {
         crate::profiles::primitives(resource, &primitives)
     })?;
+    part(lua, "photo.rs", || {
+        crate::classes::photo::primitives(resource, &primitives)
+    })?;
     // Players, fights, the world and streets (stream 3a).
     part(lua, "players.rs", || {
         crate::players::primitives(
@@ -180,6 +184,9 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
             context.exports.clone(),
             Arc::clone(&context.budget),
         )
+    })?;
+    part(lua, "resource.rs", || {
+        crate::classes::resource::primitives(&primitives, lua)
     })
 }
 
@@ -220,8 +227,7 @@ pub(super) fn pure(lua: &Lua, primitives: &Table) -> mlua::Result<()> {
     primitives.set(
         "jsonEncode",
         lua.create_function(|lua, value: Value| {
-            let encoded = lua
-                .from_value::<serde_json::Value>(value)
+            let encoded = crate::from_lua::<serde_json::Value>(lua, value)
                 .map_err(|error| crate::failure::message(&error))
                 .and_then(|value| serde_json::to_string(&value).map_err(|e| e.to_string()));
             Ok(match encoded {
@@ -247,6 +253,12 @@ pub(super) fn pure(lua: &Lua, primitives: &Table) -> mlua::Result<()> {
         "modelKey",
         lua.create_function(|_, name: mlua::String| {
             Ok(romevi_natives::model_key(&name.to_str()?) as i64)
+        })?,
+    )?;
+    primitives.set(
+        "textureKey",
+        lua.create_function(|_, name: mlua::String| {
+            Ok(romevi_natives::texture_key(&name.to_str()?) as i64)
         })?,
     )
 }

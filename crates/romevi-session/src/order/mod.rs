@@ -13,18 +13,29 @@
 //! What the server tells the resources' hooks is no order: those stay the server's own events.
 
 mod bodies;
+#[cfg(test)]
+mod fastened_tests;
 pub mod marks;
 mod names;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod texture_tests;
+#[cfg(test)]
+mod variant_tests;
 
 pub use crate::radio::Station;
+pub use crate::voice_effect::VoiceEffects;
 pub use bodies::{
-    Animation, Appearances, Armour, Become, BlastRefused, Cause, Claim, Damage, Explosion, Fire,
-    FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, PassThrough, Pickup, Projectile,
-    Proposal, Refused, Relationships, Seat, SeatOrder, Spawn, SpawnHeld, SpawnTaken, Spawned,
-    StreetAnswer, Streets, Teleport, VehicleLooks, WeaponAttachments,
+    ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Carries,
+    Cause, Claim, Condition, Damage, Explosion, Fastened, Fastening, Fire, FlightRecord,
+    GiveWeapon, InteriorSet, LookPreview, Looks, MAX_ATTRIBUTE_RANK, MapObjects, MapPart, Money,
+    PassThrough, PedLooks, PhoneModels, Pickup, Projectile, Proposal, Refused, Relationships,
+    SceneryHide, Seat, SeatOrder, Sits, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate,
+    StreetAnswer, Streets, Teleport, TextureReplacement, TextureReplacements, VehicleLooks,
+    WeaponAttachments,
 };
+pub use bodies::{MAX_TEXTURE_NAME, MAX_TEXTURE_REPLACEMENTS};
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
 
@@ -122,4 +133,48 @@ pub enum Order {
     WeaponAttachments(WeaponAttachments),
     /// Whether a resource holds this player's spawn (protocol 24): when it changes.
     SpawnHeld(SpawnHeld),
+    /// The player's character attribute ranks the server keeps (protocol 27): at a join, after
+    /// each spawn and skin, and when a resource changes one.
+    AttributeRanks(AttributeRanks),
+    /// Who carries whom (protocol 27): when the push stream opens and when it changes.
+    Carries(Carries),
+    /// A resource made the player a spectator, moved their feed, or let them go (protocol 27).
+    Spectate(Spectate),
+    /// Where players sit (protocol 27): all of them when the push stream opens, one player's
+    /// when their sit starts or ends.
+    Sits(Sits),
+    /// The server's cash and bank for this player (protocol 27), which the game shows as its
+    /// own money: when the push stream opens and whenever one of them changes, also after a
+    /// change the game reported, made or refused.
+    Money(Money),
+    /// The phone each player takes out (protocol 27): every player's when the game says what
+    /// its phone can do, one player's when it changes or the player leaves.
+    PhoneModels(PhoneModels),
+    /// A map part of the game's own world is shown, hidden or given back (protocol 27): when a
+    /// resource changes it, when its last holder stops, and each held one when the player spawns.
+    MapPart(MapPart),
+    /// One of the game's own scenery objects is hidden or given back (protocol 27): when a
+    /// resource changes it, when its last holder stops, and each hidden one when the player
+    /// spawns.
+    SceneryHide(SceneryHide),
+    /// Take a photo of the game's frame and send it back (protocol 27, [`crate::photo`]).
+    Photo(crate::photo::Ask),
+    /// What shared peds are drawn as (protocol 28): all of them when the push stream opens, one
+    /// when it changes or goes.
+    PedLooks(PedLooks),
+    /// Whether this player is invincible and frozen, as resources set it (protocol 28): when it
+    /// changes, and when the push stream opens while either is on.
+    Condition(Condition),
+    /// Which of the game's textures show a streamed one instead (protocol 29): the whole map,
+    /// when the push stream opens and when it changes.
+    TextureReplacements(TextureReplacements),
+    /// Give each of these objects of the map the state named (protocol 32): sent to the games
+    /// near one when it changes, and to a game that comes near held ones. State 0 puts one back.
+    MapObjects(MapObjects),
+    /// Every voice effect resources defined (protocol 33, [`crate::voice_effect`]): when the push
+    /// stream opens, and when one is defined, changed or removed.
+    VoiceEffects(VoiceEffects),
+    /// Who is fastened to what, as resources attached them (protocol 36): to every game when it
+    /// changes, all of it when the push stream opens.
+    Fastened(Fastened),
 }

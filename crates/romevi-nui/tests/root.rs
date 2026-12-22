@@ -46,6 +46,14 @@ assert.strictEqual(menu.focused, 0, 'a page without the keys is not given them b
 nui.focus('hud', false, false);
 load(hud);
 assert.strictEqual(hud.focused, 2, 'a page that gave the keys back is not given them again');
+nui.add('__romevi-sites', 'https://__romevi-sites.romevi/');
+const question = made[2];
+nui.focus('__romevi-sites', true, true);
+nui.focus('menu', true, false);
+assert.ok(Number(menu.style.zIndex) > Number(hud.style.zIndex), 'the last given the keys is above');
+assert.ok(Number(question.style.zIndex) > Number(menu.style.zIndex),
+  'a resource\'s page never lies over a question of the framework');
+assert.strictEqual(question.style.pointerEvents, 'auto', 'and the question keeps its clicks');
 console.log('root ok');
 "#;
 

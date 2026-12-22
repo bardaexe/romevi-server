@@ -103,6 +103,13 @@ const WINDOWS: f64 = 12.0;
 const WINDOW: &str = "a vehicle has 12 windows, and the game reads the window's bone from a \
                       table without checking the index";
 
+/// A vehicle's wheels: the wheel is taken as a byte and indexes the eight bone ids at
+/// `+0x66CEA50` with no compare (`+0x4AA6BD9` for the burst test, `+0x4A9BE67` and `+0x4A9BDC0`
+/// for the setters, batch 54).
+const WHEELS: f64 = 8.0;
+const WHEEL: &str = "a vehicle has eight wheels, and the game reads the wheel's bone from a \
+                     table of eight without checking it";
+
 /// Weapon attach points: the game checks the point against the 64-bit mask `0x60F`, a check
 /// that wraps past 63 and then lets the point index a table and follow what it finds.
 const ATTACH_POINT_LAST: f64 = 63.0;
@@ -125,6 +132,15 @@ const MESSAGE: &str = "the game keeps 14 HUD message types, and reads the one gi
 /// six-entry table at `+0x6727B70` (+X, +Y, +Z, -X, -Y, -Z) at the byte given, with no check.
 const AXES: f64 = 6.0;
 const AXIS: &str = "the game reads the axis from a table of six without checking it";
+
+/// A vehicle's seats as scripts number them: -2 (any free seat), -1 (the driver's) and the
+/// passengers' from 0. The seat component keeps sixteen (`+0x84 + seat * 4`, the driver's
+/// first), so the last is 14; `SET_PED_INTO_VEHICLE`'s worker (`+0x4C03030`) turns the number
+/// into a slot (`lea eax,[rdi+1]`) and checks it against the vehicle's own count only after it
+/// has looked the seat component up.
+const FIRST_SEAT: f64 = -2.0;
+const LAST_SEAT: f64 = 14.0;
+const SEAT: &str = "the game has seats -2 to 14";
 
 /// Every index limit.
 pub const INDEX_LIMITS: &[Limit] = &[
@@ -276,6 +292,9 @@ pub const INDEX_LIMITS: &[Limit] = &[
     index("ROLL_UP_WINDOW", 1, WINDOWS, WINDOW),
     index("SMASH_VEHICLE_WINDOW", 1, WINDOWS, WINDOW),
     index("_EJECT_VEHICLE_WINDOW", 1, WINDOWS, WINDOW),
+    index("IS_VEHICLE_TYRE_BURST", 1, WHEELS, WHEEL),
+    index("SET_VEHICLE_TYRE_BURST", 1, WHEELS, WHEEL),
+    index("SET_VEHICLE_TYRE_FIXED", 1, WHEELS, WHEEL),
     Limit {
         native: "GET_CURRENT_PED_WEAPON",
         parameter: 2,
@@ -324,4 +343,11 @@ pub const INDEX_LIMITS: &[Limit] = &[
     index("_QUATERNION_LOOK_AT_UP_FROM_QUATERNION", 3, AXES, AXIS),
     index("_QUATERNION_LOOK_AT_UP_FROM_QUATERNION", 4, AXES, AXIS),
     index("_QUATERNION_LOOK_AT_UP_FROM_QUATERNION", 5, AXES, AXIS),
+    Limit {
+        native: "SET_PED_INTO_VEHICLE",
+        parameter: 2,
+        minimum: Some(FIRST_SEAT),
+        maximum: Some(LAST_SEAT),
+        why: SEAT,
+    },
 ];

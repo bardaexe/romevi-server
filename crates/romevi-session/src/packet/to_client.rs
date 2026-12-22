@@ -38,10 +38,13 @@ pub enum ToClient {
         resource: Option<String>,
     },
     /// An in-game function of the resource (sent at join, and when the resource starts).
+    /// `compatible`: the resource is in Pluto's compatible mode, and so is its text.
     #[serde(rename = "fn.define")]
     Define {
         resource: String,
         function: Function,
+        #[serde(default)]
+        compatible: bool,
     },
     /// The resource stopped: its in-game functions, and their runs, are gone.
     #[serde(rename = "fn.forget")]
@@ -125,6 +128,27 @@ pub enum ToClient {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         text: Option<String>,
     },
+    /// The resources' entries in the pause menu that this player sees, and what resources changed
+    /// of the game's own: whole, each time either changes ([`crate::gameui::pause`]).
+    #[serde(rename = "ui.pause.entries")]
+    UiPauseEntries {
+        entries: Vec<crate::gameui::pause::Entry>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        game: Vec<crate::gameui::pause::GameEntry>,
+    },
+    /// A page of the pause menu as this player sees it, whole, with a new serial each time (the
+    /// old one's reports are void).
+    #[serde(rename = "ui.pause.page")]
+    UiPausePage(crate::gameui::pause::Page),
+    /// The page is gone.
+    #[serde(rename = "ui.pause.forget")]
+    UiPauseForget { page: u32 },
+    /// Open the pause menu on this page (`page:Open`).
+    #[serde(rename = "ui.pause.open")]
+    UiPauseOpen { page: u32, serial: u32 },
+    /// Leave this page if it is open (`page:Close`).
+    #[serde(rename = "ui.pause.close")]
+    UiPauseClose { page: u32 },
 }
 
 impl ToClient {

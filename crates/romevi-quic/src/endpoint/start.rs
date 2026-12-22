@@ -4,7 +4,7 @@
 //! Making an endpoint and its I/O thread, and the thread's loop.
 
 use std::{
-    collections::{BTreeSet, HashMap, VecDeque},
+    collections::{BTreeSet, HashMap, HashSet, VecDeque},
     io,
     net::SocketAddr,
     sync::{
@@ -26,6 +26,7 @@ use crate::{
     link::{Link, MemoryLink, UdpLink},
 };
 
+use super::address::local_toward;
 use super::state::{Command, Shared, State};
 use super::{
     Endpoint, LINK, Owner, POLL_EVENTS, REBIND_GAP, RECEIVE_BATCH, TRANSMIT_DATAGRAMS, WAKE, lock,
@@ -47,13 +48,10 @@ impl Endpoint {
         Self::start(Box::new(UdpLink::bind(bind)?), None, config)
     }
 
-    /// A client whose socket matches the server's address family.
+    /// A client whose socket matches the server's address family: on the loopback for a server
+    /// on this PC (a socket there is never offered to the firewall), on every address otherwise.
     pub fn client_for(server: SocketAddr, config: Config) -> io::Result<Self> {
-        let bind: SocketAddr = match server {
-            SocketAddr::V4(_) => (std::net::Ipv4Addr::UNSPECIFIED, 0).into(),
-            SocketAddr::V6(_) => (std::net::Ipv6Addr::UNSPECIFIED, 0).into(),
-        };
-        Self::client(bind, config)
+        Self::client(local_toward(server), config)
     }
 
     /// A client on an in-memory network (tests).
@@ -150,7 +148,6 @@ fn fresh_state(
         link,
         registry,
         server,
-        config,
         entries: HashMap::new(),
         timers: BTreeSet::new(),
         dirty: Vec::new(),
@@ -171,6 +168,11 @@ fn fresh_state(
         received: Vec::with_capacity(RECEIVE_BATCH),
         beside: VecDeque::new(),
         notify_beside: false,
+        direct_peers: HashSet::new(),
+        strangers_dropped: 0,
+        #[cfg(feature = "server")]
+        tunnels: super::tunnel::Tunnels::new(config.limits.max_connections),
+        config,
     }
 }
 
@@ -200,6 +202,8 @@ pub(super) fn run(shared: Arc<Shared>, mut poll: Poll) {
         }
         state.receive(now);
         state.expire(now);
+        #[cfg(feature = "server")]
+        state.sweep_tunnels(now);
         if stop {
             let handles: Vec<usize> = state.entries.keys().copied().collect();
             for handle in handles {

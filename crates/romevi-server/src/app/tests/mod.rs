@@ -5,10 +5,16 @@
 mod blasts;
 mod body_poses;
 mod bots;
+mod cover;
 mod crowd;
 mod fights;
+mod leaks;
+mod map_objects;
 mod objects;
+mod occlusion;
+mod owner_relay;
 mod peds;
+mod sits;
 mod streets;
 mod streets_load;
 mod vehicles;

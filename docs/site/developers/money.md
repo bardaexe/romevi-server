@@ -22,11 +22,45 @@ database, across visits and restarts. Your resources read and change them with m
 - A player the server sees for the first time starts with what the owner set in `server.cfg`:
   `set money_start_cash` and `set money_start_bank` (both 0 unless set).
 
-The players' games do not show the server's money yet: the game's own cash and bank are
-separate until a later update puts the server's balances in the game's HUD, its ATMs and its
-bank app, and has the game report what it does with money. Until then money changes only
-through your resources and the console, and
-[`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) is never asked.
+## In the player's game
+
+The player's game shows the server's money as its own. When a player joins, when they are back
+in the world after dying, and whenever their balance changes, the server's cash is written into
+the game's wallet and the server's bank into the game's bank, so the HUD, the shops and the cash
+machines see the amounts your server keeps. When the game changes its own money (a pickup, a
+shop, a robbery, a cash machine), it reports the change to the server, which treats it as a
+[change the game made](#refusing-what-the-game-does): your resources may refuse it, and then the
+game gets the server's balances back.
+
+- **The game's bank is set the game's own way.** When the game's bank holds less than the
+  server's, the difference is paid in through the game's own bank transaction; when it holds
+  more, the difference is taken out through the game's own removal, from the bank's first few
+  stacks of money at a time, so a large difference can take a few rounds. The game never has
+  its bank written by hand: that would make it refuse its own bank transactions until the game
+  is loaded again.
+- **The game books its bank a moment later.** A write the game has not shown yet is waited for
+  for up to 3 seconds, and nothing is reported while it lands. A change to the game's bank in
+  that wait is not reported (a change to its cash is, once the wait is over); the server's
+  balances count, and are written again with the next change.
+- **The game's bank has room for only so much.** The game lets its bank hold more as its own
+  story goes on, so a player's game may take only part of the server's bank, or none of it. The
+  game then shows less than the server keeps; nothing is reported for that, and the server's
+  balance stays whole.
+- The game's bank is counted over all of its stacks of money, as its HUD, its cash machines and
+  its bank app show it.
+- The game shows at most **$999,999,999** in its wallet and in its bank. A larger balance is still kept in full
+  on the server.
+- The game reports a change once its money has stopped moving for a moment, so cash and bank
+  booked a moment apart at a cash machine arrive together, as one `'transfer'`.
+- What happens to the game's money while the player is dead or loading is not reported. The
+  server's balances are written back when they are in the world again.
+- A new body the server gives the player (a skin from
+  [`player:SetSkin`](ref:method/Player:SetSkin), its removal with
+  [`player:ClearSkin`](ref:method/Player:ClearSkin), a spawn) may come with a wallet of its
+  own. For a second after it nothing is reported, so the new body's empty wallet is no spend;
+  then the server's balances are written into it.
+- A player without a portal account has no money on the server: their game keeps its own, and
+  nothing is reported.
 
 ## Reading and changing
 
@@ -178,7 +212,7 @@ end)
 | --- | --- |
 | `account` | `'cash'` or `'bank'`. |
 | `old`, `new` | The balance before and after. |
-| `cause` | Why: `'script'` (a resource), `'console'` (the console's `money`), and from the player's game `'transfer'` (an ATM or the bank app), `'gain'` (money the game handed out: loot, a sale), `'spend'` (money the game took: a fee, a bet) or `'purchase'`. |
+| `cause` | Why: `'script'` (a resource), `'console'` (the console's `money`), and from the player's game `'transfer'` (an ATM or the bank app), `'gain'` (money the game handed out: loot, a sale) or `'spend'` (money the game took: a fee, a bet, a purchase). `'purchase'` is kept for a later update that tells a purchase apart from other spends; the game does not report it yet. |
 
 The hook runs shortly after the change, never in the middle of the call that made it: a
 handler that changes money again does not run inside your own `AddCash`.
@@ -198,16 +232,83 @@ Player.OnMoneyChanging(function(player, change)
 end)
 ```
 
+Refused, the server's balances stay as they were, and the player's game is given them back: the
+cash it handed out leaves the wallet again.
+
 A transfer asks once for each balance it moves; refusing either refuses both. As with every hook
 that asks, the answer is what the handler returns before it first waits.
 
 The owner can also turn the game's handouts off for the whole server with
 `set money_from_game off`: then every `'gain'` is refused before any handler is asked, while
 transfers and spends still count.
+With `set money_enabled off` nothing is asked: every change the game makes is refused (see
+[Running your own money](#running-your-own-money)).
 
 **Until anti-cheat exists, what a player's game reports is the game's word.** A modified game can
 report money it never had. `Player.OnMoneyChanging` and `money_from_game off` are the tools
 against that for now.
+
+## Running your own money
+
+A server whose resources keep money their own way (per character, in several currencies, shown
+in their own page) turns the server's money off in `server.cfg`:
+
+```cfg
+set money_enabled off
+set banks off
+set atms off
+```
+
+While it is off:
+
+- Every method that changes money (`SetCash`, `AddCash`, `RemoveCash`, `SetBank`, `AddBank`,
+  `RemoveBank`, `Deposit`, `Withdraw`, [`Player.SetMoney`](ref:function/Player.SetMoney))
+  answers `false, 'unsupported'`. [`player:GetCash()`](ref:method/Player:GetCash) and
+  `player:GetBank()` give 0, and [`Player.GetMoney`](ref:function/Player.GetMoney) nil.
+- `Player.OnMoneyChanged` and `Player.OnMoneyChanging` are never heard.
+- A player who joins for the first time gets no start amounts. The balances the server already
+  keeps stay in its database untouched, and are back when the owner turns it on again.
+- The game's cash and bank leave every player's HUD: the game system `money_hud` is off whatever
+  the owner or [`player:SetGameSystem`](ref:method/Player:SetGameSystem) set. The places the
+  owner leaves on (banks, cash machines, shops) still run the game's own money, which is why the
+  example turns `banks` and `atms` off with it.
+- The console's `money` answers "Money is off on this server (set money_enabled on)."
+
+A resource reads the switch with
+[`Server.GetSetting('money_enabled', true)`](ref:function/Server.GetSetting) and keeps its own
+money with [`Storage`](ref:class/Storage), [`Database`](ref:class/Database) or
+[`player:SetData`](ref:method/Player:SetData). This one keeps a wallet for each of a player's
+characters:
+
+```lua
+local function wallet(player, character)
+    return 'wallet:' .. player.Account .. ':' .. character
+end
+
+local chosen = {}
+
+Command.Register('character', function(player, args)
+    if not player or not player.Account then return end
+    local character = math.tointeger(tonumber(args[1]))
+    if not character or character < 1 or character > 3 then
+        print('Choose a character from 1 to 3')
+        return
+    end
+    chosen[player.Id] = character
+    print(player.Name .. ' has ' .. (Storage.Get(wallet(player, character)) or 0) .. ' coins')
+end)
+
+Command.Register('earn', function(player)
+    local character = player and chosen[player.Id]
+    if not character then return end
+    local key = wallet(player, character)
+    Storage.Set(key, (Storage.Get(key) or 0) + 10)
+end)
+
+if Server.GetSetting('money_enabled', true) then
+    print('The server keeps money too: turn it off with set money_enabled off')
+end
+```
 
 ## On the console
 
@@ -223,7 +324,8 @@ romevi › money 3 cash add 500
 `money <player> cash|bank set|add|remove <amount>` changes one balance, with the same limits as
 the methods. A change on the console is heard as cause `'console'`. A player may run it too
 when an ACE allows them `command.money`, and a resource with
-[`Command.Run`](ref:function/Command.Run) when it is allowed `command.money`.
+[`Command.Run`](ref:function/Command.Run) when it is allowed `command.money`. With `set money_enabled off`
+it changes nothing and says so.
 
 ## What the server keeps
 

@@ -3,7 +3,8 @@
 
 //! The game systems that open with a key of the game's: off, the action that opens it is
 //! disabled every frame (`DISABLE_CONTROL_ACTION` lasts one frame), as the game UI for resources
-//! holds the phone while a menu is open.
+//! holds the phone while a menu is open. The story's character wheel is disabled on every server
+//! ([`ALWAYS_OFF`]): it is no game system a server or a resource can turn on.
 
 use std::sync::Mutex;
 
@@ -29,7 +30,8 @@ pub(super) const CHARACTER_WHEEL: u32 = 0x972F_8D1E;
 /// `INPUT_OPEN_EMOTE_WHEEL`: the emote wheel.
 pub(super) const EMOTE_WHEEL: u32 = 0xE2B5_57A3;
 
-/// Each key's game system by its setting's name, with the action it opens.
+/// Each key by the name its log line gives it (a game system's setting's name, but for
+/// [`ALWAYS_OFF`]), with the action it opens.
 pub(super) const CONTROLS: [(&str, u32); 5] = [
     ("phone", PHONE),
     ("phone_camera", PHONE_CAMERA),
@@ -38,23 +40,32 @@ pub(super) const CONTROLS: [(&str, u32); 5] = [
     ("emote_wheel", EMOTE_WHEEL),
 ];
 
+/// The keys disabled on every server, whatever the switches: switching the story's characters
+/// has no meaning on a server.
+pub(super) const ALWAYS_OFF: [&str; 1] = ["character_wheel"];
+
 /// The switches that were off when last logged: a change is logged once.
 static LOGGED: Mutex<Option<Vec<&'static str>>> = Mutex::new(None);
 
-/// The settings' names of the key systems that are off.
+/// Whether key `name` is off: always for [`ALWAYS_OFF`], else as its game system says.
+fn is_off(features: &Features, name: &str) -> bool {
+    ALWAYS_OFF.contains(&name) || !features.system(name)
+}
+
+/// The names of the keys that are off.
 pub(super) fn off(features: &Features) -> Vec<&'static str> {
     CONTROLS
         .iter()
-        .filter(|(name, _)| !features.system(name))
+        .filter(|(name, _)| is_off(features, name))
         .map(|(name, _)| *name)
         .collect()
 }
 
-/// The actions to disable this frame: one per key system that is off.
+/// The actions to disable this frame: one per key that is off.
 pub(super) fn disabled(features: &Features) -> impl Iterator<Item = u32> + '_ {
     CONTROLS
         .iter()
-        .filter(|(name, _)| !features.system(name))
+        .filter(|(name, _)| is_off(features, name))
         .map(|(_, action)| *action)
 }
 

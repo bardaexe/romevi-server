@@ -21,12 +21,16 @@ Text pins written here (the Rust pins, layouts, wire and config, are tests in th
   text of every `// SAFETY:` comment. Checked: equal.
 - statics.txt: every `static` of romevi-client and romevi-game, with its type and first value.
   Checked: the multiset is equal.
+- pluto.txt: the vendored Pluto sources (crates/romevi-pluto/pluto/): the upstream commit its
+  UPSTREAM.md names, the number of files, and one SHA-256 over the sorted paths and contents of
+  every file but UPSTREAM.md. Checked: equal, so a changed vendored file fails.
 """
 
 from __future__ import annotations
 
 import collections
 import difflib
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -146,7 +150,7 @@ def frame() -> list[str]:
 
 HEX = re.compile(r"\b0x[0-9A-Fa-f_]+(?:u8|u16|u32|u64|usize|i32|i64|isize)?\b")
 CONST = re.compile(r"\bconst\s+([A-Z_][A-Z0-9_]*)\s*:\s*([^=;]+?)\s*=\s*([^;]+);", re.S)
-BYTES = re.compile(r'b"[^"]*"')
+BYTES = re.compile(r'(?<!\w)b"[^"]*"')
 
 
 def game_constants() -> list[str]:
@@ -234,6 +238,28 @@ def statics() -> list[str]:
     return sorted(lines)
 
 
+# The vendored Pluto sources, and the file of ours among them that the hash leaves out.
+PLUTO = ROOT / "crates" / "romevi-pluto" / "pluto"
+PLUTO_OURS = "UPSTREAM.md"
+UPSTREAM_COMMIT = re.compile(r"^\| Commit \| `([0-9a-f]{40})` \|$", re.M)
+
+
+def pluto() -> list[str]:
+    files = sorted(p for p in PLUTO.rglob("*") if p.is_file() and p.relative_to(PLUTO).as_posix() != PLUTO_OURS)
+    digest = hashlib.sha256()
+    for path in files:
+        name = path.relative_to(PLUTO).as_posix().encode("utf-8")
+        content = path.read_bytes()
+        # Each file as its path, its length and its bytes, so no two trees hash alike.
+        digest.update(name + b"\0" + str(len(content)).encode("ascii") + b"\0" + content)
+    commit = UPSTREAM_COMMIT.search((PLUTO / PLUTO_OURS).read_text(encoding="utf-8"))
+    return [
+        f"upstream: {commit.group(1) if commit else 'unknown'}",
+        f"files: {len(files)}",
+        f"sha256: {digest.hexdigest()}",
+    ]
+
+
 # name, builder, how it is compared: "equal", "multiset" or "multiset-after-colon".
 PINNED = [
     ("natives.txt", natives, "natives"),
@@ -242,6 +268,7 @@ PINNED = [
     ("exports.txt", exports, "equal"),
     ("unsafe.txt", unsafe_pins, "equal"),
     ("statics.txt", statics, "equal"),
+    ("pluto.txt", pluto, "equal"),
 ]
 
 

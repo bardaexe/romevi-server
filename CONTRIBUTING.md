@@ -6,8 +6,8 @@ Thank you for helping. Please read this page before opening a pull request.
 
 | Where you contribute | License of that part | Agreement needed |
 |---|---|---|
-| `crates/romevi-prompts/`, `crates/romevi-game/src/callhook.rs`, `crates/romevi-game/src/prompts.rs`, `crates/romevi-client/src/prompts/` (the key prompts), `crates/romevi-game/src/ui/`, `crates/romevi-client/src/gameui/mod.rs` (the game's own UI for server resources), `crates/romevi-game/src/phone/` (the game's phone), `crates/romevi-game/src/guards/`, `crates/romevi-game/src/clock/` (the game's crash guards and the shared clock), `crates/romevi-game/src/outfit/`, `crates/romevi-client/src/game/dress.rs` (dressing a ped), `crates/romevi-game/src/pose/` (other players' bodies as their games drew them), `crates/romevi-game/src/vehicle_input/` (the cars' control component), `crates/romevi-client/src/voice/speech/` (the voice's speech chain) | GPL-3.0-or-later | Sign-off only (below). Your contribution is licensed under GPL-3.0-or-later, like the rest of those paths |
-| Examples, script API definitions, `crates/romevi-abi/`, `docs/api/`, the editor extension (`tools/vscode/`) | MIT | Sign-off **and** the contributor agreement (so that code can move between parts) |
+| `crates/romevi-prompts/`, `crates/romevi-game/src/callhook.rs`, `crates/romevi-game/src/prompts.rs`, `crates/romevi-client/src/prompts/` (the key prompts), `crates/romevi-game/src/ui/`, `crates/romevi-client/src/gameui/mod.rs` (the game's own UI for server resources), `crates/romevi-game/src/phone/` (the game's phone), `crates/romevi-game/src/phone_model.rs` (the phone model the player takes out), `crates/romevi-game/src/guards/`, `crates/romevi-game/src/clock/` (the game's crash guards and the shared clock), `crates/romevi-game/src/outfit/`, `crates/romevi-client/src/game/dress.rs` (dressing a ped), `crates/romevi-game/src/pose/` (other players' bodies as their games drew them), `crates/romevi-game/src/vehicle_input/` (the cars' control component), `crates/romevi-client/src/voice/speech/` (the voice's speech chain) | GPL-3.0-or-later | Sign-off only (below). Your contribution is licensed under GPL-3.0-or-later, `crates/romevi-client/src/voice/speech/` (the voice's speech chain), `crates/romevi-game/src/roll/`, `crates/romevi-client/src/world/roll/` (the combat roll) | GPL-3.0-or-later | Sign-off only (below). Your contribution is licensed under GPL-3.0-or-later, like the rest of those paths |
+| Examples, script API definitions, `crates/romevi-abi/`, `crates/romevi-guard-api/`, `docs/api/`, the editor extension (`tools/vscode/`) | MIT | Sign-off **and** the contributor agreement (so that code can move between parts) |
 | Native table and native pages (`crates/romevi-natives/data/natives.tsv`, `docs/natives/`) | CC BY 4.0 (generated: change the generator, not the table) | As the generator's part |
 | Everything else | ROME VI Source-Available License | Sign-off **and** the contributor agreement |
 
@@ -43,8 +43,8 @@ in its first lines.
 10. **The checks pass** before review, the same ones CI runs (`.github/workflows/checks.yml`):
     `cargo fmt --all` (whole crates), `cargo clippy --workspace --all-targets --locked -- -D
     warnings`, `cargo test --workspace --locked`, `cargo run -p romevi-api --locked -- --check`,
-    and `python scripts/check-licenses.py`, `check-layers.py`, `check-sizes.py` and
-    `pins.py --check`.
+    and `python scripts/check-licenses.py`, `check-layers.py`, `check-sizes.py`,
+    `check-packaging.py` and `pins.py --check`.
 11. **Code goes where the architecture puts it.** `docs/design/ARCHITECTURE.md` says which crate
     and folder each thing belongs in, which layers a module may use, how large files and
     functions may grow, and how to add a class, a setting, a console command, an order to a game

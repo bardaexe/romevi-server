@@ -1,0 +1,170 @@
+# Examples of the entries arrival.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Arrival"]]
+title = "Turn away players on a ban list kept in the database"
+lua = '''
+Database.Execute('CREATE TABLE IF NOT EXISTS demo_bans (account TEXT PRIMARY KEY, reason TEXT)')
+
+Player.OnConnecting(function(arrival)
+    if not arrival.Account then return end
+    arrival:Hold('Checking your account...')
+    local reason = Database.Scalar('SELECT reason FROM demo_bans WHERE account = ?', { arrival.Account })
+    if reason then
+        arrival:Refuse('Banned: ' .. reason)
+    else
+        arrival:Allow()
+    end
+end)
+'''
+
+[["ref:property/Arrival.Name"]]
+title = "Log the name of everyone who connects"
+lua = '''
+Player.OnConnecting(function(arrival)
+    print('Connecting:', arrival.Name)
+end)
+'''
+
+[["ref:property/Arrival.Account"]]
+title = "Let in only players signed in with a portal account"
+lua = '''
+Player.OnConnecting(function(arrival)
+    if not arrival.Account then
+        return arrival:Refuse('Sign in with a portal account to play here.')
+    end
+end)
+'''
+
+[["ref:method/Arrival:GetIdentifiers"]]
+title = "Print every identifier of a connecting player"
+lua = '''
+Player.OnConnecting(function(arrival)
+    for _, identifier in ipairs(arrival:GetIdentifiers()) do
+        print(arrival.Name, identifier)
+    end
+end)
+'''
+
+[["ref:method/Arrival:IsAdmin"]]
+title = "Keep the server closed to everyone but its admins"
+lua = '''
+local closed = true
+
+Player.OnConnecting(function(arrival)
+    if closed and not arrival:IsAdmin() then
+        return arrival:Refuse('The server is closed for maintenance. Try again later.')
+    end
+end)
+'''
+
+[["ref:method/Arrival:IsAllowed"]]
+title = "Let staff past a full queue"
+lua = '''
+Player.OnConnecting(function(arrival)
+    if arrival:IsAllowed('queue.skip') then
+        print(arrival.Name, 'skips the queue')
+        return
+    end
+    if #Player.All() >= 30 then
+        return arrival:Refuse('The server is full. Try again in a few minutes.')
+    end
+end)
+'''
+
+[["ref:method/Arrival:IsWaiting"]]
+title = "Count how many players still wait"
+lua = '''
+Command.Register('waiting', function()
+    local count = 0
+    for _, arrival in ipairs(Player.GetArrivals()) do
+        if arrival:IsWaiting() then count = count + 1 end
+    end
+    print('Waiting:', count)
+end)
+'''
+
+[["ref:method/Arrival:Hold"]]
+title = "Hold every player for five seconds with a bar"
+lua = '''
+Player.OnConnecting(function(arrival)
+    if not arrival:Hold('Getting things ready...', 0) then return end
+    for step = 1, 5 do
+        Thread.Wait(1000)
+        if not arrival:IsWaiting() then return end
+        arrival:SetMessage('Getting things ready...', step / 5)
+    end
+    arrival:Allow()
+end)
+'''
+
+[["ref:method/Arrival:SetMessage"]]
+title = "Show a held player their place in the queue"
+lua = '''
+local queue = {}
+
+Player.OnConnecting(function(arrival)
+    if arrival:Hold('Joining the queue...') then queue[#queue + 1] = arrival end
+end)
+
+Timer.Every(2000, function()
+    for position, arrival in ipairs(queue) do
+        arrival:SetMessage(('Position %d of %d'):format(position, #queue))
+    end
+end)
+'''
+
+[["ref:method/Arrival:Allow"]]
+title = "Let held players in as seats free up"
+lua = '''
+local queue = {}
+
+Player.OnConnecting(function(arrival)
+    if arrival:Hold('Waiting for a free seat...') then queue[#queue + 1] = arrival end
+end)
+
+Timer.Every(1000, function()
+    while queue[1] do
+        local arrival = queue[1]
+        local ok, why = arrival:Allow()
+        if not ok and why == 'full' then return end
+        table.remove(queue, 1)
+    end
+end)
+'''
+
+[["ref:method/Arrival:Refuse"]]
+title = "Let in only the accounts on a whitelist"
+lua = '''
+local whitelist = {
+    ['account:3f2a-77'] = true,
+}
+
+Player.OnConnecting(function(arrival)
+    if not whitelist[arrival.Account] then
+        return arrival:Refuse('This server is whitelisted.')
+    end
+end)
+'''
+
+[["ref:method/Arrival:GetPlayer"]]
+title = "Greet a held player once they are in"
+lua = '''
+Player.OnConnectingEnded(function(arrival, outcome)
+    local player = arrival:GetPlayer()
+    if outcome == 'joined' and player then
+        print('Welcome in,', player.Name)
+    end
+end)
+'''

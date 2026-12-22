@@ -290,7 +290,7 @@ unsafe fn arrive(image: &Image, game: &Game, ped: &Value, order: &Order) -> Resu
 /// Telemetry: the server decided `decision` about this player.
 pub(super) fn decided(decision: u16) {
     use crate::platform::telemetry::{Entity, Record};
-    let player = crate::platform::session::session().and_then(|session| match session.status() {
+    let player = crate::platform::session::current().and_then(|session| match session.status() {
         crate::platform::session::Status::Online { player } => {
             Some(romevi_session::PlayerId::new(player))
         }

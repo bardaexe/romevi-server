@@ -31,7 +31,9 @@ const SCRIPT: &str = r#"
         local _, unknown = pcall(player.SetGameSystem, player, 'phnoe', false)
         local _, wrong = pcall(player.SetGameSystem, player, 'phone', 'off')
         local _, asked = pcall(player.IsGameSystemEnabled, player, 'weapon_whel')
-        seen('mistakes', tostring(typed), tostring(unknown), tostring(wrong), tostring(asked))
+        local _, wheel = pcall(player.SetGameSystem, player, 'character_wheel', true)
+        seen('mistakes', tostring(typed), tostring(unknown), tostring(wrong), tostring(asked),
+            tostring(wheel))
     end)
     Command.Register('keep', function() kept = Player.Get(2) end)
     Command.Register('left', function()
@@ -82,12 +84,13 @@ fn a_resource_sets_one_player_s_game_systems() {
             vec![json!("set"), json!(true), json!(null)],
             vec![json!("is"), json!(false)],
             vec![json!("is"), json!(true)],
-            // The map's switches are no names a resource sets for one player.
+            // The map's switches are no names a resource sets for one player, and the character
+            // wheel is no game system at all.
             vec![
                 json!("all"),
                 json!(false),
                 json!(false),
-                json!(false),
+                json!(null),
                 json!(null)
             ],
             vec![json!("set"), json!(true), json!(null)],
@@ -98,6 +101,47 @@ fn a_resource_sets_one_player_s_game_systems() {
     let theirs = server.shared.features_for(PlayerId::new(1));
     assert_eq!(theirs.switch("atms"), Some(false));
     assert_eq!(theirs.switch("phone"), Some(true));
+}
+
+#[test]
+fn an_unlock_reaches_only_its_player_and_ends_with_the_resource() {
+    let server = server();
+    let fixture = Fixture::new(SCRIPT);
+    let mut host = fixture.host(Some(Arc::downgrade(&server.shared)));
+    host.players(vec![player(1), player(2)]);
+    turn(&mut host);
+    run(&mut host, "set 1 unlock_vehicle_liveries off");
+    let hub = &server.shared;
+    let liveries = |number| {
+        hub.features_for(PlayerId::new(number))
+            .switch("unlock_vehicle_liveries")
+    };
+    assert_eq!((liveries(1), liveries(2)), (Some(false), Some(true)));
+    // The other kinds are as the owner set them.
+    let theirs = hub.features_for(PlayerId::new(1));
+    assert_eq!(theirs.switch("unlock_vehicle_parts"), Some(true));
+    host.stop_all();
+    assert_eq!((liveries(1), liveries(2)), (Some(true), Some(true)));
+}
+
+#[test]
+fn body_loot_and_weapon_drops_are_set_for_one_player() {
+    let server = server();
+    let fixture = Fixture::new(SCRIPT);
+    let mut host = fixture.host(Some(Arc::downgrade(&server.shared)));
+    host.players(vec![player(1), player(2)]);
+    turn(&mut host);
+    run(&mut host, "set 1 body_loot off");
+    run(&mut host, "set 1 weapon_drops off");
+    let hub = &server.shared;
+    let told = |number| {
+        let theirs = hub.features_for(PlayerId::new(number));
+        ["body_loot", "weapon_drops", "trunk_loot"].map(|name| theirs.switch(name))
+    };
+    assert_eq!(told(1), [Some(false), Some(false), Some(true)]);
+    assert_eq!(told(2), [Some(true); 3]);
+    host.stop_all();
+    assert_eq!(told(1), [Some(true); 3]);
 }
 
 #[test]
@@ -130,6 +174,12 @@ fn mistakes_in_the_arguments_raise_and_a_player_who_left_is_gone() {
         "{}",
         text(4)
     );
+    // The character wheel is always off: no resource turns it on.
+    assert!(
+        text(5).contains("'character_wheel' is no game system"),
+        "{}",
+        text(5)
+    );
     // Player 2 leaves: their object answers as one who is gone.
     run(&mut host, "keep");
     server.shared.world(|lobby| lobby.remove(PlayerId::new(2)));
@@ -146,4 +196,51 @@ fn mistakes_in_the_arguments_raise_and_a_player_who_left_is_gone() {
             json!(true)
         ]]
     );
+}
+
+#[test]
+fn a_bucket_s_game_systems_and_a_stopped_resource_s_rules() {
+    let server = server();
+    let fixture = Fixture::new(
+        r#"
+        Command.Register('match', function()
+            local bucket = Bucket.Get(0)
+            seen('match', bucket:SetGameSystem('phone', false), bucket:SetGameSystem('atms', false),
+                Player.Get(1):SetGameSystem('phone', true))
+            seen('read', bucket:IsGameSystemEnabled('phone'), bucket:GetGameSystems().atms,
+                Player.Get(1):IsGameSystemEnabled('phone'), Player.Get(2):IsGameSystemEnabled('phone'))
+            local _, unknown = pcall(bucket.SetGameSystem, bucket, 'phnoe', false)
+            seen('unknown', tostring(unknown))
+        end)
+    "#,
+    );
+    let mut host = fixture.host(Some(Arc::downgrade(&server.shared)));
+    host.players(vec![player(1), player(2)]);
+    turn(&mut host);
+    run(&mut host, "match");
+    let saw = seen(&mut host);
+    assert_eq!(
+        saw[0],
+        [json!("match"), json!(true), json!(true), json!(true)]
+    );
+    assert_eq!(
+        saw[1],
+        [
+            json!("read"),
+            json!(false),
+            json!(false),
+            json!(true),
+            json!(false)
+        ]
+    );
+    assert!(
+        saw[2][1].as_str().unwrap().contains("did you mean 'phone'"),
+        "{:?}",
+        saw[2]
+    );
+    // The resource stops: every rule it set goes, and the owner's switches hold again.
+    host.stop_all();
+    let hub = &server.shared;
+    assert_eq!(hub.features_for(PlayerId::new(1)), hub.features());
+    assert_eq!(hub.features_in_bucket(0), hub.features());
 }

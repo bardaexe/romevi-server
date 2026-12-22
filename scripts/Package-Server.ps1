@@ -9,11 +9,14 @@ Packages a built dedicated server: a folder, and a zip of it beside the folder.
 Run after a release build of romevi-server (on Windows `cargo build --release`, for Linux the
 musl build, for example from scripts/Build-Linux.ps1). The package holds:
 
-- the program, the starter server.cfg.example and permissions.cfg.example;
+- the program, the relay an owner can host (romevi-relay), and the starter server.cfg.example,
+  permissions.cfg.example and relay.cfg.example;
 - LICENSE, NOTICE.md, ADDITIONAL-TERMS.md, the LICENSES folder and THIRD-PARTY-LICENSES.txt (made
   by cargo-about from Cargo.lock);
 - docs/HOSTING.md as README.md (the rest of the documentation lives on the docs site);
 - the assistant skills (.claude/skills/...) and their .mcp.json;
+- tools/server-mcp/: the MCP server that lets an assistant drive a development server (its .mjs
+  files, without the tests);
 - resources/: the repository's own resources (scripts and text only) and the example resources;
 - manifest.json: the protocol, the platform, and every other file with its size and SHA-256.
 
@@ -51,13 +54,18 @@ $platformName = $Platform.ToLowerInvariant()
 
 if ($Platform -eq 'Windows') {
     $program = Join-Path $repository 'target/release/romevi-server.exe'
+    $relay = Join-Path $repository 'target/release/romevi-relay.exe'
     $target = 'x86_64-pc-windows-msvc'
 } else {
     $program = Join-Path $repository 'target/x86_64-unknown-linux-musl/release/romevi-server'
+    $relay = Join-Path $repository 'target/x86_64-unknown-linux-musl/release/romevi-relay'
     $target = 'x86_64-unknown-linux-musl'
 }
 if (-not [System.IO.File]::Exists($program)) {
     throw "Build the $Platform server first."
+}
+if (-not [System.IO.File]::Exists($relay)) {
+    throw "Build the $Platform relay (romevi-relay) first."
 }
 
 if (-not $OutputDirectory) {
@@ -92,9 +100,10 @@ function Get-FilesBelow([string]$Folder) {
         Sort-Object -CaseSensitive
 }
 
-# The program, the starters and the license texts.
+# The programs, the starters and the license texts.
 Copy-PackageFile $program (Join-Path $package ([System.IO.Path]::GetFileName($program)))
-foreach ($name in 'server.cfg.example', 'permissions.cfg.example', 'LICENSE', 'NOTICE.md', 'ADDITIONAL-TERMS.md') {
+Copy-PackageFile $relay (Join-Path $package ([System.IO.Path]::GetFileName($relay)))
+foreach ($name in 'server.cfg.example', 'permissions.cfg.example', 'relay.cfg.example', 'LICENSE', 'NOTICE.md', 'ADDITIONAL-TERMS.md') {
     Copy-PackageFile (Join-Path $repository $name) (Join-Path $package $name)
 }
 $licenses = Join-Path $repository 'LICENSES'
@@ -126,6 +135,17 @@ foreach ($skill in 'port-fivem-resource', 'romevi-resources') {
 }
 Copy-PackageFile (Join-Path $repository 'tools/skills/mcp.json') (Join-Path $package '.mcp.json')
 
+# The MCP server that drives a development server: the program and its lib/, never its tests.
+$serverMcp = Join-Path $repository 'tools/server-mcp'
+Copy-PackageFile (Join-Path $serverMcp 'romevi-server-mcp.mjs') (Join-Path $package 'tools/server-mcp/romevi-server-mcp.mjs')
+foreach ($file in Get-FilesBelow (Join-Path $serverMcp 'lib')) {
+    $relative = Get-RelativePath $serverMcp $file
+    if ([System.IO.Path]::GetExtension($file).ToLowerInvariant() -ne '.mjs') {
+        throw "Unexpected server-mcp file type: $relative"
+    }
+    Copy-PackageFile $file (Join-Path $package "tools/server-mcp/$relative")
+}
+
 # Resources. The folder always ships, empty if there is nothing to put in it (in CI the
 # repository's resources/ is not in git). Only scripts and text ship: never a database, a
 # configuration or a key.
@@ -139,14 +159,16 @@ if ([System.IO.Directory]::Exists($resources)) {
     }
     $folders = [System.IO.Directory]::GetDirectories($resources) | Sort-Object -CaseSensitive
     foreach ($folder in $folders) {
-        if (-not [System.IO.File]::Exists((Join-Path $folder 'manifest.lua'))) {
+        $manifests = 'manifest.pluto', 'manifest.lua' |
+            Where-Object { [System.IO.File]::Exists((Join-Path $folder $_)) }
+        if (-not $manifests) {
             continue
         }
         foreach ($file in Get-FilesBelow $folder) {
             $relative = Get-RelativePath $resources $file
             $name = [System.IO.Path]::GetFileName($file)
             $extension = [System.IO.Path]::GetExtension($file).ToLowerInvariant()
-            if ($extension -notin '.lua', '.md' -and $name -notin 'LICENSE', 'COPYING', 'NOTICE') {
+            if ($extension -notin '.pluto', '.lua', '.md' -and $name -notin 'LICENSE', 'COPYING', 'NOTICE') {
                 throw "Unexpected resource file type: $relative"
             }
             Copy-PackageFile $file (Join-Path $packageResources $relative)
@@ -158,7 +180,8 @@ if ([System.IO.Directory]::Exists($resources)) {
 # wins.
 $examples = Join-Path $repository 'examples/resources'
 if ([System.IO.Directory]::Exists($examples)) {
-    $allowed = '.lua', '.md', '.html', '.css', '.js', '.json', '.png', '.jpg', '.svg', '.woff2'
+    $allowed = '.lua', '.md', '.html', '.css', '.js', '.json', '.png', '.jpg', '.svg', '.woff2',
+        '.dds', '.pluto'
     foreach ($file in Get-FilesBelow $examples) {
         $relative = Get-RelativePath $examples $file
         # A .keep file only holds an empty folder in git, such as a resource's stream/ folder

@@ -8,17 +8,19 @@ use std::collections::BTreeMap;
 use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
-use romevi_session::entity::{Body as State, EntityId, PedDetail, Report, ped};
+use romevi_session::entity::{Body as State, EntityId, PedDetail, Report, Take, ped};
 use romevi_session::packet::ToServer;
 use serde_json::{Value, json};
 
 use crate::game::arming::Armed;
 use crate::game::native;
+use crate::game::settling::Settling;
 use crate::game::{Game, entity as handle, making};
 use crate::platform::telemetry::{self, Entity, Record};
 use crate::world::registry;
 
 use super::orders::Relations;
+use super::riding::Riding;
 
 /// This game's copy of a shared ped.
 pub(super) struct Copy {
@@ -28,6 +30,11 @@ pub(super) struct Copy {
     pub(super) place: [f32; 3],
     pub(super) simulating: Option<bool>,
     pub(super) generation: u32,
+    /// Of the generation's health and armour, what is still to be set, once its ped may be
+    /// written to ([`Copy::settling`]).
+    pub(super) heal: Take,
+    /// Its ped's wait before its health is written (`crate::game::settling`).
+    pub(super) settling: Settling,
     /// The detail last applied.
     pub(super) applied: Option<PedDetail>,
     /// The task number started here, when, and whether its end was told.
@@ -40,6 +47,10 @@ pub(super) struct Copy {
     pub(super) tasked: Option<Instant>,
     /// The server's weapon, given to this game's ped or being given.
     pub(super) armed: Armed,
+    /// Riding with a player: the seats asked for and taken.
+    pub(super) riding: Riding,
+    /// The skin a resource gave it, as this game's ped is dressed in it.
+    pub(super) worn: super::skins::Worn,
 }
 
 #[derive(Default)]
@@ -88,12 +99,16 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         place: [0.0; 3],
         simulating: None,
         generation: 0,
+        heal: Take::NONE,
+        settling: Settling::default(),
         applied: None,
         task: None,
         dead: false,
         seated: None,
         tasked: None,
         armed: Armed::Unarmed,
+        riding: Riding::default(),
+        worn: None,
     });
     let adopted = match copy.body {
         making::Body::Loading { .. } | making::Body::Resting(_) => {
@@ -110,9 +125,16 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
     adopted
 }
 
-/// A server damage order for ped `id`: its health here, and at 0 its death (run inside
-/// `hooks::ordered`, by `crate::combat::fight`).
-pub(crate) fn damaged(game: &Game, id: EntityId, health: f32, dead: bool, killer: &Value) {
+/// A server damage order for ped `id`: its health here, its armour the server's (on every copy:
+/// the server keeps it, and this build has no native that reads it), and at 0 its death (run
+/// inside `hooks::ordered`, by `crate::combat::fight`).
+pub(crate) fn damaged(
+    game: &Game,
+    id: EntityId,
+    (health, armour): (f32, Option<f32>),
+    dead: bool,
+    killer: &Value,
+) {
     let Ok(mut peds) = PEDS.lock() else { return };
     let Some(copy) = peds.copies.get_mut(&id) else {
         return;
@@ -124,16 +146,24 @@ pub(crate) fn damaged(game: &Game, id: EntityId, health: f32, dead: bool, killer
             copy.dead = true;
             kill(game, &ped, killer);
         }
-    } else if copy.simulating == Some(true) {
+        return;
+    }
+    if copy.simulating == Some(true) {
         game.run(
             native!("SET_ENTITY_HEALTH"),
             &[
-                ped,
+                ped.clone(),
                 json!(health.round() as i64),
                 killer.clone(),
                 json!(false),
                 json!(false),
             ],
+        );
+    }
+    if let Some(armour) = armour {
+        game.run(
+            native!("SET_PED_ARMOUR"),
+            &[ped, json!((armour.round() as i64).max(0))],
         );
     }
 }

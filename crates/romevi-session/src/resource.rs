@@ -8,7 +8,10 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 pub mod cache;
 mod requests;
-pub use requests::running;
+pub use requests::{
+    GATHER_TRIES, Gathered, Gathering, PER_ANSWER, Page, answer, list_hash, parse_request, request,
+    running,
+};
 
 /// The most bytes an event's arguments may take, as JSON.
 pub const MAX_PAYLOAD: usize = 4096;
@@ -18,10 +21,6 @@ pub const MAX_PENDING: usize = 32;
 pub const MAX_ANSWERS_PER_SECOND: usize = 20;
 /// The most a resource's script or data file may weigh.
 pub const MAX_FILE: usize = 1024 * 1024;
-/// The most resources a server starts.
-pub const MAX_RESOURCES: usize = 64;
-/// The most names one `RESOURCES` answer lists.
-pub const MAX_FILES: usize = 64;
 /// The longest resource name.
 const MAX_NAME: usize = 64;
 /// The longest path of a script's file.
@@ -51,7 +50,7 @@ pub fn validate_path(path: &str) -> Result<(), Error> {
 
 /// The extensions of a resource's scripts and their data. A page's files (`ui_page`) are sent
 /// to players apart and may be of any kind (see [`crate::nui`]).
-pub const EXTENSIONS: [&str; 3] = [".lua", ".json", ".txt"];
+pub const EXTENSIONS: [&str; 4] = [".pluto", ".lua", ".json", ".txt"];
 
 /// Why a resource name is refused, in words for whoever named it.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -80,7 +79,7 @@ pub enum PathProblem {
     #[error("`{0}` has a name ending in `.`, which Windows cannot store")]
     TrailingDot(String),
     #[error(
-        "`{0}` uses wildcards; list each file by its name (`lib/util.lua`). Only the \
+        "`{0}` uses wildcards; list each file by its name (`lib/util.pluto`). Only the \
          `files` of a resource with `ui_page` may be patterns"
     )]
     Wildcard(String),
@@ -92,7 +91,7 @@ pub enum PathProblem {
     #[error("`{0}` contains `{1}`; paths use letters, digits, `.`, `_`, `-` and `/` only")]
     Character(String, char),
     #[error(
-        "`{0}` is not a .lua, .json or .txt file; scripts and their data are only those. A \
+        "`{0}` is not a .pluto, .lua, .json or .txt file; scripts and their data are only those. A \
          page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with \
          `ui_page`"
     )]
@@ -240,7 +239,7 @@ mod tests {
     #[test]
     fn refusals_say_what_is_wrong() {
         let path = |p: &str| check_path(p).unwrap_err().to_string();
-        assert!(path("html/index.html").contains("not a .lua, .json or .txt file"));
+        assert!(path("html/index.html").contains("not a .pluto, .lua, .json or .txt file"));
         assert!(path("lib/*.lua").contains("wildcards"));
         assert!(path("@ox_lib/init.lua").contains("another resource's file"));
         assert!(path("../server.lua").contains("`.` or `..`"));

@@ -59,30 +59,31 @@ the server, where the resource's one program runs.
 - **Units.** Headings are degrees, the game's own. Durations are milliseconds everywhere: a
   pickup's respawn time is `respawnMs`. Distances are metres, speeds metres per second. Seats are
   the game's numbers: -1 the driver's, 0 and up the passengers'.
-- **The manifest** is `manifest.lua`, its scripts are listed in `scripts`, and every key it does
-  not know stops the resource from starting.
-- **Standard Lua 5.4.** None of CfxLua's extras.
+- **The manifest** is `manifest.pluto` (`manifest.lua` is read too), its scripts are listed in
+  `scripts`, and every key it does not know stops the resource from starting.
+- **The language is Pluto 0.14**, a superset of Lua 5.5 ([The language: Pluto](pluto.md)). Of
+  CfxLua's extras, only the backtick hashes have no equivalent.
 - **Game names are GTA VI's.** Models, weapons, animations and natives are the game's own.
   Nothing translates GTA V's (see [below](#game-names-are-gta-vis)).
 
 ## The manifest
 
-`fxmanifest.lua` becomes `manifest.lua`. It takes eleven keys and nothing else:
+`fxmanifest.lua` becomes `manifest.pluto`. It takes fourteen keys and nothing else:
 
 | FiveM | ROME VI | Note |
 | --- | --- | --- |
 | `server_scripts` (`server_script`) | [`scripts`](ref:manifest/scripts) (`script`) | There is one kind of script. Paths in full, no wildcards. |
 | `shared_scripts` (`shared_script`) | [`scripts`](ref:manifest/scripts) | List them first. Nothing is shared with players. |
 | `client_scripts` (`client_script`) | none | Client scripts are gone: [move what they did](#moving-a-client-script). |
-| `files` (`file`) | [`files`](ref:manifest/files) (`file`) | The page's files, and data the scripts read with `Resource.LoadFile` (`.lua`, `.json`, `.txt`). |
+| `files` (`file`) | [`files`](ref:manifest/files) (`file`) | The page's files, and data the scripts read with `Resource.LoadFile` (`.pluto`, `.lua`, `.json`, `.txt`). |
 | `dependencies` (`dependency`) | [`dependencies`](ref:manifest/dependencies) (`dependency`) | |
 | `ui_page` | [`ui_page`](ref:manifest/ui_page) | |
 | `description`, `author`, `version` | [`description`](ref:manifest/description), [`author`](ref:manifest/author), [`version`](ref:manifest/version) | Text for people. |
 | `exports { ... }`, `server_exports { ... }` | none | Offer each function in the script: [`Resource.Export(name, fn)`](ref:function/Resource.Export). |
 | `stream/` folder | `stream/` folder | The game's own formats, checked and downloaded by hash: [Custom assets](custom-assets.md). A file that stands in for one of the game's own is listed in [`replace`](ref:manifest/replace). |
 | `data_file 'TYPE' 'path'` | [`data_file { file = 'path', as = 'game name' }`](ref:manifest/data_files) | Named by the game file it stands in for, not by a type. |
-| `this_is_a_map` and map files | [`maps`](ref:manifest/maps) | Placements are Lua files of `Map` entries. |
-| `fx_version`, `game`, `lua54`, `loadscreen`, `provide` and every other key | none | Delete the line. An unknown key stops the resource: `manifest.lua:2: unknown key 'game'`. |
+| `this_is_a_map` and map files | [`maps`](ref:manifest/maps) | Placements are script files of `Map` entries. |
+| `fx_version`, `game`, `lua54`, `loadscreen`, `provide` and every other key | none | Delete the line. An unknown key stops the resource: `manifest.pluto:2: unknown key 'game'`. |
 | `@resource/file.lua` in a list | none | No other resource's files: depend on that resource and use its exports. |
 
 The key [`ui_sites`](ref:manifest/ui_sites) lists the sites on the web a page may reach.
@@ -103,7 +104,7 @@ files { 'html/index.html', 'html/app.js' }
 ```lua
 description 'A small shop'
 version '1.0.0'
-scripts { 'config.lua', 'server.lua' }
+scripts { 'config.pluto', 'server.pluto' }
 ui_page 'html/index.html'
 files {
     'html/index.html',
@@ -111,7 +112,14 @@ files {
 }
 ```
 
-See [The manifest](manifest.md).
+Scripts end in `.pluto` or `.lua`; both are read the same way, so a script may keep its name.
+
+**Names that are keywords.** `switch`, `continue`, `enum`, `new`, `class`, `parent` and `export` are
+keywords of Pluto. Ported code often has `class`, `new` or `parent` as a variable: rename it, or write
+`compatible_mode 'on'` in the manifest, which makes the seven plain names. As a field (`t.new`) or a
+`goto` label (`::continue::`) they are fine either way.
+
+See [The manifest](manifest.md) and [The language: Pluto](pluto.md#keywords-and-compatible-mode).
 
 ## A before and after
 
@@ -171,6 +179,7 @@ has every argument and result.
 | `GetConvar(name, default)`, `GetConvarInt(name, default)` | [`Server.GetSetting(name, default?)`](ref:function/Server.GetSetting) | The result has the default's type: a number default gives a number. |
 | `GetCurrentResourceName()` | [`Resource.Name`](ref:property/Resource.Name) | A property. Also in an in-game function. |
 | `LoadResourceFile(GetCurrentResourceName(), path)` | [`Resource.LoadFile(path)`](ref:function/Resource.LoadFile) | This resource's own files only. |
+| `SaveResourceFile(GetCurrentResourceName(), path, text, -1)` | [`Files.Write(name, text)`](ref:function/Files.Write), read back with [`Files.Read(name)`](ref:function/Files.Read) | A folder of files apart from the resource's own; `Resource.LoadFile` never sees them. |
 | `exports('Balance', fn)` | [`Resource.Export('Balance', fn)`](ref:function/Resource.Export) | |
 | `exports.bank:Balance(player)` | [`Resource.Import('bank').Balance(player)`](ref:function/Resource.Import) | A dot, no `self`. List `bank` under `dependencies`. |
 | `AddEventHandler(name, fn)` for a resource's own event | [`Event.On(name, fn)`](ref:function/Event.On) | The server's events are hooks ([below](#events)). |
@@ -205,6 +214,7 @@ has every argument and result.
 | `TaskLeaveVehicle` on a player's ped | [`player:LeaveVehicle()`](ref:method/Player:LeaveVehicle) | |
 | `GetPlayerRoutingBucket`, `SetPlayerRoutingBucket` | [`player:GetBucket()`](ref:method/Player:GetBucket), [`player:SetBucket(bucket)`](ref:method/Player:SetBucket) | A `Bucket`, or its number. |
 | `SetLocalPlayerAsGhost`, `SetEntityNoCollisionEntity` between players | [`player:SetCollidesWithPlayers(false)`](ref:method/Player:SetCollidesWithPlayers), [`player:SetCollidesWith(other, false)`](ref:method/Player:SetCollidesWith) | Kept by the server and shown in every game; the nine nearest players at a time. Damage is a `Fight` rule. |
+| `NetworkSetInSpectatorMode`, a scripted camera that follows another player | [`player:Spectate(target, look?)`](ref:method/Player:Spectate), [`player:StopSpectating()`](ref:method/Player:StopSpectating) | Kept by the server: the camera follows a player, an entity or sits at a place, the body stays parked, and what the spectator's game is sent follows the camera. |
 | `DoScreenFadeOut`, `DoScreenFadeIn` | [`_INITIATE_SCREEN_FADE_OUT`](ref:native/_INITIATE_SCREEN_FADE_OUT) and [`_REVOKE_SCREEN_FADE_OUT`](ref:native/_REVOKE_SCREEN_FADE_OUT) in an in-game function | A request with an owner of your choosing; revoke it with the same owner. |
 
 ### Commands and keys
@@ -227,7 +237,10 @@ has every argument and result.
 | `DeleteEntity(entity)` | [`entity:Delete()`](ref:method/Entity:Delete) | |
 | `DoesEntityExist(entity)` | [`entity:Exists()`](ref:method/Entity:Exists) | By id: `Entity.Get(id) ~= nil`. |
 | `GetEntityCoords`, `SetEntityCoords` | [`entity:GetPosition()`](ref:method/Entity:GetPosition), [`entity:SetPosition(position)`](ref:method/Entity:SetPosition) | |
+| `SetEntityVisible(entity, false)`, to hide a player or an entity from others | [`player:SetHidden(hidden)`](ref:method/Player:SetHidden), [`entity:SetHidden(hidden)`](ref:method/Entity:SetHidden) | On the server: sent to no game, so nothing can show it. Their own game still draws them. |
 | `GetEntityHeading`, `SetEntityHeading` | [`entity:GetHeading()`](ref:method/Entity:GetHeading), [`entity:SetHeading(heading)`](ref:method/Entity:SetHeading) | Degrees. |
+| `GetEntityRotation`, `SetEntityRotation` | [`entity:GetRotation()`](ref:method/Entity:GetRotation), [`entity:SetRotation(rotation)`](ref:method/Entity:SetRotation) | Degrees: `x` pitch, `y` roll, `z` heading, each -180 to 180. The server keeps it and every game shows it; a ped shows its heading only. |
+| `SetVehicleDoorOpen`, `SetVehicleDoorShut`, `GetVehicleDoorAngleRatio` (open or not) | [`vehicle:SetDoorOpen(door, open)`](ref:method/Vehicle:SetDoorOpen), [`vehicle:IsDoorOpen(door)`](ref:method/Vehicle:IsDoorOpen), [`vehicle:GetOpenDoors()`](ref:method/Vehicle:GetOpenDoors) | Doors 0 to 5 (front left 0, rear left 1, front right 2, rear right 3, hood 4, boot 5, as read on one car). No angle, no loose or instant flag; `false, 'destroyed'` on a wreck. |
 | `GetEntityVelocity`, `SetEntityVelocity`, `GetEntitySpeed` | [`entity:GetVelocity()`](ref:method/Entity:GetVelocity), [`entity:SetVelocity(velocity)`](ref:method/Entity:SetVelocity), [`entity:GetSpeed()`](ref:method/Entity:GetSpeed) | Metres per second. |
 | `GetEntityModel(entity)` | [`entity.Model`](ref:property/Entity.Model) | The 64-bit model key. Compare with `Hash.Model(name)`. |
 | `GetEntityType(entity)` | [`entity.Kind`](ref:property/Entity.Kind) | `'vehicle'`, `'ped'`, `'object'` or `'pickup'`. |
@@ -526,7 +539,7 @@ end)
 
 Inside, only these: `Native`, `Thread.Wait`, `Timer.Now`, `Key.IsDown`, `Key.WasPressed`,
 `Key.WasReleased`, `Nui.Send`, `Nui.SetFocus`, `Nui.OnCallback`, `Server.Report`,
-`Server.OnMessage`, `Json`, `Hash`, the vectors, `Resource.Name` and Lua's own library. It
+`Server.OnMessage`, `Json`, `Hash`, the vectors, `Resource.Name` and the language's own library. It
 cannot use a local variable of the server script. Where a FiveM client sent `TriggerServerEvent`,
 an in-game function calls [`Server.Report(data)`](ref:function/Server.Report@ingame) and the
 server hears it with [`task:OnReport(fn)`](ref:method/Task:OnReport). What it reports is the
@@ -559,6 +572,30 @@ answer. What a page sends is the player's word: check the item, the price and th
 server. A page hears messages only once it has loaded: have it call a `ready` callback and send
 from there.
 
+## What a port uses instead
+
+Things a FiveM framework does with a call of its own, and what a port does in ROME VI. Where it
+says "natives", the script calls the game's natives itself through `player.Native` or in an
+in-game function: the server keeps nothing of it, so there is no method.
+
+| FiveM | ROME VI | Note |
+| --- | --- | --- |
+| `ExecuteCommand('add_principal ...')`, a framework's add-permission or add-ACE call | [`Command.Run`](ref:function/Command.Run) with `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | The owner allows the resource each command once in `permissions.cfg` (`add_ace resource.<name> command.add_principal allow`). It runs after the tick, lasts until a restart, and writes nothing to `permissions.cfg`: what must last is kept by the resource and added again when it starts. See [Permissions](permissions.md#changing-permissions-while-the-server-runs). |
+| `SaveResourceFile` | [`Storage`](ref:class/Storage), [`Database`](ref:class/Database) | No API writes a resource's own folder, so an update of the resource loses nothing. Created zones, a config edited in game: kept as data and merged over the Lua config when the resource starts. |
+| The `chat` resource, `chat:addMessage`, chat themes | The example resource `chat`, its exports `Send(target, author, text)` and `Clear(target)` | ROME VI has no chat of its own. A command's answer reaches [`Command.OnReply`](ref:hook/Command.OnReply). See [Commands](commands.md#replies). |
+| `loadscreen`, a queue's loading page | none | The game's own loading screen shows while assets download. A page that must be on top (a character screen) is opened by its resource after the others have closed. |
+| `SetPedToRagdoll`, `SetPedCanRagdoll`, `IsPedRagdoll` | Natives: `PED.SET_PED_CAN_RAGDOLL`, `PED.IS_PED_RAGDOLL`, `TASK.TASK_KNOCKED_OUT` | A ragdoll on demand is not known yet. See [Players](players.md#ragdoll-walk-and-other-body-states). |
+| `SetPedMovementClipset`, walk styles | Natives: `PED._SET_PED_WALK_STYLE`, `PED._CLEAR_PED_WALK_STYLE` | Which numbers the game takes is not known yet. GTA V's clip set names do not exist. Set it again in `Player.OnSpawned`. |
+| `GetVehicleFuelLevel`, `SetVehicleFuelLevel`, a fuel resource's state bag | [`vehicle:SetData('fuel', level)`](ref:method/Entity:SetData), [`vehicle:GetData('fuel')`](ref:method/Entity:GetData) | Fuel is the resource's own number, read by every resource. The game's tank natives are in [Vehicles](vehicles.md#fuel). |
+| `SetVehicleHandlingFloat`, `ModifyVehicleTopSpeed`, `SetVehicleCheatPowerIncrease` | Natives in the simulating game, again on [`Entity.OnSimulatorChanged`](ref:hook/Entity.OnSimulatorChanged) | Only power, top speed and grip have natives. See [Vehicles](vehicles.md#handling). |
+| `GetModelDimensions` | Native `MISC.GET_MODEL_DIMENSIONS` through `player.Native.Await` | One answer per model, kept by the script. See [Natives](natives.md#asking-a-game-what-the-server-cannot-know). |
+| `GetEntityBoneIndexByName`, `GetWorldPositionOfEntityBone` | Natives `ENTITY.GET_ENTITY_BONE_INDEX_BY_NAME`, `ENTITY.GET_WORLD_POSITION_OF_ENTITY_BONE` | Asked of a game that has the entity. GTA V's bone names do not carry over; this game's are not known yet. |
+| `PlaySoundFrontend`, `PlaySoundFromCoord` | A page plays the sound | The game's own named sounds are not usable yet. A sound at a place is a volume by distance. See [Pages](pages.md#playing-a-sound-from-the-server). |
+| `DrawText3D` (`SetDrawOrigin` and `DrawText`) | An in-game function projects the place, a page draws the text | There is no text-drawing native. See [Pages in the world](world-pages.md#text-over-a-place-or-a-player). |
+| `SetBlipRoute` | A waypoint at the blip's place | See [Blips and markers](blips-and-markers.md#the-players-waypoint). A route tied to one blip in its own colour is not known yet. |
+| GTA V's weather names (`EXTRASUNNY`, `RAIN`) | [`bucket:SetWeather`](ref:method/Bucket:SetWeather) with GTA VI's | This game's weather names are not known yet. See [Routing buckets](routing-buckets.md). |
+| A phone resource's "open the phone" | none yet | Which natives bring the player's own phone up is not known yet. The server hears the phone open and close. See [The phone](phone.md). |
+
 ## What has no equivalent
 
 - **Client scripts as such.** Their work goes to the server, `player.Native`, in-game functions
@@ -576,11 +613,11 @@ from there.
 - **`GetGameMode`.** A game mode is a resource.
 - **`-1` for everyone.** Loop over `Player.All()`, or use `Nui.SendAll` and `fn:RunForAll`.
 - **State bags.** A table in the server script, keyed by the object.
-- **Other manifest keys.** Only the eleven above: no loading screens. Assets stream in the game's
+- **Other manifest keys.** Only the ones above: no loading screens. Assets stream in the game's
   own formats only; nothing converts GTA V's.
-- **CfxLua's extras.** Backtick hashes become `Hash.Of('name')`, `a += 1` becomes `a = a + 1`,
-  `a?.b` becomes `a and a.b`.
-- **JavaScript and C# resources.** Scripts are Lua; JavaScript runs only in a page.
+- **CfxLua's extras.** Backtick hashes become `Hash.Of('name')`. `a += 1` and `a?.b` are Pluto's
+  too and stay as they are.
+- **JavaScript and C# resources.** Scripts are Pluto; JavaScript runs only in a page.
 - **Frameworks** (ESX, QBCore, ox_lib). Port the framework first, or port the resource not to
   need it. Their client halves are most of what they are.
 
@@ -607,7 +644,7 @@ Replace each name with GTA VI's. Where GTA VI's is not known, leave the feature 
 1. Read the whole resource first: the manifest, every client script, every server script, the
    page. Sort what the client scripts do under the headings of
    [Moving a client script](#moving-a-client-script).
-2. Write `manifest.lua`: `scripts`, `files`, `ui_page`, `dependencies`; delete every other key.
+2. Write `manifest.pluto`: `scripts`, `files`, `ui_page`, `dependencies`; delete every other key.
 3. Move every decision to the server. Every event the client used to send was a place a player
    could lie: check the player, the price, the distance.
 4. Replace each call with its home from the tables above. Every name must be in the reference.
@@ -618,7 +655,7 @@ Replace each name with GTA VI's. Where GTA VI's is not known, leave the feature 
    `Nui.OnCallback` on the server.
 8. Put what must run every frame in an in-game function, with its values as arguments.
 9. Replace per-player client state with a table by player, cleared in `Player.OnLeft`.
-10. Rewrite CfxLua syntax and MySQL calls; check the SQL against SQLite.
+10. Rewrite backtick hashes and MySQL calls; check the SQL against SQLite.
 11. Replace GTA V names, hashes and flags with GTA VI's.
 12. Start the resource and read the console: it names the file and line of anything wrong. Test
     with a player in the game: only the game proves a native call.

@@ -7,17 +7,20 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use romevi_link::{Connection, Introducer, Punch};
-use romevi_session::PLAYER_ROLE;
+use romevi_link::{Connection, Introducer, Joining, Punch};
+use romevi_session::{Held, PLAYER_ROLE};
 
+use crate::net::reconnect::Unreachable;
 use crate::platform::launcher::{self, Joined, Link, Request};
 
 use super::thread::trust;
 
-/// Why joining failed: no key to trust the server by, or the server's answer.
+/// Why joining failed: a reason trying again would not change, or the server's answer.
 pub(super) enum Entry {
-    /// The words for the player.
-    Trust(String),
+    /// The words for the player: no key to trust the server by.
+    Final(String),
+    /// Not tried: the portal cannot be reached now, so nobody comes on a server.
+    Kept(Unreachable),
     Session(romevi_session::Error),
 }
 
@@ -44,19 +47,25 @@ impl Seat {
             &Request::Join {
                 address: self.server.clone(),
                 role: PLAYER_ROLE.into(),
+                protocol: romevi_session::VERSION.into(),
             },
         )?;
         serde_json::from_value(reply).map_err(|_| launcher::Error::Protocol)
     }
 
     /// Join with what the launcher gave, trusting the server by the key it gave; the lease is
-    /// kept while on the server, and given back when the join fails.
-    pub(super) fn enter(&mut self, joined: Joined) -> Result<Connection, Entry> {
+    /// kept while on the server, and given back when the join fails. While a resource of the
+    /// server holds the join, `on_held` hears what it shows.
+    pub(super) fn enter(
+        &mut self,
+        joined: Joined,
+        on_held: &mut dyn FnMut(&Held),
+    ) -> Result<Connection, Entry> {
         let trust = match trust(self.address, joined.key.as_deref()) {
             Ok(trust) => trust,
             Err(message) => {
                 self.give_back(joined.lease);
-                return Err(Entry::Trust(message));
+                return Err(Entry::Final(message));
             }
         };
         let punch = joined.punch.map(|with| {
@@ -68,14 +77,18 @@ impl Seat {
                 }),
             ))
         });
-        match Connection::join_through(
-            self.address,
+        let joining = Joining {
+            address: self.address,
             trust,
-            &joined.name,
-            "",
+            name: &joined.name,
+            key: "",
+        };
+        match Connection::join_through(
+            joining,
             joined.ticket.as_deref(),
             joined.lease.as_deref(),
             punch,
+            on_held,
         ) {
             Ok(connection) => {
                 let before = std::mem::replace(&mut self.lease, joined.lease);
@@ -91,14 +104,12 @@ impl Seat {
 
     /// The seat is gone: join again as a new player, with a new sign-in and lease (and the
     /// server's key as the portal lists it now).
-    pub(super) fn join_again(&mut self) -> Result<Connection, Entry> {
-        let joined = self.ask().map_err(|error| {
-            tracing::warn!("the launcher could not join again: {error}");
-            Entry::Session(romevi_session::Error::Io(std::io::Error::other(
-                "the launcher could not join",
-            )))
-        })?;
-        self.enter(joined)
+    pub(super) fn join_again(
+        &mut self,
+        on_held: &mut dyn FnMut(&Held),
+    ) -> Result<Connection, Entry> {
+        let joined = self.ask().map_err(not_joined_again)?;
+        self.enter(joined, on_held)
     }
 
     /// Give a lease back to the launcher.
@@ -106,6 +117,19 @@ impl Seat {
         if let Some(lease) = lease {
             let _ = self.link.request(self.next(), &Request::Leave { lease });
         }
+    }
+}
+
+/// The launcher could not join again: the portal cannot be reached, or anything else. Both are
+/// tried again.
+pub(super) fn not_joined_again(error: launcher::Error) -> Entry {
+    tracing::warn!("the launcher could not join again: {error}");
+    match error {
+        launcher::Error::Portal { offline: true, .. } => Entry::Kept(Unreachable::Offline),
+        launcher::Error::Portal { .. } => Entry::Kept(Unreachable::Portal),
+        _ => Entry::Session(romevi_session::Error::Io(std::io::Error::other(
+            "the launcher could not join",
+        ))),
     }
 }
 

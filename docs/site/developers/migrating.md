@@ -1,17 +1,516 @@
 ---
-title: Moving to protocol 26
-description: What changed for resource authors and for tools that read the reference when ROME VI moved to protocols 19, 20, 21, 22, 23, 24, 25 and 26, and what stays the same.
+title: Moving to protocol 38
+description: What changed for resource authors when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 26
+# Moving to protocol 38
 
-This build of ROME VI speaks protocol 26. **Your manifests do not change, and your Lua changes
-only if it uses safe zones, a player's look or a vehicle's look** (see
-[Safe zones are gone](#safe-zones-are-gone), [Looks are now skins](#looks-are-now-skins) and
-[A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts)).
+This build of ROME VI speaks protocol 38. Scripts and in-game functions run on **Pluto 0.14**, a
+superset of Lua 5.5; before, they ran on Lua 5.4.
+
+## Moving to protocol 38: Pluto
+
+**Most resources need no change.** Start yours and read the console: a line that starts with
+`warning:` names the script, the line and what to look at. No class, method, hook or setting of the
+API is renamed by this move. Players need a game build of protocol 38.
+
+What you may use now is in [The language: Pluto](pluto.md).
+
+### File names
+
+New resources use `manifest.pluto` and scripts that end in `.pluto`. **Renaming a resource you have is
+optional:** `manifest.lua` and `.lua` scripts are read exactly the same and stay supported, and one
+resource may have both kinds of script. If you do rename:
+
+1. Rename the manifest and the scripts, and change the names in `scripts` and `maps`.
+2. Do not leave the old file beside the new one. A folder with both manifests does not start, nor
+   does a resource that lists `lib/util.pluto` and `lib/util.lua`; the console says which.
+3. `require('lib.util')` needs no change: it finds `lib/util.pluto`, then `lib/util.lua`. A
+   `require` that names the extension does.
+
+The in-game functions of a renamed script are sent to players once more. On GitHub, add
+`*.pluto linguist-language=Lua` to the repository's `.gitattributes` to keep the colours.
+
+### What changed from Lua 5.4 to 5.5
+
+| What | Before | Now |
+| --- | --- | --- |
+| A number with a fraction, as text | `tostring(0.1 + 0.2)` is `0.3` | `0.30000000000000004`: every digit needed to read it back. The same for `print`, `..` and keys made from numbers. `0.1` and `3.0` print as before. Write `string.format('%.2f', x)` |
+| The length of a list with a nil inside | `#{ 1, nil, 3 }` is 3 | 1: it stops at the first gap, and so does `table.unpack(t)`. Use `table.pack(...)` and its `n`, `select('#', ...)` and `table.unpack(t, 1, n)` |
+| A list with a gap given to the API | What followed the gap could be lost | An error: `a list has no gaps` |
+| A `for` loop's own variable | `for i = 1, 3 do i = i + 1 end` ran | Does not compile. Use a second variable: `local following = i + 1` |
+| `error(nil)` under `pcall` | Gives nil | Gives the text `<no error object>` |
+| Chains of `__call` metamethods | No such limit | At most 15 deep |
+| `utf8.offset` | One value | Two: where the character starts and ends |
+| `_VERSION` | `Lua 5.4` | `Lua 5.5`; `_PVERSION` is `Pluto 0.14.0` |
+| `global x` | A mistake | Declares a global. `global` as a name still works |
+
+A list that may have gaps, before and after:
+
+```lua before
+local function report(...)
+    local values = { ... }
+    for i = 1, #values do print(values[i]) end
+end
+```
+
+```lua
+local function report(...)
+    local values = table.pack(...)
+    for i = 1, values.n do print(values[i]) end
+end
+
+report('red', nil, 'blue')
+```
+
+A number in a text, before and after:
+
+```lua before
+print('Distance: ' .. distance)
+```
+
+```lua
+local distance = Vector3(0.0, 0.0, 0.0):Distance(Vector3(1.0, 2.0, 3.0))
+print(string.format('Distance: %.1f', distance))
+```
+
+### What Pluto changes
+
+| What | Before | Now |
+| --- | --- | --- |
+| `switch`, `continue`, `enum`, `new`, `class`, `parent`, `export` as names | Plain names | Keywords. See [below](#my-resource-uses-one-of-the-seven-words-as-a-name) |
+| `case`, `default`, `as`, `begin`, `extends`, `instanceof` as names | Plain names | Still plain names; they mean something only inside the syntax they belong to |
+| `!=`, `a += 1`, `a ?? b`, `a?.b`, `c ? a : b`, `$"..."`, short functions with `->` | Mistakes | Pluto's syntax. Nothing that was valid changes its meaning |
+| `'a' .. true` | An error | `atrue` |
+| `text[1]`, `text[-1]` on a string | nil | A character |
+| `string.split`, `table.contains`, `math.round` and others | Not there | There ([Library additions](pluto.md#library-additions)). If your resource puts its own function under such a name, yours is used |
+| `os` | `time`, `clock`, `date`, `difftime` | Also `seconds`, `millis`, `micros`, `nanos` and `unixseconds` |
+| `warn('...')` | Did nothing you could see | Prints a `warning:` line on the console |
+
+### My resource uses one of the seven words as a name
+
+A script that declares the name itself runs, with a warning. One that reads such a global from
+another file does not compile:
+
+```text
+server.lua line 2: this is not valid Pluto: function arguments expected near '<eof>'. 'new' is a keyword of Pluto: rename it, or put compatible_mode 'on' in the manifest to write this resource as plain Lua
+```
+
+As a field (`t.new`, `{ class = 1 }`, `shop:new()`) or a `goto` label, a word needs nothing. For the
+rest there are three ways out:
+
+1. **Say so in the manifest.** The seven words are then plain names in every script and in-game
+   function of the resource:
+
+   ```lua
+   compatible_mode 'on'
+   script 'server.lua'
+   ```
+
+2. **Rename the variable.** Best for a resource you go on working on.
+3. **Turn them off in one file**, with `pluto_use * = false` as its first statement. In-game functions
+   do not follow it: they follow the manifest only.
+
+### I matched on error text
+
+Most messages are as they were. These differ:
+
+| When | Before | Now |
+| --- | --- | --- |
+| A script does not compile | `this is not valid Lua: ...` | `this is not valid Pluto: ...` |
+| `'x' + 1` | Lua 5.4's text | `attempt to add a 'string' with a 'number'` |
+| Assigning to a loop's variable | Ran | `attempt to assign to const variable 'i'` |
+| Out of instructions | `(100,000 Lua instructions)` | `(100,000 instructions)` |
+| Out of memory | `keep less in Lua tables` | `keep less in tables` |
+| A missing manifest | `has no manifest.lua` | `has no manifest.pluto (or manifest.lua)` |
+
+## Moving from protocol 18 to 37
+
+The rest of this page is for resources written before protocol 37. **Manifests do not change, and
+scripts change only if they use safe zones, a player's look, a vehicle's look or the `name_plates` or
+`character_wheel` game systems** (see [Safe zones are gone](#safe-zones-are-gone),
+[Looks are now skins](#looks-are-now-skins),
+[A vehicle's look is now its parts](#a-vehicles-look-is-now-its-parts) and
+[Names over heads are gone](#names-over-heads-are-gone)).
+
+## What protocol 37 adds
+
+Shots and aiming for server scripts. Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Player.OnShot`](ref:hook/Player.OnShot) | New: every shot a player's game reports, before it is judged | A resource that polled `IS_PED_SHOOTING` in every game and reported each shot listens here instead ([Shots and aiming](fights.md#shots-and-aiming)) |
+| [`player:IsAiming`](ref:method/Player:IsAiming), [`player:GetAimPosition`](ref:method/Player:GetAimPosition), [`player:GetAimTarget`](ref:method/Player:GetAimTarget), [`Player.OnAimingAt`](ref:hook/Player.OnAimingAt) | New: what a player aims at, as the shared player, ped, vehicle or object | Nothing |
+| Protocol | 36 | 37. Players need a game build of protocol 37 |
+
+## What protocol 36 changes
+
+Every game speaks protocol 36 now: players need a game build of protocol 36.
+
+### Attaching a player
+
+Attaching a player to a player, a ped, a vehicle or an object, held by the server. Nothing you
+have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:AttachTo`](ref:method/Player:AttachTo), [`player:Detach`](ref:method/Player:Detach), [`player:GetAttachedTo`](ref:method/Player:GetAttachedTo), [`player:GetAttached`](ref:method/Player:GetAttached), [`Player.OnDetached`](ref:hook/Player.OnDetached) | New: every game shows the fastened player on the target, and the server lets them go when the target dies, leaves or changes bucket | A resource that ran `ATTACH_ENTITY_TO_ENTITY` in every game (an escort, a carry) calls `player:AttachTo` once instead ([Attaching a player](players.md#attaching-a-player)) |
+| Seats | A fastened player's game is refused a seat (`attached`) | Let them go before seating them, or use `player:PutInVehicle`, which does |
+
+### Fireproof vehicles and jumping out
+
+Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`vehicle:SetFireproof`](ref:method/Vehicle:SetFireproof), [`vehicle:IsFireproof`](ref:method/Vehicle:IsFireproof) | New: a vehicle that breaks but neither burns nor blows up of itself | Nothing |
+| [`player:LeaveVehicle`](ref:method/Player:LeaveVehicle) | Takes `{ jump = true }`: they jump out at once and the vehicle goes on | Nothing: without it the vehicle still stops first |
+
+## What protocol 35 changes
+
+Nothing renamed; nothing you have stops working.
+
+### Entries and pages in the pause menu
+
+Resources can add entries to the game's own pause (Esc) menu, each with pages of buttons,
+switches, sliders and choices ([The pause menu](pause-menu.md)).
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`PauseEntry`](ref:class/PauseEntry), [`PausePage`](ref:class/PausePage) | New: entries, and the pages they open | Use them for settings a player changes now and then, instead of a page of your own |
+| [`PauseMenu.SetGameEntry`](ref:function/PauseMenu.SetGameEntry) | New: hides or renames the few entries of the game's own a player can do without | Nothing |
+
+### Fuel, vehicle damage and game movies
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`vehicle_fuel_use`](ref:setting/vehicle_fuel_use) | How fast vehicles use fuel, 1 as in the game, 0 none | Tell owners to set 0 when your resource has a fuel system of its own ([Fuel](vehicles.md#fuel)) |
+| [`reduced_vehicle_damage`](ref:setting/reduced_vehicle_damage) | The server decides it now, off by default; the player's own choice in the game's Settings has no effect on a server | Nothing |
+| The kill shot and crash cameras | Never play on a server | Nothing |
+| [`gfx_movies`](ref:manifest/gfx_movies) | New manifest key: game movies, checked for now and not shown yet | Nothing |
+
+## What protocol 34 changes
+
+### Broken doors, tyres and windows
+
+A car's torn-off doors, burst tyres and missing windows, the same in every player's game and set
+by resources (see [Vehicles](vehicles.md#broken-doors-tyres-and-windows)). Nothing renamed;
+nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`vehicle:GetCondition()`](ref:method/Vehicle:GetCondition), [`vehicle:SetCondition(condition)`](ref:method/Vehicle:SetCondition) | New: the parts that are broken, and a resource's own for every game | Save and restore a car's damage with them |
+| [`vehicle:Repair()`](ref:method/Vehicle:Repair) | New: the whole car repaired in every game | Use it instead of the repair native in one player's game: parts repaired there break again |
+| [`Vehicle.OnConditionChanged`](ref:hook/Vehicle.OnConditionChanged) | New: a part broke or came back | Nothing, unless you want to hear it |
+| The reason `'destroyed'` | A wreck is neither broken nor repaired | Handle it where you repair cars |
+
+## What protocol 33 changes
+
+### Voice effects
+
+How a voice sounds, as resources choose it: a radio's thin sound, a muffled voice, a hall's echo.
+Every voice sounds as before until a resource says otherwise, and who hears whom does not change.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`Voice.SetEffect`](ref:function/Voice.SetEffect), [`Voice.RemoveEffect`](ref:function/Voice.RemoveEffect), [`Voice.GetEffects`](ref:function/Voice.GetEffects) | New: named effects, up to 64 on a server | Define what your radio or phone sounds like |
+| [`Voice.SetChannelEffect`](ref:function/Voice.SetChannelEffect), [`Voice.SetPlayerEffect`](ref:function/Voice.SetPlayerEffect), [`Voice.SetListenerEffect`](ref:function/Voice.SetListenerEffect), [`Voice.SetPairEffect`](ref:function/Voice.SetPairEffect) | New: give an effect to a channel, a speaker, a listener or a pair ([Voice](voice.md)) | Nothing, unless you want one |
+
+## What protocol 32 changes
+
+### Broken and looted map objects
+
+The map's broken and looted objects. A display case a player smashes, or a till they empty, is
+broken and empty in every game near it, and a player who comes later finds it so. Resources read,
+set and put back those objects, and hear each change. Nothing you have stops working.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`World.GetMapObjects`](ref:function/World.GetMapObjects), [`World.SetMapObject`](ref:function/World.SetMapObject), [`World.ResetMapObjects`](ref:function/World.ResetMapObjects) | New: the objects of the map the server holds as broken or looted, by bucket | Use them for robberies and the like ([Broken and looted map objects](map-objects.md)) |
+| [`World.OnMapObjectChanged`](ref:hook/World.OnMapObjectChanged) | New: heard for each change, with the player who made it | Pay or punish there |
+| `server.cfg` | [`map_object_reset_seconds`](ref:setting/map_object_reset_seconds): how long an object stays broken or looted | Nothing, unless 30 minutes does not suit you |
+
+### Bodies and weapons left behind
+
+Two game systems an owner can turn off, and a resource for one player
+([`player:SetGameSystem`](ref:method/Player:SetGameSystem)): [`body_loot`](ref:setting/body_loot),
+whether people who are down can be searched, and [`weapon_drops`](ref:setting/weapon_drops),
+whether they leave weapons behind. Both are on unless set, as before.
+
+## What protocol 31 changes
+
+### Sites on the web need the player's yes
+
+**If a page of yours loads anything from the web, put it in the resource.** Your manifests do not
+change, but a site a page lists in [`ui_sites`](ref:manifest/ui_sites) is reached only once the
+player ticked it for your server. Their game asks them the first time; until then, and after a no,
+every request to it fails as if the site were down, and the rest of the page loads as always.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Libraries (`<script src="https://...">`), style sheets and fonts from the web | Not there until the player allows the site, so the page may not start or looks wrong | Download them, put them beside your page, list them in `files` and load them from there; then take the site out of `ui_sites` |
+| Pictures, videos and services that must come from the web | The same | Keep the site in `ui_sites`, and make the page work, or say what is missing, without it |
+| A frame of an allowed site | What it asks for and is sent on (redirected) to another address fails | Use the final address |
+| The server's radio station ([`radio_station_url`](ref:setting/radio_station_url)) | Silent for a player until they allow its site | Nothing |
+
+Nothing on your server can answer for the player, or see what they answered. See
+[Pages](pages.md).
+
+### Changes never set a moving vehicle back; rotation and doors
+
+Changes that never set a moving vehicle back, an entity's whole rotation and a vehicle's doors.
+When a resource changes a vehicle, ped or object that a player's game simulates, that game takes
+up only what the resource changed and goes on with the rest: a car whose heading, engine, health
+or door a resource changes at speed drives on from where it is (before, it was put back to where
+the server last had it). Nothing renamed; nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`entity:SetHeading`](ref:method/Entity:SetHeading), [`vehicle:SetEngineOn`](ref:method/Vehicle:SetEngineOn), [`vehicle:SetEngineHealth`](ref:method/Vehicle:SetEngineHealth), [`vehicle:SetBodyHealth`](ref:method/Vehicle:SetBodyHealth), [`vehicle:Destroy`](ref:method/Vehicle:Destroy), [`entity:SetVelocity`](ref:method/Entity:SetVelocity), [`ped:SetHealth`](ref:method/Ped:SetHealth), [`ped:SetArmour`](ref:method/Ped:SetArmour) | The simulating game takes up only that value; the vehicle or ped stays where that game has it | Nothing. Only [`SetPosition`](ref:method/Entity:SetPosition) moves an entity |
+| [`entity:GetRotation`](ref:method/Entity:GetRotation), [`entity:SetRotation`](ref:method/Entity:SetRotation) | New: pitch, roll and heading in degrees; a ped shows its heading only | Use it to lay an object flat or roll a car ([Place and movement](vehicles.md#place-and-movement)) |
+| [`vehicle:IsDoorOpen`](ref:method/Vehicle:IsDoorOpen), [`vehicle:GetOpenDoors`](ref:method/Vehicle:GetOpenDoors), [`vehicle:SetDoorOpen`](ref:method/Vehicle:SetDoorOpen) | New: a vehicle's doors, kept by the server and shown in every game | Use them where you opened a door with a native in one game ([Doors](vehicles.md#doors)) |
+| The reason `destroyed` | New: `SetDoorOpen` on a wreck answers `false, 'destroyed'` | Nothing |
+| A parked car's doors | Follow the game that simulates it, driven or not (before, only while someone drove it) | Nothing |
+
+## What protocol 30 changes
+
+Five of the owner's switches are gone, and what they did is now fixed on every server. Nothing
+was added, and nothing else renamed.
+
+| What is gone | What every server does now |
+| --- | --- |
+| `name_plates` | The game draws no names over other players' heads; a resource draws its own ([below](#names-over-heads-are-gone)) |
+| `map_idle_entry` | The game's own "Explore Leonida" entry is never on the map |
+| `body_poses` | Other players' bodies show as their own games drew them |
+| `body_pose_clips` | The clips each player's body plays go with its pose and play on their stand-ins |
+| `character_wheel` | The story's character switch wheel is disabled, always: no resource can turn it on |
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| `set name_plates`, `set map_idle_entry`, `set body_poses`, `set body_pose_clips`, `set character_wheel` | Removed: a line that still sets one is skipped with a one-line note in the log, and the server starts as before | Remove the lines |
+| [`player:SetGameSystem`](ref:method/Player:SetGameSystem), [`player:IsGameSystemEnabled`](ref:method/Player:IsGameSystemEnabled) | `'name_plates'` and `'character_wheel'` are no game systems any more: the call raises an error that names the closest one | Take the call out; draw names yourself ([below](#names-over-heads-are-gone)) |
+| [`player:GetGameSystems`](ref:method/Player:GetGameSystems) | The table has no `name_plates` and no `character_wheel` | Nothing, unless you read them: names over heads are never drawn and the character wheel is always disabled |
+| [`Server.GetSetting`](ref:function/Server.GetSetting) | The five names are no settings any more: it gives the default you pass | Don't ask for them |
+
+### Any number of resources, and the database
+
+Any number of resources on one server, and two fixes to `Database`. There is no longer a
+limit on how many resources a server runs (it was 64), so a full game mode with its libraries
+fits on one server. Nothing renamed; nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Resources on one server | No limit (before: 64, and `ensure` past it said `resource limit exceeded`) | Nothing |
+| A chain of dependencies | Any length (before: at most 64 deep, part of the old limit); a cycle is still refused, its error naming it | Nothing |
+| A nil at the end of `params` | Its `?` gets `NULL` (before: the value was lost, and the statement raised for too few values). So does a value forgotten at the end; with no `params` at all it still raises | Declare columns that must have a value `NOT NULL` |
+| `params` from `table.pack(...)` | Taken: its `n` counts the values, nils at the end included (before: the key `n` raised) | Nothing |
+| [`Database.HasTable`](ref:function/Database.HasTable), [`Database.Columns`](ref:function/Database.Columns) | New: whether a table is there, and its columns ([Tables and columns](storage.md#tables-and-columns)) | Use them where you wanted `PRAGMA table_info` or `sqlite_master`; pragmas stay refused |
+
+### Money methods may answer `unsupported`
+
+A server's owner can now turn the server's money off (`set money_enabled off`), for resources
+that keep their own. Nothing changes on a server that leaves it on, the default. On one that
+turns it off, the money methods (`SetCash`, `AddCash`, `RemoveCash`, `SetBank`, `AddBank`,
+`RemoveBank`, `Deposit`, `Withdraw`, `Player.SetMoney`) answer `false, 'unsupported'`,
+`player:GetCash()` and `player:GetBank()` give 0 and `Player.GetMoney` nil, and the money hooks
+are never heard. A resource that pays or charges should check the answer, or read
+`Server.GetSetting('money_enabled', true)` when it starts. See
+[Running your own money](money.md#running-your-own-money).
+
+### What a player cannot see stays out of their game
+
+Players are told less about whom they cannot see. Nothing you have stops working, and no name
+changed.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Proximity voice | A speaker a wall hides is still heard from where they stand: the voice carries the place | Nothing |
+| Skins, weapon attachments, sits, carries and vehicles' looks | Sent to a player's game when it comes to show the player or vehicle, not to everyone at once | Nothing |
+| [`Fight.SetWeaponLoudness`](ref:function/Fight.SetWeaponLoudness), [`Fight.GetWeaponLoudness`](ref:function/Fight.GetWeaponLoudness) | New: how far a weapon's shot is heard, which is how far its shooter stays shown through walls | Use it for a silenced weapon or a loud one ([Visibility](visibility.md)) |
+
+## What protocol 29 adds
+
+Every game speaks protocol 29 now: players need a game build of protocol 29.
+
+### Plates, dirt and engine locks
+
+A vehicle's number plate, its dirt and an engine lock, the same in every player's game and set
+by resources (see [Vehicles](vehicles.md#plates)). Nothing renamed; nothing you have stops
+working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`vehicle:GetPlate()`](ref:method/Vehicle:GetPlate), [`vehicle:SetPlate(text)`](ref:method/Vehicle:SetPlate) | New: the plate the server holds, and a resource's own for every game | Use them instead of setting the plate in one player's game with a native |
+| [`Vehicle.OnPlateChanged`](ref:hook/Vehicle.OnPlateChanged) | New: a car's plate became known or changed | Wait for it when you need a new car's plate |
+| [`vehicle:GetDirt()`](ref:method/Vehicle:GetDirt), [`vehicle:SetDirt(level)`](ref:method/Vehicle:SetDirt) | New: the dirt every game shows, 0 to 1; 0 also washes the car | Use them instead of the dirt natives in one player's game |
+| [`vehicle:IsEngineLocked()`](ref:method/Vehicle:IsEngineLocked), [`vehicle:SetEngineLocked(locked)`](ref:method/Vehicle:SetEngineLocked) | New: an engine that stays off for everyone until unlocked | Use it for keys and fuel instead of stopping the engine every frame |
+| [`vehicle:SetEngineOn(true)`](ref:method/Vehicle:SetEngineOn) | Answers `false, 'engine-locked'` on a locked engine | Handle the new reason where you start engines |
+| Players' games | A car's dirt and plate are the server's in every game, also a street car's | Nothing |
+
+### Your own textures
+
+A resource can stream single textures as `.dds` files and show one wherever the game names another
+of its textures, in every player's game ([Textures](custom-assets.md#textures)). The files are
+checked and downloaded; players' games do not put them in yet, until that is proven in the game.
+Nothing renamed; nothing you have changes.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Textures.Replace`](ref:function/Textures.Replace), [`Textures.Restore`](ref:function/Textures.Restore), [`Textures.GetReplacements`](ref:function/Textures.GetReplacements) | New: which of the game's textures show a streamed one | Nothing, unless you want your own |
+
+## What protocol 28 adds
+
+### A ped's turn and ride
+
+[`ped:TurnTo(heading)`](ref:method/Ped:TurnTo) turns a ped on the spot, and
+[`ped:RideWith(player)`](ref:method/Ped:RideWith) has it go with a player, on foot and in the
+vehicle they are in. One change to what you have:
+[`entity:SetPosition`](ref:method/Entity:SetPosition) on a ped that wanders, goes somewhere or
+follows now ends that order, and the ped stands where it was put. Give the order again after
+`SetPosition` if it should go on.
+
+### Peds' skins
+
+Skins on shared peds: a ped a resource made can wear a skin, as a player does, and every player
+sees it dressed the same. Nothing renamed, nothing you have changes.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`ped:SetSkin`](ref:method/Ped:SetSkin), [`ped:GetSkin`](ref:method/Ped:GetSkin), [`ped:ClearSkin`](ref:method/Ped:ClearSkin) | New: a skin of the ped's own model, its pieces and colours, kept by the server and worn in every game | Use it where you dressed a ped with natives in one player's game ([Skins](peds-and-objects.md#skins)) |
+
+### Invincible and frozen players
+
+A player's invincible and frozen state, held by the server. Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:SetInvincible`](ref:method/Player:SetInvincible), [`player:IsInvincible`](ref:method/Player:IsInvincible) | New: the server refuses all harm to them and their game takes none; kept through respawns, skin changes and reconnects | A resource that ran `player.Native.Entity.SET_ENTITY_INVINCIBLE` (or `SET_PLAYER_INVINCIBLE`) on each spawn calls `player:SetInvincible(true)` once instead: the native alone did not stop the server's referee |
+| [`player:SetFrozen`](ref:method/Player:SetFrozen), [`player:IsFrozen`](ref:method/Player:IsFrozen) | New: their game holds them in place, and the vehicle they drive | A resource that ran `player.Native.Entity.FREEZE_ENTITY_POSITION` on each spawn calls `player:SetFrozen(true)` once instead |
+
+## What protocol 27 adds
+
+Protocol 27 brings more of what every game shows under the server: armour, attribute ranks,
+carries, spectators, seats, phones, emergency vehicles, the game's own money and its map parts
+and scenery objects, photos of a player's game, and players held while they join. Almost all of
+it is new; the changes to what you have are armour, which now takes part of each hit, and a
+kick, which now shows the player its reason. Nothing renamed.
+
+### Armour
+
+A player's armour is the server's, as their health is, and so is a shared ped's. Every hit,
+explosion and fire the server deals takes the armour first, until it is empty, and the rest comes
+off the health; the games are set to the server's armour after each hit. Nothing renamed; nothing
+you have stops working, but an armoured player or ped now loses less health to the same hit.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:GetArmour`](ref:method/Player:GetArmour) | The armour the server keeps: hits lower it (before, what a resource set, until a death) | Nothing |
+| [`Player.OnDamaged`](ref:hook/Player.OnDamaged) | [`PlayerHit`](ref:shape/PlayerHit) has `armourDamage` and `armour`; `damage` is the health taken, what the armour did not take | Read `armour` and `armourDamage` where you show or log damage ([Damage and deaths](fights.md#damage-and-deaths)) |
+| [`ped:GetArmour`](ref:method/Ped:GetArmour) | Hits lower it, and a death takes it (before, hits left it alone) | Nothing |
+| [`Ped.OnDamaged`](ref:hook/Ped.OnDamaged) | [`PedHit`](ref:shape/PedHit) has `armourDamage` and `armour`; `damage` is the health taken | Read them where you show or log a ped's damage |
+
+### Emergency vehicles
+
+Emergency vehicles. A resource can mark a shared vehicle as one the game's traffic gives way to,
+in every player's game. Nothing renamed; nothing you have stops working.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`vehicle:SetEmergency`](ref:method/Vehicle:SetEmergency), [`vehicle:IsEmergency`](ref:method/Vehicle:IsEmergency) | New: traffic pulls over or stops for the vehicle as for a car with its siren on, kept by the server | Nothing, unless you want it ([Emergency vehicles](vehicles.md#emergency-vehicles)) |
+
+### Attribute ranks
+
+Attribute ranks. A resource can set the ranks of a player's character attributes, and each server
+keeps its own for each portal account ([Attribute ranks](players.md#attribute-ranks)). Nothing
+renamed; nothing you have stops working.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`player:SetAttributeRank`](ref:method/Player:SetAttributeRank), [`GetAttributeRank`](ref:method/Player:GetAttributeRank), [`ClearAttributeRank`](ref:method/Player:ClearAttributeRank) | New: a rank from 0 to 100 for one of the character's attributes, by the game's number for it (0 to 40), kept by this server and put on the character at every join, spawn and skin | Use them instead of calling `SET_ATTRIBUTE_BASE_RANK` in the player's game, which no server keeps |
+
+### Carrying another player
+
+Carrying another player. A resource makes one player pick another up with the game's own carry,
+and every game shows it. Nothing renamed; nothing you have stops working.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`player:Carry`](ref:method/Player:Carry), [`player:Drop`](ref:method/Player:Drop), [`player:GetCarrier`](ref:method/Player:GetCarrier), [`player:GetCarried`](ref:method/Player:GetCarried) | The server checks and keeps who carries whom and tells every game | Nothing, unless you want carries ([Carrying another player](players.md#carrying-another-player)) |
+| [`Player.OnCarried`](ref:hook/Player.OnCarried), [`Player.OnCarryEnded`](ref:hook/Player.OnCarryEnded) | New hooks: a carry started, a carry ended and why | Nothing |
+| [`'in-vehicle'`](ref:reason/in-vehicle) | A new reason: the player sits in a vehicle | Nothing |
+
+### Spectating
+
+Spectators kept by the server. Nothing you have stops working.
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`player:Spectate`](ref:method/Player:Spectate), [`StopSpectating`](ref:method/Player:StopSpectating), [`IsSpectating`](ref:method/Player:IsSpectating) | A player's game watches a place, another player or an entity from a camera the server places, while their body stays parked; what they are sent follows the camera, and nothing near their body is put on their game | Use them instead of a camera of your own in the player's game ([Spectating](players.md#spectating)) |
+
+### Seated players
+
+Players who sit are seen sitting. A player's game tells the server when they settle on a seat of
+the game's (a bench, a chair) and when they get up, and every other game sits that player's
+stand-in on the same seat ([What every game sees of the others](players.md#what-every-game-sees-of-the-others)).
+Nothing in the script API changed; nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Players' games | A sitting player's stand-in sits on their seat instead of floating over it | Nothing |
+
+### Photos and profile names
+
+Photos of a player's game, and the names every server gets. Nothing renamed; nothing you have
+stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:TakePhoto`](ref:method/Player:TakePhoto) | New: a photo of the player's game as a PNG, only while they share `screenshots` with your server | Use it where your server needs to see a player's screen ([Photos of the player's game](player-profiles.md#photos-of-the-players-game)) |
+| [`player:GetProfile`](ref:method/Player:GetProfile) | The field `screenshots`: the permission `player:TakePhoto` needs | Ask it when you want to know the player's decision without taking a photo |
+| [`player:GetProfile`](ref:method/Player:GetProfile) | `avatar`, `username` and `nickname` are always shared: a player can no longer refuse them | Nothing; code that handled their refusal still works, it is no longer needed |
+
+### Letting players in
+
+Letting players in. Resources can hold a connecting player before they have a seat (a check, a
+queue) with their own words over the loading screen, and refuse them with their own text
+([Letting players in](joining.md)). A kick now shows its reason. Nothing you have stops
+working: without a handler of `Player.OnConnecting`, players join as before.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Player.OnConnecting`](ref:hook/Player.OnConnecting), [`Player.OnConnectingEnded`](ref:hook/Player.OnConnectingEnded) | New hooks: the first asks before a player has a seat, the second tells how a wait you held or refused ended | Use them for your own bans, whitelists and queues |
+| [`Arrival`](ref:class/Arrival), [`Player.GetArrivals`](ref:function/Player.GetArrivals) | New: the player while they connect, with `Hold`, `SetMessage`, `Allow` and `Refuse` | Nothing, unless you hold or refuse players |
+| [`'full'`](ref:reason/full) | A new reason word, from `arrival:Hold` and `arrival:Allow` | Nothing |
+| [`player:Kick`](ref:method/Player:Kick) | The player is shown the reason: `You were removed from this server: <reason>` (before, a general sentence) | Check that your kick reasons read well to the player |
+| `set sv_connecting_max` | New setting: the most players held at once, 128 when not set | Nothing, unless your queue holds more |
+
+### The game's own money
+
+A player's game shows the server's cash and bank as its own money: its HUD, its cash machines
+and its shops read what the server keeps. What the game changes by itself (a cash machine,
+money it hands out or takes) is reported to the server, which takes it or gives the game its
+balance back. Nothing renamed; nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:SetCash`](ref:method/Player:SetCash), [`player:SetBank`](ref:method/Player:SetBank) | The player's game shows the new balance as its own money | Nothing |
+| [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) | Now asked whenever the player's game changes their money by itself; return `false` to refuse it | Refuse what your server's economy does not allow |
+
+### Phone models
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`phone:SetModel`](ref:method/PlayerPhone:SetModel), [`phone:GetModel`](ref:method/PlayerPhone:GetModel), [`Phone.GetModels`](ref:function/Phone.GetModels) | The phone a player takes out, kept by the server and seen by every player | Nothing, unless you want one ([Which phone the player holds](phone.md#which-phone-the-player-holds)) |
+
+### Map parts and scenery objects
+
+| Where | What is new | What you do |
+| --- | --- | --- |
+| [`Map.SetPartShown`](ref:function/Map.SetPartShown), [`Map.ResetPart`](ref:function/Map.ResetPart), [`Map.GetPartShown`](ref:function/Map.GetPartShown) | Shows or hides one of the game's map parts for every player, given back when the resource stops | Nothing |
+| [`Map.HideObject`](ref:function/Map.HideObject), [`Map.ShowObject`](ref:function/Map.ShowObject), [`Map.IsObjectHidden`](ref:function/Map.IsObjectHidden) | Hides one of the game's own scenery objects for every player, given back when the resource stops | Nothing |
 
 ## What protocol 26 adds
 
@@ -30,6 +529,15 @@ also tells how fast its clock runs and whether it stands still. Nothing renamed.
 | A bucket that opens | Starts with bucket 0's time, weather, clock speed and stopped or running clock (before: its time and weather, running) | Nothing, unless you counted on a new bucket's clock running |
 | Protocol | 25 | 26. Players need a game build of protocol 26 |
 
+## Explosions respect walls
+
+Not a protocol change, but one your game modes may notice. An explosion no longer hurts a player
+an occluder box shields from its centre: a box of the owner's (`occluder` in server.cfg) or of a
+resource ([`Occluder`](ref:class/Occluder)). Before, every player within the blast's radius was
+hurt, whatever stood between. Without boxes nothing changes, and the owner's
+[`hit_cover off`](ref:setting/hit_cover) brings back the old behaviour. On doubt the explosion
+hits. See [Visibility](visibility.md).
+
 ## What protocol 25 adds
 
 Structs and GUIDs for natives. A native that takes a struct gets a
@@ -47,6 +555,14 @@ have stops working unless it called one of the natives now refused.
 | Retyped parameters | `_GET_WANTED_INCIDENT_INFO`'s `outInfo` (was `Any`, now a struct); `_CAN_PED_EQUIP_WEAPON_GUID`'s and `_RELOAD_PED_WEAPON_BY_GUID`'s `guid` and `_GET_PED_EQUIPPED_WEAPON_GUID`'s `outGuid` (were `Any`, now `InventoryGuid*`); `_STRING_TO_TEXT_LABEL`'s `text` (now a string) | A number there was never valid (it ended the game); give a struct or a GUID's handle |
 | Limits | `_STRING_TO_TEXT_LABEL`'s `bufferSize` is 1 to 512 | Nothing, unless you gave more |
 | Now refused | 23 natives that read through an address stored in what they are given: the `_ANIMSCRIPT_` setters and `_ANIMSCRIPT_APPLY_ENTITY_ANIM_PARAM`, ten `_PLAY_HUD_MESSAGE_` natives, `_MODIFY_MARKER`, `_EVALUATE_NODE_TRANSFORMS`, `_PARSEDDATA_GET_SUBNODES`, `_INVENTORY_SET_TRANSACTION_ITEM_COLLECTION_INFO`, `START_NEW_SCRIPT_WITH_NAME_HASH`, `_SET_ENTITY_WEAPON_STORAGE` | They ended the game when called from a resource; remove the calls |
+| Strings for pointers | A string given for a pointer parameter (`Any*`, `int*` and the others) is refused: no native reads its pointer as text, so the game read the letters as a struct's fields | Give a `Native.Struct` or `Native.Out(kind)`; text goes only to `ScriptString` and `const char*` parameters ([Arguments and results](natives.md#arguments-and-results)) |
+| Values the game reads through | 34 parameters of 31 natives that took a number were buffers the game reads or writes: `_CREATE_LOCALIZED_TEXT`'s `args`, the `_CREATE_PED_` creators' `any6`, `_SET_ENTITY_OWNER`'s `owner`, `_TAG_GET_TRANSFORM`'s and `_GET_OBJECT_EFFECT_PARAM_`'s outputs and others (each is `Any*`, `int*` or `float*` in its reference now) | A number there was read as an address (any but 0 ended the game); give `nil`, `Native.Out(kind)` or a `Native.Struct` |
+| Now refused | 6 more: `_EVENTS_UI_NOTIFY_FIELD_CHANGED`, `_EVENTS_UI_NOTIFY_FIELD_CHANGED_BY_HASH`, `_INVOKE_SCRIPT_THREAD_METHOD`, `_SET_ENTITY_RENDER_TARGETS`, `_SUBMIT_SCRIPT_EVENT_TO_THREAD`, `_FIND_SCRIPT_HANDLER_THREADS` | They take a game object's address, run a game script's code with the value, size a stack block by a count or write to an address made of an entity; remove the calls |
+| Now refused | 32 more: 11 natives that keep the buffer they are given as a callback (`_ADD_CONVERSATION_CALLBACK`, the `_ADD_RADIO_` and `_ADD_SCRIPTED_MUSIC_` callback natives, `_REGISTER_ENTITY_EVENT_HANDLER` and its `_DEFERRED` form, `_REGISTER_INTERACTION_CALLBACK`, `_REGISTER_TRACKED_CALLBACK`) and 21 that read a game object out of it (`INVENTORY_COMPARE_GUIDS` and 14 `_INVENTORY_` item requests, `_REGISTER_OBJECT`, `_GET_AREA_DATA_CUSTOM_STRUCT`, `_GET_AREA_DATA_STRUCT_FROM_ARRAY`, `_GET_FIXTURE_ROBBERY_INFO`, `_SET_FIXTURE_ROBBERY_INFO`, `_ADD_PLAYER_INTERACTIVE_FOCUS_AREA_ON_ENTITY`); `_CREATE_MARKER` is the framework's only (use the markers API) | The game kept an address that was gone after the call, or read a type from an empty buffer: each ended the game; remove the calls |
+| Limits | `IS_VEHICLE_TYRE_BURST`, `SET_VEHICLE_TYRE_BURST` and `SET_VEHICLE_TYRE_FIXED` take a wheel from 0 to 7 (`wheelIndex`); `SET_VEHICLE_DIRT_LEVEL` takes a level from 0.0 to 1.0 | A wheel past 7 read another table; a dirt level outside 0.0 to 1.0 did nothing: both are an error now |
+| Renamed parameters | `WASH_DECALS_FROM_VEHICLE` `washAmount`, `_SET_VEHICLE_CAN_START_ENGINE` `canStart`, `HAS_OBJECT_BEEN_BROKEN` `includeNotSetUp` | Names only; the values are as before |
+| Now refused | 37 more that keep the address of the buffer they are given after the call: the `_REGISTER_ON_DOOR_` and `_REGISTER_ON_ANY_DOOR_EVENT` callbacks, seven `_REGISTER_INTERACTION_` callbacks, the two `_REGISTER_PERSCHAR_OUTFIT_` callbacks, the three `_TAG_` scope callbacks, `_SET_ACTIVITY_CALLBACK`, `_SET_INSTANCE_CALLBACK`, `_SET_RUNNING_SCRIPT_CALLBACK`, `_SET_THIS_SCRIPT_STATE_CALLBACK`, `_REGISTER_GAMEMODE_CALLBACK`, the two `_REGISTER_LAW_RECORD_` callbacks, `_REGISTER_GOAL_CONTEXT_CALLBACKS`, `_REGISTER_SCRIPT_EVENT_HANDLER`, `_REGISTER_SCRIPT_TIMER`, `_SYNC_TRY_REGISTER_SCREENSHOT_CALLBACK`, the three save data registrations, `_INVENTORY_LISTENER_CREATE`, `_INVENTORY_SET_ITEM_CHANGED_CALLBACK`, `_INVENTORY_SET_TRANSFER_CALLBACK`, `_ADD_LISTENER_TO_PED_BLACKBOARD_KEY`, `_SERIALIZE_SCRIPT_OBJECT`, `SETTIMERA` | The game later used an address that was gone; remove the calls |
+| Rotation orders | `ATTACH_ENTITY_TO_ENTITY`'s last parameter is `rotationOrder` (was `vertexIndex`), and `_ATTACH_VOLUME_TO_ENTITY`'s `p8` and `CREATE_PICKUP_ROTATE`'s `i5` are `rotationOrder` too; each takes 0 to 5 | The game read the order from a table of six without checking it, so a larger value could end the game; it is an error now. Pass 2, as the game's own scripts do |
 | Protocol | 24 | 25. Players need a game build of protocol 25 |
 
 ## What protocol 24 adds
@@ -184,6 +700,59 @@ first of all). Nothing a resource calls changed.
   the screen written out with `export-resource` is an ordinary resource now: `ensure character`
   starts it. A resource of yours named `character` no longer stands in for anything.
 
+## Names over heads are gone
+
+The game no longer draws the names of the nearest other players over their heads, and the
+`name_plates` switch went with them. The natives that built them stay, so a resource draws its
+own: an in-game function finds where a player's head is on the screen and sends it to the
+resource's [page](pages.md), which shows the name there.
+
+```lua
+local tags = InGameFunction(function()
+    local others = {}
+    Server.OnMessage(function(list) others = list end)
+    while true do
+        local shown = {}
+        for _, other in ipairs(others) do
+            local ped = other.ped -- nil while this game does not show that player
+            if ped and Native.Entity.IS_ENTITY_ON_SCREEN(ped)
+                and not Native.Entity.IS_ENTITY_OCCLUDED(ped) then
+                local head = Native.Entity.GET_ENTITY_COORDS(ped, false) + Vector3(0, 0, 1.1)
+                local on, x, y = Native.Graphics.GET_SCREEN_COORD_FROM_WORLD_COORD(
+                    head, Native.Out('float'), Native.Out('float'))
+                if on then shown[#shown + 1] = { name = other.name, x = x, y = y } end
+            end
+        end
+        Nui.Send({ tags = shown }) -- x and y are shares of the screen, 0 to 1
+        Thread.Wait(100)
+    end
+end)
+
+local running = {}
+
+Player.OnSpawned(function(player)
+    if not running[player] then running[player] = tags:Run(player) end
+end)
+
+Player.OnLeft(function(player)
+    running[player] = nil
+end)
+
+Timer.Every(1000, function()
+    for player, task in pairs(running) do
+        local list = {}
+        for _, other in pairs(Player.All()) do
+            if other ~= player then list[#list + 1] = { ped = other, name = other.Name } end
+        end
+        task:Send(list)
+    end
+end)
+```
+
+A `Player` sent to the game arrives as the ped that game shows for them, so the list is sent
+again every second for players who come into range. Keep the distance, the number of names and
+how often the page is told to what your server needs.
+
 ## Safe zones are gone
 
 `Fight.AddSafeZone` and `Fight.RemoveSafeZone` were removed: the server no longer keeps areas
@@ -210,6 +779,18 @@ instead:
 The method checked that the position was three numbers on the map before it sent anything; the
 native takes what it is given, so check a position that comes from a player before you pass it.
 [The player's waypoint](blips-and-markers.md#the-players-waypoint) has a whole example.
+
+## Game systems belong to the resource that set them
+
+[`player:SetGameSystem`](ref:method/Player:SetGameSystem) now sets a rule of your resource's,
+and [`bucket:SetGameSystem`](ref:method/Bucket:SetGameSystem) sets one for a whole routing
+bucket ([Game systems per player and bucket](game-systems.md)).
+
+| Before | Now | What you do |
+| --- | --- | --- |
+| The last call won, whichever resource made it | Still the later call wins, but each resource's rule is kept: when the winner takes it back or stops, the other's counts again | Nothing |
+| `nil` gave the name back to the owner's setting | `nil` takes your resource's rule back; another resource's rule, or the bucket's, may still hold | Nothing, unless you used `nil` to undo another resource's setting: that resource takes its own back now |
+| A resource that stopped left what it set | Every rule a resource set goes when it stops | Drop code that gave settings back on stop; it does no harm |
 
 ## Looks are now skins
 
@@ -244,7 +825,7 @@ calls:
 | `vehicle:ClearLook()` | [`vehicle:ClearParts()`](ref:method/Vehicle:ClearParts) |
 | Shape `VehicleLook` | [`VehicleParts`](ref:shape/VehicleParts) |
 
-## Your Lua and manifests do not change otherwise
+## Your scripts and manifests do not change otherwise
 
 Apart from safe zones, [damage asked first](#damage-is-asked-first) and the
 [methods that only ran a native](#methods-that-only-ran-a-native-are-gone), classes, groups,

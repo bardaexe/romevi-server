@@ -95,6 +95,7 @@ player's bucket. One a resource creates is in bucket 0 until the resource moves 
 | [`bucket:SetTimeFrozen(frozen)`](ref:method/Bucket:SetTimeFrozen) | Stops its clock where it is (`true`), or starts it again (`false`). **On bucket 0 only when the owner allows it.** |
 | [`bucket:GetTimeSpeed()`](ref:method/Bucket:GetTimeSpeed) | How many times faster than real time its clock runs: 30 until set. |
 | [`bucket:SetTimeSpeed(speed)`](ref:method/Bucket:SetTimeSpeed) | How many times faster than real time its clock runs, above 0 and at most 1440: 1 is real time, 1440 a game day in a real minute. The time goes on from where it is; a frozen clock stays frozen. To stop the clock use `SetTimeFrozen`: speed 0 raises. **On bucket 0 only when the owner allows it.** |
+| [`bucket:SetGameSystem(name, enabled?)`](ref:method/Bucket:SetGameSystem) | Turns a game system or kind of place (`phone`, `atms`, ...) on or off in every game of the bucket; a player's own rule wins over it. See [Game systems per player and bucket](game-systems.md). |
 | [`bucket:Close()`](ref:method/Bucket:Close) | Closes it now (below); returns whether it was open. **Not bucket 0.** |
 
 The setters return `true`. Calling one marked "on bucket 0 only when the owner allows it" on
@@ -126,6 +127,20 @@ Command.Register('sunny', function(player)
 end)
 ```
 
+**The names of this game's weathers are not known yet.** `SetWeather` hashes any name it is
+given, so a name the game does not have is taken without an error and changes nothing; the names
+on this page (`'CLEAR'`, `'CLOUDS'`, `'RAIN'`) are not proven either. Until the list is known,
+pass the hashes a running game goes through. Read them in a player's game with
+`MISC.GET_PREV_WEATHER_TYPE_HASH_NAME()`, `MISC.GET_NEXT_WEATHER_TYPE_HASH_NAME()` or
+`MISC.GET_CURR_WEATHER_STATE(...)`, and give one to `SetWeather` as a number:
+
+```lua
+Command.Register('weatherhash', function(player)
+    if not player then return end
+    return tostring(player.Native.Await.Misc.GET_NEXT_WEATHER_TYPE_HASH_NAME())
+end, { restricted = true })
+```
+
 ### Changing the weather over a while
 
 `bucket:SetWeather(weather, seconds)` lets the weather come in over `seconds` instead of at once:
@@ -139,6 +154,9 @@ it), so an owner can make every resource's changes gradual without changing the 
 - A player who joins the bucket, or reconnects, during the change sees it from where it has got to.
 - Another change while one is under way starts from the weather that shows most at that moment
   (the old one in the first half, the new one after).
+- Asking again for the weather a change is already leading to (with `seconds` not 0) lets that
+  change go on where it is, so a script that sets the same weather every minute does not start it
+  over. With `seconds` 0 it ends at once.
 - A change to or from the game's own weather (`GetWeather` nil) is always at once.
 
 ```lua
@@ -230,7 +248,7 @@ A bucket other than 0 closes:
 A resource stopping closes none. Closing moves its players to bucket 0 at once (they leave the
 vehicles they sit in), takes its vehicles, peds and objects out of the world
 ([`Entity.OnRemoved`](ref:hook/Entity.OnRemoved) with the reason `'bucket-closed'`), and forgets its
-population, lockdown, time and weather: if it opens again, it starts anew. Then
+population, lockdown, time, weather and game systems: if it opens again, it starts anew. Then
 [`Bucket.OnClosed`](ref:hook/Bucket.OnClosed) is heard; by then its players are in bucket 0 and its
 entities are gone. The `Bucket` object stays the same.
 
@@ -259,6 +277,7 @@ print('An empty bucket closes after', idle, 'seconds')
 | Vehicles, peds, objects, pickups | Seen, simulated, sat in and taken only by the bucket's players |
 | Street population | Each bucket's own pedestrians and traffic, on unless turned off |
 | Time and weather | Each bucket's own: its time, clock speed, stopped clock and weather (bucket 0's are the server's unless the owner lets resources set them); the server sends each game its bucket's |
+| Game systems | The owner's, with the bucket's own rules laid over them, and each player's over those |
 | Hits, explosions, fire, projectiles | Reach only the bucket they happen in |
 | Peds' targets | A ped fights or follows only someone of its bucket |
 

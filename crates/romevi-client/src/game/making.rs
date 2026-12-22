@@ -26,6 +26,10 @@ pub(crate) const RETRY_FRAMES: u32 = 300;
 /// Creations started in one frame.
 const STARTS_PER_FRAME: usize = 1;
 
+/// How many of a kind may wait in the game's creation set (room for 100) before further
+/// creations of that kind are held: they stay queued here until the game has made more.
+pub(crate) const PENDING_SET_HEADROOM: u32 = 80;
+
 /// An entity being made, or made.
 pub(crate) enum Body {
     Loading {
@@ -156,7 +160,8 @@ pub(crate) fn step(
             let key = json!(*model as i64);
             game.run(native!("REQUEST_MODEL"), &[key.clone(), json!(false)]);
             if game.bool(native!("HAS_MODEL_LOADED"), &[key]) {
-                if *starts >= STARTS_PER_FRAME {
+                let sets = || romevi_game::entities::pending::pending(game.image());
+                if !may_start(*starts, vehicle, sets) {
                     return;
                 }
                 *starts += 1;
@@ -182,6 +187,24 @@ pub(crate) fn step(
         }
         Body::Live(_) => {}
     }
+}
+
+/// Whether one more creation may start this frame: fewer than [`STARTS_PER_FRAME`] started, and
+/// the game's set of that kind (read through `sets`, only then) below [`PENDING_SET_HEADROOM`].
+/// A set that cannot be read holds nothing.
+fn may_start(
+    starts: usize,
+    vehicle: bool,
+    sets: impl FnOnce() -> Option<[romevi_game::entities::pending::Pending; 3]>,
+) -> bool {
+    use romevi_game::entities::pending::{Kind, waiting};
+    if starts >= STARTS_PER_FRAME {
+        return false;
+    }
+    let kind = if vehicle { Kind::Vehicles } else { Kind::Peds };
+    sets()
+        .and_then(|sets| waiting(&sets, kind))
+        .is_none_or(|count| count < PENDING_SET_HEADROOM)
 }
 
 /// A body's creation started, its model loaded: creating, or resting when it could not start.
@@ -294,6 +317,40 @@ mod tests {
         assert!(!first(what, Told::Live));
         // Another entity has its own.
         assert!(first("shared ped 4000000124 (test)", Told::Started));
+    }
+
+    #[test]
+    fn a_kind_whose_creation_set_is_nearly_full_waits() {
+        use romevi_game::entities::pending::{Kind, Pending};
+        let sets = |peds: u32, vehicles: u32| {
+            let set = |kind, count| Pending {
+                kind,
+                count,
+                capacity: 100,
+            };
+            move || {
+                Some([
+                    set(Kind::Objects, 0),
+                    set(Kind::Peds, peds),
+                    set(Kind::Vehicles, vehicles),
+                ])
+            }
+        };
+        assert!(may_start(0, true, sets(0, PENDING_SET_HEADROOM - 1)));
+        assert!(
+            !may_start(0, true, sets(0, PENDING_SET_HEADROOM)),
+            "vehicles held"
+        );
+        assert!(
+            may_start(0, false, sets(0, PENDING_SET_HEADROOM)),
+            "peds go on"
+        );
+        assert!(!may_start(0, false, sets(PENDING_SET_HEADROOM, 0)));
+        assert!(may_start(0, true, || None), "no reading holds nothing");
+        assert!(
+            !may_start(STARTS_PER_FRAME, true, || panic!("not read")),
+            "this frame's start made"
+        );
     }
 
     #[test]

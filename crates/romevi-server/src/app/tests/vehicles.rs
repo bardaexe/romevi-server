@@ -58,6 +58,23 @@ impl Game {
     }
 }
 
+/// Whether `game`'s views come to carry a detail of vehicle `id` that is `wanted`: the packets a
+/// game pushes and its syncs go on different streams, so a few syncs may pass first.
+fn seen_until(
+    game: &mut Game,
+    id: EntityId,
+    wanted: impl Fn(&romevi_session::entity::VehicleDetail) -> bool,
+) -> bool {
+    let until = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < until {
+        let view = game.sync(&[]);
+        if entity(&view, id).is_some_and(|shared| wanted(&shared.detail.vehicle_detail())) {
+            return true;
+        }
+    }
+    false
+}
+
 fn entity(update: &Update, id: EntityId) -> Option<&romevi_session::entity::Shared> {
     update.entities.iter().find(|entity| entity.id == id)
 }
@@ -190,6 +207,11 @@ fn two_games_share_a_car_its_seats_and_its_simulation() {
         radio::SERVER
     );
 
+    // A resource makes it an emergency vehicle: B's game has it in its view, its radio kept.
+    shared.set_emergency(car, true).unwrap();
+    let detail = entity(&b.sync(&[]), car).unwrap().detail.vehicle_detail();
+    assert_eq!((detail.emergency, detail.radio), (true, radio::SERVER));
+
     // A gets out; B moves over to the wheel: B's game simulates it now, a new generation.
     a.connection
         .push(&ToServer::Leave { entity: car.get() })
@@ -223,6 +245,71 @@ fn two_games_share_a_car_its_seats_and_its_simulation() {
     let seen = entity(&view, car).unwrap();
     assert_eq!(seen.body.position[0], 5.0);
     assert_eq!(seen.simulator, Some(b_id));
+
+    // A resource locks its engine: both games have it in their views.
+    shared.lock_vehicle_engine(car, true).unwrap();
+    for game in [&mut a, &mut b] {
+        let view = game.sync(&[]);
+        assert!(
+            entity(&view, car)
+                .unwrap()
+                .detail
+                .vehicle_detail()
+                .engine_locked
+        );
+    }
+    shared.lock_vehicle_engine(car, false).unwrap();
+    // B's game, which simulates it now, says its dirt: A's view has it. A resource's wash
+    // reaches both.
+    b.connection
+        .push(&ToServer::Dirt {
+            entity: car.get(),
+            dirt: 0.5,
+        })
+        .unwrap();
+    assert!(seen_until(&mut a, car, |detail| detail.dirt == Some(100)));
+    shared.set_vehicle_dirt(car, 0.0).unwrap();
+    for game in [&mut a, &mut b] {
+        assert!(seen_until(game, car, |detail| detail.dirt == Some(0)));
+    }
+    // The simulator's plate reaches A; a resource's then reaches both.
+    b.connection
+        .push(&ToServer::Plate {
+            entity: car.get(),
+            plate: "12ABC345".into(),
+        })
+        .unwrap();
+    let plate = |text| romevi_session::plate::Plate::new(text).ok();
+    assert!(seen_until(&mut a, car, |detail| detail.plate == plate("12ABC345")));
+    shared
+        .set_vehicle_plate(car, plate("ROME VI").unwrap())
+        .unwrap();
+    for game in [&mut a, &mut b] {
+        assert!(seen_until(game, car, |detail| detail.plate == plate("ROME VI")));
+    }
+    // A tyre bursts in B's game, which simulates the car: A's view has it. A resource's repair
+    // reaches both, with no new generation for B's game to take up.
+    b.connection
+        .push(&ToServer::Condition {
+            entity: car.get(),
+            doors: 0,
+            tyres: 0b10,
+            windows: 0,
+            repairs: 0,
+        })
+        .unwrap();
+    assert!(seen_until(&mut a, car, |detail| {
+        detail.condition.tyres_burst == 0b10
+    }));
+    let generation = |game: &mut Game| entity(&game.sync(&[]), car).unwrap().generation;
+    let before = generation(&mut b);
+    shared.repair_vehicle(car).unwrap();
+    for game in [&mut a, &mut b] {
+        assert!(seen_until(game, car, |detail| {
+            detail.condition.whole() && detail.condition.repairs == 1
+        }));
+        assert_eq!(generation(game), before);
+    }
 
     // Proposals that are not one: no model, or not for the wheel.
     propose(&mut a, 8, 0, 0.0);

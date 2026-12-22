@@ -3,16 +3,20 @@
 
 //! The server's streamed assets in this game: the session thread keeps the assets thread
 //! ([`fetch`]) going and tells the server where this game is (`assets.state`); the game's main
-//! thread gives placed files to the game ([`tick`], through `romevi_game::stream`); the model
-//! requests ask [`waiting`] first, so a streamed model is not asked of the game before its files
-//! are live.
+//! thread gives placed files to the game ([`tick`], through `romevi_game::stream`), and streamed
+//! textures to its texture stores ([`textures`]); the model requests ask [`waiting`] first, so a
+//! streamed model is not asked of the game before its files are live.
 
 mod fetch;
 mod give;
+mod orders;
 mod place;
 mod shared;
+mod textures;
 
 pub use give::{tick, waiting};
+pub use orders::orders;
+pub(crate) use shared::gave_anything;
 
 use fetch::{Consent, Fetched, Fetcher, Work};
 use romevi_link::Connection;
@@ -40,6 +44,8 @@ pub struct Assets {
     sent: Option<(Report, Instant)>,
     /// Said once: why there are no assets in this game.
     off: bool,
+    /// Where files are placed: textures are built beside them.
+    mount: Option<place::Mount>,
 }
 
 impl Assets {
@@ -51,6 +57,7 @@ impl Assets {
             started: None,
             sent: None,
             off: false,
+            mount: None,
         }
     }
 
@@ -101,6 +108,7 @@ impl Assets {
                 return;
             }
         };
+        self.mount = Some(work.mount.clone());
         let link = connection.files_link();
         match Fetcher::start(move || link.open_assets(), work) {
             Ok(fetcher) => self.fetcher = Some(fetcher),
@@ -124,15 +132,18 @@ impl Assets {
                 Fetched::Progress(bytes, total) => shared.downloading = Some((bytes, total)),
                 Fetched::Placed(placed) => {
                     shared.downloading = None;
-                    let mut given: Vec<place::Placed> = placed
-                        .into_iter()
-                        .filter(|placed| placed.registers)
-                        .collect();
+                    // Streamed textures go to the game's texture stores, not its streamer.
+                    let (streamed, mut given) = textures::split(placed);
                     // Archetypes last: their models' files are registered before them.
                     given.sort_by_key(|placed| {
                         placed.kind == romevi_session::assets::Kind::Archetypes
                     });
                     shared.pending.extend(given);
+                    if let Some(mount) = &self.mount {
+                        drop(guard);
+                        textures::placed(mount, &streamed);
+                        continue;
+                    }
                 }
                 Fetched::Failed(failure) => {
                     shared.downloading = None;

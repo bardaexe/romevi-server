@@ -96,7 +96,8 @@ description = """
 The bucket's weather is the new one at once (`GetWeather` says so). Its players' games change to
 it at once when `seconds` is 0, or over `seconds`: they show both weathers, the new one more and
 more, until only it is left. A player who joins the bucket during the change sees it from where it
-is. Another change while one is under way starts from the weather that shows most. A change to or
+is. Another change while one is under way starts from the weather that shows most; asking again
+for the weather the change leads to (with `seconds` not 0) lets it go on where it is. A change to or
 from the game's own weather (`GetWeather` nil) is always at once. On bucket 0 only when the
 owner turned `resources_set_weather_time` on: without it, it raises.
 
@@ -169,11 +170,46 @@ params = [{ name = "speed", type = "number", doc = "Above 0, at most 1440." }]
 returns = [{ type = "boolean", doc = "True." }]
 
 [[class.method]]
+name = "SetGameSystem"
+summary = "Turns one game system or place type on or off in every game of this bucket."
+description = """
+`name` is the server setting's name, as for `player:SetGameSystem`: a game system (`phone`,
+`weapon_wheel`, `personal_vehicles`, ...) or a place type (`atms`, `gun_shops`, ...). What you set
+wins over what the owner set in server.cfg for every player in the bucket, now and whoever comes
+in later; a player's own rule (`player:SetGameSystem`) wins over it. `nil` takes this resource's
+rule back. Their games are told at once, and a player who leaves the bucket is told what holds
+where they go.
+
+The rule is this resource's: when another resource sets the same name here, the later call wins,
+and when one takes its rule back or stops, the other's counts again. Every rule a resource set
+goes when it stops; a bucket's go when it closes. Setting one opens the bucket, as its other
+settings do. A name that is neither is a mistake in the script: the call raises an error that
+names the closest one.
+"""
+params = [
+  { name = "name", type = "string", doc = "The setting's name, such as `phone` or `atms`." },
+  { name = "enabled", type = "boolean", optional = true, doc = "On or off; nil takes this resource's rule back." },
+]
+returns = [{ type = "boolean", doc = "True." }]
+
+[[class.method]]
+name = "IsGameSystemEnabled"
+summary = "Whether a game system or place type is on in this bucket's games."
+description = "What a game in the bucket is told when its player has no rule of their own: the latest resource's rule for the bucket, else the owner's setting. An unknown name raises an error, as for `SetGameSystem`."
+params = [{ name = "name", type = "string", doc = "The setting's name, such as `phone` or `atms`." }]
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "GetGameSystems"
+summary = "Every game system and place type with what this bucket's games are told."
+returns = [{ type = "table<string, boolean>", doc = "On or off by setting name, as `IsGameSystemEnabled` gives each." }]
+
+[[class.method]]
 name = "Close"
 summary = "Moves its players to bucket 0, removes its entities and forgets its settings."
 description = """
 Its players leave the vehicles they sit in and are in bucket 0 at once. Its vehicles, peds and
-objects leave the world. Its population, lockdown, time and weather are forgotten: if it opens
+objects leave the world. Its population, lockdown, time, weather and game systems are forgotten: if it opens
 again, it starts anew. `Bucket.OnClosed` follows. Not bucket 0, which never closes: it raises.
 """
 returns = [{ type = "boolean", doc = "Whether it was open." }]

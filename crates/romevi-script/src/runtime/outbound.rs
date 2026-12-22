@@ -20,6 +20,9 @@ pub(crate) const STATUS_FAILED: u16 = 500;
 pub enum FightRule {
     /// A weapon's damage in points of a 100-point bar; none: the server's table again.
     WeaponDamage { weapon: u32, damage: Option<f32> },
+    /// How far a weapon's shots are heard, in metres (and so shown through cover); none: the
+    /// server's own range.
+    WeaponLoudness { weapon: u32, metres: Option<f32> },
     /// Whether players on the same team hurt each other (on by default).
     FriendlyFire { enabled: bool },
     /// The player's team; none: no team.
@@ -117,6 +120,8 @@ pub enum Outbound {
         target: u64,
         resource: String,
         function: romevi_session::packet::Function,
+        /// The resource is in Pluto's compatible mode (its manifest's `compatible_mode 'on'`).
+        compatible: bool,
     },
     /// The resource stopped: every game forgets its in-game functions and runs.
     Forget { resource: String },
@@ -146,6 +151,14 @@ pub enum Outbound {
         player: u64,
         id: u64,
         fields: Vec<String>,
+        resource: String,
+    },
+    /// `player:TakePhoto`, once the player shares `screenshots`: ask their game for a photo at
+    /// most `width` wide; [`Runtime::photo_result`] takes it.
+    Photo {
+        player: u64,
+        id: u64,
+        width: u32,
         resource: String,
     },
 }

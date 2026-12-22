@@ -261,13 +261,19 @@ pub(super) fn status(shared: &Hub) {
         "  connections {} (games, launchers and looks at the server)",
         shared.endpoint.connections()
     ));
+    let connecting = shared.connecting();
     say(&format!(
-        "  players     {}/{} (the license allows {}){}",
+        "  players     {}/{} (the license allows {}){}{}",
         seats.playing,
         shared.capacity.load(Ordering::Acquire),
         shared.slot_limit.load(Ordering::Acquire),
         if seats.reconnecting > 0 {
             format!(" · {} reconnecting", seats.reconnecting)
+        } else {
+            String::new()
+        },
+        if connecting > 0 {
+            format!(" · {connecting} connecting")
         } else {
             String::new()
         }
@@ -285,6 +291,7 @@ pub(super) fn status(shared: &Hub) {
             .voice_radius()
             .map_or("off".to_owned(), |radius| format!("{radius} m"))
     ));
+    say(&format!("  anti-cheat  {}", crate::guard::STATUS));
     say(&format!(
         "  up for      {}h {:02}m {:02}s",
         up / SECONDS_PER_HOUR,
@@ -496,7 +503,8 @@ fn read(directory: &Path, file: &str) -> Result<String, String> {
     {
         return Err(format!("{file} is over 64 KiB"));
     }
-    std::fs::read_to_string(&path).map_err(|e| format!("{file} could not be read: {e}"))
+    let bytes = std::fs::read(&path).map_err(|e| format!("{file} could not be read: {e}"))?;
+    crate::config::decode_text(&bytes).map_err(|e| format!("{file}: {e}"))
 }
 
 /// Runs each line of `text` (from `file`) as a console command; the server.cfg lines read at

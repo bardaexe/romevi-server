@@ -21,17 +21,21 @@ use std::collections::BTreeMap;
 
 use romevi_session::{
     Action, Combat, DRIVER, Error, FRAME_LIMIT, Gait, MAX_DATA, PlayerId, Ride, Transform, VERSION,
-    action, blast, datagram,
+    action, blast,
+    condition::VehicleCondition,
+    datagram,
     discovery::{self, Info},
     entity::{
         self, Body, Detail, EntityId, Kind, ObjectDetail, PackedBody, PackedEntity, PedDetail,
-        Report, Role, Task,
+        Report, Role, Task, VehicleDetail,
     },
     gameui,
     nui::UiIndex,
     order,
     packet::{self, Ambient, Appearance, Function, Hit, Page, ToClient, ToServer},
-    parse_snapshot, resource,
+    parse_snapshot,
+    plate::Plate,
+    resource,
     state::{self, Packed, Seen, Sync, View},
 };
 use serde_json::json;
@@ -47,8 +51,11 @@ use orders::orders;
 #[path = "wire_pins/pages.rs"]
 mod pages;
 use pages::{page_name, pages};
+#[path = "wire_pins/to_server.rs"]
+mod to_server;
 #[path = "wire_pins/voice.rs"]
 mod voice;
+use to_server::to_server;
 
 const GOLDEN: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -79,6 +86,11 @@ fn to_client_name(packet: &ToClient) -> &'static str {
         ToClient::UiNotice { .. } => "ui_notice",
         ToClient::UiNoticeClear { .. } => "ui_notice_clear",
         ToClient::UiObjective { .. } => "ui_objective",
+        ToClient::UiPauseEntries { .. } => "ui_pause_entries",
+        ToClient::UiPausePage(_) => "ui_pause_page",
+        ToClient::UiPauseForget { .. } => "ui_pause_forget",
+        ToClient::UiPauseOpen { .. } => "ui_pause_open",
+        ToClient::UiPauseClose { .. } => "ui_pause_close",
         ToClient::Order(_) => "order",
     }
 }
@@ -92,11 +104,16 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::Failed { .. } => "failed",
         ToServer::Report { .. } => "report",
         ToServer::Shot { .. } => "shot",
+        ToServer::Aim { .. } => "aim",
         ToServer::Propose { .. } => "propose",
         ToServer::Seat { .. } => "seat",
         ToServer::Leave { .. } => "leave",
         ToServer::Radio { .. } => "radio",
+        ToServer::Dirt { .. } => "dirt",
+        ToServer::Plate { .. } => "plate",
+        ToServer::Condition { .. } => "condition",
         ToServer::TaskEnded { .. } => "task_ended",
+        ToServer::RideSeat { .. } => "ride_seat",
         ToServer::Take { .. } => "take",
         ToServer::Street { .. } => "street",
         ToServer::Appearance { .. } => "appearance",
@@ -113,12 +130,21 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::UiMenuClosed { .. } => "ui_menu_closed",
         ToServer::UiDialogAnswer { .. } => "ui_dialog_answer",
         ToServer::UiSupport(_) => "ui_support",
+        ToServer::UiPauseSelected { .. } => "ui_pause_selected",
+        ToServer::UiPauseChanged { .. } => "ui_pause_changed",
+        ToServer::UiPauseOpened { .. } => "ui_pause_opened",
+        ToServer::UiPauseClosed { .. } => "ui_pause_closed",
         ToServer::Spawned(_) => "spawned",
         ToServer::PhoneSupport(_) => "phone_support",
         ToServer::PhoneState { .. } => "phone_state",
         ToServer::PhoneEvent(_) => "phone_event",
         ToServer::LookMade { .. } => "look_made",
         ToServer::AssetsState(_) => "assets_state",
+        ToServer::Sit { .. } => "sit",
+        ToServer::MoneyMoved { .. } => "money_moved",
+        ToServer::PhotoPart(_) => "photo_part",
+        ToServer::PhotoFailed(_) => "photo_failed",
+        ToServer::MapObject(_) => "map_object",
     }
 }
 
@@ -168,6 +194,7 @@ fn to_client() -> Vec<ToClient> {
         ToClient::Define {
             resource: "hud".into(),
             function: function(),
+            compatible: true,
         },
         ToClient::Forget {
             resource: "hud".into(),
@@ -264,188 +291,49 @@ fn to_client() -> Vec<ToClient> {
         ToClient::UiObjective {
             text: Some("Find the car".into()),
         },
-    ]
-}
-
-fn to_server() -> Vec<ToServer> {
-    vec![
-        ToServer::NuiCallback {
-            resource: "hud".into(),
-            name: "close".into(),
-            id: 8,
-            body: json!({"why": "done"}),
+        ToClient::UiPauseEntries {
+            entries: vec![gameui::pause::Entry {
+                id: 3,
+                label: "Garage".into(),
+                pages: vec![4, 5],
+                in_settings: true,
+            }],
+            game: vec![gameui::pause::GameEntry {
+                name: "store".into(),
+                hidden: false,
+                label: Some("Shop".into()),
+            }],
         },
-        ToServer::NuiReleased {
-            resource: "hud".into(),
-        },
-        ToServer::NativeResult {
-            id: 3,
-            error: Some("refused".into()),
-            results: vec![json!(1), json!([1.5, 2.0, 3.0])],
-        },
-        ToServer::Done {
-            task: 11,
-            results: vec![json!(42)],
-        },
-        ToServer::Failed {
-            task: 12,
-            error: "hud/server.lua:12: boom".into(),
-        },
-        ToServer::Report {
-            task: 11,
-            data: json!({"step": 2}),
-        },
-        ToServer::Shot {
-            seen: 1200,
-            weapon: 0x1B06_D571,
-            origin: [1.0, 2.0, 3.0],
-            direction: [0.0, 1.0, 0.0],
-            hit: Some(Hit {
-                target: 4,
-                point: [1.0, 12.0, 3.5],
-                bone: 0x796E,
-            }),
-            shooter: Some(1_048_600),
-        },
-        ToServer::Propose {
-            reference: 77,
-            model: 0x1234_5678,
-            position: [100.0, -200.0, 30.0],
-            rotation: [0.0, 0.0, 90.0],
-            velocity: [5.0, 0.0, 0.0],
-            engine: 900.0,
-            body: 750.0,
-            flags: entity::status::ENGINE | entity::status::LIGHTS,
-            seat: DRIVER,
-        },
-        ToServer::Seat {
-            entity: 1_048_577,
-            seat: 0,
-        },
-        ToServer::Leave { entity: 1_048_577 },
-        ToServer::Radio {
-            entity: 1_048_577,
-            station: romevi_session::radio::OFF,
-        },
-        ToServer::TaskEnded {
-            entity: 1_048_578,
-            number: 3,
-        },
-        ToServer::Take { entity: 1_048_579 },
-        ToServer::Lost { entity: 1_048_582 },
-        ToServer::Street {
-            entities: vec![
-                Ambient {
-                    reference: 1,
-                    kind: Kind::Vehicle.code(),
-                    model: 0xABCD,
-                    position: [1.0, 2.0, 3.0],
-                    rotation: [0.0, 0.0, 45.0],
-                    velocity: [0.0, 2.5, 0.0],
-                    engine: 1000.0,
-                    body: 1000.0,
-                    flags: entity::status::PARKED,
-                    seat: None,
-                    appearance: Appearance {
-                        outfit: 0,
-                        dirt: Some(4.5),
+        ToClient::UiPausePage(gameui::pause::Page {
+            page: 4,
+            serial: 9,
+            title: "Garage".into(),
+            description: "Your cars".into(),
+            back: "Back".into(),
+            sections: vec![gameui::pause::Section {
+                title: "My car".into(),
+                rows: vec![
+                    gameui::pause::Row {
+                        kind: gameui::pause::RowKind::Action,
+                        label: "Bring my car".into(),
+                        description: "Costs $50.".into(),
+                        disabled: true,
+                        ..Default::default()
                     },
-                },
-                Ambient {
-                    reference: 2,
-                    kind: Kind::Ped.code(),
-                    model: 0xBEEF,
-                    position: [1.5, 2.0, 3.0],
-                    rotation: [0.0; 3],
-                    velocity: [0.0; 3],
-                    engine: 200.0,
-                    body: 0.0,
-                    flags: 0,
-                    seat: Some((1, DRIVER)),
-                    appearance: Appearance {
-                        outfit: 3,
-                        dirt: None,
+                    gameui::pause::Row {
+                        kind: gameui::pause::RowKind::Choice,
+                        label: "Colour".into(),
+                        value: 2,
+                        choices: vec!["Red".into(), "Blue".into()],
+                        ..Default::default()
                     },
-                },
-            ],
-        },
-        ToServer::Appearance {
-            entities: vec![1_048_580, 1_048_581],
-        },
-        ToServer::Explosion(blast::Explosion {
-            seen: 1200,
-            kind: 4,
-            at: [10.0, -20.5, 31.0],
-            scale: 2.0,
-            own: true,
-            weapon: 0x9C77_67FE,
-            projectile: Some(3),
-            vehicle: Some(1_048_577),
+                ],
+            }],
+            tab: Some(5),
         }),
-        ToServer::Projectile(blast::Launch {
-            id: 3,
-            weapon: 0x9C77_67FE,
-            at: [0.0, 0.0, 1.5],
-            velocity: [0.0, 40.0, 2.0],
-        }),
-        ToServer::Fire(blast::Ignition {
-            at: [1.0, 2.0, 3.0],
-            on: blast::Burning::Player,
-            player: Some(2),
-            vehicle: None,
-            own: true,
-            weapon: 0x7F7497E5,
-        }),
-        ToServer::Burning { burning: true },
-        ToServer::Hooks { on: true },
-        ToServer::Ended {
-            reason: "native fault".into(),
-            resource: Some("hud".into()),
-            native: Some("GET_ENTITY_COORDS".into()),
-        },
-        ToServer::UiUsed { id: 1 },
-        ToServer::UiMenuSelected { serial: 5, row: 0 },
-        ToServer::UiMenuHighlighted { serial: 5, row: 1 },
-        ToServer::UiMenuClosed {
-            serial: 5,
-            reason: gameui::Closed::Busy,
-        },
-        ToServer::UiDialogAnswer {
-            id: 2,
-            choice: Some(1),
-        },
-        ToServer::UiSupport(gameui::Support {
-            interactions: true,
-            menu: true,
-            notices: false,
-            objective: true,
-        }),
-        ToServer::Spawned(order::Spawned {
-            token: "ab".repeat(16),
-        }),
-        ToServer::PhoneSupport(romevi_session::phone::Support {
-            apps: true,
-            pictures: false,
-        }),
-        ToServer::PhoneState { state: 9 },
-        ToServer::PhoneEvent(romevi_session::phone::Event {
-            kind: romevi_session::phone::Kind::Selected,
-            app: romevi_session::phone::Target::App(2),
-            row: 4,
-            list: false,
-            album: Some(1),
-        }),
-        ToServer::LookMade {
-            token: 7,
-            made: true,
-            missing: vec![0x9656_D27C],
-        },
-        ToServer::AssetsState(romevi_session::assets::state::Report {
-            state: romevi_session::assets::state::State::Downloading,
-            bytes: 1_048_576,
-            total: 4_194_304,
-            failure: None,
-        }),
+        ToClient::UiPauseForget { page: 4 },
+        ToClient::UiPauseOpen { page: 4, serial: 9 },
+        ToClient::UiPauseClose { page: 4 },
     ]
 }
 
@@ -552,6 +440,11 @@ fn car(x: f32) -> PackedEntity {
         body: body([x, 2.0, 3.0], 90.0),
         simulator: 4,
         generation: 2,
+        // A resource turned it and opened its boot: what its simulator takes up (protocol 31).
+        take: romevi_session::entity::Take {
+            parts: romevi_session::entity::take::HEADING,
+            doors: 1 << 5,
+        },
         seats: vec![(DRIVER, 4), (0, 7)],
         detail: Detail::None,
     }
@@ -564,6 +457,7 @@ fn ped() -> PackedEntity {
         body: body([5.0, 6.0, 7.0], -45.0),
         simulator: 7,
         generation: 1,
+        take: romevi_session::entity::Take::NONE,
         seats: vec![],
         detail: Detail::Ped(PedDetail {
             weapon: 0x1B06_D571,
@@ -592,6 +486,7 @@ fn door() -> PackedEntity {
         body: body([8.0, 9.0, 10.0], 0.0),
         simulator: 0,
         generation: 1,
+        take: romevi_session::entity::Take::NONE,
         seats: vec![],
         detail: Detail::Object(ObjectDetail {
             role: Role::Door,
@@ -609,9 +504,25 @@ fn street_car() -> PackedEntity {
         body: body([-50.0, 60.0, 1.0], 180.0),
         simulator: 7,
         generation: 4,
+        take: romevi_session::entity::Take::NONE,
         seats: vec![],
-        // Its radio: a station's hash (protocol 20).
-        detail: Detail::with_radio(0x1234_5678),
+        // Its radio: a station's hash (protocol 20); an emergency vehicle (protocol 27); its engine
+        // locked, its dirt and its plate (protocol 29); fireproof (protocol 36).
+        detail: Detail::vehicle(VehicleDetail {
+            radio: 0x1234_5678,
+            emergency: true,
+            engine_locked: true,
+            fireproof: true,
+            dirt: Some(120),
+            plate: Some(Plate::new("12ABC345").unwrap()),
+            // Its broken parts (protocol 34).
+            condition: VehicleCondition {
+                doors_off: 0b10,
+                tyres_burst: 0b1001,
+                windows_gone: 0x801,
+                repairs: 3,
+            },
+        }),
     }
 }
 
@@ -760,6 +671,20 @@ fn pin_control(pins: &mut Pins) {
     pins.text("limit.frame", FRAME_LIMIT.to_string());
     pins.text("limit.roster", romevi_session::ROSTER_LIMIT.to_string());
     pins.text(
+        "limit.resources",
+        format!("per answer {}", resource::PER_ANSWER),
+    );
+    // The running resources, a page of them, as `RESOURCES <start>` asks for them.
+    let list: Vec<resource::ResourceInfo> = ["hud", "chat"]
+        .iter()
+        .map(|name| resource::ResourceInfo {
+            name: (*name).to_owned(),
+            version_hash: resource::hash(name.as_bytes()),
+        })
+        .collect();
+    pins.text("control.resources.request", resource::request(1));
+    pins.text("control.resources", resource::answer(&list, 1));
+    pins.text(
         "limit.players",
         format!(
             "floor {} ceiling {} default {}",
@@ -802,7 +727,7 @@ fn pin_control(pins: &mut Pins) {
         Error::Name,
         Error::Key,
         Error::Launcher,
-        Error::Kicked,
+        Error::Kicked(None),
         Error::Banned,
         Error::Full,
         Error::Ticket,
@@ -810,6 +735,7 @@ fn pin_control(pins: &mut Pins) {
         Error::Resource,
         Error::Story,
         Error::Identity,
+        Error::Refused(String::new()),
     ];
     for error in errors {
         let code = error.code();
@@ -817,6 +743,38 @@ fn pin_control(pins: &mut Pins) {
         assert_eq!(back.code(), code);
         pins.text(format!("control.error.{code}"), format!("ERROR {code}"));
         pins.text(format!("error.message.{code}"), error.to_string());
+    }
+    // A kick's reason and a refusal's text, as `ERROR` carries them and as the player reads them.
+    for error in [
+        Error::Kicked(Some("Spamming the chat".into())),
+        Error::Refused("Banned: cheating. Appeal at 100% of the forum".into()),
+    ] {
+        let code = error.code();
+        let line = format!("ERROR {}", error.answer());
+        pins.text(format!("control.error.{code}.text"), &line);
+        let back = Error::from_answer(line.strip_prefix("ERROR ").unwrap());
+        pins.text(format!("error.message.{code}.text"), back.to_string());
+    }
+    // A held player's lines before `JOINED`: a bar and a message, and neither.
+    for held in [
+        romevi_session::Held {
+            message: "Position 3 of 12 in the queue".into(),
+            progress: Some(0.25),
+        },
+        romevi_session::Held {
+            message: String::new(),
+            progress: None,
+        },
+    ] {
+        let line = romevi_session::held_line(&held);
+        let read = romevi_session::parse_answer(&line).unwrap();
+        let key = if held.progress.is_some() {
+            "bar"
+        } else {
+            "plain"
+        };
+        pins.text(format!("control.held.{key}"), &line);
+        pins.text(format!("control.held.{key}.read"), format!("{read:?}"));
     }
 
     // What a server says of itself (`SERVER 1 <word>`).

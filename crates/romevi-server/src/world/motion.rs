@@ -5,10 +5,14 @@
 //!
 //! Each member's game runs its own character and reports it. The server compares every pose
 //! with the last one it accepted from that member, timed by when the server received each: a
-//! pose that moved faster than [`MAX_SPEED`] since then, or that sits at a height outside
-//! [`HEIGHT`], is not stored, so no one else is shown it. The member's own game is never
-//! corrected; it is simply not believed until it comes back within reach. Only a spawn or a
-//! teleport the server authorised ([`MotionCheck::authorize_teleport`]) moves a player far.
+//! pose that moved faster than [`MAX_SPEED`] since then, that sits at a height outside
+//! [`HEIGHT`] or that lies past [`MAP_LIMIT`] across the map, is not stored, so no one else is
+//! shown it. The member's own game is never corrected; it is simply not believed until it
+//! comes back within reach. Only a spawn or a teleport the server authorised
+//! ([`MotionCheck::authorize_teleport`]) moves a player far.
+//!
+//! A pose at exactly the map's origin with no health is not stored either ([`lost_body`]): it is
+//! what a game reads of a character it no longer has, not a place or a death.
 //!
 //! [`sanitize`] also takes out of a pose the vehicle or the aim point the server does not
 //! believe, keeping the rest. [`IdlePose`] is what the others are shown of a player standing
@@ -23,6 +27,7 @@ use std::time::{Duration, Instant};
 mod idle;
 pub(crate) use idle::IdlePose;
 
+use romevi_session::entity::MAP_LIMIT;
 use romevi_session::{Combat, Error, Transform};
 
 /// The most a pose may move per second of receive time, in metres: more than any vehicle
@@ -55,7 +60,7 @@ impl MotionCheck {
         let Some(pose) = pose else {
             return true;
         };
-        if !on_map(pose) {
+        if !on_map(pose) || lost_body(pose) {
             return false;
         }
         if let Some((last, then)) = self.baseline {
@@ -85,8 +90,20 @@ impl MotionCheck {
     }
 }
 
+/// Whether `pose` lies on the map: at a height in [`HEIGHT`], and no farther than
+/// [`MAP_LIMIT`] from the centre along either axis across it. This holds for a member's
+/// first pose too, which has no baseline to be measured against.
 fn on_map(pose: Transform) -> bool {
-    HEIGHT.contains(&pose.position()[2])
+    let [east, north, height] = pose.position();
+    HEIGHT.contains(&height) && east.abs() <= MAP_LIMIT && north.abs() <= MAP_LIMIT
+}
+
+/// Whether `pose` is what a game reads of a character it has lost: exactly at the map's origin
+/// with no health. A game reads a character that is no longer in its world there, and with no
+/// health; taken, it would be the player's place and a death at the origin. No real place is
+/// exactly the origin, and a living player held there (a script may put one there) has health.
+fn lost_body(pose: Transform) -> bool {
+    pose.position() == [0.0; 3] && pose.combat().is_some_and(|combat| combat.health == 0)
 }
 
 /// `pose` without the vehicle or aim point the server does not believe.
@@ -171,6 +188,48 @@ mod tests {
                 .baseline
                 .is_some_and(|(pose, _)| pose.position()[2] == 50.0)
         );
+    }
+
+    #[test]
+    fn places_past_the_map_s_edge_are_never_stored_even_first() {
+        let start = Instant::now();
+        let mut check = MotionCheck::default();
+        assert!(!check.accept(east(1e30), start));
+        assert!(!check.accept(Some(Transform::new([0.0, -1e30, 0.0], 0.0).unwrap()), start));
+        assert!(!check.accept(east(MAP_LIMIT + 1.0), start));
+        assert!(!check.authorize_teleport(at(-MAP_LIMIT - 1.0, 0.0), start));
+        assert!(check.baseline.is_none());
+        // The edge itself is on the map.
+        assert!(check.accept(east(MAP_LIMIT), secs(start, 1.0)));
+    }
+
+    #[test]
+    fn a_lost_body_at_the_origin_is_never_stored_but_a_living_player_there_is() {
+        let start = Instant::now();
+        let with_health = |pose: Transform, health| {
+            pose.with_combat(Some(Combat {
+                weapon: 0,
+                health,
+                max_health: 200,
+                aim: None,
+            }))
+            .unwrap()
+        };
+        let origin = at(0.0, 0.0);
+        let mut check = MotionCheck::default();
+        assert!(
+            !check.accept(Some(with_health(origin, 0)), start),
+            "even first"
+        );
+        assert!(check.baseline.is_none());
+        assert!(
+            check.accept(Some(with_health(at(5.0, 0.0), 0)), start),
+            "a death elsewhere"
+        );
+        assert!(!check.accept(Some(with_health(origin, 0)), secs(start, 1.0)));
+        // Alive at the origin, or no health known there: a place like any other.
+        assert!(check.accept(Some(with_health(origin, 150)), secs(start, 2.0)));
+        assert!(check.accept(Some(origin), secs(start, 3.0)));
     }
 
     #[test]

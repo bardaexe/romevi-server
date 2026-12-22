@@ -151,29 +151,30 @@ fn a_script_s_numbers_are_32_bits_and_model_keys_64() {
         .iter()
         .find(|n| {
             n.refusal().is_none()
-                && n.parameters.len() == 2
-                && n.parameters.iter().all(|p| p.written == "Any")
+                && n.parameters.len() >= 2
+                && n.parameters[..2].iter().all(|p| p.written == "Any")
         })
-        .expect("a native of two `Any`");
-    let call = marshal(
-        any,
-        &[json!("text"), json!(0x7FF6_09FF_FFFFu64)],
-        &mut scratch,
-    )
-    .unwrap();
+        .expect("a native whose first two parameters are `Any`");
+    let mut arguments = crate::index_limit_tests::plain_arguments(any);
+    arguments[..2].clone_from_slice(&[json!("text"), json!(0x7FF6_09FF_FFFFu64)]);
+    let call = marshal(any, &arguments, &mut scratch).unwrap();
     // SAFETY: the cell is the address of the call's own NUL-terminated copy.
     let text =
         unsafe { std::ffi::CStr::from_ptr(call.cells()[0] as usize as *const std::ffi::c_char) };
     assert_eq!(text.to_bytes(), b"text");
     assert_eq!(call.cells()[1], 0x09FF_FFFF);
-    assert_eq!(call.numbers().collect::<Vec<_>>(), [(1, 0x09FF_FFFF)]);
+    // The first two cells' numbers (the plain arguments after them are numbers too).
+    let firsts = |call: &crate::Call<'_>| {
+        call.numbers()
+            .filter(|(index, _)| *index < 2)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(firsts(&call), [(1, 0x09FF_FFFF)]);
     drop(call);
     // A fraction in `Any` is a float's 32 bits, a number like any other.
-    let call = marshal(any, &[json!(0.5), json!(1)], &mut scratch).unwrap();
-    assert_eq!(
-        call.numbers().collect::<Vec<_>>(),
-        [(0, 0.5f32.to_bits()), (1, 1)]
-    );
+    arguments[..2].clone_from_slice(&[json!(0.5), json!(1)]);
+    let call = marshal(any, &arguments, &mut scratch).unwrap();
+    assert_eq!(firsts(&call), [(0, 0.5f32.to_bits()), (1, 1)]);
     drop(call);
     let blip = table
         .all()
@@ -225,8 +226,8 @@ fn a_script_s_numbers_are_32_bits_and_model_keys_64() {
     // model keys, doors' handles, outfit items and requests, texture dictionary keys, 64-bit
     // flag masks, packed location slots, packed kit entries, item keys, navmesh swap names,
     // interior types, packed argument blocks, the leave-vehicle option pair, the tag natives'
-    // option bytes and other 64-bit values.
-    assert_eq!(keyed, 285);
+    // option bytes, crime ids (batch 52) and other 64-bit values.
+    assert_eq!(keyed, 286);
     // GET_ENTITY_MODEL gives a key back whole, for the next native.
     let get = table.find("GET_ENTITY_MODEL").unwrap();
     let mut call = marshal(get, &[Value::Null], &mut scratch).unwrap();
@@ -315,6 +316,79 @@ fn hashes_strings_and_pointers_never_carry_an_address() {
     assert_eq!(call.results(), [json!([0, 0, 0])]);
     drop(call);
     assert!(prepare(pointer, &[json!(null), json!({"out": "window"})]).is_err());
+}
+
+#[test]
+fn a_string_for_a_pointer_parameter_is_refused_on_both_ends() {
+    // No pointer parameter is read as characters: a string's bytes would be read as the
+    // buffer's fields, and a field the game follows as an address would be made of text.
+    let mut scratch = Scratch::heap(SCRATCH_BYTES);
+    let mut pointers = 0;
+    for native in table().all().iter().filter(|n| n.refusal().is_none()) {
+        for (index, parameter) in native.parameters.iter().enumerate() {
+            if !matches!(parameter.kind, Kind::Pointer(_)) {
+                continue;
+            }
+            pointers += 1;
+            let mut given: Vec<Value> = native
+                .parameters
+                .iter()
+                .map(|p| match p.kind {
+                    Kind::Text | Kind::ScriptString => json!(""),
+                    Kind::Vector => json!({"x": 0.0, "y": 0.0, "z": 0.0}),
+                    Kind::Guid | Kind::Pointer(_) => Value::Null,
+                    Kind::Bool => json!(false),
+                    _ => json!(0),
+                })
+                .collect();
+            given[index] = json!("text");
+            let refused = prepare(native, &given).expect_err(native.name);
+            assert!(refused.contains("never a string"), "{refused}");
+            let mut wire = prepare(native, &given[..index]).unwrap_or_default();
+            if wire.len() != native.parameters.len() {
+                continue;
+            }
+            wire[index] = json!("text");
+            assert!(
+                marshal(native, &wire, &mut scratch).is_err(),
+                "{}: {}",
+                native.name,
+                parameter.name
+            );
+        }
+    }
+    assert!(pointers > 500, "{pointers} pointer parameters");
+    assert_eq!(scratch.used(), 0);
+}
+
+#[test]
+fn a_c_string_parameter_gets_the_characters_and_a_nul() {
+    // `_TEXT_LABEL_TO_STRING` measures its cell with the C library's `strlen` and copies that
+    // many bytes into a script string (image `+0x3E94D90`): plain characters, not an object.
+    let mut scratch = Scratch::heap(SCRATCH_BYTES);
+    let label = table().find("_TEXT_LABEL_TO_STRING").unwrap();
+    assert_eq!(label.parameters[0].kind, Kind::Text);
+    let wire = prepare(label, &[json!("hello")]).unwrap();
+    let call = marshal(label, &wire, &mut scratch).unwrap();
+    // SAFETY: the cell is the address of the call's own NUL-terminated copy.
+    let text =
+        unsafe { std::ffi::CStr::from_ptr(call.cells()[0] as usize as *const std::ffi::c_char) };
+    assert_eq!(text.to_bytes(), b"hello");
+    assert!(
+        call.numbers().all(|(index, _)| index != 0),
+        "an address of the call's own"
+    );
+    drop(call);
+    let longest = "x".repeat(MAX_TEXT);
+    assert!(prepare(label, &[json!(longest)]).is_ok());
+    let too_long = json!("x".repeat(MAX_TEXT + 1));
+    assert!(prepare(label, std::slice::from_ref(&too_long)).is_err());
+    assert!(marshal(label, &[too_long, json!(0)], &mut scratch).is_err());
+    assert!(prepare(label, &[json!("a\0b")]).is_err());
+    assert!(marshal(label, &[json!("a\0b"), json!(0)], &mut scratch).is_err());
+    assert!(prepare(label, &[json!(0x7FF0_0000_0000u64)]).is_err());
+    assert!(marshal(label, &[json!(0x7FF0_0000_0000u64), json!(0)], &mut scratch).is_err());
+    assert_eq!(scratch.used(), 0);
 }
 
 #[test]
@@ -556,8 +630,9 @@ fn every_native_can_be_laid_out_with_plain_values() {
             .map(|p| match p.kind {
                 Kind::Int | Kind::Int32 | Kind::Hash | Kind::Hash64 => json!(1),
                 Kind::Bool => json!(true),
-                // At least 1.0: a time scale below normal speed is refused (`LIMITS`).
-                Kind::Float => json!(1.5),
+                // 1.0: a time scale below normal speed is refused, and a dirt level above 1.0
+                // (`LIMITS`).
+                Kind::Float => json!(1.0),
                 Kind::Guid => json!("00000000000000010000000000000002"),
                 Kind::Vector => json!({"x": 1, "y": 2, "z": 3}),
                 Kind::Text | Kind::ScriptString => json!("text"),
@@ -583,8 +658,8 @@ fn every_native_can_be_laid_out_with_plain_values() {
 
 #[test]
 fn the_largest_call_any_native_allows_fits_the_scratch() {
-    // Every string at 4096 bytes, every pointer a string or a buffer: the scratch is never
-    // too small for a call the checks let through.
+    // Every string at 4096 bytes, every pointer a buffer: the scratch is never too small for a
+    // call the checks let through (a string for a pointer is refused).
     let mut scratch = Scratch::heap(SCRATCH_BYTES);
     let long = "x".repeat(MAX_TEXT);
     let mut largest = (0, "");
@@ -607,7 +682,7 @@ fn the_largest_call_any_native_allows_fits_the_scratch() {
                 .map(|p| match p.kind {
                     Kind::Text | Kind::ScriptString => json!(long),
                     Kind::Pointer(_) if buffers => json!({"out": 32}),
-                    Kind::Pointer(_) => json!(long),
+                    Kind::Pointer(_) => Value::Null,
                     Kind::Int if p.written == "Any" => json!(long),
                     Kind::Guid | Kind::Vector => Value::Null,
                     _ => json!(0),

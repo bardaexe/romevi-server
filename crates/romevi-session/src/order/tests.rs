@@ -1,6 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
+use super::variant_tests::{VARIANTS, covered};
 use super::*;
 use crate::packet::{ToClient, ToServer};
 use crate::resource::Event;
@@ -38,12 +39,12 @@ fn samples() -> Vec<(Order, Event)> {
         frozen: true,
         blend: None,
         speed: crate::shared_world::DEFAULT_CLOCK_SPEED,
+        fuel_use: crate::shared_world::GAME_FUEL_USE,
     };
     let features = Features {
         schema: crate::features::SCHEMA,
         revision: 3,
         map_revealed: true,
-        map_idle_entry: false,
         places: BTreeMap::from([("banks".to_owned(), true), ("gun_shops".to_owned(), false)]),
         activities: true,
         world_events: false,
@@ -51,8 +52,6 @@ fn samples() -> Vec<(Order, Event)> {
             ("phone".to_owned(), false),
             ("weapon_wheel".to_owned(), true),
         ]),
-        body_poses: true,
-        body_pose_clips: false,
         voice: true,
     };
     let (x, y, z, heading) = (1.25f32, -2.1f32, 30.0f32, 0.5f32);
@@ -74,11 +73,11 @@ fn samples() -> Vec<(Order, Event)> {
             old(
                 FEATURES,
                 vec![json!({
-                    "schema": 2, "revision": 3, "mapRevealed": true, "mapIdleEntry": false,
+                    "schema": 2, "revision": 3, "mapRevealed": true,
                     "places": {"banks": true, "gun_shops": false},
                     "activities": true, "worldEvents": false,
                     "systems": {"phone": false, "weapon_wheel": true},
-                    "bodyPoses": true, "bodyPoseClips": false, "voice": true,
+                    "voice": true,
                 })],
             ),
         ),
@@ -129,12 +128,13 @@ fn samples() -> Vec<(Order, Event)> {
                 dead: false,
                 bone: SKEL_HEAD,
                 cause: None,
+                armour: Some(20.5),
             }),
             old(
                 DAMAGE,
                 vec![json!({
                     "target": 2u64, "attacker": 1u64, "weapon": PISTOL, "damage": 12.3f32,
-                    "health": 87.7f32, "dead": false, "bone": SKEL_HEAD,
+                    "health": 87.7f32, "dead": false, "bone": SKEL_HEAD, "armour": 20.5f32,
                 })],
             ),
         ),
@@ -148,6 +148,7 @@ fn samples() -> Vec<(Order, Event)> {
                 dead: true,
                 bone: 0,
                 cause: Some(Cause::Fire),
+                armour: None,
             }),
             old(
                 DAMAGE,
@@ -252,6 +253,7 @@ fn samples() -> Vec<(Order, Event)> {
             Order::SeatOrder(SeatOrder {
                 entity: 1_000_002,
                 seat: Some(0),
+                jump: false,
             }),
             old(
                 SEAT_ORDER,
@@ -262,6 +264,7 @@ fn samples() -> Vec<(Order, Event)> {
             Order::SeatOrder(SeatOrder {
                 entity: 1_000_002,
                 seat: None,
+                jump: false,
             }),
             old(
                 SEAT_ORDER,
@@ -559,56 +562,184 @@ fn samples() -> Vec<(Order, Event)> {
             Order::SpawnHeld(SpawnHeld { held: true }),
             old(SPAWN_HELD, vec![json!({"held": true})]),
         ),
+        // New in protocol 27: no event carried it before; the sample's event is its fields.
+        (
+            Order::AttributeRanks(AttributeRanks {
+                ranks: vec![(30, 80), (31, 0)],
+            }),
+            old(ATTRIBUTE_RANKS, vec![json!({"ranks": [[30, 80], [31, 0]]})]),
+        ),
+        // New in protocol 27: no event carried it before; the sample's event is its fields.
+        (
+            Order::Carries(Carries {
+                pairs: vec![(2, 5), (7, 3)],
+            }),
+            old(
+                CARRIES,
+                vec![json!({"pairs": [[2u64, 5u64], [7u64, 3u64]]})],
+            ),
+        ),
+        // New in protocol 27: no event carried it before; the sample's event is its fields.
+        (
+            Order::Spectate(Spectate {
+                on: true,
+                at: [10.0, -20.5, 31.0],
+                look: Some([12.0, -18.0, 30.0]),
+                player: 0,
+                entity: 0,
+            }),
+            old(
+                SPECTATE,
+                vec![
+                    json!({"on": true, "at": [10.0, -20.5, 31.0], "look": [12.0, -18.0, 30.0], "player": 0u64, "entity": 0u32}),
+                ],
+            ),
+        ),
+        // New in protocol 27: no event carried it before; the sample's event is its fields.
+        (
+            Order::Sits(Sits {
+                players: vec![
+                    (
+                        3,
+                        Some(crate::sit::Sit {
+                            scenario: 0x0BAD_CAFE,
+                            at: [1.5, -2.0, 30.25],
+                            heading: 90.0,
+                        }),
+                    ),
+                    (4, None),
+                ],
+            }),
+            old(
+                SITS,
+                vec![json!({"players": [
+                    [3u64, {"scenario": 0x0BAD_CAFEu32, "at": [1.5, -2.0, 30.25], "heading": 90.0}],
+                    [4u64, null],
+                ]})],
+            ),
+        ),
+        // New in protocol 27: no event carried it before; the sample's event is its fields.
+        (
+            Order::Money(Money {
+                cash: 1_500,
+                bank: 20_000,
+            }),
+            old(MONEY, vec![json!({"cash": 1_500, "bank": 20_000})]),
+        ),
+        // New in protocol 27: no event carried it before; the sample's event is its fields.
+        (
+            Order::PhoneModels(PhoneModels {
+                players: vec![(3, crate::phone::MODELS[3]), (4, 0)],
+            }),
+            old(
+                PHONE_MODELS,
+                vec![json!({"players": [[3u64, crate::phone::MODELS[3]], [4u64, 0u64]]})],
+            ),
+        ),
+        // New in protocol 27: no event carried it before; the sample's event is its fields.
+        (
+            Order::MapPart(MapPart {
+                part: 0xD2AC_78DD_CC22_801D,
+                shown: Some(true),
+            }),
+            old(
+                MAP_PART,
+                vec![json!({"part": 0xD2AC_78DD_CC22_801Du64, "shown": true})],
+            ),
+        ),
+        // New in protocol 27: no event carried it before; the sample's event is its fields.
+        (
+            Order::SceneryHide(SceneryHide {
+                model: 0x29D3_6E39_2298_8B3D,
+                at: [10.25, -20.5, 30.0],
+                hidden: true,
+            }),
+            old(
+                SCENERY_HIDE,
+                vec![
+                    json!({"model": 0x29D3_6E39_2298_8B3Du64, "at": [10.25f32, -20.5f32, 30.0f32], "hidden": true}),
+                ],
+            ),
+        ),
+        // New in protocol 28: no event carried it before; the sample's event is its fields.
+        (
+            Order::PedLooks(PedLooks {
+                looks: vec![(1_048_576, 0x705E_61F2, vec![HEAD]), (1_048_577, 0, vec![])],
+                variants: vec![(1_048_576, vec![(HEAD, 2)])],
+            }),
+            old(
+                PED_LOOKS,
+                vec![json!({
+                    "looks": [[1_048_576u32, 0x705E_61F2u64, [HEAD]], [1_048_577u32, 0u64, []]],
+                    "variants": [[1_048_576u32, [[HEAD, 2u32]]]],
+                })],
+            ),
+        ),
+        // New in protocol 27: no event carried it before; the sample's event is its fields.
+        (
+            Order::Photo(crate::photo::Ask { id: 7, width: 640 }),
+            old(PHOTO, vec![json!({"id": 7u64, "width": 640u32})]),
+        ),
+        // New in protocol 28: no event carried it before; the sample's event is its fields.
+        (
+            Order::Condition(Condition { flags: 3 }),
+            old(CONDITION, vec![json!({"flags": 3u8})]),
+        ),
+        // New in protocol 29: no event carried it before; the sample's event is its fields. The
+        // key above 2^53 keeps all 64 bits.
+        (
+            Order::TextureReplacements(TextureReplacements {
+                entries: vec![TextureReplacement {
+                    original: 0xC78E_6FB4_22B9_9E99,
+                    texture: "ad_summer".into(),
+                }],
+            }),
+            old(
+                TEXTURE_REPLACEMENTS,
+                vec![
+                    json!({"entries": [{"original": 0xC78E_6FB4_22B9_9E99u64, "texture": "ad_summer"}]}),
+                ],
+            ),
+        ),
+        // New in protocol 32: no event carried it before; the sample's event is its fields.
+        (
+            Order::MapObjects(MapObjects {
+                objects: vec![
+                    crate::map_object::MapObject {
+                        model: 0xF00D_0000_0000_BEEF,
+                        position: [12.5, -40.25, 30.0],
+                        state: crate::map_object::map_object_state::BROKEN,
+                    },
+                    crate::map_object::MapObject {
+                        model: 7,
+                        position: [1.0, 2.0, 3.0],
+                        state: 0,
+                    },
+                ],
+            }),
+            old(
+                MAP_OBJECTS,
+                vec![json!({"objects": [
+                    {"model": 0xF00D_0000_0000_BEEFu64, "position": [12.5, -40.25, 30.0], "state": 1},
+                    {"model": 7u64, "position": [1.0, 2.0, 3.0], "state": 0},
+                ]})],
+            ),
+        ),
+        // New in protocol 33: no event carried it before; the sample's event is its fields.
+        (
+            Order::VoiceEffects(VoiceEffects {
+                effects: vec![crate::voice_effect::VoiceEffect::neutral(3)],
+            }),
+            old(
+                VOICE_EFFECTS,
+                vec![json!({"effects": [{
+                    "id": 3, "highpass": 0, "lowpass": 0, "drive": 0, "noise": 0, "squelch": 0,
+                    "reverb": 0, "room": 50, "fade": 100, "volume": 100,
+                }]})],
+            ),
+        ),
+        super::fastened_tests::sample(),
     ]
-}
-
-/// How many variants [`Order`] has.
-const VARIANTS: usize = 40;
-
-/// Every variant once: a new one does not compile until it has a sample above.
-fn covered(order: &Order) -> usize {
-    match order {
-        Order::World(_) => 0,
-        Order::Features(_) => 1,
-        Order::Spawn(_) => 2,
-        Order::SpawnTaken(_) => 3,
-        Order::Teleport(_) => 4,
-        Order::GiveWeapon(_) => 5,
-        Order::Armour(_) => 6,
-        Order::Damage(_) => 7,
-        Order::Refused(_) => 8,
-        Order::Explosion(_) => 9,
-        Order::Projectile(_) => 10,
-        Order::Fire(_) => 11,
-        Order::BlastRefused(_) => 12,
-        Order::Proposal(_) => 13,
-        Order::Seat(_) => 14,
-        Order::SeatOrder(_) => 15,
-        Order::Relationships(_) => 16,
-        Order::Pickup(_) => 17,
-        Order::Streets(_) => 18,
-        Order::StreetAnswer(_) => 19,
-        Order::Appearances(_) => 20,
-        Order::FlightRecord(_) => 21,
-        Order::Phone(_) => 22,
-        Order::PhonePicture(_) => 23,
-        Order::Look(_) => 24,
-        Order::LookPreview(_) => 25,
-        Order::Looks(_) => 26,
-        Order::BlipPut(_) => 27,
-        Order::BlipMove(_) => 28,
-        Order::BlipDrop(_) => 29,
-        Order::MarkerPut(_) => 30,
-        Order::MarkerDrop(_) => 31,
-        Order::MarksClear(_) => 32,
-        Order::VehicleLooks(_) => 33,
-        Order::Animation(_) => 34,
-        Order::InteriorSet(_) => 35,
-        Order::Station(_) => 36,
-        Order::PassThrough(_) => 37,
-        Order::WeaponAttachments(_) => 38,
-        Order::SpawnHeld(_) => 39,
-    }
 }
 
 /// The fields of `order` as protocol 18's event `old` carried them: most as its one argument;
@@ -734,4 +865,12 @@ fn the_answer_to_a_look_is_its_token_and_what_the_game_refused() {
         let bytes = serde_json::to_vec(&wrong).unwrap();
         assert!(ToServer::decode(&bytes).is_err(), "{wrong}");
     }
+}
+
+#[test]
+fn attribute_ranks_out_of_range_are_left_out() {
+    let told = AttributeRanks {
+        ranks: vec![(0, 0), (40, 100), (41, 50), (12, 101)],
+    };
+    assert_eq!(told.checked(), vec![(0, 0), (40, 100)]);
 }

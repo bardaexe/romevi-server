@@ -19,6 +19,7 @@ use romevi_game::outfit::Source;
 use serde_json::{Value, json};
 
 use super::orders::{Wanted, answer, take_become};
+use super::{leftovers, vitals};
 use crate::game::making::{Body, step};
 use crate::game::{Game, entity, every_style, native};
 
@@ -62,6 +63,11 @@ struct Own {
     story: Option<u128>,
     last_change: Option<Instant>,
     kept: Option<Instant>,
+    /// The new body after a change, while its health is checked again.
+    settling: Option<vitals::Settling>,
+    /// How many times the player was moved into another ped for the server's look: made,
+    /// cleared, or moved back into after the game gave another.
+    body_changes: u64,
 }
 
 static OWN: Mutex<Own> = Mutex::new(Own {
@@ -70,6 +76,8 @@ static OWN: Mutex<Own> = Mutex::new(Own {
     story: None,
     last_change: None,
     kept: None,
+    settling: None,
+    body_changes: 0,
 });
 
 /// Whether the player's ped may change now, `last` the last change.
@@ -119,10 +127,15 @@ pub(super) fn tick(game: &Game, in_world: bool, now: Instant) {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some(wanted) = take_become() {
-        replace(game, &mut own, wanted);
+        replace(game, &mut own, wanted, now);
     }
     if !in_world {
         return;
+    }
+    if let Some(mut settling) = own.settling.take()
+        && vitals::settle(game, &mut settling, now)
+    {
+        own.settling = Some(settling);
     }
     let stage = std::mem::replace(&mut own.stage, Stage::Idle);
     own.stage = match stage {
@@ -146,24 +159,27 @@ pub(super) fn tick(game: &Game, in_world: bool, now: Instant) {
             let model = wanted.model;
             Stage::Making(wanted, Body::Loading { model, frames: 0 })
         }
-        Stage::Making(wanted, body) => making(game, wanted, body),
+        Stage::Making(wanted, body) => making(game, wanted, body, now),
         Stage::Dressing(wanted, ped) => dressing(game, &mut own, wanted, ped, now),
     };
 }
 
-/// A newer look to become: what was under way for an older one is dropped and answered.
-fn replace(game: &Game, own: &mut Own, wanted: Wanted) {
+/// A newer look to become: what was under way for an older one is dropped and answered. A body
+/// still being created is followed until it comes, then deleted (`leftovers`).
+fn replace(game: &Game, own: &mut Own, wanted: Wanted, now: Instant) {
     let old = std::mem::replace(&mut own.stage, Stage::Waiting(wanted));
-    let (token, ped) = match old {
+    let token = match old {
         Stage::Idle => return,
-        Stage::Waiting(old) => (old.token, None),
-        Stage::Making(old, body) => (old.token, body.live()),
-        Stage::Dressing(old, ped) => (old.token, Some(ped)),
+        Stage::Waiting(old) => old.token,
+        Stage::Making(old, body) => {
+            leftovers::abandon(game, body, now);
+            old.token
+        }
+        Stage::Dressing(old, ped) => {
+            leftovers::retire(game, ped, now);
+            old.token
+        }
     };
-    if let Some(ped) = ped {
-        every_style::forget(ped);
-        game.delete(ped);
-    }
     tracing::info!("look: order {token} replaced by a newer one");
     answer_unless_own(token, false, Vec::new());
 }
@@ -186,7 +202,7 @@ fn player_place(game: &Game) -> Option<(Value, [f32; 3], f32)> {
 }
 
 /// One frame of making the look's ped at the player's place; dressed (hidden) once it is there.
-fn making(game: &Game, wanted: Wanted, mut body: Body) -> Stage {
+fn making(game: &Game, wanted: Wanted, mut body: Body, now: Instant) -> Stage {
     let Some((_, at, heading)) = player_place(game) else {
         return Stage::Making(wanted, body);
     };
@@ -196,9 +212,7 @@ fn making(game: &Game, wanted: Wanted, mut body: Body) -> Stage {
         format!("look of order {token}")
     });
     if making_failed(&body, wanted.model) {
-        if let Some(ped) = body.live() {
-            game.delete(ped);
-        }
+        leftovers::abandon(game, body, now);
         tracing::warn!(
             "look: model {:016X} could not be made (order {token}); the player stays as they are",
             wanted.model
@@ -250,7 +264,7 @@ fn dressing(game: &Game, own: &mut Own, wanted: Wanted, ped: u128, now: Instant)
         );
     }
     if !dressed.done || bare || !move_in(game, own, ped, now) {
-        game.delete(ped);
+        leftovers::retire(game, ped, now);
         tracing::warn!(
             "look: order {} not made; the player stays as they are",
             wanted.token
@@ -286,6 +300,7 @@ fn move_in(game: &Game, own: &mut Own, ped: u128, now: Instant) -> bool {
     let Some((old, at, heading)) = player_place(game) else {
         return false;
     };
+    let kept = vitals::read(game, &old);
     let old = guid(&old);
     let value = entity(ped);
     place(game, &value, at, heading);
@@ -298,13 +313,14 @@ fn move_in(game: &Game, own: &mut Own, ped: u128, now: Instant) -> bool {
         native!("SET_ENTITY_COLLISION"),
         &[value.clone(), json!(true), json!(true), json!(true)],
     );
-    if !change_player_ped(game, ped) {
+    if !change_player_ped(game, own, ped) {
         return false;
     }
     own.last_change = Some(now);
+    own.settling = kept.and_then(|kept| vitals::carry(game, ped, kept, now));
     let earlier = own.made.take().map(|made| made.ped);
     match old {
-        Some(old) if Some(old) == earlier => game.delete(old),
+        Some(old) if Some(old) == earlier => leftovers::retire(game, old, now),
         Some(old) if old != ped => {
             if own.story.is_none() {
                 own.story = Some(old);
@@ -314,7 +330,7 @@ fn move_in(game: &Game, own: &mut Own, ped: u128, now: Instant) -> bool {
         _ => {}
     }
     if let Some(earlier) = earlier.filter(|earlier| *earlier != ped) {
-        game.delete(earlier);
+        leftovers::retire(game, earlier, now);
     }
     true
 }
@@ -338,8 +354,8 @@ pub(super) fn place(game: &Game, ped: &Value, at: [f32; 3], heading: f32) {
     );
 }
 
-/// Move this game's player into `ped`.
-fn change_player_ped(game: &Game, ped: u128) -> bool {
+/// Move this game's player into `ped`; a move that worked is counted in `own`.
+fn change_player_ped(game: &Game, own: &mut Own, ped: u128) -> bool {
     let changed = game.bool(
         native!("CHANGE_PLAYER_PED"),
         &[
@@ -351,7 +367,11 @@ fn change_player_ped(game: &Game, ped: u128) -> bool {
         ],
     );
     // The answer is not trusted alone: the player's ped is read back.
-    changed || game.ped().as_ref().and_then(guid) == Some(ped)
+    let moved = changed || game.ped().as_ref().and_then(guid) == Some(ped);
+    if moved {
+        own.body_changes += 1;
+    }
+    moved
 }
 
 /// Hide the story character where it stands (or show it again).
@@ -385,8 +405,10 @@ fn back_to_story(game: &Game, own: &mut Own, now: Instant) {
                 place(game, &entity(story), at, heading);
             }
             hide(game, story, false);
-            if change_player_ped(game, story) {
-                game.delete(made.ped);
+            let kept = vitals::read(game, &entity(made.ped));
+            if change_player_ped(game, own, story) {
+                own.settling = kept.and_then(|kept| vitals::carry(game, story, kept, now));
+                leftovers::retire(game, made.ped, now);
                 own.last_change = Some(now);
                 tracing::info!("look: the player is the story character again");
             }
@@ -419,7 +441,7 @@ fn keep(game: &Game, own: &mut Own, now: Instant) {
                  made person",
                 player.map_or("none".to_owned(), |ped| format!("{ped:032X}"))
             );
-            if change_player_ped(game, made.ped)
+            if change_player_ped(game, own, made.ped)
                 && let Some(player) = player.filter(|player| Some(*player) == own.story)
             {
                 hide(game, player, true);
@@ -438,10 +460,45 @@ fn keep(game: &Game, own: &mut Own, now: Instant) {
     }
 }
 
+/// Leaving the server for another (a switch): a look under way is given up (a person being made
+/// or dressed is deleted), and the player is the story character again.
+pub(super) fn leave(game: &Game, now: Instant) {
+    let mut own = OWN
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let player = game.ped().as_ref().and_then(guid);
+    let under_way = match std::mem::replace(&mut own.stage, Stage::Idle) {
+        Stage::Making(_, body) => body.live(),
+        Stage::Dressing(_, ped) => Some(ped),
+        _ => None,
+    };
+    if let Some(ped) = under_way.filter(|ped| Some(*ped) != player) {
+        game.delete(ped);
+    }
+    back_to_story(game, &mut own, now);
+    (own.made, own.story, own.kept) = (None, None, None);
+}
+
+/// Whether a look of a server is still on the player, or one is being made.
+pub(super) fn holds() -> bool {
+    let own = OWN
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    own.made.is_some() || !matches!(own.stage, Stage::Idle)
+}
+
 /// Whether the player's own look is being made (waiting to start, its ped made or dressed).
 pub(crate) fn busy() -> bool {
     let own = OWN
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     !matches!(own.stage, Stage::Idle)
+}
+
+/// How many times the player was moved into another ped for the server's look (made, cleared,
+/// kept): a new body the server ordered.
+pub(crate) fn body_changes() -> u64 {
+    OWN.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .body_changes
 }

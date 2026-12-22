@@ -20,7 +20,7 @@ screen in the world instead, see [Pages in the world](world-pages.md).
 ## The manifest
 
 ```lua
-scripts { 'server.lua' }
+scripts { 'server.pluto' }
 
 ui_page 'ui/index.html'
 files {
@@ -234,6 +234,13 @@ ui_sites {
 - WebSockets (`wss://`) to a listed site work too.
 - A request anywhere else fails as if the site were down, and the player's debug log says
   `a page may not reach https://...`.
+- **Each player decides.** The first time your pages list a site, the player's game asks them
+  whether your server's pages may reach it: the prompt names your server and every site not
+  decided yet, and the player ticks the ones they allow. Until the player allows a site, requests to it fail as above, and after a no
+  they keep failing. Their answer is kept on their PC for your server, and they can take it
+  back in the launcher (Settings, General, Privacy); the page is loaded again when it changes.
+  Nothing on the server can answer the prompt or see the answer, so build your page to work, or
+  say what is missing, without its sites.
 
 Better still, ship the file with the resource. It then costs players nothing after the first
 download, and tells no third party who plays on your server.
@@ -271,6 +278,63 @@ or offer both, and let the page pick one that plays:
 A video costs the player CPU time, most of it drawing the page (on an 8-thread PC, a 720p video
 takes about 40 % of one core, 1080p 60 to 80 %): keep videos short and small. `loop`, and
 `play()` after `ended`, work for every format.
+
+### Playing a sound from the server
+
+A sound the server decides on (an alarm, a bell, a notice) is a file of the resource that the
+page plays when the server says so. List the file under `files` in the manifest, and send the
+page a message with [`Nui.Send`](ref:function/Nui.Send) (one player) or
+[`Nui.SendAll`](ref:function/Nui.SendAll) (everyone):
+
+```lua
+Command.Register('bell', function()
+    Nui.SendAll({ sound = 'bell.ogg', volume = 1.0 })
+end, { restricted = true })
+```
+
+```js
+Nui.onMessage((data) => {
+  if (data.sound) {
+    const audio = new Audio(data.sound);
+    audio.volume = data.volume;
+    audio.play();
+  }
+});
+```
+
+A sound at a place is the same page with its volume set from how far the player is. The server
+knows every player's position, so it works the volume out and sends it a few times a second:
+
+```lua
+local ALARM_AT = Vector3(-990.0, -2700.0, 20.0)
+-- Heard in full up close, fading to nothing at this many metres.
+local HEARD_WITHIN = 60.0
+-- How often each player's volume is sent, in milliseconds.
+local VOLUME_EVERY_MS = 250
+
+local ringing = false
+
+Command.Register('alarm', function()
+    ringing = not ringing
+    Nui.SendAll({ alarm = ringing })
+end, { restricted = true })
+
+Timer.Every(VOLUME_EVERY_MS, function()
+    if not ringing then return end
+    for _, player in ipairs(Player.All()) do
+        local at = player:GetPosition()
+        if at then
+            local volume = math.max(0, 1 - at:Distance(ALARM_AT) / HEARD_WITHIN)
+            Nui.Send(player, { alarmVolume = volume })
+        end
+    end
+end)
+```
+
+The page starts a looping `<audio>` on `alarm`, stops it when `alarm` is false, and sets its
+`volume` from each `alarmVolume`. The game's own named sounds (its sound sets and banks) are not
+usable from resources yet: which names exist, and whether a resource's call plays them, is not
+known yet.
 
 ## The sandbox
 

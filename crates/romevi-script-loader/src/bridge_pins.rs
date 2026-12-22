@@ -108,6 +108,7 @@ fn the_requests_are_as_pinned_and_the_runtime_s_reply_reads() {
         Request::Define {
             resource: "hud",
             function: &function,
+            compatible: true,
         },
         Request::Forget { resource: "hud" },
         Request::Run {

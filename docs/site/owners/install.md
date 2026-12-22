@@ -31,10 +31,15 @@ The folder then holds:
 | `server.cfg.example`, `permissions.cfg.example` | Starter configuration |
 | `natives/` | The list of the game's natives |
 | `resources/[examples]/` | Example resources, not started unless you ask for them |
+| `server-mcp`, inside `tools` | A tool that lets an AI assistant drive a development server: see [Driving a dev server from an AI assistant](../developers/ai-dev-server.md) |
 
 The package also holds a few notes for offline reading. These pages say everything you need:
 [server.cfg](server-cfg.md), [Resources](resources.md), [Permissions](permissions.md) and
 [The console](console.md).
+
+On Windows, the server needs Microsoft's **Visual C++ Redistributable** (x64): it uses `MSVCP140.dll`,
+`VCRUNTIME140.dll` and `VCRUNTIME140_1.dll`. A PC that runs the game has it; on a fresh Windows
+Server, install it from Microsoft first. Linux needs nothing more.
 
 On Linux, make the program executable:
 
@@ -127,6 +132,10 @@ The port is yours to choose.
 - `set sv_upnp on` asks your router to forward the port by itself (UPnP), if the router allows it.
 - Even with no port forwarded, most home routers let players in from the server list: the
   portal introduces their game and your server, and your server sends first (hole punching).
+
+**Hosting at home without an open port, and without showing your address?** Run a relay on a
+small machine with a public address: players connect to the relay, your server connects out
+to it, and nobody sees your home address. [Hosting behind a relay](relay.md) walks through it.
 
 ## 5. Start the server
 

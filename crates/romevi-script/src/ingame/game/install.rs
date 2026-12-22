@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::runtime::Resource;
-use mlua::{Function, LuaSerdeExt, MultiValue, Value};
+use mlua::{Function, MultiValue, Value};
 use romevi_session::packet::{self, Page, ToServer};
 use std::{
     sync::{Arc, Mutex},
@@ -39,7 +39,7 @@ impl Runner {
                 };
                 let mut args = vec![serde_json::json!(player)];
                 if !value.is_nil() {
-                    args.push(lua.from_value(value)?);
+                    args.push(crate::from_lua(lua, value)?);
                 }
                 match game.voice(&owner, call, args) {
                     Ok(results) => {
@@ -129,7 +129,7 @@ impl Runner {
         primitives.set(
             "report",
             lua.create_function(move |lua, data: Value| {
-                let data: serde_json::Value = lua.from_value(data)?;
+                let data: serde_json::Value = crate::from_lua(lua, data)?;
                 let size = serde_json::to_vec(&data).map_or(usize::MAX, |bytes| bytes.len());
                 if size > packet::MAX_REPORT {
                     return Err(mlua::Error::runtime(format!(
@@ -203,7 +203,7 @@ pub(super) fn install_page(
         lua.create_function(move |lua, data: Value| {
             message(Page::Message {
                 resource: resource.clone(),
-                data: lua.from_value(data)?,
+                data: crate::from_lua(lua, data)?,
             })
         })?,
     )?;

@@ -133,7 +133,15 @@ impl Host {
                 target,
                 resource,
                 function,
-            } => self.send_to_player(target, ToClient::Define { resource, function }),
+                compatible,
+            } => self.send_to_player(
+                target,
+                ToClient::Define {
+                    resource,
+                    function,
+                    compatible,
+                },
+            ),
             Outbound::Forget { resource } => self.send(-1, &ToClient::Forget { resource }),
             Outbound::Run {
                 player,
@@ -163,6 +171,9 @@ impl Host {
             Outbound::Profile {
                 player, id, fields, ..
             } => self.profile(player, id, fields),
+            Outbound::Photo {
+                player, id, width, ..
+            } => self.photo(player, id, width),
         }
     }
 

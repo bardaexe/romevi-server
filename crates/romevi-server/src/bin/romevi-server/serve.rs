@@ -3,7 +3,9 @@
 
 //! `serve`: the dedicated server from server.cfg, until it is stopped.
 use anyhow::{Context, Result, bail};
-use romevi_server::{ReachSettings, RouterPort, Server, ServerOptions, error, info, portal, warn};
+use romevi_server::{
+    ReachSettings, RelaySettings, RouterPort, Server, ServerOptions, error, info, portal, warn,
+};
 use romevi_server::{config::Settings, debug};
 use romevi_session::MODE;
 use std::path::Path;
@@ -47,6 +49,9 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
         .clone()
         .unwrap_or_else(|| DEFAULT_NAME.to_owned());
     let reach = ReachSettings::read(&settings.convars)?;
+    let relays = RelaySettings::read(&settings.convars, settings.relay_secret.take())?;
+    relays.check(false, listen)?;
+    let upnp = upnp_wanted(&reach, &relays);
     // The lease comes first: a key runs one server at a time.
     let report = portal::Report {
         hostname: hostname.clone(),
@@ -55,21 +60,15 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
         port: listen.port(),
         max_players: settings.capacity.unwrap_or(romevi_session::MAX_PLAYERS),
         key: server_key.to_string(),
+        relayed: relays.on(),
     };
-    let (router, lease, report) = forward_and_lease(&license, report, reach.upnp)?;
+    let (router, lease, report) = forward_and_lease(&license, report, upnp)?;
     let capacity = report.max_players;
     let assets = portal::load_assets(&license).context("loading portal assets")?;
 
-    let server = Server::bind_accounts_as(
-        ServerOptions {
-            listen,
-            capacity,
-            key: String::new(),
-        },
-        &identity,
-    )
-    .with_context(|| format!("starting the dedicated server on UDP {listen}"))?;
-    configure(&server, &mut settings, &hostname, Some(&lease), assets)?;
+    let server = bind(listen, capacity, &identity, &relays)?;
+    let licensed = Some((&lease, &license));
+    configure(&server, &mut settings, &hostname, licensed, assets)?;
 
     info!(
         "server",
@@ -84,9 +83,45 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
         profiles.portal()
     );
     server.set_accounts(profiles);
+    server.start_relays(&relays)?;
     server.keep_lease(Arc::clone(&license), report, lease)?;
     server.start_reach(reach, router.clone(), Arc::clone(&license))?;
     run_until_stopped(server, Some(license), &db, Some(updates), router)
+}
+
+/// Opens the server's socket. Behind relays without direct joins, only this PC, the home
+/// network and the relays reach it.
+fn bind(
+    listen: std::net::SocketAddr,
+    capacity: usize,
+    identity: &romevi_quic::Identity,
+    relays: &RelaySettings,
+) -> Result<Server> {
+    let direct = match relays.direct_from_internet() {
+        true => romevi_quic::Direct::All,
+        false => romevi_quic::Direct::Local,
+    };
+    let options = ServerOptions {
+        listen,
+        capacity,
+        key: String::new(),
+    };
+    Server::bind_accounts_with(options, identity, direct)
+        .with_context(|| format!("starting the dedicated server on UDP {listen}"))
+}
+
+/// Whether the router is asked to forward the port: with `sv_upnp on`, unless the server is
+/// behind relays that are the only way in from the internet (then the forward would open a port
+/// that answers no one).
+fn upnp_wanted(reach: &ReachSettings, relays: &RelaySettings) -> bool {
+    if reach.upnp && !relays.direct_from_internet() {
+        warn!(
+            "reach",
+            "sv_upnp is not needed behind a relay: the router is not asked to forward a port"
+        );
+        return false;
+    }
+    reach.upnp
 }
 
 /// The server.cfg `options` name, else the one in this folder or next to the program, read.
@@ -181,15 +216,17 @@ fn lease_within_portal_slots(
 
 /// Gives the bound server what server.cfg and the lease say: its name, world, slots,
 /// permissions, owner (a warning when the portal names none), variables and resources, and
-/// voice. A development server has no lease: its slots are server.cfg's, and it has no owner
-/// but permissions.cfg's admins.
+/// voice, and the occlusion map (the published one through the license's portal). A development
+/// server has no lease: its slots are server.cfg's, and it has no owner but permissions.cfg's
+/// admins.
 pub(crate) fn configure(
     server: &Server,
     settings: &mut Settings,
     hostname: &str,
-    lease: Option<&portal::Lease>,
+    licensed: Option<(&portal::Lease, &Arc<portal::Portal>)>,
     assets: romevi_server::Assets,
 ) -> Result<()> {
+    let lease = licensed.map(|(lease, _)| lease);
     server.set_name(hostname)?;
     server.set_world(&settings.world_database, settings.world_weather)?;
     let slots = settings.capacity.unwrap_or(romevi_session::MAX_PLAYERS);
@@ -199,6 +236,9 @@ pub(crate) fn configure(
     server.set_owner(lease.and_then(|lease| lease.owner.clone()));
     server.set_portal_id(lease.and_then(|lease| lease.server_id.clone()));
     server.set_convars(std::mem::take(&mut settings.convars));
+    server.set_occluders(&settings.occluders);
+    let portal = licensed.map(|(_, portal)| Arc::clone(portal));
+    server.load_occlusion_map(&settings.config_directory, portal);
     server.set_config_directory(settings.config_directory.clone());
     if settings.starts.is_empty() {
         warn!(
@@ -260,6 +300,7 @@ pub(crate) fn run_until_stopped(
     if shutdown.license.is_some() {
         info!("portal", "licensed · listed on the portal while running");
     }
+    info!("server", "{}", romevi_server::guard::NOTICE);
     info!("server", "ready · type help for commands, quit to stop");
     match server.run().context("running the dedicated server") {
         Ok(()) => shutdown.close("the server stopped", 0),

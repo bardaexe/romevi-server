@@ -18,11 +18,14 @@
 
 mod copies;
 mod doors;
+mod leave;
 mod orders;
 mod tick;
 
 #[cfg(test)]
 mod tests;
 
+pub(crate) use copies::locked_doors;
+pub(crate) use leave::{holds, leave};
 pub(crate) use orders::{clear, orders, reports, requests};
 pub(crate) use tick::tick;

@@ -6,7 +6,7 @@
 
 use crate::resources::host::Host;
 use crate::resources::tests::Fixture;
-use romevi_session::Error;
+use romevi_session::{Error, resource};
 
 #[test]
 fn a_broken_resource_is_flagged_and_left_out_while_the_rest_run() {
@@ -106,7 +106,7 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
     );
     assert_eq!(
         why("bad_syntax"),
-        "server.lua line 1: this is not valid Lua: <name> expected near '('"
+        "server.lua line 1: this is not valid Pluto: expected an identifier"
     );
     assert_eq!(
         why("missing_file"),
@@ -117,7 +117,7 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
     );
     assert!(
         why("web_page").starts_with(
-            "manifest.lua:2: in `files`, `html/index.html` is not a .lua, .json or .txt file"
+            "manifest.lua:2: in `files`, `html/index.html` is not a .pluto, .lua, .json or .txt file"
         ),
         "{}",
         why("web_page")
@@ -134,7 +134,7 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
         why("loop_a")
     );
     assert!(
-        why("no_manifest").ends_with("has no manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })"),
+        why("no_manifest").ends_with("has no manifest.pluto (or manifest.lua); every resource needs one, listing its scripts (scripts { 'server.pluto' })"),
         "{}",
         why("no_manifest")
     );
@@ -252,7 +252,7 @@ fn a_resource_s_scripts_and_files_stay_on_the_server() {
     assert!(
         host.frame("RESOURCES")
             .unwrap()
-            .starts_with("RESOURCES 1 native:")
+            .starts_with("RESOURCES 1 0 ")
     );
     assert!(matches!(host.frame("UI native").as_deref(), Ok("UI 0 -")));
     for gone in ["FILES native", "FETCH native shared.lua 0"] {
@@ -282,8 +282,13 @@ fn dependencies_start_first_cycles_fail_and_files_stay_on_the_server() {
             .collect::<Vec<_>>()
     };
     assert_eq!(names(&host), ["base", "consumer"]);
-    let listed = host.frame("RESOURCES").unwrap();
-    assert!(listed.starts_with("RESOURCES 2 base:"), "{listed}");
+    let listed = resource::running(&host.frame("RESOURCES").unwrap()).unwrap();
+    let listed_names: Vec<&str> = listed
+        .resources
+        .iter()
+        .map(|info| info.name.as_str())
+        .collect();
+    assert_eq!(listed_names, ["base", "consumer"]);
     for gone in ["FILES base", "FETCH base server.lua 0"] {
         assert!(matches!(host.frame(gone), Err(Error::BadFrame)), "{gone}");
     }
@@ -366,4 +371,120 @@ fn a_resource_with_only_pages_for_the_world_offers_them_to_the_games() {
     assert!(host.frame("UI signs").unwrap().starts_with("UI "));
     // `Nui.Send` and the like are for a page over the screen: this resource has none.
     assert!(!host.has_page("signs", "Nui.Send"));
+}
+
+/// No count of resources is too many: a category of 300 starts whole, and a game reads the
+/// running ones page by page, the 65th and later included.
+#[test]
+fn a_category_of_hundreds_of_resources_starts_and_is_listed() {
+    const COUNT: usize = 300;
+    let fixture = Fixture::new();
+    for index in 0..COUNT {
+        fixture.resource(
+            &format!("[many]/resource-{index:03}"),
+            "script 'server.lua'",
+            "",
+        );
+    }
+    let mut host = fixture.host(&["[many]"]);
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    assert_eq!(host.runtime.names().len(), COUNT);
+    let mut gathered = resource::Gathered::default();
+    let listed = loop {
+        let frame = host.frame(&resource::request(gathered.next())).unwrap();
+        match gathered.take(resource::running(&frame).unwrap()).unwrap() {
+            resource::Gathering::More => {}
+            resource::Gathering::Done(listed) => break listed,
+            resource::Gathering::Changed => panic!("nothing started or stopped"),
+        }
+    };
+    let names: Vec<String> = listed.into_iter().map(|info| info.name).collect();
+    let expected: Vec<String> = (0..COUNT).map(|i| format!("resource-{i:03}")).collect();
+    assert_eq!(names, expected);
+    host.console("stop resource-299").unwrap();
+    assert_eq!(host.runtime.names().len(), COUNT - 1);
+}
+
+/// The resource `link-<index>` of a chain, depending on the next one (the last on none).
+fn chain_link(fixture: &Fixture, index: usize, next: Option<usize>) {
+    let manifest = match next {
+        Some(next) => format!("dependency 'link-{next}'; script 'server.lua'"),
+        None => "script 'server.lua'".to_owned(),
+    };
+    fixture.resource(&format!("link-{index}"), &manifest, "");
+}
+
+/// A chain of dependencies of any depth loads, each resource after the one it needs: the
+/// loader keeps its walk on a list of its own, so 1000 links do not run out of stack.
+#[test]
+fn a_chain_of_a_thousand_dependencies_loads_in_order() {
+    const LINKS: usize = 1000;
+    let fixture = Fixture::new();
+    for index in 0..LINKS {
+        chain_link(&fixture, index, (index + 1 < LINKS).then_some(index + 1));
+    }
+    let loaded = crate::resources::catalog::load_selected(&fixture.0, &["link-0".into()]);
+    assert!(loaded.failed.is_empty(), "{:?}", loaded.failed);
+    let order: Vec<String> = loaded
+        .bundles
+        .iter()
+        .map(|bundle| bundle.info.name.clone())
+        .collect();
+    let expected: Vec<String> = (0..LINKS)
+        .rev()
+        .map(|index| format!("link-{index}"))
+        .collect();
+    assert_eq!(order, expected);
+}
+
+/// A cycle of dependencies is refused, its error naming the cycle in order; what needs a
+/// resource of the cycle fails too, and the rest load.
+#[test]
+fn a_cycle_of_dependencies_is_refused_and_named() {
+    let fixture = Fixture::new();
+    chain_link(&fixture, 0, Some(1));
+    chain_link(&fixture, 1, Some(2));
+    chain_link(&fixture, 2, Some(0));
+    chain_link(&fixture, 3, Some(1));
+    fixture.resource("free", "script 'server.lua'", "");
+    let starts = ["link-0".to_owned(), "link-3".to_owned(), "free".to_owned()];
+    let loaded = crate::resources::catalog::load_selected(&fixture.0, &starts);
+    let names: Vec<&str> = loaded
+        .bundles
+        .iter()
+        .map(|bundle| bundle.info.name.as_str())
+        .collect();
+    assert_eq!(names, ["free"]);
+    let why = |name: &str| {
+        loaded
+            .failed
+            .iter()
+            .find(|(failed, _)| failed == name)
+            .map(|(_, why)| why.clone())
+            .unwrap_or_default()
+    };
+    let cycle = "link-0 → link-1 → link-2 → link-0";
+    for name in ["link-0", "link-1", "link-2"] {
+        assert!(why(name).contains(cycle), "{name}: {}", why(name));
+    }
+    let needs = why("link-3");
+    assert!(needs.contains("it depends on `link-1`"), "{needs}");
+    assert!(needs.contains(cycle), "{needs}");
+}
+
+#[test]
+fn a_resource_that_fails_to_start_gives_back_what_its_scripts_took() {
+    let fixture = Fixture::new();
+    fixture.resource(
+        "broken_club",
+        "script 'server.lua'",
+        "Interior.At(Vector3(1, 2, 3)):SetEntitySet(7, true)\nerror('broken on start')",
+    );
+    fixture.resource(
+        "probe",
+        "script 'server.lua'",
+        "assert(not Interior.At(Vector3(1, 2, 3)):IsEntitySetOn(7), 'the set is still held')",
+    );
+    let host = fixture.host(&["broken_club", "probe"]);
+    assert_eq!(host.runtime.names(), ["probe"], "{:?}", host.failed);
 }

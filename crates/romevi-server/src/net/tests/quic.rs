@@ -99,7 +99,11 @@ fn a_game_joins_asks_listens_moves_talks_and_is_looked_at_over_quic() {
         (frame.speaker, frame.heard, frame.speech),
         (
             first.player_id.get(),
-            Heard::Near { range: 30.0 },
+            // Where the speaker is: their last state's place.
+            Heard::Near {
+                range: 30.0,
+                at: [0.5, 0.0, 0.0],
+            },
             &b"opus"[..]
         )
     );
@@ -143,7 +147,10 @@ fn voice_reaches_near_players_and_channels_over_quic() {
     let frame = heard_after(&first, &mut second, 1, 2.0);
     assert_eq!(
         voice::relayed(&frame).unwrap().heard,
-        Heard::Near { range: 30.0 }
+        Heard::Near {
+            range: 30.0,
+            at: [0.0; 3],
+        }
     );
     server.shared.voice_talk(|talk| {
         assert!(talk.set_range("shout", 60.0));
@@ -152,7 +159,10 @@ fn voice_reaches_near_players_and_channels_over_quic() {
     let frame = heard_after(&first, &mut second, 2, 2.0);
     assert_eq!(
         voice::relayed(&frame).unwrap().heard,
-        Heard::Near { range: 60.0 }
+        Heard::Near {
+            range: 60.0,
+            at: [0.0; 3],
+        }
     );
     // Far apart, on one channel: a third game 900 m away.
     let mut third = enter(&server, "third", 900.0);
@@ -164,6 +174,67 @@ fn voice_reaches_near_players_and_channels_over_quic() {
     let frame = heard_after(&first, &mut third, 3, 900.0);
     let frame = voice::relayed(&frame).unwrap();
     assert_eq!((frame.speaker, frame.heard), (one, Heard::Channel));
+}
+
+/// The next table of voice effects on a game's push stream, as the ids and drives in it.
+fn next_effects(stream: &romevi_link::Listener) -> Vec<(u8, u8)> {
+    use romevi_session::{Order, packet::ToClient};
+    let until = Instant::now() + WAIT;
+    loop {
+        if let Some(Pushed::Packets(packets)) = stream.wait(Duration::from_millis(100)) {
+            for packet in packets {
+                if let ToClient::Order(Order::VoiceEffects(table)) = packet {
+                    let drives = table.effects.iter();
+                    return drives.map(|effect| (effect.id, effect.drive)).collect();
+                }
+            }
+        }
+        assert!(Instant::now() < until, "no voice effects came");
+    }
+}
+
+#[test]
+fn voice_effects_reach_every_game_and_a_frame_names_its_own() {
+    use romevi_session::voice_effect::{NO_EFFECT, VoiceEffect};
+    let server = serve(4);
+    server.set_voice(30.0).unwrap();
+    let define = |name: &str, drive: u8| {
+        let effect = VoiceEffect {
+            drive,
+            ..VoiceEffect::neutral(NO_EFFECT)
+        };
+        let changed = server
+            .shared
+            .change_voice_effects(|effects| effects.define(name, effect).map(|()| true));
+        assert_eq!(changed, Some(Ok(true)));
+    };
+    define("radio", 10);
+    // Who joins after gets the table; a change reaches who is in; the last one gone, an empty one.
+    let first = enter(&server, "first", 0.0);
+    let stream = first.listen().unwrap();
+    assert_eq!(next_effects(&stream), [(1, 10)]);
+    define("phone", 20);
+    assert_eq!(next_effects(&stream), [(1, 10), (2, 20)]);
+
+    let mut second = enter(&server, "second", 900.0);
+    let (one, two) = (first.player_id.get(), second.player_id.get());
+    server.shared.voice_talk(|talk| {
+        assert!(talk.join(one, "taxi", Membership::Talk));
+        assert!(talk.join(two, "taxi", Membership::Listen));
+        talk.effects.set_channel("taxi", Some("phone")).unwrap();
+    });
+    let frame = heard_after(&first, &mut second, 1, 900.0);
+    let frame = voice::relayed(&frame).unwrap();
+    assert_eq!((frame.heard, frame.effect), (Heard::Channel, 2));
+
+    for (name, left) in [("radio", vec![(2, 20)]), ("phone", Vec::new())] {
+        server
+            .shared
+            .change_voice_effects(|effects| Ok::<_, ()>(effects.remove(name)))
+            .unwrap()
+            .unwrap();
+        assert_eq!(next_effects(&stream), left);
+    }
 }
 
 /// A voice worker waiting on the lane hears a frame as it arrives, and the game's syncs still
@@ -265,13 +336,17 @@ fn a_kick_a_ban_the_story_and_the_launcher_close_the_game_with_their_code() {
                 connection,
                 removal: moderation::Removal::Kick,
                 reason: crate::store::bans::Reason::parse("rude").unwrap(),
+                length: None,
             },
         })
         .unwrap();
-    assert!(matches!(
-        closed_within(&kicked, Duration::from_secs(1)),
-        Error::Kicked
-    ));
+    // With the reason the console gave, shown to the player.
+    let error = closed_within(&kicked, Duration::from_secs(1));
+    assert!(
+        matches!(&error, Error::Kicked(Some(text)) if text == "rude"),
+        "{error}"
+    );
+    assert_eq!(error.to_string(), "You were removed from this server: rude");
     // Each removal's code reads as its own error.
     for (close, name) in [
         (Close::Banned, "banned"),

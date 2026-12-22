@@ -70,6 +70,7 @@ impl State {
             let Some(entry) = self.entries.get_mut(&handle) else {
                 return true;
             };
+            let connected = entry.connected;
             let mut buffer = std::mem::take(&mut self.transmit);
             buffer.clear();
             let transmit = entry.conn.poll_transmit(now, segments, &mut buffer);
@@ -77,7 +78,7 @@ impl State {
             let Some(transmit) = transmit else {
                 return true;
             };
-            if !self.send_transmit(&transmit) {
+            if !self.send_transmit(&transmit, connected) {
                 self.starved.push(handle);
                 return false;
             }

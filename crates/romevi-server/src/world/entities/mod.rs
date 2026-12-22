@@ -16,6 +16,9 @@
 //!   could not make it) says so (`entity.lost`): the entity, with what is simulated with it,
 //!   goes to another game near it, never back to one that lost it within [`LOST_BLOCK`](lost::LOST_BLOCK); one of
 //!   the streets' own that no other game can take leaves the world.
+//! - **Withheld.** A game that is never shown an entity (a resource hid it) does not simulate it,
+//!   nor what is simulated with it: another game near does, or nobody and it stays where it is. A
+//!   vehicle a player drives stays with that player's game.
 //! - **Peds** are simulated by a nearby game: their simulator keeps them while within
 //!   [`PED_KEEP`], then the nearest player within [`SIMULATE_RADIUS`] takes them. A ped in a
 //!   vehicle is simulated with it: by the vehicle's player driver, or, when a ped drives, the
@@ -26,7 +29,10 @@
 //!   simulating game's report counts only when it is lower (its own world hurt it: a fall, a
 //!   fight between its peds). A death stays one.
 //! - **Generations.** Each hand-over, and each change a resource makes to its state, raises the
-//!   generation; a report carrying an older one is dropped.
+//!   generation; a report carrying an older one is dropped. What the simulating game takes up at
+//!   a new generation ([`Take`](romevi_session::entity::Take), protocol 31) is the whole body at
+//!   a hand-over, and otherwise only the parts resources changed since its last report: a car
+//!   whose door, heading or engine a resource changes drives on where it is.
 //! - **Wrecks.** A vehicle's health and wreck are its simulating game's word, from its reports
 //!   and its explosion claims (phase 3); a wreck stays one (only a resource's change undoes it).
 //! - **Seats** are the server's decisions ([`Registry::sit`], [`Registry::leave`]). A seat is
@@ -144,6 +150,10 @@ pub(crate) const SPREAD_MARGIN: usize = 4;
 pub(crate) const SPREAD_PER_ROUND: usize = 16;
 
 #[cfg(test)]
+mod lock_tests;
+#[cfg(test)]
 mod lost_tests;
+#[cfg(test)]
+mod take_tests;
 #[cfg(test)]
 mod tests;

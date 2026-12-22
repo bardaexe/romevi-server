@@ -16,13 +16,13 @@ reason = "builds only with the `engine` feature (Servo), not built in this sweep
 [[exception]]
 path = "crates/romevi-nui/src/bin/romevi-nui/main.rs"
 what = "file"
-size = 186
+size = 165
 reason = "builds only with the `engine` feature (Servo), not built in this sweep"
 
 [[exception]]
 path = "crates/romevi-nui/src/bin/romevi-nui/main.rs"
 what = "fn main"
-size = 136
+size = 117
 reason = "builds only with the `engine` feature (Servo), not built in this sweep"
 
 [[exception]]

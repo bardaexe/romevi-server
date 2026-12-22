@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The server's half of `Vehicle` (`romevi-script/src/api/vehicle.lua`): engines, locks, wrecks,
-//! occupants, radios.
+//! occupants, radios, doors, emergency vehicles; the engine lock, dirt and plate in
+//! `state`, the broken parts in `condition`.
 
 use crate::app::Hub;
 use crate::world::entities::Entity;
 use romevi_script::mlua::{self, Lua, Table, Value};
 use romevi_session::VehicleLook;
-use romevi_session::entity::{Body, Kind};
+use romevi_session::entity::{Body, Kind, Take, door, status, take};
 use std::sync::Weak;
 
 use super::entity::{GONE, answer, id_of, read, server, set};
@@ -20,7 +21,76 @@ pub(super) fn vehicles(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Res
     wreck_and_occupant(lua, table, world)?;
     look(lua, table, world)?;
     radio(lua, table, world)?;
+    emergency(lua, table, world)?;
+    state::state(lua, table, world)?;
+    doors(lua, table, world)?;
+    condition::condition(lua, table, world)?;
     Ok(())
+}
+
+/// The bit of door `door` (`romevi_session::entity::door`), or an error for a number the body
+/// has no door for (the class file raises first).
+fn door_bit(door: i64) -> mlua::Result<u8> {
+    u8::try_from(door)
+        .ok()
+        .filter(|door| *door < door::COUNT)
+        .map(|door| 1 << door)
+        .ok_or_else(|| mlua::Error::runtime("no such door"))
+}
+
+/// A vehicle's doors, open or shut, as the server has them: `doorOpen(id, door)`,
+/// `openDoors(id)` (the open doors' numbers, rising) and `setDoorOpen(id, door, open)`.
+fn doors(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "doorOpen",
+        lua.create_function(move |_, (id, door): (i64, i64)| {
+            let bit = door_bit(door)?;
+            Ok(read(&hub, id, &[Kind::Vehicle], |entity| {
+                entity.body.doors & bit != 0
+            })
+            .unwrap_or(false))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "openDoors",
+        lua.create_function(move |lua, id: i64| {
+            let doors = read(&hub, id, &[Kind::Vehicle], |entity| entity.body.doors).unwrap_or(0);
+            lua.create_sequence_from((0..door::COUNT).filter(|door| doors & 1 << door != 0))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "setDoorOpen",
+        lua.create_function(move |_, (id, door, open): (i64, i64, bool)| {
+            let bit = door_bit(door)?;
+            let Some(flags) = read(&hub, id, &[Kind::Vehicle], |entity| entity.body.flags) else {
+                return Ok(GONE);
+            };
+            if flags & status::DESTROYED != 0 {
+                return Ok((false, Some("destroyed")));
+            }
+            let Some(id) = id_of(id) else { return Ok(GONE) };
+            Ok(answer(server(&hub)?.change_entity(
+                id,
+                Take::doors(bit),
+                |body| {
+                    body.doors = if open {
+                        body.doors | bit
+                    } else {
+                        body.doors & !bit
+                    } & door::KNOWN;
+                },
+            )))
+        })?,
+    )
 }
 
 /// A vehicle's radio: the station it plays (`romevi_session::radio`), as a number.
@@ -49,6 +119,33 @@ fn radio(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     Ok(())
 }
 
+/// An emergency vehicle, that traffic gives way to: `emergency(id)` and `setEmergency(id, on)`.
+fn emergency(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "emergency",
+        lua.create_function(move |_, id: i64| {
+            Ok(read(&hub, id, &[Kind::Vehicle], |entity| {
+                entity.detail.vehicle_detail().emergency
+            })
+            .unwrap_or(false))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "setEmergency",
+        lua.create_function(move |_, (id, on): (i64, bool)| {
+            let Some(id) = id_of(id) else { return Ok(GONE) };
+            Ok(answer(server(&hub)?.set_emergency(id, on)))
+        })?,
+    )?;
+    Ok(())
+}
+
 /// A vehicle's engine and body health.
 fn health(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     type Read = fn(&Body) -> f32;
@@ -71,11 +168,15 @@ fn health(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
         )?;
     }
     type Write = fn(&mut Body, f32);
-    let writes: [(&str, Write); 2] = [
-        ("setEngineHealth", |body, value| body.engine = value),
-        ("setBodyHealth", |body, value| body.body = value),
+    let writes: [(&str, u8, Write); 2] = [
+        ("setEngineHealth", take::ENGINE_HEALTH, |body, value| {
+            body.engine = value;
+        }),
+        ("setBodyHealth", take::BODY_HEALTH, |body, value| {
+            body.body = value;
+        }),
     ];
-    for (name, put) in writes {
+    for (name, part, put) in writes {
         let hub = world.clone();
         set(
             lua,
@@ -86,9 +187,11 @@ fn health(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
                 if read(&hub, u64::from(id.get()) as i64, &[Kind::Vehicle], |_| ()).is_none() {
                     return Ok(GONE);
                 }
-                Ok(answer(
-                    server(&hub)?.change_entity(id, |body| put(body, value)),
-                ))
+                Ok(answer(server(&hub)?.change_entity(
+                    id,
+                    Take::parts(part),
+                    |body| put(body, value),
+                )))
             })?,
         )?;
     }
@@ -119,13 +222,7 @@ fn engine_and_locks(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result
             if read(&hub, u64::from(id.get()) as i64, &[Kind::Vehicle], |_| ()).is_none() {
                 return Ok(GONE);
             }
-            Ok(answer(server(&hub)?.change_entity(id, |body| {
-                if on {
-                    body.flags |= romevi_session::entity::status::ENGINE;
-                } else {
-                    body.flags &= !romevi_session::entity::status::ENGINE;
-                }
-            })))
+            Ok(answer(server(&hub)?.set_engine_on(id, on)))
         })?,
     )?;
     let hub = world.clone();
@@ -222,5 +319,7 @@ fn look(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     )
 }
 
+mod condition;
+mod state;
 #[cfg(test)]
 mod tests;

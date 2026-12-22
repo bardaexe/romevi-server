@@ -31,6 +31,8 @@ const MAX_SOURCE: usize = 1024 * 1024;
 /// A resource's in-game functions and their runs.
 #[derive(Default)]
 pub(crate) struct Functions {
+    /// The resource is in Pluto's compatible mode: a game compiles its functions in it too.
+    pub compatible: bool,
     /// The resource is loading: functions may be defined, and what is run waits in `held`
     /// until the games have the definitions.
     pub open: bool,
@@ -51,6 +53,19 @@ pub(crate) struct Functions {
     waiting: Vec<(u64, Outbound)>,
     /// The resource ran something in a game: when it stops, the games are told.
     pub used: bool,
+}
+
+impl Functions {
+    /// What gives `player`'s game every function of `resource`.
+    pub fn definitions(&self, resource: &str, player: u64) -> Vec<Outbound> {
+        let define = |function: &packet::Function| Outbound::Define {
+            target: player,
+            resource: resource.to_owned(),
+            function: function.clone(),
+            compatible: self.compatible,
+        };
+        self.defined.iter().map(define).collect()
+    }
 }
 
 pub(crate) struct Run {
@@ -244,6 +259,7 @@ fn group_task_and_keys(resource: &Resource, primitives: &mlua::Table) -> mlua::R
 pub(crate) fn open(resource: &Resource, scripts: BTreeMap<String, String>) -> mlua::Result<()> {
     let mut state = locked(&resource.state)?;
     state.functions.open = true;
+    state.functions.compatible = resource.vm.compatible();
     state.functions.scripts = Arc::new(scripts);
     Ok(())
 }
@@ -385,16 +401,9 @@ pub(crate) fn finish(resource: &Resource, name: &str) -> mlua::Result<Vec<String
             ));
         }
     }
-    let definitions: Vec<Outbound> = functions
-        .joined
-        .iter()
-        .flat_map(|player| {
-            functions.defined.iter().map(|function| Outbound::Define {
-                target: *player,
-                resource: name.to_owned(),
-                function: function.clone(),
-            })
-        })
+    let joined = functions.joined.iter();
+    let definitions: Vec<Outbound> = joined
+        .flat_map(|player| functions.definitions(name, *player))
         .collect();
     let held = std::mem::take(&mut functions.held);
     functions.globals = Vec::new();

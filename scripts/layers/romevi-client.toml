@@ -15,6 +15,8 @@ platform = ["gameui"]
 # (game, world/objects, world/others) ask it whether a streamed model is live yet.
 assets = ["platform"]
 game = ["platform", "assets"]
+# Game movies in the game's own Scaleform player, and its development probe.
+gfx = ["platform"]
 natives = ["platform", "game", "world/registry"]
 # world/mod.rs alone (every feature under it is its own unit): the session's lists (`orders`,
 # `requests`, `clear`) name the fight's, the blasts' and the game UI's steps among the world's
@@ -29,20 +31,31 @@ world = ["platform", "game", "world", "combat", "gameui"]
 "world/others" = ["platform", "game", "world/registry", "assets", "world/animations"]
 "world/vehicles" = ["platform", "game", "world/registry"]
 "world/peds" = ["platform", "game", "world/registry"]
-"world/objects" = ["platform", "game", "world/registry", "assets"]
+# Exception: the map's broken and looted objects are looked at the end of the objects' step
+# (`map_objects::tick`), so the frame's order (pinned) does not change, and share the objects'
+# orders, requests and clearing.
+"world/objects" = ["platform", "game", "world/registry", "assets", "world/map_objects"]
+"world/map_objects" = ["platform", "game"]
 # Exception: the street population adopts the game's own cars and peds as shared vehicles and
 # peds (`vehicles::adopt`, `peds::adopt`) and reads a vehicle's state and whether it is parked
 # (`vehicles::state`, `vehicles::parked`): those copies are the vehicles' and peds' to keep.
 "world/streets" = ["platform", "game", "world/registry", "world/vehicles", "world/peds"]
 "world/places" = ["platform", "game", "world/registry"]
 "world/marks" = ["platform", "game", "world/registry"]
-"world/plates" = ["platform", "game", "world/registry"]
+"world/roll" = ["platform", "game"]
 # Exception: the interiors' entity sets are put right in the indoors step (`interiors::tick`).
 "world/indoors" = ["platform", "game", "world/registry", "world/interiors"]
 "world/interiors" = ["platform", "game"]
+"world/map_parts" = ["platform", "game"]
+"world/scenery" = ["platform", "game"]
 "world/animations" = ["platform", "game", "world/registry"]
 "world/attachments" = ["platform", "game", "world/registry"]
+"world/condition" = ["platform", "game"]
 "world/phone" = ["platform", "game", "world/registry"]
+# The spectator's camera and parked body (`Order::Spectate`): it finds what it follows in the registry.
+"world/spectate" = ["platform", "game", "world/registry"]
+# The local player's sit, told to the server.
+"world/sitting" = ["platform", "game"]
 # Exception: a fight's damage and deaths are told to the copies they hit: a stand-in's death
 # (`others::kill`) and a shared ped's damage (`peds::damaged`), in the fight's frame step.
 combat = ["platform", "game", "world/registry", "world/others", "world/peds"]
@@ -63,9 +76,11 @@ pages = ["platform", "game", "ingame", "prompts", "natives", "gameui", "assets"]
 # Proximity voice: the engine's life, its talk key and its scene. Pages and voice do not use each
 # other: the frame and the input export carry values between them.
 voice = ["platform"]
-net = ["platform", "world!", "combat!", "pages!", "gameui!", "voice!"]
-frame = ["platform", "assets", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "voice"]
-attach = ["platform", "assets", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "frame", "voice"]
+# The session's inbox hands each order to the module it is for: the world's to `world::orders`,
+# the texture map to `assets::orders`.
+net = ["platform", "world!", "combat!", "pages!", "gameui!", "voice!", "assets!"]
+frame = ["platform", "assets", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "voice", "gfx"]
+attach = ["platform", "assets", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "frame", "voice", "gfx"]
 
 # Where today's modules go (plan section 2.4). An entry leaves when its module has moved.
 [plan]

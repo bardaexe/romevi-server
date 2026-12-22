@@ -5,9 +5,11 @@
 // Ported from FasterMP, https://github.com/traidy2222/FasterMP, commit 8bb87d7:
 // `mods/sixm/src/crashfix.rs` (`apply`) and `docs/history/native-crash-guards.md`. Changed by
 // the ROME VI contributors, 2026: the guards are put in from the game image ROME VI attached,
-// and what came of each is returned for the framework's log.
+// and what came of each is returned for the framework's log; the engine's guards (`engine.rs`),
+// the gearbox natives' guards (`gearbox.rs`) and the continued start's (`forced_save.rs`, with the
+// probe's word only), written by the ROME VI contributors, are put in after them.
 
-//! Guards for faults in the game itself: about thirty places where the game reads through a
+//! Guards for faults in the game itself: about forty places where the game reads through a
 //! pointer without looking, each found in crash reports with other players' people and cars
 //! about (FasterMP's notes, December 2026). Each place's code is replaced by a jump to a stub
 //! that makes the check the game leaves out and, where the pointer is missing, takes the
@@ -22,20 +24,43 @@
 //! - The jump is written while every other thread of the process is stopped and none is inside
 //!   the bytes it replaces (`patch`).
 //!
+//! One fault no stub can guard, a read through a list pointer that is not null but points at
+//! nothing, is taken by an exception handler instead (`scan_list`).
+//!
 //! The stubs are tested by running them (`stub_tests`); whether each guard keeps the game
 //! running where it crashed before can only be seen in the game.
 
 pub mod code;
+mod commands;
+mod creation;
+mod dependencies;
+pub mod engine;
+mod forced_save;
+mod gearbox;
+mod instances;
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub(crate) mod kernel;
+mod listeners;
+mod owners;
+mod parts;
 pub mod patch;
+mod ped_arrays;
 pub mod place;
+mod plausible;
+mod reread;
+mod scan_list;
 mod sites;
+mod streams;
+mod teardown;
 mod title;
 mod update;
 mod vehicle;
 mod world;
 
+#[cfg(all(test, windows, target_arch = "x86_64"))]
+mod engine_tests;
+#[cfg(all(test, windows, target_arch = "x86_64"))]
+mod gearbox_tests;
 #[cfg(all(test, windows, target_arch = "x86_64"))]
 mod stub_tests;
 
@@ -45,6 +70,8 @@ pub use place::Outcome;
 
 /// Why the contact lists' guard is not in, when there is no memory for its locks.
 const NO_LOCKS: &str = "no memory for its locks";
+/// Why the continued start's guard is not in without the development probe's word.
+const PROBE_ONLY: &str = "only with the development probe's word forced-save";
 
 /// Puts every guard in, over the game the runtime mapped; what came of each, by name, in the
 /// order they were tried. Call once, at attach.
@@ -55,16 +82,36 @@ pub fn install(image: &Image) -> Vec<(&'static str, Outcome)> {
         sleep: os::sleep(),
         locks: os::locks(),
     };
+    let counters = engine::counters();
     let mut done = Vec::new();
     let all = sites::first(base)
         .into_iter()
-        .chain(sites::later(base, &helpers));
+        .chain(sites::later(base, &helpers))
+        .chain(engine::engine(base, image.size as usize, counters))
+        .chain(gearbox::gearbox(base));
     for site in all {
         done.push((site.name, put(&read, &site)));
     }
     if helpers.locks == 0 {
-        done.push(("contacts given back", Outcome::Skipped(NO_LOCKS)));
+        for name in ["contacts given back", "owner map", "owner map reader"] {
+            done.push((name, Outcome::Skipped(NO_LOCKS)));
+        }
     }
+    if counters == 0 {
+        for name in engine::COUNTING {
+            done.push((name, Outcome::Skipped(engine::NO_COUNTERS)));
+        }
+    }
+    let continued = forced_save::forced_save(base);
+    done.push((
+        continued.name,
+        if crate::probe::forced_save() {
+            put(&read, &continued)
+        } else {
+            Outcome::Skipped(PROBE_ONLY)
+        },
+    ));
+    done.push(("target-scan list", scan_list::install(base, &read)));
     done
 }
 
@@ -105,12 +152,13 @@ mod os {
         }
     }
 
-    /// The contact lists' locks: zeroed memory of their own, for as long as the game runs.
+    /// The guards' locks (the contact lists', the owner map's): zeroed memory of their own, for
+    /// as long as the game runs.
     pub(super) fn locks() -> usize {
         if sleep() == 0 {
             return 0;
         }
-        let size = super::world::CONTACTS_LOCKS * size_of::<u32>();
+        let size = super::sites::LOCK_WORDS * size_of::<u32>();
         // New memory of our own, zeroed by the system, never freed.
         kernel::allocate(size, READWRITE) as usize
     }

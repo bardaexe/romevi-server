@@ -15,6 +15,7 @@ use crate::game::entity as handle;
 
 use super::cover::{Cleared, Clearing};
 use super::ghosts::Watch;
+use super::leaving::Leaving;
 use super::orders::Order;
 
 /// An entity as natives take it.
@@ -83,6 +84,9 @@ pub(super) struct Streets {
     /// This game's own waiting for a copy to stand for it before it is deleted, by pool handle
     /// (`super::cover`).
     pub(super) clearing: BTreeMap<u32, Clearing>,
+    /// This game's own queued to go once nothing holds on to it, by pool handle
+    /// (`super::leaving`).
+    pub(super) leaving: BTreeMap<u32, Leaving>,
     /// How what waited for a copy went, for the log.
     pub(super) cleared: Cleared,
     /// The cars of the game's traffic that move with nobody in them (`super::ghosts`).
@@ -94,6 +98,9 @@ pub(super) struct Streets {
     pub(super) dealt: BTreeSet<(EntityId, i32)>,
     pub(super) dressing: Dressing,
     pub(super) reset: bool,
+    /// Whether this game build has the plate's layout (`romevi_game::entities::number_plate`);
+    /// asked the first time a car is proposed.
+    pub(super) plates: Option<bool>,
 }
 
 /// The copies of the streets' own made to look as the entity their game proposed.

@@ -723,15 +723,15 @@ A category that does not exist is an error naming it. Two categories of one name
 (`[a]/[misc]` and `[b]/[misc]`) count as one. New folders are found by `refresh` and the
 console's resource commands without a restart; Tab completes categories too.
 
-Each resource folder has a `manifest.lua` naming its scripts, files and dependencies. It has
-eight keys, no more:
+Each resource folder has a `manifest.pluto` naming its scripts, files and dependencies. It has
+fourteen keys, no more:
 
 ```lua
 description 'Jobs for players'
 author 'Ana'
 version '1.0.0'
 
-scripts { 'config.lua', 'server/main.lua', 'server/db.lua' }
+scripts { 'config.pluto', 'server/main.pluto', 'server/db.pluto' }
 files { 'data/items.json' }
 dependency 'base'
 ui_page 'ui/index.html'
@@ -740,12 +740,21 @@ ui_sites { 'https://cdn.example.com' }
 
 | Key | Takes |
 |---|---|
-| `scripts` (`script`) | The resource's Lua scripts, run on the server in this order when it starts; `require` finds them |
-| `files` (`file`) | Data the scripts read with `Resource.LoadFile`: `.lua`, `.json` and `.txt` only. With `ui_page`, the page's files of any kind |
+| `scripts` (`script`) | The resource's scripts (`.pluto` or `.lua`), run on the server in this order when it starts; `require` finds them |
+| `files` (`file`) | Data the scripts read with `Resource.LoadFile`: `.pluto`, `.lua`, `.json` and `.txt` only. With `ui_page`, the page's files of any kind |
 | `dependencies` (`dependency`) | Resources that must start first, exactly once |
 | `ui_page` | An HTML page drawn over each player's game (see [Pages over the game](#pages-over-the-game)) |
 | `ui_sites` (`ui_site`) | The sites on the web the page may reach; none by default |
+| `dui_pages` (`dui_page`) | HTML pages an in-game function may draw into the world |
+| `replace` | Files of `stream/` that stand in for the game's own assets of the same name |
+| `data_files` (`data_file`) | Data files and the game file each stands in for |
+| `maps` (`map`) | Map placements: `.pluto` or `.lua` files, placed when the resource starts |
+| `compatible_mode` | `'on'` or `'off'` (the default): whether Pluto's own keywords (`class`, `new`, `switch`...) are plain names in the resource's scripts |
 | `description`, `author`, `version` | Text for people; the console's `resources` shows the description |
+
+The manifest may also be called `manifest.lua`, and scripts may end in `.lua`: they are read the
+same way. A folder with both manifests does not start, nor does a resource whose `scripts` list
+two files that differ only in the extension.
 
 A resource runs on the server and nowhere else. Its scripts decide what happens and tell
 each player's game what to do: natives with [`player.Native`](#game-natives), pages with
@@ -757,13 +766,13 @@ Every other key is an error that stops the resource, naming the key and its line
 closest key when there is one:
 
 ```text
-resource  error: hud did not start: manifest.lua:1: unknown key 'scirpt' (did you mean 'script'?)
+resource  error: hud did not start: manifest.pluto:1: unknown key 'scirpt' (did you mean 'script'?)
 ```
 
 Dependencies start first, exactly once. Paths in `scripts` are written out in full: no
 wildcards (only a page's `files` may be patterns, see [Pages over the game](#pages-over-the-game))
-and no other resource's files (`@base/init.lua`; depend on the resource and use its exports with
-`Resource.Import`). A folder without a `manifest.lua` is not a resource.
+and no other resource's files (`@base/init.pluto`; depend on the resource and use its exports with
+`Resource.Import`). A folder without a manifest is not a resource.
 
 Resources never stop the server. A resource that cannot load (missing folder or
 file, broken manifest, a dependency that failed, a page past its limits) or
@@ -773,9 +782,9 @@ start normally, and players are never sent a resource that is not running.
 file and on which line, for example:
 
 ```text
-resource  error: chat did not start: manifest.lua:9: in `files`, `html/index.html` is not a .lua, .json or .txt file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with `ui_page`
-resource  error: jobs did not start: server.lua line 42: attempt to index a nil value (local 'job')
-resource  error: shops did not start: it depends on `money`, which did not load: `scripts` names money.lua, which does not exist in resources/[core]/money
+resource  error: chat did not start: manifest.pluto:9: in `files`, `html/index.html` is not a .pluto, .lua, .json or .txt file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with `ui_page`
+resource  error: jobs did not start: server.pluto line 42: attempt to index a nil value (local 'job')
+resource  error: shops did not start: it depends on `money`, which did not load: `scripts` names money.pluto, which does not exist in resources/[core]/money
 ```
 
 `resources` on the console lists each resource with the same reason.
@@ -840,7 +849,7 @@ Players count, the 24-hour peak and which server each player is on (for their
 friends) come from the license heartbeat; nothing else needs setting.
 
 Resources store data in `db/framework.sqlite` (SQLite), through `Storage` (a resource's own
-small values) and `Database` (SQL). Scripts are standard Lua 5.4.
+small values) and `Database` (SQL). Scripts are Pluto 0.14, a superset of Lua 5.5.
 
 ## Settings
 
@@ -862,6 +871,7 @@ no other files. The console takes the same commands while the server runs, where
 | `add_blocked_name word` | A word player names may not contain, besides the built-in ones; a line each | restart |
 | `set verbosity level` | How much the log shows | `verbosity` |
 | `set population_crowd n`, `set population_traffic n` | The streets' pedestrians and traffic, 0 to 1.5 (1) | `set` |
+| `set vehicle_fuel_use n` | How much fuel vehicles use, 0 (none) to 10 (1, the game's own) | `set` |
 | `set telemetry on\|off` | Players' telemetry to the portal (on) | `set` |
 | `set hit_rewind_ms n` | How far back a shot is judged, 0 to 1000 ms (200) | `set` |
 | `set vehicle_abandon_seconds n` | An abandoned vehicle stays, 0 (for ever) to 604800 s (600) | `set` |
@@ -872,13 +882,12 @@ no other files. The console takes the same commands while the server runs, where
 | `set routing_bucket_idle_seconds n` | An empty routing bucket other than 0 stays open, 0 (only resources close them) to 604800 s (300) | `set` |
 | `set radio_station_url "https://..."`, `set radio_station_name "name"` | The server's own radio station: a stream cars tuned to it play (`vehicle:SetRadioStation('server')`); unset: none | `set` |
 | `set map_revealed on\|off` | The whole map uncovered, no fog (on); off fogs it again, visited places included | `set` |
-| `set map_idle_entry on\|off` | Keeps the game's "Explore Leonida" map entry (off: removed) | `set` |
 | `set gun_shops`, `clothing_shops`, `barbers`, `tattoo_shops`, `pawn_shops`, `jewelry_stores`, `convenience_stores`, `liquor_stores`, `restaurants`, `bars`, `mod_shops`, `pay_and_spray`, `car_washes`, `gas_stations`, `clubs`, `banks`, `atms`, `safehouses`, `garages` `on\|off` | Each kind of place in every game (on); not yet active | `set` |
 | `set real_estate`, `activities`, `world_events` `on\|off` | Property for sale, the game's activities, its street events (off); not yet active | `set` |
-| `set body_poses on\|off`, `set body_pose_clips on\|off` | Other players' bodies as their games drew them (on), and the clips each body plays (off) | `set` |
 | `set money_start_cash n`, `set money_start_bank n` | Cash and bank of a portal account the server sees for the first time, 0 to 2147483647 dollars (0, 0) | `set` |
 | `set money_from_game on\|off` | Whether money the game itself hands out counts (on) | `set` |
 | `set interaction_limit n`, `set interaction_resource_limit n` | Interactions (`Interaction`) the server and one resource may have, 0 to 65536 (2048, 256) | `set` |
+| `set pause_page_limit n`, `set pause_page_resource_limit n` | Pages of the pause menu (`PausePage`) the server and one resource may have, 0 to 4096 (64, 16) | `set` |
 | `set name "value"` | Any other name is a variable for resources (`Server.GetSetting`) | `set` |
 
 A value out of its range stops the server at start with the line and what the setting takes
@@ -918,7 +927,7 @@ and `trace`) hooks, commands and every event resources handle.
 | Command | What it does |
 | --- | --- |
 | `help [command]` | Every command, or one command's arguments and options |
-| `status` | Name, UDP address, server key, connections, players, resources, voice, uptime |
+| `status` | Name, UDP address, server key, connections, players, resources, voice, whether anti-cheat detection runs, uptime |
 | `players` | Who is on, their ids, admins and reconnecting players |
 | `kick <player> [reason]`, `ban <player> [reason]`, `unban <account>` | Moderation |
 | `admins`, `admin add\|remove <account>` | Admins; `admin` lasts until a restart (use permissions.cfg to keep one) |
@@ -1054,7 +1063,7 @@ A resource can show an HTML page over each player's game: a HUD, a menu, a shop.
 other end is the resource's server script: the server tells every player's game what to show.
 
 ```lua
-script 'server.lua'
+script 'server.pluto'
 ui_page 'ui/index.html'
 files {
     'ui/index.html',
@@ -1338,7 +1347,7 @@ player's own ped needs no argument: `Native.Player.PLAYER_PED_ID()`.
   `os`, `io`, `debug`, `package`, `require`, `load`, `loadfile`, `dofile` or `string.dump`;
   16 MiB of memory a resource in a game (running out stops the run, even inside `pcall`);
   100,000 instructions between two waits; 2 ms a frame for all of them together; string
-  patterns count their steps against the same 100,000, so any pattern works and none can hang
+  patterns and searches count their steps against the same 100,000, so any works and none can hang
   the game. A function past one fails, and the game goes on. Natives are the named ones of the
   [reference](https://docs.romevi.net/natives) only. [The framework's security page](https://docs.romevi.net/developers/security)
   has the whole list. A resource defines at most 256 functions (1 MiB of text together,
@@ -1379,18 +1388,31 @@ before a resource's hook runs.
 | --- | --- | --- |
 | `set interaction_limit n` | 2048 | Interactions the server holds at once, every resource's together |
 | `set interaction_resource_limit n` | 256 | Interactions one resource may have at once |
+| `set pause_page_limit n` | 64 | Pages of the pause menu the server holds at once, every resource's together |
+| `set pause_page_resource_limit n` | 16 | Pages of the pause menu one resource may have at once |
 
 A player's game that cannot show one of them (a build of the title other than the one ROME VI
 supports) says so when it joins; the server sends it none, and the calls answer
 `false, 'unsupported'`. `examples/resources/[examples]/coffee-shop` is a complete small resource:
 a counter, a menu, and buying with the player's cash.
 
+Resources can also add entries and pages to the game's pause (Esc) menu (`PauseEntry`,
+`PausePage`): the server keeps the pages and each player's settings in them, and checks every
+press against the page it sent that player. `PauseMenu` hides or renames the few entries of the
+game's own that a player can do without (now the store). Settings, the map and everything that
+resumes, saves, loads or quits stay as the game has them.
+`examples/resources/[examples]/pause-garage` is a small one.
+
 ## Discord Rich Presence
 
 Players who run Discord see ROME VI on their profile (the launcher's "Show what I'm
-playing on Discord", on by default). On your server it shows, with no work from you,
-the server's name, "Playing online" with the player count (3 of 32), how long they
-have played, and a **View server** button to the server's page on the portal.
+playing on Discord", on by default). On a server from the server list it shows, with no
+work from you, the server's name, "Playing online" with the player count (3 of 32), how long
+they have played there, the server's logo as the small image, and a **Join** button that brings
+a friend to the server. A server that is not listed shows only "Playing online" and what its
+scripts set. Discord takes no buttons beside **Join**: a server's own show only with its own
+`appId` (which has no **Join**) or while the server is full; without any, **View server** opens
+its page on the portal then.
 Server scripts can replace any part of it, for everyone or for one player. A presence is one
 table; every field is optional:
 

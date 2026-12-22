@@ -15,6 +15,8 @@ pub(super) struct Reading {
     pub(super) lists: BTreeMap<&'static str, Vec<String>>,
     /// `description`, `author` and `version`.
     pub(super) texts: BTreeMap<&'static str, String>,
+    /// `compatible_mode`, when the manifest set it.
+    pub(super) compatible: Option<bool>,
     pub(super) notes: Vec<String>,
     /// The first entry that cannot be used: the manifest stops there.
     pub(super) failure: Option<ManifestError>,
@@ -24,6 +26,8 @@ pub(super) struct Reading {
     pub(super) ui_files: Vec<String>,
     /// `dui_pages`, checked, each once.
     pub(super) dui_pages: Vec<String>,
+    /// `gfx_movies`, checked, each once.
+    pub(super) gfx_movies: Vec<String>,
     /// `ui_sites`, checked, and the line of the first.
     pub(super) sites: Vec<String>,
     pub(super) sites_at: Option<usize>,
@@ -104,6 +108,7 @@ pub(super) fn names(
             let example = match plural {
                 "dependencies" => "other",
                 "dui_pages" => "ui/screen.html",
+                "gfx_movies" => "hud/speed.gfx",
                 _ => "file.lua",
             };
             return Ok(Err(format!(

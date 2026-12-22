@@ -5,8 +5,8 @@
 //! when the connection drops.
 
 use std::net::{SocketAddr, ToSocketAddrs};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use romevi_link::Connection;
@@ -17,7 +17,11 @@ use crate::platform::launcher::{self, Link};
 use crate::platform::session::{Session, Status};
 use crate::platform::settings;
 
+use super::portal::{ANSWER_WAIT, Portal};
 use super::seat::{Entry, Seat};
+
+/// A whole, in percent.
+const PERCENT: f32 = 100.0;
 
 /// How often the game tells the launcher it is still running.
 const PING_EVERY: Duration = Duration::from_secs(2);
@@ -46,6 +50,21 @@ fn unreachable(address: SocketAddr, error: &std::io::Error) -> String {
     )
 }
 
+/// Why the first join failed, for the player.
+fn not_entered(address: SocketAddr, entry: Entry) -> String {
+    match entry {
+        Entry::Final(message) => message,
+        Entry::Kept(why) => reconnect::over(Some(why)).to_string(),
+        Entry::Session(romevi_session::Error::Io(error)) => unreachable(address, &error),
+        Entry::Session(
+            error @ (romevi_session::Error::Identity
+            | romevi_session::Error::Refused(_)
+            | romevi_session::Error::Kicked(_)),
+        ) => error.to_string(),
+        Entry::Session(error) => format!("The server refused to let you in: {error}."),
+    }
+}
+
 impl Session {
     /// Start connecting to the server the launcher chose (`ROMEVI_SERVER`).
     pub fn start() -> Session {
@@ -61,24 +80,26 @@ impl Session {
                 };
                 tracing::info!("offline: {reason}");
                 worker.set_status(Status::Offline(reason));
+                worker.set_ended();
             });
         if spawned.is_err() {
             session.set_status(Status::Offline("The session could not start.".into()));
+            session.set_ended();
         }
         session
     }
 
     pub(super) fn run(&self) -> Result<(), String> {
         let link = Link::from_env().map_err(|_| launcher::REQUIRED.to_string())?;
-        let server = settings::server()
+        let server = crate::platform::target::server()
             .ok_or_else(|| "No server was chosen in the launcher.".to_string())?;
         let address = resolve(&server)
             .ok_or_else(|| format!("The server address {server} could not be found."))?;
 
         let launcher_lost = self.keep_launcher(&link)?;
 
-        // Requests to the launcher are numbered, and the numbers only go up.
-        let counter = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        // Requests to the launcher are numbered, and the numbers only go up for the game run.
+        let counter = launcher::counter();
         let mut seat = Seat {
             link: link.clone(),
             counter: counter.clone(),
@@ -87,18 +108,19 @@ impl Session {
             lease: None,
         };
         let joined = seat.ask().map_err(|error| match error {
-            launcher::Error::Refused(reason) if !reason.is_empty() => reason,
+            launcher::Error::Refused(reason) | launcher::Error::Portal { words: reason, .. }
+                if !reason.is_empty() =>
+            {
+                reason
+            }
             _ => launcher::REQUIRED.to_string(),
         })?;
         if let Some(path) = romevi_link::quic::keylog::path() {
             tracing::warn!("{}", romevi_link::quic::keylog::warning(&path));
         }
-        let mut connection = seat.enter(joined).map_err(|error| match error {
-            Entry::Trust(message) => message,
-            Entry::Session(romevi_session::Error::Io(error)) => unreachable(address, &error),
-            Entry::Session(error @ romevi_session::Error::Identity) => error.to_string(),
-            Entry::Session(error) => format!("The server refused to let you in: {error}."),
-        })?;
+        let entered = seat.enter(joined, &mut |held| self.held(held));
+        crate::pages::notice::hide_hold();
+        let mut connection = entered.map_err(|entry| not_entered(address, entry))?;
         tracing::info!("joined {server} as player {}", connection.player_id);
         crate::voice::seated(connection.voice_lane());
         self.set_status(Status::Online {
@@ -109,8 +131,9 @@ impl Session {
         let telemetry = crate::net::telemetry::start(link.clone(), counter.clone());
         // Voice, as the player set it in the launcher and while the server hands it on.
         let voice = crate::voice::start(link.clone(), counter.clone());
-        // A server's profile prompts, shown here as the launcher shows them.
+        // Profile prompts as the launcher shows them; the sites the player lets pages reach.
         let prompts = crate::pages::profile_prompt::start(link.clone(), counter.clone());
+        let sites = crate::pages::site_consent::start(link.clone(), counter.clone());
         let mut pages =
             crate::pages::files::Pages::new(settings::home().as_deref(), &address.to_string());
         crate::platform::log::register_logger();
@@ -120,6 +143,7 @@ impl Session {
         self.stop.store(true, Ordering::Relaxed);
         telemetry.finish();
         prompts.finish();
+        sites.finish();
         crate::voice::left();
         voice.finish();
         let lease = seat.lease.take();
@@ -128,9 +152,15 @@ impl Session {
     }
 
     /// The launcher has to stay with the game: lose it, and the game goes offline. Its presence
-    /// is pinged every [`PING_EVERY`] on a thread of its own; what it gives says the launcher
-    /// was lost.
+    /// is pinged every [`PING_EVERY`] on a thread of its own, for the whole game run (a switch
+    /// to another server keeps it: the launcher takes a closed presence for a game that is
+    /// gone); what it gives says the launcher was lost.
     fn keep_launcher(&self, link: &Link) -> Result<Arc<AtomicBool>, String> {
+        static PRESENCE: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
+        let mut kept = PRESENCE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(lost) = kept.as_ref() {
+            return Ok(lost.clone());
+        }
         let mut presence = link
             .presence()
             .map_err(|_| launcher::REQUIRED.to_string())?;
@@ -139,11 +169,11 @@ impl Session {
             .map_err(|_| launcher::REQUIRED.to_string())?;
         let launcher_lost = Arc::new(AtomicBool::new(false));
         {
-            let (lost, stop) = (launcher_lost.clone(), self.stop.clone());
+            let lost = launcher_lost.clone();
             std::thread::Builder::new()
                 .name("romevi-launcher".into())
                 .spawn(move || {
-                    while !stop.load(Ordering::Relaxed) {
+                    loop {
                         std::thread::sleep(PING_EVERY);
                         if presence.ping(None).is_err() {
                             lost.store(true, Ordering::Relaxed);
@@ -153,7 +183,32 @@ impl Session {
                 })
                 .map_err(|_| "The session could not start.".to_string())?;
         }
+        *kept = Some(launcher_lost.clone());
         Ok(launcher_lost)
+    }
+
+    /// A resource of the server holds the join: the player is told what it says (the notice
+    /// over the game, drawn over the loading screen too), and the status says so.
+    pub(super) fn held(&self, held: &romevi_session::Held) {
+        let percent = held
+            .progress
+            .map(|progress| (progress.clamp(0.0, 1.0) * PERCENT).round() as u8);
+        let status = Status::Held {
+            message: held.message.clone(),
+            progress: percent,
+        };
+        if self.status() != status {
+            tracing::info!(
+                "join: held by the server ({})",
+                if held.message.is_empty() {
+                    "no message"
+                } else {
+                    &held.message
+                }
+            );
+        }
+        crate::pages::notice::show_hold(&held.message, percent);
+        self.set_status(status);
     }
 
     /// The connection to the server dropped: get back on within [`reconnect::WINDOW`], with the
@@ -176,9 +231,11 @@ impl Session {
         connection: &mut Connection,
         seat: &mut Seat,
         launcher_lost: &AtomicBool,
-        window: Window,
+        mut window: Window,
     ) -> Result<(), String> {
         let mut way = Way::Resume;
+        let mut portal = Portal::default();
+        let mut kept = None;
         loop {
             if self.stop.load(Ordering::Relaxed) {
                 return Ok(());
@@ -191,34 +248,26 @@ impl Session {
                     "not back on the server within {} s",
                     reconnect::WINDOW.as_secs()
                 );
-                return Err(reconnect::LOST.to_string());
+                return Err(reconnect::over(kept).to_string());
             };
             std::thread::sleep(reconnect::RETRY_EVERY.min(left));
-            let tried = match way {
-                Way::Resume => connection.resume(),
-                Way::Join => match seat.join_again() {
-                    Ok(joined) => {
-                        *connection = joined;
-                        Ok(())
-                    }
-                    // No key to trust the server by: trying again would not help.
-                    Err(Entry::Trust(message)) => return Err(message),
-                    Err(Entry::Session(error)) => Err(error),
-                },
-            };
+            let tried = self.come_back(way, connection, seat, &mut window, &mut portal);
             let error = match tried {
-                Ok(()) => {
-                    match way {
-                        Way::Resume => tracing::info!("took the seat back"),
-                        Way::Join => tracing::info!(
-                            "joined again as player {} (the seat was gone)",
-                            connection.player_id
-                        ),
+                Ok(()) => return Ok(()),
+                // No key to trust the server by: trying again would not help.
+                Err(Entry::Final(message)) => return Err(message),
+                Err(Entry::Kept(why)) => {
+                    if kept.replace(why) != Some(why) {
+                        tracing::warn!(
+                            "not coming back on the server for now: {}",
+                            reconnect::over(kept)
+                        );
                     }
-                    return Ok(());
+                    continue;
                 }
-                Err(error) => error,
+                Err(Entry::Session(error)) => error,
             };
+            kept = None;
             match reconnect::after(way, &error) {
                 Next::End(reason) => return Err(reason),
                 Next::Again(next) => {
@@ -233,6 +282,56 @@ impl Session {
                 }
             }
         }
+    }
+}
+
+impl Session {
+    /// One try to come back, `way`. The launcher is asked about the portal first: while it cannot
+    /// be reached nothing is tried.
+    fn come_back(
+        &self,
+        way: Way,
+        connection: &mut Connection,
+        seat: &mut Seat,
+        window: &mut Window,
+        portal: &mut Portal,
+    ) -> Result<(), Entry> {
+        let left = window.left(Instant::now()).unwrap_or_default();
+        let ask = || super::portal::ask(&seat.link, &seat.counter);
+        if let Some(why) = portal.keeps_away(ask, ANSWER_WAIT.min(left)) {
+            return Err(Entry::Kept(why));
+        }
+        match way {
+            Way::Resume => {
+                connection.resume().map_err(Entry::Session)?;
+                tracing::info!("took the seat back");
+            }
+            Way::Join => {
+                *connection = self.join_again(seat, window)?;
+                tracing::info!(
+                    "joined again as player {} (the seat was gone)",
+                    connection.player_id
+                );
+            }
+        }
+        Ok(())
+    }
+
+    /// Join again on the way back (the seat was gone). While the server holds the join, its
+    /// words show and `window` does not count down: it is moved on by the time held.
+    fn join_again(&self, seat: &mut Seat, window: &mut Window) -> Result<Connection, Entry> {
+        let mut held_since = None;
+        let joined = seat.join_again(&mut |held| {
+            held_since.get_or_insert_with(Instant::now);
+            self.held(held);
+        });
+        if let Some(since) = held_since {
+            crate::pages::notice::hide_hold();
+            self.set_status(Status::Connecting);
+            *window = window.paused(since.elapsed());
+            crate::pages::notice::show(window.deadline());
+        }
+        joined
     }
 }
 

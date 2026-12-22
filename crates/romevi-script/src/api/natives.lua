@@ -162,16 +162,16 @@ end
 STRUCT.__newindex = function() api.Fail('Native.Struct is changed with Set') end
 STRUCT.__tostring = function(struct) return ('Native.Struct(%d)'):format(structs[struct].size) end
 
-Native:Function('Struct', function(size, class)
+Native:Function('Struct', function(size, classHash)
     if mathtype(size) ~= 'integer' or size < 1 or size > MAX_STRUCT then
         api.Fail('Native.Struct: argument 1 (size) must be a whole number from 1 to %d, not %s',
             MAX_STRUCT, tostring(size))
     end
-    if class ~= nil and mathtype(class) ~= 'integer' and type(class) ~= 'string' then
-        api.Fail('Native.Struct: argument 2 (class) must be a hash or a name, not %s', tostring(class))
+    if classHash ~= nil and mathtype(classHash) ~= 'integer' and type(classHash) ~= 'string' then
+        api.Fail('Native.Struct: argument 2 (class) must be a hash or a name, not %s', tostring(classHash))
     end
     local struct = setmetatable({}, STRUCT)
-    structs[struct] = { size = size, class = class, set = {} }
+    structs[struct] = { size = size, class = classHash, set = {} }
     return struct
 end)
 

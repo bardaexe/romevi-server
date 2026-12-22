@@ -5,12 +5,12 @@
 //! a refresh, and the states the console shows.
 
 use super::Host;
-use crate::resources::api::{entity, player, storage};
+use crate::resources::api::{entity, files, player, storage};
 use crate::resources::{
     catalog::{self, Bundle},
     entry,
 };
-use romevi_script::{Runtime, ScriptPlayer};
+use romevi_script::{Runtime, ScriptPlayer, manifest};
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 
 impl Host {
@@ -49,8 +49,9 @@ impl Host {
             runtime.use_convars(Arc::clone(&shared.convars));
             runtime.use_permissions(Arc::clone(&shared.permissions));
         }
-        let db = storage::open(&database)?;
-        storage::install(&mut runtime, db, world.clone());
+        storage::install(&mut runtime, storage::open(&database)?, world.clone());
+        let data = database.parent().unwrap_or(std::path::Path::new("."));
+        files::install(&mut runtime, data.join(files::FOLDER));
         // Everything is installed before a resource starts: scripts see it from their first
         // line.
         let book = player::Players::default();
@@ -81,12 +82,12 @@ impl Host {
             pushes: BTreeMap::new(),
             reports: BTreeMap::new(),
             published: None,
-            hashes: crate::resources::assets::hash_cache::HashCache::open(
-                database.parent().unwrap_or(std::path::Path::new(".")),
-            ),
+            hashes: crate::resources::assets::hash_cache::HashCache::open(data),
             assets_published: None,
+            textures_told: Default::default(),
             listeners: BTreeMap::new(),
             in_world: std::collections::BTreeSet::new(),
+            told: Default::default(),
             book,
             entity_data,
             ui,
@@ -95,13 +96,13 @@ impl Host {
             marks_maintained: None,
             phones,
             connections: BTreeMap::new(),
+            photos: BTreeMap::new(),
             answers: BTreeMap::new(),
             script_time: Default::default(),
             #[cfg(test)]
             printed: Vec::new(),
         };
-        let starts = host.starts.clone();
-        let loaded = host.load(&starts);
+        let loaded = host.load(&host.starts.clone());
         host.start_loaded(loaded);
         Ok(host)
     }
@@ -131,10 +132,13 @@ impl Host {
             };
             match started {
                 Ok(()) => {
-                    info!("resource", "{name} started{}", describe(&bundle));
+                    info!("resource", "{name} started{}", self.summary(&bundle));
                     self.bundles.push(bundle);
                 }
-                Err(reason) => self.failed.push((name, reason)),
+                Err(reason) => {
+                    self.stopped(&name);
+                    self.failed.push((name, reason));
+                }
             }
         }
         for (name, reason) in &self.failed {
@@ -167,11 +171,12 @@ impl Host {
         let index = catalog::Index::scan(&self.root);
         let mut names: std::collections::BTreeSet<String> = self.assets.keys().cloned().collect();
         for (name, folders) in &index.resources {
+            // A folder with both manifests is listed too: starting it says what is wrong.
             if folders.iter().any(|folder| {
-                self.root
-                    .join(folder)
-                    .join(romevi_script::manifest::FILE)
-                    .is_file()
+                let folder = self.root.join(folder);
+                [manifest::FILE, manifest::FILE_BEFORE]
+                    .iter()
+                    .any(|file| folder.join(file).is_file())
             }) {
                 names.insert(name.clone());
             }
@@ -278,11 +283,12 @@ impl Host {
             self.failed.retain(|(n, _)| *n != name);
             match started {
                 Ok(()) => {
-                    info!("resource", "{name} started{}", describe(&bundle));
+                    info!("resource", "{name} started{}", self.summary(&bundle));
                     self.bundles.retain(|b| b.info.name != name);
                     self.bundles.push(bundle);
                 }
                 Err(why) => {
+                    self.stopped(&name);
                     failures.push(format!("{name} did not start: {why}"));
                     self.failed.push((name, why));
                 }
@@ -354,12 +360,13 @@ impl Host {
         }
         if let Err(error) = self.runtime.start(&bundle.scripts) {
             let reason = romevi_script::describe_failure(name, &error);
+            self.stopped(name);
             self.flag(name, &reason);
             anyhow::bail!("{name} did not start: {reason}");
         }
         let players: Vec<ScriptPlayer> = self.players.values().cloned().collect();
         self.runtime.set_players(&players);
-        info!("resource", "{name} started{}", describe(&bundle));
+        info!("resource", "{name} started{}", self.summary(&bundle));
         self.failed.retain(|(failed, _)| failed != name);
         self.bundles.retain(|kept| kept.info.name != name);
         self.bundles.push(bundle);
@@ -369,13 +376,27 @@ impl Host {
         Ok(())
     }
 
+    /// " · 2 scripts · 1 warning": what a started resource runs, and how many `warning:` lines it
+    /// wrote while it started.
+    fn summary(&self, bundle: &Bundle) -> String {
+        let what = describe(bundle);
+        match self.runtime.warnings(&bundle.info.name) {
+            0 => what,
+            1 => format!("{what} · 1 warning"),
+            n => format!("{what} · {n} warnings"),
+        }
+    }
+
     /// Resource `name` did not load or start, for `why`.
     pub(super) fn flag(&mut self, name: &str, why: &str) {
         self.failed.retain(|(failed, _)| failed != name);
         self.failed.push((name.to_owned(), why.to_owned()));
     }
 
-    /// Resource `name` stopped: the peds and objects it made leave the world (`World::resource_stopped`).
+    /// Resource `name` stopped, or did not start after its scripts ran: what it took is given
+    /// back as at a stop (its interiors' sets, map parts, phone screens, pages, marks), the
+    /// peds and objects it made leave the world (`World::resource_stopped`), and it lets go of
+    /// the players it held while they connected.
     pub(super) fn stopped(&self, name: &str) {
         crate::resources::api::phone::lock(&self.phones).stopped(name);
         player::stopped(&self.book, name);
@@ -388,6 +409,8 @@ impl Host {
             .stopped(name);
         if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {
             shared.dispatch(shared.world(|world| world.resource_stopped(name)));
+            // Those it held while they connected: let in when nobody else holds them.
+            shared.arrivals_stopped(name);
         }
     }
 }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 use super::delta::{read_sample, write_sample};
-use super::entities::{read_entity, varint_len, write_entity};
+use super::entities::{entity_changed, read_entity, varint_len, write_entity};
 use super::packed::{Reader, Writer};
 use super::*;
 use crate::entity::{EntityId, PackedBody, PackedEntity, Report};
@@ -115,13 +115,14 @@ fn a_player_at_rest_costs_two_bytes_and_a_change_only_its_part() {
     assert!(View::decode(&moving, |_| None).is_err());
 }
 
-fn car(x: f32) -> PackedEntity {
+pub(super) fn car(x: f32) -> PackedEntity {
     PackedEntity {
         kind: crate::entity::Kind::Vehicle.code(),
         model: 0x1234_5678_9ABC,
         body: PackedBody::pack(&crate::entity::Body::at([x, 2.0, 3.0], 90.0)).unwrap(),
         simulator: 4,
         generation: 2,
+        take: crate::entity::Take::NONE,
         seats: vec![(DRIVER, 4), (0, 7)],
         detail: crate::entity::Detail::None,
     }
@@ -192,23 +193,50 @@ fn an_entity_at_rest_costs_nothing_and_a_change_only_its_part() {
     bad.varint(5);
     bad.u8(entity_part::REMOVED);
     assert!(read_entity(&mut Reader::new(&bad.0), None).is_err());
-    // A radio tuned: its detail alone (seats and the station), read back as it was.
+    // A radio tuned: its detail alone (seats, the station and the flags), read back as it was.
     let tuned = PackedEntity {
-        detail: crate::entity::Detail::with_radio(crate::radio::SERVER),
+        detail: crate::entity::Detail::vehicle(crate::entity::VehicleDetail {
+            radio: crate::radio::SERVER,
+            ..Default::default()
+        }),
         ..car(1.0)
     };
     let mut out = Writer::default();
     write_entity(&mut out, id, Some(&tuned), Some(&car(1.0)));
-    assert_eq!(out.0.len(), 3 + 1 + 1 + 2 * 2 + 4);
+    // The id, the mask, the seats' count, two seats, the station and the byte of parts.
+    assert_eq!(out.0.len(), 3 + 1 + 1 + 2 * 2 + 4 + 1);
     let (_, back) = read_entity(&mut Reader::new(&out.0), Some(&car(1.0))).unwrap();
     assert_eq!(back, Some(tuned.clone()));
+    // An emergency vehicle with nothing tuned: its flag alone, read back as it was.
+    let emergency = PackedEntity {
+        detail: crate::entity::Detail::vehicle(crate::entity::VehicleDetail {
+            emergency: true,
+            ..Default::default()
+        }),
+        ..car(1.0)
+    };
+    assert_ne!(emergency.detail, crate::entity::Detail::None);
+    let mut out = Writer::default();
+    write_entity(&mut out, id, Some(&emergency), Some(&car(1.0)));
+    let (_, back) = read_entity(&mut Reader::new(&out.0), Some(&car(1.0))).unwrap();
+    assert_eq!(back, Some(emergency.clone()));
+    // A flag this protocol does not know is not a detail.
+    let last = out.0.len() - 1;
+    out.0[last] = 0x80;
+    assert!(read_entity(&mut Reader::new(&out.0), Some(&car(1.0))).is_err());
     // Back to nothing known: no detail at all, as before.
     let mut out = Writer::default();
     write_entity(&mut out, id, Some(&car(1.0)), Some(&tuned));
     let (_, back) = read_entity(&mut Reader::new(&out.0), Some(&tuned)).unwrap();
     assert_eq!(back, Some(car(1.0)));
     // A ped or an object never has a vehicle's detail.
-    assert!(!crate::entity::Detail::with_radio(crate::radio::OFF).fits(crate::entity::Kind::Ped));
+    assert!(
+        !crate::entity::Detail::vehicle(crate::entity::VehicleDetail {
+            radio: crate::radio::OFF,
+            ..Default::default()
+        })
+        .fits(crate::entity::Kind::Ped)
+    );
     // A seat taken twice is not a state.
     let twice = PackedEntity {
         seats: vec![(DRIVER, 4), (DRIVER, 7)],
@@ -217,6 +245,42 @@ fn an_entity_at_rest_costs_nothing_and_a_change_only_its_part() {
     let mut out = Writer::default();
     write_entity(&mut out, id, Some(&twice), None);
     assert!(read_entity(&mut Reader::new(&out.0), None).is_err());
+}
+
+/// What a simulating game takes up travels with the generation (protocol 31), and a take the
+/// protocol does not know is not a state.
+#[test]
+fn what_the_simulator_takes_up_travels_with_its_generation() {
+    use crate::entity::{Take, door, take};
+    let id = EntityId::new(u64::from(crate::entity::ENTITY_BASE) + 1).unwrap();
+    let opened = PackedEntity {
+        generation: 3,
+        take: Take::parts(take::HEADING).with(Take::doors(1 << 5)),
+        ..car(1.0)
+    };
+    let mut out = Writer::default();
+    write_entity(&mut out, id, Some(&opened), Some(&car(1.0)));
+    // Its id, the mask, the simulator and the generation, and the take's two bytes.
+    assert_eq!(out.0.len(), 3 + 1 + 1 + 1 + 2);
+    let (_, back) = read_entity(&mut Reader::new(&out.0), Some(&car(1.0))).unwrap();
+    assert_eq!(back, Some(opened.clone()));
+    // Taken up and reported: the take goes back to none, which costs nothing to say.
+    let reported = PackedEntity {
+        take: Take::NONE,
+        ..opened.clone()
+    };
+    assert_eq!(entity_changed(&reported, Some(&opened)), 0);
+    for unknown in [Take::parts(take::ALL + 1), Take::doors(door::KNOWN + 1)] {
+        let bad = PackedEntity {
+            take: unknown,
+            ..car(1.0)
+        };
+        let mut out = Writer::default();
+        write_entity(&mut out, id, Some(&bad), None);
+        assert!(read_entity(&mut Reader::new(&out.0), None).is_err());
+    }
+    assert_eq!(Take::ALL.with(Take::NONE), Take::ALL);
+    assert!(Take::ALL.has(take::TILT) && !Take::doors(1).has(take::POSITION));
 }
 
 #[test]
@@ -234,6 +298,7 @@ fn an_entry_s_counted_size_is_what_is_written() {
         PackedEntity {
             simulator: 300,
             generation: 70_000,
+            take: crate::entity::Take::NONE,
             ..car(5.0)
         },
         PackedEntity {
@@ -246,7 +311,10 @@ fn an_entry_s_counted_size_is_what_is_written() {
             ..car(1.0)
         },
         PackedEntity {
-            detail: crate::entity::Detail::with_radio(crate::radio::OFF),
+            detail: crate::entity::Detail::vehicle(crate::entity::VehicleDetail {
+                radio: crate::radio::OFF,
+                ..Default::default()
+            }),
             ..car(1.0)
         },
         PackedEntity {
@@ -324,6 +392,7 @@ fn ped(task: crate::entity::Task) -> PackedEntity {
         .unwrap(),
         simulator: 4,
         generation: 1,
+        take: crate::entity::Take::NONE,
         seats: vec![],
         detail: Detail::Ped(PedDetail {
             weapon: 0x1B06_D571,
@@ -350,6 +419,7 @@ fn peds_and_objects_carry_their_detail_and_a_change_of_task_costs_only_the_detai
         body: PackedBody::pack(&crate::entity::Body::at([1.0, 1.0, 1.0], 0.0)).unwrap(),
         simulator: 0,
         generation: 1,
+        take: crate::entity::Take::NONE,
         seats: vec![],
         detail: Detail::Object(ObjectDetail {
             role: Role::Door,
@@ -380,6 +450,8 @@ fn peds_and_objects_carry_their_detail_and_a_change_of_task_costs_only_the_detai
             blend_out_ms: 500,
         },
         Task::Combat { target: base + 5 },
+        Task::turn(-90.0).unwrap(),
+        Task::Ride { player: 4 },
     ];
     for task in tasks {
         let first = View {
@@ -766,4 +838,24 @@ fn a_view_written_in_two_steps_is_byte_equal_to_the_old_encoding() {
         assert_eq!(view.encode(base), whole, "view {number}");
         known = Some(view.seen(base));
     }
+}
+
+#[test]
+fn a_turn_is_kept_within_a_whole_turn_and_a_ride_is_with_a_player() {
+    use crate::entity::{ENTITY_BASE, Task};
+    let Some(Task::Turn { heading }) = Task::turn(-90.0) else {
+        panic!("a turn");
+    };
+    assert_eq!(f32::from_bits(heading), 270.0);
+    assert_eq!(Task::turn(f32::NAN), None);
+    assert!(Task::Ride { player: 3 }.valid());
+    assert!(!Task::Ride { player: 0 }.valid());
+    assert!(
+        !Task::Ride {
+            player: u64::from(ENTITY_BASE)
+        }
+        .valid()
+    );
+    assert!(Task::Ride { player: 3 }.moves() && Task::Wander.moves());
+    assert!(!Task::Stand.moves() && !Task::turn(0.0).unwrap().moves());
 }

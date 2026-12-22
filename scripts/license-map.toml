@@ -10,7 +10,11 @@ copyright = "Copyright (c) 2026 ROME VI and the ROME VI contributors."
 
 # Files with these extensions carry an SPDX-License-Identifier line in their first lines. Other
 # files (documentation, data, manifests, pictures) are covered by the root LICENSE alone.
-headers = ["rs", "lua", "ts", "js", "mjs", "py", "ps1", "sh", "h", "css", "html"]
+headers = ["rs", "lua", "pluto", "ts", "js", "mjs", "py", "ps1", "sh", "h", "css", "html"]
+
+# Vendored sources that keep their own headers, byte for byte as upstream has them: the checker
+# neither asks for a ROME VI header in them nor writes one.
+skip = ["crates/romevi-pluto/pluto/**", "tools/vscode/test/fixtures/pluto/visual-check.pluto"]
 
 # Code ported, taken or copied from these projects (GPL-3.0-or-later; ExtendedShops GPL-3.0-only)
 # may live only in the GPL paths below.
@@ -34,10 +38,17 @@ match = [
     # The game's own phone for server resources: ported from FasterMP (SixM's new name), with
     # VISE's MIT recipes.
     "crates/romevi-game/src/phone/**",
+    # The player's phone model pinned through the title's model picker: derived from FasterMP.
+    "crates/romevi-game/src/phone_model.rs",
     "crates/romevi-client/src/gameui/mod.rs",
     # A car's control component, read and written: ported from FasterMP, which took it from
     # GotTwoApples.
     "crates/romevi-game/src/vehicle_input/**",
+    # What lets the title make and show a script camera (its ready byte): ported from FasterMP.
+    "crates/romevi-game/src/camera/**",
+    # The player's own money in the game, read, the wallet set and the bank raised or lowered:
+    # ported from FasterMP, which follows VISE's and Kerosene's MIT recipes.
+    "crates/romevi-game/src/money/**",
     # The game's crash guards and the shared clock's hooks: ported from FasterMP.
     "crates/romevi-game/src/guards/**",
     "crates/romevi-game/src/clock/**",
@@ -48,9 +59,19 @@ match = [
     # Other players' bodies as their games drew them: the skeleton, the hooks and the clips,
     # ported from FasterMP.
     "crates/romevi-game/src/pose/**",
+    # The Wasted screen's hook (the game's HUD render phase skipped while the player is dead):
+    # ported from FasterMP.
+    "crates/romevi-game/src/wasted_screen.rs",
+    "crates/romevi-game/src/wasted_screen/**",
     # The voice's speech chain (noise suppression, levelling, the open microphone's gate):
     # ported from FasterMP.
     "crates/romevi-client/src/voice/speech/**",
+    # The combat roll: its pose and its glide, ported from FasterMP.
+    "crates/romevi-game/src/roll/**",
+    "crates/romevi-client/src/world/roll/**",
+    # The console's texture layouts and their tiling, for the texture stores: ported from VODKA
+    # (as the game runtime carries it).
+    "crates/romevi-game/src/texture_store/tile/**",
 ]
 
 # Every style on every body: ported from ExtendedShops, which is GPL version 3 only, so these
@@ -62,24 +83,35 @@ match = [
     "crates/romevi-client/src/game/every_style/**",
 ]
 
-# Before the MIT rule, which covers the folders of the last two. Built from the ScriptHook VI NativeDB (CC BY 4.0), which allows no added restrictions. The vehicle upgrades table, game data like the natives table's, takes the same license.
+# Before the MIT rule, which covers the folders of the last two. Built from the ScriptHook VI NativeDB (CC BY 4.0), which allows no added restrictions. The vehicle upgrades table and the unlock kinds, game data like the natives table's, take the same license.
 [[paths]]
 license = "CC-BY-4.0"
 match = [
     "crates/romevi-natives/data/natives.tsv",
     "crates/romevi-script/data/vehicle-upgrades.tsv",
+    "crates/romevi-natives/data/unlock-kinds.bin",
+    "tools/unlocks/more-items.txt",
     "docs/natives/**",
     "docs/api/lua/natives.lua",
     "tools/vscode/data/api/lua/natives.lua",
 ]
 
-# What resource authors copy from, and the interface between the runtime and the framework.
+# Pluto 0.14.0 and Soup inside it, vendored unmodified; ROME VI's one patch is applied to a copy
+# when building (crates/romevi-pluto/patches/) (crates/romevi-pluto/pluto/LICENSE and
+# its vendor/Soup/LICENCE).
+[[paths]]
+license = "MIT"
+match = ["crates/romevi-pluto/pluto/**"]
+
+# What resource authors copy from, and the interfaces between the runtime and the framework and
+# between the public programs and the anti-cheat.
 [[paths]]
 license = "MIT"
 match = [
     "examples/**",
     "tools/vscode/**",
     "crates/romevi-abi/**",
+    "crates/romevi-guard-api/**",
     "crates/**/*.api.toml",
     "crates/**/*.examples.toml",
     "crates/romevi-script/src/api/*.lua",

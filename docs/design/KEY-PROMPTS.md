@@ -44,6 +44,9 @@ Three points of the title (offsets in `docs/framework/GAME.md`, `crates/romevi-g
   the first that finds a class wins, else the asked name is looked up as it was.
 - **The string assign** (`+0xEBBA60`), called only to write the answer above.
 
+The player's other entry points (the movie loader that reads these `memory:` addresses, instances,
+variables, the list of movies to draw) are in `romevi_game::gfx`, described in `GFX.md`.
+
 The copy (`romevi_prompts::movie::build`) is the title's movie with these classes added, each a
 copy of one of its sprites:
 

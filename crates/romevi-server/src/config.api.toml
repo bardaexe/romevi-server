@@ -114,6 +114,33 @@ args = [{ name = "word", type = "string", doc = "Up to 20 characters, no spaces.
 example = "add_blocked_name admin"
 
 [[directive]]
+name = "occluder"
+summary = "A box that blocks sight: players and entities it hides from a player are not sent to their game."
+description = """
+In every routing bucket. The same name again replaces the box; `occluder_remove` takes it away.
+At most 4096. Put a box inside a wall, a little thinner than it: a box past a corner or over a
+door hides too much. Also on the console.
+"""
+args = [
+  { name = "name", type = "string", doc = "1 to 64 bytes." },
+  { name = "x", type = "number", doc = "Its centre." },
+  { name = "y", type = "number" },
+  { name = "z", type = "number" },
+  { name = "sizeX", type = "number", doc = "Its full sides in metres, each above 0 and at most 2000: across," },
+  { name = "sizeY", type = "number", doc = "along," },
+  { name = "sizeZ", type = "number", doc = "and up." },
+  { name = "heading", type = "number", optional = true, doc = "Degrees about the up axis; 0 when left out." },
+]
+example = "occluder warehouse -1010.0 -2690.0 25.0 40.0 30.0 15.0"
+see = ["ref:setting/visibility", "ref:class/Occluder"]
+
+[[directive]]
+name = "occluder_remove"
+summary = "Takes a box of `occluder` away."
+args = [{ name = "name", type = "string" }]
+example = "occluder_remove warehouse"
+
+[[directive]]
 name = "sv_maxclients"
 summary = "Player slots."
 args = [{ name = "slots", type = "integer", doc = "1 to 2048." }]
@@ -179,6 +206,17 @@ console = "set"
 example = "30"
 
 [[setting]]
+name = "sv_connecting_max"
+summary = "The most players resources may hold while they connect (a check, a queue)."
+description = """
+A player a resource holds (`arrival:Hold`) takes no slot of `sv_maxclients`, so a queue can hold
+more players than the server has slots. One more than this is not held (`Hold` answers
+`false, 'full'`) and is decided by refusals alone. 0 turns holding off.
+"""
+console = "set"
+example = "200"
+
+[[setting]]
 name = "sv_upnp"
 summary = "Ask the home router to forward the server's UDP port (UPnP), renewed while the server runs and taken back when it stops."
 description = """
@@ -210,6 +248,45 @@ example = "stun.cloudflare.com:3478 stun.l.google.com:19302"
 see = ["ref:setting/sv_upnp"]
 
 [[setting]]
+name = "sv_relay"
+summary = "The relays you host in front of the server: up to four link addresses (`host:port`, each relay's `relay_link`), separated by spaces. The server connects out to each from its own UDP port, so your router needs no open port and the server list shows a relay's address instead of yours."
+description = """
+Unset by default: no relay. Needs `sv_relay_secret`. The server keeps a link to every relay
+named and lets players in through any of them; the server list shows the first one that is up,
+in this order, and moves to the next when it goes down. With a relay on another machine,
+`endpoint_add_udp` must not be `127.0.0.1` (use `"0.0.0.0:46060"`). A development server takes a
+relay on this PC only. Read at start; `relays` on the console shows each one.
+"""
+takes = "up to four `host:port` addresses, separated by spaces"
+example = "203.0.113.5:46070"
+see = ["ref:setting/sv_relay_secret", "ref:setting/sv_relay_direct"]
+
+[[setting]]
+name = "sv_relay_secret"
+summary = "The secret the server and its relays share: what `romevi-relay init` printed, the same as relay.cfg's `relay_secret`."
+description = """
+Only the form `romevi-relay` makes is taken (`romevi_rs_` and 43 characters), so a weak secret
+cannot be set. It is never shown in the log, on the console or to resources. Read at start.
+"""
+takes = "`romevi_rs_...`; empty for none"
+example = "romevi_rs_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+see = ["ref:setting/sv_relay"]
+
+[[setting]]
+name = "sv_relay_direct"
+summary = "Behind relays, whether players from the internet may still connect to the server's own port too."
+description = """
+Off by default: behind relays, only this PC and your home network connect directly; anything
+else that reaches the server's port is dropped without an answer, so the address stays hidden.
+With it on, the server also does what it does without a relay (the address outside, hole
+punching, UPnP when `sv_upnp` is on). Read at start.
+"""
+takes = "`on` or `off`"
+default = "off"
+example = "on"
+see = ["ref:setting/sv_relay"]
+
+[[setting]]
 name = "verbosity"
 summary = "How much the log shows, from the start."
 takes = "`error`, `warn`, `info`, `debug` or `trace`"
@@ -227,6 +304,36 @@ example = "world.json"
 name = "character_creator"
 status = "ignored"
 summary = "Skipped with a note: the server no longer carries a character screen; a resource makes players' skins."
+example = "off"
+
+[[setting]]
+name = "name_plates"
+status = "ignored"
+summary = "Skipped with a note: the game no longer draws other players' names over their heads; a resource draws its own with natives."
+example = "off"
+
+[[setting]]
+name = "map_idle_entry"
+status = "ignored"
+summary = "Skipped with a note: the game's own \"Explore Leonida\" entry is always removed from the map."
+example = "off"
+
+[[setting]]
+name = "body_poses"
+status = "ignored"
+summary = "Skipped with a note: other players' bodies are always shown as their own games drew them."
+example = "on"
+
+[[setting]]
+name = "body_pose_clips"
+status = "ignored"
+summary = "Skipped with a note: the clips each player's body plays always go with its pose."
+example = "on"
+
+[[setting]]
+name = "character_wheel"
+status = "ignored"
+summary = "Skipped with a note: the story's character switch wheel is always disabled."
 example = "off"
 
 [[setting]]
@@ -351,6 +458,13 @@ summary = "How many cars the streets have: 1 is the game's own density, 0 none."
 example = "0.5"
 
 [[setting]]
+name = "vehicle_fuel_use"
+summary = "How much fuel vehicles use: 1 is the game's own amount, 0.5 half of it, 2 twice, 0 none. At 0 a tank never drops, and a shot tank does not run empty either."
+description = "For every vehicle, electric ones too, whichever game simulates it; it replaces nothing the player can set. Nothing at the game's gas stations fills a tank on a server yet, so with fuel in use a resource has to. A change reaches every game within a few seconds. Not checked in the game yet."
+example = "0"
+see = ["ref:setting/gas_stations"]
+
+[[setting]]
 name = "telemetry"
 summary = "Whether players' games record what they do and send it to the ROME VI portal (kept 90 days for anti-cheat work; your server never sees it). Each player can also turn it off in their launcher: it needs both."
 example = "off"
@@ -359,6 +473,94 @@ example = "off"
 name = "hit_rewind_ms"
 summary = "How far back a shot is judged against where its target was, in milliseconds, so a shooter on a slow connection is not punished within that."
 example = "200"
+
+[[setting]]
+name = "visibility"
+summary = "Whether occluder boxes hide players and entities from the games that cannot see them: what a player cannot see is not sent to their game."
+description = """
+Off: everything in range is sent, as without boxes. Near players, what a resource marks and
+whatever the server could not check in time are always sent.
+"""
+example = "on"
+see = ["ref:command/occluder", "ref:class/Occluder", "ref:setting/hit_cover"]
+
+[[setting]]
+name = "visibility_lookahead_ms"
+summary = "How far ahead, in milliseconds, the server looks for a player or a vehicle coming round a corner, so it is shown before it can be seen."
+example = "750"
+see = ["ref:setting/visibility"]
+
+[[setting]]
+name = "visibility_margin"
+summary = "How far round a player's eyes and round a target, in metres, the server tries before it hides the target; doubled in a vehicle."
+example = "3"
+see = ["ref:setting/visibility"]
+
+[[setting]]
+name = "visibility_hold_ms"
+summary = "How long a player or an entity stays shown after it was last in sight, in milliseconds."
+example = "1500"
+see = ["ref:setting/visibility"]
+
+[[setting]]
+name = "visibility_near"
+summary = "The distance, in metres, within which everything is always shown."
+example = "10"
+see = ["ref:setting/visibility"]
+
+[[setting]]
+name = "visibility_rays"
+summary = "The most sight checks one view may cost; what was not checked in time is shown."
+example = "600"
+see = ["ref:setting/visibility"]
+
+[[setting]]
+name = "hit_cover"
+summary = "What a hit through an occluder box gets: `off` (not checked), `log` (taken, logged and counted) or `refuse`."
+description = """
+A hit is checked when the target was not in the shooter's game's view lately (refused as unseen,
+code 12) and when no line from round the shot's origin reaches the target past the boxes (code
+13). `log` is the default until the game's thin walls are checked; `refuse` is the goal. An
+explosion does not hurt a player a box shields from it, unless this is `off`.
+"""
+example = "log"
+see = ["ref:setting/visibility", "ref:setting/hit_rewind_ms", "ref:class/Occluder"]
+
+[[setting]]
+name = "occlusion_map"
+summary = "The owner's own baked occlusion map: the game world's walls, hills and roofs, for visibility and cover."
+description = """
+A path, beside server.cfg unless it says otherwise. No file is no error: the server takes the map
+ROME VI publishes (`occlusion_published`), or runs with boxes only. A file that is damaged or of
+another format is refused as a whole, and the log says why. Read at start.
+"""
+takes = "a path"
+default = "`occlusion.rvo`"
+example = "occlusion.rvo"
+see = ["ref:setting/occlusion_published", "ref:setting/visibility"]
+
+[[setting]]
+name = "occlusion_published"
+summary = "Whether a server with a license and no map of its own takes the occlusion map ROME VI publishes on the portal."
+description = """
+The file is checked against the SHA-256 and the game build the portal names, kept in `db/`, and
+downloaded again only when the portal publishes a new one. The server does not wait for it.
+Read at start.
+"""
+takes = "`on` or `off`"
+default = "on"
+example = "on"
+see = ["ref:setting/occlusion_map"]
+
+[[setting]]
+name = "visibility_cache_mb"
+summary = "Room, in megabytes, for the occlusion map's shared cache of sight checks; 0 for none."
+description = """
+The checks round a pair of players are shared through it by every player near the same place.
+It is taken only when a map is loaded. Read at start.
+"""
+example = "64"
+see = ["ref:setting/occlusion_map"]
 
 [[setting]]
 name = "vehicle_abandon_seconds"
@@ -370,6 +572,12 @@ see = ["ref:method/Entity:SetLifetime"]
 name = "ped_dead_remove_seconds"
 summary = "How long a dead ped or a street wreck stays before it leaves the world; 0 for ever."
 example = "60"
+
+[[setting]]
+name = "map_object_reset_seconds"
+summary = "How long an object of the map that a player broke or looted (a display case, a till) stays so before the server puts it back whole in every game; 0: until a resource puts it back."
+example = "1800"
+see = ["ref:function/World.ResetMapObjects", "ref:hook/World.OnMapObjectChanged"]
 
 [[setting]]
 name = "routing_bucket_idle_seconds"
@@ -442,11 +650,6 @@ summary = "The whole map uncovered in every player's game: no fog on the radar o
 example = "off"
 
 [[setting]]
-name = "map_idle_entry"
-summary = "Keeps the game's own \"Explore Leonida\" entry on the pause map. Off (the default) removes it."
-example = "on"
-
-[[setting]]
 name = "gun_shops"
 summary = "Gun shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update."
 example = "off"
@@ -513,8 +716,9 @@ example = "off"
 
 [[setting]]
 name = "gas_stations"
-summary = "Gas stations in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update."
+summary = "Gas stations in every player's game: off, no blip, no refuelling, no prompt and no payment there; the pumps stay as props. Not yet active: nothing fills a tank at a gas station on a server either way, until this kind of place opens in a later update."
 example = "off"
+see = ["ref:setting/vehicle_fuel_use"]
 
 [[setting]]
 name = "clubs"
@@ -555,20 +759,6 @@ example = "on"
 name = "world_events"
 summary = "The game's random street events in every player's game. Off by default. Not yet active."
 example = "on"
-
-[[setting]]
-name = "body_poses"
-summary = "Other players' bodies as their own games drew them: each game sends its player's pose and the server passes it to the games near them. On by default."
-description = "The nearest players' poses go to a game with every view it is sent, farther players' less often, and none past 150 metres. Off: each stand-in animates itself from how its player moves, and nothing of the poses is sent or passed on. Status counts their bytes as `body_poses`."
-example = "off"
-see = ["ref:setting/body_pose_clips"]
-
-[[setting]]
-name = "body_pose_clips"
-summary = "With the body poses, the clips each player's body plays, played on their stand-ins at the same point. Off by default."
-description = "A clip played on a stand-in may hold its walk back for a moment, so it is off until you try it. Without `body_poses` it does nothing."
-example = "on"
-see = ["ref:setting/body_poses"]
 
 [[setting]]
 name = "phone"
@@ -685,11 +875,6 @@ summary = "The weapon wheel in every player's game. Off: the key that opens it d
 example = "off"
 
 [[setting]]
-name = "character_wheel"
-summary = "The story's character switch wheel in every player's game. Off by default: switching the story's characters has no meaning on a server."
-example = "on"
-
-[[setting]]
 name = "emote_wheel"
 summary = "The emote wheel in every player's game. Off: the key that opens it does nothing."
 example = "off"
@@ -733,20 +918,303 @@ description = "The cash and bank on the pause map's own pages are not changed. E
 example = "off"
 
 [[setting]]
+name = "health_hud"
+summary = "The game's own health bar on every player's HUD. Off: it leaves the HUD, for a server whose health is shown by its resources."
+description = "Health itself is not changed: players are still hurt, healed and killed as before. Each game hides the bar itself, so a player who joins sees the switch at once."
+example = "off"
+
+[[setting]]
 name = "stamina"
 summary = "The game's own stamina in every player's game. Off: stamina never runs out and its bar leaves the HUD."
 description = "On gives each player's character the game's own stamina again, as it was before the switch went off."
 example = "off"
 
 [[setting]]
-name = "name_plates"
-summary = "Other players' names over their heads in every player's game: the four nearest within 50 m that the player can see. Off: no names are drawn."
+name = "game_hud"
+summary = "The game's own HUD in every player's game. Off: it leaves the screen whole, for a server whose resources draw their own."
+description = "Each game takes the HUD off itself and puts it back as it was when the switch is on again. The minimap is its own switch (`minimap`)."
 example = "off"
+see = ["ref:setting/minimap"]
+
+[[setting]]
+name = "minimap"
+summary = "The game's minimap in every player's game. Off: it leaves the screen whole."
+description = "Each game takes the minimap off itself and puts it back as it was when the switch is on again."
+example = "off"
+see = ["ref:setting/game_hud", "ref:setting/minimap_auto_hide"]
+
+[[setting]]
+name = "death_filter"
+summary = "The game's grey death look in every player's game. Off (the default): it is stopped while the player is dead and for 5 seconds after, so a respawn shows the world as it is."
+description = "Which of the game's screen effects make the death look is still being confirmed in the game: a player may see part of it for a moment."
+example = "on"
+
+[[setting]]
+name = "minimap_auto_hide"
+summary = "The game hides the minimap when the player stands still, if the player's own setting says so. Off (the default): the minimap stays on."
+description = "A player who turned the minimap off in the game's settings keeps it off either way."
+example = "on"
+see = ["ref:setting/minimap"]
+
+[[setting]]
+name = "story_door_locks"
+summary = "The doors the game's story keeps locked. Off (the default): every game opens them, except the doors a resource locks with the `Door` class, which stay as the server says."
+description = "Turning it on again gives the opened doors their locks back. About one locked door in ten is held shut by the game in another way and may stay shut. Not checked in the game yet."
+example = "on"
+
+[[setting]]
+name = "rentals"
+summary = "The game's own scooter rentals in every player's game. Off: each game keeps the game's rentals held, so their icons leave the map and the game's cash is not spent on them."
+description = "The game's story holds the rentals and free roam never releases them, so on (the default) each game releases them as it releases the other places. Off, each game holds them itself as well. Whether a held rental only loses its icon or also cannot be used needs checking in the game."
+example = "off"
+
+[[setting]]
+name = "trunk_loot"
+summary = "The items the game stocks in cars' trunks in every player's game. Off: each car's stock trunk items are taken away, so players cannot pick up the game's own goods outside your server's economy."
+description = "Each game empties every car it has, a few at a time, and keeps doing so as new cars appear. A trunk still opens and its prompt still shows. Emptying a car is for good: turned on again, the cars already emptied stay empty, and cars the game makes afterwards are stocked as usual."
+example = "off"
+
+[[setting]]
+name = "body_loot"
+summary = "Searching people who are dead or knocked out, players and the game's own people alike. Off: nobody can, and the game offers no search of them."
+description = "Each game marks everyone who goes down as already searched, so no money and no item comes from them. The mark goes when they are up again, and when the setting is on again. Trunks have their own setting (`trunk_loot`), and `loot_prompt` hides the game's loot prompt everywhere, not only on bodies. Not checked in the game yet."
+example = "off"
+see = ["ref:setting/weapon_drops", "ref:setting/trunk_loot", "ref:setting/loot_prompt", "ref:method/Player:SetGameSystem"]
+
+[[setting]]
+name = "weapon_drops"
+summary = "People who die or are knocked out leave their weapons on the ground. Off: nothing falls, neither the weapon in their hand nor a holstered one."
+description = "It holds for players and for every person in the game. A weapon is not shot out of a living person's hand either. A weapon already on the ground when it is turned off stays until the game clears it away. What your resources give, place or drop on purpose is not touched. Not checked in the game yet."
+example = "off"
+see = ["ref:setting/body_loot", "ref:method/Player:SetGameSystem"]
+
+[[setting]]
+name = "personal_vehicles"
+summary = "The game's own personal vehicles in every player's game. Off: the game holds its personal-vehicle system, as it holds the cash machines when `atms` is off."
+description = "What holding it takes away in free roam needs checking in the game. The game's own prompts to call, find and tow one and a trunk's loadout are switches of their own: `vehicle_call_prompt` and `trunk_prompt`."
+example = "off"
+
+[[setting]]
+name = "vehicle_call_prompt"
+summary = "The game's own prompt for calling, finding and towing a personal vehicle, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "trunk_prompt"
+summary = "The game's own prompt for a trunk's loadout, its long guns and its storage, and stowing, removing and clearing what is in it, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "rob_prompt"
+summary = "The game's own prompt for robbing someone, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "loot_prompt"
+summary = "The game's own prompt for looting, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "pickup_prompt"
+summary = "The game's own prompt for picking things up, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "seat_rest_prompt"
+summary = "The game's own prompt for resting on a bench or a seat, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "order_food_prompt"
+summary = "The game's own prompt for ordering food, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "tip_prompt"
+summary = "The game's own prompt for tipping, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "lift_prompt"
+summary = "The game's own prompt for lifting someone, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "hold_hands_prompt"
+summary = "The game's own prompt for holding hands, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "restrain_prompt"
+summary = "The game's own prompt for restraining someone, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "talk_prompt"
+summary = "The game's own prompt for talking to someone, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "hail_prompt"
+summary = "The game's own prompt for hailing someone, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "pick_lock_prompt"
+summary = "The game's own prompt for picking a lock, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "clone_key_prompt"
+summary = "The game's own prompt for cloning a key, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "revive_prompt"
+summary = "The game's own prompt for reviving someone, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "surrender_prompt"
+summary = "The game's own prompt for surrendering, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "hand_over_weapon_prompt"
+summary = "The game's own prompt for handing a weapon over, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "photo_studio_prompt"
+summary = "The game's own prompt for the photo studio, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "security_system_prompt"
+summary = "The game's own prompt for a security system, in every player's game. Off: the game's action behind it is switched off."
+description = "Checked again every second while off; on again, it is switched back on once. A server that never turns it off never touches it. Which value of the game's switch means off is not checked in the game yet: if the prompt still shows while off, it needs fixing."
+example = "off"
+
+[[setting]]
+name = "wasted_screen"
+summary = "The game's own Wasted screen in every player's game: its text and its red screen while the player is dead. Off: neither is shown, for a server with its own downed and respawn screens."
+description = "While it is hidden the game's whole HUD phase is skipped, so the minimap, the wheels and the pause menu are not drawn either until the player lives again; the death sound and the camera stay. Not checked in the game yet."
+example = "off"
+
+[[setting]]
+name = "combat_roll"
+summary = "A dodge roll the game itself does not have. Off by default. On: a player who presses Jump while aiming rolls the way they move (or face), their aim kept, and the other players see them tumble."
+description = "The roll is a short glide of about a second. It stops at walls, glass, cars and people, at a step higher than 0.45 m, a drop deeper than 0.7 m and wherever the ground is not known, and a hit ends it. It needs `body_poses` on (the default): the tumble is the player's own pose, which the others see with the rest of it. A player's game learns its character's bones first, so Jump stays a jump for a few seconds after they join or change their look."
+example = "on"
+see = ["ref:setting/body_poses", "ref:method/Player:SetGameSystem"]
+
+[[setting]]
+name = "unlock_weapons"
+summary = "Every weapon, weapon kit and weapon variant, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "unlock_weapon_attachments"
+summary = "Optics, muzzles, stocks, barrels, magazines, grips and the other parts fitted to a weapon, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "unlock_weapon_skins"
+summary = "A weapon's looks: decorations, patterns, tints and finishes, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "unlock_vehicle_parts"
+summary = "Every vehicle part that is not a livery, a wheel or a paint: body kits, bumpers, exhausts, spoilers, engine and other upgrades, lights, interiors, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "unlock_vehicle_liveries"
+summary = "Every livery, in both of the layers a vehicle can wear, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "unlock_vehicle_wheels"
+summary = "Every rim, wheel and tyre, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "unlock_vehicle_paints"
+summary = "Every respray, wheel colour and interior colour, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "unlock_clothing"
+summary = "Every garment, shoe, hat, pair of glasses, piece of jewellery, accessory and costume, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "unlock_hair"
+summary = "Hair, facial hair and eyebrows, and their colours, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "unlock_makeup"
+summary = "Make-up, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "unlock_tattoos"
+summary = "Every tattoo, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
+description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
+example = "off"
+see = ["ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
+name = "reduced_vehicle_damage"
+summary = "The game's own reduced vehicle damage: the vehicle a player drives takes less damage and deforms less. Off by default: the game's normal damage. On or off, it is the same for everyone, and the player's own choice in the game's settings has no effect."
+description = "The row for it is not in the game's Settings screen while a player is on your server; their own choice counts again off it. A resource can set it for one player or one routing bucket. Not checked in the game yet."
+example = "on"
+see = ["ref:method/Player:SetGameSystem"]
 
 [[setting]]
 name = "radio_station_url"
 summary = "The server's own radio station: the `https://` address of a stream on the web. Cars a resource tunes to it play it instead of the game's radio, for everyone in them and around them. Unset, or not an `https://` address on a host name: no station on the air."
-description = "Each player's game fetches the stream itself, so it must be reachable from the internet, at most 512 characters. A change reaches every game within a few seconds."
+description = "Each player's game fetches the stream itself, so it must be reachable from the internet, at most 512 characters. A change reaches every game within a few seconds. Each player is asked once, for this server, whether the stream's site may be played; until they allow it, the station is silent for them."
 example = "https://radio.example.com/live.ogg"
 see = ["ref:setting/radio_station_name", "ref:method/Vehicle:SetRadioStation"]
 
@@ -772,9 +1240,16 @@ see = ["ref:setting/money_start_cash", "ref:method/Player:GetBank"]
 [[setting]]
 name = "money_from_game"
 summary = "Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts on your server."
-description = "Off: such money is refused and the player keeps the balance your server has. Money the game takes (a fee, a bet) and moves between cash and bank still counts. Until players' games report money of their own, it changes nothing."
+description = "Off: such money is refused and the player keeps the balance your server has. Money the game takes (a fee, a bet) and moves between cash and bank still counts. The player's game is given your server's balance back."
 example = "off"
 see = ["ref:hook/Player.OnMoneyChanging"]
+
+[[setting]]
+name = "money_enabled"
+summary = "Whether your server keeps money: each player's cash and bank."
+description = "Off: no money is given, changed or heard. The money methods answer `false, 'unsupported'`, `player:GetCash()` and `player:GetBank()` give 0, `Player.GetMoney` nil, the money hooks are never heard, the console's `money` says money is off, and new players get no start amounts. The game's cash and bank leave every player's HUD (the game system `money_hud` is off whatever was set). The balances stay in the database as they are, and are back when it is turned on again. For a resource that keeps its own money; turn `banks` and `atms` off with it."
+example = "off"
+see = ["ref:method/Player:AddCash", "ref:setting/money_hud"]
 
 [[setting]]
 name = "interaction_limit"
@@ -787,6 +1262,18 @@ name = "interaction_resource_limit"
 summary = "How many interactions (`Interaction`) one resource may have at once."
 example = "256"
 see = ["ref:class/Interaction"]
+
+[[setting]]
+name = "pause_page_limit"
+summary = "How many pages of the pause menu (`PausePage`) the server has at once, every resource's together."
+example = "64"
+see = ["ref:class/PausePage"]
+
+[[setting]]
+name = "pause_page_resource_limit"
+summary = "How many pages of the pause menu (`PausePage`) one resource may have at once."
+example = "16"
+see = ["ref:class/PausePage"]
 
 [[setting]]
 name = "sv_autoupdate"
@@ -843,10 +1330,10 @@ see = ["ref:class/Assets", "ref:manifest/data_files", "ref:setting/assets_replac
 
 [[setting]]
 name = "assets_replace"
-summary = "Whether a resource may replace the game's own assets (its manifest's `replace` list)."
-description = "Off: a resource that lists `replace` does not start. Its own new assets still stream."
+summary = "Whether a resource may replace the game's own assets (its manifest's `replace` list, and `Textures.Replace`)."
+description = "Off: a resource that lists `replace` does not start, and `Textures.Replace` returns false. Its own new assets still stream."
 example = "on"
-see = ["ref:manifest/replace", "ref:setting/assets"]
+see = ["ref:manifest/replace", "ref:setting/assets", "ref:class/Textures"]
 
 [[setting]]
 name = "assets_max_file_mb"
@@ -886,3 +1373,24 @@ name = "assets_download_kib_total"
 summary = "How fast every player together may download streamed assets, in KiB a second; 0 for no limit."
 example = "20480"
 see = ["ref:setting/assets_download_kib_player"]
+
+[[setting]]
+name = "files_max_file_mb"
+summary = "The largest file a resource may keep with `Files`, in MiB."
+description = "1 to 8: a file is read whole into the resource's scripts, which have 16 MiB of memory."
+example = "4"
+see = ["ref:class/Files", "ref:setting/files_max_resource_mb", "ref:setting/files_max_count"]
+
+[[setting]]
+name = "files_max_resource_mb"
+summary = "The most one resource may keep with `Files`, every file together, in MiB."
+description = "A write that would go over it raises in the resource's script and changes nothing."
+example = "256"
+see = ["ref:class/Files", "ref:setting/files_max_file_mb"]
+
+[[setting]]
+name = "files_max_count"
+summary = "The most files one resource may keep with `Files`."
+description = "1 to 10000: each write counts the resource's files."
+example = "1000"
+see = ["ref:class/Files", "ref:setting/files_max_resource_mb"]

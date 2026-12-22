@@ -14,6 +14,8 @@ pub(crate) mod making;
 pub(crate) mod motion;
 pub(crate) mod natives;
 pub(crate) mod ped_flags;
+pub(crate) mod settling;
+pub(crate) mod take_up;
 
 pub(crate) use calls::{Game, entity};
 pub(crate) use natives::{NamedNative, native};

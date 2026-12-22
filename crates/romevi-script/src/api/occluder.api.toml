@@ -1,0 +1,209 @@
+[[class]]
+name = "Occluder"
+kind = "class"
+sides = ["server"]
+summary = "A resource's own box that blocks sight: what it hides from a player is not sent to their game."
+description = """
+The server leaves out of each player's view the players and entities that such boxes hide from
+them, from wherever their camera could be within a moment, and shows them again before they
+come round the corner. Boxes are for walls the server does not know of: a building of a
+resource, a level's walls, the sides of an arena. With the server setting `hit_cover`, a hit
+whose shot no ray from round the shooter could have made through the boxes is logged or
+refused, and an explosion does not hurt a player behind one.
+
+A box belongs to the resource that made it: another resource's are not in `Get` or `All`. It goes
+when `occluder:Delete()` is called or its resource stops. A resource has at most 4,096. Nothing of
+it reaches the players' games. Only what is in a box blocks sight: on doubt, the server shows.
+"""
+see = ["ref:method/Player:CanSee", "ref:method/Entity:SetAlwaysShown"]
+
+[[class.function]]
+name = "Is"
+summary = "Whether a value is an `Occluder`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "CreateBox"
+summary = "A new box that blocks sight, turned by a heading."
+description = """
+`size` is the box's full sides: `x` across, `y` along and `z` up, each above 0 and at most 2,000
+metres. With a heading the box turns about the vertical as an entity does. Without a bucket it
+blocks sight in every routing bucket. Raises when the resource has 4,096 boxes already.
+"""
+params = [
+  { name = "center", type = "Vector3|table", doc = "Its middle." },
+  { name = "size", type = "Vector3|table", doc = "Its sides, in metres." },
+  { name = "options", type = "OccluderBoxOptions", optional = true, doc = "Its heading and bucket." },
+]
+returns = [{ type = "Occluder" }]
+
+[[class.function]]
+name = "Get"
+summary = "This resource's box with this id."
+params = [{ name = "id", type = "integer" }]
+returns = [{ type = "Occluder?", doc = "Nil when there is none, or it was deleted." }]
+
+[[class.function]]
+name = "All"
+summary = "Every box of this resource, by id."
+returns = [{ type = "Occluder[]" }]
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "Its id."
+
+[[class.method]]
+name = "Exists"
+summary = "Whether the box is still there."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "GetShape"
+summary = "Its shape, as it was made."
+returns = [{ type = "OccluderShape?", doc = "Nil once it was deleted." }]
+
+[[class.method]]
+name = "Delete"
+summary = "Takes the box away."
+returns = [{ type = "boolean", doc = "False when it was deleted already." }]
+
+[[shape]]
+name = "OccluderBoxOptions"
+summary = "What `Occluder.CreateBox` takes about a box."
+fields = [
+  { name = "heading", type = "number", optional = true, doc = "Degrees, -360 to 360, as an entity's heading. 0 when left out." },
+  { name = "bucket", type = "Bucket|integer", optional = true, doc = "The only routing bucket it blocks sight in. Every bucket when left out." },
+]
+
+[[shape]]
+name = "OccluderShape"
+summary = "What `occluder:GetShape` gives."
+fields = [
+  { name = "center", type = "Vector3", doc = "Its middle." },
+  { name = "size", type = "Vector3", doc = "Its full sides, in metres." },
+  { name = "heading", type = "number", doc = "Degrees." },
+  { name = "bucket", type = "Bucket|integer", optional = true, doc = "Its bucket; nil for every bucket." },
+]
+
+[[extend]]
+class = "Entity"
+
+[[extend.method]]
+name = "SetAlwaysShown"
+summary = "Sends it to every game in range whatever stands between, or leaves it to sight again."
+description = """
+For what players must see through walls: an objective, a vehicle to find. Each resource's call
+holds on its own, until it lets go (`false`) or stops. Raises once the server holds 4,096 marks.
+"""
+params = [{ name = "shown", type = "boolean", doc = "True: always shown in range. False: this resource lets go." }]
+
+[[extend.method]]
+name = "IsAlwaysShown"
+summary = "Whether some resource keeps it shown whatever stands between."
+returns = [{ type = "boolean" }]
+
+[[extend.method]]
+name = "SetHidden"
+summary = "Hides it from everyone: the server sends it to no game, or this resource lets go."
+description = """
+Whatever the distance and whatever stands between, no game receives it, so no cheat can show it.
+Still shown to a player who sees all (`player:SetSeesAll(true)`); being kept always shown does not
+show it. No game that is not shown it simulates it: with nobody else near, it stays where it is. A
+player who drives or sits in it still has it. Each resource's call holds on its own, until it lets
+go (`false`) or stops. Raises once the server holds 4,096 marks.
+"""
+params = [{ name = "hidden", type = "boolean", doc = "True: sent to no game. False: this resource lets go." }]
+returns = [{ type = "boolean" }, { name = "reason", type = "string?" }]
+reasons = ["gone"]
+
+[[extend.method]]
+name = "IsHidden"
+summary = "Whether some resource hides it from everyone."
+description = "False when it is gone."
+returns = [{ type = "boolean" }]
+
+[[extend]]
+class = "Player"
+
+[[extend.method]]
+name = "SetAlwaysShown"
+summary = "Sends the player to every game in range whatever stands between, or leaves them to sight again."
+description = """
+For a player everyone must see: a target, a runner with the flag. Each resource's call holds on
+its own, until it lets go (`false`), stops, or the player leaves. Raises once the server holds
+4,096 marks.
+"""
+params = [{ name = "shown", type = "boolean", doc = "True: always shown in range. False: this resource lets go." }]
+
+[[extend.method]]
+name = "IsAlwaysShown"
+summary = "Whether some resource keeps the player shown whatever stands between."
+returns = [{ type = "boolean" }]
+
+[[extend.method]]
+name = "SetHidden"
+summary = "Hides the player from everyone: the server sends them to no other game, or this resource lets go."
+description = """
+Whatever the distance and whatever stands between, no other game receives them, so no cheat can
+show them. Their own game does not change: they still see their body. Still shown to a player they
+are shown to by name (`player:SetShownTo(viewer, true)`) and to one who sees all
+(`viewer:SetSeesAll(true)`); being kept always shown does not show them. The vehicle they drive is
+not hidden with them. Each resource's call holds on its own, until it lets go (`false`), stops, or
+the player leaves. Raises once the server holds 4,096 marks.
+"""
+params = [{ name = "hidden", type = "boolean", doc = "True: sent to no other game. False: this resource lets go." }]
+returns = [{ type = "boolean" }, { name = "reason", type = "string?" }]
+reasons = ["gone"]
+
+[[extend.method]]
+name = "IsHidden"
+summary = "Whether some resource hides the player from everyone."
+description = "False once they left."
+returns = [{ type = "boolean" }]
+
+[[extend.method]]
+name = "CanSee"
+summary = "Whether the server shows a player or an entity to this player's game now."
+description = """
+For a resource that sends places itself (blips, its own events): send them only for what the
+player can see, and nothing of what they cannot reaches their game. False out of range, in
+another bucket, behind cover, or hidden.
+"""
+params = [{ name = "target", type = "Player|Entity|integer", doc = "The player or entity, or its id." }]
+returns = [{ type = "boolean" }]
+
+[[extend.method]]
+name = "SetShownTo"
+summary = "Shows the player to one viewer whatever stands between, never shows them, or leaves it to sight."
+description = """
+`true`: always shown to that viewer in range (a team-mate). `false`: never sent to that viewer's
+game (a hidden role). `nil`: this resource lets go. The resource that set it last decides.
+Holds until the resource stops or either player leaves. Raises for the player themselves, or
+once the server holds 4,096 marks.
+"""
+params = [
+  { name = "viewer", type = "Player|integer", doc = "The player who sees, or not." },
+  { name = "shown", type = "boolean?", doc = "True: always. False: never. Nil: by sight." },
+]
+
+[[extend.method]]
+name = "GetShownTo"
+summary = "What resources set of showing this player to one viewer."
+params = [{ name = "viewer", type = "Player|integer", doc = "The player who sees, or not." }]
+returns = [{ type = "boolean?", doc = "True: always. False: never. Nil: by sight." }]
+
+[[extend.method]]
+name = "SetSeesAll"
+summary = "Sends this player's game everything in range whatever stands between, or leaves it to sight."
+description = """
+For admins and referees. Each resource's call holds on its own, until it lets go (`false`), stops,
+or the player leaves. Never shown (`SetShownTo(viewer, false)`) still holds.
+"""
+params = [{ name = "enabled", type = "boolean", doc = "True: sees everything in range. False: this resource lets go." }]
+
+[[extend.method]]
+name = "GetSeesAll"
+summary = "Whether some resource lets this player see everything in range."
+returns = [{ type = "boolean" }]

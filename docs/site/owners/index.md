@@ -46,7 +46,7 @@ A resource's scripts never leave the server, so a player cannot read or change t
 
 | What | How it is on ROME VI |
 | --- | --- |
-| Resources | Folders of Lua 5.4 scripts, each with a `manifest.lua`; see [Resources](resources.md) |
+| Resources | Folders of scripts written in Pluto (a superset of Lua), each with a `manifest.pluto`; see [Resources](resources.md) |
 | Where scripts run | On the server only |
 | What players' games get | A resource's page (HTML, CSS, JavaScript, images), and the short in-game functions the server runs in their game |
 | Entities | The server owns every shared vehicle, ped and object |
@@ -68,6 +68,7 @@ Every server owns its own world and its own database, in the `db` folder beside
 | `db/profiles.redb` | Player profiles, sign-in keys, bans |
 | `db/world.sqlite` | The shared world's clock and weather |
 | `db/framework.sqlite` | What your resources save (characters, money, key-value data) |
+| `db/files/` | Your resources' own files (maps, saved layouts), a folder each |
 
 A player's characters and money on your server are yours. They are not shared with other
 servers, and they never touch the player's single-player saves.
@@ -81,6 +82,10 @@ any signed-in player can join while there is room.
 
 Players need the launcher open while they play. When the launcher closes, the player leaves
 your server.
+
+Players can switch to your server from another one with the launcher's **Switch** button; they
+arrive as on any join, with nothing of the other server left in their game. There is nothing
+to set for it.
 
 ## Telemetry
 

@@ -38,6 +38,21 @@ class Pick(unittest.TestCase):
         listed = [rel("release", "3", "abc", "windows"), rel("release", "2", "old", "windows")]
         self.assertEqual(nb.pick(listed, "release", "abc", ["windows", "linux"]), ("3", "abc", ["windows"], "old"))
 
+    def test_a_release_from_another_branch_takes_the_next_number_with_main_ahead(self):
+        # main's builds went to Dev as 21 and 22; a tested older commit goes to Release.
+        listed = [rel("dev", "22", "m2"), rel("dev", "21", "m1"), rel("release", "20", "old")]
+        self.assertEqual(nb.pick(listed, "release", "tested"), ("23", "tested", [], "old"))
+        # main's next build comes after it, on either channel.
+        listed = [rel("release", "23", "tested"), *listed]
+        self.assertEqual(nb.pick(listed, "dev", "m3")[0], "24")
+
+    def test_a_promoted_build_below_the_channels_newest_gets_the_next_number(self):
+        listed = [rel("release", "23", "tested"), rel("dev", "22", "m2+s1"), rel("release", "20", "old")]
+        self.assertEqual(nb.pick(listed, "release", "m2+s1"), ("24", "m2+s1", [], "tested"))
+        self.assertEqual(nb.pick(listed, "release", "m2+s9"), ("24", "m2+s1", [], "tested"))
+        # A rerun of what this channel has keeps its number all the same.
+        self.assertEqual(nb.pick(listed, "release", "old", ["windows"])[:3], ("20", "old", ["windows"]))
+
     def test_dev_rebuilds_with_a_newer_framework_get_a_new_number(self):
         listed = [rel("dev", "4", "c+s1")]
         self.assertEqual(nb.pick(listed, "dev", "c+s2")[:2], ("5", "c+s2"))

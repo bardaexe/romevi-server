@@ -11,7 +11,7 @@ mod parts;
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 
 use romevi_script::Runtime;
-use romevi_script::mlua::{self, Lua, LuaSerdeExt, Table, Value};
+use romevi_script::mlua::{self, Lua, Table, Value};
 use romevi_session::PlayerId;
 
 use crate::app::Hub;
@@ -110,6 +110,7 @@ pub(in crate::resources) fn install(
         };
         primitives(lua, &table, &context)?;
         stock_primitives(lua, &table, &context)?;
+        model_primitives(lua, &table, &context)?;
         parts::primitives(lua, &table, &context)?;
         parts::message_primitives(lua, &table, &context)?;
         parts::news_primitives(lua, &table, &context)?;
@@ -136,7 +137,7 @@ fn primitives(lua: &Lua, table: &Table, context: &Context) -> mlua::Result<()> {
         table,
         "addApp",
         |lua, (player, spec): (u64, Value), c| {
-            let spec: AppSpec = lua.from_value(spec)?;
+            let spec: AppSpec = romevi_script::from_lua(lua, spec)?;
             let on = c.on(player);
             Ok(match c.registry().add_app(on, player, &c.resource, spec) {
                 Ok(id) => (Some(id), None),
@@ -145,7 +146,7 @@ fn primitives(lua: &Lua, table: &Table, context: &Context) -> mlua::Result<()> {
         },
     )?;
     context.add(lua, table, "setApp", |lua, (id, spec): (u32, Value), c| {
-        let spec: AppSpec = lua.from_value(spec)?;
+        let spec: AppSpec = romevi_script::from_lua(lua, spec)?;
         Ok(done(c.registry().set_app(&c.resource, id, spec)))
     })?;
     context.add(lua, table, "removeApp", |_, id: u32, c| {
@@ -156,6 +157,27 @@ fn primitives(lua: &Lua, table: &Table, context: &Context) -> mlua::Result<()> {
     })?;
     context.add(lua, table, "appPlayer", |_, id: u32, c| {
         Ok(c.registry().player_of(&c.resource, id))
+    })?;
+    Ok(())
+}
+
+/// The phone the player takes out: `setModel(player, model?)`, `model(player)` and `models()`,
+/// each model a 64-bit key as a Lua integer.
+fn model_primitives(lua: &Lua, table: &Table, context: &Context) -> mlua::Result<()> {
+    context.add(
+        lua,
+        table,
+        "setModel",
+        |_, (player, model): (u64, Option<i64>), c| {
+            let model = model.map(|key| key as u64);
+            Ok(done(c.registry().set_model(player, &c.resource, model)))
+        },
+    )?;
+    context.add(lua, table, "model", |_, player: u64, c| {
+        Ok(c.registry().model(player).map(|key| key as i64))
+    })?;
+    context.add(lua, table, "models", |_, (): (), _| {
+        Ok(romevi_session::phone::MODELS.map(|key| key as i64).to_vec())
     })?;
     Ok(())
 }

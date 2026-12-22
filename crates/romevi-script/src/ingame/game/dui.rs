@@ -15,6 +15,8 @@ pub(super) struct Duis {
     /// The last number given; a DUI's number is never given again in this game.
     last: u32,
     live: BTreeMap<u32, Made>,
+    /// The DUI on the game phone's own screen (`dui:SetOnPhone`), if one is.
+    on_phone: Option<u32>,
 }
 
 /// One DUI: whose it is, the run that made it, and what it holds.
@@ -23,6 +25,8 @@ struct Made {
     task: u64,
     pixels: u64,
     surfaces: BTreeSet<String>,
+    /// Why it cannot go on the phone's screen (its size), if it cannot.
+    phone_problem: Option<String>,
 }
 
 impl Duis {
@@ -65,6 +69,7 @@ impl Duis {
                 task,
                 pixels: picture.pixels(),
                 surfaces: BTreeSet::new(),
+                phone_problem: picture.phone_problem(),
             },
         );
         Ok(id)
@@ -79,7 +84,48 @@ impl Duis {
 
     /// Delete `resource`'s DUI `id`; whether it was there.
     fn delete(&mut self, resource: &str, id: u32) -> bool {
-        self.owned(resource, id).is_some() && self.live.remove(&id).is_some()
+        let deleted = self.owned(resource, id).is_some() && self.live.remove(&id).is_some();
+        if deleted && self.on_phone == Some(id) {
+            self.on_phone = None;
+        }
+        deleted
+    }
+
+    /// `resource`'s DUI `id` on the phone's screen (`on`), or off it; why not. One DUI is on it
+    /// at a time: another of the same resource is replaced, another resource's refuses.
+    fn phone(&mut self, resource: &str, id: u32, on: bool) -> Result<(), String> {
+        let made = self
+            .owned(resource, id)
+            .ok_or_else(|| "this DUI was deleted".to_owned())?;
+        if !on {
+            if self.on_phone == Some(id) {
+                self.on_phone = None;
+            }
+            return Ok(());
+        }
+        if let Some(problem) = made.phone_problem.clone() {
+            return Err(problem);
+        }
+        let other = self
+            .on_phone
+            .and_then(|shown| self.live.get(&shown))
+            .is_some_and(|shown| shown.resource != resource);
+        if other {
+            return Err("the phone's screen shows another resource's page".to_owned());
+        }
+        self.on_phone = Some(id);
+        Ok(())
+    }
+
+    /// Why `resource`'s DUI `id` cannot change what is under the phone's screen: it was deleted,
+    /// or is not on the phone's screen.
+    pub(super) fn holds_phone(&mut self, resource: &str, id: u32) -> Result<(), String> {
+        self.owned(resource, id)
+            .ok_or_else(|| "this DUI was deleted".to_owned())?;
+        match self.on_phone == Some(id) {
+            true => Ok(()),
+            false => Err("this DUI is not on the phone's screen (dui:SetOnPhone(true))".to_owned()),
+        }
     }
 
     /// Run `task` of `resource` ended (or every run of it, with `None`): its DUIs go.
@@ -93,12 +139,15 @@ impl Duis {
         for id in &gone {
             self.live.remove(id);
         }
+        if self.on_phone.is_some_and(|shown| gone.contains(&shown)) {
+            self.on_phone = None;
+        }
         gone
     }
 }
 
 /// Add `page` to what the resource says this frame, within [`MAX_PAGES`].
-fn say(shared: &Mutex<Shared>, page: Page) -> mlua::Result<()> {
+pub(super) fn say(shared: &Mutex<Shared>, page: Page) -> mlua::Result<()> {
     let mut shared = locked(shared)?;
     if shared.pages.len() >= MAX_PAGES {
         return Err(mlua::Error::runtime(
@@ -109,7 +158,7 @@ fn say(shared: &Mutex<Shared>, page: Page) -> mlua::Result<()> {
     Ok(())
 }
 
-/// `duiCreate`, `duiQuad`, `duiSend` and `duiDelete` for resource `name`.
+/// `duiCreate`, `duiQuad`, `duiSend`, `duiDelete` and `duiPhone` for resource `name`.
 pub(super) fn install_dui(
     lua: &mlua::Lua,
     primitives: &mlua::Table,
@@ -228,7 +277,7 @@ fn install_send_and_delete(
             if locked(&registry)?.owned(&owner, id).is_none() {
                 return Err(mlua::Error::runtime("dui:Send: this DUI was deleted"));
             }
-            let data: serde_json::Value = lua.from_value(data)?;
+            let data: serde_json::Value = crate::from_lua(lua, data)?;
             let size = serde_json::to_vec(&data).map_or(usize::MAX, |bytes| bytes.len());
             if size > packet::MAX_PACKET {
                 return Err(mlua::Error::runtime(format!(
@@ -249,7 +298,28 @@ fn install_send_and_delete(
             say(&out, Page::DuiDelete { id })?;
             Ok(true)
         })?,
-    )
+    )?;
+    install_phone(lua, primitives, shared, duis, name)
+}
+
+fn install_phone(
+    lua: &mlua::Lua,
+    primitives: &mlua::Table,
+    shared: &Arc<Mutex<Shared>>,
+    duis: &Arc<Mutex<Duis>>,
+    name: &str,
+) -> mlua::Result<()> {
+    let (out, registry, owner) = (Arc::clone(shared), Arc::clone(duis), name.to_owned());
+    primitives.set(
+        "duiPhone",
+        lua.create_function(move |_, (id, on): (u32, bool)| {
+            locked(&registry)?
+                .phone(&owner, id, on)
+                .map_err(|why| mlua::Error::runtime(format!("dui:SetOnPhone: {why}")))?;
+            say(&out, Page::DuiPhone { id, on })
+        })?,
+    )?;
+    super::dui_phone::install(lua, primitives, shared, duis, name)
 }
 
 #[cfg(test)]
@@ -293,5 +363,41 @@ mod tests {
         duis.make("hud", 1, &full).unwrap();
         duis.make("hud", 2, &full).unwrap();
         assert!(duis.make("hud", 3, &small).unwrap_err().contains("pixels"));
+    }
+
+    #[test]
+    fn one_dui_of_the_phone_s_size_is_on_the_phone_at_a_time() {
+        let mut duis = Duis::default();
+        let (width, height) = dui::PHONE_SCREEN;
+        let screen = duis.make("phone", 1, &picture(width, height)).unwrap();
+        let wide = duis.make("phone", 1, &picture(512, 256)).unwrap();
+        let other = duis.make("bank", 2, &picture(width, height)).unwrap();
+        assert!(
+            duis.phone("phone", wide, true)
+                .unwrap_err()
+                .contains("512 by 1024")
+        );
+        assert!(
+            duis.phone("bank", screen, true)
+                .unwrap_err()
+                .contains("deleted")
+        );
+        duis.phone("phone", screen, true).unwrap();
+        assert_eq!(duis.on_phone, Some(screen));
+        // Another resource waits until the screen is free.
+        assert!(
+            duis.phone("bank", other, true)
+                .unwrap_err()
+                .contains("another resource")
+        );
+        duis.phone("phone", screen, false).unwrap();
+        duis.phone("bank", other, true).unwrap();
+        assert_eq!(duis.on_phone, Some(other));
+        // A DUI on the phone that goes frees the screen.
+        assert_eq!(duis.end("bank", None), [other]);
+        assert_eq!(duis.on_phone, None);
+        duis.phone("phone", screen, true).unwrap();
+        assert!(duis.delete("phone", screen));
+        assert_eq!(duis.on_phone, None);
     }
 }

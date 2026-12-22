@@ -9,14 +9,15 @@ use std::time::Instant;
 
 use romevi_session::PlayerId;
 use romevi_session::entity::{
-    self, Body as State, EntityId, PackedBody, PedDetail, Report, Task, ped, ped_flag,
+    self, Body as State, EntityId, PackedBody, PedDetail, Report, Take, Task, ped, ped_flag, take,
 };
 use romevi_session::packet::ToServer;
 use serde_json::{Value, json};
 
 use crate::game::arming::{Armed, arm};
 use crate::game::native;
-use crate::game::{Game, entity as handle, making, motion};
+use crate::game::settling::Settling;
+use crate::game::{Game, entity as handle, making, motion, take_up};
 use crate::platform::telemetry::decision;
 use crate::world::registry;
 
@@ -52,6 +53,9 @@ struct Shown<'a> {
     /// This game simulates it.
     simulating: bool,
     dead: bool,
+    /// Its ped may have its health written (`crate::game::settling`): not on the frame it was
+    /// bound.
+    settled: bool,
 }
 
 /// The frame's work of [`tick`], in its steps.
@@ -77,7 +81,7 @@ fn advance(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[entity::S
 }
 
 /// Every copy goes: the session ended, or the player is not in the server's world.
-fn drop_copies(game: &Game, peds: &mut Peds) {
+pub(super) fn drop_copies(game: &Game, peds: &mut Peds) {
     for (_, copy) in std::mem::take(&mut peds.copies) {
         if let Some(guid) = copy.body.live() {
             game.delete(guid);
@@ -170,8 +174,13 @@ fn show(
         ped: handle(guid),
         simulating,
         dead: shared.body.flags & ped::DEAD != 0,
+        // `making::lost` found it in the game this frame.
+        settled: copy.settling.due(guid, Instant::now(), true),
     };
     hand_over(game, copy, &this);
+    if super::skins::dress_copy(shared.id.get(), guid, copy.model, &mut copy.worn) {
+        return remake(game, peds, shared.id, guid);
+    }
     if copy.applied.as_ref() != Some(detail) {
         apply(
             game,
@@ -185,18 +194,35 @@ fn show(
     arm(game, guid, detail.weapon, &mut copy.armed, &mut round.gives);
     seat(game, copy, entities, &this);
     if this.simulating {
-        simulate(
-            game,
-            &mut peds.outgoing,
-            copy,
-            me,
-            &this,
-            &mut round.reports,
-        );
+        let outgoing = &mut peds.outgoing;
+        ride_along(game, outgoing, copy, entities, &this);
+        simulate(game, outgoing, copy, me, &this, &mut round.reports);
     } else {
         walk_copy(game, copy, &this);
     }
     revive(game, copy, &this);
+}
+
+/// A copy this game simulates that rides with a player: seated where the server says, and out
+/// of a vehicle it left it follows its player on foot again (its task starts again).
+fn ride_along(
+    game: &Game,
+    outgoing: &mut Vec<ToServer>,
+    copy: &mut Copy,
+    entities: &[entity::Shared],
+    this: &Shown,
+) {
+    let ped = (this.shared.id, &this.ped);
+    let task = &this.detail.task;
+    if super::riding::step(game, outgoing, &mut copy.riding, entities, ped, task) {
+        copy.task = None;
+    }
+}
+
+/// A copy whose skin was taken away goes: it is made again, in its model's own look, next frame.
+fn remake(game: &Game, peds: &mut Peds, id: EntityId, guid: u128) {
+    game.delete(guid);
+    peds.copies.remove(&id);
 }
 
 /// The copy of `shared`, made a new one (its model loading) when there is none or it rests.
@@ -210,12 +236,16 @@ fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared
         place: shared.body.position,
         simulating: None,
         generation: 0,
+        heal: Take::NONE,
+        settling: Settling::default(),
         applied: None,
         task: None,
         dead: false,
         seated: None,
         tasked: None,
         armed: Armed::Unarmed,
+        riding: Default::default(),
+        worn: None,
     });
     copy.place = shared.body.position;
     if matches!(copy.body, making::Body::Resting(0)) {
@@ -277,7 +307,8 @@ fn seat(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown)
     let (ped, detail, simulating, dead) = (&this.ped, this.detail, this.simulating, this.dead);
     let seat = entity::Shared::seat_of_ped(entities, this.shared.id)
         .and_then(|(vehicle, seat)| Some((registry::vehicle(vehicle)?, seat)));
-    let entering = matches!(detail.task, Task::EnterVehicle { .. })
+    // A simulated ped getting in, or riding along, walks into its seat (`tasks`, `riding`).
+    let entering = matches!(detail.task, Task::EnterVehicle { .. } | Task::Ride { .. })
         && detail.flags & ped_flag::TASK_ENDED == 0;
     if seat != copy.seated && !dead && (!simulating || !entering) {
         if let Some((car, seat)) = seat {
@@ -290,8 +321,8 @@ fn seat(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown)
     }
 }
 
-/// A copy this game simulates: a new generation put and healed once, its death shown, its
-/// task followed, its state read back for the report.
+/// A copy this game simulates: a new generation put and healed once (healed once its ped may be
+/// written to), its death shown, its task followed, its state read back for the report.
 fn simulate(
     game: &Game,
     outgoing: &mut Vec<ToServer>,
@@ -302,32 +333,39 @@ fn simulate(
 ) {
     let (shared, ped, dead) = (this.shared, &this.ped, this.dead);
     if copy.generation != shared.generation {
+        // Only what the server changed (all of it for a copy new to this game); a ped stays
+        // upright, and walks on as this game moves it.
+        let take = if copy.generation == 0 {
+            Take::ALL
+        } else {
+            shared.take
+        };
         if copy.seated.is_none() {
-            motion::put(game, ped, shared.body.position, shared.body.heading());
+            let placed = Take::parts(take.parts & (take::POSITION | take::HEADING));
+            take_up::place(game, ped, &shared.body, placed);
         }
-        if !dead {
-            game.run(
-                native!("SET_ENTITY_HEALTH"),
-                &[
-                    ped.clone(),
-                    json!(shared.body.engine.round() as i64),
-                    Value::Null,
-                    json!(false),
-                    json!(false),
-                ],
-            );
-            game.run(
-                native!("SET_PED_ARMOUR"),
-                &[ped.clone(), json!(shared.body.body.round() as i64)],
-            );
-        }
+        // Waits with what an earlier generation still has to set.
+        let health = take.parts & (take::ENGINE_HEALTH | take::BODY_HEALTH);
+        copy.heal = copy.heal.with(Take::parts(health));
         copy.generation = shared.generation;
     }
-    if dead && !copy.dead {
+    if copy.heal != Take::NONE && (dead || this.settled) {
+        let take = std::mem::take(&mut copy.heal);
+        if !dead {
+            take_health(game, ped, &shared.body, take);
+        }
+    }
+    if dead && !copy.dead && this.settled {
         copy.dead = true;
         romevi_game::hooks::ordered(|| kill(game, ped, &Value::Null));
     }
-    let state = state(game, ped, &shared.body);
+    let mut state = state(game, ped, &shared.body);
+    if copy.heal.has(take::ENGINE_HEALTH)
+        && let Some(read) = state.as_mut()
+    {
+        // Not healed yet: the health the game shows is not the server's.
+        read.engine = shared.body.engine;
+    }
     follow_task(game, outgoing, copy, me, this, state.as_ref());
     if let Some(state) = state
         && let Ok(body) = PackedBody::pack(&state)
@@ -337,6 +375,28 @@ fn simulate(
             generation: shared.generation,
             body,
         });
+    }
+}
+
+/// A ped's health and armour, as far as `take` names them.
+fn take_health(game: &Game, ped: &Value, body: &State, take: Take) {
+    if take.has(take::ENGINE_HEALTH) {
+        game.run(
+            native!("SET_ENTITY_HEALTH"),
+            &[
+                ped.clone(),
+                json!(body.engine.round() as i64),
+                Value::Null,
+                json!(false),
+                json!(false),
+            ],
+        );
+    }
+    if take.has(take::BODY_HEALTH) {
+        game.run(
+            native!("SET_PED_ARMOUR"),
+            &[ped.clone(), json!(body.body.round() as i64)],
+        );
     }
 }
 
@@ -380,8 +440,16 @@ fn follow_task(
 
 /// A copy another game simulates walks where the views have it, as a player's stand-in does:
 /// animated, not put there each frame; a dead or frozen one, or one far from it, is put there.
+/// Each new generation gives it the server's armour.
 fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
     let (shared, ped, dead) = (this.shared, &this.ped, this.dead);
+    if copy.generation != shared.generation && !dead {
+        // The server's armour on this copy too, as on the simulating game's.
+        game.run(
+            native!("SET_PED_ARMOUR"),
+            &[ped.clone(), json!(shared.body.body.round() as i64)],
+        );
+    }
     copy.generation = shared.generation;
     if copy.seated.is_none() {
         let frozen = this.detail.flags & ped_flag::FROZEN != 0;
@@ -400,7 +468,7 @@ fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
             }
         }
     }
-    if dead && !copy.dead {
+    if dead && !copy.dead && this.settled {
         copy.dead = true;
         romevi_game::hooks::ordered(|| kill(game, ped, &Value::Null));
     }

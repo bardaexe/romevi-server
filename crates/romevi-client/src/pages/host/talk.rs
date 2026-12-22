@@ -39,6 +39,7 @@ pub fn page(page: &Page) {
 
 /// The resource stopped, or the game left the server: its page goes, with its focus.
 pub fn unload(resource: &str) {
+    crate::pages::site_consent::forget(resource);
     let Some(nui) = nui() else { return };
     if let Ok(mut pages) = nui.pages.lock() {
         pages.remove(resource);
@@ -50,6 +51,27 @@ pub fn unload(resource: &str) {
     nui.send(ToHost::Unload {
         resource: resource.to_owned(),
     });
+}
+
+/// The pages that list sites are shown again: the player's answers changed which they reach
+/// (a yes given, or taken back in the launcher). As a page that changed, each is loaded again,
+/// and the host is started again with the network when the one running has none.
+pub(crate) fn reshow_with_sites() {
+    let Some(nui) = nui() else { return };
+    let listing: Vec<String> = nui
+        .pages
+        .lock()
+        .map(|pages| {
+            pages
+                .iter()
+                .filter(|(_, shown)| !shown.held && !shown.page.index.sites.is_empty())
+                .map(|(resource, _)| resource.clone())
+                .collect()
+        })
+        .unwrap_or_default();
+    for resource in listing {
+        nui.out(Out::Page(resource));
+    }
 }
 
 /// DUI `id` was made ([`crate::pages::dui`]): the host loads its page into its memory.

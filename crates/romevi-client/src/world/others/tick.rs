@@ -186,7 +186,7 @@ fn show(
         return;
     };
     if !kept(game, stand_in, made, id, guid, &name, seen)
-        || renewed(game, stand_in, made, id, guid, pose, &name)
+        || renewed(game, stand_in, made, player, guid, seen, &name)
     {
         return;
     }
@@ -205,36 +205,70 @@ fn show(
         check(game, id, stand_in, guid, pose, seen);
     }
     let rider = registry::rider(id);
-    super::phone::hold(game, stand_in, &ped, pose, rider.is_some(), seen.now);
-    // In a shared vehicle: this game's copy of it seats the stand-in.
-    if let Some(seated) = rider {
+    super::phone::hold(game, stand_in, id, &ped, pose, rider.is_some(), seen.now);
+    // Carried: the game's carry holds it on its carrier (`super::carry`); nothing moves it.
+    if super::carry::carried(id) {
+        held_still(stand_in, "be carried");
+    } else if let Some(seated) = rider {
         leave_car(game, stand_in);
         stand_in.seated = Some(seated);
-        stand_in.tasked = None;
-        stand_in.told = "sit in a shared vehicle";
-        (stand_in.actual, stand_in.snapped) = (None, false);
+        held_still(stand_in, "sit in a shared vehicle");
+    } else if super::sit::sit(game, &mut stand_in.sitting, (id, &ped), pose, seen.now) {
+        // On its player's seat: the scenario holds it there; it is neither walked nor put.
+        held_still(stand_in, "sit on its player's seat");
     } else {
-        let held = act(
+        act_and_follow(
             game,
-            (name.as_str(), guid),
-            (&mut stand_in.acting, &mut stand_in.armed),
+            stand_in,
+            (id, &name, guid),
+            &ped,
             pose,
-            round,
-            seen.now,
+            (copies, round),
+            seen,
         );
-        // Limp in the game: never moved, seated or put (the game crashes when its ragdoll is
-        // ended that way while it is in use); it gets up by itself.
-        if stand_in.acting.ragdoll_allowed
-            && game.bool(native!("IS_PED_RAGDOLL"), std::slice::from_ref(&ped))
-        {
-            stand_in.tasked = None;
-            stand_in.told = "lie limp";
-            (stand_in.actual, stand_in.snapped) = (None, false);
-        } else {
-            follow(game, stand_in, &ped, pose, copies, &mut round.starts, held);
-        }
     }
     record(id, stand_in, pose, seen.now);
+}
+
+/// A stand-in something else holds this frame (`told` says what): it is not moved after its
+/// player, and no task of its following is kept.
+fn held_still(stand_in: &mut StandIn, told: &'static str) {
+    stand_in.tasked = None;
+    stand_in.told = told;
+    (stand_in.actual, stand_in.snapped) = (None, false);
+}
+
+/// A live stand-in out of any shared vehicle: what it acts out of its player's flags, then moved
+/// after its player unless the game has it limp or what it is fastened to carries it.
+fn act_and_follow(
+    game: &Game,
+    stand_in: &mut StandIn,
+    (id, name, guid): (PlayerId, &str, u128),
+    ped: &Value,
+    pose: &Transform,
+    (copies, round): (&[(u128, [f32; 3])], &mut Round),
+    seen: &Seen,
+) {
+    let held = act(
+        game,
+        (name, guid),
+        (&mut stand_in.acting, &mut stand_in.armed),
+        pose,
+        round,
+        seen.now,
+    );
+    // Limp in the game: never moved, seated or put (the game crashes when its ragdoll is
+    // ended that way while it is in use); it gets up by itself.
+    if stand_in.acting.ragdoll_allowed
+        && game.bool(native!("IS_PED_RAGDOLL"), std::slice::from_ref(ped))
+    {
+        held_still(stand_in, "lie limp");
+    } else if registry::fastened(id) {
+        // Fastened here ([`super::fastened`]): what it is attached to carries it.
+        held_still(stand_in, "ride fastened");
+    } else {
+        follow(game, stand_in, ped, pose, copies, &mut round.starts, held);
+    }
 }
 
 /// Whether the stand-in's look changed so that its ped must be made again: then the old ped is
@@ -365,18 +399,23 @@ fn kept(
 /// Whether a live stand-in is done with for this frame because it dies, or is made again: dead
 /// it lies there until its player is alive again, then a new one is made; when its player's
 /// model changed (or is known now) it is made again with it once it is loaded, the old ped kept
-/// until then.
+/// until then. A stand-in made for a dead player dies once its ped may have its health written
+/// (`crate::game::settling`), not on the frame it was made.
 fn renewed(
     game: &Game,
     stand_in: &mut StandIn,
     made: &mut BTreeMap<PlayerId, u32>,
-    id: PlayerId,
+    player: &(PlayerId, Transform),
     guid: u128,
-    pose: &Transform,
+    seen: &Seen,
     name: &str,
 ) -> bool {
+    let (id, pose) = (player.0, &player.1);
+    let settled = stand_in.settling.due(guid, seen.now, stand_in.seen_valid);
     if pose.action().has(action::DEAD) {
-        die(game, stand_in, &Value::Null);
+        if settled {
+            die(game, stand_in, &Value::Null);
+        }
         return true;
     }
     if stand_in.dead {

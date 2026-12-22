@@ -39,6 +39,10 @@ ensure chat                        # start a resource
   `set sv_upnp on`. Variables for your resources still need `set`.
 - An unknown command stops the server with `unsupported directive; see server.cfg.example`.
 - `unset <name>` on the console puts a setting back to its default.
+- Save the file as UTF-8, with or without a byte order mark; lines may end the Windows way or
+  the Linux way. A file Windows PowerShell wrote with `>` or `>>` (UTF-16) is read too. A file
+  saved in an "ANSI" code page stops the server with the line that is not UTF-8: save it again
+  as UTF-8 in your editor.
 
 Below, "Console: live" means `set` on the console changes it at once. "Console: restart"
 means change it in `server.cfg` and restart the server.
@@ -159,17 +163,48 @@ Your server learns a player's address only when that player joins it.
 `reach` on the console shows how the server is reached now, for example
 `home network on UDP 46070 · UPnP off · outside 203.0.113.7:46060 (punchable)`.
 
+## Relays
+
+A relay you host on a machine with a public address takes players in for your server: the
+server connects out to it, so no port is forwarded and nobody sees your home address. The whole
+guide: [Hosting behind a relay](relay.md). All three are read at start.
+
+| Command | What it does | Console |
+| --- | --- | --- |
+| [`set sv_relay "host:port ..."`](ref:setting/sv_relay) | Up to four relays' link addresses (each relay's `relay_link`), separated by spaces. Not set: no relay | restart |
+| [`set sv_relay_secret "romevi_rs_..."`](ref:setting/sv_relay_secret) | The secret `romevi-relay init` printed, the same as relay.cfg's `relay_secret`. Needed with `sv_relay`; never shown anywhere | restart |
+| [`set sv_relay_direct on\|off`](ref:setting/sv_relay_direct) | Also let players from the internet connect to the server's own port. `off` when not set: only this PC and your home network connect directly | restart |
+
+```cfg
+endpoint_add_udp "0.0.0.0:46060"
+set sv_relay "203.0.113.5:46070"
+set sv_relay_secret "romevi_rs_..."
+```
+
+Behind relays (with `sv_relay_direct off`) the server does not ask STUN servers where it is
+outside, does not punch through the router and does not ask the router for a port (`sv_upnp on`
+only gives a warning): the relays are the way in. A server behind a relay on another machine
+must listen on every address (`0.0.0.0`), not `127.0.0.1`. A development server
+(`development_mode on`) takes a relay on this PC only, since it lets in players without an
+account. `relays` on the console lists each relay: linked or not and why, where players
+connect, the round trip, the players through it and what it refused.
+
 ## Players
 
 | Command | What it does | Console |
 | --- | --- | --- |
 | [`sv_maxclients n`](ref:command/sv_maxclients) | Player slots, 1 to 2048. 8 when not set | live |
 | [`set voice_radius m`](ref:setting/voice_radius) | How far proximity voice carries, 1 to 100 metres. Off when not set. Resources may give players other ranges and voice channels | live |
+| [`set sv_connecting_max n`](ref:setting/sv_connecting_max) | The most players resources may hold while they connect (a check, a queue), 0 to 2048. 128 when not set; 0 turns holding off. One more is not held | live |
 
 ```cfg
 sv_maxclients 32
 set voice_radius 30
+set sv_connecting_max 200
 ```
+
+A player that a resource holds while they connect takes no slot of `sv_maxclients`: a queue
+can hold more players than the server has slots. `status` counts them (`· 3 connecting`).
 
 What more players cost the server is measured under [Population](#population).
 
@@ -239,7 +274,7 @@ holds at most 2048 street entities in all, half of the world's 4096, so resource
 A player's game keeps its own pedestrians and cars in a square another game fills until that
 game's copies have arrived (10 seconds at most), so a street does not empty while they come. A
 car that moves with nobody in it, the game's traffic before it got its driver, is never shared,
-and one that still drives itself close to the player after 6 seconds is removed. When a game
+and the game's own population takes it away (it is never removed by force). When a game
 loses a pedestrian or car it simulates (the game removed it), another player's game near it takes
 it over, never straight back to the game that lost it.
 
@@ -282,7 +317,6 @@ street events. Each is a switch: `on` or `off` (also `1`/`0`, `true`/`false`, `y
 | Command | What it does | Default | Console |
 | --- | --- | --- | --- |
 | [`set map_revealed on\|off`](ref:setting/map_revealed) | The whole map uncovered: no fog on the radar or the pause map. Off fogs the map again, places already visited included | on | live |
-| [`set map_idle_entry on\|off`](ref:setting/map_idle_entry) | Keeps the game's own "Explore Leonida" entry on the map. Off removes it | off | live |
 
 **Places.** One switch per kind of place. A place that is on is open: it has its blip and its
 door, counter or menu works. A place that is off keeps its building, but it has no blip and
@@ -312,8 +346,6 @@ nothing happens there; a resource can still build its own shop in it.
 | [`set real_estate on\|off`](ref:setting/real_estate) | Property for sale | off | live |
 | [`set activities on\|off`](ref:setting/activities) | The game's activities: gym, golf, races, shooting range and the like | off | live |
 | [`set world_events on\|off`](ref:setting/world_events) | The game's random street events | off | live |
-| [`set body_poses on\|off`](ref:setting/body_poses) | Other players' bodies as their own games drew them | on | live |
-| [`set body_pose_clips on\|off`](ref:setting/body_pose_clips) | With them, the clips each body plays | off | live |
 
 ```cfg
 # The whole map, no gun shops, no cash machines.
@@ -324,13 +356,18 @@ set atms off
 
 A change on the console reaches every game within a few seconds.
 
+**Gas stations.** With `gas_stations off` there is no refuelling, no prompt and no payment at the
+game's gas stations; the pumps stay where they are, as props. Until this kind of place opens on
+servers, that is so with the switch on too: nothing at a pump fills a tank yet. See
+[Fuel](#fuel) for what that means for your players' cars.
+
 **The map works today.** With `map_revealed on` each game uncovers the whole map once the player
 is in the world: it walks the map in the first seconds and lifts the fog wherever it is still
 there, on the radar and the pause map alike. It does so once per session, and again when you turn
 the setting on. Turned off, the map is fogged again within a few seconds, and that includes the
-places the player has already visited: they are uncovered again by going there. With
-`map_idle_entry off` the game's "Explore Leonida" entry, which the game shows when it has nothing
-else on offer, is not on the map. Each game checks the game's own code first and changes nothing
+places the player has already visited: they are uncovered again by going there. The game's
+"Explore Leonida" entry, which the game shows when it has nothing else on offer, is never on the
+map: there is no switch for it. Each game checks the game's own code first and changes nothing
 it does not recognise. Its log (`framework.log`) says what it did in `map:` lines, such as
 `map: fog of war revealed (… regions opened, … points checked)`.
 
@@ -348,8 +385,8 @@ leave the map whatever the story does, and come back when you turn the switch on
 - `activities off` (the default) holds the activities' locations and the basketball courts: their
   icons are gone, as the activities themselves cannot start on a server yet. Turn `activities on`
   to show them.
-- The collectibles, the stunt jumps and the photo ops follow their own switches, in
-  [Game systems](#game-systems) below.
+- The collectibles, the stunt jumps, the photo ops and the scooter rentals follow their own
+  switches, in [Game systems](#game-systems) below.
 
 The game's log says what was held and what was lifted in `places:` lines, such as
 `places: holding atms (1C7A8485) (own): atms off`.
@@ -363,25 +400,26 @@ buying a home needs the server to keep who owns which house, which is a feature 
 
 ## Other players' bodies
 
-With `body_poses on` (the default) each player's game reads how its player's body is posed (the
-arms, the legs, the spine, the head: the bones the game's animation moves) and sends it to your
-server about twenty times a second while another player is within 300 metres. The server passes
+Each player's game reads how its player's body is posed (the arms, the legs, the spine, the
+head: the bones the game's animation moves) and sends it to your server about twenty times a
+second while another player is within 300 metres. The server passes
 each pose on to the games near that player: the four nearest within 40 metres with every view,
 the next ten within 60 metres every other view, the next twenty within 150 metres every third,
 and no one farther. Each game shows it on that player's stand-in, a moment behind as it shows
 where the player is, so a player who aims, waves, leans or sits looks the same to everyone.
 
+Each pose also carries the clips its body plays (an emote, a dance, a phone call), and each game
+plays them on the stand-ins at the same point.
+
 A pose takes at most about a kilobyte. Your console's `status` counts them as `body_poses`.
-With many players close together this is the largest part of what your server sends; turn it
-off and each stand-in animates itself from how its player moves, as before.
+With many players close together this is the largest part of what your server sends. Every
+server shares the poses and their clips: there is no switch for either.
 
-```cfg
-set body_poses off
-```
-
-`body_pose_clips on` also sends the clips each body plays (an emote, a dance, a phone call) and
-plays them on the stand-ins at the same point. It is off by default: a clip played on a stand-in
-can hold its walk back for a moment, so try it on your server before you leave it on.
+Sitting is shared in another way: a player who sits on a seat of the game's is sat
+on that seat in every game, by the game's own scenario, instead of being
+drawn sitting in the air above it. A game says where its player sits only when that changes, and
+your server takes a seat only within two metres of where the player is, at most four new seats
+in ten seconds a player.
 
 A game shows a pose only on a stand-in whose body is built like the player's own (the same
 model), and never during the moment a hit is shown on it: the flinch is the game's. Its log
@@ -390,16 +428,17 @@ model), and never during the moment a hit is shown on it: the flinch is the game
 ## Game systems
 
 Parts of the game every player has, each a switch like the places'. Defaults keep the game as
-players know it, except the story's character wheel. A resource can turn any of them (and any
-kind of place) on or off for one player alone with `player:SetGameSystem`; what it sets wins over
-your switch for that player.
+players know it. The story's character switch wheel is always disabled: switching the story's
+characters has no meaning on a server, so it has no switch. A resource can turn any of them (and any
+kind of place) on or off for one player with `player:SetGameSystem`, or for one routing bucket
+with `bucket:SetGameSystem`; what it sets wins over your switch there until the resource takes it
+back or stops.
 
 | Command | What off does | Default | Console |
 | --- | --- | --- | --- |
 | [`set phone on\|off`](ref:setting/phone) | The phone key is disabled: the phone cannot be taken out. One already in hand stays until the player puts it away | on | live |
 | [`set phone_camera on\|off`](ref:setting/phone_camera) | The phone's camera key is disabled | on | live |
 | [`set weapon_wheel on\|off`](ref:setting/weapon_wheel) | The key that opens the weapon wheel is disabled; the weapon in hand stays | on | live |
-| [`set character_wheel on\|off`](ref:setting/character_wheel) | The story's character switch wheel is disabled. Off by default: switching the story's characters has no meaning on a server | off | live |
 | [`set emote_wheel on\|off`](ref:setting/emote_wheel) | The key that opens the emote wheel is disabled | on | live |
 | [`set stunt_jumps on\|off`](ref:setting/stunt_jumps) | Stunt jumps do not trigger, and their icons leave the map | on | live |
 | [`set collectibles on\|off`](ref:setting/collectibles) | The collectibles' icons leave the map | on | live |
@@ -407,15 +446,73 @@ your switch for that player.
 | [`set police_incidents on\|off`](ref:setting/police_incidents) | The game is told to start none of its own police incidents, investigations or police that appear on their own | on | live |
 | [`set police on\|off`](ref:setting/police) | Off: no player is ever wanted. On: each player's game runs its own police (see below) | off | live |
 | [`set robberies on\|off`](ref:setting/robberies) | The game's own robberies (cash machines, stores, armored cars). Not yet active | off | live |
-| [`set money_hud on\|off`](ref:setting/money_hud) | The cash and the bank leave the HUD, for a server whose resources show money their own way | on | live |
+| [`set money_hud on\|off`](ref:setting/money_hud) | The cash and the bank leave the HUD, for a server whose resources show money their own way. Always off with `money_enabled off` | on | live |
+| [`set health_hud on\|off`](ref:setting/health_hud) | The health bar leaves the HUD, for a server whose resources show health their own way | on | live |
 | [`set stamina on\|off`](ref:setting/stamina) | Stamina never runs out, and its bar leaves the HUD | on | live |
-| [`set name_plates on\|off`](ref:setting/name_plates) | Other players' names over their heads: the four nearest within 50 m that the player can see. Off: no names | on | live |
+| [`set rentals on\|off`](ref:setting/rentals) | The game's scooter rentals stay held, like a kind of place whose switch is off: their icons leave the map | on | live |
+| [`set trunk_loot on\|off`](ref:setting/trunk_loot) | The items the game stocks in cars' trunks are taken away, so players cannot pick up the game's goods outside your economy. The trunk still opens. A car emptied stays empty when you turn it on again | on | live |
+| [`set body_loot on\|off`](ref:setting/body_loot) | Nobody can search a person who is dead or knocked out, player or not (see below). Not checked in the game yet | on | live |
+| [`set weapon_drops on\|off`](ref:setting/weapon_drops) | Nobody leaves a weapon behind when they die or are knocked out (see below). Not checked in the game yet | on | live |
+| [`set personal_vehicles on\|off`](ref:setting/personal_vehicles) | The game's own personal-vehicle system is held, as the cash machines are with `atms` off. Not checked in the game yet | on | live |
+| [`set wasted_screen on\|off`](ref:setting/wasted_screen) | No Wasted text and no red screen while a player is dead, for a server with its own downed and respawn screens. The rest of the HUD is not drawn either until they live again. Not checked in the game yet | on | live |
+| [`set combat_roll on\|off`](ref:setting/combat_roll) | A dodge roll the game itself does not have. On: Jump while aiming rolls the player the way they move (see below). Off by default | off | live |
+| [`set reduced_vehicle_damage on\|off`](ref:setting/reduced_vehicle_damage) | The game's normal vehicle damage. On: the vehicle a player drives takes less damage and deforms less (see below). Off by default | off | live |
+| [`set game_hud on\|off`](ref:setting/game_hud) | The game's own HUD leaves the screen whole, for a server whose resources draw their own | on | live |
+| [`set minimap on\|off`](ref:setting/minimap) | The game's minimap leaves the screen whole | on | live |
+| [`set death_filter on\|off`](ref:setting/death_filter) | On: the game's grey death look stays while a player is dead. Off: it is stopped, so a respawn shows the world as it is | off | live |
+| [`set minimap_auto_hide on\|off`](ref:setting/minimap_auto_hide) | On: the minimap hides when the player stands still, as the player's own setting says. Off: it stays on | off | live |
+| [`set story_door_locks on\|off`](ref:setting/story_door_locks) | On: the doors the game's story keeps locked stay locked. Off: every game opens them, except the doors a resource locks with the `Door` class | off | live |
+
+The game no longer draws other players' names over their heads: a resource that wants names
+draws its own. An older `set name_plates` line is skipped with a note in the log.
 
 ```cfg
 # No phone and no weapon wheel; the stunt jumps' icons gone.
 set phone off
 set weapon_wheel off
 set stunt_jumps off
+```
+
+What the game locks behind the story's progress is open to every player; each kind has its own
+switch. Off: the game's own locks count again. [Unlocks](unlocks.md) says what that looks like
+and what stays locked.
+
+| Command | What it opens | Default | Console |
+| --- | --- | --- | --- |
+| [`set unlock_weapons on\|off`](ref:setting/unlock_weapons) | Every weapon, weapon kit and weapon variant | on | live |
+| [`set unlock_weapon_attachments on\|off`](ref:setting/unlock_weapon_attachments) | Optics, muzzles, stocks, barrels, magazines, grips and the other parts fitted to a weapon | on | live |
+| [`set unlock_weapon_skins on\|off`](ref:setting/unlock_weapon_skins) | A weapon's looks: decorations, patterns, tints and finishes | on | live |
+| [`set unlock_vehicle_parts on\|off`](ref:setting/unlock_vehicle_parts) | Every vehicle part that is not a livery, a wheel or a paint: body kits, bumpers, exhausts, spoilers, engine and other upgrades, lights, interiors | on | live |
+| [`set unlock_vehicle_liveries on\|off`](ref:setting/unlock_vehicle_liveries) | Every livery, in both of the layers a vehicle can wear | on | live |
+| [`set unlock_vehicle_wheels on\|off`](ref:setting/unlock_vehicle_wheels) | Every rim, wheel and tyre | on | live |
+| [`set unlock_vehicle_paints on\|off`](ref:setting/unlock_vehicle_paints) | Every respray, wheel colour and interior colour | on | live |
+| [`set unlock_clothing on\|off`](ref:setting/unlock_clothing) | Every garment, shoe, hat, pair of glasses, piece of jewellery, accessory and costume | on | live |
+| [`set unlock_hair on\|off`](ref:setting/unlock_hair) | Hair, facial hair and eyebrows, and their colours | on | live |
+| [`set unlock_makeup on\|off`](ref:setting/unlock_makeup) | Make-up | on | live |
+| [`set unlock_tattoos on\|off`](ref:setting/unlock_tattoos) | Every tattoo | on | live |
+
+```cfg
+# A server where players earn their weapon looks and liveries.
+set unlock_weapon_skins off
+set unlock_vehicle_liveries off
+```
+
+The game's own prompts for its player actions are switches too, each on by default; off switches
+the prompt and its action off in every player's game. A prompt you never turn off is never
+touched. **Not checked in the game yet:** which value of the game's switch means off is not known
+for certain: if a prompt still shows while off, a later build fixes the switch.
+
+| Command | The game's prompt for | Default | Console |
+| --- | --- | --- | --- |
+| [`set vehicle_call_prompt on\|off`](ref:setting/vehicle_call_prompt) | Calling, finding and towing a personal vehicle | on | live |
+| [`set trunk_prompt on\|off`](ref:setting/trunk_prompt) | A trunk's loadout, its long guns and its storage | on | live |
+| `rob_prompt`, `loot_prompt`, `pickup_prompt`, `seat_rest_prompt`, `order_food_prompt`, `tip_prompt`, `lift_prompt`, `hold_hands_prompt`, `restrain_prompt`, `talk_prompt`, `hail_prompt`, `pick_lock_prompt`, `clone_key_prompt`, `revive_prompt`, `surrender_prompt`, `hand_over_weapon_prompt`, `photo_studio_prompt`, `security_system_prompt` | Robbing, looting, picking up, resting on a seat, ordering food, tipping, lifting, holding hands, restraining, talking, hailing, picking a lock, cloning a key, reviving, surrendering, handing a weapon over, the photo studio, a security system | on | live |
+
+```cfg
+# No personal vehicles of the game's own: the system, the call and the trunk.
+set personal_vehicles off
+set vehicle_call_prompt off
+set trunk_prompt off
 ```
 
 The phone's stock apps have switches of their own; off hides an app (a resource can still show,
@@ -442,24 +539,101 @@ its log (`framework.log`) in `systems:` lines, such as
 on a server: in a shared world no player may slow time for the others. There is no switch for
 it, and a resource cannot give it to a player. Its bar never shows.
 
-**The HUD.** `money_hud` and `stamina` off take their part off the game's own HUD in each
+**The HUD.** `money_hud`, `health_hud` and `stamina` off take their part off the game's own HUD in each
 player's game, within a second of the change and again whenever the game makes its HUD
 anew. Turned on again, the game shows them as it always does. The cash and bank on the pause
 map's pages stay. A game that cannot find a part of its HUD where it expects it leaves it alone
 and says so in its log (`systems: hud: bank not reached yet: ...`).
 
+**The game's screens.** `game_hud` and `minimap` off take the game's own HUD or its minimap off
+each player's screen whole, within a second, and again if the game makes them anew. On again
+(or when the player leaves your server), they come back as they were. `minimap_auto_hide` is
+about the game hiding the minimap when the player stands still: off (the default) keeps it on,
+but a player who turned the minimap off in the game's own settings keeps it off.
+
+**Deaths and doors.** `death_filter` off (the default) stops the game's grey death look while a
+player is dead and for 5 seconds after, so a respawn does not start in grey. Which of the game's
+screen effects make up that look is still being confirmed, so a player may see part of it for a
+moment. `story_door_locks` off (the default) opens the doors the game's story keeps locked,
+within a few seconds of a join; a door a resource locks with the `Door` class stays as your
+server says. About one locked door in ten is held shut by the game in another way and may stay
+shut. Turning it on again gives the opened doors their locks back. Each game logs what it
+did (`systems: screens: hud taken off (game_hud off)`, `systems: doors: N of the story's
+doors locked, N asked to open now; N kept locked for the server, of N doors`).
+
 **Police.** With `police off` (the default) no player is ever wanted: your resources decide what a
 crime costs, if anything. `police on` gives each player's game the game's own wanted level and
-chases back. That police is not shared: other players do not see the officers chasing someone,
+chases back. A car your resources make for a player is a player's own car to that police, never
+a stolen one: driving it is no crime. That police is not shared: other players do not see the officers chasing someone,
 and your server does not know anyone's wanted level, so a resource cannot read or change it. Use
 it for a server where that is good enough; for police that every player sees, build it in a
 resource. `police_incidents` is a separate switch: it is about the game's own police life on the
 streets, not about a player's wanted level. Each game is told on its own, so with the streets
 shared, what one game's police do is not shared with the others either way.
 
+**The combat roll.** `combat_roll on` gives every player a dodge roll the game itself does not
+have: pressing Jump while aiming rolls them about three metres along the way they move (or face,
+when they stand), in about a second, their weapon still pointed where they aimed. The roll stops
+early at walls, glass, cars and people, at a step higher than 0.45 m, a drop deeper than 0.7 m and
+wherever the ground is not known, and a hit ends it. There is no grapple during a roll. It needs
+`body_poses` on (the default): the tumble is the player's own body pose, so the other players see
+it with the rest of their pose. Each game first learns which bones its character's body moves,
+so for a moment after a player joins or changes their look, Jump stays a jump. Each game writes
+`combat roll:` lines to its log (`framework.log`): when a roll started, why it ended or why it
+could not start.
+
+```cfg
+# A server for shooting: everyone may roll.
+set combat_roll on
+```
+
+**Vehicle damage.** The game has a gameplay setting of its own that reduces the damage to the
+player's vehicle. On your server you decide it, for everyone: with `reduced_vehicle_damage off`
+(the default) every vehicle takes the game's normal damage, and with it on, every vehicle a player
+drives takes less. A player's own choice has no effect while they are on your server, and its row
+is not in the game's Settings screen there. Nothing of the player's settings is changed: off your
+server their own choice counts again. Not checked in the game yet.
+
+```cfg
+# Cars that last longer, for everyone.
+set reduced_vehicle_damage on
+```
+
+**Never on a server: the kill shot and crash cameras.** The game's camera settings let a player
+choose how often a kill shot or a vehicle crash takes over the camera, in slow motion. On a server
+neither ever plays, whatever the player chose, and the two rows are not in the game's Settings
+screen: they would take a player out of a world that goes on without them. There is no switch for
+this. In the story both are the player's own choice again. Not checked in the game yet.
+
 **Not yet active.** `robberies` is read and sent to every game, and a resource can set it for
 one player, but it changes nothing in the game yet: the game's robberies cannot run on a server
 yet. Your server.cfg can carry it already; it will not need to change when it becomes active.
+
+**Bodies and their weapons.** `body_loot off` stops the searching of people who are dead or
+knocked out: the game treats each of them as already searched, so it offers no search, and no
+money and no item comes from them. `weapon_drops off` stops their weapons from falling, the one
+in their hand and a holstered one; a weapon is not shot out of a living person's hand either.
+Both hold for players and for everyone in the game's streets, the story and your resources, and
+you can turn either off alone.
+
+- Turning `weapon_drops` off does not clear the ground: a weapon that already lies there stays
+  until the game clears it away, and can be picked up. Turning `body_loot` off closes the bodies
+  that lie there within a moment; turning it on opens them again.
+- What a resource gives, places or drops on purpose is not touched, and neither is robbing a
+  person who is up (`rob_prompt`) or a car's trunk (`trunk_loot`).
+- `loot_prompt off` hides the game's loot prompt everywhere. For bodies alone use `body_loot`.
+- With a player's own rule from a resource (`player:SetGameSystem`), the rule is for what that
+  player's game shows: with `weapon_drops` off for one player, the others still see weapons fall.
+  A weapon the game drops by itself lies in one game only, and players do not share it.
+- The game has no report of a searched body, so there is none for your server to refuse. A player
+  with a changed game could still claim money their game says it found: `money_from_game off`
+  refuses all money the game hands out by itself.
+
+```cfg
+# Nothing to gain from a body.
+set body_loot off
+set weapon_drops off
+```
 
 **Always off on a server.** Some parts of the game never run on a ROME VI server and have no
 switch: the story's missions and what starts them, the tutorials, random encounters written as
@@ -483,11 +657,49 @@ set the rest of the rules (damage, teams); see the developer guide's
 set hit_rewind_ms 250
 ```
 
+## Visibility and cover
+
+| Command | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`set visibility on\|off`](ref:setting/visibility) | Whether walls hide players and entities from each game: what a player cannot see is not sent to their game | on | live |
+| [`set visibility_lookahead_ms n`](ref:setting/visibility_lookahead_ms) | How far ahead the server looks for someone coming round a corner, 0 to 2000 ms | 750 | live |
+| [`set visibility_margin n`](ref:setting/visibility_margin) | How far round a player's eyes and round a target the server tries, 0 to 10 m (doubled in a vehicle) | 3 | live |
+| [`set visibility_hold_ms n`](ref:setting/visibility_hold_ms) | How long someone stays shown after they were last in sight, 0 to 10000 ms | 1500 | live |
+| [`set visibility_near n`](ref:setting/visibility_near) | Always shown within this, 0 to 50 m | 10 | live |
+| [`set visibility_rays n`](ref:setting/visibility_rays) | The most sight checks one view may cost, 50 to 5000; past it, the rest are shown | 600 | live |
+| [`set hit_cover off\|log\|refuse`](ref:setting/hit_cover) | What a hit through a wall gets: `log` takes it and logs it, `refuse` refuses it | log | live |
+| [`occluder <name> <x> <y> <z> <sizeX> <sizeY> <sizeZ> [heading]`](ref:command/occluder) | A box that blocks sight, in every bucket; the same name replaces it | | live |
+| [`occluder_remove <name>`](ref:command/occluder_remove) | Takes a box away | | live |
+| [`set occlusion_map file`](ref:setting/occlusion_map) | Your own baked occlusion map, beside `server.cfg` unless the path says otherwise | `occlusion.rvo` | restart |
+| [`set occlusion_published on\|off`](ref:setting/occlusion_published) | Without a map of your own, take the one ROME VI publishes on the portal | on | restart |
+| [`set visibility_cache_mb n`](ref:setting/visibility_cache_mb) | Room for the occlusion map's shared cache of sight checks, 0 to 1024 MB | 64 | restart |
+
+What blocks sight are the occlusion map (the game world's hills, walls and roofs: the one
+ROME VI publishes, or your own) and boxes: yours (`occluder` lines) and your resources'
+(`Occluder`). Put a
+box where a wall stands (a building, the sides of an arena), and players behind it are not sent
+to the games that cannot see them, so a cheat that draws players through walls has nothing to
+draw. On doubt the server shows: near players, players a resource marked, and everything the
+server could not check in time are always sent. The [Visibility](visibility.md) page says how
+it works and how to check it.
+
+`hit_cover` is `log` until the game's thin walls are checked: a hit no ray could make is taken,
+logged on the `player` topic and counted in `visibility`. `refuse` is where it is going. An
+explosion never hurts a player a box shields from it, with `log` or `refuse`.
+
+```cfg
+occluder warehouse -1010.0 -2690.0 25.0 40.0 30.0 15.0
+occluder arena_wall_north -990.0 -2650.0 25.0 100.0 1.0 12.0 0
+set hit_cover log
+```
+
 ## Vehicles and entities
 
 | Command | What it does | Default | Console |
 | --- | --- | --- | --- |
+| [`set vehicle_fuel_use n`](ref:setting/vehicle_fuel_use) | How much fuel vehicles use, 0 to 10. 1 is the game's own amount, 0 none (see [Fuel](#fuel)) | 1 | live |
 | [`set vehicle_abandon_seconds n`](ref:setting/vehicle_abandon_seconds) | How long a vehicle nobody is near stays, 0 (for ever) to 604800 s | 600 | live |
+| [`set map_object_reset_seconds n`](ref:setting/map_object_reset_seconds) | How long a display case or another object of the map that players broke or looted stays so before it is whole again, 0 (until a resource puts it back or the server restarts) to 604800 s | 1800 | live |
 | [`set ped_dead_remove_seconds n`](ref:setting/ped_dead_remove_seconds) | How long a dead ped or a street wreck stays, 0 (for ever) to 604800 s | 60 | live |
 | [`set routing_bucket_idle_seconds n`](ref:setting/routing_bucket_idle_seconds) | How long a routing bucket nobody is in stays open, 0 (until a resource closes it) to 604800 s | 300 | live |
 | [`set weather_change_seconds n`](ref:setting/weather_change_seconds) | How long a routing bucket's weather (the main world's too, when resources set it) takes to change when a resource sets it without saying how long, 0 (at once) to 600 s. Meanwhile the players see both weathers, the new one more and more | 0 | live |
@@ -495,11 +707,32 @@ set hit_rewind_ms 250
 | [`set resource_ped_limit n`](ref:setting/resource_ped_limit) | Peds one resource may have at once, 0 to 4096 | 128 | live |
 | [`set interaction_limit n`](ref:setting/interaction_limit) | Interactions (prompts of the game's own that resources put in the world) the server holds at once, 0 to 65536 | 2048 | live |
 | [`set interaction_resource_limit n`](ref:setting/interaction_resource_limit) | Interactions one resource may have at once, 0 to 65536 | 256 | live |
+| [`set pause_page_limit n`](ref:setting/pause_page_limit) | Pages that resources put in the game's pause menu, all together, 0 to 4096 | 64 | live |
+| [`set pause_page_resource_limit n`](ref:setting/pause_page_resource_limit) | Pages of the pause menu one resource may have at once, 0 to 4096 | 16 | live |
 
 ```cfg
 set vehicle_abandon_seconds 900
 set resource_entity_limit 512
 ```
+
+### Fuel
+
+The game has fuel of its own: an engine that runs, electric or not, slowly empties its vehicle's
+tank. `vehicle_fuel_use` says how fast, for every vehicle on your server: `1` is the game's own
+amount, `0.5` half of it, `2` twice, up to `10`. At `0` a tank never drops: engines use nothing,
+and a tank that was shot does not run empty either (it still drips, and can still burn).
+
+The game's gas stations do not fill a tank on a server yet, whatever `gas_stations` says. So
+either let a resource refuel cars (the developer guide shows how, in
+[Vehicles](../developers/vehicles.md#fuel)), or set the use to `0`:
+
+```cfg
+# Nobody runs dry.
+set vehicle_fuel_use 0
+```
+
+A change reaches every game within a few seconds. Off your server the game uses fuel as it always
+does. Not checked in the game yet.
 
 ### The server's radio station
 
@@ -516,6 +749,10 @@ instead of the game's radio, for everyone in them and around them. Resources put
 set radio_station_url "https://radio.example.com/live.ogg"
 set radio_station_name "Night Drive"
 ```
+
+The stream is a site on the web, so each player is asked once, for your server, whether it may be
+played, with the same prompt as for your pages' sites. Until a player allows it, the station is
+silent for them; their answer is kept on their PC, and they can take it back in the launcher.
 
 Each player's game fetches the stream itself, so it must be reachable from the internet and in
 a format the game's pages play: an Ogg or MP3 stream over HTTPS is the safe choice. A change on the console
@@ -559,6 +796,7 @@ like anyone else; there is no setting to require telemetry. See the player's vie
 | [`set money_start_cash n`](ref:setting/money_start_cash) | The cash of a portal account your server sees for the first time, 0 to 2147483647 dollars | 0 | live |
 | [`set money_start_bank n`](ref:setting/money_start_bank) | Its bank balance, 0 to 2147483647 dollars | 0 | live |
 | [`set money_from_game on\|off`](ref:setting/money_from_game) | Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts | on | live |
+| [`set money_enabled on\|off`](ref:setting/money_enabled) | Whether your server keeps money at all. Off for resources that keep their own | on | live |
 
 ```cfg
 set money_start_cash 500
@@ -575,9 +813,21 @@ folder when moving the server.
 - Your resources read and change the money, and may refuse what a player's game does with it.
   The console's [`money`](ref:command/money) command shows and changes a player's balances; see
   [The console](console.md#money).
+- The players' games show the server's cash and bank as their own (a game's bank may have room
+  for less), and report what they do with
+  money by themselves (pickups, shops, robberies, cash machines).
 - With `money_from_game off`, money the game hands out is refused and the player keeps the
-  balance your server has; money the game takes and moves between cash and bank still counts.
-  Players' games do not report money of their own yet, so for now this setting changes nothing.
+  balance your server has (their game is given it back); money the game takes and moves between
+  cash and bank still counts.
+- With `money_enabled off`, your server keeps no money: nothing is given or changed, your
+  resources' money methods answer `unsupported`, the console's `money` says money is off, and
+  the cash and bank leave every player's HUD (`money_hud` is off whatever you set). The
+  balances your server already keeps stay in `db/world.sqlite` and are back when you turn it on
+  again. Use it when your resources keep money their own way, and turn `banks` and `atms` off
+  with it: the game's own banks and cash machines would still run the game's own money.
+  Set it in `server.cfg`: when you turn it off while players are in, their HUD follows at once,
+  and the rest of their game once they join again. Turned on, every game is told its player's
+  balances at once.
 
 ## Updates
 
@@ -648,6 +898,19 @@ settings above (such as `population_crowd`) can be read the same way. Which vari
 resource reads is up to its author.
 
 ## Lines that are gone
+
+These switches are gone, and what they did is now the same on every server. A line that still
+sets one is skipped with a one-line note in the log, such as
+`server.cfg: body_poses was removed (other players' bodies are always shown as their own games
+drew them); remove the line`, and the server starts as before. Remove the lines.
+
+| Line | What every server does now |
+| --- | --- |
+| `set map_idle_entry` | The game's own "Explore Leonida" entry is never on the map |
+| `set body_poses` | Other players' bodies show as their own games drew them |
+| `set body_pose_clips` | The clips each body plays go with its pose |
+| `set character_wheel` | The story's character switch wheel is disabled |
+| `set name_plates` | The game draws no names over players' heads; a resource draws its own |
 
 These once did something and now stop the server with
 `<name> is no longer a server.cfg setting; see server.cfg.example`: `portal_url`,
