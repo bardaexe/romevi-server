@@ -325,5 +325,7 @@ end)
 [["ref:function/Vehicle.SetProposalAllowed"]]
 title = "Keep players from bringing in a plane"
 lua = '''
-Vehicle.SetProposalAllowed('airbus', false)
+Resource.OnStarted(function(name)
+    Vehicle.SetProposalAllowed('airbus', false)
+end)
 '''
