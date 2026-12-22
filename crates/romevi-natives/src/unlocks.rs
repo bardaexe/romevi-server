@@ -154,7 +154,7 @@ mod tests {
                 "garment_s01_necklacependant_fr1_064_001_001",
                 Kind::Clothing,
             ),
-            ("cosmetic_mpr_gen_facefull_001", Kind::Makeup),
+            ("cosmetic_mpr_gen_facefull_00017", Kind::Makeup),
             ("cosmetic_s01_tattoo_electric_fang_046_001", Kind::Tattoos),
         ] {
             assert_eq!(kind_of(joaat(name)), Some(kind), "{name}");
