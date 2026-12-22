@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the server keeps of a vehicle for every game to show (protocol 29): its plate, its engine
-//! lock and its dirt; and whether it is fireproof (protocol 35).
+//! lock and its dirt; and whether it is fireproof (protocol 36).
 
 use crate::app::Hub;
 use romevi_script::mlua::{self, Lua, Table};

@@ -23,7 +23,7 @@
 //! dirt changed to one this game did not say, the server's word is new (a resource set it): it
 //! is put on, and nothing is read for [`SETTLE`].
 //!
-//! **Fireproof** (protocol 35). A fireproof copy has the game's two switches on together: no
+//! **Fireproof** (protocol 36). A fireproof copy has the game's two switches on together: no
 //! engine fire (`SET_DISABLE_VEHICLE_ENGINE_FIRES`) and no petrol tank damage
 //! (`SET_DISABLE_VEHICLE_PETROL_TANK_DAMAGE`), put on when it becomes fireproof and again every
 //! [`FIREPROOF_AGAIN`] while it is, in case the game cleared them (a repair, say). Taken off

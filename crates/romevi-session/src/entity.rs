@@ -228,7 +228,7 @@ impl ObjectDetail {
 /// What the server decided of a vehicle besides its seats: the station its radio plays
 /// ([`crate::radio`], protocol 20), whether it is an emergency vehicle (protocol 27), and its
 /// engine lock, dirt and plate (protocol 29), its broken parts (protocol 34), and whether it is
-/// fireproof (protocol 35). A vehicle with nothing decided (every field at its default) has
+/// fireproof (protocol 36). A vehicle with nothing decided (every field at its default) has
 /// [`Detail::None`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VehicleDetail {
@@ -240,7 +240,7 @@ pub struct VehicleDetail {
     /// The engine stays off until a resource unlocks it.
     pub engine_locked: bool,
     /// It neither catches fire nor blows up of itself: every game keeps its copy's engine from
-    /// burning and its petrol tank from bursting (protocol 35). It still takes damage.
+    /// burning and its petrol tank from bursting (protocol 36). It still takes damage.
     pub fireproof: bool,
     /// Dirt in steps of 1/[`DIRT_STEPS`] (0 clean, [`DIRT_STEPS`] the most); none: not known yet.
     pub dirt: Option<u8>,

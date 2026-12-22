@@ -273,7 +273,7 @@ mod vehicle_part {
     pub const PLATE: u8 = 1 << 3;
     /// The broken parts follow (protocol 34, [`super::super::condition`]).
     pub const CONDITION: u8 = 1 << 4;
-    /// It is fireproof (protocol 35).
+    /// It is fireproof (protocol 36).
     pub const FIREPROOF: u8 = 1 << 5;
     pub const KNOWN: u8 = EMERGENCY | ENGINE_LOCKED | DIRT | PLATE | CONDITION | FIREPROOF;
 }

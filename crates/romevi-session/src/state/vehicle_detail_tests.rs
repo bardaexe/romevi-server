@@ -48,7 +48,7 @@ fn a_vehicle_s_detail_round_trips_in_every_combination() {
                         radio,
                         emergency,
                         engine_locked,
-                        // Fireproof with the engine lock (protocol 35): every bit is read back.
+                        // Fireproof with the engine lock (protocol 36): every bit is read back.
                         fireproof: engine_locked != emergency,
                         dirt,
                         plate,

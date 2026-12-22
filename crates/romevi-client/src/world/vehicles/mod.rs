@@ -37,7 +37,7 @@
 //! - **State.** Each copy gets what the server keeps of its vehicle (protocol 29): a locked
 //!   engine is held off in every game, and the dirt and the number plate are the same in every
 //!   game; the game that simulates the car says how dirty it got and the plate the game made.
-//!   A fireproof vehicle's copies have no engine fire and no petrol tank damage (protocol 35).
+//!   A fireproof vehicle's copies have no engine fire and no petrol tank damage (protocol 36).
 //!   See `state` and `state_plate`.
 //! - **Broken parts.** Doors off, tyres burst and windows gone are the server's (protocol 34):
 //!   broken or repaired on every copy, the simulated car too, where it is; the game that
