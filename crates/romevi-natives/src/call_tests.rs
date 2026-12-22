@@ -146,35 +146,40 @@ fn a_script_s_numbers_are_32_bits_and_model_keys_64() {
     drop(call);
 
     // `Any` and handles likewise; an `Any` string is ROME VI's pointer, not a number.
-    let any = table
+    let (any, first) = table
         .all()
         .iter()
-        .find(|n| {
-            n.refusal().is_none()
-                && n.parameters.len() >= 2
-                && n.parameters[..2].iter().all(|p| p.written == "Any")
+        .filter(|n| n.refusal().is_none())
+        .find_map(|n| {
+            let pair = |two: &[Parameter]| two.iter().all(|p| p.written == "Any");
+            Some((n, n.parameters.windows(2).position(pair)?))
         })
-        .expect("a native whose first two parameters are `Any`");
+        .expect("a native with two `Any` in a row");
+    // The cell the first of the two is in.
+    let cell: usize = any.parameters[..first].iter().map(|p| p.kind.cells()).sum();
     let mut arguments = crate::index_limit_tests::plain_arguments(any);
-    arguments[..2].clone_from_slice(&[json!("text"), json!(0x7FF6_09FF_FFFFu64)]);
+    arguments[first..first + 2].clone_from_slice(&[json!("text"), json!(0x7FF6_09FF_FFFFu64)]);
     let call = marshal(any, &arguments, &mut scratch).unwrap();
     // SAFETY: the cell is the address of the call's own NUL-terminated copy.
     let text =
-        unsafe { std::ffi::CStr::from_ptr(call.cells()[0] as usize as *const std::ffi::c_char) };
+        unsafe { std::ffi::CStr::from_ptr(call.cells()[cell] as usize as *const std::ffi::c_char) };
     assert_eq!(text.to_bytes(), b"text");
-    assert_eq!(call.cells()[1], 0x09FF_FFFF);
-    // The first two cells' numbers (the plain arguments after them are numbers too).
-    let firsts = |call: &crate::Call<'_>| {
+    assert_eq!(call.cells()[cell + 1], 0x09FF_FFFF);
+    // The two parameters' numbers (the plain arguments around them are numbers too).
+    let pair_numbers = |call: &crate::Call<'_>| {
         call.numbers()
-            .filter(|(index, _)| *index < 2)
+            .filter(|(index, _)| (first..first + 2).contains(index))
             .collect::<Vec<_>>()
     };
-    assert_eq!(firsts(&call), [(1, 0x09FF_FFFF)]);
+    assert_eq!(pair_numbers(&call), [(first + 1, 0x09FF_FFFF)]);
     drop(call);
     // A fraction in `Any` is a float's 32 bits, a number like any other.
-    arguments[..2].clone_from_slice(&[json!(0.5), json!(1)]);
+    arguments[first..first + 2].clone_from_slice(&[json!(0.5), json!(1)]);
     let call = marshal(any, &arguments, &mut scratch).unwrap();
-    assert_eq!(firsts(&call), [(0, 0.5f32.to_bits()), (1, 1)]);
+    assert_eq!(
+        pair_numbers(&call),
+        [(first, 0.5f32.to_bits()), (first + 1, 1)]
+    );
     drop(call);
     let blip = table
         .all()
@@ -227,7 +232,7 @@ fn a_script_s_numbers_are_32_bits_and_model_keys_64() {
     // flag masks, packed location slots, packed kit entries, item keys, navmesh swap names,
     // interior types, packed argument blocks, the leave-vehicle option pair, the tag natives'
     // option bytes, crime ids (batch 52) and other 64-bit values.
-    assert_eq!(keyed, 304);
+    assert_eq!(keyed, 312);
     // GET_ENTITY_MODEL gives a key back whole, for the next native.
     let get = table.find("GET_ENTITY_MODEL").unwrap();
     let mut call = marshal(get, &[Value::Null], &mut scratch).unwrap();
@@ -279,7 +284,6 @@ fn hashes_strings_and_pointers_never_carry_an_address() {
             n.parameters.len() == 2
                 && n.parameters[0].kind == Kind::Guid
                 && n.parameters[1].kind == Kind::Pointer(Pointee::Vector)
-                && n.result.is_none()
         })
         .expect("a native that fills a vector");
     let guid = json!("00000000000000010000000000000002");
@@ -308,12 +312,14 @@ fn hashes_strings_and_pointers_never_carry_an_address() {
         *cells = u64::from(1.0f32.to_bits()) | (u64::from(2.0f32.to_bits()) << 32);
         *cells.add(1) = u64::from(3.0f32.to_bits());
     }
-    assert_eq!(call.results(), [json!({"x": 1.0, "y": 2.0, "z": 3.0})]);
+    // The buffer's value comes last, behind the native's own result.
+    let filled = json!({"x": 1.0, "y": 2.0, "z": 3.0});
+    assert_eq!(call.results().last(), Some(&filled));
     drop(call);
     // What one call was given, the next does not see.
     let wire = prepare(pointer, &[guid, json!({"out": 3})]).unwrap();
     let call = marshal(pointer, &wire, &mut scratch).unwrap();
-    assert_eq!(call.results(), [json!([0, 0, 0])]);
+    assert_eq!(call.results().last(), Some(&json!([0, 0, 0])));
     drop(call);
     assert!(prepare(pointer, &[json!(null), json!({"out": "window"})]).is_err());
 }

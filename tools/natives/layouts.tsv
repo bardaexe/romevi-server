@@ -70,3 +70,65 @@ FE7761FB8EF77B8C	conditions	in14	hand	+0x44F7C20: four floats at +0x0 to +0xC co
 4ADD532BD741B248	speedSettings	in14	hand	reads +0x8 (a float), +0xC (above 0, else nothing) and +0x10 into a value of its own (+0x31C7FD0); no field followed
 8852786E0E699005	speedSettings	in14	hand	reads +0x8 (a float), +0xC (above 0, else nothing) and +0x10 into a value of its own (+0x31C7FD0); no field followed
 593B20376E51EA4A	speedSettings	in14	hand	reads +0x8 (a float), +0xC (above 0, else nothing) and +0x10 into a value of its own (+0x31C7FD0); no field followed
+42E65B68B32C7387	inOutEntity	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+E9D4698BB68E2D07	inOutEntity	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+78DD3D9C6CE6EBD9	inOutObject	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+066C9A3A33F10EBF	inOutPed	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+73B58F071DF56F62	inOutVehicle	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+F8174A8FF2C9CF04	train	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+B64B641744189B7C	train	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+696CF6284BD35199	vehicle	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+B0A5FD7C7E6B7201	scenarioPoint	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+4C62EA295794F116	inOutObject	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+CF5F787E2ABF6876	inOutRope	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+B8555AB50D3C3625	inOutBlip	in4	hand	a 32-bit number, read before it is written
+C1E34A625065B4E0	blip	in4	hand	a 32-bit number, read before it is written
+C1E34A625065B4E0	linkedHandle	in4	hand	a 32-bit number, read before it is written
+FC04985D630E7C93	vegModifierHandle	in4	hand	a 32-bit number, read before it is written
+63B77273C7BEBDD1	taskSequenceId	in4	hand	a 32-bit number, read before it is written
+6A6A83F1B9C66587	inOutBlockingObject	in4	hand	a 32-bit number, read before it is written
+D60E129B40A3CD50	pointIndex	in4	hand	a 32-bit number, read before it is written
+C2195EB4C8D8B319	state	in4	hand	a 32-bit number, read before it is written
+78887E27C51AC622	timestamp	in4	hand	a 32-bit number, read before it is written
+E464B64A5E486E31	timestamp	in4	hand	a 32-bit number, read before it is written
+14C14198DE653C4E	inOutTimestamp	in4	hand	a 32-bit number, read before it is written
+C3A458699A45079D	inOutSeconds	in4	hand	a 32-bit number, read before it is written
+CE7502732F028AF2	inOutSeconds	in4	hand	a 32-bit number, read before it is written
+B973BE8AF0D5B150	inOutTimestamp	in4	hand	a 32-bit number, read before it is written
+7C6034E238A3B554	inOutTimestamp	in4	hand	a 32-bit number, read before it is written
+AF864E5A1784B7A6	inOutTimestamp	in4	hand	a 32-bit number, read before it is written
+323021395B59566A	inOutTimestamp	in4	hand	a 32-bit number, read before it is written
+739CE144D3B98AE5	guid	in10	hand	16 bytes read whole: an id, never followed
+87B39BF60F47B847	guid	in10	hand	16 bytes read whole: an id, never followed
+E42A08FE3A4C3E6A	guid	in10	hand	16 bytes read whole: an id, never followed
+A60E381EC1A27E66	guid	in10	hand	16 bytes read whole: an id, never followed
+6C2584EC05513F56	guid	in10	hand	16 bytes read whole: an id, never followed
+767F0AE99870FF7A	inventoryUid	in10	hand	+0x10FF7B0 reads 16 bytes
+24F432657ED52B5A	info	in10	hand	16 bytes kept whole (+0x2B39109)
+DC34AEAED0861330	key	in10	hand	+0x447FB00: a byte, a dword at 4, a byte at 8
+22EEEF23623D1351	position	in18	hand	+0x4480E10: read by value to 0x16
+1201450B0E4B25BA	length	in24	hand	+0x447F6F0: read by value to 0x21
+BAC8226ED3D4F272	args	in20	hand	two vectors (+0x2865520)
+418326E5C44A0CB2	args	in28	hand	two handles and two dwords (+0x447E070)
+A88707D5ED8AB5BA	args	in24	hand	two handles and a dword (+0x447D230)
+4FE0642E29F94E2F	args	in40	hand	two vectors and numbers (+0x447DFA0)
+9FB305D8317CB29F	pedAndVehicle	in20	hand	two handles (+0x4BFC2E0)
+3C43E9F6C5800962	args	in58	hand	read by value to 0x20, written from 0x20 (+0x4486E30)
+079672557DDCDDD8	args	in50,ptr40	hand	+0x1A2E970: 0x18 and 0x20 are masks of 51 bits, not pointers; the 8 bytes at 0x40 were not followed, so they stay empty
+9F9D0EB5D053DCA5	nodeFilter	in50,ptr40	hand	the same block as _FIND_CLOSEST_VEHICLE_NODE's (+0x1A2E970)
+20A33A96C5D5DF8E	args	in28,ptr18	hand	+0x5E52C50: 0x18 is a script array it null-tests
+96FB48A4A6113751	data	at8,in68	hand	+0x2DADCE0: read by value
+05EEB529A39B2789	outData	at8	hand	aligned stores of 16 and 32 bytes at 0x18 and 0x28 (+0x2DADFC4)
+ABC5EDE96572F653	args	in50,ptr28,ptr40	hand	+0x1908050: 0x28 and 0x40 are script arrays it null-tests
+8D895E22CC55EBB1	target	in40	hand	+0x5803AE0: read by value
+1787362C8E3DD9D5	args	in50	hand	+0x44E3710: handles resolved, the rest read by value
+3DDECB7038C26DBE	args	in80,ptr28,ptr30,ptr38	hand	+0x44E9C40: 0x28, 0x30 and 0x38 are script arrays it null-tests
+5E4F8A54789BD137	args	in48,ptr28,ptr40	hand	+0x1D5B2D0: 0x28 and 0x40 are script arrays it null-tests
+4F7A7C3A9D5F296E	args	in48,ptr28,ptr40	hand	+0x1D5B2D0: 0x28 and 0x40 are script arrays it null-tests
+CC7409CF0061A380	args	in48,ptr28,ptr40	hand	+0x1D5B2D0: 0x28 and 0x40 are script arrays it null-tests
+CEEFB77101293046	args	in60	hand	+0x44D5D90 and +0x5BEE410: handles resolved, the rest read by value
+7446FD70077FF260	args	in60	hand	+0x44D5D90 and +0x5BEE410: handles resolved, the rest read by value
+36B0DA5231CFE40B	args	in60	hand	+0x44D5D90 and +0x5BEE410: handles resolved, the rest read by value
+F0472BBAAAD07D6D	args	in60	hand	+0x44D5D90 and +0x5BEE410: handles resolved, the rest read by value
+485347F7F7732E64	args	in60	hand	+0x44D5D90 and +0x5BEE410: handles resolved, the rest read by value
+26DCE7A7FFB4EFE4	args	in60	hand	+0x44D5D90 and +0x5BEE410: handles resolved, the rest read by value

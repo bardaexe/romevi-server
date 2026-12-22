@@ -1270,20 +1270,19 @@ The types that could not be made narrower, and why. Not the full list of what is
 | `TASK_EXIT_TRANSPORT` | `args` | 0xB0 bytes seen read |
 | `_COLLECTABLE_CATEGORY_GET_DATA_ANY` | `outData` | 0x8 bytes seen written |
 | `_COLLECTABLE_GET_DATA_ANY` | `outData` | 0x8 bytes seen written |
-| `_COLLECTABLE_GET_DATA_GUID` | `outData` | 0x10 bytes seen written |
 | `_CREATE_SHOCKING_EVENT` | `args` | `in98` in `layouts.tsv` |
 | `_EVENT_CHECK_PED_TRACKED_EVENTS_FROM_PED` | `outEventTypes` | 0x8 bytes seen read and written |
 | `_ADD_BUDDY_AREA` | `area` | 0x30 bytes seen read |
 | `_GET_COMBAT_GROUP_DEFINITION` | `outDefinition` | 0x7E bytes seen read and written |
-| `_GET_SPORTS_PED_DATA` | `outData` | 0x68 bytes seen written |
-| `_POPULATION_PLACE_PERSCHAR_AT_COORDS_FACING` | `args` | 0x20 bytes seen read |
+| `_GET_SPORTS_PED_DATA` | `outData` | `at8` in `layouts.tsv` |
+| `_POPULATION_PLACE_PERSCHAR_AT_COORDS_FACING` | `args` | `in20` in `layouts.tsv` |
 | `_QUERY_PED_ATTACHED_IN_LEFT_HAND` | `outInfo` | 0x28 bytes seen written |
 | `_QUERY_PED_ATTACHED_IN_RIGHT_HAND` | `outInfo` | 0x28 bytes seen written |
 | `_QUERY_PED_ITEM_INTERACTION` | `outData` | 0x48 bytes seen written |
 | `_REQUEST_RAGDOLL_FOR_PED` | `args` | 0xC bytes seen read |
 | `CAN_START_ITEM_INTERACTION` | `args` | `in48` in `layouts.tsv` |
 | `PLAY_ENTITY_SCRIPTED_ANIM` | `args` | `in90` in `layouts.tsv` |
-| `TASK_CONFRONT` | `args` | 0x24 bytes seen read |
+| `TASK_CONFRONT` | `args` | `in28,ptr18` in `layouts.tsv` |
 | `TASK_ENTER_ANIM_SCENE` | `animScene` | 0x3C bytes seen read |
 | `TASK_FOLLOW_NAV_MESH_TO_COORD` | `args` | `at8,in78,ptr70` in `layouts.tsv` |
 | `TASK_GRAPPLE` | `settings` | `in48` in `layouts.tsv` |
@@ -1291,26 +1290,26 @@ The types that could not be made narrower, and why. Not the full list of what is
 | `TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE` | `settings` | `in48` in `layouts.tsv` |
 | `TASK_PUT_PED_DIRECTLY_INTO_MELEE` | `args` | `in48` in `layouts.tsv` |
 | `TASK_SHOOT_WITH_WEAPON` | `args` | `in68` in `layouts.tsv` |
-| `_FIND_CLOSEST_POINT_ON_ROAD` | `args` | 0x54 bytes seen read and written |
-| `_FIND_CLOSEST_VEHICLE_NODE` | `args` | 0x50 bytes seen read |
+| `_FIND_CLOSEST_POINT_ON_ROAD` | `args` | `in58` in `layouts.tsv` |
+| `_FIND_CLOSEST_VEHICLE_NODE` | `args` | `in50,ptr40` in `layouts.tsv` |
 | `_GET_ITEM_INTERACTION_TARGET_DATA` | `outData` | 0x40 bytes seen written |
 | `_START_ITEM_INTERACTION` | `args` | `in60,ptr48` in `layouts.tsv` |
 | `_TASK_CHECK_ITEM_INTERACTION_STATE` | `conditions` | `in14` in `layouts.tsv` |
-| `_TASK_DROP_ENTITY` | `args` | 0x80 bytes seen read |
-| `_TASK_ENTER_NEAREST_VEHICLE` | `pedAndVehicle` | 0x20 bytes seen read |
-| `_TASK_ENTITY_INTERACTION` | `args` | 0x5C bytes seen read |
-| `_TASK_HANDOVER` | `args` | 0x60 bytes seen read |
+| `_TASK_DROP_ENTITY` | `args` | `in80,ptr28,ptr30,ptr38` in `layouts.tsv` |
+| `_TASK_ENTER_NEAREST_VEHICLE` | `pedAndVehicle` | `in20` in `layouts.tsv` |
+| `_TASK_ENTITY_INTERACTION` | `args` | `in60` in `layouts.tsv` |
+| `_TASK_HANDOVER` | `args` | `in60` in `layouts.tsv` |
 | `_TASK_LEAD_PED_WITH_SPEED` | `speedSettings` | `in14` in `layouts.tsv` |
-| `_TASK_VEHICLE_DOOR_INTERACT` | `args` | 0x60 bytes seen read |
-| `_TASK_VEHICLE_ENTRY_INTERACT` | `args` | 0x60 bytes seen read |
-| `_TASK_VEHICLE_STORAGE_INTERACTION` | `args` | 0x5C bytes seen read |
-| `_TASK_VEHICLE_TRANSFER_INVENTORY_ITEM` | `args` | 0x60 bytes seen read |
+| `_TASK_VEHICLE_DOOR_INTERACT` | `args` | `in60` in `layouts.tsv` |
+| `_TASK_VEHICLE_ENTRY_INTERACT` | `args` | `in60` in `layouts.tsv` |
+| `_TASK_VEHICLE_STORAGE_INTERACTION` | `args` | `in60` in `layouts.tsv` |
+| `_TASK_VEHICLE_TRANSFER_INVENTORY_ITEM` | `args` | `in60` in `layouts.tsv` |
 | `_TASK_WANDER_WITH_SPEED` | `speedSettings` | `in14` in `layouts.tsv` |
 | `_UPDATE_PED_TASK_TRAVEL_SPEED` | `speedSettings` | `in14` in `layouts.tsv` |
 | `_GET_VEHICLE_MAKE_TEXT_INFO_FROM_MODEL` | `outMakeText` | 0x8 bytes seen written |
 | `_PICK_VEHICLE_MODEL_FROM_POPULATION_SET` | `outModelKey` | 0x8 bytes seen written |
 | `_RECORD_VEHICLE_DAMAGE_EVENT` | `damageInfo` | 0x58 bytes seen read |
-| `_SET_SPORTS_PED_DATA` | `data` | 0x68 bytes seen read |
+| `_SET_SPORTS_PED_DATA` | `data` | `at8,in68` in `layouts.tsv` |
 | `_SET_VEHICLE_PART_PARAMETER` | `value` | 0xC bytes seen read |
 
 ## Second pass: what the kept values are for
@@ -1455,13 +1454,13 @@ Six namespaces taken over from the world lane. What each handler does with the c
 | `_GET_OWNED_ESTATE_LOTS_FOR_CHARACTER` | `estateFlags` | `i0` | as in _GET_ALL_ESTATES |
 |  | `characterHash:Hash` | `i1` | as in _GET_OWNED_ESTATE_HASHES_FOR_CHARACTER |
 |  | `exact` | `b2` | as in _GET_ALL_ESTATES |
-| `_GET_POINT_OF_ROUTE_IN_GPS_SLOT` | `pointIndex` | `ref1` | a 32-bit number read: 0 or more and below the route's points (`+0x2A778F0`) |
+| `_GET_POINT_OF_ROUTE_IN_GPS_SLOT` | `pointIndex:int*` | `ref1` | read as a whole number, held between 0 and the route's points (`+0x2A778F0`) |
 |  | `outCoords` | `any2` | 16 bytes of the point (`+0x2A77910`) |
 | `GET_POSITION_BY_SIDE_OF_ROAD` | `side` | `p3` | 0 one side, 1 the other, anything else picks by itself (`+0x1A95C70`); the scripts pass 0, 1 and -1 |
 | `GET_PROP_FOR_SCENARIO_POINT` | `propKey` | `any1` | compared with each prop of the point (`+0x1DC3540`); what it is was not found |
 | `GET_RANDOM_VEHICLE_NODE` | `nodeOption` | `p5` | a node found before is used again when this is the same (`+0x1B6F800`) |
 | `_GET_RANDOM_WATER_NODE` | `nodeOption` | `b3` | as in GET_RANDOM_VEHICLE_NODE |
-|  | `outNode` | `outCoords` | the node's 32-bit id, not coordinates (`+0x20F3660`) |
+|  | `outNode:int*` | `outCoords` | gets the node's 32-bit id (`+0x20F3660`) |
 | `_GET_ROAD_NODE_SPEED_LIMIT` | `inMilesPerHour` | `b1` | TRUE multiplies the limit by 2.237, metres a second to miles an hour (`+0x4483670`) |
 | `_HAS_PED_ROBBERY_SITE_ROLE_FLAG` | `site:Hash` | `i1` | binary search by it in the sorted table of robbery sites (`+0x20F2EA0`), where _SET_FIXTURE_ROBBERY_INFO looks its own up |
 |  | `roleFlags` | `i2` | the bits asked for in the ped's role, as in _HAS_PED_ROBBERY_SITE_ROLE_FLAG_ANY_SITE |
@@ -1487,7 +1486,7 @@ Six namespaces taken over from the world lane. What each handler does with the c
 |  | `callbackValue18` | `i2` | kept at `+0x18` of the callback's entry |
 | `_RELEASE_LOCK_VOLUMES_FOR_INSTANCE` | `instance` | `i0` | compared with the instance each lock was asked for by (`+0x159FE20`) |
 |  | `releaseFlags` | `i1` | only bit 0 is tested (`+0x186A110`), where _RELEASE_LOCK_VOLUME's worker has it |
-| `_REMOVE_BLIP_AND_LINKED_HANDLE` | `linkedHandle` | `ref1` | the handle the calling script holds beside the blip, read and given back (`+0x44F1FF0`) |
+| `_REMOVE_BLIP_AND_LINKED_HANDLE` | `linkedHandle:int*` | `ref1` | a 32-bit handle, read (`+0x44F1FF0`) |
 | `_REMOVE_PREFETCH_AREA` | `x` | `f0` | made into a position with the next (`+0x3C29680`) |
 |  | `y` | `f1` | the position's second part |
 |  | `radius` | `f2` | compared with each prefetch area beside the position (`+0x2FEB500`); the scripts pass 30 |
@@ -1541,7 +1540,7 @@ CAM and CAMERA, taken over from the world lane. What each handler does with the 
 
 | Native | Parameter | Was | Evidence |
 |---|---|---|---|
-| `_ASSOCIATE_DOOR_FLAGS_REQUEST_WITH_SCRIPT` | `bothLayers` | `b1` | TRUE also changes the second layer of requested flags, bit 5 beside bit 6 (`+0x3CEAFA0`); _REQUEST_SET_DOOR_FLAGS writes these layers |
+| `_ASSOCIATE_DOOR_FLAGS_REQUEST_WITH_SCRIPT` | `highPriority` | `b1` | TRUE changes bit 5, the owner of _REQUEST_SET_DOOR_FLAGS's high priority layer, FALSE bit 6, the owner of the other (`+0x3CEAFA0`) |
 |  | `associate` | `b2` | the state the bits get; FALSE also forgets the script (`+0x3CEAFA0`) |
 | `_CAM_SET_GAMEPLAY_HEADING_AND_PITCH` | `turnValue` | `f2` | kept beside the heading and the pitch (`+0x1B43E50`, `+0x1B43DB0`); the scripts pass 0 to 4000 |
 |  | `turnFlag` | `b3` | kept beside it |
@@ -1577,10 +1576,10 @@ CAM and CAMERA, taken over from the world lane. What each handler does with the 
 |  | `slowcamFlag1` | `p1` | the high byte of them |
 | `RENDER_SCRIPT_CAMS` | `renderOption` | `p3` | handed on with the easing time (`+0x5B7EB50`) |
 |  | `stopOption` | `p4` | only with render FALSE: TRUE runs `+0x322ACB0` first, which STOP_RENDERING_SCRIPT_CAMS_USING_CATCH_UP runs too |
-| `_REQUEST_SET_DOOR_FLAGS` | `secondLayer` | `b1` | FALSE writes the first layer of requested flags and clears the same bits in the layers after it, TRUE writes the second (`+0x17CA540`, `+0x1360120`) |
+| `_REQUEST_SET_DOOR_FLAGS` | `highPriority` | `b1` | TRUE writes layer 8 of the door's requested flags, FALSE layer 7 and clears the same bits elsewhere (`+0x1360120`); the door takes the highest layer that has a bit (`+0x5504C00`) |
 |  | `flags` | `i2` | which of the 27 door flags are asked for (`+0x1360120`) |
 |  | `values` | `i3` | the same bits: what each of them gets |
-|  | `flagsToRelease` | `i4` | bits whose request is taken back; they come before flags |
+|  | `flagsToRelease` | `i4` | bits taken out of the layer; they win over flags |
 | `SET_CAM_COORD` | `keepAboveGround` | `b2` | TRUE sets bit 2 of the camera's `+0xC4`; with it the camera is raised to stay above the ground (`+0x5DAD4B0`, `+0x322BC10`) |
 | `SET_CAM_PARAMS` | `camFlags2And3` | `p12` | bit 2 as SET_CAM_COORD's keepAboveGround and bit 3 as SET_CAM_ROT's switch (`+0x322AE00`) |
 |  | `camOption` | `p13` | handed to the camera's own function `+0x48` (`+0x322AE00`) |
@@ -1657,7 +1656,7 @@ GRAPHICS, SHAPETEST, FIRE, WATER, INTERIOR, CLOCK, TXD, DECORATOR and BUILTIN, t
 | `_ADD_TURF_TASK_PROGRESS` | `amount` | `i2` | added to the task's progress (`+0x3C37C20`) |
 | `_ADD_UNIQUE_HASH_OVERRIDE` | `hash:Hash` | `i0` | the first of the pair; an entry with the same one is used again (`+0x3C37C00`) |
 |  | `override:Hash` | `i1` | the second of the pair |
-| `_ADD_VALUE_TO_TRACKED_ACTIVITY` | `activity` | `i0` | the key of the table of activities (`+0x3CEB040`) |
+| `_ADD_VALUE_TO_TRACKED_ACTIVITY` | `activity:Hash` | `i0` | looked up by hash in the tracked activities (`+0x2B35620`) |
 | `_ALLOCATE_RENDER_TARGET` | `width` | `i0` | the first of the pair (`+0x2615F50`); the scripts pass 512 |
 |  | `height` | `i1` | the second of the pair; the scripts pass 512 |
 |  | `format` | `i2` | kept beside the size (`+0x2615F50`); the scripts pass 28 |
@@ -1685,14 +1684,14 @@ GRAPHICS, SHAPETEST, FIRE, WATER, INTERIOR, CLOCK, TXD, DECORATOR and BUILTIN, t
 |  | `v1` | `f12` | as there |
 |  | `u2` | `f13` | as there |
 |  | `v2` | `f14` | as there |
-| `DRAW_SPRITE_ARX_WITH_UV` | `textureName` | `any0` | looked up in the dictionary (`+0x44FB010`) |
+| `DRAW_SPRITE_ARX_WITH_UV` | `textureName:Hash64` | `any0` | a 64-bit key looked up whole in the dictionary (`+0x3C34910`) |
 |  | `blue` | `b` | held to 0..255, the third part of the colour (`+0x3C34710`) |
 |  | `spriteValue` | `i11` | handed on after the alpha (`+0x3C34910`) |
 |  | `u1` | `f12` | the first corner of the texture that is drawn (`+0x3C34710`) |
 |  | `v1` | `f13` | as there |
 |  | `u2` | `f14` | the other corner |
 |  | `v2` | `f15` | as there |
-| `_DRAW_SPRITE_WITH_UV` | `textureName` | `any0` | looked up in the dictionary (`+0x44FB010`) |
+| `_DRAW_SPRITE_WITH_UV` | `textureName:Hash64` | `any0` | a 64-bit key looked up whole in the dictionary (`+0x2E7220`) |
 |  | `blue` | `b` | held to 0..255, the third part of the colour (`+0x3C34710`) |
 |  | `u1` | `f11` | the first corner of the texture that is drawn (`+0x3C34710`); the scripts pass 0, 0, 1, 1 |
 |  | `v1` | `f12` | as there |
@@ -1768,7 +1767,7 @@ GRAPHICS, SHAPETEST, FIRE, WATER, INTERIOR, CLOCK, TXD, DECORATOR and BUILTIN, t
 | `_START_BLOOD_DECALS` | `bloodValue` | `f0` | handed to `+0x338BFA0` |
 | `_START_PARTICLE_FX_NON_LOOPED_ON_ENTITY` | `ptfxValue` | `i9` | the last number of the shared start call (`+0x3C22040`); the scripts pass 0 and 50 |
 | `_START_PARTICLE_FX_NON_LOOPED_ON_ENTITY_BONE` | `ptfxValue` | `i10` | the last number of the shared start call (`+0x29849E0`) |
-| `START_PETROL_TRAIL_DECALS` | `decalType` | `p0` | looked up as the trail's kind of decal (`+0x39D2510`) |
+| `START_PETROL_TRAIL_DECALS` | `decal:Hash` | `p0` | looked up by hash in the decals (`+0x39D2510`, `+0xF9DC0`) |
 |  | `trailValue` | `p1` | kept for the trail (`+0x39D2510`), where _START_SCRIPT_TRAIL_DECALS has its own |
 | `_START_PLAYER_HANDOFF_SWITCH` | `args` | `ref0` | a block: an entity at 0, more 16 bytes at `+0x10`, numbers at `+0x20` (`+0x447E070`) |
 | `_START_PLAYER_MULTI_SWITCH` | `args` | `any0` | a block: 16 bytes at 0 and at `+0x10`, numbers from `+0x20` (`+0x447E010`) |
@@ -1799,4 +1798,51 @@ GRAPHICS, SHAPETEST, FIRE, WATER, INTERIOR, CLOCK, TXD, DECORATOR and BUILTIN, t
 | `_UPDATE_VISUAL_STATE_ON_ENTITY` | `visualOption` | `b2` | TRUE leaves out the first look at the entity's present state (`+0x16553B0`) |
 | `VI_ADD_PETROL_TRAIL_DECAL_INFO_ALIAS` | `alphaScale` | `f1` | as in ADD_PETROL_TRAIL_DECAL_INFO (`+0x39D2580`) |
 | `WASH_DECALS_IN_RANGE` | `washAmount` | `p4` | taken from each decal's level, not below 0 (`+0x39DF400`) |
-| `_WEAPON_GET_OBJECT_FROM_INVENTORY_ITEM` | `itemData` | `any1` | a block the native goes by; what it holds was not read (`+0x3E940C0`) |
+| `_WEAPON_GET_OBJECT_FROM_INVENTORY_ITEM` | `guid:InventoryGuid*` | `any1` | the item's 16-byte id (`+0x3E940C0`) |
+
+## Layouts, handles taken by address, and texture keys
+
+What a resource may fill in the blocks that had only an extent (`layouts.tsv`, the fields in `structs.toml`). A native that takes the address of a handle or a number (`DELETE_ENTITY`, `REMOVE_BLIP`, the timestamps) reads it before it writes it: without a layout a resource could give zeros only. Twelve parameters typed as a vector get one float.
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_ANIMSCRIPT_GET_SUSPENSION_COMPRESSION` | `outCompression:float*` | `outVector` | one float is written, not a vector (`+0x1FFFB16`) |
+| `_ANIMSCRIPT_GET_VEHICLE_WHEEL_RADIUS` | `outRadius:float*` | `outVector` | one float is written, not a vector (`+0x1FFFA84`) |
+| `_COLLECTABLE_CATEGORY_GET_DATA_FLOAT` | `outData:float*` | `outVector` | one float is written, not a vector (`+0x3CEA3FF`) |
+| `_COLLECTABLE_GET_DATA_FLOAT` | `outData:float*` | `outVector` | one float is written, not a vector (`+0x3CEA05F`) |
+| `_COLLECTABLE_GET_DATA_GUID` | `outGuid:InventoryGuid*` | `outData` | gets 16 bytes, the field's id (`+0x3CEA000`) |
+| `_CONVERT_DAY_FRACTION_TO_TIME` | `outHours:int*` | `outHours` | gets the hour as a whole number (`+0x3CDE680`) |
+| `_DOES_TEXTURE_DICT_EXIST` | `textureDict:Hash64` | `textureDict` | the 64-bit key itself: compared whole with the sorted keys of the dictionaries (`+0x4F66960`) |
+| `_DRAW_SCRIPT_SPRITE_WITH_UV` | `textureDict:Hash64` | `textureName` | the dictionary's 64-bit key, looked up whole (`+0x3C2B660`); the two names stood the wrong way round |
+|  | `textureName:Hash` | `dict` | the texture's hash, searched in the dictionary's sorted hashes (`+0x3C2B660`) |
+| `DRAW_SPRITE_ARX_WITH_UV` | `textureDict:Hash64` | `textureDict` | a 64-bit key looked up whole |
+| `_DRAW_SPRITE_WITH_UV` | `textureDict:Hash64` | `textureDict` | a 64-bit key looked up whole (`+0x44F19A0`) |
+|  | `red` | `r` | 0 to 255, packed with the other three (`+0x3C34710`) |
+| `_GET_FISHING_REEL_INPUT` | `outInput:float*` | `outInput` | one float is written, not a vector (`+0x4AB2669`) |
+| `_GET_INTERIOR_BY_NAME_HASH` | `nameHash:Hash64` | `nameHash` | the 64-bit hash itself: compared with each interior's `+0x110` (`+0x3EB1550`) |
+| `GET_NAVMESH_ROUTE_DISTANCE_REMAINING` | `distanceRemaining:float*` | `distanceRemaining` | one float is written, not a vector (`+0x44F5A38`) |
+| `GET_PED_CURRENT_MOVE_BLEND_RATIO` | `speedX:float*` | `speedX` | one float is written, not a vector (`+0x4BEA037`) |
+|  | `speedY:float*` | `speedY` | one float is written, not a vector (`+0x4BEA05C`) |
+| `_GET_SPAWNED_ENTITY_OF_COMPOUND_AT_INDEX` | `outEntity:Entity*` | `outEntity` | gets the entity's 16-byte handle, zeros without one (`+0x3C2DCF0`) |
+| `_GET_VEHICLE_PETROL_CAPACITY_AND_LEVEL` | `outCapacity:float*` | `outCapacity` | one float is written, not a vector (`+0x213C48F`) |
+|  | `outLevel:float*` | `outLevel` | one float is written, not a vector (`+0x213C493`) |
+| `_HAS_TEXTURE_DICT_LOADED` | `textureDict:Hash64` | `textureDict` | the 64-bit key, looked up whole in the store of dictionaries (`+0x44F19A0`) |
+| `_IS_TEXTURE_IN_DICT` | `textureDict:Hash64` | `textureName` | the dictionary's 64-bit key, looked up whole (`+0x3C2B660`); the two names stood the wrong way round |
+|  | `textureName:Hash` | `dict` | the texture's hash, searched in the dictionary's sorted hashes (`+0x3C2B660`) |
+| `REMOVE_NAVMESH_BLOCKING_OBJECT` | `inOutBlockingObject:int*` | `blockingObject` | the blocking object's 32-bit id, read, then set to -1 (`+0x4BE5890`) |
+| `_REMOVE_PARTICLE_FX_FROM_OBJECT` | `inOutObject:Entity*` | `object` | an entity handle, read and cleared (`+0x3C29890`) |
+| `REQUEST_STREAMED_TEXTURE_DICT` | `entities` | `textureDict` | a script array of entity handles, 16 bytes an item from `+0x28`, `+8` of them (`+0x3C29170`) |
+| `_ROPE_DELETE` | `inOutRope:Entity*` | `rope` | an entity handle, read and cleared (`+0x44801B0`) |
+| `_SET_DAY_OF_MONTH_IN_SECONDS` | `inOutSeconds:int*` | `seconds` | a 32-bit number of seconds, read and written (`+0x5DAD380`) |
+| `_SET_HOURS_IN_SECONDS` | `inOutSeconds:int*` | `seconds` | a 32-bit number of seconds, read and written |
+| `_SET_MINUTES_OF_SECONDS_SINCE_BASE_YEAR` | `inOutTimestamp:int*` | `timestamp` | a 32-bit number of seconds, read and written |
+| `_SET_MONTH_OF_SECONDS_SINCE_BASE_YEAR` | `inOutTimestamp:int*` | `timestamp` | a 32-bit number of seconds, read and written |
+| `_SET_SECONDS_OF_SECONDS_SINCE_BASE_YEAR` | `inOutTimestamp:int*` | `timestamp` | a 32-bit number of seconds, read and written |
+| `_SET_YEAR_OF_SECONDS_SINCE_BASE_YEAR` | `inOutTimestamp:int*` | `timestamp` | a 32-bit number of seconds, read and written (`+0x5DAD110`) |
+| `START_PETROL_TRAIL_DECALS` | `decal:Hash` | `decalType` | looked up by hash in the decals (`+0x39D2510`, `+0xF9DC0`) |
+| `_SUBTRACT_SECONDS_FROM_SECONDS_SINCE_BASE_YEAR` | `inOutTimestamp:int*` | `timestamp` | a 32-bit number of seconds, made less by the other (`+0x3CDBDE0`) |
+| `_TASK_INVESTIGATION_ADVANCED` | `args:Any*` | `outCoords` | a block of 0x50 bytes the task is made from: a target entity or a place, two more entities, flags and times; nothing is written to it (`+0x44E3710`) |
+| `TEST_VERTICAL_PROBE_AGAINST_ALL_WATER` | `waterHeight:float*` | `waterHeight` | one float is written, not a vector (`+0x4A99B38`) |
+| `_TRY_GET_VEHICLE_CONTROL_INPUT_VALUE` | `outValue:float*` | `outValue` | one float is written, not a vector (`+0x3826DF8`) |
+| `_UPDATE_VISUAL_STATE_ON_ENTITY` | `visualState:Hash64` | `visualState` | 64 bits, compared whole; 0 takes the state away (`+0x3C217B0`) |
+| `_WEAPON_GET_OBJECT_FROM_INVENTORY_ITEM` | `guid:InventoryGuid*` | `itemData` | the item's 16-byte id (`+0x3E940C0`) |
