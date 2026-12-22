@@ -34,7 +34,7 @@ const HELD: &[(&str, &str, Option<f64>, Option<f64>)] = &[
     ),
     (
         "_IS_SCRIPT_STATE_BIT_OF_COMPOUND_SET",
-        "i1",
+        "bit",
         Some(0.0),
         Some(31.0),
     ),
@@ -376,7 +376,7 @@ const READ_THROUGH: &[(&str, &str)] = &[
     ("_TASK_SETUP_ROBBERY_FIXTURE", "outFixture"),
     ("_SET_ENTITY_OWNER", "owner"),
     ("_CREATE_LOCALIZED_TEXT", "args"),
-    ("_IS_POINT_IN_AREA_TYPE", "any0"),
+    ("_IS_POINT_IN_AREA_TYPE", "coords"),
     ("_CALCULATE_OBJECT_PATH", "pathParams"),
     ("_SET_SPORTS_PED_DATA", "data"),
     ("_ADD_BUDDY_AREA", "area"),

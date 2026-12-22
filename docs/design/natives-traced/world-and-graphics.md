@@ -314,3 +314,437 @@ such as `requestFlag5` says where the value is kept and nothing more: what reads
 |  | `liquidValue90` | `f2` | kept beside it at `+0x90` |
 | `_SET_MATERIAL_VECTOR_FOR_ENTITY` | `componentIndex` | `i1` | which of the ped's or object's looks (`+0x3C24930`) |
 |  | `variable:Hash` | `i2` | the material's value of this name, of the vector kind (`+0x4DA2D90`) |
+
+## Bullets and occupied places
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `SHOOT_SINGLE_BULLET_BETWEEN_COORDS` | `bulletFlag1` | `p7` | bit 1 of the shot's flags, FIRE_SINGLE_BULLET's byte `+0x5C` (`+0x3EB3A90`) |
+|  | `bulletFlag12` | `p13` | 0x1000 of the shot's flags, FIRE_SINGLE_BULLET's byte `+0x5E` |
+| `SHOOT_SINGLE_BULLET_BETWEEN_COORDS_IGNORE_ENTITY` | `bulletFlag1` | `p7` | bit 1 of the shot's flags (`+0x3EB3A90`) |
+|  | `speed` | `f7` | the same place as SHOOT_SINGLE_BULLET_BETWEEN_COORDS's speed, FIRE_SINGLE_BULLET's `+0x28` |
+|  | `secondEntity` | `p14` | FIRE_SINGLE_BULLET's entity at `+0x3C`, used when not 0 |
+| `SHOOT_SINGLE_BULLET_BETWEEN_COORDS_IGNORE_ENTITY_NEW` | `bulletFlag1` | `p7` | bit 1 of the shot's flags (`+0x3EB3A90`) |
+|  | `bulletFlag12` | `p14` | 0x1000 of the shot's flags |
+|  | `bulletOption3` | `p15` | the third of the bytes FIRE_SINGLE_BULLET takes from `+0x5E` on (`+0x3EB4160`) |
+|  | `bulletOption4` | `p17` | the byte after it |
+|  | `secondEntity` | `p20` | FIRE_SINGLE_BULLET's entity at `+0x3C`, used when not 0 |
+| `IS_AREA_OCCUPIED` | `checkBuildings` | `b2` | entity type 1 of the search's types, before vehicles (2) and peds (3) (`+0x3EA00E0`) |
+|  | `checkObjects` | `b5` | entity type 4 of the search's types |
+|  | `searchFlag` | `b6` | the search's second set of flags is 2 or 0 (`+0x637630`) |
+|  | `ignoreEntity` | `entity` | the one entity that doesn't count (`+0x3EA01D0`) |
+|  | `ignoreDeadPeds` | `b8` | TRUE leaves out peds that are dead or dying (`+0x3EA01D0`) |
+| `IS_POSITION_OCCUPIED` | `checkBuildings` | `p4` | entity type 1 of the search's types, before vehicles (2) and peds (3) (`+0x3EA00E0`) |
+|  | `checkObjects` | `p7` | entity type 4 of the search's types |
+|  | `searchFlag` | `p8` | the search's second set of flags is 2 or 0 (`+0x637630`) |
+|  | `ignoreDeadPeds` | `p10` | TRUE leaves out peds that are dead or dying (`+0x3EA01D0`) |
+| `GET_COORDS_OF_PROJECTILE_TYPE_WITHIN_DISTANCE` | `onlySlow` | `p4` | TRUE only finds a projectile below a low speed (`+0x3EB0380`) |
+| `GET_PROJECTILE_OF_PROJECTILE_TYPE_WITHIN_DISTANCE` | `outProjectile:Entity*` | `outProjectile` | gets the projectile's entity handle |
+|  | `onlySlow` | `p5` | TRUE only finds a projectile below a low speed (`+0x3EB0380`) |
+| `HAS_BULLET_IMPACTED_IN_BOX` | `hitOption1` | `b1` | a switch of the search (`+0x2865C10`); with both on the answer is FALSE at once |
+|  | `hitOption2` | `b2` | the switch beside it |
+|  | `outHitValue1` | `ref3` | the first half of the hit's 8-byte key, -1 without a hit (`+0x4C08520`) |
+|  | `outHitValue2` | `ref4` | the second half of that key |
+|  | `outHitValue3` | `ref5` | a number beside it, -1 without a hit |
+|  | `outHitValue4` | `ref6` | a number beside it, 0 without a hit |
+| `_GET_NUMBER_OF_BULLETS_IMPACTED_ENTITY` | `countWay` | `p1` | TRUE only counts when one of the game's checks allows it (`+0x3EB0BB0`) |
+|  | `skipSecondList` | `p2` | FALSE also goes through the list counted at `+0x7643440` |
+| `GET_LINE_PLANE_INTERSECTION` | `lineStart` | `vec0` | the line's start (`+0x3EB96B0`) |
+|  | `lineEnd` | `vec1` | the line's end; the direction is lineEnd minus lineStart |
+|  | `planePoint` | `vec2` | a point of the plane: its product with the normal is the plane's distance |
+|  | `planeNormal` | `vec3` | the plane's normal |
+
+## Weather, map states, areas and events
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `SET_WEATHER_TYPE` | `weatherFlag` | `b5` | goes with a change at once: bit 0 is kept at `+0xAB461AC` (`+0x2371E60`) |
+|  | `weatherOption` | `p5` | the last switch of the worker (`+0x3E950F0`) |
+| `SET_RANDOM_WEATHER_TYPE` | `onlyAllowed` | `p0` | TRUE steps on until a type passes the game's check (`+0x181CBA0`) |
+| `_GET_FORCED_WEATHER` | `overrideWeather` | `p1` | the hash of the type at `+0xAB461B0`, 0 without one (`+0x3EAF180`) |
+| `REMOVE_POP_MULTIPLIER_SPHERE` | `sendToOthers` | `b1` | in a networked game TRUE also sends the removal (`+0x3E99D10`) |
+| `_ADD_MAP_STATE_REQUEST` | `location:Hash` | `i0` | the location's hash, the request's key (`+0x2AD6270`); _GET_ACTIVE_MAP_STATE takes the same |
+|  | `requestId:Hash` | `i1` | the request's own hash, so that it can be taken back |
+|  | `priority` | `i3` | the highest wins: the request takes over when none has more |
+|  | `applyNow` | `b4` | TRUE applies the state at once even when it isn't the highest (`+0x5525590`) |
+|  | `requestFlag19` | `b5` | a byte of the request (`+0x19`) |
+|  | `durationSeconds` | `f6` | above 0 the request ends after so many seconds |
+|  | `keepTime` | `i7` | not 0 keeps the time of the call in the request (`+0x3C21550`) |
+| `_GET_ACTIVE_MAP_STATE` | `location:Hash` | `i0` | looked up in the map states (`+0x9381E0`) |
+| `_ADD_SCRIPT_AREA_SETTINGS` | `settings` | | a struct the game reads by its class (`+0x4ABDD40`) |
+| `_ADD_SHAPE_TO_SCRIPT_AREA` | `shape` | | a shape object, as _CREATE_SCRIPT_AREA takes (`+0x3C214B0`) |
+| `_CREATE_SCRIPT_AREA` | `nameHash:Hash` | `i0` | kept in the area at `+0x10` and `+0x14` (`+0x3C20CF0`); 0 for none |
+| `_ADJUST_COORD_TO_GROUND` | `coords:Vector3*` | `coords` | read, and its z set to 1.5 above the ground found under it (`+0x44F8220`) |
+| `_ATTACH_SCRIPT_AREA_TO_ENTITY` | `attachFlag64` | `b3` | kept in the attachment at `+0x64` (`+0x18B3210`) |
+|  | `attachFlag65` | `b4` | kept in the attachment at `+0x65` |
+|  | `boneIndex` | `i5` | the entity's bone, -1 for the entity itself (`+0x18B3210`) |
+| `_ATTACH_SCRIPT_AREA_TO_ENTITY_AT_CURRENT_POSITION` | `attachFlag64` | `b2` | kept in the attachment at `+0x64` (`+0x18B3210`) |
+|  | `attachFlag65` | `b3` | kept in the attachment at `+0x65` |
+|  | `boneIndex` | `i4` | the entity's bone, below 0 for the entity itself (`+0x3C21340`) |
+| `_DETACH_SCRIPT_AREA_FROM_ENTITY` | `removeArea` | `b1` | TRUE also calls what _REMOVE_AREA calls (`+0x13975B0`) |
+| `_CLEAR_SCRIPT_AREA_EVENT_TRIGGER` | `trigger:Hash` | `i1` | the trigger's hash in the area's set (`+0x3C20D70`) |
+| `_CLEAR_VOLUME_AREA_WITH_FLAGS` | `volume` | `i0` | the volume's handle, kept in the order at `+0x8` (`+0x5972C40`) |
+| `_FIND_ALL_SCRIPT_AREAS_WITH_SPAWN_POINTS` | `outAreas` | | gets a script array the game makes (`+0x5DAA6D0`) |
+| `_FIND_SPAWN_POSITION_FOR_PED` | `outResult` | `outResult` | the found place, written by `+0x19126F0` |
+|  | `radius` | `f3` | above 0 the search keeps to so many metres around coords (`+0x5C04350`) |
+|  | `spawnFlags` | `i4` | kept in the search beside the ped |
+|  | `nearest` | `b5` | TRUE takes the point nearest to coords, FALSE one by chance |
+|  | `spawnOption` | `b6` | kept in the search beside spawnFlags |
+| `_FIND_BEST_RESPAWN_POINT_ASYNC` | `respawnValue1` | `i0` | the first number of the order kept at `+0x92AC930` (`+0x5BD02C0`) |
+|  | `respawnValue2` | `f1` | the number after it |
+|  | `respawnValue3` | `i2` | the number after that |
+| `_GET_ALL_RESPAWN_ANIM_SCENES_FOR_TYPE` | `type:Hash` | `i0` | looked up by hash in the table of respawn scenes (`+0x3C203B0`) |
+| `_ADD_FORCED_EVENT_AT_COORDS` | `event:Hash` | `i0` | the event's hash, the key of both stores (`+0x44882B0`) |
+|  | `eventValue1` | `i1` | kept with the event |
+|  | `hours` | `f2` | times 3600 taken from the present time, so the event counts from so many hours ago |
+|  | `eventValue8` | `i4` | kept in the event at `+0x20` |
+|  | `eventValue9` | `i5` | kept in the event at `+0x24` |
+|  | `eventValue10` | `i6` | kept in the event at `+0x28` |
+|  | `eventValue0` | `i7` | the event's first number |
+|  | `listEntry1` | `i8` | added to the event's list when not 0 |
+|  | `listEntry2` | `i9` | added to the event's list when not 0 |
+| `_FREE_PINNED_MAP_ENTITY_GROUP` | `group:Hash` | `i0` | looked up by hash in the pinned groups (`+0x3C327F0`); 0 does nothing |
+| `_GET_CURRENT_MISSION_AREA_INFO` | `entry:Hash` | `i1` | looked up by hash in the area's sorted entries; 0 for none (`+0x4518B00`) |
+|  | `outData` | | the area's place and settings in 0x28 bytes, then two script arrays the game makes |
+| `_GET_AREA_DATA_HASH` | `outValue` | `outValue` | 8 bytes: the value kept under the key (`+0x186BB20`) |
+| `_GET_RANDOM_POINT_NEAR_COORDS` | `outCoords` | | the point at `+0x8` of a struct, its heading at `+0x18` (`+0x3C1BBF0`) |
+
+## Goals, content and activities
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_ADD_CHILD_GOAL_CONTEXT` | `goalContext` | `i0` | the parent, a key of the goal contexts (`+0x3C39360`) |
+|  | `childContext` | `i1` | the child, another key of the same store; the same as the parent does nothing |
+|  | `priority` | `i2` | kept with the child, and raised in the child's own record to at least this |
+| `_ADD_CONTENT_TAG` | `content:Hash` | `i0` | the key of the store of content tags (`+0x2E87900`) |
+|  | `tag:Hash` | `i1` | the tag added to it |
+|  | `tagFlag` | `b2` | kept with the tag |
+| `_ANNOUNCE_ACTIVITY_START` | `activityKind` | `b0` | TRUE announces with the hash 0xBFA75777, FALSE with 0xE96B33EB (`+0x44F8200`) |
+|  | `activity:Hash` | `i1` | the activity's hash |
+| `_ANNOUNCE_ACTIVITY_END` | `activityKind` | `b0` | as _ANNOUNCE_ACTIVITY_START's (`+0x44F8210`) |
+|  | `activity:Hash` | `i1` | the activity's hash |
+|  | `variation:Hash` | `i2` | the second hash, where _ANNOUNCE_ACTIVITY_START takes a Hash too |
+| `_CONTROL_SCRIPTED_MODE_STATE` | `modeState` | `i0` | kept at `+0x14` of the mode, -1 when it ends (`+0x3C35CE0`) |
+|  | `active` | `b1` | FALSE ends the mode |
+| `_CONFIGURE_COOLDOWN_OUTCOME_DURATION` | `outcomeValue1` | `i2` | kept with the outcome at `+0x14` (`+0x4ABA910`) |
+|  | `outcomeValue2` | `i3` | kept with the outcome at `+0x18` |
+|  | `outcomeValue3` | `i4` | kept with the outcome at `+0x1C` |
+| `_CONFIGURE_INSTANCE_OUTCOME` | `instance:Hash` | `i0` | the first key of the store of outcomes (`+0x4AB9F10`) |
+|  | `outcome:Hash` | `i1` | the second key, as _CONFIGURE_COOLDOWN_OUTCOME_DURATION's outcome |
+|  | `outcomeValue1` | `i2` | kept with the outcome at `+0x14` |
+|  | `outcomeValue2` | `i3` | kept after it |
+|  | `outcomeValue3` | `i4` | kept after that |
+| `_CONDITION_ACTIVATE` | `condition` | `any0` | a struct: two hashes, a number at `+0xC`, one at `+0x10`, a name at `+0x14` (`+0x5A92EB0`) |
+| `_CONDITION_GET_ALL_ACTIVE` | `outConditions` | | gets a script array of the active conditions' hashes (`+0x59A8D10`) |
+| `_CONDITION_GET_DATA` | `outData` | | the struct _CONDITION_ACTIVATE takes (`+0x3CE9CB0`) |
+| `_CREATE_KEY_SET` | `keys` | `any0` | count entries of 0x10 bytes, each two hashes and a value (`+0xD6A0D0`) |
+|  | `count` | `i1` | how many entries |
+| `_EVALUATE_EASING_CURVE_LERP` | `from` | `f2` | the value at the curve's start (`+0x3CE3AF0`) |
+|  | `to` | `f3` | the value at the curve's end |
+| `_EVALUATE_EASING_CURVE_MAP_RANGE` | `value` | `f1` | the value to turn over (`+0x3CE3AE0`) |
+|  | `inFrom` | `f2` | where value's range starts |
+|  | `inTo` | `f3` | where value's range ends |
+|  | `outFrom` | `f4` | the answer at inFrom |
+|  | `outTo` | `f5` | the answer at inTo |
+| `_CALL_ELEVATOR_TO_FLOOR` | `callFlag` | `b2` | kept in the order at `+0x19` and `+0x9D` (`+0x15326B0`) |
+| `_CHECK_LOOT_TABLE_FOR_ENTITY` | `modelKey:Hash64` | `any0` | handed to the model lookup (`+0xBF810`), 0 for none |
+|  | `lootedEntity` | `entity2` | the entity whose loot is asked for (`+0x3EB8AA0`) |
+| `_CLEAR_CRIME_RECORD_FOR_PED` | `secondRecord` | `b1` | TRUE is the record at `+0x15E0`, FALSE the one at `+0x1460` (`+0x3EB8810`); _GET_CHARGE_REPORT_FOR_PED reads the same two |
+| `_GET_CHARGE_REPORT_FOR_PED` | `secondRecord` | `b2` | TRUE is the record at `+0x15E0`, FALSE the one at `+0x1460` (`+0x3EB2F10`) |
+|  | `outReport` | | a struct of 0x98 bytes: the charges, their number at `+0x80`, flags after it |
+| `_CLEAR_WORLD_HASH_REMAP` | `hash:Hash` | `i0` | the hash whose other hash is taken away (`+0x3CEA4E0`) |
+
+## Compounds and locations
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_ADJUST_COMPOUND_SNAPSHOT_FLAGS` | `snapshot` | `i1` | kept in the compound's record at `+0x28` (`+0x3C37750`); _REPORT_COMPOUND_SNAPSHOT_RELEASED compares its own with it |
+|  | `flags` | `i2` | kept beside it at `+0x2C` |
+| `_CLEAR_COMPOUND_EVENT_TIMES` | `event:Hash` | `i1` | the second key of the entries taken out, as the compound is the first (`+0x3C363A0`) |
+| `_DELETE_SNAPSHOT_OF_COMPOUND` | `snapshot` | `i1` | the second key of the snapshot taken out (`+0x3C35300`) |
+| `_COMMIT_COMPOUND_SLOT_DATA` | `data` | | 10 bytes: a 64-bit value and two bytes (`+0x3C35F20`) |
+| `_FETCH_COMPOUND_SLOT_DATA` | `outData` | | the same 10 bytes (`+0x3C329F0`) |
+| `_GET_COMPOUND_ITEM_DATA` | `item:Hash` | `i1` | compared with each of the compound's entries (`+0x3C31440`) |
+| `_GET_METADATA_OF_COMPOUND` | `outMetadata` | | a struct the game fills (`+0x3C2E640`) |
+| `_GET_PROGRESS_DATA_OF_COMPOUND` | `outData` | | a struct the game fills (`+0x3C2DEB0`) |
+| `_DOOR_SYSTEM_IS_LOCATION_OF_TYPE` | `type:Hash` | `i1` | compared with each of the location's types (`+0x3CE3B30`) |
+| `_GET_ASSIGNED_LOCATION_SLOT_ID` | `slotIndex` | `i1` | -1 for the location's own choice, else below its count (`+0x2F6A610`) |
+| `_GET_BLIP_NAME_FOR_LOCATION_SLOT` | `slotIndex` | `i1` | below the location's count, else 0 is returned (`+0x3CE31E0`) |
+| `_GET_LOCATION_BLIP_COORDS` | `slotIndex` | `i1` | below the location's count (`+0x3CE1E70`) |
+| `_FIND_CLOSEST_LOCATION_OF_TYPE_WITH_FLAG` | `flag` | `b3` | a flag the location must have as given (`+0x3CE38F0`) |
+| `_FIND_CLOSEST_LOCATION_OF_TYPE_WITH_FLAGS` | `flagMask` | `i3` | which of the location's flags are looked at (`+0x3CE39B0`) |
+|  | `flagValues` | `i4` | what those flags must be |
+| `_FIND_CLOSEST_LOCATIONS_OF_TYPE_WITH_FLAGS` | `flagMask` | `i3` | as _FIND_CLOSEST_LOCATION_OF_TYPE_WITH_FLAGS's (`+0x3CE3430`) |
+|  | `flagValues` | `i4` | what those flags must be |
+|  | `maxCount` | `i5` | how many are kept |
+|  | `outLocations` | `any6` | a script array of the locations and their distances |
+| `_FIND_CLOSEST_LOCATIONS_OF_TYPE` | `useFlag` | `b3` | TRUE looks at the flag (`+0x3CE33C0`) |
+|  | `flag` | `b4` | what the flag must be |
+|  | `maxCount` | `i5` | how many are kept |
+|  | `outLocations` | `any6` | a script array of the locations and their distances |
+| `_GET_LOCK_CODE_INFO` | `lock:Hash` | `i0` | looked up by hash (`+0x1D40120`) |
+|  | `outData` | | a struct the game fills (`+0x4484920`) |
+| `_GET_LOT_INDEX_OF_ESTATE` | `otherOwner` | `b1` | picks the hash the owner's list is looked for with (`+0x2B21DA0`) |
+| `_GET_DETECTED_ENTITIES` | `detector` | `i0` | the detector's number (`+0x3CE2C90`) |
+|  | `outEntities` | | a script array of entity handles |
+
+## Outfits, kits and characters
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_FILL_OUTFIT_COLLECTION_ASYNC` | `excludedCollections` | `any1` | a script array of collection numbers; the collection itself and -1 are left out (`+0x3EB50E0`) |
+|  | `entries1` | `any2` | a script array of 12-byte entries |
+|  | `entries2` | `any3` | a script array of 12-byte entries |
+|  | `fillOption` | `b4` | handed to the fill (`+0x27A50F0`) |
+| `_FILL_OUTFIT_COLLECTION_WITH_FILTER_ASYNC` | `excludedCollections` | `any1` | a script array of collection numbers; the collection itself and -1 are left out (`+0x3EB4230`) |
+|  | `entries` | `any2` | a script array of 12-byte entries |
+|  | `fillOption` | `b3` | handed to the fill (`+0x2773C10`) |
+| `_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED` | `override1` | `any3` | compared with the outfit's entries unless bit 0 of flags is set (`+0x2772770`) |
+|  | `override2` | `any4` | compared with the outfit's entries unless bit 1 of flags is set |
+| `_GET_ALL_VALUES_FOR_PLAYER_CHARACTER_CATEGORY` | `character:Hash` | `i0` | looked up in the sorted table of characters (`+0x27C5250`) |
+|  | `category:Hash` | `i1` | compared with each of the character's categories; 0 for none |
+| `_GET_ELEMENTS_OF_OUTFIT` | `flags` | `i2` | bit 0 also gives the elements a check would leave out (`+0x3EB2840`) |
+|  | `outElements` | | a script array the game makes, then the number of each kind |
+| `_GET_PLAYER_PERSCHAR_DIRT_INFO_FOR_ZONE` | `perschar:Hash` | `i0` | looked up in the sorted table of characters (`+0x27C9060`) |
+|  | `outData` | | a struct the game fills (`+0x3EB0680`) |
+| `_GET_PLAYER_PERSCHAR_INCLUDED_KIT` | `outKit:Hash*` | `ref1` | the kit, 0 without one (`+0x3EB0600`) |
+|  | `outValue:int*` | `ref2` | the number kept with it |
+|  | `outTimeLeft:int*` | `ref3` | a time of the character less the present one |
+
+## Phone, news and links
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_GET_ASSOCIATED_SOCIAL_MEDIA_ACCOUNTS` | `media:Hash` | `i0` | the hash a post or an account is known by (`+0x3CE1B30`) |
+| `_GET_ASSOCIATED_SOCIAL_MEDIA_POSTS` | `media:Hash` | `i0` | the same kind of hash (`+0x3CE1AF0`) |
+| `_GET_ASSOCIATED_SOCIAL_MEDIA_TAGS` | `media:Hash` | `i0` | the same kind of hash (`+0x3CE1AB0`) |
+| `_GET_DEEPLINK_CONTEXT` | `outSecondValue` | `ref1` | the number beside the context (`+0x3CE2CF0`) |
+| `_GET_DEEPLINK_ARG_GUID` | `outGuid:InventoryGuid*` | `outGuid` | 16 bytes, the argument's id (`+0x3CE2E30`) |
+| `_GET_NEWS_ITEM_INFO` | `outData` | | a struct the game fills (`+0x3CE1E10`) |
+| `_GET_NEWS_SOURCE_INFO` | `outData` | | a struct the game fills (`+0x3CE1DE0`) |
+| `_GET_PROPERTY_LABEL_HASH` | `property` | `ref0` | the address of a property's record |
+
+## Pool
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_GET_BALLS_HIT_FIRST_BY_BALL` | `outBalls` | `any2` | gets a script array the game makes (`+0x3EB2F60`) |
+| `_GET_NUMBER_OF_CUSHIONS_HIT_BEFORE_BALL_CONTACT` | `event` | `i2` | the event _GET_BALL_FIRST_CONTACT_EVENT returned: the cushions before it are counted (`+0x3EB0B60`) |
+
+## Script areas, triggers and compounds
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_GET_SCRIPT_AREAS_ENTITY_IS_IN` | `lookupKey` | `i0` | the first half of the key the entity's areas are looked up with, 0 the other (`+0x3C1E640`) |
+|  | `responseGroup:Hash` | `i2` | only areas of this group, as _SET_RESPONSE_GROUP_OF_SCRIPT_AREA gives it; 0 for all |
+|  | `outAreas` | | gets a script array the game makes |
+| `_GET_SCRIPT_AREA_INFO` | `outInfo` | | a struct the game fills (`+0x14A4930`) |
+| `_GET_SCRIPT_AREA_MEMBER_IDS` | `outIds` | | a struct the game fills (`+0x3C1ED00`) |
+| `_GET_SCRIPT_AREA_SPAWN_POINT` | `outData` | | the point: its place, its turn at `+0x10`, a number at `+0x20`, more from `+0x30` on (`+0x19126F0`) |
+| `_SET_RESPONSE_GROUP_OF_SCRIPT_AREA` | `responseGroup:Hash` | `i1` | kept in two parts of the area (`+0x3C1CB70`) |
+| `_REGISTER_SCRIPT_AREA_ENTITY_TRIGGER` | `triggerValue` | `i4` | kept with the trigger, with three flags in its low bytes (`+0x3C1DF70`) |
+| `_REGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_ENTITY` | `triggerValue1` | `f2` | the trigger's first number (`+0x3C1DDC0`) |
+|  | `triggerValue2` | `f4` | the trigger's second number; -1.0 in the scripts |
+|  | `triggerValue3` | `f5` | the trigger's third number; mostly -1.0 in the scripts |
+|  | `triggerValue4` | `f6` | the trigger's fourth number; mostly 0 |
+| `_REGISTER_SCRIPT_AREA_EVENT_TRIGGER_FOR_ENTITY_TAG` | `tag:Hash` | `i1` | the entities' tag (`+0x3C1DEA0`) |
+|  | `triggerValue1` | `f2` | the trigger's first number, as for one entity |
+|  | `triggerValue2` | `f4` | the trigger's second number |
+|  | `triggerValue3` | `f5` | the trigger's third number |
+|  | `triggerValue4` | `f6` | the trigger's fourth number |
+| `_IS_SCRIPT_AREA_EVENT_TRIGGER_ACTIVE` | `trigger:Hash` | `i1` | the second half of the trigger's key beside the area (`+0x3C1E330`) |
+| `_PICK_NEXT_SCRIPT_AREA_ENTRY` | `entry` | `i1` | the entry the last call gave; its place in the area's list is looked for (`+0x3E9A420`) |
+| `_PICK_PREVIOUS_SCRIPT_AREA_ENTRY` | `entry` | `i1` | the entry the last call gave (`+0x3E9A380`) |
+| `_QUERY_SCRIPT_AREAS_OF_TYPE_NEAR_COORDS` | `outAreas` | | gets a script array the game makes (`+0x2082C90`) |
+| `_SET_SCRIPT_AREA_SHAPE` | `shape` | | a shape object, as _CREATE_SCRIPT_AREA takes (`+0x3C1C570`) |
+| `_IS_POINT_IN_AREA_TYPE` | `coords:Vector3*` | `any0` | the address of the point (`+0xC89A20`) |
+| `_GET_WORLD_EVENTS_OF_AREA_DEFINITION` | `areaDefinition:Hash` | `i0` | looked up by hash among the area definitions (`+0x6ECC60`) |
+|  | `outData` | | a struct the game fills (`+0x3C1E540`) |
+| `_GET_TOTAL_OF_TERRITORY_STAT` | `stat` | `i1` | 6 to 10 and more pick a number of the compound's record (`+0x3C2DC40`) |
+| `_IS_SCRIPT_STATE_BIT_OF_COMPOUND_SET` | `bit` | `i1` | the bit's number in the compound's record (`+0x2AFA720`), whose next known field is at `+0x28` |
+| `_REPORT_COMPOUND_SNAPSHOT_RELEASED` | `snapshot` | `i1` | must be the snapshot kept in the compound's record at `+0x28`, which is then cleared with its flags (`+0x3C29620`) |
+| `_SET_CHARACTER_LEVEL_OF_COMPOUND` | `recordByte` | `i1` | 0 is the byte at `+0x5C` of the compound's record, 1 the one at `+0x5D` (`+0x3C281C0`); GET_CARRIABLE_FROM_ENTITY reads them |
+|  | `level` | `i2` | kept only when it is higher than the level before |
+| `_SET_VISIT_COUNT_OF_COMPOUND` | `count` | `i1` | kept in the compound's record at `+0x34` (`+0x3C23410`) |
+| `_READ_COMPOUND_EVENT_TIME` | `compound:Hash` | `i0` | the first key of the kept times (`+0x3C2A540`) |
+|  | `event:Hash` | `i1` | the second key, as _CLEAR_COMPOUND_EVENT_TIMES takes |
+| `_WRITE_COMPOUND_EVENT_TIME` | `compound:Hash` | `i0` | the first key of the kept times (`+0x3C216A0`) |
+|  | `event:Hash` | `i1` | the second key |
+|  | `task` | `i2` | the third key, _READ_COMPOUND_EVENT_TIME's task |
+|  | `time` | `i3` | what _READ_COMPOUND_EVENT_TIME gives back |
+
+## Game modes, requests and goals
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_IS_THIS_GAME_MODE_REWARD_AVAILABLE` | `reward:Hash` | `i0` | compared with each reward of the game mode (`+0x3C2B620`) |
+|  | `moreChecks` | `b1` | TRUE goes on with the item and unlock checks after the first says no (`+0x29314E0`) |
+| `_LAUNCH_GAME_MODE` | `gameMode:Hash` | `i0` | compared with the hash of the one the game treats on its own (`+0x3C2B030`) |
+| `_PROCESS_GAME_MODE_REQUEST` | `gameMode:Hash` | `i0` | looked up by hash in the game modes (`+0x2AFCA30`) |
+|  | `requestByte` | `i1` | a byte kept in the game mode's state at `+0x198` (`+0x3C2AB90`) |
+| `_OVERRIDE_CURRENT_GAME_MODE_DATA` | `data` | | 0x14 bytes: a hash, two numbers and an 8-byte value (`+0x3C2ADF0`) |
+| `_REMOVE_CHILD_GOAL_CONTEXT` | `childContext:Hash` | `i1` | the child to take out, as _ADD_CHILD_GOAL_CONTEXT's (`+0x3C29E10`) |
+| `_REGISTER_GOAL_CONTEXT_CALLBACKS` | `firstCallback` | `any1` | a script callback, kept in the context (`+0x3C2A3F0`) |
+|  | `secondCallback` | `any2` | a script callback, kept beside it |
+| `_REMOVE_MAP_STATE_REQUEST` | `location:Hash` | `i0` | the location's hash, as _ADD_MAP_STATE_REQUEST's (`+0x3C1DC90`) |
+|  | `requestId` | `i1` | the request's own hash |
+|  | `applyNow` | `b2` | handed on as _ADD_MAP_STATE_REQUEST's applyNow is (`+0x1120480`) |
+| `_INITIATE_SCRIPTED_ENVIRONMENT_STAGE` | `stage:Hash` | `i0` | looked up by hash in the environment's stages (`+0x3EB9650`) |
+|  | `stageValue` | `i1` | handed to the stage's start (`+0x3348FD0`) |
+| `_SET_TRANSITION_PRESET_VARIATION` | `variation:Hash` | `i0` | looked up by hash in the preset's variations (`+0x3E95790`) |
+| `_PLM_QUEUE_SAVEGAME_OPERATION_WITH_PARAM` | `operationValue` | `i1` | kept in the queued operation at `+0x14` (`+0x3E9A210`) |
+| `_SET_WANTED_ESCAPE_TIME` | `timeMs` | `i1` | milliseconds; -2 lets the game work it out (`+0x3E95370`) |
+| `_INSERT_INCIDENT_LOCATION` | `data` | | the location's record (`+0x3EB95A0`) |
+
+## Elevators
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_INSTRUCT_ELEVATOR_TO_CLOSE_DOORS` | `durationSeconds` | `f3` | above 0 the order ends after so many seconds (`+0x2C11450`) |
+|  | `orderFlag` | `b5` | kept in the order at `+0x10`; 0 for the two natives that have no such switch |
+| `_INSTRUCT_ELEVATOR_TO_OPEN_DOORS` | `durationSeconds` | `f3` | above 0 the order ends after so many seconds (`+0x2C11450`) |
+|  | `orderFlag` | `b5` | kept in the order at `+0x10`; 0 for the two natives that have no such switch |
+| `_INSTRUCT_ELEVATOR_TO_GO_TO_FLOOR` | `durationSeconds` | `f3` | above 0 the order ends after so many seconds (`+0x2C11450`) |
+| `_INSTRUCT_ELEVATOR_TO_HOLD` | `durationSeconds` | `f3` | above 0 the order ends after so many seconds (`+0x2C11450`) |
+| `_SET_ELEVATOR_FLOOR_OVERRIDE` | `overrideFlag` | `b2` | kept in the elevator at `+0xA8`, beside the floor at `+0xA4` (`+0x3C1CCE0`) |
+| `_SUMMON_ELEVATOR_TO_FLOOR` | `callFlag` | `b2` | kept in the call, where _CALL_ELEVATOR_TO_FLOOR's goes (`+0x2BED820`) |
+
+## Locations, media and ids
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_IS_CONTENT_COLLECTION_ITEM_UNLOCKED` | `collection:Hash` | `i0` | looked up by hash in the content collections (`+0x2B33580`) |
+|  | `item` | `entity` | the item's 16-byte id |
+| `_IS_NAMED_ITEM_AT_LOCATION` | `item:Hash` | `i1` | the item's name, looked for at the location (`+0x2EFEF20`) |
+| `_IS_OBJECT_GUID_CONDITION_MET` | `conditionValue` | `i1` | kept in the check at `+0x30` (`+0x52588F0`); 0, 1 and 2 in the scripts |
+| `_IS_OBJECT_GUID_CONDITION_MET_WITH_REASON` | `conditionValue` | `i1` | kept in the check at `+0x30` (`+0x52588F0`) |
+| `_ROBBERY_SET_LOCATION_STATE` | `state` | `i1` | the location's state (setting 9), only ever raised (`+0x44810E0`) |
+|  | `robberyValue1` | `i2` | compared with one kept value and raised to it (`+0x2DD97E0`) |
+|  | `robberyValue2` | `i3` | compared with a second kept value and raised to it |
+|  | `robberySetting10` | `i4` | the location's setting 10, only ever raised |
+|  | `robberySetting11` | `b5` | the location's setting 11 |
+| `_SET_ALL_SELL_SHOP_HASHES` | `shop1:Hash` | `i0` | kept at `+0x856BD98` (`+0x332F550`) |
+|  | `shop2:Hash` | `i1` | kept at `+0x856BD9C` |
+|  | `shop3:Hash` | `i2` | kept at `+0x856BDA0` |
+| `_SET_CACHED_ESTATE_GUID` | `guid:InventoryGuid*` | `guid` | 16 bytes (`+0x2B22D90`) |
+| `_SET_WORLD_HASH_REMAP` | `hash:Hash` | `location` | the hash that is to stand for another, _CLEAR_WORLD_HASH_REMAP's key |
+|  | `otherHash:Hash` | `i1` | the hash it stands for (`+0x3CDC6B0`) |
+| `_SUBMIT_LOCATION_REQUEST` | `location:Hash` | `i0` | kept with the script that asked (`+0x3CDBE70`) |
+| `_WITHDRAW_LOCATION_REQUEST` | `location:Hash` | `i0` | the location asked for before (`+0x3CDB0C0`) |
+| `_TRY_ADD_LOCATION_STATUS` | `statusData` | `ref0` | a struct: the status's hash, then its text or values from `+0x10` (`+0x2B13E50`) |
+|  | `location:Hash` | `i1` | the location, the other half of the key (`+0x3E94CD0`) |
+| `_TRY_REMOVE_LOCATION_STATUS` | `status:Hash` | `i0` | the first half of the key (`+0x3E94330`) |
+|  | `location:Hash` | `i1` | the second half of the key |
+| `_TRY_SET_ACTIVE_LOCATION_SET` | `locationSet:Hash` | `i0` | looked up by hash in the location sets (`+0x2B17FA0`) |
+| `_TRY_GET_LOCATION_TYPE_DATA` | `outData` | | a struct the game fills (`+0x3E94740`) |
+| `_TRY_GET_LOCATION_ASSET` | `assetKey:Hash64` | `any0` | a 64-bit key looked up in the location assets (`+0x3E94A90`) |
+|  | `outAsset` | | a struct: the key, two 12-byte vectors, then more (`+0x3E94A90`) |
+| `_TRY_GET_DISPLAY_MEDIA_INFO` | `media:Hash` | `i0` | looked up by hash in the display media (`+0x3E94BD0`); 0 for none |
+|  | `outInfo` | | a struct the game fills, the hash at `+0x18` |
+| `_TRY_GET_DISPLAY_MEDIA_TAGS` | `media:Hash` | `i0` | looked up by hash in the display media (`+0x3E94BD0`) |
+|  | `outTags` | | a struct the game fills (`+0x3E94B90`) |
+| `_TRY_GET_MATCHING_DISPLAY_MEDIA` | `tags1` | `any0` | a script array of tags, matched against each medium's own (`+0x2B3DF90`) |
+|  | `tags2` | `any1` | a second script array of tags for the same match, 0 for none |
+| `_TRY_GET_MATCHING_DISPLAY_MEDIA_WITH_FILTER` | `tags1` | `any0` | a script array of tags, as _TRY_GET_MATCHING_DISPLAY_MEDIA's (`+0x3E94670`) |
+|  | `tags2` | `any1` | a second script array of tags for the same match, 0 for none |
+|  | `filterValue1` | `i3` | handed to the search |
+|  | `filterValue2` | `i4` | handed to the search |
+|  | `mediaList` | `any5` | a script array, 0 for none |
+|  | `outData` | `any6` | the found media, as _TRY_GET_MATCHING_DISPLAY_MEDIA's |
+|  | `filterOption` | `b7` | the search's last switch |
+| `_TRY_GET_COOLDOWN_EXPIRY_TIME` | `outExpiryTime` | `outExpiryTime` | the time the cooldown ends (`+0x4A993C0`) |
+| `_TRY_GET_RESTRICTION_EXPIRY_TIME` | `id:Hash` | `i0` | the restriction's key: this times 0x10000, 0x200 and the type (`+0x2B2F610`) |
+|  | `type` | `i1` | the low byte of that key |
+| `_TRY_GET_GUID_PRIORITY` | `outPriority:int*` | `outPriority` | the priority (`+0x57B88E0`) |
+| `_TRY_GET_HANDLE_FROM_GUID` | `outHandle:int*` | `outHandle` | a handle made of the record's slot and generation in its pool (`+0x213B410`) |
+| `_TRY_GET_MAPPED_GUID` | `hash:Hash` | `i0` | looked up in the sorted table of ids (`+0x3CDBAE0`) |
+|  | `outGuid:InventoryGuid*` | `outGuid` | the 16-byte id kept beside the hash |
+| `_TRY_GET_SPAWN_POINT_FOR_GUID` | `spawnType` | `i1` | 2 for any, else the type's bit must be set in the point's bits (`+0x1FC5960`) |
+|  | `outPointValue` | `ref2` | the number at `+0x20` of the point (`+0x4A99170`) |
+|  | `outCoords` | `ref3` | the point's place (`+0x40`) |
+|  | `outPointValue2` | `ref4` | the number at `+0x20` of the point's own record, 0 without a point |
+| `_TRY_GET_STATE_FOR_GUID` | `outState1` | `ref2` | the byte at `+0x68` of the record (`+0x4A99060`) |
+|  | `outState2` | `ref3` | the byte at `+0x69` |
+| `_TRY_CHECK_VOLUME_LOCKS_FOR_GUID` | `lockType` | `i1` | 8 is treated on its own (`+0x188EE20`) |
+|  | `listLocks` | `b2` | TRUE also gives the locks that stand in the way (`+0x1A5FDF0`) |
+|  | `outLocks` | `ref3` | gets a script array the game makes, only with listLocks |
+| `_SYNC_GET_DATA_AS_PLACEMENT` | `key:Hash` | `i0` | the entry's hash (`+0x447B2C0`) |
+|  | `outData` | | the entry's place and turn |
+| `_SYNC_GET_DATA_BLOCK` | `key:Hash` | `i0` | the entry's hash (`+0x447B210`) |
+|  | `block:Hash` | `i1` | the block's hash; 0 gives nothing |
+|  | `outData` | | 8 bytes, 0 without the block |
+| `_SYNC_GET_DATA_BY_HASH` | `outData` | | a struct the game fills (`+0x447B0C0`) |
+| `_STRING_TO_TEXT_LABEL` | `outText` | | gets the text, at most bufferSize characters with the 0 at its end |
+
+## Outfits, kits and items
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_GET_TABLE_INDEX_OF_HASH` | `hash:Hash` | `i0` | looked up in a sorted table of hashes (`+0x4483080`) |
+| `_RELEASE_ITEM_ASSET` | `item:Hash` | `i0` | looked up by hash in the loaded item assets (`+0x3815240`) |
+| `_REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS` | `items` | `any1` | a script array (`+0x3E99FC0`) |
+| `_REMOVE_OUTFIT_COLLECTION_TAGGED_ITEMS` | `alsoUntagged` | `b1` | TRUE goes through one more list of the collection (`+0x3E99E10`) |
+| `_RESOLVE_OUTFIT_COLLECTION_FROM_PED` | `resolveFlags` | `i1` | handed to the search (`+0x27C65E0`) |
+|  | `excludedCollections` | `outData` | read, not written: a script array of numbers other than 0 (`+0x3E97020`) |
+| `_SET_SAVED_PERSCHAR_OUTFIT_SOURCE` | `perschar:Hash` | `i0` | looked up in the sorted table of characters (`+0x3E958F0`) |
+|  | `outfit:Hash` | `i1` | looked up among the character's saved outfits |
+|  | `source:Hash` | `i2` | kept with the outfit at `+0xC` |
+| `_SET_SAVED_PERSCHAR_OUTFIT_TYPE` | `perschar:Hash` | `i0` | looked up in the sorted table of characters (`+0x3E958E0`) |
+|  | `outfit:Hash` | `i1` | looked up among the character's saved outfits |
+|  | `type:Hash` | `i2` | kept with the outfit at `+0x8` |
+
+## Weather, pool and lines
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_GET_WEATHER_FORECAST` | `outTemperature` | `ref4` | the temperature then (`+0x4344310`) |
+|  | `outNextTemperature` | `ref5` | the temperature the next type brings |
+|  | `localUnits` | `b6` | TRUE turns both into Fahrenheit for a player who doesn't use metric units (`+0x3EAEF80`) |
+| `_GET_WEATHER_TYPE_TEMPERATURE` | `localUnits` | `b1` | TRUE turns it into Fahrenheit for a player who doesn't use metric units (`+0x3EAF080`) |
+| `_HIT_POOL_CUE_BALL` | `sideOffset` | `f2` | kept beside the heading at `+0xBD0A4` (`+0x39084A0`) |
+| `_PLACE_POOL_BALLS` | `placeWay` | `b1` | FALSE puts the first balls at places of its own (`+0x3E9A220`) |
+| `_LINE_INTERSECTS_BOX` | `boxCentre` | `vec0` | the box's middle (`+0x3E9AAB0`) |
+|  | `boxRotation` | `vec1` | the box's angles, in the order rotationOrder says |
+|  | `boxSize` | `vec2` | the box's whole size, halved |
+|  | `lineOption` | `b8` | the last switch of the test, not seen read |
+| `_LINE_INTERSECTS_CAPSULE` | `capsuleCentre` | `vec0` | the capsule's middle: its ends are half a length to each side (`+0x3E9A8D0`) |
+|  | `capsuleRotation` | `vec1` | the capsule's angles, in the order rotationOrder says |
+|  | `halfLength` | `f2` | times the capsule's own up from the middle to an end |
+|  | `radius` | `f3` | the capsule's radius |
+|  | `lineOption` | `b9` | the switch _LINE_INTERSECTS_TRIANGLE's withinSegment stands at |
+| `_LINE_INTERSECTS_TRIANGLE` | `lineOption` | `b7` | the switch before withinSegment |
+|  | `withinSegment` | `b8` | TRUE wants the hit between lineStart and lineEnd, not beyond (`+0x3E9A780`) |
+
+## Logs
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_TELEMETRY_EVENT_CREATE` | `eventType` | `hash0` | compared with the types of the game's own events (`+0x1AABA70`) |
+| `_TELEMETRY_EVENT_SEND` | `keepOpen` | `b1` | TRUE leaves out the last step after sending (`+0x5B83CC0`) |
+| `_TELEMETRY_FAST_TRAVEL` | `reason:Hash` | `i1` | the third value of the game's own move note (`+0x1BAF210`) |
+| `_TELEMETRY_FLAG_SET` | `flag` | `hash0` | compared with the seven or so flags the game knows (`+0x44D4780`) |
+|  | `toggle` | `b1` | sets or clears that flag |
+| `_TELEMETRY_MOVE_SET_MODE` | `moveType` | `hash0` | the first value of the game's own move note (`+0x1BAF210`) |
+|  | `mode` | `i1` | the second value of that note |
+| `_TELEMETRY_SHOP_ENTRY` | `shop:Hash` | `i0` | kept in the note, with the 16-byte id beside it (`+0x26332B0`) |
+| `_TELEMETRY_SHOP_TV_TOGGLED` | `state` | `i1` | only 0x7BD73A0E and 0x9A964E0F are taken (`+0x44D4690`) |
+| `_TELEMETRY_TRACKED_ACTIVITY_SET_CHECKPOINT` | `checkpoint:Hash` | `i1` | kept when it is another than before (`+0x2632880`) |
+| `_TELEMETRY_TRACKED_ACTIVITY_SWITCH` | `activityValue:Hash64` | `any1` | 8 bytes kept with the activity at `+0x68` (`+0x1D2A1D0`) |
+| `_LOG_CAMERA_ACTION` | `data` | | seven numbers of 4 bytes (`+0x262D6A0`) |
+| `_LOG_EVENT_END` | `data` | | numbers: 4 bytes, two of 8 from `+0x8`, two of 4 (`+0x2631420`) |
+| `_LOG_EVENT_START` | `data` | | 0x34 bytes: a number, 16 bytes, then more (`+0x1AC95D0`) |
+| `_LOG_LOCATION_ACTION` | `data` | | nine numbers of 4 bytes (`+0x1894C20`) |
+| `_LOG_MICROGAME_OVER` | `data` | | seven numbers of 4 bytes (`+0x2633740`) |
+| `_LOG_PLAYER_PROGRESS` | `data` | | eight numbers of 4 bytes (`+0x59AA7B0`) |
+| `_LOG_UI_STATE` | `data` | | two numbers, then two script arrays at `+0x8` and `+0x10` and 8 bytes at `+0x18` (`+0x263B340`) |
+| `_LOG_VEHICLE_MANAGEMENT` | `data` | | three numbers and a script array at `+0x10` (`+0x26332F0`) |
+| `_LOG_VIBE_OVER` | `data` | | numbers and script arrays up to `+0xA0` (`+0x4C1E0D0`) |
+
+## Synced data
+
+| Native | Parameter | Was | Evidence |
+|---|---|---|---|
+| `_SYNC_GET_DATA_BEST_MATCH` | `matchValue1` | `any0` | the search's first value (`+0x2B23FC0`) |
+|  | `outMatch` | `any1` | the entry that fits best, 0 without one |
+|  | `matchValue2` | `any2` | the search's second value |
+|  | `matchData` | `any3` | the search's third value, an address |
