@@ -4,6 +4,7 @@
 //! The frame: what runs once per frame inside the framework's script scope, in its order.
 
 mod clock;
+mod engine_watch;
 mod event_probe;
 mod free_roam;
 pub(crate) mod game_settings;

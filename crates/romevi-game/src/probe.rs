@@ -14,6 +14,8 @@
 //! - `events`: the game's own street events of a reviewed list may run in free roam, one at a
 //!   time ([`crate::event_probe`]). Implies `starts`;
 //! - `nostarthook`: the hook on the script starts is left out, as on a build it does not know;
+//! - `forced-save`: the game starts as a continued game, without a save and without a load (the
+//!   crash guard `forced-save-continue`), until the in-game tests show it joins as before;
 //! - `unlocks`: how many of the game's unlocks each kind has, how many the game opened itself
 //!   and how many the server's settings open, and which ids of no known kind the game asks about
 //!   ([`crate::unlocks`]);
@@ -54,6 +56,8 @@ pub struct Probe {
     pub events: bool,
     /// The start hook is left out.
     pub no_start_hook: bool,
+    /// The game starts as a continued one (`crate::guards`, `forced-save-continue`).
+    pub forced_save: bool,
     pub unlocks: bool,
     pub allowed: Vec<u32>,
     /// Words that meant nothing, for the log.
@@ -82,6 +86,7 @@ impl Probe {
                     probe.starts = true;
                 }
                 "nostarthook" => probe.no_start_hook = true,
+                "forced-save" => probe.forced_save = true,
                 "unlocks" => probe.unlocks = true,
                 other => {
                     let hex = other.strip_prefix("0x").unwrap_or(other);
@@ -102,7 +107,7 @@ impl Probe {
 
     /// Whether it does anything.
     pub fn on(&self) -> bool {
-        self.starts || self.saves || self.unlocks || self.no_start_hook
+        self.starts || self.saves || self.forced_save || self.unlocks || self.no_start_hook
     }
 }
 
@@ -116,6 +121,11 @@ pub fn configure(value: Option<&str>) -> &'static Probe {
 
 fn current() -> Option<&'static Probe> {
     PROBE.get().filter(|p| p.on())
+}
+
+/// Whether the probe asks for the continued start.
+pub fn forced_save() -> bool {
+    current().is_some_and(|p| p.forced_save)
 }
 
 /// Whether the unlocks are to be counted for the log.
@@ -264,6 +274,13 @@ mod tests {
         assert!(!Probe::parse("0").on());
         let all = Probe::parse("1");
         assert!(all.starts && all.saves && all.allowed.is_empty());
+        assert!(
+            !all.forced_save,
+            "the continued start is only on when named"
+        );
+        let continued = Probe::parse("starts,saves,forced-save");
+        assert!(continued.forced_save && continued.on() && continued.ignored.is_empty());
+        assert!(!Probe::parse("saves").forced_save);
         let some = Probe::parse("saves, 9866af61 0x0E8E47D1;nonsense,12345");
         assert!(some.saves && some.starts);
         assert_eq!(some.allowed, [0x9866_AF61, 0x0E8E_47D1]);

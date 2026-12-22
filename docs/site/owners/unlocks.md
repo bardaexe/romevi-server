@@ -46,6 +46,14 @@ weapon was locked, about one weapon look in ten, about one garment in ten, one t
 only a few vehicle parts, liveries and wheels. No paint was locked at all, so
 `unlock_vehicle_paints off` changes nothing you can see there.
 
+## Doors
+
+The doors the story keeps locked are open by default too, with a switch of their own that works
+the other way round, because it is about the locks: `set story_door_locks on` gives the story's
+locks back. A door a resource locks stays locked either way. About one locked door in ten is held
+shut by the game in another way and may stay shut. See
+[Deaths and doors](server-cfg.md#game-systems).
+
 ## Off does not mean earned
 
 Nothing in the game opens those items on a server: the story that would do it never runs. If
@@ -79,7 +87,7 @@ has complete examples.
 | --- | --- |
 | What comes with a paid edition of the game, an early order or a subscription | It is bought, not earned by playing. The game decides it for each player as it always does. |
 | The game's features and story steps, such as the bank's savings account, the phone's locked parts, ammunition crafting and the tools for stealing cars | They are not items of these kinds, and some of them would do harm: one freezes the player's bank account. |
-| Doors the story keeps shut, and radio stations it adds later | Not opened by these settings. |
+| Radio stations the story adds later | Not opened by these settings. |
 | The special ability | Always off on a server: it slows time, which players share. |
 | The story's characters, their contacts and messages | They belong to the story, which a server does not run. |
 

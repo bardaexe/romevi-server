@@ -457,6 +457,11 @@ back or stops.
 | [`set wasted_screen on\|off`](ref:setting/wasted_screen) | No Wasted text and no red screen while a player is dead, for a server with its own downed and respawn screens. The rest of the HUD is not drawn either until they live again. Not checked in the game yet | on | live |
 | [`set combat_roll on\|off`](ref:setting/combat_roll) | A dodge roll the game itself does not have. On: Jump while aiming rolls the player the way they move (see below). Off by default | off | live |
 | [`set reduced_vehicle_damage on\|off`](ref:setting/reduced_vehicle_damage) | The game's normal vehicle damage. On: the vehicle a player drives takes less damage and deforms less (see below). Off by default | off | live |
+| [`set game_hud on\|off`](ref:setting/game_hud) | The game's own HUD leaves the screen whole, for a server whose resources draw their own | on | live |
+| [`set minimap on\|off`](ref:setting/minimap) | The game's minimap leaves the screen whole | on | live |
+| [`set death_filter on\|off`](ref:setting/death_filter) | On: the game's grey death look stays while a player is dead. Off: it is stopped, so a respawn shows the world as it is | off | live |
+| [`set minimap_auto_hide on\|off`](ref:setting/minimap_auto_hide) | On: the minimap hides when the player stands still, as the player's own setting says. Off: it stays on | off | live |
+| [`set story_door_locks on\|off`](ref:setting/story_door_locks) | On: the doors the game's story keeps locked stay locked. Off: every game opens them, except the doors a resource locks with the `Door` class | off | live |
 
 The game no longer draws other players' names over their heads: a resource that wants names
 draws its own. An older `set name_plates` line is skipped with a note in the log.
@@ -539,6 +544,22 @@ player's game, within a second of the change and again whenever the game makes i
 anew. Turned on again, the game shows them as it always does. The cash and bank on the pause
 map's pages stay. A game that cannot find a part of its HUD where it expects it leaves it alone
 and says so in its log (`systems: hud: bank not reached yet: ...`).
+
+**The game's screens.** `game_hud` and `minimap` off take the game's own HUD or its minimap off
+each player's screen whole, within a second, and again if the game makes them anew. On again
+(or when the player leaves your server), they come back as they were. `minimap_auto_hide` is
+about the game hiding the minimap when the player stands still: off (the default) keeps it on,
+but a player who turned the minimap off in the game's own settings keeps it off.
+
+**Deaths and doors.** `death_filter` off (the default) stops the game's grey death look while a
+player is dead and for 5 seconds after, so a respawn does not start in grey. Which of the game's
+screen effects make up that look is still being confirmed, so a player may see part of it for a
+moment. `story_door_locks` off (the default) opens the doors the game's story keeps locked,
+within a few seconds of a join; a door a resource locks with the `Door` class stays as your
+server says. About one locked door in ten is held shut by the game in another way and may stay
+shut. Turning it on again gives the opened doors their locks back. Each game logs what it
+did (`systems: screens: hud taken off (game_hud off)`, `systems: doors: N of the story's
+doors locked, N asked to open now; N kept locked for the server, of N doors`).
 
 **Police.** With `police off` (the default) no player is ever wanted: your resources decide what a
 crime costs, if anything. `police on` gives each player's game the game's own wanted level and
