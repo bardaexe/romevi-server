@@ -115,7 +115,7 @@ pub struct Reached {
 
 /// What opening the lease says: the server, and whether it is behind relays.
 pub(super) fn session_body(instance: &str, report: &Report, players: usize) -> Value {
-    json!({
+    let mut body = json!({
         "instance_id": instance,
         "port": report.port,
         "hostname": report.hostname,
@@ -125,7 +125,12 @@ pub(super) fn session_body(instance: &str, report: &Report, players: usize) -> V
         "max_players": report.max_players,
         "key": report.key,
         "relayed": report.relayed,
-    })
+    });
+    // Left out while the server asks for nothing.
+    if let Some(level) = crate::identity::auth::door::Door::asked() {
+        body["guard"] = level.into();
+    }
+    body
 }
 
 /// What a heartbeat says: the players (now, and the slots), who plays, and how the server is

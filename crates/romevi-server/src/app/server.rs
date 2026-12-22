@@ -179,6 +179,10 @@ impl Server {
     /// server is refused. Only the first call counts.
     pub fn set_accounts(&self, accounts: auth::Auth) {
         accounts.set_server_key(&self.shared.server_key.to_string());
+        let id = self.shared.portal_id.read();
+        accounts
+            .door
+            .set_server(id.unwrap_or_else(|e| e.into_inner()).clone());
         let _ = self.shared.accounts.set(accounts);
     }
 

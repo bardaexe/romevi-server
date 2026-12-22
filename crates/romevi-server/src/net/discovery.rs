@@ -51,6 +51,9 @@ impl Hub {
     /// The portal's id for this server, from its license lease; `None` until it holds one.
     pub(crate) fn set_portal_id(&self, id: Option<String>) {
         let id = id.filter(|id| discovery::portal_id(id));
+        if let Some(accounts) = self.accounts.get() {
+            accounts.door.set_server(id.clone());
+        }
         *self.portal_id.write().unwrap_or_else(|e| e.into_inner()) = id;
     }
 }
