@@ -16,7 +16,7 @@ pub fn transport(error: io::Error) -> io::Error {
         Reason::Identity => Some(Error::Identity),
         Reason::Version => Some(Error::Version),
         reason => match reason.close()? {
-            Close::Kicked => Some(Error::Kicked),
+            Close::Kicked => Some(kicked(reason)),
             Close::Banned => Some(Error::Banned),
             Close::Story => Some(Error::Story),
             Close::Launcher => Some(Error::Launcher),
@@ -27,6 +27,20 @@ pub fn transport(error: io::Error) -> io::Error {
     match known {
         Some(kind) => io::Error::other(kind),
         None => error,
+    }
+}
+
+/// A kick, with the text the server's close reason carries after its word (`kicked <text>`).
+fn kicked(reason: &Reason) -> Error {
+    match reason {
+        Reason::Closed { reason, .. } => {
+            let text = reason.split_once(' ').map_or("", |(_, text)| text);
+            match Error::from_answer(&format!("kicked {text}")) {
+                Error::Kicked(text) => Error::Kicked(text),
+                _ => Error::Kicked(None),
+            }
+        }
+        _ => Error::Kicked(None),
     }
 }
 
@@ -47,7 +61,12 @@ mod tests {
                 reason: String::new(),
             })
         };
-        assert!(matches!(closed_with(Close::Kicked), Error::Kicked));
+        assert!(matches!(closed_with(Close::Kicked), Error::Kicked(None)));
+        let with_text = closed(Reason::Closed {
+            code: Close::Kicked.code().into(),
+            reason: "kicked Spamming%20the chat".into(),
+        });
+        assert!(matches!(with_text, Error::Kicked(Some(text)) if text == "Spamming the chat"));
         assert!(matches!(closed_with(Close::Banned), Error::Banned));
         assert!(matches!(closed_with(Close::Story), Error::Story));
         assert!(matches!(closed_with(Close::Launcher), Error::Launcher));

@@ -45,6 +45,7 @@ pub(crate) fn install_game(resource: &Resource, name: &str) -> mlua::Result<Tabl
     primitives.set("name", name)?;
     primitives.set("stopping", false)?;
     primitives.set("quiet", crate::failure::QUIET)?;
+    crate::sandbox::give_api_functions(lua, &primitives)?;
     primitives.set("where", lua.create_function(caller)?)?;
     primitives.set("transfer", lua.create_function(|_, _: MultiValue| Ok(()))?)?;
     primitives.set("listen", lua.create_function(|_, _: MultiValue| Ok(()))?)?;

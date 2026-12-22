@@ -79,7 +79,7 @@ fn a_million_calls_use_the_memory_of_the_first_thousand() {
         ("REQUEST_MODEL", vec![json!(0x1234_5678_9ABC_DEF0u64)]),
         (
             "_CREATE_BLACKBOARD_FLOAT_LISTENER",
-            vec![json!("a string"), json!("another string")],
+            vec![json!({"out": 4}), json!({"out": "int"})],
         ),
         (
             "_SET_UIAPP_EVENT_HANDLER",
@@ -98,7 +98,8 @@ fn a_million_calls_use_the_memory_of_the_first_thousand() {
         (native, wire)
     })
     .collect();
-    // And the largest call any native allows: every string at its longest.
+    // And the largest call any native allows: every string at its longest, every buffer at
+    // its largest.
     let largest = table
         .all()
         .iter()
@@ -110,7 +111,7 @@ fn a_million_calls_use_the_memory_of_the_first_thousand() {
         .iter()
         .map(|p| match (p.written, p.kind) {
             ("Any" | "const char*" | "ScriptString", _) => json!(long),
-            (_, romevi_natives::Kind::Pointer(_)) => json!(long),
+            (_, romevi_natives::Kind::Pointer(_)) => json!({"out": 32}),
             (_, romevi_natives::Kind::Guid) => Value::Null,
             (_, romevi_natives::Kind::Vector) => json!({"x": 0.0, "y": 0.0, "z": 0.0}),
             _ => json!(0),

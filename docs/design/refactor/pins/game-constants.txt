@@ -101,6 +101,14 @@ src/callhook.rs: const PAGE_EXECUTE_READWRITE: u32 = 0x40
 src/callhook.rs: const GRANULE: usize = 0x1_0000
 src/callhook.rs: const EXECUTE_ANY: u32 = 0x10 | 0x20 | 0x40 | 0x80
 src/callhook.rs: const ENTRY_BYTES: usize = 14
+src/camera/mod.rs: 0xAB7F998
+src/camera/mod.rs: 0x5A734C6
+src/camera/mod.rs: 0x5B7ECDA
+src/camera/mod.rs: 0x80
+src/camera/mod.rs: 0x3D
+src/camera/mod.rs: const READY: u64 = 0xAB7_F998
+src/camera/mod.rs: const TEST_LENGTH: usize = 7
+src/camera/mod.rs: const READY_VALUE: u8 = 1
 src/clock/mod.rs: const PAGE: usize = 4096
 src/clock/pause.rs: 0x22269B0
 src/clock/pause.rs: 0x56
@@ -805,6 +813,36 @@ src/guards/place.rs: const NOT_EXPECTED: Refused = "the code is not as expected"
 src/guards/place.rs: const NOT_READABLE: Refused = "the code can't be read"
 src/guards/place.rs: const ANOTHER_HOOK: Refused = "another hook is in there"
 src/guards/place.rs: const NOP: u8 = 0x90
+src/guards/scan_list.rs: 0x9B2AE1
+src/guards/scan_list.rs: 0x48
+src/guards/scan_list.rs: 0x8B
+src/guards/scan_list.rs: 0x4E
+src/guards/scan_list.rs: 0x18
+src/guards/scan_list.rs: 0x48
+src/guards/scan_list.rs: 0x85
+src/guards/scan_list.rs: 0xC9
+src/guards/scan_list.rs: 0x74
+src/guards/scan_list.rs: 0x25
+src/guards/scan_list.rs: 0x48
+src/guards/scan_list.rs: 0x8B
+src/guards/scan_list.rs: 0x01
+src/guards/scan_list.rs: 0xFF
+src/guards/scan_list.rs: 0x50
+src/guards/scan_list.rs: 0x30
+src/guards/scan_list.rs: 0x9B2B0F
+src/guards/scan_list.rs: 0x48
+src/guards/scan_list.rs: 0xB8
+src/guards/scan_list.rs: 0x9B2AEA
+src/guards/scan_list.rs: 0x18
+src/guards/scan_list.rs: 0x37
+src/guards/scan_list.rs: const LEAD_AT: usize = 0x9B_2AE1
+src/guards/scan_list.rs: const RESUME_AT: usize = 0x9B_2B0F
+src/guards/scan_list.rs: const FAULT_AT: usize = 0x9B_2AEA
+src/guards/scan_list.rs: const LIST: u64 = 0x18
+src/guards/scan_list.rs: const READ: usize = 0
+src/guards/scan_list.rs: const ACTIVE: u64 = 0x37
+src/guards/scan_list.rs: const NOT_REGISTERED: &str = "the system did not take the handler"
+src/guards/scan_list.rs: const NO_HANDLER: &str = "no exception handlers on this system"
 src/guards/title.rs: 0x1EC8C2F
 src/guards/title.rs: 0x48
 src/guards/title.rs: 0x8B
@@ -1017,6 +1055,39 @@ src/guards/title.rs: 0xFF
 src/guards/title.rs: 0x83
 src/guards/title.rs: 0xF8
 src/guards/title.rs: 0x75
+src/guards/title.rs: 0xF97642
+src/guards/title.rs: 0x3D
+src/guards/title.rs: 0xFE
+src/guards/title.rs: 0xFF
+src/guards/title.rs: 0x0F
+src/guards/title.rs: 0x84
+src/guards/title.rs: 0xBB
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x8B
+src/guards/title.rs: 0x5A
+src/guards/title.rs: 0x28
+src/guards/title.rs: 0xF9771F
+src/guards/title.rs: 0x31
+src/guards/title.rs: 0xDB
+src/guards/title.rs: 0xEB
+src/guards/title.rs: 0xD6
+src/guards/title.rs: 0x26
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x89
+src/guards/title.rs: 0xD8
+src/guards/title.rs: 0x48
+src/guards/title.rs: 0x83
+src/guards/title.rs: 0xC4
+src/guards/title.rs: 0x20
+src/guards/title.rs: 0x5B
+src/guards/title.rs: 0x5F
+src/guards/title.rs: 0x5E
+src/guards/title.rs: 0x41
+src/guards/title.rs: 0x5E
+src/guards/title.rs: 0x41
+src/guards/title.rs: 0x5F
+src/guards/title.rs: 0xC3
+src/guards/title.rs: 0x75
 src/guards/title.rs: const AT: usize = 0x1EC_8C2F
 src/guards/title.rs: const LEN: usize = 24
 src/guards/title.rs: const FINISHED: usize = 0x1EC_8C47
@@ -1029,6 +1100,11 @@ src/guards/title.rs: const NO_CLONE: usize = 0x19E_34C3
 src/guards/title.rs: const DISPATCH: usize = 0x19E_34D2
 src/guards/title.rs: const CLONE_PROLOGUE_LEN: usize = 6
 src/guards/title.rs: const CLONE_ALLOCATES: usize = 0x19E_353E
+src/guards/title.rs: const COMPONENT_AT: usize = 0xF9_7642
+src/guards/title.rs: const COMPONENT_COMPARE_LEN: usize = 5
+src/guards/title.rs: const COMPONENT_TAKE_FROM: usize = 11
+src/guards/title.rs: const COMPONENT_NONE: usize = 0xF9_771F
+src/guards/title.rs: const COMPONENT_RETURN_BEFORE: usize = 0x26
 src/guards/update.rs: 0x1537542
 src/guards/update.rs: 0xC5
 src/guards/update.rs: 0xFA
@@ -2454,6 +2530,7 @@ src/image/guard.rs: 0xd0
 src/image/guard.rs: 0xe0
 src/image/guard.rs: 0x80
 src/image/guard.rs: 0x98
+src/image/guard.rs: 0xA8
 src/image/guard.rs: 0xF8
 src/image/guard.rs: const ACCESS_VIOLATION: u32 = 0xC000_0005
 src/image/guard.rs: const IN_PAGE_ERROR: u32 = 0xC000_0006
@@ -2465,8 +2542,10 @@ src/image/guard.rs: const ARRAY_BOUNDS_EXCEEDED: u32 = 0xC000_008C
 src/image/guard.rs: const DATATYPE_MISALIGNMENT: u32 = 0xC000_0002
 src/image/guard.rs: const FLOAT_DIVIDE_BY_ZERO: u32 = 0xC000_008E
 src/image/guard.rs: const FLOAT_INVALID_OPERATION: u32 = 0xC000_0090
+src/image/guard.rs: const MOST_PARAMETERS: usize = 15
 src/image/guard.rs: const RCX: usize = 0x80
 src/image/guard.rs: const RSP: usize = 0x98
+src/image/guard.rs: const RSI: usize = 0xA8
 src/image/guard.rs: const RIP: usize = 0xF8
 src/image/guard.rs: const CONTINUE_EXECUTION: i32 = -1
 src/image/guard.rs: const CONTINUE_SEARCH: i32 = 0
@@ -2649,6 +2728,109 @@ src/map.rs: const ENTRY_BYTES: usize = 12
 src/map.rs: const ENTRY_SLOT: usize = 4
 src/map.rs: const ENTRY_NEXT: usize = 8
 src/map.rs: const OPERAND_AT: usize = 6
+src/money/sites.rs: 0x02EDE700
+src/money/sites.rs: 0x03338D40
+src/money/sites.rs: 0x02EB7360
+src/money/sites.rs: 0x02EB7310
+src/money/sites.rs: 0x00B1EF00
+src/money/sites.rs: 0x008D04C0
+src/money/sites.rs: 0x00004380
+src/money/sites.rs: 0x011FC930
+src/money/sites.rs: 0x0AB3CD80
+src/money/sites.rs: 0x00B7C9E0
+src/money/sites.rs: 0x00B7C910
+src/money/sites.rs: 0x00B7C990
+src/money/sites.rs: 0x00B7CA30
+src/money/sites.rs: 0x00B7CA60
+src/money/sites.rs: 0x00129270
+src/money/sites.rs: 0x02EC2410
+src/money/sites.rs: 0x008F8C70
+src/money/sites.rs: 0x02EBA520
+src/money/sites.rs: 0x015A4F20
+src/money/sites.rs: 0x00BFE920
+src/money/sites.rs: 0x00DAABA0
+src/money/sites.rs: 0x04D9C130
+src/money/sites.rs: 0x0ABB6900
+src/money/sites.rs: 0x0114A4C0
+src/money/sites.rs: 0x7C407083
+src/money/sites.rs: 0x96F2DE61
+src/money/sites.rs: 0x545AA73A
+src/money/sites.rs: 0x3CC9BCDC
+src/money/sites.rs: 0xBC9403C8
+src/money/sites.rs: 0x198
+src/money/sites.rs: 0x0C
+src/money/sites.rs: 0x10
+src/money/sites.rs: 0x16C
+src/money/sites.rs: 0x18
+src/money/sites.rs: 0x20
+src/money/sites.rs: 0x08
+src/money/sites.rs: 0x10
+src/money/sites.rs: 0x40
+src/money/sites.rs: 0x70
+src/money/sites.rs: 0x50
+src/money/sites.rs: 0x38
+src/money/sites.rs: 0x08
+src/money/sites.rs: 0x20
+src/money/sites.rs: 0x30
+src/money/sites.rs: 0x10
+src/money/sites.rs: 0x200
+src/money/sites.rs: const LOCAL_INVENTORY: Code = Code { name: "money: local inventory", rva: 0x02ED_E700, bytes: "48 8B 05 31 87 C7 07 48", }
+src/money/sites.rs: const ITEM_DEFINITION: Code = Code { name: "money: item definition", rva: 0x0333_8D40, bytes: "56 48 8B 05 58 E8 87 07", }
+src/money/sites.rs: const FOR_EACH: Code = Code { name: "money: for each item", rva: 0x02EB_7360, bytes: "41 56 56 57 53 48 81 EC", }
+src/money/sites.rs: const FIND_FIRST: Code = Code { name: "money: find first", rva: 0x02EB_7310, bytes: "56 48 83 EC 20 8B 41 08", }
+src/money/sites.rs: const QUANTITY_SUM: Code = Code { name: "money: quantity sum", rva: 0x00B1_EF00, bytes: "56 57 53 48 81 EC A0", }
+src/money/sites.rs: const CALLBACK_COPY: Code = Code { name: "money: closure copy", rva: 0x008D_04C0, bytes: "48 85 C9 74 08 C5 F8 10", }
+src/money/sites.rs: const CALLBACK_DESTROY: Code = Code { name: "money: closure destroy", rva: 0x0000_4380, bytes: "C3 CC CC CC", }
+src/money/sites.rs: const PAY_CREDIT: Code = Code { name: "money: pay credit", rva: 0x011F_C930, bytes: "4D 85 C9 0F 8F A7 7E CC", }
+src/money/sites.rs: const NO_TRANSACTION_ID: u64 = 0x0AB3_CD80
+src/money/sites.rs: const CASH_TOTAL: Code = Code { name: "money: cash total", rva: 0x00B7_C9E0, bytes: "48 83 EC 28 48 8B 05 4D", }
+src/money/sites.rs: const BANK_TOTAL: Code = Code { name: "money: bank total", rva: 0x00B7_C910, bytes: "48 83 EC 28 48 8B 05 1D", }
+src/money/sites.rs: const STASH_TOTAL: Code = Code { name: "money: stash total", rva: 0x00B7_C990, bytes: "48 83 EC 28 48 8B 05 9D", }
+src/money/sites.rs: const ALL_TOTAL: Code = Code { name: "money: all total", rva: 0x00B7_CA30, bytes: "48 83 EC 28 48 8B 05 FD", }
+src/money/sites.rs: const HUD_WALLET_UPDATED: Code = Code { name: "money: hud updated", rva: 0x00B7_CA60, bytes: "48 83 EC 48 48 8D 44 24", }
+src/money/sites.rs: const INVENTORY_READY: Code = Code { name: "money: inventory ready", rva: 0x0012_9270, bytes: "48 89 D0 48 85 D2 74 0A 89 CA 48 89", }
+src/money/sites.rs: const BANK_NEW_TRANSACTION: Code = Code { name: "money: bank transaction", rva: 0x02EC_2410, bytes: "48 83 EC 28 89 D0 48 8D 54 24 27 44", }
+src/money/sites.rs: const BANK_FIND_SLOTS: Code = Code { name: "money: bank slots", rva: 0x008F_8C70, bytes: "41 57 41 56 41 54 56 57 55 53 48 81", }
+src/money/sites.rs: const BANK_MAKE_CHANGE: Code = Code { name: "money: bank make change", rva: 0x02EB_A520, bytes: "41 57 41 56 56 57 55 53 48 81 EC 48", }
+src/money/sites.rs: const BANK_ADD_CHANGE: Code = Code { name: "money: bank add change", rva: 0x015A_4F20, bytes: "41 56 56 57 53 48 81 EC 18 02 00 00", }
+src/money/sites.rs: const BANK_FREE_CHANGE: Code = Code { name: "money: bank free change", rva: 0x00BF_E920, bytes: "41 57 41 56 56 57 53 48 83 EC 20 48", }
+src/money/sites.rs: const BANK_COMMIT: Code = Code { name: "money: bank commit", rva: 0x00DA_ABA0, bytes: "56 57 53 48 83 EC 20 48 89 D6 49 8B", }
+src/money/sites.rs: const BANK_FREE: Code = Code { name: "money: bank free", rva: 0x04D9_C130, bytes: "E9 1B 00 00 00 CC CC CC CC CC CC CC", }
+src/money/sites.rs: const BANK_NO_ITEM_ID: u64 = 0x0ABB_6900
+src/money/sites.rs: const BANK_REMOVE: Code = Code { name: "money: bank remove", rva: 0x0114_A4C0, bytes: "41 56 56 57 53 48 83 EC 58 48 89 CF", }
+src/money/sites.rs: const CURRENCY_CASH: u32 = 0x7C40_7083
+src/money/sites.rs: const PATHSET_WALLET: u32 = 0x96F2_DE61
+src/money/sites.rs: const PATHSET_BANK: u32 = 0x545A_A73A
+src/money/sites.rs: const PATHSET_BANK_SECONDARY: u32 = 0x3CC9_BCDC
+src/money/sites.rs: const PAY_CREDIT_REASON: u32 = 0xBC94_03C8
+src/money/sites.rs: const INVENTORY_QUERY: u64 = 0x198
+src/money/sites.rs: const INVENTORY_ID: u64 = 0x0C
+src/money/sites.rs: const INVENTORY_STORAGE: u64 = 0x10
+src/money/sites.rs: const TRANSACTION_CHANGES: u64 = 0x16C
+src/money/sites.rs: const TRANSACTION_DELETE_ENTRY: u64 = 3
+src/money/sites.rs: const TRANSACTION_DELETE_FREES: u32 = 1
+src/money/sites.rs: const QUANTITY: u64 = 0x18
+src/money/sites.rs: const ITEM_ID: u64 = 0x20
+src/money/sites.rs: const GROUP_ITEMS: u64 = 0x08
+src/money/sites.rs: const GROUP_COUNT: u64 = 0x10
+src/money/sites.rs: const STACKS_PER_TAKE: usize = 8
+src/money/sites.rs: const MOST: i64 = 999_999_999
+src/money/sites.rs: const FIND_PADDING: usize = 0x40
+src/money/sites.rs: const FIND_SIZE: usize = 0x70
+src/money/sites.rs: const FIND_CALLBACK_AT: usize = 0x50
+src/money/sites.rs: const _: () = assert!(size_of::<FindFirst>() == FIND_SIZE)
+src/money/sites.rs: const _: () = assert!(std::mem::offset_of!(FindFirst, callback) == FIND_CALLBACK_AT)
+src/money/sites.rs: const SLOT_SIZE: usize = 0x38
+src/money/sites.rs: const SLOT_KEY_SECOND: u64 = 0x08
+src/money/sites.rs: const SLOT_PART: u64 = 0x20
+src/money/sites.rs: const SLOT_ID: u64 = 0x30
+src/money/sites.rs: const SLOTS_IN_PLACE: usize = 4
+src/money/sites.rs: const MOST_SLOTS: u32 = 64
+src/money/sites.rs: const SLOTS_OWN_AT: usize = 0x10
+src/money/sites.rs: const _: () = assert!(std::mem::offset_of!(SlotList, own) == SLOTS_OWN_AT)
+src/money/sites.rs: const CHANGE_SIZE: usize = 0x200
+src/money/sites.rs: const ITEM_ID_SIZE: usize = 16
+src/money/stacks.rs: const GO_ON: u8 = 1
 src/natives/catalog.rs: 0xD1F0E9882BD42914
 src/natives/catalog.rs: 0x3C07510
 src/natives/catalog.rs: 0x6C660BB25792A0F9
@@ -3269,6 +3451,9 @@ src/phone/text.rs: const OURS_MOST: usize = 256
 src/phone/text.rs: const OURS_TABLE: u64 = 0xFFFF_FFFE_A5B6_7FD4
 src/phone/text.rs: const VTABLE_SLOTS: usize = 6
 src/phone/text.rs: const WORDS_SLOT: usize = 1
+src/phone_model.rs: 0xE29260
+src/phone_model.rs: const PICK: Code = Code { name: "the phone model picker", rva: 0xE2_9260, bytes: "56 57 48 83 EC 38 48 89 D7", }
+src/phone_model.rs: const MOVED: usize = 6
 src/pose/bones.rs: const STEPS_TO_KNOW: usize = 60
 src/pose/bones.rs: const BASE_BONES: usize = 4
 src/pose/bones.rs: const MOST_WATCHED: usize = 64
@@ -3445,6 +3630,88 @@ src/prompts.rs: const VALUE_KIND_MASK: u32 = 0x1F
 src/prompts.rs: const VALUE_OBJECT: u32 = 0xC
 src/prompts.rs: const VALUE_OBJECT_OFFSET_WORDS: usize = 4
 src/prompts.rs: const SUMMARY_EVERY: Duration = Duration::from_secs(30)
+src/roll/glide.rs: const FASTEST: f32 = 6.5
+src/roll/glide.rs: const PEAK: f32 = 5.2
+src/roll/glide.rs: const LEAVE_SLOWEST: f32 = 0.8
+src/roll/glide.rs: const LEAVE_FASTEST: f32 = 3.5
+src/roll/glide.rs: const MOVING: f32 = 0.7
+src/roll/glide.rs: const LEDGE: f32 = 0.7
+src/roll/glide.rs: const CLIMB: f32 = 0.45
+src/roll/glide.rs: const MOST_RISE: f32 = 0.15
+src/roll/glide.rs: const MOST_SINK: f32 = 0.12
+src/roll/glide.rs: const REACH: f32 = 0.35
+src/roll/glide.rs: const SIDE: f32 = 0.25
+src/roll/glide.rs: const FEET: std::ops::Range<f32> = 0.4..1.6
+src/roll/glide.rs: const BEYOND: f32 = 0.3
+src/roll/glide.rs: const LEAST_STEP: f32 = 0.005
+src/roll/glide.rs: const PUSHED: f32 = 0.5
+src/roll/glide.rs: const OWED: Duration = Duration::from_millis(400)
+src/roll/keys.rs: const SECONDS: f32 = 1.0
+src/roll/keys.rs: const BACKWARD: f32 = 2.1
+src/roll/keys.rs: const FADE_IN: f32 = 0.10
+src/roll/keys.rs: const FADE_OUT: f32 = 0.14
+src/roll/keys.rs: const CHANNELS: usize = 14
+src/roll/limbs.rs: const MOST_HOPS: usize = 32
+src/roll/limbs.rs: const LEG_JOINT: f32 = 0.20
+src/roll/limbs.rs: const HIP_SIDE: std::ops::Range<f32> = 0.035..0.24
+src/roll/limbs.rs: const HIP_TO_HEAD: std::ops::Range<f32> = 0.56..1.1
+src/roll/limbs.rs: const LEG_SEGMENT: std::ops::Range<f32> = 0.28..0.58
+src/roll/limbs.rs: const SHIN: f32 = 0.43
+src/roll/limbs.rs: const STILL_ANKLE: f32 = 0.12
+src/roll/limbs.rs: const ARM_JOINT: f32 = 0.15
+src/roll/limbs.rs: const UPPER_ARM: std::ops::Range<f32> = 0.18..0.43
+src/roll/limbs.rs: const FOREARM: std::ops::Range<f32> = 0.16..0.39
+src/roll/limbs.rs: const UPPER_ARM_USUAL: f32 = 0.30
+src/roll/limbs.rs: const FOREARM_USUAL: f32 = 0.26
+src/roll/limbs.rs: const SHOULDER_TO_HEAD: std::ops::Range<f32> = 0.10..0.55
+src/roll/limbs.rs: const SHOULDER_SIDE: f32 = 0.04
+src/roll/limbs.rs: const TOES: std::ops::Range<f32> = 0.08..0.26
+src/roll/limbs.rs: const TOE_HOPS: usize = 12
+src/roll/rig.rs: const SOLE: f32 = 0.10
+src/roll/rig.rs: const FLAT: V = [0.0, 0.14, -0.06]
+src/roll/rig.rs: const UPRIGHT: f32 = 0.05
+src/roll/rig.rs: const MOST_TILT: f32 = 0.9
+src/roll/rig.rs: const FLOOR_BELOW: f32 = -0.45
+src/roll/rig.rs: const FLOOR_ABOVE: f32 = 0.30
+src/roll/rig.rs: const SPLAY: f32 = 0.16
+src/roll/rig.rs: const SPLAY_AT: f32 = 1.8
+src/roll/rig.rs: const FOOT_DOWN: f32 = -0.65
+src/roll/rig.rs: const FOOT_UP: f32 = 0.55
+src/roll/rig.rs: const FOOT_LOOSE: f32 = 0.9
+src/roll/rig.rs: const FOOT_LOOSE_OVER: f32 = 0.8
+src/roll/rig.rs: const TOE: V = [0.0, 0.15, -0.07]
+src/roll/rig.rs: const HEEL: V = [0.0, -0.03, -0.07]
+src/roll/rig.rs: const HEAD_THICK: f32 = 0.15
+src/roll/rig.rs: const SPINE_THICK: f32 = 0.13
+src/roll/rig.rs: const BACK_THICK: f32 = 0.14
+src/roll/rig.rs: const HIP_THICK: f32 = 0.12
+src/roll/rig.rs: const KNEE_THICK: f32 = 0.07
+src/roll/rig.rs: const ANKLE_THICK: f32 = SOLE - 0.02
+src/roll/rig.rs: const FOOT_THICK: f32 = 0.03
+src/roll/rig.rs: const SHOULDER_THICK: f32 = 0.10
+src/roll/rig.rs: const ELBOW_POLE: V = [0.75, -0.35, -0.6]
+src/roll/rig.rs: const KEYED_REACH: f32 = 0.55
+src/roll/rig.rs: const FACE_FROM: f32 = 0.16
+src/roll/rig.rs: const FACE_TO: f32 = 0.74
+src/roll/rig.rs: const FACE_OUT: f32 = 0.22
+src/roll/rig.rs: const MOST_MOVED: f32 = 2.0
+src/roll/torso.rs: const SPINE_TO_HEAD: std::ops::Range<f32> = 0.38..0.82
+src/roll/torso.rs: const SPINE_USUAL: f32 = 0.58
+src/roll/torso.rs: const CHIN_REACH: f32 = 0.16
+src/roll/torso.rs: const GUIDE_REACH: std::ops::Range<f32> = 0.1..1.2
+src/roll/torso.rs: const NEARLY_LEVEL: f32 = 0.9
+src/roll/torso.rs: const CORE_HOPS: usize = 64
+src/roll/tumble.rs: const LET_GO: f32 = 0.14
+src/roll/tumble.rs: const LEAD_LEFT: f32 = 0.1
+src/roll/tumble.rs: const TRIED_AT: f32 = 0.4
+src/roll/tumble.rs: const WHOLE_FROM: f32 = 0.16
+src/roll/tumble.rs: const WHOLE_TO: f32 = 0.74
+src/roll/vector.rs: const STILL: Q = [0.0, 0.0, 0.0, 1.0]
+src/roll/vector.rs: const SHORTEST: f32 = 0.0001
+src/roll/vector.rs: const SAME_WAY: f32 = 0.99999
+src/roll/vector.rs: const TURN_RANGE: std::ops::Range<f32> = 0.95..1.05
+src/roll/vector.rs: const KEEP_BENT: f32 = 0.005
+src/roll/vector.rs: const LEVEL: Axes = Axes { right: [1.0, 0.0, 0.0], forward: [0.0, 1.0, 0.0], up: [0.0, 0.0, 1.0], }
 src/script/frame.rs: 0x29ED097
 src/script/frame.rs: 0x3DEC110
 src/script/frame.rs: const SITE: u64 = 0x29E_D097
@@ -3822,3 +4089,40 @@ src/vehicle_input/sites.rs: const BRAKE_KEY: u32 = 0x0E83_633C
 src/vehicle_input/sites.rs: const HANDBRAKE_KEY: u32 = 0x281E_61A5
 src/vehicle_input/sites.rs: const BIKE_TYPE: u8 = 7
 src/vehicle_input/sites.rs: const ROAD_CLASS_MOST: u8 = 6
+src/wasted_screen.rs: 0x43C3890
+src/wasted_screen.rs: 0x8B
+src/wasted_screen.rs: 0x51
+src/wasted_screen.rs: 0x18
+src/wasted_screen.rs: 0x48
+src/wasted_screen.rs: 0x8B
+src/wasted_screen.rs: 0x41
+src/wasted_screen.rs: 0x08
+src/wasted_screen.rs: 0x1C
+src/wasted_screen.rs: 0xE9
+src/wasted_screen.rs: 0x90
+src/wasted_screen.rs: 0x83
+src/wasted_screen.rs: 0x79
+src/wasted_screen.rs: 0x75
+src/wasted_screen.rs: 0x12
+src/wasted_screen.rs: 0x48
+src/wasted_screen.rs: 0xB8
+src/wasted_screen.rs: 0x80
+src/wasted_screen.rs: 0x38
+src/wasted_screen.rs: 0x00
+src/wasted_screen.rs: 0x74
+src/wasted_screen.rs: 0x03
+src/wasted_screen.rs: 0x31
+src/wasted_screen.rs: 0xC0
+src/wasted_screen.rs: 0xC3
+src/wasted_screen.rs: 0x10000
+src/wasted_screen.rs: 0x7F000000
+src/wasted_screen.rs: const INVOKE: usize = 0x43C_3890
+src/wasted_screen.rs: const PHASE_HUD: u8 = 30
+src/wasted_screen.rs: const PHASE_AT: u8 = 0x1C
+src/wasted_screen.rs: const NEAR_JUMP: u8 = 0xE9
+src/wasted_screen.rs: const NEAR_JUMP_LEN: usize = 5
+src/wasted_screen.rs: const NOP: u8 = 0x90
+src/wasted_screen.rs: const SWITCH_IMMEDIATE_AT: usize = 8
+src/wasted_screen.rs: const PAGE: usize = 4096
+src/wasted_screen.rs: const GRANULARITY: usize = 0x1_0000
+src/wasted_screen.rs: const REACH: usize = 0x7F00_0000

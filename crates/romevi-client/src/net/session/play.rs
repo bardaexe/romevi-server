@@ -164,6 +164,7 @@ impl Session {
         pages.reconnected();
         crate::world::clear();
         crate::pages::radio::clear();
+        crate::pages::photo::clear();
         self.set_status(Status::Online {
             player: connection.player_id.get(),
         });
@@ -326,5 +327,5 @@ fn simulated(sending: bool, sequence: u32) -> Vec<romevi_session::entity::Report
 /// The server removed the player: taking the seat back would not help.
 pub(super) fn final_error(error: &romevi_session::Error) -> bool {
     use romevi_session::Error;
-    matches!(error, Error::Story | Error::Kicked | Error::Banned)
+    matches!(error, Error::Story | Error::Kicked(_) | Error::Banned)
 }

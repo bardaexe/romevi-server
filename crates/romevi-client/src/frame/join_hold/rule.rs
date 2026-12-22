@@ -7,7 +7,9 @@
 //! notes the ask). From then the screen stays until the story is isolated, the player's look is
 //! not being made, and the join spawn is placed and landed (or a resource holds the spawn: its
 //! screen is to be seen). Past [`JOIN_HOLD_LIMIT`] it comes down all the same, naming what was
-//! still awaited. Without the gate (the screen could not be held) the game takes it down itself:
+//! still awaited. Until the server let the player in (a resource may hold the join for as long
+//! as it likes: a queue) the screen stays and the limit does not run: it counts from the later
+//! of the ask and the join. Without the gate (the screen could not be held) the game takes it down itself:
 //! the rule only notes when, which ends the UI's hiding.
 
 use std::time::{Duration, Instant};
@@ -20,6 +22,8 @@ pub(crate) const JOIN_HOLD_LIMIT: Duration = Duration::from_secs(60);
 /// What the game and the framework say, in one frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Facts {
+    /// The server let the player in: the session is online.
+    pub joined: bool,
     /// The game asked to take its loading screen down (noted by the gate).
     pub asked: bool,
     /// The loading screen is held by the gate.
@@ -71,12 +75,17 @@ pub(crate) struct Rule {
     seen_up: bool,
     /// When the game asked (or, without the gate, when the screen was seen down).
     asked_at: Option<Instant>,
+    /// When the session was first seen online.
+    joined_at: Option<Instant>,
 }
 
-/// What is still awaited, in the words of the log: the story, the look, the spawn (not placed)
+/// What is still awaited, in the words of the log: the server (not joined yet), the story, the look, the spawn (not placed)
 /// or the ground (placed, not landed). A held spawn awaits no spawn.
 pub(crate) fn missing(facts: &Facts) -> Vec<&'static str> {
     let mut missing = Vec::new();
+    if !facts.joined {
+        missing.push("the server");
+    }
     if !facts.isolated {
         missing.push("the story");
     }
@@ -100,6 +109,7 @@ impl Rule {
             observed: false,
             seen_up: false,
             asked_at: None,
+            joined_at: None,
         }
     }
 
@@ -110,6 +120,12 @@ impl Rule {
     /// When the game asked to take its loading screen down, once it has.
     pub(crate) fn asked_at(&self) -> Option<Instant> {
         self.asked_at
+    }
+
+    /// When the game asked and the server had let the player in, once both happened: the
+    /// later of the two.
+    pub(crate) fn ready_since(&self) -> Option<Instant> {
+        Some(self.asked_at?.max(self.joined_at?))
     }
 
     /// Note the ask: the gate's, or the screen seen down after it was up (or, without the gate,
@@ -131,14 +147,22 @@ impl Rule {
             return Step::Wait;
         }
         self.note_ask(&facts, now);
+        if facts.joined {
+            self.joined_at.get_or_insert(now);
+        }
         let Some(asked) = self.asked_at else {
             return Step::Wait;
         };
-        let waited = now.saturating_duration_since(asked);
         if !facts.gate {
+            let waited = now.saturating_duration_since(asked);
             self.stage = Stage::Shown;
             return Step::Release { waited };
         }
+        // Not in yet: the screen waits for the server, however long, and the limit with it.
+        let Some(ready) = self.ready_since() else {
+            return Step::Wait;
+        };
+        let waited = now.saturating_duration_since(ready);
         let missing = missing(&facts);
         if missing.is_empty() {
             self.stage = Stage::Shown;
@@ -159,6 +183,7 @@ mod tests {
     /// The loading screen held and up, nothing ready yet.
     fn held() -> Facts {
         Facts {
+            joined: true,
             gate: true,
             screen_up: true,
             ..Facts::default()
@@ -263,6 +288,38 @@ mod tests {
             ..held()
         };
         assert_eq!(missing(&nothing), vec!["the story", "the spawn"]);
+    }
+
+    #[test]
+    fn not_joined_never_releases_and_the_limit_counts_from_the_join() {
+        let start = Instant::now();
+        let mut rule = Rule::new();
+        let waiting = Facts {
+            joined: false,
+            ..ready()
+        };
+        assert_eq!(missing(&waiting), vec!["the server"]);
+        for minutes in [0, 1, 10, 60] {
+            let at = start + Duration::from_secs(minutes * 60);
+            assert_eq!(rule.step(waiting, at), Step::Wait);
+        }
+        assert_eq!(rule.ready_since(), None);
+        // Let in an hour later, with the look still being made: the limit starts now.
+        let joined = start + Duration::from_secs(3600);
+        let busy = Facts {
+            look_busy: true,
+            ..ready()
+        };
+        assert_eq!(rule.step(busy, joined), Step::Wait);
+        assert_eq!(rule.ready_since(), Some(joined));
+        assert_eq!(
+            rule.step(busy, joined + JOIN_HOLD_LIMIT - Duration::from_millis(1)),
+            Step::Wait
+        );
+        assert!(matches!(
+            rule.step(busy, joined + JOIN_HOLD_LIMIT),
+            Step::ReleaseLate { waited, .. } if waited == JOIN_HOLD_LIMIT
+        ));
     }
 
     #[test]

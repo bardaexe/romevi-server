@@ -14,13 +14,15 @@
 //! the app (its type cleared: the script does nothing with it) or a borrowed Gallery needs
 //! another index.
 //!
-//! Ported from FasterMP's `mods/sixm/src/game_phone.rs` (pull request #325, by RoxiiCz).
+//! Ported from FasterMP's `mods/sixm/src/game_phone.rs` (pull request #325, by RoxiiCz). Changed
+//! for ROME VI: the stock phone under a resource's page is held back first ([`under`], after
+//! FasterMP's commit `b13277b6`).
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 
-use super::{code, gallery, home, screens};
+use super::{code, gallery, home, screens, under};
 use crate::image::Image;
 
 /// The phone's UI event channel, and its record types.
@@ -256,6 +258,22 @@ unsafe fn seen(record: *mut u8) {
     };
     // A focus on a tile that opens a stock screen names our app.
     let raw = home::translate(raw);
+    // Under a resource's page on the phone's screen: held back, or naming the app kept there.
+    let (held, clear_under) = under::record(before, raw);
+    if held != raw {
+        // SAFETY: the record's index and hash, ours to change before the script reads them.
+        unsafe {
+            record
+                .add(RECORD_INDEX)
+                .cast::<u32>()
+                .write_unaligned(held[1]);
+            record
+                .add(RECORD_HASH)
+                .cast::<u32>()
+                .write_unaligned(held[2]);
+        }
+    }
+    let raw = held;
     home::phone_event(raw);
     let rules = Rules {
         taken: &home::is_taken,
@@ -264,6 +282,8 @@ unsafe fn seen(record: *mut u8) {
         list: &screens::has_list,
     };
     let (what, app, clear, after) = classify(before, raw, &rules);
+    let clear = clear || clear_under;
+    under::after(before, after);
     let (index, album) = gallery::event(what, before.open, after.open, raw[1]);
     if let Some(index) = index {
         // SAFETY: the record's index, ours to change before the script reads it.

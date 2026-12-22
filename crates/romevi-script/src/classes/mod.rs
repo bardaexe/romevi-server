@@ -16,6 +16,7 @@ mod install;
 pub(crate) mod map;
 pub(crate) mod natives;
 pub(crate) mod nui;
+pub(crate) mod photo;
 pub(crate) mod player;
 pub mod profile;
 mod server;

@@ -261,13 +261,19 @@ pub(super) fn status(shared: &Hub) {
         "  connections {} (games, launchers and looks at the server)",
         shared.endpoint.connections()
     ));
+    let connecting = shared.connecting();
     say(&format!(
-        "  players     {}/{} (the license allows {}){}",
+        "  players     {}/{} (the license allows {}){}{}",
         seats.playing,
         shared.capacity.load(Ordering::Acquire),
         shared.slot_limit.load(Ordering::Acquire),
         if seats.reconnecting > 0 {
             format!(" · {} reconnecting", seats.reconnecting)
+        } else {
+            String::new()
+        },
+        if connecting > 0 {
+            format!(" · {connecting} connecting")
         } else {
             String::new()
         }
