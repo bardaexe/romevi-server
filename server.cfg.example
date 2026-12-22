@@ -79,6 +79,13 @@ set street_player_parked 64
 set ped_dead_remove_seconds 60
 set vehicle_abandon_seconds 600
 
+# What games report of the vehicles, peds and objects they simulate, and of a player on foot after
+# a silence, when it could not be: off (not checked), log (taken, and logged) or refuse. Whether a
+# game may repair a vehicle by itself: on, log or off.
+# set entity_report_check log
+# set silent_travel_check log
+# set vehicle_repair_from_game log
+
 # Routing buckets (worlds side by side that resources make): how long one no player is in
 # stays open, in seconds, before it closes with its vehicles, peds and objects. 0: only
 # resources close them. Bucket 0, where everyone starts, never closes.
