@@ -207,7 +207,12 @@ impl Registry {
             .get(&player)
             .is_some_and(|occupant| occupant.entity == id);
         if inside {
-            return Ok(());
+            // Inside a locked vehicle, a player moves among its seats but not to its wheel.
+            return if entity.locked && seat == DRIVER {
+                Err(Refusal::Locked)
+            } else {
+                Ok(())
+            };
         }
         if entity.locked {
             return Err(Refusal::Locked);

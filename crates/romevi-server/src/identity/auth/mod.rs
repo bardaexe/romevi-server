@@ -28,7 +28,9 @@ use x25519_dalek::{PublicKey, StaticSecret};
 use crate::identity::ticket::Key;
 use crate::store::accounts::Store;
 
+pub mod names;
 pub mod portal;
+pub use names::Names;
 pub use portal::PortalKeys;
 
 /// What the sign-in key is derived for.
@@ -53,6 +55,8 @@ pub struct Auth {
     public: [u8; KEY_LEN],
     portal: PortalKeys,
     server_key: OnceLock<String>,
+    /// The names the accounts that signed in proved.
+    pub(crate) names: Names,
 }
 
 /// Why a sign-in was refused: the word after `ERROR`.
@@ -68,6 +72,7 @@ impl Auth {
             public,
             portal,
             server_key: OnceLock::new(),
+            names: Names::default(),
         })
     }
 
@@ -151,15 +156,17 @@ impl Auth {
             .portal
             .verify(join_ticket, &self.public_key(), server_key, now)
             .inspect_err(|word| info!("player", "a sign-in was refused: {word}"))?;
-        let profile = self
-            .store
-            .sign_in(&account.id, &account.name, now)
-            .map_err(|error| {
-                error!("player", "could not keep a profile: {error:#}");
-                "server"
-            })?;
-        if self.store.is_banned(profile.id).map_err(|_| "server")? {
+        let kept = self.store.sign_in(&account.id, &account.name, now);
+        let profile = kept.map_err(|error| {
+            error!("player", "could not keep a profile: {error:#}");
+            "server"
+        })?;
+        let banned = self.store.is_banned(profile.id, now);
+        if banned.map_err(|_| "server")? {
             return Err("banned");
+        }
+        if let Some(proved) = account.proved.clone() {
+            self.names.keep(&account.id, proved);
         }
         let key = Key::stored_in(&self.store).map_err(|_| "server")?;
         let ticket = key.issue(profile.id, now.saturating_add(TICKET_LIFE.as_secs()));
@@ -270,6 +277,7 @@ mod tests {
             public: server,
             portal: testing::keys(),
             server_key: OnceLock::new(),
+            names: Names::default(),
         };
         let sealed = auth
             .cipher(theirs, INFO)
@@ -336,7 +344,7 @@ mod tests {
         assert!(auth.answer(&request(server, &first)).starts_with("TICKET "));
         let profile = crate::store::accounts::profile_id(testing::ACCOUNT);
         auth.store()
-            .ban_account(profile, 0, &Reason::parse("cheating").unwrap(), now())
+            .ban_account(profile, 0, &Reason::parse("cheating").unwrap(), now(), None)
             .unwrap();
         let again = testing::ticket(&testing::claims(&auth.public_key(), now(), "again"));
         assert_eq!(auth.answer(&request(server, &again)), "ERROR banned");

@@ -68,6 +68,7 @@ Every server owns its own world and its own database, in the `db` folder beside
 | `db/profiles.redb` | Player profiles, sign-in keys, bans |
 | `db/world.sqlite` | The shared world's clock and weather |
 | `db/framework.sqlite` | What your resources save (characters, money, key-value data) |
+| `db/files/` | Your resources' own files (maps, saved layouts), a folder each |
 
 A player's characters and money on your server are yours. They are not shared with other
 servers, and they never touch the player's single-player saves.

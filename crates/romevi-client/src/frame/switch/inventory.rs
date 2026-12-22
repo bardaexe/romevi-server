@@ -128,6 +128,52 @@ pub(crate) const PARTS: &[Part] = &[
                 || crate::platform::shared_world::current().is_some()
         },
     },
+    // The game's wallet keeps what the last server put in it, as after a lost connection: the
+    // next server writes its own.
+    Part {
+        name: "money",
+        leave: |_| world::money::clear(),
+        holds: nothing_kept,
+    },
+    Part {
+        name: "sitting",
+        leave: |_| world::sitting::clear(),
+        holds: nothing_kept,
+    },
+    Part {
+        name: "roll",
+        leave: |_| world::roll::clear(),
+        holds: world::roll::holds_aim,
+    },
+    // Given back over frames ([`give_back`]).
+    Part {
+        name: "attributes",
+        leave: |_| world::attributes::clear(),
+        holds: world::attributes::holds,
+    },
+    Part {
+        name: "map parts",
+        leave: |_| world::map_parts::clear(),
+        holds: world::map_parts::holds,
+    },
+    Part {
+        name: "scenery",
+        leave: |_| world::scenery::clear(),
+        holds: world::scenery::holds,
+    },
+    Part {
+        name: "spectate",
+        leave: |game| {
+            world::spectate::clear();
+            world::spectate::tick(game, false);
+        },
+        holds: world::spectate::holds,
+    },
+    Part {
+        name: "condition",
+        leave: world::condition::leave,
+        holds: world::condition::holds,
+    },
     Part {
         name: "player",
         leave: super::player::leave,
@@ -162,6 +208,23 @@ pub(crate) const PARTS: &[Part] = &[
         holds: crate::assets::gave_anything,
     },
 ];
+
+/// Once a frame while the world is put back: the parts that give the game back a few things a
+/// frame.
+pub(crate) fn give_back(game: &Game) {
+    world::attributes::tick(game);
+    world::map_parts::tick(game);
+    world::scenery::tick(game, None);
+    world::look::give_back(game);
+}
+
+/// Whether [`give_back`] has more to do.
+pub(crate) fn giving_back() -> bool {
+    world::attributes::holds()
+        || world::map_parts::holds()
+        || world::scenery::holds()
+        || world::look::giving_back()
+}
 
 /// The parts that still hold something of a server, by name.
 pub(crate) fn holding() -> Vec<&'static str> {

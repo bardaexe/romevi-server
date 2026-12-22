@@ -58,7 +58,10 @@ impl Steps for Live<'_> {
             Stage::Resources => {
                 done_if(!crate::ingame::scripts::running() && !crate::pages::dui::any())
             }
-            Stage::World => done_if(!crate::world::registry::any()),
+            Stage::World => {
+                inventory::give_back(self.game);
+                done_if(!crate::world::registry::any() && !inventory::giving_back())
+            }
             Stage::Pages => Fact::Done,
             Stage::Recycle => done_if(*self.recycled != Some(self.owner)),
             Stage::Census => census(),
@@ -106,10 +109,11 @@ fn census() -> Fact {
     Fact::Failed(format!("still held: {left}"))
 }
 
-/// The new session's status: on the server, or refused.
+/// The new session's status: on the server, refused, or held by a resource of the server.
 fn joined() -> Fact {
     match offline() {
         Some(reason) => Fact::Failed(reason),
+        None if crate::pages::notice::holding() => Fact::Held,
         None => done_if(
             session::current()
                 .is_some_and(|session| matches!(session.status(), Status::Online { .. })),

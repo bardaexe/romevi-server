@@ -320,3 +320,14 @@ Command.Register('textlabel', function(player)
     print(out:Get(0, 'string'))
 end)
 '''
+[["ref:native/_TEXT_LABEL_TO_STRING"]]
+title = "Turn characters into a script string in the player's game"
+lua = '''
+-- It only copies the characters into a script string of the game (it does not look the text up
+-- in the game's text table); a resource gets true when the game made one.
+Command.Register('labeltostring', function(player)
+    if not player then return end
+    local made = player.Native.Await.Misc._TEXT_LABEL_TO_STRING('hello', 0)
+    print('made', made)
+end)
+'''

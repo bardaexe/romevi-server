@@ -132,9 +132,12 @@ pub(crate) fn watched(me: [f32; 3], others: &[(PlayerId, Transform)]) -> bool {
     })
 }
 
-/// Once a frame, after the stand-ins: the local player's pose read, and the stand-ins' given.
+/// Once a frame, after the stand-ins: the combat roll's step (`crate::world::roll`), the local
+/// player's pose read, and the stand-ins' given.
 pub(crate) fn tick(game: &Game, session: &Session, view: &FrameView, reading: Option<&Reading>) {
     let (others, in_world) = (&view.others, view.in_world);
+    // The combat roll's pose goes to the pose hooks with the stand-ins' poses.
+    crate::world::roll::tick(game, in_world, reading);
     let features = crate::platform::features::current();
     let poses = in_world
         && features

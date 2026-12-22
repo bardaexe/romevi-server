@@ -113,6 +113,9 @@ impl Stage {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Fact {
     Waiting,
+    /// Waiting on the server's own time (a resource holds the join: a queue, a check): the
+    /// stage's limit counts from the end of it.
+    Held,
     Done,
     /// The stage cannot be done, and why.
     Failed(String),
@@ -170,6 +173,10 @@ impl Under {
         match steps.fact(self.stage, &self.to) {
             Fact::Done => self.advance(steps),
             Fact::Failed(reason) => self.fail(steps, reason),
+            Fact::Held => {
+                self.began = Some(now);
+                Progress::Going
+            }
             Fact::Waiting if now.saturating_duration_since(began) >= self.stage.limit() => {
                 let reason = format!(
                     "{} did not end within {} s",

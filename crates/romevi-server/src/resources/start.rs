@@ -4,7 +4,7 @@
 //! Starting the resource service: the server's calls that build the host on its own thread and
 //! feed it console lines.
 
-use super::service::{QUEUE, Request, Service};
+use super::service::{Heard, QUEUE, Request, Service};
 use super::thread::run;
 use super::{Assets, host};
 use crate::Server;
@@ -41,14 +41,18 @@ impl Server {
         let (send, requests) = mpsc::sync_channel(QUEUE);
         let (report, outcome) = mpsc::sync_channel::<anyhow::Result<()>>(1);
         let world = Arc::downgrade(&self.shared);
+        let heard = Arc::new(Heard::default());
+        let published = Arc::clone(&heard);
         thread::Builder::new()
             .name("romevi-resources".into())
             .spawn(move || {
                 match host::Host::with_assets(root, database, starts, assets, Some(world.clone())) {
                     // Run only while someone is there to hear that it started.
                     Ok(host) => {
+                        // Before the first join: what the started resources listen to.
+                        published.publish(&host.runtime);
                         if report.send(Ok(())).is_ok() {
-                            run(&world, host, &requests);
+                            run(&world, host, (&requests, &published));
                         }
                     }
                     Err(error) => {
@@ -65,7 +69,10 @@ impl Server {
         }
         self.shared
             .resources
-            .set(Service(send))
+            .set(Service {
+                requests: send,
+                heard,
+            })
             .map_err(|_| anyhow::anyhow!(TAKEN))
     }
 
@@ -78,7 +85,7 @@ impl Server {
         let Some(service) = self.shared.resources.get() else {
             return Ok(());
         };
-        let send = service.0.clone();
+        let send = service.requests.clone();
         thread::Builder::new()
             .name("romevi-console".into())
             .spawn(move || {

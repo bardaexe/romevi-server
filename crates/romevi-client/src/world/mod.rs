@@ -15,11 +15,15 @@ use romevi_session::packet::ToServer;
 
 pub(crate) mod animations;
 pub(crate) mod attachments;
+pub(crate) mod attributes;
 pub(crate) mod body_poses;
+pub(crate) mod condition;
 pub(crate) mod indoors;
 pub(crate) mod interiors;
 pub(crate) mod look;
+pub(crate) mod map_parts;
 pub(crate) mod marks;
+pub(crate) mod money;
 pub(crate) mod objects;
 pub(crate) mod others;
 pub(crate) mod peds;
@@ -27,7 +31,11 @@ pub(crate) mod phone;
 pub(crate) mod places;
 pub(crate) mod plates;
 pub(crate) mod registry;
+pub(crate) mod roll;
+pub(crate) mod scenery;
+pub(crate) mod sitting;
 pub(crate) mod spawn;
+pub(crate) mod spectate;
 pub(crate) mod streets;
 pub(crate) mod systems;
 pub(crate) mod vehicles;
@@ -37,9 +45,14 @@ pub(crate) use spawn::environment;
 
 /// Once a frame: the server's orders for the local player ([`spawn::tick`]), the player's look
 /// and the preview person ([`look::tick`]), then resources' blips and markers ([`marks::tick`]),
-/// the other players the player passes through (`others::pass_through::tick`), the looks
-/// resources gave shared vehicles (`vehicles::look::tick`) and the attachments on players'
-/// weapons ([`attachments::tick`]).
+/// the other players the player passes through (`others::pass_through::tick`), the carries the
+/// server keeps (`others::carry::tick`), the looks resources gave shared vehicles
+/// (`vehicles::look::tick`), the attachments on players' weapons ([`attachments::tick`]), the
+/// player's attribute ranks ([`attributes::tick`]) and condition ([`condition::tick`]), the spectator's camera ([`spectate::tick`]),
+/// the player's sit ([`sitting::tick`]), the server's money in the game's own
+/// ([`money::tick`]), watched while the player is landed in the world and alive, the player's
+/// phone model ([`phone::model::tick`]), then the game's own map parts ([`map_parts::tick`])
+/// and scenery objects ([`scenery::tick`]) resources show or hide.
 ///
 /// # Safety
 /// As [`spawn::tick`]: inside the framework's script scope, on the game's main thread.
@@ -56,8 +69,18 @@ pub(crate) unsafe fn tick(
     look::tick(&game, in_world);
     marks::tick(&game, view.me, in_world, reading.map(|r| r.position));
     others::pass_through::tick(&game, in_world, reading.map(|r| r.position));
+    others::carry::tick(&game, in_world, view.me);
     vehicles::look::tick(&game, in_world);
     attachments::tick(&game, view.me, in_world);
+    attributes::tick(&game);
+    spectate::tick(&game, in_world);
+    sitting::tick(&game, in_world, reading);
+    let alive = reading.is_some_and(|r| r.flags & romevi_session::action::DEAD == 0);
+    money::tick(&game, in_world && spawn::landed() && alive);
+    phone::model::tick(&game, view.me, in_world);
+    map_parts::tick(&game);
+    scenery::tick(&game, reading.map(|r| r.position));
+    condition::tick(&game, reading, in_world);
 }
 
 /// The server's orders in `events`, read by each feature that takes some, in this order (the
@@ -65,8 +88,7 @@ pub(crate) unsafe fn tick(
 pub(crate) fn orders(received: &[Order]) {
     spawn::orders(received);
     look::orders(received);
-    others::look::orders(received);
-    others::pass_through::orders(received);
+    others::orders(received);
     crate::combat::fight::orders(received);
     vehicles::orders(received);
     vehicles::look::orders(received);
@@ -76,14 +98,23 @@ pub(crate) fn orders(received: &[Order]) {
     streets::orders(received);
     crate::combat::blasts::orders(received);
     phone::orders(received);
+    phone::model::orders(received);
     animations::orders(received);
     interiors::orders(received);
     attachments::orders(received);
+    attributes::orders(received);
+    spectate::orders(received);
+    others::sit::orders(received);
+    money::orders(received);
+    map_parts::orders(received);
+    scenery::orders(received);
+    condition::orders(received);
 }
 
 /// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
 /// pickups, street population, what the player did with the game's UI for resources
-/// (`crate::gameui`), with the phone ([`phone`]), and the answers to look orders.
+/// (`crate::gameui`), with the phone ([`phone`]), the answers to look orders, the player's sit
+/// ([`sitting`]) and the game's own money's changes ([`money`]).
 pub(crate) fn requests() -> Vec<ToServer> {
     let mut asked = vehicles::requests();
     asked.extend(peds::requests());
@@ -92,6 +123,8 @@ pub(crate) fn requests() -> Vec<ToServer> {
     asked.extend(crate::gameui::requests());
     asked.extend(phone::requests());
     asked.extend(look::requests());
+    asked.extend(sitting::requests());
+    asked.extend(money::requests());
     asked
 }
 
@@ -109,8 +142,7 @@ pub(crate) fn reports() -> Vec<Report> {
 pub(crate) fn clear() {
     spawn::clear();
     look::clear();
-    others::look::clear();
-    others::pass_through::clear();
+    others::clear();
     crate::game::every_style::clear();
     crate::combat::fight::clear();
     vehicles::clear();
@@ -126,10 +158,20 @@ pub(crate) fn clear() {
     places::clear();
     systems::clear();
     phone::clear();
+    phone::model::clear();
     animations::clear();
     interiors::clear();
+    roll::clear();
     body_poses::clear();
     attachments::clear();
+    attributes::clear();
+    spectate::clear();
+    others::sit::clear();
+    sitting::clear();
+    money::clear();
+    map_parts::clear();
+    scenery::clear();
+    condition::clear();
 }
 
 /// The player is in another routing bucket: what the game brought into the old one stays there.
@@ -145,10 +187,9 @@ pub(crate) fn features(received: &[Order]) {
     if let Err(error) = crate::platform::features::receive(received) {
         tracing::warn!("the server's features were not understood: {error}");
     }
-    places::received(
-        before.as_ref(),
-        crate::platform::features::current().as_ref(),
-    );
+    let after = crate::platform::features::current();
+    places::received(before.as_ref(), after.as_ref());
+    systems::received(after.as_ref());
 }
 
 /// The answers to the server's spawn orders this game carried out.

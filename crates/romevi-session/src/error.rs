@@ -23,8 +23,10 @@ pub enum Error {
     Key,
     #[error("Keep launcher open to play online.")]
     Launcher,
-    #[error("You were removed from this server by an administrator.")]
-    Kicked,
+    /// Removed by a moderator or a resource, with the reason shown to the player when one was
+    /// given (`ERROR kicked <text>`; the connection's close reason `kicked <text>`).
+    #[error("{}", kicked(.0.as_deref()))]
+    Kicked(Option<String>),
     #[error("This account is banned from this server.")]
     Banned,
     #[error("the server is full")]
@@ -42,6 +44,27 @@ pub enum Error {
          connected. Try again in a minute; if it stays, tell the server's owner."
     )]
     Identity,
+    /// A resource did not let the player in while they connected (`ERROR refused <text>`): its
+    /// text, or none for the general one.
+    #[error("{}", refused(.0))]
+    Refused(String),
+}
+
+/// What a player removed with `text` (or without) is shown.
+fn kicked(text: Option<&str>) -> String {
+    match text {
+        Some(text) if !text.is_empty() => format!("You were removed from this server: {text}"),
+        _ => "You were removed from this server by an administrator.".to_owned(),
+    }
+}
+
+/// What a player a resource did not let in is shown: its text, or the general one.
+fn refused(text: &str) -> String {
+    if text.is_empty() {
+        "This server did not let you in.".to_owned()
+    } else {
+        text.to_owned()
+    }
 }
 
 /// An I/O error. One a transport raised as a session error (`romevi_link::error::transport` puts it there) reads
@@ -65,7 +88,7 @@ impl Error {
             Self::Name => "name",
             Self::Key => "key",
             Self::Launcher => "launcher",
-            Self::Kicked => "kicked",
+            Self::Kicked(_) => "kicked",
             Self::Banned => "banned",
             Self::Full => "full",
             Self::Ticket => "ticket",
@@ -73,6 +96,38 @@ impl Error {
             Self::Resource => "resource",
             Self::Story => "story",
             Self::Identity => "identity",
+            Self::Refused(_) => "refused",
+        }
+    }
+
+    /// The text a kind carries for the player (a kick's reason, a refusal's words), if any.
+    pub fn text(&self) -> Option<&str> {
+        match self {
+            Self::Kicked(Some(text)) | Self::Refused(text) if !text.is_empty() => Some(text),
+            _ => None,
+        }
+    }
+
+    /// What follows `ERROR` on the wire: the word, then the text (escaped, `crate::text`) when
+    /// the kind carries one.
+    pub fn answer(&self) -> String {
+        match self.text() {
+            Some(text) => format!("{} {}", self.code(), crate::text::escape(text)),
+            None => self.code().to_owned(),
+        }
+    }
+
+    /// The kind what follows `ERROR` names ([`Error::answer`]), with its text: a kick's or a
+    /// refusal's text is cleaned of control characters and cut to [`crate::text::MAX_TEXT`].
+    pub fn from_answer(answer: &str) -> Self {
+        let (word, rest) = answer.split_once(' ').unwrap_or((answer, ""));
+        let text = crate::text::unescape(rest)
+            .map(|text| crate::text::shown(&text, crate::text::MAX_TEXT))
+            .unwrap_or_default();
+        match Self::from_code(word) {
+            Self::Kicked(_) => Self::Kicked(Some(text).filter(|text| !text.is_empty())),
+            Self::Refused(_) => Self::Refused(text),
+            kind => kind,
         }
     }
 
@@ -84,7 +139,7 @@ impl Error {
             "name" => Self::Name,
             "key" => Self::Key,
             "launcher" => Self::Launcher,
-            "kicked" => Self::Kicked,
+            "kicked" => Self::Kicked(None),
             "banned" => Self::Banned,
             "full" => Self::Full,
             "ticket" => Self::Ticket,
@@ -92,6 +147,7 @@ impl Error {
             "resource" => Self::Resource,
             "story" => Self::Story,
             "identity" => Self::Identity,
+            "refused" => Self::Refused(String::new()),
             _ => Self::BadFrame,
         }
     }
@@ -108,7 +164,7 @@ mod tests {
             Error::Name,
             Error::Key,
             Error::Launcher,
-            Error::Kicked,
+            Error::Kicked(None),
             Error::Banned,
             Error::Full,
             Error::Ticket,
@@ -116,6 +172,7 @@ mod tests {
             Error::Resource,
             Error::Story,
             Error::Identity,
+            Error::Refused(String::new()),
         ];
         for kind in kinds {
             let back = Error::from_code(kind.code());
@@ -138,5 +195,40 @@ mod tests {
         }
         assert_eq!(Error::BadFrame.code(), "frame");
         assert_eq!(Error::Io(io::ErrorKind::Other.into()).code(), "frame");
+    }
+
+    #[test]
+    fn a_kick_and_a_refusal_carry_their_text_both_ways() {
+        let kick = Error::Kicked(Some("Spamming the chat: 5 min".into()));
+        assert_eq!(kick.answer(), "kicked Spamming the chat: 5 min");
+        assert_eq!(
+            kick.to_string(),
+            "You were removed from this server: Spamming the chat: 5 min"
+        );
+        let back = Error::from_answer(&kick.answer());
+        assert!(matches!(&back, Error::Kicked(Some(text)) if text == "Spamming the chat: 5 min"));
+        // Without a reason: the word alone, and the general message.
+        assert_eq!(Error::Kicked(None).answer(), "kicked");
+        assert!(matches!(Error::from_answer("kicked"), Error::Kicked(None)));
+        assert_eq!(
+            Error::Kicked(None).to_string(),
+            "You were removed from this server by an administrator."
+        );
+        let banned = Error::Refused("Banned: cheating \u{2014} appeal on the forum".into());
+        let line = banned.answer();
+        assert!(line.is_ascii(), "{line}");
+        assert!(
+            matches!(Error::from_answer(&line), Error::Refused(text) if text == "Banned: cheating \u{2014} appeal on the forum")
+        );
+        assert_eq!(Error::Refused(String::new()).answer(), "refused");
+        assert_eq!(
+            Error::from_answer("refused").to_string(),
+            "This server did not let you in."
+        );
+        // Control characters a peer sent are shown as spaces; other kinds ignore a text.
+        assert!(
+            matches!(Error::from_answer("refused a%0Ab"), Error::Refused(text) if text == "a b")
+        );
+        assert!(matches!(Error::from_answer("full anything"), Error::Full));
     }
 }

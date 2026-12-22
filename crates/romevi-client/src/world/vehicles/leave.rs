@@ -12,6 +12,7 @@ use super::copies::{VEHICLES, publish};
 /// registry.
 pub(crate) fn leave(game: &Game) {
     super::orders::clear();
+    super::look::clear();
     let Ok(mut vehicles) = VEHICLES.lock() else {
         return;
     };

@@ -7,8 +7,8 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use romevi_link::{Connection, Introducer, Punch};
-use romevi_session::PLAYER_ROLE;
+use romevi_link::{Connection, Introducer, Joining, Punch};
+use romevi_session::{Held, PLAYER_ROLE};
 
 use crate::net::reconnect::PORTAL_DOWN;
 use crate::platform::launcher::{self, Joined, Link, Request};
@@ -53,8 +53,13 @@ impl Seat {
     }
 
     /// Join with what the launcher gave, trusting the server by the key it gave; the lease is
-    /// kept while on the server, and given back when the join fails.
-    pub(super) fn enter(&mut self, joined: Joined) -> Result<Connection, Entry> {
+    /// kept while on the server, and given back when the join fails. While a resource of the
+    /// server holds the join, `on_held` hears what it shows.
+    pub(super) fn enter(
+        &mut self,
+        joined: Joined,
+        on_held: &mut dyn FnMut(&Held),
+    ) -> Result<Connection, Entry> {
         let trust = match trust(self.address, joined.key.as_deref()) {
             Ok(trust) => trust,
             Err(message) => {
@@ -71,14 +76,18 @@ impl Seat {
                 }),
             ))
         });
-        match Connection::join_through(
-            self.address,
+        let joining = Joining {
+            address: self.address,
             trust,
-            &joined.name,
-            "",
+            name: &joined.name,
+            key: "",
+        };
+        match Connection::join_through(
+            joining,
             joined.ticket.as_deref(),
             joined.lease.as_deref(),
             punch,
+            on_held,
         ) {
             Ok(connection) => {
                 let before = std::mem::replace(&mut self.lease, joined.lease);
@@ -94,9 +103,12 @@ impl Seat {
 
     /// The seat is gone: join again as a new player, with a new sign-in and lease (and the
     /// server's key as the portal lists it now).
-    pub(super) fn join_again(&mut self) -> Result<Connection, Entry> {
+    pub(super) fn join_again(
+        &mut self,
+        on_held: &mut dyn FnMut(&Held),
+    ) -> Result<Connection, Entry> {
         let joined = self.ask().map_err(not_joined_again)?;
-        self.enter(joined)
+        self.enter(joined, on_held)
     }
 
     /// Give a lease back to the launcher.

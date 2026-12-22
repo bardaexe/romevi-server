@@ -213,7 +213,8 @@ pub(crate) fn vehicle_of(guid: u128) -> Option<EntityId> {
 }
 
 /// Every vehicle copy this game has: the shared vehicle, this game's entity, and whether this
-/// game simulates it.
+/// game simulates it. Test-only: the reference the copies are checked against.
+#[cfg(test)]
 pub(crate) fn vehicles() -> Vec<(EntityId, u128, bool)> {
     read(Vec::new(), |registry| made(&registry.vehicles))
 }

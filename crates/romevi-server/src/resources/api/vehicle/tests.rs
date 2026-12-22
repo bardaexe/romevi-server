@@ -55,6 +55,15 @@ fn resources_create_read_change_seat_and_delete_vehicles() {
         assert(not pcall(car.SetRadioStation, car, 0))
         assert(not pcall(car.SetRadioStation, car, 4294967296))
         assert(not pcall(car.SetRadioStation, car, {}))
+        -- An emergency vehicle, that traffic gives way to; its radio stays as it was.
+        assert(not car:IsEmergency())
+        assert(car:SetEmergency(true) and car:IsEmergency())
+        assert(car:GetRadioStation() == nil)
+        assert(not pcall(car.SetEmergency, car, 'yes'))
+        car:SetRadioStation('off')
+        assert(car:SetEmergency(false) and not car:IsEmergency())
+        assert(car:GetRadioStation() == 'off')
+        car:SetRadioStation(nil)
         car:SetLifetime('forever')
         assert(not pcall(car.SetLifetime, car, 'never'))
         assert(car:GetOccupant(-1) == nil)
@@ -106,6 +115,84 @@ fn resources_create_read_change_seat_and_delete_vehicles() {
     }
     assert!(server.shared.delete_entity(car));
     assert!(server.shared.vehicles().is_empty());
+}
+
+/// A vehicle's engine lock, dirt and plate (protocol 29) from scripts: what each method answers
+/// and raises.
+#[test]
+fn resources_lock_engines_set_dirt_and_plates() {
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    fixture.resource(
+        "keys",
+        "script 'server.lua'",
+        r#"
+        local car = Vehicle.Create(0x1234, Vector3(10.0, 20.0, 1.0))
+        -- The engine lock: locking stops the engine, which cannot be started until unlocked.
+        assert(not car:IsEngineLocked())
+        assert(car:SetEngineOn(true) and car:IsEngineOn())
+        assert(car:SetEngineLocked(true) and car:IsEngineLocked())
+        assert(not car:IsEngineOn())
+        local ok, why = car:SetEngineOn(true)
+        assert(not ok and why == 'engine-locked' and not car:IsEngineOn())
+        assert(car:SetEngineOn(false))
+        -- The door locks are separate.
+        assert(not car:IsLocked())
+        assert(car:SetEngineLocked(false) and not car:IsEngineLocked())
+        assert(car:SetEngineOn(true) and car:IsEngineOn())
+        assert(not pcall(car.SetEngineLocked, car, 'yes'))
+        assert(not pcall(car.SetEngineLocked, car))
+        -- Dirt: none known, then a resource's, in steps of 0.005.
+        assert(car:GetDirt() == nil)
+        assert(car:SetDirt(0.35) and car:GetDirt() == 0.35)
+        assert(car:SetDirt(1) and car:GetDirt() == 1.0)
+        assert(car:SetDirt(0.1234) and car:GetDirt() == 0.125)
+        assert(car:SetDirt(0) and car:GetDirt() == 0.0)
+        assert(not pcall(car.SetDirt, car, -0.1))
+        assert(not pcall(car.SetDirt, car, 1.5))
+        assert(not pcall(car.SetDirt, car, 0 / 0))
+        assert(not pcall(car.SetDirt, car, 'clean'))
+        -- The plate: none known, then a resource's, upper-cased; a text that is not one raises.
+        assert(car:GetPlate() == nil)
+        assert(car:SetPlate('rome vi') and car:GetPlate() == 'ROME VI')
+        assert(car:SetPlate('12345678') and car:GetPlate() == '12345678')
+        assert(car:SetPlate('A') and car:GetPlate() == 'A')
+        assert(car:SetPlate('AB-12') and car:GetPlate() == 'AB-12')
+        assert(car:SetPlate('        ') and car:GetPlate() == '        ')
+        assert(not pcall(car.SetPlate, car, ''))
+        assert(not pcall(car.SetPlate, car, 'ABCDEFGHI'))
+        assert(not pcall(car.SetPlate, car, 'AB\tCD'))
+        assert(not pcall(car.SetPlate, car, 'ÄB'))
+        assert(not pcall(car.SetPlate, car, 12))
+        assert(car:GetPlate() == '        ')
+        -- A deleted car is gone.
+        local other = Vehicle.Create(0x1234, Vector3(30.0, 20.0, 1.0))
+        other:SetEngineLocked(true)
+        other:SetDirt(0.5)
+        other:SetPlate('GONE')
+        other:Delete()
+        local gone, reason = other:SetEngineLocked(false)
+        assert(not gone and reason == 'gone' and not other:IsEngineLocked())
+        gone, reason = other:SetDirt(0.5)
+        assert(not gone and reason == 'gone' and other:GetDirt() == nil)
+        gone, reason = other:SetPlate('GONE')
+        assert(not gone and reason == 'gone' and other:GetPlate() == nil)
+        "#,
+    );
+    let host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["keys".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
 }
 
 /// Parts by name with or without the shop prefix are the same part, and a model's upgrades come

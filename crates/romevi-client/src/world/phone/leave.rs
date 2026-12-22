@@ -12,6 +12,7 @@ use crate::game::Game;
 /// (the empty setup shown, as before a server's first), and the orders forgotten.
 pub(crate) fn leave(game: &Game) {
     clear();
+    super::model::clear();
     tick(game, false, None);
 }
 

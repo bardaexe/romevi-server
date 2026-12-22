@@ -27,7 +27,7 @@
 //!   the frame driver, outside the framework's own scope ([`holds`]).
 //! - **The framework's own holds.** A category whose switches are all off (cash machines, shops,
 //!   property, the activities' locations and basketball courts, collectibles, stunt jumps, photo
-//!   ops: [`categories::GOVERNED`]) is held by the framework's own thread too, once, inside its
+//!   ops, personal vehicles: [`categories::GOVERNED`]) is held by the framework's own thread too, once, inside its
 //!   own scope, and released once when a switch turns on again ([`own`]). The story's release
 //!   leaves the framework's holds alone; one no longer listed is made again.
 //! - **The places, activities and street events** are logged as they arrive; each place type

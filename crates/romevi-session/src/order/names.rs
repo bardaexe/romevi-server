@@ -86,9 +86,41 @@ pub const PASS_THROUGH: &str = "passThrough";
 pub const WEAPON_ATTACHMENTS: &str = "weaponAttachments";
 /// [`Order::SpawnHeld`]'s name.
 pub const SPAWN_HELD: &str = "spawnHeld";
+/// [`Order::AttributeRanks`]'s name.
+pub const ATTRIBUTE_RANKS: &str = "attributeRanks";
+/// [`Order::Carries`]'s name.
+pub const CARRIES: &str = "carries";
+/// [`Order::Spectate`]'s name.
+pub const SPECTATE: &str = "spectate";
+
+/// [`Order::Sits`]'s name.
+pub const SITS: &str = "sits";
+
+/// [`Order::Money`]'s name.
+pub const MONEY: &str = "money";
+
+/// [`Order::PhoneModels`]'s name.
+pub const PHONE_MODELS: &str = "phoneModels";
+
+/// [`Order::MapPart`]'s name.
+pub const MAP_PART: &str = "mapPart";
+
+/// [`Order::PedLooks`]'s name.
+pub const PED_LOOKS: &str = "pedLooks";
+/// [`Order::SceneryHide`]'s name.
+pub const SCENERY_HIDE: &str = "sceneryHide";
+
+/// [`Order::Photo`]'s name.
+pub const PHOTO: &str = "photo";
+
+/// [`Order::Condition`]'s name.
+pub const CONDITION: &str = "condition";
+
+/// [`Order::TextureReplacements`]'s name.
+pub const TEXTURE_REPLACEMENTS: &str = "textureReplacements";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 40] = [
+pub const NAMES: [&str; 52] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -129,6 +161,18 @@ pub const NAMES: [&str; 40] = [
     PASS_THROUGH,
     WEAPON_ATTACHMENTS,
     SPAWN_HELD,
+    ATTRIBUTE_RANKS,
+    CARRIES,
+    SPECTATE,
+    SITS,
+    MONEY,
+    PHONE_MODELS,
+    MAP_PART,
+    SCENERY_HIDE,
+    PHOTO,
+    PED_LOOKS,
+    CONDITION,
+    TEXTURE_REPLACEMENTS,
 ];
 
 impl Order {
@@ -175,6 +219,18 @@ impl Order {
             Self::PassThrough(_) => PASS_THROUGH,
             Self::WeaponAttachments(_) => WEAPON_ATTACHMENTS,
             Self::SpawnHeld(_) => SPAWN_HELD,
+            Self::AttributeRanks(_) => ATTRIBUTE_RANKS,
+            Self::Carries(_) => CARRIES,
+            Self::Spectate(_) => SPECTATE,
+            Self::Sits(_) => SITS,
+            Self::Money(_) => MONEY,
+            Self::PhoneModels(_) => PHONE_MODELS,
+            Self::MapPart(_) => MAP_PART,
+            Self::SceneryHide(_) => SCENERY_HIDE,
+            Self::Photo(_) => PHOTO,
+            Self::PedLooks(_) => PED_LOOKS,
+            Self::Condition(_) => CONDITION,
+            Self::TextureReplacements(_) => TEXTURE_REPLACEMENTS,
         }
     }
 }

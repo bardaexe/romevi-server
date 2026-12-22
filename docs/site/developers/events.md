@@ -90,7 +90,7 @@ together.
 
 ## Hooks that ask
 
-Six hooks are questions: the server asks before it lets something happen. A handler that returns
+Seven hooks are questions: the server asks before it lets something happen. A handler that returns
 `false`, or calls [`Event.Cancel()`](ref:function/Event.Cancel), refuses; any other result, or
 none, allows.
 
@@ -102,6 +102,7 @@ none, allows.
 | [`Streets.OnProposed`](ref:hook/Streets.OnProposed) | A pedestrian or car of a player's streets is kept out of the shared streets. |
 | [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) | A change a player's game made to its own money is not taken; the server's balances stay. |
 | [`Player.OnDamaged`](ref:hook/Player.OnDamaged) | The hit, explosion or fire does not hurt the player: their health stays, and no game shows it. |
+| [`Player.OnConnecting`](ref:hook/Player.OnConnecting) | The connecting player is not let in; their launcher shows the server's general words. [Letting players in](joining.md) has the rest: holds, queues and your own text. |
 
 ```lua
 Vehicle.OnEntering(function(vehicle, player, seat)
@@ -147,6 +148,8 @@ Each hook's page tells what its handler gets and when it runs.
 | [`Player.OnLeft`](ref:hook/Player.OnLeft) | `fn(player, reason)` | [Players](players.md) |
 | [`Player.OnDamaged`](ref:hook/Player.OnDamaged) (asks) | `fn(player, hit)` | [Fights](fights.md) |
 | [`Player.OnDied`](ref:hook/Player.OnDied) | `fn(player, death)` | [Fights](fights.md) |
+| [`Player.OnCarried`](ref:hook/Player.OnCarried) | `fn(carrier, carried)` | [Players](players.md#carrying-another-player) |
+| [`Player.OnCarryEnded`](ref:hook/Player.OnCarryEnded) | `fn(carrier, carried, reason)` | [Players](players.md#carrying-another-player) |
 | [`Player.OnMoneyChanged`](ref:hook/Player.OnMoneyChanged) | `fn(player, change)` | [Money](money.md) |
 | [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) (asks) | `fn(player, change)` | [Money](money.md) |
 | [`Entity.OnCreated`](ref:hook/Entity.OnCreated) | `fn(entity, creator)` | [Vehicles](vehicles.md) |
@@ -210,6 +213,10 @@ end)
   API object arrives as the hearing resource's object for the same thing; a function can be
   called back but cannot wait. A value that cannot cross (a `Timer`, a `Handler`) raises in the
   script that emits it. See [Resources together](resources-together.md).
+- **Who emitted it.** In the handler, [`Resource.GetCaller()`](ref:function/Resource.GetCaller)
+  names the resource that emitted the event (this one's own name for its own). Any resource can
+  emit any name, so a handler that trusts an event checks it. See
+  [Who is calling](resources-together.md#who-is-calling).
 - **Cancelling.** A handler that calls [`Event.Cancel()`](ref:function/Event.Cancel) before it
   first waits stops the event there: no handler after it hears it, in this resource or in the
   resources started after it. What a handler returns is ignored, and the resource that emitted

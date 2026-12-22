@@ -37,12 +37,20 @@ world = ["platform", "game", "world", "combat", "gameui"]
 "world/places" = ["platform", "game", "world/registry"]
 "world/marks" = ["platform", "game", "world/registry"]
 "world/plates" = ["platform", "game", "world/registry"]
+"world/roll" = ["platform", "game"]
 # Exception: the interiors' entity sets are put right in the indoors step (`interiors::tick`).
 "world/indoors" = ["platform", "game", "world/registry", "world/interiors"]
 "world/interiors" = ["platform", "game"]
+"world/map_parts" = ["platform", "game"]
+"world/scenery" = ["platform", "game"]
 "world/animations" = ["platform", "game", "world/registry"]
 "world/attachments" = ["platform", "game", "world/registry"]
+"world/condition" = ["platform", "game"]
 "world/phone" = ["platform", "game", "world/registry"]
+# The spectator's camera and parked body (`Order::Spectate`): it finds what it follows in the registry.
+"world/spectate" = ["platform", "game", "world/registry"]
+# The local player's sit, told to the server.
+"world/sitting" = ["platform", "game"]
 # Exception: a fight's damage and deaths are told to the copies they hit: a stand-in's death
 # (`others::kill`) and a shared ped's damage (`peds::damaged`), in the fight's frame step.
 combat = ["platform", "game", "world/registry", "world/others", "world/peds"]
@@ -63,7 +71,9 @@ pages = ["platform", "game", "ingame", "prompts", "natives", "gameui", "assets"]
 # Proximity voice: the engine's life, its talk key and its scene. Pages and voice do not use each
 # other: the frame and the input export carry values between them.
 voice = ["platform"]
-net = ["platform", "world!", "combat!", "pages!", "gameui!", "voice!"]
+# The session's inbox hands each order to the module it is for: the world's to `world::orders`,
+# the texture map to `assets::orders`.
+net = ["platform", "world!", "combat!", "pages!", "gameui!", "voice!", "assets!"]
 frame = ["platform", "assets", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "voice"]
 attach = ["platform", "assets", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "frame", "voice"]
 

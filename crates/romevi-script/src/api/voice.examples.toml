@@ -236,6 +236,80 @@ Command.Register('hears', function(player, args)
 end, { params = { { name = 'id', type = 'integer' } } })
 '''
 
+[["ref:function/Voice.IsTalking"]]
+title = "Say who in a channel is talking"
+lua = '''
+Command.Register('who', function(player)
+    for _, member in ipairs(Voice.GetChannelPlayers('police')) do
+        if Voice.IsTalking(member) then print(member.Name, 'is talking') end
+    end
+end)
+'''
+
+[["ref:function/Voice.GetTalking"]]
+title = "Send the talking list to every player's page"
+lua = '''
+Voice.OnTalkingChanged(function()
+    local names = {}
+    for _, player in ipairs(Voice.GetTalking()) do names[#names + 1] = player.Name end
+    Nui.SendAll({ talking = names })
+end)
+'''
+
+[["ref:function/Voice.GetHeardChannels"]]
+title = "Light a radio icon while a player is heard on a radio"
+lua = '''
+Voice.OnTalkingChanged(function(player, talking)
+    local onRadio = false
+    if talking then
+        for _, channel in ipairs(Voice.GetHeardChannels(player)) do
+            if Voice.GetPlayerChannels(player)[channel] == 'radio' then onRadio = true end
+        end
+    end
+    Nui.Send(player, { radio = onRadio })
+end)
+'''
+
+[["ref:function/Voice.SetChannelVolume"]]
+title = "A /radiovolume command, kept with the player"
+lua = '''
+Command.Register('radiovolume', function(player, args)
+    if not player then return end
+    local percent = args[1]
+    if not percent or percent < 0 or percent > 200 then return end
+    local ok, why = Voice.SetChannelVolume(player, 'police', percent)
+    if ok then player:SetData('radioVolume', percent, { persist = true }) end
+    print(player.Name, ok and ('hears the radio at ' .. percent .. '%') or why)
+end, { params = { { name = 'percent', type = 'integer' } } })
+'''
+
+[["ref:function/Voice.GetChannelVolume"]]
+title = "Say how loud a player hears the radio"
+lua = '''
+Command.Register('radio', function(player)
+    if player then print(player.Name, Voice.GetChannelVolume(player, 'police') .. '%') end
+end)
+'''
+
+[["ref:function/Voice.GetChannelVolumes"]]
+title = "List a player's channel volumes"
+lua = '''
+Command.Register('volumes', function(player)
+    if not player then return end
+    for channel, percent in pairs(Voice.GetChannelVolumes(player)) do
+        print(player.Name, channel, percent .. '%')
+    end
+end)
+'''
+
+[["ref:hook/Voice.OnTalkingChanged"]]
+title = "Print who starts and stops talking"
+lua = '''
+Voice.OnTalkingChanged(function(player, talking)
+    print(player.Name, talking and 'started talking' or 'stopped talking')
+end)
+'''
+
 [["ref:function/Voice.SetLocalMuted@ingame"]]
 title = "Mute a player in one player's game only"
 lua = '''

@@ -1,25 +1,29 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Taking a seat (`JOIN`), taking it back (`RESUME`), and the connection that holds it.
+//! Taking a seat (`JOIN`, its answer and the hold before it in `held.rs`), taking it back
+//! (`RESUME`), and the connection that holds it.
 
 mod body_poses;
+mod held;
 mod requests;
 mod resources;
 mod sync;
 mod voice;
 
+pub use held::Joining;
 pub use voice::VoiceLane;
 #[cfg(test)]
 pub(crate) use voice::{MAX_OTHERS, lane_over};
 
 use crate::connect::control;
 use crate::{Stream, error::transport, punch::Punch};
+pub(crate) use held::answered;
 use requests::ask;
 use romevi_quic::Trust;
 use romevi_session::{
-    CONNECT_TIMEOUT, Deltas, Error, PLAYER_ROLE, PlayerId, VERSION, Wire, body_pose, check_lease,
-    datagram, key_word, parse_joined, validate_key, validate_name, validate_ticket,
+    CONNECT_TIMEOUT, Deltas, Error, Held, PLAYER_ROLE, PlayerId, VERSION, Wire, body_pose,
+    check_lease, datagram, key_word, parse_joined, validate_key, validate_name, validate_ticket,
 };
 use std::{net::SocketAddr, sync::Arc, time::Instant};
 
@@ -81,20 +85,31 @@ impl Connection {
         ticket: Option<&str>,
         launcher: Option<&str>,
     ) -> Result<Self, Error> {
-        Self::join_through(address, trust, name, key, ticket, launcher, None)
+        let seat = Joining {
+            address,
+            trust,
+            name,
+            key,
+        };
+        Self::join_through(seat, ticket, launcher, None, &mut |_| {})
     }
 
     /// [`Connection::join_with_launcher`], through the server's router when a `punch` is given
-    /// ([`crate::punch`]); a later [`Connection::resume`] punches again.
+    /// ([`crate::punch`]; a later [`Connection::resume`] punches again). While a resource holds
+    /// the join, the server's `HELD` lines are handed to `on_held` as they come.
     pub fn join_through(
-        address: SocketAddr,
-        trust: Trust,
-        name: &str,
-        key: &str,
+        seat: Joining<'_>,
         ticket: Option<&str>,
         launcher: Option<&str>,
         punch: Option<Arc<Punch>>,
+        on_held: &mut dyn FnMut(&Held),
     ) -> Result<Self, Error> {
+        let Joining {
+            address,
+            trust,
+            name,
+            key,
+        } = seat;
         validate_name(name)?;
         validate_key(key)?;
         if let Some(ticket) = ticket {
@@ -110,7 +125,7 @@ impl Connection {
             request.push(' ');
             request.push_str(extra);
         }
-        let (player_id, token) = parse_joined(&ask(&mut wire, &request)?)?;
+        let (player_id, token) = answered(&mut wire, &request, on_held)?;
         let mut seated = Self::seated(quic, wire, player_id, address, trust, token);
         seated.punch = punch;
         Ok(seated)
@@ -181,7 +196,7 @@ impl Connection {
             .map_err(transport)?;
         let mut wire = Wire::over(Stream::from(stream))?;
         let request = format!("JOIN {VERSION} {PLAYER_ROLE} {name} {}", key_word(key));
-        let (player_id, token) = parse_joined(&ask(&mut wire, &request)?)?;
+        let (player_id, token) = answered(&mut wire, &request, &mut |_| {})?;
         Ok(Self::seated(quic, wire, player_id, address, trust, token))
     }
 }

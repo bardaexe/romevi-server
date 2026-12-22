@@ -10,8 +10,9 @@ use super::stand_in::{STAND_INS, publish, remove};
 
 /// Remove every stand-in and forget the looks and the passing through.
 pub(crate) fn leave(game: &Game) {
-    super::look::clear();
-    super::pass_through::clear();
+    super::clear();
+    super::sit::clear();
+    super::carry::tick(game, false, None);
     let Ok(mut stand_ins) = STAND_INS.lock() else {
         return;
     };
@@ -28,4 +29,5 @@ pub(crate) fn holds() -> bool {
         .lock()
         .is_ok_and(|stand_ins| !stand_ins.list.is_empty())
         || !super::look::looks().is_empty()
+        || super::carry::shows()
 }

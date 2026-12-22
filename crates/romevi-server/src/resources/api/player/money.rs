@@ -96,7 +96,7 @@ fn change_money(
                 let change = money_change_of(&change, purse, amount, second)?;
                 let start = player.then(|| shared.money_settings().start);
                 Ok(
-                    match shared.money().change(&key, start, change, Cause::Script) {
+                    match shared.change_money(&key, start, change, Cause::Script) {
                         Ok(_) => (true, None),
                         Err(why) => (false, Some(why.word())),
                     },

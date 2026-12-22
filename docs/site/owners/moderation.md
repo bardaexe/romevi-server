@@ -16,7 +16,7 @@ ROME VI has three moderation commands built in: `kick`, `ban` and `unban`. Bans 
 | Console | As a player | What it does |
 | --- | --- | --- |
 | [`kick <player id> [reason]`](ref:command/kick) | `/kick <player id> [reason]` | Removes the player's current connection. They can join again |
-| [`ban <player id> [reason]`](ref:command/ban) | `/ban <player id> [reason]` | Saves a ban on their account, removes them, and ends their launcher's hold on your server |
+| [`ban <player id> [length] [reason]`](ref:command/ban) | `/ban <player id> [length] [reason]` | Saves a ban on their account, for ever or for a while, removes them, and ends their launcher's hold on your server |
 | [`unban <account id>`](ref:command/unban) | `/unban <account id>` | Removes the ban. The ban's answer tells you the account id |
 
 The player id is the number `players` shows on the console:
@@ -29,14 +29,30 @@ romevi › players
     3  Spammer                    account 77aa-21...
 romevi › kick 3 spamming
 romevi › ban 3 spamming again
+romevi › ban 2 2h spawning cars on people
 ```
+
+## Bans that end
+
+A ban lasts for ever unless a length comes right after the player id: whole minutes, hours or
+days, such as `30m`, `12h` or `7d`, up to `3650d`. The answer says how long it lasts
+(`Player 2 was banned for 2h.`). Once the time is up the ban holds nobody: the player can
+join again with nothing more to do. `unban` still lifts it early, and a new `ban` on the same
+account replaces the old one, its length too.
+
+Only the first word after the player id can be a length, so `ban 3 cheating 2h` is a ban for
+ever with the reason `cheating 2h`. A length outside 1 minute to 3650 days is refused, and
+nothing happens.
 
 What a removed player sees in the game:
 
-- kicked: `You were removed from this server by an administrator.`
+- kicked with a reason: `You were removed from this server: <reason>` (`kick 3 spamming`
+  shows `You were removed from this server: spamming`). The launcher shows it after the game
+  closes.
+- kicked without one: `You were removed from this server by an administrator.`
 - banned: `This account is banned from this server.`
 
-The reason you typed stays in the server's log; the player gets the short message only.
+A ban's reason stays in the server's log; the banned player gets the short message only.
 
 ## Who may use them
 
@@ -83,7 +99,8 @@ command was refused) comes back to the resources through
 - The player's characters, money and inventories on your server are kept. Unbanning brings
   them back as they were.
 - A ban lives in your server's own account database (`db/profiles.redb`). It does not reach
-  other servers.
+  other servers. A ban that ends is kept there with its end; going back to a server version
+  from before bans could end makes it a ban for ever.
 - Bans are by account only. Bans by device or by IP address are not implemented.
 - Moderation does not make a game trustworthy. There is no anti-cheat in ROME VI yet; the
   telemetry players' games send to the portal is being collected for future anti-cheat work.

@@ -52,7 +52,7 @@ server hands them to the hooks, and they stay.
 | Push stream | `romevi-link/src/push.rs` (`Listener`; the frames in `romevi-session/src/push.rs`), server `serve_listen` in `romevi-server/src/net/push.rs` | A stream of its own: the server sends packets (`DATA`), the typed orders among them, the moment it has them |
 | Orders | `romevi-session/src/order/`; in the game `romevi-client/src/world/spawn/`, `natives/` | The orders `spawn` (answered with a one-time token in `ToServer::Spawned`), `teleport`, and natives the server runs in a game, with answers |
 | Motion checks | `romevi-server/src/world/motion.rs` | A move faster than `MAX_SPEED` or outside the height range is not stored. `INTEREST_RADIUS` (96 m): farther players are listed without motion |
-| Health and wanted level | `romevi-server/src/world/fights/standing.rs` (`Standing`) | Kept by the server from each game's own report |
+| Health, armour and wanted level | `romevi-server/src/world/fights/standing.rs` (`Standing`) | Health and wanted level kept by the server from each game's own report; armour the server's alone (protocol 27); a shared ped's in its entity body (`world/rules/peds.rs`), split the same way |
 | Clock and weather | `romevi-server/src/world/service.rs` (`Service::order_in`), `world/routing.rs` | The player's bucket's clock (time, speed, stopped or running) and weather, sent as the order `world` when a stream opens, every minute and when it changes; bucket 0's are the server's unless the owner's `resources_set_weather_time` lets resources set them |
 
 Findings that matter for this page:
@@ -136,6 +136,14 @@ itself (its bullets are for show), and damage and death must be applicable by or
 (`SET_ENTITY_INVINCIBLE`, `APPLY_DAMAGE_TO_PED`, `SET_ENTITY_HEALTH` look sufficient; untried on
 this build).
 
+**Invincible and frozen** (protocol 28): a resource's `player:SetInvincible` and `SetFrozen` are
+one value in the player's seat (`Seat::condition`), ordered to their game alone (`condition`) on
+change and when its push stream opens. The referee refuses every hit on an invincible player
+(`Refusal::Invincible`), blasts and fires skip them, and their game's lower health is not taken.
+The game (`world/condition/`) applies `SET_ENTITY_INVINCIBLE` and `SET_PLAYER_INVINCIBLE`, and
+`FREEZE_ENTITY_POSITION` on the ped and the vehicle it drives, every 250 ms and on a new ped.
+Frozen motion is not policed by the server (that is anti-cheat, section 9).
+
 ### 3.2 Fighting: hits, damage, death
 
 1. The shooter's game reports each shot (its ray: origin and direction, the weapon) and, when
@@ -148,7 +156,8 @@ this build).
 3. The server takes the damage from its **weapon table** (a default for every weapon), then
    applies the resources' rules: **weapon damage and friendly fire** can be set by resources
    (safe zones were part of phase 1 and were later removed). The game never names an amount.
-4. The server lowers the health it holds and orders the victim's game to apply it. At zero it
+4. The server lowers the armour and health it holds (the armour takes the hit first, until it
+   is empty: protocol 27) and orders the victim's game to apply both. At zero health it
    declares the death, orders it, and tells resources who killed whom with what.
 5. Coming back is `SpawnPlayer` only, which already needs the game's one-time token.
 
@@ -168,6 +177,13 @@ generation.
 them**: each game works out its own car against the copy of the other. At high ping the two
 screens can disagree about a crash. There is no host option for this; a resource that wants
 no contact (a race, a safe zone) turns collision off itself with the game's natives.
+
+**A vehicle's plate, dirt and engine lock are the server's** (protocol 29), in its detail as
+the radio is: every game puts them on its copy. The plate and the dirt start as the game's own:
+the simulating game reads them back (the plate only while none is known, the dirt as it changes),
+and a resource's word replaces them; a dirt reading within three seconds of a resource's is not
+taken. A locked engine is kept off in what the server holds, whatever a game reports, and every
+game stops it again on its copy.
 
 ### 3.4 Explosions, projectiles, fire
 
@@ -287,7 +303,7 @@ it is, this page fixes what does not depend on it and leaves open what does:
   velocity, health, seats). Each game maps server ids to its own handles and tells the server
   nothing about handles. Resources address entities by server id; that script interface is a
   design of its own.
-- **Health and alive-or-dead** for players and entities.
+- **Health and alive-or-dead** for players and entities, and the armour of players and peds.
 - **A short history of positions** and a numbered update, for hit rewind only.
 - **The weapon table**, the clock, the weather, the population values.
 

@@ -63,6 +63,7 @@ returns = [{ type = "Vector3?" }]
 [[class.method]]
 name = "SetPosition"
 summary = "Puts it there in every game."
+description = "A ped that wanders, goes somewhere, follows or rides stands there instead: its order ends."
 params = [{ name = "position", type = "Vector3|Vector4|table", doc = "A `Vector3`, a `Vector4` (its `w` is ignored) or a table with `x`, `y` and `z`." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]

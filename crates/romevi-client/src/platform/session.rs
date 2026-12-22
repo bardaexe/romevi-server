@@ -22,6 +22,12 @@ pub(crate) fn clock() -> f64 {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Status {
     Connecting,
+    /// A resource of the server holds the join (a check, a queue): its words, and its bar in
+    /// percent.
+    Held {
+        message: String,
+        progress: Option<u8>,
+    },
     Online {
         player: u64,
     },

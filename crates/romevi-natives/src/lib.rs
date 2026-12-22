@@ -22,11 +22,11 @@
 //! | `Vector3` | `{"x":…,"y":…,"z":…}` |
 //! | `const char*` | a string |
 //! | `ScriptString` | a string (the game gets it as its script string object, [`Call`]) |
-//! | any other pointer | a string (not where the parameter has a layout), or `{"out":"int"}`: room for the native to write into; or `{"struct": {"size": n, "class": hash?, "bytes": "<hex>"?, "set": [[offset, kind, value], …]?}}`: a struct the resource fills where the layout lets it ([`Layout`]), given back as `{"struct": "<hex>"}`; or `{"guid": "<32 hex digits>" \| {"entity": id} \| {"player": id}}`: 16 bytes the native reads, where the layout says it reads a GUID |
+//! | any other pointer | never a string; `{"out":"int"}`: room for the native to write into; or `{"struct": {"size": n, "class": hash?, "bytes": "<hex>"?, "set": [[offset, kind, value], …]?}}`: a struct the resource fills where the layout lets it ([`Layout`]), given back as `{"struct": "<hex>"}`; or `{"guid": "<32 hex digits>" \| {"entity": id} \| {"player": id}}`: 16 bytes the native reads, where the layout says it reads a GUID |
 //! | a handle a script gives (`{"handle": "<32 hex digits>"}`) | its hex for an entity parameter, `{"guid": …}` for a pointer one |
 //!
-//! The server never sends an address. A pointer parameter is only ever a string or a buffer
-//! the game makes itself, in the call's own memory ([`Scratch`]), placed as its layout says;
+//! The server never sends an address. A pointer parameter is only ever a buffer the game
+//! makes itself, in the call's own memory ([`Scratch`]), placed as its layout says;
 //! pointer fields inside a buffer are always zero, and a class header the native reads is a
 //! block the game makes, its address wiped from what goes back. A number a script gives for
 //! a one-cell `int`, `Any` or handle is cut to 32 bits, and the game keeps the memory below
@@ -51,6 +51,7 @@ mod index_limit_tests;
 mod kinds;
 mod layout;
 mod limits;
+mod own_ped;
 pub mod pools;
 #[cfg(test)]
 mod pools_tests;
@@ -67,10 +68,11 @@ mod structs;
 mod table;
 #[cfg(test)]
 mod table_tests;
+pub mod unlocks;
 
 pub use call::{CALL_CELLS, Call, Failure, RESULT_CELLS, marshal};
 pub use fill::{GUID, HANDLE, STRUCT};
-pub use hash::{joaat, model_key};
+pub use hash::{joaat, model_key, texture_key};
 pub use kinds::{Kind, Native, Parameter, Pointee};
 pub use layout::{
     CLASS_BYTES, CLASS_HASH_AT, CLASS_SIZE_AT, Class, HEADER_BYTES, Layout, OUT_BYTES,
@@ -78,6 +80,7 @@ pub use layout::{
 pub use limits::{
     ARRAY_LIMITS, INDEX_LIMITS, LIMITS, Limit, NORMAL_SPEED, SIGNED_LIMITS, all_limits,
 };
+pub use own_ped::{OWN_PED_ONLY, check_own_ped};
 pub use pools::{NotAHandle, Pool, PoolHandle, admit};
 pub use prepare::{MAX_TEXT, model, prepare, prepare_exact};
 pub use structs::{FIELDS, Field, GUID_BYTES, get as struct_get};
