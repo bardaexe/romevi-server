@@ -123,6 +123,13 @@ pub(crate) struct BotOptions {
         allow_hyphen_values = true
     )]
     pub(crate) seat: i8,
+    /// Shoot at this player (their id) while the bot sees them, with the weapon a resource gave
+    /// the bot; the server judges each shot as any player's
+    #[arg(long, value_name = "PLAYER")]
+    pub(crate) shoot: Option<u64>,
+    /// With --shoot: the seconds between two shots
+    #[arg(long, default_value_t = 1.0, requires = "shoot", value_parser = parse_every)]
+    pub(crate) every: f32,
     /// Speak a beep on the bot's voice, half a second on and half off, to test hearing voice
     /// alone (the server needs `set voice_radius`)
     #[arg(long)]
@@ -131,6 +138,18 @@ pub(crate) struct BotOptions {
     /// WAV at 48,000 samples a second (the server needs `set voice_radius`)
     #[arg(long, value_name = "FILE.WAV", conflicts_with = "tone")]
     pub(crate) speech: Option<PathBuf>,
+}
+
+/// The shortest and the longest time between two shots of a bot's, in seconds.
+const EVERY: std::ops::RangeInclusive<f32> = 0.05..=3600.0;
+
+/// The seconds between two shots.
+fn parse_every(text: &str) -> Result<f32, String> {
+    text.trim()
+        .parse::<f32>()
+        .ok()
+        .filter(|seconds| EVERY.contains(seconds))
+        .ok_or_else(|| format!("{} to {} seconds", EVERY.start(), EVERY.end()))
 }
 
 /// `x,y,z` in metres.

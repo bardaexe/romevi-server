@@ -16,6 +16,8 @@ mod gameui;
 /// The asset tools of the program (`asset check`, `asset survey`).
 pub use assets::tools as asset_tools;
 pub use catalog::Assets;
+#[cfg(test)]
+mod bot_fight_tests;
 mod entry;
 #[cfg(test)]
 mod examples_tests;
