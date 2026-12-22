@@ -214,8 +214,13 @@ impl Fallen {
                 over
             }
             Self::Up | Self::Since(_) => {
-                *self = Self::Since(now);
-                on && after.is_zero()
+                let over = on && after.is_zero();
+                *self = if over {
+                    Self::Handled
+                } else {
+                    Self::Since(now)
+                };
+                over
             }
         }
     }

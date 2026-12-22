@@ -4,7 +4,7 @@
 //! The resource service's step against the world's lock: what scripts ask for is carried out
 //! without the lock held, so a call that takes it itself never waits on its own thread.
 
-use super::exchange::{PlayerList, Seen, apply};
+use super::exchange::{PlayerList, Seen, apply, respawn};
 use super::host::Host;
 use super::tests::Fixture;
 use crate::{Server, ServerOptions};
@@ -56,4 +56,50 @@ fn a_profile_call_is_carried_out_without_the_world_lock_held() {
     let answered = hub.profiles.take_done();
     assert_eq!(answered.len(), 1, "the call reached the portal's queue");
     assert_eq!(answered[0].player, id);
+}
+
+/// How many spawns are ordered of player `id`'s game.
+fn spawns(host: &Host, id: u64) -> usize {
+    host.queues.get(&id).map_or(0, |orders| {
+        orders
+            .iter()
+            .filter(|order| order.name() == romevi_session::order::SPAWN)
+            .count()
+    })
+}
+
+/// The default death system through the service's own turn: a dead player's game is ordered to
+/// spawn, once, and the living are left alone.
+#[test]
+fn a_dead_player_is_spawned_once_by_a_turn() {
+    let server = server();
+    server.serve_in_background();
+    let hub = &server.shared;
+    let mut game =
+        romevi_link::Connection::join(server.local_addr().unwrap(), "first", "").unwrap();
+    game.report_loaded(0).unwrap();
+    let pose = romevi_session::Transform::new([0.0, 0.0, 10.0], 0.0).unwrap();
+    let wait = std::time::Duration::from_secs(5);
+    game.synchronize_waiting(0, 1, Some(pose), &[], wait)
+        .unwrap();
+    hub.convars
+        .write()
+        .unwrap()
+        .insert("death_respawn_ms".into(), "0".into());
+    let fixture = Fixture::new();
+    let mut host = fixture.host(&[]);
+    let mut list = PlayerList::default();
+    hub.world(|lobby| Seen::read(hub, lobby, &mut list))
+        .tell(&mut host);
+    let id = game.player_id;
+    let before = spawns(&host, id.get());
+    respawn(hub, &mut host);
+    assert_eq!(spawns(&host, id.get()), before, "alive");
+    hub.world(|world| world.set_player_health(id, 0.0, std::time::Instant::now()))
+        .unwrap();
+    for _ in 0..3 {
+        respawn(hub, &mut host);
+        assert_eq!(spawns(&host, id.get()), before + 1, "dead, once");
+        apply(hub, &mut host);
+    }
 }

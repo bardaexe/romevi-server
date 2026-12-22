@@ -368,6 +368,14 @@ Settings {
             "on",
         ),
         (
+            "death_system",
+            "on",
+        ),
+        (
+            "death_respawn_ms",
+            "8000",
+        ),
+        (
             "wasted_screen",
             "on",
         ),
@@ -393,11 +401,11 @@ Settings {
         ),
         (
             "death_filter",
-            "off",
+            "on",
         ),
         (
             "minimap_auto_hide",
-            "off",
+            "on",
         ),
         (
             "story_door_locks",

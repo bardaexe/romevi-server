@@ -203,10 +203,11 @@ set hand_over_weapon_prompt on
 set photo_studio_prompt on
 set security_system_prompt on
 # On: a dead player sees the game's own death screen and comes back by themselves after
-# death_respawn_ms, at the nearest of death_respawn_points ("x y z heading, x y z heading") or
-# near where they died. Off: a resource does all of it.
+# death_respawn_ms, at the nearest of death_respawn_points ("x y z heading, x y z heading"), or
+# near where they died without any. Off: a resource does all of it.
 set death_system on
 set death_respawn_ms 8000
+set death_respawn_points ""
 # Off, with death_system on: no Wasted text or red screen while the player is dead.
 set wasted_screen on
 # Off: the cash and bank leave the HUD.

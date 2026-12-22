@@ -25,7 +25,7 @@
     "aces": 38,
     "classes": 66,
     "commands": 41,
-    "convars": 142,
+    "convars": 145,
     "globals": 2,
     "manifest": 13,
     "members": 803,
@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 27,
-    "settings": 183,
+    "settings": 186,
     "shapes": 82
   },
   "classes": [
@@ -17418,7 +17418,7 @@
             "server"
           ],
           "summary": "Orders their game to put them in the world here.",
-          "description": "`Player.OnSpawned` follows when their game has done it and others see them. It also brings a\ndead player back. A spawn ordered before their game reached the server's world waits until then.\nThe first spawn after joining is done when the player sees the world: their game holds them there\nuntil the ground is loaded, then takes its loading screen down (or, after a held spawn or a\nreconnect, lifts a short black fade).",
+          "description": "`Player.OnSpawned` follows when their game has done it and others see them. It also brings a\ndead player back, and ends the server's own respawn after a death (`death_system`). A spawn ordered before their game reached the server's world waits until then.\nThe first spawn after joining is done when the player sees the world: their game holds them there\nuntil the ground is loaded, then takes its loading screen down (or, after a held spawn or a\nreconnect, lifts a short black fade).",
           "params": [
             {
               "name": "position",
@@ -19052,7 +19052,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,\n`game_hud`, `minimap`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,\n`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -35298,18 +35298,83 @@
     {
       "id": "ref:setting/death_filter",
       "name": "death_filter",
-      "summary": "The game's grey death look in every player's game. Off (the default): it is stopped while the player is dead and for 5 seconds after, so a respawn shows the world as it is.",
-      "description": "Which of the game's screen effects make the death look is still being confirmed in the game: a player may see part of it for a moment.",
+      "summary": "The game's grey death look, a part of the death screen (`death_system`). Off: it is stopped while the player is dead and for 5 seconds after, and the rest of the death screen stays.",
+      "description": "Counts only with `death_system` on. Which of the game's screen effects make the death look is still being confirmed in the game: a player may see part of it for a moment.",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": "off",
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
       "status": "active",
-      "example": "set death_filter \"on\"",
-      "see": [],
+      "example": "set death_filter \"off\"",
+      "see": [
+        "ref:setting/death_system"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/death_respawn_ms",
+      "name": "death_respawn_ms",
+      "summary": "How long a player lies dead before they come back by themselves, in milliseconds: 0 to 600000, 8000 by default. Only with `death_system` on.",
+      "description": "",
+      "type": "whole",
+      "takes": "a whole number from 0 to 600000 milliseconds",
+      "range": {
+        "min": 0.0,
+        "max": 600000.0,
+        "unit": "milliseconds"
+      },
+      "default": "8000",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set death_respawn_ms \"5000\"",
+      "see": [
+        "ref:setting/death_system"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/death_respawn_points",
+      "name": "death_respawn_points",
+      "summary": "Where players come back after a death: `x y z` or `x y z heading` (degrees) for each place, separated by commas, at most 256. The nearest to the death counts. Only with `death_system` on.",
+      "description": "Without any, a player comes back where they last stood safely on foot, 25 to 300 metres from where they died, or where they died when there is no such place. An entry that is not a place is left out.",
+      "type": "text",
+      "takes": "text",
+      "range": null,
+      "default": null,
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set death_respawn_points \"-990 -2700 20 90, 512 -1840 18.5\"",
+      "see": [
+        "ref:setting/death_system"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/death_system",
+      "name": "death_system",
+      "summary": "What happens when a player dies. On (the default): they see the game's own death screen and come back to life by themselves after `death_respawn_ms`. Off: neither; a resource does everything, and a dead player stays dead until it spawns them.",
+      "description": "A resource that spawns a dead player first (`player:Spawn`) always wins: the automatic respawn is then dropped. A game mode with respawns of its own turns this off for its players (`bucket:SetGameSystem('death_system', false)`), with no change here. Off, the game's whole HUD is not drawn while a player is dead, as with `wasted_screen` off. Not checked in the game yet.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set death_system \"off\"",
+      "see": [
+        "ref:setting/death_respawn_ms",
+        "ref:setting/death_respawn_points",
+        "ref:method/Bucket:SetGameSystem"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -35898,17 +35963,17 @@
     {
       "id": "ref:setting/minimap_auto_hide",
       "name": "minimap_auto_hide",
-      "summary": "The game hides the minimap when the player stands still, if the player's own setting says so. Off (the default): the minimap stays on.",
+      "summary": "Whether the minimap hides when a player stands still is each player's own choice in the game's settings. On (the default): it stays so. Off: your server keeps the minimap on for everyone.",
       "description": "A player who turned the minimap off in the game's settings keeps it off either way.",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
-      "default": "off",
+      "default": "on",
       "live": true,
       "console": "set",
       "convar": true,
       "status": "active",
-      "example": "set minimap_auto_hide \"on\"",
+      "example": "set minimap_auto_hide \"off\"",
       "see": [
         "ref:setting/minimap"
       ],
@@ -38123,8 +38188,8 @@
     {
       "id": "ref:setting/wasted_screen",
       "name": "wasted_screen",
-      "summary": "The game's own Wasted screen in every player's game: its text and its red screen while the player is dead. Off: neither is shown, for a server with its own downed and respawn screens.",
-      "description": "While it is hidden the game's whole HUD phase is skipped, so the minimap, the wheels and the pause menu are not drawn either until the player lives again; the death sound and the camera stay. Not checked in the game yet.",
+      "summary": "The game's own Wasted screen, a part of the death screen (`death_system`): its text and its red screen while the player is dead. Off: neither is shown, and players still come back by themselves.",
+      "description": "Counts only with `death_system` on. While it is hidden the game's whole HUD phase is skipped, so the minimap, the wheels and the pause menu are not drawn either until the player lives again; the death sound and the camera stay. Not checked in the game yet.",
       "type": "switch",
       "takes": "on or off (also 1/0, true/false, yes/no)",
       "range": null,
@@ -38438,10 +38503,34 @@
     {
       "id": "ref:convar/death_filter",
       "name": "death_filter",
-      "summary": "The game's grey death look in every player's game. Off (the default): it is stopped while the player is dead and for 5 seconds after, so a respawn shows the world as it is.",
+      "summary": "The game's grey death look, a part of the death screen (`death_system`). Off: it is stopped while the player is dead and for 5 seconds after, and the rest of the death screen stays.",
       "type": "switch",
-      "default": "off",
+      "default": "on",
       "setting": "ref:setting/death_filter"
+    },
+    {
+      "id": "ref:convar/death_respawn_ms",
+      "name": "death_respawn_ms",
+      "summary": "How long a player lies dead before they come back by themselves, in milliseconds: 0 to 600000, 8000 by default. Only with `death_system` on.",
+      "type": "whole",
+      "default": "8000",
+      "setting": "ref:setting/death_respawn_ms"
+    },
+    {
+      "id": "ref:convar/death_respawn_points",
+      "name": "death_respawn_points",
+      "summary": "Where players come back after a death: `x y z` or `x y z heading` (degrees) for each place, separated by commas, at most 256. The nearest to the death counts. Only with `death_system` on.",
+      "type": "text",
+      "default": null,
+      "setting": "ref:setting/death_respawn_points"
+    },
+    {
+      "id": "ref:convar/death_system",
+      "name": "death_system",
+      "summary": "What happens when a player dies. On (the default): they see the game's own death screen and come back to life by themselves after `death_respawn_ms`. Off: neither; a resource does everything, and a dead player stays dead until it spawns them.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/death_system"
     },
     {
       "id": "ref:convar/emote_wheel",
@@ -38630,9 +38719,9 @@
     {
       "id": "ref:convar/minimap_auto_hide",
       "name": "minimap_auto_hide",
-      "summary": "The game hides the minimap when the player stands still, if the player's own setting says so. Off (the default): the minimap stays on.",
+      "summary": "Whether the minimap hides when a player stands still is each player's own choice in the game's settings. On (the default): it stays so. Off: your server keeps the minimap on for everyone.",
       "type": "switch",
-      "default": "off",
+      "default": "on",
       "setting": "ref:setting/minimap_auto_hide"
     },
     {
@@ -39366,7 +39455,7 @@
     {
       "id": "ref:convar/wasted_screen",
       "name": "wasted_screen",
-      "summary": "The game's own Wasted screen in every player's game: its text and its red screen while the player is dead. Off: neither is shown, for a server with its own downed and respawn screens.",
+      "summary": "The game's own Wasted screen, a part of the death screen (`death_system`): its text and its red screen while the player is dead. Off: neither is shown, and players still come back by themselves.",
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/wasted_screen"
