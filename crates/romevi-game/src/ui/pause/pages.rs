@@ -18,9 +18,8 @@
 
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 
-use super::apps;
 use super::code::{
-    self, ACCEPT_EVENT, ADD_TAB, COUNT_ROWS, Detour, FIND_TEXT, FOCUS_GAINED, FOCUS_LOST,
+    self, ACCEPT_EVENT, ADD_TAB, ATTACH, COUNT_ROWS, Detour, FIND_TEXT, FOCUS_GAINED, FOCUS_LOST,
     MODEL_TAB, PAGE_OPEN_TAB, PAGE_TAB_ARRAY, POPULATE_TABS, REFRESH_TAB, ROUTE, SEND,
     SETTINGS_PAGE, TAB_ID, TAB_TEMPLATE, VALUE_CHANGED,
 };
@@ -32,6 +31,7 @@ use super::ring::{Ring, WORDS};
 use super::rows::{self, Fill, Pool, Words};
 use super::texts::{FindText, answer_tables};
 use super::tree;
+use super::{apps, entries};
 use crate::image::Image;
 
 pub use super::model::show;
@@ -82,6 +82,7 @@ const MOST_LOST: u32 = 16;
 const TAB_SHIFT: u32 = 16;
 const ROW_BITS: u32 = 0xFFFF;
 
+static NEXT_ATTACH: Next = Next::new();
 static NEXT_TABS: Next = Next::new();
 static NEXT_COUNT: Next = Next::new();
 static NEXT_SEND: Next = Next::new();
@@ -102,7 +103,8 @@ pub unsafe fn install(image: &Image) -> Result<(), String> {
     if !rows::prepare(image) {
         return Err("the button row's class cannot be read".into());
     }
-    let hooks: [(&Detour, usize, &Next); 6] = [
+    let hooks: [(&Detour, usize, &Next); 7] = [
+        (&ATTACH, attach as *const () as usize, &NEXT_ATTACH),
         (&POPULATE_TABS, tabs as *const () as usize, &NEXT_TABS),
         (&COUNT_ROWS, count_rows as *const () as usize, &NEXT_COUNT),
         (&SEND, send as *const () as usize, &NEXT_SEND),
@@ -510,6 +512,20 @@ unsafe extern "C" fn changed(page: u64, address: u64) -> u64 {
     }
 }
 
+/// The widgets of a page attached to the screen: the pause menu's may say which label is the
+/// Store's.
+unsafe extern "C" fn attach(node: u64, root: u64, first: u64) -> u64 {
+    if let Some(image) = game() {
+        entries::attached(image, root);
+    }
+    // SAFETY: as in `tabs`.
+    unsafe {
+        let next: unsafe extern "C" fn(u64, u64, u64) -> u64 =
+            std::mem::transmute(NEXT_ATTACH.address());
+        next(node, root, first)
+    }
+}
+
 /// A text looked up by its hash: ours are answered, every other is the game's.
 unsafe extern "C" fn find(table: *mut u64, hash: u32, exact: u8, found: *mut u64) -> usize {
     if let Some(entry) = model::TEXTS.entry(hash) {
@@ -520,6 +536,11 @@ unsafe extern "C" fn find(table: *mut u64, hash: u32, exact: u8, found: *mut u64
             focus(Some((tab, row)), FOCUSED_WIDGET.load(Ordering::Acquire));
         }
         // SAFETY: what the game handed its lookup.
+        unsafe { answer_tables(table, found) };
+        return entry;
+    }
+    if let Some(entry) = entries::answer(hash) {
+        // SAFETY: as above.
         unsafe { answer_tables(table, found) };
         return entry;
     }

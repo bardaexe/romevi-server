@@ -167,7 +167,8 @@ PauseMenu.SetGameEntry('store', { label = 'Shop' })
 
 Only entries a player can do without can be changed: now that is `'store'`
 ([`PauseMenu.GetGameEntries()`](ref:function/PauseMenu.GetGameEntries) lists them). When your
-resource stops, or a player leaves, the entry is the game's own again.
+resource stops, or a player leaves, the entry is the game's own again. No game can hide an entry
+yet: with `hidden = true` it stays, with your `label` if you gave one.
 [`PauseMenu.IsSupportedFor(player)`](ref:function/PauseMenu.IsSupportedFor) says whether their game
 can do it.
 

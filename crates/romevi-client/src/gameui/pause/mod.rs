@@ -15,9 +15,10 @@ mod view;
 use std::time::Instant;
 
 use romevi_game::image::Image;
+use romevi_game::ui::pause::entries;
 use romevi_game::ui::pause::model::View;
 use romevi_game::ui::pause::pages::{self, Event, Screen};
-use romevi_session::gameui::pause::Support;
+use romevi_session::gameui::pause::{GAME_ENTRIES, GameEntry, Support};
 use romevi_session::packet::{ToClient, ToServer};
 use serde_json::json;
 
@@ -38,6 +39,16 @@ pub(crate) struct Pause {
     /// How often free hashes were looked for in vain.
     looks: u32,
     given_up: bool,
+}
+
+/// The words a server gives the game's Store entry. Whatever a server asks, no other entry of the
+/// game is touched; hiding one is not possible yet.
+fn store_words(changed: &[GameEntry]) -> Option<&str> {
+    let [store] = GAME_ENTRIES;
+    changed
+        .iter()
+        .find(|entry| entry.name == store)
+        .and_then(|entry| entry.label.as_deref())
 }
 
 /// Whether a packet is the pause menu's.
@@ -89,6 +100,7 @@ impl Pause {
     pub(crate) fn support(&self) -> Support {
         Support {
             pages: pages::supported() && !self.given_up,
+            game_entries: entries::supported() && !self.given_up,
             ..Support::default()
         }
     }
@@ -100,6 +112,7 @@ impl Pause {
     /// The session was taken back: the menu is the game's own again.
     pub(crate) fn clear(&mut self, game: &Game) {
         self.inbox.clear();
+        entries::rename_store(None);
         if !self.tabs.idle() {
             self.tabs.clear(&mut Settings { game });
         }
@@ -116,6 +129,9 @@ impl Pause {
         }
         let mut menu = Settings { game };
         for packet in std::mem::take(&mut self.inbox) {
+            if let ToClient::UiPauseEntries { game, .. } = &packet {
+                entries::rename_store(store_words(game));
+            }
             self.tabs.receive(packet, &mut menu, out);
         }
         let screen = pages::screen(image);
@@ -151,6 +167,7 @@ impl Pause {
     fn give_up(&mut self) {
         self.given_up = true;
         self.inbox.clear();
+        entries::rename_store(None);
         pages::show(&[]);
     }
 
@@ -173,5 +190,23 @@ impl Pause {
             events.push(press);
         }
         events
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_store_is_given_other_words() {
+        let entry = |name: &str, label: Option<&str>| GameEntry {
+            name: name.into(),
+            hidden: true,
+            label: label.map(Into::into),
+        };
+        let asked = [entry("settings", Some("X")), entry("store", Some("Shop"))];
+        assert_eq!(store_words(&asked), Some("Shop"));
+        assert_eq!(store_words(&asked[..1]), None);
+        assert_eq!(store_words(&[entry("store", None)]), None);
     }
 }

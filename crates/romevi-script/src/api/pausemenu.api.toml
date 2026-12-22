@@ -62,7 +62,7 @@ returns = [{ type = "PauseSupport" }]
 name = "PauseGameEntryOptions"
 summary = "How one of the game's own entries is changed."
 fields = [
-  { name = "hidden", type = "boolean", optional = true, doc = "Not shown." },
+  { name = "hidden", type = "boolean", optional = true, doc = "Not shown. No game can do this yet: the entry stays." },
   { name = "label", type = "string", optional = true, doc = "Other words, 1 to 40 bytes. The game's own if left out." },
 ]
 
@@ -72,5 +72,5 @@ summary = "What `PauseMenu.IsSupportedFor` gives."
 fields = [
   { name = "pages", type = "boolean", doc = "Pages, as tabs in Settings." },
   { name = "entries", type = "boolean", doc = "Entries as rows of the menu's first list." },
-  { name = "gameEntries", type = "boolean", doc = "Changes to the game's own entries." },
+  { name = "gameEntries", type = "boolean", doc = "Other words for the game's own entries." },
 ]

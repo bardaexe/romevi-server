@@ -210,6 +210,11 @@ steps, by the lowest and highest value and the step the game keeps in it); until
 button that says its value stands for them. The same press is also looked for with the game's
 accept control each frame, and counts once.
 
+**The Store entry's words** (`PauseMenu.SetGameEntry`): its label is learned as the first page is
+attached (the third entry of the list whose sixth is Settings), and the text lookup answers a
+server's words for it. The game's text table is never written, so there is nothing to put back. A
+list of another shape leaves the entry alone, and the server is told.
+
 `ROMEVI_PAUSE_PROBE` turns on a developer's probe that writes what the menu does to
 `framework.log` (lines starting `pause probe:`): `1` only looks, `tab` adds a tab of its own to
 Settings, `only` shows that tab alone every other time, `open` opens Settings from play.

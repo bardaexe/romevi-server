@@ -23,8 +23,11 @@ const HEADINGS: usize = 2;
 const ROW_TEXTS: usize = HEADINGS + SECTIONS;
 const TAB_TEXTS: usize = ROW_TEXTS + ROWS * 2;
 
-/// Our texts, a run of [`TAB_TEXTS`] for each tab.
-pub(super) static TEXTS: Texts<{ TABS * TAB_TEXTS }> = Texts::new();
+/// The words of the game's own Store entry, when a server gives it others: after the tabs'.
+const STORE: usize = TABS * TAB_TEXTS;
+
+/// Our texts, a run of [`TAB_TEXTS`] for each tab, then [`STORE`].
+pub(super) static TEXTS: Texts<{ STORE + 1 }> = Texts::new();
 
 /// How a row is made.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -151,7 +154,7 @@ pub(super) enum Named {
 
 /// What the text `hash` is of ours.
 pub(super) fn named(hash: u32) -> Option<Named> {
-    let index = TEXTS.index(hash)?;
+    let index = TEXTS.index(hash).filter(|&index| index < STORE)?;
     let (tab, text) = (index / TAB_TEXTS, index % TAB_TEXTS);
     Some(match text {
         LABEL => Named::Tab(tab),
@@ -161,6 +164,16 @@ pub(super) fn named(hash: u32) -> Option<Named> {
         }
         text => Named::RowHelp(tab, (text - ROW_TEXTS) / 2),
     })
+}
+
+/// Write the Store entry's words.
+pub(super) fn write_store(words: &str) {
+    TEXTS.set(STORE, &crate::ui::words(words, MOST_WORDS));
+}
+
+/// The text with the Store entry's words.
+pub(super) fn store_entry() -> Option<usize> {
+    TEXTS.entry(TEXTS.hash(STORE))
 }
 
 /// A tab's id for the game: its label's hash, which nothing of the game has. 0 while our hashes

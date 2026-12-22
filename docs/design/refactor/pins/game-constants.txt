@@ -4099,6 +4099,10 @@ src/ui/pause/code.rs: const PLAIN_TEXT_CLASS: u64 = 0x650_1A20
 src/ui/pause/code.rs: const FREE_TEXT: u64 = 0x375_6740
 src/ui/pause/code.rs: const EVERY_TABLE: u64 = 0xFFFF_FFFE_A5B6_7FD4
 src/ui/pause/code.rs: const SLOT: u64 = 8
+src/ui/pause/entries.rs: 0x2226FB22
+src/ui/pause/entries.rs: const SETTINGS_LABEL: u32 = 0x2226_FB22
+src/ui/pause/entries.rs: const SETTINGS_PLACE: u32 = 5
+src/ui/pause/entries.rs: const STORE_PLACE: u32 = 2
 src/ui/pause/machine.rs: 0x68
 src/ui/pause/machine.rs: 0x58
 src/ui/pause/machine.rs: 0x658DE48
@@ -4144,6 +4148,7 @@ src/ui/pause/model.rs: const HELP: usize = 1
 src/ui/pause/model.rs: const HEADINGS: usize = 2
 src/ui/pause/model.rs: const ROW_TEXTS: usize = HEADINGS + SECTIONS
 src/ui/pause/model.rs: const TAB_TEXTS: usize = ROW_TEXTS + ROWS * 2
+src/ui/pause/model.rs: const STORE: usize = TABS * TAB_TEXTS
 src/ui/pause/model.rs: const SECTION_SHIFT: u32 = 8
 src/ui/pause/model.rs: const GREYED: u32 = 1 << 16
 src/ui/pause/model.rs: const HAS_HELP: u32 = 1 << 17
