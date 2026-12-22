@@ -15,6 +15,8 @@ use std::sync::Arc;
 
 /// The most entity sets the server keeps for all resources together.
 pub(super) const MAX_INTERIOR_SETS: usize = 1024;
+/// The most of them one resource keeps: one resource cannot take every place.
+pub(super) const MAX_INTERIOR_SETS_PER_RESOURCE: usize = MAX_INTERIOR_SETS / 2;
 
 /// A place rounded to whole centimetres, as a key.
 pub(super) type Spot = [i32; 3];
@@ -42,8 +44,9 @@ impl Book {
         }
     }
 
-    /// Resource `resource` turns set `set` of the interior at `at` on or off; false when the
-    /// server keeps [`MAX_INTERIOR_SETS`] already.
+    /// Resource `resource` turns set `set` of the interior at `at` on or off; false for a set
+    /// it does not keep yet when the server keeps [`MAX_INTERIOR_SETS`] already, or this
+    /// resource [`MAX_INTERIOR_SETS_PER_RESOURCE`].
     pub(super) fn set_interior(
         &mut self,
         resource: &str,
@@ -52,7 +55,7 @@ impl Book {
         on: bool,
     ) -> bool {
         let key = (spot(at), set);
-        if !self.interiors.contains_key(&key) && self.interiors.len() >= MAX_INTERIOR_SETS {
+        if self.interior_refused(resource, key) {
             return false;
         }
         let changed = Changed {
@@ -63,6 +66,18 @@ impl Book {
         self.interiors.insert(key, changed);
         self.tell_all(&Order::InteriorSet(InteriorSet { at, set, on }));
         true
+    }
+
+    /// Whether a change of `key` by `resource` is refused: a set it does not keep yet, past
+    /// either limit. Another resource's set it takes over counts as a new one of its own.
+    fn interior_refused(&self, resource: &str, key: (Spot, u32)) -> bool {
+        let kept_by = |changed: &Changed| changed.resource == resource;
+        if self.interiors.get(&key).is_some_and(kept_by) {
+            return false;
+        }
+        let held = self.interiors.values().filter(|changed| kept_by(changed));
+        (!self.interiors.contains_key(&key) && self.interiors.len() >= MAX_INTERIOR_SETS)
+            || held.count() >= MAX_INTERIOR_SETS_PER_RESOURCE
     }
 
     /// Whether set `set` of the interior at `at` is on, as resources set it; none when no

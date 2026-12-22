@@ -3734,7 +3734,7 @@ local Interior_methods = {}
 
 ---Turns an entity set on or off for every player.
 ---
----At most 1024 sets for all resources together; one more is refused with `'limit'`.
+---At most 1024 sets for all resources together, and 512 for one resource; one more is refused with `'limit'`. A set this resource changed already can always change again; taking over a set another resource changed counts as a new one.
 ---
 ---**Switch a set with a command (placeholder names)**
 ---```lua

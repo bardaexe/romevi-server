@@ -360,6 +360,8 @@ its own level files at start. Two things work today:
   [`Interior.At(position)`](ref:function/Interior.At) names the interior at a place, and
   [`interior:SetEntitySet(set, on)`](ref:method/Interior:SetEntitySet) turns a set on or off for
   every player, a player who joins later too. The sets a resource changed go back when it stops.
+  The server keeps up to 1024 changed sets, at most 512 of them for one resource; past that a
+  new one is refused with `'limit'`.
 
   ```lua
   local shop = Interior.At(Vector3(-990.0, -2700.0, 20.0))

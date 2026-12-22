@@ -7100,7 +7100,7 @@
             "server"
           ],
           "summary": "Turns an entity set on or off for every player.",
-          "description": "At most 1024 sets for all resources together; one more is refused with `'limit'`.",
+          "description": "At most 1024 sets for all resources together, and 512 for one resource; one more is refused with `'limit'`. A set this resource changed already can always change again; taking over a set another resource changed counts as a new one.",
           "params": [
             {
               "name": "set",

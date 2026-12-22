@@ -3,7 +3,7 @@
 
 //! The interiors' entity sets as the server keeps them: who is told, late joiners, a stop.
 use super::Book;
-use super::interiors::MAX_INTERIOR_SETS;
+use super::interiors::{MAX_INTERIOR_SETS, MAX_INTERIOR_SETS_PER_RESOURCE};
 use romevi_session::order::{InteriorSet, Order};
 
 /// The entity set orders queued, as (game, set, on).
@@ -42,10 +42,31 @@ fn an_entity_set_is_told_to_every_game_and_goes_back_when_its_resource_stops() {
 #[test]
 fn the_server_keeps_a_bounded_number_of_entity_sets() {
     let mut book = Book::default();
+    let half = MAX_INTERIOR_SETS_PER_RESOURCE as u32;
     for set in 0..MAX_INTERIOR_SETS as u32 {
-        assert!(book.set_interior("many", [0.0; 3], set, true));
+        let resource = if set < half { "many" } else { "more" };
+        assert!(book.set_interior(resource, [0.0; 3], set, true));
     }
-    assert!(!book.set_interior("many", [0.0; 3], u32::MAX, true));
+    assert!(!book.set_interior("other", [0.0; 3], u32::MAX, true));
     // One it keeps already can still change.
     assert!(book.set_interior("many", [0.0; 3], 0, false));
+}
+
+#[test]
+fn one_resource_keeps_at_most_its_share_of_entity_sets() {
+    let mut book = Book::default();
+    let share = MAX_INTERIOR_SETS_PER_RESOURCE as u32;
+    for set in 0..share {
+        assert!(book.set_interior("greedy", [0.0; 3], set, true));
+    }
+    assert!(!book.set_interior("greedy", [0.0; 3], share, true));
+    // Neither may it take over another's: that would be one more of its own.
+    assert!(book.set_interior("club", [5.0; 3], 1, true));
+    assert!(!book.set_interior("greedy", [5.0; 3], 1, false));
+    // One it keeps already still changes, and another resource still has room.
+    assert!(book.set_interior("greedy", [0.0; 3], 0, false));
+    assert!(book.set_interior("club", [5.0; 3], 2, true));
+    // Once it stops, its places are free again.
+    book.stop_interiors_of("greedy");
+    assert!(book.set_interior("greedy", [0.0; 3], share, true));
 }
