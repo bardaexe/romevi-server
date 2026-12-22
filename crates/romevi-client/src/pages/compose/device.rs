@@ -64,8 +64,8 @@ float4 texel(Corner c) : SV_Target {
 "#;
 
 /// Views of the picture and of the back buffer, in rings: a slot is used again only many
-/// frames later, long after the list that used it has run (at most six a frame: four name
-/// plates, the pages, the notice).
+/// frames later, long after the list that used it has run (a few a frame: the pages, the
+/// notice).
 pub(super) const VIEWS: u32 = 96;
 
 /// A pipeline's render target formats (`D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT`).

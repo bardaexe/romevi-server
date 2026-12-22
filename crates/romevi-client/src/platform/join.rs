@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The join's loading screen, as the rest of the framework reads it: whether the framework's UI
-//! is hidden (pages, pages in the world, plates, notices, the voice badge, and their input) and
+//! is hidden (pages, pages in the world, notices, the voice badge, and their input) and
 //! whether the join spawn still arrives under the game's held loading screen. The join hold
 //! (`crate::frame::join_hold`) decides; once per game run.
 
