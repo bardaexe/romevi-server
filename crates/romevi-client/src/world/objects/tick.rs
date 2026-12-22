@@ -7,6 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
+use romevi_game::script::events;
 use romevi_game::spawn::Progress;
 use romevi_session::PlayerId;
 use romevi_session::entity::{self, EntityId, ObjectDetail, PackedBody, Report, Role, object_flag};
@@ -76,7 +77,9 @@ fn advance(
         };
         let copy = copy_of(&mut objects.copies, shared, detail);
         make(game, copy, shared, &mut starts);
-        if copy.applied.as_ref() != Some(detail)
+        // What an event's script made is the script's to freeze and hide.
+        if !copy.scripted
+            && copy.applied.as_ref() != Some(detail)
             && apply(
                 game,
                 shared.id,
@@ -103,7 +106,9 @@ fn advance(
 /// Every copy goes: the session ended, or the player is not in the server's world.
 fn drop_copies(game: &Game, objects: &mut Objects) {
     for (_, copy) in std::mem::take(&mut objects.copies) {
-        if let Body::Live(guid) = copy.body {
+        if let Body::Live(guid) = copy.body
+            && !copy.scripted
+        {
             game.delete(guid);
         }
     }
@@ -147,8 +152,10 @@ fn drop_gone(game: &Game, objects: &mut Objects, entities: &[entity::Shared]) {
     for id in gone {
         if let Some(Copy {
             body: Body::Live(guid),
+            scripted,
             ..
         }) = objects.copies.remove(&id)
+            && !(scripted && events::hosted().is_some())
         {
             game.delete(guid);
         }
@@ -157,7 +164,7 @@ fn drop_gone(game: &Game, objects: &mut Objects, entities: &[entity::Shared]) {
 
 /// The copy of `shared`, a new one when there is none: a door is the game's own, a prop's model
 /// loads first.
-fn copy_of<'a>(
+pub(super) fn copy_of<'a>(
     copies: &'a mut BTreeMap<EntityId, Copy>,
     shared: &entity::Shared,
     detail: &ObjectDetail,
@@ -172,6 +179,7 @@ fn copy_of<'a>(
         generation: 0,
         applied: None,
         open: false,
+        scripted: false,
     })
 }
 
@@ -242,6 +250,10 @@ fn simulate_or_follow(
         copy.simulating = Some(simulating);
     }
     if simulating {
+        // The script's own is where it is when the server takes it.
+        if copy.scripted && copy.generation == 0 {
+            copy.generation = shared.generation;
+        }
         if copy.generation != shared.generation {
             motion::put(game, &object, shared.body.position, shared.body.heading());
             copy.generation = shared.generation;

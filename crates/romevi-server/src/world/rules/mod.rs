@@ -9,6 +9,8 @@ mod buckets;
 mod carries;
 pub(crate) mod events;
 #[cfg(test)]
+mod events_share_tests;
+#[cfg(test)]
 mod events_tests;
 mod fights;
 mod happenings;

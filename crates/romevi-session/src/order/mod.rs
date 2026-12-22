@@ -16,16 +16,18 @@ mod bodies;
 pub mod marks;
 mod names;
 #[cfg(test)]
+mod ranks_tests;
+#[cfg(test)]
 mod tests;
 
 pub use crate::radio::Station;
 pub use bodies::{
     ATTRIBUTES, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused, Carries,
-    Cause, Claim, Damage, EventAnswer, EventEnd, Explosion, Fire, FlightRecord, GiveWeapon,
-    InteriorSet, LookPreview, Looks, MAX_ATTRIBUTE_RANK, MAX_HELD_EVENTS, MapPart, Money,
-    PassThrough, PhoneModels, Pickup, Projectile, Proposal, Refused, Relationships, SceneryHide,
-    Seat, SeatOrder, Sits, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate, StreetAnswer, Streets,
-    Teleport, VehicleLooks, WeaponAttachments, WorldEvents,
+    Cause, Claim, Damage, EventAnswer, EventEnd, EventEntities, Explosion, Fire, FlightRecord,
+    GiveWeapon, InteriorSet, LookPreview, Looks, MAX_ATTRIBUTE_RANK, MAX_HELD_EVENTS, MapPart,
+    Money, PassThrough, PhoneModels, Pickup, Projectile, Proposal, Refused, Relationships,
+    SceneryHide, Seat, SeatOrder, Sits, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate,
+    StreetAnswer, Streets, Teleport, VehicleLooks, WeaponAttachments, WorldEvents,
 };
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
@@ -157,4 +159,6 @@ pub enum Order {
     EventAnswer(EventAnswer),
     /// The server ends an event this game hosts (protocol 28).
     EventEnd(EventEnd),
+    /// Which of an event's entities the server took (protocol 29).
+    EventEntities(EventEntities),
 }

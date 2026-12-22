@@ -10,6 +10,10 @@
 //!   are on ([`tick`]).
 //! - Once one started, the server is told (`event.report`) and answers with `eventAnswer`: the
 //!   event's id, or why not; then its script is told to leave ([`hosting`]).
+//! - What the script makes is shared: its people, vehicles and things are found by their owner,
+//!   proposed, and reported once the server took them ([`share`]). The script goes on moving
+//!   them; the framework touches none of them while the event runs, so nothing changes in this
+//!   game. The other games show copies, as of any shared entity.
 //! - The script's end is told the same way; the server ends an event with `eventEnd`.
 //! - Once a session the server is told whether this game can run events at all
 //!   (`event.report` again): not when the start hook is not in, which is so on a build it does not
@@ -17,9 +21,12 @@
 
 mod hosting;
 mod orders;
+mod share;
+mod shares;
 #[cfg(test)]
 mod tests;
 mod tick;
 
 pub(crate) use orders::{clear, orders, requests};
+pub(crate) use share::share;
 pub(crate) use tick::tick;

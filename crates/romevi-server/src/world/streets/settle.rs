@@ -252,7 +252,7 @@ pub(crate) fn appearances(
         .filter_map(|id| {
             let id = EntityId::new(u64::from(*id))?;
             let entity = registry.get(id)?;
-            (matches!(entity.origin, Origin::Street(_)) && entity.bucket == bucket).then_some((
+            (entity.of_the_game() && entity.bucket == bucket).then_some((
                 id.get(),
                 entity.appearance.outfit,
                 entity.appearance.dirt,

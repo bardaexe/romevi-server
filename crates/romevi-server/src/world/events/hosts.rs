@@ -37,7 +37,9 @@ pub(crate) struct Asker {
     pub(crate) id: PlayerId,
     pub(crate) bucket: u32,
     pub(crate) at: [f32; 3],
-    /// Their game populates the street cell they stand in, and may propose for it.
+    /// Their routing bucket has a population, and takes what games propose.
+    pub(crate) open: bool,
+    /// Their game populates the street cell they stand in, and the bucket is open.
     pub(crate) populates: bool,
     /// Their game was heard from lately.
     pub(crate) heard: bool,

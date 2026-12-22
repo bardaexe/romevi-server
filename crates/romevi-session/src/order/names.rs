@@ -117,9 +117,11 @@ pub const WORLD_EVENTS: &str = "worldEvents";
 pub const EVENT_ANSWER: &str = "eventAnswer";
 /// [`Order::EventEnd`]'s name.
 pub const EVENT_END: &str = "eventEnd";
+/// [`Order::EventEntities`]'s name.
+pub const EVENT_ENTITIES: &str = "eventEntities";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 52] = [
+pub const NAMES: [&str; 53] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -172,6 +174,7 @@ pub const NAMES: [&str; 52] = [
     WORLD_EVENTS,
     EVENT_ANSWER,
     EVENT_END,
+    EVENT_ENTITIES,
 ];
 
 impl Order {
@@ -230,6 +233,7 @@ impl Order {
             Self::WorldEvents(_) => WORLD_EVENTS,
             Self::EventAnswer(_) => EVENT_ANSWER,
             Self::EventEnd(_) => EVENT_END,
+            Self::EventEntities(_) => EVENT_ENTITIES,
         }
     }
 }

@@ -19,19 +19,19 @@ use crate::world::routing::Sky;
 use crate::world::rules::events::EventSettings;
 use crate::world::{Moment, World};
 
-const CAR_CRASH: u32 = 0x7270_8A7D;
+pub(super) const CAR_CRASH: u32 = 0x7270_8A7D;
 const ATM_MUGGING: u32 = 0x9055_121A;
 /// An event that waits for work of its own (it changes the weather).
 const HELD_BACK: u32 = 0x0AB5_C84D;
-const PLACE: u32 = 0x5003_AFC3;
+pub(super) const PLACE: u32 = 0x5003_AFC3;
 const OTHER_PLACE: u32 = 0x2A4A_8C16;
 const COOLDOWN: Duration = Duration::from_secs(180);
 /// Two places in one street cell, and one some cells away.
-const HERE: [f32; 3] = [10.0, 10.0, 0.0];
-const BESIDE: [f32; 3] = [14.0, 10.0, 0.0];
-const AWAY: [f32; 3] = [1010.0, 10.0, 0.0];
+pub(super) const HERE: [f32; 3] = [10.0, 10.0, 0.0];
+pub(super) const BESIDE: [f32; 3] = [14.0, 10.0, 0.0];
+pub(super) const AWAY: [f32; 3] = [1010.0, 10.0, 0.0];
 
-fn settings(change: impl FnOnce(&mut Rules)) -> EventSettings {
+pub(super) fn settings(change: impl FnOnce(&mut Rules)) -> EventSettings {
     let mut rules = Rules {
         on: true,
         limit: 8,
@@ -48,17 +48,17 @@ fn settings(change: impl FnOnce(&mut Rules)) -> EventSettings {
 }
 
 /// A world the test moves through time.
-struct Stage {
-    world: World<()>,
-    now: Instant,
-    settings: EventSettings,
+pub(super) struct Stage {
+    pub(super) world: World<()>,
+    pub(super) now: Instant,
+    pub(super) settings: EventSettings,
 }
 
-fn id(player: u64) -> PlayerId {
+pub(super) fn id(player: u64) -> PlayerId {
     PlayerId::new(player)
 }
 
-fn member(player: u64) -> Requester {
+pub(super) fn member(player: u64) -> Requester {
     Requester {
         id: id(player),
         connection: player + 100,
@@ -67,7 +67,7 @@ fn member(player: u64) -> Requester {
 
 impl Stage {
     /// The players in the world, their games able to host.
-    fn new(players: &[(u64, [f32; 3])]) -> Self {
+    pub(super) fn new(players: &[(u64, [f32; 3])]) -> Self {
         let mut stage = Self {
             world: World::new(),
             now: Instant::now(),
@@ -91,7 +91,7 @@ impl Stage {
         stage
     }
 
-    fn move_to(&mut self, player: u64, at: [f32; 3]) {
+    pub(super) fn move_to(&mut self, player: u64, at: [f32; 3]) {
         let player = self.world.players.get_mut(&id(player)).unwrap();
         player.motion = Some(Motion {
             sequence: 1,
@@ -99,7 +99,7 @@ impl Stage {
         });
     }
 
-    fn moment(&self) -> Moment {
+    pub(super) fn moment(&self) -> Moment {
         Moment {
             now: self.now,
             clock: 10_000,
@@ -109,7 +109,7 @@ impl Stage {
 
     /// `after` later, everyone's game but `silent`'s was heard, and the world looked after: what
     /// each game is told.
-    fn round_without(&mut self, silent: Option<u64>, after: Duration) -> Decisions {
+    pub(super) fn round_without(&mut self, silent: Option<u64>, after: Duration) -> Decisions {
         self.now += after;
         for (player, seat) in &mut self.world.seats {
             if silent != Some(player.get()) {
@@ -137,12 +137,12 @@ impl Stage {
         self.world.event_round(|| settings, self.moment())
     }
 
-    fn round(&mut self) -> Decisions {
+    pub(super) fn round(&mut self) -> Decisions {
         self.round_without(None, LOOK_EVERY)
     }
 
     /// `player`'s game says it started an event: the answer.
-    fn start(&mut self, player: u64, program: u32, entry: u32) -> EventAnswer {
+    pub(super) fn start(&mut self, player: u64, program: u32, entry: u32) -> EventAnswer {
         self.start_told(player, program, entry).0
     }
 
@@ -182,7 +182,7 @@ impl Stage {
         self.world.event_ended(&member(player), 7, moment).unwrap()
     }
 
-    fn running(&self) -> usize {
+    pub(super) fn running(&self) -> usize {
         self.world.world_events.running().count()
     }
 }
@@ -196,7 +196,7 @@ fn word(decisions: &Decisions, player: u64) -> Option<WorldEvents> {
 }
 
 /// Why `player`'s game was told to end its event.
-fn told_end(decisions: &Decisions, player: u64) -> Option<String> {
+pub(super) fn told_end(decisions: &Decisions, player: u64) -> Option<String> {
     decisions.orders.iter().find_map(|(to, order)| match order {
         Order::EventEnd(end) if *to == id(player) => Some(end.reason.clone()),
         _ => None,

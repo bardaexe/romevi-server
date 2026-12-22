@@ -115,7 +115,11 @@ impl Registry {
         // brought in themselves (within their limit).
         let taken = seat == DRIVER
             && !is_ped(player)
-            && self.entities.get(&id).is_some_and(Entity::ambient)
+            && self
+                .entities
+                .get(&id)
+                // An event's own host only drives it: its script goes on with it.
+                .is_some_and(|car| car.of_the_game() && car.event_host() != Some(player))
             && self.brought_by(player) < MAX_PROPOSED;
         let entity = self.entities.get_mut(&id).ok_or(Refusal::Unknown)?;
         entity.seats.insert(seat, player);

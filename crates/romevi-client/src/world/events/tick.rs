@@ -84,6 +84,10 @@ pub(super) fn taken(state: &mut State, order: Order) -> Option<Leave> {
             .hosting
             .refused(answer.reference)
             .then_some(Leave::Refused(answer.code)),
+        Order::Entities(answer) => {
+            state.answers.push(answer);
+            None
+        }
         Order::End(end) => state
             .hosting
             .ended_by_server(end.event)

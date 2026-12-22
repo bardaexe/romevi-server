@@ -24,5 +24,6 @@ mod tick;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use copies::leave_to_script;
 pub(crate) use orders::{clear, orders, reports, requests};
 pub(crate) use tick::tick;

@@ -9,7 +9,7 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
 use romevi_game::spawn::Creation;
-use romevi_session::entity::{Body as State, EntityId, ObjectDetail, Report, object_flag};
+use romevi_session::entity::{self, Body as State, EntityId, ObjectDetail, Report, object_flag};
 use romevi_session::packet::ToServer;
 use serde_json::{Value, json};
 
@@ -47,6 +47,8 @@ pub(super) struct Copy {
     pub(super) applied: Option<ObjectDetail>,
     /// A door: open past [`OPENED`] when last looked at.
     pub(super) open: bool,
+    /// The script of the street event this game hosts moves it: the framework only reports it.
+    pub(super) scripted: bool,
 }
 
 #[derive(Default)]
@@ -73,6 +75,25 @@ pub(super) fn publish(objects: &Objects) {
         })
         .collect();
     registry::write_objects(copies);
+}
+
+/// Shared object `shared` is `guid`, which the script of the street event this game hosts made
+/// (`crate::world::events`): it is the copy, and only reported. A copy that was made for it
+/// goes; one being made is waited for.
+pub(crate) fn leave_to_script(game: &Game, shared: &entity::Shared, guid: u128) {
+    let (Ok(mut objects), Some(detail)) = (OBJECTS.lock(), shared.detail.object()) else {
+        return;
+    };
+    let copy = super::tick::copy_of(&mut objects.copies, shared, detail);
+    match copy.body {
+        Body::Live(own) if own == guid => {}
+        Body::Live(made) => game.delete(made),
+        Body::Loading(_) | Body::Failed => {}
+        Body::Creating(_) | Body::Door => return,
+    }
+    copy.body = Body::Live(guid);
+    copy.scripted = true;
+    publish(&objects);
 }
 
 pub(super) fn record(decision: u16, id: EntityId, value: f32, code: u32) {

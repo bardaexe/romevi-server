@@ -34,6 +34,7 @@ fn car(id: EntityId, position: [f32; 3]) -> Update {
             seats: Vec::new(),
             detail: Detail::None,
             street: false,
+            event: false,
         }],
     }
 }

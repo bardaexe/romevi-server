@@ -251,8 +251,26 @@ pub enum EventReport {
     },
     /// The script of the event numbered `reference` came to its end in this game.
     Ended { reference: u32 },
+    /// What the script of event `event` (the server's id) made in this game since the last one:
+    /// at most [`MAX_EVENT_PROPOSALS`] people, vehicles and things, as the streets' proposals
+    /// are. `claims` are shared entities of the streets the script took over. The server
+    /// answers with the order `eventEntities`.
+    Share {
+        event: u32,
+        entities: Vec<Ambient>,
+        #[serde(default)]
+        claims: Vec<u32>,
+    },
+    /// Which of the event's people got into or out of a vehicle: `(ped, vehicle, seat)`, the
+    /// vehicle 0 for one on foot now.
+    Seats {
+        event: u32,
+        seats: Vec<(u32, u32, i8)>,
+    },
 }
 
+/// The most entities, claims or seats one report of an event carries.
+pub const MAX_EVENT_PROPOSALS: usize = 16;
 /// The most ambient entities one `street.propose` carries.
 pub const MAX_STREET_PROPOSALS: usize = 32;
 /// The most entities one `street.appearance` asks about.

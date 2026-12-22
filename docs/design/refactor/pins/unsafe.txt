@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 222, unsafe fn 63, unsafe impl 7
+romevi-client: blocks 224, unsafe fn 63, unsafe impl 7
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the shot is only touched under its lock.
@@ -89,6 +89,8 @@ romevi-client: SAFETY: from the features' tick, inside the framework's script sc
 romevi-client: SAFETY: from the features' tick, inside the framework's script scope on the game's main thread; `found` is live (this census found it).
 romevi-client: SAFETY: from the features' tick, inside the framework's script scope on the game's main thread; `found` is live (this census found it).
 romevi-client: SAFETY: from the features' tick, on the game's main thread, where its scripts run.
+romevi-client: SAFETY: from the frame tick, inside the framework's script scope on the game's main thread.
+romevi-client: SAFETY: from the frame tick, inside the framework's script scope on the game's main thread; `found` is live (this census found it).
 romevi-client: SAFETY: from the frame's census step, inside the framework's script scope on the game's main thread; `found` is live (this census found it).
 romevi-client: SAFETY: live COM objects the runtime lends for the call; borrowed, not released.
 romevi-client: SAFETY: null, and a struct of the wrong size or version: nothing is read past them.

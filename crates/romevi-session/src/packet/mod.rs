@@ -22,8 +22,8 @@ pub use codec::lines;
 pub use page::{Function, Keys, Page};
 pub use to_client::ToClient;
 pub use to_server::{
-    Ambient, Appearance, EventReport, Hit, MAX_APPEARANCES, MAX_DIRT, MAX_STREET_PROPOSALS,
-    ToServer,
+    Ambient, Appearance, EventReport, Hit, MAX_APPEARANCES, MAX_DIRT, MAX_EVENT_PROPOSALS,
+    MAX_STREET_PROPOSALS, ToServer,
 };
 
 /// The largest packet, encoded.

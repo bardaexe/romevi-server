@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use romevi_session::entity::{
-    Detail, ENTITY_BASE, EntityId, Kind, ObjectDetail, PackedBody, PackedEntity, PedDetail, Role,
-    STREET, object_flag, ped, status,
+    Detail, ENTITY_BASE, EVENT, EntityId, Kind, ObjectDetail, PackedBody, PackedEntity, PedDetail,
+    Role, STREET, object_flag, ped, status,
 };
 use romevi_session::{DRIVER, PlayerId};
 
@@ -44,6 +44,12 @@ pub(crate) enum Origin {
     Player(PlayerId),
     /// The streets' own (phase 5): that player's game populated the cell it appeared in.
     Street(PlayerId),
+    /// Running street event `event`'s (`crate::world::events`): the script in `host`'s game made
+    /// it or took it over, and that game simulates it while the event runs.
+    Event {
+        event: u32,
+        host: PlayerId,
+    },
 }
 
 /// Why the server said no, as the code games and resources are told.
@@ -239,7 +245,7 @@ impl Entity {
     pub(crate) fn resource(&self) -> Option<&str> {
         match &self.origin {
             Origin::Resource(name) => Some(name),
-            Origin::Player(_) | Origin::Street(_) => None,
+            Origin::Player(_) | Origin::Street(_) | Origin::Event { .. } => None,
         }
     }
 
@@ -247,13 +253,43 @@ impl Entity {
     pub(crate) fn owner(&self) -> Option<PlayerId> {
         match self.origin {
             Origin::Player(player) => Some(player),
-            Origin::Resource(_) | Origin::Street(_) => None,
+            Origin::Resource(_) | Origin::Street(_) | Origin::Event { .. } => None,
         }
     }
 
     /// Whether it is the streets' own: a pedestrian or a car of the shared population.
     pub(crate) fn ambient(&self) -> bool {
         matches!(self.origin, Origin::Street(_))
+    }
+
+    /// The running street event it belongs to.
+    pub(crate) fn event(&self) -> Option<u32> {
+        match self.origin {
+            Origin::Event { event, .. } => Some(event),
+            _ => None,
+        }
+    }
+
+    /// The game that keeps it while its event runs.
+    pub(super) fn event_host(&self) -> Option<PlayerId> {
+        match self.origin {
+            Origin::Event { host, .. } => Some(host),
+            _ => None,
+        }
+    }
+
+    /// Whether the game itself made it: the streets' own, or a street event's. Resources are not
+    /// told of those as they come, change hands and go: there are many.
+    pub(crate) fn of_the_game(&self) -> bool {
+        self.ambient() || self.event().is_some()
+    }
+
+    /// Its event is over: it is the streets' own from now on.
+    pub(crate) fn join_streets(&mut self) {
+        if let Origin::Event { host, .. } = self.origin {
+            self.origin = Origin::Street(host);
+            self.idle_since = None;
+        }
     }
 
     /// What it counts against among the streets' limits: a car's lane follows its parked flag.
@@ -270,7 +306,7 @@ impl Entity {
     /// The whole entity, as a view carries it.
     pub(crate) fn packed(&self) -> PackedEntity {
         PackedEntity {
-            kind: self.kind.code() | if self.ambient() { STREET } else { 0 },
+            kind: self.kind.code() | self.kind_flags(),
             model: self.model,
             body: self.body,
             simulator: self.simulator.map_or(0, PlayerId::get),
@@ -281,6 +317,15 @@ impl Entity {
                 .map(|(seat, player)| (*seat, player.get()))
                 .collect(),
             detail: self.detail.clone(),
+        }
+    }
+
+    /// What a view's kind byte says besides the kind.
+    fn kind_flags(&self) -> u8 {
+        match self.origin {
+            Origin::Street(_) => STREET,
+            Origin::Event { .. } => EVENT,
+            Origin::Resource(_) | Origin::Player(_) => 0,
         }
     }
 

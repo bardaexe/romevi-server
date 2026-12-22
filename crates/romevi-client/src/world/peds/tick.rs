@@ -14,6 +14,8 @@ use romevi_session::entity::{
 use romevi_session::packet::ToServer;
 use serde_json::{Value, json};
 
+use romevi_game::script::events;
+
 use crate::game::arming::{Armed, arm};
 use crate::game::native;
 use crate::game::settling::Settling;
@@ -80,10 +82,11 @@ fn advance(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[entity::S
     peds.reports = round.reports;
 }
 
-/// Every copy goes: the session ended, or the player is not in the server's world.
+/// Every copy goes: the session ended, or the player is not in the server's world. What an
+/// event's script moves is the script's to remove.
 fn drop_copies(game: &Game, peds: &mut Peds) {
     for (_, copy) in std::mem::take(&mut peds.copies) {
-        if let Some(guid) = copy.body.live() {
+        if let Some(guid) = copy.body.live().filter(|_| !copy.scripted) {
             game.delete(guid);
         }
     }
@@ -129,6 +132,7 @@ fn drop_gone(game: &Game, peds: &mut Peds, entities: &[entity::Shared]) {
     for id in gone {
         if let Some(copy) = peds.copies.remove(&id)
             && let Some(guid) = copy.body.live()
+            && !(copy.scripted && events::hosted().is_some())
         {
             game.delete(guid);
         }
@@ -167,6 +171,9 @@ fn show(
     let Some(guid) = copy.body.live() else {
         return;
     };
+    if own_script(copy, shared, simulating) {
+        return report_scripted(game, copy, (shared, detail, guid), &mut round.reports);
+    }
     let this = Shown {
         shared,
         detail,
@@ -206,7 +213,10 @@ fn show(
 }
 
 /// The copy of `shared`, made a new one (its model loading) when there is none or it rests.
-fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared) -> &'a mut Copy {
+pub(super) fn copy_of<'a>(
+    copies: &'a mut BTreeMap<EntityId, Copy>,
+    shared: &entity::Shared,
+) -> &'a mut Copy {
     let copy = copies.entry(shared.id).or_insert_with(|| Copy {
         model: shared.model,
         body: making::Body::Loading {
@@ -224,6 +234,7 @@ fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared
         seated: None,
         tasked: None,
         armed: Armed::Unarmed,
+        scripted: false,
     });
     copy.place = shared.body.position;
     if matches!(copy.body, making::Body::Resting(0)) {
@@ -233,6 +244,45 @@ fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared
         };
     }
     copy
+}
+
+/// Whether the script of the street event this game hosts moves the copy now. Once the event is
+/// over, the copy is this game's to simulate like any other from where it stands: it is taken
+/// over, not put anywhere.
+fn own_script(copy: &mut Copy, shared: &entity::Shared, simulating: bool) -> bool {
+    if copy.scripted && !shared.event {
+        copy.scripted = false;
+        copy.simulating = None;
+    }
+    copy.scripted && simulating
+}
+
+/// One the script of the event this game hosts moves: it is only read for the report, killed when
+/// the server says it died, and put somewhere only when a resource moved it (a later generation
+/// than the one it was taken in).
+fn report_scripted(
+    game: &Game,
+    copy: &mut Copy,
+    (shared, detail, guid): (&entity::Shared, &PedDetail, u128),
+    reports: &mut Vec<Report>,
+) {
+    let this = Shown {
+        shared,
+        detail,
+        guid,
+        ped: handle(guid),
+        simulating: true,
+        dead: shared.body.flags & ped::DEAD != 0,
+        settled: copy.settling.due(guid, Instant::now(), true),
+    };
+    copy.simulating = Some(true);
+    if copy.generation == 0 {
+        copy.generation = shared.generation;
+    }
+    take_up(game, copy, &this);
+    let mut state = state(game, &this.ped, &shared.body);
+    keep_health(copy, shared, state.as_mut());
+    report(shared, state, reports);
 }
 
 /// Who simulates the copy changed: this game's own to move, or one only the server moves.
@@ -298,8 +348,8 @@ fn seat(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown)
     }
 }
 
-/// A copy this game simulates: a new generation put and healed once (healed once its ped may be
-/// written to), its death shown, its task followed, its state read back for the report.
+/// A copy this game simulates: a new generation taken up, its task followed, its state read back
+/// for the report.
 fn simulate(
     game: &Game,
     outgoing: &mut Vec<ToServer>,
@@ -308,6 +358,16 @@ fn simulate(
     this: &Shown,
     reports: &mut Vec<Report>,
 ) {
+    take_up(game, copy, this);
+    let mut state = state(game, &this.ped, &this.shared.body);
+    keep_health(copy, this.shared, state.as_mut());
+    follow_task(game, outgoing, copy, me, this, state.as_ref());
+    report(this.shared, state, reports);
+}
+
+/// A new generation put and healed once (healed once its ped may be written to), its death
+/// shown.
+fn take_up(game: &Game, copy: &mut Copy, this: &Shown) {
     let (shared, ped, dead) = (this.shared, &this.ped, this.dead);
     if copy.generation != shared.generation {
         if copy.seated.is_none() {
@@ -339,14 +399,18 @@ fn simulate(
         copy.dead = true;
         romevi_game::hooks::ordered(|| kill(game, ped, &Value::Null));
     }
-    let mut state = state(game, ped, &shared.body);
+}
+
+/// Not healed yet: the health the game shows is not the server's.
+fn keep_health(copy: &Copy, shared: &entity::Shared, state: Option<&mut State>) {
     if copy.heal_due
-        && let Some(read) = state.as_mut()
+        && let Some(read) = state
     {
-        // Not healed yet: the health the game shows is not the server's.
         read.engine = shared.body.engine;
     }
-    follow_task(game, outgoing, copy, me, this, state.as_ref());
+}
+
+fn report(shared: &entity::Shared, state: Option<State>, reports: &mut Vec<Report>) {
     if let Some(state) = state
         && let Ok(body) = PackedBody::pack(&state)
     {

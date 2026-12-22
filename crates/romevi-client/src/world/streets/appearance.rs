@@ -50,7 +50,12 @@ pub(super) fn dress(
     listed: &BTreeMap<EntityId, &entity::Shared>,
     now: Instant,
 ) -> Option<ToServer> {
-    let street = |id: &EntityId| listed.get(id).is_some_and(|shared| shared.street);
+    // The streets' own, and those of a running street event, which its host proposes alike.
+    let street = |id: &EntityId| {
+        listed
+            .get(id)
+            .is_some_and(|shared| shared.street || shared.event)
+    };
     dressing.known.retain(|id, _| street(id));
     dressing.asked.retain(|id, _| street(id));
     dressing.dressed.retain(|id, _| street(id));
@@ -81,6 +86,13 @@ pub(super) fn dress(
         }
     }
     (!ask.is_empty()).then_some(ToServer::Appearance { entities: ask })
+}
+
+/// Shared entity `id` is this game's own `guid`, which looks as it does: it is never dressed.
+pub(crate) fn looks_as_it_does(id: EntityId, guid: u128) {
+    if let Ok(mut streets) = super::state::STATE.lock() {
+        streets.dressing.dressed.insert(id, guid);
+    }
 }
 
 /// Give copy `guid` (of `kind`) `appearance`.

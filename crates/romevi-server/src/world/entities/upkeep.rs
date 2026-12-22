@@ -61,7 +61,7 @@ impl Registry {
         for entity in self.entities.values_mut() {
             let at = entity.position();
             if let Some(handover) = entity.hand_to(chosen.get(&entity.id).copied().flatten()) {
-                if entity.ambient() {
+                if entity.of_the_game() {
                     hushed.push(handover);
                 } else {
                     happenings.push(handover);
@@ -132,7 +132,7 @@ impl Registry {
                 });
             }
             // The streets' own come and go all the time: the resources are not told.
-            if !entity.ambient() {
+            if !entity.of_the_game() {
                 happenings.push(Happening::Removed { entity: id, reason });
             }
         } else {
@@ -179,6 +179,10 @@ impl Round<'_> {
         {
             return Some(Removal::OwnerLeft);
         }
+        // A running event's stay as long as it runs.
+        if entity.event().is_some() {
+            return None;
+        }
         // The streets' own leave soon after nobody is near: each game's population would
         // have let them go.
         if entity.ambient() {
@@ -208,7 +212,7 @@ impl Round<'_> {
     /// A dead ped lies there for the owner's time, unless a resource keeps it; so does a wreck
     /// of the streets.
     fn dead_lies(&self, entity: &mut Entity) -> Option<Removal> {
-        if entity.dead() && (entity.kind == Kind::Ped || entity.ambient()) {
+        if entity.dead() && (entity.kind == Kind::Ped || entity.of_the_game()) {
             let since = *entity.dead_since.get_or_insert(self.now);
             if !entity.kept()
                 && self

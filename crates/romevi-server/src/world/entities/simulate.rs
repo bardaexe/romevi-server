@@ -193,7 +193,9 @@ impl<'a> Choice<'a> {
         }
     }
 
-    /// Vehicles a player drives, and vehicles a ped drives (with their driver).
+    /// Vehicles a player drives, and vehicles a ped drives (with their driver). What belongs to a
+    /// running street event stays with its host, whose script moves it, here and below: only a
+    /// player at the wheel takes a car from it.
     fn driven_vehicles(&mut self) {
         let registry = self.registry;
         for entity in registry
@@ -208,7 +210,9 @@ impl<'a> Choice<'a> {
                 .and_then(|driver| EntityId::new(driver.get()))
                 .and_then(|id| registry.entities.get(&id))
             {
-                let simulator = if ped.ambient() {
+                let simulator = if let Some(host) = ped.event_host().or(entity.event_host()) {
+                    Some(host)
+                } else if ped.ambient() {
                     self.spread(ped, PED_KEEP, &[Lane::Walking, Lane::Driving])
                 } else {
                     self.rule(ped, PED_KEEP)
@@ -230,7 +234,9 @@ impl<'a> Choice<'a> {
             if self.chosen.contains_key(&entity.id) {
                 continue;
             }
-            let simulator = if let Some(lane) = entity.lane().filter(|_| entity.ambient()) {
+            let simulator = if let Some(host) = entity.event_host() {
+                Some(host)
+            } else if let Some(lane) = entity.lane().filter(|_| entity.ambient()) {
                 self.spread(entity, HANDOVER_DISTANCE, &[lane])
             } else {
                 self.rule(entity, HANDOVER_DISTANCE)
@@ -250,9 +256,11 @@ impl<'a> Choice<'a> {
                 Kind::Vehicle => continue,
                 Kind::Ped => match registry.occupants.get(&holder(entity.id)) {
                     Some(seat) => self.chosen.get(&seat.entity).copied().flatten(),
+                    None if entity.event_host().is_some() => entity.event_host(),
                     None if entity.ambient() => self.spread(entity, PED_KEEP, &[Lane::Walking]),
                     None => self.rule(entity, PED_KEEP),
                 },
+                Kind::Object if entity.event_host().is_some() => entity.event_host(),
                 Kind::Object if entity.simulated() => self.rule(entity, HANDOVER_DISTANCE),
                 Kind::Object => None,
             };

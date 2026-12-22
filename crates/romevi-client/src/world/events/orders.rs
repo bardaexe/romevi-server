@@ -6,7 +6,7 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
-use romevi_session::order::{EventAnswer, EventEnd, WorldEvents};
+use romevi_session::order::{EventAnswer, EventEnd, EventEntities, WorldEvents};
 use romevi_session::packet::ToServer;
 
 use super::hosting::Hosting;
@@ -20,6 +20,7 @@ pub(super) enum Order {
     Word(WorldEvents),
     Answer(EventAnswer),
     End(EventEnd),
+    Entities(EventEntities),
 }
 
 /// What the session thread and the frame share.
@@ -28,6 +29,8 @@ pub(super) struct State {
     pub(super) orders: VecDeque<Order>,
     pub(super) outgoing: Vec<ToServer>,
     pub(super) hosting: Hosting,
+    /// The answers to what was shared, for the step that shares (`super::share`).
+    pub(super) answers: Vec<EventEntities>,
     /// What the server said last; none before it said anything.
     pub(super) word: Option<WorldEvents>,
     /// The server was told whether this game can run events.
@@ -42,6 +45,7 @@ impl State {
             orders: VecDeque::new(),
             outgoing: Vec::new(),
             hosting: Hosting::new(),
+            answers: Vec::new(),
             word: None,
             support_told: false,
             reset: false,
@@ -57,6 +61,7 @@ pub(super) fn read(order: &romevi_session::Order) -> Option<Order> {
         romevi_session::Order::WorldEvents(word) => Some(Order::Word(word.clone())),
         romevi_session::Order::EventAnswer(answer) => Some(Order::Answer(answer.clone())),
         romevi_session::Order::EventEnd(end) => Some(Order::End(end.clone())),
+        romevi_session::Order::EventEntities(answer) => Some(Order::Entities(answer.clone())),
         _ => None,
     }
 }
@@ -87,6 +92,7 @@ pub(crate) fn clear() {
     if let Ok(mut state) = STATE.lock() {
         state.orders.clear();
         state.outgoing.clear();
+        state.answers.clear();
         state.word = None;
         state.support_told = false;
         state.reset = true;

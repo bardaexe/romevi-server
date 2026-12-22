@@ -231,8 +231,12 @@ pub mod state;
 /// in `event.report` ([`packet::EventReport`]) whether it can host, what it started and what is
 /// over, and the server answers
 /// with `eventAnswer` and ends one with `eventEnd`.
-/// Only a game and a server that are both 28 talk.
-pub const VERSION: &str = "28";
+/// Protocol 29: what a street event makes is shared. `event.report` also carries what the event's
+/// script made or took over and where its people sit; the order `eventEntities`
+/// ([`order::EventEntities`]) answers, and a view marks a running event's entities
+/// ([`entity::EVENT`]).
+/// Only a game and a server that are both 29 talk.
+pub const VERSION: &str = "29";
 pub mod datagram;
 pub mod discovery;
 pub mod features;

@@ -45,7 +45,7 @@ impl Registry {
 
     /// `id` and what is simulated with it: the vehicle it sits in or is, and the peds seated in
     /// that vehicle.
-    fn unit_of(&self, id: EntityId) -> Vec<EntityId> {
+    pub(crate) fn unit_of(&self, id: EntityId) -> Vec<EntityId> {
         let vehicle = self.seat_of(holder(id)).map_or(id, |(vehicle, _)| vehicle);
         let mut unit = vec![vehicle];
         if let Some(entity) = self.entities.get(&vehicle) {

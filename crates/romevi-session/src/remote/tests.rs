@@ -106,6 +106,7 @@ fn entities_glide_between_views_and_decisions_apply_at_once() {
         generation,
         seats: vec![],
         street: false,
+        event: false,
         detail: crate::entity::Detail::None,
     };
     let mut remotes = Remotes::default();

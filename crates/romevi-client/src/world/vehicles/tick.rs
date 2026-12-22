@@ -12,6 +12,8 @@ use romevi_session::PlayerId;
 use romevi_session::entity::{self, EntityId, PackedBody, Report, status};
 use serde_json::{Value, json};
 
+use romevi_game::script::events;
+
 use crate::game::local::Reading;
 use crate::game::native;
 use crate::game::{Game, entity as handle, making};
@@ -112,7 +114,7 @@ fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
         if let Some(guid) = copy.body.live() {
             if copy.adopted {
                 vehicles.kept.insert(guid);
-            } else {
+            } else if !copy.scripted {
                 game.delete(guid);
             }
         }
@@ -150,7 +152,7 @@ fn drop_gone(game: &Game, vehicles: &mut Vehicles, entities: &[entity::Shared]) 
                     vehicles.released.pop_front();
                 }
                 vehicles.released.push_back((guid, Instant::now()));
-            } else {
+            } else if !(copy.scripted && events::hosted().is_some()) {
                 game.delete(guid);
             }
         }
@@ -210,7 +212,7 @@ fn show(
 }
 
 /// A new copy of `shared`, its model loading.
-fn new_copy(shared: &entity::Shared) -> Copy {
+pub(super) fn new_copy(shared: &entity::Shared) -> Copy {
     Copy {
         model: shared.model,
         body: making::Body::Loading {
@@ -223,6 +225,7 @@ fn new_copy(shared: &entity::Shared) -> Copy {
         generation: 0,
         wrecked: false,
         following: Following::default(),
+        scripted: false,
     }
 }
 
@@ -237,6 +240,7 @@ fn simulate_or_follow(
     simulating: bool,
     reports: &mut Vec<Report>,
 ) {
+    let scripted = own_script(copy, shared, simulating);
     if copy.simulating != Some(simulating) {
         game.run(
             native!("SET_ENTITY_AS_MISSION_ENTITY"),
@@ -267,7 +271,7 @@ fn simulate_or_follow(
         // A new generation (a hand-over, or a resource's change) is taken up once; the
         // car this game brought in is where it is.
         if copy.generation != shared.generation {
-            if copy.generation != 0 || !copy.adopted {
+            if copy.generation != 0 || !(copy.adopted || scripted) {
                 take_up(game, vehicle, &shared.body);
             }
             copy.generation = shared.generation;
@@ -297,6 +301,21 @@ fn simulate_or_follow(
             lights::show(game, vehicle, shown, shared.id, &shared.body, now);
         }
     }
+}
+
+/// Whether the script of the street event this game hosts moves the copy now: then nothing of it
+/// is set, only read. Once the event is over, the copy is this game's to simulate like any other
+/// from where it stands.
+fn own_script(copy: &mut Copy, shared: &entity::Shared, simulating: bool) -> bool {
+    if copy.scripted && !shared.event {
+        copy.scripted = false;
+        copy.simulating = None;
+    }
+    let scripted = copy.scripted && simulating;
+    if scripted {
+        copy.simulating = Some(true);
+    }
+    scripted
 }
 
 /// The other players in it: their stand-ins seated in the copy (`seated`: where they sat last
@@ -404,6 +423,7 @@ fn proposal_answered(vehicles: &mut Vehicles, reference: u32, entity: Option<Ent
                     generation: 0,
                     wrecked: false,
                     following: Following::default(),
+                    scripted: false,
                 },
             );
             record(decision::VEHICLE_ACCEPTED, id, 0.0, 0);

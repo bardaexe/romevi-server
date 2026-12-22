@@ -103,6 +103,11 @@ impl Hosting {
         }))
     }
 
+    /// The server's id of the event hosted, once it took it and while it does not leave.
+    pub(super) fn event(&self) -> Option<u32> {
+        self.held.filter(|held| !held.leaving)?.event
+    }
+
     /// Whether an event is hosted, leaving ones too.
     pub(super) fn holds(&self) -> bool {
         self.held.is_some()

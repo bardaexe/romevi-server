@@ -83,6 +83,20 @@ bucket, goes more than 400 metres away for a minute, when you turn its kind or `
 or when a free zone is laid over it. Events need the shared streets: with `street_cell_peds` and
 `street_cell_vehicles` both 0, no game may run one.
 
+## What the other players see
+
+The people, cars and things an event makes are in the shared world like any others: every player
+near sees them in the same place, with the same health, and can hurt them, be hurt by them and
+take their cars. While the event runs, its player's game moves them, whoever is nearer. An event
+holds as many as `world_event_entities` says, and all events together at most 512.
+
+When the event ends, its people and cars stay where they are and join the street population: they
+walk or drive on, and go once nobody is near. Its things are removed. The same happens when the
+player whose game runs it leaves: nothing disappears in front of the others.
+
+What the event hands to its player beyond cash, such as a weapon or an item, stays in that player's
+game.
+
 ## Which events there are
 
 These are the game's own names for them. Each is tried on a server first, and comes on once it ran

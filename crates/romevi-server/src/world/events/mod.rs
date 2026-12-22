@@ -15,8 +15,14 @@
 //! - **The start** ([`accept`]). The game asks its hook; the hook decides at once from what it was
 //!   told and the game says so (`event.report`). The server checks the same again with its own state
 //!   and answers with the order `eventAnswer`: the event's id, or a [`Refusal`]'s code.
+//! - **What it makes** ([`share`]). The host proposes the people, vehicles and things its script
+//!   owns, a few at a time. Each is an entity like any other ([`Origin::Event`](crate::world::entities::Origin::Event)) that the host's
+//!   game simulates for as long as the event runs, whoever is nearer: its script moves it. Only a
+//!   player who takes the wheel of its car takes it from the event. One the host's game removes is
+//!   gone for everyone.
 //! - **The end** ([`ends`]). The host says its script is over, or the server ends the event
-//!   ([`EndReason`]) and tells the host with the order `eventEnd`.
+//!   ([`EndReason`]) and tells the host with the order `eventEnd`. Its people and vehicles join the
+//!   streets where they stand, so nothing goes in front of a player; its things are removed.
 //!
 //! The settings are the owner's ([`SETTINGS`]); the kinds are game systems (`world::features`), so
 //! a resource can change them for one player or one bucket. [`Zones`]: where none may start.
@@ -25,6 +31,7 @@ mod accept;
 mod ends;
 mod hosts;
 mod programs;
+mod share;
 mod table;
 mod zones;
 
@@ -32,6 +39,7 @@ pub(crate) use accept::{Refusal, Start};
 pub(crate) use ends::EndReason;
 pub(crate) use hosts::{Asker, Kinds};
 pub(crate) use programs::{Kind, Program, program};
+pub(crate) use share::{Shared, claim, of, release, seat, settle};
 pub(crate) use zones::{Added, Zones};
 
 use std::collections::BTreeMap;

@@ -248,6 +248,17 @@ pub(crate) fn object(id: EntityId) -> Option<u128> {
     read(None, |registry| registry.objects.get(&id).copied())
 }
 
+/// Every copy of a shared object that is made.
+pub(crate) fn objects() -> Vec<(EntityId, u128)> {
+    read(Vec::new(), |registry| {
+        registry
+            .objects
+            .iter()
+            .map(|(id, guid)| (*id, *guid))
+            .collect()
+    })
+}
+
 /// A player's stand-in, if it is made.
 pub(crate) fn stand_in(player: PlayerId) -> Option<u128> {
     read(None, |registry| live(&registry.stand_ins, &player))

@@ -88,7 +88,9 @@ impl Registry {
         let id = self.next_id()?;
         // A player's game brings it into their bucket; a resource makes it in bucket 0.
         let bucket = match &origin {
-            Origin::Player(player) | Origin::Street(player) => self.routing.bucket_of(*player),
+            Origin::Player(player)
+            | Origin::Street(player)
+            | Origin::Event { host: player, .. } => self.routing.bucket_of(*player),
             Origin::Resource(_) => 0,
         };
         let cell = cell(body.position());

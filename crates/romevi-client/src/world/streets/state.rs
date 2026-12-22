@@ -124,7 +124,7 @@ pub(super) fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
     ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt()
 }
 
-pub(super) fn guid(entity: &Value) -> Option<u128> {
+pub(crate) fn guid(entity: &Value) -> Option<u128> {
     u128::from_str_radix(entity.as_str()?, 16)
         .ok()
         .filter(|guid| *guid != 0)

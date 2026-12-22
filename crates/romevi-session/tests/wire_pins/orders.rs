@@ -74,6 +74,11 @@ pub(crate) fn orders() -> Vec<Order> {
             event: None,
             code: 6,
         }),
+        Order::EventEntities(order::EventEntities {
+            event: 12,
+            accepted: vec![(1, 1_048_576)],
+            refused: vec![(2, 5)],
+        }),
         Order::EventEnd(order::EventEnd {
             event: 12,
             reason: "cancelled".into(),

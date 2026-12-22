@@ -9,7 +9,7 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
 use romevi_session::PlayerId;
-use romevi_session::entity::{EntityId, Report};
+use romevi_session::entity::{self, EntityId, Report};
 use romevi_session::packet::ToServer;
 use serde_json::Value;
 
@@ -40,6 +40,8 @@ pub(super) struct Copy {
     pub(super) wrecked: bool,
     /// How it follows its driver's car, and what it shows of it.
     pub(super) following: Following,
+    /// The script of the street event this game hosts moves it: the framework only reports it.
+    pub(super) scripted: bool,
 }
 
 /// What a copy keeps of following its driver's car between frames.
@@ -153,6 +155,7 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         generation: 0,
         wrecked: false,
         following: Following::default(),
+        scripted: false,
     });
     let adopted = match copy.body {
         making::Body::Loading { .. } | making::Body::Resting(_) => {
@@ -167,6 +170,28 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
     };
     publish(&vehicles);
     adopted
+}
+
+/// Shared vehicle `shared` is `guid`, which the script of the street event this game hosts moves
+/// (`crate::world::events`): it is the copy, and only reported. A copy that was made for it
+/// goes; one being made is waited for.
+pub(crate) fn leave_to_script(game: &Game, shared: &entity::Shared, guid: u128) {
+    let Ok(mut vehicles) = VEHICLES.lock() else {
+        return;
+    };
+    let copy = vehicles
+        .copies
+        .entry(shared.id)
+        .or_insert_with(|| super::tick::new_copy(shared));
+    match copy.body {
+        making::Body::Live(own) if own == guid => {}
+        making::Body::Live(made) => game.delete(made),
+        making::Body::Loading { .. } | making::Body::Resting(_) => {}
+        _ => return,
+    }
+    copy.body = making::Body::Live(guid);
+    copy.scripted = true;
+    publish(&vehicles);
 }
 
 pub(super) fn guid(entity: &Value) -> Option<u128> {

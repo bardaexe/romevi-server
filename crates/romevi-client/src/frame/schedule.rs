@@ -142,6 +142,8 @@ fn shared_entities(
     let me = view.me;
     // The game systems that go by the census (the cars' trunks), before the streets take theirs.
     crate::world::systems::census(game, view.in_world, population);
+    // What this game's street event made is marked as its script's before copies are made.
+    crate::world::events::share(game, me, &view.entities, reading, population);
     crate::world::streets::tick(game, me, view.in_world, &view.entities, reading, population);
     crate::world::vehicles::tick(game, me, view.in_world, &view.entities, reading);
     crate::world::peds::tick(game, me, view.in_world, &view.entities);

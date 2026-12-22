@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
-use romevi_session::entity::{Body as State, EntityId, PedDetail, Report, ped};
+use romevi_session::entity::{self, Body as State, EntityId, PedDetail, Report, ped};
 use romevi_session::packet::ToServer;
 use serde_json::{Value, json};
 
@@ -46,6 +46,8 @@ pub(super) struct Copy {
     pub(super) tasked: Option<Instant>,
     /// The server's weapon, given to this game's ped or being given.
     pub(super) armed: Armed,
+    /// The script of the street event this game hosts moves it: the framework only reports it.
+    pub(super) scripted: bool,
 }
 
 #[derive(Default)]
@@ -102,6 +104,7 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         seated: None,
         tasked: None,
         armed: Armed::Unarmed,
+        scripted: false,
     });
     let adopted = match copy.body {
         making::Body::Loading { .. } | making::Body::Resting(_) => {
@@ -116,6 +119,25 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
     };
     publish(&peds);
     adopted
+}
+
+/// Shared ped `shared` is `guid`, which the script of the street event this game hosts moves
+/// (`crate::world::events`): it is the copy, and only reported. A copy that was made for it
+/// goes; one being made is waited for.
+pub(crate) fn leave_to_script(game: &Game, shared: &entity::Shared, guid: u128) {
+    let Ok(mut peds) = PEDS.lock() else {
+        return;
+    };
+    let copy = super::tick::copy_of(&mut peds.copies, shared);
+    match copy.body {
+        making::Body::Live(own) if own == guid => {}
+        making::Body::Live(made) => game.delete(made),
+        making::Body::Loading { .. } | making::Body::Resting(_) => {}
+        _ => return,
+    }
+    copy.body = making::Body::Live(guid);
+    copy.scripted = true;
+    publish(&peds);
 }
 
 /// A server damage order for ped `id`: its health here, its armour the server's (on every copy:

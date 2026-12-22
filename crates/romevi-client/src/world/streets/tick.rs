@@ -278,7 +278,7 @@ pub(super) fn forget_gone(streets: &mut Streets, census: &Census) {
 
 /// The addresses of what is never the streets': the player's ped, car and last car, the cars
 /// the player kept, every copy of a shared vehicle or ped, other players' stand-ins.
-pub(super) fn framework_known(game: &Game, reading: &Reading) -> BTreeSet<u64> {
+pub(crate) fn framework_known(game: &Game, reading: &Reading) -> BTreeSet<u64> {
     let image = game.image();
     let mut values: Vec<u128> = Vec::new();
     values.extend(guid(&reading.ped));

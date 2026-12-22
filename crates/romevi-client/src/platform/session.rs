@@ -313,6 +313,7 @@ pub(crate) mod tests {
             generation: 1,
             seats: Vec::new(),
             street: false,
+            event: false,
             detail: Detail::None,
         }
     }

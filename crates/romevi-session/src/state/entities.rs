@@ -227,7 +227,7 @@ fn write_task(out: &mut Writer, task: &crate::entity::Task) {
 /// Read a detail for an entity of kind `kind` into `entity`.
 fn read_detail(input: &mut Reader<'_>, entity: &mut PackedEntity) -> Result<(), Error> {
     use crate::entity::{Detail, Kind, ObjectDetail, PedDetail, Role};
-    match Kind::from_code(entity.kind & !crate::entity::STREET).ok_or(Error::BadFrame)? {
+    match crate::entity::packed_kind(entity.kind).ok_or(Error::BadFrame)? {
         Kind::Vehicle => {
             entity.seats = read_seats(input)?;
             let radio = input.u32()?;

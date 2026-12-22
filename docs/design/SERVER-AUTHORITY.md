@@ -108,7 +108,7 @@ movement.
 | Fire | Each game spreads its own flames | Issues "fire starts here" |
 | NPCs and objects a resource creates | The nearest player's game (an object with no physics: nobody) | Registry entry and id; assigns the simulator; relays state; holds health |
 | Streets (ambient pedestrians and traffic) | Shared: one game simulates each, like any entity (phase 5) | Sets the population; registry for what is shared |
-| Events of the game (street crimes, encounters) | One player's game runs the event's script: the one that populates the street cell its player stands in, one event a game | Decides who may host and whether each start counts; keeps the event, its host and its place; ends it |
+| Events of the game (street crimes, encounters) | One player's game runs the event's script: the one that populates the street cell its player stands in, one event a game | Decides who may host and whether each start counts; keeps the event, its host, its place and what its script made (registry entries the host's game simulates while it runs); ends it, and gives its people and cars to the streets |
 | Police | Off (the owner's `police` switch on: each game's own, not shared) | Nothing; wanted level is the resources' business |
 | Clock and weather | Nobody | Holds both per routing bucket (bucket 0's the server's own, or a resource's when the owner allows it); every game applies its bucket's |
 | Legacy client scripts' entities | The game that made them | Nothing: only that player sees them, they are never shared |

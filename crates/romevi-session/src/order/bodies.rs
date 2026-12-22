@@ -500,3 +500,12 @@ pub struct EventEnd {
     /// Why, in one word (`cancelled`, `host-left`, `zone`).
     pub reason: String,
 }
+
+/// Which of the entities a game proposed for its event were taken, `(reference, entity)`, and
+/// which refused, `(reference, code)`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EventEntities {
+    pub event: u32,
+    pub accepted: Vec<(u32, u32)>,
+    pub refused: Vec<(u32, u32)>,
+}

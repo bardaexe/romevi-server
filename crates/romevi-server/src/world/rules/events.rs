@@ -3,14 +3,19 @@
 
 //! The game's own street events (`crate::world::events` holds the rules): what a game says of the
 //! one it hosts, who may host the next, and what ends one.
-use romevi_session::order::{EventAnswer, EventEnd, Order};
+use romevi_session::entity::EntityId;
+use romevi_session::order::{EventAnswer, EventEnd, EventEntities, Order};
+use romevi_session::packet::{Ambient, MAX_EVENT_PROPOSALS};
 use romevi_session::{Error, PlayerId};
 
 use crate::world::decisions::Decisions;
 use crate::world::entities;
-use crate::world::events::{Asker, EndReason, Kind, Kinds, Refusal, Rules, Start};
+use crate::world::events::{
+    Asker, EndReason, Kind, Kinds, Refusal, Rules, Shared, Start, claim, release, seat, settle,
+};
 use crate::world::features::Features;
 use crate::world::roster::Requester;
+use crate::world::rules::told;
 use crate::world::{Moment, World};
 
 /// The owner's settings the events go by, as they are now.
@@ -121,7 +126,86 @@ impl<L> World<L> {
             };
             decisions.order([running.host], &Order::EventEnd(end));
         }
+        told(release(&mut self.entities, id), decisions);
         true
+    }
+
+    /// `member`'s game shares what the script of its event `event` made (`proposals`) or took over
+    /// (`claims`): settled and answered. In a zone kept free of events, the event ends instead.
+    pub(crate) fn event_shared(
+        &mut self,
+        member: &Requester,
+        (event, proposals, claims): (u32, &[Ambient], &[u32]),
+        settings: &EventSettings,
+        moment: Moment,
+    ) -> Result<Decisions, Error> {
+        if proposals.len() > MAX_EVENT_PROPOSALS || claims.len() > MAX_EVENT_PROPOSALS {
+            return Err(Error::BadFrame);
+        }
+        let mut decisions = Decisions::default();
+        let refuse = |why: entities::Refusal| Shared {
+            accepted: Vec::new(),
+            refused: proposals
+                .iter()
+                .map(|proposal| (proposal.reference, why as u32))
+                .collect(),
+        };
+        let at = self
+            .member_at(member.id, member.connection, moment.requires_spawn)
+            .ok()
+            .flatten();
+        let hosted = self
+            .world_events
+            .hosted_by(member.id)
+            .filter(|(id, _)| *id == event);
+        let shared = match (hosted, at) {
+            (Some(running), Some(at)) => {
+                let kept_free = |proposal: &Ambient| self.event_zones.hold(proposal.position);
+                if proposals.iter().any(kept_free) {
+                    self.end_event(event, EndReason::Zone, moment, &mut decisions);
+                    refuse(entities::Refusal::NotYours)
+                } else {
+                    let bounds = (usize::from(settings.rules.entities), moment.now);
+                    let shared = settle(&mut self.entities, running, at, proposals, bounds);
+                    for claimed in claims.iter().filter_map(|id| EntityId::new(u64::from(*id))) {
+                        claim(&mut self.entities, running, at, claimed);
+                    }
+                    shared
+                }
+            }
+            (None, _) => refuse(entities::Refusal::NotYours),
+            (_, None) => refuse(entities::Refusal::Absent),
+        };
+        if !proposals.is_empty() {
+            let answer = EventEntities {
+                event,
+                accepted: shared.accepted,
+                refused: shared.refused,
+            };
+            decisions.order([member.id], &Order::EventEntities(answer));
+        }
+        Ok(decisions)
+    }
+
+    /// `member`'s game says which people of its event `event` got into or out of a vehicle.
+    pub(crate) fn event_seated(
+        &mut self,
+        member: &Requester,
+        event: u32,
+        seats: &[(u32, u32, i8)],
+        moment: Moment,
+    ) -> Result<Decisions, Error> {
+        if seats.len() > MAX_EVENT_PROPOSALS {
+            return Err(Error::BadFrame);
+        }
+        let hosts = self
+            .world_events
+            .hosted_by(member.id)
+            .is_some_and(|(id, _)| id == event);
+        if hosts {
+            seat(&mut self.entities, event, seats, moment.now);
+        }
+        Ok(Decisions::default())
     }
 
     /// Once a second, in some game's sync: the events that must end ended, and every game told
@@ -140,7 +224,9 @@ impl<L> World<L> {
             .forget_gone(|player| players.contains_key(&player));
         let askers = self.event_askers(&settings, moment);
         let rules = (&settings.rules, &self.event_zones);
-        let over = self.world_events.overdue(&askers, rules, moment.now);
+        let over = self
+            .world_events
+            .overdue(&askers, rules, &self.entities, moment.now);
         let mut decisions = Decisions::default();
         for (id, reason) in over {
             self.end_event(id, reason, moment, &mut decisions);
@@ -177,12 +263,14 @@ impl<L> World<L> {
         let bucket = self.entities.routing.bucket_of(id);
         let heard = self.seats.get(&id).and_then(|seat| seat.heard);
         let cell = entities::cell_of(at);
+        let routing = &self.entities.routing;
+        let open = routing.populated(bucket) && routing.lockdown(bucket).streets();
         Some(Asker {
             id,
             bucket,
             at,
-            populates: self.entities.routing.lockdown(bucket).streets()
-                && self.entities.streets.populator(bucket, cell) == Some(id),
+            open,
+            populates: open && self.entities.streets.populator(bucket, cell) == Some(id),
             heard: heard.is_some_and(|heard| {
                 moment.now.saturating_duration_since(heard) < entities::SILENT
             }),

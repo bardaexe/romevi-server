@@ -582,12 +582,12 @@ fn samples() -> Vec<(Order, Event)> {
         (
             Order::WorldEvents(WorldEvents {
                 may_host: true,
-                held: vec![(1920960125, 1342418883)],
+                held: vec![(1, 2)],
                 entities: 24,
             }),
             old(
                 WORLD_EVENTS,
-                vec![json!({"mayHost": true, "held": [[1920960125, 1342418883]], "entities": 24})],
+                vec![json!({"mayHost": true, "held": [[1, 2]], "entities": 24})],
             ),
         ),
         (
@@ -607,6 +607,18 @@ fn samples() -> Vec<(Order, Event)> {
                 reason: "cancelled".into(),
             }),
             old(EVENT_END, vec![json!({"event": 12, "reason": "cancelled"})]),
+        ),
+        // New in protocol 29.
+        (
+            Order::EventEntities(EventEntities {
+                event: 12,
+                accepted: vec![(1, 9)],
+                refused: vec![(2, 5)],
+            }),
+            old(
+                EVENT_ENTITIES,
+                vec![json!({"event": 12, "accepted": [[1, 9]], "refused": [[2, 5]]})],
+            ),
         ),
         // New in protocol 27: no event carried it before; the sample's event is its fields.
         (
@@ -699,7 +711,7 @@ fn samples() -> Vec<(Order, Event)> {
 }
 
 /// How many variants [`Order`] has.
-const VARIANTS: usize = 52;
+const VARIANTS: usize = 53;
 
 /// Every variant once: a new one does not compile until it has a sample above.
 fn covered(order: &Order) -> usize {
@@ -756,6 +768,7 @@ fn covered(order: &Order) -> usize {
         Order::WorldEvents(_) => 49,
         Order::EventAnswer(_) => 50,
         Order::EventEnd(_) => 51,
+        Order::EventEntities(_) => 52,
     }
 }
 
@@ -882,12 +895,4 @@ fn the_answer_to_a_look_is_its_token_and_what_the_game_refused() {
         let bytes = serde_json::to_vec(&wrong).unwrap();
         assert!(ToServer::decode(&bytes).is_err(), "{wrong}");
     }
-}
-
-#[test]
-fn attribute_ranks_out_of_range_are_left_out() {
-    let told = AttributeRanks {
-        ranks: vec![(0, 0), (40, 100), (41, 50), (12, 101)],
-    };
-    assert_eq!(told.checked(), vec![(0, 0), (40, 100)]);
 }

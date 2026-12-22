@@ -47,9 +47,9 @@ impl Hub {
         report: &EventReport,
     ) -> Result<(), Error> {
         let moment = self.moment();
-        match *report {
+        match report {
             EventReport::Support { supported } => {
-                self.world(|world| world.event_support(member, supported));
+                self.world(|world| world.event_support(member, *supported));
                 Ok(())
             }
             EventReport::Started {
@@ -58,15 +58,27 @@ impl Hub {
                 entry,
             } => {
                 let start = Start {
-                    reference,
-                    program,
-                    entry,
+                    reference: *reference,
+                    program: *program,
+                    entry: *entry,
                 };
                 let settings = self.event_settings();
                 self.decide(|world| world.event_started(member, start, &settings, moment))
             }
             EventReport::Ended { reference } => {
-                self.decide(|world| world.event_ended(member, reference, moment))
+                self.decide(|world| world.event_ended(member, *reference, moment))
+            }
+            EventReport::Share {
+                event,
+                entities,
+                claims,
+            } => {
+                let settings = self.event_settings();
+                let shared = (*event, entities.as_slice(), claims.as_slice());
+                self.decide(|world| world.event_shared(member, shared, &settings, moment))
+            }
+            EventReport::Seats { event, seats } => {
+                self.decide(|world| world.event_seated(member, *event, seats, moment))
             }
         }
     }

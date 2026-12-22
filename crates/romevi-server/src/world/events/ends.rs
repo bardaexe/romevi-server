@@ -7,7 +7,8 @@ use std::time::{Duration, Instant};
 use romevi_session::PlayerId;
 
 use super::accept::distance;
-use super::{Asker, Events, Rules, Running, Zones};
+use super::{Asker, Events, Rules, Running, Zones, of};
+use crate::world::entities::Registry;
 
 /// An event whose host is farther than this from where it began, in metres, for
 /// [`ABANDONED_AFTER`], is over: a script that waits for its player would hold the host for good.
@@ -59,19 +60,25 @@ impl Events {
     }
 
     /// The events that must end now, and why: the switches turned off, a zone laid over where
-    /// one runs, a host gone, or one that left its event behind. `askers` is everyone in the
+    /// one runs or one of its own in a zone, a host gone, or one that left its event behind. `askers` is everyone in the
     /// world.
     pub(crate) fn overdue(
         &mut self,
         askers: &[Asker],
         (rules, zones): (&Rules, &Zones),
+        entities: &Registry,
         now: Instant,
     ) -> Vec<(u32, EndReason)> {
         self.running
             .iter_mut()
             .filter_map(|(id, running)| {
                 let host = askers.iter().find(|asker| asker.id == running.host);
-                Some((*id, running.overdue(host, (rules, zones), now)?))
+                let over = running.overdue(host, (rules, zones), now).or_else(|| {
+                    of(entities, *id)
+                        .any(|entity| zones.hold(entity.position()))
+                        .then_some(EndReason::Zone)
+                });
+                Some((*id, over?))
             })
             .collect()
     }
@@ -87,7 +94,7 @@ impl Running {
         let Some(host) = host.filter(|host| host.bucket == self.bucket) else {
             return Some(EndReason::HostLeft);
         };
-        if !rules.on || !host.kinds.allows(self.program.kind) {
+        if !rules.on || !host.open || !host.kinds.allows(self.program.kind) {
             return Some(EndReason::Cancelled);
         }
         if zones.hold(self.at) {

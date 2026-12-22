@@ -210,6 +210,16 @@ server (`event.report`), watches the thread and says when it is gone. A refused 
 ended event is no longer kept, so free roam's own pass asks its thread to exit and ends it after
 its 10 s. The log says `world events: hosting ...`, `... is told to leave (...)` and `... is over`.
 No program is on yet: those nobody has tried start only with `events` in `ROMEVI_WORLD_PROBE`.
+
+What the script makes is found at the census of the pools: peds, vehicles and objects (pool kind 4)
+near the player that are not of the ambient population and whose `GET_ENTITY_SCRIPT` is the event's
+program (`world/events/share.rs`). Two censuses must find one before it is proposed (`Share` in
+`event.report`), and its shared copy is then the script's own entity. While the event runs the
+framework only reads it for the reports: it sets no task, seat, health, freeze or place, and does
+not make it the framework's mission entity (`leave_to_script` of the peds, vehicles and objects).
+Which of its people sit where is told when it changes (`Seats`). After the event the framework
+takes them over from where they stand.
+
 When the start hook is not in (another build), the game says so in `event.report` and
 hosts nothing.
 

@@ -53,6 +53,11 @@ impl std::fmt::Display for EntityId {
 /// The bit of a view's kind byte ([`PackedEntity::kind`]) that says the entity is the
 /// streets' own (phase 5): a pedestrian or a car of the shared population.
 pub const STREET: u8 = 0x80;
+/// The bit of a view's kind byte that says the entity is a running street event's (protocol 29):
+/// its host's game simulates it with the event's own script.
+pub const EVENT: u8 = 0x40;
+/// The bits of a view's kind byte that are no part of [`Kind::code`].
+const KIND_FLAGS: u8 = STREET | EVENT;
 
 /// What an entity is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -623,7 +628,8 @@ pub type Seats = Vec<(i8, u64)>;
 /// An entity as a game is told of it: everything a view can carry.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackedEntity {
-    /// [`Kind::code`], with [`STREET`] for the streets' own.
+    /// [`Kind::code`], with [`STREET`] for the streets' own and [`EVENT`] for a running event's
+    /// ([`packed_kind`] reads it).
     pub kind: u8,
     pub model: u64,
     pub body: PackedBody,
@@ -661,12 +667,19 @@ pub struct Shared {
     pub detail: Detail,
     /// The streets' own (phase 5): a pedestrian or a car of the shared population.
     pub street: bool,
+    /// A running street event's (protocol 29).
+    pub event: bool,
+}
+
+/// What an entity is, by a view's kind byte.
+pub fn packed_kind(kind: u8) -> Option<Kind> {
+    Kind::from_code(kind & !KIND_FLAGS)
 }
 
 impl Shared {
     /// Read what a view carried.
     pub fn read(id: EntityId, packed: &PackedEntity) -> Result<Self, Error> {
-        let kind = Kind::from_code(packed.kind & !STREET).ok_or(Error::BadFrame)?;
+        let kind = packed_kind(packed.kind).ok_or(Error::BadFrame)?;
         let valid = packed.detail.fits(kind)
             && (kind == Kind::Vehicle || packed.seats.is_empty())
             && packed
@@ -694,6 +707,7 @@ impl Shared {
                 .collect(),
             detail: packed.detail.clone(),
             street: packed.kind & STREET != 0,
+            event: packed.kind & EVENT != 0,
         })
     }
 
