@@ -70,6 +70,9 @@ pub struct Settings {
     pub blocked_names: Vec<String>,
     /// `set license_key`: the portal's key for this server. Never logged.
     pub license_key: Option<String>,
+    /// `set sv_relay_secret`: the secret shared with the owner's relays. Never logged, never a
+    /// variable.
+    pub relay_secret: Option<romevi_relay::Secret>,
     /// `set development_mode on`: a development server on this PC, without a license, that
     /// lets in players without an account (the `bot` command's headless players).
     pub development: bool,

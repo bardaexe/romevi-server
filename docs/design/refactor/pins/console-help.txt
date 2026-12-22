@@ -37,7 +37,8 @@ Resources
   refresh                             Restart every resource from its files
 
 Server
-  reach                               How players reach the server: the home network, UPnP, and the address outside (punchable or not)
+  reach                               How players reach the server: the home network, UPnP, and the address outside (punchable or not) or the relay in front
+  relays                              The relays in front of the server (sv_relay): each one's link, where players connect, the round trip, its players and what it refused
 
 Settings
   sv_hostname [name...]               The server's name, or change it
@@ -201,7 +202,11 @@ refresh
 
 # help reach
 reach
-  How players reach the server: the home network, UPnP, and the address outside (punchable or not)
+  How players reach the server: the home network, UPnP, and the address outside (punchable or not) or the relay in front
+
+# help relays
+relays
+  The relays in front of the server (sv_relay): each one's link, where players connect, the round trip, its players and what it refused
 
 # help sv_hostname
 sv_hostname [name...]
@@ -254,6 +259,7 @@ restart | Resources |  | forwarded
 ensure | Resources |  | forwarded
 refresh | Resources |  | forwarded
 reach | Server |  | here
+relays | Server |  | here
 sv_hostname | Settings |  | here
 sv_maxclients | Settings |  | here
 set | Settings | setr sets | here

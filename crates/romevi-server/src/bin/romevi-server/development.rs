@@ -7,7 +7,7 @@
 //! players who join from the launcher.
 use anyhow::{Context, Result, bail};
 use romevi_server::config::Settings;
-use romevi_server::{Server, ServerOptions, info, warn};
+use romevi_server::{RelaySettings, Server, ServerOptions, info, warn};
 use std::path::Path;
 
 use crate::serve::{DEFAULT_NAME, configure, profiles_and_identity, run_until_stopped};
@@ -16,6 +16,8 @@ use crate::serve::{DEFAULT_NAME, configure, profiles_and_identity, run_until_sto
 /// is up.
 pub(crate) fn serve_development(mut settings: Settings) -> Result<()> {
     let listen = checked_listen(&settings)?;
+    let relays = RelaySettings::read(&settings.convars, settings.relay_secret.take())?;
+    relays.check(true, listen)?;
     let db = settings
         .accounts
         .parent()
@@ -54,6 +56,7 @@ pub(crate) fn serve_development(mut settings: Settings) -> Result<()> {
         server.local_addr()?
     );
     server.set_accounts(profiles);
+    server.start_relays(&relays)?;
     run_until_stopped(server, None, &db, None, None)
 }
 

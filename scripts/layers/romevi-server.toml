@@ -4,7 +4,7 @@
 # Layers of romevi-server for scripts/check-layers.py (docs/design/ARCHITECTURE.md, "Layers").
 
 [crate]
-uses = ["romevi-natives", "romevi-session", "romevi-link", "romevi-quic", "romevi-script", "romevi-voice"]
+uses = ["romevi-natives", "romevi-session", "romevi-link", "romevi-quic", "romevi-relay", "romevi-script", "romevi-voice"]
 
 [modules]
 log = []

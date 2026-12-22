@@ -22,9 +22,9 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 34,
+    "aces": 35,
     "classes": 61,
-    "commands": 37,
+    "commands": 38,
     "convars": 115,
     "globals": 2,
     "manifest": 12,
@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 21,
-    "settings": 145,
+    "settings": 148,
     "shapes": 61
   },
   "classes": [
@@ -27839,7 +27839,7 @@
         "resource"
       ],
       "group": "Server",
-      "summary": "How players reach the server: the home network, UPnP, and the address outside (punchable or not)",
+      "summary": "How players reach the server: the home network, UPnP, and the address outside (punchable or not) or the relay in front",
       "description": "",
       "usage": "reach",
       "params": [],
@@ -27875,6 +27875,29 @@
       "example": null,
       "see": [],
       "defined_in": "crates/romevi-server/src/console/commands/resources.rs"
+    },
+    {
+      "id": "ref:command/relays",
+      "name": "relays",
+      "aliases": [],
+      "contexts": [
+        "console",
+        "resource"
+      ],
+      "group": "Server",
+      "summary": "The relays in front of the server (sv_relay): each one's link, where players connect, the round trip, its players and what it refused",
+      "description": "",
+      "usage": "relays",
+      "params": [],
+      "options": [],
+      "ace": "command.relays",
+      "status": "active",
+      "default": null,
+      "live": true,
+      "console": null,
+      "example": null,
+      "see": [],
+      "defined_in": "crates/romevi-server/src/console/commands/reach.rs"
     },
     {
       "id": "ref:command/remove_ace",
@@ -30750,6 +30773,64 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/sv_relay",
+      "name": "sv_relay",
+      "summary": "The relays you host in front of the server: up to four link addresses (`host:port`, each relay's `relay_link`), separated by spaces. The server connects out to each from its own UDP port, so your router needs no open port and the server list shows a relay's address instead of yours.",
+      "description": "Unset by default: no relay. Needs `sv_relay_secret`. The server keeps a link to every relay\nnamed and lets players in through any of them; the server list shows the first one that is up,\nin this order, and moves to the next when it goes down. With a relay on another machine,\n`endpoint_add_udp` must not be `127.0.0.1` (use `\"0.0.0.0:46060\"`). A development server takes a\nrelay on this PC only. Read at start; `relays` on the console shows each one.",
+      "type": "text",
+      "takes": "up to four `host:port` addresses, separated by spaces",
+      "range": null,
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set sv_relay \"203.0.113.5:46070\"",
+      "see": [
+        "ref:setting/sv_relay_secret",
+        "ref:setting/sv_relay_direct"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/sv_relay_direct",
+      "name": "sv_relay_direct",
+      "summary": "Behind relays, whether players from the internet may still connect to the server's own port too.",
+      "description": "Off by default: behind relays, only this PC and your home network connect directly; anything\nelse that reaches the server's port is dropped without an answer, so the address stays hidden.\nWith it on, the server also does what it does without a relay (the address outside, hole\npunching, UPnP when `sv_upnp` is on). Read at start.",
+      "type": "text",
+      "takes": "`on` or `off`",
+      "range": null,
+      "default": "off",
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set sv_relay_direct \"on\"",
+      "see": [
+        "ref:setting/sv_relay"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/sv_relay_secret",
+      "name": "sv_relay_secret",
+      "summary": "The secret the server and its relays share: what `romevi-relay init` printed, the same as relay.cfg's `relay_secret`.",
+      "description": "Only the form `romevi-relay` makes is taken (`romevi_rs_` and 43 characters), so a weak secret\ncannot be set. It is never shown in the log, on the console or to resources. Read at start.",
+      "type": "text",
+      "takes": "`romevi_rs_...`; empty for none",
+      "range": null,
+      "default": null,
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set sv_relay_secret \"romevi_rs_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"",
+      "see": [
+        "ref:setting/sv_relay"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/sv_stun",
       "name": "sv_stun",
       "summary": "The STUN servers that tell the server its address outside its router, so players can get in through a router that forwards no port.",
@@ -32361,6 +32442,13 @@
       "summary": "Run the console command `refresh` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/refresh"
+    },
+    {
+      "id": "ref:ace/command.relays",
+      "object": "command.relays",
+      "summary": "Run the console command `relays` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/relays"
     },
     {
       "id": "ref:ace/command.remove_ace",

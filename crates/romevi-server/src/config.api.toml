@@ -221,6 +221,45 @@ example = "stun.cloudflare.com:3478 stun.l.google.com:19302"
 see = ["ref:setting/sv_upnp"]
 
 [[setting]]
+name = "sv_relay"
+summary = "The relays you host in front of the server: up to four link addresses (`host:port`, each relay's `relay_link`), separated by spaces. The server connects out to each from its own UDP port, so your router needs no open port and the server list shows a relay's address instead of yours."
+description = """
+Unset by default: no relay. Needs `sv_relay_secret`. The server keeps a link to every relay
+named and lets players in through any of them; the server list shows the first one that is up,
+in this order, and moves to the next when it goes down. With a relay on another machine,
+`endpoint_add_udp` must not be `127.0.0.1` (use `"0.0.0.0:46060"`). A development server takes a
+relay on this PC only. Read at start; `relays` on the console shows each one.
+"""
+takes = "up to four `host:port` addresses, separated by spaces"
+example = "203.0.113.5:46070"
+see = ["ref:setting/sv_relay_secret", "ref:setting/sv_relay_direct"]
+
+[[setting]]
+name = "sv_relay_secret"
+summary = "The secret the server and its relays share: what `romevi-relay init` printed, the same as relay.cfg's `relay_secret`."
+description = """
+Only the form `romevi-relay` makes is taken (`romevi_rs_` and 43 characters), so a weak secret
+cannot be set. It is never shown in the log, on the console or to resources. Read at start.
+"""
+takes = "`romevi_rs_...`; empty for none"
+example = "romevi_rs_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+see = ["ref:setting/sv_relay"]
+
+[[setting]]
+name = "sv_relay_direct"
+summary = "Behind relays, whether players from the internet may still connect to the server's own port too."
+description = """
+Off by default: behind relays, only this PC and your home network connect directly; anything
+else that reaches the server's port is dropped without an answer, so the address stays hidden.
+With it on, the server also does what it does without a relay (the address outside, hole
+punching, UPnP when `sv_upnp` is on). Read at start.
+"""
+takes = "`on` or `off`"
+default = "off"
+example = "on"
+see = ["ref:setting/sv_relay"]
+
+[[setting]]
 name = "verbosity"
 summary = "How much the log shows, from the start."
 takes = "`error`, `warn`, `info`, `debug` or `trace`"

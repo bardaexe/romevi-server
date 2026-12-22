@@ -8,7 +8,7 @@ use crate::{
     net::{accept::accept, connection::word, datagrams, load::Load},
     world,
 };
-use romevi_quic::{Close, Endpoint, Fingerprint, Identity};
+use romevi_quic::{Close, Direct, Endpoint, Fingerprint, Identity};
 use romevi_session::{MAX_PLAYERS, PLAYER_CEILING, PLAYER_FLOOR, validate_key};
 #[cfg(test)]
 use std::thread;
@@ -41,7 +41,7 @@ pub struct Server {
 impl Server {
     /// A server without player accounts, with a new random key of its own.
     pub fn bind(options: ServerOptions) -> io::Result<Self> {
-        Self::bind_access(options, false, &fresh_identity()?)
+        Self::bind_access(options, false, &fresh_identity()?, Direct::All)
     }
 
     /// A server whose players sign in with portal accounts, with a new random key of its own.
@@ -50,9 +50,19 @@ impl Server {
     }
 
     /// [`Server::bind_accounts`] with the server's own key (kept in `db/profiles.redb`).
-    pub fn bind_accounts_as(mut options: ServerOptions, identity: &Identity) -> io::Result<Self> {
+    pub fn bind_accounts_as(options: ServerOptions, identity: &Identity) -> io::Result<Self> {
+        Self::bind_accounts_with(options, identity, Direct::All)
+    }
+
+    /// [`Server::bind_accounts_as`], and who may reach the server directly rather than through
+    /// a relay: [`Direct::Local`] behind relays with `sv_relay_direct off`.
+    pub fn bind_accounts_with(
+        mut options: ServerOptions,
+        identity: &Identity,
+        direct: Direct,
+    ) -> io::Result<Self> {
         options.key.clear();
-        Self::bind_access(options, true, identity)
+        Self::bind_access(options, true, identity, direct)
     }
 
     /// The checks every server passes before its endpoint opens.
@@ -60,6 +70,7 @@ impl Server {
         options: ServerOptions,
         account_only: bool,
         identity: &Identity,
+        direct: Direct,
     ) -> io::Result<Self> {
         if !(PLAYER_FLOOR..=PLAYER_CEILING).contains(&options.capacity) {
             return Err(invalid(&format!(
@@ -79,7 +90,7 @@ impl Server {
                 "a server without accounts that others can reach needs a key of 16 to 64 characters",
             ));
         }
-        let endpoint = Endpoint::server(options.listen, identity, quic_config())?;
+        let endpoint = Endpoint::server(options.listen, identity, quic_config(direct))?;
         Ok(Self::on(
             options,
             account_only,
@@ -92,7 +103,8 @@ impl Server {
     #[cfg(test)]
     pub(crate) fn bind_on(options: ServerOptions, link: romevi_quic::MemoryLink) -> Self {
         let identity = fresh_identity().expect("a server key");
-        let endpoint = Endpoint::server_on(link, &identity, quic_config()).expect("endpoint");
+        let endpoint =
+            Endpoint::server_on(link, &identity, quic_config(Direct::All)).expect("endpoint");
         Self::on(options, false, endpoint, identity.fingerprint())
     }
 
@@ -150,6 +162,7 @@ impl Server {
             started: Instant::now(),
             address,
             reach: Default::default(),
+            owner_relays: Default::default(),
         };
         Self {
             shared: Arc::new(shared),
@@ -251,10 +264,11 @@ const SPARE_CONNECTIONS: usize = 64;
 /// The transport as a server uses it: room for every player the protocol carries
 /// ([`PLAYER_CEILING`]), each with a game and a launcher connected, and [`SPARE_CONNECTIONS`].
 /// The slots `sv_maxclients` sets can be raised while the server runs, so the room is the most
-/// slots there may be, not the slots of now.
-fn quic_config() -> romevi_quic::Config {
+/// slots there may be, not the slots of now. `direct`: who may reach it without a relay.
+fn quic_config(direct: Direct) -> romevi_quic::Config {
     let mut config = romevi_quic::Config::server();
     config.limits.max_connections = 2 * PLAYER_CEILING + SPARE_CONNECTIONS;
+    config.limits.direct = direct;
     config
 }
 

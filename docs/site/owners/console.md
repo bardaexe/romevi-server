@@ -52,7 +52,8 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 | `set [name] [value]`, `unset <name>` | List, show or set a setting or a variable; put one back to its default |
 | `verbosity [level] [topic]` | How much the log shows |
 | `exec <file.cfg>` | Run a .cfg file in server.cfg's folder, line by line |
-| `reach` | How players reach the server now: the home network's port, UPnP, the address outside and whether players can punch through the router ([Reach](server-cfg.md#reach)) |
+| `reach` | How players reach the server now: the home network's port, UPnP, the address outside and whether players can punch through the router, or the relay in front ([Reach](server-cfg.md#reach)) |
+| `relays` | The relays in front of the server (`sv_relay`): each one linked or not and why, where players connect, the round trip, the players through it and what it refused, and what the server dropped ([Hosting behind a relay](relay.md)) |
 | `clear`, `quit` | Clear the screen; stop the server |
 
 The console and `server.cfg` share one list of commands, so a command has the same name in

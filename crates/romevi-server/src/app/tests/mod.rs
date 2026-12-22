@@ -8,6 +8,7 @@ mod bots;
 mod crowd;
 mod fights;
 mod objects;
+mod owner_relay;
 mod peds;
 mod sits;
 mod streets;

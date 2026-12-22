@@ -800,6 +800,7 @@ romevi-prompts: blocks 0, unsafe fn 0, unsafe impl 0
 romevi-quic: blocks 2, unsafe fn 0, unsafe impl 0
 romevi-quic: SAFETY: as above.
 romevi-quic: SAFETY: the only test in this binary; no other thread reads the environment yet.
+romevi-relay: blocks 0, unsafe fn 0, unsafe impl 0
 romevi-script: blocks 4, unsafe fn 4, unsafe impl 1
 romevi-script: SAFETY: every call goes to `System` with the caller's arguments unchanged.
 romevi-script: SAFETY: the caller's contract is `System`'s.
