@@ -120,6 +120,17 @@ end)
 '''
 
 
+[["ref:native/PLAY_SOUND"]]
+title = "Make the player's ped react to a sound at a place"
+lua = '''
+-- PLAY_SOUND plays nothing: the ped reacts as if it heard a sound at the position.
+Command.Register('hearsound', function(player)
+    if not player then return end
+    local position = player:GetPosition()
+    player.Native.Audio.PLAY_SOUND(player, Vector3(position.x + 5.0, position.y, position.z), false, false)
+end)
+'''
+
 [["ref:native/SET_HORN_ENABLED"]]
 title = "Turn off the horn of the player's vehicle"
 lua = '''
@@ -163,5 +174,3 @@ Player.OnSpawned(function(player)
     player.Native.Audio.SKIP_RADIO_FORWARD()
 end)
 '''
-
-

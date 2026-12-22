@@ -246,3 +246,81 @@ fn what_was_changed_is_kept_per_character() {
     );
     assert_eq!(body::NO_DRAIN, 0.0);
 }
+
+/// Each car of the census is emptied once, a few at a census; cars gone from the census are
+/// forgotten, and a new one is emptied.
+#[test]
+fn each_car_s_trunk_is_emptied_once_a_few_at_a_time() {
+    use super::trunks::{MOST_AT_ONCE, fresh};
+    let mut done = std::collections::BTreeSet::new();
+    let census: Vec<u32> = (1..=40).collect();
+    assert_eq!(fresh(&mut done, &census).len(), MOST_AT_ONCE);
+    assert_eq!(fresh(&mut done, &census), (33..=40).collect::<Vec<_>>());
+    assert!(fresh(&mut done, &census).is_empty(), "each car once");
+    assert_eq!(fresh(&mut done, &[1, 41]), [41]);
+    assert_eq!(done.len(), 2);
+}
+
+/// The new switches default to on: a game the server does not name them to leaves the rentals
+/// and the trunks as the game has them.
+#[test]
+fn rentals_and_trunk_loot_are_on_unless_the_server_turns_them_off() {
+    let unnamed = features(&[]);
+    assert!(unnamed.system("rentals") && unnamed.system("trunk_loot"));
+    let off = features(&[("rentals", false), ("trunk_loot", false)]);
+    assert!(!off.system("rentals") && !off.system("trunk_loot"));
+    assert!(
+        SYSTEMS
+            .iter()
+            .any(|(name, on)| *name == "trunk_loot" && *on)
+    );
+}
+
+#[test]
+fn every_prompt_is_a_game_system_that_is_on_by_default() {
+    use super::prompts::{PROMPTS, switch_argument};
+    let mut seen = std::collections::BTreeSet::new();
+    for (name, actions) in PROMPTS {
+        assert!(SYSTEMS.contains(&(name, true)), "{name}");
+        assert!(!actions.is_empty(), "{name}");
+        for action in actions {
+            assert_ne!(*action, 0, "{name}");
+            assert!(
+                seen.insert(*action),
+                "{name}: {action:08X} is in two prompts"
+            );
+        }
+    }
+    // A server that names none leaves every prompt on, so nothing is ever switched.
+    let defaults = features(&[]);
+    assert!(PROMPTS.iter().all(|(name, _)| defaults.system(name)));
+    assert_ne!(switch_argument(true), switch_argument(false));
+}
+
+#[test]
+fn a_prompt_change_is_logged_once_and_the_unchecked_value_is_noted_first() {
+    use super::prompts::line;
+    let now = Instant::now();
+    let first = line("trunk_prompt", false, None).unwrap();
+    assert!(first.starts_with("systems: trunk_prompt off (") && first.contains("unchecked"));
+    assert_eq!(
+        line("trunk_prompt", true, Some((false, now))).as_deref(),
+        Some("systems: trunk_prompt on")
+    );
+    assert_eq!(line("trunk_prompt", false, Some((false, now))), None);
+}
+
+#[test]
+fn the_wasted_screen_is_hidden_only_while_dead_and_switched_off() {
+    use super::wasted::{SYSTEM, hides};
+    assert!(SYSTEMS.contains(&(SYSTEM, true)), "on by default");
+    let off = features(&[(SYSTEM, false)]);
+    let on = features(&[]);
+    assert!(hides(&off, true));
+    assert!(!hides(&off, false), "alive: the game's own HUD");
+    assert!(
+        !hides(&on, true),
+        "dead, switch on: Wasted as the game draws it"
+    );
+    assert!(!hides(&on, false));
+}

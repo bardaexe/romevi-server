@@ -34,14 +34,14 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // SAFETY: called from `Owner::tick`, inside the owner's scope on the game's main thread;
     // `game` is dropped before this returns.
     let game = unsafe { Game::new(image) };
-    let reading = crate::game::local::read(&game);
+    let reading = crate::game::local::read(&game).map(held_aim);
     let ride = reading.as_ref().and_then(|reading| reading.ride.as_ref());
     crate::prompts::ride(&game, ride);
     session.publish(reading.as_ref().and_then(crate::game::local::transform));
     let isolated = free_roam(&game, verified, owner, session);
     // SAFETY: as above.
     unsafe { crate::world::tick(image, &view, reading.as_ref()) };
-    super::join_hold::tick(&game, isolated);
+    super::join_hold::tick(&game, isolated, view.me.is_some());
     crate::world::environment(&game);
     crate::world::places::tick(&game, view.in_world);
     crate::world::systems::tick(&game, view.in_world);
@@ -89,6 +89,15 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     crate::frame::telemetry::frame(session, reading.as_ref());
 }
 
+/// The local player's reading with their aim held up while an aimed combat roll holds it: the
+/// others' copies of them keep their weapon raised through it.
+fn held_aim(mut reading: crate::game::local::Reading) -> crate::game::local::Reading {
+    if crate::world::roll::holds_aim() {
+        reading.flags |= romevi_session::action::AIMING;
+    }
+    reading
+}
+
 /// Resources' interactions, menus and notices, then their apps in the game's own phone. `online`:
 /// the player has a seat; none of it opens under the join's loading screen.
 fn resources_ui(
@@ -121,8 +130,9 @@ fn voice(
     crate::voice::badge_shown(crate::pages::voice_badge::seen(Instant::now()));
 }
 
-/// The shared entities near this player, in their order: the streets first (what this game's
-/// population gave is adopted before copies are made), then vehicles, peds and objects.
+/// The shared entities near this player, in their order, after the census's game systems: the
+/// streets first (what this game's population gave is adopted before copies are made), then
+/// vehicles, peds and objects.
 fn shared_entities(
     game: &Game,
     view: &crate::platform::session::FrameView,
@@ -130,6 +140,8 @@ fn shared_entities(
     population: Option<&crate::game::census::Population>,
 ) {
     let me = view.me;
+    // The game systems that go by the census (the cars' trunks), before the streets take theirs.
+    crate::world::systems::census(game, view.in_world, population);
     crate::world::streets::tick(game, me, view.in_world, &view.entities, reading, population);
     crate::world::vehicles::tick(game, me, view.in_world, &view.entities, reading);
     crate::world::peds::tick(game, me, view.in_world, &view.entities);

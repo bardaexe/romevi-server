@@ -36,7 +36,14 @@ use std::{
 /// The page's name, as a resource's would be: one no resource takes.
 pub(crate) const RESOURCE: &str = "__romevi-profile";
 /// The fields a server may ask for.
-const FIELDS: [&str; 5] = ["avatar", "username", "nickname", "email", "about"];
+const FIELDS: [&str; 6] = [
+    "avatar",
+    "username",
+    "nickname",
+    "email",
+    "about",
+    "screenshots",
+];
 /// How often the launcher is asked.
 const ASK_EVERY: Duration = Duration::from_secs(1);
 /// The most prompts remembered as answered here.

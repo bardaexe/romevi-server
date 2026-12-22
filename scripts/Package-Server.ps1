@@ -14,6 +14,8 @@ musl build, for example from scripts/Build-Linux.ps1). The package holds:
   by cargo-about from Cargo.lock);
 - docs/HOSTING.md as README.md (the rest of the documentation lives on the docs site);
 - the assistant skills (.claude/skills/...) and their .mcp.json;
+- tools/server-mcp/: the MCP server that lets an assistant drive a development server (its .mjs
+  files, without the tests);
 - resources/: the repository's own resources (scripts and text only) and the example resources;
 - manifest.json: the protocol, the platform, and every other file with its size and SHA-256.
 
@@ -125,6 +127,17 @@ foreach ($skill in 'port-fivem-resource', 'romevi-resources') {
     Copy-PackageFile (Join-Path $repository "tools/skills/$skill/SKILL.md") (Join-Path $package ".claude/skills/$skill/SKILL.md")
 }
 Copy-PackageFile (Join-Path $repository 'tools/skills/mcp.json') (Join-Path $package '.mcp.json')
+
+# The MCP server that drives a development server: the program and its lib/, never its tests.
+$serverMcp = Join-Path $repository 'tools/server-mcp'
+Copy-PackageFile (Join-Path $serverMcp 'romevi-server-mcp.mjs') (Join-Path $package 'tools/server-mcp/romevi-server-mcp.mjs')
+foreach ($file in Get-FilesBelow (Join-Path $serverMcp 'lib')) {
+    $relative = Get-RelativePath $serverMcp $file
+    if ([System.IO.Path]::GetExtension($file).ToLowerInvariant() -ne '.mjs') {
+        throw "Unexpected server-mcp file type: $relative"
+    }
+    Copy-PackageFile $file (Join-Path $package "tools/server-mcp/$relative")
+}
 
 # Resources. The folder always ships, empty if there is nothing to put in it (in CI the
 # repository's resources/ is not in git). Only scripts and text ship: never a database, a

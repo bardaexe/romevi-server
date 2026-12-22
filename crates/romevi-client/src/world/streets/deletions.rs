@@ -135,7 +135,7 @@ const REFUSED_DOUBLE: u32 = 12;
 
 /// Whether a refusal's code means this game's own goes: a resource's refusal (4), the limits
 /// (5), another game's cell (11), a double (12). A car refused as driverless (14) stays: it is
-/// not shared, and goes only if it keeps driving itself near the player (`super::ghosts`).
+/// not shared, and the game's population takes it away itself (`super::ghosts`).
 pub(super) fn deletes(code: u32) -> bool {
     matches!(
         code,

@@ -3,7 +3,9 @@
 
 //! The framework's own notice over the game: a dimmed panel with two lines of text, drawn into the
 //! frame by `crate::pages::compose` without the pages' host, so it shows when no server page exists
-//! and when the host is down. Today it is the reconnect countdown (`crate::net::reconnect`).
+//! and when the host is down. It is the reconnect countdown (`crate::net::reconnect`), or the
+//! server's hold while the player connects (a resource checking them or queueing them: its
+//! words and bar), which alone is drawn over the join's loading screen too.
 //!
 //! The text is drawn on the CPU with the system's UI font (GDI, grayscale antialiasing) into a
 //! picture of the panel's size, premultiplied BGRA like the pages' picture. It is drawn again
@@ -219,6 +221,41 @@ pub(crate) fn lines(seconds: u64) -> [String; 2] {
     ]
 }
 
+/// What the notice says while a server's resource holds the join, when it says nothing itself.
+pub(crate) const CONNECTING: &str = "Connecting to the server\u{2026}";
+
+/// The words of the hold's notice: the resource's message (or [`CONNECTING`]), then its bar
+/// in percent (nothing without a bar).
+pub(crate) fn hold_lines(message: &str, percent: Option<u8>) -> [String; 2] {
+    let first = if message.is_empty() {
+        CONNECTING.to_owned()
+    } else {
+        message.to_owned()
+    };
+    [
+        first,
+        percent.map_or(String::new(), |percent| format!("{percent}%")),
+    ]
+}
+
+/// The server's hold while the player connects: its message and bar, while it lasts.
+static HOLD: Mutex<Option<(String, Option<u8>)>> = Mutex::new(None);
+
+/// A resource of the server holds the join: show its words (and its bar, in percent).
+pub(crate) fn show_hold(message: &str, percent: Option<u8>) {
+    *HOLD.lock().unwrap_or_else(|e| e.into_inner()) = Some((message.to_owned(), percent));
+}
+
+/// The hold is over (in, or refused): its notice goes.
+pub(crate) fn hide_hold() {
+    *HOLD.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// Whether a server's hold is shown.
+pub(crate) fn holding() -> bool {
+    HOLD.lock().unwrap_or_else(|e| e.into_inner()).is_some()
+}
+
 /// When the game gives up, while it is trying to get back on.
 static UNTIL: Mutex<Option<Instant>> = Mutex::new(None);
 
@@ -236,8 +273,12 @@ pub(crate) fn hide() {
     *UNTIL.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
-/// The notice's words at `now`, while the game is trying to get back on.
+/// The notice's words at `now`: the server's hold while there is one (a rejoin's too: its
+/// countdown waits meanwhile), else the countdown while the game is trying to get back on.
 pub(crate) fn notice(now: Instant) -> Option<[String; 2]> {
+    if let Some((message, percent)) = HOLD.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        return Some(hold_lines(message, *percent));
+    }
     let left = until()?.saturating_duration_since(now);
     Some(lines(seconds(left)))
 }
@@ -263,6 +304,24 @@ mod tests {
         assert_eq!((small.x, small.y), (0, 0));
         let narrow = panel(400, 2000);
         assert!(narrow.x + narrow.width <= 400 && narrow.y + narrow.height <= 2000);
+    }
+
+    #[test]
+    fn a_hold_shows_its_words_and_bar_over_the_countdown() {
+        assert_eq!(
+            hold_lines("Position 3 of 12", Some(25)),
+            ["Position 3 of 12".to_owned(), "25%".to_owned()]
+        );
+        assert_eq!(hold_lines("", None), [CONNECTING.to_owned(), String::new()]);
+        // Whatever the countdown (the reconnect tests set it), the hold is what shows.
+        show_hold("Waiting for a slot", None);
+        assert!(holding());
+        assert_eq!(
+            notice(Instant::now()),
+            Some(["Waiting for a slot".to_owned(), String::new()])
+        );
+        hide_hold();
+        assert!(!holding());
     }
 
     #[test]

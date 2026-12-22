@@ -23,6 +23,9 @@
 //! - The jump is written while every other thread of the process is stopped and none is inside
 //!   the bytes it replaces (`patch`).
 //!
+//! One fault no stub can guard, a read through a list pointer that is not null but points at
+//! nothing, is taken by an exception handler instead (`scan_list`).
+//!
 //! The stubs are tested by running them (`stub_tests`); whether each guard keeps the game
 //! running where it crashed before can only be seen in the game.
 
@@ -32,6 +35,7 @@ mod gearbox;
 pub(crate) mod kernel;
 pub mod patch;
 pub mod place;
+mod scan_list;
 mod sites;
 mod title;
 mod update;
@@ -70,6 +74,7 @@ pub fn install(image: &Image) -> Vec<(&'static str, Outcome)> {
     if helpers.locks == 0 {
         done.push(("contacts given back", Outcome::Skipped(NO_LOCKS)));
     }
+    done.push(("target-scan list", scan_list::install(base, &read)));
     done
 }
 

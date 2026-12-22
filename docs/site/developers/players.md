@@ -1,6 +1,7 @@
 ---
 title: Players
-description: The Player class in full. Finding players, joining, spawning, health, armour and weapons, money, teams, vehicles, permissions and leaving.
+description: The Player class in full. Finding players, joining, spawning, health, armour and weapons, attribute ranks, money, teams, vehicles, permissions and leaving.
+description: The Player class in full. Finding players, joining, spawning, health, armour and weapons, money, teams, spectating, vehicles, permissions and leaving.
 audience: developers
 order: 16
 section: The shared world
@@ -70,17 +71,21 @@ end)
 
 1. The player picks your server in the launcher and presses Join. The launcher signs them in and
    starts the game.
-2. The game's loading screen stays up. Half a second after the game has its world up (it asks to
+2. Their game asks to join. When a resource listens to
+   [`Player.OnConnecting`](ref:hook/Player.OnConnecting), it decides first: it can refuse them,
+   or hold them (a check, a queue) with its own words over the loading screen. A held player
+   has no player id and takes no slot yet. [Letting players in](joining.md) explains it.
+3. The game's loading screen stays up. Half a second after the game has its world up (it asks to
    take the loading screen down), ROME VI asks the game's missions to leave, the way the game
    itself does, so its opening cutscene never plays, and ends any that are still there 10
    seconds later. From then on the
    game may start no mission or other script of its story: **the game's own story never runs on
    a server.** The story's main script stays, because it runs the pause menu and the map, so both
    open as usual. Only then does the game tell the server it has reached free roam.
-3. Resources hear [`Player.OnJoining`](ref:hook/Player.OnJoining): the player's game reached the
+4. Resources hear [`Player.OnJoining`](ref:hook/Player.OnJoining): the player's game reached the
    server's world.
-4. The player is **hidden** from everyone until a resource spawns them.
-5. The player's game keeps its loading screen up until they stand at that spawn as their skin,
+5. The player is **hidden** from everyone until a resource spawns them.
+6. The player's game keeps its loading screen up until they stand at that spawn as their skin,
    with the ground around them loaded (up to a minute on a slow PC), and shows no page until
    then. A resource that holds the spawn ([`player:SetSpawnHold`](ref:method/Player:SetSpawnHold))
    gets the loading screen taken down at once for its own screen instead.
@@ -207,13 +212,15 @@ rise by at most 5 points a second, so a game cannot heal itself at once. How hit
 
 ## Armour and the weapon
 
-The server keeps a kit for each player: their armour and **one weapon**, as a ped has. Both are
-ordered to the player's game at once, and again after every spawn the game confirms.
+The server keeps each player's armour and **one weapon**, as a ped has. Both are ordered to the
+player's game at once, and again after every spawn the game confirms. The armour is the server's
+as the health is: every hit the server deals takes the armour first, until it is empty, and the
+rest comes off the health (see [Fights and damage](fights.md#armour)).
 
 | Method | Returns |
 | --- | --- |
 | [`player:SetArmour(armour)`](ref:method/Player:SetArmour) | Sets their armour, 0 to 100, rounded to a whole number. `true`, or `false` and [`'dead'`](ref:reason/dead) or [`'gone'`](ref:reason/gone). |
-| [`player:GetArmour()`](ref:method/Player:GetArmour) | Their armour as resources set it: 0 until one does. |
+| [`player:GetArmour()`](ref:method/Player:GetArmour) | Their armour as the server keeps it: 0 until a resource sets it, lowered by every hit that reaches it. |
 | [`player:GiveWeapon(weapon, options?)`](ref:method/Player:GiveWeapon) | Puts this weapon in their hands, by its `WEAPONSPEC_` name or its 32-bit hash, or a weapon of your own ([`Weapon.Define`](ref:function/Weapon.Define), see [Fights](fights.md#your-own-weapons)). `options.attachments` is a list of attachments to put on it (see below). Another call replaces both. `true`, or `false` and [`'dead'`](ref:reason/dead) or [`'gone'`](ref:reason/gone). |
 | [`player:GetWeapon()`](ref:method/Player:GetWeapon) | The 32-bit hash of the weapon the server gave (the `Weapon` when it is one of your own), or nil. |
 | [`player:RemoveWeapon()`](ref:method/Player:RemoveWeapon) | Makes the server forget the weapon it gave, and its attachments. |
@@ -266,6 +273,43 @@ Command.Register('scope', function(player)
     attachments[#attachments + 1] = 'weaponmod_pistol_service_sight_mdot_01'
     local ok, why = player:SetWeaponAttachments(attachments)
     if not ok then print('no scope:', why) end
+end)
+```
+
+## Attribute ranks
+
+A character has **attributes**, the stats the game keeps for it (its most health, stamina and
+the like), each with a **rank** from 0 to 100. A resource can set them, and the server keeps
+them: each server has its own ranks for a player, saved under their portal account in that
+server's world file, so a player can be strong on one server and weak on another.
+
+| Method | Returns |
+| --- | --- |
+| [`player:SetAttributeRank(attribute, rank)`](ref:method/Player:SetAttributeRank) | Sets one rank: `attribute` is the game's number for the stat, 0 to 40, and `rank` 0 to 100, both whole numbers (anything else raises). `true`, or `false` and [`'gone'`](ref:reason/gone). |
+| [`player:GetAttributeRank(attribute)`](ref:method/Player:GetAttributeRank) | The rank this server keeps for it, or nil when it keeps none (the character has the game's own). |
+| [`player:ClearAttributeRank(attribute)`](ref:method/Player:ClearAttributeRank) | Forgets the kept rank, and their game gives the attribute back its own rank. |
+
+- Their game is told at once, and again when they join, after each spawn and after a skin is
+  made. It puts the ranks on their character and tries again, for up to 10 seconds, until the
+  game reads them back.
+- Attributes no resource set keep the game's own ranks: a player this server keeps nothing for
+  plays with the game's.
+- When they leave the server, their game gives each attribute back the rank it had before, so
+  the ranks of one server never follow them to another.
+- A player without a portal account (a development server's bot) has their ranks for this
+  visit only.
+- **Not yet checked in the game:** which number is which stat. The game's character data
+  suggests 30 is the most health, 31 the most stamina and 33 the most focus. What a rank changes
+  in play, and whether the game's own scripts set one back, are not checked either.
+
+```lua
+-- 31 looks like the most stamina in the game's data; not yet checked in the game.
+local STAMINA = 31
+
+Command.Register('trained', function(player)
+    if not player then return end
+    local rank = player:GetAttributeRank(STAMINA)
+    player:SetAttributeRank(STAMINA, rank and math.min(rank + 10, 100) or 60)
 end)
 ```
 
@@ -384,6 +428,103 @@ To move a player out of sight while the screen is dark, fade it out first in the
 [Natives](natives.md#fading-the-screen).
 
 This is built on the server and in the game client, and **not tried in the game yet**.
+
+## Carrying another player
+
+[`player:Carry(other)`](ref:method/Player:Carry) makes a player pick another up and carry them
+over the shoulder, with the game's own carry, in every game that sees them: the carrier's, the
+carried player's own (they see themselves carried) and everyone near, players who come near
+later or join later too. [`player:Drop()`](ref:method/Player:Drop) puts them down; it works on
+either player of the carry. [`player:GetCarried()`](ref:method/Player:GetCarried) and
+[`player:GetCarrier()`](ref:method/Player:GetCarrier) read it.
+
+The server checks and keeps every carry:
+
+- Both players are in the world and alive, on foot, in the same routing bucket and within 3 m of
+  each other, and neither already carries someone or is carried. Otherwise `Carry` returns
+  `false` and a reason: [`'gone'`](ref:reason/gone), [`'not-spawned'`](ref:reason/not-spawned),
+  [`'dead'`](ref:reason/dead), [`'in-vehicle'`](ref:reason/in-vehicle),
+  [`'bucket'`](ref:reason/bucket), [`'too-far'`](ref:reason/too-far) or
+  [`'taken'`](ref:reason/taken).
+- A carry ends when a resource drops it, the resource that started it stops, either player dies,
+  leaves, gets in a vehicle, moves to another routing bucket or is teleported, or the two end up
+  more than 10 m apart.
+- [`Player.OnCarried`](ref:hook/Player.OnCarried) is heard when one starts and
+  [`Player.OnCarryEnded`](ref:hook/Player.OnCarryEnded) when one ends, with why: `'dropped'`,
+  `'stopped'`, `'died'`, `'left'`, `'in-vehicle'`, `'bucket'`, `'teleported'` or `'too-far'`.
+  Both players come with it, also one who left.
+
+```lua
+Command.Register('carry', function(player, args)
+    local other = Player.Get(args[1])
+    if not other then return end
+    local ok, why = player:Carry(other)
+    if not ok then print(player.Name, 'cannot carry', other.Name, why) end
+end, { params = { { name = 'player', type = 'integer' } } })
+
+Player.OnCarryEnded(function(carrier, carried, reason)
+    print(carrier.Name, 'put down', carried.Name, '(' .. reason .. ')')
+end)
+```
+
+The carry is started by a resource. A carry a player starts with the game's own prompt stays in
+their own game for now: the others do not see it.
+
+This is built on the server and in the game client, and **not tried in the game yet**.
+
+## Spectating
+
+[`player:Spectate(target, look?)`](ref:method/Player:Spectate) makes a player a spectator: their
+game watches the world from a camera the server places, and their own body stays where it was.
+[`player:StopSpectating()`](ref:method/Player:StopSpectating) gives them their camera and body
+back, and [`player:IsSpectating()`](ref:method/Player:IsSpectating) reads it.
+
+| `target` | The camera |
+| --- | --- |
+| A position ([`Vector3`](ref:class/Vector3)) | At that place, looking at `look` (level and to the north without one). |
+| Another [`Player`](ref:class/Player) | Behind and above them, pointed at them, wherever they go. |
+| A shared vehicle, ped or object | Behind and above it, pointed at it. |
+
+Call `Spectate` again to move the feed: from one racer to the next, or from a place to a
+player. Nothing of the spectator's moves with it.
+
+- **Their body** is parked: hidden, frozen and out of harm, out of their vehicle, and shown to
+  nobody. [`player:GetPosition()`](ref:method/Player:GetPosition) still reads where it is, and
+  `StopSpectating` puts them back there.
+- **What their game is sent** follows the camera: the players, vehicles, peds and objects near
+  the feed, not near their body, and their game loads the world around the camera.
+- **Nothing is put on their game.** While they spectate, their game simulates no shared vehicle,
+  ped or object (what it simulated goes to the next nearest player's game, and so does a ped
+  their game let go), fills no street with pedestrians and traffic, and has no car it brings in,
+  seat or pickup taken. They neither shoot nor are shot.
+- **One resource holds a spectator**: another one is answered [`'not-yours'`](ref:reason/not-yours)
+  until the first lets go or stops. A resource that stops lets its spectators go.
+- `Spectate` returns `true`, or `false` and a reason: [`'not-spawned'`](ref:reason/not-spawned),
+  [`'gone'`](ref:reason/gone) (they or the player or entity to follow left),
+  [`'bucket'`](ref:reason/bucket) (what to follow is in another routing bucket) or
+  [`'refused'`](ref:reason/refused) (the player to follow is a spectator). Spectating themselves
+  raises.
+- A feed whose player left or whose entity went stays where it last was. A player whose game
+  reconnects is no spectator any more: spectate them again in
+  [`Player.OnSpawned`](ref:hook/Player.OnSpawned).
+
+A dead player watches their killer until they are spawned again:
+
+```lua
+Player.OnDied(function(player, death)
+    if Player.Is(death.killer) then
+        player:Spectate(death.killer)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    player:StopSpectating()
+end)
+```
+
+The spectator's game keeps its own controls and HUD: hide or disable what you do not want with
+[natives](natives.md) in their game. This is built on the server and in the game client, and
+**not tried in the game yet**.
 
 ## Vehicles
 
@@ -523,7 +664,7 @@ player blamed for the damage. It returns `false` and [`'not-spawned'`](ref:reaso
   ROME VI profile, which the player decides to share or not: [Player profiles](player-profiles.md).
 - [`player:SetGameSystem(name, enabled?)`](ref:method/Player:SetGameSystem) turns a part of the
   game (the phone, a wheel, the police, a kind of place's icons) on or off in their game alone:
-  [Game systems per player](game-systems.md).
+  [Game systems per player and bucket](game-systems.md).
 
 A `Player` is also accepted wherever an entity of their game is wanted: as a native's ped or
 entity argument, as a ped's target, as an argument of an in-game function. There is no separate
@@ -543,6 +684,13 @@ hurrying; once their line is steady again the delay comes back down slowly. A pl
 still is sent to the others at most four times a second; their first move goes at once. A stand-in cannot be hurt or pushed around by
 your game on its own; what happens to the player is the server's decision (see
 [Fights and damage](fights.md)).
+
+A player who sits down on a bench, a chair or another of the game's seats (or leans on a rail)
+is seen sitting there: their game tells the server where the seat is once they have settled,
+the server checks the seat is where the player is and tells every game, and each game has that
+player's stand-in sit on the same seat with the game's own scenario, getting up when the player
+does. A stand-in also gets up when its player is moved away, dies or gets in a vehicle. Nothing
+in a resource is needed for this.
 
 Only the players of the same [routing bucket](routing-buckets.md) are sent: a player moved to
 another bucket vanishes from the others' games, wherever they stand, and sees that bucket's

@@ -82,12 +82,12 @@ reasons = ["gone"]
 
 [[class.method]]
 name = "GetArmour"
-summary = "Its armour."
+summary = "Its armour, as the server keeps it: hits take it first, and a death takes it."
 returns = [{ type = "number?" }]
 
 [[class.method]]
 name = "SetArmour"
-summary = "Sets its armour."
+summary = "Sets its armour: the server's, which every game that shows the ped is set to."
 params = [{ name = "armour", type = "number", doc = "0 to 100." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
@@ -275,7 +275,7 @@ returns = [
 
 [[class.hook]]
 name = "OnDamaged"
-summary = "The server lowered a ped's health."
+summary = "The server lowered a ped's armour or health."
 asks = false
 args = [{ name = "ped", type = "Ped" }, { name = "hit", type = "PedHit" }]
 
@@ -309,12 +309,14 @@ fields = [
 
 [[shape]]
 name = "PedHit"
-summary = "A hit that lowered a ped's health."
+summary = "A hit that lowered a ped's armour or health."
 fields = [
-  { name = "attacker", type = "Player|Ped", optional = true, doc = "The player or ped who hit it, or nil." },
+  { name = "attacker", type = "Player|Ped", optional = true, doc = "The player or ped who hit it, or nil. A player who has left the server since is still named, as a player who left: their properties still read, their methods find nothing." },
   { name = "weapon", type = "integer", doc = "The weapon's hash." },
-  { name = "damage", type = "number", doc = "The health it took." },
+  { name = "damage", type = "number", doc = "The health it took: what the armour did not take." },
   { name = "health", type = "number", doc = "The health left." },
+  { name = "armourDamage", type = "number", doc = "The armour it took; 0 when the ped had none." },
+  { name = "armour", type = "number", doc = "The armour left; 0 when the hit kills." },
   { name = "bone", type = "integer", doc = "The game's tag of the bone hit (a hash of the bone's name); 0 unknown." },
   { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The body part of that bone; nil when unknown." },
 ]
@@ -323,7 +325,7 @@ fields = [
 name = "PedDeath"
 summary = "How a ped died."
 fields = [
-  { name = "killer", type = "Player|Ped", optional = true, doc = "The player or ped who killed it, or nil." },
+  { name = "killer", type = "Player|Ped", optional = true, doc = "The player or ped who killed it, or nil. A player who has left the server since is still named, as a player who left: their properties still read, their methods find nothing." },
   { name = "weapon", type = "integer", doc = "The weapon's hash; 0 unknown." },
   { name = "bone", type = "integer", doc = "The killing blow's bone tag; 0 unknown." },
   { name = "part", type = "'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot'", optional = true, doc = "The killing blow's body part; nil when unknown." },

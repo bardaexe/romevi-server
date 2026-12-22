@@ -27,6 +27,7 @@ use std::{
 };
 
 mod dui;
+mod dui_phone;
 mod install;
 mod keyboard;
 mod space;
