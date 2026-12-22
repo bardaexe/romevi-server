@@ -101,6 +101,15 @@ test('ui_sites: https host names only, no addresses or local names, at most 32',
   assert.match(check("ui_sites { 'https://cdn.example.com' }")[0]!.message, /does nothing without `ui_page`/);
 });
 
+test('pages drawn into the world take page files as `ui_page` does, and must exist', () => {
+  const files = ['ui/sign.html', 'ui/sign.css'];
+  assert.deepEqual(check("dui_page 'ui/sign.html'\nfiles { 'ui/sign.html', 'ui/sign.css' }", files), []);
+  assert.deepEqual(check("dui_pages { 'ui/sign.html' }\nfiles { 'ui/*' }\nui_site 'https://cdn.example.com'", files), []);
+  assert.match(check("dui_page 'ui/gone.html'", files)[0]!.message, /does not exist in the resource's folder/);
+  assert.match(check("dui_page 'https://example.com/sign.html'", files)[0]!.message, /cannot be drawn into the world/);
+  assert.match(check("dui_pages { 'ui/../sign.html' }", files)[0]!.message, /in `dui_pages`/);
+});
+
 test('page files: patterns need a page and must match; the page must exist', () => {
   const files = ['ui/index.html', 'ui/app.js', 'ui/img/a.png'];
   assert.deepEqual(check("ui_page 'ui/index.html'\nfiles { 'ui/**/*' }", files), []);

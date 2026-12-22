@@ -6,7 +6,7 @@
 // crates/romevi-server/src/resources/catalog.rs are the rules.
 import { Reference } from '../api';
 import { Finding, FolderListing, lookup } from '../findings';
-import { MAX_SITES, checkPageFile, checkPagePath, checkResourceName, checkScriptPath, checkSite, globMatch, isGlob, near } from '../rules';
+import { MAX_DUI_PAGES, MAX_SITES, checkPageFile, checkPagePath, checkResourceName, checkScriptPath, checkSite, globMatch, isGlob, near } from '../rules';
 import { ManifestCall, ManifestValue, ParsedManifest } from './parse';
 
 const LISTS: Record<string, string> = {
@@ -49,6 +49,7 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
 
   const entries: Record<string, { value: string; at: { start: number; end: number } }[]> = {};
   let page: { value: string; at: { start: number; end: number } } | undefined;
+  const drawn: { value: string; at: { start: number; end: number } }[] = [];
   let sites = 0;
   let sitesAt: { start: number; end: number } | undefined;
   const keyNames = [...ref.manifestKeys.keys()];
@@ -83,6 +84,8 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
         if (why) add(value, 'error', 'path', `in \`ui_page\`, ${why}`);
         page = { value: path, at: { start: value.start, end: value.end } };
       }
+    } else if (call.key === 'dui_page' || call.key === 'dui_pages') {
+      checkDrawnPages(call, drawn, add);
     } else if (name === 'ui_sites') {
       sitesAt ??= keyAt;
       for (const value of call.values) {
@@ -100,16 +103,19 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
   }
 
   // The order the server checks things in does not matter here: every problem is shown.
-  if (sites > 0 && !page && sitesAt) add(sitesAt, 'warning', 'ui-sites', '`ui_sites` does nothing without `ui_page`; ignored', true);
+  const hasPage = page !== undefined || drawn.length > 0;
+  if (sites > 0 && !hasPage && sitesAt) {
+    add(sitesAt, 'warning', 'ui-sites', '`ui_sites` does nothing without `ui_page` or `dui_pages`; ignored', true);
+  }
 
-  // `files` entries: patterns and page files only with a page.
+  // `files` entries: patterns and page files only with a page, over the game or drawn into the world.
   for (const file of entries.files ?? []) {
     const pageWhy = checkPageFile(file.value);
     if (pageWhy) {
       add(file.at, 'error', 'path', pageWhy);
       continue;
     }
-    if (!page) {
+    if (!hasPage) {
       const why = checkScriptPath(file.value);
       if (why) add(file.at, 'error', 'path', `in \`files\`, ${why}`);
     }
@@ -138,7 +144,7 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
       for (const item of entries[list] ?? []) {
         if (item.value === 'manifest.lua') continue;
         if (list === 'files' && isGlob(item.value)) {
-          if (page && !folder.files.some((f) => globMatch(item.value, f))) {
+          if (hasPage && !folder.files.some((f) => globMatch(item.value, f))) {
             add(item.at, 'error', 'missing-file', `in \`files\`, \`${item.value}\` matches no file of the resource; the page would miss it`);
           }
           continue;
@@ -146,6 +152,7 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
         missing(folder, list, item, add);
       }
     }
+    for (const item of drawn) if (!checkPagePath(item.value)) missing(folder, 'dui_pages', item, add);
     if (page && !checkPagePath(page.value)) {
       const found = lookup(folder, page.value);
       if (!found) {
@@ -166,6 +173,26 @@ function missing(folder: FolderListing, list: string, item: { value: string; at:
     add(item.at, 'error', 'missing-file', `\`${list}\` names ${item.value}, which does not exist in the resource's folder`);
   } else if (found !== 'exact') {
     add(item.at, 'warning', 'file-case', `\`${list}\` names ${item.value}, but the file is ${found.other}: on Linux servers the names must match exactly`);
+  }
+}
+
+/** `dui_page` and `dui_pages`: the pages the resource may draw into the world (manifest/install.rs). */
+function checkDrawnPages(call: ManifestCall, drawn: { value: string; at: { start: number; end: number } }[], add: Add): void {
+  for (const value of call.values) {
+    if (value.kind === 'other' || value.others.length) {
+      add(value, 'error', 'dui-page', `\`${call.key}\` takes quoted file names ('ui/sign.html'), not ${describe(value)}`);
+    }
+    for (const s of value.strings) {
+      if (s.value.includes('://')) {
+        add(s, 'error', 'dui-page', `\`${call.key}\` names \`${s.value}\`: a page on the web cannot be drawn into the world; ship the page's files with the resource`);
+        continue;
+      }
+      const why = checkPagePath(s.value);
+      if (why) add(s, 'error', 'path', `in \`${call.key}\`, ${why}`);
+      if (drawn.some((page) => page.value === s.value)) continue;
+      drawn.push({ value: s.value, at: { start: s.start, end: s.end } });
+      if (drawn.length === MAX_DUI_PAGES + 1) add(s, 'error', 'dui-page', `a resource draws at most ${MAX_DUI_PAGES} pages into the world`);
+    }
   }
 }
 

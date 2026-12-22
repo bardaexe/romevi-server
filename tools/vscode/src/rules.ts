@@ -103,6 +103,8 @@ export function isCategory(name: string): boolean {
 
 /** The most sites a page may reach. */
 export const MAX_SITES = 32;
+/** The most pages a resource draws into the world (romevi-session nui/limits.rs). */
+export const MAX_DUI_PAGES = 32;
 
 /** Why a `ui_sites` entry is refused (nui/sites.rs `check_site`), or undefined. */
 export function checkSite(site: string): string | undefined {

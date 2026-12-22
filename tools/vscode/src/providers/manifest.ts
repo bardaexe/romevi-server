@@ -29,6 +29,8 @@ const FILE_LISTS: Record<string, (file: string) => boolean> = {
   files: () => true,
   file: () => true,
   ui_page: (f) => /\.html?$/i.test(f),
+  dui_page: (f) => /\.html?$/i.test(f),
+  dui_pages: (f) => /\.html?$/i.test(f),
 };
 
 export class ManifestFeatures implements vscode.Disposable {
