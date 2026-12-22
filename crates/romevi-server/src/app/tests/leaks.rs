@@ -76,7 +76,9 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         // The viewer's own person, as a resource holds it.
         | Order::Condition(_)
         // The game's own textures, the same for everyone.
-        | Order::TextureReplacements(_) => Nothing,
+        | Order::TextureReplacements(_)
+        // The items open to the viewer: the game's own item ids.
+        | Order::Unlocks(_) => Nothing,
         // The viewer's own cells of the streets: where the viewer is, not anyone else.
         Order::Streets(_) => Nothing,
         Order::Spawn(spawn) => place(
