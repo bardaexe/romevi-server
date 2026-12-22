@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "38",
+  "protocol": "40",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,7 +28,7 @@
     "convars": 142,
     "globals": 2,
     "manifest": 14,
-    "members": 803,
+    "members": 822,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -5032,6 +5032,33 @@
           "defined_in": "crates/romevi-script/src/api/entity.api.toml"
         },
         {
+          "id": "ref:method/Entity:GetAttachedEntities",
+          "name": "GetAttachedEntities",
+          "sides": [
+            "server"
+          ],
+          "summary": "The objects and vehicles fastened to it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Entity[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count what hangs on a truck",
+              "lua": "Command.Register('load', function(player)\n    local truck = player and player:GetVehicle()\n    if truck then return #truck:GetAttachedEntities() .. ' things on it' end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/attach.api.toml"
+        },
+        {
           "id": "ref:method/Entity:SetAlwaysShown",
           "name": "SetAlwaysShown",
           "sides": [
@@ -5156,6 +5183,78 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:SetShownTo",
+          "name": "SetShownTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "Shows it to one player whatever stands between, never shows it, or leaves it to sight.",
+          "description": "`true`: always sent to that player's game in range, also while it is hidden from everyone\n(`SetHidden`): a prop only they see. `false`: never sent to their game, which does not simulate it\neither. `nil`: this resource lets go. The resource that set it last decides. Holds until the resource\nstops, it is gone or that player leaves. Raises once the server holds 4,096 marks.",
+          "params": [
+            {
+              "name": "viewer",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player who sees it, or not."
+            },
+            {
+              "name": "shown",
+              "type": "boolean?",
+              "optional": false,
+              "variadic": false,
+              "doc": "True: always. False: never. Nil: by sight."
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put a marker prop there for one player only",
+              "lua": "Command.Register('mark', function(player)\n    local at = player and player:GetPosition()\n    if not at then return end\n    local prop = Object.Create('prop_am_barrier_rope_01c', at)\n    prop:SetHidden(true)\n    prop:SetShownTo(player, true)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:method/Entity:GetShownTo",
+          "name": "GetShownTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "What resources set of showing it to one player.",
+          "description": "",
+          "params": [
+            {
+              "name": "viewer",
+              "type": "Player|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player who sees it, or not."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean?",
+              "doc": "True: always. False: never. Nil: by sight."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether the nearest props are kept from you",
+              "lua": "Command.Register('kept', function(player)\n    if not player then return end\n    for _, prop in ipairs(Object.All()) do\n        print(prop.Id, prop:GetShownTo(player))\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
         }
       ],
       "hooks": [
@@ -5270,6 +5369,49 @@
             {
               "title": "Print when another game starts simulating an entity",
               "lua": "Entity.OnSimulatorChanged(function(entity, simulator, previous)\n    print(entity.Id, 'now simulated by', simulator and simulator.Name or 'nobody')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/entity.api.toml"
+        },
+        {
+          "id": "ref:hook/Entity.OnDetached",
+          "name": "OnDetached",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "entity",
+              "type": "Vehicle|Object",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "target",
+              "type": "Player|Ped|Vehicle|Object?",
+              "optional": false,
+              "variadic": false,
+              "doc": "What it was fastened to; nil when that is gone."
+            },
+            {
+              "name": "reason",
+              "type": "'detached'|'target-gone'|'target-died'|'bucket'|'moved'",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "An object or a vehicle fastened with `AttachTo` was let go.",
+          "description": "`reason` is `'detached'` (a resource), `'target-gone'` (deleted, or the player left), `'target-died'`,\n`'bucket'` (they are no longer in one routing bucket) or `'moved'` (`entity:SetPosition`). It stands\nwhere the target had it; delete it here when it was only a prop in a hand.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Delete a prop when the player who held it leaves or dies",
+              "lua": "Entity.OnDetached(function(entity, target, reason)\n    if entity.Kind == 'object' and (reason == 'target-gone' or reason == 'target-died') then\n        entity:Delete()\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/entity.api.toml"
@@ -6377,8 +6519,8 @@
       ],
       "extends": null,
       "global": true,
-      "summary": "A prompt of the game's own at a place, on an entity or on a player, that players press or hold.",
-      "description": "Players near it see the game's own prompt with your words and the key they use for the game's\n\"use\" action (their own binding, or their pad's button). When one presses it, or holds it for\n`hold` milliseconds, `Interaction.OnUsed` runs. The game only reports the use: the server\nraises the hook only when the interaction is there, enabled and shown to that player, the\nplayer is spawned, alive and within `radius` + 2 m of it by the server's own place for them,\nand long enough has passed since their last use of it (`hold`, at least 250 ms). Decide what a\nuse does in the hook, on the server.\n\nAn interaction belongs to the resource that made it: another resource's are not in `Get` or\n`All`, and its hook hears only its own. It goes when its entity or player goes, and when its\nresource stops. A server has at most 2,048 interactions and a resource 256, unless the owner set\n`interaction_limit` and `interaction_resource_limit`. A game is sent the 64 nearest within 60 m.\nA game that cannot show the game's prompts is sent none.",
+      "summary": "A prompt of the game's own at a place, on an entity, a player or every object of a model, that players press or hold.",
+      "description": "Players near it see the game's own prompt with your words and the key they use for the game's\n\"use\" action (their own binding, or their pad's button). When one presses it, or holds it for\n`hold` milliseconds, `Interaction.OnUsed` runs. The game only reports the use: the server\nraises the hook only when the interaction is there, enabled and shown to that player, the\nplayer is spawned, alive and within `radius` + 2 m of it by the server's own place for them,\nand long enough has passed since their last use of it (`hold`, at least 250 ms). Decide what a\nuse does in the hook, on the server.\n\nAn interaction belongs to the resource that made it: another resource's are not in `Get` or\n`All`, and its hook hears only its own. It goes when its entity or player goes, and when its\nresource stops. A server has at most 2,048 interactions and a resource 256, unless the owner set\n`interaction_limit` and `interaction_resource_limit`. A game is sent the 64 nearest within 60 m,\nand beside them the first 64 made on models. A game that cannot show the game's prompts is sent none.",
       "call": null,
       "operators": [],
       "properties": [
@@ -6476,6 +6618,50 @@
           "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
         },
         {
+          "id": "ref:function/Interaction.CreateOnModel",
+          "name": "CreateOnModel",
+          "sides": [
+            "server"
+          ],
+          "summary": "A new interaction on every object of a model: every cash machine, every bin.",
+          "description": "Each player sees it on the nearest object of that model in reach, the map's own or a resource's. The\ngame finds the objects; the server does not know the map's. So the place `Interaction.OnUsed` gives is\nwhat the player's game says, checked only to be where the player is: when it matters that there is a\ncash machine, compare it with places you know. Make one interaction for each model.",
+          "params": [
+            {
+              "name": "model",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The model's name or its 64-bit key (`Hash.Model`)."
+            },
+            {
+              "name": "options",
+              "type": "InteractionOptions",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Interaction",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:hook/Interaction.OnUsed"
+          ],
+          "examples": [
+            {
+              "title": "Put a prompt on every barrier of a model",
+              "lua": "Interaction.CreateOnModel('prop_am_barrier_rope_01c', {\n    label = 'Move the barrier',\n    offset = Vector3(0.0, 0.3, 1.0),\n})\n\nInteraction.OnUsed(function(interaction, player, position)\n    if interaction:GetTarget() == Hash.Model('prop_am_barrier_rope_01c') then\n        print(player.Name, 'used the barrier at', position)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
           "id": "ref:function/Interaction.Get",
           "name": "Get",
           "sides": [
@@ -6545,12 +6731,12 @@
           "sides": [
             "server"
           ],
-          "summary": "What it was made on: the place (a `Vector3`), or the entity or player.",
+          "summary": "What it was made on: the place (a `Vector3`), the entity or player, or the model's key.",
           "description": "",
           "params": [],
           "returns": [
             {
-              "type": "Vector3|Vehicle|Ped|Object|Player",
+              "type": "Vector3|Vehicle|Ped|Object|Player|integer",
               "doc": ""
             }
           ],
@@ -6578,7 +6764,7 @@
           "returns": [
             {
               "type": "Vector3?",
-              "doc": "Nil when it is gone, or its entity or player is not in the world."
+              "doc": "Nil when it is gone, when its entity or player is not in the world, and for one on a model."
             }
           ],
           "reasons": [],
@@ -6600,7 +6786,7 @@
             "server"
           ],
           "summary": "Moves an interaction made at a place.",
-          "description": "Raises for one made on an entity or a player: it follows them.",
+          "description": "Raises for one made on an entity, a player or a model: it follows them.",
           "params": [
             {
               "name": "position",
@@ -6686,6 +6872,48 @@
             {
               "title": "Change a prompt's words when the shop closes",
               "lua": "local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Buy a coffee' })\n\nCommand.Register('closeshop', function()\n    counter:SetLabel('Closed')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+        },
+        {
+          "id": "ref:method/Interaction:SetLabelFor",
+          "name": "SetLabelFor",
+          "sides": [
+            "server"
+          ],
+          "summary": "Gives it other words for one player.",
+          "description": "Only that player's game is sent it again. It goes when they leave.",
+          "params": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "label",
+              "type": "string",
+              "optional": true,
+              "variadic": false,
+              "doc": "1 to 60 bytes of text; nil: the interaction's own words again."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show each player their own price",
+              "lua": "local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Coffee: $4' })\n\nCommand.Register('member', function(player)\n    if player then counter:SetLabelFor(player, 'Coffee: $3') end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
@@ -7092,6 +7320,13 @@
               "optional": false,
               "variadic": false,
               "doc": ""
+            },
+            {
+              "name": "position",
+              "type": "Vector3",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where it was: for one on a model, which object, as the player's game says."
             }
           ],
           "asks": false,
@@ -10290,6 +10525,188 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/object.api.toml"
+        },
+        {
+          "id": "ref:method/Object:HasCollision",
+          "name": "HasCollision",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether things collide with it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True until a resource takes it away; false once it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check whether an object is solid",
+              "lua": "local sign = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))\nsign:SetCollision(false)\nprint(sign:HasCollision())\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/object.api.toml"
+        },
+        {
+          "id": "ref:method/Object:SetCollision",
+          "name": "SetCollision",
+          "sides": [
+            "server"
+          ],
+          "summary": "Lets everything pass through it in every game, or makes it solid again.",
+          "description": "For a preview or a decoration. An object without collision that is not frozen falls through the\nground: freeze it (`SetFrozen`) or fasten it (`AttachTo`).",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "False: nothing collides with it."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a preview nobody bumps into",
+              "lua": "Command.Register('preview', function(player)\n    local at = player and player:GetPosition()\n    if not at then return end\n    local preview = Object.Create('prop_am_barrier_rope_01c', at + Vector3(0.0, 2.0, 0.0))\n    preview:SetFrozen(true)\n    preview:SetCollision(false)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/object.api.toml"
+        },
+        {
+          "id": "ref:method/Object:AttachTo",
+          "name": "AttachTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "Fastens it to a player, a ped, a vehicle or an object, as every game shows it.",
+          "description": "Replaces what it was fastened to. It moves with the target until a resource calls `object:Detach` or\n`object:SetPosition`, the target is deleted, leaves or dies, or either goes to another routing bucket\n(`Entity.OnDetached` says which). `invalid` for a pickup and a door.\n\nWhile fastened no game simulates it: each fastens its own copy to its own copy of the target, and a\nplayer who comes later sees it so too. It is shown exactly where its target is shown, so a hidden\nplayer's stays hidden. Any number may be fastened to one target, and chains go up to 8 deep.",
+          "params": [
+            {
+              "name": "target",
+              "type": "Player|Ped|Vehicle|Object|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "What it is fastened to, or its id."
+            },
+            {
+              "name": "options",
+              "type": "AttachOptions?",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where and how; the target's origin, colliding with nothing, if left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "not-spawned",
+            "dead",
+            "bucket",
+            "too-far",
+            "invalid"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:hook/Entity.OnDetached",
+            "ref:method/Player:AttachTo"
+          ],
+          "examples": [
+            {
+              "title": "Put a barrier in the player's hand",
+              "lua": "-- The hand's bone: try others in the game.\nlocal HAND = 'SKEL_R_Hand'\n\nCommand.Register('hold', function(player)\n    local at = player and player:GetPosition()\n    if not at then return end\n    local prop = Object.Create('prop_am_barrier_rope_01c', at)\n    local ok, why = prop:AttachTo(player, { bone = HAND })\n    if not ok then print('Not held:', why) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/attach.api.toml"
+        },
+        {
+          "id": "ref:method/Object:Detach",
+          "name": "Detach",
+          "sides": [
+            "server"
+          ],
+          "summary": "Lets it go where the target has it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was fastened to nothing."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Drop everything a player holds",
+              "lua": "Command.Register('drop', function(player)\n    if not player then return end\n    for _, held in ipairs(player:GetAttachedEntities()) do held:Detach() end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/attach.api.toml"
+        },
+        {
+          "id": "ref:method/Object:GetAttachedTo",
+          "name": "GetAttachedTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "What it is fastened to, and how.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player|Ped|Vehicle|Object?",
+              "doc": "Nil when it is fastened to nothing."
+            },
+            {
+              "type": "AttachOptions?",
+              "doc": "How: the bone as its tag (a name you gave comes back as its hash)."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say what a barrier is fastened to",
+              "lua": "local barrier = Object.Create('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))\nlocal target = barrier:GetAttachedTo()\nprint(target and 'Fastened' or 'It stands on its own')\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/attach.api.toml"
         }
       ],
       "hooks": [],
@@ -18944,7 +19361,7 @@
             "server"
           ],
           "summary": "The players fastened to this player.",
-          "description": "To find who is fastened to a ped, a vehicle or an object, filter `Player.All()` by `player:GetAttachedTo()`.",
+          "description": "The objects and vehicles are in `player:GetAttachedEntities()`. To find who is fastened to a ped, a vehicle or an object, filter `Player.All()` by `player:GetAttachedTo()`.",
           "params": [],
           "returns": [
             {
@@ -20232,6 +20649,33 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/animation.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetAttachedEntities",
+          "name": "GetAttachedEntities",
+          "sides": [
+            "server"
+          ],
+          "summary": "The objects and vehicles fastened to them.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Entity[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Delete the props a player holds",
+              "lua": "Command.Register('empty', function(player)\n    if not player then return end\n    for _, held in ipairs(player:GetAttachedEntities()) do held:Delete() end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/attach.api.toml"
         },
         {
           "id": "ref:method/Player:Preload",
@@ -25977,6 +26421,142 @@
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         },
         {
+          "id": "ref:method/Vehicle:IsFrozen",
+          "name": "IsFrozen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a resource holds it in place.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count the vehicles held in place",
+              "lua": "local held = 0\nfor _, vehicle in ipairs(Vehicle.All()) do\n    if vehicle:IsFrozen() then held = held + 1 end\nend\nprint(held .. ' held in place')\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetFrozen",
+          "name": "SetFrozen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Holds it where it is, in every game, or lets it go.",
+          "description": "No game's physics, collisions or driver moves it: a car at a dealer, or one lifted in a workshop.\nFrozen at speed it stops at once. `entity:SetPosition` and `entity:SetRotation` still move it, in the\nair too. It can still be damaged (`SetInvincible`), entered and started. It stays so until a resource\nlets it go, for as long as it is in the world.",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hold the car you sit in where it is, or let it go",
+              "lua": "Command.Register('hold', function(player)\n    local vehicle = player and player:GetVehicle()\n    if vehicle then vehicle:SetFrozen(not vehicle:IsFrozen()) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:IsInvincible",
+          "name": "IsInvincible",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a resource made it invincible.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether the car you sit in can be damaged",
+              "lua": "Command.Register('istough', function(player)\n    local vehicle = player and player:GetVehicle()\n    if not vehicle then return end\n    return vehicle:IsInvincible() and 'Nothing damages it' or 'It can be damaged'\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetInvincible",
+          "name": "SetInvincible",
+          "sides": [
+            "server"
+          ],
+          "summary": "Keeps every game from damaging it, or lets it be damaged again.",
+          "description": "No collision, shot, fire or explosion lowers its health or breaks a part, and the server takes no\ndamage of it that a game reports. The damage it has stays. A resource's own calls still count:\n`SetBodyHealth`, `SetEngineHealth`, `SetCondition` and `Destroy`. The people in it can be hurt.",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make the car you sit in invincible, or not",
+              "lua": "Command.Register('tough', function(player)\n    local vehicle = player and player:GetVehicle()\n    if vehicle then vehicle:SetInvincible(not vehicle:IsInvincible()) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
           "id": "ref:method/Vehicle:GetPlate",
           "name": "GetPlate",
           "sides": [
@@ -26725,6 +27305,120 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:AttachTo",
+          "name": "AttachTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "Fastens it to a player, a ped, a vehicle or an object, as every game shows it.",
+          "description": "Replaces what it was fastened to. It moves with the target until a resource calls `vehicle:Detach` or\n`vehicle:SetPosition`, the target is deleted, leaves or dies, or either goes to another routing bucket\n(`Entity.OnDetached` says which). People in it stay in it; its driver drives nothing meanwhile.\n\nWhile fastened no game simulates it: each fastens its own copy to its own copy of the target, and a\nplayer who comes later sees it so too. It is shown exactly where its target is shown, so a hidden\nplayer's stays hidden. Any number may be fastened to one target, and chains go up to 8 deep.",
+          "params": [
+            {
+              "name": "target",
+              "type": "Player|Ped|Vehicle|Object|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "What it is fastened to, or its id."
+            },
+            {
+              "name": "options",
+              "type": "AttachOptions?",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where and how; the target's origin, colliding with nothing, if left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "not-spawned",
+            "dead",
+            "bucket",
+            "too-far",
+            "invalid"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:hook/Entity.OnDetached",
+            "ref:method/Player:AttachTo"
+          ],
+          "examples": [
+            {
+              "title": "Hang the nearest car behind the truck a player drives",
+              "lua": "-- Behind the truck and a little up, and how near the car must be, in metres.\nlocal BEHIND, REACH = Vector3(0.0, -7.0, 0.8), 15.0\n\nCommand.Register('tow', function(player)\n    local truck = player and player:GetVehicle()\n    if not truck then return end\n    for _, car in ipairs(Vehicle.All()) do\n        if car ~= truck and car:GetPosition():Distance(truck:GetPosition()) < REACH then\n            return car:AttachTo(truck, { offset = BEHIND })\n        end\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/attach.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:Detach",
+          "name": "Detach",
+          "sides": [
+            "server"
+          ],
+          "summary": "Lets it go where the target has it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was fastened to nothing."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Let every towed car go",
+              "lua": "Command.Register('untow', function(player)\n    local truck = player and player:GetVehicle()\n    if not truck then return end\n    for _, towed in ipairs(truck:GetAttachedEntities()) do towed:Detach() end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/attach.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:GetAttachedTo",
+          "name": "GetAttachedTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "What it is fastened to, and how.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Player|Ped|Vehicle|Object?",
+              "doc": "Nil when it is fastened to nothing."
+            },
+            {
+              "type": "AttachOptions?",
+              "doc": "How: the bone as its tag (a name you gave comes back as its hash)."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a player whether their car is being towed",
+              "lua": "Command.Register('towed', function(player)\n    local car = player and player:GetVehicle()\n    if not car then return end\n    return car:GetAttachedTo() and 'You are being towed' or 'Nobody tows you'\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/attach.api.toml"
         }
       ],
       "hooks": [
@@ -30270,7 +30964,7 @@
     {
       "id": "ref:shape/AttachOptions",
       "name": "AttachOptions",
-      "summary": "Where and how `player:AttachTo` fastens a player.",
+      "summary": "Where and how `AttachTo` fastens a player, an object or a vehicle.",
       "description": "",
       "fields": [
         {
@@ -30295,7 +30989,7 @@
           "name": "collision",
           "type": "boolean",
           "optional": true,
-          "doc": "Whether the fastened player collides with the world; false if left out."
+          "doc": "Whether what is fastened collides with the world; false if left out."
         }
       ],
       "since": null,
@@ -30891,7 +31585,7 @@
           "name": "offset",
           "type": "Vector3|table",
           "optional": true,
-          "doc": "From an entity or a player: where on them it is, in metres along the world's axes."
+          "doc": "On an entity, a player or a model's object: where on it, in metres to its right, its front and up. It turns with it."
         },
         {
           "name": "facing",
