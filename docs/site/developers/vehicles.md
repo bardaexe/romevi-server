@@ -804,48 +804,40 @@ tried in the game.
 
 ## Handling
 
-Handling acts only in the game that simulates the vehicle; every other game shows the car
-moving as that game drives it. So a resource calls the handling natives in the simulator's game,
-through [`player.Native`](ref:property/Player.Native), and again whenever another game takes the
-car over ([`Entity.OnSimulatorChanged`](ref:hook/Entity.OnSimulatorChanged)): the new simulator's
-game starts from the model's own handling.
+[`vehicle:SetHandling(handling)`](ref:method/Vehicle:SetHandling) changes how one vehicle drives, in
+percent of what its model does, for whoever drives it:
 
 ```lua
-local tuned = {}
+local TUNES = {
+    { power = 20, topSpeed = 5 },
+    { power = 40, topSpeed = 12 },
+    { power = 70, topSpeed = 20 },
+}
 
-local function tune(vehicle)
-    local simulator = vehicle:GetSimulator()
-    if simulator then
-        simulator.Native.Vehicle.SET_VEHICLE_CHEAT_POWER_INCREASE(vehicle, 1.5)
-    end
-end
-
-Command.Register('tune', function(player)
-    if not player then return end
-    local vehicle = player:GetVehicle()
-    if not vehicle then return 'Not in a vehicle' end
-    tuned[vehicle] = true
-    tune(vehicle)
-end)
-
-Entity.OnSimulatorChanged(function(entity)
-    if tuned[entity] then tune(entity) end
-end)
-
-Entity.OnRemoved(function(entity)
-    tuned[entity] = nil
-end)
+Command.Register('tune', function(player, args)
+    local car = player and player:GetVehicle()
+    if not car then return 'Get into a car first' end
+    car:SetHandling(TUNES[args[1]])   -- none of them: as its model again
+end, { params = { { name = 'level', type = 'integer' } } })
 ```
 
-| To change | Native |
-| --- | --- |
-| Power | `VEHICLE.SET_VEHICLE_CHEAT_POWER_INCREASE(vehicle, value)` |
-| Top speed | `VEHICLE.MODIFY_VEHICLE_TOP_SPEED(vehicle, value)`, `VEHICLE.SET_VEHICLE_MAX_SPEED(vehicle, speed)`, `VEHICLE._OVERRIDE_VEHICLE_MAX_SPEED(vehicle, speed)`, `ENTITY.SET_ENTITY_MAX_SPEED(entity, speed)` |
-| Grip | `VEHICLE.SET_VEHICLE_REDUCE_GRIP(vehicle, toggle)` |
+| Part | Limits | Meaning |
+| --- | --- | --- |
+| `power` | 0 to 200 | How much stronger its engine pulls. |
+| `topSpeed` | -90 to 100 | How much faster or slower it can go. |
+| `grip` | -100 to 100 | Below 0 the tyres hold as if wet and worn; above 0 they lose less of their grip in the rain. It never gives more grip than new tyres have on a dry road. |
 
-What each value means, and its unit, is not known yet: none is tried in the game. No native is
-known yet for the handling's other fields (drive force, inertia, the drive and brake bias,
-steering, camber, wheel offsets, the game's nitrous).
+- **The server keeps it** while the vehicle is in the world, and every game puts it on its copy. A new
+  driver, a player who comes later or a vehicle that changes hands needs nothing of yours. Save it with
+  your garage's data to give it back the next day.
+- **Parts left out are the model's own**, so `car:SetHandling()` takes everything away.
+  [`vehicle:GetHandling()`](ref:method/Vehicle:GetHandling) reads it.
+- **The server's checks know it.** What it lets a game report of a vehicle's and its riders' movement
+  grows with `topSpeed`.
+- **Not there:** the brakes, the steering, the suspension and the drive's bias. This build of the game
+  has nothing that changes them for one vehicle alone.
+
+Read in the game's code and **not tried in the game yet**: how much each percent is felt.
 
 ## Natives on shared vehicles
 

@@ -55,6 +55,14 @@ fn resources_create_read_change_seat_and_delete_vehicles() {
         assert(not pcall(car.SetRadioStation, car, 0))
         assert(not pcall(car.SetRadioStation, car, 4294967296))
         assert(not pcall(car.SetRadioStation, car, {}))
+        -- How it drives: whole percent within limits; what is left out is the model's own.
+        assert(car:GetHandling().power == 0 and car:GetHandling().grip == 0)
+        assert(car:SetHandling({ power = 49.6, topSpeed = -20 }))
+        assert(car:GetHandling().power == 50 and car:GetHandling().topSpeed == -20)
+        assert(car:SetHandling({ grip = -30 }) and car:GetHandling().power == 0)
+        assert(not pcall(car.SetHandling, car, { power = 201 }))
+        assert(not pcall(car.SetHandling, car, { brakes = 5 }))
+        assert(car:SetHandling() and car:GetHandling().grip == 0)
         -- An emergency vehicle, that traffic gives way to; its radio stays as it was.
         assert(not car:IsEmergency())
         assert(car:SetEmergency(true) and car:IsEmergency())

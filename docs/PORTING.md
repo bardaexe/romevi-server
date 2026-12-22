@@ -242,6 +242,7 @@ has every argument and result.
 | `GetEntityBoneIndexByName` with `GetWorldPositionOfEntityBone` | `entity:GetBonePosition(bone)`, `entity:AskBone(bone)` | On the server, by name. The names are GTA VI's own: print `entity:GetBones()`. |
 | `GetPedBoneCoords` | `player:AskBone(bone)` | A promise. |
 | `GetModelDimensions` | `Model.GetSize(model)`, `entity:GetSize()` | Nil until a game was asked once. |
+| `SetVehicleEnginePowerMultiplier`, `ModifyVehicleTopSpeed`, `SetVehicleReduceGrip`, `SetVehicleHandlingFloat` | `vehicle:SetHandling({ power, topSpeed, grip })` | Percent of the model's own, on the server, for every driver. No brakes, steering or suspension. |
 | `GetEntityHeading`, `SetEntityHeading` | `entity:GetHeading()`, `entity:SetHeading(heading)` | Degrees. |
 | `GetEntityRotation`, `SetEntityRotation` | `entity:GetRotation()`, `entity:SetRotation(rotation)` | Degrees: `x` pitch, `y` roll, `z` heading, each -180 to 180. The server keeps it and every game shows it; a ped shows its heading only. |
 | `SetVehicleDoorOpen`, `SetVehicleDoorShut`, `GetVehicleDoorAngleRatio` (open or not) | `vehicle:SetDoorOpen(door, open)`, `vehicle:IsDoorOpen(door)`, `vehicle:GetOpenDoors()` | Doors 0 to 5 (front left 0, rear left 1, front right 2, rear right 3, hood 4, boot 5, as read on one car). No angle, no loose or instant flag; `false, 'destroyed'` on a wreck. |

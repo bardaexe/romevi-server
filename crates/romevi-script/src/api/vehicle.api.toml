@@ -199,6 +199,26 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
 [[class.method]]
+name = "GetHandling"
+summary = "How a resource changed the way it drives."
+returns = [{ type = "VehicleHandling?", doc = "All 0 when it drives as its model does; nil when it is gone." }]
+
+[[class.method]]
+name = "SetHandling"
+summary = "Changes how it drives, for whoever drives it: its power, its top speed and its grip."
+description = """
+In percent of what its model does. The parts left out are the model's own again, so `SetHandling()`
+takes every change away. The server keeps it as long as the vehicle is in the world, and every game
+puts it on its copy: the next driver has it from the first metre.
+
+The server's own checks of how fast something moves (`entity_report_check` and the motion check) take
+a raised top speed into account.
+"""
+params = [{ name = "handling", type = "VehicleHandling", optional = true, doc = "What is changed; nothing: as its model." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
 name = "GetPlate"
 summary = "Its number plate as the server holds it."
 description = """
@@ -540,4 +560,13 @@ summary = "A model's intake upgrades in `VehicleUpgrades`: two families."
 fields = [
   { name = "intakes", type = "string[]", optional = true, doc = "Intake levels." },
   { name = "airfilter", type = "string[]", optional = true, doc = "Air filter levels." },
+]
+
+[[shape]]
+name = "VehicleHandling"
+summary = "How a vehicle drives, in whole percent of what its model does."
+fields = [
+  { name = "power", type = "number", optional = true, doc = "How much stronger its engine pulls: 0 to 200. 0 if left out." },
+  { name = "topSpeed", type = "number", optional = true, doc = "How much faster or slower it can go: -90 to 100. 0 if left out. A faster one also pulls a little stronger." },
+  { name = "grip", type = "number", optional = true, doc = "Below 0 its tyres hold as if wet and worn, at -100 the worst; above 0 they lose less of their grip in the rain, at 100 none. 0 if left out." },
 ]

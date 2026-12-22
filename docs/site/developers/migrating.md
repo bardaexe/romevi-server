@@ -24,6 +24,14 @@ Nothing you have stops working.
 | [`Model`](ref:class/Model), [`entity:GetBonePosition`](ref:method/Entity:GetBonePosition), [`entity:GetBones`](ref:method/Entity:GetBones), [`entity:GetSize`](ref:method/Entity:GetSize) | New: a model's size and bones, on the server | Use them for trunks, doors and handles instead of offsets of your own ([Bones and sizes](peds-and-objects.md#bones-and-sizes)) |
 | [`entity:AskBone`](ref:method/Entity:AskBone), [`player:AskBone`](ref:method/Player:AskBone) | New: where a bone is now, from the simulating game | Use them where you ran `GET_WORLD_POSITION_OF_ENTITY_BONE` in a game |
 
+### How one vehicle drives
+
+Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`vehicle:SetHandling`](ref:method/Vehicle:SetHandling), [`vehicle:GetHandling`](ref:method/Vehicle:GetHandling) | New: power, top speed and grip of one vehicle, in percent, for every driver | Use it instead of running handling natives in the driver's game and again at each `Entity.OnSimulatorChanged` ([Handling](vehicles.md#handling)) |
+
 ## What protocol 39 changes
 
 ### How tall a person stands

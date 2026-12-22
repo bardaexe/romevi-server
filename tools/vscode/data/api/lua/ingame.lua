@@ -574,6 +574,12 @@
 ---@field tyresBurst? integer[] The wheels whose tyre is burst: 0 to 5.
 ---@field windowsGone? integer[] The windows that are gone: 0 to 11.
 
+---How a vehicle drives, in whole percent of what its model does.
+---@class VehicleHandling
+---@field power? number How much stronger its engine pulls: 0 to 200. 0 if left out.
+---@field topSpeed? number How much faster or slower it can go: -90 to 100. 0 if left out. A faster one also pulls a little stronger.
+---@field grip? number Below 0 its tyres hold as if wet and worn, at -100 the worst; above 0 they lose less of their grip in the rain, at 100 none. 0 if left out.
+
 ---A model's induction upgrades in `VehicleUpgrades`: two families.
 ---@class VehicleInduction
 ---@field turbo? string[] Turbo levels.

@@ -9,6 +9,7 @@ use crate::app::Hub;
 use crate::world::entities::Refusal;
 use romevi_script::mlua::{self, Lua, Table};
 use romevi_session::entity::{DIRT_STEPS, EntityId, Kind, VehicleDetail};
+use romevi_session::handling::Handling;
 use romevi_session::plate::Plate;
 use std::sync::Weak;
 
@@ -19,7 +20,8 @@ pub(super) fn state(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result
     plate(lua, table, world)?;
     engine_lock(lua, table, world)?;
     dirt(lua, table, world)?;
-    switches(lua, table, world)
+    switches(lua, table, world)?;
+    handling(lua, table, world)
 }
 
 /// `plate(id)`: the plate the server holds, or nil; `setPlate(id, text)` (`vehicle.lua` checked
@@ -158,4 +160,37 @@ fn switches(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
         )?;
     }
     Ok(())
+}
+
+/// `vehicleHandling(id)`, its power, top speed and grip in percent, and
+/// `setVehicleHandling(id, power, topSpeed, grip)`, whole numbers in their limits.
+fn handling(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "vehicleHandling",
+        lua.create_function(move |_, id: i64| {
+            let handling = read(&hub, id, &[Kind::Vehicle], |entity| {
+                entity.detail.vehicle_detail().handling
+            })
+            .unwrap_or_default();
+            Ok((handling.power, handling.top_speed, handling.grip))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "setVehicleHandling",
+        lua.create_function(move |_, (id, power, top_speed, grip): (i64, u8, i8, i8)| {
+            let Some(id) = id_of(id) else { return Ok(GONE) };
+            let handling = Handling {
+                power,
+                top_speed,
+                grip,
+            };
+            Ok(answer(server(&hub)?.set_vehicle_handling(id, handling)))
+        })?,
+    )
 }

@@ -95,6 +95,15 @@ impl Hub {
         Ok(())
     }
 
+    /// `vehicle:SetHandling`: how vehicle `id` drives, in every game.
+    pub(crate) fn set_vehicle_handling(
+        &self,
+        id: EntityId,
+        handling: romevi_session::handling::Handling,
+    ) -> Result<(), Refusal> {
+        self.world(|world| world.set_handling(id, handling))
+    }
+
     /// `vehicle:SetPlate`: vehicle `id`'s plate for every game; the views carry it, and the
     /// resources hear of the change.
     pub(crate) fn set_vehicle_plate(

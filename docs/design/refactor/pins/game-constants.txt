@@ -930,6 +930,32 @@ src/entities/spawn/vehicles.rs: 0xBF80000000000000
 src/entities/spawn/vehicles.rs: const MINUS_ONE_AT_1C: u64 = 0xFFFF_FFFF_0000_0000
 src/entities/spawn/vehicles.rs: const CREATE_FLAGS: u64 = 0x10100
 src/entities/spawn/vehicles.rs: const MINUS_ONE_FLOAT_AT_54: u64 = 0xBF80_0000_0000_0000
+src/entities/tyre_grip.rs: 0x4EC2D10
+src/entities/tyre_grip.rs: 0x10488A0
+src/entities/tyre_grip.rs: 0x52995BA
+src/entities/tyre_grip.rs: 0xABBDFE4
+src/entities/tyre_grip.rs: 0xABBDFF0
+src/entities/tyre_grip.rs: 0xABBE000
+src/entities/tyre_grip.rs: 0xC
+src/entities/tyre_grip.rs: 0xC0
+src/entities/tyre_grip.rs: 0xC8
+src/entities/tyre_grip.rs: 0x1FFFF
+src/entities/tyre_grip.rs: 0xFFFF
+src/entities/tyre_grip.rs: 0xB8
+src/entities/tyre_grip.rs: 0x10
+src/entities/tyre_grip.rs: const COMPONENT: Code = Code { name: "vehicles: the component of what changes how one drives", rva: 0x4EC_2D10, bytes: "89 C8 25 00 00 3E 00 3D 00 00 04 00", }
+src/entities/tyre_grip.rs: const WRITE: Code = Code { name: "vehicles: a script's changes to how one drives", rva: 0x104_88A0, bytes: "C5 FC 10 02 C5 FC 11 41 40 C6 41 61 01", }
+src/entities/tyre_grip.rs: const WHEEL: Code = Code { name: "vehicles: the wheels' share of those changes", rva: 0x529_95BA, bytes: "C5 FA 10 57 10", }
+src/entities/tyre_grip.rs: const COLUMNS: u64 = 0xABB_DFE4
+src/entities/tyre_grip.rs: const INDEXES: u64 = 0xABB_DFF0
+src/entities/tyre_grip.rs: const STORES: u64 = 0xABB_E000
+src/entities/tyre_grip.rs: const COLUMN: u64 = 0xC
+src/entities/tyre_grip.rs: const FIRST: u64 = 0xC0
+src/entities/tyre_grip.rs: const STRIDE: u64 = 0xC8
+src/entities/tyre_grip.rs: const SLOT: u32 = 0x1_FFFF
+src/entities/tyre_grip.rs: const NO_INDEX: u16 = 0xFFFF
+src/entities/tyre_grip.rs: const SCRIPTED: u64 = 0xB8
+src/entities/tyre_grip.rs: const FIFTH: u64 = 0x10
 src/entities/weapons/attachments.rs: 0x08
 src/entities/weapons/attachments.rs: 0x10
 src/entities/weapons/attachments.rs: 0x28

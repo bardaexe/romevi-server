@@ -587,3 +587,24 @@ Command.Register('armed', function(player)
     if vehicle then print(vehicle:GetWeaponAmmo('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')) end
 end)
 '''
+
+[["ref:method/Vehicle:SetHandling"]]
+title = "Tune the car you sit in"
+lua = '''
+Command.Register('tune', function(player)
+    local car = player and player:GetVehicle()
+    if not car then return 'Get into a car first' end
+    car:SetHandling({ power = 40, topSpeed = 15 })
+    return 'Tuned'
+end)
+'''
+
+[["ref:method/Vehicle:GetHandling"]]
+title = "Say how much stronger the car you sit in is"
+lua = '''
+Command.Register('tuned', function(player)
+    local car = player and player:GetVehicle()
+    if not car then return end
+    return ('%d %% more power'):format(car:GetHandling().power)
+end)
+'''

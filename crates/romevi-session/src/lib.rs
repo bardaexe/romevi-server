@@ -297,6 +297,8 @@ pub mod state;
 /// shot.
 /// Protocol 40: the order `model` ([`order::Order::Model`]) asks a game for a model's size and bones,
 /// which it answers with `model.facts` ([`packet::ToServer::Model`]).
+/// Protocol 40: a vehicle's detail says how a resource changed the way it drives
+/// ([`handling::Handling`]), behind a second byte of what it has.
 /// Only a game and a server that are both 40 talk.
 pub const VERSION: &str = "40";
 pub mod condition;
@@ -307,6 +309,7 @@ pub mod features;
 pub mod files;
 pub use files::Files;
 pub mod guard;
+pub mod handling;
 pub mod look;
 pub mod map_object;
 pub mod model;

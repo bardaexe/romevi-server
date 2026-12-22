@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The game's entities: their pools, the local player, making peds, vehicles and objects (and
-//! how many the game still has to create), a vehicle's number plate, and the weapons' attachment
-//! lists; a model's size and bones; the map's own objects and whether they are broken or looted; and the script pools whose
+//! how many the game still has to create), a vehicle's number plate and tyre grip, and the
+//! weapons' attachment lists; a model's size and bones; the map's own objects and whether they are
+//! broken or looted; and the script pools whose
 //! handles natives take.
 
 pub mod map_objects;
@@ -14,4 +15,5 @@ pub mod player;
 pub mod pools;
 pub mod script_pools;
 pub mod spawn;
+pub mod tyre_grip;
 pub mod weapons;

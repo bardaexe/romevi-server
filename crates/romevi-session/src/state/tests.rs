@@ -203,8 +203,8 @@ fn an_entity_at_rest_costs_nothing_and_a_change_only_its_part() {
     };
     let mut out = Writer::default();
     write_entity(&mut out, id, Some(&tuned), Some(&car(1.0)));
-    // The id, the mask, the seats' count, two seats, the station and the byte of parts.
-    assert_eq!(out.0.len(), 3 + 1 + 1 + 2 * 2 + 4 + 1);
+    // The id, the mask, the seats' count, two seats, the station and the two bytes of parts.
+    assert_eq!(out.0.len(), 3 + 1 + 1 + 2 * 2 + 4 + 2);
     let (_, back) = read_entity(&mut Reader::new(&out.0), Some(&car(1.0))).unwrap();
     assert_eq!(back, Some(tuned.clone()));
     // An emergency vehicle with nothing tuned: its flag alone, read back as it was.
@@ -222,8 +222,8 @@ fn an_entity_at_rest_costs_nothing_and_a_change_only_its_part() {
     assert_eq!(back, Some(emergency.clone()));
     // A plate it says follows, and none does: not a detail.
     const PLATE_FOLLOWS: u8 = 1 << 3;
-    let last = out.0.len() - 1;
-    out.0[last] = PLATE_FOLLOWS;
+    let parts = out.0.len() - 2;
+    out.0[parts] = PLATE_FOLLOWS;
     assert!(read_entity(&mut Reader::new(&out.0), Some(&car(1.0))).is_err());
     // Back to nothing known: no detail at all, as before.
     let mut out = Writer::default();

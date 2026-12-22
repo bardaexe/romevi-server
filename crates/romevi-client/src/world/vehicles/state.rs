@@ -35,12 +35,17 @@
 //! views say so and again every [`FIREPROOF_AGAIN`], as a repair, a driver held with their car or
 //! the game may have cleared them; taken off only from a copy this game put them on.
 //!
+//! **How it drives** (protocol 40). A copy whose vehicle a resource changed is given more power, more
+//! or less top speed and grip ([`Workshop::handle`]), in every game, so the next driver's game has it
+//! already; again every [`FIREPROOF_AGAIN`], and back to the model's own when it is taken away.
+//!
 //! A copy made again (another game entity for the same vehicle) starts over.
 
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use romevi_session::entity::{EntityId, VehicleDetail, dirt_level, dirt_steps};
+use romevi_session::handling::Handling;
 use romevi_session::packet::ToServer;
 use romevi_session::plate::MAX_PLATE;
 
@@ -73,6 +78,8 @@ pub(super) trait Workshop {
     fn fireproof(&mut self, car: u128, on: bool);
     /// The copy held where it is, or let go.
     fn freeze(&mut self, car: u128, on: bool);
+    /// How the copy drives, from now on.
+    fn handle(&mut self, car: u128, handling: Handling);
     /// The copy takes no damage, or does; `hurt_here`: this game simulates it, so without the
     /// switch it can be hurt here.
     fn invincible(&mut self, car: u128, on: bool, hurt_here: bool);
@@ -114,6 +121,8 @@ struct Kept {
     /// Whether this game froze the copy, and made it invincible as the views say.
     frozen: bool,
     invincible: bool,
+    /// How this game made the copy drive.
+    handling: Handling,
     dirt: Dirt,
     plate: NumberPlate,
 }
@@ -253,6 +262,10 @@ impl States {
         }
         if let Some(on) = switched(&mut kept.frozen, car.view.frozen, again) {
             workshop.freeze(car.guid, on);
+        }
+        let was = std::mem::replace(&mut kept.handling, car.view.handling);
+        if was != kept.handling || (again && kept.handling != Handling::default()) {
+            workshop.handle(car.guid, kept.handling);
         }
         if let Some(on) = switched(&mut kept.invincible, car.view.invincible, again) {
             workshop.invincible(car.guid, on, car.simulating);

@@ -403,6 +403,7 @@ run	game knowledge, hooks and the game's own threads	romevi-game: static STOPPED
 run	set once for the game run	romevi-game: static SUPPORT: OnceLock<Support> = OnceLock::new()
 server	phone	romevi-game: static SUPPORT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0)
 run	set once for the game run	romevi-game: static SUPPORTED: OnceLock<bool> = OnceLock::new()
+run	set once for the game run	romevi-game: static SUPPORTED_GRIP: std::sync::OnceLock<bool> = std::sync::OnceLock::new()
 run	set once for the game run	romevi-game: static SUPPORTED: OnceLock<bool> = OnceLock::new()
 run	set once for the game run	romevi-game: static SUPPORTED: OnceLock<bool> = OnceLock::new()
 run	set once for the game run	romevi-game: static SUPPORTED: OnceLock<bool> = OnceLock::new()

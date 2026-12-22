@@ -159,7 +159,7 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
                 out.u8(*seat as u8);
                 out.varint(*player);
             }
-            write_vehicle(out, &entity.detail.vehicle_detail());
+            super::vehicle::write_vehicle(out, &entity.detail.vehicle_detail());
         }
         Detail::Ped(ped) => {
             out.u32(ped.weapon);
@@ -178,103 +178,6 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
             }
         }
     }
-}
-
-/// What the server decided of a vehicle, after its seats: the radio's station, a byte of
-/// [`vehicle_part`] bits, then the dirt and the plate when known (protocol 29) and the condition
-/// when it is not whole and never repaired (protocol 34).
-fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDetail) {
-    out.u32(vehicle.radio);
-    let mut parts = vehicle_part::EMERGENCY * u8::from(vehicle.emergency);
-    parts |= vehicle_part::ENGINE_LOCKED * u8::from(vehicle.engine_locked);
-    parts |= vehicle_part::FIREPROOF * u8::from(vehicle.fireproof);
-    parts |= vehicle_part::FROZEN * u8::from(vehicle.frozen);
-    parts |= vehicle_part::INVINCIBLE * u8::from(vehicle.invincible);
-    if vehicle.dirt.is_some() {
-        parts |= vehicle_part::DIRT;
-    }
-    if vehicle.plate.is_some() {
-        parts |= vehicle_part::PLATE;
-    }
-    if vehicle.condition != Default::default() {
-        parts |= vehicle_part::CONDITION;
-    }
-    out.u8(parts);
-    if let Some(dirt) = vehicle.dirt {
-        out.u8(dirt.min(crate::entity::DIRT_STEPS));
-    }
-    if let Some(plate) = vehicle.plate {
-        out.u8(plate.len() as u8);
-        out.0.extend_from_slice(plate.as_str().as_bytes());
-    }
-    if parts & vehicle_part::CONDITION != 0 {
-        super::condition::write(out, &vehicle.condition);
-    }
-}
-
-/// [`write_vehicle`]'s inverse; a dirt, a plate or a condition that is not one is a bad frame.
-fn read_vehicle(input: &mut Reader<'_>) -> Result<crate::entity::VehicleDetail, Error> {
-    let radio = input.u32()?;
-    let parts = input.u8()?;
-    let dirt = if parts & vehicle_part::DIRT != 0 {
-        let dirt = input.u8()?;
-        if dirt > crate::entity::DIRT_STEPS {
-            return Err(Error::BadFrame);
-        }
-        Some(dirt)
-    } else {
-        None
-    };
-    let plate = if parts & vehicle_part::PLATE != 0 {
-        let length = usize::from(input.u8()?);
-        if !(1..=crate::plate::MAX_PLATE).contains(&length) {
-            return Err(Error::BadFrame);
-        }
-        let mut bytes = [0u8; crate::plate::MAX_PLATE];
-        for byte in &mut bytes[..length] {
-            *byte = input.u8()?;
-        }
-        let plate = crate::plate::Plate::from_bytes(bytes)?;
-        // A NUL inside the length would make a shorter text than was said.
-        if plate.len() != length {
-            return Err(Error::BadFrame);
-        }
-        Some(plate)
-    } else {
-        None
-    };
-    let condition = super::condition::read(input, parts & vehicle_part::CONDITION != 0)?;
-    Ok(crate::entity::VehicleDetail {
-        radio,
-        emergency: parts & vehicle_part::EMERGENCY != 0,
-        engine_locked: parts & vehicle_part::ENGINE_LOCKED != 0,
-        fireproof: parts & vehicle_part::FIREPROOF != 0,
-        frozen: parts & vehicle_part::FROZEN != 0,
-        invincible: parts & vehicle_part::INVINCIBLE != 0,
-        dirt,
-        plate,
-        condition,
-    })
-}
-
-/// The bits of a vehicle's detail byte (protocol 29): what follows the radio's station.
-mod vehicle_part {
-    /// It is an emergency vehicle (protocol 27).
-    pub const EMERGENCY: u8 = 1 << 0;
-    /// The engine is locked.
-    pub const ENGINE_LOCKED: u8 = 1 << 1;
-    /// A dirt byte follows.
-    pub const DIRT: u8 = 1 << 2;
-    /// A plate follows: its length (1 to 8), then its bytes.
-    pub const PLATE: u8 = 1 << 3;
-    /// The broken parts follow (protocol 34, [`super::super::condition`]).
-    pub const CONDITION: u8 = 1 << 4;
-    /// It is fireproof (protocol 36).
-    pub const FIREPROOF: u8 = 1 << 5;
-    /// It is held in place (protocol 39).
-    pub const FROZEN: u8 = 1 << 6;
-    /// It is invincible (protocol 39). Every bit is taken: another needs a second byte.
-    pub const INVINCIBLE: u8 = 1 << 7;
 }
 
 /// A ped's task's own fields, after its code.
@@ -334,7 +237,7 @@ pub(super) fn read_detail(input: &mut Reader<'_>, entity: &mut PackedEntity) -> 
     match Kind::from_code(entity.kind & !crate::entity::STREET).ok_or(Error::BadFrame)? {
         Kind::Vehicle => {
             entity.seats = read_seats(input)?;
-            entity.detail = Detail::vehicle(read_vehicle(input)?);
+            entity.detail = Detail::vehicle(super::vehicle::read_vehicle(input)?);
         }
         Kind::Ped => {
             let weapon = input.u32()?;

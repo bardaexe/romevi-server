@@ -574,6 +574,12 @@
 ---@field tyresBurst? integer[] The wheels whose tyre is burst: 0 to 5.
 ---@field windowsGone? integer[] The windows that are gone: 0 to 11.
 
+---How a vehicle drives, in whole percent of what its model does.
+---@class VehicleHandling
+---@field power? number How much stronger its engine pulls: 0 to 200. 0 if left out.
+---@field topSpeed? number How much faster or slower it can go: -90 to 100. 0 if left out. A faster one also pulls a little stronger.
+---@field grip? number Below 0 its tyres hold as if wet and worn, at -100 the worst; above 0 they lose less of their grip in the rain, at 100 none. 0 if left out.
+
 ---A model's induction upgrades in `VehicleUpgrades`: two families.
 ---@class VehicleInduction
 ---@field turbo? string[] Turbo levels.
@@ -13308,6 +13314,42 @@ function Vehicle_methods:IsInvincible() end
 ---@return boolean
 ---@return reason?
 function Vehicle_methods:SetInvincible(on) end
+
+---How a resource changed the way it drives.
+---
+---**Say how much stronger the car you sit in is**
+---```lua
+---Command.Register('tuned', function(player)
+---    local car = player and player:GetVehicle()
+---    if not car then return end
+---    return ('%d %% more power'):format(car:GetHandling().power)
+---end)
+---```
+---@return VehicleHandling? # All 0 when it drives as its model does; nil when it is gone.
+function Vehicle_methods:GetHandling() end
+
+---Changes how it drives, for whoever drives it: its power, its top speed and its grip.
+---
+---In percent of what its model does. The parts left out are the model's own again, so `SetHandling()`
+---takes every change away. The server keeps it as long as the vehicle is in the world, and every game
+---puts it on its copy: the next driver has it from the first metre.
+---
+---The server's own checks of how fast something moves (`entity_report_check` and the motion check) take
+---a raised top speed into account.
+---
+---**Tune the car you sit in**
+---```lua
+---Command.Register('tune', function(player)
+---    local car = player and player:GetVehicle()
+---    if not car then return 'Get into a car first' end
+---    car:SetHandling({ power = 40, topSpeed = 15 })
+---    return 'Tuned'
+---end)
+---```
+---@param handling? VehicleHandling What is changed; nothing: as its model.
+---@return boolean
+---@return reason?
+function Vehicle_methods:SetHandling(handling) end
 
 ---Its number plate as the server holds it.
 ---

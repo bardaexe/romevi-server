@@ -3380,3 +3380,18 @@ Read on game build 1.0.2.1 (offsets from the image base) with a disassembler; no
   the same archetype and skeleton data as the entity itself.
 - **Not every model has each name**: a car has `boot` or `bonnet` only when it has that part. On
   peds `PH_R_Hand` and `PH_L_Hand` are the points props are held by; `SKEL_R_Hand` is the wrist.
+
+## How one vehicle drives
+
+- `SET_VEHICLE_CHEAT_POWER_INCREASE(vehicle, x)` writes (`+0x10488A0`) a script's own seven changes at
+  `+0xB8` of the component `+0x4EC2D10` finds: the first is `x`, the others 0. The transmission
+  (`+0x49AC0`) adds the first to the engine's power, so 0.5 is half as much again.
+- `MODIFY_VEHICLE_TOP_SPEED(vehicle, percent)` is held to -99 to 100, 0 the model's own. The
+  transmission adds its hundredth to the power too, so a faster vehicle also pulls a little stronger.
+- **The fifth of the seven** goes to each wheel (`+0x3D6F87F`, `+0x52995BA`) and moves how wet and worn
+  its tyre counts (`+0x3839AD1`): above 0 that share of it is taken away, below 0 it goes on towards
+  the worst. No native sets it. What it feels like has not been seen in the game.
+- `SET_VEHICLE_FRICTION_OVERRIDE` is the body's friction in a collision, not the tyres'.
+  `SET_VEHICLE_BRAKE` is a press of the brake, not its strength.
+- No native was found that changes one vehicle's brakes, inertia or suspension; the handling data is
+  shared by every vehicle of its kind.

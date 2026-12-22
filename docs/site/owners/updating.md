@@ -147,7 +147,9 @@ Without boxes nothing changes. `set hit_cover off` turns the hit and explosion c
 ## What changed in this build
 
 This build speaks **protocol 40**. Players need a game build of protocol 40 to join; the launcher
-brings it. Resources can now find the parts of cars and people by name. Four things work differently without a change of yours:
+brings it. Resources can now find the parts of cars and people
+by name, and tune one vehicle's power, top speed and grip for everyone who drives it. Four things
+work differently without a change of yours:
 
 - **Dead players come back by themselves** after 8 seconds. A game mode with its own deaths sets
   `set death_system off` (see [`death_system`](ref:setting/death_system)).
