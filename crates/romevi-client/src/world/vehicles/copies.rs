@@ -94,6 +94,9 @@ pub(super) struct Vehicles {
     pub(super) radio_checked: Option<Instant>,
     /// The copies this game made traffic give way to (`super::emergency`).
     pub(super) yielding: super::emergency::Yielding,
+    /// What this game put on each copy of what the server keeps of its vehicle
+    /// (`super::state`): its engine lock, dirt and plate.
+    pub(super) states: super::state::States,
 }
 
 pub(super) static VEHICLES: LazyLock<Mutex<Vehicles>> = LazyLock::new(Mutex::default);

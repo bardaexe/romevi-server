@@ -7,6 +7,7 @@
 use std::collections::BTreeSet;
 use std::time::Instant;
 
+use romevi_game::entities::number_plate;
 use romevi_game::pools;
 use romevi_session::entity::{Body, Kind, status};
 use romevi_session::packet::{Ambient, MAX_STREET_PROPOSALS};
@@ -341,8 +342,12 @@ impl Look<'_> {
             flags,
             ..
         } = proposed_state(game, kind, &entity)?;
-        let appearance = appearance(game, kind, &entity);
         let streets = &mut *self.streets;
+        let plates = kind == Kind::Vehicle
+            && *streets
+                .plates
+                .get_or_insert_with(|| number_plate::supported(game.image()));
+        let appearance = appearance(game, kind, &entity, plates.then_some(found.handle));
         streets.references = streets.references.wrapping_add(1).max(1);
         let reference = streets.references;
         proposals.push(Ambient {

@@ -6,10 +6,13 @@
 //!
 //! Interest: a player is listed for a viewer once within [`ENTER_RADIUS`], and stays listed until
 //! farther than [`LEAVE_RADIUS`], so a player at the edge does not appear and vanish with every
-//! step. Pair by pair: with 8 players that is at most 56 distances a turn; a grid of cells
-//! replaces it when the player limit grows. Entities have their own radii
+//! step. The players looked at are those the grid of cells finds near the viewer
+//! ([`PlayerGrid`]), not every player of the server. And only what the viewer can see
+//! (`crate::world::sight`, [`Viewer::see`]): what is hidden is left out before the view is made,
+//! exactly as what is out of range. Entities have their own radii
 //! ([`ENTITY_ENTER_RADIUS`], [`ENTITY_LEAVE_RADIUS`]) and are found through the registry's grid;
-//! a viewer always hears of what its game simulates and where its player sits. Each kind has its
+//! a viewer always hears of what its game simulates and where its player sits. The looks of
+//! players and vehicles follow the view too ([`Scope`]). Each kind has its
 //! own radii ([`radii`]): a prop is not worth sending from as far as a vehicle.
 //!
 //! Entities share a view's room: after the players, a view takes the entities that changed until
@@ -26,12 +29,20 @@
 
 mod budget;
 mod candidates;
+mod grid;
 #[cfg(test)]
 mod reference;
+mod scope;
+#[cfg(test)]
+mod scope_tests;
+mod seeing;
 mod viewer;
 
 pub(crate) use budget::{budget, radii};
 pub(crate) use candidates::{Candidate, candidates};
+pub(crate) use grid::PlayerGrid;
+pub(crate) use scope::{Scope, cut_players};
+pub(crate) use seeing::{Seen, body};
 pub(crate) use viewer::{Header, Viewer};
 
 /// A player this near a viewer enters their view.

@@ -95,6 +95,7 @@ fn advance(
     }
     super::radio::radios(game, vehicles, me, entities, reading, Instant::now());
     super::emergency::keep(game, vehicles, entities);
+    super::state_game::states(game, vehicles, me, entities, Instant::now());
 }
 
 /// The vehicles among the shared `entities`, read in place: the others are the peds' and the
@@ -294,7 +295,8 @@ fn simulate_or_follow(
             }
         } else {
             let shown = (&mut copy.following.shown, &mut copy.following.track);
-            lights::show(game, vehicle, shown, shared.id, &shared.body, now);
+            let locked = shared.detail.vehicle_detail().engine_locked;
+            lights::show(game, vehicle, shown, (shared.id, locked), &shared.body, now);
         }
     }
 }

@@ -18,7 +18,7 @@ A script sees three kinds of names that ROME VI adds, and nothing else:
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
 | Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `Area`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
-| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `Voice` |
+| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `Voice`, `Textures` |
 | Natives | The game's own functions, by domain. | `player.Native.Ped.NAME(...)` on the server, `Native.Ped.NAME(...)` in an in-game function | `Native` |
 
 Four more classes have objects but no global name, because a script never makes one itself:
@@ -131,7 +131,8 @@ always objects.
 **Names or hashes.** Every argument that takes a weapon, a model, a relationship group, a
 weather or a control takes its name or its number. Results are numbers (a model its 64-bit key,
 the others their 32-bit hash), because the game gives no way back from a number to a name.
-[`Hash.Of`](ref:function/Hash.Of) and [`Hash.Model`](ref:function/Hash.Model) give the numbers.
+[`Hash.Of`](ref:function/Hash.Of), [`Hash.Model`](ref:function/Hash.Model) and
+[`Hash.Texture`](ref:function/Hash.Texture) give the numbers.
 
 ```lua
 Player.OnSpawned(function(player)

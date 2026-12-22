@@ -13,13 +13,16 @@
 //! | shot | 18 calls to `CWeapon::Fire` | call-site before-hook | observe |
 //! | script start | the one call to the start-by-name worker ([`starts::SITE`]) | call replaced | refuse starts once free roam has begun |
 //! | loading screen | the two calls that take it down ([`loading::NATIVE_SITE`], [`loading::FADE_SITE`]) | call replaced | hold it until the join is done |
+//! | population at the source | the two calls of the ped creator, the vehicle creator's "may be made" ([`population`]) | call replaced | count, or refuse the game's own population (an experiment) |
 //!
-//! Nothing above the last two lines is patched unless the framework calls [`install`] (the client
+//! Nothing above the last three lines is patched unless the framework calls [`install`] (the client
 //! does so only when the `ROMEVI_GAME_HOOKS` switch is on), and an installed hook passes every
 //! call through untouched until [`enable`]d. The default [`Policy`] allows everything and records
 //! nothing. The script start is free roam's, not the policy's: [`starts::install`] patches it on
 //! its own, always. The loading screen is the join's: [`loading::install`] patches it on its
-//! own, unless the development switch `ROMEVI_JOIN_HOLD=0` is set.
+//! own, unless the development switch `ROMEVI_JOIN_HOLD=0` is set. The population's creators are
+//! an experiment's: [`population::install`] patches them only when the developer switch
+//! `ROMEVI_POPULATION_AT_SOURCE` is set.
 //!
 //! The hooks run on whichever game thread makes the call. They decode with guarded reads, decide
 //! under a short lock and never call into the game while holding it. A panic in a hook is caught
@@ -33,6 +36,7 @@ mod handlers;
 mod install;
 pub mod loading;
 pub mod policy;
+pub mod population;
 pub mod sites;
 pub mod start_limit;
 pub mod starts;

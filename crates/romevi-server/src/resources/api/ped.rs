@@ -11,6 +11,7 @@ use romevi_session::entity::{Kind, Task, ped, ped_flag};
 use std::sync::Weak;
 
 use super::entity::{GONE, answer, flag, id_of, living_ped, read, server, set, word};
+use super::player::look::{colours, look};
 
 /// A ped's state, seat and orders.
 pub(super) fn peds(name: &str, lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
@@ -18,7 +19,50 @@ pub(super) fn peds(name: &str, lua: &Lua, table: &Table, world: &Weak<Hub>) -> m
     health(lua, table, world)?;
     armour_and_flags(lua, table, world)?;
     weapon_and_group(lua, table, world)?;
+    skin(lua, table, world)?;
     tasks(lua, table, world)
+}
+
+/// A ped's look: `setSkin(id, model, pieces, colours)` (model 0 takes it away; `colours` a piece
+/// then its key, again and again) and `skin(id)` (`model, pieces, colours`, or nothing).
+fn skin(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "setSkin",
+        lua.create_function(move |_, args: (i64, i64, Vec<i64>, Vec<i64>)| {
+            let (id, model, pieces, colours) = args;
+            let Some(id) = id_of(id) else { return Ok(GONE) };
+            let skin = match model {
+                0 => None,
+                _ => match look(model, pieces, colours) {
+                    Ok(skin) => Some(skin),
+                    Err(_) => return Ok((false, Some("state"))),
+                },
+            };
+            Ok(answer(server(&hub)?.set_ped_look(id, skin)))
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "skin",
+        lua.create_function(move |_, id: i64| {
+            let Some(id) = id_of(id) else {
+                return Ok((None, None, None));
+            };
+            Ok(match server(&hub)?.ped_look(id) {
+                Some(skin) => (
+                    Some(skin.model as i64),
+                    Some(skin.pieces.clone()),
+                    Some(colours(&skin)),
+                ),
+                None => (None, None, None),
+            })
+        })?,
+    )
 }
 
 /// Peds made in a vehicle by resource `name`, and the vehicle and seat a ped is in.
@@ -328,6 +372,10 @@ fn ordering(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
                     }),
                     "combat" => Some(Task::Combat {
                         target: number(0) as u64,
+                    }),
+                    "turn" => Task::turn(number(0) as f32),
+                    "ride" => Some(Task::Ride {
+                        player: number(0) as u64,
                     }),
                     _ => return Err(mlua::Error::runtime("no such task")),
                 };

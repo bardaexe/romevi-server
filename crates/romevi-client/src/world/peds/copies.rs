@@ -20,6 +20,7 @@ use crate::platform::telemetry::{self, Entity, Record};
 use crate::world::registry;
 
 use super::orders::Relations;
+use super::riding::Riding;
 
 /// This game's copy of a shared ped.
 pub(super) struct Copy {
@@ -46,6 +47,10 @@ pub(super) struct Copy {
     pub(super) tasked: Option<Instant>,
     /// The server's weapon, given to this game's ped or being given.
     pub(super) armed: Armed,
+    /// Riding with a player: the seats asked for and taken.
+    pub(super) riding: Riding,
+    /// The skin a resource gave it, as this game's ped is dressed in it.
+    pub(super) worn: super::skins::Worn,
 }
 
 #[derive(Default)]
@@ -102,6 +107,8 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         seated: None,
         tasked: None,
         armed: Armed::Unarmed,
+        riding: Riding::default(),
+        worn: None,
     });
     let adopted = match copy.body {
         making::Body::Loading { .. } | making::Body::Resting(_) => {

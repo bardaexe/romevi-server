@@ -83,8 +83,11 @@ Findings that matter for this page:
 | Applies the hit-rewind rule and the weapon table | Sends telemetry to the portal (section 8) |
 | Holds the clock, the weather and the population settings | Applies them every frame |
 
-What the server never does: physics, collisions, pathfinding, line-of-sight. It has no map and
-needs none.
+What the server never does: physics, collisions, pathfinding. Line of sight it judges only
+against what it is given (`world/sight/`): the owner's and the resources' occluder boxes, and
+a baked occlusion map (the owner's own, or the one ROME VI publishes on the portal, checked
+against its SHA-256 and the game build the portal names). It never reads game files and never
+believes a game about walls.
 
 One fixed rule: **a player's own game always simulates that player's character and the
 vehicle they drive.** Waiting for a server before the character moves would make the controls
@@ -137,6 +140,14 @@ itself (its bullets are for show), and damage and death must be applicable by or
 (`SET_ENTITY_INVINCIBLE`, `APPLY_DAMAGE_TO_PED`, `SET_ENTITY_HEALTH` look sufficient; untried on
 this build).
 
+**Invincible and frozen** (protocol 28): a resource's `player:SetInvincible` and `SetFrozen` are
+one value in the player's seat (`Seat::condition`), ordered to their game alone (`condition`) on
+change and when its push stream opens. The referee refuses every hit on an invincible player
+(`Refusal::Invincible`), blasts and fires skip them, and their game's lower health is not taken.
+The game (`world/condition/`) applies `SET_ENTITY_INVINCIBLE` and `SET_PLAYER_INVINCIBLE`, and
+`FREEZE_ENTITY_POSITION` on the ped and the vehicle it drives, every 250 ms and on a new ped.
+Frozen motion is not policed by the server (that is anti-cheat, section 9).
+
 ### 3.2 Fighting: hits, damage, death
 
 1. The shooter's game reports each shot (its ray: origin and direction, the weapon) and, when
@@ -171,12 +182,21 @@ them**: each game works out its own car against the copy of the other. At high p
 screens can disagree about a crash. There is no host option for this; a resource that wants
 no contact (a race, a safe zone) turns collision off itself with the game's natives.
 
+**A vehicle's plate, dirt and engine lock are the server's** (protocol 29), in its detail as
+the radio is: every game puts them on its copy. The plate and the dirt start as the game's own:
+the simulating game reads them back (the plate only while none is known, the dirt as it changes),
+and a resource's word replaces them; a dirt reading within three seconds of a resource's is not
+taken. A locked engine is kept off in what the server holds, whatever a game reports, and every
+game stops it again on its copy.
+
 ### 3.4 Explosions, projectiles, fire
 
 A game reports that its player's grenade, rocket or destroyed vehicle exploded. The server
 issues the explosion to every game in range, to be shown without harming players there, and
-**computes the damage itself from distance**. That cannot be cheated and it ignores walls: a
-player behind cover near a blast is still hurt. Projectiles are flown by the thrower's game;
+**computes the damage itself from distance**. That cannot be cheated. Walls count where the
+server knows them: a player an occluder box or the occlusion map shields from the centre is
+not hurt (decision 12,
+changed 2026-12-21); on doubt the blast hits. Projectiles are flown by the thrower's game;
 the others get the launch and fly their own copy, and the server's detonation point wins.
 Fire is lit by the server's order and spreads in each game by itself.
 
@@ -634,8 +654,16 @@ delays the game or the session.
 Not developed now. Everything whose only purpose is catching cheaters waits here, so the
 phases above stay small:
 
-- **Walls**: a raycast check of whether a wall stood between shooter and target (the table
-  has `START_SHAPE_TEST_LOS_PROBE`), run in players' games since no game runs on a server.
+- **Walls**: built (`world/sight/`). The server keeps out of each game what its player cannot
+  see behind the occluder boxes and the baked occlusion map, and checks a hit against them
+  (`hit_cover`: `log` by default, `refuse` once the game's thin walls are checked). What is
+  heard is shown through them within fixed ranges (`world/sight/loud.rs`: shots 250 m or the
+  weapon's, moving engines 70 m, horns and sirens 150 m); a near voice carries its speaker's
+  place; the players' and vehicles' looks follow the view (`world/views/scope.rs`). The map
+  costs about 8 KB a 128 m tile of land plus 1.5 KB a 2 m layer of buildings (estimated: 60
+  to 150 MB for the whole world) and `visibility_cache_mb` for the shared cache. A full
+  2048-player server is estimated at one to two cores, spread over the sync handlers; not
+  measured yet: `app/tests/occlusion.rs` has the timing run of a ray, for a release build.
 - **Plausibility checks** beyond today's `world/motion.rs`: speed by mode and vehicle class, rate
   of fire, ammunition, a shooter's aim against their shot, an entity's speed and jumps.
 - **Witness checks**: asking other players' games to confirm what one game reported.
@@ -657,14 +685,14 @@ Answered by the owner on 2026-12-13.
 | 2 | Streets | Always shared. Population set by the server owner with convars (`population_crowd`, `population_traffic`, 0 to 1.5), applied by the framework in every game each frame, replacing the player's own runtime setting |
 | 3 | Police | Off and not shared. Wanted level is the resources' business |
 | 4 | Hit rewind | 200 ms by default; a server convar changes it |
-| 5 | Walls | A raycast check, as part of anti-cheat, later |
+| 5 | Walls | Built against occluder boxes and a baked occlusion map (`world/sight/`). Views leave out what a player cannot see; hits are checked (`hit_cover`) |
 | 6 | Damage rules | A default weapon table; resources can set weapon damage, friendly fire and safe zones |
 | 7 | Bringing things into the shared world | The player's game proposes, the server decides, resources can refuse |
 | 8 | Cheaters | Reported to the portal, global ban; part of anti-cheat, later |
 | 9 | Server machine | Small, with no game on it. No referee machines |
 | 10 | Channels | UDP for what needs speed (movement, aim, vehicle state); TCP for what must arrive (hits, damage, deaths, spawns, orders) |
 | 11 | Saving across restarts | The resources' business. A server-side save only as an experimental, off-by-default feature, to come back to |
-| 12 | Explosion damage | Computed by the server from distance; ignores walls |
+| 12 | Explosion damage | Computed by the server from distance; a player an occluder box shields is not hurt (changed 2026-12-21) |
 | 13 | Vehicle collisions | Each driver's game simulates its own car. A resource can turn collision off with natives; no host option |
 | 14 | The game's own network layer | The build is frozen, so studying it is a one-time cost. Its use for entity sync depends on `docs/design/GAME-NETWORK.md` |
 | 15 | Legacy client scripts | May create entities only their own player sees, never shared |

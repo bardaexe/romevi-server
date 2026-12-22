@@ -475,7 +475,9 @@ end)
 -- Money ------------------------------------------------------------------------------------------
 -- The server's own, per portal account: P.money(account) an account's cash and bank (nil when
 -- the server never saw it), P.playerMoney(account) a player's (the start amounts the first time),
--- P.changeMoney(account, change, purse, amount, second, player) true, or false and a reason.
+-- P.changeMoney(account, change, purse, amount, second, player) true, or false and a reason;
+-- P.moneyEnabled() false while the server keeps no money (`set money_enabled off`): every
+-- change answers 'unsupported', the balances read as none.
 -- Without them (the runtime's own tests) there is no money, and asking for it raises.
 
 local MAX_MONEY = 2147483647
@@ -484,6 +486,11 @@ local function bank(where)
     if not (P.money and P.playerMoney and P.changeMoney) then
         api.Fail('%s: this server keeps no money', where)
     end
+end
+
+-- Whether the server keeps money now (`set money_enabled`).
+local function kept()
+    return P.moneyEnabled == nil or P.moneyEnabled()
 end
 
 -- A reason that is the database failing raises; any other is the answer.
@@ -524,6 +531,7 @@ end
 local function change(where, self, kind, purse, value)
     bank(where)
     local amount = whole(where, 1, value)
+    if not kept() then return false, 'unsupported' end
     local _, found = now(self)
     if not found then return false, 'gone' end
     if not found.account then return false, 'no-account' end
@@ -575,6 +583,7 @@ Player:Function('SetMoney', function(of, cash, money)
     local key = account(where, 1, of)
     local first, second = whole(where, 2, cash, 'cash'), whole(where, 3, money, 'bank')
     bank(where)
+    if not kept() then return false, 'unsupported' end
     if first == nil or second == nil then return false, 'invalid' end
     return answer(where, P.changeMoney(key, 'both', nil, first, second, false))
 end)
@@ -860,6 +869,33 @@ Player:Method('SetOnFire', function(self, owner)
     return out('player:SetOnFire', P.blastOrder({ blast = 'ignite', at = { 0, 0, 0 }, owner = blamed, player = id }))
 end)
 
+-- Invincible and frozen: one value per player that the server keeps with the seat and their game
+-- applies (P.setPlayerCondition(id, word, on), P.playerCondition(id, word); words 'invincible'
+-- and 'frozen'). Without the server's primitives a player reads as neither and is gone.
+local function setCondition(where, self, word, on)
+    api.Arg(where, 1, on, 'boolean', 'on')
+    local id, found = now(self)
+    if not found or not P.setPlayerCondition then return false, 'gone' end
+    return P.setPlayerCondition(id, word, on)
+end
+
+local function condition(self, word)
+    local id, found = now(self)
+    return found ~= nil and P.playerCondition ~= nil and P.playerCondition(id, word) == true
+end
+
+Player:Method('SetInvincible', function(self, on)
+    return setCondition('player:SetInvincible', self, 'invincible', on)
+end)
+
+Player:Method('IsInvincible', function(self) return condition(self, 'invincible') end)
+
+Player:Method('SetFrozen', function(self, on)
+    return setCondition('player:SetFrozen', self, 'frozen', on)
+end)
+
+Player:Method('IsFrozen', function(self) return condition(self, 'frozen') end)
+
 -- Game systems: the server gives P.setGameSystem(id, name, on), P.gameSystem(id, name) and
 -- P.gameSystems(id). A name that is no place type and no game system is a mistake in the script.
 local function gameSystems(where)
@@ -948,66 +984,10 @@ local function looks(where)
     if not P.setPlayerLook then api.Fail('%s: this server keeps no skins', where) end
 end
 
--- A piece of a skin as its 32-bit hash, or nil.
-local function pieceOf(piece)
-    if type(piece) == 'string' and piece ~= '' then return P.hashOf(piece) end
-    if mathtype(piece) == 'integer' then return piece & 0xFFFFFFFF end
-    return nil
-end
-
--- A skin's colours: a piece then its key, again and again, each of a piece of `list`.
-local function coloursOf(where, index, variants, list)
-    if variants == nil then return {} end
-    if type(variants) ~= 'table' or api.ClassOf(variants) then
-        api.Fail('%s: argument %d (skin) needs variants, a table from a piece to a colour key', where, index)
-    end
-    local listed = {}
-    for _, piece in ipairs(list) do listed[piece] = true end
-    local colours = {}
-    for piece, key in pairs(variants) do
-        local hash = pieceOf(piece)
-        if hash == nil then
-            api.Fail('%s: a piece of the skin\'s variants must be a name or a 32-bit hash', where)
-        end
-        if not listed[hash] then
-            api.Fail('%s: variants has a colour for %s, which is not one of the skin\'s pieces', where, tostring(piece))
-        end
-        if mathtype(key) ~= 'integer' or key == 0 then
-            api.Fail('%s: the colour of %s must be a 32-bit key, not 0', where, tostring(piece))
-        end
-        colours[#colours + 1] = hash
-        colours[#colours + 1] = key & 0xFFFFFFFF
-    end
-    return colours
-end
-
--- A skin argument: its model's key, its pieces' hashes and its colours.
-local function lookOf(where, index, look)
-    api.Arg(where, index, look, 'table', 'skin')
-    for key in pairs(look) do
-        if key ~= 'model' and key ~= 'pieces' and key ~= 'variants' then
-            api.Unknown('A skin', key, { 'model', 'pieces', 'variants' })
-        end
-    end
-    local model = api.Model(where, index, look.model)
-    local pieces = look.pieces or {}
-    if type(pieces) ~= 'table' or api.ClassOf(pieces) then
-        api.Fail('%s: argument %d (skin) needs pieces, a list of hashes', where, index)
-    end
-    local list = {}
-    for i, piece in ipairs(pieces) do
-        list[i] = pieceOf(piece)
-        if list[i] == nil then
-            api.Fail('%s: piece %d of the skin must be a name or a 32-bit hash', where, i)
-        end
-    end
-    return model, list, coloursOf(where, index, look.variants, list)
-end
-
 Player:Method('SetSkin', function(self, look)
     local where = 'player:SetSkin'
     looks(where)
-    local model, pieces, colours = lookOf(where, 1, look)
+    local model, pieces, colours = api.Skin(where, 1, look)
     local id, found = now(self)
     if not found then return gone() end
     local token, why = P.setPlayerLook(id, model, pieces, colours)
@@ -1020,12 +1000,7 @@ Player:Method('GetSkin', function(self)
     if not found or not P.playerLook then return nil end
     local model, pieces, colours = P.playerLook(id)
     if model == nil then return nil end
-    local skin = { model = model, pieces = pieces }
-    if colours and #colours > 0 then
-        skin.variants = {}
-        for i = 1, #colours, 2 do skin.variants[colours[i]] = colours[i + 1] end
-    end
-    return skin
+    return api.SkinOf(model, pieces, colours)
 end)
 
 Player:Method('ClearSkin', function(self)
@@ -1040,7 +1015,7 @@ Player:Method('PreviewSkin', function(self, look, position, heading)
     local where = 'player:PreviewSkin'
     looks(where)
     local model, pieces, colours = 0, {}, {}
-    if look ~= nil then model, pieces, colours = lookOf(where, 1, look) end
+    if look ~= nil then model, pieces, colours = api.Skin(where, 1, look) end
     local h = 0.0
     if api.Is(position, 'Vector4') then h = position.w end
     if heading ~= nil then h = api.Arg(where, 3, heading, 'number', 'heading') end

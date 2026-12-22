@@ -84,3 +84,26 @@ pub fn model_key(name: &str) -> u64 {
     h2 = fmix(h2);
     h1.wrapping_add(h2)
 }
+
+/// The game's 64-bit key of a texture name: what a model's material names a texture of the
+/// game's texture stores by. It is [`model_key`] of the name with `\` turned into `/` first (the
+/// game passes each byte of a texture name through a table that lowers `A-Z` and turns `\` into
+/// `/`; read from the game's own hash function, and checked against two names whose keys are in
+/// the game's stores: `test` and `overpassmedium`).
+pub fn texture_key(name: &str) -> u64 {
+    model_key(&name.replace('\\', "/"))
+}
+
+#[cfg(test)]
+mod texture_key_tests {
+    use super::*;
+
+    #[test]
+    fn the_texture_key_is_the_game_s_and_folds_case_and_backslashes() {
+        assert_eq!(texture_key("test"), 0xAC7D_28CC_74BD_E19D);
+        assert_eq!(texture_key("overpassmedium"), 0xC78E_6FB4_22B9_9E99);
+        assert_eq!(texture_key("Test"), texture_key("test"));
+        assert_eq!(texture_key("a\\b"), texture_key("a/b"));
+        assert_eq!(texture_key("ad_summer"), model_key("ad_summer"));
+    }
+}

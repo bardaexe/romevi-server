@@ -16,6 +16,7 @@ use std::{
     path::{Path, PathBuf},
 };
 mod event_zone;
+pub mod occluder;
 mod reader;
 pub mod registry;
 pub mod retired;
@@ -82,6 +83,9 @@ pub struct Settings {
     pub event_zones: Vec<EventZone>,
     /// Every other `set`: variables for resources and the shared world's settings.
     pub convars: Vec<(String, String)>,
+    /// `occluder`: boxes that block sight, by name, in file order (`occluder_remove` takes one
+    /// out again).
+    pub occluders: Vec<occluder::OccluderLine>,
 }
 
 impl Settings {

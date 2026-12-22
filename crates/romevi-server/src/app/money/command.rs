@@ -7,10 +7,16 @@ use crate::world::money::{Balances, Cause, Change, MAX, Purse, Refusal, account_
 
 const USAGE: &str = "use money <player> or money <player> cash|bank set|add|remove <amount>";
 
+/// What `money` answers while the server keeps no money.
+const OFF: &str = "Money is off on this server (set money_enabled on).";
+
 /// `money <player> [cash|bank set|add|remove <amount>]`, as the console or a player allowed
 /// `command.money` typed it (without the name), `by` whom (for the log): what to show, or why
 /// not.
 pub(crate) fn command(shared: &Hub, args: &[&str], by: &str) -> Result<String, String> {
+    if !shared.money_settings().enabled {
+        return Err(OFF.to_owned());
+    }
     let player = args
         .first()
         .and_then(|id| id.parse::<u64>().ok())

@@ -51,6 +51,10 @@ pub(crate) struct Viewer {
     pub(super) waited: BTreeMap<EntityId, u32>,
     /// The bytes of the last view's header and players: the rest were its entities.
     pub(super) players_bytes: usize,
+    /// Sight's pairs: what this viewer can see (`crate::world::sight`).
+    pub(super) pairs: crate::world::sight::Pairs,
+    /// What left this view lately, and when: what a hit on it is judged against.
+    pub(super) dropped: BTreeMap<crate::world::sight::Subject, std::time::Instant>,
 }
 
 impl Viewer {
