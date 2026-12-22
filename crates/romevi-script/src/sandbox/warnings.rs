@@ -12,6 +12,8 @@ use std::sync::{
 
 /// The tag Pluto ends a keyword-used-as-a-name warning with.
 const NON_PORTABLE_NAME: &str = "[non-portable-name]";
+/// How the chunk names of the API's own files start.
+const API_CHUNKS: &str = "api/";
 /// What follows that warning in default mode.
 pub(crate) const KEYWORD_HINT: &str = "rename it, or put compatible_mode 'on' in the manifest";
 
@@ -95,7 +97,12 @@ impl Warnings {
         }
         let line = std::mem::take(&mut inner.partial);
         // `@on`, `@off`: Lua's control messages, not warnings.
-        if line.starts_with('@') || self.quiet.load(Ordering::Relaxed) {
+        // A warning about the API's own files is not for a resource's author: `romevi-api`'s
+        // corpus test holds those.
+        if line.starts_with('@')
+            || line.starts_with(API_CHUNKS)
+            || self.quiet.load(Ordering::Relaxed)
+        {
             return;
         }
         let Some(line) = self.shown(&mut inner, line) else {
@@ -151,6 +158,10 @@ mod tests {
             false,
         );
         warnings.piece("@on", false);
+        warnings.piece(
+            "api/a.lua:1: 'new' is a non-portable name [non-portable-name]",
+            false,
+        );
         warnings.piece("plain", false);
         warnings.set_quiet(true);
         warnings.piece("dropped", false);
