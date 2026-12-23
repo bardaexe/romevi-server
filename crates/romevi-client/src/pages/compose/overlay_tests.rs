@@ -300,7 +300,7 @@ fn a_server_that_covers_all(page: &Shared) -> Servers<'_> {
     Servers {
         picture: Some(page),
         notice: Some(Notice {
-            lines: ["Not the overlay".to_owned(), String::new()],
+            lines: ["Not the player's own overlay".to_owned(), String::new()],
             place: Place::Whole,
         }),
         badge: Some(Badge::Talking),

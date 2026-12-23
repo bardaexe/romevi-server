@@ -367,3 +367,50 @@ fn nothing_a_server_reaches_names_the_overlay() {
         ]
     );
 }
+
+/// Where players and owners read: the programs' own words, the guides, the reference, the examples
+/// and the skills. Comments and the design notes are ours.
+const READ: [&str; 6] = [
+    "crates",
+    "docs/site",
+    "docs/api",
+    "examples",
+    "tools/skills",
+    "README.md",
+];
+const TEXTS: [&str; 7] = ["rs", "md", "toml", "json", "lua", "pluto", "html"];
+
+/// Every line under `path` that says `words` where it can be read, comments of the code left out.
+fn saying(path: &Path, words: &str, found: &mut Vec<String>) {
+    if path.is_dir() {
+        for entry in std::fs::read_dir(path).unwrap().flatten() {
+            if entry.file_name() != "target" {
+                saying(&entry.path(), words, found);
+            }
+        }
+        return;
+    }
+    let kind = path.extension().and_then(|kind| kind.to_str());
+    if !kind.is_some_and(|kind| TEXTS.contains(&kind)) {
+        return;
+    }
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    for (number, line) in text.lines().enumerate() {
+        let comment = kind == Some("rs") && line.trim_start().starts_with("//");
+        let plain = line.to_lowercase().replace([' ', '-', '_'], "");
+        if !comment && plain.contains(words) {
+            found.push(format!("{}:{}", path.display(), number + 1));
+        }
+    }
+}
+
+/// The overlay's working name is another company's mark: nobody who plays or owns a server reads it.
+#[test]
+fn no_text_a_player_or_an_owner_reads_says_the_overlays_working_name() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut found = Vec::new();
+    for place in READ {
+        saying(&root.join(place), concat!("social", "club"), &mut found);
+    }
+    assert!(found.is_empty(), "{found:#?}");
+}

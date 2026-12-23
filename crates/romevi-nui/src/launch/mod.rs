@@ -68,7 +68,7 @@ pub(crate) const PAGES: Container = Container {
 /// The AppContainer the player's own overlay runs in.
 pub(crate) const SOCIAL: Container = Container {
     name: "ROMEVI.Social",
-    title: w!("ROME VI overlay"),
+    title: w!("ROME VI"),
     description: w!("The player's own overlay over the game"),
 };
 

@@ -85,7 +85,7 @@ impl Overlay {
         }
         if self.rule.gave_up(now) {
             tracing::warn!("overlay: its picture did not come");
-            self.notice = Some(("The overlay did not open".to_owned(), now + NOTICE_FOR));
+            self.notice = Some(("ROME VI did not open".to_owned(), now + NOTICE_FOR));
         }
     }
 

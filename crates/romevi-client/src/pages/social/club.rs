@@ -140,7 +140,7 @@ impl Social {
             .opening_since()
             .is_some_and(|since| now.saturating_duration_since(since) >= SAY_OPENING);
         let words = if slow {
-            "Opening the overlay\u{2026}"
+            "Opening ROME VI\u{2026}"
         } else {
             let (words, until) = overlay.notice.as_ref()?;
             if now >= *until {
@@ -185,10 +185,7 @@ impl Social {
         if overlay.rule.opening() {
             tracing::warn!("overlay: its host cannot be started: {why}");
             overlay.rule.lost();
-            overlay.notice = Some((
-                format!("The overlay cannot open: {why}"),
-                now + NOTICE_FOR,
-            ));
+            overlay.notice = Some((format!("ROME VI cannot open: {why}"), now + NOTICE_FOR));
         }
     }
 

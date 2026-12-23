@@ -248,9 +248,7 @@ fn run(launcher: &launcher::Link, social: &Social) {
                 answered(social, &answer);
             }
             Ok(Err(error)) => {
-                tracing::warn!(
-                    "overlay: off: the launcher's answer is not understood: {error}"
-                );
+                tracing::warn!("overlay: off: the launcher's answer is not understood: {error}");
                 social.off();
                 return;
             }
