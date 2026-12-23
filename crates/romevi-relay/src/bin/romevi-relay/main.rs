@@ -19,6 +19,10 @@ use std::{
     sync::mpsc,
 };
 
+/// Who may read relay.toml where files have such permissions: its owner alone.
+#[cfg(unix)]
+const OWNER_ONLY: u32 = 0o600;
+
 fn main() -> anyhow::Result<()> {
     match Cli::parse().command {
         Some(Command::Init { directory }) => init(&directory),
@@ -31,21 +35,23 @@ fn main() -> anyhow::Result<()> {
     }
 }
 
-/// Writes relay.cfg with a new secret, unless one is there, and prints server.cfg's two lines.
+/// Writes relay.toml with a new secret, unless one is there, and prints what the game server's
+/// files need.
 fn init(directory: &Path) -> anyhow::Result<()> {
     fs::create_dir_all(directory).with_context(|| format!("making {}", directory.display()))?;
     let path = directory.join(CONFIG);
     let secret = Secret::generate();
     let text = EXAMPLE.replace(
         SECRET_LINE,
-        &format!("relay_secret \"{}\"", secret.text().as_str()),
+        &format!("secret = \"{}\"", secret.text().as_str()),
     );
     // create_new checks and creates in one step: an owner's file is never replaced.
-    match fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&path)
-    {
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    // It holds the secret: only its owner reads it.
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, OWNER_ONLY);
+    match options.open(&path) {
         Ok(mut file) => file
             .write_all(text.as_bytes())
             .with_context(|| format!("writing {}", path.display()))?,
@@ -58,26 +64,29 @@ fn init(directory: &Path) -> anyhow::Result<()> {
         }
         Err(error) => return Err(error).with_context(|| format!("writing {}", path.display())),
     }
-    let settings = RelaySettings::parse(&text).context("the starter relay.cfg")?;
+    let settings = RelaySettings::parse(&text).context("the starter relay.toml")?;
     println!("Wrote {}.", path.display());
     println!(
         "Open UDP ports {} (players) and {} (the game server's link) on this machine's firewall.",
         settings.players.port(),
         settings.link.port()
     );
-    println!("Then put these two lines in the game server's server.cfg:");
+    println!("Then, in the game server's server.toml, under [network]:");
     println!();
     println!(
-        "set sv_relay \"<this machine's public address>:{}\"",
+        "relays = [\"<this machine's public address>:{}\"]",
         settings.link.port()
     );
-    println!("set sv_relay_secret \"{}\"", secret.text().as_str());
+    println!();
+    println!("and in its secrets.toml, under [network]:");
+    println!();
+    println!("relay_secret = \"{}\"", secret.text().as_str());
     println!();
     println!("Keep the secret to yourself: anyone who has it can link a server to this relay.");
     Ok(())
 }
 
-/// relay.cfg in this folder, else beside the program.
+/// relay.toml in this folder, else beside the program.
 fn config_path(asked: Option<PathBuf>) -> PathBuf {
     if let Some(path) = asked {
         return path;
@@ -97,7 +106,7 @@ fn config_path(asked: Option<PathBuf>) -> PathBuf {
 fn serve(config: Option<PathBuf>) -> anyhow::Result<()> {
     let path = config_path(config);
     let settings = RelaySettings::load(&path)
-        .context("relay.cfg (`romevi-relay init` writes a starter one)")?;
+        .context("relay.toml (`romevi-relay init` writes a starter one)")?;
     log::set_level(settings.verbosity);
     let (stop, stopped) = mpsc::channel();
     ctrlc::set_handler(move || {
@@ -111,7 +120,9 @@ fn serve(config: Option<PathBuf>) -> anyhow::Result<()> {
         relay.link_address()?
     ));
     if let Some(public) = &settings.public {
-        log::info(&format!("players are sent to {public} (relay_public)"));
+        log::info(&format!(
+            "players are sent to {public} (public in relay.toml)"
+        ));
     }
     let _ = stopped.recv();
     log::info("stopping");

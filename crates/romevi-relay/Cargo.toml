@@ -28,6 +28,8 @@ getrandom.workspace = true
 clap.workspace = true
 ctrlc = { version = "3", features = ["termination"] }
 anyhow.workspace = true
+# relay.toml, with the place of every key and value.
+toml.workspace = true
 
 [lints]
 workspace = true

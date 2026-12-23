@@ -1,0 +1,46 @@
+#:schema https://docs.romevi.net/schema/relay.json
+
+# ROME VI relay configuration, in TOML: change a value and restart the relay. Lines starting with
+# # are comments; the values here in comments are the defaults. Keep the first line: with a TOML
+# extension your editor completes and checks every key.
+# The guide, with every limit and when to change it: https://docs.romevi.net/owners/relay
+
+[relay]
+# Where players connect. Open this UDP port in the machine's firewall (and the provider's).
+players = "0.0.0.0:46060"
+
+# Where the game server connects out to the relay. Open this UDP port too.
+link = "0.0.0.0:46070"
+
+# The address players are sent to, when it is not this machine's own (a front address your
+# provider protects, say). Left out: this machine's address and the port above.
+# public = "play.example.com:46060"
+
+# Shared with the game server: relay_secret in its secrets.toml. `romevi-relay init` fills it in;
+# `romevi-relay secret` prints a new one. Keep it to yourself.
+secret = ""
+
+# How much the log shows: "error", "warn", "info" or "debug".
+# verbosity = "info"
+
+[limits]
+# New players' connections a second, from all addresses together.
+# new_flows_per_second = 100
+
+# New connections a second from one address (an IPv6 /64), with a burst of twice that.
+# new_flows_per_ip = 8
+
+# Connections at once from one address. A join takes up to three.
+# flows_per_ip = 32
+
+# Connections at once in all.
+# max_flows = 8192
+
+# Packets a second from a connection whose handshake has not finished.
+# unverified_packets_per_second = 30
+
+# Packets a second from a player who is in.
+# packets_per_second = 2000
+
+# Megabits a second to the game server, all players together; 0 for no cap.
+# to_server_mbit = 0

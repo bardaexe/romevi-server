@@ -19,7 +19,7 @@ pub struct Dialled {
     pub keys: Keys,
     /// The relay's players' port.
     pub players_port: u16,
-    /// The players' address relay.cfg names (`relay_public`), if any, as written there.
+    /// The players' address relay.toml names (`public`), if any, as written there.
     pub public: Option<String>,
 }
 
@@ -42,7 +42,7 @@ impl fmt::Display for DialError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             DialError::Identity | DialError::Refused(Refusal::Secret) => f.write_str(
-                "did not prove the secret: sv_relay_secret and relay.cfg's relay_secret must be the same",
+                "did not prove the secret: relay_secret in the server's secrets.toml and secret in the relay's relay.toml must be the same",
             ),
             DialError::Refused(Refusal::Version) => write!(
                 f,

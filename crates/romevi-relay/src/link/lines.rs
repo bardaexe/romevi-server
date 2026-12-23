@@ -22,7 +22,7 @@ use std::{io, time::Instant};
 pub const MAX_LINE: usize = 512;
 /// The bytes of a proof (HMAC-SHA256).
 pub const PROOF_BYTES: usize = 32;
-/// What `RELAY` says when relay.cfg names no public address.
+/// What `RELAY` says when relay.toml names no public address.
 const NO_PUBLIC: &str = "-";
 
 /// One line of the control stream.
@@ -34,7 +34,7 @@ pub enum Line {
         nonce: [u8; NONCE_BYTES],
     },
     /// The relay's answer: its version and nonce, the players' port, and the players' address
-    /// relay.cfg names (`relay_public`), if any.
+    /// relay.toml names (`public`), if any.
     Relay {
         version: u32,
         nonce: [u8; NONCE_BYTES],

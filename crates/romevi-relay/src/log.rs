@@ -22,7 +22,7 @@ pub enum Level {
     Debug,
 }
 
-/// The level set by relay.cfg's `verbosity`.
+/// The level set by relay.toml's `verbosity`.
 static LEVEL: AtomicU8 = AtomicU8::new(Level::Info as u8);
 /// Seconds in a day, for the clock in each line.
 const SECONDS_A_DAY: u64 = 86_400;
@@ -30,9 +30,12 @@ const SECONDS_AN_HOUR: u64 = 3_600;
 const SECONDS_A_MINUTE: u64 = 60;
 
 impl Level {
+    /// Every level's name, lowest first.
+    pub const NAMES: [&str; 4] = ["error", "warn", "info", "debug"];
+
     /// `error`, `warn`, `info` or `debug`.
     pub fn parse(text: &str) -> Option<Self> {
-        match text.trim().to_ascii_lowercase().as_str() {
+        match text {
             "error" => Some(Level::Error),
             "warn" => Some(Level::Warn),
             "info" => Some(Level::Info),
