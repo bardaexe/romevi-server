@@ -102,6 +102,16 @@ impl Social {
         }
     }
 
+    /// Whether the cover of a switch between servers is up: as it goes up the overlay closes, so the
+    /// player sees where they go. They may open it again under the cover.
+    pub(super) fn cover(&self, up: bool, now: Instant) {
+        let mut overlay = lock(&self.overlay);
+        if up && !overlay.covered {
+            overlay.rule.close(now);
+        }
+        overlay.covered = up;
+    }
+
     pub(super) fn shown(&self, now: Instant, hidden: bool) -> Option<Shown> {
         if !self.on.load(Ordering::Acquire) {
             return None;

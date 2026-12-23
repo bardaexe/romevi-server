@@ -309,6 +309,44 @@ fn a_new_message_is_said_by_the_game_only_while_no_host_runs() {
 }
 
 #[test]
+fn it_closes_as_a_switchs_cover_goes_up_and_opens_again_under_it() {
+    let test = Test::new();
+    let (link, heard) = test.open();
+    test.social.cover(false, test.at(1000));
+    assert!(matches!(test.poll(&[], 1000), Share::Overlay(_)));
+    // The cover goes up: the input is the game's at once, its host hears, and it slides away.
+    test.social.cover(true, test.at(1010));
+    assert!(matches!(test.poll(&[], 1010), Share::Rest { .. }));
+    assert!(
+        heard
+            .try_iter()
+            .any(|word| word == Word::Shown { open: false })
+    );
+    assert!(test.shown(1020).is_some_and(|shown| !shown.fresh));
+    draws(&link, PICTURE_CLOSED);
+    assert!(
+        test.shown(2000)
+            .is_none_or(|shown| shown.of == PICTURE_CLOSED)
+    );
+    // Opened again under the cover, it stays while the cover is up and when it comes down.
+    test.social.cover(true, test.at(3000));
+    test.poll(&[HOME], 3000);
+    draws(&link, PICTURE_OPEN);
+    assert!(test.shown(3010).is_some());
+    for (up, ms) in [(true, 3020), (false, 3030)] {
+        test.social.cover(up, test.at(ms));
+        assert!(matches!(test.poll(&[], ms), Share::Overlay(_)), "{up}");
+    }
+    // An opening under way when the next cover goes up is given up too.
+    test.poll(&[HOME], 4000);
+    test.poll(&[], 5000);
+    test.poll(&[HOME], 5010);
+    test.social.cover(true, test.at(5020));
+    test.poll(&[HOME], 5020);
+    assert!(!test.social.overlay.lock().unwrap().rule.wanted());
+}
+
+#[test]
 fn an_opening_that_takes_long_or_fails_says_so() {
     let test = Test::new();
     let words = |ms| test.social.notice(test.at(ms)).map(|[words, _]| words);

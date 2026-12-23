@@ -11,6 +11,7 @@
 //!   in-game functions and the game hear of a key;
 //! - while it is open, the player's input as words for its host ([`hands`], [`pad`]), and for
 //!   everything else a poll with nothing held;
+//! - as the cover of a switch between servers goes up it closes, and may be opened again under it;
 //! - its picture for each frame ([`shown`]), drawn over all else by `crate::pages::compose`;
 //! - its links and settings, asked of the launcher ([`link`]).
 //!
@@ -111,7 +112,9 @@ pub(crate) unsafe fn poll(input: *const Input) -> Share {
         wheel: read.wheel,
         pad,
     };
-    SOCIAL.poll(&poll, Instant::now(), &Windows)
+    let now = Instant::now();
+    SOCIAL.cover(crate::platform::join::covered(), now);
+    SOCIAL.poll(&poll, now, &Windows)
 }
 
 /// What this frame shows of it; none (and no work) while it is closed and has no toast.

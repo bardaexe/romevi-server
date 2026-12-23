@@ -272,6 +272,9 @@ What must stay true, and where it is held:
   it from inside one. The launcher's pipe and secret are taken out of every host's environment.
 - **The game's process gets the picture, one number and the names of the two links**, never a
   message, a name or a token. It opens the picture to read alone, and writes input only.
+- **It closes as the cover of a switch goes up**, by the framework itself; the player may open it
+  again under the cover.
+- **It loads nothing from the web but the portal's public pictures**: messages come from the launcher.
 - **The input is asked for first** (`attach/input.rs`): while the overlay is open the pages, the
   in-game functions and voice get a poll as of a window that is not in front, so a page keeps its
   focus and the server hears nothing. Its key is never passed on. What was held when it closed is
@@ -283,8 +286,8 @@ What must stay true, and where it is held:
 
 ## Per-server state and the switch
 
-A game run can see more than one server: a switch in place (`frame/switch/`, off unless the
-launcher's developer setting sets `ROMEVI_SWITCH_IN_PLACE=1`) leaves one server and joins the
+A game run can see more than one server: a switch in place (`frame/switch/`, which the
+launcher allows for every online start with `ROMEVI_SWITCH_IN_PLACE=1`) leaves one server and joins the
 next without restarting. Two words keep it apart from a reconnect:
 
 - **Forget**: drop the framework's own state of a server (each module's `clear`, which

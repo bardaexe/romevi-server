@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Switching servers in place: the game leaves its server, puts itself back as it was before any
-//! server, and joins the next one without restarting, under a cover. Off unless the player
-//! turned on the launcher's developer setting "Switch servers in place"; otherwise, and whenever
-//! anything of the old server cannot be taken back, the launcher restarts the game into the
-//! next server.
+//! server, and joins the next one without restarting, under a cover. The launcher
+//! allows it for every online start; whenever anything of the old server cannot be taken back, it
+//! restarts the game into the next server instead.
 //!
 //! The launcher queues the switch ([`poll`]); [`tick`] runs first in every frame and walks the
 //! stages ([`machine`]): the cover up ([`cover`]), the old session's teardown, the resources'

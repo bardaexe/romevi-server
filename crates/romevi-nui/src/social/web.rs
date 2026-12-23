@@ -3,8 +3,8 @@
 
 //! What the overlay's page may load, and what it is answered: a table of its own beside the
 //! servers' pages' (`crate::web`), which it shares nothing with. One page, `https://social.romevi/`,
-//! whose files and calls the launcher answers; the chat's servers and the portal's pictures on
-//! the web; nothing else.
+//! whose files and calls the launcher answers, messages among them; the portal's pictures on the
+//! web; nothing else.
 
 use crate::web::{Address, Answer, HTTPS_PORT, decode, parse};
 use romevi_session::nui;
@@ -13,8 +13,6 @@ use serde_json::Value;
 /// The page's address.
 pub const URL: &str = "https://social.romevi/";
 const HOST: &str = "social.romevi";
-/// Stream's API and its socket: the messages.
-const CHAT_HOST: &str = "chat.stream-io-api.com";
 /// The portal, and the only part of it the page loads from: public pictures.
 const PORTAL_HOST: &str = "portal.romevi.net";
 const PICTURES_PATH: &str = "/api/v1/public/";
@@ -38,13 +36,12 @@ const TOO_LARGE: u16 = 413;
 const CALL_FAILED: u16 = 422;
 
 /// What the page may load, enforced by the engine on top of the host's own refusals: its own
-/// files and no other script, the chat, the portal's pictures. It frames nothing and is framed by
+/// files and no other script, the portal's pictures. It frames nothing and is framed by
 /// nothing.
 const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
     font-src 'self' data:; img-src 'self' data: blob: https://portal.romevi.net; \
     media-src 'self' data: blob:; \
-    connect-src 'self' https://chat.stream-io-api.com wss://chat.stream-io-api.com; \
-    base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'; \
+    connect-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'; \
     frame-ancestors 'none'";
 
 /// What to do with a request of the overlay's page.
@@ -52,7 +49,7 @@ const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'u
 pub enum Route {
     /// The engine's own (`data:`, `blob:`, `about:`): it needs no network.
     Engine,
-    /// The chat or a picture: the engine fetches it.
+    /// A picture: the engine fetches it.
     Web,
     /// Not to be fetched at all: the page sees a network error.
     Blocked,
@@ -104,8 +101,7 @@ pub fn route(
         }
         return own_route(method, url, &address, header);
     }
-    let chat = host == CHAT_HOST && matches!(scheme.as_str(), "https" | "wss");
-    if !top && (chat || is_picture(method, &scheme, &host, address.path)) {
+    if !top && is_picture(method, &scheme, &host, address.path) {
         Route::Web
     } else {
         Route::Blocked
@@ -273,7 +269,7 @@ mod tests {
     }
 
     #[test]
-    fn the_overlay_reaches_its_files_the_chat_and_the_pictures_and_no_other_address() {
+    fn the_overlay_reaches_its_files_and_the_pictures_and_no_other_address() {
         assert_eq!(
             get("https://social.romevi/assets/My%20Font.woff2?v=1#x"),
             Route::File {
@@ -281,8 +277,6 @@ mod tests {
             }
         );
         for web in [
-            "https://chat.stream-io-api.com/channels?api_key=k",
-            "wss://chat.stream-io-api.com/connect?json=1",
             "https://portal.romevi.net/api/v1/public/avatars/u/t",
             "HTTPS://PORTAL.romevi.net/api/v1/public/avatars/u/t",
         ] {
@@ -299,10 +293,12 @@ mod tests {
             "wss://social.romevi/",
             "https://social.romevi:8443/",
             "https://user@social.romevi/",
-            // The web, but not like this.
-            "http://chat.stream-io-api.com/",
-            "https://chat.stream-io-api.com:8443/",
-            "https://other.stream-io-api.com/",
+            // Messages come from the launcher, never from a service on the web.
+            "https://chat.example.com/channels?api_key=k",
+            "wss://chat.example.com/connect?json=1",
+            // The portal, but not like this.
+            "http://portal.romevi.net/api/v1/public/avatars/u/t",
+            "https://portal.romevi.net:8443/api/v1/public/avatars/u/t",
             "wss://portal.romevi.net/api/v1/public/avatars/u/t",
             // The portal with the player's rights is the launcher's, not the page's.
             "https://portal.romevi.net/",
@@ -331,11 +327,11 @@ mod tests {
         );
         assert_eq!(get("data:text/plain,hi"), Route::Engine);
         assert_eq!(get("blob:https://social.romevi/1"), Route::Engine);
-        // Sent on by the chat or the portal: where to is not known here.
+        // Sent on by the portal: where to is not known here.
         assert_eq!(
             route(
                 "GET",
-                "https://chat.stream-io-api.com/x",
+                "https://portal.romevi.net/api/v1/public/avatars/u/t",
                 (false, true),
                 none
             ),
@@ -353,7 +349,6 @@ mod tests {
         );
         for elsewhere in [
             "https://social.romevi/other.html",
-            "https://chat.stream-io-api.com/",
             "https://portal.romevi.net/api/v1/public/avatars/u/t",
             "https://frames.romevi/",
             "https://hud.s1/",
@@ -462,6 +457,7 @@ mod tests {
                 .unwrap();
             assert!(policy.starts_with("default-src 'none'; script-src 'self';"));
             assert!(!policy.contains("unsafe-eval"));
+            assert!(policy.contains("connect-src 'self';"));
         }
         let error = reply(false, &json!("no friends"));
         assert_eq!(

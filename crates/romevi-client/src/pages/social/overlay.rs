@@ -24,6 +24,8 @@ pub(super) struct Overlay {
     pub(super) hands: Hands,
     /// The input goes to it as of the last poll.
     pub(super) has_input: bool,
+    /// The cover of a switch between servers was up when last told.
+    pub(super) covered: bool,
     /// The state its host was told to draw for.
     told: Option<bool>,
     /// The host's count of "close asked" when it was opened.
@@ -41,6 +43,7 @@ impl Overlay {
             rule: Rule::new(),
             hands: Hands::new(),
             has_input: false,
+            covered: false,
             told: None,
             closes: 0,
             polled: None,
