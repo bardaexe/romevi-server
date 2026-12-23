@@ -110,8 +110,8 @@ unsafe extern "C" fn replace(site: u64, target: u64, replacement: u64) -> i32 {
     }
 }
 
-/// Bit 0 while a page has the mouse. The runtime's map and wheel bits, and VODKA's own menu,
-/// are VODKA's private state and not read: they stay 0.
+/// Bit 0 while a page has the mouse. The runtime's map and wheel bits, and the runtime's own menu,
+/// are the runtime's private state and not read: they stay 0.
 extern "C" fn native_ui() -> u32 {
     u32::from(super::gate::Held::now().pointer)
 }

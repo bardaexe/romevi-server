@@ -10,7 +10,7 @@
 //! 2. Windows tells the framework of every DLL loaded from now on (`LdrRegisterDllNotification`).
 //! 3. DXGI's swap chain creation and the program's input imports are watched (`present.rs`,
 //!    `window.rs`): both do nothing until something of ROME VI's shows.
-//! 4. When the runtime maps the prepared copy (`larp-image-b99f876b74d4a77f.dll`), the framework
+//! 4. When the runtime maps the prepared copy (`title::supported_name`), the framework
 //!    checks it is that executable's and places a one-shot detour on its entry point.
 //! 5. The runtime binds the copy, patches it and runs its entry point on `title-main`: the detour
 //!    fires there once, after all of the runtime's own patching and before any game code, and the
@@ -113,21 +113,23 @@ fn start() -> Result<(), String> {
     }
     let runtime = runtimes::identify(os::program()).map_err(|why| why.words().to_owned())?;
     tracing::info!(
-        "ROME VI hosts itself in {:?} {} (build {}, {}); the title {} is expected",
-        runtime.release.family,
-        runtime.release.version,
+        "ROME VI hosts itself in {} (build {}, {}); the title {} is expected",
+        runtime.name(),
         runtime.build,
         if runtime.known {
             "in the table"
         } else {
             "not in the table: taken as the newest known"
         },
-        title::supported_name()
+        title::supported_name(runtime.release.family)
     );
     host::hosts_itself_in(runtime);
     read_the_executable()?;
     watch_the_loader()?;
-    if let Some(path) = os::loaded_modules().iter().find(|p| title::is_title(p)) {
+    if let Some(path) = os::loaded_modules()
+        .iter()
+        .find(|p| title::is_title(host::family(), p))
+    {
         // Mapped before the framework could watch: its entry point may already be running.
         return Err(format!(
             "the title ({path}) was mapped before the framework started"
@@ -162,7 +164,8 @@ fn watch_the_loader() -> Result<(), String> {
 /// that needs the loader.
 fn read_the_executable() -> Result<(), String> {
     let arguments: Vec<String> = std::env::args().collect();
-    let path = title::game_exe(&arguments).ok_or_else(|| title::Error::NoPath.to_string())?;
+    let path = title::game_exe(host::family(), &arguments)
+        .ok_or_else(|| title::Error::NoPath.to_string())?;
     let (runs, running) = std::sync::mpsc::channel();
     std::thread::Builder::new()
         .name("romevi-read".into())
@@ -250,7 +253,7 @@ unsafe extern "system" fn loaded(reason: u32, data: *const Loaded, _context: *mu
         let Some(name) = wide_string(data.full_name).or_else(|| wide_string(data.base_name)) else {
             return;
         };
-        if !title::is_title(&name) {
+        if !title::is_title(host::family(), &name) {
             return;
         }
         *MAPPED_AT.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());

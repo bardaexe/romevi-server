@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The OS boundary of the input (`gate.rs` decides): the game window's procedure, ours ahead
-//! of VODKA's, and VODKA's own imports for the keyboard, raw input and the cursor. Also the
+//! of the runtime's, and the runtime's own imports for the keyboard, raw input and the cursor. Also the
 //! poll the pages get their input from each frame, as the runtime's `romevi_input_v1` gave it.
 
 use std::ffi::c_void;
@@ -14,13 +14,13 @@ use super::os::{self, Hwnd, Msg, Point, Rect};
 
 /// The game window, subclassed (0: none yet).
 static WINDOW: AtomicUsize = AtomicUsize::new(0);
-/// VODKA's procedure, which ours calls.
+/// The runtime's procedure, which ours calls.
 static PREVIOUS: AtomicIsize = AtomicIsize::new(0);
 static TYPING: Mutex<Typing> = Mutex::new(Typing::EMPTY);
 /// What the pages held at the last poll, to see them take and let go.
 static LAST: AtomicU32 = AtomicU32::new(0);
 
-/// VODKA's imports, as they were: (GetAsyncKeyState, GetRawInputData, ClipCursor, SetCursorPos,
+/// The runtime's imports, as they were: (GetAsyncKeyState, GetRawInputData, ClipCursor, SetCursorPos,
 /// SetCursor, SetWindowLongPtrW).
 struct Originals {
     async_key: usize,
@@ -34,7 +34,7 @@ struct Originals {
 static ORIGINALS: OnceLock<Originals> = OnceLock::new();
 static INSTALLED: AtomicBool = AtomicBool::new(false);
 
-/// Patch `vodka.exe`'s imports (once). Before any page exists they change nothing.
+/// Patch the runtime's program's imports (once). Before any page exists they change nothing.
 pub fn install_imports() {
     if INSTALLED.swap(true, Ordering::AcqRel) {
         return;
@@ -44,7 +44,7 @@ pub fn install_imports() {
         match os::patch_import(base, dll, name, ours) {
             Some(was) => was,
             None => {
-                tracing::info!("vodka.exe does not import {name}; left as it is");
+                tracing::info!("the runtime's program does not import {name}; left as it is");
                 0
             }
         }
@@ -73,7 +73,7 @@ pub fn install_imports() {
             window_long as *const () as usize,
         ),
     };
-    // GetRawInputBuffer is not imported by v0.7.0; a later VODKA that does would bypass the
+    // GetRawInputBuffer is not imported by the first release read; a later one that does would bypass the
     // neutralising (the self-check's log says which are patched).
     if os::patch_import(
         base,
@@ -84,10 +84,10 @@ pub fn install_imports() {
     .and_then(|was| RAW_BUFFER.set(was).ok())
     .is_some()
     {
-        tracing::info!("vodka.exe's GetRawInputBuffer is neutralised too");
+        tracing::info!("the runtime's program's GetRawInputBuffer is neutralised too");
     }
     let _ = ORIGINALS.set(originals);
-    tracing::info!("input: vodka.exe's keyboard, raw input and cursor imports patched");
+    tracing::info!("input: the runtime's program's keyboard, raw input and cursor imports patched");
 }
 
 static RAW_BUFFER: OnceLock<usize> = OnceLock::new();
@@ -124,7 +124,7 @@ unsafe extern "system" fn raw_input(
     type Raw = unsafe extern "system" fn(*mut c_void, u32, *mut c_void, *mut u32, u32) -> u32;
     // SAFETY: the import's original target, same signature.
     let original: Raw = unsafe { std::mem::transmute(original) };
-    // SAFETY: VODKA's own arguments, passed on.
+    // SAFETY: the runtime's own arguments, passed on.
     let copied = unsafe { original(handle, command, data, size, header) };
     let held = held();
     if command == os::RID_INPUT
@@ -149,7 +149,7 @@ unsafe extern "system" fn raw_buffer(data: *mut c_void, size: *mut u32, header: 
     type Buffer = unsafe extern "system" fn(*mut c_void, *mut u32, u32) -> u32;
     // SAFETY: the import's original target, same signature.
     let original: Buffer = unsafe { std::mem::transmute(original) };
-    // SAFETY: VODKA's own arguments, passed on.
+    // SAFETY: the runtime's own arguments, passed on.
     let count = unsafe { original(data, size, header) };
     let held = held();
     if data.is_null() || count == 0 || count == u32::MAX || !held.focus() {
@@ -194,7 +194,7 @@ unsafe extern "system" fn clip(rect: *const Rect) -> i32 {
 
 unsafe extern "system" fn cursor_pos(x: i32, y: i32) -> i32 {
     if held().pointer {
-        // The page has the mouse: VODKA's camera does not pull it back.
+        // The page has the mouse: the runtime's camera does not pull it back.
         return 1;
     }
     let original = ORIGINALS.get().map_or(0, |o| o.cursor_pos);
@@ -235,7 +235,7 @@ unsafe extern "system" fn cursor(cursor: *mut c_void) -> *mut c_void {
     unsafe { original(cursor) }
 }
 
-/// VODKA setting its window's procedure again after ours went in: it becomes the one ours
+/// The runtime setting its window's procedure again after ours went in: it becomes the one ours
 /// calls, and ours stays first.
 unsafe extern "system" fn window_long(hwnd: Hwnd, index: i32, value: isize) -> isize {
     let original = ORIGINALS.get().map_or(0, |o| o.window_long);
@@ -257,7 +257,7 @@ fn typing() -> std::sync::MutexGuard<'static, Typing> {
     TYPING.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Put our procedure ahead of VODKA's on `hwnd` (the swap chain's window), once.
+/// Put our procedure ahead of the runtime's on `hwnd` (the swap chain's window), once.
 pub fn subclass(hwnd: Hwnd) {
     if hwnd.is_null()
         || WINDOW
@@ -266,7 +266,7 @@ pub fn subclass(hwnd: Hwnd) {
     {
         return;
     }
-    // VODKA's procedure first, so ours never runs without it.
+    // The runtime's procedure first, so ours never runs without it.
     // SAFETY: a window of this process.
     let current = unsafe { os::GetWindowLongPtrW(hwnd, os::GWLP_WNDPROC) };
     if current == 0 {
@@ -289,7 +289,7 @@ pub fn subclass(hwnd: Hwnd) {
         return;
     }
     PREVIOUS.store(previous, Ordering::Release);
-    tracing::info!("input: the game window's procedure is ROME VI's, then VODKA's");
+    tracing::info!("input: the game window's procedure is ROME VI's, then the runtime's");
 }
 
 const WM_KILLFOCUS: u32 = 0x0008;
@@ -302,7 +302,7 @@ unsafe extern "system" fn procedure(
 ) -> isize {
     let previous = PREVIOUS.load(Ordering::Acquire);
     let pass = || {
-        // SAFETY: VODKA's procedure with the message as it came.
+        // SAFETY: the runtime's procedure with the message as it came.
         unsafe { os::CallWindowProcW(previous, hwnd, message, wparam, lparam) }
     };
     let decided = std::panic::catch_unwind(|| {
@@ -410,7 +410,7 @@ pub fn poll() {
     LAST.store(taken, Ordering::Release);
     let now = Held::from_bits(taken);
     if now.pointer && !before.pointer {
-        // The page takes the mouse: free the cursor VODKA clipped for its camera.
+        // The page takes the mouse: free the cursor the runtime clipped for its camera.
         // SAFETY: the system's own function.
         unsafe { os::ClipCursor(std::ptr::null()) };
     }

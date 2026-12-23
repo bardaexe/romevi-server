@@ -79,7 +79,7 @@ pub struct Section {
 pub struct Pe {
     pub timestamp: u32,
     pub size_of_image: u32,
-    /// The entry point's RVA (0 in VODKA's prepared copy, which clears it).
+    /// The entry point's RVA (0 in the runtime's prepared copy, which clears it).
     pub entry: u32,
     pub imports: (u32, u32),
     pub sections: Vec<Section>,

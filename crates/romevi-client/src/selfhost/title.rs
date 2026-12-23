@@ -1,16 +1,17 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Finding the title in a runtime of the larp family (`docs/design/ROMEVI-MOD.md`).
+//! Finding the title in the runtime (`docs/design/ROMEVI-MOD.md`).
 //!
-//! VODKA maps a prepared copy of the game's executable with the Windows loader, named
-//! `larp-image-<the first 16 hex digits of the original's BLAKE3>.dll`, then binds its imports,
+//! The runtime maps a prepared copy of the game's executable with the Windows loader, named after
+//! the original's BLAKE3 ([`Family::image_name`]), then binds its imports,
 //! patches it and starts its entry point on a thread named `title-main`. The copy's header has
-//! its entry point and import directory cleared (VODKA calls them itself), so both come from the
+//! its entry point and import directory cleared (the runtime calls them itself), so both come from the
 //! original executable on disk, whose BLAKE3 the framework checks against the supported build.
 
 use std::path::{Path, PathBuf};
 
+use romevi_abi::runtimes::Family;
 use romevi_game::image::{MIN_IMAGE_SIZE, SUPPORTED_BLAKE3};
 
 use super::pe::{self, Import, Pe};
@@ -19,30 +20,24 @@ use super::pe::{self, Import, Pe};
 pub const GAMEINPUT_DLL: &str = "gameinput.dll";
 pub const GAMEINPUT_CREATE: Import = Import::Ordinal(1);
 
-/// The name VODKA gives the mapped copy of the build with BLAKE3 `hash`.
-pub fn image_name(hash: &[u8; 32]) -> String {
-    let hex: String = hash[..8].iter().map(|b| format!("{b:02x}")).collect();
-    format!("larp-image-{hex}.dll")
-}
-
-/// The name for the supported build: `larp-image-b99f876b74d4a77f.dll`.
-pub fn supported_name() -> String {
-    image_name(&SUPPORTED_BLAKE3)
+/// The name of the supported build's mapped copy.
+pub fn supported_name(family: &Family) -> String {
+    family.image_name(&SUPPORTED_BLAKE3)
 }
 
 /// Whether a loaded module's path or name is the supported title's copy.
-pub fn is_title(path: &str) -> bool {
+pub fn is_title(family: &Family, path: &str) -> bool {
     let name = path.rsplit(['\\', '/']).next().unwrap_or(path);
-    name.eq_ignore_ascii_case(&supported_name())
+    name.eq_ignore_ascii_case(&supported_name(family))
 }
 
-/// The game executable: the path after `run` on the runtime's command line
-/// (`vodka.exe run <exe> --execute ...`).
-pub fn game_exe(arguments: &[String]) -> Option<PathBuf> {
+/// The game executable: the path after the runtime's word for a game run on its command line
+/// (`<program> run <exe> ...`).
+pub fn game_exe(family: &Family, arguments: &[String]) -> Option<PathBuf> {
     let at = arguments
         .iter()
         .skip(1)
-        .position(|a| a.eq_ignore_ascii_case("run"))?;
+        .position(|a| a.eq_ignore_ascii_case(family.run))?;
     arguments
         .get(at + 2)
         .filter(|a| !a.starts_with('-'))
@@ -117,7 +112,7 @@ impl Original {
     }
 
     /// Whether the mapped copy (its headers) is this executable's: same size and link time,
-    /// and the entry point VODKA cleared stays inside it.
+    /// and the entry point the runtime cleared stays inside it.
     pub fn matches(&self, mapped: &Pe) -> Result<(), Error> {
         if mapped.size_of_image != self.size_of_image
             || mapped.timestamp != self.timestamp
@@ -131,16 +126,25 @@ impl Original {
 
 #[cfg(test)]
 mod tests {
+    use romevi_abi::runtimes::OWN_CLIENT;
+
     use super::*;
 
     #[test]
     fn the_supported_copy_is_known_by_its_name() {
-        assert_eq!(supported_name(), "larp-image-b99f876b74d4a77f.dll");
+        assert_eq!(
+            supported_name(OWN_CLIENT),
+            "larp-image-b99f876b74d4a77f.dll"
+        );
         assert!(is_title(
+            OWN_CLIENT,
             r"C:\Users\p\AppData\Local\larp\cache\images\LARP-IMAGE-B99F876B74D4A77F.dll"
         ));
-        assert!(!is_title(r"C:\x\larp-image-b99f876b74d4a770.dll"));
-        assert!(!is_title("larp-image-b99f876b74d4a77f.dll.bak"));
+        assert!(!is_title(
+            OWN_CLIENT,
+            r"C:\x\larp-image-b99f876b74d4a770.dll"
+        ));
+        assert!(!is_title(OWN_CLIENT, "larp-image-b99f876b74d4a77f.dll.bak"));
     }
 
     #[test]
@@ -148,11 +152,20 @@ mod tests {
         let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         let game = r"F:\T\game_scarlett_master.exe";
         assert_eq!(
-            game_exe(&args(&["vodka.exe", "run", game, "--execute"])),
+            game_exe(
+                OWN_CLIENT,
+                &args(&["runtime.exe", "run", game, "--execute"])
+            ),
             Some(PathBuf::from(game))
         );
-        assert_eq!(game_exe(&args(&["vodka.exe", "run", "--execute"])), None);
-        assert_eq!(game_exe(&args(&["vodka.exe", "config"])), None);
+        assert_eq!(
+            game_exe(OWN_CLIENT, &args(&["runtime.exe", "run", "--execute"])),
+            None
+        );
+        assert_eq!(
+            game_exe(OWN_CLIENT, &args(&["runtime.exe", "config"])),
+            None
+        );
     }
 
     #[test]
@@ -168,7 +181,7 @@ mod tests {
         assert_eq!(original.gameinput, Some(0x2060));
         // Not the supported build.
         assert_eq!(original.supported(), Err(Error::Unsupported));
-        // The mapped copy: VODKA cleared its entry point; size and link time must agree.
+        // The mapped copy: the runtime cleared its entry point; size and link time must agree.
         let mut mapped = Pe::parse(&pe::synthetic(false, 0)[..], false).unwrap();
         assert_eq!(original.matches(&mapped), Ok(()));
         mapped.timestamp += 1;

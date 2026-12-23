@@ -43,6 +43,13 @@ own, a `romevi.dll` that takes that key alone, and a version signed with it.
 
 ## The table of runtimes
 
+**One place describes a runtime:** `crates/romevi-abi/src/runtimes.rs`. A `Family` has the name, how
+the title's mapped copy is named, the mods folder, the variables for mods, saves, logs, keys and
+white in HDR, the menu key and the modules it loads itself; a `Release` has what one version can do
+and its switches. The rest of the framework and the mod ask it (`platform::host::family`) and name no
+runtime, so another runtime is a family and its rows, plus the vehicle rows of the key prompts
+(`romevi-prompts`, `rules`) if it maps the keys differently.
+
 `romevi_abi::runtimes::RELEASES` has a row for each release that was read: the text its program is
 known by, its environment switches, and whether it goes on without a mod that does not load. A build
 that is not in the table runs with its family's newest row, and the log says so. A switch counts only
@@ -113,3 +120,11 @@ Everything above was built and unit-tested only. To see, in this order: `mod.log
 single player with it is as without it; the overlay draws and takes the input, with frame generation
 off and on, in SDR and HDR, after a resize and Alt+Enter; no key or button is stuck after it closes; a
 run started into a server joins, and pages work.
+
+## Leaving a server
+
+The launcher's answer to the `switch` poll may be `leave`. With `way: restart` the cover goes up
+("Restarting into single player"), the launcher hears `covered`, closes the game and starts it without a
+server (`frame/switch/leaving.rs`). If it does not within 30 seconds, or is gone, the game closes and
+says so. `leave_in_place` is false: going back in the running game is not built. In single player the
+framework is idle and keeps the poll, so that a server can be joined from there, by a restart too.

@@ -129,13 +129,13 @@ pub fn program() -> &'static [u8] {
     }
 }
 
-/// Where the program (`vodka.exe`) is mapped.
+/// Where the program  is mapped.
 pub fn program_base() -> usize {
     // SAFETY: the program's own handle.
     unsafe { GetModuleHandleW(std::ptr::null()) as usize }
 }
 
-/// The folder of the program (`vodka.exe`).
+/// The folder of the program .
 pub fn program_dir() -> Option<PathBuf> {
     module_path(std::ptr::null_mut())
         .map(PathBuf::from)
@@ -242,7 +242,7 @@ impl super::pe::Source for Memory {
     }
 }
 
-/// The calling thread's description (`title-main` on VODKA's title thread), where Windows has
+/// The calling thread's description (`title-main` on the runtime's title thread), where Windows has
 /// `GetThreadDescription` (Windows 10 1607 and later, recent Wine).
 pub fn thread_description() -> Option<String> {
     type Describe = unsafe extern "system" fn(*mut c_void, *mut *mut u16) -> i32;
@@ -267,7 +267,7 @@ pub fn thread_description() -> Option<String> {
 }
 
 /// Point the import `dll!name` of the loaded module at `base` to `replacement`; what it held.
-/// The module's import directory must be intact (a module Windows loaded: `vodka.exe`).
+/// The module's import directory must be intact (a module Windows loaded: the runtime's program).
 pub fn patch_import(base: usize, dll: &str, name: &str, replacement: usize) -> Option<usize> {
     use super::pe::{Import, Pe, find};
     let memory = Memory(base);

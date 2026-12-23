@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Small hooks in the title's code, for when no runtime does them for the framework (the
-//! self-hosted mode, `docs/design/VODKA-UNMODIFIED.md`): a `call rel32` redirected to a thunk
+//! self-hosted mode, `docs/design/ROMEVI-MOD.md`): a `call rel32` redirected to a thunk
 //! (call-site redirect), a call replaced by a function of the same ABI, a function entry turned
 //! into a jump to a thunk (entry hook), and a one-shot detour that undoes itself the first time
 //! it runs.

@@ -7,7 +7,7 @@
 //! - **The title's boundary**: the title reads its input through GameInput; while a page has the
 //!   keyboard every pad (gamepads and every other kind) and every key read as idle, and while it
 //!   has the mouse the mouse rests ([`MouseRest`]).
-//! - **The OS boundary**: VODKA reads the keyboard and mouse itself (window messages, raw input,
+//! - **The OS boundary**: the runtime reads the keyboard and mouse itself (window messages, raw input,
 //!   `GetAsyncKeyState`) to map them to the pad and for its own menu (F10). While a page has them,
 //!   presses and movement are swallowed or neutralised; releases always pass, so nothing stays
 //!   held when the page lets go.
@@ -69,8 +69,6 @@ pub const VK_MBUTTON: u32 = 0x04;
 pub const VK_XBUTTON1: u32 = 0x05;
 pub const VK_XBUTTON2: u32 = 0x06;
 pub const VK_F4: u32 = 0x73;
-/// VODKA's menu key.
-pub const VK_F10: u32 = 0x79;
 /// A character with no key of its own (IME, `SendInput` text).
 pub const VK_PACKET: u32 = 0xE7;
 
@@ -100,22 +98,22 @@ pub const WM_XBUTTONUP: u32 = 0x020C;
 pub const WM_XBUTTONDBLCLK: u32 = 0x020D;
 pub const WM_MOUSEHWHEEL: u32 = 0x020E;
 
-/// What the window's own procedure does with a message, ahead of VODKA's.
+/// What the window's own procedure does with a message, ahead of the runtime's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Route {
-    /// VODKA gets it.
+    /// The runtime gets it.
     Pass,
     /// Nobody does (answered 0).
     Swallow,
-    /// A key for the pages: kept for the next poll, VODKA does not get it.
+    /// A key for the pages: kept for the next poll, the runtime does not get it.
     KeyDown(u32),
-    /// A key let go: kept for the next poll; VODKA gets it too (it may have seen it go down).
+    /// A key let go: kept for the next poll; the runtime gets it too (it may have seen it go down).
     KeyUp(u32),
-    /// A key let go that VODKA must not see (F10 while a page has the focus).
+    /// A key let go that the runtime must not see (F10 while a page has the focus).
     KeyUpSwallowed(u32),
-    /// Text for the pages; VODKA does not get it.
+    /// Text for the pages; the runtime does not get it.
     Text(char),
-    /// The wheel for the pages, in notches of 120; VODKA does not get it.
+    /// The wheel for the pages, in notches of 120; the runtime does not get it.
     Wheel(i32),
     /// Show the arrow: a page has the mouse.
     Cursor,
@@ -130,15 +128,15 @@ pub fn route(message: u32, wparam: usize, lparam: isize, held: Held) -> Route {
             if vk == VK_F4 && message == WM_SYSKEYDOWN && alt {
                 // Alt+F4 closes the game whatever holds the keyboard.
                 Route::Pass
-            } else if held.keyboard || (held.focus() && vk == VK_F10) {
-                // A page's keys; the runtime's F10 while any page holds anything.
+            } else if held.keyboard || (held.focus() && is_menu(vk)) {
+                // A page's keys; the runtime's menu key while any page holds anything.
                 Route::KeyDown(vk)
             } else {
                 Route::Pass
             }
         }
         WM_KEYUP | WM_SYSKEYUP => {
-            if held.focus() && vk == VK_F10 {
+            if held.focus() && is_menu(vk) {
                 Route::KeyUpSwallowed(vk)
             } else {
                 Route::KeyUp(vk)
@@ -162,18 +160,23 @@ pub fn route(message: u32, wparam: usize, lparam: isize, held: Held) -> Route {
             Route::Swallow
         }
         WM_SETCURSOR if held.pointer => Route::Cursor,
-        // Button releases, raw input (neutralised where VODKA reads it, `neutralise_raw`),
+        // Button releases, raw input (neutralised where the runtime reads it, `neutralise_raw`),
         // closing, activation and everything else.
         _ => Route::Pass,
     }
 }
 
-/// `GetAsyncKeyState` as VODKA sees it: whether to answer "up" for `vk`.
+/// Whether `vk` opens the runtime's own menu.
+fn is_menu(vk: u32) -> bool {
+    crate::platform::host::family().menu_key == vk
+}
+
+/// `GetAsyncKeyState` as the runtime sees it: whether to answer "up" for `vk`.
 pub fn async_key_hidden(vk: i32, held: Held) -> bool {
     let vk = (vk & 0xFF) as u32;
     match vk {
         VK_LBUTTON | VK_RBUTTON | VK_MBUTTON | VK_XBUTTON1 | VK_XBUTTON2 => held.pointer,
-        VK_F10 => held.focus(),
+        _ if is_menu(vk) => held.focus(),
         _ => held.keyboard,
     }
 }
@@ -310,7 +313,7 @@ impl MouseRest {
     }
 }
 
-/// Raw input as VODKA reads it (`GetRawInputData`), made harmless while a page has it: a key
+/// Raw input as the runtime reads it (`GetRawInputData`), made harmless while a page has it: a key
 /// press becomes no key, mouse movement and presses go, releases stay. `data` is one `RAWINPUT`
 /// (x64 layout). Returns the wheel it held, for the pages, when the pointer is held.
 pub fn neutralise_raw(data: &mut [u8], held: Held) -> Option<i32> {
@@ -342,7 +345,7 @@ pub fn neutralise_raw(data: &mut [u8], held: Held) -> Option<i32> {
             let flags = u16::from_le_bytes([body[2], body[3]]);
             let vk = u32::from(u16::from_le_bytes([body[6], body[7]]));
             let press = flags & 0x0001 == 0;
-            let hidden = if vk == VK_F10 {
+            let hidden = if is_menu(vk) {
                 held.focus()
             } else {
                 held.keyboard
@@ -362,6 +365,9 @@ pub fn neutralise_raw(data: &mut [u8], held: Held) -> Option<i32> {
 mod tests {
     use super::*;
 
+    /// The menu key of the runtime the tests take.
+    const VK_F10: u32 = 0x79;
+
     const NONE: Held = Held {
         keyboard: false,
         pointer: false,
@@ -380,7 +386,7 @@ mod tests {
     };
 
     #[test]
-    fn without_a_page_vodka_gets_everything() {
+    fn without_a_page_the_runtime_gets_everything() {
         for message in [
             WM_KEYDOWN,
             WM_SYSKEYDOWN,
@@ -404,7 +410,7 @@ mod tests {
         assert_eq!(route(WM_CHAR, 'a' as usize, 0, KEYS), Route::Text('a'));
         assert_eq!(route(WM_DEADCHAR, '^' as usize, 0, KEYS), Route::Swallow);
         assert_eq!(route(WM_KEYUP, 0x41, 0, KEYS), Route::KeyUp(0x41));
-        // The mouse stays VODKA's.
+        // The mouse stays the runtime's.
         assert_eq!(route(WM_LBUTTONDOWN, 1, 0, KEYS), Route::Pass);
         assert!(async_key_hidden(0x57, KEYS));
         assert!(!async_key_hidden(VK_LBUTTON as i32, KEYS));
@@ -454,7 +460,7 @@ mod tests {
             Route::Wheel(-120)
         );
         assert_eq!(route(WM_SETCURSOR, 0, 0, MOUSE_ONLY), Route::Cursor);
-        // The keyboard stays VODKA's.
+        // The keyboard stays the runtime's.
         assert_eq!(route(WM_KEYDOWN, 0x57, 0, MOUSE_ONLY), Route::Pass);
         assert!(async_key_hidden(VK_RBUTTON as i32, MOUSE_ONLY));
         assert!(!async_key_hidden(0x57, MOUSE_ONLY));
@@ -548,7 +554,7 @@ mod tests {
         let mut raw = raw_key(0x57, 1);
         neutralise_raw(&mut raw, KEYS);
         assert_eq!(raw, raw_key(0x57, 1));
-        // F10 with the mouse only: VODKA's menu stays shut.
+        // F10 with the mouse only: the runtime's menu stays shut.
         let mut raw = raw_key(VK_F10 as u16, 0);
         neutralise_raw(&mut raw, MOUSE_ONLY);
         assert_eq!(&raw[30..32], &[0xFF, 0]);

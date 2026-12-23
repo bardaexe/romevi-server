@@ -6,7 +6,7 @@
 //! icon movie (`romevi_prompts::movie`) and answers each live icon with the class to show now:
 //! the player's key for that pad control in the situation they are in, or a pad's picture.
 //!
-//! What it follows: the bindings file the launcher writes (`LARP_MNK_BINDINGS`, read again when
+//! What it follows: the bindings file the launcher writes (the runtime's `bindings_variable`, read again when
 //! it changes), the device used last ([`devices`], [`keys_used`]), and the situation (the game's
 //! menus and map from the host, the player's vehicle and seat from natives, once a frame).
 //!
@@ -39,14 +39,15 @@ use romevi_session::{DRIVER, Ride};
 
 use crate::game::Game;
 
-/// The file the launcher writes the player's keys to.
-const BINDINGS: &str = "LARP_MNK_BINDINGS";
-/// The look the launcher started the game with, when the file names none.
-const STYLE: &str = "LARP_PROMPTS";
 /// How often the file is read.
 const READ_EVERY: Duration = Duration::from_millis(300);
-/// The runtime the framework is attached by remaps vehicle keys as the fork does.
-const RUNTIME: Runtime = Runtime::Fork;
+/// How the runtime maps the vehicle keys: ROME VI's own game client has changed them.
+fn vehicle_keys() -> Runtime {
+    match crate::platform::host::other_runtime() {
+        None => Runtime::Fork,
+        Some(_) => Runtime::Stock,
+    }
+}
 
 const CONTROLS: usize = PadControl::ALL.len();
 const SITUATIONS: usize = Situation::ALL.len();
@@ -131,7 +132,7 @@ fn publish_table(table: &Table) {
 fn refresh_table() {
     let Ok(bound) = BOUND.lock() else { return };
     if let Some(bindings) = bound.as_ref() {
-        publish_table(&choose::table(RUNTIME, bindings, &exports()));
+        publish_table(&choose::table(vehicle_keys(), bindings, &exports()));
     }
 }
 
@@ -337,8 +338,9 @@ pub fn install(image: &Image) {
     if !on {
         return;
     }
-    let Some(path) = crate::platform::settings::path(BINDINGS) else {
-        tracing::info!("prompts: no bindings file named ({BINDINGS}); the runtime's prompts stay");
+    let named = crate::platform::host::family().bindings_variable;
+    let Some(path) = crate::platform::settings::path(named) else {
+        tracing::info!("prompts: no bindings file named ({named}); the runtime's prompts stay");
         return;
     };
     let at_start = device::at_start(devices::connected());
@@ -354,7 +356,7 @@ pub fn install(image: &Image) {
 
 /// Reads the bindings file again and again; a text two reads agree on is applied.
 fn follow(path: &std::path::Path) {
-    let style = crate::platform::settings::text(STYLE)
+    let style = crate::platform::settings::text(crate::platform::host::family().prompts_variable)
         .as_deref()
         .and_then(Shown::parse);
     let mut watch = Watch::new();

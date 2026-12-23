@@ -4,7 +4,7 @@
 //! Pages over the game without a runtime's present hook: the framework's own, on the real
 //! swap chain.
 //!
-//! - **The swap chains.** Early (before VODKA makes its own), the framework makes a DXGI factory
+//! - **The swap chains.** Early (before the runtime makes its own), the framework makes a DXGI factory
 //!   and swaps four slots of its method table, which every factory of that class shares:
 //!   `CreateSwapChain`, `CreateSwapChainForHwnd`, `CreateSwapChainForCoreWindow` and
 //!   `CreateSwapChainForComposition`. Each calls the original, then notes the command queue
@@ -74,7 +74,7 @@ fn swap(table: usize, slot: usize, ours: usize) {
     }
 }
 
-/// Swap the factory's slots, before VODKA makes its swap chain.
+/// Swap the factory's slots, before the runtime makes its swap chain.
 pub fn install() {
     if INSTALLED.swap(true, Ordering::AcqRel) {
         return;

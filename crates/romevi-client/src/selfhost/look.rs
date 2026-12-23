@@ -6,15 +6,13 @@
 
 use std::path::{Path, PathBuf};
 
-use romevi_abi::runtimes::{MODS_DIR, Runtime};
+use romevi_abi::runtimes::Runtime;
 
 use super::os;
 use crate::platform::{self_check, settings};
 
 /// The most files read of one folder, and of all its folders.
 const FILES_MAX: usize = 4096;
-/// The runtime's own mods folder, beside its program.
-const MODS: &str = "mods";
 /// The folders plugin loaders and VISE read.
 const PLUGIN_FOLDERS: [&str; 2] = ["plugins", "scripts"];
 
@@ -54,12 +52,13 @@ fn files_below(folder: &Path, name: &str) -> Vec<String> {
 /// The folders this runtime loaded mods from: the one named for it, and its own unless it was told
 /// to load from the named one alone.
 fn mods_folders(runtime: &Runtime, beside: &Path) -> Vec<PathBuf> {
-    let named = settings::path(MODS_DIR).filter(|path| !path.as_os_str().is_empty());
+    let family = runtime.release.family;
+    let named = settings::path(family.mods_variable).filter(|path| !path.as_os_str().is_empty());
     let only = runtime.release.switches.only_folder;
     let alone = named.is_some() && only.is_some_and(settings::switch);
     named
         .into_iter()
-        .chain((!alone).then(|| beside.join(MODS)))
+        .chain((!alone).then(|| beside.join(family.mods)))
         .collect()
 }
 

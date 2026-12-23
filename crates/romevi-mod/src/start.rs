@@ -54,15 +54,14 @@ fn run() -> Result<(), String> {
     log::start(&home);
     let runtime = runtimes::identify(os::program()).map_err(|why| why.words().to_owned())?;
     log::line(&format!(
-        "game runtime: build {}, {} {:?} {}",
+        "game runtime: build {}, {} {}",
         runtime.build,
         if runtime.known {
             "known as"
         } else {
             "not known, taken as"
         },
-        runtime.release.family,
-        runtime.release.version
+        runtime.name()
     ));
     let (found, passed) = package::newest(home::versions(&home), &manifest::keys());
     for (version, why) in passed {

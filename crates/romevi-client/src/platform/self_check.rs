@@ -7,7 +7,7 @@
 //! keeps the game from joining ([`Report::refusal`]); the launcher and the server hear it. It
 //! informs the player; a server never relies on it (`docs/framework/SECURITY.md`).
 //!
-//! What VISE leaves beside the program was read from VODKA's own launcher (its "Mods" page finds
+//! What VISE leaves beside the program was read from a runtime's own launcher (its "Mods" page finds
 //! and manages VISE): its proxy `xinput1_4.dll` (`.off` or `.disabled` when turned off),
 //! `vise_core.dll`, `vise.ini`, its manifests, and its plugin `vise-luau.asi`. VISE is active
 //! whatever the runtime's mods switches say.
@@ -84,25 +84,9 @@ const VISE_FILES: [&str; 7] = [
     ".vise-stage-manifest.json",
     "vise-luau.asi",
 ];
-/// The modules a runtime loads itself, and Steam's and OBS's overlays: by name, then by how the
-/// name begins.
-const KNOWN: [&str; 6] = [
-    "d3dcompiler_47.dll",
-    "sdl3.dll",
-    "mfgunlocker.dll",
-    "d3d12core.dll",
-    "d3d12sdklayers.dll",
-    "gameoverlayrenderer64.dll",
-];
-const KNOWN_STARTS: [&str; 7] = [
-    "larp-image-",
-    "sl.",
-    "nvngx",
-    "amd_fidelityfx",
-    "ffx_",
-    "libxess",
-    "graphics-hook",
-];
+/// Steam's and OBS's overlays: by name, and by how the name begins.
+const OVERLAY: &str = "gameoverlayrenderer64.dll";
+const OVERLAY_START: &str = "graphics-hook";
 
 fn is_library(name: &str) -> bool {
     name.ends_with(".dll") || name.ends_with(".asi")
@@ -171,8 +155,9 @@ fn loaded(inputs: &Inputs, report: &mut Report) {
             || name.ends_with(".exe")
             || under(path, &inputs.windows_dir)
             || under(path, &inputs.framework_dir)
-            || KNOWN.contains(&name.as_str())
-            || KNOWN_STARTS.iter().any(|start| name.starts_with(start))
+            || super::host::family().loads(&name)
+            || name == OVERLAY
+            || name.starts_with(OVERLAY_START)
         {
             continue;
         }
@@ -267,21 +252,21 @@ mod tests {
     /// A stock runtime with ROME VI as its only mod.
     fn stock() -> Inputs {
         Inputs {
-            beside: names(&["vodka.exe", "SDL3.dll", "README.md", "vodka-launcher.exe"]),
+            beside: names(&["runtime.exe", "SDL3.dll", "README.md", "launcher.exe"]),
             inside: names(&[r"scripts\get-runtimes.ps1"]),
             mods: names(&["romevi.dll", "readme.txt"]),
             modules: names(&[
-                r"C:\VODKA\vodka.exe",
-                r"C:\VODKA\mods\romevi.dll",
-                r"C:\VODKA\streamline\sl.interposer.dll",
-                r"C:\VODKA\D3D12\D3D12Core.dll",
-                r"C:\VODKA\mfg\MFGUnlocker.dll",
+                r"C:\Runtime\runtime.exe",
+                r"C:\Runtime\mods\romevi.dll",
+                r"C:\Runtime\streamline\sl.interposer.dll",
+                r"C:\Runtime\D3D12\D3D12Core.dll",
+                r"C:\Runtime\mfg\MFGUnlocker.dll",
                 r"C:\Windows\System32\winmm.dll",
                 r"C:\Users\p\AppData\Local\ROME VI\mod\versions\1.0\framework\romevi-client.dll",
                 r"C:\Users\p\AppData\Local\larp\images\larp-image-b99f876b74d4a77f.dll",
                 r"C:\Program Files (x86)\Steam\gameoverlayrenderer64.dll",
             ]),
-            runtime_dir: r"C:\VODKA".into(),
+            runtime_dir: r"C:\Runtime".into(),
             framework_dir: r"C:\Users\p\AppData\Local\ROME VI\mod\versions\1.0\framework\".into(),
             windows_dir: r"C:\WINDOWS".into(),
             wine: false,
@@ -301,7 +286,7 @@ mod tests {
         inputs.beside.extend(names(&["version.dll", "trainer.asi"]));
         inputs.mods.extend(names(&["Fps.dll", "old.asi.off"]));
         inputs.modules.extend(names(&[
-            r"C:\VODKA\mods\Fps.dll",
+            r"C:\Runtime\mods\Fps.dll",
             r"D:\elsewhere\hidden.asi",
             r"D:\elsewhere\recorder.dll",
         ]));
@@ -335,7 +320,7 @@ mod tests {
             .beside
             .extend(names(&["xinput1_4.dll", "vise_core.dll", "vise.ini"]));
         inputs.inside.push(r"scripts\hello.luau".into());
-        inputs.modules.push(r"C:\VODKA\vise_core.dll".into());
+        inputs.modules.push(r"C:\Runtime\vise_core.dll".into());
         let report = check(inputs);
         assert_eq!(
             report.vise,
@@ -357,7 +342,7 @@ mod tests {
     fn the_graphics_layers_of_wine_count_only_on_windows() {
         let mut inputs = stock();
         inputs.beside.extend(names(&["dxgi.dll", "d3d12.dll"]));
-        inputs.modules.push(r"C:\VODKA\dxgi.dll".into());
+        inputs.modules.push(r"C:\Runtime\dxgi.dll".into());
         inputs.wine = true;
         assert_eq!(check(inputs.clone()), Report::default());
         inputs.wine = false;

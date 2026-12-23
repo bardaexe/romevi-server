@@ -8,21 +8,20 @@
 //! it back. Nothing at all happens on the graphics card when nothing shows.
 //!
 //! On an HDR10 output the pages are drawn at the paper white: `ROMEVI_PAPER_WHITE`, else the
-//! runtime's `LARP_HDR_PAPER_WHITE`, else its settings file's, else the runtime's own default.
+//! runtime's variable, else its settings file's, else the runtime's own default.
 
 use std::collections::BTreeMap;
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 
-use romevi_abi::runtimes::DATA_DIR;
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::Win32::Graphics::Dxgi::*;
 use windows::core::{IUnknown, Interface};
 
 use super::os;
-use crate::platform::settings;
+use crate::platform::{host, settings};
 
 /// Frames of ours in flight before one is skipped rather than waited for.
 const RING: usize = 3;
@@ -56,39 +55,43 @@ unsafe impl Send for Chain {}
 
 static CHAINS: Mutex<BTreeMap<usize, Chain>> = Mutex::new(BTreeMap::new());
 
-/// The paper white in nits when nothing says one (the runtime's own default), and its bounds.
-const PAPER_WHITE: f32 = 150.0;
+/// The paper white ROME VI's own setting says, before the runtime's.
+const OWN_PAPER_WHITE: &str = "ROMEVI_PAPER_WHITE";
+/// The bounds of the paper white, in nits.
 const PAPER_WHITE_RANGE: (f32, f32) = (80.0, 1000.0);
-/// The runtime's settings file in its data folder, and the paper white's key in it.
-const SETTINGS_FILE: [&str; 2] = ["7952987A", "settings.ini"];
-const PAPER_WHITE_KEY: &str = "hdr_paper_white";
 
 /// The paper white in nits, read once.
 fn paper_white() -> f32 {
     static WHITE: OnceLock<f32> = OnceLock::new();
     *WHITE.get_or_init(|| {
+        let family = host::family();
+        let white = &family.paper_white;
         let file = || {
-            let folder = settings::path(DATA_DIR)?;
-            let path = SETTINGS_FILE.iter().fold(folder, |at, part| at.join(part));
-            paper_white_in(&std::fs::read_to_string(path).ok()?)
+            let folder = settings::path(family.data_variable)?;
+            let path = family
+                .settings_file
+                .iter()
+                .fold(folder, |at, part| at.join(part));
+            paper_white_in(&std::fs::read_to_string(path).ok()?, white.key)
         };
-        ["ROMEVI_PAPER_WHITE", "LARP_HDR_PAPER_WHITE"]
+        [OWN_PAPER_WHITE, white.variable]
             .iter()
             .find_map(|name| settings::text(name)?.trim().parse().ok())
             .or_else(file)
             .filter(|nits: &f32| nits.is_finite())
-            .map_or(PAPER_WHITE, |nits| {
+            .map_or(f32::from(white.default), |nits| {
                 nits.clamp(PAPER_WHITE_RANGE.0, PAPER_WHITE_RANGE.1)
             })
     })
 }
 
-/// The paper white in the runtime's settings file (`hdr_paper_white = 200`); none for `default`.
-fn paper_white_in(text: &str) -> Option<f32> {
+/// The paper white in the runtime's settings file (`<key> = 200`); none for `default`.
+fn paper_white_in(text: &str, key: &str) -> Option<f32> {
     text.lines().find_map(|line| {
-        let (key, value) = line.split_once('=')?;
-        key.trim()
-            .eq_ignore_ascii_case(PAPER_WHITE_KEY)
+        let (named, value) = line.split_once('=')?;
+        named
+            .trim()
+            .eq_ignore_ascii_case(key)
             .then(|| value.trim().parse().ok())
             .flatten()
     })
@@ -331,10 +334,10 @@ mod tests {
 
     #[test]
     fn the_paper_white_is_read_from_the_runtimes_settings() {
-        let file = "; comment\nhdr = on\nhdr_paper_white = 203\n";
-        assert_eq!(paper_white_in(file), Some(203.0));
-        assert_eq!(paper_white_in("hdr_paper_white = default"), None);
-        assert_eq!(paper_white_in("hdr = on"), None);
+        let file = "; comment\nhdr = on\nwhite = 203\n";
+        assert_eq!(paper_white_in(file, "white"), Some(203.0));
+        assert_eq!(paper_white_in("white = default", "white"), None);
+        assert_eq!(paper_white_in("hdr = on", "white"), None);
         // Whatever this PC says, it is in range.
         assert!((PAPER_WHITE_RANGE.0..=PAPER_WHITE_RANGE.1).contains(&paper_white()));
     }

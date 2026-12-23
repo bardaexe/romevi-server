@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use romevi_abi::runtimes::{DATA_DIR, Runtime};
+use romevi_abi::runtimes::{Family, OWN_CLIENT, Runtime};
 
 use super::settings;
 
@@ -24,6 +24,11 @@ pub fn hosts_itself_in(runtime: Runtime) {
 /// The other runtime the framework hosts itself in; none in ROME VI's own game client.
 pub fn other_runtime() -> Option<&'static Runtime> {
     OTHER_RUNTIME.get()
+}
+
+/// What is peculiar to the runtime this game runs in.
+pub fn family() -> &'static Family {
+    other_runtime().map_or(OWN_CLIENT, |runtime| runtime.release.family)
 }
 
 /// What the framework may do in this game run.
@@ -64,7 +69,7 @@ pub fn current() -> Role {
     role(
         other_runtime().is_some(),
         settings::server().as_deref(),
-        settings::path(DATA_DIR).as_deref(),
+        settings::path(family().data_variable).as_deref(),
         settings::home().as_deref(),
     )
 }
@@ -93,7 +98,7 @@ mod tests {
     fn as_a_mod_it_is_idle_until_a_server_is_chosen_and_never_plays_on_the_players_saves() {
         let home = std::env::temp_dir().join("ROME VI");
         let ours = home.join("saves").join("world");
-        let players = std::env::temp_dir().join("larp");
+        let players = std::env::temp_dir().join("the runtime");
         let server = Some("203.0.113.4:46060");
         // ROME VI's own client: as always.
         assert_eq!(role(false, None, None, None), Role::Online);
@@ -107,7 +112,7 @@ mod tests {
             None,
             Some(players.clone()),
             Some(home.clone()),
-            Some(home.join("..").join("larp")),
+            Some(home.join("..").join("the runtime")),
             Some("saves".into()),
         ] {
             assert_eq!(

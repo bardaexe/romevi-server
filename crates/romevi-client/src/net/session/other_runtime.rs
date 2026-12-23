@@ -47,7 +47,7 @@ pub(super) fn tell(connection: &mut Connection) {
 fn packet(runtime: &Runtime, report: &Report) -> ToServer {
     let cut = |text: String| text.chars().take(MAX_CHECK_TEXT).collect::<String>();
     ToServer::Check {
-        runtime: format!("{:?} {}", runtime.release.family, runtime.release.version),
+        runtime: cut(runtime.name()),
         build: cut(runtime.build.clone()),
         findings: report
             .findings()
@@ -82,7 +82,7 @@ mod tests {
         else {
             panic!("another packet")
         };
-        assert!(runtime.starts_with("Vodka "));
+        assert!(runtime.ends_with(RELEASES[RELEASES.len() - 1].version));
         assert_eq!(build, "0123456789ab");
         assert_eq!(findings.len(), MAX_CHECK_FINDINGS);
         assert_eq!(findings[0].chars().count(), MAX_CHECK_TEXT);

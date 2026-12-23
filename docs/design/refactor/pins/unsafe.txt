@@ -8,10 +8,6 @@ romevi-client: SAFETY: Direct3D 12 objects are free-threaded; the rest is plain 
 romevi-client: SAFETY: NUL-terminated strings.
 romevi-client: SAFETY: ReadProcessMemory refuses unmapped addresses; `out` is ours.
 romevi-client: SAFETY: Release is method 2; the reference just taken goes back.
-romevi-client: SAFETY: VODKA's GameInputCreate.
-romevi-client: SAFETY: VODKA's own arguments, passed on.
-romevi-client: SAFETY: VODKA's own arguments, passed on.
-romevi-client: SAFETY: VODKA's procedure with the message as it came.
 romevi-client: SAFETY: Windows just wrote `copied` bytes there.
 romevi-client: SAFETY: Windows wrote `count` blocks, each starting with its header.
 romevi-client: SAFETY: XInputGetState's documented signature.
@@ -405,10 +401,14 @@ romevi-client: SAFETY: the original, same signature.
 romevi-client: SAFETY: the original, same signature.
 romevi-client: SAFETY: the program's own handle.
 romevi-client: SAFETY: the program's own image: its headers are valid, and every page of it stays mapped and readable while the process runs. Bytes it changes meanwhile are only compared.
-romevi-client: SAFETY: the reference reading as VODKA gave it.
+romevi-client: SAFETY: the reference reading as the runtime gave it.
 romevi-client: SAFETY: the runtime attaches the framework before any game thread starts, and this DLL has started none: nothing else reads or writes the environment now.
 romevi-client: SAFETY: the runtime passes two live, initialised, disjoint buffers of these lengths for the length of the call.
 romevi-client: SAFETY: the runtime takes its own reference to a live object of ours.
+romevi-client: SAFETY: the runtime's GameInputCreate.
+romevi-client: SAFETY: the runtime's own arguments, passed on.
+romevi-client: SAFETY: the runtime's own arguments, passed on.
+romevi-client: SAFETY: the runtime's procedure with the message as it came.
 romevi-client: SAFETY: the shared picture is plain memory behind atomics (its sequence protocol), and the mapping lives as long as this does.
 romevi-client: SAFETY: the shared picture is plain memory behind atomics; everything else is behind locks.
 romevi-client: SAFETY: the source and names live through the call; out pointers are ours.

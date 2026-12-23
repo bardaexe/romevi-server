@@ -61,8 +61,8 @@ impl Situation {
 pub enum Runtime {
     /// The runtime ROME VI ships, which attaches the framework.
     Fork,
-    /// An unmodified VODKA, with the framework self-hosted.
-    Vodka,
+    /// An unmodified runtime, with the framework self-hosted.
+    Stock,
 }
 
 /// The keys `control` is pressed with in `situation`, best first.
@@ -76,7 +76,7 @@ pub fn keys(runtime: Runtime, b: &Bindings, situation: Situation, control: PadCo
         }
         Situation::Driver | Situation::Boat | Situation::Pilot => match runtime {
             Runtime::Fork => fork::vehicle(b, situation, control),
-            Runtime::Vodka => vodka::vehicle(b, situation, control),
+            Runtime::Stock => vodka::vehicle(b, situation, control),
         },
     }
 }
@@ -298,7 +298,7 @@ mod tests {
                     .first()
                     .copied()
             };
-            assert_eq!(first(Runtime::Fork), first(Runtime::Vodka), "{control:?}");
+            assert_eq!(first(Runtime::Fork), first(Runtime::Stock), "{control:?}");
         }
     }
 

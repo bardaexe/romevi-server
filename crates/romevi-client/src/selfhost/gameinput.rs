@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The title's boundary of the input: the GameInput interface the title gets from its own
-//! import of `gameinput.dll` (ordinal 1, `GameInputCreate`; VODKA binds it to its own
+//! import of `gameinput.dll` (ordinal 1, `GameInputCreate`; the runtime binds it to its own
 //! implementation). The framework points that import slot at its own `GameInputCreate`, which
-//! calls VODKA's and hands the title a wrapper; the wrapper hands out wrapped readings. While a
+//! calls the runtime's and hands the title a wrapper; the wrapper hands out wrapped readings. While a
 //! page has the keyboard, a reading's gamepad, keys and every other pad read as idle; while it
-//! has the mouse, the mouse rests (`gate::MouseRest`). Nothing of VODKA's objects is changed:
+//! has the mouse, the mouse rests (`gate::MouseRest`). Nothing of the runtime's objects is changed:
 //! a wrapper forwards every other method to the object it wraps.
 //!
-//! The method numbers are the GDK's GameInput (v0) as the console title uses it, the same VODKA
+//! The method numbers are the GDK's GameInput (v0) as the console title uses it, the same the runtime
 //! implements: `IGameInput` has 22 methods, `IGameInputReading` 25.
 
 use std::ffi::c_void;
@@ -39,7 +39,7 @@ struct Tables {
 }
 
 static TABLES: OnceLock<Option<Tables>> = OnceLock::new();
-/// VODKA's `GameInputCreate`, from the title's import slot.
+/// The runtime's `GameInputCreate`, from the title's import slot.
 static CREATE: AtomicUsize = AtomicUsize::new(0);
 static MOUSE: Mutex<MouseRest> = Mutex::new(MouseRest::new());
 
@@ -96,7 +96,7 @@ fn tables() -> Option<&'static Tables> {
         .as_ref()
 }
 
-/// Point the title's import slot (at `slot`, in the title's import address table, which VODKA
+/// Point the title's import slot (at `slot`, in the title's import address table, which the runtime
 /// has bound) at ours. Call before any title code runs.
 ///
 /// # Safety
@@ -168,7 +168,7 @@ unsafe extern "system" fn create(out: *mut *mut c_void) -> Hresult {
     if original == 0 || out.is_null() {
         return E_POINTER;
     }
-    // SAFETY: VODKA's GameInputCreate.
+    // SAFETY: the runtime's GameInputCreate.
     let original: unsafe extern "system" fn(*mut *mut c_void) -> Hresult =
         unsafe { std::mem::transmute(original) };
     // SAFETY: the title's argument, passed on.
@@ -183,7 +183,7 @@ unsafe extern "system" fn create(out: *mut *mut c_void) -> Hresult {
     {
         // SAFETY: as above.
         unsafe { *out = wrap(inner, &tables.input[..]) };
-        tracing::info!("input: the title's GameInput is ROME VI's wrapper over VODKA's");
+        tracing::info!("input: the title's GameInput is ROME VI's wrapper over the runtime's");
     }
     result
 }
@@ -293,7 +293,7 @@ unsafe extern "system" fn next_reading(
     ) -> Hresult;
     // SAFETY: as above.
     let (inner, f) = unsafe { method::<F>(this, 5) };
-    // SAFETY: the reference reading as VODKA gave it.
+    // SAFETY: the reference reading as the runtime gave it.
     wrap_out(
         unsafe { f(inner, unwrap_reading(reference), kind, device, out) },
         out,
@@ -457,7 +457,7 @@ mod tests {
         );
     }
 
-    // A pretend VODKA reading: gamepad state with the A button, two keys, a moving mouse.
+    // A pretend reading of the runtime's: gamepad state with the A button, two keys, a moving mouse.
     #[repr(C)]
     struct Fake {
         table: *const usize,
@@ -545,7 +545,7 @@ mod tests {
         // Let go: it goes on from where it rested.
         assert_eq!(mouse(reading), (1, 10));
 
-        // The wrapper's last release releases VODKA's reading and goes.
+        // The wrapper's last release releases the runtime's reading and goes.
         // SAFETY: the wrapper's one reference.
         assert_eq!(unsafe { release(reading) }, 0);
         // SAFETY: the fake, still ours.
