@@ -123,7 +123,8 @@ pub(crate) fn paint_lines(lines: &[Line], width: u32, height: u32, dim: f32) -> 
         std::ptr::write_bytes(bits.cast::<u8>(), 0, length);
         SetTextColor(dc, COLORREF(WHITE));
         SetBkMode(dc, TRANSPARENT);
-        for line in lines {
+        // The system reads an empty text's place in memory all the same, where there is none.
+        for line in lines.iter().filter(|line| !line.text.is_empty()) {
             draw_line(dc, line, width, height);
         }
         let _ = GdiFlush();
@@ -411,6 +412,15 @@ mod tests {
         );
         hide_hold();
         assert!(!holding());
+    }
+
+    /// A hold without a bar, and the cover's one line: drawing the empty second line ended the
+    /// game.
+    #[test]
+    fn a_notice_with_one_line_is_drawn() {
+        let lines = hold_lines("Waiting for a slot", None);
+        let pixels = paint_with(&lines, 900, 180, DIM).expect("the system draws text");
+        assert!(pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[1] > 200));
     }
 
     #[test]
