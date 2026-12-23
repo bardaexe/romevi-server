@@ -18,6 +18,15 @@ ROME VI's scripts are Pluto 0.14.
 - Snippets for a class, a switch, an enum and a lambda. New Resource writes `manifest.pluto` and
   `server.pluto`.
 
+The server's configuration is TOML (romevi-api schema 4):
+
+- `server.toml`, `permissions.toml` and `secrets.toml` complete, explain and check themselves from the
+  server's schema, through the Even Better TOML extension, which is installed with this one.
+- Resources, `[category]` folders and included files that are not there are marked, and their names
+  complete.
+- Snippets `romevi-server-toml`, `romevi-admin` and `romevi-ace` for TOML. The `.cfg` language and its
+  setting `romevi.cfg.detect` are gone.
+
 Also new, for romevi-api schema 3 (protocol 19, game build 1.0.2.1): the scripting API of classes, groups
 and hooks.
 

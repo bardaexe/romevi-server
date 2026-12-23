@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // ROME VI for VS Code: resources' scripts (Pluto, in .pluto and .lua files) through LuaLS and
-// Pluto's own parser, manifest and server.cfg checks, natives, snippets and commands, all from
+// Pluto's own parser, manifest and server.toml checks, natives, snippets and commands, all from
 // docs/api (romevi-api.json).
 import * as vscode from 'vscode';
 import { registerCommands } from './commands';
@@ -10,9 +10,9 @@ import { Definitions } from './data';
 import { LuaSetup } from './luals/setup';
 import { PlutoCheck } from './providers/pluto';
 import { setPlutoIndentation } from './pluto/language';
-import { CfgFeatures } from './providers/cfg';
 import { LuaFeatures } from './providers/lua';
 import { ManifestFeatures } from './providers/manifest';
+import { TomlFeatures } from './providers/toml';
 import { Resources } from './resources';
 import { docUrls } from './vscodeUtil';
 
@@ -30,7 +30,7 @@ export function activate(context: vscode.ExtensionContext): RomeviApi {
   registerCommands(context, definitions, luals, output);
   context.subscriptions.push(
     new ManifestFeatures(definitions),
-    new CfgFeatures(definitions),
+    new TomlFeatures(),
     new LuaFeatures(definitions, resources, luals),
     new PlutoCheck(context, resources),
     definitions.onDidChange(() => luals.writeFiles()),

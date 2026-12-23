@@ -79,25 +79,18 @@ const tests: [string, () => Promise<void>][] = [
     assert.ok(labels.includes('ui_sites'), labels.slice(0, 20).join(', '));
     await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
   }],
-  ['server.cfg is its own language, checked from the reference', async () => {
-    const doc = await open('server.cfg');
-    await until('the cfg language', () => (doc.languageId === 'romevi-cfg' ? true : undefined));
-    const reopened = vscode.workspace.textDocuments.find((d) => d.uri.toString() === doc.uri.toString())!;
-    const found = await until('cfg diagnostics', () => (diagnostics(reopened).length >= 2 ? diagnostics(reopened) : undefined));
+  ['server.toml: what its lists name is looked for, and completes', async () => {
+    const doc = await open('server.toml');
+    assert.equal(doc.languageId, 'toml');
+    const found = await until('server.toml diagnostics', () => (diagnostics(doc).length >= 2 ? diagnostics(doc) : undefined));
     const messages = found.map((d) => d.message).join('\n');
-    assert.match(messages, /sv_maxclients must be 1 to 2048/);
+    assert.match(messages, /there is no file `gone\.toml`/);
     assert.match(messages, /no resource called `nope`/);
     assert.doesNotMatch(messages, /\[examples\]/);
-    const hover = await vscode.commands.executeCommand<vscode.Hover[]>('vscode.executeHoverProvider', reopened.uri, new vscode.Position(1, 3));
-    const text = hover.flatMap((h) => h.contents.map((c) => (typeof c === 'string' ? c : c.value))).join('\n');
-    assert.match(text, /Player slots/);
-  }],
-  ['another .cfg in the server folder is detected', async () => {
-    const doc = await open('extra.cfg');
-    await until('the cfg language', () => (vscode.workspace.textDocuments.find((d) => d.uri.toString() === doc.uri.toString())?.languageId === 'romevi-cfg' ? true : undefined));
-    const reopened = vscode.workspace.textDocuments.find((d) => d.uri.toString() === doc.uri.toString())!;
-    const found = await until('cfg diagnostics', () => (diagnostics(reopened).length ? diagnostics(reopened) : undefined));
-    assert.match(found[0]!.message, /population_crowd must be 0 to 1.5/);
+    const at = doc.positionAt(doc.getText().indexOf('nope') + 1);
+    const list = await vscode.commands.executeCommand<vscode.CompletionList>('vscode.executeCompletionItemProvider', doc.uri, at);
+    const labels = list.items.map((i) => (typeof i.label === 'string' ? i.label : i.label.label));
+    assert.ok(labels.includes('hud-demo') && labels.includes('[examples]'), labels.slice(0, 20).join(', '));
   }],
   ['in-game function bodies complete the game\'s globals', async () => {
     const doc = await vscode.workspace.openTextDocument({ language: 'lua', content: 'local F = InGameFunction(function()\n  Se\nend)' });

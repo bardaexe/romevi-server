@@ -32,14 +32,7 @@ test('the reference is of the schema the extension reads', () => {
   const ref = reference();
   assert.equal(ref.api.schema_version, SCHEMA_VERSION);
   assert.ok(ref.nativeList.length > 1000);
-  assert.ok(ref.cfgCommands.has('ensure'));
+  assert.ok(ref.commands.has('ensure'));
   assert.ok(ref.manifestKeys.has('script'));
   assert.ok(!ref.manifestKeys.has('server_script'));
-});
-
-test('the server.cfg grammar knows every server.cfg command, and only those', () => {
-  const grammar = fs.readFileSync(path.join(EXT, 'syntaxes', 'romevi-cfg.tmLanguage.json'), 'utf8');
-  const words = new Set([...grammar.matchAll(/\\\\s\*\(([a-z_|]+)\)\\\\b/g)].flatMap((m) => m[1]!.split('|')));
-  const cfg = [...reference().cfgCommands.keys()].sort();
-  assert.deepEqual([...words].sort(), cfg, 'regenerate syntaxes/romevi-cfg.tmLanguage.json');
 });

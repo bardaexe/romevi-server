@@ -1,7 +1,7 @@
 {
   "name": "romevi",
   "displayName": "ROME VI",
-  "description": "ROME VI resource development: Pluto scripts (.pluto and .lua) with IntelliSense per script kind (through LuaLS), Pluto's own syntax check, manifest and server.cfg checks, natives, snippets.",
+  "description": "ROME VI resource development: Pluto scripts (.pluto and .lua) with IntelliSense per script kind (through LuaLS), Pluto's own syntax check, manifest and server.toml checks, natives, snippets.",
   "version": "0.2.0",
   "publisher": "romevi",
   "license": "MIT AND CC-BY-4.0",
@@ -25,14 +25,17 @@
     "gta vi",
     "pluto",
     "lua",
-    "server.cfg"
+    "server.toml"
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
     "workspaceContains:**/manifest.pluto",
     "workspaceContains:**/manifest.lua",
-    "workspaceContains:**/server.cfg",
+    "workspaceContains:**/server.toml",
     "onLanguage:lua"
+  ],
+  "extensionDependencies": [
+    "tamasfe.even-better-toml"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -47,20 +50,6 @@
         "extensions": [
           ".pluto"
         ]
-      },
-      {
-        "id": "romevi-cfg",
-        "aliases": [
-          "ROME VI server.cfg",
-          "romevi-cfg"
-        ],
-        "filenames": [
-          "server.cfg",
-          "server.cfg.example",
-          "permissions.cfg",
-          "permissions.cfg.example"
-        ],
-        "configuration": "./language-configuration/cfg.json"
       }
     ],
     "grammars": [
@@ -68,11 +57,24 @@
         "language": "lua",
         "scopeName": "source.pluto",
         "path": "./dist/syntaxes/Pluto.tmLanguage"
+      }
+    ],
+    "tomlValidation": [
+      {
+        "fileMatch": [
+          "server.toml",
+          "server.example.toml",
+          "permissions.example.toml",
+          "secrets.example.toml"
+        ],
+        "url": "https://docs.romevi.net/schema/server.json"
       },
       {
-        "language": "romevi-cfg",
-        "scopeName": "source.romevi-cfg",
-        "path": "./syntaxes/romevi-cfg.tmLanguage.json"
+        "fileMatch": [
+          "relay.toml",
+          "relay.example.toml"
+        ],
+        "url": "https://docs.romevi.net/schema/relay.json"
       }
     ],
     "snippets": [
@@ -81,8 +83,8 @@
         "path": "./snippets/lua.json"
       },
       {
-        "language": "romevi-cfg",
-        "path": "./snippets/cfg.json"
+        "language": "toml",
+        "path": "./snippets/toml.json"
       },
       {
         "language": "html",
@@ -132,7 +134,7 @@
       "editor/context": [
         {
           "command": "romevi.openDocs",
-          "when": "editorLangId == lua || editorLangId == romevi-cfg",
+          "when": "editorLangId == lua",
           "group": "navigation@90"
         }
       ]
@@ -174,11 +176,6 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "Report what LuaLS cannot: server names used in in-game functions, and natives called by their bare name."
-        },
-        "romevi.cfg.detect": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Open every `.cfg` file of a server's folder (one with `server.cfg` or `resources`) as server.cfg."
         }
       }
     }

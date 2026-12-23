@@ -7,7 +7,6 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { parseCfg, wordAt } from './cfg/parse';
 import { Definitions } from './data';
 import { referenceUrl } from './docs';
 import { isDirectory, isFile, isManifestName } from './folders';
@@ -18,7 +17,6 @@ import { checkResourceName } from './rules';
 import { SERVER_SCRIPT, scaffold } from './scaffold';
 import { tokenAt, tokenize } from './lua/tokens';
 import { docUrls } from './vscodeUtil';
-import { CFG_LANGUAGE } from './providers/cfg';
 
 export function registerCommands(context: vscode.ExtensionContext, definitions: Definitions, luals: LuaSetup, output: vscode.OutputChannel): void {
   const register = (id: string, fn: (...args: unknown[]) => unknown) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
@@ -61,7 +59,7 @@ async function newResource(clicked?: vscode.Uri): Promise<void> {
   if (!parent) return;
   const name = await vscode.window.showInputBox({
     title: 'ROME VI: New Resource',
-    prompt: "The resource's name: its folder's name, and what server.cfg's `ensure` takes",
+    prompt: "The resource's name: its folder's name, as server.toml lists it",
     placeHolder: 'my-resource',
     validateInput: (value) => checkResourceName(value) ?? (fs.existsSync(path.join(parent, value)) ? `${value} already exists here` : undefined),
   });
@@ -82,7 +80,7 @@ async function newResource(clicked?: vscode.Uri): Promise<void> {
   }
   const doc = await vscode.workspace.openTextDocument(path.join(dir, SERVER_SCRIPT));
   await vscode.window.showTextDocument(doc);
-  void vscode.window.showInformationMessage(`ROME VI: ${name} is ready. Add \`ensure ${name}\` to server.cfg to start it.`);
+  void vscode.window.showInformationMessage(`ROME VI: ${name} is ready. Add \`"${name}"\` to \`start\` under \`[resources]\` in server.toml to start it.`);
   await offerGitAttributes(dir);
 }
 
@@ -122,15 +120,6 @@ function symbolAt(definitions: Definitions, editor: vscode.TextEditor): string |
   const ref = definitions.reference;
   const doc = editor.document;
   const offset = doc.offsetAt(editor.selection.active);
-  if (doc.languageId === CFG_LANGUAGE) {
-    const lineNo = editor.selection.active.line;
-    const [line] = parseCfg(doc.lineAt(lineNo).text);
-    const { index, word } = wordAt(line!, editor.selection.active.character);
-    if (!word) return undefined;
-    if (index === 0) return ref.commands.get(word.value)?.id;
-    if (index === 1 && line!.words[0]?.value === 'set') return ref.settings.get(word.value)?.id;
-    return undefined;
-  }
   if (doc.languageId !== 'lua') return undefined;
   const manifest = isManifestName(path.basename(doc.uri.fsPath));
   const tokens = tokenize(doc.getText(), { compatible: manifest });

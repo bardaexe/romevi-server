@@ -6,7 +6,8 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { runTests } from '@vscode/test-electron';
+import { downloadAndUnzipVSCode, resolveCliArgsFromVSCodeExecutablePath, runTests } from '@vscode/test-electron';
+import { spawnSync } from 'child_process';
 
 async function main(): Promise<void> {
   const ext = process.cwd();
@@ -14,8 +15,10 @@ async function main(): Promise<void> {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'romevi-host-'));
   const server = path.join(work, 'server');
   fs.cpSync(path.join(repo, 'examples', 'resources'), path.join(server, 'resources'), { recursive: true });
-  fs.writeFileSync(path.join(server, 'server.cfg'), 'sv_hostname "Test"\nsv_maxclients 3000\nensure [examples]\nensure nope\n');
-  fs.writeFileSync(path.join(server, 'extra.cfg'), 'set population_crowd 3\n');
+  fs.writeFileSync(
+    path.join(server, 'server.toml'),
+    'include = ["gone.toml"]\n\n[server]\nname = "Test"\n\n[resources]\nstart = ["[examples]", "nope"]\n',
+  );
   fs.mkdirSync(path.join(server, 'resources', 'broken'));
   fs.writeFileSync(path.join(server, 'resources', 'broken', 'manifest.lua'), "scripts { 'missing.lua' }\nclient_script 'c.lua'\n");
   fs.mkdirSync(path.join(server, 'resources', 'pluto-demo'));
@@ -24,11 +27,21 @@ async function main(): Promise<void> {
   // The Lua setup is not offered in the test: it would wait for an answer.
   fs.mkdirSync(path.join(server, '.vscode'));
   fs.writeFileSync(path.join(server, '.vscode', 'settings.json'), JSON.stringify({ 'romevi.lua.setup': 'never' }));
+  const profile = [`--user-data-dir=${path.join(work, 'user')}`, `--extensions-dir=${path.join(work, 'extensions')}`];
   try {
+    // The TOML extension this one builds on: without it, VS Code does not start this one.
+    const { extensionDependencies } = JSON.parse(fs.readFileSync(path.join(ext, 'package.json'), 'utf8')) as { extensionDependencies: string[] };
+    const vscodeExecutablePath = await downloadAndUnzipVSCode();
+    const [cli] = resolveCliArgsFromVSCodeExecutablePath(vscodeExecutablePath);
+    for (const id of extensionDependencies) {
+      const { status } = spawnSync(`"${cli}"`, [...profile.map((option) => `"${option}"`), '--install-extension', id], { stdio: 'inherit', shell: true });
+      if (status !== 0) throw new Error(`could not install ${id}`);
+    }
     await runTests({
+      vscodeExecutablePath,
       extensionDevelopmentPath: ext,
       extensionTestsPath: path.join(ext, 'out', 'test', 'host', 'suite.js'),
-      launchArgs: [server, '--disable-extensions', `--user-data-dir=${path.join(work, 'user')}`],
+      launchArgs: [server, ...profile],
       extensionTestsEnv: { ROMEVI_TEST_SERVER: server },
     });
   } finally {

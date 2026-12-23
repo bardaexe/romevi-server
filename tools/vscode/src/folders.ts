@@ -6,12 +6,18 @@
 // left out; `[category]` folders hold resources, nested up to 8 deep.
 import * as fs from 'fs';
 import * as path from 'path';
-import { ResourceIndex } from './cfg/check';
 import { FolderListing } from './findings';
 import { isCategory } from './rules';
 
 const MAX_FILES = 65_536;
 const CATEGORY_DEPTH = 8;
+
+/** The resources a server's `resources` folder has, and its `[category]` folders. */
+export interface ResourceIndex {
+  /** Resource names, each with the folders (relative to `resources`) that hold one by that name. */
+  resources: Map<string, string[]>;
+  categories: Set<string>;
+}
 
 /** Every file under `folder`, as paths relative to it with `/`. */
 export function listFolder(folder: string): FolderListing {
@@ -65,7 +71,7 @@ export function scanResources(resourcesDir: string): ResourceIndex {
   return index;
 }
 
-/** The server folder a .cfg file belongs to: the nearest folder at or above it with `resources`. */
+/** The server folder a file belongs to: the nearest folder at or above it with `resources`. */
 export function serverFolderOf(file: string, stopAt?: string): string | undefined {
   let dir = path.dirname(file);
   for (let i = 0; i < 8; i++) {
@@ -78,18 +84,18 @@ export function serverFolderOf(file: string, stopAt?: string): string | undefine
   return undefined;
 }
 
-/** Whether a .cfg file is in a server's folder: one with server.cfg or `resources`. */
-export function isServerCfg(file: string): boolean {
-  const base = path.basename(file).toLowerCase();
-  if (base === 'server.cfg') return true;
-  let dir = path.dirname(file);
-  for (let i = 0; i < 3; i++) {
-    if (isFile(path.join(dir, 'server.cfg')) || isDirectory(path.join(dir, 'resources'))) return true;
-    const parent = path.dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  return false;
+/** What the first line of a server's file names, wherever the file is. */
+const SCHEMA_LINE = /^#:schema\s+\S*\/schema\/server\.json\s*$/m;
+
+/**
+ * Whether a .toml file is one a server reads: it names the server's schema, or it is beside the
+ * `resources` folder and the server.toml of a server (another program may have a server.toml too).
+ */
+export function isServerToml(file: string, text: string): boolean {
+  if (SCHEMA_LINE.test(text)) return true;
+  const folder = path.dirname(file);
+  if (path.basename(file).toLowerCase() === 'relay.toml') return false;
+  return isDirectory(path.join(folder, 'resources')) && isFile(path.join(folder, 'server.toml'));
 }
 
 /** A resource's manifest: `manifest.pluto`, or the older name `manifest.lua`. */
