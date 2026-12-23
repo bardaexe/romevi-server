@@ -5621,6 +5621,7 @@ dependencies = [
  "gstreamer-video",
  "hex",
  "http",
+ "ipc-channel",
  "romevi-session",
  "serde",
  "serde_json",
