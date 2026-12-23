@@ -6637,6 +6637,8 @@ src/stream/code.rs: 0x0631CDD0
 src/stream/code.rs: 0x0764B240
 src/stream/code.rs: 0x07C21AC8
 src/stream/code.rs: 0x4A
+src/stream/code.rs: 0x0ABCC598
+src/stream/code.rs: 0x0ABCC5B0
 src/stream/code.rs: 0x2A8
 src/stream/code.rs: 0x2B0
 src/stream/code.rs: 0x2B8
@@ -6660,6 +6662,8 @@ src/stream/code.rs: const RAW_VTABLE: u64 = 0x0631_CDD0
 src/stream/code.rs: const STREAMING_MANAGER: u64 = 0x0764_B240
 src/stream/code.rs: const MAP_TYPES_STORE: u64 = 0x07C2_1AC8
 src/stream/code.rs: const MAP_TYPES_TYPE: u32 = 0x4A
+src/stream/code.rs: const HANDLES: u64 = 0x0ABC_C598
+src/stream/code.rs: const RESOURCE_BITS: u64 = 0x0ABC_C5B0
 src/stream/code.rs: const SLOT_ENTRY: u64 = 0x2A8
 src/stream/code.rs: const SLOT_HASH32: u64 = 0x2B0
 src/stream/code.rs: const SLOT_HASH64: u64 = 0x2B8

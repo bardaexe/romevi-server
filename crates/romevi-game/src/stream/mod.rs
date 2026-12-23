@@ -11,7 +11,7 @@ pub mod code;
 pub mod live;
 pub mod routes;
 
-pub use routes::{Game, Offer, Outcome, Raw, Refusal, Routes, Slot};
+pub use routes::{Back, Entry, Game, Offer, Outcome, Raw, Refusal, Routes, Slot};
 
 use crate::image::Image;
 
@@ -45,6 +45,26 @@ pub unsafe fn give(image: &Image, routes: &mut Routes, offers: &[Offer<'_>]) -> 
             .collect();
     }
     outcomes
+}
+
+/// Run `body` with the game's streaming, under the native lock: its answer, or why there is none.
+///
+/// # Safety
+/// As [`give`]; `body` calls only what the game's side offers.
+pub unsafe fn on_game<T>(
+    image: &Image,
+    body: impl FnOnce(&mut dyn Game) -> T,
+) -> Result<T, Refusal> {
+    let mut answer = Err("the game faulted in its streaming");
+    let mut body = Some(body);
+    let mut run = || {
+        if let Some(body) = body.take() {
+            answer = live::Live::open(image).map(|mut game| body(&mut game));
+        }
+    };
+    // SAFETY: the caller's promise; the game's side calls only checked functions.
+    unsafe { crate::ui::under_native_lock(image, "looking at streamed assets", &mut run) };
+    answer
 }
 
 /// One line of the registration log for a file.

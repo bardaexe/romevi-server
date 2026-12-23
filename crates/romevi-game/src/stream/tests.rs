@@ -4,7 +4,7 @@
 //! The routes against a fake game: its assets by 64-bit name, which are loaded, and what was
 //! called.
 
-use super::routes::{Game, Offer, Outcome, Raw, Refusal, Routes, Slot};
+use super::routes::{Back, Entry, Game, Offer, Outcome, Raw, Refusal, Routes, Slot};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Default)]
@@ -17,7 +17,15 @@ struct Fake {
     refuse_archetypes: bool,
     calls: Vec<String>,
     next_slot: Slot,
+    /// What the slots hold that were written.
+    entries: BTreeMap<Slot, Entry>,
 }
+
+/// What a stock slot holds in the fake game.
+const STOCK: Entry = Entry {
+    handle: 0x0123_4567,
+    resource: true,
+};
 
 /// A fake 64-bit name: the path's stem, as bytes summed (enough for distinct test names).
 fn name_of(path: &str) -> u64 {
@@ -55,8 +63,13 @@ impl Game for Fake {
         Ok(1000 + self.next_slot)
     }
 
-    fn replace(&mut self, slot: Slot, _raw: &Raw) -> Result<(), Refusal> {
-        self.calls.push(format!("replace {slot}"));
+    fn entry(&mut self, slot: Slot) -> Result<Entry, Refusal> {
+        Ok(self.entries.get(&slot).copied().unwrap_or(STOCK))
+    }
+
+    fn point(&mut self, slot: Slot, entry: Entry) -> Result<(), Refusal> {
+        self.calls.push(format!("point {slot}"));
+        self.entries.insert(slot, entry);
         Ok(())
     }
 
@@ -119,7 +132,7 @@ fn a_listed_stock_name_is_replaced_unless_it_is_loaded_and_an_unlisted_one_is_le
         routes.offer(&mut game, &offer("ztd:sign", "c", "m/sign.ztd", true)),
         Outcome::Restart
     );
-    assert!(game.calls.contains(&"replace 40".to_owned()));
+    assert!(game.calls.contains(&"point 40".to_owned()));
     assert!(!game.calls.iter().any(|call| call.starts_with("add")));
 }
 
@@ -159,4 +172,39 @@ fn refusals_are_reported_and_leave_nothing_given() {
         Outcome::Refused(_)
     ));
     assert_eq!(routes.given(), 1);
+}
+
+#[test]
+fn the_games_own_file_is_kept_and_put_back_only_while_the_asset_is_not_loaded() {
+    let mut game = Fake::default();
+    let slot = 40;
+    game.stock.insert(name_of("bench"), slot);
+    let mut routes = Routes::default();
+    let bench = offer("ztd:bench", "a", "m/bench.ztd", true);
+    assert_eq!(routes.take_back(&mut game, "ztd:bench"), Back::Nothing);
+    assert_eq!(routes.loaded(&mut game, "m/shelf.ztd"), None);
+    assert_eq!(routes.offer(&mut game, &bench), Outcome::Replaced);
+    assert_ne!(game.entry(slot), Ok(STOCK));
+    game.loaded.insert(slot);
+    assert_eq!(routes.loaded(&mut game, "m/bench.ztd"), Some(true));
+    assert_eq!(routes.take_back(&mut game, "ZTD:Bench"), Back::Loaded);
+    assert_ne!(game.entry(slot), Ok(STOCK));
+    game.loaded.clear();
+    assert_eq!(routes.take_back(&mut game, "ZTD:Bench"), Back::Own);
+    assert_eq!(game.entry(slot), Ok(STOCK));
+    // Free again: the next server's file takes the slot, and the game's own is kept anew.
+    assert_eq!(routes.given(), 0);
+    assert_eq!(routes.offer(&mut game, &bench), Outcome::Replaced);
+    assert_eq!(routes.take_back(&mut game, "ztd:bench"), Back::Own);
+    assert_eq!(game.entry(slot), Ok(STOCK));
+}
+
+#[test]
+fn a_file_added_under_a_new_name_is_never_taken_back() {
+    let mut game = Fake::default();
+    let mut routes = Routes::default();
+    let shelf = offer("zdr:shelf", "a", "m/shelf.zdr", false);
+    assert_eq!(routes.offer(&mut game, &shelf), Outcome::Added);
+    assert_eq!(routes.take_back(&mut game, "zdr:shelf"), Back::Nothing);
+    assert_eq!(routes.offer(&mut game, &shelf), Outcome::Already);
 }

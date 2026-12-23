@@ -98,6 +98,12 @@ impl Mount {
     }
 }
 
+/// The drive the runtime mapped the mount folder to, when it did. The development trial
+/// (`super::trial`) goes the way of a runtime that maps none.
+pub fn drive() -> Option<String> {
+    crate::platform::settings::text(ASSETS_DRIVE).filter(|_| !romevi_game::probe::assets())
+}
+
 /// A drive as the runtime names it: one letter and a colon.
 fn valid_drive(drive: &str) -> bool {
     let drive = drive.trim_end_matches(['\\', '/']);

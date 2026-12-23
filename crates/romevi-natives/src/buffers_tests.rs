@@ -11,7 +11,9 @@ use serde_json::{Value, json};
 /// The layouts of the table (`tools/natives/layouts.tsv`), as the layout audit and the hand
 /// reading found them (docs/design/NATIVES-TRACED.md, batch "native buffers"). A new row
 /// fails this list, so that it is looked at.
-const LAYOUTS: [(&str, &str, &str); 65] = [
+const LAYOUTS: [(&str, &str, &str); 67] = [
+    ("_START_PLAYER_MULTI_SWITCH", "any0", "in40"),
+    ("_START_PLAYER_SWITCH_LONG", "any0", "in40"),
     ("TASK_FOLLOW_NAV_MESH_TO_COORD", "args", "at8,in78,ptr70"),
     (
         "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY",

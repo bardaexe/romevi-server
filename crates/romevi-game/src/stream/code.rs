@@ -21,6 +21,13 @@ pub const MAP_TYPES_STORE: u64 = 0x07C2_1AC8;
 /// The file type of archetype files (`.ztyp`).
 pub const MAP_TYPES_TYPE: u32 = 0x4A;
 
+/// The file handle of every streaming index (a pointer to `u32`s, one an index): where the game
+/// reads an asset from. [`SET_HANDLE`] writes it (`mov [table + index * 4], handle`).
+pub const HANDLES: u64 = 0x0ABC_C598;
+/// Whether each streaming index's file is a resource (a pointer to `u32`s, one bit an index).
+/// [`SET_RESOURCE`] writes it.
+pub const RESOURCE_BITS: u64 = 0x0ABC_C5B0;
+
 /// Byte offsets of the raw streamer's vtable slots used.
 pub const SLOT_ENTRY: u64 = 0x2A8;
 pub const SLOT_HASH32: u64 = 0x2B0;

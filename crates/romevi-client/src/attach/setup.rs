@@ -330,7 +330,7 @@ fn configure_probe(image: &Image) {
     let probe = romevi_game::probe::configure(settings::text(romevi_game::probe::ENV).as_deref());
     if probe.on() {
         tracing::warn!(
-            "world probe on ({}): starts logged {}, saves counted {}, street events run {}, gas stations run {}, continued start {}, unlocks counted {}, scripts allowed in free roam: {}",
+            "world probe on ({}): starts logged {}, saves counted {}, street events run {}, gas stations run {}, continued start {}, unlocks counted {}, assets there and back {}, scripts allowed in free roam: {}",
             romevi_game::probe::ENV,
             probe.starts,
             probe.saves,
@@ -338,6 +338,7 @@ fn configure_probe(image: &Image) {
             probe.gas_stations,
             probe.forced_save,
             probe.unlocks,
+            probe.assets,
             if probe.allowed.is_empty() {
                 "none".to_owned()
             } else {

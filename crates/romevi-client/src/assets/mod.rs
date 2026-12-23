@@ -13,6 +13,7 @@ mod orders;
 mod place;
 mod shared;
 mod textures;
+mod trial;
 
 pub use give::{tick, waiting};
 pub use orders::orders;
@@ -87,8 +88,7 @@ impl Assets {
             .map_err(|error| error.to_string())
             .and_then(|cache| {
                 let dir = crate::platform::settings::path(place::ASSETS_DIR);
-                let drive = crate::platform::settings::text(place::ASSETS_DRIVE);
-                let mount = place::Mount::new(home, dir, drive)?;
+                let mount = place::Mount::new(home, dir, place::drive())?;
                 let consent = match crate::platform::settings::text(CONSENT) {
                     Some(word) if word.eq_ignore_ascii_case(NEVER) => Consent::Declined,
                     _ => Consent::Allowed,

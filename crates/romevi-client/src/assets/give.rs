@@ -26,8 +26,25 @@ pub unsafe fn tick(image: &Image) {
     // SAFETY: the caller's promise.
     unsafe {
         files(image);
+        if romevi_game::probe::assets() {
+            trial(image);
+        }
         super::textures::tick(image);
     }
+}
+
+/// The development trial: the files listed in `replace` leave the queue for their round.
+///
+/// # Safety
+/// As [`tick`].
+unsafe fn trial(image: &Image) {
+    let mut guard = shared::lock();
+    let Some(shared) = guard.as_mut() else {
+        return;
+    };
+    let shared::Shared { trial, routes, .. } = shared;
+    // SAFETY: the caller's promise.
+    unsafe { trial.tick(image, routes, std::time::Instant::now()) };
 }
 
 /// Give the game a few of the files placed for it.
@@ -39,6 +56,14 @@ unsafe fn files(image: &Image) {
     let Some(shared) = guard.as_mut() else {
         return;
     };
+    if romevi_game::probe::assets() {
+        let now = std::time::Instant::now();
+        let (rounds, given) = shared.pending.drain(..).partition(|one| one.replace);
+        shared.pending = given;
+        for placed in <std::collections::VecDeque<place::Placed>>::into_iter(rounds) {
+            shared.trial.start(placed, now);
+        }
+    }
     if shared.pending.is_empty() {
         return;
     }

@@ -21,6 +21,8 @@
 //! - `unlocks`: how many of the game's unlocks each kind has, how many the game opened itself
 //!   and how many the server's settings open, and which ids of no known kind the game asks about
 //!   ([`crate::unlocks`]);
+//! - `assets`: a server's files for stock assets go through a round and back
+//!   (`crate::stream`), by their full path instead of the runtime's drive;
 //! - a script's name hash, 8 hex digits (`9866AF61`): that script may start, and run, in free
 //!   roam. Implies `starts`.
 //!
@@ -63,6 +65,8 @@ pub struct Probe {
     /// The game starts as a continued one (`crate::guards`, `forced-save-continue`).
     pub forced_save: bool,
     pub unlocks: bool,
+    /// The streamed assets' round trip.
+    pub assets: bool,
     pub allowed: Vec<u32>,
     /// Words that meant nothing, for the log.
     pub ignored: Vec<String>,
@@ -96,6 +100,7 @@ impl Probe {
                 "nostarthook" => probe.no_start_hook = true,
                 "forced-save" => probe.forced_save = true,
                 "unlocks" => probe.unlocks = true,
+                "assets" => probe.assets = true,
                 other => {
                     let hex = other.strip_prefix("0x").unwrap_or(other);
                     match u32::from_str_radix(hex, 16) {
@@ -115,7 +120,12 @@ impl Probe {
 
     /// Whether it does anything.
     pub fn on(&self) -> bool {
-        self.starts || self.saves || self.forced_save || self.unlocks || self.no_start_hook
+        self.starts
+            || self.saves
+            || self.forced_save
+            || self.unlocks
+            || self.assets
+            || self.no_start_hook
     }
 }
 
@@ -139,6 +149,11 @@ pub fn forced_save() -> bool {
 /// Whether the unlocks are to be counted for the log.
 pub fn unlocks() -> bool {
     current().is_some_and(|p| p.unlocks)
+}
+
+/// Whether the streamed assets' round trip is tried.
+pub fn assets() -> bool {
+    current().is_some_and(|p| p.assets)
 }
 
 /// Whether the probe lets the script `hash` start and run in free roam.
@@ -313,6 +328,8 @@ mod tests {
         let unlocks = Probe::parse("unlocks");
         assert!(unlocks.on() && unlocks.unlocks && !unlocks.starts && !unlocks.saves);
         assert!(!Probe::parse("1").unlocks, "asked for by its name alone");
+        let assets = Probe::parse("assets");
+        assert!(assets.on() && assets.assets && !assets.starts && !Probe::parse("1").assets);
         assert!(
             Probe::parse("00000000").allowed.is_empty(),
             "no script is 0"

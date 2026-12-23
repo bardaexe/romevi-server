@@ -3495,3 +3495,27 @@ Read on game build 1.0.2.1 (offsets from the image base) with a disassembler; no
   The speed is in tuning data that doors of a kind share (`+0x44`), so a door cannot be given its own.
 - `_SET_DOOR_AUTOMATIC_DISTANCE` is how near one must be for a door that opens by itself; 3 metres for
   all 1250 doors of the dump.
+
+## The character switch's camera
+
+One object at `+0x76D4A40` holds the switch: its type at `+0` (`GET_PLAYER_SWITCH_TYPE`), the long
+switch from `+0x10` (its state at `+0xD0`, `GET_PLAYER_SWITCH_STATE`), the multi switch from `+0x1C0`
+(its state at `+0x26C`, `_GET_INTER_CHARACTER_SWITCH_STATE`). Read from the code; what each looks like
+has not been seen in the game yet.
+
+- **The struct of the starts** (0x40 bytes, 16-aligned): from (vector) `+0`, to (vector) `+0x10`, the
+  models' 64-bit keys `+0x20` and `+0x28` (the multi switch alone reads them), the heading at the end in
+  radians `+0x30` (7.28 in the game's scripts: none), a byte `+0x34` (where it starts is indoors), flags
+  `+0x38`, a type `+0x3C` (3 starts nothing).
+- **`_START_PLAYER_SWITCH_LONG`** (`+0x447DFA0`, type 1) stops before the descent with flag 0x200 or
+  after `ENABLE_SWITCH_PAUSE_BEFORE_DESCENT` (one bit, `+0x265C1B0`); `IS_SWITCH_READY_FOR_DESCENT` is
+  true there once the place is loaded, and `_CLEAR_HALT_DESCENT` goes on. With flag 0x20 the end may
+  be given later (`_SET_SWITCH_TARGET_POS_AND_HEADING`); flag 0x80 starts from the camera's place.
+- **`_START_PLAYER_MULTI_SWITCH`** (`+0x447E010`, type 4) has two stops. Flag 0x40000 stops after the
+  rise: state 2, `IS_SWITCH_TO_MULTI_FIRSTPART_FINISHED`, on with
+  `_CLEAR_HALT_SWITCH_TO_MULTI_SECONDPART`. Flag 0x80000 stops when the end is loaded: state 4,
+  `_IS_SWITCH_LOADING_COMPLETE`, on with `_CLEAR_HALT_AFTER_MULTI_SWITCH_LOAD`. With flag 0x20 the end
+  may be given until the first stop is left (`_SET_SWITCH_TARGET_POS_AND_HEADING`). The game's scripts
+  always give 0x2000000 too.
+- A start does nothing while a switch runs (`IS_PLAYER_SWITCH_IN_PROGRESS`); `STOP_PLAYER_SWITCH` ends
+  any at once.

@@ -36,6 +36,8 @@ pub struct Shared {
     pub total: u64,
     /// The streamed textures: their stores, their names and what the game holds.
     pub textures: super::textures::Textures,
+    /// The development trial's files.
+    pub trial: super::trial::Trial,
 }
 
 static SHARED: Mutex<Option<Shared>> = Mutex::new(None);

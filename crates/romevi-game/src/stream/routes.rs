@@ -11,8 +11,10 @@
 //! - it has one and it is loaded: nothing now, it applies after a **restart** of the game;
 //! - it has one and the resource does not list it: **not listed**, nothing is touched.
 //!
-//! A file given stays given until the game ends: the game may ask for it again at any time.
-//! The same file offered again is `Already`; another file under a name given is `Differs`.
+//! A file given stays given until the game ends, unless it is taken back: the game may ask for it
+//! again at any time. The same file offered again is `Already`; another file under a name given is
+//! `Differs`. What a stock slot held is kept before it is pointed at a file, and
+//! [`Routes::take_back`] puts it there again while the asset is not loaded.
 
 use std::collections::BTreeMap;
 
@@ -30,6 +32,24 @@ pub struct Raw {
 /// The game's streaming index of an asset.
 pub type Slot = u32;
 
+/// Where the game reads an asset from: what a slot holds of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Entry {
+    /// The file's handle: a collection and an entry of it.
+    pub handle: u32,
+    /// Whether the file is a resource.
+    pub resource: bool,
+}
+
+impl From<&Raw> for Entry {
+    fn from(raw: &Raw) -> Self {
+        Self {
+            handle: u32::from(raw.index),
+            resource: raw.resource,
+        }
+    }
+}
+
 /// Why the game did not take a file: words for the log.
 pub type Refusal = &'static str;
 
@@ -43,8 +63,10 @@ pub trait Game {
     fn loaded(&mut self, slot: Slot) -> bool;
     /// Register the file with its module (route 2): its new slot.
     fn add(&mut self, raw: &Raw) -> Result<Slot, Refusal>;
-    /// Point a slot at the file (route 3).
-    fn replace(&mut self, slot: Slot, raw: &Raw) -> Result<(), Refusal>;
+    /// What a slot holds now.
+    fn entry(&mut self, slot: Slot) -> Result<Entry, Refusal>;
+    /// Point a slot at a file (route 3, and the way back). Only while the asset is not loaded.
+    fn point(&mut self, slot: Slot, entry: Entry) -> Result<(), Refusal>;
     /// Request a registered archetype file permanently, so its models can be spawned.
     fn request_archetypes(&mut self, slot: Slot) -> Result<(), Refusal>;
 }
@@ -112,6 +134,21 @@ impl Outcome {
 #[derive(Debug, Default)]
 pub struct Routes {
     given: BTreeMap<String, (String, Slot)>,
+    /// What the stock slots held before they were pointed at a file, by key.
+    own: BTreeMap<String, Entry>,
+}
+
+/// What became of a stock slot taken back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Back {
+    /// It holds the game's own file again.
+    Own,
+    /// The asset is loaded: it stays the server's until the game let it go.
+    Loaded,
+    /// Nothing of the game's own was replaced under that name.
+    Nothing,
+    /// The game would not take its own file back.
+    Refused(Refusal),
 }
 
 impl Routes {
@@ -137,7 +174,7 @@ impl Routes {
             },
             Ok(Some(_)) if !offer.replace => return Outcome::NotListed,
             Ok(Some(slot)) if game.loaded(slot) => return Outcome::Restart,
-            Ok(Some(slot)) => match game.replace(slot, &raw) {
+            Ok(Some(slot)) => match self.replace(game, &key, slot, &raw) {
                 Ok(()) => (slot, Outcome::Replaced),
                 Err(why) => return Outcome::Refused(why),
             },
@@ -151,6 +188,45 @@ impl Routes {
             return Outcome::Refused(why);
         }
         outcome
+    }
+
+    /// Point the stock `slot` at the file, what it held kept.
+    fn replace(
+        &mut self,
+        game: &mut dyn Game,
+        key: &str,
+        slot: Slot,
+        raw: &Raw,
+    ) -> Result<(), Refusal> {
+        let own = game.entry(slot)?;
+        game.point(slot, raw.into())?;
+        self.own.insert(key.to_owned(), own);
+        Ok(())
+    }
+
+    /// Put the game's own file back in the stock slot of `key`, unless the asset is loaded. The
+    /// key is free again after it.
+    pub fn take_back(&mut self, game: &mut dyn Game, key: &str) -> Back {
+        let key = key.to_ascii_lowercase();
+        let (Some((_, slot)), Some(own)) = (self.given.get(&key), self.own.get(&key)) else {
+            return Back::Nothing;
+        };
+        if game.loaded(*slot) {
+            return Back::Loaded;
+        }
+        if let Err(why) = game.point(*slot, *own) {
+            return Back::Refused(why);
+        }
+        self.given.remove(&key);
+        self.own.remove(&key);
+        Back::Own
+    }
+
+    /// Whether the asset of the file at `path` is loaded now: nothing when the game has none.
+    pub fn loaded(&self, game: &mut dyn Game, path: &str) -> Option<bool> {
+        let raw = game.bind(path).ok()?;
+        let slot = game.find(&raw).ok()??;
+        Some(game.loaded(slot))
     }
 
     /// How many files were given.

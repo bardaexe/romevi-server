@@ -7,7 +7,7 @@
 //! functions it must name before the first call ([`Live::open`]).
 
 use super::code::{self, MAP_TYPES_STORE, MAP_TYPES_TYPE};
-use super::routes::{Game, Raw, Refusal, Slot};
+use super::routes::{Entry, Game, Raw, Refusal, Slot};
 use crate::image::Image;
 use std::ffi::{CString, c_void};
 
@@ -239,7 +239,34 @@ impl Game for Live<'_> {
         Ok(index)
     }
 
-    fn replace(&mut self, slot: Slot, raw: &Raw) -> Result<(), Refusal> {
+    fn entry(&mut self, slot: Slot) -> Result<Entry, Refusal> {
+        let index = slot & INDEX_MASK;
+        if index == INDEX_MASK {
+            return Err("the asset has no streaming index");
+        }
+        let table = |rva: u64| {
+            self.image
+                .read_u64(self.image.at(rva))
+                .filter(|&at| at != 0)
+        };
+        let (Some(handles), Some(bits)) = (table(code::HANDLES), table(code::RESOURCE_BITS)) else {
+            return Err("the game's table of files is not up yet");
+        };
+        let word = |table: u64, at: u32| {
+            self.image
+                .read_u32(table + u64::from(at) * size_of::<u32>() as u64)
+        };
+        let (Some(handle), Some(bits)) = (word(handles, index), word(bits, index / u32::BITS))
+        else {
+            return Err("the game's table of files is not readable");
+        };
+        Ok(Entry {
+            handle,
+            resource: bits >> (index % u32::BITS) & 1 != 0,
+        })
+    }
+
+    fn point(&mut self, slot: Slot, entry: Entry) -> Result<(), Refusal> {
         // SAFETY: checked against their bytes; the slot exists and is not loaded (`loaded`).
         unsafe {
             let set: unsafe extern "C" fn(*mut u32, u32) =
@@ -247,8 +274,8 @@ impl Game for Live<'_> {
             let flag: unsafe extern "C" fn(u32, u8) =
                 std::mem::transmute(self.function(&code::SET_RESOURCE));
             let mut index = slot;
-            set(&mut index, u32::from(raw.index));
-            flag(slot, u8::from(raw.resource));
+            set(&mut index, entry.handle);
+            flag(slot, u8::from(entry.resource));
         }
         Ok(())
     }
