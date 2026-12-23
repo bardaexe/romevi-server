@@ -3,10 +3,21 @@
 
 //! The game's keys as the engine's.
 
-use servo::{Code, Key, NamedKey};
+use servo::{Code, Key, Modifiers, NamedKey};
+
+/// The modifiers a key goes to the engine with. AltGr is Control and Alt together to Windows;
+/// what it types is text, and the engine takes no text from a key with a modifier held.
+pub(super) fn typed_modifiers(held: Modifiers, text: Option<&str>) -> Modifiers {
+    let alt_graph = Modifiers::CONTROL | Modifiers::ALT;
+    if held.contains(alt_graph) && text.is_some_and(|text| !text.is_empty()) {
+        held - alt_graph
+    } else {
+        held
+    }
+}
 
 /// What the game's key is to a page: its name and where it is on the keyboard.
-pub(super) fn key(virtual_key: u32, text: Option<&str>) -> (Key, Code) {
+pub(super) fn key(virtual_key: u32, text: Option<&str>, held: Modifiers) -> (Key, Code) {
     let named = |key: NamedKey, code: Code| (Key::Named(key), code);
     match virtual_key {
         0x08 => named(NamedKey::Backspace, Code::Backspace),
@@ -94,6 +105,17 @@ pub(super) fn key(virtual_key: u32, text: Option<&str>) -> (Key, Code) {
             };
             let key = match text {
                 Some(text) if !text.is_empty() => Key::Character(text.into()),
+                // Control with a letter types nothing: its name is the letter, so that copy, paste
+                // and select all work, whatever the keyboard's layout.
+                _ if held.contains(Modifiers::CONTROL) && (0x41..=0x5a).contains(&virtual_key) => {
+                    Key::Character(
+                        char::from_u32(virtual_key)
+                            .unwrap_or_default()
+                            .to_ascii_lowercase()
+                            .to_string()
+                            .into(),
+                    )
+                }
                 _ if virtual_key == 0x20 => Key::Character(" ".into()),
                 _ => Key::Named(NamedKey::Unidentified),
             };

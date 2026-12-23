@@ -270,7 +270,8 @@ impl Host {
                     _ => Modifiers::empty(),
                 };
                 self.modifiers.set(modifier, down);
-                let (key, code) = key(virtual_key, text.as_deref());
+                let (key, code) = key(virtual_key, text.as_deref(), self.modifiers);
+                let modifiers = typed_modifiers(self.modifiers, text.as_deref());
                 let state = if down { KeyState::Down } else { KeyState::Up };
                 self.canvas.webview.notify_input_event(InputEvent::Keyboard(
                     KeyboardEvent::new_without_event(
@@ -278,7 +279,7 @@ impl Host {
                         key,
                         code,
                         Location::Standard,
-                        self.modifiers,
+                        modifiers,
                         false,
                         false,
                     ),
