@@ -79,12 +79,6 @@ const MEDIA_SLOTS: f64 = 8.0;
 const MEDIA: &str = "there are eight movie display slots, and the game writes the one given \
                      without checking it";
 
-/// Message history kinds: `+0x1B91D10` counts a message in the word at `+8 + kind*4` of the
-/// history, whose record ring starts at `+0xD0`; 0 records nothing.
-const MESSAGE_KINDS: f64 = 50.0;
-const HISTORY: &str = "the message history counts 49 kinds, and the game adds to the count of \
-                       the one given without checking it";
-
 /// A rope's two ends: `+0xA83CA0` writes the 32-byte entry at `+0x60 + end*32`; every caller in
 /// the game passes 0 or 1, and the rope's own fields go on at `+0xA0`.
 const ROPE_ENDS: f64 = 2.0;
@@ -180,7 +174,6 @@ pub const ARRAY_LIMITS: &[Limit] = &[
     index("_EVALUATE_EASING_CURVE_LERP", 0, EASING_CURVES, EASING),
     index("_EVALUATE_EASING_CURVE_MAP_RANGE", 0, EASING_CURVES, EASING),
     index("_QUEUE_BINK_MOVIE_DISPLAY_MEDIA", 0, MEDIA_SLOTS, MEDIA),
-    index("_RECORD_MESSAGE_HISTORY_ENTRY", 1, MESSAGE_KINDS, HISTORY),
     index("_ROPE_SET_LENGTH", 2, ROPE_ENDS, ROPE),
     index("_SET_POOL_TABLE_BALL_OBJECT", 1, BALLS, BALL),
     index("_SET_POOL_BALL_POSITION", 1, BALLS, BALL),

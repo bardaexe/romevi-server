@@ -43577,9 +43577,9 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6543,
+    "callable": 6523,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4093,
+    "fully_documented": 4092,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -51821,7 +51821,7 @@
         "returns": "Any",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/BUILTIN.md",
         "examples": []
@@ -59645,7 +59645,7 @@
         "returns": "BOOL",
         "confidence": "vise:named",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/DECORATOR.md",
         "examples": []
@@ -66852,7 +66852,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -66872,7 +66872,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -77655,7 +77655,7 @@
         "aliases": [
           "_SET_SERIALIZED_SCRIPT_OBJECT_DATA"
         ],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -80432,8 +80432,7 @@
         "returns": "void",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
-        "limit": "A resource may not give `i1` less than 0 or more than 49: the message history counts 49 kinds, and the game adds to the count of the one given without checking it.",
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -95800,7 +95799,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -98420,7 +98419,7 @@
         "returns": "BOOL",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -99166,7 +99165,7 @@
         "returns": "int",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -99194,7 +99193,7 @@
         "returns": "int",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -108654,7 +108653,7 @@
         "returns": "BOOL",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -148463,7 +148462,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -148575,7 +148574,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -148635,7 +148634,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -162427,7 +162426,7 @@
         "returns": "int",
         "confidence": "vise:named",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
@@ -163566,7 +163565,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
@@ -163700,7 +163699,7 @@
         "returns": "BOOL",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
@@ -165202,7 +165201,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
@@ -167898,8 +167897,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
       },
@@ -173996,7 +173995,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []

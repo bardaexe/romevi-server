@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 #[test]
 fn the_scripting_api_calls_a_native_by_its_domain_and_one_name() {
     let table = table();
-    assert_eq!(table.domains().len(), 58);
+    assert_eq!(table.domains().len(), 57);
     assert_eq!(domain_name("UIEVENTS"), "Uievents");
     assert_eq!(
         table.callable("Ped", "SET_PED_ARMOUR").unwrap().hash,
