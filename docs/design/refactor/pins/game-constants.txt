@@ -478,6 +478,7 @@ src/crashes/catalogue.rs: 0x1B392D5
 src/crashes/catalogue.rs: 0x9F2500
 src/crashes/catalogue.rs: 0xA7B72F
 src/crashes/catalogue.rs: 0x4EFD38F
+src/crashes/catalogue.rs: 0x2146676
 src/crashes/catalogue.rs: 0x821440
 src/crashes/catalogue.rs: 0x24F5759
 src/crashes/catalogue.rs: 0x24F5438
@@ -2292,6 +2293,35 @@ src/guards/owners.rs: 0xC0
 src/guards/owners.rs: 0x84
 src/guards/owners.rs: 0x31
 src/guards/owners.rs: 0xC0
+src/guards/owners.rs: 0x2146676
+src/guards/owners.rs: 0x48
+src/guards/owners.rs: 0x8B
+src/guards/owners.rs: 0x88
+src/guards/owners.rs: 0x50
+src/guards/owners.rs: 0xBA
+src/guards/owners.rs: 0x9D
+src/guards/owners.rs: 0xE8
+src/guards/owners.rs: 0xB9
+src/guards/owners.rs: 0x83
+src/guards/owners.rs: 0xDF
+src/guards/owners.rs: 0x4F3EA40
+src/guards/owners.rs: 0x214668C
+src/guards/owners.rs: 0x48
+src/guards/owners.rs: 0x83
+src/guards/owners.rs: 0xC4
+src/guards/owners.rs: 0x20
+src/guards/owners.rs: 0x5B
+src/guards/owners.rs: 0x5F
+src/guards/owners.rs: 0x5E
+src/guards/owners.rs: 0xC3
+src/guards/owners.rs: 0x48
+src/guards/owners.rs: 0x85
+src/guards/owners.rs: 0xC0
+src/guards/owners.rs: 0x84
+src/guards/owners.rs: 0x48
+src/guards/owners.rs: 0x85
+src/guards/owners.rs: 0xC9
+src/guards/owners.rs: 0x84
 src/guards/owners.rs: 0x821437
 src/guards/owners.rs: 0x48
 src/guards/owners.rs: 0x8B
@@ -2383,6 +2413,11 @@ src/guards/owners.rs: const VTABLE_ALIGNMENT_BITS: u8 = 7
 src/guards/owners.rs: const RECORD_OWNER_AT: usize = 0x4EF_D386
 src/guards/owners.rs: const RECORD_OWNER_READ_AT: usize = 9
 src/guards/owners.rs: const RECORD_OWNER_NONE: usize = 0x4EF_D3D1
+src/guards/owners.rs: const ENTERING_AT: usize = 0x214_6676
+src/guards/owners.rs: const ENTERING_LIST_LEN: usize = 7
+src/guards/owners.rs: const ENTERING_CALL_AT: usize = 12
+src/guards/owners.rs: const ENTERING_LOOKUP: usize = 0x4F3_EA40
+src/guards/owners.rs: const ENTERING_NOTHING: usize = 0x214_668C
 src/guards/owners.rs: const HANDLE_AT: usize = 0x82_1437
 src/guards/owners.rs: const HANDLE_PAGE_END: usize = 4
 src/guards/owners.rs: const HANDLE_MARK: usize = 51

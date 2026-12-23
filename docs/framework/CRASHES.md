@@ -39,6 +39,7 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 | `task-link` | `+0x9F2500` | A motion task's link to an object that was freed. | `task link` | stub test | guarded |
 | `task-link-twin` | `+0xA7B72F` | The second motion task's link to an object that was freed. | `task link twin` | stub test | guarded |
 | `record-owner-gone` | `+0x4EFD38F` | A person's record whose owner is gone. | `record owner` | stub test | guarded |
+| `person-entering-no-record` | `+0x2146676` | Asking whether a person without a record of tasks is getting into a vehicle. | `person entering` | stub test | guarded |
 | `update-handle-gone` | `+0x821440` | An object's update whose handle is gone at its end. | `update handle` | stub test | guarded |
 | `part-entity-gone` | `+0x24F5759` | A vehicle part's update reads its linked entity after it is gone. | `part entity` | stub test | guarded |
 | `part-entity-kind` | `+0x24F5438` | A vehicle part's update asks the kind of an entity that is gone. | `part entity kind` | stub test | guarded |
@@ -155,6 +156,8 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 **`task-link-twin`.** The same code as the first task's; the same check. Reached: big crowds.
 
 **`record-owner-gone`.** The record's owner is read unchecked while the person is taken down. Reached: playing with other players near (crash reports).
+
+**`person-entering-no-record`.** The record is looked up by the person's handle and read unchecked; some people of the street have none. Reached: playing with other players near (crash reports).
 
 **`update-handle-gone`.** The update checks its handle at the start and looks it up again unchecked at the end. Reached: playing with other players near (crash reports).
 
