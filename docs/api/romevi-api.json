@@ -169216,7 +169216,8 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x40 bytes with `Native.Struct`."
           }
         ],
         "returns": "void",
@@ -169238,7 +169239,8 @@
         "params": [
           {
             "name": "any0",
-            "type": "Any*"
+            "type": "Any*",
+            "buffer": "A struct the native reads: fill up to 0x40 bytes with `Native.Struct`."
           }
         ],
         "returns": "void",

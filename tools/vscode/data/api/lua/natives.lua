@@ -36194,11 +36194,15 @@ function Native_Shapetest._START_PED_SCENARIO_AT_POINT(ped, scenarioPoint) end
 function Native_Shapetest._START_PLAYER_HANDOFF_SWITCH(ref0) end
 
 ---_START_PLAYER_MULTI_SWITCH `0x0D8AD85198086247`. Name known: traced. [Reference](docs/natives/SHAPETEST.md)
----@param any0 romevi.native.Out|romevi.native.Struct? Any*
+---
+---`any0`: A struct the native reads: fill up to 0x40 bytes with `Native.Struct`.
+---@param any0 romevi.native.Struct|romevi.native.Out? Any*
 function Native_Shapetest._START_PLAYER_MULTI_SWITCH(any0) end
 
 ---_START_PLAYER_SWITCH_LONG `0x4FE0642E29F94E2F`. Name known: traced. [Reference](docs/natives/SHAPETEST.md)
----@param any0 romevi.native.Out|romevi.native.Struct? Any*
+---
+---`any0`: A struct the native reads: fill up to 0x40 bytes with `Native.Struct`.
+---@param any0 romevi.native.Struct|romevi.native.Out? Any*
 function Native_Shapetest._START_PLAYER_SWITCH_LONG(any0) end
 
 ---_START_SHAPE_TEST_BOX_EXCLUDING_ENTITIES `0x50842C300C43409C`. Name known: traced. [Reference](docs/natives/SHAPETEST.md)
@@ -36224,8 +36228,8 @@ function Native_Shapetest._START_SHAPE_TEST_BOX_EXCLUDING_ENTITIES(startCoords, 
 ---@field _SET_SHAPE_TEST_TIMEOUT fun(shapeTestHandle: integer, timeout: integer)
 ---@field _START_PED_SCENARIO_AT_POINT fun(ped: romevi.native.Entity, scenarioPoint: integer)
 ---@field _START_PLAYER_HANDOFF_SWITCH fun(ref0: romevi.native.Out|romevi.native.Struct?)
----@field _START_PLAYER_MULTI_SWITCH fun(any0: romevi.native.Out|romevi.native.Struct?)
----@field _START_PLAYER_SWITCH_LONG fun(any0: romevi.native.Out|romevi.native.Struct?)
+---@field _START_PLAYER_MULTI_SWITCH fun(any0: romevi.native.Struct|romevi.native.Out?)
+---@field _START_PLAYER_SWITCH_LONG fun(any0: romevi.native.Struct|romevi.native.Out?)
 ---@field _START_SHAPE_TEST_BOX_EXCLUDING_ENTITIES fun(startCoords: Vector3, endCoords: Vector3, vec2: Vector3, excludedEntities: romevi.native.Out|romevi.native.Struct?, rotationOrder: integer, flags: integer, options: integer)
 
 ---The game's natives of its STATS namespace.
