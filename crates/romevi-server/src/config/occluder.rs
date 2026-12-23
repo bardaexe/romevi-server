@@ -1,9 +1,10 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The `occluder` line of server.cfg and the console: a box that blocks sight, by name.
+//! A box that blocks sight, by name: a table of `visibility.occluders` in server.toml, or the
+//! console's `occluder` line.
 
-/// One `occluder <name> <x> <y> <z> <sizeX> <sizeY> <sizeZ> [heading]` line: the box's name,
+/// A box as an owner writes it, on the console `occluder <name> <x> <y> <z> <sizeX> <sizeY> <sizeZ> [heading]`: the box's name,
 /// centre, full sides and heading (degrees).
 #[derive(Clone, Debug, PartialEq)]
 pub struct OccluderLine {

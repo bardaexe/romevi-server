@@ -12,7 +12,7 @@
 //! [`SETTLE`], the tile is baked ([`bake`]) a few rows a frame and written alone ([`store`]), so
 //! a bake that stops goes on where it stopped. When every tile is there they are joined into
 //! `occlusion.rvo` in `occlusion-bake` under ROME VI's home folder: the file the owner puts
-//! beside server.cfg. Every step is logged; how the game's collision streams for a far focus
+//! beside server.toml. Every step is logged; how the game's collision streams for a far focus
 //! needs checking in the game.
 pub(crate) mod bake;
 pub(crate) mod probe;

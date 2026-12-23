@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Sight's rules (`crate::world::sight`): the occluder boxes of server.cfg, the console and the
+//! Sight's rules (`crate::world::sight`): the occluder boxes of server.toml, the console and the
 //! resources, the resources' marks, what a player is shown and why, and the cover checks of a
 //! hit and of an explosion.
 use std::time::Duration;
@@ -47,7 +47,7 @@ fn eye_at(point: [f32; 3], bucket: u32) -> Eye {
 }
 
 impl<L> World<L> {
-    /// Box `name` of server.cfg or the console, in every bucket: made, or replaced.
+    /// Box `name` of server.toml or the console, in every bucket: made, or replaced.
     pub(crate) fn name_occluder(&mut self, name: &str, occluder: Occluder) -> Result<(), Refused> {
         self.sight.occluders.name(name, occluder)?;
         self.sight.rebuild();

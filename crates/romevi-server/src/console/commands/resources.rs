@@ -5,7 +5,7 @@
 use super::super::paint::{DIM, GREEN, RED, paint, say};
 use crate::{
     app::{Hub, catalog::State},
-    config::{Command, Param, Runs, Table, When},
+    config::{Command, Param, Runs, Table},
 };
 use romevi_script::ParamKind;
 
@@ -25,7 +25,6 @@ pub(super) const TABLE: Table = Table {
             group: GROUP,
             help: "Every resource, running or not, with its script time",
             params: &[],
-            when: When::Console,
             runs: Runs::Here,
         },
         Command {
@@ -39,7 +38,6 @@ pub(super) const TABLE: Table = Table {
                 false,
                 "Its folder's name, or a [category]",
             )],
-            when: When::Live,
             runs: Runs::Resources,
         },
         Command {
@@ -53,7 +51,6 @@ pub(super) const TABLE: Table = Table {
                 false,
                 "A running resource, or a [category]",
             )],
-            when: When::Console,
             runs: Runs::Resources,
         },
         Command {
@@ -67,7 +64,6 @@ pub(super) const TABLE: Table = Table {
                 false,
                 "A running resource, or a [category]",
             )],
-            when: When::Console,
             runs: Runs::Resources,
         },
         Command {
@@ -81,7 +77,6 @@ pub(super) const TABLE: Table = Table {
                 false,
                 "Its folder's name, or a [category]",
             )],
-            when: When::Live,
             runs: Runs::Resources,
         },
         Command {
@@ -90,7 +85,6 @@ pub(super) const TABLE: Table = Table {
             group: GROUP,
             help: "Restart every resource from its files",
             params: &[],
-            when: When::Console,
             runs: Runs::Resources,
         },
     ],
@@ -104,7 +98,7 @@ pub(super) fn resources(shared: &Hub) {
         .unwrap_or_default();
     if list.is_empty() {
         say(
-            "No resources. Put them in the resources folder and add `ensure <name>` to server.cfg.",
+            "No resources. Put them in the resources folder and add their names to start under [resources] in server.toml.",
         );
         return;
     }

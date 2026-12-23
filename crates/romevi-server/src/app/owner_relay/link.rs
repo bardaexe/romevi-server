@@ -166,7 +166,7 @@ fn resolve(named: &str) -> Option<SocketAddr> {
     named.to_socket_addrs().ok()?.next()
 }
 
-/// Where players connect to the relay: relay.cfg's `relay_public` when it names one (resolved
+/// Where players connect to the relay: relay.toml's `relay_public` when it names one (resolved
 /// here), else the relay's own address at its players' port.
 fn players_address(link: SocketAddr, dialled: &Dialled) -> SocketAddr {
     dialled

@@ -1,0 +1,24 @@
+#:schema https://docs.romevi.net/schema/server.json
+
+# Who may do what. Each table is a principal: a group, an account, a resource. It says who its
+# members are, what it inherits, and what it is allowed and denied; a deny always wins. The
+# server's owner, the portal account that holds the license, is always in group.admin, and
+# group.admin may run every command.
+
+# Add admins by their portal account id (`players` on the console shows the ids):
+# [permissions.group.admin]
+# members = ["identifier.account:<portal account id>"]
+
+# A group of your own:
+# [permissions.group.mod]
+# members = ["identifier.account:<portal account id>"]
+# allow = ["command.kick", "command.ban"]
+
+# Let a resource manage permissions itself (its scripts run these commands with Command.Run):
+# [permissions.resource.my-resource]
+# allow = [
+#     "command.add_ace",
+#     "command.remove_ace",
+#     "command.add_principal",
+#     "command.remove_principal",
+# ]

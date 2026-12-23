@@ -107,4 +107,4 @@ pub(crate) const CLOSED: &str = "routingBucketClosed";
 
 /// Why a time or weather is refused for bucket 0 while it is the server's.
 pub(crate) const MAIN_IS_SERVERS: &str = "bucket 0's weather and time are the server's here: \
-    'set resources_set_weather_time on' in server.cfg lets resources set them";
+    resources_set_weather_time = true under [world] in server.toml lets resources set them";

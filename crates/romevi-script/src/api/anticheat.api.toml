@@ -49,7 +49,7 @@ name = "Clear"
 summary = "Clears a player's flags, or the one of a category."
 description = """
 For an admin's decision made in your resource. The resource needs the ACE `anticheat.clear`:
-`add_ace resource.<name> anticheat.clear allow` in server.cfg; without it this raises. It does
+`allow = ["anticheat.clear"]` under `[permissions.resource.<name>]` in server.toml; without it this raises. It does
 not lift a ban.
 """
 params = [

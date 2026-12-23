@@ -31,7 +31,7 @@ use crate::world::voice::{Talk, effects::Effects};
 use relay::Presence;
 pub(crate) use relay::Relay;
 
-/// The setting of voice: how far voices carry (kept by the reader as server.cfg gives it, and
+/// The setting of voice: how far voices carry (kept by the reader as server.toml gives it, and
 /// by the relay).
 pub(crate) const SETTINGS: &[Setting] = &[Setting::live(
     "voice_radius",

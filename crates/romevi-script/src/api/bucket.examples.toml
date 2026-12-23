@@ -144,7 +144,7 @@ title = "Run the main world's clock in real time when the server allows it"
 lua = '''
 Command.Register('realtime', function()
     if not Server.GetSetting('resources_set_weather_time', false) then
-        print('Turn on resources_set_weather_time in server.cfg first')
+        print('Turn on resources_set_weather_time in server.toml first')
         return
     end
     local main = Bucket.Get(0)

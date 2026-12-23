@@ -360,7 +360,7 @@ fn a_bound_wildcard_is_found_and_configuration_text_is_not() {
         "fn t() {\n",
         "    let a = UdpSocket::bind(\"0.0.0.0:46060\");\n",
         "    let b = \"[::]:0\"; // \"0.0.0.0:0\" in a comment\n",
-        "    run(&mut settings, \"endpoint_add_udp 0.0.0.0:46060\");\n",
+        "    read(\"listen = 0.0.0.0:46060\");\n",
         "    let c = (Ipv4Addr::UNSPECIFIED, 0);\n",
         "    let d = '\"'; let e = r#\"0.0.0.0:0\"#;\n",
         "}\n",

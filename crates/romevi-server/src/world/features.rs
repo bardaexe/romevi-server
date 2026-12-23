@@ -3,7 +3,7 @@
 
 //! What exists in every player's game: the map's fog (`map_revealed`), each place type (shops,
 //! banks, clubs, ...), the game's activities and street events, and each game system (the phone,
-//! the wheels, the law, ...). The owner sets each with a switch in server.cfg or on the console
+//! the wheels, the law, ...). The owner sets each with a switch in server.toml or on the console
 //! (`set gun_shops off`, `set phone off`); the server tells every game in its order
 //! (`Order::Features`, schema 2), sent with the world's: when the push stream opens, every minute
 //! and when a setting changes. A resource may turn a place type or a game system on or off for

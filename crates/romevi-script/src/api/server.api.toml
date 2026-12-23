@@ -11,10 +11,10 @@ carry values between the run in the player's game and its `Task` on the server.
 [[class.function]]
 name = "GetSetting"
 side = "server"
-summary = "A `set` variable of `server.cfg`, or one of the shared world's settings."
+summary = "A variable of `server.toml` (`[variables]`), or one of the shared world's settings."
 description = """
 The shared world's settings (`population_crowd`, `hit_rewind_ms`, `vehicle_abandon_seconds` and
-the others the server reads) give the value the server uses: what `server.cfg` set, or the
+the others the server reads) give the value the server uses: what `server.toml` set, or the
 server's own default. `sv_maxclients` gives the player slots now, and `sv_hostname` the server's
 name.
 

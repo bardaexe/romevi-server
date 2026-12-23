@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The occlusion map at start: the owner's bake beside server.cfg is loaded, one `occlusion_map`
+//! The occlusion map at start: the owner's bake beside server.toml is loaded, one `occlusion_map`
 //! names is too, a damaged one is refused and the server runs without a map; the published map
 //! is taken only with its checksum and the game build the portal names.
 use std::path::PathBuf;

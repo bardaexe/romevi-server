@@ -40,7 +40,7 @@ pub(crate) fn setting(name: &str) -> Option<&'static Setting> {
     SETTINGS.iter().find(|setting| setting.name == name)
 }
 
-/// What the world's setting `name` is when nothing sets it, as server.cfg would write it.
+/// What the world's setting `name` is when nothing sets it, as server.toml would write it.
 pub(crate) fn default_of(name: &str) -> Option<String> {
     setting(name)?.default.shown()
 }

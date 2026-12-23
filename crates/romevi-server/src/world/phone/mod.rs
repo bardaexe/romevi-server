@@ -42,7 +42,7 @@ pub(crate) use reports::Fired;
 pub(crate) use stock::{Defaults, Mode, Part, StockChange};
 pub(crate) use stories::{Article, GalleryAlbum, Message, Thread};
 
-/// A stock app's switch: on unless server.cfg says otherwise.
+/// A stock app's switch: on unless server.toml says otherwise.
 const fn switch(name: &'static str, place: Place) -> Setting {
     Setting::live(
         name,

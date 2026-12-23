@@ -61,19 +61,26 @@ impl crate::Server {
         self.shared.slot_limit.store(limit, Ordering::Release);
     }
 
-    /// The folder server.cfg is in: the console's `exec` reads files there.
+    /// The folder server.toml is in: the console's `exec` reads files there.
     pub fn set_config_directory(&self, directory: PathBuf) {
         let _ = self.shared.config_directory.set(directory);
     }
 
-    /// Variables from server.cfg, for resources' Server.GetSetting.
+    /// The names of the variables whose values the console never shows (those of secrets.toml).
+    pub fn hide_variables(&self, names: &[String]) {
+        for name in names {
+            self.shared.hide_variable(name);
+        }
+    }
+
+    /// Variables from server.toml, for resources' Server.GetSetting.
     pub fn set_convars(&self, variables: impl IntoIterator<Item = (String, String)>) {
         if let Ok(mut store) = self.shared.convars.write() {
             store.extend(variables);
         }
     }
 
-    /// The occluder boxes of server.cfg (`occluder`): one that is refused is logged.
+    /// The occluder boxes of server.toml: one that is refused is logged.
     pub fn set_occluders(&self, lines: &[crate::config::occluder::OccluderLine]) {
         self.shared.set_occluders(lines);
     }

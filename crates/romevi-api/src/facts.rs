@@ -2,15 +2,16 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the code says, read from the running code: the globals scripts get, the classes, the
-//! console's commands, the lines server.cfg reads, the settings' ranges and defaults, the
+//! console's commands, the settings and the other keys of server.toml, the
 //! manifest's keys, all as the server's and the runtime's typed tables give them
 //! (`romevi_server::reference`, `romevi_script::reference`). No source file is read.
 use romevi_script::reference::{self as script_reference, ClassRecord, Global};
-use romevi_server::reference::{self as server_reference, ConsoleCommand, Takes};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    path::Path,
+use romevi_server::{
+    config::Registry,
+    console::REGISTRY,
+    reference::{self as server_reference, ConsoleCommand},
 };
+use std::{collections::BTreeMap, path::Path};
 
 pub struct Facts {
     /// The classes the runtime's class helper recorded, by side (`server`, `ingame`).
@@ -21,18 +22,13 @@ pub struct Facts {
     pub base_game: Vec<Global>,
     pub commands: Vec<ConsoleCommand>,
     pub player_commands: Vec<&'static str>,
-    pub restart: Vec<&'static str>,
-    pub start_only: Vec<&'static str>,
-    pub world: Vec<(&'static str, Takes)>,
+    /// Every setting and every other key of server.toml.
+    pub registry: Registry,
     pub levels: Vec<(&'static str, &'static str)>,
     pub topics: Vec<(&'static str, &'static str)>,
     /// The keys a manifest may have.
     pub manifest_keys: Vec<&'static str>,
     pub default_aces: Vec<(String, String, bool)>,
-    /// The first words server.cfg reads (`sv_maxclients`, `set`...).
-    pub directives: BTreeSet<String>,
-    /// The names `set` treats as the server's own (besides the shared world's).
-    pub settings: BTreeSet<String>,
     /// The natives table's header: the game build.
     pub game_build: String,
 }
@@ -64,15 +60,11 @@ impl Facts {
             base_game: lua(script_reference::baseline_game())?,
             commands: server_reference::console_commands(),
             player_commands: server_reference::player_commands(),
-            restart: server_reference::restart_settings(),
-            start_only: server_reference::start_only(),
-            world: server_reference::world_settings(),
+            registry: REGISTRY,
             levels: server_reference::log_levels(),
             topics: server_reference::log_topics(),
             manifest_keys: script_reference::MANIFEST_KEYS.to_vec(),
             default_aces: server_reference::default_aces(),
-            directives: names(server_reference::directives()),
-            settings: names(server_reference::server_settings()),
             game_build,
         })
     }
@@ -84,9 +76,4 @@ impl Facts {
             _ => (&self.ingame, &self.base_game),
         }
     }
-}
-
-/// The names of a list, as a set.
-fn names(list: Vec<&'static str>) -> BTreeSet<String> {
-    list.into_iter().map(str::to_owned).collect()
 }

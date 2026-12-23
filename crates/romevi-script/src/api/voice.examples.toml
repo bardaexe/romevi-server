@@ -33,7 +33,7 @@ lua = '''
 if Voice.IsEnabled() then
     print('Voice is on')
 else
-    print('Voice is off: set voice_radius in server.cfg')
+    print('Voice is off: set radius under [voice] in server.toml')
 end
 '''
 

@@ -36,7 +36,7 @@ const MAX_STUN: usize = romevi_link::punch::MAX_STUN;
 /// The longest `host:port` taken in `sv_stun`.
 const MAX_STUN_NAME: usize = 255;
 
-/// What server.cfg says about reach.
+/// What server.toml says about reach.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct ReachSettings {
     /// Ask the router to forward the port.
@@ -46,7 +46,7 @@ pub struct ReachSettings {
 }
 
 impl ReachSettings {
-    /// Read from server.cfg's variables; a value that is not one of these settings' stops the
+    /// Read from server.toml's variables; a value that is not one of these settings' stops the
     /// start with what it takes.
     pub fn read(variables: &[(String, String)]) -> anyhow::Result<Self> {
         let value = |name: &str| {
@@ -69,7 +69,7 @@ impl ReachSettings {
                 .iter()
                 .any(|name| name.len() > MAX_STUN_NAME || !name.contains(':'))
         {
-            bail!("sv_stun names up to {MAX_STUN} STUN servers as host:port, separated by spaces");
+            bail!("stun under [network] names up to {MAX_STUN} STUN servers as \"host:port\"");
         }
         Ok(Self { upnp, stun })
     }

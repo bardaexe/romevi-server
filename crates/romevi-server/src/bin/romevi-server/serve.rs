@@ -1,12 +1,15 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! `serve`: the dedicated server from server.cfg, until it is stopped.
+//! `serve`: the dedicated server from server.toml, until it is stopped.
 use anyhow::{Context, Result, bail};
 use romevi_server::{
     ReachSettings, RelaySettings, RouterPort, Server, ServerOptions, error, info, portal, warn,
 };
-use romevi_server::{config::Settings, debug};
+use romevi_server::{
+    config::{CONFIG_FILE, DEFAULT_HOSTNAME, SECRETS_FILE, Settings},
+    debug,
+};
 use romevi_session::MODE;
 use std::path::Path;
 use std::{env, path::PathBuf, sync::Arc};
@@ -16,8 +19,6 @@ use crate::keys::{open_accounts, server_identity};
 use crate::updates::Updates;
 use romevi_server::identity::auth::{Auth, portal::DEFAULT_PORTAL};
 
-/// The server's name when server.cfg gives none.
-pub(crate) const DEFAULT_NAME: &str = "ROME VI dedicated server";
 /// How long the resources have to stop when the server closes.
 const STOP_RESOURCES_WITHIN: std::time::Duration = std::time::Duration::from_secs(3);
 
@@ -31,10 +32,7 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
     let updates = Updates::at_start(&settings)?;
     let license = Arc::new(license(&mut settings)?);
 
-    let (listen, warning) = settings.listen();
-    if let Some(warning) = warning {
-        warn!("setting", "{warning}");
-    }
+    let listen = settings.listen();
 
     let db = settings
         .accounts
@@ -47,7 +45,7 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
     let hostname = settings
         .hostname
         .clone()
-        .unwrap_or_else(|| DEFAULT_NAME.to_owned());
+        .unwrap_or_else(|| DEFAULT_HOSTNAME.to_owned());
     let reach = ReachSettings::read(&settings.convars)?;
     let relays = RelaySettings::read(&settings.convars, settings.relay_secret.take())?;
     relays.check(false, listen)?;
@@ -111,37 +109,50 @@ fn bind(
         .with_context(|| format!("starting the dedicated server on UDP {listen}"))
 }
 
-/// Whether the router is asked to forward the port: with `sv_upnp on`, unless the server is
+/// Whether the router is asked to forward the port: with `upnp = true`, unless the server is
 /// behind relays that are the only way in from the internet (then the forward would open a port
 /// that answers no one).
 fn upnp_wanted(reach: &ReachSettings, relays: &RelaySettings) -> bool {
     if reach.upnp && !relays.direct_from_internet() {
         warn!(
             "reach",
-            "sv_upnp is not needed behind a relay: the router is not asked to forward a port"
+            "upnp is not needed behind a relay: the router is not asked to forward a port"
         );
         return false;
     }
     reach.upnp
 }
 
-/// The server.cfg `options` name, else the one in this folder or next to the program, read.
+/// The configuration `options` name, else the one in this folder or next to the program, read;
+/// the log shows as much as it says from now on.
 fn read_settings(options: ServeOptions) -> Result<Settings> {
+    let settings = load_settings(options)?;
+    if let Some(level) = settings.verbosity {
+        romevi_server::log::set_level(level);
+    }
+    if let Some(warning) = settings.open_secrets() {
+        warn!("setting", "{warning}");
+    }
+    Ok(settings)
+}
+
+/// The configuration `options` name, else the one in this folder or next to the program.
+pub(crate) fn load_settings(options: ServeOptions) -> Result<Settings> {
     let Some(path) = options.config.or_else(find_config) else {
         bail!(
-            "No server.cfg in this folder or next to the program. Run `romevi-server init` to make one, then add your license key."
+            "No {CONFIG_FILE} in this folder or next to the program, and a server reads nothing else. Run `romevi-server init` to make one, then put your license key in {SECRETS_FILE}."
         );
     };
     info!("server", "reading {}", path.display());
     Settings::load(&path, &romevi_server::console::REGISTRY)
 }
 
-/// The portal client with server.cfg's license key, which leaves `settings`. Sign-in and the
+/// The portal client with the license key, which leaves `settings`. Sign-in and the
 /// license use the same portal.
 fn license(settings: &mut Settings) -> Result<portal::Portal> {
     let Some(key) = settings.license_key.take().map(zeroize::Zeroizing::new) else {
         bail!(
-            "server.cfg has no license_key: create a server on the ROME VI portal (Servers > New server) and set its key with `set license_key \"romevi_sk_...\"`"
+            "there is no license key: create a server on the ROME VI portal (Servers > New server) and write its key in {SECRETS_FILE}, under [server]: license_key = \"romevi_sk_...\""
         );
     };
     portal::Portal::new(DEFAULT_PORTAL, &key)
@@ -167,7 +178,7 @@ pub(crate) fn profiles_and_identity(
     Ok((profiles, identity))
 }
 
-/// The router's forward (with `sv_upnp on`) and then the license lease, so the portal hears the
+/// The router's forward (with `upnp = true`) and then the license lease, so the portal hears the
 /// port players use from outside. With no lease the router gets its port back.
 fn forward_and_lease(
     license: &portal::Portal,
@@ -206,7 +217,7 @@ fn lease_within_portal_slots(
         }
         warn!(
             "portal",
-            "the portal allows {} player slots; server.cfg asked for {}",
+            "the portal allows {} player slots; server.toml asked for {}",
             lease.max_players,
             report.max_players
         );
@@ -215,10 +226,10 @@ fn lease_within_portal_slots(
     Ok((lease, report))
 }
 
-/// Gives the bound server what server.cfg and the lease say: its name, world, slots,
+/// Gives the bound server what server.toml and the lease say: its name, world, slots,
 /// permissions, owner (a warning when the portal names none), variables, the occlusion map (the
 /// published one through the license's portal), voice and, last, its resources. A development
-/// server has no lease: its slots are server.cfg's, and it has no owner but permissions.cfg's
+/// server has no lease: its slots are server.toml's, and it has no owner but permissions.toml's
 /// admins.
 pub(crate) fn configure(
     server: &Server,
@@ -236,6 +247,7 @@ pub(crate) fn configure(
     server.set_permissions(std::mem::take(&mut settings.permissions));
     server.set_owner(lease.and_then(|lease| lease.owner.clone()));
     server.set_portal_id(lease.and_then(|lease| lease.server_id.clone()));
+    server.hide_variables(&settings.secret_variables);
     server.set_convars(std::mem::take(&mut settings.convars));
     server.set_occluders(&settings.occluders);
     let portal = licensed.map(|(_, portal)| Arc::clone(portal));
@@ -247,7 +259,7 @@ pub(crate) fn configure(
     if settings.starts.is_empty() {
         warn!(
             "resource",
-            "server.cfg starts no resources; add `ensure <name>` lines to run some"
+            "no resource starts: list their names in start under [resources] in server.toml"
         );
     }
     // Last: the scripts run now, and read all of the above from their first line.
@@ -260,7 +272,7 @@ pub(crate) fn configure(
     if lease.is_some_and(|lease| lease.owner.is_none()) {
         warn!(
             "admin",
-            "the portal did not name this server's owner; only permissions.cfg's admins can run admin commands"
+            "the portal did not name this server's owner; only permissions.toml's admins can run admin commands"
         );
     }
     Ok(())
@@ -325,7 +337,7 @@ struct Shutdown {
     license: Option<Arc<portal::Portal>>,
     /// None on a development server, which never updates itself.
     updates: Option<Updates>,
-    /// The port the router forwards (`sv_upnp on`), taken back on the way out.
+    /// The port the router forwards (`upnp = true`), taken back on the way out.
     router: Option<RouterPort>,
     started: std::sync::atomic::AtomicBool,
 }
@@ -378,14 +390,14 @@ impl Shutdown {
     }
 }
 
-/// server.cfg in the current folder, else next to the program (opened by double-click).
+/// server.toml in the current folder, else next to the program (opened by double-click).
 fn find_config() -> Option<PathBuf> {
     let here = env::current_dir()
         .ok()
-        .map(|folder| folder.join("server.cfg"));
+        .map(|folder| folder.join(CONFIG_FILE));
     let beside = env::current_exe()
         .ok()
-        .and_then(|program| program.parent().map(|folder| folder.join("server.cfg")));
+        .and_then(|program| program.parent().map(|folder| folder.join(CONFIG_FILE)));
     [here, beside]
         .into_iter()
         .flatten()
@@ -396,7 +408,7 @@ fn find_config() -> Option<PathBuf> {
 mod tests {
     use super::*;
 
-    /// What server.cfg sets is there when a script's first line runs, voice too: the server
+    /// What server.toml sets is there when a script's first line runs, voice too: the server
     /// refuses to turn voice on once its resources run.
     #[test]
     fn voice_is_on_before_the_resources_start() {
@@ -405,15 +417,12 @@ mod tests {
         let folder = env::temp_dir().join(format!("romevi-serve-{}", u64::from_le_bytes(random)));
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(
-            folder.join("server.cfg"),
-            "set development_mode on\nset voice_radius 30\n",
+            folder.join(CONFIG_FILE),
+            "[server]\ndevelopment = true\n[voice]\nradius = 30\n",
         )
         .unwrap();
-        let mut settings = Settings::load(
-            &folder.join("server.cfg"),
-            &romevi_server::console::REGISTRY,
-        )
-        .unwrap();
+        let mut settings =
+            Settings::load(&folder.join(CONFIG_FILE), &romevi_server::console::REGISTRY).unwrap();
         std::fs::create_dir_all(&settings.resources).unwrap();
         if let Some(data) = settings.world_database.parent() {
             std::fs::create_dir_all(data).unwrap();

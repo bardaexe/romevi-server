@@ -4,7 +4,7 @@
 # Layers of romevi-api for scripts/check-layers.py (docs/design/ARCHITECTURE.md, "Crates").
 
 [crate]
-uses = ["romevi-server", "romevi-script", "romevi-session", "romevi-natives"]
+uses = ["romevi-relay", "romevi-server", "romevi-script", "romevi-session", "romevi-natives"]
 
 [known]
 crates = [

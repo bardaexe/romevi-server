@@ -308,19 +308,4 @@ mod tests {
             }
         }
     }
-
-    #[test]
-    fn the_first_names_of_the_categories_are_skipped_with_the_new_one() {
-        use crate::config::retired::{Fate, SETTINGS};
-        for category in Category::ALL {
-            let word = category_word(*category);
-            let old = format!("anticheat_{word}");
-            let found = SETTINGS.iter().find(|retired| retired.name == old);
-            let now = format!("anticheat_category_{word} ");
-            assert!(
-                matches!(found.unwrap().fate, Fate::Note(note) if note.contains(&now)),
-                "{old}"
-            );
-        }
-    }
 }

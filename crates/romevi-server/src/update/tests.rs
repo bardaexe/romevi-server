@@ -78,7 +78,7 @@ fn linux_files(build: u64) -> Vec<(&'static str, Vec<u8>)> {
         ("romevi-server", format!("program {build}").into_bytes()),
         ("LICENSE", format!("license {build}").into_bytes()),
         ("LICENSES/MIT.txt", b"mit".to_vec()),
-        ("server.cfg.example", b"example".to_vec()),
+        ("server.example.toml", b"example".to_vec()),
         (
             "resources/[examples]/chat/manifest.lua",
             b"name 'chat'".to_vec(),
@@ -151,7 +151,7 @@ fn the_settings_default_to_naming_release_builds_only() {
 }
 
 #[test]
-fn the_settings_are_server_cfg_lines_read_at_start() {
+fn the_settings_are_read_at_start() {
     for setting in SETTINGS {
         assert_eq!(setting.when, crate::config::When::Start, "{}", setting.name);
         assert!(!setting.variable, "{}: not a world setting", setting.name);
@@ -260,7 +260,7 @@ fn server_folder(scratch: &Scratch) -> PathBuf {
     for (path, text) in [
         ("romevi-server", "program 4"),
         ("LICENSE", "license 4"),
-        ("server.cfg", "set license_key \"mine\""),
+        ("secrets.toml", "license_key = \"mine\""),
         ("resources/mine/manifest.lua", "mine"),
         ("db/profiles.redb", "data"),
     ] {
@@ -285,11 +285,11 @@ fn a_staged_build_replaces_the_program_and_its_files_and_nothing_of_the_owners()
     assert_eq!(read("romevi-server"), "program 5");
     assert_eq!(read("LICENSE"), "license 5");
     assert_eq!(read("LICENSES/MIT.txt"), "mit");
-    assert_eq!(read("server.cfg.example"), "example");
+    assert_eq!(read("server.example.toml"), "example");
     assert_eq!(read("updates/previous/romevi-server"), "program 4");
     assert_eq!(read("updates/previous/LICENSE"), "license 4");
     // The owner's files stay as they were; the package's resources wait in updates/package.
-    assert_eq!(read("server.cfg"), "set license_key \"mine\"");
+    assert_eq!(read("secrets.toml"), "license_key = \"mine\"");
     assert_eq!(read("resources/mine/manifest.lua"), "mine");
     assert_eq!(read("db/profiles.redb"), "data");
     assert!(!scratch.0.join("resources/[examples]").exists());

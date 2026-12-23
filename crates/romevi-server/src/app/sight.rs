@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Sight through the hub (`crate::world::sight`): the occluder boxes of server.cfg, the console
+//! Sight through the hub (`crate::world::sight`): the occluder boxes of server.toml, the console
 //! and the resources, the resources' marks, and what the console's `visibility` prints.
 use romevi_session::PlayerId;
 
@@ -23,7 +23,7 @@ pub(crate) fn refused_word(refused: Refused) -> &'static str {
 }
 
 impl Hub {
-    /// Box `line` of server.cfg or the console, in every bucket.
+    /// Box `line` of server.toml or the console, in every bucket.
     pub(crate) fn name_occluder(&self, line: &OccluderLine) -> Result<(), String> {
         let occluder = Occluder {
             center: line.center,
@@ -43,22 +43,22 @@ impl Hub {
                     crate::world::sight::boxes::MAX_NAME
                 ),
                 Refused::Limit => format!(
-                    "at most {} occluders in server.cfg and on the console",
+                    "at most {} occluders in server.toml and on the console",
                     crate::world::sight::boxes::MAX_NAMED
                 ),
             })
     }
 
-    /// Box `name` of server.cfg or the console removed: whether there was one.
+    /// Box `name` of server.toml or the console removed: whether there was one.
     pub(crate) fn unname_occluder(&self, name: &str) -> bool {
         self.world(|world| world.unname_occluder(name))
     }
 
-    /// The boxes of server.cfg, put up when the server starts; one that is refused is logged.
+    /// The boxes of server.toml, put up when the server starts; one that is refused is logged.
     pub(crate) fn set_occluders(&self, lines: &[OccluderLine]) {
         for line in lines {
             if let Err(why) = self.name_occluder(line) {
-                warn!("server", "server.cfg: {why}");
+                warn!("server", "[visibility.occluders.{}]: {why}", line.name);
             }
         }
     }
@@ -204,7 +204,7 @@ impl Hub {
                 settings.rays
             ),
             format!(
-                "boxes       {} from server.cfg and the console, {} from resources",
+                "boxes       {} from server.toml and the console, {} from resources",
                 boxes.0, boxes.1
             ),
             map_line(&ground),

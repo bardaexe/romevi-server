@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The hard ceilings of streamed assets, enforced by the server and by every game. A server's
-//! owner may allow less (`assets_max_*` in server.cfg), never more.
+//! owner may allow less (`assets_max_*` in server.toml), never more.
 
 /// Bytes in a mebibyte.
 pub const MIB: u64 = 1024 * 1024;

@@ -106,7 +106,7 @@ fn report(state: &mut State, packet: ToServer) {
     }
 }
 
-/// The game system that turns the phone off (`phone` in `server.cfg`).
+/// The game system that turns the phone off (`phone` in `server.toml`).
 const PHONE_SYSTEM: &str = "phone";
 
 /// Once a frame on the game's thread. `online`: the player has a seat on the server.

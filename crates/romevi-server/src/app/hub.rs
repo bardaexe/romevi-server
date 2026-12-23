@@ -106,7 +106,9 @@ pub(crate) struct Hub {
     pub(crate) console: std::sync::RwLock<catalog::Catalog>,
     /// The server variables.
     pub(crate) convars: romevi_script::Convars,
-    /// The folder server.cfg is in.
+    /// The variables whose values the console never shows, whatever their names.
+    pub(crate) secret_variables: std::sync::RwLock<std::collections::BTreeSet<String>>,
+    /// The folder server.toml is in.
     pub(crate) config_directory: std::sync::OnceLock<std::path::PathBuf>,
     /// The Discord presence resources set, by player.
     pub(crate) presence: Mutex<BTreeMap<u64, serde_json::Value>>,
@@ -403,6 +405,30 @@ impl Hub {
                 self.hang_up(connection, Close::Launcher);
                 lobby.remove(id);
             }
+        }
+    }
+
+    /// The console never shows variable `name`'s value from now on.
+    pub(crate) fn hide_variable(&self, name: &str) {
+        let mut hidden = self
+            .secret_variables
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
+        hidden.insert(name.to_owned());
+    }
+
+    /// Whether variable `name`'s value is never shown.
+    pub(crate) fn keeps_secret(&self, name: &str) -> bool {
+        let hidden = self.secret_variables.read();
+        hidden.unwrap_or_else(|e| e.into_inner()).contains(name)
+    }
+
+    /// The server is called `name` from now on.
+    pub(crate) fn rename(&self, name: String) {
+        let mut known = self.public_name.write().unwrap_or_else(|e| e.into_inner());
+        if known.as_ref() != Some(&name) {
+            info!("setting", "the server is called {name} now");
+            *known = Some(name);
         }
     }
 

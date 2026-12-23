@@ -4,7 +4,7 @@
 //! The baked occlusion map (`romevi_session::occlusion`), read when the server starts and
 //! handed to the world's sight (`crate::world::sight::map`).
 //!
-//! The owner's own bake wins: `occlusion_map` names its file (`occlusion.rvo` beside server.cfg
+//! The owner's own bake wins: `occlusion_map` names its file (`occlusion.rvo` beside server.toml
 //! when it names none; no file is no error). Without one, a server with a license takes the map
 //! ROME VI publishes on the portal (`occlusion_published`, on): what the portal says of it is
 //! checked first (the format), the file against its SHA-256, and its header against the game
@@ -23,7 +23,7 @@ use crate::world::sight::cells::Cells;
 use crate::world::sight::map::Map;
 use crate::world::sight::scene::Ground;
 
-/// The owner's own bake: a path, beside server.cfg when relative.
+/// The owner's own bake: a path, beside server.toml when relative.
 pub(crate) const MAP_FILE: &str = "occlusion_map";
 /// Whether to take the map ROME VI publishes when there is no bake of the owner's.
 pub(crate) const PUBLISHED: &str = "occlusion_published";
@@ -31,7 +31,7 @@ pub(crate) const PUBLISHED: &str = "occlusion_published";
 pub(crate) const CACHE: &str = "visibility_cache_mb";
 /// The owner's bake when `occlusion_map` names none.
 pub(crate) const DEFAULT_FILE: &str = "occlusion.rvo";
-/// Where the published map is kept, beside server.cfg.
+/// Where the published map is kept, beside server.toml.
 const PUBLISHED_FILE: &str = "db/occlusion-published.rvo";
 pub(crate) const DEFAULT_CACHE_MB: u64 = 64;
 pub(crate) const MAX_CACHE_MB: u64 = 1024;
@@ -64,7 +64,7 @@ const fn start(name: &'static str, place: Place, takes: Takes, default: Value) -
     Setting::start(name, place, takes, default, module_path!())
 }
 
-/// What server.cfg says of the map.
+/// What server.toml says of the map.
 struct Options {
     own: PathBuf,
     published: bool,
@@ -73,7 +73,7 @@ struct Options {
 }
 
 impl crate::Server {
-    /// The baked occlusion map: the owner's bake beside server.cfg (in `directory`), else the
+    /// The baked occlusion map: the owner's bake beside server.toml (in `directory`), else the
     /// one the portal publishes (with `portal`), fetched on a thread of its own.
     pub fn load_occlusion_map(&self, directory: &Path, portal: Option<Arc<Portal>>) {
         self.shared.load_occlusion(directory, portal);

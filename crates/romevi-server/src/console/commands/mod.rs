@@ -2,20 +2,21 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The server's own console commands: one table per group, each command declared once as a
-//! [`Command`] (the server.cfg commands among them are the same entries), and running one.
+//! [`Command`], and running one.
 use super::{
     Flow,
     paint::{done, fail},
 };
 use crate::{
     app::Hub,
-    config::{Command, Registry, Runs, When, registry::START},
+    config::{Command, Registry, Runs},
     log,
 };
 use romevi_script::CommandSpec;
 use std::sync::{Arc, OnceLock};
 
 mod anticheat;
+mod exec;
 mod permissions;
 mod players;
 mod reach;
@@ -25,17 +26,18 @@ mod settings;
 mod traffic;
 mod visibility;
 
+use exec::exec;
 use permissions::{list_aces, list_principals, permission, test_ace};
 use players::{admin, admins, flight_record, players};
 use resources::resources;
-use server::{exec, help, status, verbosity};
+use server::{help, status, verbosity};
 pub(super) use settings::setting_names;
 #[cfg(test)]
 pub(super) use settings::shown;
 use settings::{hostname, set, slots, unset};
 
 /// Every command and every setting of the server: the one table, which the reader of
-/// server.cfg, the console, the script host and the reference read.
+/// server.toml, the console, the script host and the reference read.
 pub static REGISTRY: Registry = Registry {
     commands: &[
         server::TABLE,
@@ -46,7 +48,6 @@ pub static REGISTRY: Registry = Registry {
         settings::TABLE,
         visibility::TABLE,
         anticheat::TABLE,
-        START,
     ],
     settings: crate::app::SETTINGS,
     keys: crate::config::KEYS,
@@ -74,17 +75,10 @@ impl From<&'static Command> for Builtin {
     }
 }
 
-/// The commands the console takes, group by group (the server.cfg lines read at start only are
-/// not among them).
+/// The commands the console takes, group by group.
 pub(crate) fn builtins() -> &'static [Builtin] {
     static LIST: OnceLock<Vec<Builtin>> = OnceLock::new();
-    LIST.get_or_init(|| {
-        REGISTRY
-            .commands()
-            .filter(|command| command.when != When::Start)
-            .map(Builtin::from)
-            .collect()
-    })
+    LIST.get_or_init(|| REGISTRY.commands().map(Builtin::from).collect())
 }
 
 pub(crate) fn builtin(name: &str) -> Option<&'static Builtin> {
@@ -109,7 +103,7 @@ pub(super) fn run(shared: &Arc<Hub>, name: &str, args: &[&str]) -> Flow {
         "admins" => admins(shared),
         "flightrecord" => flight_record(shared, args.first().copied()),
         "admin" => admin(shared, args[0], args[1]),
-        "exec" => return exec(shared, args[0]),
+        "exec" => exec(shared, args[0]),
         "add_ace" | "remove_ace" | "add_principal" | "remove_principal" => {
             permission(shared, &format!("{name} {}", args.join(" ")))
         }

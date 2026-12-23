@@ -54,7 +54,7 @@ const RENEW_WAKE_EVERY: Duration = Duration::from_secs(1);
 /// What the hub keeps of reaching the server.
 #[derive(Default)]
 pub(crate) struct Reachability {
-    /// server.cfg's reach settings, once the workers started.
+    /// server.toml's reach settings, once the workers started.
     pub(crate) settings: OnceLock<ReachSettings>,
     /// The UDP port launchers on the home network ask, once it answers; `None` inside when
     /// every LAN port was taken.
@@ -285,7 +285,7 @@ fn note_outside(hub: &Hub, seen: Option<Outside>, failed_before: &mut bool) {
     } else {
         warn!(
             "reach",
-            "the router shows this server at another port to each address ({}): players get in only if the port is forwarded (by hand, or sv_upnp on)",
+            "the router shows this server at another port to each address ({}): players get in only if the port is forwarded (by hand, or with upnp = true under [network])",
             seen.address
         );
     }

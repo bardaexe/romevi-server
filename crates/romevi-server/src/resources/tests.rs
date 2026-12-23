@@ -59,7 +59,7 @@ impl Drop for Fixture {
         }
     }
 }
-/// A permission line, as server.cfg would apply it.
+/// A permission line, as server.toml would apply it.
 pub(super) fn grant(host: &Host, line: &str) {
     host.runtime
         .permissions()

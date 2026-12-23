@@ -5,7 +5,7 @@
 use super::super::paint::{DIM, GREEN, RED, done, fail, paint, say};
 use crate::{
     app::Hub,
-    config::{Command, Param, Runs, Table, When},
+    config::{self, Command, Param, Runs, Table},
 };
 use romevi_script::{ParamKind, ace};
 
@@ -40,7 +40,6 @@ pub(super) const TABLE: Table = Table {
                 ),
                 Param::choice("decision", &["allow", "deny"], false, "allow or deny"),
             ],
-            when: When::Live,
             runs: Runs::Here,
         },
         Command {
@@ -53,7 +52,6 @@ pub(super) const TABLE: Table = Table {
                 Param::new("object", ParamKind::String, false, "As it was added"),
                 Param::choice("decision", &["allow", "deny"], false, "allow or deny"),
             ],
-            when: When::Live,
             runs: Runs::Here,
         },
         Command {
@@ -75,7 +73,6 @@ pub(super) const TABLE: Table = Table {
                     "The group it joins: group.admin",
                 ),
             ],
-            when: When::Live,
             runs: Runs::Here,
         },
         Command {
@@ -87,7 +84,6 @@ pub(super) const TABLE: Table = Table {
                 Param::new("principal", ParamKind::String, false, "As it was added"),
                 Param::new("parent", ParamKind::String, false, "As it was added"),
             ],
-            when: When::Live,
             runs: Runs::Here,
         },
         Command {
@@ -96,7 +92,6 @@ pub(super) const TABLE: Table = Table {
             group: GROUP,
             help: "Every ACE: principal, object, allow or deny",
             params: &[],
-            when: When::Console,
             runs: Runs::Here,
         },
         Command {
@@ -105,7 +100,6 @@ pub(super) const TABLE: Table = Table {
             group: GROUP,
             help: "Which principal inherits from which",
             params: &[],
-            when: When::Console,
             runs: Runs::Here,
         },
         Command {
@@ -122,7 +116,6 @@ pub(super) const TABLE: Table = Table {
                 ),
                 Param::new("object", ParamKind::String, false, "command.kick, ..."),
             ],
-            when: When::Console,
             runs: Runs::Here,
         },
     ],
@@ -144,7 +137,8 @@ pub(super) fn permission(shared: &Hub, line: &str) {
         Ok(what) => {
             info!("admin", "console: {what}");
             done(&format!(
-                "{what} (until the server restarts; put the line in permissions.cfg to keep it)"
+                "{what} (until the server restarts; to keep it, {})",
+                config::to_keep(&change)
             ));
         }
         Err(why) => fail(&why),

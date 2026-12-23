@@ -8,7 +8,7 @@ use crate::{
         Hub,
         owner_relay::{Relay, State},
     },
-    config::{Command, Runs, Table, When},
+    config::{Command, Runs, Table},
 };
 
 /// Where `help` lists these.
@@ -24,7 +24,6 @@ pub(super) const TABLE: Table = Table {
             group: GROUP,
             help: "How players reach the server: the home network, UPnP, and the address outside (punchable or not) or the relay in front",
             params: &[],
-            when: When::Console,
             runs: Runs::Here,
         },
         Command {
@@ -33,7 +32,6 @@ pub(super) const TABLE: Table = Table {
             group: GROUP,
             help: "The relays in front of the server (sv_relay): each one's link, where players connect, the round trip, its players and what it refused",
             params: &[],
-            when: When::Console,
             runs: Runs::Here,
         },
     ],
@@ -44,7 +42,7 @@ pub(super) fn reach(shared: &Hub) {
     say(&format!("  reach       {}", shared.reach_line()));
 }
 
-/// `relays`: each relay in server.cfg's order, and what the tunnels dropped.
+/// `relays`: each relay in server.toml's order, and what the tunnels dropped.
 pub(super) fn relays(shared: &Hub) {
     let relays = shared.owner_relays.all();
     if relays.is_empty() {

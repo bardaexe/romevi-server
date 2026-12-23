@@ -1,15 +1,15 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The one table of server.cfg and the console: every command and every setting, declared once
+//! The one table of server.toml and the console: every command and every setting, declared once
 //! as data.
 //!
-//! A command is declared in the table of its group (`console/commands/`; the few server.cfg
-//! reads at start only are [`START`] here); a setting by the module that owns it, as a
-//! [`Setting`] value. The composition root lists every table and every module's settings once,
-//! in a [`Registry`]; the reader of server.cfg, the console (`help`, `set`, `exec`, completion),
-//! `Server.GetSetting` and the reference all read that list. So `config` knows no feature: it
-//! is given the list.
+//! A command is declared in the table of its group (`console/commands/`); a setting by the
+//! module that owns it, as a [`Setting`] value with its [`Place`] in server.toml; the few keys
+//! of server.toml that are neither in `keys`. The composition root lists every table and every
+//! module's settings once, in a [`Registry`]; the reader of server.toml, the console (`help`,
+//! `set`, completion), `Server.GetSetting`, the reference and the JSON schema all read that
+//! list. So `config` knows no feature: it is given the list.
 use super::keys::FileKey;
 use crate::log::Level;
 use anyhow::bail;
@@ -18,15 +18,13 @@ use romevi_script::{CommandOption, CommandParam, CommandSpec, ParamKind};
 /// The longest a time setting may be, in seconds: a week.
 pub const MAX_SECONDS: u64 = 7 * 24 * 60 * 60;
 
-/// When a command or a setting may be used.
+/// When a setting or a key may be changed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum When {
-    /// In server.cfg only, read when the server starts: a change needs a restart.
+    /// Read from the files when the server starts only: a change needs a restart.
     Start,
-    /// In server.cfg and on the console, where it counts at once.
+    /// Also changed on the console, where it counts at once.
     Live,
-    /// Typed on the console (or run by a resource) only.
-    Console,
 }
 
 /// Who runs a console command.
@@ -97,7 +95,7 @@ impl Param {
     }
 }
 
-/// A command of the server's own: a server.cfg line, a console command, or both.
+/// A command of the server's console.
 #[derive(Clone, Copy, Debug)]
 pub struct Command {
     pub name: &'static str,
@@ -108,7 +106,6 @@ pub struct Command {
     /// One line: what it does.
     pub help: &'static str,
     pub params: &'static [Param],
-    pub when: When,
     pub runs: Runs,
 }
 
@@ -346,8 +343,12 @@ impl Setting {
             Takes::Switch if super::switch(value).is_some() => Ok(()),
             Takes::Switch => bail!("{name} must be on or off"),
             Takes::Choice(words) if choice(words, value).is_some() => Ok(()),
-            Takes::Choice(words) => bail!("{name} must be {}", listed(words)),
-            Takes::Text => Ok(()),
+            Takes::Choice(words) => bail!("{name} must be {}", listed(words, "or")),
+            Takes::Text if super::valid_variable_value(value) => Ok(()),
+            Takes::Text => bail!(
+                "{name} takes up to {} characters on one line",
+                super::MAX_VARIABLE_VALUE
+            ),
             Takes::List { most } if value.split_whitespace().count() <= most => Ok(()),
             Takes::List { most } => bail!("{name} takes up to {most} words"),
             Takes::Points { most } => {
@@ -387,12 +388,12 @@ pub(crate) fn choice(words: &[&'static str], value: &str) -> Option<&'static str
         .find(|word| word.eq_ignore_ascii_case(value) || switched == Some(*word))
 }
 
-/// `words` as a message lists them: `off, log or refuse`.
-pub(super) fn listed(words: &[&str]) -> String {
+/// `words` as a message lists them, `joint` before the last one: `off, log or refuse`.
+pub(super) fn listed(words: &[&str], joint: &str) -> String {
     match words {
         [] => String::new(),
         [only] => (*only).to_owned(),
-        [rest @ .., last] => format!("{} or {last}", rest.join(", ")),
+        [rest @ .., last] => format!("{} {joint} {last}", rest.join(", ")),
     }
 }
 
@@ -483,57 +484,46 @@ impl Registry {
             .or_else(|| self.keys.iter().find(key).map(|key| key.place))
     }
 
-    /// The server.cfg command `name` (exactly as written; aliases are the console's).
-    pub fn server_cfg_command(&self, name: &str) -> Option<&'static Command> {
-        self.commands()
-            .find(|command| command.when != When::Console && command.name == name)
+    /// Every table of server.toml, those that only hold other tables included, joined by dots.
+    pub fn tables(&self) -> Vec<String> {
+        let own = self.keys.iter().filter(|key| key.is_table());
+        let mut tables: Vec<String> = own.map(|key| key.place.to_string()).collect();
+        for place in self.places() {
+            let mut table = place.table;
+            while !table.is_empty() {
+                tables.push(table.to_owned());
+                table = table.rsplit_once('.').map_or("", |(outer, _)| outer);
+            }
+        }
+        tables.sort();
+        tables.dedup();
+        tables
     }
 
-    /// Whether `name` is a command or a setting read only when the server starts.
-    pub fn read_at_start(&self, name: &str) -> bool {
-        self.setting(name)
-            .is_some_and(|setting| setting.when == When::Start)
-            || self
-                .commands()
-                .any(|command| command.when == When::Start && command.name == name)
+    /// Whether server.toml has a table `name` (nested ones joined by dots).
+    pub fn has_table(&self, name: &str) -> bool {
+        self.tables().iter().any(|table| table == name)
+    }
+
+    /// How an owner changes what the console calls `name`, which is read only when the server
+    /// starts: the file, the key and its table.
+    pub fn only_at_start(&self, name: &str) -> Option<String> {
+        let setting = self
+            .setting(name)
+            .filter(|setting| setting.when == When::Start)?;
+        let file = if setting.secret {
+            super::SECRETS_FILE
+        } else {
+            super::CONFIG_FILE
+        };
+        Some(format!(
+            "{name} is read when the server starts; change {} under [{}] in {file} and restart",
+            setting.place.key, setting.place.table
+        ))
     }
 }
 
-/// The server.cfg lines read when the server starts and nowhere else.
-pub const START: Table = Table {
-    defined_in: file!(),
-    commands: &[
-        Command {
-            name: "endpoint_add_udp",
-            aliases: &[],
-            group: "Server",
-            help: "The address the server listens on",
-            params: &[Param::new("address", ParamKind::String, false, "ip:port")],
-            when: When::Start,
-            runs: Runs::Here,
-        },
-        Command {
-            name: "endpoint_add_tcp",
-            aliases: &[],
-            group: "Server",
-            help: "The listen line's old name, used when there is no endpoint_add_udp",
-            params: &[Param::new("address", ParamKind::String, false, "ip:port")],
-            when: When::Start,
-            runs: Runs::Here,
-        },
-        Command {
-            name: "add_blocked_name",
-            aliases: &[],
-            group: "Server",
-            help: "A word player names may not contain, besides the default list",
-            params: &[Param::new("word", ParamKind::String, false, "One word")],
-            when: When::Start,
-            runs: Runs::Here,
-        },
-    ],
-};
-
-/// The settings the reader keeps itself: the log's level (the log is below everything).
+/// The settings `config` declares itself: the log's level (the log is below everything).
 pub const SETTINGS: &[Setting] = &[Setting::live(
     "verbosity",
     place("server", "verbosity"),

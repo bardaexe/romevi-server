@@ -348,7 +348,7 @@ fn settings_read_as_the_owner_set_them() {
         ("money_enabled", "sometimes"),
     ]));
     assert_eq!(odd, Settings::from_convars(&convars(&[])));
-    // server.cfg takes the range and nothing past it.
+    // server.toml takes the range and nothing past it.
     let check_world_setting =
         |name: &str, value: &str| crate::world::setting(name).unwrap().check(value);
     assert!(check_world_setting("money_start_cash", "2147483647").is_ok());

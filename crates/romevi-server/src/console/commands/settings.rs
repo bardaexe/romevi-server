@@ -10,7 +10,7 @@ use crate::{
     app::Hub,
     config::{
         Command, MAX_HOSTNAME, MAX_VARIABLE_NAME, MAX_VARIABLE_VALUE, MAX_VARIABLES, MIN_SLOTS,
-        Param, Runs, Table, When, valid_hostname, valid_variable_name,
+        Param, Runs, Table, valid_hostname, valid_variable_name, valid_variable_value,
     },
 };
 use romevi_script::ParamKind;
@@ -36,7 +36,6 @@ pub(super) const TABLE: Table = Table {
                 true,
                 "The new name (up to 64 characters)",
             )],
-            when: When::Live,
             runs: Runs::Here,
         },
         Command {
@@ -50,7 +49,6 @@ pub(super) const TABLE: Table = Table {
                 true,
                 "1 to 2048; the portal's lease may lower it",
             )],
-            when: When::Live,
             runs: Runs::Here,
         },
         Command {
@@ -67,7 +65,6 @@ pub(super) const TABLE: Table = Table {
                 ),
                 Param::new("value", ParamKind::Text, true, "The new value"),
             ],
-            when: When::Live,
             runs: Runs::Here,
         },
         Command {
@@ -81,7 +78,6 @@ pub(super) const TABLE: Table = Table {
                 false,
                 "A variable set before",
             )],
-            when: When::Console,
             runs: Runs::Here,
         },
     ],
@@ -98,11 +94,7 @@ pub(super) fn hostname(shared: &Hub, name: &str) {
         ));
         return;
     }
-    *shared
-        .public_name
-        .write()
-        .unwrap_or_else(|e| e.into_inner()) = Some(name.to_owned());
-    info!("setting", "the server is called {name} now");
+    shared.rename(name.to_owned());
     done("players see the new name; the portal's list shows the name set in Manage servers");
 }
 
@@ -115,14 +107,26 @@ pub(super) fn slots(shared: &Hub, value: Option<&str>) {
         ));
         return;
     };
-    match value.parse::<usize>() {
-        Ok(n) if (MIN_SLOTS..=limit).contains(&n) => {
-            shared.capacity.store(n, Ordering::Release);
-            info!("setting", "player slots are {n} now");
-            done(&format!("{n} slots; players already on stay"));
-        }
-        _ => fail(&format!("slots are {MIN_SLOTS} to {limit}")),
+    // Not a number: as wrong as one out of range.
+    let slots = value.parse::<usize>().unwrap_or(0);
+    match set_slots(shared, slots) {
+        Ok(_) => done(&format!("{slots} slots; players already on stay")),
+        Err(why) => fail(&why),
     }
+}
+
+/// Gives the server `slots` player slots, within what its license allows; whether that changed
+/// them.
+pub(super) fn set_slots(shared: &Hub, slots: usize) -> Result<bool, String> {
+    let limit = shared.slot_limit.load(Ordering::Acquire);
+    if !(MIN_SLOTS..=limit).contains(&slots) {
+        return Err(format!("slots are {MIN_SLOTS} to {limit}"));
+    }
+    let changed = shared.capacity.swap(slots, Ordering::AcqRel) != slots;
+    if changed {
+        info!("setting", "player slots are {slots} now");
+    }
+    Ok(changed)
 }
 
 /// `set voice_radius`: how far voices carry, or change it.
@@ -148,26 +152,27 @@ fn voice(shared: &Hub, value: Option<&str>) {
     }
 }
 
-/// Server settings by their server.cfg names, then variables.
+/// Settings by their console names, then variables.
 pub(super) fn set(shared: &Arc<Hub>, name: Option<&str>, value: &str) {
     let Some(name) = name else {
         return list(shared);
     };
     let value = (!value.is_empty()).then_some(value);
+    if let Some(how) = REGISTRY.only_at_start(name) {
+        return fail(&how);
+    }
     match (name, value) {
         ("sv_hostname", _) => hostname(shared, value.unwrap_or_default()),
         ("sv_maxclients", _) => slots(shared, value),
         ("voice_radius", _) => voice(shared, value),
-        _ if REGISTRY.read_at_start(name) => fail(&format!(
-            "{name} is read from server.cfg when the server starts; change it there and restart"
-        )),
+        ("verbosity", _) => super::server::set_verbosity(value),
         (_, None) => match shared
             .convars
             .read()
             .ok()
             .and_then(|v| v.get(name).cloned())
         {
-            Some(value) => say(&format!("{name} = {value}")),
+            Some(value) => say(&format!("{name} = {}", shown(shared, name, &value))),
             None => fail(&format!("{name} is not set")),
         },
         (_, Some(value)) => variable(shared, name, value),
@@ -203,43 +208,51 @@ fn list(shared: &Hub) {
         ));
     }
     for (key, value) in variables {
-        say(&format!("  {key:<NAME_COLUMN$} {}", shown(&key, &value)));
+        say(&format!(
+            "  {key:<NAME_COLUMN$} {}",
+            shown(shared, &key, &value)
+        ));
     }
 }
 
-/// `set <name> <value>` for a variable: the settings the registry lists as variables take what
-/// they take in server.cfg.
+/// `set <name> <value>` for a variable or a setting kept with them.
 fn variable(shared: &Hub, name: &str, value: &str) {
+    let value = value.trim_matches('"');
+    match put_variable(shared, name, value) {
+        Ok(_) => done(&format!("{name} = {}", shown(shared, name, value))),
+        Err(why) => fail(&why),
+    }
+}
+
+/// Sets variable or setting `name` to `value`: a setting takes what it takes in server.toml.
+/// Whether that changed it; or why the value is not one.
+pub(super) fn put_variable(shared: &Hub, name: &str, value: &str) -> Result<bool, String> {
     if !valid_variable_name(name) {
-        fail(&format!(
+        return Err(format!(
             "a variable's name is up to {MAX_VARIABLE_NAME} letters, digits, _ - . or :"
         ));
-        return;
     }
-    if value.len() > MAX_VARIABLE_VALUE || value.chars().any(char::is_control) {
-        fail(&format!(
+    let mut value = value;
+    if let Some(setting) = REGISTRY.setting(name) {
+        setting.check(value).map_err(|error| error.to_string())?;
+        value = value.trim();
+    } else if !valid_variable_value(value) {
+        return Err(format!(
             "a value is up to {MAX_VARIABLE_VALUE} characters on one line"
         ));
-        return;
     }
-    let mut value = value.trim_matches('"');
-    if let Some(setting) = REGISTRY.setting(name).filter(|setting| setting.variable) {
-        if let Err(error) = setting.check(value) {
-            fail(&error.to_string());
-            return;
-        }
-        value = value.trim();
+    let mut variables = shared.convars.write().unwrap_or_else(|e| e.into_inner());
+    if variables.get(name).is_some_and(|known| known == value) {
+        return Ok(false);
     }
-    if let Ok(mut variables) = shared.convars.write() {
-        if variables.len() >= MAX_VARIABLES && !variables.contains_key(name) {
-            fail(&format!("at most {MAX_VARIABLES} variables"));
-            return;
-        }
-        variables.insert(name.to_owned(), value.to_owned());
+    if variables.len() >= MAX_VARIABLES && !variables.contains_key(name) {
+        return Err(format!("at most {MAX_VARIABLES} variables"));
     }
+    variables.insert(name.to_owned(), value.to_owned());
+    drop(variables);
     info!("setting", "variable {name} set");
-    debug!("setting", "{name} = {}", shown(name, value));
-    done(&format!("{name} = {}", shown(name, value)));
+    debug!("setting", "{name} = {}", shown(shared, name, value));
+    Ok(true)
 }
 
 /// What `set` completes: the server's settings, the world's, then the other variables set, each
@@ -287,13 +300,13 @@ pub(super) fn unset(shared: &Hub, name: &str) {
     }
 }
 
-/// A variable's value, hidden when its name says it is a secret.
-pub(in crate::console) fn shown(name: &str, value: &str) -> String {
+/// The words that say a variable's value is a secret.
+const SECRET_WORDS: [&str; 5] = ["key", "secret", "token", "password", "connection_string"];
+
+/// A variable's value, hidden when its name says it is a secret or it is from secrets.toml.
+pub(in crate::console) fn shown(shared: &Hub, name: &str, value: &str) -> String {
     let lower = name.to_ascii_lowercase();
-    if ["key", "secret", "token", "password", "connection_string"]
-        .iter()
-        .any(|w| lower.contains(w))
-    {
+    if SECRET_WORDS.iter().any(|word| lower.contains(word)) || shared.keeps_secret(name) {
         "•••••• (hidden)".to_owned()
     } else {
         value.to_owned()

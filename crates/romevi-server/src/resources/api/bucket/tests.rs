@@ -146,7 +146,7 @@ fn a_bucket_is_its_number_and_keeps_its_own_world() {
         assert(not zero:IsTimeFrozen() and zero:GetTimeSpeed() == 30)
         -- Its sky is the server's unless the owner lets resources set it.
         assert(Server.GetSetting('resources_set_weather_time', false) == false)
-        local refused = ": bucket 0's weather and time are the server's here: 'set resources_set_weather_time on'"
+        local refused = ": bucket 0's weather and time are the server's here: resources_set_weather_time = true"
         fails('bucket:SetWeather' .. refused, zero.SetWeather, zero, 'CLEAR')
         fails('bucket:SetTime' .. refused, zero.SetTime, zero, 12, 0)
         fails('bucket:SetTimeFrozen' .. refused, zero.SetTimeFrozen, zero, true)
@@ -270,7 +270,7 @@ fn a_bucket_is_its_number_and_keeps_its_own_world() {
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
     assert_eq!(folder.kept("rooms", "done").as_deref(), Some("true"));
     assert_eq!(folder.kept("guest", "heard").as_deref(), Some("6"));
-    // `set resources_set_weather_time on`, then off: bucket 0 is the server's again.
+    // The owner turns `resources_set_weather_time` on, then off: bucket 0 is the server's again.
     let owner = |value: &str| {
         server
             .shared

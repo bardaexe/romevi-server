@@ -77,64 +77,70 @@ fn every_example_follows_the_brief_and_starts() {
     }
 }
 
-/// The starter server.cfg (`server.cfg.example`, written on a server's first run) shows every
-/// setting a server reads, so an owner sees each one in their own file.
+/// The starter server.toml and secrets.toml show every key a server reads, each under its own
+/// table: set, or in a comment as it would be written. So an owner sees each one in their file.
 #[test]
-fn the_starter_server_cfg_has_every_setting() {
+fn the_starters_show_every_key() {
     let root = romevi_api::root();
-    let files = romevi_api::generate(&root).unwrap_or_else(|error| panic!("{error:#}"));
-    let api: serde_json::Value = serde_json::from_str(&files["romevi-api.json"]).unwrap();
-    let starter = std::fs::read_to_string(root.join("server.cfg.example")).unwrap();
-    let lines: Vec<&str> = starter
-        .lines()
-        .map(|line| line.trim_start_matches('#').trim())
+    let read = |name: &str| std::fs::read_to_string(root.join(name)).unwrap();
+    let starters = [
+        ("server.toml", read("server.example.toml")),
+        ("secrets.toml", read("secrets.example.toml")),
+        ("permissions.toml", read("permissions.example.toml")),
+    ];
+    let mut shown = std::collections::BTreeSet::new();
+    for (name, text) in &starters {
+        romevi_server::reference::check_config(name, text).unwrap();
+        let mut table = String::new();
+        for line in text.lines() {
+            let line = line.trim_start_matches("# ");
+            if let Some(name) = line
+                .strip_prefix('[')
+                .and_then(|line| line.strip_suffix(']'))
+            {
+                table = name.to_owned();
+                shown.insert(table.clone());
+            } else if let Some((key, _)) = line.split_once(" = ") {
+                let dot = if table.is_empty() { "" } else { "." };
+                shown.insert(format!("{table}{dot}{key}"));
+            }
+        }
+    }
+    let missing: Vec<String> = romevi_server::console::REGISTRY
+        .places()
+        .map(|place| place.to_string())
+        .filter(|place| !shown.iter().any(|name| name.starts_with(place.as_str())))
         .collect();
-    let shows = |words: &[&str]| {
-        lines.iter().any(|line| {
-            let mut tokens = line.split_whitespace();
-            words.iter().all(|word| tokens.next() == Some(word))
-        })
-    };
-    let mut missing = Vec::new();
-    for setting in api["settings"].as_array().unwrap() {
-        if setting["status"] != "active" {
-            continue;
-        }
-        let name = setting["id"]
-            .as_str()
-            .unwrap()
-            .trim_start_matches("ref:setting/");
-        if !shows(&["set", name]) {
-            missing.push(format!("set {name}"));
-        }
+    assert!(missing.is_empty(), "the starters do not show {missing:?}");
+}
+
+/// Every comment of a starter that is a key's line is one the server takes: uncommented, each
+/// starter still reads.
+#[test]
+fn the_starters_read_with_every_comment_taken() {
+    let root = romevi_api::root();
+    for (name, example) in [
+        ("server.toml", "server.example.toml"),
+        ("permissions.toml", "permissions.example.toml"),
+    ] {
+        let text = std::fs::read_to_string(root.join(example)).unwrap();
+        let toml = |line: &str| {
+            let key = line.split(" = ").next().unwrap_or_default();
+            let named = key.bytes().all(|b| b.is_ascii_lowercase() || b == b'_');
+            (named && line.contains(" = "))
+                || line.starts_with('[')
+                || line.starts_with("    \"")
+                || line == "]"
+        };
+        let lines: Vec<&str> = text
+            .lines()
+            .map(|line| match line.trim_start().strip_prefix("# ") {
+                Some(rest) if toml(rest) => rest,
+                _ => line,
+            })
+            .collect();
+        let text = lines.join("\n").replace("<portal account id>", "3f2a-77");
+        romevi_server::reference::check_config(name, &text)
+            .unwrap_or_else(|problems| panic!("{example}: {problems}\n{text}"));
     }
-    for command in api["commands"].as_array().unwrap() {
-        let name = command["id"]
-            .as_str()
-            .unwrap()
-            .trim_start_matches("ref:command/");
-        let in_cfg = command["contexts"]
-            .as_array()
-            .is_some_and(|contexts| contexts.iter().any(|c| c == "server.cfg"));
-        // Settings are shown as `set <name>`; the ACE commands belong to permissions.cfg;
-        // `endpoint_add_tcp` is the old name of `endpoint_add_udp`, read with a warning.
-        let elsewhere = [
-            "set",
-            "endpoint_add_tcp",
-            "add_ace",
-            "remove_ace",
-            "add_principal",
-            "remove_principal",
-            "start",
-        ];
-        if in_cfg && command["status"] == "active" && !elsewhere.contains(&name) && !shows(&[name])
-        {
-            missing.push(name.to_owned());
-        }
-    }
-    assert!(
-        missing.is_empty(),
-        "server.cfg.example does not show: {}",
-        missing.join(", ")
-    );
 }

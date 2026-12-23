@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The text of server.cfg and the files it runs, as Windows editors and shells save it: UTF-8
+//! The text of server.toml and the files it includes, as Windows editors and shells save it: UTF-8
 //! with or without a byte order mark (Notepad's "UTF-8 with BOM", PowerShell's
 //! `Out-File -Encoding utf8`), or UTF-16 with one (Windows PowerShell's `>` and `>>`). Lines may
 //! end in CRLF or LF either way. A file in a code page (Notepad's "ANSI") cannot be told apart
@@ -67,7 +67,7 @@ mod tests {
 
     #[test]
     fn utf8_reads_with_or_without_a_byte_order_mark() {
-        let text = "sv_hostname \"Café\"\r\nensure core\r\n";
+        let text = "name = \"Café\"\r\nradius = 5\r\n";
         assert_eq!(decode(text.as_bytes()).unwrap(), text);
         let marked = [UTF8_BOM, text.as_bytes()].concat();
         assert_eq!(decode(&marked).unwrap(), text);
@@ -75,7 +75,7 @@ mod tests {
 
     #[test]
     fn utf16_reads_in_either_byte_order() {
-        let text = "sv_hostname \"Área\"\r\nensure core\r\n";
+        let text = "name = \"Área\"\r\nradius = 5\r\n";
         assert_eq!(decode(&utf16_le(text)).unwrap(), text);
         let mut big = UTF16_BE_BOM.to_vec();
         big.extend(text.encode_utf16().flat_map(u16::to_be_bytes));
@@ -85,13 +85,13 @@ mod tests {
     #[test]
     fn a_code_page_file_is_refused_with_its_line() {
         // "# café" in Windows-1252: é is the single byte 0xE9.
-        let ansi = b"ensure core\n# caf\xE9\n";
+        let ansi = b"radius = 5\n# caf\xE9\n";
         assert_eq!(decode(ansi), Err(NotText::NotUtf8(2)));
     }
 
     #[test]
     fn broken_utf16_is_refused() {
-        let mut odd = utf16_le("ensure core");
+        let mut odd = utf16_le("radius = 5");
         odd.push(b'x');
         assert_eq!(decode(&odd), Err(NotText::BrokenUtf16));
         // A lone high surrogate.

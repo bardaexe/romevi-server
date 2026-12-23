@@ -50,6 +50,11 @@ impl FileKey {
             .filter(|_| matches!(self.shape, Shape::Name | Shape::Slots))
     }
 
+    /// Whether secrets.toml may hold it: a variable may be a password.
+    pub fn may_be_secret(&self) -> bool {
+        self.shape == Shape::Variables
+    }
+
     /// Whether it is a table whose keys the owner names.
     pub fn is_table(&self) -> bool {
         matches!(

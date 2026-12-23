@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! ROME VI's developer reference, generated from the code: the Lua API of server scripts and
-//! in-game functions (its classes and groups, with their hooks), the console's commands and
-//! server.cfg's lines, the settings, the manifest's keys, the convars, the ACEs and the natives.
+//! in-game functions (its classes and groups, with their hooks), the console's commands,
+//! the keys of server.toml (with its JSON Schema), the manifest's keys, the convars, the ACEs and the natives.
 //!
 //! What only a person can say (what a member is for, its parameters' meaning) is written in
 //! `*.api.toml` files beside the code that registers it, and examples in `*.examples.toml`
@@ -17,6 +17,7 @@
 //! `-- --missing` lists the ids that have no example yet.
 pub mod build;
 pub mod classes;
+pub mod config_schema;
 pub mod docs;
 #[doc(hidden)]
 pub mod example_check;
@@ -46,7 +47,7 @@ pub const SCHEMA: &str = include_str!("romevi-api.schema.json");
 /// Every file of `docs/api`, by its path there, as the code makes it now. The examples are
 /// checked without starting them (`examples::check_all` starts them too).
 pub fn generate(root: &Path) -> anyhow::Result<BTreeMap<String, String>> {
-    // The server's code runs here (a probe resource, server.cfg lines): its log is not ours.
+    // The server's code runs here (a probe resource, examples of server.toml): its log is not ours.
     romevi_server::log::silence();
     let reference = build::reference(root, None)?;
     examples::check(&reference, false, None)?.result()?;
@@ -63,6 +64,8 @@ pub fn outputs(api: &model::Api) -> anyhow::Result<BTreeMap<String, String>> {
             "romevi-api.schema.json".to_owned(),
             SCHEMA.replace("\r\n", "\n"),
         ),
+        ("server.schema.json".to_owned(), config_schema::server(api)?),
+        ("relay.schema.json".to_owned(), config_schema::relay()?),
         ("lua/server.lua".to_owned(), luals::side(api, "server")),
         ("lua/ingame.lua".to_owned(), luals::side(api, "ingame")),
         ("lua/natives.lua".to_owned(), luals::natives(api)),

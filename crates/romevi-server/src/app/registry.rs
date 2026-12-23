@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Every module's settings, each module's list named once. The console puts them in the one
-//! table with the commands (`console::REGISTRY`), which the reader of server.cfg is given.
+//! table with the commands (`console::REGISTRY`), which the reader of server.toml is given.
 use crate::config::Setting;
 
 /// The settings of the server: the world's, voice's, connecting players', reach's, the owner's

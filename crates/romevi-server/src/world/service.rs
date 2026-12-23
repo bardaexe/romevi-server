@@ -16,7 +16,7 @@ const POPULATION: Takes = Takes::Number(0.0, MAX_POPULATION as f64, "");
 const VEHICLE_FUEL_USE: &str = "vehicle_fuel_use";
 
 /// The settings of every game's world: its population, its vehicles' fuel, and the weather at start
-/// (which the reader keeps itself, as server.cfg reads it once).
+/// (which the reader keeps itself, as server.toml reads it once).
 pub(crate) const SETTINGS: &[Setting] = &[
     Setting::live(
         "population_crowd",

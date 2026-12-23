@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The server's own radio station: a stream on the web the owner names in server.cfg or on the
+//! The server's own radio station: a stream on the web the owner names in server.toml or on the
 //! console (`radio_station_url`, `radio_station_name`). Every game hears of it in the order
 //! `station` (`romevi_session::radio::Station`) when its push stream opens and when the owner
 //! changes it; a car tuned to it (`romevi_session::radio::SERVER`) plays the stream in the

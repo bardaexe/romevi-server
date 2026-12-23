@@ -3,7 +3,7 @@ name = "Permission"
 kind = "group"
 summary = "Asks the server's ACE lists."
 description = """
-The owner writes them in `server.cfg` and `permissions.cfg`; scripts ask, and do not change them.
+The owner writes them in `permissions.toml`; scripts ask, and do not change them.
 For this resource, `Resource.IsAllowed`.
 """
 

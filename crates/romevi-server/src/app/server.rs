@@ -155,6 +155,7 @@ impl Server {
             permissions: Default::default(),
             console: Default::default(),
             convars: Default::default(),
+            secret_variables: Default::default(),
             config_directory: Default::default(),
             presence: Default::default(),
             body_poses: Default::default(),
@@ -197,7 +198,7 @@ impl Server {
     pub fn develop(&self) -> io::Result<()> {
         if !self.local_addr()?.ip().to_canonical().is_loopback() {
             return Err(invalid(
-                "a development server listens on this PC only (endpoint_add_udp \"127.0.0.1:46060\")",
+                "a development server listens on this PC only (listen = \"127.0.0.1:46060\" under [network])",
             ));
         }
         self.shared.require_launcher.store(false, Ordering::Release);
@@ -339,7 +340,7 @@ impl Server {
             .set_owner(owner);
     }
 
-    /// The ACEs and principals server.cfg set up; the owner stays as it was.
+    /// The ACEs and principals server.toml set up; the owner stays as it was.
     pub fn set_permissions(&self, permissions: romevi_script::ace::Permissions) {
         self.shared
             .permissions

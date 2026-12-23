@@ -143,7 +143,7 @@ fn no_tracked_file_names_another_platform() {
 }
 
 /// The repository's files that `text` names: a path under `docs/`, `tools/` or `crates/`,
-/// `README.md`, or a `.rs` or `.toml` file.
+/// `README.md`, `Cargo.toml`, or a source file (a server owner's own files are `.toml` too).
 fn repository_paths_in(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     for prefix in ["docs/", "tools/", "crates/"] {
@@ -157,10 +157,9 @@ fn repository_paths_in(text: &str) -> Vec<String> {
             }
         }
     }
-    if text.contains("README.md") {
-        found.push("README.md".to_owned());
-    }
-    for extension in [".rs", ".toml"] {
+    let whole = ["README.md", "Cargo.toml"].into_iter();
+    found.extend(whole.filter(|f| text.contains(f)).map(str::to_owned));
+    for extension in [".rs", ".api.toml", ".examples.toml"] {
         for (at, _) in text.match_indices(extension) {
             let before = text[..at].chars().next_back();
             let after = text[at + extension.len()..].chars().next();

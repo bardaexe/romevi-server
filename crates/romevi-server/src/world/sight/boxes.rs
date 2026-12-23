@@ -1,16 +1,16 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Occluder boxes: oriented boxes an owner writes in server.cfg (`occluder`) or a resource
+//! Occluder boxes: oriented boxes an owner writes in server.toml (`occluder`) or a resource
 //! makes (`Occluder.CreateBox`), the ray test against one, and the registry of them all.
 use std::collections::BTreeMap;
 
-/// The most boxes server.cfg and the console may name, and the most one resource may make.
+/// The most boxes server.toml and the console may name, and the most one resource may make.
 pub(crate) const MAX_NAMED: usize = 4096;
 pub(crate) const MAX_PER_RESOURCE: usize = 4096;
 /// The largest side a box may have, in metres: a box is a wall or a building, not the map.
 pub(crate) const MAX_SIDE: f32 = 2000.0;
-/// The longest name a box of server.cfg may have, in bytes.
+/// The longest name a box of server.toml may have, in bytes.
 pub(crate) const MAX_NAME: usize = 64;
 /// A segment this short (or a box side this thin) is taken as nothing: no division by zero.
 const EPSILON: f32 = 1e-6;
@@ -109,7 +109,7 @@ impl Occluder {
     }
 }
 
-/// Every occluder box: the named ones of server.cfg and the console, and each resource's.
+/// Every occluder box: the named ones of server.toml and the console, and each resource's.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Occluders {
     named: BTreeMap<String, Occluder>,
@@ -119,7 +119,7 @@ pub(crate) struct Occluders {
 }
 
 impl Occluders {
-    /// Box `name` of server.cfg or the console, made or replaced.
+    /// Box `name` of server.toml or the console, made or replaced.
     pub(crate) fn name(&mut self, name: &str, occluder: Occluder) -> Result<(), Refused> {
         if name.is_empty() || name.len() > MAX_NAME {
             return Err(Refused::Name);
