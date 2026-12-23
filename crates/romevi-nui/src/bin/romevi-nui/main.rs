@@ -12,6 +12,9 @@
 //!
 //! It ends when the game closes the pipes.
 //!
+//! With `--social` first, and `--input <handle>`, it is the player's own overlay instead
+//! ([`social`]); with `--social-start` it starts that one, for the launcher.
+//!
 //! One thread (`main`) does everything the player sees: the engine's turns, the game's words
 //! and input, the pictures. Another (`romevi-nui-alive`) tells the game once a second how long
 //! ago that loop last finished a turn and which step it is in
@@ -34,6 +37,7 @@ mod canvas;
 mod engine;
 mod input;
 mod pages;
+mod social;
 mod turn;
 mod views;
 
@@ -89,7 +93,12 @@ fn connect(arguments: &Arguments) -> File {
 
 fn main() {
     BORN.get_or_init(Instant::now);
-    let values = values(std::env::args().skip(1));
+    let mut args = std::env::args().skip(1).peekable();
+    let mode = args.next_if(|name| name.starts_with("--social"));
+    let values = values(args);
+    if mode.as_deref() == Some("--social-start") {
+        social::start(&values);
+    }
     #[cfg(feature = "media")]
     prepare_media();
     let Some(arguments) = arguments(&values) else {
@@ -98,5 +107,9 @@ fn main() {
         );
         std::process::exit(NOT_STARTED_RIGHT);
     };
-    run_pages(&arguments)
+    match (mode, number(&values, "--input")) {
+        (Some(_), Some(input)) => social::run(&arguments, input),
+        (Some(_), None) => fail("--social", &"it needs --input <handle>"),
+        (None, _) => run_pages(&arguments),
+    }
 }

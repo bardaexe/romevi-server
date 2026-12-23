@@ -21,6 +21,11 @@ name = "romevi-nui"
 path = "src/bin/romevi-nui/main.rs"
 required-features = ["engine"]
 
+# Starts itself locked down, so it is a program and not a list of tests.
+[[test]]
+name = "social_isolation"
+harness = false
+
 [dependencies]
 romevi-session.workspace = true
 serde.workspace = true
@@ -51,6 +56,9 @@ windows = { workspace = true, features = [
     "Win32_Security",
     "Win32_Security_Authorization",
     "Win32_Security_Isolation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_IO",
     "Win32_System_JobObjects",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",

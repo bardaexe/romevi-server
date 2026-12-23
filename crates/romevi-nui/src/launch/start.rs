@@ -81,6 +81,26 @@ pub enum Isolation {
     Wine,
 }
 
+/// A process of ours started locked down, suspended until [`Locked::resume`].
+pub(super) struct Locked {
+    pub(super) process: OwnedHandle,
+    /// Its first thread, until it is resumed.
+    thread: OwnedHandle,
+    /// Its job: closing the last handle ends it.
+    pub(super) job: OwnedHandle,
+    pub(super) isolation: Isolation,
+    pub(super) id: u32,
+    pub(super) priority: Result<Priority, String>,
+}
+
+impl Locked {
+    /// Let it run.
+    pub(super) fn resume(&self) {
+        // SAFETY: the process's first thread, ours, suspended once at its start.
+        unsafe { ResumeThread(handle(&self.thread)) };
+    }
+}
+
 /// The host, running. Dropping it ends it.
 pub struct Host {
     pub(super) process: OwnedHandle,
@@ -188,13 +208,19 @@ impl Drop for Host {
     }
 }
 
-/// The game's environment, with TEMP and TMP where the host may write.
+/// How the variables of the launcher's private link to the game start: its pipe and the secret it
+/// is spoken with, which are no host's to know.
+const LAUNCHER_LINK: &str = "ROMEVI_LAUNCHER_";
+
+/// This process's environment, without the launcher's link, and with TEMP and TMP where the host
+/// may write.
 pub(super) fn environment(temp: Option<&Path>) -> Vec<u16> {
     let mut variables: Vec<(std::ffi::OsString, std::ffi::OsString)> = std::env::vars_os()
         .filter(|(name, _)| {
             let name = name.to_string_lossy();
-            temp.is_none()
-                || !(name.eq_ignore_ascii_case("TEMP") || name.eq_ignore_ascii_case("TMP"))
+            let replaced = temp.is_some()
+                && (name.eq_ignore_ascii_case("TEMP") || name.eq_ignore_ascii_case("TMP"));
+            !replaced && !name.to_uppercase().starts_with(LAUNCHER_LINK)
         })
         .collect();
     if let Some(temp) = temp {
@@ -321,22 +347,54 @@ pub(super) fn attributes(
 
 /// Start `program` (romevi-nui.exe) locked down, handing it the picture's memory.
 pub fn start(program: &Path, picture: &Shared, options: &Options) -> Result<Host, String> {
+    let (to_host, host_input) = pipe(true)?;
+    let (from_host, host_output) = pipe(false)?;
+    let frame = frame_handle(picture)?;
+    let arguments = format!(
+        "{} --frame {}",
+        control_arguments(&host_input, &host_output),
+        number(&frame)
+    );
+    let handles = vec![handle(&host_input), handle(&host_output), handle(&frame)];
+    let locked = start_locked(program, &PAGES, &arguments, handles, options)?;
+    locked.resume();
+    drop((host_input, host_output, frame));
+    Ok(Host {
+        process: locked.process,
+        job: locked.job,
+        to_host: File::from(to_host),
+        from_host: File::from(from_host),
+        isolation: locked.isolation,
+        id: locked.id,
+        priority: locked.priority,
+    })
+}
+
+/// `program` started in `container` with `arguments` (and the picture's size), locked down as
+/// [`super`] says, with `handles` and no other handle of this process. It waits, suspended.
+pub(super) fn start_locked(
+    program: &Path,
+    container: &Container,
+    arguments: &str,
+    handles: Vec<HANDLE>,
+    options: &Options,
+) -> Result<Locked, String> {
     let folder = program
         .parent()
         .ok_or_else(|| format!("{} is not in a folder", program.display()))?;
     let wine = under_wine();
-    let (to_host, host_input) = pipe(true)?;
-    let (from_host, host_output) = pipe(false)?;
-    let frame = frame_handle(picture)?;
-    let command = host_command(program, (&host_input, &host_output, &frame), options);
-    let handles = vec![handle(&host_input), handle(&host_output), handle(&frame)];
-
+    let command = format!(
+        "\"{}\" {arguments} --width {} --height {}",
+        program.display(),
+        options.width,
+        options.height
+    );
     let Sandbox {
         sid,
         internet,
         token,
         temp,
-    } = sandbox(folder, options, wine)?;
+    } = sandbox(folder, container, options, wine)?;
     let capability = internet.as_ref().map(|internet| SID_AND_ATTRIBUTES {
         Sid: internet.0,
         Attributes: SE_GROUP_ENABLED,
@@ -364,23 +422,14 @@ pub fn start(program: &Path, picture: &Shared, options: &Options) -> Result<Host
     };
     let mut command: Vec<u16> = wide(&command);
 
-    // A Windows without one of the mitigations refuses them all: start without them then.
-    let process = match launch.create(!wine, &mut command) {
-        Ok(process) => process,
-        Err(_) if !wine => launch.create(false, &mut command)?,
-        Err(e) => return Err(e),
-    };
+    let process = launch.create_held(wine, &mut command)?;
     let (process_handle, thread) = (owned(process.hProcess), owned(process.hThread));
     let job = into_job(&process_handle, options, wine)?;
     let priority = raise_priority(&process_handle, options);
-    // SAFETY: the process's first thread, ours, started once.
-    unsafe { ResumeThread(handle(&thread)) };
-    drop((host_input, host_output, frame, thread));
-    Ok(Host {
+    Ok(Locked {
         process: process_handle,
+        thread,
         job,
-        to_host: File::from(to_host),
-        from_host: File::from(from_host),
         isolation: if wine {
             Isolation::Wine
         } else {
@@ -392,7 +441,7 @@ pub fn start(program: &Path, picture: &Shared, options: &Options) -> Result<Host
 }
 
 /// The picture's memory, as a handle only the host inherits.
-fn frame_handle(picture: &Shared) -> Result<OwnedHandle, String> {
+pub(super) fn frame_handle(picture: &Shared) -> Result<OwnedHandle, String> {
     let mut frame = HANDLE::default();
     // SAFETY: duplicates a handle of this process into this process, owned below.
     unsafe {
@@ -410,21 +459,17 @@ fn frame_handle(picture: &Shared) -> Result<OwnedHandle, String> {
     Ok(owned(frame))
 }
 
-/// The host's command line: the handles it inherits, by number, and the picture's size.
-fn host_command(
-    program: &Path,
-    (host_input, host_output, frame): (&OwnedHandle, &OwnedHandle, &OwnedHandle),
-    options: &Options,
-) -> String {
-    let number = |owned: &OwnedHandle| (handle(owned).0 as usize).to_string();
+/// A handle as the host is told of it: its number.
+pub(super) fn number(owned: &OwnedHandle) -> usize {
+    handle(owned).0 as usize
+}
+
+/// The host's two control pipes on its command line.
+pub(super) fn control_arguments(host_input: &OwnedHandle, host_output: &OwnedHandle) -> String {
     format!(
-        "\"{}\" --control-in {} --control-out {} --frame {} --width {} --height {}",
-        program.display(),
+        "--control-in {} --control-out {}",
         number(host_input),
-        number(host_output),
-        number(frame),
-        options.width,
-        options.height
+        number(host_output)
     )
 }
 
@@ -441,11 +486,16 @@ struct Sandbox {
 }
 
 /// What the host runs as, out of Wine.
-fn sandbox(folder: &Path, options: &Options, wine: bool) -> Result<Sandbox, String> {
+fn sandbox(
+    folder: &Path,
+    of: &Container,
+    options: &Options,
+    wine: bool,
+) -> Result<Sandbox, String> {
     let (sid, internet, token, temp) = if wine {
         (None, None, None, None)
     } else {
-        let sid = container()?;
+        let sid = container(of)?;
         grant(folder, sid.0)?;
         let internet = if options.network {
             Some(sid_from(INTERNET_CLIENT_SID)?)
@@ -475,6 +525,19 @@ struct Launch<'a> {
 }
 
 impl Launch<'_> {
+    /// The host started suspended, with the policies where Windows has them.
+    fn create_held(
+        &self,
+        wine: bool,
+        command: &mut Vec<u16>,
+    ) -> Result<PROCESS_INFORMATION, String> {
+        // A Windows without one of the mitigations refuses them all: start without them then.
+        match self.create(!wine, command) {
+            Err(_) if !wine => self.create(false, command),
+            started => started,
+        }
+    }
+
     /// The host started suspended, `locked` with the child and mitigation policies.
     fn create(&self, locked: bool, command: &mut Vec<u16>) -> Result<PROCESS_INFORMATION, String> {
         let mut attributes = attributes(
@@ -576,5 +639,25 @@ fn raise_priority(process_handle: &OwnedHandle, options: &Options) -> Result<Pri
             set.map(|()| Priority::AboveNormal)
                 .map_err(|e| e.to_string())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_host_is_given_the_launcher_s_link() {
+        // SAFETY: names of this test's own, which nothing else in this process reads.
+        unsafe {
+            std::env::set_var("ROMEVI_LAUNCHER_TEST_SECRET", "kept");
+            std::env::set_var("ROMEVI_NUI_TEST_SETTING", "given");
+        }
+        let temp = Path::new("C:\\host-temp");
+        let block = String::from_utf16_lossy(&environment(Some(temp)));
+        assert!(!block.to_uppercase().contains(LAUNCHER_LINK));
+        assert!(block.contains("ROMEVI_NUI_TEST_SETTING=given\0"));
+        assert!(block.contains("TEMP=C:\\host-temp\0") && block.contains("TMP=C:\\host-temp\0"));
+        assert!(block.ends_with("\0\0"));
     }
 }

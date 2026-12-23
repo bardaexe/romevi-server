@@ -131,7 +131,7 @@ impl View {
         stats: bool,
     ) -> Result<(u32, Self), String> {
         let number = order.view;
-        if !origin.dui_pages.iter().any(|page| *page == order.page) {
+        if !origin.dui_pages.contains(&order.page) {
             return Err(format!(
                 "view {number}: {} is not one of the `dui_pages` of {}",
                 order.page, order.resource

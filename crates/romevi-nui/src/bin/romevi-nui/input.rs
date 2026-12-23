@@ -202,7 +202,7 @@ pub(super) fn key(virtual_key: u32, text: Option<&str>, held: Modifiers) -> (Key
             let shortcut = keys::shortcut_letter(virtual_key, held.contains(Modifiers::CONTROL));
             let key = match (text, shortcut) {
                 (Some(text), _) if !text.is_empty() => Key::Character(text.into()),
-                (_, Some(letter)) => Key::Character(letter.to_string().into()),
+                (_, Some(letter)) => Key::Character(letter.to_string()),
                 _ if virtual_key == 0x20 => Key::Character(" ".into()),
                 _ => Key::Named(NamedKey::Unidentified),
             };

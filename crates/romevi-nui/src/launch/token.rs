@@ -32,7 +32,7 @@ use windows::Win32::{
         Threading::{GetCurrentProcess, OpenProcessToken},
     },
 };
-use windows::core::{PCWSTR, PWSTR, w};
+use windows::core::{PCWSTR, PWSTR};
 
 use super::*;
 
@@ -67,15 +67,15 @@ pub(super) fn free_local(sid: PSID) {
     }
 }
 
-/// The AppContainer's SID, making its profile the first time.
-pub(super) fn container() -> Result<Sid, String> {
-    let name = wide(CONTAINER);
+/// The SID of `container`, its profile made the first time.
+pub(super) fn container(container: &Container) -> Result<Sid, String> {
+    let name = wide(container.name);
     // SAFETY: valid strings; no capabilities in the profile (they are given at start).
     let made = unsafe {
         CreateAppContainerProfile(
             PCWSTR(name.as_ptr()),
-            w!("ROME VI pages"),
-            w!("The pages (NUI) of ROME VI servers' resources"),
+            container.title,
+            container.description,
             None,
         )
     };
@@ -225,7 +225,7 @@ fn write_acl(folder: &Path, path: &[u16], updated: *mut ACL) -> Result<(), Strin
     };
     if written != ERROR_SUCCESS {
         return Err(format!(
-            "{} cannot be opened to the pages' sandbox: error {}",
+            "{} cannot be opened to the host's sandbox: error {}",
             folder.display(),
             written.0
         ));

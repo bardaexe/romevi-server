@@ -1,0 +1,19 @@
+starting.started	{"t":"started","picture":"Local\\romevi-social-0123456789abcdef0123456789abcdef","input":"\\\\.\\pipe\\romevi-social-0123456789abcdef0123456789abcdef","isolation":"container"}
+starting.failed	{"t":"failed","why":"a job: denied"}
+from_social.alive	{"t":"alive","turned_ms":3,"phase":"rest"}
+from_social.read	{"t":"read","id":1,"path":"index.html"}
+from_social.call	{"t":"call","id":2,"name":"friends","args":{"after":1}}
+from_social.copy	{"t":"copy","text":"copied"}
+from_social.log	{"t":"log","text":"a note"}
+to_social.file	{"t":"file","id":1,"size":3}
+to_social.file	{"t":"file","id":1,"size":null}
+to_social.reply	{"t":"reply","id":2,"ok":true,"body":[1]}
+to_social.changed	{"t":"changed"}
+to_social.quit	{"t":"quit"}
+input.shown	{"t":"shown","open":true}
+input.resize	{"t":"resize","width":2560,"height":1440}
+input.mouse_move	{"t":"mouse_move","x":10.5,"y":20.0}
+input.mouse_button	{"t":"mouse_button","button":0,"down":true}
+input.wheel	{"t":"wheel","delta":-100.0}
+input.key	{"t":"key","key":65,"down":true,"text":"a"}
+input.key	{"t":"key","key":86,"down":true,"paste":"pasted"}

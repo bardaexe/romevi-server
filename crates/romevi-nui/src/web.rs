@@ -27,7 +27,7 @@ const CALLBACK_WRAPPING: usize = 1024;
 /// The largest callback body: what one packet to the server carries, less its wrapping.
 const MAX_BODY: usize = romevi_session::packet::MAX_PACKET - CALLBACK_WRAPPING;
 /// The port of an https address that names none.
-const HTTPS_PORT: u16 = 443;
+pub(crate) const HTTPS_PORT: u16 = 443;
 /// The longest label of an address (RFC 1035): a resource's name or a server's.
 const MAX_LABEL: usize = 63;
 /// The bytes of a page's secret, before it is written as hex.
@@ -118,14 +118,14 @@ pub struct Pages {
 }
 
 /// A request's address, in parts.
-struct Address<'a> {
-    scheme: &'a str,
-    host: &'a str,
-    port: Option<u16>,
-    path: &'a str,
+pub(crate) struct Address<'a> {
+    pub(crate) scheme: &'a str,
+    pub(crate) host: &'a str,
+    pub(crate) port: Option<u16>,
+    pub(crate) path: &'a str,
 }
 
-fn parse(url: &str) -> Option<Address<'_>> {
+pub(crate) fn parse(url: &str) -> Option<Address<'_>> {
     let (scheme, rest) = url.split_once("://")?;
     let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     let (authority, rest) = rest.split_at(end);
@@ -459,7 +459,7 @@ fn body_value(body: &str) -> Value {
 }
 
 /// `%20` and the like back to text. `None`: not text.
-fn decode(text: &str) -> Option<String> {
+pub(crate) fn decode(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     let mut output = Vec::with_capacity(bytes.len());
     let mut index = 0;

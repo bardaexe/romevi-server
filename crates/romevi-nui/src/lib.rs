@@ -13,6 +13,9 @@
 //! to the game, and every other address is refused but for the sites its manifest lists.
 //! The game starts the program locked down ([`launch`]).
 //!
+//! The same program with `--social` shows the player's own overlay, the overlay, to the game:
+//! another process, held apart from the pages' ([`social`]).
+//!
 //! The engine is Servo, behind the `engine` feature; nothing else here depends on it. Its sound
 //! and video (feature `media`) play in the host's process, at the level the game sets ([`audio`]);
 //! H.264 video is decoded by Windows' own decoder (`h264`), and Ogg goes through a fix for
@@ -23,6 +26,7 @@ pub mod keys;
 pub mod launch;
 mod media;
 mod shared;
+pub mod social;
 pub mod web;
 
 #[cfg(all(windows, feature = "media"))]

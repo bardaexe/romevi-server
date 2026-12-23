@@ -24,6 +24,10 @@
 //! Its only links to the game are two pipes and the picture's memory, handed to it at start
 //! and nothing else (the handle list): no socket, no name another program could open.
 //!
+//! The player's own overlay ([`crate::social`]) runs in the same program held the same way, in an
+//! AppContainer of its own (`ROMEVI.Social`), started for the launcher and not by the game
+//! ([`social`]): neither host can open anything of the other's.
+//!
 //! Under Wine or Proton none of that is enforced: Wine runs every program as the Linux user
 //! with all of its rights, and has no AppContainer, token or job limits to speak of. There the
 //! host runs as a plain process; what the engine itself refuses ([`crate::web`]: other sites,
@@ -33,10 +37,12 @@ use windows::Win32::{
     Foundation::HANDLE,
     System::LibraryLoader::{GetModuleHandleW, GetProcAddress},
 };
-use windows::core::{s, w};
+use windows::core::{PCWSTR, s, w};
 
+mod access;
 mod job;
 mod pipes;
+pub mod social;
 mod start;
 mod token;
 
@@ -45,8 +51,26 @@ use pipes::*;
 pub use start::*;
 pub use token::*;
 
+/// An AppContainer: its name, and what Windows shows of it.
+pub(crate) struct Container {
+    pub(crate) name: &'static str,
+    title: PCWSTR,
+    description: PCWSTR,
+}
+
 /// The AppContainer every copy of ROME VI on the PC runs pages in.
-pub const CONTAINER: &str = "ROMEVI.Pages";
+pub(crate) const PAGES: Container = Container {
+    name: "ROMEVI.Pages",
+    title: w!("ROME VI pages"),
+    description: w!("The pages (NUI) of ROME VI servers' resources"),
+};
+
+/// The AppContainer the player's own overlay runs in.
+pub(crate) const SOCIAL: Container = Container {
+    name: "ROMEVI.Social",
+    title: w!("ROME VI overlay"),
+    description: w!("The player's own overlay over the game"),
+};
 
 fn handle(owned: &OwnedHandle) -> HANDLE {
     use std::os::windows::io::AsRawHandle;

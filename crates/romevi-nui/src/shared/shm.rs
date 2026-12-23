@@ -15,11 +15,20 @@
 //! The screen's memory holds pictures up to 4K ([`Shared::create`]); a page drawn into the world
 //! (a view of its own) has memory for pictures of its own size ([`Shared::create_sized`]), and
 //! the header says that size, so the side that is handed the memory maps all of it and no more.
+//!
+//! The overlay's memory ([`crate::social`]) is made by neither: it has a name
+//! ([`Shared::create_named`]), by which the game opens it to read alone ([`Shared::open`]). Its
+//! header also carries the little the overlay's host asks of the game: the cursor's shape and
+//! that it wants to close; and each of its pictures says what it is of ([`Picture::state`]).
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
-use windows::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
+use windows::Win32::Foundation::{
+    CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, INVALID_HANDLE_VALUE,
+};
+use windows::Win32::Security::SECURITY_ATTRIBUTES;
 use windows::Win32::System::Memory::{
-    CreateFileMappingW, FILE_MAP_ALL_ACCESS, MEMORY_BASIC_INFORMATION, MEMORY_MAPPED_VIEW_ADDRESS,
-    MapViewOfFile, PAGE_READWRITE, UnmapViewOfFile, VirtualQuery,
+    CreateFileMappingW, FILE_MAP, FILE_MAP_ALL_ACCESS, FILE_MAP_READ, MEMORY_BASIC_INFORMATION,
+    MEMORY_MAPPED_VIEW_ADDRESS, MapViewOfFile, OpenFileMappingW, PAGE_READWRITE, UnmapViewOfFile,
+    VirtualQuery,
 };
 use windows::core::PCWSTR;
 
@@ -48,7 +57,9 @@ struct Slot {
     height: AtomicU32,
     /// 1 when the picture has anything to show (a pixel that is not fully transparent).
     visible: AtomicU32,
-    _spare: AtomicU32,
+    /// What the picture is of, in its host's own numbers ([`Shared::set_state`]); 0 when it says
+    /// nothing.
+    state: AtomicU32,
     /// Odd while the host writes the slot; 0 before its first picture.
     sequence: AtomicU64,
 }
@@ -65,6 +76,10 @@ struct Header {
     /// memory of the full size.
     limit_width: AtomicU32,
     limit_height: AtomicU32,
+    /// The cursor's shape over the picture, in the host's own numbers; 0: the arrow.
+    cursor: AtomicU32,
+    /// How often the host asked the game to close what the picture shows.
+    closes: AtomicU32,
 }
 
 const _: () = assert!(std::mem::size_of::<Header>() <= HEADER);
@@ -79,6 +94,10 @@ pub struct Shared {
     height: u32,
     /// The bytes of one slot.
     capacity: usize,
+    /// Mapped to read alone ([`Shared::open`]): nothing is written through it.
+    read_only: bool,
+    /// What the pictures written from now on are of ([`Shared::set_state`]).
+    state: AtomicU32,
 }
 
 /// The bytes of one slot of pictures up to `width` x `height`, whole pages.
@@ -89,6 +108,20 @@ const fn slot_bytes(width: u32, height: u32) -> usize {
 /// The bytes of memory for pictures up to `width` x `height`: the header and three slots.
 pub const fn bytes_for(width: u32, height: u32) -> usize {
     HEADER + SLOTS * slot_bytes(width, height)
+}
+
+/// How a section is mapped: to read alone, or to read and write.
+fn access(read_only: bool) -> FILE_MAP {
+    if read_only {
+        FILE_MAP_READ
+    } else {
+        FILE_MAP_ALL_ACCESS
+    }
+}
+
+/// `text` as Windows takes a name.
+fn wide(text: &str) -> Vec<u16> {
+    text.encode_utf16().chain([0]).collect()
 }
 
 // SAFETY: the mapping is plain memory, reached only through atomics and the sequence protocol.
@@ -102,6 +135,8 @@ pub struct Picture {
     /// Grows with every picture.
     pub sequence: u64,
     pub visible: bool,
+    /// What it is of, as its host said ([`Shared::set_state`]); 0 when it said nothing.
+    pub state: u32,
     slot: usize,
 }
 
@@ -109,7 +144,7 @@ impl Shared {
     /// Make the memory (the game does, before it starts the host). It has no name: the host
     /// is handed it when it starts ([`crate::launch`]), and nothing else can open it.
     pub fn create() -> std::io::Result<Self> {
-        Self::make(MAX_WIDTH, MAX_HEIGHT, false)
+        Self::make(MAX_WIDTH, MAX_HEIGHT, false, None)
     }
 
     /// Make memory for pictures up to `width` x `height` (a page drawn into the world, handed
@@ -121,26 +156,52 @@ impl Shared {
                  to {MAX_HEIGHT})"
             )));
         }
-        Self::make(width, height, true)
+        Self::make(width, height, true, None)
+    }
+
+    /// Make memory for pictures up to `width` x `height` that others open by `name`, those
+    /// `access` lets. A name that is taken is refused: its memory would be someone else's.
+    pub fn create_named(
+        width: u32,
+        height: u32,
+        name: &str,
+        access: &SECURITY_ATTRIBUTES,
+    ) -> std::io::Result<Self> {
+        Self::make(width, height, true, Some((name, access)))
     }
 
     /// Make memory for pictures up to `width` x `height`; `sized`: the size goes in the header
-    /// (else it stays 0, as the screen's memory always had it).
-    fn make(width: u32, height: u32, sized: bool) -> std::io::Result<Self> {
+    /// (else it stays 0, as the screen's memory always had it). `named`: its name, and who may
+    /// open it by that.
+    fn make(
+        width: u32,
+        height: u32,
+        sized: bool,
+        named: Option<(&str, &SECURITY_ATTRIBUTES)>,
+    ) -> std::io::Result<Self> {
         let size = bytes_for(width, height) as u64;
-        // SAFETY: a pagefile-backed mapping of a fixed size, without a name.
-        let handle = unsafe {
-            CreateFileMappingW(
+        let name = named.map(|(name, _)| wide(name));
+        // SAFETY: a pagefile-backed mapping of a fixed size; the name and the attributes live
+        // through the call.
+        let (handle, taken) = unsafe {
+            let handle = CreateFileMappingW(
                 INVALID_HANDLE_VALUE,
-                None,
+                named.map(|(_, access)| std::ptr::from_ref(access)),
                 PAGE_READWRITE,
                 (size >> 32) as u32,
                 size as u32,
-                PCWSTR::null(),
-            )
+                name.as_ref()
+                    .map_or(PCWSTR::null(), |name| PCWSTR(name.as_ptr())),
+            );
+            (handle, GetLastError() == ERROR_ALREADY_EXISTS)
+        };
+        let handle = handle.map_err(std::io::Error::other)?;
+        if taken && named.is_some() {
+            // SAFETY: the handle is ours and not used again.
+            let _ = unsafe { CloseHandle(handle) };
+            return Err(std::io::Error::other("the picture's name is taken"));
         }
-        .map_err(std::io::Error::other)?;
-        let shared = Self::map(handle, width, height)?;
+        let shared = Self::map(handle, width, height, false)?;
         let header = shared.header();
         if sized {
             header.limit_width.store(width, Ordering::Release);
@@ -163,9 +224,22 @@ impl Shared {
     /// The memory the game handed this host, by its handle's number: all of it, as large as
     /// its header says.
     pub fn from_handle(handle: usize) -> std::io::Result<Self> {
-        let handle = HANDLE(handle as *mut std::ffi::c_void);
+        Self::from_section(HANDLE(handle as *mut std::ffi::c_void), false)
+    }
+
+    /// The memory called `name`, opened to read alone (the game does, for the overlay's).
+    pub fn open(name: &str) -> std::io::Result<Self> {
+        let name = wide(name);
+        // SAFETY: a valid name; the handle is owned below.
+        let handle = unsafe { OpenFileMappingW(FILE_MAP_READ.0, false, PCWSTR(name.as_ptr())) }
+            .map_err(std::io::Error::other)?;
+        Self::from_section(handle, true)
+    }
+
+    /// The memory behind `handle`, all of it, as large as its header says.
+    fn from_section(handle: HANDLE, read_only: bool) -> std::io::Result<Self> {
         // The header first, for the size; then the whole memory.
-        let header = Self::map_bytes(handle, HEADER)?;
+        let header = Self::map_bytes(handle, HEADER, read_only)?;
         // SAFETY: HEADER bytes are mapped; Header is atomics only.
         let (magic, width, height) = unsafe {
             let header = &*header.Value.cast::<Header>();
@@ -192,13 +266,17 @@ impl Shared {
             (1..=MAX_WIDTH, 1..=MAX_HEIGHT) => (width, height),
             _ => return fail("the picture's memory says a size it cannot have"),
         };
-        Self::map(handle, width, height)
+        Self::map(handle, width, height, read_only)
     }
 
     /// Map `bytes` of the section `handle` names; the handle is closed when it cannot be.
-    fn map_bytes(handle: HANDLE, bytes: usize) -> std::io::Result<MEMORY_MAPPED_VIEW_ADDRESS> {
+    fn map_bytes(
+        handle: HANDLE,
+        bytes: usize,
+        read_only: bool,
+    ) -> std::io::Result<MEMORY_MAPPED_VIEW_ADDRESS> {
         // SAFETY: maps the first `bytes` of the section; a section smaller fails here.
-        let view = unsafe { MapViewOfFile(handle, FILE_MAP_ALL_ACCESS, 0, 0, bytes) };
+        let view = unsafe { MapViewOfFile(handle, access(read_only), 0, 0, bytes) };
         if view.Value.is_null() {
             let error = std::io::Error::last_os_error();
             // SAFETY: the handle is ours and not used again.
@@ -208,9 +286,9 @@ impl Shared {
         Ok(view)
     }
 
-    fn map(handle: HANDLE, width: u32, height: u32) -> std::io::Result<Self> {
+    fn map(handle: HANDLE, width: u32, height: u32, read_only: bool) -> std::io::Result<Self> {
         let size = bytes_for(width, height);
-        let view = Self::map_bytes(handle, size)?;
+        let view = Self::map_bytes(handle, size, read_only)?;
         // What the system mapped (whole pages), at least what the header says.
         let mut found = MEMORY_BASIC_INFORMATION::default();
         // SAFETY: asks about our own view, into a struct of ours.
@@ -237,7 +315,39 @@ impl Shared {
             width,
             height,
             capacity: slot_bytes(width, height),
+            read_only,
+            state: AtomicU32::new(0),
         })
+    }
+
+    /// The pictures written from now on are of `state` (the host; the numbers are its own).
+    pub fn set_state(&self, state: u32) {
+        self.state.store(state, Ordering::Release);
+    }
+
+    /// The cursor over the picture has `shape` now (the host; the numbers are its own).
+    pub fn set_cursor(&self, shape: u32) {
+        if !self.read_only {
+            self.header().cursor.store(shape, Ordering::Release);
+        }
+    }
+
+    /// The cursor's shape over the picture, as its host last said.
+    pub fn cursor(&self) -> u32 {
+        self.header().cursor.load(Ordering::Acquire)
+    }
+
+    /// Ask the game to close what the picture shows (the host).
+    pub fn ask_close(&self) {
+        if !self.read_only {
+            self.header().closes.fetch_add(1, Ordering::AcqRel);
+        }
+    }
+
+    /// How often the host asked the game to close what the picture shows: a number that moved
+    /// is a new asking.
+    pub fn closes(&self) -> u32 {
+        self.header().closes.load(Ordering::Acquire)
     }
 
     fn header(&self) -> &Header {
@@ -283,7 +393,7 @@ impl Shared {
         fill: impl FnOnce(&mut [u8]) -> Option<bool>,
     ) -> bool {
         let length = width as usize * height as usize * BYTES_PER_PIXEL;
-        if !self.fits(width, height) {
+        if self.read_only || !self.fits(width, height) {
             return false;
         }
         let header = self.header();
@@ -305,6 +415,8 @@ impl Shared {
         slot.height.store(height, Ordering::Release);
         slot.visible
             .store(u32::from(filled == Some(true)), Ordering::Release);
+        slot.state
+            .store(self.state.load(Ordering::Acquire), Ordering::Release);
         slot.sequence
             .store(last + SEQUENCE_WRITTEN, Ordering::Release);
         header.latest.store(index as u32, Ordering::Release);
@@ -325,6 +437,7 @@ impl Shared {
             height: slot.height.load(Ordering::Acquire),
             sequence,
             visible: slot.visible.load(Ordering::Acquire) != 0,
+            state: slot.state.load(Ordering::Acquire),
             slot: index,
         };
         let sane = self.fits(picture.width, picture.height);
@@ -525,5 +638,38 @@ mod tests {
         assert!(Shared::create_sized(0, 10).is_err());
         assert!(Shared::create_sized(MAX_WIDTH + 1, 10).is_err());
         assert!(Shared::create_sized(10, MAX_HEIGHT + 1).is_err());
+    }
+
+    #[test]
+    fn the_overlay_s_picture_is_opened_by_name_to_read_alone() {
+        let name = format!("Local\\romevi-test-{}", std::process::id());
+        let access = SECURITY_ATTRIBUTES {
+            nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+            ..Default::default()
+        };
+        let host = Shared::create_named(8, 4, &name, &access).unwrap();
+        assert!(
+            Shared::create_named(8, 4, &name, &access).is_err(),
+            "a name that is taken is someone else's memory"
+        );
+        let game = Shared::open(&name).unwrap();
+        assert_eq!(game.limit(), (8, 4));
+        host.set_state(2);
+        assert!(host.write(1, 1, true, &[1, 2, 3, 4]));
+        let mut buffer = [0u8; 4];
+        let picture = game.read(&mut buffer).unwrap();
+        assert_eq!((picture.state, buffer), (2, [1, 2, 3, 4]));
+        // The game writes nothing into it, not even by mistake.
+        assert!(!game.write(1, 1, true, &[9; 4]));
+        game.ask_close();
+        game.set_cursor(3);
+        assert_eq!((host.closes(), host.cursor()), (0, 0));
+        // What the host asks of the game.
+        host.ask_close();
+        host.set_cursor(1);
+        assert_eq!((game.closes(), game.cursor()), (1, 1));
+        assert_eq!(game.peek().unwrap().sequence, picture.sequence);
+        drop((host, game));
+        assert!(Shared::open(&name).is_err(), "gone with the last handle");
     }
 }
