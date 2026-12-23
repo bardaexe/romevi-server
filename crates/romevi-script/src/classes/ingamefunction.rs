@@ -65,7 +65,7 @@ pub(crate) fn install_game(resource: &Resource, name: &str) -> mlua::Result<Tabl
 
 /// Run the in-game API's files in a game's Lua state, then the helper's `finish`.
 pub(crate) fn load_game(resource: &Resource) -> mlua::Result<()> {
-    let files: Vec<(&str, &str)> = IN_GAME_FILES
+    let files: Vec<(&'static str, &'static str)> = IN_GAME_FILES
         .iter()
         .filter_map(|wanted| API_FILES.iter().find(|(name, _)| name == wanted).copied())
         .chain([("ingame.lua", IN_GAME_API), ("dui.lua", IN_GAME_DUI)])

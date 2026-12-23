@@ -214,8 +214,9 @@ with in-game functions:
   `utf8` and `coroutine`. Each library, and the globals, keep only what a list names
   (`romevi-script/src/sandbox/allowed.rs`), so a later Pluto cannot add a function unseen;
 - no `io`, `os`, `debug`, `package`, `require`, `load`, `loadfile`, `dofile`,
-  `collectgarbage`, `string.dump`; code is compiled from text, bytecode is refused. An
-  in-game function arrives as its source text (`fn.define`), never compiled;
+  `collectgarbage`, `string.dump`; code is compiled from text, bytecode is refused
+  (only ROME VI's own API is kept compiled, made from its source by the same process). An in-game
+  function arrives as its source text (`fn.define`), never compiled;
 - 16 MiB of memory. Running out stops the thread that did it even when the script catches
   the error (`pcall`, `xpcall`, `coroutine.resume` and `coroutine.close` hand every other
   error back, not that one); an in-game function's run then fails;
