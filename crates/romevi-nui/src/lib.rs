@@ -18,6 +18,7 @@
 //! H.264 video is decoded by Windows' own decoder (`h264`), and Ogg goes through a fix for
 //! GStreamer's Ogg demuxer ([`ogg`]).
 pub mod consent;
+pub mod keys;
 #[cfg(windows)]
 pub mod launch;
 mod media;

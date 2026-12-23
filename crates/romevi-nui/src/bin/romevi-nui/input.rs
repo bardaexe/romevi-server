@@ -3,14 +3,18 @@
 
 //! The game's keys as the engine's.
 
+use romevi_nui::keys::{self, LETTER_A, LETTER_Z};
 use servo::{Code, Key, Modifiers, NamedKey};
 
 /// The modifiers a key goes to the engine with. AltGr is Control and Alt together to Windows;
 /// what it types is text, and the engine takes no text from a key with a modifier held.
 pub(super) fn typed_modifiers(held: Modifiers, text: Option<&str>) -> Modifiers {
-    let alt_graph = Modifiers::CONTROL | Modifiers::ALT;
-    if held.contains(alt_graph) && text.is_some_and(|text| !text.is_empty()) {
-        held - alt_graph
+    let (control, alt) = (
+        held.contains(Modifiers::CONTROL),
+        held.contains(Modifiers::ALT),
+    );
+    if keys::typed_with_alt_graph(control, alt, text) {
+        held - (Modifiers::CONTROL | Modifiers::ALT)
     } else {
         held
     }
@@ -73,7 +77,7 @@ pub(super) fn key(virtual_key: u32, text: Option<&str>, held: Modifiers) -> (Key
                     Code::Digit8,
                     Code::Digit9,
                 ][(virtual_key - 0x30) as usize],
-                0x41..=0x5a => [
+                LETTER_A..=LETTER_Z => [
                     Code::KeyA,
                     Code::KeyB,
                     Code::KeyC,
@@ -100,22 +104,13 @@ pub(super) fn key(virtual_key: u32, text: Option<&str>, held: Modifiers) -> (Key
                     Code::KeyX,
                     Code::KeyY,
                     Code::KeyZ,
-                ][(virtual_key - 0x41) as usize],
+                ][(virtual_key - LETTER_A) as usize],
                 _ => Code::Unidentified,
             };
-            let key = match text {
-                Some(text) if !text.is_empty() => Key::Character(text.into()),
-                // Control with a letter types nothing: its name is the letter, so that copy, paste
-                // and select all work, whatever the keyboard's layout.
-                _ if held.contains(Modifiers::CONTROL) && (0x41..=0x5a).contains(&virtual_key) => {
-                    Key::Character(
-                        char::from_u32(virtual_key)
-                            .unwrap_or_default()
-                            .to_ascii_lowercase()
-                            .to_string()
-                            .into(),
-                    )
-                }
+            let shortcut = keys::shortcut_letter(virtual_key, held.contains(Modifiers::CONTROL));
+            let key = match (text, shortcut) {
+                (Some(text), _) if !text.is_empty() => Key::Character(text.into()),
+                (_, Some(letter)) => Key::Character(letter.to_string().into()),
                 _ if virtual_key == 0x20 => Key::Character(" ".into()),
                 _ => Key::Named(NamedKey::Unidentified),
             };
