@@ -62,6 +62,11 @@ fn layout_of(format: DXGI_FORMAT) -> Option<Layout> {
     }
 }
 
+/// Whether a photo is asked for, or one copied waits to be read.
+pub(super) fn wanted() -> bool {
+    photo::waiting() || SHOT.lock().unwrap_or_else(|e| e.into_inner()).is_some()
+}
+
 /// At a present, before anything is drawn: a copy finished is read, and a photo asked for is
 /// copied. `present` is the runtime's, checked usable.
 ///

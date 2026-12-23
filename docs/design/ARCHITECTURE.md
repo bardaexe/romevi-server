@@ -20,7 +20,8 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 
 | Crate | One job | May use (workspace crates) |
 |---|---|---|
-| `romevi-abi` | The runtime's contract with the client DLL | none |
+| `romevi-abi` | The runtime's contract with the client DLL, and the table of the other game runtimes ROME VI can be a mod in (`runtimes`) | none |
+| `romevi-mod` | `romevi.dll` (GPL): the one file in another runtime's mods folder, which finds, checks and loads the framework | `romevi-abi` |
 | `romevi-guard-api` | The interface to the separate anti-cheat: the facts it is told, its replies, the messages with its process and with a player's PC, its C functions, and the stub in its place | none |
 | `romevi-quic` | QUIC transport, and (with its `server` feature) the sealed tunnel of an owner's relay | none |
 | `romevi-relay` | The relay an owner hosts (`romevi-relay` program): the players' port, the link to its game server, the flow table; the link's server side and the secret, which the server uses | `romevi-quic` |
@@ -41,7 +42,8 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 
 The release workflows of this repo and of the runtime repo build by crate name and output path:
 `romevi-client` (`romevi_client.dll`), `romevi-script-plugin` (`romevi_script_plugin.dll`),
-`romevi-nui` (`romevi-nui.exe`, features `media` and `engine`), `romevi-server`. These names, the
+`romevi-nui` (`romevi-nui.exe`, features `media` and `engine`), `romevi-mod` (`romevi.dll`),
+`romevi-server`. These names, the
 DLLs' exported functions and the `repr(C)` layouts that cross a DLL or process boundary do not
 change; tests pin them. The page host depends on `romevi-session` alone, so a build cache keyed on
 `crates/romevi-nui/**` and `crates/romevi-session/**` is complete. That is why `romevi-session`
@@ -181,6 +183,7 @@ world's: `hub.dispatch` runs after it is let go.
 src/
   lib.rs
   attach/       the four `extern "C"` entry points, setup, tick
+  selfhost/     the framework in another game runtime, as a mod
   platform/     settings.rs (every environment read), storage, log, fatal, launcher, session
                 (what the frame and the session thread share), telemetry (the records),
                 target (the server the game is for, replaced by a switch), recycle,
@@ -231,6 +234,7 @@ src/
 | `net` | `platform`, and the `mod.rs` of `world`, `combat`, `pages`, `gameui`, `voice`, `assets` |
 | `frame` | everything above |
 | `attach` | everything |
+| `selfhost` | `platform`, `pages`, `attach`: what ROME VI's own game client does for the framework, done by itself in another runtime (`docs/design/ROMEVI-MOD.md`) |
 
 Each exception is written in `scripts/layers/romevi-client.toml` with its reason; removing one
 means changing which side calls which, a change of behaviour, so they stay until such a change is

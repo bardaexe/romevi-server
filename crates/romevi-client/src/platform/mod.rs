@@ -7,13 +7,16 @@
 
 pub(crate) mod fatal;
 pub(crate) mod features;
+pub(crate) mod host;
 pub(crate) mod join;
 pub mod launcher;
+mod launcher_stream;
 pub(crate) mod log;
 pub(crate) mod phone_screen;
 pub(crate) mod radio;
 pub(crate) mod recorder;
 pub(crate) mod recycle;
+pub(crate) mod self_check;
 pub mod session;
 pub mod settings;
 pub(crate) mod shared_world;

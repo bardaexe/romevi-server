@@ -145,6 +145,11 @@ impl Host {
             ToServer::PhotoPart(part) => self.photo_part(source, &part),
             ToServer::PhotoFailed(failed) => self.photo_failed(source, &failed),
             ToServer::Model(facts) => self.model_told(source, facts),
+            ToServer::Check {
+                runtime,
+                build,
+                findings,
+            } => self.other_runtime(source, &runtime, &build, &findings),
             // The server takes these itself, before the resources see them (`Hub::own_packet`).
             ToServer::Shot { .. }
             | ToServer::Aim { .. }
@@ -185,6 +190,24 @@ impl Host {
             | ToServer::Spawned(_)
             | ToServer::LookMade { .. } => {}
         }
+    }
+
+    /// The game of `source` runs in another game runtime: its word, for the log alone.
+    fn other_runtime(&self, source: u64, runtime: &str, build: &str, findings: &[String]) {
+        let text = |text: &str| short(Some(text), packet::MAX_CHECK_TEXT);
+        let found: Vec<String> = findings
+            .iter()
+            .take(packet::MAX_CHECK_FINDINGS)
+            .map(|finding| text(finding))
+            .collect();
+        info!(
+            "player",
+            "#{source}'s game runs in {} (build {}){}{}",
+            text(runtime),
+            text(build),
+            if found.is_empty() { "" } else { ", with " },
+            found.join(", ")
+        );
     }
 
     /// The answer of `source`'s game to a native a script waits for.

@@ -29,6 +29,8 @@ gpl_sources = ["VODKA", "larp", "Darner", "SixM", "larp-freemode", "FasterMP", "
 license = "GPL-3.0-or-later"
 match = [
     "crates/romevi-prompts/**",
+    # The mod's first DLL, loaded into other projects' GPL game runtimes.
+    "crates/romevi-mod/**",
     "crates/romevi-game/src/callhook.rs",
     "crates/romevi-game/src/prompts.rs",
     "crates/romevi-client/src/prompts/**",

@@ -363,7 +363,7 @@ impl Pipelines {
     }
 }
 
-pub(super) fn transition(
+pub(crate) fn transition(
     resource: &ID3D12Resource,
     before: D3D12_RESOURCE_STATES,
     after: D3D12_RESOURCE_STATES,

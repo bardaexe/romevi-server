@@ -5,6 +5,8 @@
 //! and the UI callbacks. Layouts are fixed by the runtime (larp-hle `romevi_host/abi.rs` and
 //! `ui/bitmap.rs`); the asserts below keep them byte-for-byte.
 
+pub mod runtimes;
+
 /// The registers a hook sees before the hooked code runs, in the runtime's order.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]

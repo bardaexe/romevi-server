@@ -304,6 +304,11 @@ fn packets_round_trip_in_both_directions() {
         ToServer::Aim { target: None },
         ToServer::Burning { burning: true },
         ToServer::Hooks { on: false },
+        ToServer::Check {
+            runtime: "Vodka 0.9.2".into(),
+            build: "0123456789ab".into(),
+            findings: vec!["loader:fps.dll".into()],
+        },
         ToServer::NuiReleased {
             resource: "hud".into(),
         },

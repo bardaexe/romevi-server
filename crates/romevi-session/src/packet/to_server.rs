@@ -193,6 +193,17 @@ pub enum ToServer {
     /// add its burn damage on top.
     #[serde(rename = "game.hooks")]
     Hooks { on: bool },
+    /// Which other game runtime this game runs in, when ROME VI is loaded into one as a mod: its
+    /// name with its version, its build, and what else it found loaded into the game. Sent once
+    /// after a join; ROME VI's own game client sends none. The player's word: the server writes it
+    /// in its log and relies on nothing in it.
+    #[serde(rename = "game.check")]
+    Check {
+        runtime: String,
+        build: String,
+        #[serde(default)]
+        findings: Vec<String>,
+    },
     /// The game is ending itself, and why: its memory for natives ran out, or a native faulted
     /// (it may hold the game's native lock, and the game would freeze), while `resource` ran
     /// `native` (both when known). Sent once, if the connection allows, before the game leaves
@@ -332,6 +343,10 @@ pub enum ToServer {
 
 /// The most ambient entities one `street.propose` carries.
 pub const MAX_STREET_PROPOSALS: usize = 32;
+
+/// The most findings one `game.check` carries, and the most characters of each of its texts.
+pub const MAX_CHECK_FINDINGS: usize = 64;
+pub const MAX_CHECK_TEXT: usize = 128;
 /// The most entities one `street.appearance` asks about.
 pub const MAX_APPEARANCES: usize = 64;
 

@@ -12,6 +12,12 @@ pub const FILE: &str = "framework.log";
 /// made when it is not there yet (a new package has none). Logging is best effort: a folder
 /// that cannot be written leaves the framework running without a log.
 pub fn init(home: &Path) {
+    // Hosting itself, the framework logs before it attaches: the same file goes on.
+    static STARTED: std::sync::Once = std::sync::Once::new();
+    STARTED.call_once(|| start(home));
+}
+
+fn start(home: &Path) {
     let _ = std::fs::create_dir_all(home);
     let Ok(file) = std::fs::File::create(home.join(FILE)) else {
         return;

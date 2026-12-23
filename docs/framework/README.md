@@ -1,6 +1,7 @@
 # ROME VI framework
 
-The in-game half of ROME VI: the DLL the game runtime loads to put players online.
+The in-game half of ROME VI: the DLL the game runtime loads to put players online. It can also be
+loaded into another game runtime as a mod, and then hosts itself (`docs/design/ROMEVI-MOD.md`).
 
 It lives in this repository because it is built from the same crates as the server: the session
 protocol, the Lua runtime and voice. One commit changes both ends, and `cargo test

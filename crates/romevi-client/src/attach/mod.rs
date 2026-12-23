@@ -8,6 +8,7 @@ mod input;
 mod setup;
 mod tick;
 
+pub(crate) use exports::{attach_from, attached};
 pub use exports::{
     romevi_attach_host_v1, romevi_input_v1, romevi_present_v1, romevi_storage_context_v1,
 };

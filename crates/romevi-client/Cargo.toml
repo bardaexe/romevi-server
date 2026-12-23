@@ -52,6 +52,8 @@ windows = { workspace = true, features = [
     "Win32_Graphics_Direct3D_Fxc",
     "Win32_Graphics_Direct3D12",
     "Win32_Graphics_Dxgi_Common",
+    # As a mod in another runtime: the swap chain it draws on (selfhost/present.rs).
+    "Win32_Graphics_Dxgi",
     # The framework's own notice over the game, its text drawn with the system's font (notice.rs).
     "Win32_Graphics_Gdi",
     # The key prompts: the keyboard layout's characters, and the pads used last (prompts/).

@@ -17,13 +17,14 @@
 use std::{
     io::{BufRead, BufReader, Read, Write},
     sync::{Arc, OnceLock, atomic::AtomicU64},
-    time::Duration,
 };
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
+
+use super::launcher_stream::{Stream, connect};
 
 /// What players see when the launcher is not there.
 pub const REQUIRED: &str = "Keep the ROME VI launcher open to play online.";
@@ -50,17 +51,6 @@ const MAX_REFUSAL: usize = 200;
 const MAX_MUSIC_VOLUME: u8 = 100;
 /// A nonce's random bytes, before they are written as hex.
 const NONCE_BYTES: usize = 16;
-/// Tries at opening the launcher's pipe while every instance is busy, and the wait between.
-#[cfg(windows)]
-const CONNECT_TRIES: usize = 20;
-#[cfg(windows)]
-const BUSY_WAIT: Duration = Duration::from_millis(50);
-/// `ERROR_PIPE_BUSY`: every instance of the pipe is taken.
-#[cfg(windows)]
-const ERROR_PIPE_BUSY: i32 = 231;
-/// How long a reply may take on a Unix socket: past the launcher's own minute.
-#[cfg(not(windows))]
-const READ_TIMEOUT: Duration = Duration::from_secs(65);
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -117,8 +107,9 @@ impl Link {
     pub fn new(endpoint: String, secret_hex: &str) -> Result<Self, Error> {
         let mut secret = [0u8; SECRET_BYTES];
         hex::decode_to_slice(secret_hex, &mut secret).map_err(|_| Error::Missing)?;
-        let ours =
-            endpoint.starts_with(r"\\.\pipe\romevi-") || endpoint.starts_with("/tmp/romevi-");
+        let ours = endpoint.starts_with(r"\\.\pipe\romevi-")
+            || endpoint.starts_with("/tmp/romevi-")
+            || super::launcher_stream::loopback(&endpoint).is_some();
         if !ours || endpoint.len() > MAX_ENDPOINT {
             return Err(Error::Missing);
         }
@@ -306,6 +297,14 @@ pub enum Request {
         width: u32,
         height: u32,
     },
+    /// What else is in the game when it runs in another runtime, as a mod
+    /// (`crate::platform::self_check`): other mods and loaders, and VISE's files. Said before a
+    /// join, so the launcher can tell the player what to turn off. An older launcher does not know
+    /// it and refuses; the game keeps to its own rule all the same.
+    SelfCheck {
+        loaders: Vec<String>,
+        vise: Vec<String>,
+    },
     /// How far switch `id` got: `covered`, `left`, `cleared`, `joining`, `done` or `failed`
     /// (with the reason). Answered `{}`.
     SwitchState {
@@ -446,38 +445,6 @@ fn read_line(stream: &mut BufReader<Stream>) -> Result<String, Error> {
     Ok(line)
 }
 
-#[cfg(windows)]
-type Stream = std::fs::File;
-#[cfg(not(windows))]
-type Stream = std::os::unix::net::UnixStream;
-
-#[cfg(windows)]
-fn connect(endpoint: &str) -> Result<Stream, Error> {
-    // A named pipe opens like a file; the launcher answers each line within its 5 s timeout.
-    for _ in 0..CONNECT_TRIES {
-        match std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(endpoint)
-        {
-            Ok(file) => return Ok(file),
-            // All instances busy: wait a moment, as WaitNamedPipe would.
-            Err(error) if error.raw_os_error() == Some(ERROR_PIPE_BUSY) => {
-                std::thread::sleep(BUSY_WAIT)
-            }
-            Err(error) => return Err(error.into()),
-        }
-    }
-    Err(Error::Missing)
-}
-
-#[cfg(not(windows))]
-fn connect(endpoint: &str) -> Result<Stream, Error> {
-    let stream = Stream::connect(endpoint)?;
-    stream.set_read_timeout(Some(READ_TIMEOUT))?;
-    Ok(stream)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -491,6 +458,8 @@ mod tests {
         assert!(Link::new(r"\\.\pipe\other".into(), &"ab".repeat(32)).is_err());
         assert!(Link::new(r"\\.\pipe\romevi-1".into(), "abcd").is_err());
         assert!(Link::new("/tmp/romevi-1.sock".into(), &"00".repeat(32)).is_ok());
+        assert!(Link::new("tcp:127.0.0.1:4000".into(), &"00".repeat(32)).is_ok());
+        assert!(Link::new("tcp:192.0.2.7:4000".into(), &"00".repeat(32)).is_err());
     }
 
     #[test]
@@ -672,6 +641,14 @@ mod tests {
             })
             .unwrap(),
             serde_json::json!({"op": "social", "start": true, "width": 2560, "height": 1440})
+        );
+        assert_eq!(
+            serde_json::to_value(Request::SelfCheck {
+                loaders: vec!["fps.dll".into()],
+                vise: Vec::new(),
+            })
+            .unwrap(),
+            serde_json::json!({"op": "self-check", "loaders": ["fps.dll"], "vise": []})
         );
         assert_eq!(
             serde_json::to_value(Request::Punch {

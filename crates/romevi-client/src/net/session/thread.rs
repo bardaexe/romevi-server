@@ -100,6 +100,7 @@ impl Session {
 
         // Requests to the launcher are numbered, and the numbers only go up for the game run.
         let counter = launcher::counter();
+        super::other_runtime::only_mod(&link, &counter)?;
         let mut seat = Seat {
             link: link.clone(),
             counter: counter.clone(),
@@ -122,6 +123,7 @@ impl Session {
         crate::pages::notice::hide_hold();
         let mut connection = entered.map_err(|entry| not_entered(address, entry))?;
         tracing::info!("joined {server} as player {}", connection.player_id);
+        super::other_runtime::tell(&mut connection);
         crate::voice::seated(connection.voice_lane());
         self.set_status(Status::Online {
             player: connection.player_id.get(),

@@ -63,6 +63,9 @@ mod quads;
 mod tests;
 mod upload;
 
-pub use draw::{drawn_lately, present};
+pub(crate) use device::transition;
+pub use draw::{drawn_lately, present, skip, wanted};
+#[cfg(test)]
+pub(crate) use tests::FRAME_COUNT;
 #[cfg(test)]
 mod overlay_tests;

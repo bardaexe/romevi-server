@@ -411,3 +411,11 @@ or a GStreamer decoder), the attacker has the Linux user's files and network.
 - The page engine's own bugs: a browser engine is a large attack surface, which is why it
   runs outside the game's process and locked down (on Windows; see Wine above).
 - What other players say: their speech is played as their game sent it.
+
+## As a mod in another game runtime
+
+What `docs/design/ROMEVI-MOD.md` describes: the first DLL loads the framework only from a version
+whose manifest is signed with a key built into it, the framework changes the title only after its
+BLAKE3 and the bytes it replaces were checked, and the runtime's program only in its import slots.
+What the game says of the other mods in it (`game.check`) is the player's word: the server writes it in
+its log and decides nothing by it.

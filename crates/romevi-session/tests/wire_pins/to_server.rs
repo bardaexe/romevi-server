@@ -163,6 +163,11 @@ pub(crate) fn to_server() -> Vec<ToServer> {
         }),
         ToServer::Burning { burning: true },
         ToServer::Hooks { on: true },
+        ToServer::Check {
+            runtime: "Vodka 0.9.2".into(),
+            build: "0123456789ab".into(),
+            findings: vec!["loader:fps.dll".into()],
+        },
         ToServer::Ended {
             reason: "native fault".into(),
             resource: Some("hud".into()),

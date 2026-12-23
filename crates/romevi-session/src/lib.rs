@@ -301,8 +301,10 @@ pub mod state;
 /// ([`handling::Handling`]), behind a second byte of what it has.
 /// Protocol 40: a door says how far the server holds it open, and how it gets there
 /// ([`held_door`]).
-/// Only a game and a server that are both 40 talk.
-pub const VERSION: &str = "40";
+/// Protocol 41: a game that runs in another game runtime says so once after its join (`game.check`,
+/// [`packet::ToServer::Check`]).
+/// Only a game and a server that are both 41 talk.
+pub const VERSION: &str = "41";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;

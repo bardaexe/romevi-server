@@ -11,6 +11,7 @@ use romevi_game::frame;
 use romevi_game::image::Image;
 use romevi_game::natives::Verified;
 
+use crate::platform::host::Role;
 use crate::platform::settings;
 
 use super::tick::{TICK, Tick, tick};
@@ -24,6 +25,9 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
 
     set_environment(home.as_deref());
     settle_drawing_layer();
+    if crate::platform::host::current() != Role::Online {
+        return idle();
+    }
 
     let verified = Verified::check(image);
     let missing = verified.missing();
@@ -80,6 +84,14 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
         image.base,
         image.size
     );
+    Ok(())
+}
+
+/// Single player, as a mod: not one patch is placed in the game and no script thread of the
+/// framework's starts. Only the player's own overlay is there, once a launcher answers for it.
+fn idle() -> Result<(), String> {
+    crate::pages::social::start();
+    tracing::info!("ROME VI is idle: single player is the game's own, and nothing is patched");
     Ok(())
 }
 

@@ -43,6 +43,33 @@ pub fn drawn_lately() -> bool {
     drawn != 0 && FRAMES.load(Ordering::Acquire).saturating_sub(drawn) <= LATELY
 }
 
+/// Whether a frame of this size would draw anything, or a photo of it is waited for. As a mod the
+/// framework records nothing at all without it, and calls [`skip`].
+pub fn wanted(width: u32, height: u32) -> bool {
+    if !crate::platform::settings::drawing_layer() || BROKEN.load(Ordering::Acquire) {
+        return false;
+    }
+    if super::photo::wanted() || crate::pages::social::shown().is_some() {
+        return true;
+    }
+    shown(width, height).is_some_and(|shown| {
+        let page = shown.picture.is_some_and(|picture| {
+            crate::pages::host::focused() || picture.peek().is_none_or(|peek| peek.visible)
+        });
+        page || shown.notice.is_some()
+            || !shown.duis.is_empty()
+            || shown.badge.is_some()
+            || shown.phone.is_some()
+    })
+}
+
+/// A frame presented without [`present`]: counted as `present` counts it.
+pub fn skip() {
+    if next_frame().is_some() {
+        super::phone_screen::off();
+    }
+}
+
 /// The count of the frame presented now; none in a safe start (the drawing layer is off):
 /// nothing of the framework's is presented then, and no frame is counted.
 fn next_frame() -> Option<u64> {
@@ -78,7 +105,7 @@ pub unsafe fn present(present: *const Present) -> bool {
     // SAFETY: the caller's contract; nothing is drawn into the back buffer yet.
     unsafe { super::photo::frame(present, &keep) };
     let content = Content {
-        servers: shown(present),
+        servers: shown(present.width, present.height),
         overlay: crate::pages::social::shown(),
     };
     if content.servers.is_none() {
@@ -218,7 +245,7 @@ pub(super) struct Shown<'a> {
 /// What this frame shows, or nothing (then a page on the phone's screen is let go). Over the
 /// join's loading screen only the notice of a server's hold (a queue, a check), nothing else of
 /// the framework's; under a switch's cover only the cover.
-fn shown(present: &Present) -> Option<Shown<'static>> {
+fn shown(width: u32, height: u32) -> Option<Shown<'static>> {
     let notice = crate::pages::notice::shown(std::time::Instant::now());
     let covered = notice
         .as_ref()
@@ -236,7 +263,7 @@ fn shown(present: &Present) -> Option<Shown<'static>> {
         Shown {
             picture: crate::pages::host::picture(),
             notice,
-            duis: crate::pages::dui::drawn(present.width, present.height),
+            duis: crate::pages::dui::drawn(width, height),
             badge: crate::pages::voice_badge::current(),
             phone: crate::pages::dui::on_phone(),
         }

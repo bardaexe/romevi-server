@@ -74,11 +74,25 @@ pub unsafe extern "C" fn romevi_present_v1(present: *const crate::pages::compose
 /// `host` points to a valid [`HostV1`] for the duration of the call.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn romevi_attach_host_v1(host: *const HostV1) -> i32 {
-    if host.is_null() || ATTACHED.swap(true, Ordering::SeqCst) {
+    if host.is_null() {
         return REFUSED;
     }
-    let host = unsafe { *host };
-    match std::panic::catch_unwind(|| attach(&host)) {
+    // SAFETY: the caller's contract.
+    attach_from(unsafe { &*host })
+}
+
+/// Whether the framework attached, to ROME VI's own game client or by itself.
+pub(crate) fn attached() -> bool {
+    ATTACHED.load(Ordering::SeqCst)
+}
+
+/// Attach with `host`, the game client's table or the one the framework fills for itself
+/// (`crate::selfhost`); once a game run.
+pub(crate) fn attach_from(host: &HostV1) -> i32 {
+    if ATTACHED.swap(true, Ordering::SeqCst) {
+        return REFUSED;
+    }
+    match std::panic::catch_unwind(|| attach(host)) {
         Ok(Ok(())) => OK,
         Ok(Err(error)) => {
             tracing::error!("ROME VI could not attach: {error}");

@@ -99,6 +99,11 @@ pub(crate) fn next() -> Option<Ask> {
     })
 }
 
+/// Whether [`next`] would give a photo to take.
+pub(crate) fn waiting() -> bool {
+    with(|state| state.taking.is_none() && !state.waiting.is_empty())
+}
+
 /// The photo under way could not be taken.
 pub(crate) fn failed(id: u64, why: &str) {
     tracing::info!("photo: the server's photo {id} was not taken: {why}");

@@ -61,7 +61,7 @@ fn a_frame_the_runtime_does_not_describe_fully_is_left_alone() {
 }
 
 /// The tests that count presented frames, one at a time.
-pub(super) static FRAME_COUNT: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub(crate) static FRAME_COUNT: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn described() -> Present {
     // SAFETY: every field of `Present` may be zero (null pointers, no `keep`).

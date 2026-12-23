@@ -19,6 +19,7 @@ stated below.
    for the parts written by the ROME VI contributors:
 
      crates/romevi-prompts/
+     crates/romevi-mod/
      crates/romevi-game/src/callhook.rs
      crates/romevi-game/src/prompts.rs
      crates/romevi-client/src/prompts/

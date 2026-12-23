@@ -1,0 +1,113 @@
+# ROME VI as a mod in other game runtimes
+
+ROME VI's own launcher starts the game with ROME VI's own game client, which loads the framework
+(`romevi-client.dll`) and hands it a host table. The same framework can also be loaded into another
+runtime of the larp family as a mod, and then does for itself what the client did for it. The rules:
+
+- **Started from ROME VI's launcher, nothing is different.** The client attaches the framework first
+  and wins; nothing described here runs.
+- **In single player the mod changes nothing.** Not one patch is placed in the game and no script
+  thread starts. Only the player's own overlay is there, once a launcher answers for it.
+- **Online it is the only mod.** With another mod in the game it does not join, and says which.
+- **No other mod's file is ever changed, moved or deleted.**
+
+Joining a server from single player and coming back to it is not built yet. Today a run joins only
+when it was started into a server (`ROMEVI_SERVER`) with its saves inside ROME VI's home
+(`LARP_DATA_DIR`): it never writes to the player's own.
+
+## The files
+
+| File | Where | What |
+| --- | --- | --- |
+| `romevi.dll` (`crates/romevi-mod`, GPL) | the runtime's `mods` folder | The only file there, and it does not change with ROME VI's versions |
+| `%LOCALAPPDATA%\ROME VI\mod\versions\<version>\` | ROME VI's home | A version: `framework\` as in the client package, and `manifest.jws` |
+| `...\mod\mod.log`, `...\mod\data\framework.log` | ROME VI's home | What `romevi.dll` did, and the framework's log |
+
+`romevi.dll` does nothing under the loader's lock but start one thread. The thread:
+
+1. finds out which runtime it is in from what the program carries, not from its name
+   (`romevi_abi::runtimes`). In a runtime that was never read, or in ROME VI's own client, it stays
+   idle;
+2. takes the newest complete version: `manifest.jws` is signed with a key built into this DLL and is
+   of this version of the mod, and `romevi-client.dll` and `romevi-lua.dll` have the SHA-256 it says.
+   Both are held open, read only, until they are loaded, so nothing changes them in between. A
+   version that is not complete is passed over for the next older one;
+3. loads the framework and calls `romevi_selfhost_v1`;
+4. checks the version's other files and tells the framework (`romevi_selfhost_files_v1`), which starts
+   none of its programs before.
+
+Without a home, a key or a complete version the game runs as if no mod were there, and `mod.log`
+says why. A released `romevi.dll` carries the launcher's release keys (none is made yet, so it stays
+idle). `package-local.ps1 -Mod` in the runtime's repository makes a package for this PC: a key of its
+own, a `romevi.dll` that takes that key alone, and a version signed with it.
+
+## The table of runtimes
+
+`romevi_abi::runtimes::RELEASES` has a row for each release that was read: the text its program is
+known by, its environment switches, and whether it goes on without a mod that does not load. A build
+that is not in the table runs with its family's newest row, and the log says so. A switch counts only
+when the program itself names it. Read so far: VODKA 0.7.3 and 0.9.2. larp and its other forks were
+not read yet and are refused with those words.
+
+Both releases load every `.dll` and `.asi` of `LARP_MODS_DIR`, then of `mods\` beside the program,
+before they read their switches and before they map the title; so a mod may still set a switch of its
+own process. 0.9.2 has `LARP_MODS_DIR_ONLY=1`, which leaves the program's own `mods\` out.
+
+## Hosting itself (`romevi-client/src/selfhost`)
+
+1. Windows tells the framework of every DLL loaded from now on (`LdrRegisterDllNotification`).
+2. DXGI's swap chain creation (four slots of the factory's method table) and the program's input
+   imports are taken over. Neither does anything until something of ROME VI's shows.
+3. The game executable, the argument after `run`, is read for its BLAKE3, entry point, size, link time
+   and the slot of its GameInput import: the runtime maps a copy whose header has these cleared.
+4. When the runtime maps `larp-image-<first 16 hex digits of the BLAKE3>.dll`, the framework checks
+   that it is the supported build and this executable's copy, and places a one-shot detour on the
+   entry point.
+5. The detour fires once on `title-main`, after the runtime's own patches and before the title's first
+   instruction. It takes itself back, fills the host table (`host.rs`: checked reads, and hooks
+   through `romevi_game::callhook`, only while attaching) and attaches as with ROME VI's own client.
+
+If the detour has not fired a minute after the mapping, the log says whether it is still in place.
+
+**Drawing.** `Present` and `Present1` of the real swap chain, before the original. With nothing of
+ROME VI's to show, nothing is recorded (`pages::compose::wanted`). Else one command list of the
+framework's own on the chain's queue draws as `romevi_present_v1` does; three are used in turn, and a
+frame is skipped rather than waited for. `ResizeBuffers` waits for them. `SetColorSpace1` says when
+the output is HDR10; the paper white is the runtime's (`LARP_HDR_PAPER_WHITE`, else `hdr_paper_white`
+in its `settings.ini`, else 150 nits).
+
+**Input.** Two layers, both passing everything on while nothing of ROME VI's has the input:
+
+- the title's own `GameInputCreate` import gives it a wrapper, whose readings are idle while a page or
+  the overlay has the keyboard, and whose mouse rests while one has the mouse;
+- the game window's procedure, and the program's imports of `GetAsyncKeyState`, `GetRawInputData`,
+  `GetRawInputBuffer`, `ClipCursor`, `SetCursorPos`, `SetCursor` and `SetWindowLongPtrW`. Releases
+  always pass, so nothing stays held; so do Alt+F4 and closing the window. The runtime's F10 is kept
+  from it while something of ROME VI's has the focus.
+
+The pad does not reach the overlay here yet.
+
+**What else is in the game** (`platform/self_check.rs`). At attach: the files in the folders the
+runtime loads mods from, proxy DLLs, `.asi` files and ViceHook beside the program, plugin folders,
+VISE's files, and the loaded modules. Files turned off (`.off`, `.disabled`) do not count, nor do
+DXVK's and vkd3d-proton's DLLs under Wine. A finding keeps the game from joining; the player reads the
+names, and the launcher hears them (`self-check`). A loaded module nobody knows is written in the log
+and nothing more. After a join the server hears the runtime and its build (`game.check`), which it
+writes in its log. All of it is the player's word and proves nothing.
+
+**The launcher's link** is the same pipe. Under Proton or Wine it may be a loopback address
+(`ROMEVI_LAUNCHER_PIPE=tcp:127.0.0.1:<port>`; any other address is refused): each line carries an
+HMAC under the launcher's secret and a number that only goes up, so another program of the PC can
+connect and say nothing.
+
+**Faults.** The runtime emulates some of the title's instructions in its own exception handlers. The
+framework's handlers are registered last in line, after those, so an instruction the runtime
+emulates never stops in them.
+
+## Not seen in the game yet
+
+Everything above was built and unit-tested only. To see, in this order: `mod.log` and
+`framework.log` say the framework hosts itself and the detour fired once on `title-main`; an hour of
+single player with it is as without it; the overlay draws and takes the input, with frame generation
+off and on, in SDR and HDR, after a resize and Alt+Enter; no key or button is stuck after it closes; a
+run started into a server joins, and pages work.

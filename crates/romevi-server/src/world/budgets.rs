@@ -112,9 +112,10 @@ pub(crate) fn of(packet: &ToServer) -> Option<Budget> {
         ToServer::PhoneState { .. } | ToServer::PhoneEvent(_) => budget("phone", 20.0, 100.0),
         ToServer::AssetsState(_) => budget("assets.state", 4.0, 20.0),
         // Once a session each.
-        ToServer::UiSupport(_) | ToServer::PhoneSupport(_) | ToServer::Ended { .. } => {
-            budget("session", 1.0, 10.0)
-        }
+        ToServer::UiSupport(_)
+        | ToServer::PhoneSupport(_)
+        | ToServer::Check { .. }
+        | ToServer::Ended { .. } => budget("session", 1.0, 10.0),
     }
 }
 
@@ -129,6 +130,7 @@ pub(crate) fn for_resources(packet: &ToServer) -> bool {
             | ToServer::Failed { .. }
             | ToServer::Report { .. }
             | ToServer::Ended { .. }
+            | ToServer::Check { .. }
             | ToServer::UiUsed { .. }
             | ToServer::UiMenuSelected { .. }
             | ToServer::UiMenuHighlighted { .. }
