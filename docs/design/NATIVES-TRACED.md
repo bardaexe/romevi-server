@@ -345,6 +345,47 @@ with the natives below.
 - To confirm in the game: whether a broken or looted object that streams out and in comes back
   whole; whether fragment damage alone sets the broken bit on glass cases.
 
+## What the world gives
+
+Traced for `world_loot` (`romevi_game::world_loot`, `romevi-client/src/world/systems/world_loot.rs`):
+where the items lying in the world come from, and the one place they can be stopped.
+
+- **No spawner.** `CREATE_PICKUP` registers a placement with `+0x3341CA0`; its only callers are the
+  workers of `CREATE_PICKUP` and `CREATE_PICKUP_ROTATE`, so the map has no pickup placements. A bag
+  of drugs on a table is an object of the map like the table.
+- **An object becomes something to take** in `+0x2F7C7C0`, run over the interactive objects near
+  the player: it looks its model's record up (`+0x4FA4CB0`), and gives it the pickup named at
+  the record's `+0x128` (component `0x1000B`, `+0x2F7E470`) or a loot configuration
+  (`+0x15A2290`, `+0x15A1570`). Its first test (`+0x2F7C906`) leaves an object whose visible bit
+  (`+0x34`, bit 0, what `IS_ENTITY_VISIBLE` answers) is clear as it is, before any of that.
+  `SET_ENTITY_VISIBLE` on an object sets the script's own say in that bit (`+0x2083150`, the vtable's
+  slot `+0x1E0` with module 2, `+0xBA2F00`), so no other part of the game shows it again.
+- **The records:** `[image+0xAB7F650]`, a sorted table at `+0x370` with a u16 count at `+0x378`,
+  `{u64 model key, u64 record}`; 2,051 in the dump, 1,165 with a pickup. The pickups by how many
+  models carry them: `0x4A0D7D15` `pickup_generic_loot_table` (613: 480 trading cards, jewellery,
+  watches, gems, gold, masks), `0x4241F151` (247, drinks), `0x2D0C5E16` `pickup_generic_hat` (84),
+  `0xE1D7A559` (62, packs, cigarettes, phones), `0x4F8D9A22` (49, snacks and cups), `0xAEE421EE` (37, cash, pills),
+  `0x06F51662` (28, drugs), `0x84E77471` (12), `0x31EFF27D` (6) and `0x0D8E9AC7` (4) ammunition,
+  `0x15210704` (8, models without a recovered name), `0x944D0F25` `pickup_generic_helmet` (4),
+  `0x09B7A974` `pickup_generic_parachute` (2), `0x2EE8823B` armour (2), and seven with one model
+  each. The pickups do not split into kinds such as jewellery and drugs one for one: jewellery and
+  trading cards share one, and cash, pills and one bag of cocaine another.
+- **The loot configurations:** `[image+0xA02E2C8]`, `{u64 model key, u32 configuration, u32}` at `+0x98`
+  with a u16 count at `+0xA0` (`+0x1167D00`); 51 models in the dump: 37 taps, fountains and a tray of food,
+  the rest a wallet, bags, a boombox and cannabis plants.
+- **An object's owner** is bits 1 to 5 of `+0xB4` (`+0x1676F23`). In the dump, of 4,013 objects: 12
+  on 3,277 and 15 on 534, all of them the map's furniture with population type 0; 5 on what scripts make
+  (`CREATE_OBJECT`'s worker, `+0x4C21AC0`); 4, 7 and 21 to 27 on worn, carried, broken off and
+  light objects.
+- **Safes** are parts of the game's robbery places (`_GET_NAMED_ROBBERY_SITE_INFO` and the natives
+  beside it). `_SET_ROBBERY_SAFE_STATE(object, state)` (worker `+0x446B240`) finds the object's
+  part, asks it whether it is a safe (else answers false), keeps the state at `+0xF4`
+  (`+0x2E04D40`) and has the contents made again (`+0x2DF0CE0`): 0 means the contents the safe
+  chooses itself. The scripts give a safe already robbed `joaat("empty_safe")` (`0x11D9C27F`).
+- To confirm in the game: that a hidden item stays hidden and offers nothing; that a safe is empty
+  after the state and full again after 0; whether anything to take has another owner than 12 and
+  15 (the log's `world loot` line counts those).
+
 ## Blips, fades and passing through
 
 Traced for the blip names and colours, the screen fades and passing through other players

@@ -453,6 +453,7 @@ back or stops.
 | [`set trunk_loot on\|off`](ref:setting/trunk_loot) | The items the game stocks in cars' trunks are taken away, so players cannot pick up the game's goods outside your economy. The trunk still opens. A car emptied stays empty when you turn it on again | on | live |
 | [`set body_loot on\|off`](ref:setting/body_loot) | Nobody can search a person who is dead or knocked out, player or not (see below). Not checked in the game yet | on | live |
 | [`set weapon_drops on\|off`](ref:setting/weapon_drops) | Nobody leaves a weapon behind when they die or are knocked out (see below). Not checked in the game yet | on | live |
+| [`set world_loot on\|off`](ref:setting/world_loot) | The items the game lays out around its world are not there to take, and its safes are empty (see below). Not checked in the game yet | on | live |
 | [`set personal_vehicles on\|off`](ref:setting/personal_vehicles) | The game's own personal-vehicle system is held, as the cash machines are with `atms` off. Not checked in the game yet | on | live |
 | [`set wasted_screen on\|off`](ref:setting/wasted_screen) | Off, with `death_system` on: no Wasted text and no red screen while a player is dead. The rest of the HUD is not drawn either until they live again. Not checked in the game yet | on | live |
 | [`set combat_roll on\|off`](ref:setting/combat_roll) | A dodge roll the game itself does not have. On: Jump while aiming rolls the player the way they move (see below). Off by default | off | live |
@@ -645,6 +646,39 @@ you can turn either off alone.
 set body_loot off
 set weapon_drops off
 ```
+
+**What the game lays out in its world.** Around the map the game leaves things for a player to
+take: bags of drugs, jewellery and watches, gold and gems, cash, medicine, ammunition, body armour,
+parachutes, trading cards and other collectibles, cannabis plants, wallets and bags to search, and
+what is in its safes. They come back again and again, and each gives a player something your
+server never handed out. With `world_loot off` they are gone.
+
+- Each player's game hides these items as the area around the player loads, before the player can
+  reach them. It takes effect within a second or so, for players already in the world and for
+  whoever joins later. Turned on again, everything is back.
+- A safe stays where it stands, since it is part of the room and a resource may build a robbery
+  around it. It is empty, as after a robbery.
+- Left in the world: food, drink, cigarettes and phones, notes and books, and everything your
+  resources create or place (objects, pickups, interactions).
+- Weapons people leave behind have their own switch (`weapon_drops`), and so do bodies
+  (`body_loot`), car trunks (`trunk_loot`) and the collectibles' icons on the map (`collectibles`).
+- A gun lying in the world goes only when it is an object of the map. The guns the game's missions
+  and hideouts lay out are placed by their own scripts, which do not run on a server.
+- The server is not told of an item a player takes in their own game, so a player with a changed
+  game could still take one. Money found that way passes your server: `money_from_game off`
+  refuses all money the game hands out by itself, and with `weapons_from_game off` hits with a
+  weapon your resources did not give count for nothing.
+
+```cfg
+# Players own only what the server gives them.
+set world_loot off
+set trunk_loot off
+set body_loot off
+set weapon_drops off
+```
+
+A resource can turn it on or off for one player or one bucket
+([`player:SetGameSystem('world_loot', false)`](ref:method/Player:SetGameSystem)).
 
 **Always off on a server.** Some parts of the game never run on a ROME VI server and have no
 switch: the story's missions and what starts them, the tutorials, random encounters written as

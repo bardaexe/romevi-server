@@ -25,7 +25,7 @@
     "aces": 39,
     "classes": 69,
     "commands": 42,
-    "convars": 173,
+    "convars": 174,
     "globals": 2,
     "manifest": 14,
     "members": 862,
@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 27,
-    "settings": 223,
+    "settings": 224,
     "shapes": 89
   },
   "classes": [
@@ -20818,7 +20818,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,\n`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `world_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,\n`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -41623,6 +41623,31 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/world_loot",
+      "name": "world_loot",
+      "summary": "The items the game itself lays out around its world for a player to take: drugs, jewellery and watches, gold and gems, cash, medicine, ammunition, body armour, parachutes, collectibles, cannabis plants, wallets and bags to search, and what is in its safes. Off: they are not there, and the safes are empty.",
+      "description": "Each game hides the map's own items as they load, so nobody can take one, and gives its safes the\nstate of a safe already robbed: a safe stays where it stands. It takes effect within a second or\nso, for players already in the world too; turned on again, the items and what the safes hold are\nback. Left as they are: food, drink, cigarettes and phones, everything your resources make or\nplace, weapons people leave behind (`weapon_drops`), bodies (`body_loot`) and car trunks\n(`trunk_loot`). A weapon lying in the world that is no object of the map stays too. Not checked\nin the game yet.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set world_loot \"off\"",
+      "see": [
+        "ref:setting/trunk_loot",
+        "ref:setting/body_loot",
+        "ref:setting/weapon_drops",
+        "ref:setting/pickup_prompt",
+        "ref:setting/money_from_game",
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/world_population",
       "name": "world_population",
       "summary": "Skipped with a note: the shared world's population file was removed (protocol 12).",
@@ -43041,6 +43066,14 @@
       "type": "switch",
       "default": "off",
       "setting": "ref:setting/world_events"
+    },
+    {
+      "id": "ref:convar/world_loot",
+      "name": "world_loot",
+      "summary": "The items the game itself lays out around its world for a player to take: drugs, jewellery and watches, gold and gems, cash, medicine, ammunition, body armour, parachutes, collectibles, cannabis plants, wallets and bags to search, and what is in its safes. Off: they are not there, and the safes are empty.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/world_loot"
     }
   ],
   "manifest": [

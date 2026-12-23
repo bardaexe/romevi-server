@@ -1154,6 +1154,21 @@ example = "off"
 see = ["ref:setting/body_loot", "ref:method/Player:SetGameSystem"]
 
 [[setting]]
+name = "world_loot"
+summary = "The items the game itself lays out around its world for a player to take: drugs, jewellery and watches, gold and gems, cash, medicine, ammunition, body armour, parachutes, collectibles, cannabis plants, wallets and bags to search, and what is in its safes. Off: they are not there, and the safes are empty."
+description = """
+Each game hides the map's own items as they load, so nobody can take one, and gives its safes the
+state of a safe already robbed: a safe stays where it stands. It takes effect within a second or
+so, for players already in the world too; turned on again, the items and what the safes hold are
+back. Left as they are: food, drink, cigarettes and phones, everything your resources make or
+place, weapons people leave behind (`weapon_drops`), bodies (`body_loot`) and car trunks
+(`trunk_loot`). A weapon lying in the world that is no object of the map stays too. Not checked
+in the game yet.
+"""
+example = "off"
+see = ["ref:setting/trunk_loot", "ref:setting/body_loot", "ref:setting/weapon_drops", "ref:setting/pickup_prompt", "ref:setting/money_from_game", "ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
 name = "personal_vehicles"
 summary = "The game's own personal vehicles in every player's game. Off: the game holds its personal-vehicle system, as it holds the cash machines when `atms` is off."
 description = "What holding it takes away in free roam needs checking in the game. The game's own prompts to call, find and tow one and a trunk's loadout are switches of their own: `vehicle_call_prompt` and `trunk_prompt`."

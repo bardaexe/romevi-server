@@ -17,6 +17,8 @@
 //!   the game, a census of its vehicles at a time ([`census`]).
 //! - **Bodies** ([`bodies`]): `body_loot` off closes everyone who is dead or knocked out to a
 //!   search, a census at a time; `weapon_drops` off keeps their weapons from falling.
+//! - **The world's items** ([`world_loot`]): `world_loot` off hides the items the game lays out in
+//!   the world to take, and empties its safes.
 //! - **The game's prompts** ([`prompts`]): `vehicle_call_prompt`, `trunk_prompt` and the others
 //!   off switch the game's own player actions they name off, once a second.
 //! - **The Wasted screen** ([`wasted`]): `wasted_screen` off hides its text and its red screen
@@ -59,6 +61,7 @@ mod screens;
 mod trunks;
 mod unlocks;
 mod wasted;
+mod world_loot;
 
 #[cfg(test)]
 mod radio_tests;
@@ -66,6 +69,8 @@ mod radio_tests;
 mod screen_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod world_loot_tests;
 
 use std::sync::Mutex;
 use std::time::Instant;
@@ -117,6 +122,7 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
     prompts::tick(game, &features, now);
     wasted::tick(game, &features);
     bodies::tick(&features);
+    world_loot::tick(game, features.system(world_loot::SYSTEM), now);
     effects::tick(game, &features, now);
     minimap::tick(game, &features, now);
     log_shown_on_change(game, &features);
@@ -186,18 +192,19 @@ pub(crate) fn leave(game: &Game) {
 }
 
 /// Once a frame while the world is put back: the bodies closed to a search are opened again, the
-/// story's doors and the radio get their locks back, and a movie the game did not take back is tried again.
+/// world's items are shown and its safes filled, the story's doors and the radio get their locks back, and a movie the game did not take back is tried again.
 pub(crate) fn give_back(game: &Game) {
     bodies::give_back(game);
+    world_loot::give_back(game);
     doors::give_back(game);
     radio::give_back(game, Instant::now());
     screens::tick(game, None, Instant::now());
 }
 
-/// Whether a body is still closed to a search, a story door or the radio without a lock or a
+/// Whether a body is still closed to a search, an item hidden, a safe emptied, a story door or the radio without a lock or a
 /// movie off the screen.
 pub(crate) fn giving_back() -> bool {
-    bodies::holds() || doors::holds() || radio::holds() || screens::holds()
+    bodies::holds() || world_loot::holds() || doors::holds() || radio::holds() || screens::holds()
 }
 
 /// Whether a system is still switched off for a server.
@@ -218,6 +225,7 @@ pub(crate) fn clear() {
     trunks::clear();
     unlocks::clear();
     bodies::release();
+    world_loot::clear();
     wasted::release();
     effects::clear();
     if let Ok(mut shown) = SHOWN.lock() {

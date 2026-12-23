@@ -145,6 +145,22 @@ fn body_loot_and_weapon_drops_are_set_for_one_player() {
 }
 
 #[test]
+fn world_loot_is_set_for_one_player_over_the_owner_s() {
+    let server = server();
+    let fixture = Fixture::new(SCRIPT);
+    let mut host = fixture.host(Some(Arc::downgrade(&server.shared)));
+    host.players(vec![player(1), player(2)]);
+    turn(&mut host);
+    let hub = &server.shared;
+    let told = || [1, 2].map(|number| hub.features_for(PlayerId::new(number)).switch("world_loot"));
+    assert_eq!(told(), [Some(true); 2], "on unless the owner turns it off");
+    run(&mut host, "set 1 world_loot off");
+    assert_eq!(told(), [Some(false), Some(true)]);
+    host.stop_all();
+    assert_eq!(told(), [Some(true); 2]);
+}
+
+#[test]
 fn mistakes_in_the_arguments_raise_and_a_player_who_left_is_gone() {
     let server = server();
     let fixture = Fixture::new(SCRIPT);

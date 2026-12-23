@@ -162,7 +162,9 @@ everyone, slowly or at once. Four things work differently without a change of yo
 New for resources: a person's height, vehicles held in place or invincible, prompts on every object
 of a model, a prop in a player's hand and a car on a truck, the same for everyone. The server keeps
 flags against players it or a resource doubts, and you can see and clear them
-([Anti-cheat](anti-cheat.md)).
+([Anti-cheat](anti-cheat.md)). You can also clear the world of the items the game itself lays out
+to take, such as drugs, jewellery and cash, and empty its safes
+([`world_loot`](ref:setting/world_loot); on, as before, unless you turn it off).
 
 Since protocol 38, the build before, resources are written in Pluto, a superset of Lua 5.5
 (before: Lua 5.4). `server.cfg`, `permissions.cfg` and the database do not change, and nearly every

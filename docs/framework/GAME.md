@@ -315,6 +315,17 @@ places' step):
   knocked out, 2 when shot out of the hand (what 8 is for is not known); the native's name says
   the opposite. `MAKE_PED_DROP_WEAPON` and its GUID form do not ask the question. Read from the
   code; not seen in the game.
+- **The world's items** (`world_loot.rs`, a look at the object pool every half second while off, with
+  `romevi-game/src/entities/world_loot.rs`): `world_loot` off hides (`SET_ENTITY_VISIBLE`) every
+  object of the map whose model gives something of worth, at most 64 a look, and closes one the
+  game had made a pickup already (`SET_PICKUP_NOT_LOOTABLE`). The models come from the game's own
+  tables: 2,051 model records, of which those with one of nine pickups count, and the models with
+  one of five loot configurations. The game's step that makes an object something to take
+  (`+0x2F7C7C0`) passes over a hidden one, so it is stopped there. The map's safes get the state
+  `empty_safe` (`_SET_ROBBERY_SAFE_STATE`), the one the game's scripts give a robbed safe; state 0
+  gives them back their own contents. Only objects of the map (owner 12 or 15) that nobody holds
+  are touched. The log counts what was done and names, by owner, objects of the same models that
+  were left. Read from the code, the scripts and a dump; not seen in the game.
 - **The HUD** (`hud.rs`, once a second, with `romevi-game/src/hud.rs`): `money_hud` off hides the
   cash and the bank, `health_hud` off the health bar, `stamina` off the stamina bar; the focus bar is always hidden. The HUD manager
   (pointer at image `+0x78AEED0`) holds a node of visibility rules per element (pointers at

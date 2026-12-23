@@ -132,6 +132,7 @@ end)
 | `trunk_loot` | The items the game stocks in cars' trunks are taken away, car by car. A car emptied stays empty when it is turned on again. |
 | `body_loot` | This player's game offers no search of people who are dead or knocked out, players or not. Bodies already lying there close within a moment. Not checked in the game yet. |
 | `weapon_drops` | In this player's game nobody leaves a weapon behind when they die or are knocked out, in hand or holstered, and none is shot out of a hand. Weapons already on the ground stay. What you give, place or drop yourself is not touched. Not checked in the game yet. |
+| `world_loot` | In this player's game the items the game lays out around its world (drugs, jewellery, cash, ammunition and the like) are hidden and cannot be taken, and its safes are empty. On again: they are back. What you create or place yourself is not touched. Not checked in the game yet. |
 | `personal_vehicles` | The game's own personal-vehicle system is held, as the cash machines are when `atms` is off. What that takes away in free roam is not checked in the game yet. |
 | `wasted_screen` | No Wasted text and no red screen while the player is dead. Counts only with `death_system` on. While they are dead the game's whole HUD is not drawn (the minimap, the wheels, the pause menu); everything is back the moment they live again. The death sound and the camera stay. Not checked in the game yet. |
 | `combat_roll` | No combat roll (off by default). On: Jump while aiming rolls the player along the way they move, their aim kept. |

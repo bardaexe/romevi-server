@@ -984,6 +984,72 @@ src/entities/weapons/take.rs: const ITEM_ID_BYTES: usize = 16
 src/entities/weapons/take.rs: const HANDLE: u64 = 0x9C
 src/entities/weapons/take.rs: const REASON: u32 = 0xE4DF_46D5
 src/entities/weapons/take.rs: const ONE: u32 = 1
+src/entities/world_loot.rs: 0xAB7F650
+src/entities/world_loot.rs: 0xA02E2C8
+src/entities/world_loot.rs: 0x370
+src/entities/world_loot.rs: 0x378
+src/entities/world_loot.rs: 0x98
+src/entities/world_loot.rs: 0xA0
+src/entities/world_loot.rs: 0x128
+src/entities/world_loot.rs: 0x34
+src/entities/world_loot.rs: 0xB4
+src/entities/world_loot.rs: 0x1F
+src/entities/world_loot.rs: 0x4A0D7D15
+src/entities/world_loot.rs: 0x06F51662
+src/entities/world_loot.rs: 0xAEE421EE
+src/entities/world_loot.rs: 0x31EFF27D
+src/entities/world_loot.rs: 0x0D8E9AC7
+src/entities/world_loot.rs: 0x84E77471
+src/entities/world_loot.rs: 0x2EE8823B
+src/entities/world_loot.rs: 0x09B7A974
+src/entities/world_loot.rs: 0x21C22F11
+src/entities/world_loot.rs: 0x06292046
+src/entities/world_loot.rs: 0x85F85FE3
+src/entities/world_loot.rs: 0x804A3681
+src/entities/world_loot.rs: 0x71627429
+src/entities/world_loot.rs: 0xF1F86073
+src/entities/world_loot.rs: 0x422AC5ED6CCED611
+src/entities/world_loot.rs: 0x57DF03B5F643BEFC
+src/entities/world_loot.rs: 0xDE55F231AC12BD35
+src/entities/world_loot.rs: 0xE0E6E7D0CCF3392B
+src/entities/world_loot.rs: 0x5D0FC75B2979B549
+src/entities/world_loot.rs: 0x5B0A420BC93C830C
+src/entities/world_loot.rs: 0x2801CE58677FBCA4
+src/entities/world_loot.rs: 0x5C5DD3FBE570FFE9
+src/entities/world_loot.rs: 0x11D9C27F
+src/entities/world_loot.rs: 0x4FA4CDB
+src/entities/world_loot.rs: 0x2F7C9D2
+src/entities/world_loot.rs: 0x2F7D16F
+src/entities/world_loot.rs: 0x1167D02
+src/entities/world_loot.rs: 0x1676F1E
+src/entities/world_loot.rs: 0x2F7C906
+src/entities/world_loot.rs: const RECORDS_OWNER: u64 = 0xAB7_F650
+src/entities/world_loot.rs: const LOOT_OWNER: u64 = 0xA02_E2C8
+src/entities/world_loot.rs: const RECORDS_TABLE: u64 = 0x370
+src/entities/world_loot.rs: const RECORDS_COUNT: u64 = 0x378
+src/entities/world_loot.rs: const LOOT_TABLE: u64 = 0x98
+src/entities/world_loot.rs: const LOOT_COUNT: u64 = 0xA0
+src/entities/world_loot.rs: const ENTRY: usize = 16
+src/entities/world_loot.rs: const ENTRY_VALUE: usize = 8
+src/entities/world_loot.rs: const PICKUP: u64 = 0x128
+src/entities/world_loot.rs: const VISIBLE_BYTE: u64 = 0x34
+src/entities/world_loot.rs: const OWNER_WORD: u64 = 0xB4
+src/entities/world_loot.rs: const VISIBLE_BIT: u8 = 1
+src/entities/world_loot.rs: const OWNER_SHIFT: u32 = 1
+src/entities/world_loot.rs: const OWNER_MASK: u32 = 0x1F
+src/entities/world_loot.rs: const OWNER_MAP: u8 = 12
+src/entities/world_loot.rs: const OWNER_MAP_INSIDE: u8 = 15
+src/entities/world_loot.rs: const LOOT_TABLE_PICKUP: u32 = 0x4A0D_7D15
+src/entities/world_loot.rs: const DRUGS: u32 = 0x06F5_1662
+src/entities/world_loot.rs: const CASH_AND_MEDICINE: u32 = 0xAEE4_21EE
+src/entities/world_loot.rs: const PISTOL_AMMUNITION: u32 = 0x31EF_F27D
+src/entities/world_loot.rs: const SHOTGUN_AMMUNITION: u32 = 0x0D8E_9AC7
+src/entities/world_loot.rs: const LONG_GUN_AMMUNITION: u32 = 0x84E7_7471
+src/entities/world_loot.rs: const ARMOUR: u32 = 0x2EE8_823B
+src/entities/world_loot.rs: const PARACHUTE: u32 = 0x09B7_A974
+src/entities/world_loot.rs: const COLLECTIBLE_FILM: u32 = 0x21C2_2F11
+src/entities/world_loot.rs: const EMPTY_SAFE: u32 = 0x11D9_C27F
+src/entities/world_loot.rs: const GAMES_SAFE: u32 = 0
 src/event_probe.rs: 0x12EB4CC4
 src/event_probe.rs: 0x1A152111
 src/event_probe.rs: 0x1BD90394

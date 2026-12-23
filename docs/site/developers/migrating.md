@@ -41,6 +41,14 @@ Nothing you have stops working.
 | [`door:SetOpen`](ref:method/Door:SetOpen), [`door:GetOpen`](ref:method/Door:GetOpen) | New: a door, gate or garage door opened, shut and held there for everyone, over a time you choose | Use it instead of moving a door in each player's game ([Garage doors, gates and vaults](peds-and-objects.md#garage-doors-gates-and-vaults)) |
 | [`door:Remove`](ref:method/Door:Remove) | A door that was locked is unlocked again when it goes back to the game | Nothing |
 
+### The items the game lays out
+
+A game system an owner can turn off, and a resource for one player or one bucket
+([`player:SetGameSystem`](ref:method/Player:SetGameSystem),
+[`bucket:SetGameSystem`](ref:method/Bucket:SetGameSystem)): [`world_loot`](ref:setting/world_loot),
+whether the drugs, jewellery, cash and other items the game itself lays out are there to take, and
+whether its safes hold anything. On unless set, as before.
+
 ## What protocol 39 changes
 
 ### How tall a person stands

@@ -211,6 +211,9 @@ set trunk_loot on
 set body_loot on
 # Off: nobody leaves a weapon behind when they die or are knocked out.
 set weapon_drops on
+# The items the game lays out around its world to take (drugs, jewellery, cash, ammunition, ...)
+# and what is in its safes. Off: they are not there, and the safes are empty.
+set world_loot on
 set personal_vehicles on
 
 # --- Game systems -----------------------------------------------------------------------
