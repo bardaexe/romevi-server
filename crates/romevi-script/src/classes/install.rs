@@ -24,7 +24,8 @@ use crate::{
 use mlua::{Function, Lua, MultiValue, Table, ThreadStatus, Value};
 use romevi_session::resource::cache::CachedResource;
 use std::{
-    sync::{Arc, Mutex, MutexGuard, atomic::AtomicUsize},
+    collections::HashMap,
+    sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError, atomic::AtomicUsize},
     time::Duration,
 };
 
@@ -269,7 +270,32 @@ pub(crate) fn load(resource: &Resource) -> mlua::Result<()> {
     load_files(resource, API_FILES)
 }
 
-pub(super) fn load_files(resource: &Resource, files: &[(&str, &str)]) -> mlua::Result<()> {
+/// The API's files compiled so far, by name and by where their source lies in the program.
+type CompiledFiles = HashMap<(&'static str, usize), Arc<romevi_pluto::Compiled>>;
+
+/// The API file `name`, compiled the first time the process asks for it: every resource loads the
+/// same files, and compiling them is most of what a resource's start takes. They are compiled in
+/// Pluto's default mode, whatever the resource's: they name nothing after a keyword.
+fn compiled(name: &'static str, source: &'static str) -> mlua::Result<Arc<romevi_pluto::Compiled>> {
+    static FILES: LazyLock<Mutex<CompiledFiles>> = LazyLock::new(Mutex::default);
+    let key = (name, source.as_ptr().addr());
+    let files = || FILES.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(file) = files().get(&key) {
+        return Ok(Arc::clone(file));
+    }
+    // Not under the lock: two threads at once compile it twice, which does no harm.
+    let file = Arc::new(romevi_pluto::Compiled::new(
+        source,
+        &format!("=api/{name}"),
+    )?);
+    files().insert(key, Arc::clone(&file));
+    Ok(file)
+}
+
+pub(super) fn load_files(
+    resource: &Resource,
+    files: &[(&'static str, &'static str)],
+) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let primitives = primitives(lua)?;
     let api = lua.create_table()?;
@@ -282,11 +308,7 @@ pub(super) fn load_files(resource: &Resource, files: &[(&str, &str)]) -> mlua::R
         Ok(values)
     };
     for (name, source) in files {
-        let function = lua
-            .load(*source)
-            .set_name(format!("=api/{name}"))
-            .set_mode(mlua::ChunkMode::Text)
-            .into_function()?;
+        let function = compiled(name, source)?.function(lua)?;
         run(
             function,
             MultiValue::from_vec(vec![
