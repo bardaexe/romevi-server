@@ -55,11 +55,13 @@ own process. 0.9.2 has `LARP_MODS_DIR_ONLY=1`, which leaves the program's own `m
 
 ## Hosting itself (`romevi-client/src/selfhost`)
 
-1. Windows tells the framework of every DLL loaded from now on (`LdrRegisterDllNotification`).
-2. DXGI's swap chain creation (four slots of the factory's method table) and the program's input
+1. The game executable, the argument after `run`, is read for its BLAKE3, entry point, size, link time
+   and the slot of its GameInput import: the runtime maps a copy whose header has these cleared. A
+   thread of its own reads it and calls nothing that needs the loader's lock, because step 4 waits
+   for it under that lock.
+2. Windows tells the framework of every DLL loaded from now on (`LdrRegisterDllNotification`).
+3. DXGI's swap chain creation (four slots of the factory's method table) and the program's input
    imports are taken over. Neither does anything until something of ROME VI's shows.
-3. The game executable, the argument after `run`, is read for its BLAKE3, entry point, size, link time
-   and the slot of its GameInput import: the runtime maps a copy whose header has these cleared.
 4. When the runtime maps `larp-image-<first 16 hex digits of the BLAKE3>.dll`, the framework checks
    that it is the supported build and this executable's copy, and places a one-shot detour on the
    entry point.

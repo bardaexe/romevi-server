@@ -4,11 +4,12 @@
 //! The self-hosted start. The mod's first DLL (`crates/romevi-mod`), which the runtime loads before
 //! the title, loads this DLL from a thread of its own and calls [`romevi_selfhost_v1`]. From there:
 //!
-//! 1. Windows tells the framework of every DLL loaded from now on (`LdrRegisterDllNotification`).
-//! 2. DXGI's swap chain creation and the program's input imports are watched (`present.rs`,
+//! 1. The game executable (`run <exe>` on the runtime's command line) is read for its BLAKE3, its
+//!    entry point and its input import (`title.rs`), on a thread of its own that needs nothing of
+//!    the loader's.
+//! 2. Windows tells the framework of every DLL loaded from now on (`LdrRegisterDllNotification`).
+//! 3. DXGI's swap chain creation and the program's input imports are watched (`present.rs`,
 //!    `window.rs`): both do nothing until something of ROME VI's shows.
-//! 3. The game executable (`run <exe>` on the runtime's command line) is read for its BLAKE3, its
-//!    entry point and its input import (`title.rs`).
 //! 4. When the runtime maps the prepared copy (`larp-image-b99f876b74d4a77f.dll`), the framework
 //!    checks it is that executable's and places a one-shot detour on its entry point.
 //! 5. The runtime binds the copy, patches it and runs its entry point on `title-main`: the detour
@@ -38,8 +39,9 @@ static TITLE: OnceLock<Title> = OnceLock::new();
 static SHOT: OnceLock<OneShot> = OnceLock::new();
 static MAPPED_AT: Mutex<Option<Instant>> = Mutex::new(None);
 
-/// How long the loader waits for the executable to be read.
-const READ_LIMIT: Duration = Duration::from_secs(30);
+/// How long the loader waits for the executable to be read, at most: the reader runs already, and
+/// takes a moment.
+const READ_LIMIT: Duration = Duration::from_secs(5);
 /// How often the watch looks, and how long after the mapping the detour should have fired.
 const WATCH_EVERY: Duration = Duration::from_secs(1);
 const FIRES_WITHIN: Duration = Duration::from_secs(60);
@@ -123,6 +125,7 @@ fn start() -> Result<(), String> {
         title::supported_name()
     );
     host::hosts_itself_in(runtime);
+    read_the_executable()?;
     watch_the_loader()?;
     if let Some(path) = os::loaded_modules().iter().find(|p| title::is_title(p)) {
         // Mapped before the framework could watch: its entry point may already be running.
@@ -132,12 +135,6 @@ fn start() -> Result<(), String> {
     }
     super::present::install();
     super::window::install_imports();
-    let original = read_executable();
-    if let Err(error) = &original {
-        tracing::error!("ROME VI cannot check the game: {error}");
-    }
-    *ORIGINAL.lock().map_err(|_| "poisoned")? = Some(original);
-    READ.notify_all();
     std::thread::Builder::new()
         .name("romevi-watch".into())
         .spawn(watch)
@@ -160,22 +157,44 @@ fn watch_the_loader() -> Result<(), String> {
     Ok(())
 }
 
-fn read_executable() -> Result<Original, String> {
+/// Read the game executable on a thread of its own, which runs when this returns: a thread's start
+/// needs the loader, and the loader may wait for what this one reads ([`prepare`]). It calls nothing
+/// that needs the loader.
+fn read_the_executable() -> Result<(), String> {
     let arguments: Vec<String> = std::env::args().collect();
     let path = title::game_exe(&arguments).ok_or_else(|| title::Error::NoPath.to_string())?;
-    let started = Instant::now();
-    let original =
-        title::read_original(&path).map_err(|error| format!("{}: {error}", path.display()))?;
-    tracing::info!(
-        "game executable read in {} ms: entry {:#x}, {} bytes mapped, input import {}",
-        started.elapsed().as_millis(),
-        original.entry,
-        original.size_of_image,
-        original
-            .gameinput
-            .map_or("not found".to_string(), |slot| format!("at {slot:#x}")),
-    );
-    Ok(original)
+    let (runs, running) = std::sync::mpsc::channel();
+    std::thread::Builder::new()
+        .name("romevi-read".into())
+        .spawn(move || {
+            let _ = runs.send(());
+            let started = Instant::now();
+            let original =
+                title::read_original(&path).map_err(|error| format!("{}: {error}", path.display()));
+            let told = original.clone();
+            *ORIGINAL.lock().unwrap_or_else(|e| e.into_inner()) = Some(original);
+            READ.notify_all();
+            tell_what_was_read(told, started.elapsed());
+        })
+        .map_err(|error| error.to_string())?;
+    running
+        .recv()
+        .map_err(|_| "the game executable is not read".to_owned())
+}
+
+fn tell_what_was_read(original: Result<Original, String>, took: Duration) {
+    match original {
+        Ok(original) => tracing::info!(
+            "game executable read in {} ms: entry {:#x}, {} bytes mapped, input import {}",
+            took.as_millis(),
+            original.entry,
+            original.size_of_image,
+            original
+                .gameinput
+                .map_or("not found".to_string(), |slot| format!("at {slot:#x}")),
+        ),
+        Err(error) => tracing::error!("ROME VI cannot check the game: {error}"),
+    }
 }
 
 /// Say so when the copy was mapped and the detour never fired.
