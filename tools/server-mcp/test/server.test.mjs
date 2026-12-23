@@ -25,12 +25,12 @@ test("a console line is one line, not empty and not too long", () => {
   assert.throws(() => cleanLine("x".repeat(MOST_LINE_BYTES + 1)), /at most/);
 });
 
-test("the server runs serve in its folder, without colours, with the chosen .cfg", () => {
-  const { calls, server } = setUp({ config: "dev.cfg" });
+test("the server runs serve in its folder, without colours, with the chosen .toml", () => {
+  const { calls, server } = setUp({ config: "dev.toml" });
   assert.match(server.start(), /started \(process 4242\)/);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].program, "/srv/romevi-server");
-  assert.deepEqual(calls[0].args, ["serve", "--config", "dev.cfg"]);
+  assert.deepEqual(calls[0].args, ["serve", "--config", "dev.toml"]);
   assert.equal(calls[0].options.cwd, "/srv");
   assert.equal(calls[0].options.env.NO_COLOR, "1");
   assert.match(server.start(), /already runs/);

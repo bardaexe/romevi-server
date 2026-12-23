@@ -4,10 +4,11 @@ target/
 # Logs.
 *.log
 
-# The owner's own configuration; the starters in git are the .example files.
-/server.cfg
-/permissions.cfg
-/relay.cfg
+# The owner's own configuration; the starters in git are the .example.toml files.
+/server.toml
+/permissions.toml
+/secrets.toml
+/relay.toml
 
 # Old local files nothing reads any more, still ignored so an old checkout stays clean.
 server.env
@@ -20,6 +21,6 @@ population.json
 *.redb
 *.redb.*
 
-# Server owners put their own resources here; server.cfg `ensure` lines start them.
+# Server owners put their own resources here; server.toml lists the ones to start.
 /resources/*
 __pycache__/

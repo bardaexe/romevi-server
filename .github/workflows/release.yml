@@ -35,9 +35,10 @@ on:
       - Cargo.toml
       - Cargo.lock
       - rust-toolchain.toml
-      - server.cfg.example
-      - permissions.cfg.example
-      - relay.cfg.example
+      - server.example.toml
+      - permissions.example.toml
+      - secrets.example.toml
+      - relay.example.toml
       - docs/HOSTING.md
       - docs/PORTING.md
       - tools/skills/**

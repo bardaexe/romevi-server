@@ -49,20 +49,19 @@ if [ "$ACTUAL" != "$EXPECTED" ]; then
 fi
 
 # The package holds the program, its licenses, the starter files and the example resources.
-# It holds no server.cfg, permissions.cfg or db, so unpacking over an older install keeps those.
+# It holds none of the owner's .toml files and no db, so unpacking over an older install keeps those.
 unzip -o -q romevi-server-package.zip
 rm -f romevi-server-package.zip
 chmod +x romevi-server
 mkdir -p resources db
 
 # Starter files, on the first install only: never over a file that is there.
-if [ ! -f server.cfg ]; then
-    cp server.cfg.example server.cfg
-    echo "Wrote server.cfg from the example."
-fi
-if [ ! -f permissions.cfg ]; then
-    cp permissions.cfg.example permissions.cfg
-    echo "Wrote permissions.cfg from the example."
-fi
+for NAME in server permissions secrets; do
+    if [ ! -f "$NAME.toml" ]; then
+        cp "$NAME.example.toml" "$NAME.toml"
+        echo "Wrote $NAME.toml from the example."
+    fi
+done
+chmod 600 secrets.toml
 
 echo "Done. ROME VI server build $BUILD is installed."

@@ -31,8 +31,8 @@ export function cleanLine(line) {
 
 export class ServerProcess {
   /**
-   * `program`: the romevi-server program. `directory`: the folder it runs in. `config`: a .cfg
-   * to run instead of server.cfg. `spawn` and `timers` are replaced in tests.
+   * `program`: the romevi-server program. `directory`: the folder it runs in. `config`: a .toml
+   * to read instead of server.toml. `spawn` and `timers` are replaced in tests.
    */
   constructor({ program, directory, config, lines, spawn = spawnProcess, timers = REAL_TIMERS }) {
     Object.assign(this, { program, directory, config, lines, spawn, timers });
