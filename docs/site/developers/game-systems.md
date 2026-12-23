@@ -8,9 +8,9 @@ section: The shared world
 
 # Game systems per player and bucket
 
-The server's owner turns parts of the game on or off for everyone in `server.cfg`: the phone, the
+The server's owner turns parts of the game on or off for everyone in `server.toml`: the phone, the
 weapon wheel, the police, the game's own prompts, the cash machines' icons and the rest (see
-[server.cfg](../owners/server-cfg.md#game-systems)). A resource can change any of them for one
+[server.toml](../owners/server-toml.md#game-systems)). A resource can change any of them for one
 player, or for everyone in one [routing bucket](routing-buckets.md):
 
 | Method | Returns | What it does |
@@ -22,7 +22,8 @@ player, or for everyone in one [routing bucket](routing-buckets.md):
 | [`bucket:IsGameSystemEnabled(name)`](ref:method/Bucket:IsGameSystemEnabled) | `boolean` | What a game in the bucket is told when its player has no rule of their own. |
 | [`bucket:GetGameSystems()`](ref:method/Bucket:GetGameSystems) | `table` | Every name, as above. |
 
-`name` is the setting's name, the same word the owner writes in `server.cfg`.
+`name` is the setting's name on the console; its reference page shows the key the owner writes in
+`server.toml` (`phone` is `enabled` under `[phone]`).
 
 ## Who wins
 
@@ -31,7 +32,7 @@ the first that has a rule for the name:
 
 1. a rule for the player (`player:SetGameSystem`);
 2. a rule for the bucket they are in (`bucket:SetGameSystem`);
-3. the owner's setting in `server.cfg`.
+3. the owner's setting in `server.toml`.
 
 When two resources set the same name for the same player (or the same bucket), the later call
 wins. When the winner takes its rule back with `nil`, or stops, the other's rule counts again;
@@ -132,7 +133,7 @@ end)
 | `trunk_loot` | The items the game stocks in cars' trunks are taken away, car by car. A car emptied stays empty when it is turned on again. |
 | `body_loot` | This player's game offers no search of people who are dead or knocked out, players or not. Bodies already lying there close within a moment. Not checked in the game yet. |
 | `weapon_drops` | In this player's game nobody leaves a weapon behind when they die or are knocked out, in hand or holstered, and none is shot out of a hand. Weapons already on the ground stay. What you give, place or drop yourself is not touched. Not checked in the game yet. |
-| `world_loot` | In this player's game the items the game lays out around its world (drugs, jewellery, cash, ammunition and the like) are hidden and cannot be taken, and its safes are empty. On again: they are back. What you create or place yourself is not touched. Not checked in the game yet. |
+| `world_loot` | In this player's game the items the game lays out around its world (guns, ammunition, drugs, jewellery, cash and the like) are hidden and cannot be taken, and its safes are empty. Food, drink, phones and notes stay. On again: they are back. What you create or place yourself is not touched. Not checked in the game yet. |
 | `personal_vehicles` | The game's own personal-vehicle system is held, as the cash machines are when `atms` is off. What that takes away in free roam is not checked in the game yet. |
 | `wasted_screen` | No Wasted text and no red screen while the player is dead. Counts only with `death_system` on. While they are dead the game's whole HUD is not drawn (the minimap, the wheels, the pause menu); everything is back the moment they live again. The death sound and the camera stay. Not checked in the game yet. |
 | `combat_roll` | No combat roll (off by default). On: Jump while aiming rolls the player along the way they move, their aim kept. |
@@ -210,8 +211,8 @@ mean 'phone'?)`).
 
 ## Liveries a player has to earn
 
-On a server where upgrades are earned, the owner writes `set unlock_vehicle_liveries off` in
-`server.cfg`. A resource then opens the kind for each player who has earned it:
+On a server where upgrades are earned, the owner writes `vehicle_liveries = false` under
+`[unlocks]` in `server.toml`. A resource then opens the kind for each player who has earned it:
 
 ```lua
 Command.Register('licence', function(player)
@@ -278,5 +279,5 @@ server. A script written now keeps working when it does.
 - The player's game is told at once; it carries the change out within a second or so.
 - For everyone at once, loop over [`Player.All()`](ref:function/Player.All) and set it in
   [`Player.OnJoining`](ref:hook/Player.OnJoining) for those who come later, or ask the owner to
-  change `server.cfg`. [`Server.GetSetting('phone')`](ref:function/Server.GetSetting) reads the
+  change `server.toml`. [`Server.GetSetting('phone')`](ref:function/Server.GetSetting) reads the
   owner's own setting.

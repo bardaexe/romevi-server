@@ -69,7 +69,7 @@ pub(crate) fn execute(shared: &Arc<Hub>, line: &str) -> Flow {
     Flow::Continue
 }
 
-fn forward(shared: &Hub, line: &str) {
+pub(super) fn forward(shared: &Hub, line: &str) {
     match shared.resources.get() {
         Some(service) if service.console(line.trim().to_owned()) => {}
         Some(_) => fail("the resources are busy; try again in a moment"),
@@ -106,35 +106,8 @@ pub(crate) fn command_names(shared: &Hub) -> Vec<(String, Option<String>, bool)>
     names
 }
 
-/// A mistyped name at most this many edits from a command's name is close to it.
-const CLOSE_EDITS: usize = 2;
-/// A longer name is close at one edit for every this many of its letters.
-const LETTERS_PER_EDIT: usize = 4;
-
 /// The nearest command name to a mistyped one, if any is close.
 fn closest(shared: &Hub, typed: &str) -> Option<String> {
-    let typed = typed.to_ascii_lowercase();
-    command_names(shared)
-        .into_iter()
-        .map(|(name, _, _)| (distance(&typed, &name), name))
-        .filter(|(edits, name)| *edits <= CLOSE_EDITS.max(name.len() / LETTERS_PER_EDIT))
-        .min()
-        .map(|(_, name)| name)
-}
-
-pub(super) fn distance(a: &str, b: &str) -> usize {
-    let b: Vec<char> = b.chars().collect();
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, ca) in a.chars().enumerate() {
-        let mut previous = row[0];
-        row[0] = i + 1;
-        for (j, cb) in b.iter().enumerate() {
-            let next = (row[j + 1] + 1)
-                .min(row[j] + 1)
-                .min(previous + usize::from(ca != *cb));
-            previous = row[j + 1];
-            row[j + 1] = next;
-        }
-    }
-    row[b.len()]
+    let names = command_names(shared).into_iter().map(|(name, _, _)| name);
+    crate::config::closest(typed, names)
 }

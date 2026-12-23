@@ -175,7 +175,7 @@ summary = "Turns one game system or place type on or off in every game of this b
 description = """
 `name` is the server setting's name, as for `player:SetGameSystem`: a game system (`phone`,
 `weapon_wheel`, `personal_vehicles`, ...) or a place type (`atms`, `gun_shops`, ...). What you set
-wins over what the owner set in server.cfg for every player in the bucket, now and whoever comes
+wins over what the owner set in server.toml for every player in the bucket, now and whoever comes
 in later; a player's own rule (`player:SetGameSystem`) wins over it. `nil` takes this resource's
 rule back. Their games are told at once, and a player who leaves the bucket is told what holds
 where they go.

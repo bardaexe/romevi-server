@@ -30,7 +30,7 @@ pub(crate) use idle::IdlePose;
 use romevi_session::entity::MAP_LIMIT;
 use romevi_session::{Combat, Error, Transform, action};
 
-use crate::config::{Setting, Value};
+use crate::config::{Setting, Value, place};
 use crate::world::checks::Check;
 
 /// The most a pose may move per second of receive time, in metres: more than any vehicle
@@ -55,6 +55,7 @@ const FOOT_SPEED: f32 = 12.0;
 /// The setting of the motion check.
 pub(crate) const SETTINGS: &[Setting] = &[Setting::live(
     SILENT_TRAVEL,
+    place("world", "silent_travel_check"),
     Check::TAKES,
     Value::Word("log"),
     module_path!(),

@@ -23,15 +23,18 @@ a license. A bot never uses a license key or anyone's account.
 
 ## A development server
 
-Make a folder for it, apart from your real server, and run `romevi-server init` there to get a
-`server.cfg` and a `permissions.cfg`. Then, in that `server.cfg`:
+Make a folder for it, apart from your real server, and run `romevi-server init` there to get its
+`.toml` files. Then, in that `server.toml`:
 
-```cfg
-set development_mode on
-endpoint_add_udp "127.0.0.1:46060"
+```toml
+[server]
+development = true
+
+[network]
+listen = "127.0.0.1:46060"
 ```
 
-and **no** `set license_key` line: remove it or leave it out. Start the server as usual
+and **no** license key: leave `license_key` in `secrets.toml` empty. Start the server as usual
 (`romevi-server` in that folder). The log says so:
 
 ```text
@@ -41,16 +44,16 @@ development mode: no license, not listed on the portal, on this PC only; players
 What changes in development mode:
 
 - **No license, no portal lease.** The server is not listed on the portal. Its slots are
-  `sv_maxclients` (or the default).
-- **This PC only.** It listens on `127.0.0.1`; any other `endpoint_add_udp` address refuses to
-  start, and so does a `server.cfg` with both `development_mode` and `license_key`.
+  `max_players` (or the default).
+- **This PC only.** It listens on `127.0.0.1`; any other `listen` address refuses to
+  start, and so does `development = true` with a `license_key`.
 - **Players without an account may join** (that is what a bot is). You join from the launcher as
   on any server, signed in with your account: choose the server by its address, `127.0.0.1:46060`.
   No launcher lease is asked for.
-- **No owner from the portal.** Only the admins in `permissions.cfg` (and those you add on the
+- **No owner from the portal.** Only the admins in `permissions.toml` (and those you add on the
   console) can run admin commands.
 
-Everything else is your normal server: your resources, your `permissions.cfg`, your world
+Everything else is your normal server: your resources, your `permissions.toml`, your world
 database in `db/`. A spawn resource spawns bots as it spawns everyone; a bot answers the spawn as
 a game does and starts where it was put.
 
@@ -95,7 +98,7 @@ romevi-server bot --walk
 | `--from-spawn` | With `--path`: play the path from where the bot was put, not where it was recorded |
 | `--vehicle <id>` | Go to this shared vehicle and ask for a seat in it (the id is the vehicle's server id, as your resources see it) |
 | `--seat <n>` | With `--vehicle`: the seat asked for, `-1` to drive, `0` and up for passengers. Default `0`. With `--count`, each further bot asks for the next seat |
-| `--tone` | Speak a beep on the bot's voice, half a second on and half off, so you can test hearing voice alone: stand near the bot and you hear it from where it stands. The server needs voice (`set voice_radius`) |
+| `--tone` | Speak a beep on the bot's voice, half a second on and half off, so you can test hearing voice alone: stand near the bot and you hear it from where it stands. The server needs voice (`radius` under `[voice]`) |
 | `--speech <file.wav>` | Speak a sound file on the bot's voice, over and over with a second's pause, so you can hear alone how speech sounds near, on a channel or through a voice effect. A mono 16-bit WAV file at 48,000 samples a second, up to 16 MiB. Not together with `--tone` |
 
 With none of `--walk`, `--path` or `--vehicle`, a bot stands where it was put. Each bot prints

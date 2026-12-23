@@ -8,12 +8,12 @@
 //! builds are listed only to a server whose license key's owner has the developer role; any other
 //! server set to `sv_updatechannel dev` says so once and follows Release.
 //! A server checks that list at start and every few hours ([`Updater`]). With
-//! `set sv_autoupdate on` it downloads a newer build, checks it against the SHA-256 the portal
+//! `automatic = true` it downloads a newer build, checks it against the SHA-256 the portal
 //! lists and against the package's own `manifest.json`, and unpacks it into `updates/staged`
 //! beside the program ([`stage`]). The next start puts it in place ([`apply_staged`]) before
 //! anything else runs, then runs the new program ([`run_again`]); with
-//! `set sv_autoupdate_restart on` the server restarts into it by itself as soon as no player is
-//! on. A build is never put in place while the server runs, and `server.cfg`, `permissions.cfg`,
+//! `restart_when_empty = true` the server restarts into it by itself as soon as no player is
+//! on. A build is never put in place while the server runs, and the owner's `.toml` files,
 //! `resources` and `db` are never touched.
 //!
 //! The container image is updated by pulling a new image, so its server only says when a newer

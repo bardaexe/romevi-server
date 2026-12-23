@@ -99,7 +99,7 @@ fn another_secret_fails_as_identity_and_the_relay_hears_no_link() {
         .err()
         .unwrap();
     assert!(matches!(error, DialError::Identity), "{error:?}");
-    assert!(error.to_string().contains("sv_relay_secret"));
+    assert!(error.to_string().contains("relay_secret"));
     assert!(outcomes.try_recv().is_err());
 }
 

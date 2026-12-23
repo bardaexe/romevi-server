@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The command line: every setting is a server.cfg line, so the program takes only commands.
+//! The command line: every setting is in server.toml, so the program takes only commands.
 use clap::{Args, Parser, Subcommand};
 use romevi_quic::Fingerprint;
 use romevi_session::DEFAULT_ADDRESS;
@@ -10,7 +10,7 @@ use std::{net::SocketAddr, path::PathBuf};
 /// Where the profile store is, seen from the server's folder.
 pub(crate) const ACCOUNTS: &str = "db/profiles.redb";
 
-/// Every setting is a server.cfg line: the program itself takes only these commands.
+/// Every setting is in server.toml: the program itself takes only these commands.
 #[derive(Debug, Parser)]
 #[command(
     name = "romevi-server",
@@ -24,15 +24,19 @@ pub(crate) struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub(crate) enum Command {
-    /// Write a starter server.cfg and permissions.cfg; files already there are left alone
+    /// Write a starter server.toml, permissions.toml and secrets.toml; files already there are
+    /// left alone
     Init {
         /// The server's folder
         #[arg(long, default_value = ".")]
         directory: PathBuf,
     },
-    /// Run the server from server.cfg in this folder, or the one beside the program (also what
-    /// running with no command does). server.cfg needs the server's license key from the portal
+    /// Run the server from server.toml in this folder, or the one beside the program (also what
+    /// running with no command does). secrets.toml needs the server's license key from the portal
     Serve(ServeOptions),
+    /// Read the configuration as `serve` does and say what is wrong with it, or what it holds;
+    /// starts nothing
+    Check(ServeOptions),
     /// Print the server key, which players' games check. It lives in db/profiles.redb: move the
     /// db folder along with the server
     ServerKey {
@@ -66,7 +70,7 @@ pub(crate) enum Command {
     },
     /// Join a development server on this PC as headless players that stand, walk, replay a
     /// recorded path or sit in a vehicle: testing without a second person. The server needs
-    /// `set development_mode on`; a bot never uses a license key or an account
+    /// `development = true` under [server]; a bot never uses a license key or an account
     Bot(BotOptions),
     /// Run the anti-cheat's library: only the server itself starts this
     #[command(hide = true)]
@@ -124,11 +128,11 @@ pub(crate) struct BotOptions {
     )]
     pub(crate) seat: i8,
     /// Speak a beep on the bot's voice, half a second on and half off, to test hearing voice
-    /// alone (the server needs `set voice_radius`)
+    /// alone (the server needs radius under [voice])
     #[arg(long)]
     pub(crate) tone: bool,
     /// Speak a sound file on the bot's voice, over and over with a second's pause: a mono 16-bit
-    /// WAV at 48,000 samples a second (the server needs `set voice_radius`)
+    /// WAV at 48,000 samples a second (the server needs radius under [voice])
     #[arg(long, value_name = "FILE.WAV", conflicts_with = "tone")]
     pub(crate) speech: Option<PathBuf>,
 }
@@ -174,7 +178,7 @@ pub(crate) enum AssetCommand {
 
 #[derive(Args, Debug, Default)]
 pub(crate) struct ServeOptions {
-    /// The .cfg file to run instead of server.cfg; its folder holds resources and db
+    /// The .toml file to read instead of server.toml; its folder holds resources and db
     #[arg(long)]
     pub(crate) config: Option<PathBuf>,
 }
@@ -190,14 +194,20 @@ mod tests {
     #[test]
     fn the_command_line_takes_only_the_subcommands_and_their_options() {
         assert!(parse(&[]).unwrap().command.is_none());
-        match parse(&["serve", "--config", "x.cfg"]).unwrap().command {
+        match parse(&["serve", "--config", "x.toml"]).unwrap().command {
             Some(Command::Serve(options)) => {
-                assert_eq!(options.config, Some(PathBuf::from("x.cfg")));
+                assert_eq!(options.config, Some(PathBuf::from("x.toml")));
             }
             other => panic!("{other:?}"),
         }
         match parse(&["serve"]).unwrap().command {
             Some(Command::Serve(options)) => assert_eq!(options.config, None),
+            other => panic!("{other:?}"),
+        }
+        match parse(&["check", "--config", "x.toml"]).unwrap().command {
+            Some(Command::Check(options)) => {
+                assert_eq!(options.config, Some(PathBuf::from("x.toml")));
+            }
             other => panic!("{other:?}"),
         }
         match parse(&["init"]).unwrap().command {
@@ -297,7 +307,7 @@ mod tests {
                 "{accounts}"
             );
         }
-        // Settings are server.cfg lines, not options.
+        // Settings are in server.toml, not options.
         for refused in [
             &["serve", "--listen", "0.0.0.0:1"][..],
             &["serve", "--capacity", "4"],
@@ -306,7 +316,7 @@ mod tests {
             &["serve", "--name", "x"],
             &["inspect", "--name", "old-script"],
             &["directory"],
-            &["+exec", "server.cfg"],
+            &["+exec", "server.toml"],
         ] {
             assert!(parse(refused).is_err(), "{refused:?}");
         }

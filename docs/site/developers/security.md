@@ -285,8 +285,8 @@ your machine, not a player's game: in-game functions and pages have no other net
 - **Any `http://` or `https://` address**, the server's own network and `localhost` included,
   because the scripts are yours. A resource you did not write can call anything your server can
   reach: read a resource before you run it, as you would any program.
-- **Keep secrets out of scripts.** Put webhook addresses and API keys in `server.cfg` variables
-  (`set logs_webhook "https://example.com/hook"`) and read them with
+- **Keep secrets out of scripts.** Put webhook addresses and API keys in `secrets.toml`
+  (`logs_webhook = "https://example.com/hook"` under `[variables]`) and read them with
   [`Server.GetSetting`](ref:function/Server.GetSetting), not in files you share. The console never
   shows a variable whose name contains `key`, `secret`, `token`, `password` or
   `connection_string`.

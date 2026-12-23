@@ -28,13 +28,13 @@ The folder then holds:
 | File or folder | What it is |
 | --- | --- |
 | `romevi-server.exe` (Windows) or `romevi-server` (Linux) | The server program |
-| `server.cfg.example`, `permissions.cfg.example` | Starter configuration |
+| `server.example.toml`, `permissions.example.toml`, `secrets.example.toml` | Starter configuration |
 | `natives/` | The list of the game's natives |
 | `resources/[examples]/` | Example resources, not started unless you ask for them |
 | `server-mcp`, inside `tools` | A tool that lets an AI assistant drive a development server: see [Driving a dev server from an AI assistant](../developers/ai-dev-server.md) |
 
 The package also holds a few notes for offline reading. These pages say everything you need:
-[server.cfg](server-cfg.md), [Resources](resources.md), [Permissions](permissions.md) and
+[server.toml](server-toml.md), [Resources](resources.md), [Permissions](permissions.md) and
 [The console](console.md).
 
 On Windows, the server needs Microsoft's **Visual C++ Redistributable** (x64): it uses `MSVCP140.dll`,
@@ -49,8 +49,8 @@ chmod +x romevi-server
 
 ## 2. Write the starter files
 
-Run `init` once in the server's folder. It writes `server.cfg` and `permissions.cfg` from
-the examples. It never overwrites files that are already there.
+Run `init` once in the server's folder. It writes `server.toml`, `permissions.toml` and
+`secrets.toml` from the examples. It never overwrites files that are already there.
 
 ```powershell
 # Windows (PowerShell, in the server's folder)
@@ -62,20 +62,34 @@ the examples. It never overwrites files that are already there.
 ./romevi-server init --directory .
 ```
 
-You now have a `server.cfg` with every setting in it, at its default, grouped by topic and
-explained in a comment above each line. The lines that matter first:
+You now have a `server.toml` with every setting in it, at its default, grouped by topic and
+explained in a comment above each. Secrets have a file of their own, `secrets.toml`, so you can show
+`server.toml` to anyone who helps you. The lines that matter first:
 
-```cfg
-sv_hostname "My ROME VI server"
-set license_key ""
+```toml
+[server]
+name = "My ROME VI server"
+max_players = 8
 
-endpoint_add_udp "127.0.0.1:46060"
+[network]
+listen = "127.0.0.1:46060"
+```
 
-sv_maxclients 8
+```toml
+# secrets.toml
+[server]
+license_key = ""
 ```
 
 The rest (voice, population, shared streets, resource limits, logging) works as it
-is. [server.cfg explained](server-cfg.md) goes through every line.
+is. [server.toml, table by table](server-toml.md) goes through every key.
+
+**Editing the files.** They are TOML: text in quotes, numbers and `true` or `false` without, each
+`key = value` below the `[table]` it belongs to. The first line of each file
+(`#:schema https://docs.romevi.net/schema/server.json`) tells your editor what the file may hold.
+With the **Even Better TOML** extension in Visual Studio Code, or any editor with a TOML language
+server, keys complete as you type, hovering one explains it and mistakes are underlined. After a
+change, `romevi-server check` says whether the server will take the files.
 
 ## 3. Get a license key
 
@@ -85,10 +99,12 @@ Every server needs a license key from the portal. One key runs one server at a t
 2. Press **New server** and give it a name. Leave **Show in the server list** on if you want
    players to find it.
 3. The portal shows the license key **once**. Copy it now.
-4. Put it in `server.cfg`:
+4. Put it in `secrets.toml`:
 
-```cfg
-set license_key "romevi_sk_..."
+```toml
+# secrets.toml
+[server]
+license_key = "romevi_sk_..."
 ```
 
 Keep this key secret. Anyone who has it can run a server under your name. If it leaks, open
@@ -100,8 +116,9 @@ server still running on it drops off the list until you restart it with the new 
 The example listens on `127.0.0.1`, which only your own PC can reach. To let players in,
 listen on every address:
 
-```cfg
-endpoint_add_udp "0.0.0.0:46060"
+```toml
+[network]
+listen = "0.0.0.0:46060"
 ```
 
 Then open **UDP** port 46060 in every firewall on the way: the system's own firewall, your
@@ -124,12 +141,12 @@ On Linux with `ufw`: `sudo ufw allow 46060/udp`.
 The port is yours to choose.
 
 **No access to your router?** Three things help without port forwarding
-([Reach](server-cfg.md#reach) has the details):
+([Reach](server-toml.md#reach) has the details):
 
 - Players on your own PC or home network always find the server in their launcher, under
   **On this network**. So do friends in the same virtual network as your PC (Radmin VPN,
   Hamachi, ZeroTier).
-- `set sv_upnp on` asks your router to forward the port by itself (UPnP), if the router allows it.
+- `upnp = true` under `[network]` asks your router to forward the port by itself (UPnP), if the router allows it.
 - Even with no port forwarded, most home routers let players in from the server list: the
   portal introduces their game and your server, and your server sends first (hole punching).
 
@@ -151,15 +168,15 @@ On Linux:
 ./romevi-server
 ```
 
-The program reads `server.cfg` from the folder it runs in, or else from the folder the
+The program reads `server.toml` from the folder it runs in, or else from the folder the
 program is in. To run another file, name it:
 
 ```sh
-./romevi-server serve --config test.cfg
+./romevi-server serve --config test.toml
 ```
 
-That file's folder then holds `resources` and `db`. Every setting is a line in the .cfg
-file; the program takes no other options. `--help` lists the program's commands, and
+That file's folder then holds `resources` and `db`. The program takes no other
+options: every setting is in the files. `--help` lists the program's commands, and
 `--version` prints its version.
 
 The server's window becomes its **console**. You see a `romevi ›` prompt, with the log above
@@ -210,7 +227,7 @@ server holds its lease it tells the launcher its portal id, so if it is listed o
 **On this PC** shows its logo, name, description and tags from the portal and opens its page,
 and your online saves are the same as when you join it from the list.
 
-**What players see is set on the portal, not in server.cfg.** Open your server on the portal
+**What players see is set on the portal, not in `server.toml`.** Open your server on the portal
 to set its name in the list, description, tags, country, extra details (such as a Discord
 invite), logo and banner. `sv_hostname` only names the server for you: on the console, and on your server's page in the
 portal, where only you see it.
@@ -273,17 +290,17 @@ the log without colours.
 ## More than one server
 
 Only one process may open a server's account database at a time. To run several servers on
-one machine, give each its own folder (its own `server.cfg`, `resources` and `db`), its own
+one machine, give each its own folder (its own `server.toml`, `resources` and `db`), its own
 ports and its own license key. A player's ROME VI identity is the same on every server; their
 characters and money are not.
 
 ## Back up
 
 Back up the `db` folder while the server is stopped. Its SQLite files can also be copied with
-an SQLite-aware backup tool while it runs. Your `resources` folder, `server.cfg` and
-`permissions.cfg` are yours too: keep copies.
+an SQLite-aware backup tool while it runs. Your `resources` folder and your
+`.toml` files are yours too: keep copies, that of `secrets.toml` somewhere private.
 
 ## Next
 
-- [server.cfg, command by command](server-cfg.md)
+- [server.toml, table by table](server-toml.md)
 - [Resources](resources.md)

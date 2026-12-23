@@ -1,208 +1,228 @@
-# server.cfg: every line the server reads and every `set` that is one of the server's own
-# settings, as the registry lists them (config/registry.rs; the commands in their tables under
-# console/commands/, the settings declared by the modules that own them, the retired names in
-# config/retired.rs). crates/romevi-api reads the names from the code: a line or setting the
-# code has and this file does not describe, or one described that the code dropped, fails the
-# check. Each example is run through the server's own server.cfg reader. The shared world's
-# settings take their range and default from the code: give neither here.
+# server.toml: every setting and every other key the server reads, as the registry lists them (the
+# settings declared by the modules that own them, each with its place in the file; the other keys
+# in config/keys.rs), and more to say of the console's commands that change the same things.
+# crates/romevi-api reads the names, the places, the ranges and the defaults from the code: give
+# none of them here. A key the code has and this file does not describe, or one described that the
+# code dropped, fails the check. The example of a setting is a value as the console writes it, the
+# example of a key the TOML that follows its `=` (or its table's lines); each is run through the
+# server's own reader.
 
-[[directive]]
-name = "exec"
-summary = "Reads another .cfg file under the configuration folder, line by line, as if it were here."
+[[key]]
+name = "include"
+summary = "Other files of the server's folder to read, before the file's own keys."
 description = """
-At start, cycles, a file outside server.cfg's folder and unknown lines stop the server with the
-file and line number. On the console (and from a resource allowed `command.exec`) it runs a file
-line by line as console commands; lines read only at start are refused with a note, and files
-nest at most 8 deep.
+Written above the first `[table]` line. The files may include others, at most 8 deep, and each is
+read once. What the file that includes says wins over what its files say, and a later file wins
+over an earlier one; the resources to start, blocked names and permissions of all files add up.
+`secrets.toml` is read by itself and is never listed here.
 """
-args = [{ name = "file", type = "string", doc = "A path relative to server.cfg's folder." }]
-example = "exec permissions.cfg"
-check = false
+example = '["permissions.toml", "city.toml"]'
+see = ["ref:command/exec"]
 
-[[directive]]
-name = "ensure"
-summary = "Starts a resource, or every resource of a `[category]` folder, after the ones before it; one that is running restarts from its files."
-description = "server.cfg is the only start list: a server with no `ensure` lines starts without resources. At the console, `ensure` of a running resource restarts it, as `restart` does, and starts it when it is not running."
-args = [{ name = "resource", type = "string", doc = "The resource's folder name, or `[category]`." }]
-example = "ensure chat"
-
-[[directive]]
-name = "start"
-summary = "The same as `ensure` in server.cfg."
-args = [{ name = "resource", type = "string", doc = "The resource's folder name, or `[category]`." }]
-example = "start chat"
-
-[[directive]]
-name = "add_ace"
-summary = "Allows or denies a principal an object: who may do what."
-description = "Deny wins: if any ACE a principal has, directly or through its parents, denies an object, it is denied."
-args = [
-  { name = "principal", type = "string", doc = "`group.mod`, `identifier.account:<id>`, `resource.<name>`..." },
-  { name = "object", type = "string", doc = "A dotted name: `command.kick`, `myresource.feature`." },
-  { name = "allow", type = "'allow'|'deny'" },
-]
-example = "add_ace group.mod command.kick allow"
-see = ["ref:ace/command", "ref:method/Player:IsAllowed"]
-
-[[directive]]
-name = "remove_ace"
-summary = "Takes back an ACE that `add_ace` gave."
-args = [
-  { name = "principal", type = "string" },
-  { name = "object", type = "string" },
-  { name = "allow", type = "'allow'|'deny'" },
-]
-example = "remove_ace group.admin command.quit allow"
-
-[[directive]]
-name = "add_principal"
-summary = "Makes a principal inherit from another: a player's account joins a group, a group gets what another has."
-args = [
-  { name = "child", type = "string", doc = "The principal that inherits." },
-  { name = "parent", type = "string", doc = "The one it inherits from." },
-]
-example = "add_principal identifier.account:3f2a-77 group.admin"
-see = ["ref:principal/group.admin"]
-
-[[directive]]
-name = "remove_principal"
-summary = "Undoes an `add_principal`."
-args = [
-  { name = "child", type = "string" },
-  { name = "parent", type = "string" },
-]
-example = "remove_principal identifier.account:3f2a-77 group.admin"
-
-[[directive]]
-name = "endpoint_add_udp"
-summary = "The address and UDP port the server listens on (one): every game, launcher and the server list's check connect there."
-description = """
-Open this UDP port on the host and the provider's firewall, and forward it on a router. Nothing
-listens on TCP. The server list shows the server on this port, and lists it only once the portal
-has reached it there.
-"""
-args = [{ name = "endpoint", type = "string", doc = "`ip:port`; `0.0.0.0:46060` for every address." }]
-default = "127.0.0.1:46060"
-example = 'endpoint_add_udp "0.0.0.0:46060"'
-
-[[directive]]
-name = "endpoint_add_tcp"
-summary = "The old name of `endpoint_add_udp`: without an `endpoint_add_udp` line, its address is the UDP one, with a warning at start."
-description = """
-With both lines, `endpoint_add_udp` wins, and a different `endpoint_add_tcp` address is ignored
-with a warning. Rename the line to `endpoint_add_udp`, and open the UDP port.
-"""
-args = [{ name = "endpoint", type = "string", doc = "`ip:port`." }]
-example = 'endpoint_add_tcp "0.0.0.0:46060"'
-see = ["ref:command/endpoint_add_udp"]
-
-[[directive]]
-name = "sv_hostname"
+[[key]]
+name = "server.name"
 summary = "The server's name for its owner: on the console and in `status`. The page in the server list is set in the portal."
-args = [{ name = "name", type = "string", doc = "Up to 64 characters, quoted." }]
-default = "ROME VI dedicated server"
-example = 'sv_hostname "My ROME VI server"'
+example = '"My ROME VI server"'
 
-[[directive]]
-name = "add_blocked_name"
-summary = "A word no player's name may contain, besides the server's short default list."
+[[key]]
+name = "server.max_players"
+summary = "Player slots. The portal's lease may lower them."
+example = "32"
+
+[[key]]
+name = "network.listen"
+summary = "The address and UDP port the server listens on: every game, launcher and the server list's check connect there."
+description = """
+Write `"0.0.0.0:46060"` for every address. Open this UDP port on the host and the provider's
+firewall, and forward it on a router. Nothing listens on TCP. The server list shows the server on
+this port, and lists it only once the portal has reached it there.
+"""
+example = '"0.0.0.0:46060"'
+
+[[key]]
+name = "players.blocked_names"
+summary = "Words no player's name may contain, besides the server's short default list."
 description = """
 Matched without regard to case, also written with digits for letters (`4` for `a`) or split by
-`-` or `_`. Read when the server starts.
+`-` or `_`.
 """
-args = [{ name = "word", type = "string", doc = "Up to 20 characters, no spaces." }]
-example = "add_blocked_name admin"
+example = '["admin", "moderator"]'
 
-[[directive]]
+[[key]]
+name = "resources.start"
+summary = "The resources to start, in this order: their folders' names, or `\"[category]\"` for every resource of a `[category]` folder."
+description = """
+A resource starts after those it depends on. A name listed twice keeps its first place. This is
+the only start list: with an empty one the server starts without resources.
+"""
+example = '["ox_lib", "[core]", "chat"]'
+see = ["ref:command/ensure"]
+
+[[key]]
+name = "visibility.occluders"
+summary = "Boxes that block sight, each a table with a name: players and entities a box hides from a player are not sent to their game."
+description = """
+`center` is `[x, y, z]`, `size` the box's full sides in metres (across, along and up; each above 0
+and at most 2000), `heading` its degrees about the up axis (0 when left out). A box counts in every
+routing bucket; at most 4096. Put a box inside a wall, a little thinner than it: a box past a
+corner or over a door hides too much.
+"""
+example = """
+[visibility.occluders.warehouse]
+center = [-1010.0, -2690.0, 25.0]
+size = [40.0, 30.0, 15.0]
+heading = 0"""
+see = ["ref:command/occluder", "ref:setting/visibility", "ref:class/Occluder"]
+
+[[key]]
+name = "permissions"
+summary = "Who may do what: a table for each principal, `[permissions.<principal>]`."
+description = """
+`members` lists who belongs to the principal, `inherits` the principals whose permissions it has
+too, `allow` and `deny` the objects it may and may not use. A deny wins, wherever it comes from. A
+name with `:` is quoted: `[permissions.identifier."account:3f2a-77"]`. The owner's account is
+always in `group.admin`, which may run every command. Usually in `permissions.toml`, which the
+starter `server.toml` includes.
+"""
+example = """
+[permissions.group.mod]
+members = ["identifier.account:3f2a-77"]
+allow = ["command.kick", "command.ban"]"""
+see = ["ref:ace/command", "ref:principal/group.admin", "ref:command/add_ace"]
+
+[[key]]
+name = "variables"
+summary = "Your resources' own settings, which they read with `Server.GetSetting`."
+description = """
+Text, a number, `true` or `false` under any name: up to 64 letters, digits, `_` `-` `.` `:`, a text
+up to 1024 characters on one line, at most 256 variables. A table groups them:
+`[variables.garage]` with `price` is `garage.price`. One that is secret goes in `secrets.toml`,
+under `[variables]` there: the console never shows it.
+"""
+example = """
+[variables]
+locale = "en"
+
+[variables.garage]
+price = 750"""
+see = ["ref:function/Server.GetSetting", "ref:command/set"]
+
+[[command]]
+name = "exec"
+description = """
+Applies what counts at once: the live settings, the server's name and slots, variables,
+permissions and occluder boxes, and starts the resources of the file's list that do not run. What
+is read when the server starts only is named and left as it is. The files it includes are read
+too. A file with a mistake in it changes nothing. From a resource, it needs `command.exec`.
+"""
+example = "exec permissions.toml"
+see = ["ref:setting/include"]
+
+[[command]]
+name = "ensure"
+description = "Restarts a resource that is running, from its files, and starts one that is not."
+example = "ensure chat"
+see = ["ref:setting/resources.start"]
+
+[[command]]
+name = "start"
+description = "Leaves a resource that is running alone."
+example = "start chat"
+see = ["ref:setting/resources.start"]
+
+[[command]]
+name = "add_ace"
+description = """
+Deny wins: if any ACE a principal has, directly or through its parents, denies an object, it is
+denied. Until the server restarts; `permissions` in `server.toml` keeps it.
+"""
+example = "add_ace group.mod command.kick allow"
+see = ["ref:setting/permissions", "ref:ace/command", "ref:method/Player:IsAllowed"]
+
+[[command]]
+name = "remove_ace"
+description = "Until the server restarts: one a file gives is back then."
+example = "remove_ace group.admin command.quit allow"
+see = ["ref:setting/permissions"]
+
+[[command]]
+name = "add_principal"
+description = "A player's account joins a group, or a group gets what another has. Until the server restarts; `permissions` in `server.toml` keeps it."
+example = "add_principal identifier.account:3f2a-77 group.admin"
+see = ["ref:setting/permissions", "ref:principal/group.admin"]
+
+[[command]]
+name = "remove_principal"
+description = "Until the server restarts: one a file gives is back then."
+example = "remove_principal identifier.account:3f2a-77 group.admin"
+see = ["ref:setting/permissions"]
+
+[[command]]
+name = "sv_hostname"
+description = "Until the server restarts; `name` under `[server]` keeps it."
+example = "sv_hostname My ROME VI server"
+see = ["ref:setting/sv_hostname"]
+
+[[command]]
+name = "sv_maxclients"
+description = "Until the server restarts; `max_players` under `[server]` keeps it."
+example = "sv_maxclients 32"
+see = ["ref:setting/sv_maxclients"]
+
+[[command]]
+name = "set"
+description = """
+A setting takes here what it takes in `server.toml`: `on` or `off` for `true` or `false`, words
+without quotes, a list with spaces between its words. Any other name is a variable: up to 64
+letters, digits, `_` `-` `.` `:`, a value up to 1024 characters on one line, at most 256 of them.
+Until the server restarts. A variable whose name contains `key`, `secret`, `token`, `password` or
+`connection_string`, and every one of `secrets.toml`, is never shown.
+"""
+example = "set visibility_rays 800"
+see = ["ref:function/Server.GetSetting", "ref:setting/variables"]
+
+[[command]]
 name = "occluder"
-summary = "A box that blocks sight: players and entities it hides from a player are not sent to their game."
 description = """
 In every routing bucket. The same name again replaces the box; `occluder_remove` takes it away.
-At most 4096. Put a box inside a wall, a little thinner than it: a box past a corner or over a
-door hides too much. Also on the console.
+The sides are full ones in metres, each above 0 and at most 2000; the heading is in degrees.
+Until the server restarts; `visibility.occluders` in `server.toml` keeps it.
 """
-args = [
-  { name = "name", type = "string", doc = "1 to 64 bytes." },
-  { name = "x", type = "number", doc = "Its centre." },
-  { name = "y", type = "number" },
-  { name = "z", type = "number" },
-  { name = "sizeX", type = "number", doc = "Its full sides in metres, each above 0 and at most 2000: across," },
-  { name = "sizeY", type = "number", doc = "along," },
-  { name = "sizeZ", type = "number", doc = "and up." },
-  { name = "heading", type = "number", optional = true, doc = "Degrees about the up axis; 0 when left out." },
-]
 example = "occluder warehouse -1010.0 -2690.0 25.0 40.0 30.0 15.0"
-see = ["ref:setting/visibility", "ref:class/Occluder"]
+see = ["ref:setting/visibility.occluders", "ref:setting/visibility", "ref:class/Occluder"]
 
-[[directive]]
+[[command]]
 name = "occluder_remove"
-summary = "Takes a box of `occluder` away."
-args = [{ name = "name", type = "string" }]
+description = "Until the server restarts: a box of a file is back then."
 example = "occluder_remove warehouse"
-
-[[directive]]
-name = "sv_maxclients"
-summary = "Player slots."
-args = [{ name = "slots", type = "integer", doc = "1 to 2048." }]
-example = "sv_maxclients 32"
-
-[[directive]]
-name = "set"
-summary = "Sets one of the server's own settings, or a variable resources read with `Server.GetSetting`."
-description = """
-Any name that is not one of the server's settings is a variable: up to 64 letters, digits, `_`
-`-` `.` `:`, a value up to 1024 characters on one line, at most 256 of them. A variable whose
-name contains `key`, `secret`, `token`, `password` or `connection_string` is never shown.
-"""
-args = [
-  { name = "name", type = "string" },
-  { name = "value", type = "string", doc = "Quoted when it has spaces." },
-]
-example = 'set shop_currency "EUR"'
-see = ["ref:function/Server.GetSetting"]
-
-[[directive]]
-name = "sets"
-status = "ignored"
-summary = "Skipped with a note: the server's page (tags, description) is set in the portal now."
-args = [
-  { name = "name", type = "string" },
-  { name = "value", type = "string" },
-]
-example = 'sets tags "roleplay"'
+see = ["ref:setting/visibility.occluders"]
 
 [[setting]]
 name = "license_key"
 summary = "The server's key from the portal (Servers › New server): a server does not start without one, unless it is a development server (`development_mode`)."
 description = "One key runs one server at a time. Changing it needs a restart."
-takes = "`romevi_sk_...`, up to 96 characters; empty for none yet"
 example = "romevi_sk_..."
 
 [[setting]]
 name = "development_mode"
 summary = "A development server for testing on this PC: no license key, not listed on the portal, and players without an account (the `romevi-server bot` command's headless players) may join."
 description = """
-Off by default. With it on, server.cfg must not set `license_key` (the server refuses to start
-with both) and the server listens on this PC only (`endpoint_add_udp "127.0.0.1:46060"`; another
-address refuses to start). Players from the launcher still sign in with their account as on any
-server; no launcher lease is asked for. Permissions come from permissions.cfg alone: there is no
+Off by default. With it on, `secrets.toml` must not hold a `license_key` (the server refuses to start
+with both) and the server listens on this PC only (`listen = "127.0.0.1:46060"`; another address
+refuses to start). Players from the launcher still sign in with their account as on any
+server; no launcher lease is asked for. Permissions come from the files alone: there is no
 owner from the portal. Changing it needs a restart.
 """
-takes = "`on` or `off`"
-default = "off"
 example = "on"
 
 [[setting]]
 name = "world_weather"
 summary = "The weather when the server starts: a weather type's hash. The main world keeps it while its weather is the server's (`resources_set_weather_time` off, or until a resource sets another)."
-takes = "a whole number (a hash)"
 example = "669657108"
 
 [[setting]]
 name = "voice_radius"
 summary = "How far voices carry, in metres. Voice is off when it is not set."
-takes = "a number from 1 to 100"
-console = "set"
 example = "30"
 
 [[setting]]
@@ -213,7 +233,6 @@ A player a resource holds (`arrival:Hold`) takes no slot of `sv_maxclients`, so 
 more players than the server has slots. One more than this is not held (`Hold` answers
 `false, 'full'`) and is decided by refusals alone. 0 turns holding off.
 """
-console = "set"
 example = "200"
 
 [[setting]]
@@ -225,8 +244,6 @@ port, the next few are tried, and the server list shows the one the router gave.
 UPnP turned off, or none, is said so in the log; forward the port by hand then. Without either,
 players can still get in through most home routers (hole punching), see `sv_stun`. Read at start.
 """
-takes = "`on` or `off`"
-default = "off"
 example = "on"
 see = ["ref:setting/sv_stun"]
 
@@ -234,7 +251,7 @@ see = ["ref:setting/sv_stun"]
 name = "sv_stun"
 summary = "The STUN servers that tell the server its address outside its router, so players can get in through a router that forwards no port."
 description = """
-Up to four `host:port` names, separated by spaces. When it is not set, two public STUN
+Up to four `host:port` names. When it is not set, two public STUN
 servers are asked (Cloudflare's and Google's). Every 20 seconds the server asks the first two,
 one after the other, which also keeps its router's way open. When both see the same port, the
 router keeps one port for every address: the server tells the portal, which lists it even when
@@ -242,33 +259,29 @@ the portal cannot get in itself, and players joining from the list have the serv
 first so the router lets them in (hole punching). With one name, its answer is taken as it is.
 Read at start.
 """
-takes = "up to four `host:port` names, separated by spaces"
-default = "stun.cloudflare.com:3478 stun.l.google.com:19302"
 example = "stun.cloudflare.com:3478 stun.l.google.com:19302"
 see = ["ref:setting/sv_upnp"]
 
 [[setting]]
 name = "sv_relay"
-summary = "The relays you host in front of the server: up to four link addresses (`host:port`, each relay's `relay_link`), separated by spaces. The server connects out to each from its own UDP port, so your router needs no open port and the server list shows a relay's address instead of yours."
+summary = "The relays you host in front of the server: up to four link addresses (`host:port`, the port of each relay's `link`). The server connects out to each from its own UDP port, so your router needs no open port and the server list shows a relay's address instead of yours."
 description = """
 Unset by default: no relay. Needs `sv_relay_secret`. The server keeps a link to every relay
 named and lets players in through any of them; the server list shows the first one that is up,
 in this order, and moves to the next when it goes down. With a relay on another machine,
-`endpoint_add_udp` must not be `127.0.0.1` (use `"0.0.0.0:46060"`). A development server takes a
+`listen` must not be on `127.0.0.1` (write `"0.0.0.0:46060"`). A development server takes a
 relay on this PC only. Read at start; `relays` on the console shows each one.
 """
-takes = "up to four `host:port` addresses, separated by spaces"
 example = "203.0.113.5:46070"
 see = ["ref:setting/sv_relay_secret", "ref:setting/sv_relay_direct"]
 
 [[setting]]
 name = "sv_relay_secret"
-summary = "The secret the server and its relays share: what `romevi-relay init` printed, the same as relay.cfg's `relay_secret`."
+summary = "The secret the server and its relays share: what `romevi-relay init` printed, the same as `secret` in the relay's `relay.toml`."
 description = """
 Only the form `romevi-relay` makes is taken (`romevi_rs_` and 43 characters), so a weak secret
 cannot be set. It is never shown in the log, on the console or to resources. Read at start.
 """
-takes = "`romevi_rs_...`; empty for none"
 example = "romevi_rs_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 see = ["ref:setting/sv_relay"]
 
@@ -281,223 +294,13 @@ else that reaches the server's port is dropped without an answer, so the address
 With it on, the server also does what it does without a relay (the address outside, hole
 punching, UPnP when `sv_upnp` is on). Read at start.
 """
-takes = "`on` or `off`"
-default = "off"
 example = "on"
 see = ["ref:setting/sv_relay"]
 
 [[setting]]
 name = "verbosity"
 summary = "How much the log shows, from the start."
-takes = "`error`, `warn`, `info`, `debug` or `trace`"
-default = "info"
-console = "verbosity"
 example = "debug"
-
-[[setting]]
-name = "world_population"
-status = "ignored"
-summary = "Skipped with a note: the shared world's population file was removed (protocol 12)."
-example = "world.json"
-
-[[setting]]
-name = "character_creator"
-status = "ignored"
-summary = "Skipped with a note: the server no longer carries a character screen; a resource makes players' skins."
-example = "off"
-
-[[setting]]
-name = "name_plates"
-status = "ignored"
-summary = "Skipped with a note: the game no longer draws other players' names over their heads; a resource draws its own with natives."
-example = "off"
-
-[[setting]]
-name = "map_idle_entry"
-status = "ignored"
-summary = "Skipped with a note: the game's own \"Explore Leonida\" entry is always removed from the map."
-example = "off"
-
-[[setting]]
-name = "body_poses"
-status = "ignored"
-summary = "Skipped with a note: other players' bodies are always shown as their own games drew them."
-example = "on"
-
-[[setting]]
-name = "body_pose_clips"
-status = "ignored"
-summary = "Skipped with a note: the clips each player's body plays always go with its pose."
-example = "on"
-
-[[setting]]
-name = "character_wheel"
-status = "ignored"
-summary = "Skipped with a note: the story's character switch wheel is always disabled."
-example = "off"
-
-[[setting]]
-name = "telemetry"
-status = "ignored"
-summary = "Skipped with a note: players' games always record what they do on a server and send it to ROME VI, and a server cannot turn it off."
-example = "on"
-
-[[setting]]
-name = "anticheat_movement"
-status = "ignored"
-summary = "Skipped with a note: it is called `anticheat_category_movement` now."
-example = "record"
-
-[[setting]]
-name = "anticheat_combat"
-status = "ignored"
-summary = "Skipped with a note: it is called `anticheat_category_combat` now."
-example = "record"
-
-[[setting]]
-name = "anticheat_entity"
-status = "ignored"
-summary = "Skipped with a note: it is called `anticheat_category_entity` now."
-example = "record"
-
-[[setting]]
-name = "anticheat_economy"
-status = "ignored"
-summary = "Skipped with a note: it is called `anticheat_category_economy` now."
-example = "record"
-
-[[setting]]
-name = "anticheat_protocol"
-status = "ignored"
-summary = "Skipped with a note: it is called `anticheat_category_protocol` now."
-example = "record"
-
-[[setting]]
-name = "anticheat_integrity"
-status = "ignored"
-summary = "Skipped with a note: it is called `anticheat_category_integrity` now."
-example = "record"
-
-[[setting]]
-name = "anticheat_environment"
-status = "ignored"
-summary = "Skipped with a note: it is called `anticheat_category_environment` now."
-example = "record"
-
-[[setting]]
-name = "anticheat_resource"
-status = "ignored"
-summary = "Skipped with a note: it is called `anticheat_category_resource` now."
-example = "record"
-
-[[setting]]
-name = "sv_description"
-status = "ignored"
-summary = "Skipped with a note: the server's page is set in the portal."
-example = "A server"
-
-[[setting]]
-name = "sv_tags"
-status = "ignored"
-summary = "Skipped with a note: the server's page is set in the portal."
-example = "roleplay"
-
-[[setting]]
-name = "sv_region"
-status = "ignored"
-summary = "Skipped with a note: the server's page is set in the portal."
-example = "EU"
-
-[[setting]]
-name = "sv_icon"
-status = "ignored"
-summary = "Skipped with a note: the server's page is set in the portal."
-example = "icon.png"
-
-[[setting]]
-name = "sv_banner"
-status = "ignored"
-summary = "Skipped with a note: the server's page is set in the portal."
-example = "banner.png"
-
-[[setting]]
-name = "portal_url"
-status = "refused"
-summary = "No longer a setting: the server stops at start if server.cfg has it."
-example = "https://example.com"
-
-[[setting]]
-name = "public_game_port"
-status = "refused"
-summary = "No longer a setting: the port is `endpoint_add_udp`'s."
-example = "46060"
-see = ["ref:command/endpoint_add_udp"]
-
-[[setting]]
-name = "launcher_files"
-status = "ignored"
-summary = "Skipped with a note: the central host's launcher downloads were removed; the portal hands them out."
-example = '"files/launcher"'
-
-[[setting]]
-name = "game_files"
-status = "ignored"
-summary = "Skipped with a note: the central host's game downloads were removed; the portal hands them out."
-example = '"files/game"'
-
-[[setting]]
-name = "directory_endpoint"
-status = "ignored"
-summary = "Skipped with a note: advertising to another server list was removed; the portal runs the server list."
-example = '"203.0.113.10:30110"'
-
-[[setting]]
-name = "master_directory"
-status = "ignored"
-summary = "Skipped with a note: the central host's server list was removed; the portal runs the server list."
-example = "on"
-
-[[setting]]
-name = "resources_path"
-status = "refused"
-summary = "No longer a setting: resources are in the `resources` folder beside server.cfg."
-example = "resources"
-
-[[setting]]
-name = "require_launcher"
-status = "refused"
-summary = "No longer a setting: the server stops at start if server.cfg has it."
-example = "true"
-
-[[setting]]
-name = "accounts_database"
-status = "refused"
-summary = "No longer a setting: the server keeps its databases in `db/`."
-example = "db/accounts.sqlite"
-
-[[setting]]
-name = "script_database"
-status = "refused"
-summary = "No longer a setting: resources' data is in `db/framework.sqlite`."
-example = "db/framework.sqlite"
-
-[[setting]]
-name = "world_database"
-status = "refused"
-summary = "No longer a setting: the server keeps its databases in `db/`."
-example = "db/world.sqlite"
-
-[[setting]]
-name = "game_mode"
-status = "refused"
-summary = "No longer a setting: every server is free roam; modes are resources."
-example = "free-roam"
-
-[[setting]]
-name = "story_host_profiles"
-status = "refused"
-summary = "No longer a setting: the game's story never runs on a server."
-example = "1"
 
 [[setting]]
 name = "population_crowd"
@@ -654,12 +457,10 @@ see = ["ref:setting/visibility", "ref:setting/hit_rewind_ms", "ref:class/Occlude
 name = "occlusion_map"
 summary = "The owner's own baked occlusion map: the game world's walls, hills and roofs, for visibility and cover."
 description = """
-A path, beside server.cfg unless it says otherwise. No file is no error: the server takes the map
+A path, beside `server.toml` unless it says otherwise. No file is no error: the server takes the map
 ROME VI publishes (`occlusion_published`), or runs with boxes only. A file that is damaged or of
 another format is refused as a whole, and the log says why. Read at start.
 """
-takes = "a path"
-default = "`occlusion.rvo`"
 example = "occlusion.rvo"
 see = ["ref:setting/occlusion_published", "ref:setting/visibility"]
 
@@ -671,8 +472,6 @@ The file is checked against the SHA-256 and the game build the portal names, kep
 downloaded again only when the portal publishes a new one. The server does not wait for it.
 Read at start.
 """
-takes = "`on` or `off`"
-default = "on"
 example = "on"
 see = ["ref:setting/occlusion_map"]
 
@@ -1102,7 +901,7 @@ see = ["ref:setting/death_system"]
 
 [[setting]]
 name = "death_respawn_points"
-summary = "Where players come back after a death: `x y z` or `x y z heading` (degrees) for each place, separated by commas, at most 256. The nearest to the death counts. Only with `death_system` on."
+summary = "Where players come back after a death: `[x, y, z]` or `[x, y, z, heading]` (degrees) for each place, at most 256; on the console `x y z heading` with commas between places. The nearest to the death counts. Only with `death_system` on."
 description = "Without any, a player comes back where they last stood safely on foot, 25 to 300 metres from where they died, or where they died when there is no such place. An entry that is not a place is left out."
 example = "-990 -2700 20 90, 512 -1840 18.5"
 see = ["ref:setting/death_system"]
@@ -1155,15 +954,15 @@ see = ["ref:setting/body_loot", "ref:method/Player:SetGameSystem"]
 
 [[setting]]
 name = "world_loot"
-summary = "The items the game itself lays out around its world for a player to take: drugs, jewellery and watches, gold and gems, cash, medicine, ammunition, body armour, parachutes, collectibles, cannabis plants, wallets and bags to search, and what is in its safes. Off: they are not there, and the safes are empty."
+summary = "The items the game itself lays out around its world for a player to take: guns, ammunition, drugs, jewellery and watches, gold and gems, cash, medicine, body armour, parachutes, collectibles, cannabis plants, wallets and bags to search, and what is in its safes. Off: they are not there, and the safes are empty."
 description = """
 Each game hides the map's own items as they load, so nobody can take one, and gives its safes the
 state of a safe already robbed: a safe stays where it stands. It takes effect within a second or
 so, for players already in the world too; turned on again, the items and what the safes hold are
-back. Left as they are: food, drink, cigarettes and phones, everything your resources make or
+back. The guns on a gun shop's wall and the pieces in a jeweller's cases go with them. Left as
+they are: food, drink, cigarettes, phones, notes and books, everything your resources make or
 place, weapons people leave behind (`weapon_drops`), bodies (`body_loot`) and car trunks
-(`trunk_loot`). A weapon lying in the world that is no object of the map stays too. Not checked
-in the game yet.
+(`trunk_loot`). Not checked in the game yet.
 """
 example = "off"
 see = ["ref:setting/trunk_loot", "ref:setting/body_loot", "ref:setting/weapon_drops", "ref:setting/pickup_prompt", "ref:setting/money_from_game", "ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
@@ -1303,9 +1102,9 @@ example = "off"
 [[setting]]
 name = "combat_roll"
 summary = "A dodge roll the game itself does not have. Off by default. On: a player who presses Jump while aiming rolls the way they move (or face), their aim kept, and the other players see them tumble."
-description = "The roll is a short glide of about a second. It stops at walls, glass, cars and people, at a step higher than 0.45 m, a drop deeper than 0.7 m and wherever the ground is not known, and a hit ends it. It needs `body_poses` on (the default): the tumble is the player's own pose, which the others see with the rest of it. A player's game learns its character's bones first, so Jump stays a jump for a few seconds after they join or change their look."
+description = "The roll is a short glide of about a second. It stops at walls, glass, cars and people, at a step higher than 0.45 m, a drop deeper than 0.7 m and wherever the ground is not known, and a hit ends it. The tumble is the player's own pose, which the others see with the rest of it. A player's game learns its character's bones first, so Jump stays a jump for a few seconds after they join or change their look."
 example = "on"
-see = ["ref:setting/body_poses", "ref:method/Player:SetGameSystem"]
+see = ["ref:method/Player:SetGameSystem"]
 
 [[setting]]
 name = "unlock_weapons"
@@ -1477,11 +1276,9 @@ says so in its log. On: it also downloads a newer build, checks it against the S
 portal lists and against the package's own list of files, and keeps it ready in the `updates`
 folder beside the program; the next start puts it in place before anything else runs. The
 program and the files that ship with it are replaced, the old ones kept in `updates/previous`;
-`server.cfg`, `permissions.cfg`, `resources` and `db` are never touched. Read at start. In the
+the `.toml` files you wrote, `resources` and `db` are never touched. Read at start. In the
 container image the server only says a new build is out: pull the new image instead.
 """
-takes = "`on` or `off`"
-default = "off"
 example = "on"
 see = ["ref:setting/sv_updatechannel", "ref:setting/sv_autoupdate_restart"]
 
@@ -1495,8 +1292,6 @@ that owns the key has the developer role. Any other server set to `dev` says onc
 the key's owner is not a developer and follows `release`, so it still gets fixes; each later
 check asks for Dev again.
 """
-takes = "`release` or `dev`"
-default = "release"
 example = "dev"
 see = ["ref:setting/sv_autoupdate"]
 
@@ -1507,10 +1302,8 @@ description = """
 Off (the default): an installed build takes over at the next start. On: once a newer build is
 ready and no player is on, the server stops as `quit` does (its resources stop, its license is
 released) and starts again on the new build. It never restarts while a player is on. Needs
-`set sv_autoupdate on`. Read at start.
+`sv_autoupdate` on. Read at start.
 """
-takes = "`on` or `off`"
-default = "off"
 example = "on"
 see = ["ref:setting/sv_autoupdate"]
 

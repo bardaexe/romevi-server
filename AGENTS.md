@@ -33,7 +33,7 @@ request conflicts with a hard rule, the rule wins: stop and say so in your answe
 ## Hard rules
 
 1. **No game content, no secrets, no personal data.** No game files, dumps, decoded game scripts,
-   license keys, account files, tokens, `server.cfg` with a real key, names, emails or home-folder
+   license keys, account files, tokens, `secrets.toml` with a real key, names, emails or home-folder
    paths in commits, logs, tests or docs. Look at `git diff --staged` before every commit.
 2. **Licenses follow the path** (`LICENSE`, `scripts/license-map.toml`). Code ported from a GPL
    project goes only into the GPL paths, with its notice and a `NOTICE.md` row. GPL files
@@ -53,8 +53,9 @@ request conflicts with a hard rule, the rule wins: stop and say so in your answe
    (`player.Native`). A method may wrap a native when it does more than that call: the server
    stores, decides, syncs or re-applies something, or the method does work a single native
    doesn't (several natives, checks, a give-back when the resource stops).
-5. **Every server setting is a `server.cfg` command.** Reuse an existing name before adding one
-   (`sv_maxclients`, `sv_hostname`, `set voice_radius`).
+5. **Every server setting is a key of `server.toml`**, declared once as a `Setting` with its console
+   name and its place in the file (`Place`). Reuse an existing name before adding one
+   (`sv_maxclients`, `sv_hostname`, `voice_radius`).
 6. **Don't touch the workflows, the release scripts or the license files** unless the owner asked
    for exactly that change.
 
@@ -76,7 +77,7 @@ request conflicts with a hard rule, the rule wins: stop and say so in your answe
   `let d = rust.machine.defines;`, not `use x as D`). Plain `use` imports are fine.
 - **A commit moves code or changes it, never both** ("Move: ..." / "Edit: ...").
 - **In-game code is pinned** (`pins.py`, `docs/design/refactor/pins/`): natives per function, the
-  frame's order, game constants, exports, `unsafe` blocks, statics, the wire and `server.cfg`.
+  frame's order, game constants, exports, `unsafe` blocks, statics, the wire, and the keys of `server.toml`.
   A pin that changes on purpose is rewritten with `python scripts/pins.py --write` in the same
   commit, and the message says why. Never change a number in `romevi-game` without a reason you
   can show.

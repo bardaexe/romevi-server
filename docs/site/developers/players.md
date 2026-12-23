@@ -768,8 +768,9 @@ first:
 
 The list is empty once they left. With `identifier.` in front, each names the player in an ACE:
 
-```cfg
-add_principal identifier.account:3f2a-77 group.admin
+```toml
+[permissions.group.admin]
+members = ["identifier.account:3f2a-77"]
 ```
 
 [`player:IsAdmin()`](ref:method/Player:IsAdmin) says whether they are in `group.admin`, and
@@ -860,10 +861,8 @@ end)
 - **Not known yet**: which numbers `_SET_PED_WALK_STYLE` takes and what each looks like, and how
   to make a player ragdoll on demand (the game's `_REQUEST_RAGDOLL_FOR_PED` takes a struct whose
   fields nobody has found). None of these natives is tried in the game yet.
-- **What the others see.** With the server's [`body_poses`](ref:setting/body_poses) on (the
-  default), the other games draw each player's body as their own game posed it, so a fall or a
-  walk shows without anything more. With it off, they show their own animation for the player's
-  movement instead.
+- **What the others see.** The other games draw each player's body as their own game posed it, so a
+  fall or a walk shows without anything more.
 - **After a respawn.** Whether the game keeps a walk style through a respawn or a change of
   model is not known yet; setting it again in [`Player.OnSpawned`](ref:hook/Player.OnSpawned)
   is right either way.

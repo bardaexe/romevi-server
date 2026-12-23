@@ -111,7 +111,7 @@ pub(super) fn next(baking: &Baking) -> Step {
     }
     match store::write_joined(&baking.folder, &baking.area, baking.build) {
         Ok(path) => tracing::info!(
-            "occlusion bake: done; put {} beside server.cfg",
+            "occlusion bake: done; put {} beside server.toml",
             path.display()
         ),
         Err(error) => tracing::warn!("occlusion bake: joining the tiles: {error}"),

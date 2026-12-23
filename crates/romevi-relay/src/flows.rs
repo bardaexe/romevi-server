@@ -28,7 +28,7 @@ const BYTES_PER_MEGABIT: f64 = 125_000.0;
 /// The share of `relay_to_server_mbit` unverified flows may use.
 const UNVERIFIED_SHARE: f64 = 0.1;
 
-/// The limits of relay.cfg (`relay_...`).
+/// The limits of relay.toml (`[limits]`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FlowLimits {
     /// New flows a second, all addresses together.
@@ -73,7 +73,7 @@ struct Sender {
     new: Bucket,
 }
 
-/// The caps on bytes to the server, when relay.cfg sets one.
+/// The caps on bytes to the server, when relay.toml sets one.
 struct ByteCaps {
     all: Bucket,
     unverified: Bucket,

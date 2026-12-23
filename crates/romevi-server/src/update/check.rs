@@ -82,7 +82,7 @@ impl Updater {
         self.staged
     }
 
-    /// The channel followed: server.cfg's, or release while the portal refuses Dev to this
+    /// The channel followed: server.toml's, or release while the portal refuses Dev to this
     /// server's license key.
     pub fn following(&self) -> &'static str {
         if self.dev_refused {
@@ -166,7 +166,7 @@ impl Updater {
             });
         } else if !self.options.install {
             self.tell_once(build, || {
-                format!("build {build} is out on {channel} (this is build {this}): download it from the portal, or `set sv_autoupdate on` in server.cfg")
+                format!("build {build} is out on {channel} (this is build {this}): download it from the portal, or write automatic = true under [updates] in server.toml")
             });
         } else {
             self.install(&release, this);

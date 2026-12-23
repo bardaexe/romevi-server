@@ -4,7 +4,7 @@
 use romevi_session::Order;
 use romevi_session::shared_world::{Environment, SCHEMA};
 
-use crate::config::{Setting, Takes, Value, When};
+use crate::config::{Setting, Takes, Value, place};
 use romevi_session::shared_world::{GAME_FUEL_USE, MAX_FUEL_USE, MAX_POPULATION};
 
 /// The population when the owner sets none: the game's own density.
@@ -16,34 +16,36 @@ const POPULATION: Takes = Takes::Number(0.0, MAX_POPULATION as f64, "");
 const VEHICLE_FUEL_USE: &str = "vehicle_fuel_use";
 
 /// The settings of every game's world: its population, its vehicles' fuel, and the weather at start
-/// (which the reader keeps itself, as server.cfg reads it once).
+/// (which the reader keeps itself, as server.toml reads it once).
 pub(crate) const SETTINGS: &[Setting] = &[
     Setting::live(
         "population_crowd",
+        place("world", "population_crowd"),
         POPULATION,
         Value::Number(DEFAULT_POPULATION as f64),
         module_path!(),
     ),
     Setting::live(
         "population_traffic",
+        place("world", "population_traffic"),
         POPULATION,
         Value::Number(DEFAULT_POPULATION as f64),
         module_path!(),
     ),
     Setting::live(
         VEHICLE_FUEL_USE,
+        place("world", "vehicle_fuel_use"),
         Takes::Number(0.0, MAX_FUEL_USE as f64, ""),
         Value::Number(GAME_FUEL_USE as f64),
         module_path!(),
     ),
-    Setting {
-        name: "world_weather",
-        takes: Takes::Whole(0, u32::MAX as u64, ""),
-        default: Value::Unset,
-        owner: module_path!(),
-        when: When::Start,
-        variable: false,
-    },
+    Setting::start(
+        "world_weather",
+        place("world", "weather"),
+        Takes::Whole(0, u32::MAX as u64, ""),
+        Value::Unset,
+        module_path!(),
+    ),
 ];
 /// The seconds of a day.
 const DAY: u64 = 86_400;

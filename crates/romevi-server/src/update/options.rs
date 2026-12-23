@@ -1,16 +1,16 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The owner's update settings in server.cfg, and what this program knows of its own build.
+//! The owner's update settings in server.toml, and what this program knows of its own build.
 use anyhow::bail;
 
-use crate::config::{self, Setting, Takes, Value, When};
+use crate::config::{self, Place, Setting, Takes, Value, place};
 
-/// `set sv_autoupdate on`: download, check and stage newer builds (off: only say so).
+/// `automatic = true`: download, check and stage newer builds (off: only say so).
 const AUTOUPDATE: &str = "sv_autoupdate";
-/// `set sv_updatechannel dev`: the channel whose builds count.
+/// `channel = "dev"`: the channel whose builds count.
 const CHANNEL: &str = "sv_updatechannel";
-/// `set sv_autoupdate_restart on`: restart into a staged build once no player is on.
+/// `restart_when_empty = true`: restart into a staged build once no player is on.
 const RESTART: &str = "sv_autoupdate_restart";
 
 /// The channel of the builds everyone gets.
@@ -20,33 +20,38 @@ pub(crate) const RELEASE_CHANNEL: &str = "release";
 pub(crate) const DEV_CHANNEL: &str = "dev";
 /// The channels a server may follow, as the portal names them.
 const CHANNELS: [&str; 2] = [RELEASE_CHANNEL, DEV_CHANNEL];
-/// The channels ROME VI no longer publishes: a server.cfg that still names one is refused, with
-/// the reason.
-const RETIRED_CHANNELS: [&str; 2] = ["alpha", "beta"];
-/// The channel when server.cfg names none.
+/// The channel when server.toml names none.
 const DEFAULT_CHANNEL: &str = RELEASE_CHANNEL;
 
 /// The update settings, read when the server starts. This module checks their values itself
 /// ([`Options::from_variables`]).
 pub const SETTINGS: &[Setting] = &[
-    start_setting(AUTOUPDATE, Takes::Switch, Value::Switch(false)),
-    start_setting(CHANNEL, Takes::Text, Value::Unset),
-    start_setting(RESTART, Takes::Switch, Value::Switch(false)),
+    start_setting(
+        AUTOUPDATE,
+        place("updates", "automatic"),
+        Takes::Switch,
+        Value::Switch(false),
+    ),
+    start_setting(
+        CHANNEL,
+        place("updates", "channel"),
+        Takes::Choice(&CHANNELS),
+        Value::Word(DEFAULT_CHANNEL),
+    ),
+    start_setting(
+        RESTART,
+        place("updates", "restart_when_empty"),
+        Takes::Switch,
+        Value::Switch(false),
+    ),
 ];
 
 /// A setting of this module, read at start.
-const fn start_setting(name: &'static str, takes: Takes, default: Value) -> Setting {
-    Setting {
-        name,
-        takes,
-        default,
-        owner: module_path!(),
-        when: When::Start,
-        variable: false,
-    }
+const fn start_setting(name: &'static str, place: Place, takes: Takes, default: Value) -> Setting {
+    Setting::start(name, place, takes, default, module_path!())
 }
 
-/// What server.cfg says about updates.
+/// What server.toml says about updates.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
     /// Download, check and stage a newer build; otherwise only say it is out.
@@ -74,7 +79,7 @@ impl Options {
         self.channel == DEV_CHANNEL
     }
 
-    /// The update settings among server.cfg's variables, checked.
+    /// The update settings among server.toml's variables, checked.
     pub fn from_variables(variables: &[(String, String)]) -> anyhow::Result<Self> {
         let value = |name: &str| {
             variables
@@ -93,14 +98,6 @@ impl Options {
             None => DEFAULT_CHANNEL,
             Some(text) => match CHANNELS.iter().find(|c| c.eq_ignore_ascii_case(text)) {
                 Some(channel) => channel,
-                None if RETIRED_CHANNELS
-                    .iter()
-                    .any(|retired| retired.eq_ignore_ascii_case(text)) =>
-                {
-                    bail!(
-                        "{CHANNEL} {text}: ROME VI no longer publishes that channel; set {CHANNEL} to release or dev"
-                    )
-                }
                 None => bail!("{CHANNEL} must be release or dev"),
             },
         };

@@ -55,13 +55,13 @@ A resource's scripts never leave the server, so a player cannot read or change t
 | Game assets | Resources stream no game assets: no maps, cars, clothes or loading screens |
 | Players' identity | One identity: the player's ROME VI portal account |
 | Chat | None until you add a chat resource |
-| Configuration | `server.cfg`, with `ensure` lines, `[category]` folders and ACE permissions |
+| Configuration | `server.toml`: the resources to start, `[category]` folders and ACE permissions among its settings, checked in your editor as you type |
 | Server key | A license key from the ROME VI portal |
 
 ## Where your data lives
 
 Every server owns its own world and its own database, in the `db` folder beside
-`server.cfg`:
+`server.toml`:
 
 | File | Holds |
 | --- | --- |
@@ -91,7 +91,7 @@ to set for it.
 
 While someone plays on your server, their game records what their player does and sends it straight
 to ROME VI. **You cannot turn this off, and neither can your players.**
-[What is recorded](server-cfg.md#telemetry) lists it. It never passes through your server, and you
+[What is recorded](server-toml.md#telemetry) lists it. It never passes through your server, and you
 cannot read it, change it or add to it.
 
 ## What is not finished
@@ -104,5 +104,5 @@ builds and starts is not proof that every feature works in play.
 ## Next steps
 
 1. [Install and run a server](install.md), or [run it in Docker](docker.md).
-2. [Learn server.cfg](server-cfg.md).
+2. [Learn server.toml](server-toml.md).
 3. [Add resources](resources.md) and [set permissions](permissions.md).

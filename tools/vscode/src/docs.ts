@@ -3,7 +3,6 @@
 
 // The reference's entries as Markdown for hovers and completion items.
 import { ApiCommand, ApiFunction, ApiSetting, ManifestKey } from './api';
-import { settingChoices, settingRange } from './cfg/check';
 
 export interface DocUrls {
   /** `{name}`: a native's name. */
@@ -65,45 +64,6 @@ export function functionMarkdown(fn: ApiFunction, urls: DocUrls): string {
     parts.push(`**${example.title}**\n\n\`\`\`lua\n${text(example.lua)}\n\`\`\``);
   }
   const more = [see(fn.see, urls), `[Reference](${referenceUrl(urls, fn.id)})`].filter(Boolean).join(' · ');
-  parts.push(more);
-  return parts.join('\n\n');
-}
-
-export function commandMarkdown(command: ApiCommand, urls: DocUrls): string {
-  const parts = ['```romevi-cfg\n' + command.usage + '\n```', links(command.summary, urls)];
-  if (command.description) parts.push(links(command.description, urls));
-  const params = command.params
-    .filter((p) => p.doc || p.choices.length)
-    .map((p) => `- \`${p.name}\`${p.optional ? ' (optional)' : ''}: ${text(p.doc)}${p.choices.length ? ` (${p.choices.join(', ')})` : ''}`);
-  if (params.length) parts.push(params.join('\n'));
-  const facts: string[] = [];
-  if (command.default !== null) facts.push(`Default: \`${command.default}\``);
-  facts.push(command.live ? 'Changes take effect while the server runs' : 'Read when the server starts');
-  if (command.console) facts.push(`Console: \`${command.console}\``);
-  if (command.ace) facts.push(`ACE: \`${command.ace}\``);
-  if (command.status !== 'active') facts.push(`Status: ${command.status}`);
-  parts.push(facts.join(' · '));
-  if (command.example) parts.push('```romevi-cfg\n' + command.example + '\n```');
-  const more = [see(command.see, urls), `[Reference](${referenceUrl(urls, command.id)})`].filter(Boolean).join(' · ');
-  parts.push(more);
-  return parts.join('\n\n');
-}
-
-export function settingMarkdown(setting: ApiSetting, urls: DocUrls): string {
-  const parts = ['```romevi-cfg\nset ' + setting.name + ' <' + setting.type + '>\n```', links(setting.summary, urls)];
-  if (setting.description) parts.push(links(setting.description, urls));
-  const facts: string[] = [`Takes: ${setting.takes}`];
-  const range = settingRange(setting);
-  if (range) facts.push(`Range: ${range.min} to ${range.max}${range.unit ? ` ${range.unit}` : ''}`);
-  const choices = settingChoices(setting);
-  if (choices.length && setting.type !== 'switch') facts.push(`One of: ${choices.join(', ')}`);
-  if (setting.default !== null) facts.push(`Default: \`${setting.default}\``);
-  facts.push(setting.live ? 'Changes take effect while the server runs' : 'Read when the server starts');
-  if (setting.convar) facts.push('Resources read it with `Server.GetSetting`');
-  if (setting.status !== 'active') facts.push(`Status: ${setting.status}`);
-  parts.push(facts.join(' · '));
-  parts.push('```romevi-cfg\n' + setting.example + '\n```');
-  const more = [see(setting.see, urls), `[Reference](${referenceUrl(urls, setting.id)})`].filter(Boolean).join(' · ');
   parts.push(more);
   return parts.join('\n\n');
 }

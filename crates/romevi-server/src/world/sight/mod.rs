@@ -45,7 +45,7 @@ pub(crate) use verdict::{Reason, Subject};
 
 use std::time::Duration;
 
-use crate::config::{Setting, Takes, Value};
+use crate::config::{Setting, Takes, Value, place};
 
 /// The eye above a player's place (their root, about the hips): metres.
 pub(crate) const EYE_HEIGHT: f32 = 0.7;
@@ -79,41 +79,53 @@ pub(crate) const MAX_RAYS: u64 = 5000;
 pub(crate) const SETTINGS: &[Setting] = &[
     Setting::live(
         "visibility",
+        place("visibility", "enabled"),
         Takes::Switch,
         Value::Switch(true),
         module_path!(),
     ),
     Setting::live(
         "visibility_lookahead_ms",
+        place("visibility", "lookahead_ms"),
         Takes::Whole(0, MAX_LOOKAHEAD_MS, " milliseconds"),
         Value::Whole(DEFAULT_LOOKAHEAD_MS),
         module_path!(),
     ),
     Setting::live(
         "visibility_margin",
+        place("visibility", "margin"),
         Takes::Number(0.0, MAX_MARGIN, " metres"),
         Value::Number(DEFAULT_MARGIN),
         module_path!(),
     ),
     Setting::live(
         "visibility_hold_ms",
+        place("visibility", "hold_ms"),
         Takes::Whole(0, MAX_HOLD_MS, " milliseconds"),
         Value::Whole(DEFAULT_HOLD_MS),
         module_path!(),
     ),
     Setting::live(
         "visibility_near",
+        place("visibility", "near"),
         Takes::Number(0.0, MAX_NEAR, " metres"),
         Value::Number(DEFAULT_NEAR),
         module_path!(),
     ),
     Setting::live(
         "visibility_rays",
+        place("visibility", "rays"),
         Takes::Whole(MIN_RAYS, MAX_RAYS, " rays"),
         Value::Whole(DEFAULT_RAYS),
         module_path!(),
     ),
-    Setting::live("hit_cover", Takes::Text, Value::Unset, module_path!()),
+    Setting::live(
+        "hit_cover",
+        place("visibility", "hit_cover"),
+        Takes::Choice(HIT_COVER_WORDS),
+        Value::Word("log"),
+        module_path!(),
+    ),
 ];
 
 /// What a hit through cover gets (`hit_cover`).
@@ -128,6 +140,9 @@ pub(crate) enum HitCover {
     /// Refused (the fights' `Refusal::Cover`).
     Refuse,
 }
+
+/// The words of `hit_cover`.
+const HIT_COVER_WORDS: &[&str] = &["off", "log", "refuse"];
 
 impl HitCover {
     /// The setting's word; none for one it does not take.

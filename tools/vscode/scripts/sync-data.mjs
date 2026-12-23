@@ -19,4 +19,3 @@ if (!existsSync(join(source, 'romevi-api.json'))) {
 rmSync(target, { recursive: true, force: true });
 cpSync(source, target, { recursive: true });
 console.log(`copied ${source} to ${target}`);
-await import("./make-grammar.mjs");

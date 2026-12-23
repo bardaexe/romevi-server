@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! `world_loot` off: the items the game lays out in its world (drugs, jewellery, cash,
-//! ammunition, armour, bags to search, ...) are not there to take, and its safes are empty, so no
+//! guns, ammunition, armour, bags to search, ...) are not there to take, and its safes are empty, so no
 //! player gets goods the server never handed out. The game has no spawner to stop: such an item
 //! is an object of the map that the game turns into something to take when the player comes near
 //! ([`romevi_game::world_loot`]). So, at a look every [`LOOK_EVERY`]:
@@ -224,7 +224,7 @@ fn look(game: &Game, state: &mut State) -> Option<Look> {
             models.count()
         );
     }
-    match world_loot::look(image, map_objects::table(image.base), models) {
+    match world_loot::look(image, image.base, map_objects::table(image.base), models) {
         Ok(look) => {
             state.refused = None;
             Some(look)
@@ -268,7 +268,8 @@ fn safe_state(game: &Game, object: Value, state: u32) -> bool {
 /// What was done, once a [`LOG_EVERY`] while anything changed.
 fn write_log(state: &mut State, now: Instant) {
     let wait = |at: Instant| now.saturating_duration_since(at) < LOG_EVERY;
-    if state.done == state.logged || state.written.is_some_and(wait) {
+    let counts = |done: &Done| (done.hidden, done.emptied);
+    if counts(&state.done) == counts(&state.logged) || state.written.is_some_and(wait) {
         return;
     }
     state.written = Some(now);

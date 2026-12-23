@@ -33,7 +33,7 @@ mod view;
 
 use std::time::Duration;
 
-use crate::config::{Setting, Takes, Value};
+use crate::config::{Setting, Takes, Value, place};
 
 pub(crate) use interactions::Spec;
 pub(crate) use menus::Anchor;
@@ -66,12 +66,14 @@ pub(crate) const MAX_LIMIT: usize = 65_536;
 pub(crate) const SETTINGS: &[Setting] = &[
     Setting::live(
         "interaction_limit",
+        place("resources", "interaction_limit"),
         Takes::Whole(0, MAX_LIMIT as u64, ""),
         Value::Whole(DEFAULT_LIMIT as u64),
         module_path!(),
     ),
     Setting::live(
         "interaction_resource_limit",
+        place("resources", "interaction_resource_limit"),
         Takes::Whole(0, MAX_LIMIT as u64, ""),
         Value::Whole(DEFAULT_RESOURCE_LIMIT as u64),
         module_path!(),

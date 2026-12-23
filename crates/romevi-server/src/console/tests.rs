@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
+use super::commands::shown;
 use super::*;
-use super::{commands::shown, exec::distance};
 use crate::{
     app::catalog::State,
     log::{self, Level},
@@ -21,14 +21,13 @@ fn builtins_are_described_and_found_by_alias() {
     );
     assert!(builtin("maxclients").is_none(), "the old name went");
     assert!(builtin("nothing").is_none());
-    assert_eq!(distance("stauts", "status"), 2);
     assert_eq!(
         builtin("kick").unwrap().spec.usage("kick"),
         "kick <player> [reason...]"
     );
 }
 
-/// `sv_maxclients` says the range server.cfg takes, as a whole number: the editor's checks read
+/// `sv_maxclients` says the range server.toml takes, as a whole number: the editor's checks read
 /// "N to M" from it.
 #[test]
 fn the_slots_say_their_range() {
@@ -75,13 +74,6 @@ fn commands_change_a_running_server() {
         .unwrap();
     server.set_slot_limit(16);
     let shared = Arc::clone(&server.shared);
-    let wait = |what: &str, check: &dyn Fn() -> bool| {
-        let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
-        while !check() {
-            assert!(std::time::Instant::now() < until, "{what}");
-            std::thread::sleep(std::time::Duration::from_millis(20));
-        }
-    };
     let state = |name: &str| {
         shared
             .console
@@ -156,16 +148,23 @@ fn commands_change_a_running_server() {
     assert_eq!(shared.name(), "My test server");
     execute(&shared, "set greeting hello world");
     assert_eq!(shared.convars.read().unwrap()["greeting"], "hello world");
-    // The shared world's settings take on the console what they take in server.cfg (a text
-    // setting takes any text, so it refuses nothing).
+    // The shared world's settings take on the console what they take in server.toml (a text or a
+    // list of words takes any word, so it refuses nothing here).
+    let any_word = |takes| {
+        matches!(
+            takes,
+            crate::config::Takes::Text | crate::config::Takes::List { .. }
+        )
+    };
     for setting in REGISTRY
         .settings()
-        .filter(|setting| setting.variable && setting.takes != crate::config::Takes::Text)
+        .filter(|setting| setting.variable && !any_word(setting.takes))
     {
         let name = setting.name;
         let taken = match setting.takes {
             crate::config::Takes::Choice(words) => words[0].to_owned(),
             crate::config::Takes::Whole(lowest, ..) => lowest.max(1).to_string(),
+            crate::config::Takes::Points { .. } => "1 2 3".to_owned(),
             _ => "1".to_owned(),
         };
         execute(&shared, &format!("set {name} {taken}"));
@@ -240,29 +239,7 @@ fn commands_change_a_running_server() {
     wait("a category starts what is inside", &|| {
         state("waver") == Some(State::Running)
     });
-    // exec runs a .cfg file's lines, nested files too, and stays in server.cfg's folder.
-    server.set_config_directory(root.clone());
-    std::fs::write(
-        root.join("live.cfg"),
-        "# settings, changed live\nset motd \"hello world\" // a comment\n\
-         add_ace group.mod command.kick allow\nendpoint_add_tcp \"0.0.0.0:1\"\nexec more.cfg\n",
-    )
-    .unwrap();
-    std::fs::write(root.join("more.cfg"), "add_principal player.7 group.mod\n").unwrap();
-    std::fs::write(root.join("loop.cfg"), "exec loop.cfg\n").unwrap();
-    assert!(matches!(execute(&shared, "exec live.cfg"), Flow::Continue));
-    assert_eq!(shared.convars.read().unwrap()["motd"], "hello world");
-    assert!(allowed("player.7", "command.kick"));
-    execute(&shared, "exec loop.cfg");
-    let outside = root.with_file_name(format!("romevi-outside-{}.cfg", std::process::id()));
-    std::fs::write(&outside, "set escaped yes\n").unwrap();
-    execute(
-        &shared,
-        &format!("exec ../{}", outside.file_name().unwrap().to_str().unwrap()),
-    );
-    std::fs::remove_file(&outside).unwrap();
-    assert!(!shared.convars.read().unwrap().contains_key("escaped"));
-    execute(&shared, "exec missing.cfg");
+    exec_applies_a_file(&server, &root);
     assert!(matches!(execute(&shared, "exit"), Flow::Quit));
     assert!(
         server
@@ -274,9 +251,88 @@ fn commands_change_a_running_server() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-#[test]
-fn secrets_are_not_shown() {
-    assert_eq!(shown("mysql_connection_string", "x"), "•••••• (hidden)");
-    assert_eq!(shown("api_KEY", "x"), "•••••• (hidden)");
-    assert_eq!(shown("greeting", "hi"), "hi");
+/// `exec` applies what counts at once in a file of the server's folder, and the files it
+/// includes; `waver` is stopped and `greeter` runs.
+fn exec_applies_a_file(server: &crate::Server, root: &std::path::Path) {
+    let shared = &server.shared;
+    server.set_config_directory(root.to_path_buf());
+    let state = |name: &str| {
+        let catalog = shared.console.read().unwrap();
+        let found = catalog.resources.iter().find(|r| r.name == name);
+        found.map(|resource| resource.state.clone())
+    };
+    let value = |name: &str| shared.convars.read().unwrap().get(name).cloned();
+    let allowed = |principal: &str, object: &str| {
+        let permissions = shared.permissions.read().unwrap();
+        permissions.allowed(&[principal.to_owned()], object)
+    };
+    std::fs::write(
+        root.join("live.toml"),
+        "include = [\"more.toml\"]\n[server]\nname = \"Live\"\nmax_players = 6\n\
+         [variables]\nmotd = \"hello world\"\n[voice]\nradius = 25\n[visibility]\nrays = 700\n\
+         [network]\nlisten = \"0.0.0.0:1\"\nupnp = true\n[resources]\nstart = [\"greeter\", \"waver\"]\n\
+         [permissions.group.mod]\nallow = [\"command.kick\"]\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("more.toml"),
+        "[permissions.group.mod]\nmembers = [\"player.7\"]\n",
+    )
+    .unwrap();
+    execute(shared, "stop waver");
+    wait("waver stops", &|| state("waver") == Some(State::Stopped));
+    assert!(matches!(execute(shared, "exec live.toml"), Flow::Continue));
+    assert_eq!(shared.name(), "Live");
+    assert_eq!(shared.capacity.load(Ordering::Acquire), 6);
+    assert_eq!(shared.voice_radius(), Some(25.0));
+    assert_eq!(value("motd").as_deref(), Some("hello world"));
+    assert_eq!(value("visibility_rays").as_deref(), Some("700"));
+    assert_eq!(value("sv_upnp"), None, "read when the server starts only");
+    assert!(allowed("player.7", "command.kick"));
+    wait("a stopped resource of the list starts", &|| {
+        state("waver") == Some(State::Running)
+    });
+    assert_eq!(state("greeter"), Some(State::Running));
+
+    // A file with a problem changes nothing, and secrets are hidden whatever their name.
+    std::fs::write(
+        root.join("wrong.toml"),
+        "[server]\nname = \"Wrong\"\nnme = 1\n",
+    )
+    .unwrap();
+    execute(shared, "exec wrong.toml");
+    assert_eq!(shared.name(), "Live");
+    std::fs::write(
+        root.join("secrets.toml"),
+        "[server]\nlicense_key = \"romevi_sk_x\"\n[variables]\nwebhook = \"hidden\"\n",
+    )
+    .unwrap();
+    execute(shared, "exec secrets.toml");
+    assert_eq!(value("webhook").as_deref(), Some("hidden"));
+    assert_eq!(value("license_key"), None);
+    assert_eq!(shown(shared, "webhook", "hidden"), HIDDEN);
+    assert_eq!(shown(shared, "mysql_connection_string", "x"), HIDDEN);
+    assert_eq!(shown(shared, "api_KEY", "x"), HIDDEN);
+    assert_eq!(shown(shared, "greeting", "hi"), "hi");
+
+    // Only files of the server's folder.
+    let outside = root.with_file_name(format!("romevi-outside-{}.toml", std::process::id()));
+    std::fs::write(&outside, "[variables]\nescaped = true\n").unwrap();
+    let name = outside.file_name().unwrap().to_str().unwrap();
+    execute(shared, &format!("exec ../{name}"));
+    std::fs::remove_file(&outside).unwrap();
+    assert_eq!(value("escaped"), None);
+    execute(shared, "exec missing.toml");
+}
+
+/// What the console shows in place of a secret.
+const HIDDEN: &str = "•••••• (hidden)";
+
+/// Waits until `check` holds.
+fn wait(what: &str, check: &dyn Fn() -> bool) {
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while !check() {
+        assert!(std::time::Instant::now() < until, "{what}");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
 }

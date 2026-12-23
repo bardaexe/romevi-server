@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 /// 2: classes and groups (`classes`, `shapes`, `reasons`, `globals`, `page`); nothing lives
 /// outside a class. 3: no `events` (protocol 19 types the server's orders to games, and scripts
 /// hear the server only through hooks), so no `counts.events` and no id kind `event`.
-pub const SCHEMA_VERSION: u32 = 3;
+pub const SCHEMA_VERSION: u32 = 4;
 
 #[derive(Serialize)]
 pub struct Api {
@@ -196,9 +196,8 @@ pub struct Command {
     pub id: String,
     pub name: String,
     pub aliases: Vec<String>,
-    /// Where it can be written: `server.cfg` (and the files it `exec`s), `console`,
-    /// `resource` (`ExecuteCommand(line)`, with the ACE), `player` (`ExecuteCommand(line,
-    /// player)`, with the ACE).
+    /// Where it can be run: `console`, `resource` (`Command.Run(line)`, with the ACE), `player`
+    /// (`player:RunCommand(line)`, with the ACE).
     pub contexts: Vec<String>,
     /// The console's group (`help` lists it under), if a console command.
     pub group: Option<String>,
@@ -209,12 +208,7 @@ pub struct Command {
     pub options: Vec<CommandOption>,
     /// The ACE object a resource or player needs to run it.
     pub ace: Option<String>,
-    /// `active`, `ignored` (skipped with a note) or `refused`.
-    pub status: String,
-    pub default: Option<String>,
-    /// Whether a change takes effect while the server runs, and through which command.
-    pub live: bool,
-    pub console: Option<String>,
+    /// A console line that uses it, for the commands whose usage does not say enough.
     pub example: Option<String>,
     pub see: Vec<String>,
     pub defined_in: String,
@@ -227,24 +221,37 @@ pub struct Range {
     pub unit: Option<String>,
 }
 
+/// A key of server.toml: one of the server's settings, or one the reader keeps itself.
 #[derive(Serialize)]
 pub struct Setting {
     pub id: String,
+    /// The console's name; the path in the file (`network.listen`) for a key it has none for.
     pub name: String,
+    /// Where server.toml has it: the table (nested ones joined by dots; empty for the file's
+    /// root) and the key.
+    pub table: String,
+    pub key: String,
     pub summary: String,
     pub description: String,
-    /// `number`, `whole`, `switch` (on/off), `text`.
+    /// `number`, `whole`, `switch`, `text`, `list`, `points` or `table`.
     #[serde(rename = "type")]
     pub kind: String,
+    /// The TOML type: `boolean`, `integer`, `number`, `string`, `array` or `table`.
+    pub file_type: String,
     pub takes: String,
     pub range: Option<Range>,
+    /// As the file writes it.
     pub default: Option<String>,
+    /// Whether the console changes it while the server runs.
     pub live: bool,
-    pub console: Option<String>,
+    /// Read from secrets.toml only.
+    pub secret: bool,
     /// Resources read it with `Server.GetSetting`.
     pub convar: bool,
-    pub status: String,
+    /// Lines for the file it is in, its table's line among them.
     pub example: String,
+    /// A console line that changes it, when it is live.
+    pub console_example: Option<String>,
     pub see: Vec<String>,
     pub defined_in: String,
 }

@@ -5,7 +5,7 @@
 use super::super::paint::{DIM, YELLOW, done, fail, heading, paint, say};
 use crate::{
     app::Hub,
-    config::{Command, Param, Runs, Table, When},
+    config::{self, Command, Param, Runs, Table},
 };
 use romevi_script::{ParamKind, ace};
 use romevi_session::PlayerId;
@@ -30,7 +30,6 @@ pub(super) const TABLE: Table = Table {
             group: GROUP,
             help: "Who is on the server",
             params: &[],
-            when: When::Console,
             runs: Runs::Here,
         },
         Command {
@@ -47,7 +46,6 @@ pub(super) const TABLE: Table = Table {
                 ),
                 Param::new("reason", ParamKind::Text, true, "Shown to them"),
             ],
-            when: When::Console,
             runs: Runs::Resources,
         },
         Command {
@@ -75,7 +73,6 @@ pub(super) const TABLE: Table = Table {
                     "Shown to them and kept with the ban",
                 ),
             ],
-            when: When::Console,
             runs: Runs::Resources,
         },
         Command {
@@ -89,7 +86,6 @@ pub(super) const TABLE: Table = Table {
                 false,
                 "The account number the ban printed",
             )],
-            when: When::Console,
             runs: Runs::Resources,
         },
         Command {
@@ -103,7 +99,6 @@ pub(super) const TABLE: Table = Table {
                 true,
                 "The player's id (players lists them); none for everyone",
             )],
-            when: When::Console,
             runs: Runs::Here,
         },
         Command {
@@ -112,7 +107,6 @@ pub(super) const TABLE: Table = Table {
             group: GROUP,
             help: "Who may run admin commands",
             params: &[],
-            when: When::Console,
             runs: Runs::Here,
         },
         Command {
@@ -124,7 +118,6 @@ pub(super) const TABLE: Table = Table {
                 Param::choice("action", &["add", "remove"], false, "add or remove"),
                 Param::new("account", ParamKind::String, false, "The portal account id"),
             ],
-            when: When::Console,
             runs: Runs::Here,
         },
         Command {
@@ -153,7 +146,6 @@ pub(super) const TABLE: Table = Table {
                     "Whole dollars, 0 to 2147483647",
                 ),
             ],
-            when: When::Console,
             runs: Runs::Here,
         },
         Command {
@@ -167,7 +159,6 @@ pub(super) const TABLE: Table = Table {
                 false,
                 "A player's id (players lists them), or all",
             )],
-            when: When::Console,
             runs: Runs::Here,
         },
     ],
@@ -252,7 +243,7 @@ pub(super) fn admins(shared: &Hub) {
             "  {shown}  {}",
             paint(
                 DIM,
-                "in group.admin (permissions.cfg, the console or a resource)"
+                "in group.admin (permissions.toml, the console or a resource)"
             )
         ));
     }
@@ -290,7 +281,8 @@ pub(super) fn admin(shared: &Hub, action: &str, account: &str) {
                 "account {account} may run admin commands (until the server restarts)"
             );
             done(&format!(
-                "{account} is an admin until the server restarts; add it to permissions.cfg to keep it"
+                "{account} is an admin until the server restarts; to keep it, {}",
+                config::to_keep(&change)
             ));
         }
         Ok(_) => {

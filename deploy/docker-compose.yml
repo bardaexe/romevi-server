@@ -1,16 +1,17 @@
 # Copyright (c) 2026 ROME VI and the ROME VI contributors.
 # SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 #
-# A ROME VI server in Docker. Put this file in a folder of its own with your server.cfg and
-# permissions.cfg beside it, then:
+# A ROME VI server in Docker. Put this file in a folder of its own with your server.toml,
+# permissions.toml and secrets.toml beside it, then:
 #
 #   docker compose up -d              # start it
 #   docker compose logs -f server     # follow the log
 #   docker attach romevi-server       # the console (leave it with Ctrl+P, Ctrl+Q)
 #   docker compose pull && docker compose up -d   # update to the newest image
 #
-# server.cfg must listen on every address inside the container (endpoint_add_udp
-# "0.0.0.0:46060") and holds your license key: keep it out of any image or repository.
+# server.toml must listen on every address inside the container (listen = "0.0.0.0:46060" under
+# [network]). secrets.toml holds your license key: keep it out of any image or repository, and let
+# only the container's user read it (on Linux: chown 65532 secrets.toml && chmod 600 secrets.toml).
 
 services:
   server:
@@ -24,8 +25,9 @@ services:
       # One UDP port carries everything; the same number outside and inside.
       - "46060:46060/udp"
     volumes:
-      - ./server.cfg:/romevi/server.cfg:ro
-      - ./permissions.cfg:/romevi/permissions.cfg:ro
+      - ./server.toml:/romevi/server.toml:ro
+      - ./permissions.toml:/romevi/permissions.toml:ro
+      - ./secrets.toml:/romevi/secrets.toml:ro
       # Your resources: a new volume starts with the example resources.
       - resources:/romevi/resources
       # The profile store (with the server key), the world and what resources save.

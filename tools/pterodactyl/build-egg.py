@@ -13,18 +13,23 @@ GUIDE = HERE.parent.parent / "docs" / "site" / "owners" / "pterodactyl.md"
 # The guide holds the egg's text in its one json code block.
 GUIDE_BLOCK = re.compile(r"```json\n.*?\n```", re.DOTALL)
 
-# What the panel writes into server.cfg on every start (Wings' "file" parser: a line that
-# starts with the key is replaced by the value). Lines the owner adds are left alone.
+# What the panel writes into the .toml files on every start (Wings' "file" parser: a line that
+# starts with the key is replaced by the value, so each key begins one line of its starter). Lines the owner adds are left alone.
 CONFIG_FILES = {
-    "server.cfg": {
+    "server.toml": {
         "parser": "file",
         "find": {
-            "endpoint_add_udp": 'endpoint_add_udp "0.0.0.0:{{server.build.default.port}}"',
-            "sv_hostname": 'sv_hostname "{{server.build.env.SERVER_NAME}}"',
-            "sv_maxclients": "sv_maxclients {{server.build.env.MAX_PLAYERS}}",
-            "set license_key": 'set license_key "{{server.build.env.LICENSE_KEY}}"',
+            "listen =": 'listen = "0.0.0.0:{{server.build.default.port}}"',
+            "name =": 'name = "{{server.build.env.SERVER_NAME}}"',
+            "max_players =": "max_players = {{server.build.env.MAX_PLAYERS}}",
         },
-    }
+    },
+    "secrets.toml": {
+        "parser": "file",
+        "find": {
+            "license_key =": 'license_key = "{{server.build.env.LICENSE_KEY}}"',
+        },
+    },
 }
 
 egg = {
@@ -33,7 +38,7 @@ egg = {
     "exported_at": "2026-12-21T00:00:00+00:00",
     "name": "ROME VI Server",
     "author": "noreply@romevi.net",
-    "description": "The dedicated server for ROME VI, a multiplayer platform for GTA VI. Installs the newest release build (or the one you choose) from the ROME VI portal, and keeps the port, name, player slots and license key of server.cfg in step with the panel.",
+    "description": "The dedicated server for ROME VI, a multiplayer platform for GTA VI. Installs the newest release build (or the one you choose) from the ROME VI portal, and keeps the port, name, player slots and license key of the server's .toml files in step with the panel.",
     "features": None,
     "docker_images": {"Debian": "ghcr.io/parkervcp/yolks:debian"},
     "file_denylist": [],
@@ -54,7 +59,7 @@ egg = {
     "variables": [
         {
             "name": "Server name",
-            "description": "The server's name on its console and on its page in the portal (sv_hostname). Players see the name set on the portal, not this one. Up to 64 characters, no quotes or backslashes.",
+            "description": "The server's name on its console and on its page in the portal (name in server.toml). Players see the name set on the portal, not this one. Up to 64 characters, no quotes or backslashes.",
             "env_variable": "SERVER_NAME",
             "default_value": "My ROME VI server",
             "user_viewable": True,
@@ -64,7 +69,7 @@ egg = {
         },
         {
             "name": "Max players",
-            "description": "How many players may be on at once (sv_maxclients), 1 to 2048.",
+            "description": "How many players may be on at once (max_players in server.toml), 1 to 2048.",
             "env_variable": "MAX_PLAYERS",
             "default_value": "32",
             "user_viewable": True,

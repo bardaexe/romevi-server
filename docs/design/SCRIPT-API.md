@@ -80,7 +80,7 @@ not exist: using it is an ordinary Lua error (`attempt to call a nil value (glob
 | Fields of plain tables (options, what a hook hands over, an HTTP response) | `camelCase` | `{ timeout = 5000 }`, `hit.damage`, `response.status` |
 | Vector fields | Lower case | `position.x` |
 | Words for a fixed choice | Lower case, `-` between words | `'strict'`, `'owner-left'` |
-| Server settings | As in `server.cfg` | `Server.GetSetting('sv_maxclients', 32)` |
+| Server settings | As on the console | `Server.GetSetting('sv_maxclients', 32)` |
 | The game's names for its things | As the game has them | `'WEAPONSPEC_PISTOL_SERVICE_DEFAULT'`, `'airbus'` |
 
 Abbreviations are words: `Http`, `Nui`, `Json`, `Id`, not `HTTP` or `ID`.
@@ -259,7 +259,7 @@ missing here, or a row here that the reference does not have, fails the check.
 So of 317 names, 252 have a place in the new API, 51 are removed and 14 were never a script's.
 
 The rest of the reference is not renamed by this design: the console's 36 commands, the 36 settings
-and 13 variables of `server.cfg`, and the 31 ACE objects and 7 principals. Their descriptions lose
+and 13 variables of `server.toml`, and the 31 ACE objects and 7 principals. Their descriptions lose
 every mention of another platform (section 7.3). The natives are covered by one rule (2.5).
 
 ### 2.1 Functions, methods, tables and variables (226)
@@ -800,7 +800,7 @@ A player connected to the server. Server scripts only.
 | `player:SetBank(amount)`, `player:AddBank(amount)`, `player:RemoveBank(amount)` | `boolean, reason?` | The same for the bank. **New.** |
 | `player:Deposit(amount)`, `player:Withdraw(amount)` | `boolean, reason?` | Cash to bank and back, both balances in one change. `invalid`, `not-enough`, `limit`, `gone`, `no-account`. **New.** |
 | `player:SetOnFire(owner?)` | `boolean, reason?` | Sets them alight; `owner` is the player blamed. |
-| `player:SetGameSystem(name, enabled?)` | `boolean, reason?` | Turns one game system or place type (a `server.cfg` switch's name: `phone`, `weapon_wheel`, `atms`, ...) on or off in this player's game only, as this resource's rule; nil takes the rule back. A player's rule beats their bucket's (`bucket:SetGameSystem`), a bucket's beats the owner's; between resources the later call wins. Kept with the seat, gone when they leave or the resource stops. An unknown name is a Lua error naming the closest one. `gone`. **New.** |
+| `player:SetGameSystem(name, enabled?)` | `boolean, reason?` | Turns one game system or place type (a `server.toml` switch's name: `phone`, `weapon_wheel`, `atms`, ...) on or off in this player's game only, as this resource's rule; nil takes the rule back. A player's rule beats their bucket's (`bucket:SetGameSystem`), a bucket's beats the owner's; between resources the later call wins. Kept with the seat, gone when they leave or the resource stops. An unknown name is a Lua error naming the closest one. `gone`. **New.** |
 | `player:IsGameSystemEnabled(name)` | `boolean` | What this player's game is told now: their rules, else their bucket's, else the owner's setting. **New.** |
 | `player:GetGameSystems()` | `table?` | Every game system and place type with its value for this player; nil once they left. **New.** |
 | `player:GetBucket()` | `Bucket` | The routing bucket they are in. |
@@ -1291,7 +1291,7 @@ The game's own traffic and pedestrians, which each player's game proposes to sha
 
 | Function | Returns | Meaning |
 | --- | --- | --- |
-| `Server.GetSetting(name, default?)` | `string\|number\|boolean\|nil` | A `set` variable of `server.cfg`, or one of the shared world's settings. The result has the default's type: a number default gives a number, a boolean a boolean, a string or none a string. The default when it is not set or does not read as that type. |
+| `Server.GetSetting(name, default?)` | `string\|number\|boolean\|nil` | A `set` variable of `server.toml`, or one of the shared world's settings. The result has the default's type: a number default gives a number, a boolean a boolean, a string or none a string. The default when it is not set or does not read as that type. |
 | `Server.RandomToken(bytes?)` | `string` | **New.** `bytes` (1 to 64, 16 by default) from the operating system's secure random source, as lower-case hex. For codes nobody may guess; `math.random` can be worked out. Server only. |
 
 | Hook | Handler | When |
@@ -1396,7 +1396,7 @@ letters, digits, `_` or `-`; a param has at most 32 choices; each `help` is one 
 
 ### 3.17 `Permission`
 
-The server's ACE lists, which the owner writes in `server.cfg` and `permissions.cfg`. Scripts ask;
+The server's ACE lists, which the owner writes in `server.toml` and `permissions.toml`. Scripts ask;
 they do not change them.
 
 | Function | Returns | Meaning |
@@ -1719,7 +1719,7 @@ end)
   250 ms) has passed since their last use.
 - `offset` is in the frame of what it is on (right, front, up). For one on a model the use names the
   object by its prompt's place, as the game says; the server checks that the player is there.
-- It goes with its entity or player, and with its resource. Limits are server.cfg commands:
+- It goes with its entity or player, and with its resource. Limits are settings of server.toml:
   `interaction_limit` (2048 in all) and `interaction_resource_limit` (256 each).
 - A game that cannot show them (another build of the title) says so once a session and is sent
   none.
@@ -1956,7 +1956,7 @@ sends the whole map to every game (`textureReplacements`), a joining one too.
 
 What a player can see, on the server only. **New.** A game is not sent what its player cannot
 see: a player or an entity an occluder box hides from them is left out of their view (the
-server's `world/sight`). Boxes are the owner's (`occluder` in server.cfg) and the resources'.
+server's `world/sight`). Boxes are the owner's (`occluder` in server.toml) and the resources'.
 
 - `Occluder.CreateBox(center, size, { heading, bucket })` (sides above 0 and at most 2,000 m;
   `bucket` nil: every bucket), `Occluder.Get(id)`, `Occluder.All()`: the resource's own, at most
@@ -2011,7 +2011,7 @@ end)
   serial, the row, its kind and the value, at most ten a second.
 - A script opens a page at most once in three seconds, and not for ten seconds after the player
   backed out of one a script opened. Escape and back are always the game's.
-- Limits are server.cfg commands: `pause_page_limit` (64) and `pause_page_resource_limit` (16).
+- Limits are settings of server.toml: `pause_page_limit` (64) and `pause_page_resource_limit` (16).
 
 ### 3.44 `PauseEntry`
 
@@ -2389,7 +2389,7 @@ class files.
 | `docs/HOSTING.md`, section "Legacy client scripts" | Deleted. |
 | `.github/workflows/release.yml`, `scripts/Package-Server.ps1` | The lines that ship the converter (the porting skill still ships). |
 | `tools/vscode` | The legacy environment in `luals/plugin.lua`, legacy data and tests, old snippets. |
-| `README.md`, `tools/README.md`, `permissions.cfg.example`, `docs/framework/*.md`, `docs/design/*.md` (not this file), every `*.api.toml` description, every code comment | Every mention of another platform reworded or removed. 109 tracked files have one today. |
+| `README.md`, `tools/README.md`, `permissions.example.toml`, `docs/framework/*.md`, `docs/design/*.md` (not this file), every `*.api.toml` description, every code comment | Every mention of another platform reworded or removed. 109 tracked files have one today. |
 | Example manifests | `fx_version`, `game` lines removed; `server_script` becomes `script`. |
 | Portal (`romevi-portal`) | The MCP's porting prompt is kept and rewritten for this API; the `legacy` reference kind, search by another platform's spelling, and the same words in its pages. |
 
@@ -2431,7 +2431,7 @@ Where they are: the classes and groups in `crates/romevi-script/src/api/<class>.
 `romevi-script/src/classes/<class>.rs` and `romevi-server/src/resources/api/<class>.rs`); Lua's
 own globals in `romevi-script/src/globals.api.toml`; ACEs and principals in `ace.api.toml`; the
 manifest's keys in `manifest.api.toml`; the page's object in `romevi-script/src/ingame/nui.api.toml`;
-server.cfg's commands and settings in `romevi-server/src/config.api.toml`. There is no
+server.toml's keys and the console's commands in `romevi-server/src/config.api.toml`. There is no
 `events.api.toml` any more: since protocol 19 the reference has no events (`schema_version` 3).
 What resources hear is described in the hooks, what a hook hands over in a `[[shape]]`; the prose
 that only the events' file had (a vehicle proposed or being entered, a hit's `bone`, a death's
@@ -2665,7 +2665,7 @@ state, team and kit:
 - `World.RemoveNoBlastZone` returns whether this resource added that
   zone with the new call; the removal is sent either way, so a zone added with the old global
   goes too.
-- `Server.GetSetting` gives the shared world's settings as the server uses them (`server.cfg`,
+- `Server.GetSetting` gives the shared world's settings as the server uses them (`server.toml`,
   else the server's default), `sv_maxclients` as the slots now and `sv_hostname` as the name
   players see.
 - `Streets.SetModelAllowed` takes a model's name or its 64-bit key. `Streets.OnProposed` is asked
@@ -3159,7 +3159,7 @@ settings, the commands and the permissions.
 | `index.md` | Edited | Wording. |
 | `install.md` | Edited | Wording; the package no longer contains a converter. |
 | `resources.md` | Rewritten | What a resource folder is, `manifest.pluto`, starting and stopping, what players download (pages only). No client scripts, no converting. |
-| `server-cfg.md` | Edited | Wording of settings' descriptions (generated parts follow the reference). |
+| `server-toml.md` | Edited | Wording of settings' descriptions (generated parts follow the reference). |
 | `permissions.md` | Edited | Wording; the system is unchanged. |
 | `console.md` | Edited | Wording; the script-related commands' help. |
 | `moderation.md` | Checked | No API in it; wording check only. |
@@ -3322,7 +3322,7 @@ it. Work is on the branch `script-api-v2`.
 | **5. Move everything over** | Every test fixture, example resource and bundled resource rewritten in the new API; manifests use `scripts`. | `crates/romevi-server/src/resources/{host,api}/**/*tests.rs`, `crates/romevi-server/tests/*_network.rs`, `crates/romevi-script/tests/*`, `crates/romevi-script/src/http/tests.rs`, `examples/resources/**` | Yes: one agent per test file or example folder. |
 | **6. Delete the old** | Sections 7.1 to 7.3: old globals and named events, client scripts, the loader's and plugin's client half (C ABI 3), the manifest's old keys, page compatibility, the converter and its skill, `legacy.lua`. `[[function]]` leaves the reference; the surface check becomes exact (8.5, rule 1). The session protocol number goes up once here, for everything phases 3 to 6 changed on the wire. | The files of 7.1 and 7.3, `crates/romevi-session/src/lib.rs`, `crates/romevi-api/*`, `.github/workflows/release.yml`, `scripts/Package-Server.ps1` | Partly: client scripts (client, loader, plugin, session) and the old script globals (script, server) are two streams. |
 | **7. Examples** | One example per id, written from section 10 by a cheaper model, in batches by class; rule 4 of 8.5 turned on. | `crates/**/*.examples.toml` | Yes: one batch per class. |
-| **8. Documentation and tools** | The pages of section 9, the skill, the VS Code extension (definitions, snippets, manifest check, in-game environment), the wording everywhere; rule 5 of 8.5 turned on. | `docs/site/**`, `docs/HOSTING.md`, `README.md`, `tools/**`, `permissions.cfg.example`, `docs/framework/*`, `docs/design/*` | Yes: pages, extension and wording are three streams. |
+| **8. Documentation and tools** | The pages of section 9, the skill, the VS Code extension (definitions, snippets, manifest check, in-game environment), the wording everywhere; rule 5 of 8.5 turned on. | `docs/site/**`, `docs/HOSTING.md`, `README.md`, `tools/**`, `permissions.example.toml`, `docs/framework/*`, `docs/design/*` | Yes: pages, extension and wording are three streams. |
 | **9. The portal** | The synced reference and pages, the reference pages' generator and search for classes, the MCP's kinds, tools, prompts and instructions. | `romevi-portal`: `scripts/sync-docs.py`, `web/docs-build/generate.ts`, `web/src/docs/*`, `web/docs-pages/ai.md`, `crates/api/src/mcp/*` | After phase 8; the website and the MCP are two streams. |
 
 Notes:

@@ -373,6 +373,27 @@ where the items lying in the world come from, and the one place they can be stop
 - **The loot configurations:** `[image+0xA02E2C8]`, `{u64 model key, u32 configuration, u32}` at `+0x98`
   with a u16 count at `+0xA0` (`+0x1167D00`); 51 models in the dump: 37 taps, fountains and a tray of food,
   the rest a wallet, bags, a boombox and cannabis plants.
+- **Guns** are laid out with models of their own, `w_preset_handgun_small_01` and thirteen like it
+  (and `w_root_01`), which have no record. The entity's extension `0x76DE9E39` (one hash) seems to say
+  which weapon. An object that is a weapon has the component the lookup `+0x4F39FD0` finds: column
+  `0x1D` of the objects' table (columns at `+0xABBE024`, u16 indices at `+0xABBE030`).
+- **What the map holds,** counted in the game's 166,072 map files (outside) and 6,308 type files (the
+  insides of buildings), each by its models' keys:
+
+  | | Outside | Inside |
+  |---|---|---|
+  | Guns, knives, grenades, golf clubs (`w_preset_...`) | 37 | 2,177, of them 1,721 in gun shops |
+  | Ammunition with a pickup | 108 | 1,334 |
+  | `prop_am_pu_ammo_exp_01a` and `..._bag_01a/b`, no pickup in the record | 6 | 113 |
+  | Drugs | 163 | 1,312 |
+  | Cash and medicine | 174 | 3,205 |
+  | Jewellery and the rest of `pickup_generic_loot_table` | 386 | 9,304 |
+  | Body armour | 7 | 173 |
+
+  A building's inside counts once however often the building stands. No other model of these files
+  whose name speaks of a gun, a magazine or ammunition has a record: boxes (`prop_am_ammo_box_01a`),
+  crates, gun cases, `prop_am_weapon_mags_01a`, `prop_am_con_molotov_01a` and kitchen knives are
+  decoration.
 - **An object's owner** is bits 1 to 5 of `+0xB4` (`+0x1676F23`). In the dump, of 4,013 objects: 12
   on 3,277 and 15 on 534, all of them the map's furniture with population type 0; 5 on what scripts make
   (`CREATE_OBJECT`'s worker, `+0x4C21AC0`); 4, 7 and 21 to 27 on worn, carried, broken off and
@@ -382,7 +403,8 @@ where the items lying in the world come from, and the one place they can be stop
   part, asks it whether it is a safe (else answers false), keeps the state at `+0xF4`
   (`+0x2E04D40`) and has the contents made again (`+0x2DF0CE0`): 0 means the contents the safe
   chooses itself. The scripts give a safe already robbed `joaat("empty_safe")` (`0x11D9C27F`).
-- To confirm in the game: that a hidden item stays hidden and offers nothing; that a safe is empty
+- To confirm in the game: what model and owner the object made from a gun's stand-in has; that a
+  hidden item stays hidden and offers nothing; that a safe is empty
   after the state and full again after 0; whether anything to take has another owner than 12 and
   15 (the log's `world loot` line counts those).
 

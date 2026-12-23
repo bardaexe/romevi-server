@@ -133,7 +133,7 @@ fn resources_run_commands_and_change_aces_only_as_their_aces_allow() {
         .unwrap();
     events(&mut host);
     assert!(!allowed(&host, "player.1", "vehicle.spawn"));
-    // server.cfg's lines from the example: now it may.
+    // server.toml's lines from the example: now it may.
     for object in ["add_ace", "remove_ace", "add_principal", "remove_principal"] {
         grant(
             &host,

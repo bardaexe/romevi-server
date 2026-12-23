@@ -2,8 +2,7 @@ Settings {
     hostname: Some(
         "My ROME VI server",
     ),
-    tcp: None,
-    udp: Some(
+    address: Some(
         127.0.0.1:46060,
     ),
     capacity: Some(
@@ -92,30 +91,6 @@ Settings {
             "1",
         ),
         (
-            "street_cell_peds",
-            "12",
-        ),
-        (
-            "street_cell_vehicles",
-            "8",
-        ),
-        (
-            "street_cell_parked",
-            "16",
-        ),
-        (
-            "street_player_peds",
-            "48",
-        ),
-        (
-            "street_player_vehicles",
-            "32",
-        ),
-        (
-            "street_player_parked",
-            "64",
-        ),
-        (
             "ped_dead_remove_seconds",
             "60",
         ),
@@ -138,6 +113,38 @@ Settings {
         (
             "map_revealed",
             "on",
+        ),
+        (
+            "activities",
+            "off",
+        ),
+        (
+            "world_events",
+            "off",
+        ),
+        (
+            "street_cell_peds",
+            "12",
+        ),
+        (
+            "street_cell_vehicles",
+            "8",
+        ),
+        (
+            "street_cell_parked",
+            "16",
+        ),
+        (
+            "street_player_peds",
+            "48",
+        ),
+        (
+            "street_player_vehicles",
+            "32",
+        ),
+        (
+            "street_player_parked",
+            "64",
         ),
         (
             "gun_shops",
@@ -220,46 +227,6 @@ Settings {
             "off",
         ),
         (
-            "activities",
-            "off",
-        ),
-        (
-            "world_events",
-            "off",
-        ),
-        (
-            "rentals",
-            "on",
-        ),
-        (
-            "trunk_loot",
-            "on",
-        ),
-        (
-            "body_loot",
-            "on",
-        ),
-        (
-            "weapon_drops",
-            "on",
-        ),
-        (
-            "world_loot",
-            "on",
-        ),
-        (
-            "personal_vehicles",
-            "on",
-        ),
-        (
-            "phone",
-            "on",
-        ),
-        (
-            "phone_camera",
-            "on",
-        ),
-        (
             "weapon_wheel",
             "on",
         ),
@@ -290,6 +257,86 @@ Settings {
         (
             "robberies",
             "off",
+        ),
+        (
+            "rentals",
+            "on",
+        ),
+        (
+            "trunk_loot",
+            "on",
+        ),
+        (
+            "personal_vehicles",
+            "on",
+        ),
+        (
+            "body_loot",
+            "on",
+        ),
+        (
+            "weapon_drops",
+            "on",
+        ),
+        (
+            "world_loot",
+            "on",
+        ),
+        (
+            "stamina",
+            "on",
+        ),
+        (
+            "story_door_locks",
+            "off",
+        ),
+        (
+            "combat_roll",
+            "off",
+        ),
+        (
+            "reduced_vehicle_damage",
+            "off",
+        ),
+        (
+            "game_hud",
+            "on",
+        ),
+        (
+            "minimap",
+            "on",
+        ),
+        (
+            "health_hud",
+            "on",
+        ),
+        (
+            "money_hud",
+            "on",
+        ),
+        (
+            "minimap_auto_hide",
+            "on",
+        ),
+        (
+            "death_system",
+            "on",
+        ),
+        (
+            "death_respawn_ms",
+            "8000",
+        ),
+        (
+            "death_respawn_points",
+            "",
+        ),
+        (
+            "wasted_screen",
+            "on",
+        ),
+        (
+            "death_filter",
+            "on",
         ),
         (
             "vehicle_call_prompt",
@@ -372,58 +419,6 @@ Settings {
             "on",
         ),
         (
-            "death_system",
-            "on",
-        ),
-        (
-            "death_respawn_ms",
-            "8000",
-        ),
-        (
-            "death_respawn_points",
-            "",
-        ),
-        (
-            "wasted_screen",
-            "on",
-        ),
-        (
-            "money_hud",
-            "on",
-        ),
-        (
-            "health_hud",
-            "on",
-        ),
-        (
-            "stamina",
-            "on",
-        ),
-        (
-            "game_hud",
-            "on",
-        ),
-        (
-            "minimap",
-            "on",
-        ),
-        (
-            "death_filter",
-            "on",
-        ),
-        (
-            "minimap_auto_hide",
-            "on",
-        ),
-        (
-            "story_door_locks",
-            "off",
-        ),
-        (
-            "combat_roll",
-            "off",
-        ),
-        (
             "unlock_weapons",
             "on",
         ),
@@ -472,8 +467,12 @@ Settings {
             "on",
         ),
         (
-            "reduced_vehicle_damage",
-            "off",
+            "phone",
+            "on",
+        ),
+        (
+            "phone_camera",
+            "on",
         ),
         (
             "phone_contacts",
@@ -532,16 +531,16 @@ Settings {
             "on",
         ),
         (
+            "money_enabled",
+            "on",
+        ),
+        (
             "money_start_cash",
             "0",
         ),
         (
             "money_start_bank",
             "0",
-        ),
-        (
-            "money_enabled",
-            "on",
         ),
         (
             "resource_entity_limit",
@@ -624,7 +623,15 @@ Settings {
             "off",
         ),
     ],
+    secret_variables: [],
+    verbosity: Some(
+        Info,
+    ),
+    files: [
+        "server.toml",
+        "permissions.toml",
+        "secrets.toml",
+    ],
     occluders: [],
 }
 listen: 127.0.0.1:46060
-listen warning: None

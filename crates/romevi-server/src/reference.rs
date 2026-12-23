@@ -5,7 +5,7 @@
 //! server script, the console's commands, the settings and their ranges. The API reference
 //! (`crates/romevi-api`) is generated from and checked against these, so nothing here is
 //! written twice. Nothing else uses them.
-use crate::{config::When, console::REGISTRY};
+use crate::console::REGISTRY;
 use romevi_script::{
     CommandSpec,
     surface::{ClassRecord, Global},
@@ -136,17 +136,13 @@ pub fn console_commands() -> Vec<ConsoleCommand> {
         .commands
         .iter()
         .flat_map(|table| {
-            table
-                .commands
-                .iter()
-                .filter(|command| command.when != When::Start)
-                .map(|command| ConsoleCommand {
-                    name: command.name,
-                    aliases: command.aliases,
-                    group: command.group,
-                    spec: command.spec(),
-                    defined_in: table.defined_in.replace('\\', "/"),
-                })
+            table.commands.iter().map(|command| ConsoleCommand {
+                name: command.name,
+                aliases: command.aliases,
+                group: command.group,
+                spec: command.spec(),
+                defined_in: table.defined_in.replace('\\', "/"),
+            })
         })
         .collect()
 }
@@ -157,94 +153,6 @@ pub fn player_commands() -> Vec<&'static str> {
     let mut commands = crate::identity::moderation::PLAYER_COMMANDS.to_vec();
     commands.push("money");
     commands
-}
-
-/// The commands and settings server.cfg holds that the console's `set` and `exec` refuse:
-/// they are read when the server starts.
-pub fn restart_settings() -> Vec<&'static str> {
-    let commands = REGISTRY
-        .commands()
-        .filter(|command| command.when == When::Start);
-    let settings = REGISTRY
-        .settings()
-        .filter(|setting| setting.when == When::Start);
-    commands
-        .map(|command| command.name)
-        .chain(settings.map(|setting| setting.name))
-        .collect()
-}
-
-/// server.cfg lines that `exec` on the console refuses: read when the server starts only.
-pub fn start_only() -> Vec<&'static str> {
-    REGISTRY
-        .commands()
-        .filter(|command| command.when == When::Start)
-        .map(|command| command.name)
-        .collect()
-}
-
-/// The first words server.cfg reads (`sv_maxclients`, `set`...), the retired ones included.
-pub fn directives() -> Vec<&'static str> {
-    let read = REGISTRY
-        .commands()
-        .filter(|command| command.when != When::Console);
-    read.map(|command| command.name)
-        .chain(
-            crate::config::retired::COMMANDS
-                .iter()
-                .map(|retired| retired.name),
-        )
-        .collect()
-}
-
-/// The names `set` treats as the server's own besides the shared world's: those the server
-/// keeps itself, and the retired ones.
-pub fn server_settings() -> Vec<&'static str> {
-    let kept = REGISTRY.settings().filter(|setting| !setting.variable);
-    kept.map(|setting| setting.name)
-        .chain(
-            crate::config::retired::SETTINGS
-                .iter()
-                .map(|retired| retired.name),
-        )
-        .collect()
-}
-
-/// What a shared-world setting takes.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Takes {
-    /// A number in this range, decimals allowed; the unit, if any (` seconds`).
-    Number(f64, f64, &'static str),
-    /// A whole number in this range.
-    Whole(u64, u64, &'static str),
-    /// `on` or `off` (also `1`/`0`, `true`/`false`, `yes`/`no`).
-    Switch,
-    /// One of these words.
-    Choice(&'static [&'static str]),
-    /// Text.
-    Text,
-}
-
-/// The shared world's settings (`set <name> <value>`, server.cfg or the console), in order:
-/// the settings kept with the variables.
-pub fn world_settings() -> Vec<(&'static str, Takes)> {
-    use crate::config::Takes as T;
-    REGISTRY
-        .settings()
-        .filter(|setting| setting.variable)
-        .map(|setting| {
-            (
-                setting.name,
-                match setting.takes {
-                    T::Number(low, high, unit) => Takes::Number(low, high, unit),
-                    T::Whole(low, high, unit) => Takes::Whole(low, high, unit),
-                    T::Switch => Takes::Switch,
-                    T::Choice(words) => Takes::Choice(words),
-                    T::Text => Takes::Text,
-                },
-            )
-        })
-        .collect()
 }
 
 /// The log's levels, lowest first, with what each adds.
@@ -260,47 +168,16 @@ pub fn log_topics() -> Vec<(&'static str, &'static str)> {
     crate::log::TOPICS.to_vec()
 }
 
-/// Whether the server would start with a server.cfg holding only `line`: the reference checks
-/// every directive and setting example it shows so (`crates/romevi-api`).
-pub fn check_config_line(line: &str) -> anyhow::Result<()> {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    // A folder of this call's own: the process, a count and a random number tell it apart from
-    // any other call, in this process or another.
-    static CALLS: AtomicU64 = AtomicU64::new(0);
-    let mut random = [0; 8];
-    getrandom::fill(&mut random).map_err(|error| anyhow::anyhow!("{error}"))?;
-    let folder = std::env::temp_dir().join(format!(
-        "{CONFIG_FOLDER}{}-{}-{:016x}",
-        std::process::id(),
-        CALLS.fetch_add(1, Ordering::Relaxed),
-        u64::from_le_bytes(random)
-    ));
-    // `create_dir`, not `create_dir_all`: it fails rather than share a folder that is there.
-    std::fs::create_dir(&folder)?;
-    let file = folder.join("server.cfg");
-    // A `set verbosity` line changes the log's level as it is read: put it back.
-    let level = crate::log::level();
-    let loaded = std::fs::write(&file, format!("{line}\n"))
-        .map_err(anyhow::Error::from)
-        .and_then(|()| crate::config::Settings::load(&file, &REGISTRY).map(drop));
-    crate::log::set_level(level);
-    std::fs::remove_dir_all(&folder)?;
-    loaded
+/// Whether a server takes `text` as its file `name` (server.toml, secrets.toml): the reference
+/// and the guides check every example they show so (`crates/romevi-api`).
+pub fn check_config(name: &str, text: &str) -> Result<(), crate::config::Problems> {
+    crate::config::Settings::check_text(name, text, &REGISTRY).map(drop)
 }
-
-/// How the folders [`check_config_line`] makes are named.
-const CONFIG_FOLDER: &str = "romevi-config-line-";
 
 /// The most entities the server keeps, all resources and players together.
 pub const MAX_ENTITIES: usize = crate::world::entities::MAX_ENTITIES;
 
-/// What a setting that changes while the server runs (one of [`world_settings`]) is when
-/// nothing sets it, as the server reads it.
-pub fn world_setting_default(name: &str) -> Option<String> {
-    REGISTRY.setting(name)?.default.shown()
-}
-
-/// What every server starts with: `add_ace` lines no file needs.
+/// What every server starts with: the ACEs no file needs to give.
 pub fn default_aces() -> Vec<(String, String, bool)> {
     romevi_script::ace::Permissions::default()
         .aces()
@@ -315,65 +192,19 @@ pub const PLAYER_CEILING: usize = romevi_session::PLAYER_CEILING;
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn the_reference_reads_server_cfg_s_lines_and_settings_as_typed_lists() {
-        let directives = super::directives();
-        for name in [
-            "exec",
-            "ensure",
-            "set",
-            "sets",
-            "sv_hostname",
-            "endpoint_add_udp",
-        ] {
-            assert!(directives.contains(&name), "{name}");
-        }
-        assert!(!directives.contains(&"kick"), "a console command only");
-        let settings = super::server_settings();
-        for name in [
-            "license_key",
-            "voice_radius",
-            "verbosity",
-            "world_population",
-        ] {
-            assert!(settings.contains(&name), "{name}");
-        }
-        assert!(settings.contains(&"telemetry"), "a retired one");
-        assert!(!settings.contains(&"population_crowd"), "a world setting");
-        assert!(super::restart_settings().contains(&"license_key"));
-        assert_eq!(
-            super::start_only(),
-            ["endpoint_add_udp", "endpoint_add_tcp", "add_blocked_name"]
-        );
-    }
+    use super::*;
 
     #[test]
-    fn every_world_setting_has_a_default() {
-        // A text setting (the radio station's address and name) is unset until the owner names it.
-        for (name, takes) in super::world_settings() {
-            if matches!(takes, super::Takes::Text) {
-                continue;
-            }
-            assert!(super::world_setting_default(name).is_some(), "{name}");
-        }
-    }
-
-    #[test]
-    fn a_config_line_is_checked_as_the_server_would_read_it() {
+    fn an_example_is_checked_as_the_server_would_read_it() {
         let level = crate::log::level();
-        assert!(super::check_config_line("sv_maxclients 8").is_ok());
-        assert!(super::check_config_line("sv_maxclients 1").is_ok());
-        assert!(super::check_config_line("sv_maxclients 2049").is_err());
-        // Whether or not it is taken, the log keeps its level.
-        let _ = super::check_config_line("set verbosity debug");
-        assert_eq!(crate::log::level(), level);
-        // Nothing is left behind.
-        let ours = format!("{}{}-", super::CONFIG_FOLDER, std::process::id());
-        let left: Vec<_> = std::fs::read_dir(std::env::temp_dir())
-            .unwrap()
-            .filter_map(Result::ok)
-            .filter(|entry| entry.file_name().to_string_lossy().starts_with(&ours))
-            .collect();
-        assert!(left.is_empty(), "{left:?}");
+        let server = |text: &str| check_config("server.toml", text);
+        assert!(server("[server]\nmax_players = 1").is_ok());
+        assert!(server("[server]\nmax_players = 2049").is_err());
+        assert!(server("include = [\"not-here.toml\"]").is_ok());
+        assert!(server("[server]\nverbosity = \"debug\"").is_ok());
+        assert_eq!(crate::log::level(), level, "the log keeps its level");
+        let key = "[server]\nlicense_key = \"romevi_sk_example\"";
+        assert!(server(key).is_err());
+        assert!(check_config("secrets.toml", key).is_ok());
     }
 }

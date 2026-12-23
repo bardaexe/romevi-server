@@ -193,12 +193,14 @@ not to the server.
 
 ## Settings
 
-[`Server.GetSetting(name, default)`](ref:function/Server.GetSetting) reads a variable that
-`server.cfg` or the console sets with [`set`](ref:command/set):
+[`Server.GetSetting(name, default)`](ref:function/Server.GetSetting) reads a variable. The
+owner writes it in `server.toml`, under `[variables]`, or changes it on the console with
+[`set`](ref:command/set):
 
-```cfg
-set welcome_greeting "Hello"
-set welcome_bonus 50
+```toml
+[variables]
+welcome_greeting = "Hello"
+welcome_bonus = 50
 ```
 
 ```lua
@@ -214,7 +216,7 @@ The result has the default's type: a number default gives a number, a boolean de
 (`true`, `1`, `yes`, `on` and their opposites), a string or no default a string. When the
 variable is not set, or does not read as that type, the result is the default.
 
-It also reads the shared world's settings, as the server uses them: what `server.cfg` set, or
+It also reads the shared world's settings, as the server uses them: what `server.toml` set, or
 the server's own default. [`sv_maxclients`](ref:command/sv_maxclients) gives the player slots
 now:
 

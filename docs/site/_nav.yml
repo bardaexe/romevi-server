@@ -16,7 +16,7 @@
         - owners/relay.md
     - title: Configuration
       pages:
-        - owners/server-cfg.md
+        - owners/server-toml.md
         - owners/unlocks.md
         - owners/resources.md
         - owners/permissions.md

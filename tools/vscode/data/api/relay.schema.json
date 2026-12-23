@@ -1,0 +1,99 @@
+{
+  "$id": "https://docs.romevi.net/schema/relay.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "properties": {
+    "limits": {
+      "additionalProperties": false,
+      "properties": {
+        "flows_per_ip": {
+          "default": 32,
+          "description": "Connections at once from one address; a join takes up to three.",
+          "maximum": 10000000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "max_flows": {
+          "default": 8192,
+          "description": "Connections at once in all.",
+          "maximum": 10000000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "new_flows_per_ip": {
+          "default": 8,
+          "description": "New connections a second from one address (an IPv6 /64), with a burst of twice that.",
+          "maximum": 10000000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "new_flows_per_second": {
+          "default": 100,
+          "description": "New players' connections a second, from all addresses together.",
+          "maximum": 10000000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "packets_per_second": {
+          "default": 2000,
+          "description": "Packets a second from a player who is in.",
+          "maximum": 10000000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "to_server_mbit": {
+          "default": 0,
+          "description": "Megabits a second to the game server, all players together; 0 for no cap.",
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unverified_packets_per_second": {
+          "default": 30,
+          "description": "Packets a second from a connection whose handshake has not finished.",
+          "maximum": 10000000,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "relay": {
+      "additionalProperties": false,
+      "properties": {
+        "link": {
+          "default": "0.0.0.0:46070",
+          "description": "Where the game server connects out to the relay: address and UDP port.",
+          "type": "string"
+        },
+        "players": {
+          "default": "0.0.0.0:46060",
+          "description": "Where players connect: this machine's address and UDP port.",
+          "type": "string"
+        },
+        "public": {
+          "description": "The host:port players are sent to, when it is not this machine's own.",
+          "type": "string"
+        },
+        "secret": {
+          "description": "The secret shared with the game server: relay_secret in its secrets.toml.",
+          "type": "string"
+        },
+        "verbosity": {
+          "default": "info",
+          "description": "How much the log shows.",
+          "enum": [
+            "error",
+            "warn",
+            "info",
+            "debug"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "title": "ROME VI relay configuration: relay.toml",
+  "type": "object"
+}

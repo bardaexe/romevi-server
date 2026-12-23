@@ -12,7 +12,7 @@ In the story, a player earns weapons, parts, clothes and styles as they play. A 
 story, so nobody could ever earn them there. ROME VI opens them all from the first minute, for
 every player, and gives you one setting per kind to turn the game's own locks back on.
 
-Every setting is on by default, and you can change it in `server.cfg` or on the console while
+Every setting is on by default, and you can change it in `server.toml` or on the console while
 the server runs.
 
 | Setting | What it opens |
@@ -30,10 +30,11 @@ the server runs.
 | [`unlock_tattoos`](ref:setting/unlock_tattoos) | Every tattoo |
 | [`unlock_radio`](ref:setting/unlock_radio) | The radio station and the songs and shows the story adds later |
 
-```cfg
+```toml
+[unlocks]
 # Players earn their tattoos and their weapon looks here.
-set unlock_tattoos off
-set unlock_weapon_skins off
+tattoos = false
+weapon_skins = false
 ```
 
 ## What off looks like
@@ -50,10 +51,10 @@ only a few vehicle parts, liveries and wheels. No paint was locked at all, so
 ## Doors
 
 The doors the story keeps locked are open by default too, with a switch of their own that works
-the other way round, because it is about the locks: `set story_door_locks on` gives the story's
+the other way round, because it is about the locks: `story_door_locks = true` under `[game]` gives the story's
 locks back. A door a resource locks stays locked either way. About one locked door in ten is held
 shut by the game in another way and may stay shut. See
-[Deaths and doors](server-cfg.md#game-systems).
+[Deaths and doors](server-toml.md#game-systems).
 
 ## Off does not mean earned
 
@@ -62,7 +63,7 @@ players should earn them, a resource has to open them, for one player or for a
 [routing bucket](../developers/routing-buckets.md):
 
 ```lua
--- server.cfg has: set unlock_vehicle_liveries off
+-- server.toml has, under [unlocks]: vehicle_liveries = false
 Command.Register('liveries', function(admin, args)
     local player = Player.Get(args[1])
     if player then player:SetGameSystem('unlock_vehicle_liveries', true) end
@@ -75,7 +76,7 @@ has complete examples.
 ## What the settings do not do
 
 - They open no shop and no place. The kinds of place have
-  [settings of their own](server-cfg.md#map-and-places), such as `gun_shops` and `mod_shops`.
+  [settings of their own](server-toml.md#map-and-places), such as `gun_shops` and `mod_shops`.
 - They start no mission, activity or street event (`activities` and `world_events` do that part).
 - They do not reveal the map (`map_revealed`).
 - They give nobody anything. A player still has to buy, find or be given an item.

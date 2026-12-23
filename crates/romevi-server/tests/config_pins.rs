@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Pins of the starter configuration (refactor stage S0): `server.cfg.example` and
-//! `permissions.cfg.example`, as `romevi-server init` writes them and the server reads them at
+//! Pins of the starter configuration (refactor stage S0): `server.example.toml`,
+//! `permissions.example.toml` and `secrets.example.toml`, as `romevi-server init` writes them and the server reads them at
 //! start, in `docs/design/refactor/pins/config.txt`. What the server makes of the owner's
 //! files must not change while its code moves. When a change is meant, write the file again
 //! and commit it with the change:
@@ -19,9 +19,19 @@ const GOLDEN: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../docs/design/refactor/pins/config.txt"
 );
+const KEYS_GOLDEN: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../docs/design/refactor/pins/server-toml-keys.txt"
+);
 const WRITE: &str = "ROMEVI_PIN_WRITE=1 cargo test -p romevi-server --test config_pins";
-const SERVER_CFG: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../server.cfg.example");
-const PERMISSIONS_CFG: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../permissions.cfg.example");
+/// The repository's folder, where the starters are.
+const REPOSITORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+/// Each starter as it is written, and the file it comes from.
+const STARTERS: [(&str, &str); 3] = [
+    ("server.toml", "server.example.toml"),
+    ("permissions.toml", "permissions.example.toml"),
+    ("secrets.toml", "secrets.example.toml"),
+];
 
 /// Compare with the golden file, or write it when `ROMEVI_PIN_WRITE=1`.
 fn golden(path: &str, write: &str, actual: &str) {
@@ -65,23 +75,17 @@ fn the_starter_files_read_as_pinned() {
     let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("config_pins");
     let _ = std::fs::remove_dir_all(&folder);
     let written = Settings::initialize(&folder).unwrap();
-    assert_eq!(
-        written,
-        [folder.join("server.cfg"), folder.join("permissions.cfg")]
-    );
+    assert_eq!(written, STARTERS.map(|(file, _)| folder.join(file)));
     // The starters are the repository's example files, as they are.
-    for (file, example) in [
-        ("server.cfg", SERVER_CFG),
-        ("permissions.cfg", PERMISSIONS_CFG),
-    ] {
+    for (file, example) in STARTERS {
         assert_eq!(
             std::fs::read(folder.join(file)).unwrap(),
-            std::fs::read(example).unwrap(),
+            std::fs::read(Path::new(REPOSITORY).join(example)).unwrap(),
             "{file} is written as {example}"
         );
     }
 
-    let mut settings = Settings::load(&folder.join("server.cfg"), &REGISTRY).unwrap();
+    let mut settings = Settings::load(&folder.join("server.toml"), &REGISTRY).unwrap();
     let root = folder.canonicalize().unwrap();
     assert_eq!(settings.config_directory, root);
     for path in [
@@ -93,8 +97,27 @@ fn the_starter_files_read_as_pinned() {
     ] {
         *path = shown(&root, path);
     }
-    let (listen, warning) = settings.listen();
-    let text = format!("{settings:#?}\nlisten: {listen}\nlisten warning: {warning:?}\n");
+    let text = format!("{settings:#?}\nlisten: {}\n", settings.listen());
     let _ = std::fs::remove_dir_all(&folder);
     golden(GOLDEN, WRITE, &text.replace("\r\n", "\n"));
+}
+
+/// Where server.toml has every setting and every key of the reader's own: a key that is
+/// renamed or moved is a change for every owner, so it shows here.
+#[test]
+fn the_keys_of_server_toml_are_as_pinned() {
+    let settings = REGISTRY.settings().map(|setting| {
+        let secret = if setting.secret { ", a secret" } else { "" };
+        format!(
+            "{} = {}: {:?}, {:?}{secret}",
+            setting.place, setting.name, setting.takes, setting.when
+        )
+    });
+    let keys = REGISTRY.keys.iter().map(|key| {
+        let console = key.console.unwrap_or("-");
+        format!("{} = {console}: {:?}, {:?}", key.place, key.shape, key.when)
+    });
+    let mut lines: Vec<String> = settings.chain(keys).collect();
+    lines.sort();
+    golden(KEYS_GOLDEN, WRITE, &(lines.join("\n") + "\n"));
 }

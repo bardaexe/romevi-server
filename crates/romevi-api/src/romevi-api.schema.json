@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://romevi.dev/schemas/romevi-api.schema.json",
   "title": "ROME VI developer reference",
-  "description": "docs/api/romevi-api.json, generated from the code by `cargo run -p romevi-api`. Every entry has an `id` of the form `ref:<kind>/<name>`; `see` lists such ids. `schema_version` goes up when a field changes meaning or goes away; new fields may appear without it. Schema 2 holds the API's classes and groups (`classes`, `shapes`, `reasons`, `globals`, `page`): nothing a script names lives outside them. Schema 3 has no `events`: scripts hear the server only through hooks, and the server's orders to games are typed packets, not named events.",
+  "description": "docs/api/romevi-api.json, generated from the code by `cargo run -p romevi-api`. Every entry has an `id` of the form `ref:<kind>/<name>`; `see` lists such ids. `schema_version` goes up when a field changes meaning or goes away; new fields may appear without it. Schema 2 holds the API's classes and groups (`classes`, `shapes`, `reasons`, `globals`, `page`): nothing a script names lives outside them. Schema 3 has no `events`: scripts hear the server only through hooks, and the server's orders to games are typed packets, not named events. Schema 4 follows server.toml: a setting has its place there (`table`, `key`), and a command is a console command only.",
   "type": "object",
   "required": [
     "schema_version",
@@ -25,7 +25,7 @@
     "natives"
   ],
   "properties": {
-    "schema_version": { "const": 3 },
+    "schema_version": { "const": 4 },
     "generated_by": { "type": "string", "description": "The command that makes the file." },
     "protocol": { "type": "string", "description": "The session protocol the server speaks." },
     "game_build": { "type": "string", "description": "The game build the natives are of." },
@@ -117,16 +117,16 @@
     },
     "command": {
       "type": "object",
-      "description": "A console command, a server.cfg line, or both (`ensure`).",
-      "required": ["id", "name", "aliases", "contexts", "group", "summary", "description", "usage", "params", "options", "ace", "status", "default", "live", "console", "example", "see", "defined_in"],
+      "description": "A console command.",
+      "required": ["id", "name", "aliases", "contexts", "group", "summary", "description", "usage", "params", "options", "ace", "example", "see", "defined_in"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "name": { "type": "string" },
         "aliases": { "type": "array", "items": { "type": "string" } },
         "contexts": {
           "type": "array",
-          "items": { "enum": ["server.cfg", "console", "resource", "player"] },
-          "description": "server.cfg: a line of server.cfg or a file it execs. console: the server's console. resource: a resource's `Command.Run(line)`, with `ace` allowed. player: `player:RunCommand(line)`, with `ace` allowed."
+          "items": { "enum": ["console", "resource", "player"] },
+          "description": "console: the server's console. resource: a resource's `Command.Run(line)`, with `ace` allowed. player: `player:RunCommand(line)`, with `ace` allowed."
         },
         "group": { "type": ["string", "null"], "description": "The console's group for it." },
         "summary": { "type": "string" },
@@ -161,16 +161,9 @@
           }
         },
         "ace": { "type": ["string", "null"], "description": "The ACE object that guards it." },
-        "status": { "enum": ["active", "ignored", "refused"] },
-        "default": { "type": ["string", "null"] },
-        "live": { "type": "boolean", "description": "A change takes effect while the server runs." },
-        "console": {
-          "type": ["string", "null"],
-          "description": "The console command that changes it live, when not itself."
-        },
         "example": {
           "type": ["string", "null"],
-          "description": "A server.cfg line the server takes."
+          "description": "A console line that uses it."
         },
         "see": { "$ref": "#/$defs/see" },
         "defined_in": { "$ref": "#/$defs/definedIn" }
@@ -179,14 +172,17 @@
     },
     "setting": {
       "type": "object",
-      "description": "`set <name> <value>`: one of the server's own settings.",
-      "required": ["id", "name", "summary", "description", "type", "takes", "range", "default", "live", "console", "convar", "status", "example", "see", "defined_in"],
+      "description": "A key of server.toml: one of the server's settings, or one the reader keeps itself (the resources to start, the permissions...).",
+      "required": ["id", "name", "table", "key", "summary", "description", "type", "file_type", "takes", "range", "default", "live", "secret", "convar", "example", "console_example", "see", "defined_in"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "name": { "type": "string" },
+        "name": { "type": "string", "description": "The console's name, or the path in the file (`network.listen`) for a key the console has no name for." },
+        "table": { "type": "string", "description": "The table of server.toml it is in, nested ones joined by dots; empty for the file's root." },
+        "key": { "type": "string", "description": "Its key in that table." },
         "summary": { "type": "string" },
         "description": { "type": "string" },
-        "type": { "enum": ["number", "whole", "switch", "text"] },
+        "type": { "enum": ["number", "whole", "switch", "text", "list", "points", "table"] },
+        "file_type": { "enum": ["number", "integer", "boolean", "string", "array", "table"], "description": "Its TOML type; a number is an integer or a float." },
         "takes": { "type": "string", "description": "What it takes, in words." },
         "range": {
           "type": ["object", "null"],
@@ -198,12 +194,12 @@
           },
           "additionalProperties": false
         },
-        "default": { "type": ["string", "null"] },
-        "live": { "type": "boolean" },
-        "console": { "type": ["string", "null"] },
+        "default": { "type": ["string", "null"], "description": "As server.toml writes it." },
+        "live": { "type": "boolean", "description": "The console changes it while the server runs; otherwise it is read at start." },
+        "secret": { "type": "boolean", "description": "Read from secrets.toml only." },
         "convar": { "type": "boolean", "description": "Resources read it with `Server.GetSetting` too." },
-        "status": { "enum": ["active", "ignored", "refused"] },
-        "example": { "type": "string" },
+        "example": { "type": "string", "description": "Lines of server.toml (of secrets.toml for a secret), its table's line among them." },
+        "console_example": { "type": ["string", "null"], "description": "A console line that changes it." },
         "see": { "$ref": "#/$defs/see" },
         "defined_in": { "$ref": "#/$defs/definedIn" }
       },
@@ -217,7 +213,7 @@
         "id": { "$ref": "#/$defs/id" },
         "name": { "type": "string" },
         "summary": { "type": "string" },
-        "type": { "enum": ["number", "whole", "switch", "text"] },
+        "type": { "enum": ["number", "whole", "switch", "text", "list", "points"] },
         "default": { "type": ["string", "null"] },
         "setting": { "$ref": "#/$defs/id" }
       },

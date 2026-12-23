@@ -214,6 +214,47 @@ pub(super) fn record_owner(resume: usize, none: usize) -> Vec<u8> {
     code
 }
 
+/// Which vehicle a person is getting into (title+2146630, behind `IS_PED_GETTING_INTO_A_VEHICLE`
+/// and `GET_VEHICLE_PED_IS_ENTERING`) looks up the person's record of tasks by their handle and
+/// reads its list at +650h without looking. Some people of the street have no such record: a read
+/// of 650h at title+2146676 (2026-12-23, seconds after joining a server with shared streets).
+/// Without a record or a list there is no getting-in task: the function's own answer for a person
+/// getting into nothing.
+///
+/// `mov rcx,[rax+650h]; mov edx,9Dh`, then the call of the task's lookup.
+pub(super) const ENTERING_AT: usize = 0x214_6676;
+pub(super) const ENTERING_BYTES: [u8; 17] = [
+    0x48, 0x8B, 0x88, 0x50, 6, 0, 0, 0xBA, 0x9D, 0, 0, 0, 0xE8, 0xB9, 0x83, 0xDF, 2,
+];
+/// How many of [`ENTERING_BYTES`] read the list.
+const ENTERING_LIST_LEN: usize = 7;
+/// How many of [`ENTERING_BYTES`] come before the call.
+const ENTERING_CALL_AT: usize = 12;
+/// The task's lookup in a list that [`ENTERING_BYTES`] calls.
+pub(super) const ENTERING_LOOKUP: usize = 0x4F3_EA40;
+/// Where the function goes when the lookup finds nothing: its frame given back, its answer empty
+/// since its start.
+pub(super) const ENTERING_NOTHING: usize = 0x214_668C;
+/// `add rsp,20h; pop rbx; pop rdi; pop rsi; ret`.
+pub(super) const ENTERING_NOTHING_BYTES: [u8; 8] = [0x48, 0x83, 0xC4, 0x20, 0x5B, 0x5F, 0x5E, 0xC3];
+
+/// [`ENTERING_AT`]: no record or no list is as no getting-in task.
+pub(super) fn entering(resume: usize, nothing: usize, lookup: usize) -> Vec<u8> {
+    let mut code = vec![0x48, 0x85, 0xC0]; // test rax,rax
+    let no_record = conditional(&mut code, 0x84);
+    code.extend_from_slice(&ENTERING_BYTES[..ENTERING_LIST_LEN]);
+    code.extend_from_slice(&[0x48, 0x85, 0xC9]); // test rcx,rcx
+    let no_list = conditional(&mut code, 0x84);
+    code.extend_from_slice(&ENTERING_BYTES[ENTERING_LIST_LEN..ENTERING_CALL_AT]);
+    code.extend_from_slice(&call(lookup));
+    code.extend_from_slice(&jump(resume));
+    let out = code.len();
+    near_target(&mut code, no_record, out);
+    near_target(&mut code, no_list, out);
+    code.extend_from_slice(&jump(nothing));
+    code
+}
+
 /// An object's update (title+821290, called from 34 places) checks the object's own handle
 /// (+18h) against its pool at its start, works on the object, and at its end looks the handle up
 /// again to mark it, without looking: the pool's page may be gone by then (a read of 28h at

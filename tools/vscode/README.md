@@ -1,7 +1,7 @@
 # ROME VI for VS Code
 
 Write ROME VI resources with the editor knowing the platform: which globals each script has,
-what the manifest and `server.cfg` accept, and every game native. Scripts are
+what the manifest and `server.toml` accept, and every game native. Scripts are
 [Pluto](https://pluto-lang.org/) 0.14, in `.pluto` and `.lua` files alike. Everything comes from the
 server's own generated reference (`docs/api/romevi-api.json` and its LuaLS definition files),
 so the editor says what the server would say.
@@ -67,16 +67,16 @@ in an in-game function, `player.Native.Entity.GET_ENTITY_HEALTH(...)` on the ser
   at most 32), paths and patterns the server refuses, `compatible_mode` values other than `'on'`
   and `'off'`, a script listed both as `.pluto` and `.lua`, and a folder with both manifests.
 
-### server.cfg
+### server.toml
 
-- Its own language with highlighting, for `server.cfg` and every other `.cfg` file of a server
-  folder (one with `server.cfg` or a `resources` folder).
-- Completion of commands and settings, of setting values, resources, `[categories]`,
-  principals and ACE objects, with argument hints as you type.
-- Hover with the description, default, range and whether a change applies live.
-- Checks: unknown commands (and console commands that are not server.cfg lines), values out of
-  range or of the wrong kind, settings that no longer exist or are ignored, unknown resources in
-  `ensure`/`start` (found in `resources/` and its `[category]` folders), and `ensure [category]`.
+- `server.toml` and the files beside it are TOML, checked and completed from the server's own schema
+  by [Even Better TOML](https://marketplace.visualstudio.com/items?itemName=tamasfe.even-better-toml)
+  (installed with this extension): every table and key with its description, range and default,
+  unknown keys and wrong values marked. Keep the first line of each file
+  (`#:schema https://docs.romevi.net/schema/server.json`): it is what names the schema.
+- What a schema cannot know: resources and `[category]` folders in `start` that are not in
+  `resources/` (with the name you probably meant), names two folders share, and files of `include`
+  that are not there. Their names complete inside the quotes.
 
 ### Natives
 
@@ -89,8 +89,8 @@ in an in-game function, `player.Native.Entity.GET_ENTITY_HEALTH(...)` on the ser
 handler), `romevi-command` (a command), `romevi-ingame` (an in-game function with its task),
 `romevi-native` (a native run in a player's game from the server), `romevi-class`,
 `romevi-switch`, `romevi-enum` and `romevi-lambda` (Pluto's forms), `romevi-page` (a page:
-`ui_page` in the manifest, or the HTML with the page's `Nui`), and `romevi-server-cfg`,
-`romevi-admin` and `romevi-ace` for server.cfg.
+`ui_page` in the manifest, or the HTML with the page's `Nui`), and `romevi-server-toml`,
+`romevi-admin` and `romevi-ace` for `server.toml` and `permissions.toml`.
 
 ### Commands
 
@@ -137,7 +137,6 @@ What this means in practice:
 | `romevi.serverCheckout` | The romevi-server checkout for Regenerate Definitions. |
 | `romevi.lua.setup` | `ask`, `always` or `never` set up LuaLS in workspaces with resources. |
 | `romevi.lua.diagnostics` | The extension's own Lua checks. |
-| `romevi.cfg.detect` | Open every `.cfg` of a server folder as server.cfg. |
 
 ## Development
 
@@ -145,7 +144,7 @@ In `tools/vscode` of a romevi-server checkout, with Node 20 or newer:
 
 ```text
 npm install
-npm run sync        # copy docs/api into data/api (and remake the server.cfg grammar)
+npm run sync        # copy docs/api into data/api
 npm test            # typecheck and unit tests; data.test fails when data/api is stale
 npm run test:host   # the extension in a downloaded VS Code
 npm run package     # romevi-<version>.vsix
@@ -158,5 +157,6 @@ with the library and plugin.
 
 | Project | License | What is used |
 | --- | --- | --- |
+| [Even Better TOML](https://github.com/tamasfe/taplo) (Taplo) | MIT | The extension this one depends on for TOML files; not part of the package |
 | [Pluto Syntax Highlighting](https://github.com/PlutoLang/Syntax-Highlighting) by PlutoLang.org, Ryan Starrett and Sainan | MIT | The Pluto grammar and the indentation rules (`syntaxes/pluto/`, with its license) |
 | [libpluto](https://github.com/PlutoLang/libpluto-js) 0.14.0 by PlutoLang.org | MIT | Pluto's parser as WebAssembly, for the syntax check (`dist/`, with its license) |

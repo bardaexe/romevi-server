@@ -22,14 +22,14 @@ PC that runs the game has it already.
 ### No license key
 
 ```text
-server.cfg has no license_key: create a server on the ROME VI portal (Servers > New server) and set its key with `set license_key "romevi_sk_..."`
+there is no license key: create a server on the ROME VI portal (Servers > New server) and write its key in secrets.toml, under [server]: license_key = "romevi_sk_..."
 ```
 
-Every server needs a key. Make one on the portal under **Servers**, then add
-`set license_key "romevi_sk_..."` to `server.cfg`. See [Install](install.md#3-get-a-license-key).
+Every server needs a key. Make one on the portal under **Servers**, then write it in
+`secrets.toml`, under `[server]`: `license_key = "romevi_sk_..."`. See [Install](install.md#3-get-a-license-key).
 
 ```text
-license_key must be the key from the portal (romevi_sk_...)
+secrets.toml:8:15: license_key must be the key from the portal (romevi_sk_...)
 ```
 
 The value is not a ROME VI license key. Copy it again from the portal, in quotes.
@@ -42,7 +42,7 @@ the portal refused: <the portal's reason> (<code>)
 
 The portal does not accept this key: it was rotated, the server was deleted, or the account
 is disabled. Open the server on the portal. If you rotated the key, put the new one in
-`server.cfg`.
+`secrets.toml`.
 
 ```text
 the portal is unreachable: <why>
@@ -69,54 +69,37 @@ another server is running on this license key; stopping
 Another server took the key while this one ran, so this one stopped. Two servers are using
 the same key: give each its own.
 
-### A server.cfg mistake
+### A mistake in a .toml file
 
 ```text
-unsupported directive; see server.cfg.example
+2 problems in the configuration:
+  server.toml:12:1: [visibility] has no key lookahed_ms; did you mean lookahead_ms?
+  server.toml:20:9: places.banks takes true or false, not text
 ```
 
-A line in `server.cfg` (or a file it `exec`s) is not a command the server knows. The error
-names the file and line. Check its spelling against [server.cfg](server-cfg.md).
+Each line names the file, the line and the column, and says what is wrong. The server lists every
+mistake of every file at once. `romevi-server check` says the same without starting the server.
+[server.toml, table by table](server-toml.md) lists every key. The usual ones:
+
+| Message | What to do |
+| --- | --- |
+| `there is no table [...]`, `[...] has no key ...` | The name is misspelt, or it is a console name. The message says the nearest one |
+| `... is a key of [...], not of [...]` | The line is under the wrong `[table]`: move it below the right one |
+| `... is the console's name; in server.toml it is ...` | Use the key the message gives |
+| `... takes true or false, not text` | A switch is written without quotes: `banks = false` |
+| `... takes "on", "log" or "off", in quotes` | One word of a few is written in quotes: `weapons_from_game = "log"` |
+| `string values must be quoted`, `text is written in quotes` | Text needs quotes: `name = "My server"` |
+| `this key or [table] is already in the file` | A table's line is written once. Put its keys together below it |
+| `hit_rewind_ms must be a whole number, 0 to 1000 milliseconds` | The value is out of its range |
+| `include is written above the first [table] line` | Move the `include` line to the top of the file |
+| `license_key belongs in secrets.toml` | Move the line to `secrets.toml`, under `[server]` there |
+| `... would include itself`, `... is outside the server's folder` | A file of `include` is a `.toml` file of the server's folder, and no two include each other |
 
 ```text
-portal_url is no longer a server.cfg setting; see server.cfg.example
+No server.toml in this folder or next to the program, and a server reads nothing else.
 ```
 
-The line was a setting in older builds. Remove it. See
-[Lines that are gone](server-cfg.md#lines-that-are-gone).
-
-```text
-hit_rewind_ms must be a whole number, 0 to 1000 milliseconds
-population_crowd must be 0 to 1.5
-money_hud must be on or off
-voice radius must be 1 to 100 metres
-```
-
-A value is out of its range. The message says what the setting takes.
-
-```text
-one endpoint_add_udp line at most (the server listens on one address)
-```
-
-`server.cfg` has two `endpoint_add_udp` lines (or two `endpoint_add_tcp`). Keep one
-`endpoint_add_udp` line.
-
-```text
-server.cfg: endpoint_add_tcp is now endpoint_add_udp: listening on UDP 0.0.0.0:46060; rename the line, and make sure UDP port 46060 is open
-server.cfg: endpoint_add_tcp "0.0.0.0:30120" is ignored; the server listens on UDP 0.0.0.0:46060 (endpoint_add_udp) only
-```
-
-Warnings, not errors: the server starts. It listens on one UDP port only, and
-`endpoint_add_tcp` is the old name of that line. Rename it to `endpoint_add_udp` (or remove it
-when an `endpoint_add_udp` line is there), and open the UDP port. See
-[server.cfg explained](server-cfg.md#endpoints).
-
-```text
-config include escapes its directory, cycles or exceeds depth 8
-```
-
-An `exec` names a file outside server.cfg's folder, two files `exec` each other, or the files
-nest more than 8 deep.
+The server runs in another folder, or the files are not there yet. `romevi-server init` writes them.
 
 ### The port is taken
 
@@ -126,7 +109,7 @@ you forgot to stop. The message is the system's own:
 - Windows: `Only one usage of each socket address (protocol/network address/port) is normally permitted. (os error 10048)`
 - Linux: `Address already in use (os error 98)`
 
-Stop the other program, or choose another port in `endpoint_add_udp`.
+Stop the other program, or choose another port in `listen` under `[network]`.
 
 ### The server key cannot be read
 
@@ -157,7 +140,7 @@ process. Each server needs its own folder.
    **Not reachable** and why when it cannot:
    - `no answer on UDP` or `timed out`: open UDP port 46060 (or yours) in the system
      firewall, your router (port forwarding) and your provider's firewall, and listen on every
-     address: `endpoint_add_udp "0.0.0.0:46060"` (not `127.0.0.1`). Opening a TCP port does
+     address: `listen = "0.0.0.0:46060"` under `[network]` (not `127.0.0.1`). Opening a TCP port does
      not help: the server listens on UDP only.
    - `identity mismatch`: what answers on that port shows another server key than the one your
      server reported. Usually another server answers there (an old copy, another machine the
@@ -176,21 +159,21 @@ process. Each server needs its own folder.
 **Players see it but cannot connect.** They see "Could not reach the server at … It may be
 off, or its UDP port is not open to the internet. Some networks block UDP."
 
-1. `endpoint_add_udp` listens on `0.0.0.0`, not `127.0.0.1`.
+1. `listen` under `[network]` is on `0.0.0.0`, not `127.0.0.1`.
 2. The UDP port is open in the system firewall, the router (port forwarding) and the
    provider's firewall. A rule for TCP only does not let players in.
 3. If only some players cannot connect, their own network may block UDP (some workplaces,
    schools and public networks do). They can try another network.
 
 **No access to the router, and the server is not in the list.** `reach` on the console says
-how the server is reached ([Reach](server-cfg.md#reach)):
+how the server is reached ([Reach](server-toml.md#reach)):
 
-- `UPnP off` with `sv_upnp on` in server.cfg: the log at start says why, for example
+- `UPnP off` with `upnp = true` in `server.toml`: the log at start says why, for example
   `UPnP: no router answered (UPnP may be off on it)`. Turn UPnP on in the router's settings, or
   forward the port by hand.
 - `outside unknown`: no STUN server answered (the log says `no STUN server answered`). Check
   that the server's PC reaches the internet on UDP, or name other STUN servers with
-  `set sv_stun`.
+  `stun` under `[network]`.
 - `(the port changes)`: your router (or your provider's network) shows another port to each
   address, which hole punching cannot pass. Forward the port, or turn on UPnP.
 - Listed, but a player's launcher says "Could not reach the server": that player's own network
@@ -199,16 +182,16 @@ how the server is reached ([Reach](server-cfg.md#reach)):
   firewall on the server's PC must let UDP 46070 in (46070 to 46077 when several servers run on
   it), and both PCs must be on the same network (not a guest Wi-Fi that keeps devices apart).
 - Friends on a virtual network (Radmin VPN, Hamachi, ZeroTier) do not see the server under
-  **On this network**: the server must listen on every address (`endpoint_add_udp
-  "0.0.0.0:46060"`), and the firewall must let UDP 46060 and 46070 to 46077 in on the virtual
+  **On this network**: the server must listen on every address (`listen = "0.0.0.0:46060"`
+  under `[network]`), and the firewall must let UDP 46060 and 46070 to 46077 in on the virtual
   network's adapter, which Windows often counts as a public network. Both PCs must be connected
   to the virtual network, and a network that carries no broadcasts (Tailscale) does not show the
-  server in the list ([Virtual networks](server-cfg.md#reach)).
+  server in the list ([Virtual networks](server-toml.md#reach)).
 
 **The relay is not linked.** `relays` on the console, and the log, say why:
 
-- `did not prove the secret`: server.cfg's `sv_relay_secret` and relay.cfg's `relay_secret`
-  are not the same. Copy the one from relay.cfg into server.cfg, exactly, and restart the
+- `did not prove the secret`: `relay_secret` in the server's `secrets.toml` and `secret` in the
+  relay's `relay.toml` are not the same. Copy the relay's into `secrets.toml`, exactly, and restart the
   server.
 - `did not answer`: the relay is not running, `sv_relay` names the wrong address or port, or
   the relay machine's firewall (or its provider's) blocks the link port, 46070 by default. Open
@@ -219,14 +202,14 @@ how the server is reached ([Reach](server-cfg.md#reach)):
 - `speaks another link version`: update the relay and the server to builds of the same time.
 
 **Listed through the relay, but nobody gets in.** The relay's players' port (46060 by default)
-is closed: open it for UDP in the relay machine's firewall and its provider's. If relay.cfg sets
+is closed: open it for UDP in the relay machine's firewall and its provider's. If relay.toml sets
 `relay_public`, that address must lead to the relay's players' port.
 
 **Players lag through the relay.** The relay adds the way from the player to the relay and from
 the relay to your server. `relays` shows the round trip between your server and the relay: put
 the relay closer to your server, or between your server and most players. If `relays` shows
-many refusals while real players are in, raise relay.cfg's limits (see
-[Hosting behind a relay](relay.md#relaycfg)).
+many refusals while real players are in, raise relay.toml's limits (see
+[Hosting behind a relay](relay.md#relaytoml)).
 
 **Players wait about a minute on the loading screen at every join.** A player's game keeps its
 loading screen up until the server has spawned them, their character is made and the ground
@@ -251,7 +234,7 @@ loading screen then comes down for that screen and does not wait.
 | `Keep launcher open to play online.` | They closed the launcher. It must stay open while they play |
 | `Your game did not leave the story for free roam. Restart it from the launcher.` | Their game did not reach free roam within 5 minutes of joining, so the server removed it. Restarting the game usually fixes it |
 | `invalid player name (1–20 letters, digits, hyphens or underscores)` | The name they play under breaks the rule |
-| `that name is not allowed` | The name contains a word blocked by `add_blocked_name` or the built-in list |
+| `that name is not allowed` | The name contains a word of `blocked_names` or the built-in list |
 
 ## A resource does not start
 
@@ -269,7 +252,7 @@ resource  error: shops did not start: it depends on `money`, which did not load:
 | `<name> is already running` | Use `ensure` or `restart` instead of `start` |
 | ``<name> is not running (`resources` lists what runs)`` | It was never started, or it failed: see `resources` |
 | `<other> depends on <name>; stop it first` | Stop the dependant first, or restart the whole category |
-| ``<name> depends on `<missing>`, which is not running; start it first`` | Start the dependency first, or list it earlier in `server.cfg` |
+| ``<name> depends on `<missing>`, which is not running; start it first`` | Start the dependency first, or list it earlier in `server.toml` |
 | `a script ran too long without returning (100,000 instructions); move long work into Thread.Create and Thread.Wait between steps` | A script does too much work at once. Tell its author |
 | `it used more than 16 MiB of memory; keep less in tables` | A script keeps too much. Tell its author |
 | `<call> waits, so it runs only in a thread: ...` | A script bug. Tell its author |
@@ -380,13 +363,13 @@ again while you look.
 ## A resource cannot run a command
 
 A resource that runs a server command without being allowed it gets a warning under the
-`command` topic. It names the resource and the command line, and ends with the line to add:
+`command` topic. It names the resource and the command line, and ends with what to add:
 
 ```text
-refused: it is not allowed command.kick; server.cfg needs `add_ace resource.admin-menu command.kick allow`
+refused: it is not allowed command.kick; add "command.kick" to allow under [permissions.resource.admin-menu] in permissions.toml
 ```
 
-Add the line it gives you to `permissions.cfg`. See
+Write that in `permissions.toml`. See
 [Permissions](permissions.md#6-let-a-resource-stop-and-start-other-resources).
 
 ## A console command is not found
@@ -395,7 +378,7 @@ Add the line it gives you to `permissions.cfg`. See
 there is no command hostname; type help for the list
 ```
 
-Three console commands of earlier builds are gone. Use the names `server.cfg` uses:
+Three console commands of earlier builds are gone. Use these names:
 
 | Earlier builds | Now |
 | --- | --- |
@@ -404,18 +387,18 @@ Three console commands of earlier builds are gone. Use the names `server.cfg` us
 | `voice_radius <m>` | `set voice_radius <m>` |
 
 A resource that ran one of them with [`Command.Run`](ref:function/Command.Run) needs the new
-name, and its permission is the new command's: `add_ace resource.<name> command.sv_hostname
-allow`, `command.sv_maxclients`, or `command.set` for `set voice_radius`.
+name, and its permission is the new command's: `command.sv_hostname`, `command.sv_maxclients`, or
+`command.set` for `set voice_radius`.
 
 ```text
-license_key is read from server.cfg when the server starts; change it there and restart
+license_key is read when the server starts; change license_key under [server] in secrets.toml and restart
 ```
 
-That line is read at start only. Change it in `server.cfg` and restart the server.
+That setting is read at start only. Change it in the file it names and restart the server.
 
 ## Still stuck
 
 - Run `status` and `resources` on the console and keep their output.
 - Raise the log with `verbosity debug` and reproduce the problem.
 - Ask ROME VI support on the portal (**Support**), with those lines. Remove your license key
-  from anything you paste: the server never prints it, but `server.cfg` contains it.
+  from anything you paste, and never send `secrets.toml`. `server.toml` holds no secret.

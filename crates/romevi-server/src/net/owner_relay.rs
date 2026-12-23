@@ -4,13 +4,13 @@
 //! Relays the server's owner hosts: their settings, and the rules a start keeps. (Named apart
 //! from `net/voice/relay.rs`, which fans voice out to listeners: another thing.)
 //!
-//! - `set sv_relay "host:port ..."`: up to [`MAX_RELAYS`] relays' link ports the server connects
+//! - `relays` (`sv_relay`): up to [`MAX_RELAYS`] relays' link ports the server connects
 //!   out to from its game socket. Unset: no relay.
-//! - `set sv_relay_secret "romevi_rs_..."`: the secret shared with each relay's relay.cfg. Kept by
+//! - `relay_secret` (`sv_relay_secret`): the secret shared with each relay's relay.toml. Kept by
 //!   the reader like the license key: never a variable, never logged.
-//! - `set sv_relay_direct on`: players from the internet may still connect to the server's own
+//! - `relay_direct = true` (`sv_relay_direct`): players from the internet may still connect to the server's own
 //!   port. Off: only this PC and the home network connect directly.
-use crate::config::{Setting, Takes, Value, When};
+use crate::config::{Setting, Takes, Value, place};
 use anyhow::bail;
 use romevi_relay::Secret;
 use std::net::{SocketAddr, ToSocketAddrs};
@@ -18,30 +18,28 @@ use std::net::{SocketAddr, ToSocketAddrs};
 /// The relays' settings: read at start. `sv_relay_secret` is declared here but taken out of
 /// the variables by the reader (`config/values.rs`).
 pub(crate) const SETTINGS: &[Setting] = &[
-    Setting {
-        name: "sv_relay",
-        takes: Takes::Text,
-        default: Value::Unset,
-        owner: module_path!(),
-        when: When::Start,
-        variable: false,
-    },
-    Setting {
-        name: "sv_relay_secret",
-        takes: Takes::Text,
-        default: Value::Unset,
-        owner: module_path!(),
-        when: When::Start,
-        variable: false,
-    },
-    Setting {
-        name: "sv_relay_direct",
-        takes: Takes::Switch,
-        default: Value::Switch(false),
-        owner: module_path!(),
-        when: When::Start,
-        variable: false,
-    },
+    Setting::start(
+        "sv_relay",
+        place("network", "relays"),
+        Takes::List { most: MAX_RELAYS },
+        Value::Unset,
+        module_path!(),
+    ),
+    Setting::start(
+        "sv_relay_secret",
+        place("network", "relay_secret"),
+        Takes::Text,
+        Value::Unset,
+        module_path!(),
+    )
+    .secret(),
+    Setting::start(
+        "sv_relay_direct",
+        place("network", "relay_direct"),
+        Takes::Switch,
+        Value::Switch(false),
+        module_path!(),
+    ),
 ];
 
 /// The most relays `sv_relay` names.
@@ -49,10 +47,10 @@ pub const MAX_RELAYS: usize = 4;
 /// The longest `host:port` taken in `sv_relay`.
 const MAX_RELAY_NAME: usize = 255;
 
-/// What server.cfg says about relays.
+/// What server.toml says about relays.
 #[derive(Clone, Debug, Default)]
 pub struct RelaySettings {
-    /// The relays' link addresses (`host:port`), in server.cfg's order; empty for none.
+    /// The relays' link addresses (`host:port`), in server.toml's order; empty for none.
     pub relays: Vec<String>,
     /// The secret shared with the relays.
     pub secret: Option<Secret>,
@@ -61,7 +59,7 @@ pub struct RelaySettings {
 }
 
 impl RelaySettings {
-    /// Read from server.cfg's variables and the secret the reader kept; a value these settings
+    /// Read from server.toml's variables and the secret the reader kept; a value these settings
     /// do not take stops the start with what they take.
     pub fn read(variables: &[(String, String)], secret: Option<Secret>) -> anyhow::Result<Self> {
         let value = |name: &str| {
@@ -78,12 +76,12 @@ impl RelaySettings {
             .collect();
         if relays.len() > MAX_RELAYS || relays.iter().any(|name| !host_and_port(name)) {
             bail!(
-                "sv_relay names up to {MAX_RELAYS} relays as host:port (each relay's relay_link), separated by spaces"
+                "relays under [network] names up to {MAX_RELAYS} relays as \"host:port\" (the port of each relay's link)"
             );
         }
         if !relays.is_empty() && secret.is_none() {
             bail!(
-                "sv_relay needs sv_relay_secret: the secret `romevi-relay init` printed (relay.cfg's relay_secret)"
+                "relays needs relay_secret under [network] in secrets.toml: the secret `romevi-relay init` printed (the one in the relay's relay.toml)"
             );
         }
         let direct = value("sv_relay_direct")
@@ -117,12 +115,12 @@ impl RelaySettings {
         let elsewhere = self.relays.iter().any(|name| !on_this_pc(name));
         if development && elsewhere {
             bail!(
-                "a development server lets in players without an account, so its relay must be on this PC: sv_relay \"127.0.0.1:46070\", or turn development_mode off"
+                "a development server lets in players without an account, so its relay must be on this PC: relays = [\"127.0.0.1:46070\"], or leave development out"
             );
         }
         if elsewhere && listen.ip().to_canonical().is_loopback() {
             bail!(
-                "a server behind a relay on another machine must not listen on this PC only: set endpoint_add_udp \"0.0.0.0:{}\"",
+                "a server behind a relay on another machine must not listen on this PC only: write listen = \"0.0.0.0:{}\" under [network] in server.toml",
                 listen.port()
             );
         }
@@ -194,7 +192,7 @@ mod tests {
         let closed = read(&[("sv_relay", "203.0.113.5:46070")], true).unwrap();
         assert!(!closed.direct_from_internet());
         let no_secret = read(&[("sv_relay", "203.0.113.5:46070")], false).unwrap_err();
-        assert!(no_secret.to_string().contains("needs sv_relay_secret"));
+        assert!(no_secret.to_string().contains("needs relay_secret"));
         for wrong in ["no-port", "host:0", ":46070", "a:1 b:1 c:1 d:1 e:1"] {
             assert!(read(&[("sv_relay", wrong)], true).is_err(), "{wrong}");
         }
@@ -213,11 +211,7 @@ mod tests {
     fn a_relay_elsewhere_needs_a_server_others_can_reach() {
         let far = read(&[("sv_relay", "203.0.113.5:46070")], true).unwrap();
         let error = far.check(false, listen("127.0.0.1:46060")).unwrap_err();
-        assert!(
-            error
-                .to_string()
-                .contains("endpoint_add_udp \"0.0.0.0:46060\"")
-        );
+        assert!(error.to_string().contains("listen = \"0.0.0.0:46060\""));
         far.check(false, listen("0.0.0.0:46060")).unwrap();
     }
 }

@@ -27,7 +27,7 @@ over the game, or a short in-game function the server runs in that game.
 
 ## The reference
 
-Every class and its members, hook, game native, `server.cfg` command and manifest key has its
+Every class and its members, hook, game native, `server.toml` setting, console command and manifest key has its
 own entry in the reference. The guides link to it like this:
 [`player:Spawn`](ref:method/Player:Spawn). The guides explain how things fit together; the
 reference lists every parameter.

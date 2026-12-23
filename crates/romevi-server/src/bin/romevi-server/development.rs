@@ -1,16 +1,16 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! `serve` with `set development_mode on`: a server for testing on this PC. It runs without a
+//! `serve` with `development = true`: a server for testing on this PC. It runs without a
 //! license key and without the portal's lease (so it is not listed), listens on this PC only,
 //! and lets in players without an account (the `bot` command's headless players) beside the
 //! players who join from the launcher.
 use anyhow::{Context, Result, bail};
-use romevi_server::config::Settings;
+use romevi_server::config::{DEFAULT_HOSTNAME, Settings};
 use romevi_server::{RelaySettings, Server, ServerOptions, info, warn};
 use std::path::Path;
 
-use crate::serve::{DEFAULT_NAME, configure, profiles_and_identity, run_until_stopped};
+use crate::serve::{configure, profiles_and_identity, run_until_stopped};
 
 /// Runs the development server `settings` describe until it is stopped; never returns once it
 /// is up.
@@ -27,7 +27,7 @@ pub(crate) fn serve_development(mut settings: Settings) -> Result<()> {
     let hostname = settings
         .hostname
         .clone()
-        .unwrap_or_else(|| DEFAULT_NAME.to_owned());
+        .unwrap_or_else(|| DEFAULT_HOSTNAME.to_owned());
     let capacity = settings.capacity.unwrap_or(romevi_session::MAX_PLAYERS);
     let server = Server::bind_accounts_as(
         ServerOptions {
@@ -61,19 +61,16 @@ pub(crate) fn serve_development(mut settings: Settings) -> Result<()> {
 }
 
 /// The address a development server listens on: on this PC, and never with a license key.
-fn checked_listen(settings: &Settings) -> Result<std::net::SocketAddr> {
+pub(crate) fn checked_listen(settings: &Settings) -> Result<std::net::SocketAddr> {
     if settings.license_key.is_some() {
         bail!(
-            "server.cfg sets both development_mode and license_key: a development server runs without a license. Remove one of the two lines"
+            "server.toml has development = true and secrets.toml a license_key: a development server runs without a license. Remove one of the two"
         );
     }
-    let (listen, warning) = settings.listen();
-    if let Some(warning) = warning {
-        warn!("setting", "{warning}");
-    }
+    let listen = settings.listen();
     if !listen.ip().to_canonical().is_loopback() {
         bail!(
-            "a development server listens on this PC only: set endpoint_add_udp \"127.0.0.1:{}\"",
+            "a development server listens on this PC only: write listen = \"127.0.0.1:{}\" under [network] in server.toml",
             listen.port()
         );
     }

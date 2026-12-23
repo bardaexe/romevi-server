@@ -70,7 +70,7 @@ server's key when it joins: a server that names a page on the portal must match 
 A virtual network counts too: when you and the server's PC are in the same Radmin VPN, Hamachi
 or ZeroTier network, the server shows under **On this network** while you are connected to it,
 and you join it there. If it does not show, the server's owner checks their firewall and
-settings ([Virtual networks](../owners/server-cfg.md#reach)). Networks that carry no broadcasts,
+settings ([Virtual networks](../owners/server-toml.md#reach)). Networks that carry no broadcasts,
 such as Tailscale, do not show servers in the list.
 
 ## Links from the web

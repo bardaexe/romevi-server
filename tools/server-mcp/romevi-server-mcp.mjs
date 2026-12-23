@@ -8,11 +8,11 @@
 //
 // It runs the server as its own child and drives the server's console on standard input:
 // nothing is opened on the network, and it reads none of the server's files. Plain Node, no
-// dependencies. For a development server on your own PC (`set development_mode on`): whoever
+// dependencies. For a development server on your own PC (`development = true` under `[server]`): whoever
 // uses the MCP client has the server's console.
 //
 //   node tools/server-mcp/romevi-server-mcp.mjs --server <romevi-server program> [--dir <folder>]
-//        [--config <file.cfg>] [--start]
+//        [--config <file.toml>] [--start]
 //
 // Standard output carries only the protocol; the tool's own messages go to standard error.
 
@@ -27,7 +27,7 @@ import { answerLine } from "./lib/rpc.mjs";
 const CLOSE_ON_EXIT_MS = 5000;
 
 const USAGE =
-  "usage: romevi-server-mcp.mjs --server <romevi-server program> [--dir <folder>] [--config <file.cfg>] [--start]";
+  "usage: romevi-server-mcp.mjs --server <romevi-server program> [--dir <folder>] [--config <file.toml>] [--start]";
 
 function options() {
   const { values } = parseArgs({

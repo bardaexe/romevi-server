@@ -633,7 +633,7 @@ description = """
 `body_loot`, `weapon_drops`, `world_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,
 `game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, the unlocks such as
 `unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type
-(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg
+(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml
 and over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this
 resource's rule back. Their game is told at once.
 

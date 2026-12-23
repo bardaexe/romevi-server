@@ -3,7 +3,7 @@
 
 //! The bake's files: each tile baked is written alone (a map of one tile), so a bake that stops
 //! goes on where it stopped; the tiles of the area are then joined into `occlusion.rvo`, the
-//! file the owner puts beside server.cfg. Tiles sit on one grid ([`GRID_ORIGIN`]), so bakes of
+//! file the owner puts beside server.toml. Tiles sit on one grid ([`GRID_ORIGIN`]), so bakes of
 //! different areas line up.
 use std::path::{Path, PathBuf};
 

@@ -24,6 +24,8 @@ romevi-prompts = { path = "crates/romevi-prompts" }
 romevi-nui = { path = "crates/romevi-nui" }
 romevi-script-loader = { path = "crates/romevi-script-loader" }
 romevi-voice = { path = "crates/romevi-voice" }
+# The parser alone: the server and the relay walk the tree with its places themselves.
+toml = { version = "1.2.3", default-features = false, features = ["std", "parse"] }
 romevi-pluto = { path = "crates/romevi-pluto" }
 # The script runtime's binding to Pluto (built in romevi-pluto); pinned exactly, since the
 # binding and the vendored headers must agree. Tables map to serde values, and states move

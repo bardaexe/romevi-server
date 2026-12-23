@@ -370,6 +370,16 @@ pub const CRASHES: &[Crash] = &[
         state: State::Guarded,
     },
     Crash {
+        id: "person-entering-no-record",
+        offsets: &[0x214_6676],
+        what: "Asking whether a person without a record of tasks is getting into a vehicle.",
+        cause: "The record is looked up by the person's handle and read unchecked; some people of the street have none.",
+        reproduce: REPORTS,
+        guard: Some("person entering"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
+    Crash {
         id: "update-handle-gone",
         offsets: &[0x82_1440],
         what: "An object's update whose handle is gone at its end.",

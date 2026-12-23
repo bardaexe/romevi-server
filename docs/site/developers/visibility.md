@@ -11,7 +11,7 @@ section: The shared world
 The server does not send a player's game what that player cannot see: a player or an entity
 behind a wall is left out of their game's view, as one far away is. A cheat that draws through
 walls then has nothing to draw. What blocks sight are boxes: the server owner's (`occluder` in
-server.cfg) and your resource's ([`Occluder`](ref:class/Occluder)). Without boxes nothing is
+`server.toml`) and your resource's ([`Occluder`](ref:class/Occluder)). Without boxes nothing is
 hidden.
 
 The server shows on doubt: what is near, what is about to come round a corner, what was just

@@ -16,11 +16,13 @@ pub(crate) fn mebibytes(bytes: u64) -> String {
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum ScanProblem {
-    #[error("it streams assets, but this server does not allow them (`assets off` in server.cfg)")]
+    #[error(
+        "it streams assets, but this server does not allow them (enabled = false under [assets] in server.toml)"
+    )]
     Off,
     #[error(
         "it lists `replace`, but this server forbids replacing the game's own assets \
-         (`assets_replace off` in server.cfg)"
+         (replace = false under [assets] in server.toml)"
     )]
     ReplaceOff,
     #[error("{path}: {why}")]

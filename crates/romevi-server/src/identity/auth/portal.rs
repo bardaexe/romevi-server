@@ -26,7 +26,7 @@ use serde_json::Value;
 use crate::store::accounts::Store;
 
 pub const TICKET_TYPE: &str = "romevi-join+jwt";
-/// The portal players sign in with, unless server.cfg names another.
+/// The portal players sign in with, unless server.toml names another.
 pub const DEFAULT_PORTAL: &str = "https://portal.romevi.net";
 /// Clock difference tolerated between the portal and this server.
 const LEEWAY: u64 = 60;

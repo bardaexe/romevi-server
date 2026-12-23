@@ -135,7 +135,7 @@ replace { 'prop_bench_01a.ztd' }
 Then it stands in for the game's own in every player's game. An asset the game already has
 loaded when the file arrives is replaced after the player's next restart of the game; their
 state is then `restart` (see below). A server can forbid replacing with
-`set assets_replace off`.
+`replace = false` under `[assets]`.
 
 Textures replace in two ways. A streamed `.dds` listed in `replace` stands in for the game's
 texture of its own name (`replace { 'road_sign_a.dds' }`). And a script can make any texture
@@ -404,8 +404,8 @@ again for each.
 
 | What you see | Why |
 | --- | --- |
-| `` `assets off` in server.cfg `` when the resource starts | The server's owner set `assets off`. |
-| `` `assets_replace off` in server.cfg `` | The resource lists `replace` and the server does not allow it. |
+| `` enabled = false under [assets] in server.toml `` when the resource starts | The server's owner turned streamed assets off. |
+| `` replace = false under [assets] in server.toml `` | The resource lists `replace` and the server does not allow it. |
 | `is not an asset file this place takes` | The extension is not in the table above (or a data file's is not `.meta`, `.xml` or `.zmt`). |
 | `is refused: ...` | The file is not one the game's tools wrote, or it was cut short. |
 | `the same game asset` | Two files stream one name with other content: rename one. |

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The server's settings and permissions.
+//! The keys of server.toml (the settings and the reader's own) and the permissions.
 
 use super::*;
 use crate::{
@@ -9,7 +9,13 @@ use crate::{
     facts::Facts,
     model::{self},
 };
-use romevi_server::reference::{self, Takes};
+use romevi_server::{
+    config::{
+        CONFIG_FILE, FileKey, SECRETS_FILE, Setting, Shape, Takes, When,
+        typed::{lines, string, written},
+    },
+    reference::check_config,
+};
 
 pub(super) fn settings(
     facts: &Facts,
@@ -20,48 +26,44 @@ pub(super) fn settings(
     let mut convars = Vec::new();
     for file in files {
         for doc in &file.doc.setting {
-            let line = check_setting(facts, file, doc, problems);
-            let world = facts.world.iter().find(|(w, _)| *w == doc.name);
-            let value = setting_value(facts, file, doc, world, problems);
-            if let Some((name, _)) = world {
+            let Some(setting) = facts.registry.setting(&doc.name) else {
+                problems.add(format!(
+                    "{}: setting `{}` is described, but the server has no such setting",
+                    file.path, doc.name
+                ));
+                continue;
+            };
+            let entry = setting_entry(setting, doc, &file.path, problems);
+            if setting.variable {
                 convars.push(model::Convar {
-                    id: format!("ref:convar/{name}"),
-                    name: (*name).to_owned(),
-                    summary: doc.summary.trim().to_owned(),
-                    kind: value.kind.clone(),
-                    default: value.default.clone(),
-                    setting: format!("ref:setting/{name}"),
+                    id: format!("ref:convar/{}", doc.name),
+                    name: doc.name.clone(),
+                    summary: entry.summary.clone(),
+                    kind: entry.kind.clone(),
+                    default: setting.default.shown(),
+                    setting: entry.id.clone(),
                 });
             }
-            list.push(model::Setting {
-                id: format!("ref:setting/{}", doc.name),
-                name: doc.name.clone(),
-                summary: doc.summary.trim().to_owned(),
-                description: doc.description.trim().to_owned(),
-                kind: value.kind,
-                takes: value.takes,
-                range: value.range,
-                default: value.default,
-                live: value.live,
-                console: value.console,
-                convar: world.is_some(),
-                status: doc.status.clone(),
-                example: line,
-                see: doc.see.clone(),
-                defined_in: file.path.clone(),
-            });
+            list.push(entry);
+        }
+        for doc in &file.doc.key {
+            let named = |key: &&FileKey| key.place.to_string() == doc.name;
+            match facts.registry.keys.iter().find(named) {
+                Some(key) => list.push(key_entry(key, doc, &file.path, problems)),
+                None => problems.add(format!(
+                    "{}: key `{}` is described, but server.toml has no such key",
+                    file.path, doc.name
+                )),
+            }
         }
     }
-    let names = facts
-        .settings
-        .iter()
-        .map(String::as_str)
-        .chain(facts.world.iter().map(|(w, _)| *w));
-    for name in names {
-        if !list.iter().any(|s| s.name == name) {
+    for place in facts.registry.places() {
+        let described =
+            |entry: &model::Setting| entry.table == place.table && entry.key == place.key;
+        if !list.iter().any(described) {
             problems.add(format!(
-                "`set {name}` is one of the server's own settings, which no [[setting]] \
-                 describes: add it to crates/romevi-server/src/config.api.toml"
+                "server.toml has `{place}`, which no [[setting]] and no [[key]] describes: add it \
+                 to crates/romevi-server/src/config.api.toml"
             ));
         }
     }
@@ -70,93 +72,91 @@ pub(super) fn settings(
     (list, convars)
 }
 
-/// A `[[setting]]` against the code: `set` treats it as the server's own, its console command
-/// exists, and server.cfg takes (or refuses, as it says) its example. The example's line.
-fn check_setting(
-    facts: &Facts,
-    file: &Loaded,
+/// A setting as the reference shows it, its example checked.
+fn setting_entry(
+    setting: &Setting,
     doc: &docs::Setting,
+    path: &str,
     problems: &mut Problems,
-) -> String {
-    let known =
-        |name: &str| facts.settings.contains(name) || facts.world.iter().any(|(w, _)| *w == name);
-    if !known(&doc.name) {
-        problems.add(format!(
-            "{}: setting `{}` is described, but `set` does not treat it as the server's \
-             own",
-            file.path, doc.name
-        ));
+) -> model::Setting {
+    let example = lines(setting.place, &written(setting.takes, &doc.example));
+    check_example(&doc.name, &example, setting.secret, path, problems);
+    let default = setting.default.shown();
+    let taken = takes_text(setting.takes);
+    let live = setting.when == When::Live;
+    model::Setting {
+        id: format!("ref:setting/{}", doc.name),
+        name: doc.name.clone(),
+        table: setting.place.table.to_owned(),
+        key: setting.place.key.to_owned(),
+        summary: doc.summary.trim().to_owned(),
+        description: doc.description.trim().to_owned(),
+        kind: taken.kind.to_owned(),
+        file_type: taken.file_type.to_owned(),
+        takes: taken.words,
+        range: taken.range,
+        default: default.map(|default| written(setting.takes, &default)),
+        live,
+        secret: setting.secret,
+        convar: setting.variable,
+        example,
+        console_example: live.then(|| format!("set {} {}", doc.name, doc.example)),
+        see: doc.see.clone(),
+        defined_in: path.to_owned(),
     }
-    if let Some(console) = &doc.console
-        && !facts.commands.iter().any(|c| c.name == console)
-    {
-        problems.add(format!(
-            "{}: `{}` names console command `{console}`, which does not exist",
-            file.path, doc.name
-        ));
-    }
-    let line = format!("set {} \"{}\"", doc.name, doc.example);
-    match (doc.status.as_str(), reference::check_config_line(&line)) {
-        ("refused", Ok(())) => problems.add(format!(
-            "{}: `{}` is said to be refused, but server.cfg takes `{line}`",
-            file.path, doc.name
-        )),
-        ("refused", Err(_)) | (_, Ok(())) => {}
-        (_, Err(why)) => problems.add(format!(
-            "{}: server.cfg refuses the example of `{}` (`{line}`): {why:#}",
-            file.path, doc.name
-        )),
-    }
-    line
 }
 
-/// What a setting takes and holds, as the reference shows it.
-struct SettingValue {
-    kind: String,
-    takes: String,
-    range: Option<model::Range>,
-    default: Option<String>,
-    live: bool,
-    console: Option<String>,
+/// A key of the reader's own as the reference shows it, its example checked.
+fn key_entry(
+    key: &FileKey,
+    doc: &docs::FileKey,
+    path: &str,
+    problems: &mut Problems,
+) -> model::Setting {
+    let written = doc.example.trim();
+    let example = if key.is_table() {
+        written.to_owned()
+    } else {
+        lines(key.place, written)
+    };
+    check_example(&doc.name, &example, false, path, problems);
+    let taken = shape_text(key.shape);
+    let console = key.setting_name();
+    let name = console.map_or_else(|| doc.name.clone(), str::to_owned);
+    let default = key.default.shown().map(|text| match key.shape {
+        Shape::Slots => text,
+        Shape::Files | Shape::BlockedNames | Shape::Resources => "[]".to_owned(),
+        _ => string(&text),
+    });
+    model::Setting {
+        id: format!("ref:setting/{name}"),
+        table: key.place.table.to_owned(),
+        key: key.place.key.to_owned(),
+        summary: doc.summary.trim().to_owned(),
+        description: doc.description.trim().to_owned(),
+        kind: taken.kind.to_owned(),
+        file_type: taken.file_type.to_owned(),
+        takes: taken.words,
+        range: taken.range,
+        default,
+        live: key.when == When::Live,
+        secret: false,
+        convar: false,
+        example,
+        console_example: console.map(|command| format!("{command} {}", written.trim_matches('"'))),
+        see: doc.see.clone(),
+        defined_in: path.to_owned(),
+        name,
+    }
 }
 
-/// What a setting takes and holds: from the code for a world setting (`world`), else from its
-/// `[[setting]]`.
-fn setting_value(
-    facts: &Facts,
-    file: &Loaded,
-    doc: &docs::Setting,
-    world: Option<&(&'static str, Takes)>,
-    problems: &mut Problems,
-) -> SettingValue {
-    match world {
-        Some((name, takes)) => {
-            if doc.takes.is_some() || doc.default.is_some() {
-                problems.add(format!(
-                    "{}: `{name}` takes and defaults come from the code; remove them",
-                    file.path
-                ));
-            }
-            let (kind, text, range) = takes_text(*takes);
-            SettingValue {
-                kind,
-                takes: text,
-                range,
-                default: reference::world_setting_default(name),
-                live: true,
-                console: Some("set".to_owned()),
-            }
-        }
-        None => SettingValue {
-            kind: "text".to_owned(),
-            takes: doc.takes.clone().unwrap_or_else(|| "text".into()),
-            range: None,
-            default: doc.default.clone(),
-            live: doc.status == "active"
-                && doc.console.is_some()
-                && !facts.restart.contains(&doc.name.as_str()),
-            console: doc.console.clone(),
-        },
+/// The example of `name` is one the server takes in the file it belongs in.
+fn check_example(name: &str, example: &str, secret: bool, path: &str, problems: &mut Problems) {
+    let file = if secret { SECRETS_FILE } else { CONFIG_FILE };
+    if let Err(why) = check_config(file, example) {
+        problems.add(format!(
+            "{path}: the server refuses the example of `{name}`: {why}"
+        ));
     }
 }
 
@@ -244,40 +244,108 @@ fn principals(files: &[Loaded], problems: &mut Problems) -> Vec<model::Principal
     principals
 }
 
-pub(super) fn takes_text(takes: Takes) -> (String, String, Option<model::Range>) {
-    match takes {
-        Takes::Number(min, max, unit) => (
-            "number".into(),
-            format!("a number from {min} to {max}{unit}"),
-            Some(model::Range {
-                min,
-                max,
-                unit: (!unit.is_empty()).then(|| unit.trim().to_owned()),
-            }),
-        ),
-        Takes::Whole(min, max, unit) => (
-            "whole".into(),
-            format!("a whole number from {min} to {max}{unit}"),
-            Some(model::Range {
-                min: min as f64,
-                max: max as f64,
-                unit: (!unit.is_empty()).then(|| unit.trim().to_owned()),
-            }),
-        ),
-        Takes::Switch => (
-            "switch".into(),
-            "on or off (also 1/0, true/false, yes/no)".into(),
-            None,
-        ),
-        // Text as the editor reads its words: `off`, `log` or `refuse`.
-        Takes::Choice(words) => ("text".into(), choices_text(words), None),
-        Takes::Text => ("text".into(), "text".into(), None),
+/// What a key takes, as the reference says it.
+struct Taken {
+    /// `number`, `whole`, `switch`, `text`, `list`, `points` or `table`.
+    kind: &'static str,
+    /// The TOML type.
+    file_type: &'static str,
+    words: String,
+    range: Option<model::Range>,
+}
+
+impl Taken {
+    fn new(kind: &'static str, file_type: &'static str, words: impl Into<String>) -> Self {
+        Self {
+            kind,
+            file_type,
+            words: words.into(),
+            range: None,
+        }
+    }
+
+    fn within(self, min: f64, max: f64, unit: &str) -> Self {
+        let unit = (!unit.is_empty()).then(|| unit.trim().to_owned());
+        Self {
+            range: Some(model::Range { min, max, unit }),
+            ..self
+        }
     }
 }
 
-/// The words of a setting that takes one of a few: `` `off`, `log` or `refuse` ``.
+fn takes_text(takes: Takes) -> Taken {
+    match takes {
+        Takes::Number(min, max, unit) => {
+            let words = format!("a number from {min} to {max}{unit}");
+            Taken::new("number", "number", words).within(min, max, unit)
+        }
+        Takes::Whole(min, max, unit) => {
+            let words = format!("a whole number from {min} to {max}{unit}");
+            Taken::new("whole", "integer", words).within(min as f64, max as f64, unit)
+        }
+        Takes::Switch => Taken::new(
+            "switch",
+            "boolean",
+            "`true` or `false` (on the console `on` or `off`)",
+        ),
+        Takes::Choice(words) => Taken::new("text", "string", choices_text(words)),
+        Takes::Text => Taken::new("text", "string", "text in quotes"),
+        Takes::List { most } => Taken::new(
+            "list",
+            "array",
+            format!("a list of up to {most} words in quotes (on the console with spaces between)"),
+        ),
+        Takes::Points { most } => Taken::new(
+            "points",
+            "array",
+            format!("a list of up to {most} places, `[x, y, z]` or `[x, y, z, heading]` each"),
+        ),
+    }
+}
+
+fn shape_text(shape: Shape) -> Taken {
+    use romevi_server::config::keys::{MAX_BLOCKED_NAME, MAX_NAME};
+    match shape {
+        Shape::Files => Taken::new(
+            "list",
+            "array",
+            "a list of `.toml` files, each a path in the server's folder",
+        ),
+        Shape::Name => Taken::new(
+            "text",
+            "string",
+            format!("text of 1 to {MAX_NAME} characters on one line"),
+        ),
+        Shape::Slots => {
+            let least = romevi_session::PLAYER_FLOOR;
+            let most = romevi_session::PLAYER_CEILING;
+            let words = format!("a whole number from {least} to {most}");
+            Taken::new("whole", "integer", words).within(least as f64, most as f64, "")
+        }
+        Shape::Address => Taken::new("text", "string", "an address and a port, `\"ip:port\"`"),
+        Shape::BlockedNames => Taken::new(
+            "list",
+            "array",
+            format!("a list of words, each up to {MAX_BLOCKED_NAME} characters without spaces"),
+        ),
+        Shape::Resources => Taken::new(
+            "list",
+            "array",
+            "a list of resources and `\"[category]\"` folders",
+        ),
+        Shape::Occluders => Taken::new("table", "table", "a table for each box, by its name"),
+        Shape::Permissions => Taken::new("table", "table", "a table for each principal"),
+        Shape::Variables => Taken::new(
+            "table",
+            "table",
+            "any keys with text, numbers, `true` or `false`, and tables of them",
+        ),
+    }
+}
+
+/// The words of a setting that takes one of a few: `` `"off"`, `"log"` or `"refuse"` ``.
 fn choices_text(words: &[&str]) -> String {
-    let quoted: Vec<String> = words.iter().map(|word| format!("`{word}`")).collect();
+    let quoted: Vec<String> = words.iter().map(|word| format!("`\"{word}\"`")).collect();
     match quoted.as_slice() {
         [rest @ .., last] if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
         _ => quoted.concat(),

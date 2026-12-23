@@ -10,28 +10,27 @@ use std::{
 use serde_json::Value;
 
 use super::client::{Portal, PortalError, Report, unexpected};
-use crate::config::{self, Setting, Takes, When};
+use crate::config::{self, Setting, Takes, place};
 
-/// The license key's setting: the portal's key for this server, read from server.cfg at start
+/// The license key's setting: the portal's key for this server, read from server.toml at start
 /// and kept by the reader (never logged). And its opposite, a development server: no license
 /// and no lease, on this PC only, refused while a license key is set.
 pub(crate) const SETTINGS: &[Setting] = &[
-    Setting {
-        name: "license_key",
-        takes: Takes::Text,
-        default: config::Value::Unset,
-        owner: module_path!(),
-        when: When::Start,
-        variable: false,
-    },
-    Setting {
-        name: "development_mode",
-        takes: Takes::Switch,
-        default: config::Value::Switch(false),
-        owner: module_path!(),
-        when: When::Start,
-        variable: false,
-    },
+    Setting::start(
+        "license_key",
+        place("server", "license_key"),
+        Takes::Text,
+        config::Value::Unset,
+        module_path!(),
+    )
+    .secret(),
+    Setting::start(
+        "development_mode",
+        place("server", "development"),
+        Takes::Switch,
+        config::Value::Switch(false),
+        module_path!(),
+    ),
 ];
 
 #[derive(Debug, Clone)]

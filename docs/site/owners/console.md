@@ -48,19 +48,20 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 | [`skin_clear <player>\|all`](ref:command/skin_clear) | Remove the skin this server keeps for a player's account, or every one: [Players' characters](characters.md#removing-kept-skins) |
 | `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | [Permissions](permissions.md), until the server stops |
 | `list_aces`, `list_principals`, `test_ace <principal> <object>` | What the permissions are, and whether one is allowed |
-| `sv_hostname [name]`, `sv_maxclients [slots]` | Show or change these settings live, by their server.cfg names (`set voice_radius [metres]` for voice) |
+| `sv_hostname [name]`, `sv_maxclients [slots]` | Show or change the server's name and its player slots |
 | `set [name] [value]`, `unset <name>` | List, show or set a setting or a variable; put one back to its default |
 | `verbosity [level] [topic]` | How much the log shows |
-| `exec <file.cfg>` | Run a .cfg file in server.cfg's folder, line by line |
+| [`exec <file.toml>`](ref:command/exec) | Read a file of the server's folder and apply what counts at once |
 | [`visibility`](ref:command/visibility), `visibility why <viewer> <target>` | What hides what: the boxes, the pairs shown and hidden, the sight checks, the cover counts; or why one player is shown another ([Visibility and cover](visibility.md)) |
 | [`occluder ...`](ref:command/occluder), [`occluder_remove <name>`](ref:command/occluder_remove) | Put up or take away a box that blocks sight |
 | [`anticheat`](ref:command/anticheat), `anticheat flags [player]`, `anticheat clear <player> [category]`, `anticheat exempt <player> <what> [seconds]` | How the anti-cheat stands; who has a flag; clear one; tell it what a player may do ([Anti-cheat](anti-cheat.md)) |
-| `reach` | How players reach the server now: the home network's port, UPnP, the address outside and whether players can punch through the router, or the relay in front ([Reach](server-cfg.md#reach)) |
-| `relays` | The relays in front of the server (`sv_relay`): each one linked or not and why, where players connect, the round trip, the players through it and what it refused, and what the server dropped ([Hosting behind a relay](relay.md)) |
+| `reach` | How players reach the server now: the home network's port, UPnP, the address outside and whether players can punch through the router, or the relay in front ([Reach](server-toml.md#reach)) |
+| `relays` | The relays in front of the server (`relays` in `server.toml`): each one linked or not and why, where players connect, the round trip, the players through it and what it refused, and what the server dropped ([Hosting behind a relay](relay.md)) |
 | `clear`, `quit` | Clear the screen; stop the server |
 
-The console and `server.cfg` share one list of commands, so a command has the same name in
-both. Earlier builds had console commands of their own for three settings; they are gone:
+The console has a name of its own for each setting of `server.toml`: `set visibility_rays 800` is
+`rays` under `[visibility]`. [server.toml, table by table](server-toml.md) and each setting's reference
+page show both. Earlier builds had console commands of their own for three settings; they are gone:
 
 | Earlier builds | Now |
 | --- | --- |
@@ -94,7 +95,7 @@ resource shows no figure in its first two seconds.
 
 Resources add their own commands with [`Command.Register`](ref:function/Command.Register).
 They show in `help` with the arguments and `--options` their resource describes, and
-complete with Tab like the built-in ones. A resource's own `set` variables are read by its
+complete with Tab like the built-in ones. A resource's own variables are read by its
 scripts with [`Server.GetSetting`](ref:function/Server.GetSetting).
 
 ## What `status` says about traffic
@@ -116,7 +117,7 @@ romevi › status
 | --- | --- |
 | `players` | Sent: each view's header and the other players in it (where they are, how they move, their vehicle and weapon). Received: each game's own state, 20 times a second |
 | `entities` | The shared vehicles, peds and objects in the views |
-| `body_poses` | Players' body poses: received, each game's own; sent, the others' passed on ([Other players' bodies](server-cfg.md#other-players-bodies)) |
+| `body_poses` | Players' body poses: received, each game's own; sent, the others' passed on ([Other players' bodies](server-toml.md#other-players-bodies)) |
 | `pushes` | The server's orders to games, resources' events and the pages' messages |
 | `session` | Joining, taking a seat back after a lost connection, and the games' requests with their answers |
 | `files` | Resources' pages and files as games download them |
@@ -143,7 +144,7 @@ romevi › verbosity default resource   # put that topic back
 ```
 
 The topics are `server`, `portal`, `update`, `player`, `admin`, `resource`, `script`, `hook`,
-`event`, `command`, `setting` and `money`. `set verbosity debug` in `server.cfg` sets the level at start.
+`event`, `command`, `setting` and `money`. `verbosity` under `[server]` in `server.toml` sets the level at start.
 
 ## Money
 
@@ -170,20 +171,25 @@ romevi › money 3 bank remove 50000
 - With `set money_enabled off` the server keeps no money, and `money` only answers
   `Money is off on this server (set money_enabled on).`
 
-What new players start with, and whether money the game hands out counts, are `server.cfg`
-settings: see [server.cfg](server-cfg.md#money).
+What new players start with, and whether money the game hands out counts, are `server.toml`
+settings: see [server.toml](server-toml.md#money).
 
 ## Settings on the console
 
 `set` with no arguments lists every setting and variable. `set population_crowd` shows one;
 `set population_crowd 0.5` changes it. A value out of range is refused with what the setting
-takes, and the old value stays.
+takes, and the old value stays. A change lasts until the server restarts: write it in `server.toml` to
+keep it.
 
-The license key, the endpoint, the blocked names and the world weather are read at start only.
-The console refuses them (`set license_key ...`, `endpoint_add_udp ...`) with
-`<name> is read from server.cfg when the server starts; change it there and restart`: change
-them in `server.cfg` and restart. A variable whose name contains `key`, `secret`,
-`token`, `password` or `connection_string` is never shown.
+The license key, the world weather, the relays and a few others are read at start only. The console
+refuses them, for example with
+`world_weather is read when the server starts; change weather under [world] in server.toml and restart`.
+A variable whose name contains `key`, `secret`, `token`, `password` or `connection_string`, and every
+variable of `secrets.toml`, is never shown.
+
+`exec server.toml` applies a file you changed without a restart: its settings, its permissions, its
+variables and its boxes, and it starts the resources of its list that do not run. What is read at
+start only is named and left as it is. A file with a mistake in it changes nothing.
 
 ## Tools beside the server
 
@@ -192,7 +198,8 @@ The program has a few commands of its own, run from a terminal in the server's f
 
 | Command | What it does |
 | --- | --- |
-| `romevi-server init [--directory <folder>]` | Writes `server.cfg` and `permissions.cfg` if they are missing |
+| `romevi-server init [--directory <folder>]` | Writes `server.toml`, `permissions.toml` and `secrets.toml` if they are missing |
+| `romevi-server check [--config <file.toml>]` | Reads the files as a start does and says what is wrong with them, or that they are good. Starts nothing; also works while the server runs |
 | `romevi-server server-key` | Prints the server key: what the portal lists and players' games check (see [Install](install.md#the-server-key)) |
 | `romevi-server auth-key` | Prints the server's sign-in public key |
 | `romevi-server profiles` | Lists the player profiles in the account database, while the server is stopped (on a running server, `players` shows each player's account id) |

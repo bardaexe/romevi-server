@@ -4,7 +4,7 @@
 //! What a server's owner allows of streamed assets: the `assets*` settings, never above the
 //! ceilings every game enforces too (`romevi_session::assets::limits`).
 
-use crate::config::{Setting, Takes, Value};
+use crate::config::{Place, Setting, Takes, Value, place};
 use romevi_session::assets::limits::{
     GIB, MAX_ASSET_FILE, MAX_ASSET_FILES, MAX_ASSET_RESOURCE, MAX_ASSET_TOTAL, MIB,
 };
@@ -39,9 +39,10 @@ const DEFAULT_FILES: u64 = 4096;
 const KIB: u64 = 1024;
 
 /// A size setting in MiB, from 1 to the ceiling.
-const fn mebibytes(name: &'static str, ceiling: u64, default: u64) -> Setting {
+const fn mebibytes(name: &'static str, place: Place, ceiling: u64, default: u64) -> Setting {
     Setting::live(
         name,
+        place,
         Takes::Whole(1, ceiling / MIB, " MiB"),
         Value::Whole(default),
         module_path!(),
@@ -49,9 +50,10 @@ const fn mebibytes(name: &'static str, ceiling: u64, default: u64) -> Setting {
 }
 
 /// A download rate in KiB a second; 0 means no limit.
-const fn rate(name: &'static str) -> Setting {
+const fn rate(name: &'static str, place: Place) -> Setting {
     Setting::live(
         name,
+        place,
         Takes::Whole(0, GIB / KIB, " KiB a second"),
         Value::Whole(0),
         module_path!(),
@@ -60,24 +62,47 @@ const fn rate(name: &'static str) -> Setting {
 
 /// The settings of streamed assets.
 pub(crate) const SETTINGS: &[Setting] = &[
-    Setting::live(ASSETS, Takes::Switch, Value::Switch(true), module_path!()),
     Setting::live(
-        ASSETS_REPLACE,
+        ASSETS,
+        place("assets", "enabled"),
         Takes::Switch,
         Value::Switch(true),
         module_path!(),
     ),
-    mebibytes(MAX_FILE_MB, MAX_ASSET_FILE, DEFAULT_FILE_MB),
-    mebibytes(MAX_RESOURCE_MB, MAX_ASSET_RESOURCE, DEFAULT_RESOURCE_MB),
-    mebibytes(MAX_TOTAL_MB, MAX_ASSET_TOTAL, DEFAULT_TOTAL_MB),
+    Setting::live(
+        ASSETS_REPLACE,
+        place("assets", "replace"),
+        Takes::Switch,
+        Value::Switch(true),
+        module_path!(),
+    ),
+    mebibytes(
+        MAX_FILE_MB,
+        place("assets", "max_file_mb"),
+        MAX_ASSET_FILE,
+        DEFAULT_FILE_MB,
+    ),
+    mebibytes(
+        MAX_RESOURCE_MB,
+        place("assets", "max_resource_mb"),
+        MAX_ASSET_RESOURCE,
+        DEFAULT_RESOURCE_MB,
+    ),
+    mebibytes(
+        MAX_TOTAL_MB,
+        place("assets", "max_total_mb"),
+        MAX_ASSET_TOTAL,
+        DEFAULT_TOTAL_MB,
+    ),
     Setting::live(
         MAX_FILES,
+        place("assets", "max_files"),
         Takes::Whole(1, MAX_ASSET_FILES as u64, " files"),
         Value::Whole(DEFAULT_FILES),
         module_path!(),
     ),
-    rate(RATE_PLAYER),
-    rate(RATE_TOTAL),
+    rate(RATE_PLAYER, place("assets", "download_kib_player")),
+    rate(RATE_TOTAL, place("assets", "download_kib_total")),
 ];
 
 /// The rules a resource's assets are checked against when it starts, as the owner set them.

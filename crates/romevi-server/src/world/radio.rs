@@ -1,13 +1,13 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The server's own radio station: a stream on the web the owner names in server.cfg or on the
+//! The server's own radio station: a stream on the web the owner names in server.toml or on the
 //! console (`radio_station_url`, `radio_station_name`). Every game hears of it in the order
 //! `station` (`romevi_session::radio::Station`) when its push stream opens and when the owner
 //! changes it; a car tuned to it (`romevi_session::radio::SERVER`) plays the stream in the
 //! games of the players in it and around it. Vehicles' radios are `world::rules::vehicles`.
 
-use crate::config::{Setting, Takes, Value};
+use crate::config::{Setting, Takes, Value, place};
 use romevi_session::radio::Station;
 use std::collections::BTreeMap;
 
@@ -18,8 +18,20 @@ pub(crate) const NAME: &str = "radio_station_name";
 
 /// The station's two settings, live: a change goes to every game at once.
 pub(crate) const SETTINGS: &[Setting] = &[
-    Setting::live(URL, Takes::Text, Value::Unset, module_path!()),
-    Setting::live(NAME, Takes::Text, Value::Unset, module_path!()),
+    Setting::live(
+        URL,
+        place("radio", "station_url"),
+        Takes::Text,
+        Value::Unset,
+        module_path!(),
+    ),
+    Setting::live(
+        NAME,
+        place("radio", "station_name"),
+        Takes::Text,
+        Value::Unset,
+        module_path!(),
+    ),
 ];
 
 /// The station the settings name: none on the air when the address is unset or is not one a

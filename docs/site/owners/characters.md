@@ -36,12 +36,10 @@ them a skin again. Someone on the server now keeps their skin until they leave.
 Earlier versions of the server carried a character screen of their own, on by default. It is
 gone:
 
-- A `set character_creator on` or `off` line in `server.cfg` is skipped with a note in the log;
-  remove the line.
 - Players who chose a skin keep it: it is still in `db/world.sqlite` and made before each spawn.
 - New players are the game's own character until a resource gives them a skin.
 - If you wrote the screen out into your resources folder (`resources/character`), that copy is
-  an ordinary resource now: start it with `ensure character` in `server.cfg`, as any other. It
+  an ordinary resource now: add `"character"` to `start` in `server.toml`, as any other. It
   keeps working and keeps its own licences.
 
 Resource authors find how skins are made, where the pieces are listed and an example resource

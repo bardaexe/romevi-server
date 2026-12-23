@@ -1,17 +1,20 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The values a `set <name> <value>` line may give, and how each is checked.
+//! The values the server takes at start, and the limits the files and the console share.
 //!
-//! A few names are the reader's own, kept in [`Settings`] (voice, weather, the license key,
-//! development mode, the relays' secret, the log's level); some are old names that are skipped with a note or refused with a pointer to
-//! the starter file (`retired`); the settings the registry lists as variables are checked
-//! against what they take; every other name is a variable that resources read. Values are never
-//! written to the log: one may be a key or a password.
-use super::{Registry, Settings, When, retired};
+//! A few settings the server keeps itself, in fields of [`Settings`] (voice, weather, the
+//! license key, development mode, the relays' secret, the log's level); the others are kept
+//! with the variables, which resources read. Values are never written to the log or to a
+//! message: one may be a key or a password.
+use super::{
+    Setting, Settings,
+    keys::MAX_BLOCKED_NAMES,
+    statement::{Says, Statement},
+};
 use anyhow::{Context, bail};
 
-/// The most variables (shared-world settings included) server.cfg may set.
+/// The most variables (shared-world settings included) a server may have.
 pub(crate) const MAX_VARIABLES: usize = 256;
 /// The longest variable name, in bytes.
 pub(crate) const MAX_VARIABLE_NAME: usize = 64;
@@ -23,6 +26,8 @@ const MAX_LICENSE_KEY: usize = 96;
 pub(crate) const LICENSE_PREFIX: &str = "romevi_sk_";
 /// The fewest and most metres voices carry.
 pub(crate) const VOICE_RADIUS: std::ops::RangeInclusive<f32> = 1.0..=100.0;
+/// The server's name when server.toml gives none.
+pub const DEFAULT_HOSTNAME: &str = "ROME VI dedicated server";
 /// The longest server name, in characters.
 pub(crate) const MAX_HOSTNAME: usize = 64;
 /// The fewest player slots a server has: one, a server for a single player.
@@ -33,32 +38,52 @@ pub(crate) const MAX_PLAYER_NAME: usize = 20;
 const MAX_CATEGORY: usize = 66;
 
 impl Settings {
-    /// One `set` line: `key` is matched exactly.
-    pub(super) fn setting(
-        &mut self,
-        registry: &Registry,
-        key: &str,
-        value: &str,
-    ) -> anyhow::Result<()> {
-        if let Some(retired) = retired::setting(key) {
-            return retired.apply();
-        }
-        match key {
-            "world_weather" => {
-                let hash = value.parse::<u32>().context("invalid weather hash")?;
-                self.world_weather = Some(hash);
-            }
-            "voice_radius" => {
-                let metres = value.parse::<f32>().context("invalid voice radius")?;
-                if !metres.is_finite() || !VOICE_RADIUS.contains(&metres) {
-                    bail!("voice radius must be 1 to 100 metres");
+    /// Takes one statement of the files. A permission that changes nothing (one given twice) is
+    /// a note, not a reason to stop.
+    pub(super) fn take(&mut self, statement: Statement) -> anyhow::Result<()> {
+        match statement.says {
+            Says::Setting(setting, value) => self.setting(setting, &value)?,
+            Says::Variable {
+                name,
+                value,
+                secret,
+            } => self.variable(name, &value, secret)?,
+            Says::Name(name) => self.hostname = Some(name),
+            Says::Slots(slots) => self.capacity = Some(slots),
+            Says::Listen(address) => self.address = Some(address),
+            Says::BlockedName(word) => {
+                if self.blocked_names.len() >= MAX_BLOCKED_NAMES {
+                    bail!("at most {MAX_BLOCKED_NAMES} blocked names");
                 }
-                self.voice_radius = Some(metres);
+                self.blocked_names.push(word);
             }
+            // The first mention of a name keeps its place.
+            Says::Start(name) if self.starts.contains(&name) => {
+                debug!("setting", "{}: {name} is listed already", statement.spot);
+            }
+            Says::Start(name) => self.starts.push(name),
+            Says::Permission(change) => {
+                if let Err(why) = self.permissions.apply(&change) {
+                    warn!("setting", "{}: {why}", statement.spot);
+                }
+            }
+            Says::Occluder(line) => {
+                self.occluders.retain(|known| known.name != line.name);
+                self.occluders.push(line);
+            }
+        }
+        Ok(())
+    }
+
+    /// `setting` is `value`, which it takes.
+    fn setting(&mut self, setting: &Setting, value: &str) -> anyhow::Result<()> {
+        match setting.name {
+            "world_weather" => self.world_weather = Some(value.parse()?),
+            "voice_radius" => self.voice_radius = Some(value.parse()?),
             "license_key" if value.is_empty() => self.license_key = None,
             "license_key" => {
                 if !value.starts_with(LICENSE_PREFIX) || value.len() > MAX_LICENSE_KEY {
-                    bail!("license_key must be the key from the portal (romevi_sk_...)");
+                    bail!("license_key must be the key from the portal ({LICENSE_PREFIX}...)");
                 }
                 self.license_key = Some(value.to_owned());
             }
@@ -66,48 +91,46 @@ impl Settings {
             "sv_relay_secret" => {
                 let secret = romevi_relay::Secret::parse(value.trim()).map_err(|_| {
                     anyhow::anyhow!(
-                        "sv_relay_secret must be the secret `romevi-relay init` printed (romevi_rs_...)"
+                        "relay_secret must be the secret `romevi-relay init` printed (romevi_rs_...)"
                     )
                 })?;
                 self.relay_secret = Some(secret);
             }
-            "development_mode" => {
-                self.development = switch(value).context("development_mode must be on or off")?;
-            }
+            "development_mode" => self.development = switch(value).unwrap_or(false),
             "verbosity" => {
-                let level = crate::log::Level::parse(value)
-                    .context("verbosity is error, warn, info, debug or trace")?;
-                crate::log::set_level(level);
+                let level = crate::log::Level::parse(value).context("there is no such level")?;
+                self.verbosity = Some(level);
             }
-            _ => match registry.setting(key) {
-                // A variable, or a setting read at start from the variables (`sv_upnp`):
-                // checked, then kept with the variables.
-                Some(setting) if setting.variable || setting.when == When::Start => {
-                    setting.check(value)?;
-                    put_variable(&mut self.convars, key, value.trim());
-                }
-                _ => self.variable(key, value)?,
-            },
+            // The others are kept with the variables, also those read at start (`sv_upnp`).
+            name => put_variable(&mut self.convars, name, value.trim()),
         }
         Ok(())
     }
 
-    /// A variable for resources (`Server.GetSetting`): a plain name, a one-line value, and a
-    /// bounded number of them.
-    fn variable(&mut self, key: &str, value: &str) -> anyhow::Result<()> {
-        if !valid_variable_name(key) {
-            bail!("a variable's name is up to 64 letters, digits, _ - . or :");
-        }
-        if value.len() > MAX_VARIABLE_VALUE || value.chars().any(char::is_control) {
-            bail!("a variable's value is up to 1024 characters on one line");
-        }
-        if !self.convars.iter().any(|(name, _)| name == key) && self.convars.len() >= MAX_VARIABLES
+    /// A variable for resources (`Server.GetSetting`); there is a bounded number of them.
+    fn variable(&mut self, name: String, value: &str, secret: bool) -> anyhow::Result<()> {
+        if !self.convars.iter().any(|(known, _)| *known == name)
+            && self.convars.len() >= MAX_VARIABLES
         {
-            bail!("at most 256 variables");
+            bail!("at most {MAX_VARIABLES} variables");
         }
-        put_variable(&mut self.convars, key, value);
+        put_variable(&mut self.convars, &name, value);
+        if secret && !self.secret_variables.contains(&name) {
+            self.secret_variables.push(name);
+        }
         Ok(())
     }
+}
+
+/// Whether `word` may be blocked in players' names: a part of a name, without white space.
+pub(super) fn check_blocked_name(word: &str) -> Result<(), String> {
+    let plain = |c: char| !c.is_control() && !c.is_whitespace();
+    if word.is_empty() || word.chars().count() > MAX_PLAYER_NAME || !word.chars().all(plain) {
+        return Err(format!(
+            "a blocked name is one word of up to {MAX_PLAYER_NAME} characters"
+        ));
+    }
+    Ok(())
 }
 
 /// Sets `key` to `value`, in the place of an earlier value of that name if there is one.
@@ -147,4 +170,9 @@ pub(crate) fn is_category(name: &str) -> bool {
 pub(crate) fn valid_variable_name(name: &str) -> bool {
     let plain = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b':');
     !name.is_empty() && name.len() <= MAX_VARIABLE_NAME && name.bytes().all(plain)
+}
+
+/// Whether `value` may be a variable's value: up to [`MAX_VARIABLE_VALUE`] bytes on one line.
+pub(crate) fn valid_variable_value(value: &str) -> bool {
+    value.len() <= MAX_VARIABLE_VALUE && !value.chars().any(char::is_control)
 }

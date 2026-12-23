@@ -127,14 +127,14 @@ fn each_broken_rule_stops_the_resource_with_its_reason() {
         enabled: false,
         ..Rules::default()
     };
-    assert!(refused(&[("stream/a.ztd", &good)], "", off).contains("assets off"));
+    assert!(refused(&[("stream/a.ztd", &good)], "", off).contains("enabled = false"));
     let no_replace = Rules {
         replace: false,
         ..Rules::default()
     };
     assert!(
         refused(&[("stream/a.ztd", &good)], "replace 'a.ztd'", no_replace)
-            .contains("assets_replace off")
+            .contains("replace = false")
     );
     assert!(refused(&[("stream/a.lua", b"code")], "", Rules::default()).contains("a.lua"));
     assert!(

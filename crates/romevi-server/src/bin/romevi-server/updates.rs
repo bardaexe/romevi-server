@@ -18,17 +18,17 @@ pub(crate) struct Updates {
     program: PathBuf,
     /// The updates folder beside it.
     folder: PathBuf,
-    /// server.cfg's license key, kept only with `sv_updatechannel dev`: the portal lists Dev
+    /// The license key, kept only with the Dev channel: the portal lists Dev
     /// builds only to a server whose key's owner has the developer role. Never logged.
     license_key: Option<Zeroizing<String>>,
 }
 
 impl Updates {
-    /// Read once server.cfg is, before anything is opened or bound: waits for a run of this
+    /// Read once server.toml is, before anything is opened or bound: waits for a run of this
     /// folder that is restarting to be gone, then puts a staged build in place and runs it
     /// (this run then ends, unless that failed).
     pub(crate) fn at_start(settings: &Settings) -> Result<Self> {
-        let options = Options::from_variables(&settings.convars).context("server.cfg")?;
+        let options = Options::from_variables(&settings.convars).context("server.toml")?;
         let this = ThisBuild::current();
         let program = env::current_exe().context("finding the server program")?;
         let folder = update::folder(&program);
@@ -83,7 +83,7 @@ impl Updates {
         let how = if self.this.image {
             "the container image is updated by pulling a new one"
         } else if !self.options.install {
-            "newer builds are named, not installed (sv_autoupdate off)"
+            "newer builds are named, not installed (automatic = false under [updates])"
         } else if self.options.restart_when_empty {
             "newer builds are installed, and taken up once no player is on"
         } else {

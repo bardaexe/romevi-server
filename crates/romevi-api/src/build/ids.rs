@@ -40,11 +40,11 @@ pub fn id_kinds() -> BTreeMap<&'static str, &'static str> {
         ("page", "A member of a page's `Nui` object: ref:page/call"),
         (
             "command",
-            "A console command or a server.cfg line: ref:command/sv_maxclients, ref:command/ensure",
+            "A console command: ref:command/sv_maxclients, ref:command/ensure",
         ),
         (
             "setting",
-            "A `set <name> <value>` setting of the server's own: ref:setting/population_crowd",
+            "A key of server.toml, by the console's name when it has one: ref:setting/population_crowd, ref:setting/network.listen",
         ),
         (
             "convar",

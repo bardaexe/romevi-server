@@ -6,7 +6,7 @@
 use super::super::paint::{done, fail, say};
 use crate::{
     app::Hub,
-    config::{Command, Param, Runs, Table, When},
+    config::{Command, Param, Runs, Table},
     guard::flags::{Who, category_named, category_word},
     guard::holds::What,
 };
@@ -54,7 +54,6 @@ pub(super) const TABLE: Table = Table {
                 "exempt: how long; until they leave when left out",
             ),
         ],
-        when: When::Console,
         runs: Runs::Here,
     }],
 };

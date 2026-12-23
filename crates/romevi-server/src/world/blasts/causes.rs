@@ -10,21 +10,29 @@ use romevi_session::PlayerId;
 
 use super::book::{Book, Flight};
 use super::{CLAIM_REACH, FLIGHT_SLACK, MIN_FLIGHT_SPEED, distance};
-use crate::config::{Setting, Takes, Value};
+use crate::config::{Setting, Takes, Value, place};
 use crate::world::checks::Check;
 use crate::world::fights::Rays;
 
 /// The settings of the blasts games report.
 pub(crate) const SETTINGS: &[Setting] = &[
-    Setting::live(CHECK, Check::TAKES, Value::Word("log"), module_path!()),
+    Setting::live(
+        CHECK,
+        place("combat", "blast_claim_check"),
+        Check::TAKES,
+        Value::Word("log"),
+        module_path!(),
+    ),
     Setting::live(
         "blast_claim_reach",
+        place("combat", "blast_claim_reach"),
         Takes::Whole(0, CLAIM_REACH as u64, " metres"),
         Value::Whole(DEFAULT_REACH),
         module_path!(),
     ),
     Setting::live(
         "blast_claims_per_minute",
+        place("combat", "blast_claims_per_minute"),
         Takes::Whole(0, MAX_PER_MINUTE, " explosions and fires"),
         Value::Whole(DEFAULT_PER_MINUTE),
         module_path!(),

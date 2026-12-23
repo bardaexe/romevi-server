@@ -12,7 +12,7 @@ use std::time::Instant;
 use romevi_session::PlayerId;
 use romevi_session::packet::ToServer;
 
-use crate::config::{Setting, Value};
+use crate::config::{Setting, Value, place};
 use crate::world::allowance::Allowance;
 use crate::world::checks::Check;
 
@@ -22,6 +22,7 @@ pub(crate) const BUDGET_CHECK: &str = "packet_budget_check";
 /// The setting of the budgets.
 pub(crate) const SETTINGS: &[Setting] = &[Setting::live(
     BUDGET_CHECK,
+    place("world", "packet_budget_check"),
     Check::TAKES,
     Value::Word("log"),
     module_path!(),

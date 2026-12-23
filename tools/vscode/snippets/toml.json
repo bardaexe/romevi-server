@@ -1,0 +1,35 @@
+{
+  "ROME VI server.toml": {
+    "prefix": ["romevi-server-toml", "server.toml"],
+    "description": "A server.toml to start from: name, slots, address, voice and resources. The license key goes in secrets.toml.",
+    "body": [
+      "#:schema https://docs.romevi.net/schema/server.json",
+      "include = [\"permissions.toml\"]",
+      "",
+      "[server]",
+      "name = \"${1:My ROME VI server}\"",
+      "max_players = ${2:32}",
+      "",
+      "[network]",
+      "listen = \"${3:0.0.0.0}:${4:46060}\"",
+      "",
+      "[voice]",
+      "radius = ${5:30}",
+      "",
+      "[resources]",
+      "# In this order; a \"[category]\" is every resource of that folder.",
+      "start = [\"${6:[local]}\"]",
+      "$0"
+    ]
+  },
+  "ROME VI admin": {
+    "prefix": ["romevi-admin"],
+    "description": "Make a portal account an admin.",
+    "body": ["[permissions.group.admin]", "members = [\"identifier.account:${1:portal account id}\"]"]
+  },
+  "ROME VI allow": {
+    "prefix": ["romevi-ace"],
+    "description": "Allow a group a command.",
+    "body": ["[permissions.group.${1:mod}]", "${2|allow,deny|} = [\"command.${3:kick}\"]"]
+  }
+}

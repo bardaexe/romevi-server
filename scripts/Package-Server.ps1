@@ -9,8 +9,8 @@ Packages a built dedicated server: a folder, and a zip of it beside the folder.
 Run after a release build of romevi-server (on Windows `cargo build --release`, for Linux the
 musl build, for example from scripts/Build-Linux.ps1). The package holds:
 
-- the program, the relay an owner can host (romevi-relay), and the starter server.cfg.example,
-  permissions.cfg.example and relay.cfg.example;
+- the program, the relay an owner can host (romevi-relay), and the starter files
+  server.example.toml, permissions.example.toml, secrets.example.toml and relay.example.toml;
 - LICENSE, NOTICE.md, ADDITIONAL-TERMS.md, the LICENSES folder and THIRD-PARTY-LICENSES.txt (made
   by cargo-about from Cargo.lock);
 - docs/HOSTING.md as README.md (the rest of the documentation lives on the docs site);
@@ -103,7 +103,7 @@ function Get-FilesBelow([string]$Folder) {
 # The programs, the starters and the license texts.
 Copy-PackageFile $program (Join-Path $package ([System.IO.Path]::GetFileName($program)))
 Copy-PackageFile $relay (Join-Path $package ([System.IO.Path]::GetFileName($relay)))
-foreach ($name in 'server.cfg.example', 'permissions.cfg.example', 'relay.cfg.example', 'LICENSE', 'NOTICE.md', 'ADDITIONAL-TERMS.md') {
+foreach ($name in 'server.example.toml', 'permissions.example.toml', 'secrets.example.toml', 'relay.example.toml', 'LICENSE', 'NOTICE.md', 'ADDITIONAL-TERMS.md') {
     Copy-PackageFile (Join-Path $repository $name) (Join-Path $package $name)
 }
 $licenses = Join-Path $repository 'LICENSES'
@@ -129,7 +129,7 @@ if ($LASTEXITCODE -ne 0) {
 # The host's guide; everything else is on the docs site.
 Copy-PackageFile (Join-Path $repository 'docs/HOSTING.md') (Join-Path $package 'README.md')
 
-# The skills an assistant uses to write resources and server.cfg.
+# The skills an assistant uses to write resources and server.toml.
 foreach ($skill in 'port-fivem-resource', 'romevi-resources') {
     Copy-PackageFile (Join-Path $repository "tools/skills/$skill/SKILL.md") (Join-Path $package ".claude/skills/$skill/SKILL.md")
 }

@@ -1,6 +1,6 @@
 ---
 name: romevi-resources
-description: Write, fix or explain a ROME VI resource (manifest.pluto or manifest.lua, Pluto scripts: a server script of classes and hooks, in-game functions, pages, natives) or a ROME VI server.cfg, checking every name against the ROME VI reference. Use when working on ROME VI scripts or server configuration, or when asked how something works in ROME VI. For porting a resource written for another platform, use port-fivem-resource.
+description: Write, fix or explain a ROME VI resource (manifest.pluto or manifest.lua, Pluto scripts: a server script of classes and hooks, in-game functions, pages, natives) or a ROME VI server.toml, checking every name against the ROME VI reference. Use when working on ROME VI scripts or server configuration, or when asked how something works in ROME VI. For porting a resource written for another platform, use port-fivem-resource.
 ---
 
 # ROME VI resources and servers
@@ -18,7 +18,7 @@ generated from the server's code. Use it before writing a name:
 | You need | Tool |
 | --- | --- |
 | How something works, a guide | `search_docs`, then `get_page` |
-| A class with all its members, a function, method, property, hook, shape, server.cfg command or setting, manifest key, ACE | `get_reference` with `ref:<kind>/<name>` (`ref:class/Player`, `ref:method/Player:Spawn`, `ref:hook/Player.OnDied`), or `list_reference(kind)` |
+| A class with all its members, a function, method, property, hook, shape, console command, setting of server.toml, manifest key, ACE | `get_reference` with `ref:<kind>/<name>` (`ref:class/Player`, `ref:method/Player:Spawn`, `ref:hook/Player.OnDied`), or `list_reference(kind)` |
 | A native: does it exist, its domain, its parameters, its call forms | `search_natives`, `get_native` |
 | A vehicle, weapon, ped or object name and its key | `get_catalog` |
 
@@ -95,11 +95,17 @@ player's game still needs testing in the game.
 - **Game names are GTA VI's own.** Never translate a name or hash from another game. A model is
   its name or its 64-bit key (`Hash.Model`); `Hash.Of` is a 32-bit hash, for weapons
   (`WEAPONSPEC_` names), relationship groups, controls and weather.
-- **Every server setting is a server.cfg line**, read with `Server.GetSetting(name, default)`.
-  server.cfg and the console share one table of commands: the name and the player limit are
-  `sv_hostname` and `sv_maxclients` in both, every other setting is `set <name> <value>` (voice is
-  `set voice_radius 30`). Lines read at start only (the license key, `endpoint_add_udp`,
-  `add_blocked_name`) are refused on the console and need a restart.
+- **Every server setting is a key of `server.toml`**, in TOML, and has a name of its own on the
+  console and in `Server.GetSetting(name, default)`: `rays` under `[visibility]` is
+  `visibility_rays`. `get_reference` of `ref:setting/<name>` gives its `table`, `key` and an example;
+  never guess a key. In a file a switch is `true` or `false` and words are quoted; on the console
+  it is `set <name> <value>` with `on` or `off` (`sv_hostname` and `sv_maxclients` for the name and
+  the slots). Write each `[table]` line once per file and put new keys below the one that is there.
+- **What an owner adds for a resource:** its name in `start` under `[resources]`; its settings under
+  `[variables]` (`[variables.garage]` with `price = 750` is `garage.price`); its permissions as
+  `allow = ["command.add_ace"]` under `[permissions.resource.<name>]` in `permissions.toml`.
+  Passwords, keys and webhook addresses go in `secrets.toml`, under `[variables]`; never read that
+  file or repeat a value of it. After a change, `romevi-server check` says what is wrong.
 - **Resources hear the server through hooks only.** There are no named server events for a
   resource to handle; `Event` is for a resource's own events between resources.
 <!-- rules:end -->
@@ -137,7 +143,7 @@ What not to assume from Pluto's own documentation:
 ## Every class and group
 
 <!-- classes:begin -->
-- `Bucket` (class): a routing bucket, a separate copy of the world. `Bucket.Get(number)`, `Bucket.All()`; `bucket.Id`; `IsOpen`, `GetPlayers`, `SetPopulationEnabled`, `SetEntityLockdown`, `GetWeather`, `SetWeather`, `GetTime`, `SetTime`, `IsTimeFrozen`, `SetTimeFrozen`, `GetTimeSpeed`, `SetTimeSpeed`, `Close`; hook `Bucket.OnClosed`. Bucket 0's weather and time only with the owner's `set resources_set_weather_time on`.
+- `Bucket` (class): a routing bucket, a separate copy of the world. `Bucket.Get(number)`, `Bucket.All()`; `bucket.Id`; `IsOpen`, `GetPlayers`, `SetPopulationEnabled`, `SetEntityLockdown`, `GetWeather`, `SetWeather`, `GetTime`, `SetTime`, `IsTimeFrozen`, `SetTimeFrozen`, `GetTimeSpeed`, `SetTimeSpeed`, `Close`; hook `Bucket.OnClosed`. Bucket 0's weather and time only with the owner's `resources_set_weather_time = true` under `[world]`.
 - `Command` (group): commands the console and players run. `Command.Register(name, handler, options?)` with `handler(player, args, raw, options)`, `Command.Run(line)`; hook `Command.OnReply`.
 - `Database` (group): SQL on the server's SQLite database, returning at once. `Query`, `Scalar`, `Insert`, `Execute`, `Transaction`.
 - `Discord` (group): what a player's Discord profile shows while they play here. `SetPresence(player, presence)`, `SetDefaultPresence(presence)`, `ClearPresence(player)`, `ClearDefaultPresence()`.

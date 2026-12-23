@@ -14,7 +14,7 @@ A replacement belongs to the resource that set it and goes when that resource st
 resources replace the same texture, the last one wins while it runs, and the one before it shows
 again after. A file the manifest's `replace` lists (`replace { 'road_sign_a.dds' }`) replaces the
 game's texture of its own name in the same way, below any script's replacement of that name.
-Replacing the game's own textures needs `assets_replace on` (the default) in server.cfg.
+Replacing the game's own textures needs `replace = true` (the default) under `[assets]` in server.toml.
 
 A game shows a replacement on what it loads after it: something already on screen may keep its
 texture until it is loaded again. The custom assets guide on the docs site says which `.dds`

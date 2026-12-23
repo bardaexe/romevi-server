@@ -55,11 +55,16 @@ link a server to your relay or pose as it.
 ./romevi-relay init
 ```
 
-This writes `relay.cfg` with a new secret and prints the two lines your server needs:
+This writes `relay.toml` with a new secret and prints what your server needs:
 
 ```text
-set sv_relay "<this machine's public address>:46070"
-set sv_relay_secret "romevi_rs_..."
+Then, in the game server's server.toml, under [network]:
+
+relays = ["<this machine's public address>:46070"]
+
+and in its secrets.toml, under [network]:
+
+relay_secret = "romevi_rs_..."
 ```
 
 Open UDP 46060 and 46070 in the machine's firewall, then start the relay:
@@ -70,13 +75,19 @@ Open UDP 46060 and 46070 in the machine's firewall, then start the relay:
 
 Its log says `relay started · players connect to 0.0.0.0:46060 · the game server links to 0.0.0.0:46070`.
 
-**2. On your game server**, put the two lines in server.cfg (with the relay machine's real
-address), and let the server take players from the relay:
+**2. On your game server**, write them in `server.toml` (with the relay machine's real
+address) and `secrets.toml`, and let the server take players from the relay:
 
-```cfg
-endpoint_add_udp "0.0.0.0:46060"
-set sv_relay "203.0.113.5:46070"
-set sv_relay_secret "romevi_rs_..."
+```toml
+[network]
+listen = "0.0.0.0:46060"
+relays = ["203.0.113.5:46070"]
+```
+
+```toml
+# secrets.toml
+[network]
+relay_secret = "romevi_rs_..."
 ```
 
 Forward nothing on your router. Start the server. Its log says
@@ -115,25 +126,44 @@ WantedBy=multi-user.target
 `sudo systemctl enable --now romevi-relay` starts it now and at every boot;
 `journalctl -u romevi-relay -f` shows its log.
 
-## relay.cfg
+## relay.toml
 
-The same shape as server.cfg: one setting a line, `#` for comments. Change a line and restart
-the relay.
+Written in TOML like `server.toml`. Change a value and restart the relay. Its first line,
+`#:schema https://docs.romevi.net/schema/relay.json`, lets an editor with TOML support complete and
+check it. A key the relay does not know, or a wrong value, stops it with the line.
 
-| Line | Default | What it does |
+```toml
+# relay.toml
+[relay]
+players = "0.0.0.0:46060"
+link = "0.0.0.0:46070"
+secret = "romevi_rs_..."
+
+[limits]
+flows_per_ip = 64
+```
+
+Under `[relay]`:
+
+| Key | Default | What it does |
 | --- | --- | --- |
-| `endpoint_add_udp "0.0.0.0:46060"` | as shown | Where players connect. Open this UDP port |
-| `relay_link "0.0.0.0:46070"` | as shown | Where your game server connects. Open this UDP port too |
-| `relay_secret "romevi_rs_..."` | made by `init` | The secret, the same as server.cfg's `sv_relay_secret`. `romevi-relay secret` prints a new one |
-| `relay_public "host:port"` | not set | The address players are sent to, when it is not this machine's own (a front address your provider protects, say) |
-| `relay_new_flows_per_second 100` | 100 | New players' connections a second, from all addresses together. Raise it for a server that many players join at once |
-| `relay_new_flows_per_ip 8` | 8 | New connections a second from one address (an IPv6 /64), with a burst of twice that |
-| `relay_flows_per_ip 32` | 32 | Connections at once from one address. One join takes up to three (the launcher's look, its download, the game), so a household fits; raise it for players behind one shared address (a school, a café) |
-| `relay_max_flows 8192` | 8192 | Connections at once in all. When it is full, the oldest connection whose handshake has not finished makes room; players who are in are never pushed out |
-| `relay_unverified_packets_per_second 30` | 30 | Packets a second from a connection whose handshake has not finished |
-| `relay_packets_per_second 2000` | 2000 | Packets a second from a player who is in |
-| `relay_to_server_mbit 0` | 0 (no cap) | Megabits a second the relay sends on to your server, all players together. Set it a little below your home connection's download speed to keep a flood from filling your line; connections that are not in yet may use a tenth of it |
-| `verbosity info` | `info` | How much the log shows: `error`, `warn`, `info` or `debug` |
+| `players` | `"0.0.0.0:46060"` | Where players connect. Open this UDP port |
+| `link` | `"0.0.0.0:46070"` | Where your game server connects. Open this UDP port too |
+| `secret` | made by `init` | The secret, the same as `relay_secret` in the server's `secrets.toml`. `romevi-relay secret` prints a new one |
+| `public` | not set | The address players are sent to (`"host:port"`), when it is not this machine's own (a front address your provider protects, say) |
+| `verbosity` | `"info"` | How much the log shows: `"error"`, `"warn"`, `"info"` or `"debug"` |
+
+Under `[limits]`:
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `new_flows_per_second` | 100 | New players' connections a second, from all addresses together. Raise it for a server that many players join at once |
+| `new_flows_per_ip` | 8 | New connections a second from one address (an IPv6 /64), with a burst of twice that |
+| `flows_per_ip` | 32 | Connections at once from one address. One join takes up to three (the launcher's look, its download, the game), so a household fits; raise it for players behind one shared address (a school, a café) |
+| `max_flows` | 8192 | Connections at once in all. When it is full, the oldest connection whose handshake has not finished makes room; players who are in are never pushed out |
+| `unverified_packets_per_second` | 30 | Packets a second from a connection whose handshake has not finished |
+| `packets_per_second` | 2000 | Packets a second from a player who is in |
+| `to_server_mbit` | 0 (no cap) | Megabits a second the relay sends on to your server, all players together. Set it a little below your home connection's download speed to keep a flood from filling your line; connections that are not in yet may use a tenth of it |
 
 A connection counts as **in** once your server finished its handshake: the relay learns it from
 the server, so a flood of made-up first packets never gets the full rate. The relay also never
@@ -141,10 +171,11 @@ sends anything to an address that did not send to it first.
 
 ## Several relays
 
-`sv_relay` takes up to four addresses, separated by spaces:
+`relays` takes up to four addresses:
 
-```cfg
-set sv_relay "203.0.113.5:46070 198.51.100.9:46070"
+```toml
+[network]
+relays = ["203.0.113.5:46070", "198.51.100.9:46070"]
 ```
 
 The server links to every relay and takes players through any of them. The server list shows
@@ -178,7 +209,7 @@ at home:
 
 ## Keeping the secret
 
-Anyone with the secret can link a server to your relay. Keep `relay.cfg` and server.cfg to
+Anyone with the secret can link a server to your relay. Keep `relay.toml` and `secrets.toml` to
 yourself, and never post the secret in a chat or a screenshot. The server never writes it to
 its log, shows it on the console or gives it to resources. If it leaks, run `romevi-relay
 secret`, put the new secret in both files and restart both.
@@ -188,19 +219,19 @@ secret`, put the new secret in both files and restart both.
 A relay carries players of any game version, so it does not need replacing with every server
 build. When the server says the relay `speaks another link version`, or the patch notes name
 the relay, copy `romevi-relay` from the newest server package over the old one and restart it.
-The server's own updates (`sv_autoupdate`) do not touch the relay.
+The server's own updates (`automatic` under `[updates]`) do not touch the relay.
 
 ## Moving from a forwarded port
 
 If players reached your server directly before:
 
-1. Take the port forward off your router, and turn `sv_upnp` off (`set sv_upnp off` or remove
-   the line). Behind a relay the server does not ask the router anyway, and says so.
-2. Add the relay lines and restart.
+1. Take the port forward off your router, and remove `upnp = true` if you have
+   it. Behind a relay the server does not ask the router anyway, and says so.
+2. Add `relays` and `relay_secret` and restart.
 3. Your home address was public while the port was open, and players who joined then may still
    know it. Behind relays the server drops everything from the internet that does not come
    through a relay, without an answer, so a known address no longer leads anywhere; a new home
    address (many routers get one when restarted) leaves no trace at all.
 
-`set sv_relay_direct on` keeps direct joins from the internet open beside the relays, if you want
+`relay_direct = true` under `[network]` keeps direct joins from the internet open beside the relays, if you want
 both for a while.

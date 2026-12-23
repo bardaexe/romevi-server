@@ -1,12 +1,12 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Visibility: the occluder boxes of server.cfg and the console, what sight costs and finds,
+//! Visibility: the occluder boxes of server.toml and the console, what sight costs and finds,
 //! and why one player is shown another or not.
 use super::super::paint::{done, fail, say};
 use crate::{
     app::Hub,
-    config::{Command, Param, Runs, Table, When},
+    config::{Command, Param, Runs, Table},
 };
 use romevi_script::ParamKind;
 
@@ -47,21 +47,19 @@ pub(super) const TABLE: Table = Table {
                     "Degrees about the up axis",
                 ),
             ],
-            when: When::Live,
             runs: Runs::Here,
         },
         Command {
             name: "occluder_remove",
             aliases: &[],
             group: GROUP,
-            help: "Take a box of server.cfg or the console away",
+            help: "Take a box of server.toml or the console away",
             params: &[Param::new(
                 "name",
                 ParamKind::String,
                 false,
                 "The box's name",
             )],
-            when: When::Live,
             runs: Runs::Here,
         },
         Command {
@@ -79,7 +77,6 @@ pub(super) const TABLE: Table = Table {
                     "A player's or an entity's id",
                 ),
             ],
-            when: When::Console,
             runs: Runs::Here,
         },
     ],

@@ -320,7 +320,8 @@ places' step):
   object of the map whose model gives something of worth, at most 64 a look, and closes one the
   game had made a pickup already (`SET_PICKUP_NOT_LOOTABLE`). The models come from the game's own
   tables: 2,051 model records, of which those with one of nine pickups count, and the models with
-  one of five loot configurations. The game's step that makes an object something to take
+  one of five loot configurations; guns have no record, so the fifteen stand-ins the map lays them
+  out with, and any object of the map that is a weapon by its component, count too. The game's step that makes an object something to take
   (`+0x2F7C7C0`) passes over a hidden one, so it is stopped there. The map's safes get the state
   `empty_safe` (`_SET_ROBBERY_SAFE_STATE`), the one the game's scripts give a robbed safe; state 0
   gives them back their own contents. Only objects of the map (owner 12 or 15) that nobody holds

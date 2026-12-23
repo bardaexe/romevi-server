@@ -112,7 +112,7 @@ end)
 
 - A write is whole or not at all: the new text goes to a file beside the old one, which then
   takes its place. A server that stops half way leaves the old file.
-- The server's owner sets the limits in `server.cfg`:
+- The server's owner sets the limits in `server.toml`, under `[files]`:
   [`files_max_file_mb`](ref:setting/files_max_file_mb) (4 MiB by default, at most 8),
   [`files_max_resource_mb`](ref:setting/files_max_resource_mb) (256 MiB for every file of the
   resource together) and [`files_max_count`](ref:setting/files_max_count) (1000 files). Replacing

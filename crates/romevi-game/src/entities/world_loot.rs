@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the game lays out in its world for a player to take, read without calling the game: the
-//! map's own objects that give an item (drugs, jewellery, cash, ammunition, ...) and its safes.
+//! map's own objects that give an item (drugs, jewellery, cash, ammunition, guns, ...) and its
+//! safes.
 //! Every read goes through [`Memory`] and is refused ([`Untrusted`]) rather than guessed.
 //!
 //! What this build shows (offsets from the image base, read with a disassembler and checked in
@@ -17,6 +18,9 @@
 //!   [`RECORDS_OWNER`] (`+0x4FA4CB0`); the models with a loot configuration are one
 //!   `{u64 model key, u32 configuration, u32}` in the object at [`LOOT_OWNER`] (`+0x1167D00`).
 //!   Both are the game's data: the models are read from it, not listed here.
+//! - **Guns** have no record. The map lays them out as fifteen stand-in models ([`GUNS`]), and an
+//!   object that is a weapon has the component the game's lookup `+0x4F39FD0` finds. Whether the
+//!   game keeps the stand-in's model on the object it makes is not known, so either tells a gun.
 //! - **Whose an object is** stands in five bits of the word at [`field::OWNER_WORD`]
 //!   (`+0x1676F23`). In the dump 3,811 of 4,013 objects have [`OWNER_MAP`] or
 //!   [`OWNER_MAP_INSIDE`], all of them furniture of the map; what a script or a resource makes
@@ -112,6 +116,42 @@ pub const LOOT_CONFIGURATIONS: [u32; 5] = [
     0xF1F8_6073, // cannabis plants
 ];
 
+/// The models the map lays its guns, knives, grenades and golf clubs out with (`w_preset_...`,
+/// and the bare `w_root_01`): 37 places in the open and 2,177 in buildings, four in five of them
+/// in gun shops. Not one has a record.
+pub const GUNS: [u64; 15] = [
+    0xF142_503C_6B77_5AD8, // handgun_small_01
+    0xEAF1_8FAF_9BCC_5A1A, // handgun_mid_01
+    0x1EDB_6B23_7344_F4B2, // handgun_large_01
+    0xED10_4874_7416_8C63, // smg_small_01
+    0xD347_A00A_3F13_AC71, // smg_large_01
+    0xF711_5110_228B_F2E5, // rifle_assault_01
+    0xCF9B_2463_BA37_A1A6, // rifle_sniper_01
+    0x91C7_CD33_36E1_E855, // shotgun_01
+    0x5DE2_1172_D954_B5B1, // shotgun_short_01
+    0x126D_ED40_6FCE_2C6B, // explosive_01
+    0xBF4C_76A3_4CEA_4DC7, // explosive_02
+    0x2679_B595_33B1_FB55, // explosive_03
+    0x160E_0CCF_6557_CB87, // knife_01
+    0xEC35_D98C_3A10_ADBC, // sports_golf_01
+    0xD590_A881_A41C_A372, // w_root_01
+];
+
+/// Ammunition whose record names no pickup though its name does (`prop_am_pu_ammo_...`: `pu` is
+/// on every ammunition box that has one): explosive rounds and two bags.
+pub const AMMUNITION: [u64; 3] = [
+    0xAE37_B2E1_2463_7E83, // o_exp_01a
+    0xD071_2070_1271_61E7, // o_bag_01a
+    0x13D6_28C1_09D8_AFDF, // o_bag_01b
+];
+
+/// The components of objects (`+0x4F39FD0`): how many columns the table has, its u16 index a
+/// slot and column, the weapon's column, and "none" in it.
+pub const OBJECT_COMPONENT_COLUMNS: u64 = 0xABB_E024;
+pub const OBJECT_COMPONENT_INDICES: u64 = 0xABB_E030;
+const WEAPON_COLUMN: u32 = 0x1D;
+const NO_COMPONENT: u16 = 0xFFFF;
+
 /// The game's safes, by model key (`prop_am_rob_safe_...`; the game's own scripts tell a safe by
 /// these).
 pub const SAFES: [u64; 8] = [
@@ -131,7 +171,12 @@ pub const EMPTY_SAFE: u32 = 0x11D9_C27F;
 pub const GAMES_SAFE: u32 = 0;
 
 /// The byte runs of the game's code that make the reads, checked once before the first.
-pub const CODES: [Code; 6] = [
+pub const CODES: [Code; 7] = [
+    Code {
+        name: "which object is a weapon",
+        rva: 0x4F3_9FE4,
+        bytes: "0F AF 0D 39 40 C8 05 48 8B 05 3E 40 C8 05 83 C1 1D 0F B7 04 48",
+    },
     Code {
         name: "the models' records",
         rva: 0x4FA_4CDB,
@@ -219,7 +264,8 @@ fn entries(memory: &impl Memory, table: Table) -> Option<Vec<(u64, u64)>> {
     )
 }
 
-/// The models that give something, as the game's data had them when they were read.
+/// The models that give something, as the game's data had them when they were read, and [`GUNS`]
+/// and [`AMMUNITION`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Models {
     keys: BTreeSet<u64>,
@@ -255,11 +301,13 @@ pub fn models(memory: &impl Memory, base: u64, known: Option<Models>) -> Option<
             .u32(record + record::PICKUP)
             .is_some_and(|pickup| PICKUPS.contains(&pickup))
     };
-    let mut keys: BTreeSet<u64> = entries(memory, records)?
-        .into_iter()
-        .filter(|(_, record)| gives(*record))
-        .map(|(model, _)| model)
-        .collect();
+    let mut keys: BTreeSet<u64> = GUNS.into_iter().chain(AMMUNITION).collect();
+    keys.extend(
+        entries(memory, records)?
+            .into_iter()
+            .filter(|(_, record)| gives(*record))
+            .map(|(model, _)| model),
+    );
     keys.extend(
         entries(memory, loot)?
             .into_iter()
@@ -289,6 +337,25 @@ pub struct Look {
     pub others: BTreeMap<u8, u32>,
 }
 
+/// Whether the object in `slot` of the pool is a weapon, by its component.
+fn is_weapon(memory: &impl Memory, components: Option<(u32, u64)>, slot: u32) -> bool {
+    let Some((columns, indices)) = components else {
+        return false;
+    };
+    let cell = u64::from(slot) * u64::from(columns) + u64::from(WEAPON_COLUMN);
+    memory
+        .bytes::<2>(indices + cell * 2)
+        .is_some_and(|index| u16::from_le_bytes(index) != NO_COMPONENT)
+}
+
+/// The objects' component table of the image at `base`: its columns and its indices; none when
+/// it has no column for weapons.
+fn components(memory: &impl Memory, base: u64) -> Option<(u32, u64)> {
+    let columns = memory.u32(base + OBJECT_COMPONENT_COLUMNS)?;
+    let indices = memory.u64(base + OBJECT_COMPONENT_INDICES)?;
+    (columns > WEAPON_COLUMN && indices != 0).then_some((columns, indices))
+}
+
 /// What a model is to this feature.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
@@ -298,8 +365,15 @@ enum Kind {
 }
 
 /// Every object of the map that gives something and every safe of the map, from the pool table
-/// at `table` ([`map_objects::table`]). Refused as a census is when the pool does not add up.
-pub fn look(memory: &impl Memory, table: u64, models: &Models) -> Result<Look, Untrusted> {
+/// at `table` ([`map_objects::table`]) of the image at `base`. Refused as a census is when the
+/// pool does not add up. A model is asked once a look, by its first object.
+pub fn look(
+    memory: &impl Memory,
+    base: u64,
+    table: u64,
+    models: &Models,
+) -> Result<Look, Untrusted> {
+    let components = components(memory, base);
     let pool = pools::pool(memory, pools::slot_of(table, OBJECT))?;
     let mut look = Look::default();
     let mut kinds: BTreeMap<u64, Kind> = BTreeMap::new();
@@ -310,6 +384,7 @@ pub fn look(memory: &impl Memory, table: u64, models: &Models) -> Result<Look, U
             match map_objects::model_key(memory, archetype) {
                 Some(key) if SAFES.contains(&key) => Kind::Safe,
                 Some(key) if models.keys.contains(&key) => Kind::Item,
+                Some(_) if is_weapon(memory, components, handle & pools::SLOT_MASK) => Kind::Item,
                 _ => Kind::Neither,
             }
         });

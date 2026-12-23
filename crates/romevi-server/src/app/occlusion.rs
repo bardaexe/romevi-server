@@ -4,7 +4,7 @@
 //! The baked occlusion map (`romevi_session::occlusion`), read when the server starts and
 //! handed to the world's sight (`crate::world::sight::map`).
 //!
-//! The owner's own bake wins: `occlusion_map` names its file (`occlusion.rvo` beside server.cfg
+//! The owner's own bake wins: `occlusion_map` names its file (`occlusion.rvo` beside server.toml
 //! when it names none; no file is no error). Without one, a server with a license takes the map
 //! ROME VI publishes on the portal (`occlusion_published`, on): what the portal says of it is
 //! checked first (the format), the file against its SHA-256, and its header against the game
@@ -17,13 +17,13 @@ use std::sync::Arc;
 use romevi_session::occlusion::{FORMAT, OcclusionMap, decode};
 
 use super::Hub;
-use crate::config::{Setting, Takes, Value, When};
+use crate::config::{Place, Setting, Takes, Value, place};
 use crate::portal::{Portal, PublishedMap};
 use crate::world::sight::cells::Cells;
 use crate::world::sight::map::Map;
 use crate::world::sight::scene::Ground;
 
-/// The owner's own bake: a path, beside server.cfg when relative.
+/// The owner's own bake: a path, beside server.toml when relative.
 pub(crate) const MAP_FILE: &str = "occlusion_map";
 /// Whether to take the map ROME VI publishes when there is no bake of the owner's.
 pub(crate) const PUBLISHED: &str = "occlusion_published";
@@ -31,7 +31,7 @@ pub(crate) const PUBLISHED: &str = "occlusion_published";
 pub(crate) const CACHE: &str = "visibility_cache_mb";
 /// The owner's bake when `occlusion_map` names none.
 pub(crate) const DEFAULT_FILE: &str = "occlusion.rvo";
-/// Where the published map is kept, beside server.cfg.
+/// Where the published map is kept, beside server.toml.
 const PUBLISHED_FILE: &str = "db/occlusion-published.rvo";
 pub(crate) const DEFAULT_CACHE_MB: u64 = 64;
 pub(crate) const MAX_CACHE_MB: u64 = 1024;
@@ -40,27 +40,31 @@ const MEGABYTE: usize = 1 << 20;
 
 /// The map's settings, read when the server starts.
 pub(crate) const SETTINGS: &[Setting] = &[
-    start(MAP_FILE, Takes::Text, Value::Unset),
-    start(PUBLISHED, Takes::Switch, Value::Switch(true)),
+    start(
+        MAP_FILE,
+        place("visibility", "occlusion_map"),
+        Takes::Text,
+        Value::Text(DEFAULT_FILE),
+    ),
+    start(
+        PUBLISHED,
+        place("visibility", "occlusion_published"),
+        Takes::Switch,
+        Value::Switch(true),
+    ),
     start(
         CACHE,
+        place("visibility", "cache_mb"),
         Takes::Whole(0, MAX_CACHE_MB, " megabytes"),
         Value::Whole(DEFAULT_CACHE_MB),
     ),
 ];
 
-const fn start(name: &'static str, takes: Takes, default: Value) -> Setting {
-    Setting {
-        name,
-        takes,
-        default,
-        owner: module_path!(),
-        when: When::Start,
-        variable: false,
-    }
+const fn start(name: &'static str, place: Place, takes: Takes, default: Value) -> Setting {
+    Setting::start(name, place, takes, default, module_path!())
 }
 
-/// What server.cfg says of the map.
+/// What server.toml says of the map.
 struct Options {
     own: PathBuf,
     published: bool,
@@ -69,7 +73,7 @@ struct Options {
 }
 
 impl crate::Server {
-    /// The baked occlusion map: the owner's bake beside server.cfg (in `directory`), else the
+    /// The baked occlusion map: the owner's bake beside server.toml (in `directory`), else the
     /// one the portal publishes (with `portal`), fetched on a thread of its own.
     pub fn load_occlusion_map(&self, directory: &Path, portal: Option<Arc<Portal>>) {
         self.shared.load_occlusion(directory, portal);

@@ -1,0 +1,439 @@
+#:schema https://docs.romevi.net/schema/server.json
+
+# ROME VI server configuration, in TOML: a [table] line, then `key = value` lines that belong to
+# it. A server reads this file when it starts and stops at anything it does not know, with the
+# line. Lines starting with # are comments; the values here in comments are the defaults.
+# Keep the first line: with a TOML extension your editor completes and checks every key.
+# Every table and key: https://docs.romevi.net/owners/server-toml
+
+# Other files of this folder to read, before this one: what this file says wins. The license key
+# and other secrets are in secrets.toml, which is read by itself.
+include = ["permissions.toml"]
+
+# --- Identity ---------------------------------------------------------------------------
+
+[server]
+# The server's name on the console and in `status`. The page in the server list is set in the
+# portal.
+name = "My ROME VI server"
+
+# Player slots, 1 to 2048. Every server may use them all: the portal has no paid plans.
+max_players = 8
+
+# A development server for testing on this PC only: no license key (leave the one in
+# secrets.toml empty), not listed, listening on 127.0.0.1, and players without an account
+# (romevi-server bot's headless players) may join.
+# development = false
+
+# How much the log shows: "error", "warn", "info", "debug" or "trace".
+verbosity = "info"
+
+# --- Network ----------------------------------------------------------------------------
+
+[network]
+# Where players connect: one UDP port carries everything (games, launchers, the server list's
+# check). Use "0.0.0.0:46060" to accept players from other machines, and open UDP port 46060 in
+# your firewall and router.
+listen = "127.0.0.1:46060"
+
+# Ask your router to forward the port above by itself (UPnP).
+# upnp = false
+
+# The STUN servers that tell the server its address outside your router, so players get in
+# even when no port is forwarded (most home routers).
+# stun = ["stun.cloudflare.com:3478", "stun.l.google.com:19302"]
+
+# Relays you host on a machine with a public address (romevi-relay): the server connects out to
+# them, so no port is forwarded and players see the relay's address, not yours. The secret the
+# relays share with the server is relay_secret in secrets.toml. Behind relays, only this PC and
+# the home network connect to the server directly unless relay_direct is true.
+# relays = ["203.0.113.5:46070"]
+# relay_direct = false
+
+# --- Players ----------------------------------------------------------------------------
+
+[players]
+# How many players may wait to join at once while a resource holds them (a queue, a check
+# of their account), 0 to 2048; 0 lets nobody wait.
+# connecting_max = 128
+
+# Words no player's name may contain, besides the server's short default list.
+# blocked_names = ["admin", "moderator"]
+
+[voice]
+# How far voices carry, in metres (1 to 100). Leave it out to turn voice off.
+radius = 30
+
+[combat]
+# How far back a shot is judged against where its target was, in milliseconds (0 to 1000),
+# so a player on a slow connection is not punished.
+hit_rewind_ms = 200
+
+# What the server does with hits, players' health, explosions and fires that do not pass its
+# checks: "off" (not checked), "log" (the server's log says so, nothing else changes) or
+# "refuse". Use "refuse" once ordinary play on your server gives no lines.
+# shot_check = "log"
+# player_health_check = "log"
+# blast_claim_check = "log"
+# The numbers of these checks you may set yourself: raise player_max_health when your resources
+# raise players' health.
+# player_max_health = 200
+# health_regen_from_game = 5
+# blast_claim_reach = 150
+# blast_claims_per_minute = 120
+# Whether hits count with weapons your resources did not give: "on", "log" or "off".
+# weapons_from_game = "on"
+
+# --- Anti-cheat -------------------------------------------------------------------------
+
+[anticheat]
+# "record": only keep what the anti-cheat and your resources say; "live": raise flags. See
+# https://docs.romevi.net/owners/anti-cheat
+# mode = "record"
+# What happens at a suspect flag ("none" or "kick") and at a confirmed one ("ban", "kick" or
+# "none"), and how many days that ban lasts (0: for ever).
+# on_suspect = "none"
+# on_confirmed = "ban"
+# ban_days = 0
+# Resources (names) whose reports may make a player suspect, or confirmed.
+# trust_strong = []
+# trust_proof = []
+
+[anticheat.categories]
+# "record" or "live" for one category, while the mode is "live".
+# movement = "live"
+# combat = "live"
+# entity = "live"
+# economy = "live"
+# protocol = "live"
+# integrity = "live"
+# environment = "live"
+# resource = "live"
+
+# --- Visibility and cover ---------------------------------------------------------------
+
+[visibility]
+# What a player cannot see is not sent to their game.
+enabled = true
+# How far ahead (ms) and how far round (m) the server looks before it hides someone, how long a
+# player stays shown after they were seen (ms), and the distance within which all is shown (m).
+lookahead_ms = 750
+margin = 3
+hold_ms = 1500
+near = 10
+# The most sight checks one view may cost (50 to 5000); past it, the rest are shown.
+rays = 600
+# A hit through something that blocks sight: "off" (not checked), "log" (taken and logged) or
+# "refuse". An explosion never hurts a player a box shields, unless this is "off".
+hit_cover = "log"
+# The baked map of the world's own hills, walls and roofs: your own bake beside this file, else
+# the one ROME VI publishes (false: only your own). The memory its answers may take, in MB.
+occlusion_map = "occlusion.rvo"
+occlusion_published = true
+cache_mb = 64
+
+# Boxes of your own that block sight, each a table with a name: put one inside each wall you
+# want to count (its centre, its full sides in metres, its heading in degrees).
+# [visibility.occluders.warehouse]
+# center = [-1010.0, -2690.0, 25.0]
+# size = [40.0, 30.0, 15.0]
+# heading = 0
+
+# --- World ------------------------------------------------------------------------------
+
+[world]
+# The weather when the server starts: a weather type's hash. Leave it out for the game's own.
+# weather = 669657108
+# Let resources set the main world's weather and time (false: they are the server's).
+# resources_set_weather_time = false
+
+# How many pedestrians and cars the streets have: 1 is the game's own density, 0 none,
+# up to 1.5.
+population_crowd = 1
+population_traffic = 1
+
+# How much fuel vehicles use: 1 is the game's own amount, 0 none (tanks stay full), up to 10.
+# The game's gas stations do not fill a tank on a server yet: 0, or a resource that refuels.
+vehicle_fuel_use = 1
+
+# How long a dead ped or a street wreck stays, and how long a vehicle nobody uses (no player
+# within 300 m) stays, in seconds. 0 keeps them for ever.
+ped_dead_remove_seconds = 60
+vehicle_abandon_seconds = 600
+# How long an object of the map a player broke or looted (a display case, a till) stays so, in
+# seconds, before the server puts it back whole for everyone. 0: until a resource puts it back.
+map_object_reset_seconds = 1800
+
+# The same three words as for the combat checks, for what games report of the shared world:
+# vehicles, peds and objects, players after a silence, models the server does not know (and how
+# many accounts make one known, 0 to 16), and how much a game sends.
+# entity_report_check = "log"
+# silent_travel_check = "log"
+# unknown_model_check = "log"
+# known_model_players = 3
+# packet_budget_check = "log"
+# Whether a game may repair a shared vehicle by itself: "on", "log" or "off" (only your
+# resources do).
+# vehicle_repair_from_game = "log"
+
+# Routing buckets (worlds side by side that resources make): how long one no player is in
+# stays open, in seconds, before it closes with its vehicles, peds and objects. 0: only
+# resources close them. Bucket 0, where everyone starts, never closes.
+routing_bucket_idle_seconds = 300
+# How long a bucket's weather takes to change when a resource does not say, in seconds (0 to
+# 600): 0 changes it at once.
+weather_change_seconds = 0
+
+# The whole map uncovered (no fog). The game's own "Explore Leonida" entry is always removed.
+map_revealed = true
+# The game's activities (gym, golf, races, ...) and its random street events.
+activities = false
+world_events = false
+
+[streets]
+# Shared streets: what a 128 m cell holds (scaled by the population settings above), and the
+# most one player's game simulates; parked cars count apart from the cars that drive. Set
+# cell_peds and cell_vehicles to 0 to stop sharing the streets.
+cell_peds = 12
+cell_vehicles = 8
+cell_parked = 16
+player_peds = 48
+player_vehicles = 32
+player_parked = 64
+
+[places]
+# Each kind of place, on (true) or off (false). Not yet active: places open in a later update.
+gun_shops = true
+clothing_shops = true
+barbers = true
+tattoo_shops = true
+pawn_shops = true
+jewelry_stores = true
+convenience_stores = true
+liquor_stores = true
+restaurants = true
+bars = true
+mod_shops = true
+pay_and_spray = true
+car_washes = true
+gas_stations = true
+clubs = true
+banks = true
+atms = true
+safehouses = true
+garages = true
+real_estate = false
+
+# --- Game systems -----------------------------------------------------------------------
+
+# Parts of the game every player has, on or off. A resource can change one for one player
+# (player:SetGameSystem). The story's character wheel is always disabled, and other players'
+# bodies always show as their own games drew them.
+
+[game]
+weapon_wheel = true
+emote_wheel = true
+stunt_jumps = true
+collectibles = true
+photo_ops = true
+police_incidents = true
+# true: each player's game runs its own police, not shared with the others.
+police = false
+# Not yet active.
+robberies = false
+# The game's scooter rentals, the goods in cars' trunks and its personal vehicles.
+rentals = true
+trunk_loot = true
+personal_vehicles = true
+# false: nobody can search a person who is dead or knocked out.
+body_loot = true
+# false: nobody leaves a weapon behind when they die or are knocked out.
+weapon_drops = true
+# false: the items the game lays out around its world to take (guns, drugs, jewellery, cash,
+# ...) are not there, and its safes are empty. Food, drink, phones and notes stay.
+world_loot = true
+# false: stamina never runs out and its bar leaves the HUD.
+stamina = true
+# true: the doors the game's story keeps locked stay locked. false opens them, but never a door
+# a resource locks.
+story_door_locks = false
+# true: Jump while aiming rolls (a dodge roll the game does not have).
+combat_roll = false
+# true: the vehicle a player drives takes less damage. The player's own game setting has no
+# effect.
+reduced_vehicle_damage = false
+
+[hud]
+# The game's own HUD, its minimap, the health bar, and the cash and bank: false takes one off
+# the screen.
+game = true
+minimap = true
+health = true
+money = true
+# true: whether the minimap hides when a player stands still is their own choice. false: always
+# shown.
+minimap_auto_hide = true
+
+[death]
+# true: a dead player sees the game's own death screen and comes back by themselves after
+# respawn_ms, at the nearest of respawn_points ([x, y, z] or [x, y, z, heading] each), or near
+# where they died without any. false: a resource does all of it.
+enabled = true
+respawn_ms = 8000
+respawn_points = []
+# false, with enabled = true: no Wasted text or red screen while the player is dead.
+wasted_screen = true
+# false, with enabled = true: no grey death look while the player is dead.
+filter = true
+
+[prompts]
+# The game's own prompts; false switches the action behind one off.
+vehicle_call = true
+trunk = true
+rob = true
+loot = true
+pickup = true
+seat_rest = true
+order_food = true
+tip = true
+lift = true
+hold_hands = true
+restrain = true
+talk = true
+hail = true
+pick_lock = true
+clone_key = true
+revive = true
+surrender = true
+hand_over_weapon = true
+photo_studio = true
+security_system = true
+
+[unlocks]
+# What the game locks behind story progress is open to every player. false: the game's own locks
+# count again, and on a server nothing opens them but a resource (player:SetGameSystem). An
+# unlock starts no mission, shop or event.
+weapons = true
+weapon_attachments = true
+weapon_skins = true
+vehicle_parts = true
+vehicle_liveries = true
+vehicle_wheels = true
+vehicle_paints = true
+clothing = true
+hair = true
+makeup = true
+tattoos = true
+# The radio station and the songs and shows the story adds later.
+radio = true
+
+[phone]
+enabled = true
+camera = true
+# false hides the stock Contacts app; its tile opens nothing (or a resource's contacts).
+contacts = true
+
+[phone.apps]
+# The phone's other stock apps; false hides one.
+messages = true
+vehicles = true
+taxi = true
+camera = true
+payments = true
+fitness = true
+gallery = true
+photos = true
+news = true
+weather = true
+realestate = true
+video = true
+settings = true
+
+[radio]
+# The server's own radio station: an https:// stream that cars a resource tunes to it
+# (vehicle:SetRadioStation('server')) play for everyone in and around them. Left out: none.
+# station_url = "https://radio.example.com/live.ogg"
+# station_name = "Night Drive"
+
+# --- Money ------------------------------------------------------------------------------
+
+[money]
+# false: the server keeps no money (for resources that keep their own); the balances stay.
+enabled = true
+# The server keeps every player's cash and bank (whole dollars, 0 to 2147483647 each) in
+# db/world.sqlite. What a portal account starts with the first time it joins:
+start_cash = 0
+start_bank = 0
+# Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts: "on",
+# "log" (it does, and the log says when no resource agreed to it), "spend" (only when one
+# agrees) or "off".
+# from_game = "log"
+
+# --- Resources --------------------------------------------------------------------------
+
+[resources]
+# The resources to start, in this order: the names of their folders, or "[category]" for every
+# resource in a [category] folder.
+start = [
+    # "my-resource",
+]
+
+# How many vehicles, peds and objects one resource may have at once, and how many of them
+# may be peds (0 to 4096 each).
+entity_limit = 1024
+ped_limit = 128
+
+# How many interactions (the game's own prompts that resources put in the world) the server
+# holds at once, and one resource may have (0 to 65536 each).
+interaction_limit = 2048
+interaction_resource_limit = 256
+
+# How many pages resources may put in the game's pause menu, on the whole server and one
+# resource (0 to 4096 each).
+pause_page_limit = 64
+pause_page_resource_limit = 16
+
+[assets]
+# Streamed assets: a resource's stream/ folder (models, textures, maps, animations) and its
+# data_files. Players' games download them before they play and keep them by hash. enabled =
+# false: a resource that streams any does not start. replace = false: a resource may add its own
+# assets but not replace the game's.
+enabled = true
+replace = true
+# The largest file, the most one resource and every resource together stream (MiB), and the
+# most files of the server.
+max_file_mb = 256
+max_resource_mb = 2048
+max_total_mb = 8192
+max_files = 4096
+# How fast one player and every player together download them, in KiB a second; 0 no limit.
+download_kib_player = 0
+download_kib_total = 0
+
+[files]
+# Resources' own files (Files), kept in db/files/<resource>/: the largest file (MiB, at most 8),
+# the most one resource keeps together (MiB), and how many files one resource keeps.
+max_file_mb = 4
+max_resource_mb = 256
+max_count = 1000
+
+[variables]
+# Settings of your resources, which they read with Server.GetSetting; each resource's guide names
+# its own. A table groups them: price below is garage.price. A password goes in secrets.toml,
+# under [variables] there.
+# locale = "en"
+
+# [variables.garage]
+# price = 750
+
+# --- Updates ----------------------------------------------------------------------------
+
+[updates]
+# The server looks for a newer build at start and every six hours. false: it only says so in the
+# log. true: it downloads and checks the build, which takes over at the next start (your .toml
+# files, resources and db are never touched). In Docker, pull the new image instead.
+automatic = false
+# Which builds count: "release" or "dev".
+channel = "release"
+# true: restart into a downloaded build by itself as soon as no player is on.
+restart_when_empty = false

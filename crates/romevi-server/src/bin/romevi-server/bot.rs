@@ -25,7 +25,7 @@ const MAX_PATH_FILE: u64 = 16 * 1024 * 1024;
 pub(crate) fn run(options: BotOptions) -> Result<()> {
     if !options.server.ip().to_canonical().is_loopback() {
         bail!(
-            "bots join a development server on this PC only (--server 127.0.0.1:<port>); see `set development_mode on`"
+            "bots join a development server on this PC only (--server 127.0.0.1:<port>); see development under [server] in its server.toml"
         );
     }
     if !(1..=MAX_BOTS).contains(&options.count) {
@@ -181,7 +181,7 @@ fn one(
 fn refused(error: Error) -> anyhow::Error {
     match error {
         Error::Ticket | Error::Launcher => anyhow::anyhow!(
-            "the server lets in signed-in players only: bots join a development server (`set development_mode on` in its server.cfg, without a license key)"
+            "the server lets in signed-in players only: bots join a development server (development = true under [server] in its server.toml, without a license key)"
         ),
         Error::Key => anyhow::anyhow!("the server asks for a join key, which bots do not have"),
         Error::Full => anyhow::anyhow!("the server is full"),

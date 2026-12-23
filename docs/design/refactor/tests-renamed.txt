@@ -1,6 +1,6 @@
 # Tests renamed or merged on purpose while the code moved: `old name -> new name`, or
 # `old name -> (removed: why)`. Read by scripts/check-tests.py.
-match_arms_are_read_as_rustfmt_writes_them -> the_reference_reads_server_cfg_s_lines_and_settings_as_typed_lists
+match_arms_are_read_as_rustfmt_writes_them -> every_setting_reads_as_the_console_writes_it
 unknown_fields_and_places_are_ignored -> unknown_places_are_kept_and_every_field_is_needed
 the_events_list_holds_every_event_the_code_names -> (removed: the reference has no events in protocol 19; the list it guarded is gone)
 events_are_rate_limited_queued_once_and_frame_bounded -> answers_are_rate_limited_and_orders_queued_once_and_frame_bounded
@@ -8,3 +8,36 @@ the_event_is_what_the_game_reads -> the_order_is_what_the_game_reads
 hits_tell_resources_the_bone_and_the_part_and_the_last_one_the_death -> hits_are_put_to_resources_with_the_bone_and_the_part_and_the_last_one_kills
 a_resource_is_standard_lua -> a_resource_is_pluto
 the_idle_entry_follows_the_setting -> the_idle_entry_is_always_removed
+every_example_resource_starts_without_an_error -> every_example_resource_starts_without_an_error_or_a_warning
+at_most_128_leases_live_at_once -> at_most_a_lease_a_player_lives_at_once
+players_are_hurt_killed_and_lose_their_armour_with_their_life -> players_are_hurt_and_killed
+resources_set_damage_teams_and_safe_zones -> resources_set_damage_and_teams
+replays_are_dropped_on_arrival -> replays_are_dropped_and_one_lost_frame_is_filled_in
+push_to_talk_survives_position_loss -> the_talk_key_survives_position_loss
+only_nearby_players_in_the_same_world_hear -> only_nearby_players_in_the_same_world_and_bucket_hear
+voices_stay_within_a_routing_bucket -> only_nearby_players_in_the_same_world_and_bucket_hear
+the_radius_is_one_to_a_hundred_metres_and_inclusive -> the_radius_is_one_to_a_hundred_metres_and_inclusive_in_three_dimensions
+replay_rate_and_queue_are_bounded -> replay_and_rate_are_bounded_and_a_new_world_or_bucket_starts_afresh
+a_new_world_or_bucket_starts_afresh -> replay_and_rate_are_bounded_and_a_new_world_or_bucket_starts_afresh
+malformed_requests_take_nothing -> speech_needs_voice_a_seat_with_a_position_and_a_well_formed_frame
+replies_are_read_strictly -> frames_out_of_bounds_are_refused
+moving_out_of_range_drops_queued_audio_and_old_packets_expire -> (removed: 9d0b18b5e, protocol 20: the server hands each voice frame on at once and queues none)
+four_per_reply_oldest_first -> (removed: 9d0b18b5e, protocol 20: the server hands each voice frame on at once and queues none)
+a_packet_is_fresh_for_exactly_half_a_second -> (removed: 9d0b18b5e, protocol 20: the server hands each voice frame on at once and queues none)
+voice_attaches_over_any_stream -> (removed: 9d0b18b5e, protocol 20: voice has no stream, hello or welcome of its own any more; it travels as datagrams of the game's connection)
+voice_ends_when_the_seat_moves_to_another_connection -> (removed: 9d0b18b5e, protocol 20: voice has no stream, hello or welcome of its own any more; it travels as datagrams of the game's connection)
+voice_refuses_bad_hellos_and_a_server_without_voice -> (removed: 9d0b18b5e, protocol 20: voice has no stream, hello or welcome of its own any more; it travels as datagrams of the game's connection)
+the_channel_survives_a_position_gap -> (removed: 9d0b18b5e, protocol 20: voice has no stream, hello or welcome of its own any more; it travels as datagrams of the game's connection)
+a_refusal_says_why -> (removed: 9d0b18b5e, protocol 20: voice has no stream, hello or welcome of its own any more; it travels as datagrams of the game's connection)
+a_bad_welcome_is_malformed -> (removed: 9d0b18b5e, protocol 20: voice has no stream, hello or welcome of its own any more; it travels as datagrams of the game's connection)
+lines_are_bounded_both_ways -> (removed: 9d0b18b5e, protocol 20: voice has no stream, hello or welcome of its own any more; it travels as datagrams of the game's connection)
+the_starter_server_cfg_has_every_setting -> the_starter_files_load_as_written
+the_owners_files_are_kept_and_includes_stay_inside_their_folder -> an_owner_s_files_are_never_replaced
+every_world_setting_has_a_default -> every_default_is_a_value_its_setting_takes
+every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail -> every_setting_reads_as_the_console_writes_it
+set_lines_store_variables_and_check_the_servers_own_settings -> variables_are_the_owner_s_own_names
+secrets_are_not_shown -> commands_change_a_running_server
+lines_are_cut_into_words_as_server_cfg_files_expect -> (removed: d9c3be2bf: the configuration is TOML; there is no line of server.cfg to read any more)
+other_directives_check_their_words -> (removed: d9c3be2bf: the configuration is TOML; there is no line of server.cfg to read any more)
+a_config_line_is_checked_as_the_server_would_read_it -> (removed: d9c3be2bf: the configuration is TOML; there is no line of server.cfg to read any more)
+the_listen_address_is_udp_and_an_old_tcp_line_still_starts_the_server -> (removed: d9c3be2bf: the configuration is TOML; there is no line of server.cfg to read any more)

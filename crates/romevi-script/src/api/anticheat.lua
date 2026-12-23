@@ -76,8 +76,8 @@ AntiCheat:Function('Clear', function(player, category)
     local id = playerId(where, player)
     if category ~= nil then word(where, 2, category, 'category', CATEGORIES) end
     if not api.Allowed(where, 'resource.' .. P.name, 'anticheat.clear') then
-        api.Fail('%s: this resource is not allowed to clear flags; server.cfg needs '
-            .. '`add_ace resource.%s anticheat.clear allow`', where, P.name)
+        api.Fail('%s: this resource is not allowed to clear flags; server.toml needs '
+            .. 'allow = ["anticheat.clear"] under [permissions.resource.%s]', where, P.name)
     end
     return primitive(where, 'guardClear')(id, category)
 end)

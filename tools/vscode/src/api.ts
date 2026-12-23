@@ -49,7 +49,7 @@ export interface CommandParam {
   doc: string;
 }
 
-export type Context = 'server.cfg' | 'console' | 'resource' | 'player';
+export type Context = 'console' | 'resource' | 'player';
 
 export interface ApiCommand {
   id: string;
@@ -63,29 +63,30 @@ export interface ApiCommand {
   params: CommandParam[];
   options: { name: string; value: string | null; doc: string }[];
   ace: string | null;
-  status: 'active' | 'ignored' | 'refused';
-  default: string | null;
-  live: boolean;
-  console: string | null;
   example: string | null;
   see: string[];
   defined_in: string;
 }
 
+/** A key of server.toml. */
 export interface ApiSetting {
   id: string;
+  /** The console's name, or the path in the file for a key it has none for. */
   name: string;
+  table: string;
+  key: string;
   summary: string;
   description: string;
-  type: 'number' | 'whole' | 'switch' | 'text';
+  type: 'number' | 'whole' | 'switch' | 'text' | 'list' | 'points' | 'table';
+  file_type: string;
   takes: string;
   range: { min: number; max: number; unit: string | null } | null;
   default: string | null;
   live: boolean;
-  console: string | null;
+  secret: boolean;
   convar: boolean;
-  status: 'active' | 'ignored' | 'refused';
   example: string;
+  console_example: string | null;
   see: string[];
   defined_in: string;
 }
@@ -226,12 +227,11 @@ export interface Api {
 }
 
 /** The schema version this extension reads. */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /** The reference with lookups the extension needs, built once. */
 export class Reference {
   readonly manifestKeys = new Map<string, ManifestKey>();
-  readonly cfgCommands = new Map<string, ApiCommand>();
   readonly commands = new Map<string, ApiCommand>();
   readonly settings = new Map<string, ApiSetting>();
   /** Natives by every name they answer to: name and aliases. */
@@ -256,11 +256,7 @@ export class Reference {
       this.manifestKeys.set(key.name, key);
       for (const alias of key.aliases) this.manifestKeys.set(alias, key);
     }
-    for (const command of api.commands) {
-      this.commands.set(command.name, command);
-      // server.cfg takes a command by its own name only (the server's directive list).
-      if (command.contexts.includes('server.cfg')) this.cfgCommands.set(command.name, command);
-    }
+    for (const command of api.commands) this.commands.set(command.name, command);
     for (const command of api.commands) {
       for (const alias of command.aliases) {
         if (!this.commands.has(alias)) this.commands.set(alias, command);

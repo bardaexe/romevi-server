@@ -6,8 +6,8 @@
 //! Only the program and the files that ship with it (its license texts, the starter examples,
 //! the package's notes) are replaced; what they replace moves to `updates/previous`, so a step
 //! that fails puts everything back. The rest of the package (its example resources, the
-//! assistant skills) stays in `updates/package` for the owner to copy. `server.cfg`,
-//! `permissions.cfg`, `resources` and `db` are never touched.
+//! assistant skills) stays in `updates/package` for the owner to copy. The `.toml` files the
+//! owner wrote, `resources` and `db` are never touched.
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -24,15 +24,17 @@ const PREVIOUS: &str = "previous";
 /// Where the rest of the newest package stays.
 const PACKAGE: &str = "package";
 /// The package's files beside the program that a new build replaces, besides the program.
-const REPLACED: [&str; 9] = [
+const REPLACED: [&str; 11] = [
     "LICENSE",
     "NOTICE.md",
     "ADDITIONAL-TERMS.md",
     "THIRD-PARTY-LICENSES.txt",
     "LICENSES",
     "README.md",
-    "server.cfg.example",
-    "permissions.cfg.example",
+    "server.example.toml",
+    "permissions.example.toml",
+    "secrets.example.toml",
+    "relay.example.toml",
     "manifest.json",
 ];
 /// Held by a server that restarts on Windows until it has exited; the new one waits for it.

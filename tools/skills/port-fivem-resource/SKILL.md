@@ -198,7 +198,7 @@ FiveM call on the left, ROME VI on the right. `player`, `vehicle`, `ped`, `entit
 | `FreezeEntityPosition` on an object | `object:SetFrozen(on)` |
 | `AddDoorToSystem`, `DoorSystemSetDoorState`, `RemoveDoorFromSystem` | `Door.Add(name, model, position)`, `door:SetLocked(locked)`, `door:Remove()` |
 | `SetRoutingBucketPopulationEnabled`, `SetRoutingBucketEntityLockdownMode` | `Bucket.Get(n):SetPopulationEnabled(on)`, `Bucket.Get(n):SetEntityLockdown(mode)` |
-| a weather and time sync resource | `Bucket.Get(0):SetWeather(weather, seconds)`, `:SetTime(hour, minute)`, `:SetTimeFrozen(frozen)`, `:SetTimeSpeed(speed)` (the main world: needs the owner's `set resources_set_weather_time on`) |
+| a weather and time sync resource | `Bucket.Get(0):SetWeather(weather, seconds)`, `:SetTime(hour, minute)`, `:SetTimeFrozen(frozen)`, `:SetTimeSpeed(speed)` (the main world: needs the owner's `resources_set_weather_time = true` under `[world]` in server.toml) |
 
 **Data, web, pages, vectors**
 

@@ -26,7 +26,7 @@ mod tests;
 use std::time::Duration;
 
 use super::registry::Refused;
-use crate::config::{Setting, Takes, Value};
+use crate::config::{Setting, Takes, Value, place};
 pub(crate) use entries::Entry;
 pub(crate) use fired::Fired;
 pub(crate) use reports::Reported;
@@ -47,12 +47,14 @@ pub(crate) const RESOURCE_LIMIT: &str = "pause_page_resource_limit";
 pub(crate) const SETTINGS: &[Setting] = &[
     Setting::live(
         LIMIT,
+        place("resources", "pause_page_limit"),
         Takes::Whole(0, MAX_LIMIT, ""),
         Value::Whole(DEFAULT_LIMIT as u64),
         module_path!(),
     ),
     Setting::live(
         RESOURCE_LIMIT,
+        place("resources", "pause_page_resource_limit"),
         Takes::Whole(0, MAX_LIMIT, ""),
         Value::Whole(DEFAULT_RESOURCE_LIMIT as u64),
         module_path!(),

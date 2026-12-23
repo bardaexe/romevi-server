@@ -50,7 +50,7 @@ end)
 [["ref:function/AntiCheat.Clear"]]
 title = "Clear a player's movement flag after a look at them"
 lua = '''
--- server.cfg: add_ace resource.<this resource> anticheat.clear allow
+-- server.toml, under [permissions.resource.<this resource>]: allow = ["anticheat.clear"]
 Command.Register('clearmovement', function(admin, args)
     local player = Player.Get(tonumber(args[1]) or 0)
     if player and AntiCheat.Clear(player, 'movement') then

@@ -9,17 +9,30 @@ section: Configuration
 # Permissions (ACEs)
 
 ROME VI decides who may do what with **ACEs** (access control entries) and **principals**.
-They live in `permissions.cfg`, one line each.
+They live in `permissions.toml`: a table for each principal.
 
 ## The four words
 
 - A **principal** is someone or something that can be allowed things: a player, a group, a
   resource.
 - An **object** is a thing to allow: a dotted name such as `command.kick` or `vehicle.spawn`.
-- An **ACE** allows or denies one principal one object:
-  `add_ace group.mod command.kick allow`.
-- A principal can **inherit** from another: `add_principal group.admin group.mod` gives
-  admins everything mods have.
+- An **ACE** allows or denies one principal one object: a name in the `allow` or `deny` list of the
+  principal's table.
+- A principal can **inherit** from another. The `members` of a principal's table get everything it
+  has; `inherits` says the same from the other side.
+
+```toml
+[permissions.group.mod]                         # the principal group.mod
+members = ["identifier.account:9c41-0b"]        # who belongs to it
+allow = ["command.kick"]                        # what it may do
+deny = ["command.quit"]                         # what it may not
+
+[permissions.group.admin]
+inherits = ["group.mod"]                        # admins have everything mods have
+```
+
+A table's name is the principal's. One with a `:` in it is quoted:
+`[permissions.identifier."account:9c41-0b"]`.
 
 ## Principals
 
@@ -56,16 +69,18 @@ Commands use `command.<name>`. Everything else is yours to make up for your reso
 3. **Commands** are guarded by `command.<name>`. A player may run a command when they are
    allowed it. A command its resource did not restrict runs for anyone, unless an ACE
    denies it.
-4. **Admins** start with every command: every server begins with
-   `add_ace group.admin command allow` already in place.
+4. **Admins** start with every command: `group.admin` is allowed `command` on every server. To take
+   one from them, `deny` it.
 5. **The console** may always run everything.
 
-## Where the lines go
+## Where to write them
 
-Put permissions in `permissions.cfg`, which `server.cfg` runs with `exec permissions.cfg`.
-The same four commands also work on the console, and from a resource that is allowed to use
-them. **Changes made on the console or by a resource last until the server stops.** To keep
-one, put it in `permissions.cfg`.
+Put permissions in `permissions.toml`, which the starter `server.toml` includes. On the console, and
+from a resource that is allowed to use them, four commands change them while the server runs:
+[`add_ace`](ref:command/add_ace), [`remove_ace`](ref:command/remove_ace),
+[`add_principal`](ref:command/add_principal) and [`remove_principal`](ref:command/remove_principal).
+`exec permissions.toml` on the console adds what you wrote in the file since the start. **Changes made on the console or by a resource last until the server stops.** To keep
+one, write it in `permissions.toml`: the console says what to write.
 
 ## Worked examples
 
@@ -80,10 +95,11 @@ romevi › players
     2  Ana                        account 9c41-0b...
 ```
 
-Then add them in `permissions.cfg`:
+Then add them in `permissions.toml`:
 
-```cfg
-add_principal identifier.account:9c41-0b... group.admin
+```toml
+[permissions.group.admin]
+members = ["identifier.account:9c41-0b..."]
 ```
 
 To try it before you commit to it, `admin add <account>` on the console makes them an admin
@@ -91,16 +107,19 @@ until the next restart.
 
 ### 2. Moderators who can kick but not ban
 
-```cfg
-# Two moderators.
-add_principal identifier.account:9c41-0b... group.mod
-add_principal identifier.account:5d10-aa... group.mod
-
-# Moderators may kick. They may not ban (nothing allows it).
-add_ace group.mod command.kick allow
-
-# Admins get everything mods have, and already have every command.
-add_principal group.admin group.mod
+```toml
+[permissions.group.mod]
+members = [
+    # Two moderators.
+    "identifier.account:9c41-0b...",
+    "identifier.account:5d10-aa...",
+    # Admins get everything mods have, and already have every command.
+    "group.admin",
+]
+allow = [
+    # Moderators may kick. They may not ban (nothing allows it).
+    "command.kick",
+]
 ```
 
 Check it on the console:
@@ -117,9 +136,10 @@ group.mod is not allowed command.ban: no ACE mentions it (as builtin.everyone, g
 Your car-spawning resource should only let VIPs spawn cars. Make up an object, give it to a
 group, and have the resource check it.
 
-```cfg
-add_principal identifier.account:9c41-0b... group.vip
-add_ace group.vip vehicle.spawn allow
+```toml
+[permissions.group.vip]
+members = ["identifier.account:9c41-0b..."]
+allow = ["vehicle.spawn"]
 ```
 
 In the resource's `server.pluto`:
@@ -145,8 +165,9 @@ guide's [Permissions](../developers/permissions.md) shows how scripts ask.
 A resource registered `/tp` without restricting it, so anyone can run it, and you do not want
 it used at all. Deny it to everyone:
 
-```cfg
-add_ace builtin.everyone command.tp deny
+```toml
+[permissions.builtin.everyone]
+deny = ["command.tp"]
 ```
 
 Deny wins, and admins are part of everyone, so nobody can run `/tp` now. The console still
@@ -158,8 +179,9 @@ restricted by its resource (the option `restricted = true` of
 [`Command.Register`](ref:function/Command.Register)). A restricted command runs only for
 principals allowed `command.<name>`, which admins are by default:
 
-```cfg
-add_ace group.mod command.tp allow
+```toml
+[permissions.group.mod]
+allow = ["command.tp"]
 ```
 
 ### 5. Let a resource manage permissions
@@ -168,18 +190,21 @@ Some resources add and remove ACEs themselves, for example an admin menu that ma
 a VIP. A resource runs commands with [`Command.Run`](ref:function/Command.Run) as
 `resource.<its name>`, so allow it the four permission commands:
 
-```cfg
-add_ace resource.admin-menu command.add_ace allow
-add_ace resource.admin-menu command.remove_ace allow
-add_ace resource.admin-menu command.add_principal allow
-add_ace resource.admin-menu command.remove_principal allow
+```toml
+[permissions.resource.admin-menu]
+allow = [
+    "command.add_ace",
+    "command.remove_ace",
+    "command.add_principal",
+    "command.remove_principal",
+]
 ```
 
 Without these, the console logs a warning under the `command` topic that names the resource
-and the command line, and ends with the line to add:
+and the command line, and ends with what to add:
 
 ```text
-refused: it is not allowed command.add_ace; server.cfg needs `add_ace resource.admin-menu command.add_ace allow`
+refused: it is not allowed command.add_ace; add "command.add_ace" to allow under [permissions.resource.admin-menu] in permissions.toml
 ```
 
 ### 6. Let a resource stop and start other resources
@@ -187,9 +212,12 @@ refused: it is not allowed command.add_ace; server.cfg needs `add_ace resource.a
 A resource that runs the server's own commands (`stop`, `kick`, `set`...) needs
 `command.<name>` allowed:
 
-```cfg
-add_ace resource.admin-menu command.kick allow
-add_ace resource.admin-menu command.restart allow
+```toml
+[permissions.resource.admin-menu]
+allow = [
+    "command.kick",
+    "command.restart",
+]
 ```
 
 ## How players run commands

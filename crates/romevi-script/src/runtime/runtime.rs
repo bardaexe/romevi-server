@@ -12,7 +12,7 @@ use std::{
     time::Duration,
 };
 
-/// Variables the server sets (server.cfg `set`, the console) and resources read with
+/// Variables the server sets (server.toml's `[variables]`, the console) and resources read with
 /// `Server.GetSetting`. One store for every resource.
 pub type Convars = Arc<RwLock<BTreeMap<String, String>>>;
 

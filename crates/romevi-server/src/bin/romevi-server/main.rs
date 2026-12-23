@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 //! The dedicated server's program: `romevi-server` and its commands.
 mod bot;
+mod check;
 mod cli;
 mod development;
 mod inspect;
@@ -24,11 +25,14 @@ fn main() -> Result<()> {
     match Cli::parse().command {
         None => serve(ServeOptions::default()),
         Some(Command::Serve(options)) => serve(options),
+        Some(Command::Check(options)) => check::check(options),
         Some(Command::Init { directory }) => {
             for path in Settings::initialize(&directory)? {
                 println!("Created {}", path.display());
             }
-            println!("Review server.cfg, then run romevi-server from this folder.");
+            println!(
+                "Review server.toml, put your license key in secrets.toml, then run romevi-server from this folder."
+            );
             Ok(())
         }
         Some(Command::ServerKey { accounts }) => {

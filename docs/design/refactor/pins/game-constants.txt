@@ -478,6 +478,7 @@ src/crashes/catalogue.rs: 0x1B392D5
 src/crashes/catalogue.rs: 0x9F2500
 src/crashes/catalogue.rs: 0xA7B72F
 src/crashes/catalogue.rs: 0x4EFD38F
+src/crashes/catalogue.rs: 0x2146676
 src/crashes/catalogue.rs: 0x821440
 src/crashes/catalogue.rs: 0x24F5759
 src/crashes/catalogue.rs: 0x24F5438
@@ -1008,6 +1009,28 @@ src/entities/world_loot.rs: 0x85F85FE3
 src/entities/world_loot.rs: 0x804A3681
 src/entities/world_loot.rs: 0x71627429
 src/entities/world_loot.rs: 0xF1F86073
+src/entities/world_loot.rs: 0xF142503C6B775AD8
+src/entities/world_loot.rs: 0xEAF18FAF9BCC5A1A
+src/entities/world_loot.rs: 0x1EDB6B237344F4B2
+src/entities/world_loot.rs: 0xED10487474168C63
+src/entities/world_loot.rs: 0xD347A00A3F13AC71
+src/entities/world_loot.rs: 0xF7115110228BF2E5
+src/entities/world_loot.rs: 0xCF9B2463BA37A1A6
+src/entities/world_loot.rs: 0x91C7CD3336E1E855
+src/entities/world_loot.rs: 0x5DE21172D954B5B1
+src/entities/world_loot.rs: 0x126DED406FCE2C6B
+src/entities/world_loot.rs: 0xBF4C76A34CEA4DC7
+src/entities/world_loot.rs: 0x2679B59533B1FB55
+src/entities/world_loot.rs: 0x160E0CCF6557CB87
+src/entities/world_loot.rs: 0xEC35D98C3A10ADBC
+src/entities/world_loot.rs: 0xD590A881A41CA372
+src/entities/world_loot.rs: 0xAE37B2E124637E83
+src/entities/world_loot.rs: 0xD0712070127161E7
+src/entities/world_loot.rs: 0x13D628C109D8AFDF
+src/entities/world_loot.rs: 0xABBE024
+src/entities/world_loot.rs: 0xABBE030
+src/entities/world_loot.rs: 0x1D
+src/entities/world_loot.rs: 0xFFFF
 src/entities/world_loot.rs: 0x422AC5ED6CCED611
 src/entities/world_loot.rs: 0x57DF03B5F643BEFC
 src/entities/world_loot.rs: 0xDE55F231AC12BD35
@@ -1017,6 +1040,7 @@ src/entities/world_loot.rs: 0x5B0A420BC93C830C
 src/entities/world_loot.rs: 0x2801CE58677FBCA4
 src/entities/world_loot.rs: 0x5C5DD3FBE570FFE9
 src/entities/world_loot.rs: 0x11D9C27F
+src/entities/world_loot.rs: 0x4F39FE4
 src/entities/world_loot.rs: 0x4FA4CDB
 src/entities/world_loot.rs: 0x2F7C9D2
 src/entities/world_loot.rs: 0x2F7D16F
@@ -1048,6 +1072,10 @@ src/entities/world_loot.rs: const LONG_GUN_AMMUNITION: u32 = 0x84E7_7471
 src/entities/world_loot.rs: const ARMOUR: u32 = 0x2EE8_823B
 src/entities/world_loot.rs: const PARACHUTE: u32 = 0x09B7_A974
 src/entities/world_loot.rs: const COLLECTIBLE_FILM: u32 = 0x21C2_2F11
+src/entities/world_loot.rs: const OBJECT_COMPONENT_COLUMNS: u64 = 0xABB_E024
+src/entities/world_loot.rs: const OBJECT_COMPONENT_INDICES: u64 = 0xABB_E030
+src/entities/world_loot.rs: const WEAPON_COLUMN: u32 = 0x1D
+src/entities/world_loot.rs: const NO_COMPONENT: u16 = 0xFFFF
 src/entities/world_loot.rs: const EMPTY_SAFE: u32 = 0x11D9_C27F
 src/entities/world_loot.rs: const GAMES_SAFE: u32 = 0
 src/event_probe.rs: 0x12EB4CC4
@@ -2358,6 +2386,35 @@ src/guards/owners.rs: 0xC0
 src/guards/owners.rs: 0x84
 src/guards/owners.rs: 0x31
 src/guards/owners.rs: 0xC0
+src/guards/owners.rs: 0x2146676
+src/guards/owners.rs: 0x48
+src/guards/owners.rs: 0x8B
+src/guards/owners.rs: 0x88
+src/guards/owners.rs: 0x50
+src/guards/owners.rs: 0xBA
+src/guards/owners.rs: 0x9D
+src/guards/owners.rs: 0xE8
+src/guards/owners.rs: 0xB9
+src/guards/owners.rs: 0x83
+src/guards/owners.rs: 0xDF
+src/guards/owners.rs: 0x4F3EA40
+src/guards/owners.rs: 0x214668C
+src/guards/owners.rs: 0x48
+src/guards/owners.rs: 0x83
+src/guards/owners.rs: 0xC4
+src/guards/owners.rs: 0x20
+src/guards/owners.rs: 0x5B
+src/guards/owners.rs: 0x5F
+src/guards/owners.rs: 0x5E
+src/guards/owners.rs: 0xC3
+src/guards/owners.rs: 0x48
+src/guards/owners.rs: 0x85
+src/guards/owners.rs: 0xC0
+src/guards/owners.rs: 0x84
+src/guards/owners.rs: 0x48
+src/guards/owners.rs: 0x85
+src/guards/owners.rs: 0xC9
+src/guards/owners.rs: 0x84
 src/guards/owners.rs: 0x821437
 src/guards/owners.rs: 0x48
 src/guards/owners.rs: 0x8B
@@ -2449,6 +2506,11 @@ src/guards/owners.rs: const VTABLE_ALIGNMENT_BITS: u8 = 7
 src/guards/owners.rs: const RECORD_OWNER_AT: usize = 0x4EF_D386
 src/guards/owners.rs: const RECORD_OWNER_READ_AT: usize = 9
 src/guards/owners.rs: const RECORD_OWNER_NONE: usize = 0x4EF_D3D1
+src/guards/owners.rs: const ENTERING_AT: usize = 0x214_6676
+src/guards/owners.rs: const ENTERING_LIST_LEN: usize = 7
+src/guards/owners.rs: const ENTERING_CALL_AT: usize = 12
+src/guards/owners.rs: const ENTERING_LOOKUP: usize = 0x4F3_EA40
+src/guards/owners.rs: const ENTERING_NOTHING: usize = 0x214_668C
 src/guards/owners.rs: const HANDLE_AT: usize = 0x82_1437
 src/guards/owners.rs: const HANDLE_PAGE_END: usize = 4
 src/guards/owners.rs: const HANDLE_MARK: usize = 51

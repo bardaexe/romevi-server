@@ -17,7 +17,7 @@ know, and tells the anti-cheat what it lets players do.
 It never says what led to a flag. Don't tell a player that they have one.
 
 By default a server only records and raises no flags; its owner switches with
-`set anticheat_mode live`.
+`mode = "live"` under `[anticheat]`.
 
 ## React to a flag
 
@@ -121,8 +121,9 @@ as you need, for as short as you need it: `'speed'` rather than `'all'`, and end
 
 An admin menu may clear flags once the owner allows its resource to:
 
-```cfg
-add_ace resource.adminmenu anticheat.clear allow
+```toml
+[permissions.resource.adminmenu]
+allow = ["anticheat.clear"]
 ```
 
 ```lua

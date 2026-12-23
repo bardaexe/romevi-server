@@ -33,7 +33,7 @@ pub struct DocFile {
     #[serde(default)]
     pub page: Vec<PageMember>,
     #[serde(default)]
-    pub directive: Vec<Directive>,
+    pub key: Vec<FileKey>,
     #[serde(default)]
     pub setting: Vec<Setting>,
     #[serde(default)]
@@ -316,41 +316,8 @@ pub struct Field {
     pub doc: String,
 }
 
-/// A server.cfg line other than `set` (which is [`Setting`]).
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Directive {
-    pub name: String,
-    pub summary: String,
-    #[serde(default)]
-    pub description: String,
-    #[serde(default)]
-    pub args: Vec<Param>,
-    #[serde(default)]
-    pub default: Option<String>,
-    /// The console command that changes it while the server runs, if not itself.
-    #[serde(default)]
-    pub console: Option<String>,
-    /// `active`, `ignored` (skipped with a note) or `refused`.
-    #[serde(default = "active")]
-    pub status: String,
-    /// A line server.cfg takes (checked), unless `check = false`.
-    pub example: String,
-    #[serde(default = "yes")]
-    pub check: bool,
-    #[serde(default)]
-    pub see: Vec<String>,
-}
-
-fn active() -> String {
-    "active".into()
-}
-
-fn yes() -> bool {
-    true
-}
-
-/// `set <name> <value>`: one of the server's own settings.
+/// One of the server's own settings, by the console's name. Its place, range and default are the
+/// code's.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Setting {
@@ -358,16 +325,21 @@ pub struct Setting {
     pub summary: String,
     #[serde(default)]
     pub description: String,
-    /// What it takes, for settings whose range the code does not list.
+    /// A value as the console writes it (checked).
+    pub example: String,
     #[serde(default)]
-    pub takes: Option<String>,
+    pub see: Vec<String>,
+}
+
+/// A key of server.toml that is not a setting, by its path (`network.listen`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FileKey {
+    pub name: String,
+    pub summary: String,
     #[serde(default)]
-    pub default: Option<String>,
-    #[serde(default)]
-    pub console: Option<String>,
-    #[serde(default = "active")]
-    pub status: String,
-    /// The value in a checked `set <name> "<value>"` line.
+    pub description: String,
+    /// The TOML after its `=`; for a table, the table's lines (checked).
     pub example: String,
     #[serde(default)]
     pub see: Vec<String>,
@@ -402,6 +374,11 @@ pub struct Principal {
 pub struct CommandNote {
     pub name: String,
     pub description: String,
+    /// A console line that uses it (checked against its arguments).
+    #[serde(default)]
+    pub example: Option<String>,
+    #[serde(default)]
+    pub see: Vec<String>,
 }
 
 /// A documentation file and what it says.

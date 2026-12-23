@@ -11,9 +11,10 @@ target
 # Keys and configuration with them.
 **/.env
 **/.env.*
-server.cfg
-permissions.cfg
-relay.cfg
+/server.toml
+/permissions.toml
+**/secrets.toml
+**/relay.toml
 **/*.pem
 **/*.key
 

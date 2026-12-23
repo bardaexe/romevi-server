@@ -4,7 +4,7 @@
 //! The owner's rules of what a game may report of its player's shots and health.
 use romevi_session::{Combat, Transform};
 
-use crate::config::{Setting, Takes, Value, choice};
+use crate::config::{Setting, Takes, Value, choice, place};
 use crate::world::checks::Check;
 
 use super::{DEFAULT_MAX_HEALTH, DEFAULT_REWIND_MS, MAX_REWIND_MS, REGEN_PER_SECOND};
@@ -25,31 +25,42 @@ const MAX_REGEN: f64 = 100.0;
 pub(crate) const SETTINGS: &[Setting] = &[
     Setting::live(
         "hit_rewind_ms",
+        place("combat", "hit_rewind_ms"),
         Takes::Whole(0, MAX_REWIND_MS as u64, " milliseconds"),
         Value::Whole(DEFAULT_REWIND_MS as u64),
         module_path!(),
     ),
-    Setting::live(SHOT_CHECK, Check::TAKES, Value::Word("log"), module_path!()),
+    Setting::live(
+        SHOT_CHECK,
+        place("combat", "shot_check"),
+        Check::TAKES,
+        Value::Word("log"),
+        module_path!(),
+    ),
     Setting::live(
         FROM_GAME,
+        place("combat", "weapons_from_game"),
         Takes::Choice(FROM_GAME_WORDS),
         Value::Word("on"),
         module_path!(),
     ),
     Setting::live(
         HEALTH_CHECK,
+        place("combat", "player_health_check"),
         Check::TAKES,
         Value::Word("log"),
         module_path!(),
     ),
     Setting::live(
         MAX_HEALTH,
+        place("combat", "player_max_health"),
         Takes::Whole(1, u16::MAX as u64, ""),
         Value::Whole(DEFAULT_MAX_HEALTH as u64),
         module_path!(),
     ),
     Setting::live(
         REGEN,
+        place("combat", "health_regen_from_game"),
         Takes::Number(0.0, MAX_REGEN, " a second"),
         Value::Number(REGEN_PER_SECOND as f64),
         module_path!(),

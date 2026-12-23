@@ -93,11 +93,19 @@ fn world(m: &mut Blocks, objects: &[(u64, u8, bool)]) {
     }
 }
 
+/// `models` and those that give something without the game's tables saying so.
+fn with_the_guns<const N: usize>(models: [u64; N]) -> BTreeSet<u64> {
+    let mut all = BTreeSet::from(models);
+    all.extend(GUNS);
+    all.extend(AMMUNITION);
+    all
+}
+
 #[test]
 fn the_models_come_from_the_game_s_data_and_food_and_taps_are_left_out() {
     let models = models(&data(), BASE, None).unwrap();
-    assert_eq!(models.keys, BTreeSet::from([NECKLACE, WALLET]));
-    assert_eq!(models.count(), 2);
+    assert_eq!(models.keys, with_the_guns([NECKLACE, WALLET]));
+    assert_eq!(models.count(), 2 + GUNS.len() + AMMUNITION.len());
 }
 
 #[test]
@@ -110,7 +118,7 @@ fn models_already_read_are_kept_until_the_game_s_table_is_another() {
     // A longer table: read again.
     m.put(LOOT_AT + LOOT_COUNT, &1u16.to_le_bytes());
     let again = models(&m, BASE, Some(known)).unwrap();
-    assert_eq!(again.keys, BTreeSet::from([WALLET]));
+    assert_eq!(again.keys, with_the_guns([WALLET]));
 }
 
 #[test]
@@ -140,7 +148,7 @@ fn only_the_map_s_own_objects_that_give_something_are_found() {
         ],
     );
     let models = models(&m, BASE, None).unwrap();
-    let look = look(&m, POOLS, &models).unwrap();
+    let look = look(&m, BASE, POOLS, &models).unwrap();
     let found: Vec<(u64, bool)> = look
         .items
         .iter()
@@ -157,13 +165,52 @@ fn only_the_map_s_own_objects_that_give_something_are_found() {
 }
 
 #[test]
+fn the_map_s_guns_are_found_by_their_stand_in_or_by_being_a_weapon() {
+    const COLUMNS: u32 = 31;
+    const INDICES: u64 = 0x25_0000;
+    const PISTOL_MODEL: u64 = 0xEEEE_0000_0000_0005;
+    let mut m = data();
+    world(
+        &mut m,
+        &[
+            (GUNS[0], OWNER_MAP_INSIDE, true),
+            (PISTOL_MODEL, OWNER_MAP, true),
+            (SODA, OWNER_MAP, true),
+            // In somebody's hand, or dropped: `weapon_drops`' business.
+            (PISTOL_MODEL, 4, true),
+        ],
+    );
+    let models = models(&m, BASE, None).unwrap();
+    // Without the component table only the stand-in is known.
+    assert_eq!(look(&m, BASE, POOLS, &models).unwrap().items.len(), 1);
+    m.block(BASE + OBJECT_COMPONENT_COLUMNS, 4);
+    m.block(BASE + OBJECT_COMPONENT_INDICES, 8);
+    m.put(BASE + OBJECT_COMPONENT_COLUMNS, &COLUMNS.to_le_bytes());
+    m.put(BASE + OBJECT_COMPONENT_INDICES, &INDICES.to_le_bytes());
+    m.block(INDICES, 4 * COLUMNS as usize * 2);
+    for slot in 0..4u64 {
+        let weapon = if slot % 2 == 1 { 0 } else { NO_COMPONENT };
+        let cell = slot * u64::from(COLUMNS) + u64::from(WEAPON_COLUMN);
+        m.put(INDICES + cell * 2, &weapon.to_le_bytes());
+    }
+    let look = look(&m, BASE, POOLS, &models).unwrap();
+    let slots: Vec<u32> = look
+        .items
+        .iter()
+        .map(|item| item.handle & pools::SLOT_MASK)
+        .collect();
+    assert_eq!(slots, [0, 1]);
+    assert_eq!(look.others, BTreeMap::from([(4, 1)]));
+}
+
+#[test]
 fn an_object_pool_that_does_not_add_up_is_refused() {
     let mut m = data();
     world(&mut m, &[(NECKLACE, OWNER_MAP, true)]);
     m.put(OBJECT_POOL + 0x10, &2u32.to_le_bytes());
     let models = models(&m, BASE, None).unwrap();
     assert_eq!(
-        look(&m, POOLS, &models),
+        look(&m, BASE, POOLS, &models),
         Err(Untrusted::Count { marked: 1, used: 2 })
     );
 }
@@ -176,7 +223,10 @@ fn the_keys_are_distinct_and_the_codes_can_match() {
         assert!(!code::runs(code.bytes).is_empty(), "{}", code.name);
     }
     // The load of the records' owner reaches RECORDS_OWNER.
-    let load = &CODES[1];
+    let load = CODES
+        .iter()
+        .find(|code| code.name == "where the models' records are")
+        .unwrap();
     let bytes = code::runs(load.bytes)[0].1.clone();
     let relative = i32::from_le_bytes(bytes[3..7].try_into().unwrap());
     let after = load.rva + bytes.len() as u64;

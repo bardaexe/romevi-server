@@ -132,8 +132,8 @@ An error in the script, not a response, is also what an address that is not `htt
 `https://`, a method that is not one word, or a header HTTP cannot carry gives. Everything that
 happens after sending is a response.
 
-Keep tokens and webhook addresses out of the script: the owner sets them in `server.cfg`
-(`set shop_webhook "https://example.com/hook"`), and the script reads them with
+Keep tokens and webhook addresses out of the script: the owner writes them in
+`secrets.toml` (`shop_webhook = "https://example.com/hook"` under `[variables]`), and the script reads them with
 [`Server.GetSetting`](ref:function/Server.GetSetting). See [Security](security.md).
 
 ```lua

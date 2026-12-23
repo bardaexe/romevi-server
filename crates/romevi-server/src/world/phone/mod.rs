@@ -33,6 +33,7 @@ mod stories;
 #[cfg(test)]
 mod tests;
 
+use crate::config::{Place, Setting, Takes, Value, place};
 pub(crate) use part_hooks::PartFired;
 pub(crate) use parts::Contact;
 pub(crate) use registry::{AppSpec, Registry};
@@ -41,32 +42,38 @@ pub(crate) use reports::Fired;
 pub(crate) use stock::{Defaults, Mode, Part, StockChange};
 pub(crate) use stories::{Article, GalleryAlbum, Message, Thread};
 
-/// A stock app's switch: on unless server.cfg says otherwise.
-const fn switch(name: &'static str) -> crate::config::Setting {
-    crate::config::Setting::live(
+/// A stock app's switch: on unless server.toml says otherwise.
+const fn switch(name: &'static str, place: Place) -> Setting {
+    Setting::live(
         name,
-        crate::config::Takes::Switch,
-        crate::config::Value::Switch(true),
+        place,
+        Takes::Switch,
+        Value::Switch(true),
         module_path!(),
     )
 }
 
+/// The switch of a stock app of [`stock::APP_SWITCHES`].
+const fn app_switch((name, app): (&'static str, &'static str)) -> Setting {
+    switch(name, place("phone.apps", app))
+}
+
 /// The switches of the stock apps for every player (`stock::Defaults::read` reads them).
-pub(crate) const SETTINGS: &[crate::config::Setting] = &[
-    switch(stock::CONTACTS_SWITCH),
-    switch(stock::APP_SWITCHES[0].0),
-    switch(stock::APP_SWITCHES[1].0),
-    switch(stock::APP_SWITCHES[2].0),
-    switch(stock::APP_SWITCHES[3].0),
-    switch(stock::APP_SWITCHES[4].0),
-    switch(stock::APP_SWITCHES[5].0),
-    switch(stock::APP_SWITCHES[6].0),
-    switch(stock::APP_SWITCHES[7].0),
-    switch(stock::APP_SWITCHES[8].0),
-    switch(stock::APP_SWITCHES[9].0),
-    switch(stock::APP_SWITCHES[10].0),
-    switch(stock::APP_SWITCHES[11].0),
-    switch(stock::APP_SWITCHES[12].0),
+pub(crate) const SETTINGS: &[Setting] = &[
+    switch(stock::CONTACTS_SWITCH, place("phone", "contacts")),
+    app_switch(stock::APP_SWITCHES[0]),
+    app_switch(stock::APP_SWITCHES[1]),
+    app_switch(stock::APP_SWITCHES[2]),
+    app_switch(stock::APP_SWITCHES[3]),
+    app_switch(stock::APP_SWITCHES[4]),
+    app_switch(stock::APP_SWITCHES[5]),
+    app_switch(stock::APP_SWITCHES[6]),
+    app_switch(stock::APP_SWITCHES[7]),
+    app_switch(stock::APP_SWITCHES[8]),
+    app_switch(stock::APP_SWITCHES[9]),
+    app_switch(stock::APP_SWITCHES[10]),
+    app_switch(stock::APP_SWITCHES[11]),
+    app_switch(stock::APP_SWITCHES[12]),
 ];
 
 /// Why a resource's call was not carried out: the word its script gets.

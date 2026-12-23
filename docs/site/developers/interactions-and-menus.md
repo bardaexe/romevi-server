@@ -80,7 +80,7 @@ use of it. Charge money, give items and open menus in the hook, on the server.
 
 An interaction on a vehicle, ped, object or player goes when they go, and all of a resource's go
 when it stops. A game is sent the 64 nearest within 60 m. The owner sets how many a server and a
-resource may have with `interaction_limit` and `interaction_resource_limit` in server.cfg (2048
+resource may have with `interaction_limit` and `interaction_resource_limit` in `server.toml` (2048
 and 256).
 
 ### On every object of a model

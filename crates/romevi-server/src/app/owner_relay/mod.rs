@@ -6,7 +6,7 @@
 //!
 //! Each relay's thread dials the relay's link port from the game socket, opens its tunnel,
 //! measures the path, reads the relay's counts and redials when the link is lost. The relay the
-//! portal lists ([`Relays::primary`]) is the first linked one in server.cfg's order whose pings
+//! portal lists ([`Relays::primary`]) is the first linked one in server.toml's order whose pings
 //! are answered; a change wakes the lease's worker, so the list follows within a heartbeat.
 mod link;
 
@@ -35,7 +35,7 @@ pub(crate) enum State {
 /// What the hub knows of one relay.
 #[derive(Clone, Debug)]
 pub(crate) struct Relay {
-    /// As server.cfg names it (`host:port` of its link port).
+    /// As server.toml names it (`host:port` of its link port).
     pub(crate) named: String,
     /// Its link address, once resolved.
     pub(crate) link: Option<SocketAddr>,
@@ -64,7 +64,7 @@ impl Relay {
     }
 }
 
-/// The relays, in server.cfg's order.
+/// The relays, in server.toml's order.
 #[derive(Default)]
 pub(crate) struct Relays {
     relays: RwLock<Vec<Relay>>,
@@ -97,7 +97,7 @@ impl Relays {
         self.direct.load(Ordering::Acquire)
     }
 
-    /// Where players are sent: the players' address of the first linked relay, in server.cfg's
+    /// Where players are sent: the players' address of the first linked relay, in server.toml's
     /// order, whose pings are answered.
     pub(crate) fn primary(&self) -> Option<SocketAddr> {
         let relays = self.relays.read().unwrap_or_else(PoisonError::into_inner);

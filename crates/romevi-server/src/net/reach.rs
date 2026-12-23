@@ -9,28 +9,26 @@
 //! - `sv_upnp on`: ask the router to forward the port (off unless the owner turns it on).
 //! - `sv_stun "host:port host:port"`: the STUN servers that tell the server its address outside
 //!   (two public ones when not set).
-use crate::config::{Setting, Takes, Value, When};
+use crate::config::{Setting, Takes, Value, place};
 use anyhow::bail;
 
 /// The settings of reach: read at start from the variables (not shared-world settings, which
 /// change while the server runs).
 pub(crate) const SETTINGS: &[Setting] = &[
-    Setting {
-        name: "sv_upnp",
-        takes: Takes::Switch,
-        default: Value::Switch(false),
-        owner: module_path!(),
-        when: When::Start,
-        variable: false,
-    },
-    Setting {
-        name: "sv_stun",
-        takes: Takes::Text,
-        default: Value::Unset,
-        owner: module_path!(),
-        when: When::Start,
-        variable: false,
-    },
+    Setting::start(
+        "sv_upnp",
+        place("network", "upnp"),
+        Takes::Switch,
+        Value::Switch(false),
+        module_path!(),
+    ),
+    Setting::start(
+        "sv_stun",
+        place("network", "stun"),
+        Takes::List { most: MAX_STUN },
+        Value::List(romevi_link::punch::DEFAULT_STUN),
+        module_path!(),
+    ),
 ];
 
 /// The most STUN servers `sv_stun` names.
@@ -38,7 +36,7 @@ const MAX_STUN: usize = romevi_link::punch::MAX_STUN;
 /// The longest `host:port` taken in `sv_stun`.
 const MAX_STUN_NAME: usize = 255;
 
-/// What server.cfg says about reach.
+/// What server.toml says about reach.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct ReachSettings {
     /// Ask the router to forward the port.
@@ -48,7 +46,7 @@ pub struct ReachSettings {
 }
 
 impl ReachSettings {
-    /// Read from server.cfg's variables; a value that is not one of these settings' stops the
+    /// Read from server.toml's variables; a value that is not one of these settings' stops the
     /// start with what it takes.
     pub fn read(variables: &[(String, String)]) -> anyhow::Result<Self> {
         let value = |name: &str| {
@@ -71,7 +69,7 @@ impl ReachSettings {
                 .iter()
                 .any(|name| name.len() > MAX_STUN_NAME || !name.contains(':'))
         {
-            bail!("sv_stun names up to {MAX_STUN} STUN servers as host:port, separated by spaces");
+            bail!("stun under [network] names up to {MAX_STUN} STUN servers as \"host:port\"");
         }
         Ok(Self { upnp, stun })
     }

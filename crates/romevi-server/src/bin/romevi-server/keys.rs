@@ -6,7 +6,7 @@ use anyhow::{Context, Result};
 use romevi_server::identity::auth::{Auth, PortalKeys, portal::DEFAULT_PORTAL};
 use std::path::Path;
 
-/// The profile store with sign-in. `blocked`: server.cfg's extra name words. Without a portal
+/// The profile store with sign-in. `blocked`: the extra name words of server.toml. Without a portal
 /// (the tools that only read the store) no portal keys are fetched.
 pub(crate) fn open_accounts(path: &Path, blocked: &[String], portal: Option<&str>) -> Result<Auth> {
     let rules = romevi_server::identity::names::Rules::default().with_words(&blocked.join("\n"));

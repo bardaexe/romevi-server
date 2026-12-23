@@ -13,7 +13,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
-use crate::config::{MAX_SECONDS, Setting, Takes, Value};
+use crate::config::{MAX_SECONDS, Setting, Takes, Value, place};
 
 use romevi_session::PlayerId;
 use romevi_session::map_object::{MAX_MAP_OBJECTS, MapObject};
@@ -27,6 +27,7 @@ pub(crate) const DEFAULT_RESET: Duration = Duration::from_secs(1800);
 /// The map objects' setting.
 pub(crate) const SETTINGS: &[Setting] = &[Setting::live(
     "map_object_reset_seconds",
+    place("world", "map_object_reset_seconds"),
     Takes::Whole(0, MAX_SECONDS, " seconds"),
     Value::Whole(DEFAULT_RESET.as_secs()),
     module_path!(),

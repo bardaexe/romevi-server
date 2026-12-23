@@ -384,8 +384,14 @@ impl Asked<'_> {
             format!("an ACE denies resource.{resource} {object}")
         } else {
             format!(
-                "it is not allowed {object}; server.cfg needs `add_ace resource.{resource} \
-                 {object} allow`"
+                "it is not allowed {object}; {}",
+                crate::config::to_keep(&romevi_script::ace::Change::AddAce(
+                    romevi_script::ace::Ace {
+                        principal: format!("resource.{resource}"),
+                        object: object.clone(),
+                        allow: true,
+                    }
+                ))
             )
         }
     }

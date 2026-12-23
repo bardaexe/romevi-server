@@ -22,7 +22,7 @@ pub(crate) struct Stored {
 
 /// Opens the world file at `path` (`:memory:` works) and reads it, making a new world when it
 /// has none: its clock set at the wall-clock second `wall` to `start` seconds into the day. A
-/// `weather` given (server.cfg's `set world_weather`) replaces the stored one.
+/// `weather` given (server.toml's `weather` under `[world]`) replaces the stored one.
 pub(crate) fn open(
     path: &Path,
     weather: Option<u32>,

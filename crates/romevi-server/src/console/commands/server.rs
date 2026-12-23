@@ -1,23 +1,19 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Commands about the server itself: help, status, the log, quitting, running a file.
+//! Commands about the server itself: help, status, the log, quitting, applying a file.
 use super::super::{
-    Flow,
-    exec::{execute, spec_of},
+    exec::spec_of,
     paint::{DIM, GREEN, RED, YELLOW, done, fail, heading, paint, say},
 };
-use super::{REGISTRY, builtin, builtins};
+use super::{builtin, builtins};
 use crate::{
     app::{Hub, catalog::State},
-    config::{Command, MAX_DEPTH, MAX_FILE, Param, Runs, Table, When},
+    config::{Command, Param, Runs, Table},
     log::{self, Level},
 };
 use romevi_script::ParamKind;
-use std::{
-    path::Path,
-    sync::{Arc, atomic::Ordering},
-};
+use std::sync::atomic::Ordering;
 
 /// Where `help` lists these.
 const GROUP: &str = "Server";
@@ -39,7 +35,6 @@ pub(super) const TABLE: Table = Table {
                 true,
                 "A command to explain",
             )],
-            when: When::Console,
             runs: Runs::Here,
         },
         Command {
@@ -48,7 +43,6 @@ pub(super) const TABLE: Table = Table {
             group: GROUP,
             help: "The server at a glance: name, address, server key, connections, players, bytes by lane, resources",
             params: &[],
-            when: When::Console,
             runs: Runs::Here,
         },
         Command {
@@ -70,7 +64,6 @@ pub(super) const TABLE: Table = Table {
                     "Only this topic (player, resource, script, hook, event...)",
                 ),
             ],
-            when: When::Console,
             runs: Runs::Here,
         },
         Command {
@@ -79,7 +72,6 @@ pub(super) const TABLE: Table = Table {
             group: GROUP,
             help: "Clear the screen",
             params: &[],
-            when: When::Console,
             runs: Runs::Here,
         },
         Command {
@@ -88,21 +80,19 @@ pub(super) const TABLE: Table = Table {
             group: GROUP,
             help: "Stop the resources, tell the portal, and close the server",
             params: &[],
-            when: When::Console,
             runs: Runs::Here,
         },
         Command {
             name: "exec",
             aliases: &[],
             group: GROUP,
-            help: "Run a .cfg file's lines as console commands",
+            help: "Apply a .toml file of the server's folder now",
             params: &[Param::new(
                 "file",
                 ParamKind::String,
                 false,
-                "A file in server.cfg's folder, such as permissions.cfg",
+                "A file beside server.toml, such as permissions.toml",
             )],
-            when: When::Live,
             runs: Runs::Here,
         },
     ],
@@ -393,6 +383,11 @@ fn say_resources(shared: &Hub) {
     ));
 }
 
+/// `set verbosity`, with or without a level.
+pub(super) fn set_verbosity(value: Option<&str>) {
+    verbosity(value.as_slice());
+}
+
 pub(super) fn verbosity(args: &[&str]) {
     match args {
         [] => {
@@ -414,7 +409,9 @@ pub(super) fn verbosity(args: &[&str]) {
             done("the log shows info and above");
         }
         [level] => {
-            let level = Level::parse(level).unwrap_or(Level::Info);
+            let Some(level) = Level::parse(level) else {
+                return fail(&format!("a level is {}", Level::NAMES.join(", ")));
+            };
             log::set_level(level);
             info!("setting", "verbosity is {} now", level.name());
             done(&format!(
@@ -442,102 +439,4 @@ pub(super) fn verbosity(args: &[&str]) {
             }
         }
     }
-}
-
-thread_local! {
-    /// How deep `exec` runs files that `exec` others: a file cannot run itself forever.
-    static EXEC_DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
-/// `exec file.cfg`: each line of a file in server.cfg's folder, as if typed here. Settings
-/// change live; ensure, add_ace and the rest work as on the console.
-pub(super) fn exec(shared: &Arc<Hub>, file: &str) -> Flow {
-    let Some(directory) = shared.config_directory.get() else {
-        fail("this server has no server.cfg folder to read files from");
-        return Flow::Continue;
-    };
-    let text = match read(directory, file) {
-        Ok(text) => text,
-        Err(why) => {
-            fail(&why);
-            return Flow::Continue;
-        }
-    };
-    if EXEC_DEPTH.get() >= MAX_DEPTH {
-        fail(&format!(
-            "{file}: exec goes more than {MAX_DEPTH} files deep (does a file exec itself?)"
-        ));
-        return Flow::Continue;
-    }
-    EXEC_DEPTH.set(EXEC_DEPTH.get() + 1);
-    let (ran, flow) = run_lines(shared, file, &text);
-    EXEC_DEPTH.set(EXEC_DEPTH.get() - 1);
-    info!(
-        "setting",
-        "ran {file} ({ran} line{})",
-        if ran == 1 { "" } else { "s" }
-    );
-    flow
-}
-
-/// The text of `file` in server.cfg's folder `directory`, or why it cannot be run.
-fn read(directory: &Path, file: &str) -> Result<String, String> {
-    let root = directory
-        .canonicalize()
-        .map_err(|e| format!("{}: {e}", directory.display()))?;
-    let path = root.join(file);
-    if !path.is_file() {
-        return Err(format!(
-            "there is no file {file} in {} (exec reads files in server.cfg's folder)",
-            directory.display()
-        ));
-    }
-    let path = path.canonicalize().map_err(|e| format!("{file}: {e}"))?;
-    if !path.starts_with(&root) {
-        return Err(format!("{file} is outside server.cfg's folder"));
-    }
-    if std::fs::metadata(&path)
-        .map_err(|e| format!("{file}: {e}"))?
-        .len()
-        > MAX_FILE
-    {
-        return Err(format!("{file} is over 64 KiB"));
-    }
-    let bytes = std::fs::read(&path).map_err(|e| format!("{file} could not be read: {e}"))?;
-    crate::config::decode_text(&bytes).map_err(|e| format!("{file}: {e}"))
-}
-
-/// Runs each line of `text` (from `file`) as a console command; the server.cfg lines read at
-/// start only are refused. How many ran, and whether one was `quit`.
-fn run_lines(shared: &Arc<Hub>, file: &str, text: &str) -> (usize, Flow) {
-    let mut ran = 0;
-    for (index, line) in text.lines().enumerate() {
-        let words = match crate::config::words(line) {
-            Ok(words) => words,
-            Err(error) => {
-                fail(&format!("{file}:{}: {error}", index + 1));
-                continue;
-            }
-        };
-        let Some(first) = words.first() else {
-            continue;
-        };
-        if REGISTRY
-            .server_cfg_command(first)
-            .is_some_and(|command| command.when == When::Start)
-        {
-            fail(&format!(
-                "{file}:{}: {first} is read when the server starts; change it in server.cfg and restart",
-                index + 1
-            ));
-            continue;
-        }
-        let command = words.join(" ");
-        say(&paint(DIM, &format!("  {file}:{} › {command}", index + 1)));
-        ran += 1;
-        if let Flow::Quit = execute(shared, &command) {
-            return (ran, Flow::Quit);
-        }
-    }
-    (ran, Flow::Continue)
 }

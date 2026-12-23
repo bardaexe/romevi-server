@@ -48,7 +48,7 @@ attempt to call a nil value (global 'GetPlayers')
 | Fields of plain tables (options, what a hook hands over, an HTTP response) | `camelCase` | `{ followRedirects = false }`, `hit.damage`, `response.status` |
 | Vector fields | Lower case | `position.x` |
 | Words for a fixed choice | Lower case, `-` between words | `'strict'`, `'owner-left'` |
-| Server settings | As in `server.cfg` | `Server.GetSetting('sv_maxclients', 32)` |
+| Server settings | As on the console | `Server.GetSetting('sv_maxclients', 32)` |
 | The game's names for its things | As the game has them | `'WEAPONSPEC_PISTOL_SERVICE_DEFAULT'`, `'airbus'` |
 
 Abbreviations are words: `Http`, `Nui`, `Json`, `Id`.

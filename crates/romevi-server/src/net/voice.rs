@@ -14,7 +14,7 @@ use std::{
 use crate::{
     Server,
     app::{Hub, Requester},
-    config::{Setting, Takes, VOICE_RADIUS, Value, When},
+    config::{Setting, Takes, VOICE_RADIUS, Value, place},
 };
 use romevi_session::{
     Error, Order, PlayerId,
@@ -31,20 +31,20 @@ use crate::world::voice::{Talk, effects::Effects};
 use relay::Presence;
 pub(crate) use relay::Relay;
 
-/// The setting of voice: how far voices carry (kept by the reader as server.cfg gives it, and
+/// The setting of voice: how far voices carry (kept by the reader as server.toml gives it, and
 /// by the relay).
-pub(crate) const SETTINGS: &[Setting] = &[Setting {
-    name: "voice_radius",
-    takes: Takes::Number(
+pub(crate) const SETTINGS: &[Setting] = &[Setting::live(
+    "voice_radius",
+    place("voice", "radius"),
+    Takes::Number(
         *VOICE_RADIUS.start() as f64,
         *VOICE_RADIUS.end() as f64,
         " metres",
     ),
-    default: Value::Unset,
-    owner: module_path!(),
-    when: When::Live,
-    variable: false,
-}];
+    Value::Unset,
+    module_path!(),
+)
+.not_a_variable()];
 
 /// What the console says to a radius it cannot take.
 const RADIUS_RANGE: &str = "the voice radius is 1 to 100 metres";

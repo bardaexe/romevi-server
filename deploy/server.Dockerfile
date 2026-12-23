@@ -10,7 +10,7 @@
 # The first stage builds the static (musl) server exactly as the release workflow's Linux job
 # does, and packages it with scripts/Package-Server.ps1, so the image holds what the Linux
 # package holds. The second is a small runtime with only that package, run as a user without
-# rights. No license key is in the image: the owner mounts server.cfg. See
+# rights. No license key is in the image: the owner mounts secrets.toml. See
 # deploy/docker-compose.yml for a complete example.
 
 ARG RUST_IMAGE=rust:1.98.1-slim-bookworm
@@ -56,7 +56,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     pwsh -NoProfile -File scripts/Package-Server.ps1 -Platform Linux -OutputDirectory /out/package; \
     rm /out/package.zip
 
-# The server's folder: server.cfg and permissions.cfg (mounted), resources and db (volumes).
+# The server's folder: the .toml files (mounted), resources and db (volumes).
 # A new resources volume starts with the package's example resources.
 RUN set -eux; \
     mkdir -p /out/romevi/db; \
@@ -97,4 +97,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
 # SIGINT: the server stops its resources and releases its license lease, as on Ctrl+C.
 STOPSIGNAL SIGINT
 ENTRYPOINT ["/opt/romevi/romevi-server"]
-CMD ["serve", "--config", "/romevi/server.cfg"]
+CMD ["serve", "--config", "/romevi/server.toml"]

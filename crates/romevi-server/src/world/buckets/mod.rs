@@ -45,25 +45,28 @@
 //! buckets are `world::rules::buckets`, given bucket 0's sky by `app/buckets.rs`.
 use std::time::Duration;
 
-use crate::config::{MAX_SECONDS, Setting, Takes, Value};
+use crate::config::{MAX_SECONDS, Setting, Takes, Value, place};
 
 /// The settings of buckets: how long an empty one stays open, how long a change of weather
 /// takes when a resource gives no time, and whether resources may set bucket 0's sky.
 pub(crate) const SETTINGS: &[Setting] = &[
     Setting::live(
         "routing_bucket_idle_seconds",
+        place("world", "routing_bucket_idle_seconds"),
         Takes::Whole(0, MAX_SECONDS, " seconds"),
         Value::Whole(DEFAULT_IDLE.as_secs()),
         module_path!(),
     ),
     Setting::live(
         "weather_change_seconds",
+        place("world", "weather_change_seconds"),
         Takes::Whole(0, MAX_WEATHER_CHANGE_SECONDS, " seconds"),
         Value::Whole(0),
         module_path!(),
     ),
     Setting::live(
         RESOURCES_SET_WEATHER_TIME,
+        place("world", "resources_set_weather_time"),
         Takes::Switch,
         Value::Switch(false),
         module_path!(),
@@ -104,4 +107,4 @@ pub(crate) const CLOSED: &str = "routingBucketClosed";
 
 /// Why a time or weather is refused for bucket 0 while it is the server's.
 pub(crate) const MAIN_IS_SERVERS: &str = "bucket 0's weather and time are the server's here: \
-    'set resources_set_weather_time on' in server.cfg lets resources set them";
+    resources_set_weather_time = true under [world] in server.toml lets resources set them";

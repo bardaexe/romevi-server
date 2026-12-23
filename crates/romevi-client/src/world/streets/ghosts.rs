@@ -97,8 +97,9 @@ pub(super) fn kept(around: &Around) -> Option<Kept> {
 
 /// Whether anyone near a due car is getting into a vehicle, from each one's read (`None`: it
 /// failed); one failed read leaves the answer unread. Which vehicle they get into is not asked:
-/// `GET_VEHICLE_PED_IS_ENTERING` on other people faulted in this build (`title+0x2146676`), while
-/// `IS_PED_GETTING_INTO_A_VEHICLE` is safe. Anyone getting into anything near keeps the car.
+/// anyone getting into anything near keeps the car. The game faulted on people without a record of
+/// tasks (`title+0x2146676`); the guard `person entering` answers for those that they get into
+/// nothing.
 pub(super) fn anyone_boarding(reads: impl IntoIterator<Item = Option<bool>>) -> Option<bool> {
     let mut boarding = false;
     for read in reads {

@@ -173,10 +173,11 @@ The `help` text shows in the console's `help`.
 
 ## Run it
 
-Put the folder in the server's resources folder, and add to `server.cfg`:
+Put the folder in the server's resources folder, and its name to the list in `server.toml`:
 
-```cfg
-ensure deathmatch
+```toml
+[resources]
+start = ["deathmatch"]
 ```
 
 Start the server, or type `ensure deathmatch` on its console, and join. After a change to
