@@ -10,25 +10,13 @@ exempt = [
 [[exception]]
 path = "crates/romevi-nui/src/bin/romevi-nui/input.rs"
 what = "fn key"
-size = 95
-reason = "builds only with the `engine` feature (Servo), not built in this sweep"
-
-[[exception]]
-path = "crates/romevi-nui/src/bin/romevi-nui/main.rs"
-what = "file"
-size = 165
-reason = "builds only with the `engine` feature (Servo), not built in this sweep"
-
-[[exception]]
-path = "crates/romevi-nui/src/bin/romevi-nui/main.rs"
-what = "fn main"
-size = 117
+size = 83
 reason = "builds only with the `engine` feature (Servo), not built in this sweep"
 
 [[exception]]
 path = "crates/romevi-nui/src/bin/romevi-nui/turn.rs"
 what = "fn handle"
-size = 133
+size = 74
 reason = "builds only with the `engine` feature (Servo), not built in this sweep"
 
 [[exception]]

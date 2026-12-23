@@ -9,13 +9,9 @@ use romevi_nui::{
     ipc::{self, FromHost, ToHost},
     web::Answer,
 };
-use servo::{
-    DevicePoint, InputEvent, KeyState, KeyboardEvent, Location, Modifiers, MouseButton,
-    MouseButtonAction, MouseButtonEvent, MouseMoveEvent, WheelDelta, WheelEvent, WheelMode,
-};
 use std::{
     fs::File,
-    io::{BufReader, Write},
+    io::BufReader,
     sync::{
         Mutex, OnceLock, PoisonError, TryLockError,
         atomic::{AtomicU64, AtomicUsize, Ordering},
@@ -216,74 +212,14 @@ impl Host {
                     self.delegate.dirty.set(true);
                 }
             }
-            ToHost::MouseMove { x, y } => {
-                self.pointer = DevicePoint::new(x, y);
-                self.canvas
-                    .webview
-                    .notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(
-                        self.pointer.into(),
-                    )));
-            }
+            ToHost::MouseMove { x, y } => self.hands.point(&self.canvas.webview, x, y),
             ToHost::MouseButton { button, down } => {
-                let button = match button {
-                    0 => MouseButton::Primary,
-                    1 => MouseButton::Auxiliary,
-                    _ => MouseButton::Secondary,
-                };
-                let action = if down {
-                    MouseButtonAction::Down
-                } else {
-                    MouseButtonAction::Up
-                };
-                self.canvas
-                    .webview
-                    .notify_input_event(InputEvent::MouseButton(MouseButtonEvent::new(
-                        action,
-                        button,
-                        self.pointer.into(),
-                    )));
+                self.hands.button(&self.canvas.webview, button, down);
             }
-            ToHost::Wheel { delta } => {
-                let delta = WheelDelta {
-                    x: 0.0,
-                    y: f64::from(delta),
-                    z: 0.0,
-                    mode: WheelMode::DeltaPixel,
-                };
-                self.canvas
-                    .webview
-                    .notify_input_event(InputEvent::Wheel(WheelEvent::new(
-                        delta,
-                        self.pointer.into(),
-                        self.modifiers,
-                    )));
-            }
-            ToHost::Key {
-                key: virtual_key,
-                down,
-                text,
-            } => {
-                let modifier = match virtual_key {
-                    0x10 | 0xa0 | 0xa1 => Modifiers::SHIFT,
-                    0x11 | 0xa2 | 0xa3 => Modifiers::CONTROL,
-                    0x12 | 0xa4 | 0xa5 => Modifiers::ALT,
-                    _ => Modifiers::empty(),
-                };
-                self.modifiers.set(modifier, down);
-                let (key, code) = key(virtual_key, text.as_deref(), self.modifiers);
-                let modifiers = typed_modifiers(self.modifiers, text.as_deref());
-                let state = if down { KeyState::Down } else { KeyState::Up };
-                self.canvas.webview.notify_input_event(InputEvent::Keyboard(
-                    KeyboardEvent::new_without_event(
-                        state,
-                        key,
-                        code,
-                        Location::Standard,
-                        modifiers,
-                        false,
-                        false,
-                    ),
-                ));
+            ToHost::Wheel { delta } => self.hands.wheel(&self.canvas.webview, delta),
+            ToHost::Key { key, down, text } => {
+                self.hands
+                    .key(&self.canvas.webview, key, (down, false), text.as_deref());
             }
             ToHost::Quit => return false,
         }
@@ -295,7 +231,7 @@ impl Host {
         if !self.delegate.dirty.replace(false) {
             return;
         }
-        self.canvas.publish(&self.delegate, self.stats.as_mut());
+        self.canvas.publish(&self.delegate.log, self.stats.as_mut());
     }
 }
 
@@ -305,7 +241,7 @@ pub(super) fn tell(host: &mut Host) -> bool {
     if let Some(note) = host.stats.as_mut().and_then(Stats::note) {
         host.delegate.note(note);
     }
-    let mut notes: Vec<String> = host.delegate.log.borrow_mut().drain(..).collect();
+    let mut notes: Vec<String> = host.delegate.log.take();
     notes.extend(host.views.notes());
     host.outbox
         .extend(notes.into_iter().map(|text| FromHost::Log { text }));
@@ -315,20 +251,21 @@ pub(super) fn tell(host: &mut Host) -> bool {
             .into_iter()
             .map(|text| FromHost::Log { text }),
     );
-    let outbox = std::mem::take(&mut host.outbox);
-    if !outbox.is_empty() {
-        let Some(output) = OUTPUT.get() else {
-            return false;
-        };
-        let mut output = output.lock().unwrap_or_else(PoisonError::into_inner);
-        for message in outbox {
-            if ipc::write(&mut *output, &message).is_err() {
-                return false;
-            }
-        }
-        let _ = output.flush();
+    say_all(&std::mem::take(&mut host.outbox))
+}
+
+/// `messages` written on the control pipe, in one go. `false` when its other end is gone.
+pub(super) fn say_all<Word: serde::Serialize>(messages: &[Word]) -> bool {
+    if messages.is_empty() {
+        return true;
     }
-    true
+    let Some(output) = OUTPUT.get() else {
+        return false;
+    };
+    let mut output = output.lock().unwrap_or_else(PoisonError::into_inner);
+    messages
+        .iter()
+        .all(|message| ipc::write(&mut *output, message).is_ok())
 }
 
 /// The game's words as the reading thread hands them over (a file's bytes with its line);

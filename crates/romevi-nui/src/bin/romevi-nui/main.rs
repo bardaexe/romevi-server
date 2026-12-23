@@ -18,17 +18,10 @@
 //! ([`FromHost::Alive`](romevi_nui::ipc::FromHost::Alive)), so a host that gets no processor
 //! time is told from one whose loop is stuck. A panic in any thread is written to the game's
 //! log before the program ends.
-use romevi_nui::{
-    shm::{self, Shared},
-    web::{self, Pages},
-};
-use servo::{
-    DevicePoint, Modifiers, RenderingContext, Servo, ServoBuilder, SoftwareRenderingContext,
-    WebViewBuilder,
-};
+use romevi_nui::shm::Shared;
+use servo::{RenderingContext, Servo, ServoBuilder, SoftwareRenderingContext, WebViewBuilder};
 use std::{
-    cell::RefCell,
-    collections::{BTreeMap, BTreeSet, VecDeque},
+    collections::{BTreeMap, BTreeSet},
     fs::File,
     os::windows::io::{FromRawHandle, RawHandle},
     rc::Rc,
@@ -36,66 +29,52 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod arguments;
 mod canvas;
 mod engine;
 mod input;
+mod pages;
 mod turn;
 mod views;
 
+use arguments::*;
 use canvas::*;
 use engine::*;
 use input::*;
+use pages::*;
 use turn::*;
 use views::*;
 
-struct Arguments {
-    input: usize,
-    output: usize,
-    frame: usize,
-    width: u32,
-    height: u32,
+/// How long the main loop rests between two turns.
+const TURN_REST: Duration = Duration::from_millis(2);
+/// The exit code of a command line that says nothing to do.
+const NOT_STARTED_RIGHT: i32 = 2;
+
+/// Nothing can be shown: why, and the end.
+fn fail(what: &str, error: &dyn std::fmt::Display) -> ! {
+    eprintln!("romevi-nui: {what}: {error}");
+    std::process::exit(1);
 }
 
-fn arguments() -> Option<Arguments> {
-    let mut values = BTreeMap::new();
-    let mut args = std::env::args().skip(1);
-    while let Some(name) = args.next() {
-        values.insert(name, args.next()?);
-    }
-    let mut number = |name: &str| values.remove(name)?.parse().ok();
-    Some(Arguments {
-        input: number("--control-in")?,
-        output: number("--control-out")?,
-        frame: number("--frame")?,
-        width: u32::try_from(number("--width")?).ok()?,
-        height: u32::try_from(number("--height")?).ok()?,
-    })
+/// A picture of `width` x `height` for the engine to draw into, current.
+fn drawing(width: u32, height: u32) -> Result<Rc<dyn RenderingContext>, String> {
+    let context = SoftwareRenderingContext::new(dpi::PhysicalSize::new(width, height))
+        .map_err(|error| format!("{error:?}"))?;
+    context
+        .make_current()
+        .map_err(|error| format!("{error:?}"))?;
+    Ok(Rc::new(context))
 }
 
-fn clamp(width: u32, height: u32) -> (u32, u32) {
-    (
-        width.clamp(320, shm::MAX_WIDTH),
-        height.clamp(200, shm::MAX_HEIGHT),
-    )
+/// Whether the pictures' numbers are asked for.
+fn stats_wanted() -> bool {
+    std::env::var("ROMEVI_NUI_STATS").as_deref() == Ok("1")
 }
 
-fn main() {
-    BORN.get_or_init(Instant::now);
-    #[cfg(feature = "media")]
-    prepare_media();
-    let Some(arguments) = arguments() else {
-        eprintln!(
-            "romevi-nui is started by the game: --control-in <handle> --control-out <handle> --frame <handle> --width <w> --height <h>"
-        );
-        std::process::exit(2);
-    };
-    let fail = |what: &str, error: &dyn std::fmt::Display| -> ! {
-        eprintln!("romevi-nui: {what}: {error}");
-        std::process::exit(1);
-    };
-    let picture =
-        Shared::from_handle(arguments.frame).unwrap_or_else(|e| fail("the picture's memory", &e));
-    // SAFETY: the game handed this process these two pipe ends, for it alone.
+/// Take the two control pipes of `arguments`: words, the heartbeat and panics go out from now
+/// on. The pipe the words come in on.
+fn connect(arguments: &Arguments) -> File {
+    // SAFETY: whoever started this process handed it these two pipe ends, for it alone.
     let (input, output) = unsafe {
         (
             File::from_raw_handle(arguments.input as RawHandle),
@@ -105,94 +84,19 @@ fn main() {
     let _ = OUTPUT.set(Mutex::new(output));
     report_panics();
     heartbeat();
+    input
+}
 
-    let messages = listen(input);
-
-    let (width, height) = clamp(arguments.width, arguments.height);
-    let context: Rc<dyn RenderingContext> = Rc::new(
-        SoftwareRenderingContext::new(dpi::PhysicalSize::new(width, height))
-            .unwrap_or_else(|e| fail("making a picture to draw into", &format!("{e:?}"))),
-    );
-    if let Err(error) = context.make_current() {
-        fail("making a picture to draw into", &format!("{error:?}"));
-    }
-    let servo = ServoBuilder::default()
-        .preferences(preferences())
-        .event_loop_waker(Box::new(Waker))
-        .build();
-    let pages = Rc::new(RefCell::new(Pages::default()));
-    let delegate = Rc::new(Delegate {
-        pages: Rc::clone(&pages),
-        ..Delegate::default()
-    });
-    let webview = WebViewBuilder::new(&servo, context.clone())
-        .delegate(delegate.clone())
-        .clipboard_delegate(Rc::new(Clipboard::default()))
-        .url(
-            web::ROOT_URL
-                .parse()
-                .unwrap_or_else(|e| fail("the frame holder's address", &e)),
-        )
-        .build();
-    webview.show();
-    webview.set_focused(true);
-    let stats = std::env::var("ROMEVI_NUI_STATS").as_deref() == Ok("1");
-    let mut host = Host {
-        servo,
-        canvas: Canvas::new(webview, context, picture),
-        delegate,
-        pages,
-        views: Views::new(stats),
-        versions: BTreeMap::new(),
-        outbox: Vec::new(),
-        files: BTreeMap::new(),
-        calls: BTreeMap::new(),
-        next: 0,
-        refused: BTreeSet::new(),
-        scripts: VecDeque::new(),
-        pointer: DevicePoint::new(0.0, 0.0),
-        modifiers: Modifiers::empty(),
-        sound: sound(),
-        stats: stats.then(Stats::default),
+fn main() {
+    BORN.get_or_init(Instant::now);
+    let values = values(std::env::args().skip(1));
+    #[cfg(feature = "media")]
+    prepare_media();
+    let Some(arguments) = arguments(&values) else {
+        eprintln!(
+            "romevi-nui is started by the game: --control-in <handle> --control-out <handle> --frame <handle> --width <w> --height <h>"
+        );
+        std::process::exit(NOT_STARTED_RIGHT);
     };
-    let mut ticked = Instant::now();
-    'run: loop {
-        let turn_began = Instant::now();
-        phase(Phase::Spin);
-        host.servo.spin_event_loop();
-        phase(Phase::Serve);
-        host.serve();
-        host.flush();
-        phase(Phase::Messages);
-        if !take(&mut host, &messages) {
-            break 'run;
-        }
-        phase(Phase::Write);
-        if ticked.elapsed() >= Duration::from_secs(1) {
-            ticked = Instant::now();
-            host.tick();
-        }
-        if !tell(&mut host) {
-            break 'run;
-        }
-        // The screen's pages first, then the pages drawn into the world, in turn.
-        host.publish();
-        host.views.publish(PAINT_BUDGET);
-        // A click or key that came while the picture was made reaches the page in this turn,
-        // not after the pause and another picture.
-        phase(Phase::Messages);
-        if !take(&mut host, &messages) {
-            break 'run;
-        }
-        phase(Phase::Spin);
-        host.servo.spin_event_loop();
-        TURNED.store(since_born().max(1), Ordering::Release);
-        if let Some(stats) = host.stats.as_mut() {
-            stats.turned(turn_began.elapsed());
-        }
-        phase(Phase::Rest);
-        std::thread::sleep(Duration::from_millis(2));
-    }
-    // The engine's threads do not all end by themselves; the game is gone, so is this.
-    std::process::exit(0);
+    run_pages(&arguments)
 }

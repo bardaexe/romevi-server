@@ -1,10 +1,100 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The game's keys as the engine's.
+//! The game's mouse and keys as the engine's.
 
 use romevi_nui::keys::{self, LETTER_A, LETTER_Z};
-use servo::{Code, Key, Modifiers, NamedKey};
+use servo::{
+    Code, DevicePoint, InputEvent, Key, KeyState, KeyboardEvent, Location, Modifiers, MouseButton,
+    MouseButtonAction, MouseButtonEvent, MouseMoveEvent, NamedKey, WebView, WheelDelta, WheelEvent,
+    WheelMode,
+};
+
+/// The player's hands on a web view: where the pointer is, and the modifiers held.
+pub(super) struct Hands {
+    pointer: DevicePoint,
+    modifiers: Modifiers,
+}
+
+impl Hands {
+    pub(super) fn new() -> Self {
+        Self {
+            pointer: DevicePoint::new(0.0, 0.0),
+            modifiers: Modifiers::empty(),
+        }
+    }
+
+    /// The pointer is at `x`, `y` of the picture.
+    pub(super) fn point(&mut self, webview: &WebView, x: f32, y: f32) {
+        self.pointer = DevicePoint::new(x, y);
+        webview.notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(
+            self.pointer.into(),
+        )));
+    }
+
+    /// A mouse button (0 left, 1 middle, 2 right) went down or up.
+    pub(super) fn button(&self, webview: &WebView, button: u8, down: bool) {
+        let button = match button {
+            0 => MouseButton::Primary,
+            1 => MouseButton::Auxiliary,
+            _ => MouseButton::Secondary,
+        };
+        let action = if down {
+            MouseButtonAction::Down
+        } else {
+            MouseButtonAction::Up
+        };
+        webview.notify_input_event(InputEvent::MouseButton(MouseButtonEvent::new(
+            action,
+            button,
+            self.pointer.into(),
+        )));
+    }
+
+    /// The wheel turned `delta` pixels.
+    pub(super) fn wheel(&self, webview: &WebView, delta: f32) {
+        let delta = WheelDelta {
+            x: 0.0,
+            y: f64::from(delta),
+            z: 0.0,
+            mode: WheelMode::DeltaPixel,
+        };
+        webview.notify_input_event(InputEvent::Wheel(WheelEvent::new(
+            delta,
+            self.pointer.into(),
+            self.modifiers,
+        )));
+    }
+
+    /// A key went down or up, or down again by itself (`repeat`); `text` is what it types.
+    pub(super) fn key(
+        &mut self,
+        webview: &WebView,
+        virtual_key: u32,
+        (down, repeat): (bool, bool),
+        text: Option<&str>,
+    ) {
+        let modifier = match virtual_key {
+            0x10 | 0xa0 | 0xa1 => Modifiers::SHIFT,
+            0x11 | 0xa2 | 0xa3 => Modifiers::CONTROL,
+            0x12 | 0xa4 | 0xa5 => Modifiers::ALT,
+            _ => Modifiers::empty(),
+        };
+        self.modifiers.set(modifier, down);
+        let (key, code) = key(virtual_key, text, self.modifiers);
+        let modifiers = typed_modifiers(self.modifiers, text);
+        let state = if down { KeyState::Down } else { KeyState::Up };
+        webview.notify_input_event(InputEvent::Keyboard(KeyboardEvent::new_without_event(
+            state,
+            key,
+            code,
+            Location::Standard,
+            modifiers,
+            repeat,
+            false,
+        )));
+    }
+}
 
 /// The modifiers a key goes to the engine with. AltGr is Control and Alt together to Windows;
 /// what it types is text, and the engine takes no text from a key with a modifier held.
@@ -19,6 +109,22 @@ pub(super) fn typed_modifiers(held: Modifiers, text: Option<&str>) -> Modifiers 
         held
     }
 }
+
+/// F1 to F12, which follow each other.
+const FUNCTION_KEYS: [(NamedKey, Code); 12] = [
+    (NamedKey::F1, Code::F1),
+    (NamedKey::F2, Code::F2),
+    (NamedKey::F3, Code::F3),
+    (NamedKey::F4, Code::F4),
+    (NamedKey::F5, Code::F5),
+    (NamedKey::F6, Code::F6),
+    (NamedKey::F7, Code::F7),
+    (NamedKey::F8, Code::F8),
+    (NamedKey::F9, Code::F9),
+    (NamedKey::F10, Code::F10),
+    (NamedKey::F11, Code::F11),
+    (NamedKey::F12, Code::F12),
+];
 
 /// What the game's key is to a page: its name and where it is on the keyboard.
 pub(super) fn key(virtual_key: u32, text: Option<&str>, held: Modifiers) -> (Key, Code) {
@@ -45,21 +151,7 @@ pub(super) fn key(virtual_key: u32, text: Option<&str>, held: Modifiers) -> (Key
         0x2d => named(NamedKey::Insert, Code::Insert),
         0x2e => named(NamedKey::Delete, Code::Delete),
         0x70..=0x7b => {
-            const KEYS: [(NamedKey, Code); 12] = [
-                (NamedKey::F1, Code::F1),
-                (NamedKey::F2, Code::F2),
-                (NamedKey::F3, Code::F3),
-                (NamedKey::F4, Code::F4),
-                (NamedKey::F5, Code::F5),
-                (NamedKey::F6, Code::F6),
-                (NamedKey::F7, Code::F7),
-                (NamedKey::F8, Code::F8),
-                (NamedKey::F9, Code::F9),
-                (NamedKey::F10, Code::F10),
-                (NamedKey::F11, Code::F11),
-                (NamedKey::F12, Code::F12),
-            ];
-            let (key, code) = KEYS[(virtual_key - 0x70) as usize];
+            let (key, code) = FUNCTION_KEYS[(virtual_key - 0x70) as usize];
             named(key, code)
         }
         _ => {

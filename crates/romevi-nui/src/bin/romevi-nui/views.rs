@@ -417,7 +417,7 @@ impl Views {
             }
             view.delegate.dirty.set(false);
             view.due = now + view.every;
-            view.canvas.publish(&view.delegate, view.stats.as_mut());
+            view.canvas.publish(&view.delegate.log, view.stats.as_mut());
             self.next = number.wrapping_add(1);
         }
     }
@@ -426,7 +426,7 @@ impl Views {
     pub(super) fn notes(&mut self) -> Vec<String> {
         let mut notes = std::mem::take(&mut self.notes);
         for view in self.open.values_mut() {
-            notes.extend(view.delegate.log.borrow_mut().drain(..));
+            notes.extend(view.delegate.log.take());
             if let Some(note) = view.stats.as_mut().and_then(Stats::note) {
                 notes.push(note);
             }

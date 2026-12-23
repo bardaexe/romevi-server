@@ -10,9 +10,9 @@ use romevi_nui::{
     web::{self, Answer, Pages, Route},
 };
 use servo::{
-    ClipboardDelegate, ConsoleLogLevel, DevicePoint, EventLoopWaker, JSValue, LoadStatus,
-    Modifiers, NavigationRequest, PermissionRequest, Preferences, StringRequest, WebResourceLoad,
-    WebResourceRequest, WebResourceResponse, WebView, WebViewDelegate,
+    ClipboardDelegate, ConsoleLogLevel, EventLoopWaker, JSValue, LoadStatus, NavigationRequest,
+    PermissionRequest, Preferences, StringRequest, WebResourceLoad, WebResourceRequest,
+    WebResourceResponse, WebView, WebViewDelegate,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -42,7 +42,7 @@ pub(super) struct Delegate {
     pub(super) ready: Cell<bool>,
     /// The engine has a new picture.
     pub(super) dirty: Cell<bool>,
-    pub(super) log: RefCell<VecDeque<String>>,
+    pub(super) log: Notes,
     /// What the pages ask to load, for the host to answer ([`Host::serve`]).
     pub(super) loads: RefCell<VecDeque<WebResourceLoad>>,
     /// The pages shown: where frames may go.
@@ -68,12 +68,29 @@ impl ClipboardDelegate for Clipboard {
     }
 }
 
+/// The most notes kept for the log between two turns; the rest are dropped.
+const MAX_NOTES: usize = 64;
+
+/// What goes to the log with the loop's next words.
+#[derive(Default)]
+pub(super) struct Notes(RefCell<Vec<String>>);
+
+impl Notes {
+    pub(super) fn note(&self, text: String) {
+        let mut notes = self.0.borrow_mut();
+        if notes.len() < MAX_NOTES {
+            notes.push(text);
+        }
+    }
+
+    pub(super) fn take(&self) -> Vec<String> {
+        self.0.take()
+    }
+}
+
 impl Delegate {
     pub(super) fn note(&self, text: String) {
-        let mut log = self.log.borrow_mut();
-        if log.len() < 64 {
-            log.push_back(text);
-        }
+        self.log.note(text);
     }
 }
 
@@ -133,8 +150,7 @@ pub(super) struct Host {
     pub(super) refused: BTreeSet<String>,
     /// What to tell the frame holder once it has loaded.
     pub(super) scripts: VecDeque<String>,
-    pub(super) pointer: DevicePoint,
-    pub(super) modifiers: Modifiers,
+    pub(super) hands: Hands,
     /// The pages' sound level, for the thread that sets it ([`sound`]).
     pub(super) sound: mpsc::Sender<audio::Level>,
     /// How long making the pictures took (`ROMEVI_NUI_STATS=1`: said every 5 seconds).

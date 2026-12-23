@@ -1,0 +1,119 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The servers' pages' host: set up, and its main loop.
+
+use romevi_nui::{
+    shm::{self, Shared},
+    web::{self, Pages},
+};
+use servo::{RenderingContext, ServoBuilder, WebViewBuilder};
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, BTreeSet, VecDeque},
+    rc::Rc,
+    sync::atomic::Ordering,
+    time::{Duration, Instant},
+};
+
+use super::*;
+
+pub(super) fn clamp(width: u32, height: u32) -> (u32, u32) {
+    (
+        width.clamp(320, shm::MAX_WIDTH),
+        height.clamp(200, shm::MAX_HEIGHT),
+    )
+}
+
+/// The host with its engine, showing the frame holder and no page yet.
+fn pages_host(picture: Shared, context: Rc<dyn RenderingContext>) -> Host {
+    let servo = ServoBuilder::default()
+        .preferences(preferences())
+        .event_loop_waker(Box::new(Waker))
+        .build();
+    let pages = Rc::new(RefCell::new(Pages::default()));
+    let delegate = Rc::new(Delegate {
+        pages: Rc::clone(&pages),
+        ..Delegate::default()
+    });
+    let webview = WebViewBuilder::new(&servo, context.clone())
+        .delegate(delegate.clone())
+        .clipboard_delegate(Rc::new(Clipboard::default()))
+        .url(
+            web::ROOT_URL
+                .parse()
+                .unwrap_or_else(|e| fail("the frame holder's address", &e)),
+        )
+        .build();
+    webview.show();
+    webview.set_focused(true);
+    let stats = stats_wanted();
+    Host {
+        servo,
+        canvas: Canvas::new(webview, context, picture),
+        delegate,
+        pages,
+        views: Views::new(stats),
+        versions: BTreeMap::new(),
+        outbox: Vec::new(),
+        files: BTreeMap::new(),
+        calls: BTreeMap::new(),
+        next: 0,
+        refused: BTreeSet::new(),
+        scripts: VecDeque::new(),
+        hands: Hands::new(),
+        sound: sound(),
+        stats: stats.then(Stats::default),
+    }
+}
+
+/// The servers' pages, until the game goes.
+pub(super) fn run_pages(arguments: &Arguments) -> ! {
+    let picture =
+        Shared::from_handle(arguments.frame).unwrap_or_else(|e| fail("the picture's memory", &e));
+    let messages = listen(connect(arguments));
+    let (width, height) = clamp(arguments.width, arguments.height);
+    let context =
+        drawing(width, height).unwrap_or_else(|e| fail("making a picture to draw into", &e));
+    let mut host = pages_host(picture, context);
+    let mut ticked = Instant::now();
+    'run: loop {
+        let turn_began = Instant::now();
+        phase(Phase::Spin);
+        host.servo.spin_event_loop();
+        phase(Phase::Serve);
+        host.serve();
+        host.flush();
+        phase(Phase::Messages);
+        if !take(&mut host, &messages) {
+            break 'run;
+        }
+        phase(Phase::Write);
+        if ticked.elapsed() >= Duration::from_secs(1) {
+            ticked = Instant::now();
+            host.tick();
+        }
+        if !tell(&mut host) {
+            break 'run;
+        }
+        // The screen's pages first, then the pages drawn into the world, in turn.
+        host.publish();
+        host.views.publish(PAINT_BUDGET);
+        // A click or key that came while the picture was made reaches the page in this turn,
+        // not after the pause and another picture.
+        phase(Phase::Messages);
+        if !take(&mut host, &messages) {
+            break 'run;
+        }
+        phase(Phase::Spin);
+        host.servo.spin_event_loop();
+        TURNED.store(since_born().max(1), Ordering::Release);
+        if let Some(stats) = host.stats.as_mut() {
+            stats.turned(turn_began.elapsed());
+        }
+        phase(Phase::Rest);
+        std::thread::sleep(TURN_REST);
+    }
+    // The engine's threads do not all end by themselves; the game is gone, so is this.
+    std::process::exit(0);
+}

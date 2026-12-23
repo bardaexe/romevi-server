@@ -39,19 +39,19 @@ impl Canvas {
     }
 
     /// Paint the engine's new picture and hand it to the game; what it took goes in `stats`,
-    /// what went wrong in `delegate`'s notes.
-    pub(super) fn publish(&mut self, delegate: &Delegate, stats: Option<&mut Stats>) {
+    /// what went wrong in `notes`.
+    pub(super) fn publish(&mut self, notes: &Notes, stats: Option<&mut Stats>) {
         let started = Instant::now();
         // Each canvas has its own context: the one painted is the one current.
         if let Err(error) = self.context.make_current() {
-            delegate.note(format!("a picture could not be drawn: {error:?}"));
+            notes.note(format!("a picture could not be drawn: {error:?}"));
             return;
         }
         phase(Phase::Paint);
         self.webview.paint();
         let painted = Instant::now();
         phase(Phase::Read);
-        if let Some((drawn, written)) = self.read_direct(delegate) {
+        if let Some((drawn, written)) = self.read_direct(notes) {
             if let Some(stats) = stats {
                 stats.pictures += 1;
                 stats.paint += painted - started;
@@ -94,12 +94,12 @@ impl Canvas {
     /// one extension, and straight into the shared memory, top row first, with another. `None`
     /// when it cannot (then the engine's way does), and otherwise when the engine finished
     /// drawing and when the picture was handed over.
-    pub(super) fn read_direct(&mut self, delegate: &Delegate) -> Option<(Instant, Instant)> {
+    pub(super) fn read_direct(&mut self, notes: &Notes) -> Option<(Instant, Instant)> {
         use gleam::gl;
         /// `GL_ANGLE_pack_reverse_row_order`: rows read top to bottom.
         const PACK_REVERSE_ROW_ORDER_ANGLE: gl::GLenum = 0x93A4;
         let gl = self.context.gleam_gl_api();
-        let way = self.way(&*gl, delegate);
+        let way = self.way(&*gl, notes);
         if way == Read::Engine {
             return None;
         }
@@ -141,7 +141,7 @@ impl Canvas {
         };
         if !written {
             self.direct = Some(Read::Engine);
-            delegate.note(
+            notes.note(
                 "reading a picture as the game wants it failed: they are read the engine's way \
                  (slower) from now on"
                     .into(),
@@ -152,13 +152,13 @@ impl Canvas {
     }
 
     /// How pictures are read: asked of the engine's graphics `gl` the first time.
-    fn way(&mut self, gl: &dyn gleam::gl::Gl, delegate: &Delegate) -> Read {
+    fn way(&mut self, gl: &dyn gleam::gl::Gl, notes: &Notes) -> Read {
         if let Some(way) = self.direct {
             return way;
         }
         let way = Read::of(gl);
         if way == Read::Engine {
-            delegate.note(format!(
+            notes.note(format!(
                 "pictures are read the engine's way (slower): its graphics ({}) cannot hand them \
                  over as BGRA",
                 gl.get_string(gleam::gl::VERSION)
