@@ -1,7 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Each frame: the pages' picture, the notice and the voice's sign drawn into the game's.
+//! Each frame: the pages' picture, the notice and the voice's sign drawn into the game's, and the
+//! player's own overlay over them all.
 
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -16,6 +17,7 @@ use super::device::{BROKEN, COMPOSE, Compose, VIEWS};
 use super::quads::Quads;
 use super::upload::{copy_rows, upload};
 use super::{Present, VERSION};
+use crate::pages::notice::Place;
 
 /// When the pages were last drawn (a frame count, 0: never): input goes to the pages only while
 /// they are being drawn.
@@ -75,10 +77,16 @@ pub unsafe fn present(present: *const Present) -> bool {
     // A photo for the server first, of the frame as the game drew it.
     // SAFETY: the caller's contract; nothing is drawn into the back buffer yet.
     unsafe { super::photo::frame(present, &keep) };
-    let Some(content) = shown(present) else {
-        super::phone_screen::off();
-        return false;
+    let content = Content {
+        servers: shown(present),
+        overlay: crate::pages::social::shown(),
     };
+    if content.servers.is_none() {
+        super::phone_screen::off();
+    }
+    if content.servers.is_none() && content.overlay.is_none() {
+        return false;
+    }
     // SAFETY: the caller's contract.
     let Some((device, list, target)) = (unsafe { lent(present) }) else {
         return false;
@@ -90,39 +98,94 @@ pub unsafe fn present(present: *const Present) -> bool {
     let Some(compose) = slot.as_mut() else {
         return false;
     };
-    // SAFETY: an open list on `device`; what it reads is kept until it has run.
-    unsafe { super::phone_screen::frame(device, list, content.phone.as_deref(), &keep) };
-    // The pages in the world first: the pages over the screen stay on top of them.
-    // SAFETY: as below.
-    let mut drawn =
-        unsafe { compose.draw_quads(device, list, target, present, &content.duis, &keep) };
-    if let Some(picture) = content.picture {
-        let focused = crate::pages::host::focused();
-        // SAFETY: an open list on `device`, live objects, the back buffer in the render-target
-        // state the contract promises; what the list reads is kept until it has run.
-        drawn |= unsafe { compose.draw(device, list, target, present, (picture, focused), &keep) }
-            .inspect(|drawn| {
-                if *drawn {
-                    DRAWN.store(frame, Ordering::Release);
-                }
-            })
-            .unwrap_or_else(|error| {
-                tracing::warn!("pages (NUI): a frame was not drawn: {error}");
-                false
-            });
+    // SAFETY: an open list on `device`, live objects, the back buffer in the render-target state
+    // the contract promises; what the list reads is kept until it has run.
+    unsafe { compose.draw_all(device, list, target, present, frame, content, &keep) }
+}
+
+/// What one frame draws.
+#[derive(Default)]
+pub(super) struct Content<'a> {
+    /// What servers' resources show, and the framework's signs over it.
+    pub(super) servers: Option<Shown<'a>>,
+    /// The player's own overlay.
+    pub(super) overlay: Option<crate::pages::social::Shown>,
+}
+
+impl Compose {
+    /// Record all of `content` into `list`, in the order it lies on the screen: the pages in the
+    /// world, the pages over the screen, the framework's signs, and the player's own overlay
+    /// last, over everything a server can show. True when something was drawn.
+    ///
+    /// # Safety
+    /// As [`Compose::draw`]; what the list reads is given to `keep`.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) unsafe fn draw_all(
+        &mut self,
+        device: &ID3D12Device,
+        list: &ID3D12GraphicsCommandList,
+        target: &ID3D12Resource,
+        present: &Present,
+        frame: u64,
+        content: Content,
+        keep: &dyn Fn(*mut c_void),
+    ) -> bool {
+        let mut drawn = false;
+        if let Some(servers) = content.servers {
+            // SAFETY: the caller's contract.
+            drawn |=
+                unsafe { self.draw_servers(device, list, target, present, frame, servers, keep) };
+        }
+        if let Some(overlay) = content.overlay {
+            // SAFETY: the caller's contract.
+            drawn |= unsafe { self.draw_overlay(device, list, target, present, &overlay, keep) }
+                .unwrap_or_else(|error| {
+                    tracing::warn!("overlay: a frame was not drawn: {error}");
+                    false
+                });
+        }
+        drawn
     }
-    // SAFETY: as above; the framework's own signs, over the pages.
-    drawn |= unsafe {
-        compose.draw_signs(
-            device,
-            list,
-            target,
-            present,
-            (content.notice, content.badge),
-            &keep,
-        )
-    };
-    drawn
+
+    /// Record what servers' resources show, then the framework's signs over it.
+    ///
+    /// # Safety
+    /// As [`Compose::draw_all`].
+    #[allow(clippy::too_many_arguments)]
+    unsafe fn draw_servers(
+        &mut self,
+        device: &ID3D12Device,
+        list: &ID3D12GraphicsCommandList,
+        target: &ID3D12Resource,
+        present: &Present,
+        frame: u64,
+        content: Shown,
+        keep: &dyn Fn(*mut c_void),
+    ) -> bool {
+        // SAFETY: the caller's contract.
+        unsafe { super::phone_screen::frame(device, list, content.phone.as_deref(), keep) };
+        // The pages in the world first: the pages over the screen stay on top of them.
+        // SAFETY: as above.
+        let mut drawn =
+            unsafe { self.draw_quads(device, list, target, present, &content.duis, keep) };
+        if let Some(picture) = content.picture {
+            let focused = crate::pages::host::focused();
+            // SAFETY: as above.
+            drawn |= unsafe { self.draw(device, list, target, present, (picture, focused), keep) }
+                .inspect(|drawn| {
+                    if *drawn {
+                        DRAWN.store(frame, Ordering::Release);
+                    }
+                })
+                .unwrap_or_else(|error| {
+                    tracing::warn!("pages (NUI): a frame was not drawn: {error}");
+                    false
+                });
+        }
+        // SAFETY: as above; the framework's own signs, over the pages.
+        let signs = (content.notice, content.badge);
+        drawn | unsafe { self.draw_signs(device, list, target, present, signs, keep) }
+    }
 }
 
 /// The device, its open list and the back buffer the runtime lends for the call.
@@ -142,32 +205,32 @@ pub(super) unsafe fn lent(
     }
 }
 
-/// What one frame draws of the framework's.
-struct Shown {
-    picture: Option<&'static romevi_nui::shm::Shared>,
-    notice: Option<crate::pages::notice::Shown>,
-    duis: Vec<crate::pages::dui::Drawn>,
-    badge: Option<crate::pages::voice_badge::Badge>,
-    phone: Option<std::sync::Arc<crate::pages::dui::Memory>>,
+/// What one frame draws of servers' resources and the framework's signs.
+#[derive(Default)]
+pub(super) struct Shown<'a> {
+    pub(super) picture: Option<&'a romevi_nui::shm::Shared>,
+    pub(super) notice: Option<crate::pages::notice::Shown>,
+    pub(super) duis: Vec<crate::pages::dui::Drawn>,
+    pub(super) badge: Option<crate::pages::voice_badge::Badge>,
+    pub(super) phone: Option<std::sync::Arc<crate::pages::dui::Memory>>,
 }
 
 /// What this frame shows, or nothing (then a page on the phone's screen is let go). Over the
 /// join's loading screen only the notice of a server's hold (a queue, a check), nothing else of
 /// the framework's; under a switch's cover only the cover.
-fn shown(present: &Present) -> Option<Shown> {
+fn shown(present: &Present) -> Option<Shown<'static>> {
     let notice = crate::pages::notice::shown(std::time::Instant::now());
-    let covered = notice.as_ref().is_some_and(|notice| notice.whole);
+    let covered = notice
+        .as_ref()
+        .is_some_and(|notice| notice.place == Place::Whole);
     let hidden = covered || crate::platform::join::hides_ui();
     if hidden && !covered && !crate::pages::notice::holding() {
         return None;
     }
     let shown = if hidden {
         Shown {
-            picture: None,
             notice,
-            duis: Vec::new(),
-            badge: None,
-            phone: None,
+            ..Shown::default()
         }
     } else {
         Shown {
@@ -358,6 +421,27 @@ impl Compose {
         rect: crate::pages::notice::Panel,
         keep: &dyn Fn(*mut c_void),
     ) -> windows::core::Result<bool> {
+        let through = (viewport(rect), scissor(rect));
+        // SAFETY: the caller's contract.
+        unsafe { self.blit_through(device, list, target, present, resource, through, keep) }
+    }
+
+    /// Blend `resource` (a picture in the pixel-shader-resource state) over a viewport of
+    /// `target`, as much of it as the scissor lets through.
+    ///
+    /// # Safety
+    /// As [`Compose::draw`]; the scissor lies within the frame.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) unsafe fn blit_through(
+        &mut self,
+        device: &ID3D12Device,
+        list: &ID3D12GraphicsCommandList,
+        target: &ID3D12Resource,
+        present: &Present,
+        resource: &ID3D12Resource,
+        (viewport, scissor): (D3D12_VIEWPORT, RECT),
+        keep: &dyn Fn(*mut c_void),
+    ) -> windows::core::Result<bool> {
         let format = DXGI_FORMAT(present.format as i32);
         let Some(pipeline) = self.pipelines.get(device, format) else {
             return Ok(false);
@@ -393,8 +477,8 @@ impl Compose {
                 0,
             );
             list.OMSetRenderTargets(1, Some(&target_cpu), false, None);
-            list.RSSetViewports(&[viewport(rect)]);
-            list.RSSetScissorRects(&[scissor(rect)]);
+            list.RSSetViewports(&[viewport]);
+            list.RSSetScissorRects(&[scissor]);
             list.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
             list.DrawInstanced(TRIANGLE_VERTICES, 1, 0, 0);
         }
@@ -453,7 +537,7 @@ pub(super) fn picture_view() -> D3D12_SHADER_RESOURCE_VIEW_DESC {
 }
 
 /// The viewport over `rect`.
-fn viewport(rect: crate::pages::notice::Panel) -> D3D12_VIEWPORT {
+pub(super) fn viewport(rect: crate::pages::notice::Panel) -> D3D12_VIEWPORT {
     D3D12_VIEWPORT {
         TopLeftX: rect.x as f32,
         TopLeftY: rect.y as f32,
@@ -465,7 +549,7 @@ fn viewport(rect: crate::pages::notice::Panel) -> D3D12_VIEWPORT {
 }
 
 /// The scissor rectangle of `rect`.
-fn scissor(rect: crate::pages::notice::Panel) -> RECT {
+pub(super) fn scissor(rect: crate::pages::notice::Panel) -> RECT {
     RECT {
         left: rect.x as i32,
         top: rect.y as i32,

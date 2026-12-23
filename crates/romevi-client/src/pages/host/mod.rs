@@ -45,6 +45,10 @@ mod watchdog;
 pub use builtin::{Builtin, is_framework_page, remove_builtin, reshow_builtin, show_builtin};
 pub use focus::{focused, picture, release_focus, released};
 pub use input::{ESCAPE_HOLD, Held, Input, KEY_CODE, KEYBOARD, POINTER, input, keys_for_functions};
+pub(crate) use input::{
+    LEFT_BUTTON, MIDDLE_BUTTON, NOTCH_PIXELS, RIGHT_BUTTON, keys_of, scrolled, typed,
+};
+pub(crate) use process::raise_this_thread;
 pub use process::start;
 pub use talk::{callbacks, callbacks_waiting, deliver, fail, page, pages, unload};
 pub(crate) use talk::{reshow_with_sites, view, view_close, view_message};

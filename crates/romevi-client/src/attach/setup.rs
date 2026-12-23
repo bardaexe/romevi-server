@@ -72,6 +72,9 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     install_hooks(image);
     // Started last, after every patch is placed and before the game's first frame.
     load_natives();
+    // The player's own overlay: the launcher is asked for it from here on, so that it opens over
+    // the game's loading screens too.
+    crate::pages::social::start();
     tracing::info!(
         "ROME VI attached: game {:#x} ({} bytes)",
         image.base,

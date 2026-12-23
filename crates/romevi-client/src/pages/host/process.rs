@@ -211,22 +211,30 @@ fn launch() -> Result<Nui, String> {
         .name("romevi-nui".into())
         .spawn(move || supervise(&path, &outbox, &called))
         .map_err(|error| error.to_string())?;
-    Ok(Nui {
-        picture,
-        to_host: Mutex::new(to_host),
-        callbacks: Mutex::new(callbacks),
-        waiting: Waiting::default(),
-        focus: Mutex::default(),
-        keys: AtomicBool::new(false),
-        cursor: AtomicBool::new(false),
-        polled: Mutex::default(),
-        pages: Mutex::default(),
-        builtins: Mutex::default(),
-        released: Mutex::default(),
-    })
+    Ok(Nui::new(picture, to_host, callbacks))
 }
 
 impl Nui {
+    pub(super) fn new(
+        picture: Shared,
+        to_host: mpsc::Sender<Out>,
+        callbacks: mpsc::Receiver<ToServer>,
+    ) -> Self {
+        Self {
+            picture,
+            to_host: Mutex::new(to_host),
+            callbacks: Mutex::new(callbacks),
+            waiting: Waiting::default(),
+            focus: Mutex::default(),
+            keys: AtomicBool::new(false),
+            cursor: AtomicBool::new(false),
+            polled: Mutex::default(),
+            pages: Mutex::default(),
+            builtins: Mutex::default(),
+            released: Mutex::default(),
+        }
+    }
+
     /// Whether a page shown lists sites: the host needs the network.
     pub(super) fn wants_network(&self) -> bool {
         self.pages.lock().is_ok_and(|pages| {
@@ -425,7 +433,7 @@ fn hear(
 /// threads are raised: at normal priority they wait for a time slice whenever the game fills
 /// the processor, and a page's click, picture or callback waits with them. They sleep on a pipe
 /// or a queue the rest of the time, so they take little. A failure is logged and ignored.
-pub(super) fn raise_this_thread(name: &str) {
+pub(crate) fn raise_this_thread(name: &str) {
     #[cfg(windows)]
     {
         use windows::Win32::System::Threading::{

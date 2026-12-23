@@ -29,6 +29,11 @@ pub fn release_focus() {
 }
 
 impl Nui {
+    /// Whether a page has the keyboard or the mouse.
+    pub(super) fn focused(&self) -> bool {
+        self.keys.load(Ordering::Acquire) || self.cursor.load(Ordering::Acquire)
+    }
+
     /// The player held Escape: the server's pages let go of the keyboard and mouse now, and
     /// the server is told which ([`released`]). The framework's own pages keep theirs.
     pub(super) fn let_go(&self) {
@@ -94,5 +99,5 @@ pub fn picture() -> Option<&'static Shared> {
 
 /// Whether a page has the focus (then the pages are drawn even when nothing on them shows).
 pub fn focused() -> bool {
-    nui().is_some_and(|nui| nui.keys.load(Ordering::Acquire) || nui.cursor.load(Ordering::Acquire))
+    nui().is_some_and(Nui::focused)
 }

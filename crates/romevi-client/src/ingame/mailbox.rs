@@ -120,6 +120,17 @@ fn keys() -> Keys {
     keys
 }
 
+/// The keys of this frame, for tests of who hears of a key; they take [`SERIAL`] first.
+#[cfg(test)]
+pub(crate) fn keys_for_tests() -> Keys {
+    keys()
+}
+
+/// The mailbox and the keys are the process's own: tests that read a frame take turns, or one
+/// test's frame takes the other's key edges.
+#[cfg(test)]
+pub(crate) static SERIAL: Mutex<()> = Mutex::new(());
+
 /// From the session thread: a `fn.*` packet the server pushed.
 pub fn deliver(packet: ToClient) {
     with(|mailbox| {
@@ -310,10 +321,6 @@ pub(crate) fn said(packets: Vec<ToServer>, pages: Vec<Page>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// The mailbox and the keys are the process's own: tests that read a frame take turns, or
-    /// one test's `frame()` takes the other's key edges.
-    static SERIAL: Mutex<()> = Mutex::new(());
 
     #[test]
     fn keys_have_edges_once_and_nothing_is_held_while_blocked() {

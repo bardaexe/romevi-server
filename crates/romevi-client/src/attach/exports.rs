@@ -46,29 +46,15 @@ pub unsafe extern "C" fn romevi_storage_context_v1(
     }
 }
 
-/// The runtime's input poll: the pages (NUI) of the server's resources get the mouse and
-/// keyboard while one has the focus, and the answer says so (`crate::pages::host`).
+/// The runtime's input poll: the player's own overlay, the pages (NUI) of the server's resources
+/// or nobody has the keyboard and mouse, and the answer says so ([`super::input::poll`]).
 ///
 /// # Safety
-/// `input` is valid for the call, and its keys for their count.
+/// `input` is valid for the call, as large as its `size` says, and its keys for their count.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn romevi_input_v1(input: *const crate::pages::host::Input) -> u32 {
-    std::panic::catch_unwind(|| {
-        // Under the join's loading screen the pages take no keys or mouse, and voice reads none.
-        if crate::platform::join::hides_ui() {
-            return 0;
-        }
-        // SAFETY: the caller's contract, passed on.
-        let taken = unsafe { crate::pages::host::input(input) };
-        // SAFETY: as above.
-        let held = unsafe { crate::pages::host::keys_for_functions(input, taken) };
-        if let Some(held) = held {
-            let page_has_keyboard = taken & crate::pages::host::KEYBOARD != 0;
-            crate::voice::keys(&held.codes, held.blocked, page_has_keyboard);
-        }
-        taken
-    })
-    .unwrap_or(0)
+    // SAFETY: the caller's contract, passed on.
+    std::panic::catch_unwind(|| unsafe { super::input::poll(input) }).unwrap_or(0)
 }
 
 /// A frame is about to be presented: the pages are drawn over it (`crate::pages::compose`).

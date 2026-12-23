@@ -4,6 +4,7 @@
 //! The DLL's entry points, called by the game runtime before the game starts.
 
 pub mod exports;
+mod input;
 mod setup;
 mod tick;
 

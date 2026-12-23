@@ -1,0 +1,369 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+use std::cell::Cell;
+use std::path::Path;
+use std::sync::mpsc::Receiver;
+use std::time::Duration;
+
+use romevi_nui::shm::Shared;
+use romevi_nui::social::{PICTURE_CLOSED, PICTURE_OPEN, ipc::Input as Word};
+
+use super::club::{DEFAULT_KEY, Settings};
+use super::desk::Desk;
+use super::link::Link;
+use super::*;
+
+/// Home, W, and the pad's two sticks pressed.
+const HOME: u32 = DEFAULT_KEY;
+const FORWARD: u32 = 0x57;
+const STICKS: u32 = 0x3000;
+
+#[derive(Default)]
+struct Fake {
+    moved: Cell<(i32, i32)>,
+}
+
+impl Desk for Fake {
+    fn clipboard(&self) -> Option<String> {
+        None
+    }
+    fn move_cursor(&self, right: i32, down: i32) {
+        let (x, y) = self.moved.get();
+        self.moved.set((x + right, y + down));
+    }
+}
+
+/// The overlay with a host whose picture and words are in the test's hands.
+struct Test {
+    social: Social,
+    start: Instant,
+    desk: Fake,
+}
+
+impl Test {
+    fn new() -> Self {
+        let test = Self {
+            social: Social::new(),
+            start: Instant::now(),
+            desk: Fake::default(),
+        };
+        let settings = Settings {
+            pad_buttons: STICKS,
+            ..Settings::default()
+        };
+        test.social.set_settings(settings, test.start);
+        test
+    }
+
+    fn at(&self, ms: u64) -> Instant {
+        self.start + Duration::from_millis(ms)
+    }
+
+    /// A host runs: its picture's memory, and what it hears.
+    fn host(&self) -> (Arc<Link>, Receiver<Word>) {
+        let (link, heard) = Link::with(Shared::create_sized(4, 4).unwrap());
+        let link = Arc::new(link);
+        self.social.set_link(Some(Arc::clone(&link)));
+        (link, heard)
+    }
+
+    fn poll(&self, keys: &[u32], ms: u64) -> Share {
+        self.poll_with(keys, Pad::default(), ms)
+    }
+
+    fn poll_with(&self, keys: &[u32], pad: Pad, ms: u64) -> Share {
+        let poll = Poll {
+            keys,
+            front: true,
+            pointer: (1, 1),
+            size: (1280, 720),
+            wheel: 0,
+            pad,
+        };
+        self.social.poll(&poll, self.at(ms), &self.desk)
+    }
+
+    fn shown(&self, ms: u64) -> Option<Shown> {
+        self.social.shown(self.at(ms), false)
+    }
+
+    /// Opened with Home, all the way down, nothing held.
+    fn open(&self) -> (Arc<Link>, Receiver<Word>) {
+        let (link, heard) = self.host();
+        self.poll(&[HOME], 0);
+        draws(&link, PICTURE_OPEN);
+        assert!(self.shown(1).is_some());
+        assert!(matches!(self.poll(&[], 2), Share::Overlay(_)));
+        heard.try_iter().count();
+        (link, heard)
+    }
+}
+
+/// The host hands over a picture of `state`.
+fn draws(link: &Link, state: u32) {
+    link.picture.0.set_state(state);
+    assert!(link.picture.0.write(1, 1, true, &[255; 4]));
+}
+
+fn rest() -> Share {
+    Share::rest()
+}
+
+#[test]
+fn home_opens_it_once_its_picture_is_there_and_home_closes_it() {
+    let test = Test::new();
+    let (link, heard) = test.host();
+    draws(&link, PICTURE_CLOSED);
+    assert!(matches!(test.poll(&[HOME, FORWARD], 0), Share::Rest { .. }));
+    assert_eq!(
+        heard.try_iter().collect::<Vec<_>>(),
+        [
+            Word::Resize {
+                width: 1280,
+                height: 720
+            },
+            Word::Shown { open: true }
+        ]
+    );
+    // The page has not drawn for it: a toast shows, and the overlay does not.
+    assert_eq!(test.shown(8).map(|shown| shown.of), Some(PICTURE_CLOSED));
+    draws(&link, PICTURE_OPEN);
+    let shown = test.shown(16).unwrap();
+    assert_eq!(
+        (shown.of, shown.share, shown.fresh),
+        (PICTURE_OPEN, 0.0, true)
+    );
+    assert_eq!(
+        test.poll(&[HOME, FORWARD], 20),
+        Share::Overlay(Cursor::Arrow)
+    );
+    assert_eq!(test.shown(400).map(|shown| shown.share), Some(1.0));
+    link.picture.0.set_cursor(Cursor::Text as u32);
+    assert_eq!(test.poll(&[], 400), Share::Overlay(Cursor::Text));
+    // Home again: the game has its input at once, but for Home itself.
+    heard.try_iter().count();
+    assert_eq!(
+        test.poll(&[HOME, FORWARD], 408),
+        Share::Rest {
+            keys: Some(vec![]),
+            withheld: true
+        }
+    );
+    assert_eq!(
+        heard.try_iter().collect::<Vec<_>>(),
+        [Word::Shown { open: false }]
+    );
+    assert_eq!(test.poll(&[], 416), rest());
+    // Up it slides with the picture it had, whatever the page draws by now.
+    draws(&link, PICTURE_CLOSED);
+    let shown = test.shown(420).unwrap();
+    assert_eq!((shown.of, shown.fresh), (PICTURE_OPEN, false));
+    assert!(shown.share < 1.0);
+}
+
+#[test]
+fn closed_it_draws_nothing_and_takes_nothing() {
+    let test = Test::new();
+    assert!(test.shown(0).is_none(), "no host");
+    assert_eq!(test.poll(&[FORWARD], 0), rest());
+    let (link, heard) = test.host();
+    // Its host has a picture of the open overlay, or one with nothing on it: not drawn.
+    draws(&link, PICTURE_OPEN);
+    assert!(test.shown(8).is_none());
+    link.picture.0.set_state(PICTURE_CLOSED);
+    assert!(link.picture.0.write(1, 1, false, &[0; 4]));
+    assert!(test.shown(16).is_none());
+    // A number the game does not know.
+    draws(&link, 77);
+    assert!(test.shown(24).is_none());
+    assert_eq!(test.poll(&[FORWARD, 1], 24), rest());
+    assert_eq!(heard.try_iter().count(), 0, "the host hears of no key");
+    // A toast: drawn, without a key or the mouse; not over a loading screen.
+    draws(&link, PICTURE_CLOSED);
+    assert_eq!(test.shown(32).map(|shown| shown.of), Some(PICTURE_CLOSED));
+    assert!(test.social.shown(test.at(32), true).is_none());
+    assert_eq!(test.poll(&[FORWARD, 1], 32), rest());
+}
+
+#[test]
+fn it_opens_over_a_loading_screen() {
+    let test = Test::new();
+    let (link, _heard) = test.host();
+    test.poll(&[HOME], 0);
+    draws(&link, PICTURE_OPEN);
+    assert!(test.social.shown(test.at(8), true).is_some());
+}
+
+#[test]
+fn a_host_that_dies_gives_the_game_its_input_back_and_home_asks_for_another() {
+    let test = Test::new();
+    let (_link, heard) = test.open();
+    assert!(!test.social.asked().start);
+    test.poll(&[FORWARD], 500);
+    // Its pipe breaks: the next word finds it out, and the poll after that is the game's.
+    drop(heard);
+    test.poll(&[], 508);
+    assert!(matches!(test.poll(&[FORWARD], 516), Share::Rest { .. }));
+    assert!(test.shown(516).is_none());
+    assert_eq!(test.poll(&[], 524), rest(), "no key stays taken");
+    // The launcher says it is gone; Home starts one, and its picture opens it.
+    test.social.set_link(None);
+    test.poll(&[HOME], 600);
+    assert!(test.social.asked().start);
+    let (link, _heard) = test.host();
+    test.poll(&[], 700);
+    assert!(!test.social.asked().start);
+    draws(&link, PICTURE_OPEN);
+    assert!(test.shown(708).is_some());
+    assert!(matches!(test.poll(&[], 716), Share::Overlay(_)));
+}
+
+#[test]
+fn a_host_that_is_gone_as_the_launcher_says_closes_it_too() {
+    let test = Test::new();
+    let (_link, _heard) = test.open();
+    test.social.set_link(None);
+    assert!(matches!(test.poll(&[], 500), Share::Rest { .. }));
+    assert!(test.shown(500).is_none());
+}
+
+#[test]
+fn the_page_closes_it_and_an_old_asking_does_not() {
+    let test = Test::new();
+    let (link, _heard) = test.host();
+    // Asked before it was opened (twice pressed Escape): nothing to do with this opening.
+    link.picture.0.ask_close();
+    test.poll(&[HOME], 0);
+    draws(&link, PICTURE_OPEN);
+    test.shown(1);
+    assert!(matches!(test.poll(&[], 2), Share::Overlay(_)));
+    link.picture.0.ask_close();
+    assert!(matches!(test.poll(&[], 10), Share::Rest { .. }));
+    assert_eq!(test.poll(&[], 18), rest());
+}
+
+#[test]
+fn the_pad_opens_it_moves_the_cursor_and_the_game_waits_for_it_to_rest() {
+    let test = Test::new();
+    let (link, heard) = test.host();
+    let sticks = Pad {
+        buttons: STICKS,
+        ..Pad::default()
+    };
+    test.poll_with(&[], sticks, 0);
+    test.poll_with(&[], sticks, 500);
+    draws(&link, PICTURE_OPEN);
+    assert!(test.shown(501).is_some());
+    let push = Pad {
+        left_x: 1.0,
+        ..Pad::default()
+    };
+    for ms in (508..=1508).step_by(8) {
+        assert!(matches!(test.poll_with(&[], push, ms), Share::Overlay(_)));
+    }
+    let (right, down) = test.desk.moved.get();
+    assert!(right > 500 && down == 0, "{right}, {down}");
+    let scroll = Pad {
+        right_y: -1.0,
+        ..Pad::default()
+    };
+    heard.try_iter().count();
+    test.poll_with(&[], scroll, 1516);
+    assert!(
+        heard
+            .try_iter()
+            .any(|word| matches!(word, Word::Wheel { delta } if delta < 0.0))
+    );
+    // Closed with a stick still pushed: the game waits for it.
+    link.picture.0.ask_close();
+    test.poll_with(&[], push, 1524);
+    assert!(matches!(
+        test.poll_with(&[], push, 1532),
+        Share::Rest { withheld: true, .. }
+    ));
+    assert_eq!(test.poll(&[], 1540), rest());
+}
+
+#[test]
+fn a_new_message_is_said_by_the_game_only_while_no_host_runs() {
+    let test = Test::new();
+    let unread = |unread| Settings {
+        unread,
+        ..Settings::default()
+    };
+    let words = |ms| test.social.notice(test.at(ms)).map(|[words, _]| words);
+    assert_eq!(words(0), None);
+    test.social.set_settings(unread(1), test.at(0));
+    assert_eq!(words(1).as_deref(), Some("1 new message - Home"));
+    assert_eq!(words(5000), None);
+    test.social.set_settings(unread(1), test.at(6000));
+    assert_eq!(words(6000), None, "said once");
+    test.social.set_settings(unread(3), test.at(7000));
+    assert_eq!(words(7000).as_deref(), Some("3 new messages - Home"));
+    // Read elsewhere, and the next one with a host running: its own toast says it.
+    test.social.set_settings(unread(0), test.at(20_000));
+    let _host = test.host();
+    test.social.set_settings(unread(1), test.at(21_000));
+    assert_eq!(words(21_000), None);
+}
+
+#[test]
+fn an_opening_that_takes_long_or_fails_says_so() {
+    let test = Test::new();
+    let words = |ms| test.social.notice(test.at(ms)).map(|[words, _]| words);
+    test.poll(&[HOME], 0);
+    assert_eq!(words(100), None);
+    assert!(words(400).unwrap().starts_with("Opening"));
+    test.social
+        .troubled("it is not installed".into(), test.at(500));
+    assert!(words(500).unwrap().ends_with("it is not installed"));
+    assert!(!test.social.overlay.lock().unwrap().rule.wanted());
+    // Not opening: a problem is nobody's news.
+    test.social.troubled("again".into(), test.at(9000));
+    assert_eq!(words(9000), None);
+}
+
+#[test]
+fn without_a_launcher_that_has_it_there_is_no_overlay_and_home_is_a_key() {
+    let test = Test::new();
+    test.social.off();
+    assert_eq!(test.poll(&[HOME], 0), rest());
+    assert!(test.shown(0).is_none() && test.social.notice(test.at(0)).is_none());
+}
+
+/// Every file of `folder` that names the overlay's module, by its path under `src`.
+fn naming(folder: &Path, source: &Path, found: &mut Vec<String>) {
+    for entry in std::fs::read_dir(folder).unwrap().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            naming(&path, source, found);
+        } else if std::fs::read_to_string(&path).is_ok_and(|text| text.contains("social::")) {
+            let name = path.strip_prefix(source).unwrap();
+            found.push(name.to_string_lossy().replace('\\', "/"));
+        }
+    }
+}
+
+/// A server's orders, functions, events and pages come in through `net`, `ingame`, `natives`,
+/// `world`, `gameui` and the pages' own files and host: none of them can say the overlay's name, so
+/// none can open it, close it, read it or tell a script of it.
+#[test]
+fn nothing_a_server_reaches_names_the_overlay() {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut found = Vec::new();
+    naming(&source, &source, &mut found);
+    found.retain(|name| !name.starts_with("pages/social/"));
+    found.sort();
+    assert_eq!(
+        found,
+        [
+            "attach/input.rs",
+            "attach/setup.rs",
+            "pages/compose/draw.rs",
+            "pages/compose/overlay.rs",
+            "pages/compose/overlay_tests.rs",
+            "pages/notice.rs",
+        ]
+    );
+}

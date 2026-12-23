@@ -204,7 +204,9 @@ src/
                 rays, `bake.rs` and `store.rs` plain code, `probe.rs` the game's rays)
   combat/       fight, hits, aim (what the local player aims at, for the server), blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
-  pages/        host/, compose/, files, notice, profile_prompt, voice_badge (the voice's sign)
+  pages/        host/, compose/, files, notice, profile_prompt, voice_badge (the voice's sign),
+                social/ (the player's own overlay: rule.rs, hands.rs and pad.rs plain code,
+                link.rs the launcher and the host's links; see "The player's own overlay")
   voice/        proximity voice in this game: run (the settings thread and the engine's life),
                 carrier (the seat's voice lane), talk (the key), scene, settings, report,
                 effects (the server's table of voice effects, for the engine),
@@ -249,6 +251,35 @@ hits before the ordered fight and blasts) is behaviour: it lives in `frame/sched
 is pinned. Its first step takes `Session::frame_view` (`platform/session.rs`), the session's
 status, own id, in-world flag, shared entities and other players under one lock; every later step
 reads that view, not the session, so a frame sees one session and takes its lock once.
+
+## The player's own overlay
+
+The overlay (friends, messages, servers, settings) slides over the game when the player
+presses its key. It is the launcher's page in a host of its own: the same program as the pages'
+host with `--social`, in another AppContainer (`ROMEVI.Social`), started by the launcher through
+`romevi-nui.exe --social-start` and answered by it on two pipes. `romevi-nui/src/social/` has its
+words, its table of addresses and its rules; `docs/design/refactor/pins/social-ipc.txt` pins every
+line, since the launcher writes them too; `examples/social.rs` is a made-up launcher that goes
+through all of it (`--check`).
+
+What must stay true, and where it is held:
+
+- **Nothing a server reaches names it.** No order, function, event or hook leads to
+  `pages/social`, and the session is not told of it; `pages/social/tests.rs` reads the source for
+  who may.
+- **A server's page cannot open its links.** They have random names and an access list of the
+  player's user alone, which no AppContainer passes; `romevi-nui/tests/social_isolation.rs` tries
+  it from inside one. The launcher's pipe and secret are taken out of every host's environment.
+- **The game's process gets the picture, one number and the names of the two links**, never a
+  message, a name or a token. It opens the picture to read alone, and writes input only.
+- **The input is asked for first** (`attach/input.rs`): while the overlay is open the pages, the
+  in-game functions and voice get a poll as of a window that is not in front, so a page keeps its
+  focus and the server hears nothing. Its key is never passed on. What was held when it closed is
+  the game's again once it is let go.
+- **It is drawn last** (`compose/draw.rs`, `draw_all`), after the copy for a server's photo and over
+  all a server shows; closed, it records no command.
+- **Its host may die.** The next poll gives the game its input back, and the key asks the launcher
+  for another.
 
 ## Per-server state and the switch
 

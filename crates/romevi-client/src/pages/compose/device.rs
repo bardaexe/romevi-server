@@ -64,8 +64,8 @@ float4 texel(Corner c) : SV_Target {
 "#;
 
 /// Views of the picture and of the back buffer, in rings: a slot is used again only many
-/// frames later, long after the list that used it has run (at most six a frame: four name
-/// plates, the pages, the notice).
+/// frames later, long after the list that used it has run (at most four a frame: the pages, the
+/// notice, the voice's sign, the player's own overlay).
 pub(super) const VIEWS: u32 = 96;
 
 /// A pipeline's render target formats (`D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT`).
@@ -114,6 +114,8 @@ pub(super) struct Compose {
         crate::pages::notice::Panel,
     )>,
     pub(super) badge_uploads: Uploads,
+    /// The player's own overlay.
+    pub(super) overlay: super::overlay::Overlay,
     /// What draws the pages in the world, made the first time one shows; its error when it
     /// could not be made (not tried again).
     pub(super) quads: Option<Result<super::quads::Quads, String>>,
@@ -228,6 +230,7 @@ impl Compose {
                 notice: None,
                 badge: None,
                 badge_uploads: Uploads::default(),
+                overlay: super::overlay::Overlay::default(),
                 quads: None,
             })
         }

@@ -316,48 +316,97 @@ pub(crate) fn covered() -> Option<[String; 2]> {
     COVER.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
-/// What the framework shows as its notice now: its words, and whether it covers the whole frame
-/// (the switch's cover) or is the reconnect notice's panel.
+/// Where the framework's notice goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Place {
+    /// Over the whole frame (the switch's cover).
+    Whole,
+    /// A panel in the middle.
+    Middle,
+    /// A strip in the top right corner, with one line: the player's own overlay's.
+    Corner,
+}
+
+/// What the framework shows as its notice now: its words and its place.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Shown {
     pub lines: [String; 2],
-    pub whole: bool,
+    pub place: Place,
 }
 
 /// The cover while it is up (with the next server's words while a resource of it holds the
-/// join), else the notice at `now`.
+/// join), else the notice at `now`, else the player's own overlay's.
 pub(crate) fn shown(now: Instant) -> Option<Shown> {
     covered()
         .map(|lines| Shown {
             lines: held().unwrap_or(lines),
-            whole: true,
+            place: Place::Whole,
         })
         .or_else(|| {
             notice(now).map(|lines| Shown {
                 lines,
-                whole: false,
+                place: Place::Middle,
+            })
+        })
+        .or_else(|| {
+            super::social::notice(now).map(|lines| Shown {
+                lines,
+                place: Place::Corner,
             })
         })
 }
 
 /// Where `shown` goes on a `width` x `height` frame.
 pub(crate) fn place(shown: &Shown, width: u32, height: u32) -> Panel {
-    if shown.whole {
-        Panel {
+    match shown.place {
+        Place::Whole => Panel {
             x: 0,
             y: 0,
             width,
             height,
-        }
-    } else {
-        panel(width, height)
+        },
+        Place::Middle => panel(width, height),
+        Place::Corner => corner(width, height),
+    }
+}
+
+/// The corner's strip is this share of the frame's height tall, at least [`MIN_STRIP_HEIGHT`]
+/// pixels, [`STRIP_ASPECT`] times as wide as tall, and half its height from the frame's edges.
+const STRIP_SHARE: u32 = 24;
+const MIN_STRIP_HEIGHT: u32 = 28;
+const STRIP_ASPECT: u32 = 10;
+/// Its one line: over all of it, its letters this share of its height.
+const STRIP_LETTERS: f32 = 0.42;
+
+/// The strip in the top right corner of a `width` x `height` frame, within it.
+fn corner(width: u32, height: u32) -> Panel {
+    let tall = (height / STRIP_SHARE).max(MIN_STRIP_HEIGHT).min(height);
+    let wide = tall.saturating_mul(STRIP_ASPECT).min(width);
+    let margin = (tall / 2).min(width - wide).min(height - tall);
+    Panel {
+        x: width - wide - margin,
+        y: margin,
+        width: wide,
+        height: tall,
     }
 }
 
 /// `shown`'s picture, `width` x `height`: the cover opaque, the notice dimmed.
 pub(crate) fn paint_shown(shown: &Shown, width: u32, height: u32) -> Option<Vec<u8>> {
-    let dim = if shown.whole { COVER_DIM } else { DIM };
-    paint_with(&shown.lines, width, height, dim)
+    match shown.place {
+        Place::Whole => paint_with(&shown.lines, width, height, COVER_DIM),
+        Place::Middle => paint_with(&shown.lines, width, height, DIM),
+        Place::Corner => {
+            let line = Line {
+                text: &shown.lines[0],
+                top: 0.0,
+                bottom: 1.0,
+                size: STRIP_LETTERS,
+                weight: FW_SEMIBOLD,
+            };
+            paint_lines(&[line], width, height, DIM)
+        }
+    }
 }
 
 /// The notice's words at `now`: the server's hold while there is one (a rejoin's too: its
@@ -394,6 +443,23 @@ mod tests {
         assert_eq!((small.x, small.y), (0, 0));
         let narrow = panel(400, 2000);
         assert!(narrow.x + narrow.width <= 400 && narrow.y + narrow.height <= 2000);
+    }
+
+    #[test]
+    fn the_corner_s_strip_stays_within_the_frame_and_has_one_line() {
+        let strip = corner(1920, 1080);
+        assert_eq!((strip.width, strip.height), (450, 45));
+        assert_eq!((strip.x, strip.y), (1920 - 450 - 22, 22));
+        for (width, height) in [(200, 20), (100, 2000), (1, 1)] {
+            let strip = corner(width, height);
+            assert!(strip.x + strip.width <= width && strip.y + strip.height <= height);
+        }
+        let shown = Shown {
+            lines: ["2 new messages - Home".to_owned(), String::new()],
+            place: Place::Corner,
+        };
+        let pixels = paint_shown(&shown, strip.width, strip.height).expect("text");
+        assert!(pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[1] > 200));
     }
 
     #[test]

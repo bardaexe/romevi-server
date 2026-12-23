@@ -210,6 +210,10 @@ pub(crate) fn clear() {
     with(|state| *state = State::default());
 }
 
+/// The tests that ask for photos, one at a time: the orders are the process's own.
+#[cfg(test)]
+pub(crate) static SERIAL: Mutex<()> = Mutex::new(());
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -248,6 +252,7 @@ mod tests {
 
     #[test]
     fn one_photo_at_a_time_goes_out_as_a_png_in_parts() {
+        let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         clear();
         receive(&[
             Order::Photo(Ask { id: 1, width: 64 }),

@@ -12,11 +12,11 @@ use std::{
 
 use romevi_nui::ipc::ToHost;
 
-use super::focus::focused;
-use super::process::nui;
+use super::process::{Nui, nui};
 
 /// What the runtime gives each poll (`romevi_input_v1`).
 #[repr(C)]
+#[derive(Clone, Copy)]
 pub struct Input {
     pub size: u32,
     pub version: u32,
@@ -62,16 +62,26 @@ pub const KEY_CODE: u32 = 0xff;
 const TYPED_SHIFT: u32 = 8;
 
 /// The mouse buttons' virtual keys: left, right and middle.
-const LEFT_BUTTON: u32 = 1;
-const RIGHT_BUTTON: u32 = 2;
-const MIDDLE_BUTTON: u32 = 4;
+pub(crate) const LEFT_BUTTON: u32 = 1;
+pub(crate) const RIGHT_BUTTON: u32 = 2;
+pub(crate) const MIDDLE_BUTTON: u32 = 4;
 
 /// The most keys read from one poll.
 const MAX_KEYS: usize = 512;
 
 /// A wheel notch, in the runtime's units, and the pixels it scrolls a page.
 const WHEEL_NOTCH: f32 = 120.0;
-const NOTCH_PIXELS: f32 = 100.0;
+pub(crate) const NOTCH_PIXELS: f32 = 100.0;
+
+/// What a key of the runtime's types: its character, unless that is a control character.
+pub(crate) fn typed(key: u32) -> Option<char> {
+    char::from_u32(key >> TYPED_SHIFT).filter(|c| !c.is_control())
+}
+
+/// The pixels a page scrolls for `wheel`, in the runtime's units.
+pub(crate) fn scrolled(wheel: i32) -> f32 {
+    wheel as f32 * (NOTCH_PIXELS / WHEEL_NOTCH)
+}
 
 /// Escape held this long takes the keyboard and mouse back from the server's pages.
 pub const ESCAPE_HOLD: Duration = Duration::from_secs(5);
@@ -147,19 +157,16 @@ pub(super) fn changes(
     if cursor && !blocked && input.wheel != 0 {
         // A notch (120) scrolls a page about a hundred pixels.
         out.push(ToHost::Wheel {
-            delta: input.wheel as f32 * (NOTCH_PIXELS / WHEEL_NOTCH),
+            delta: scrolled(input.wheel),
         });
     }
     let mut held = BTreeMap::new();
     if !blocked {
         for key in keys {
-            let (code, text) = (
-                key & KEY_CODE,
-                char::from_u32(key >> TYPED_SHIFT).filter(|c| *c != '\0'),
-            );
+            let code = key & KEY_CODE;
             let button = matches!(code, LEFT_BUTTON | RIGHT_BUTTON | MIDDLE_BUTTON);
             if (button && cursor) || (!button && keyboard && code != 0) {
-                held.insert(code, text.filter(|c| !c.is_control()));
+                held.insert(code, typed(*key));
             }
         }
     }
@@ -195,14 +202,12 @@ pub struct Held {
     pub blocked: bool,
 }
 
-/// The keys of the runtime's poll, for in-game functions (`crate::ingame::mailbox`): none while the
-/// game is not in front or its menu is open, or a page has the keyboard (`taken`, what
-/// [`input`] answered). Returns what the poll held, for the talk key; none when the poll is not
-/// one this game reads.
+/// The runtime's poll and the keys in it; none when it is not one this game reads.
 ///
 /// # Safety
-/// As [`input`].
-pub unsafe fn keys_for_functions(input: *const Input, taken: u32) -> Option<Held> {
+/// `input` is null, or valid while what this returns is used, and `input.keys` points to
+/// `input.count` values.
+pub(crate) unsafe fn keys_of<'a>(input: *const Input) -> Option<(&'a Input, &'a [u32])> {
     if input.is_null() {
         return None;
     }
@@ -211,12 +216,24 @@ pub unsafe fn keys_for_functions(input: *const Input, taken: u32) -> Option<Held
     if (input.size as usize) < std::mem::size_of::<Input>() || input.version != 1 {
         return None;
     }
-    let keys: &[u32] = if input.keys.is_null() || input.count == 0 {
-        &[]
-    } else {
-        // SAFETY: the caller's contract; at most 512 are read.
-        unsafe { std::slice::from_raw_parts(input.keys, input.count.min(MAX_KEYS)) }
-    };
+    if input.keys.is_null() || input.count == 0 {
+        return Some((input, &[]));
+    }
+    // SAFETY: the caller's contract; at most 512 are read.
+    let keys = unsafe { std::slice::from_raw_parts(input.keys, input.count.min(MAX_KEYS)) };
+    Some((input, keys))
+}
+
+/// The keys of the runtime's poll, for in-game functions (`crate::ingame::mailbox`): none while the
+/// game is not in front or its menu is open, or a page has the keyboard (`taken`, what
+/// [`input`] answered). Returns what the poll held, for the talk key; none when the poll is not
+/// one this game reads.
+///
+/// # Safety
+/// As [`input`].
+pub unsafe fn keys_for_functions(input: *const Input, taken: u32) -> Option<Held> {
+    // SAFETY: the caller's contract.
+    let (input, keys) = unsafe { keys_of(input) }?;
     crate::ingame::mailbox::input(keys, input.flags != 0 || taken & KEYBOARD != 0);
     crate::prompts::keys_used(keys, input.x, input.y, input.wheel);
     Some(Held {
@@ -232,56 +249,59 @@ pub unsafe fn keys_for_functions(input: *const Input, taken: u32) -> Option<Held
 pub unsafe fn input(input: *const Input) -> u32 {
     let Some(nui) = nui() else { return 0 };
     crate::pages::stats::polled();
-    if input.is_null() {
-        return 0;
-    }
     // SAFETY: the caller's contract.
-    let input = unsafe { &*input };
-    if (input.size as usize) < std::mem::size_of::<Input>() || input.version != 1 {
-        return 0;
-    }
-    let keys: &[u32] = if input.keys.is_null() || input.count == 0 {
-        &[]
-    } else {
-        // SAFETY: the caller's contract; at most 512 are read.
-        unsafe { std::slice::from_raw_parts(input.keys, input.count.min(MAX_KEYS)) }
-    };
-    let Ok(mut polled) = nui.polled.lock() else {
+    let Some((input, keys)) = (unsafe { keys_of(input) }) else {
         return 0;
     };
-    // Escape held for a while takes the keyboard and mouse back from the pages, whatever they
-    // show (a page that took the focus and shows nothing cannot hold the player). A short
-    // press reaches the page as any key does.
-    let escape = input.flags == 0 && keys.iter().any(|key| key & KEY_CODE == ESCAPE);
-    if polled.escape.poll(escape, focused(), Instant::now()) {
-        nui.let_go();
+    nui.poll(
+        input,
+        keys,
+        crate::pages::compose::drawn_lately(),
+        Instant::now(),
+    )
+}
+
+impl Nui {
+    /// One poll at `now`: the input to the pages that have the focus, and who has it.
+    /// `drawn`: the pages are being drawn over the game.
+    pub(super) fn poll(&self, input: &Input, keys: &[u32], drawn: bool, now: Instant) -> u32 {
+        let Ok(mut polled) = self.polled.lock() else {
+            return 0;
+        };
+        // Escape held for a while takes the keyboard and mouse back from the pages, whatever they
+        // show (a page that took the focus and shows nothing cannot hold the player). A short
+        // press reaches the page as any key does.
+        let escape = input.flags == 0 && keys.iter().any(|key| key & KEY_CODE == ESCAPE);
+        if polled.escape.poll(escape, self.focused(), now) {
+            self.let_go();
+        }
+        // Pages that are not being drawn over the game (none to show, or the runtime cannot draw
+        // them) hold nothing, whatever their focus.
+        let focus = if drawn {
+            (
+                self.keys.load(Ordering::Acquire),
+                self.cursor.load(Ordering::Acquire),
+            )
+        } else {
+            (false, false)
+        };
+        for message in changes(&mut polled, input, keys, focus) {
+            self.send(message);
+        }
+        let kept = kept_from_game(&mut polled, focus.0, keys) && input.flags == 0;
+        if kept && !polled.told_kept && crate::platform::settings::keys_log() {
+            tracing::info!(
+                "keys: the page let go of the keyboard; the game gets it once {} {} let go",
+                polled
+                    .kept
+                    .iter()
+                    .map(|code| format!("0x{code:02X}"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                if polled.kept.len() == 1 { "is" } else { "are" }
+            );
+        }
+        polled.told_kept = kept;
+        (if focus.0 || kept { KEYBOARD } else { 0 }) | (if focus.1 { POINTER } else { 0 })
     }
-    // Pages that are not being drawn over the game (none to show, or the runtime cannot draw
-    // them) hold nothing, whatever their focus.
-    let focus = if crate::pages::compose::drawn_lately() {
-        (
-            nui.keys.load(Ordering::Acquire),
-            nui.cursor.load(Ordering::Acquire),
-        )
-    } else {
-        (false, false)
-    };
-    for message in changes(&mut polled, input, keys, focus) {
-        nui.send(message);
-    }
-    let kept = kept_from_game(&mut polled, focus.0, keys) && input.flags == 0;
-    if kept && !polled.told_kept && crate::platform::settings::keys_log() {
-        tracing::info!(
-            "keys: the page let go of the keyboard; the game gets it once {} {} let go",
-            polled
-                .kept
-                .iter()
-                .map(|code| format!("0x{code:02X}"))
-                .collect::<Vec<_>>()
-                .join(", "),
-            if polled.kept.len() == 1 { "is" } else { "are" }
-        );
-    }
-    polled.told_kept = kept;
-    (if focus.0 || kept { KEYBOARD } else { 0 }) | (if focus.1 { POINTER } else { 0 })
 }

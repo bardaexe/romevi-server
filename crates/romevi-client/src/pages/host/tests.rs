@@ -15,7 +15,7 @@ use romevi_session::resource::hash;
 use super::builtin::{Builtin, remove_builtin};
 use super::focus::{focused, picture, release_focus, released};
 use super::input::{ESCAPE, EscapeHold, Input, Polled, changes, kept_from_game};
-use super::process::Out;
+use super::process::{Nui, Out};
 use super::talk::{Waiting, callbacks, callbacks_waiting, pages, unload};
 use super::watchdog::{
     ARRIVAL_WAIT, Arrivals, Backoff, Failure, Health, Heard, SETTLE, SETTLE_MOST, STARTING, judge,
@@ -555,4 +555,57 @@ fn a_builtin_page_lists_its_files_as_a_resource_page_would() {
     };
     let index = UiIndex::parse(index.to_string().as_bytes()).unwrap();
     assert_eq!(index.sites, ["https://radio.example.com"]);
+}
+
+/// While the player's own overlay is open, the pages get polls as of a window that is not in front
+/// (`crate::attach`): this is all a page and its server can notice of it.
+#[test]
+fn a_page_keeps_its_focus_while_the_player_s_own_overlay_is_open_and_the_server_hears_nothing() {
+    const NOT_IN_FRONT: u32 = 2;
+    let start = Instant::now();
+    let at = |ms: u64| start + Duration::from_millis(ms);
+    let (to_host, words) = mpsc::channel();
+    let (_called, callbacks) = mpsc::channel();
+    let picture = romevi_nui::shm::Shared::create_sized(1, 1).unwrap();
+    let nui = Nui::new(picture, to_host, callbacks);
+    nui.focus.lock().unwrap().insert("shop".into(), true);
+    nui.refocus();
+    let has_both = super::KEYBOARD | super::POINTER;
+    let typed = [u32::from(b'A') | (u32::from('a') << 8), ESCAPE];
+    assert_eq!(
+        nui.poll(&input(&typed, 1, 1, 0, 0), &typed, true, start),
+        has_both
+    );
+    words.try_iter().count();
+    // Open for ten seconds, Escape held all the while: it is not the page's Escape.
+    for ms in (8..10_000).step_by(8) {
+        nui.poll(&input(&[], -1, -1, 0, NOT_IN_FRONT), &[], true, at(ms));
+    }
+    let heard: Vec<ToHost> = words
+        .try_iter()
+        .map(|out| match out {
+            Out::Say(word) => word,
+            _ => panic!("nothing but words of input"),
+        })
+        .collect();
+    // The page's keys come up, as when the player goes to another window; its focus is not
+    // spoken of, to it or to the server.
+    assert!(
+        heard
+            .iter()
+            .all(|word| matches!(word, ToHost::Key { down: false, .. })),
+        "{heard:?}"
+    );
+    assert_eq!(heard.len(), 2);
+    assert!(nui.released.lock().unwrap().is_empty());
+    assert_eq!(nui.focus.lock().unwrap().get("shop"), Some(&true));
+    // Closed: the page has the input as before.
+    let answer = nui.poll(
+        &input(&typed[..1], 1, 1, 0, 0),
+        &typed[..1],
+        true,
+        at(10_000),
+    );
+    assert_eq!(answer, has_both);
+    assert!(words.try_iter().count() > 0);
 }

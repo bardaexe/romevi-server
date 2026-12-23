@@ -17,7 +17,7 @@ use super::draw::{drawn_lately, present};
 use super::upload::UPLOADS;
 use super::{Present, VERSION};
 
-unsafe extern "C" fn keep(context: *mut c_void, object: *mut c_void) {
+pub(super) unsafe extern "C" fn keep(context: *mut c_void, object: *mut c_void) {
     // SAFETY: the test's own list of objects, and a live object.
     let (kept, object) = unsafe {
         (
@@ -28,7 +28,10 @@ unsafe extern "C" fn keep(context: *mut c_void, object: *mut c_void) {
     kept.extend(object.cloned());
 }
 
-fn present_for(target: &ID3D12Resource, kept: &mut Vec<windows::core::IUnknown>) -> Present {
+pub(super) fn present_for(
+    target: &ID3D12Resource,
+    kept: &mut Vec<windows::core::IUnknown>,
+) -> Present {
     Present {
         size: std::mem::size_of::<Present>() as u32,
         version: VERSION,
@@ -58,7 +61,7 @@ fn a_frame_the_runtime_does_not_describe_fully_is_left_alone() {
 }
 
 /// The tests that count presented frames, one at a time.
-static FRAME_COUNT: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub(super) static FRAME_COUNT: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn described() -> Present {
     // SAFETY: every field of `Present` may be zero (null pointers, no `keep`).

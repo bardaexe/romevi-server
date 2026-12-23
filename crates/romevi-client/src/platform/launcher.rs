@@ -295,6 +295,17 @@ pub enum Request {
         why: Option<String>,
         in_world: bool,
     },
+    /// The player's own overlay, the overlay (`crate::pages::social`), asked about once a
+    /// second for the game's whole run and at once when the player opens it: answered at once with
+    /// its key, how many messages wait, and the names of the running host's links (null while
+    /// none runs). `start`: the host is to run now; the launcher starts it when it does not.
+    /// `width` and `height` are the game's frame. No order of a server's leads to this. An older
+    /// launcher does not know it and refuses: the game has no overlay then.
+    Social {
+        start: bool,
+        width: u32,
+        height: u32,
+    },
     /// How far switch `id` got: `covered`, `left`, `cleared`, `joining`, `done` or `failed`
     /// (with the reason). Answered `{}`.
     SwitchState {
@@ -652,6 +663,15 @@ mod tests {
             .unwrap(),
             serde_json::json!({"op": "switch-state", "id": 7, "stage": "covered",
                 "reason": null})
+        );
+        assert_eq!(
+            serde_json::to_value(Request::Social {
+                start: true,
+                width: 2560,
+                height: 1440,
+            })
+            .unwrap(),
+            serde_json::json!({"op": "social", "start": true, "width": 2560, "height": 1440})
         );
         assert_eq!(
             serde_json::to_value(Request::Punch {
