@@ -272,6 +272,12 @@ pub(super) fn takes_text(takes: Takes) -> (String, String, Option<model::Range>)
         // Text as the editor reads its words: `off`, `log` or `refuse`.
         Takes::Choice(words) => ("text".into(), choices_text(words), None),
         Takes::Text => ("text".into(), "text".into(), None),
+        Takes::List { most } => ("list".into(), format!("up to {most} words"), None),
+        Takes::Points { most } => (
+            "points".into(),
+            format!("up to {most} places: x, y, z and an optional heading in degrees"),
+            None,
+        ),
     }
 }
 

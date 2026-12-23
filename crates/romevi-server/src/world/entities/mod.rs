@@ -64,18 +64,20 @@
 
 use std::time::Duration;
 
-use crate::config::{MAX_SECONDS, Setting, Takes, Value};
+use crate::config::{MAX_SECONDS, Setting, Takes, Value, place};
 
 /// The settings of how long entities nobody needs stay.
 pub(crate) const LIFETIME_SETTINGS: &[Setting] = &[
     Setting::live(
         "vehicle_abandon_seconds",
+        place("world", "vehicle_abandon_seconds"),
         Takes::Whole(0, MAX_SECONDS, " seconds"),
         Value::Whole(DEFAULT_ABANDON.as_secs()),
         module_path!(),
     ),
     Setting::live(
         "ped_dead_remove_seconds",
+        place("world", "ped_dead_remove_seconds"),
         Takes::Whole(0, MAX_SECONDS, " seconds"),
         Value::Whole(DEFAULT_DEAD.as_secs()),
         module_path!(),
@@ -86,12 +88,14 @@ pub(crate) const LIFETIME_SETTINGS: &[Setting] = &[
 pub(crate) const LIMIT_SETTINGS: &[Setting] = &[
     Setting::live(
         "resource_entity_limit",
+        place("resources", "entity_limit"),
         Takes::Whole(0, MAX_ENTITIES as u64, ""),
         Value::Whole(DEFAULT_RESOURCE_LIMIT as u64),
         module_path!(),
     ),
     Setting::live(
         "resource_ped_limit",
+        place("resources", "ped_limit"),
         Takes::Whole(0, MAX_ENTITIES as u64, ""),
         Value::Whole(DEFAULT_RESOURCE_PEDS as u64),
         module_path!(),

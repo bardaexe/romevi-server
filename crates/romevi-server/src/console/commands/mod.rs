@@ -49,6 +49,7 @@ pub static REGISTRY: Registry = Registry {
         START,
     ],
     settings: crate::app::SETTINGS,
+    keys: crate::config::KEYS,
 };
 
 /// A console command of the server's own, as the console uses it.

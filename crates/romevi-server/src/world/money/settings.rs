@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use super::{Balances, MAX};
-use crate::config::{Setting, Takes, Value};
+use crate::config::{Setting, Takes, Value, place};
 
 /// What a new account starts with when the owner sets nothing.
 const DEFAULT_START: i64 = 0;
@@ -16,24 +16,28 @@ const DEFAULT_ENABLED: bool = true;
 pub(crate) const SETTINGS: &[Setting] = &[
     Setting::live(
         "money_start_cash",
+        place("money", "start_cash"),
         Takes::Whole(0, MAX as u64, ""),
         Value::Whole(DEFAULT_START as u64),
         module_path!(),
     ),
     Setting::live(
         "money_start_bank",
+        place("money", "start_bank"),
         Takes::Whole(0, MAX as u64, ""),
         Value::Whole(DEFAULT_START as u64),
         module_path!(),
     ),
     Setting::live(
         FROM_GAME,
+        place("money", "from_game"),
         Takes::Choice(FROM_GAME_WORDS),
         Value::Word("log"),
         module_path!(),
     ),
     Setting::live(
         "money_enabled",
+        place("money", "enabled"),
         Takes::Switch,
         Value::Switch(DEFAULT_ENABLED),
         module_path!(),

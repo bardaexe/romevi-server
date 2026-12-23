@@ -10,7 +10,7 @@ use romevi_guard_api::Signal;
 use romevi_guard_api::signal::{Category, Level, Source};
 
 use super::flags::{State, Taken, category_word};
-use crate::config::{Setting, Takes, Value, choice};
+use crate::config::{Place, Setting, Takes, Value, choice, place};
 
 const MODE: &str = "anticheat_mode";
 const ON_SUSPECT: &str = "anticheat_on_suspect";
@@ -26,41 +26,90 @@ const MODES: Takes = Takes::Choice(&[RECORD, LIVE]);
 const LONGEST_BAN_DAYS: u64 = 3650;
 const SECONDS_PER_DAY: u64 = 24 * 60 * 60;
 
+/// The most resources one trust setting names.
+const MOST_TRUSTED: usize = 64;
+const TRUSTED: Takes = Takes::List { most: MOST_TRUSTED };
+
 /// The setting of one category.
-const fn category(name: &'static str) -> Setting {
-    Setting::live(name, MODES, Value::Word(LIVE), module_path!())
+const fn category(name: &'static str, place: Place) -> Setting {
+    Setting::live(name, place, MODES, Value::Word(LIVE), module_path!())
 }
 
 pub(crate) const SETTINGS: &[Setting] = &[
-    Setting::live(MODE, MODES, Value::Word(RECORD), module_path!()),
-    category("anticheat_category_movement"),
-    category("anticheat_category_combat"),
-    category("anticheat_category_entity"),
-    category("anticheat_category_economy"),
-    category("anticheat_category_protocol"),
-    category("anticheat_category_integrity"),
-    category("anticheat_category_environment"),
-    category("anticheat_category_resource"),
+    Setting::live(
+        MODE,
+        place("anticheat", "mode"),
+        MODES,
+        Value::Word(RECORD),
+        module_path!(),
+    ),
+    category(
+        "anticheat_category_movement",
+        place("anticheat.categories", "movement"),
+    ),
+    category(
+        "anticheat_category_combat",
+        place("anticheat.categories", "combat"),
+    ),
+    category(
+        "anticheat_category_entity",
+        place("anticheat.categories", "entity"),
+    ),
+    category(
+        "anticheat_category_economy",
+        place("anticheat.categories", "economy"),
+    ),
+    category(
+        "anticheat_category_protocol",
+        place("anticheat.categories", "protocol"),
+    ),
+    category(
+        "anticheat_category_integrity",
+        place("anticheat.categories", "integrity"),
+    ),
+    category(
+        "anticheat_category_environment",
+        place("anticheat.categories", "environment"),
+    ),
+    category(
+        "anticheat_category_resource",
+        place("anticheat.categories", "resource"),
+    ),
     Setting::live(
         ON_SUSPECT,
+        place("anticheat", "on_suspect"),
         Takes::Choice(&["none", "kick"]),
         Value::Word("none"),
         module_path!(),
     ),
     Setting::live(
         ON_CONFIRMED,
+        place("anticheat", "on_confirmed"),
         Takes::Choice(&["ban", "kick", "none"]),
         Value::Word("ban"),
         module_path!(),
     ),
     Setting::live(
         BAN_DAYS,
+        place("anticheat", "ban_days"),
         Takes::Whole(0, LONGEST_BAN_DAYS, " days"),
         Value::Whole(0),
         module_path!(),
     ),
-    Setting::live(TRUST_STRONG, Takes::Text, Value::Unset, module_path!()),
-    Setting::live(TRUST_PROOF, Takes::Text, Value::Unset, module_path!()),
+    Setting::live(
+        TRUST_STRONG,
+        place("anticheat", "trust_strong"),
+        TRUSTED,
+        Value::Unset,
+        module_path!(),
+    ),
+    Setting::live(
+        TRUST_PROOF,
+        place("anticheat", "trust_proof"),
+        TRUSTED,
+        Value::Unset,
+        module_path!(),
+    ),
 ];
 
 /// What the server does to a player at a flag.

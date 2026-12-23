@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use romevi_session::entity::PackedBody;
 
 use super::{Entity, RELEVANT_RADIUS, distance};
-use crate::config::{Setting, Takes, Value, choice};
+use crate::config::{Setting, Takes, Value, choice, place};
 use crate::world::checks::Check;
 use crate::world::motion::{HEIGHT, MAX_SPEED};
 
@@ -27,12 +27,14 @@ const REPAIR_WORDS: &[&str] = &["on", "log", "off"];
 pub(crate) const REPORT_SETTINGS: &[Setting] = &[
     Setting::live(
         REPORT_CHECK,
+        place("world", "entity_report_check"),
         Check::TAKES,
         Value::Word("log"),
         module_path!(),
     ),
     Setting::live(
         REPAIR,
+        place("world", "vehicle_repair_from_game"),
         Takes::Choice(REPAIR_WORDS),
         Value::Word("log"),
         module_path!(),

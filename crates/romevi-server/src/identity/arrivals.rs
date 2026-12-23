@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use romevi_session::Held;
 
-use crate::config::{Setting, Takes, Value};
+use crate::config::{Setting, Takes, Value, place};
 
 /// The most arrivals held at once when the owner sets nothing.
 const DEFAULT_CONNECTING: u64 = 128;
@@ -24,6 +24,7 @@ const MAX_CONNECTING: u64 = romevi_session::PLAYER_CEILING as u64;
 /// The settings of connecting players.
 pub(crate) const SETTINGS: &[Setting] = &[Setting::live(
     "sv_connecting_max",
+    place("players", "connecting_max"),
     Takes::Whole(0, MAX_CONNECTING, ""),
     Value::Whole(DEFAULT_CONNECTING),
     module_path!(),

@@ -19,6 +19,10 @@ const GOLDEN: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../docs/design/refactor/pins/config.txt"
 );
+const KEYS_GOLDEN: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../docs/design/refactor/pins/server-toml-keys.txt"
+);
 const WRITE: &str = "ROMEVI_PIN_WRITE=1 cargo test -p romevi-server --test config_pins";
 const SERVER_CFG: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../server.cfg.example");
 const PERMISSIONS_CFG: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../permissions.cfg.example");
@@ -97,4 +101,24 @@ fn the_starter_files_read_as_pinned() {
     let text = format!("{settings:#?}\nlisten: {listen}\nlisten warning: {warning:?}\n");
     let _ = std::fs::remove_dir_all(&folder);
     golden(GOLDEN, WRITE, &text.replace("\r\n", "\n"));
+}
+
+/// Where server.toml has every setting and every key of the reader's own: a key that is
+/// renamed or moved is a change for every owner, so it shows here.
+#[test]
+fn the_keys_of_server_toml_are_as_pinned() {
+    let settings = REGISTRY.settings().map(|setting| {
+        let secret = if setting.secret { ", a secret" } else { "" };
+        format!(
+            "{} = {}: {:?}, {:?}{secret}",
+            setting.place, setting.name, setting.takes, setting.when
+        )
+    });
+    let keys = REGISTRY.keys.iter().map(|key| {
+        let console = key.console.unwrap_or("-");
+        format!("{} = {console}: {:?}, {:?}", key.place, key.shape, key.when)
+    });
+    let mut lines: Vec<String> = settings.chain(keys).collect();
+    lines.sort();
+    golden(KEYS_GOLDEN, WRITE, &(lines.join("\n") + "\n"));
 }

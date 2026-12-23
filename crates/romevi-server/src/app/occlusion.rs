@@ -17,7 +17,7 @@ use std::sync::Arc;
 use romevi_session::occlusion::{FORMAT, OcclusionMap, decode};
 
 use super::Hub;
-use crate::config::{Setting, Takes, Value, When};
+use crate::config::{Place, Setting, Takes, Value, place};
 use crate::portal::{Portal, PublishedMap};
 use crate::world::sight::cells::Cells;
 use crate::world::sight::map::Map;
@@ -40,24 +40,28 @@ const MEGABYTE: usize = 1 << 20;
 
 /// The map's settings, read when the server starts.
 pub(crate) const SETTINGS: &[Setting] = &[
-    start(MAP_FILE, Takes::Text, Value::Unset),
-    start(PUBLISHED, Takes::Switch, Value::Switch(true)),
+    start(
+        MAP_FILE,
+        place("visibility", "occlusion_map"),
+        Takes::Text,
+        Value::Text(DEFAULT_FILE),
+    ),
+    start(
+        PUBLISHED,
+        place("visibility", "occlusion_published"),
+        Takes::Switch,
+        Value::Switch(true),
+    ),
     start(
         CACHE,
+        place("visibility", "cache_mb"),
         Takes::Whole(0, MAX_CACHE_MB, " megabytes"),
         Value::Whole(DEFAULT_CACHE_MB),
     ),
 ];
 
-const fn start(name: &'static str, takes: Takes, default: Value) -> Setting {
-    Setting {
-        name,
-        takes,
-        default,
-        owner: module_path!(),
-        when: When::Start,
-        variable: false,
-    }
+const fn start(name: &'static str, place: Place, takes: Takes, default: Value) -> Setting {
+    Setting::start(name, place, takes, default, module_path!())
 }
 
 /// What server.cfg says of the map.

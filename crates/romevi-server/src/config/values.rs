@@ -23,6 +23,8 @@ const MAX_LICENSE_KEY: usize = 96;
 pub(crate) const LICENSE_PREFIX: &str = "romevi_sk_";
 /// The fewest and most metres voices carry.
 pub(crate) const VOICE_RADIUS: std::ops::RangeInclusive<f32> = 1.0..=100.0;
+/// The server's name when server.toml gives none.
+pub const DEFAULT_HOSTNAME: &str = "ROME VI dedicated server";
 /// The longest server name, in characters.
 pub(crate) const MAX_HOSTNAME: usize = 64;
 /// The fewest player slots a server has: one, a server for a single player.

@@ -210,40 +210,15 @@ pub fn server_settings() -> Vec<&'static str> {
         .collect()
 }
 
-/// What a shared-world setting takes.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Takes {
-    /// A number in this range, decimals allowed; the unit, if any (` seconds`).
-    Number(f64, f64, &'static str),
-    /// A whole number in this range.
-    Whole(u64, u64, &'static str),
-    /// `on` or `off` (also `1`/`0`, `true`/`false`, `yes`/`no`).
-    Switch,
-    /// One of these words.
-    Choice(&'static [&'static str]),
-    /// Text.
-    Text,
-}
+pub use crate::config::Takes;
 
 /// The shared world's settings (`set <name> <value>`, server.cfg or the console), in order:
 /// the settings kept with the variables.
 pub fn world_settings() -> Vec<(&'static str, Takes)> {
-    use crate::config::Takes as T;
     REGISTRY
         .settings()
         .filter(|setting| setting.variable)
-        .map(|setting| {
-            (
-                setting.name,
-                match setting.takes {
-                    T::Number(low, high, unit) => Takes::Number(low, high, unit),
-                    T::Whole(low, high, unit) => Takes::Whole(low, high, unit),
-                    T::Switch => Takes::Switch,
-                    T::Choice(words) => Takes::Choice(words),
-                    T::Text => Takes::Text,
-                },
-            )
-        })
+        .map(|setting| (setting.name, setting.takes))
         .collect()
 }
 
@@ -351,7 +326,10 @@ mod tests {
     fn every_world_setting_has_a_default() {
         // A text setting (the radio station's address and name) is unset until the owner names it.
         for (name, takes) in super::world_settings() {
-            if matches!(takes, super::Takes::Text) {
+            if matches!(
+                takes,
+                super::Takes::Text | super::Takes::List { .. } | super::Takes::Points { .. }
+            ) {
                 continue;
             }
             assert!(super::world_setting_default(name).is_some(), "{name}");

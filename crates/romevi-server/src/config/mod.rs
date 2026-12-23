@@ -15,6 +15,7 @@ use std::{
     net::SocketAddr,
     path::{Path, PathBuf},
 };
+pub mod keys;
 pub mod occluder;
 mod reader;
 pub mod registry;
@@ -22,13 +23,15 @@ pub mod retired;
 mod text;
 mod tokenize;
 mod values;
+pub use keys::{FileKey, KEYS, Shape};
 pub(crate) use reader::{MAX_DEPTH, MAX_FILE};
 pub(crate) use registry::choice;
 pub use registry::{
-    Command, MAX_SECONDS, Param, Registry, Runs, Setting, Table, Takes, Value, When,
+    Command, MAX_SECONDS, Param, Place, Registry, Runs, Setting, Table, Takes, Value, When, place,
 };
 pub(crate) use text::decode as decode_text;
 pub(crate) use tokenize::words;
+pub use values::DEFAULT_HOSTNAME;
 pub(crate) use values::{
     LICENSE_PREFIX, MAX_HOSTNAME, MAX_PLAYER_NAME, MAX_VARIABLE_NAME, MAX_VARIABLE_VALUE,
     MAX_VARIABLES, MIN_SLOTS, VOICE_RADIUS, is_category, switch, valid_hostname,

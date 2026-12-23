@@ -19,7 +19,8 @@
 
 pub(crate) mod rules;
 
-use crate::config::{Setting, Takes, Value};
+use crate::config::registry::{after_prefix, before_suffix, same_text};
+use crate::config::{Place, Setting, Takes, Value, place};
 use romevi_session::Order;
 use std::collections::BTreeMap;
 
@@ -74,25 +75,75 @@ const SWITCHES: usize = PLACES.len() + OTHER_SWITCHES + SYSTEMS.len();
 /// The switches of the map, of each place type, of the activities, of the street events and of
 /// each game system, as settings, in the order the console and the reference show them.
 pub(crate) const SETTINGS: [Setting; SWITCHES] = {
-    let mut list = [switch(MAP_REVEALED); SWITCHES];
-    let mut place = 0;
-    while place < PLACES.len() {
-        list[1 + place] = switch(PLACES[place]);
-        place += 1;
+    let mut list = [switch(MAP_REVEALED, place(WORLD, MAP_REVEALED.0)); SWITCHES];
+    let mut at = 0;
+    while at < PLACES.len() {
+        list[1 + at] = switch(PLACES[at], place(PLACES_TABLE, PLACES[at].0));
+        at += 1;
     }
-    list[1 + PLACES.len()] = switch(ACTIVITIES);
-    list[2 + PLACES.len()] = switch(WORLD_EVENTS);
+    list[1 + PLACES.len()] = switch(ACTIVITIES, place(WORLD, ACTIVITIES.0));
+    list[2 + PLACES.len()] = switch(WORLD_EVENTS, place(WORLD, WORLD_EVENTS.0));
     let mut system = 0;
     while system < SYSTEMS.len() {
-        list[OTHER_SWITCHES + PLACES.len() + system] = switch(SYSTEMS[system]);
+        list[OTHER_SWITCHES + PLACES.len() + system] =
+            switch(SYSTEMS[system], system_place(SYSTEMS[system].0));
         system += 1;
     }
     list
 };
 
+/// The tables of server.toml this module's switches are in.
+const WORLD: &str = "world";
+const PLACES_TABLE: &str = "places";
+/// The table of a game system no rule of [`system_place`] puts elsewhere.
+const GAME: &str = "game";
+
+/// The game systems whose place in server.toml their name does not say.
+const SYSTEM_PLACES: [(&str, Place); 7] = [
+    ("phone", place("phone", "enabled")),
+    ("phone_camera", place("phone", "camera")),
+    ("death_system", place("death", "enabled")),
+    ("death_filter", place("death", "filter")),
+    ("wasted_screen", place("death", "wasted_screen")),
+    ("minimap", place("hud", "minimap")),
+    ("minimap_auto_hide", place("hud", "minimap_auto_hide")),
+];
+/// The ends and the beginning of a game system's name that say its table.
+const HUD_SUFFIX: &str = "_hud";
+const PROMPT_SUFFIX: &str = "_prompt";
+const UNLOCK_PREFIX: &str = "unlock_";
+
+/// Where server.toml has game system `name`. The list of systems is shared with the game, which
+/// knows no files, so the place comes from the name: a new system is in `[game]` by itself.
+const fn system_place(name: &'static str) -> Place {
+    let mut index = 0;
+    while index < SYSTEM_PLACES.len() {
+        if same_text(SYSTEM_PLACES[index].0, name) {
+            return SYSTEM_PLACES[index].1;
+        }
+        index += 1;
+    }
+    if let Some(rest) = before_suffix(name, HUD_SUFFIX) {
+        return place("hud", rest);
+    }
+    if let Some(rest) = before_suffix(name, PROMPT_SUFFIX) {
+        return place("prompts", rest);
+    }
+    if let Some(rest) = after_prefix(name, UNLOCK_PREFIX) {
+        return place("unlocks", rest);
+    }
+    place(GAME, name)
+}
+
 /// One switch of this module as a setting.
-const fn switch((name, default): (&'static str, bool)) -> Setting {
-    Setting::live(name, Takes::Switch, Value::Switch(default), module_path!())
+const fn switch((name, default): (&'static str, bool), place: Place) -> Setting {
+    Setting::live(
+        name,
+        place,
+        Takes::Switch,
+        Value::Switch(default),
+        module_path!(),
+    )
 }
 
 /// The owner's switches as the server reads them.

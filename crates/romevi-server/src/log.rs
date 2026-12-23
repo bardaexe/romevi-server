@@ -39,7 +39,16 @@ impl Level {
         Level::Trace,
     ];
 
-    pub fn name(self) -> &'static str {
+    /// Every level's name, lowest first.
+    pub const NAMES: [&str; 5] = [
+        Level::Error.name(),
+        Level::Warn.name(),
+        Level::Info.name(),
+        Level::Debug.name(),
+        Level::Trace.name(),
+    ];
+
+    pub const fn name(self) -> &'static str {
         match self {
             Level::Error => "error",
             Level::Warn => "warn",

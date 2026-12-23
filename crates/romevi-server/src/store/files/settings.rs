@@ -5,7 +5,7 @@
 //! ceiling the server keeps.
 
 use super::Limits;
-use crate::config::{Setting, Takes, Value};
+use crate::config::{Place, Setting, Takes, Value, place};
 use std::collections::BTreeMap;
 
 /// `files_max_file_mb`: the largest file a resource keeps, in MiB.
@@ -33,10 +33,21 @@ const MIB: u64 = 1024 * 1024;
 
 /// The settings of resources' files.
 pub(crate) const SETTINGS: &[Setting] = &[
-    mebibytes(MAX_FILE_MB, CEILING_FILE_MB, DEFAULT_FILE_MB),
-    mebibytes(MAX_RESOURCE_MB, CEILING_RESOURCE_MB, DEFAULT_RESOURCE_MB),
+    mebibytes(
+        MAX_FILE_MB,
+        place("files", "max_file_mb"),
+        CEILING_FILE_MB,
+        DEFAULT_FILE_MB,
+    ),
+    mebibytes(
+        MAX_RESOURCE_MB,
+        place("files", "max_resource_mb"),
+        CEILING_RESOURCE_MB,
+        DEFAULT_RESOURCE_MB,
+    ),
     Setting::live(
         MAX_COUNT,
+        place("files", "max_count"),
         Takes::Whole(1, CEILING_COUNT, " files"),
         Value::Whole(DEFAULT_COUNT),
         module_path!(),
@@ -44,9 +55,10 @@ pub(crate) const SETTINGS: &[Setting] = &[
 ];
 
 /// A size setting in MiB, from 1 to `ceiling`.
-const fn mebibytes(name: &'static str, ceiling: u64, default: u64) -> Setting {
+const fn mebibytes(name: &'static str, place: Place, ceiling: u64, default: u64) -> Setting {
     Setting::live(
         name,
+        place,
         Takes::Whole(1, ceiling, " MiB"),
         Value::Whole(default),
         module_path!(),

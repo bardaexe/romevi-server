@@ -63,7 +63,7 @@ mod settle;
 #[cfg(test)]
 mod tests;
 
-use crate::config::{Setting, Takes, Value};
+use crate::config::{Setting, Takes, Value, place};
 use romevi_session::order::{Order, Streets};
 
 use crate::world::entities::limits::Limits;
@@ -97,36 +97,42 @@ const MAX_PLAYER_LIMIT: u64 = 256;
 pub(crate) const SETTINGS: &[Setting] = &[
     Setting::live(
         "street_cell_peds",
+        place("streets", "cell_peds"),
         Takes::Whole(0, MAX_CELL_LIMIT, ""),
         Value::Whole(DEFAULT_CELL_PEDS as u64),
         module_path!(),
     ),
     Setting::live(
         "street_cell_vehicles",
+        place("streets", "cell_vehicles"),
         Takes::Whole(0, MAX_CELL_LIMIT, ""),
         Value::Whole(DEFAULT_CELL_VEHICLES as u64),
         module_path!(),
     ),
     Setting::live(
         "street_cell_parked",
+        place("streets", "cell_parked"),
         Takes::Whole(0, MAX_CELL_LIMIT, ""),
         Value::Whole(DEFAULT_CELL_PARKED as u64),
         module_path!(),
     ),
     Setting::live(
         "street_player_peds",
+        place("streets", "player_peds"),
         Takes::Whole(0, MAX_PLAYER_LIMIT, ""),
         Value::Whole(DEFAULT_PLAYER_PEDS as u64),
         module_path!(),
     ),
     Setting::live(
         "street_player_vehicles",
+        place("streets", "player_vehicles"),
         Takes::Whole(0, MAX_PLAYER_LIMIT, ""),
         Value::Whole(DEFAULT_PLAYER_VEHICLES as u64),
         module_path!(),
     ),
     Setting::live(
         "street_player_parked",
+        place("streets", "player_parked"),
         Takes::Whole(0, MAX_PLAYER_LIMIT, ""),
         Value::Whole(DEFAULT_PLAYER_PARKED as u64),
         module_path!(),

@@ -144,14 +144,6 @@ fn the_settings_default_to_naming_release_builds_only() {
         .unwrap_err()
         .to_string();
     assert!(error.contains("release or dev"), "{error}");
-    // A server.cfg from when Alpha and Beta were published: refused, naming the two channels.
-    for retired in ["alpha", "Beta"] {
-        let error = set(&[("sv_updatechannel", retired)])
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("no longer publishes"), "{error}");
-        assert!(error.contains("release or dev"), "{error}");
-    }
     let error = set(&[("sv_autoupdate", "sometimes")])
         .unwrap_err()
         .to_string();

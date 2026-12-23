@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use romevi_session::{Transform, action};
 
-use crate::config::{Setting, Takes, Value};
+use crate::config::{self, Setting, Takes, Value};
 
 /// The game system (`crate::world::features::SYSTEMS`).
 pub(crate) const SYSTEM: &str = "death_system";
@@ -35,11 +35,18 @@ const MAX_POINTS: usize = 256;
 pub(crate) const SETTINGS: &[Setting] = &[
     Setting::live(
         AFTER,
+        config::place("death", "respawn_ms"),
         Takes::Whole(0, MAX_AFTER_MS, " milliseconds"),
         Value::Whole(DEFAULT_AFTER_MS),
         module_path!(),
     ),
-    Setting::live(POINTS, Takes::Text, Value::Unset, module_path!()),
+    Setting::live(
+        POINTS,
+        config::place("death", "respawn_points"),
+        Takes::Points { most: MAX_POINTS },
+        Value::Unset,
+        module_path!(),
+    ),
 ];
 
 /// A place to come back to: where, and which way to face in radians.

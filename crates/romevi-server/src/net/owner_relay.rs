@@ -10,7 +10,7 @@
 //!   the reader like the license key: never a variable, never logged.
 //! - `set sv_relay_direct on`: players from the internet may still connect to the server's own
 //!   port. Off: only this PC and the home network connect directly.
-use crate::config::{Setting, Takes, Value, When};
+use crate::config::{Setting, Takes, Value, place};
 use anyhow::bail;
 use romevi_relay::Secret;
 use std::net::{SocketAddr, ToSocketAddrs};
@@ -18,30 +18,28 @@ use std::net::{SocketAddr, ToSocketAddrs};
 /// The relays' settings: read at start. `sv_relay_secret` is declared here but taken out of
 /// the variables by the reader (`config/values.rs`).
 pub(crate) const SETTINGS: &[Setting] = &[
-    Setting {
-        name: "sv_relay",
-        takes: Takes::Text,
-        default: Value::Unset,
-        owner: module_path!(),
-        when: When::Start,
-        variable: false,
-    },
-    Setting {
-        name: "sv_relay_secret",
-        takes: Takes::Text,
-        default: Value::Unset,
-        owner: module_path!(),
-        when: When::Start,
-        variable: false,
-    },
-    Setting {
-        name: "sv_relay_direct",
-        takes: Takes::Switch,
-        default: Value::Switch(false),
-        owner: module_path!(),
-        when: When::Start,
-        variable: false,
-    },
+    Setting::start(
+        "sv_relay",
+        place("network", "relays"),
+        Takes::List { most: MAX_RELAYS },
+        Value::Unset,
+        module_path!(),
+    ),
+    Setting::start(
+        "sv_relay_secret",
+        place("network", "relay_secret"),
+        Takes::Text,
+        Value::Unset,
+        module_path!(),
+    )
+    .secret(),
+    Setting::start(
+        "sv_relay_direct",
+        place("network", "relay_direct"),
+        Takes::Switch,
+        Value::Switch(false),
+        module_path!(),
+    ),
 ];
 
 /// The most relays `sv_relay` names.

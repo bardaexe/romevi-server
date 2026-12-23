@@ -6,7 +6,7 @@
 //! an ordinary model is known soon after a server's first players; nothing has to be listed.
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::config::{Setting, Takes, Value};
+use crate::config::{Setting, Takes, Value, place};
 use crate::world::checks::Check;
 
 /// The setting that says what a proposal of a model not known gets.
@@ -25,12 +25,14 @@ const MAX_MODELS: usize = 8192;
 pub(crate) const MODEL_SETTINGS: &[Setting] = &[
     Setting::live(
         MODEL_CHECK,
+        place("world", "unknown_model_check"),
         Check::TAKES,
         Value::Word("log"),
         module_path!(),
     ),
     Setting::live(
         PLAYERS,
+        place("world", "known_model_players"),
         Takes::Whole(0, MAX_PLAYERS as u64, " players"),
         Value::Whole(DEFAULT_PLAYERS as u64),
         module_path!(),
