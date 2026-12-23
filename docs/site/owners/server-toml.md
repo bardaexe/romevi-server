@@ -464,7 +464,7 @@ leave the map whatever the story does, and come back when you turn the switch on
   `places.jewelry_stores`, `places.convenience_stores`, `places.liquor_stores`, `places.mod_shops`). One shop type off on its
   own keeps the shop icons.
 - `world.activities = false` (the default) holds the activities' locations and the basketball courts: their
-  icons are gone, as the activities themselves cannot start on a server yet. Turn `world.activities = true`
+  icons are gone, as the activities themselves cannot start on a server yet. Set `world.activities = true`
   to show them.
 - The collectibles, the stunt jumps, the photo ops and the scooter rentals follow their own
   switches, in [Game systems](#game-systems) below.
