@@ -80,6 +80,14 @@ pub(crate) fn execute_in(
     Ok(call.results())
 }
 
+/// Who asks for a native. A resource's name comes from the server, so it never decides which
+/// rules a call has to keep.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Caller<'a> {
+    Framework,
+    Resource(&'a str),
+}
+
 /// Run `native` for `resource` now: checked, laid out in the call memory, called in the game.
 /// If the memory for natives runs out, the game ends here ([`crate::platform::fatal::end`]).
 ///
@@ -91,7 +99,23 @@ pub(crate) unsafe fn execute(
     native: &romevi_natives::Native,
     args: &[Value],
 ) -> Result<Vec<Value>, String> {
-    if resource != FRAMEWORK && native.own_ped_only() {
+    // SAFETY: the caller's promise.
+    unsafe { execute_for(image, Caller::Resource(resource), native, args) }
+}
+
+/// # Safety
+/// As [`execute`].
+unsafe fn execute_for(
+    image: &Image,
+    caller: Caller<'_>,
+    native: &romevi_natives::Native,
+    args: &[Value],
+) -> Result<Vec<Value>, String> {
+    let resource = match caller {
+        Caller::Framework => FRAMEWORK,
+        Caller::Resource(name) => name,
+    };
+    if caller != Caller::Framework && native.own_ped_only() {
         // SAFETY: the caller's promise.
         let own = unsafe { run(image, native!("PLAYER_PED_ID"), &[]) }.ok();
         let own = own.as_ref().and_then(|results| results.first());
@@ -102,6 +126,9 @@ pub(crate) unsafe fn execute(
     let previous = RUNNING.with(|running| running.replace(name));
     let outcome = with_memory(&MEMORY, native, resource, |memory| {
         let check = |call: &Call| {
+            if caller != Caller::Framework {
+                super::given::check(image, native, args)?;
+            }
             super::pool_handles::check(image, image.base, resource, native, call)?;
             // SAFETY: the caller's promise for the thread and scope.
             let seats = |value| unsafe { super::seat_checks::seats(image, value) };
@@ -133,8 +160,9 @@ pub(crate) unsafe fn execute(
     RUNNING.with(|running| *running.borrow_mut() = previous);
     match outcome {
         Ok(results) => {
-            // A resource's screen fade is kept, to take back if the resource leaves it.
-            if resource != FRAMEWORK {
+            if caller != Caller::Framework {
+                super::given::note(image, native, &results);
+                // A resource's screen fade is kept, to take back if the resource leaves it.
                 super::fades::note(resource, native, args);
             }
             Ok(results)
@@ -160,7 +188,7 @@ pub(crate) unsafe fn run(
     // the end are zero.
     let wire = romevi_natives::prepare(native, args)?;
     // SAFETY: the caller's promise.
-    unsafe { execute(image, FRAMEWORK, native, &wire) }
+    unsafe { execute_for(image, Caller::Framework, native, &wire) }
 }
 
 /// Check the game's native lock once, on the thread natives run on, before the first of them
@@ -300,7 +328,7 @@ mod tests {
         let asked = request(any.name, vec![json!(7), json!(0), json!(shared)]);
         assert!(matches!(
             laid_out(&mut scratch, &asked),
-            Err(Failed::Refused(error)) if error.contains("argument 3 (`Any arg`) from hud")
+            Err(Failed::Refused(error)) if error.contains("argument 3 (`Any argument`) from hud")
         ));
         let asked = request(any.name, vec![json!(7), json!(0), json!(250)]);
         assert!(laid_out(&mut scratch, &asked).is_ok());

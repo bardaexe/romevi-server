@@ -6,11 +6,12 @@
 //! natives the framework names itself, each found once ([`native!`], [`NamedNative`]), the
 //! screen fades resources left asked for ([`fades`]), the pool handles a call carries, held
 //! to the game's pools before it runs (`pool_handles`), and the vehicle a seat native is given,
-//! held to having seats (`seat_checks`).
+//! held to having seats (`seat_checks`), and what a resource may give at all (`given`).
 
 mod execute;
 pub(crate) mod fades;
 mod fault;
+mod given;
 mod memory;
 mod named;
 #[cfg(test)]
@@ -20,4 +21,5 @@ mod seat_checks;
 
 pub(crate) use execute::{check_lock, execute, run};
 pub(crate) use fault::{described, faulted, native_fault};
+pub(crate) use given::{forget_handles, hand_out, keeps_handles};
 pub(crate) use named::{NamedNative, NativeName, native};

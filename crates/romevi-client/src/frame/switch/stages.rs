@@ -87,10 +87,11 @@ fn done_if(done: bool) -> Fact {
 }
 
 /// The resources' side: the runtime starts over (closed, its fades taken back), the mailbox and
-/// the native requests cleared, the pages in the world gone.
+/// the native requests cleared, the handles it was given forgotten, the pages in the world gone.
 fn resources(game: &Game) {
     crate::ingame::mailbox::reconnected();
     crate::natives::requests::clear();
+    crate::game::natives::forget_handles();
     // SAFETY: the switch runs first in the frame, inside the framework's script scope on the
     // game's main thread (`frame/schedule.rs`).
     unsafe { crate::ingame::scripts::tick(game.image()) };

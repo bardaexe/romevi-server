@@ -36,8 +36,8 @@ const HUNDREDTHS: f32 = 100.0;
 const ENTER_TIMEOUT_MS: i32 = 20_000;
 /// The same, as a time.
 pub(super) const ENTER_TIMEOUT: Duration = Duration::from_millis(ENTER_TIMEOUT_MS as u64);
-/// `TASK_COMBAT_PED`'s `combatFlags`.
-const COMBAT_FLAGS: i32 = 16;
+/// `TASK_COMBAT_PED`'s `threatResponseFlags`; its `combatFlags`, the cell before it, stay 0.
+const THREAT_RESPONSE_FLAGS: i32 = 16;
 /// `TASK_ACHIEVE_HEADING`'s `timeout`, in milliseconds: a turn is given up after it.
 const TURN_TIMEOUT_MS: i32 = 5_000;
 /// How long a turn runs before it counts as ended, whatever its heading.
@@ -126,7 +126,7 @@ pub(super) fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) 
             let Some(other) = target(game, me, *id) else {
                 return false;
             };
-            let flags = json!(COMBAT_FLAGS);
+            let flags = json!(THREAT_RESPONSE_FLAGS);
             game.run(
                 native!("TASK_COMBAT_PED"),
                 &[ped, other, json!(0), flags, json!(0), json!(0)],

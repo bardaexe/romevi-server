@@ -94,7 +94,7 @@ const HELD: &[(&str, &str, Option<f64>, Option<f64>)] = &[
         Some(0.0),
         Some(700.0),
     ),
-    ("_EVENT_GET_TIME_SINCE_EVENT", "p2", Some(0.0), Some(1.0)),
+    ("_EVENT_GET_TIME_SINCE_EVENT", "half", Some(0.0), Some(1.0)),
     ("_EVENT_GET_TIME_SINCE_EVENT", "slot", Some(0.0), Some(3.0)),
     (
         "_EVENT_GET_SOURCE_ENTITY_FROM_EVENT",
@@ -104,7 +104,7 @@ const HELD: &[(&str, &str, Option<f64>, Option<f64>)] = &[
     ),
     (
         "_EVENT_GET_SOURCE_ENTITY_FROM_EVENT",
-        "p2",
+        "half",
         Some(0.0),
         Some(1.0),
     ),
@@ -122,7 +122,7 @@ const HELD: &[(&str, &str, Option<f64>, Option<f64>)] = &[
     ),
     (
         "_EVENT_HAS_PED_TRACKED_EVENT_WITHIN_TIME",
-        "i3",
+        "half",
         Some(0.0),
         Some(1.0),
     ),
@@ -310,6 +310,19 @@ const HELD: &[(&str, &str, Option<f64>, Option<f64>)] = &[
         Some(5.0),
     ),
     ("SET_PED_INTO_VEHICLE", "seatIndex", Some(-2.0), Some(14.0)),
+    (
+        "_SET_MATERIAL_VECTOR_FOR_ENTITY",
+        "componentIndex",
+        Some(0.0),
+        Some(4.0),
+    ),
+    (
+        "_TRY_GET_SPAWN_POINT_FOR_GUID",
+        "spawnType",
+        Some(0.0),
+        Some(95.0),
+    ),
+    ("_CREATE_KEY_SET", "count", Some(0.0), Some(32.0)),
 ];
 
 /// Natives that change a ped's flag sets from a script array whose every element is used as an
@@ -423,7 +436,7 @@ fn the_reference_note_names_every_limited_parameter() {
     let note = native.limit_note().unwrap();
     for part in [
         "`eventType` less than 0 or more than 700",
-        "`p2` less than 0 or more than 1",
+        "`half` less than 0 or more than 1",
         "`slot` less than 0 or more than 3",
     ] {
         assert!(note.contains(part), "{note}");

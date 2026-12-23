@@ -22,7 +22,7 @@ use romevi_session::entity::EntityId;
 use serde_json::Value;
 
 use crate::game::native;
-use crate::game::natives::run;
+use crate::game::natives::{hand_out, run};
 use crate::world::registry;
 
 /// One copy in this game: a shared entity's, or a player's stand-in.
@@ -347,6 +347,7 @@ pub(crate) fn shared_local(id: romevi_session::entity::EntityId) -> Option<u128>
     registry::vehicle(id)
         .or_else(|| registry::ped(id))
         .or_else(|| registry::object(id))
+        .inspect(|guid| hand_out(*guid))
 }
 
 /// This player's id on the server, while online.
@@ -371,9 +372,10 @@ pub(crate) unsafe fn player_ped(image: &Image, player: u64) -> Option<u128> {
         let guid = ped.first()?.as_str()?;
         return u128::from_str_radix(guid, 16)
             .ok()
-            .filter(|guid| *guid != 0);
+            .filter(|guid| *guid != 0)
+            .inspect(|guid| hand_out(*guid));
     }
-    registry::stand_in(id)
+    registry::stand_in(id).inspect(|guid| hand_out(*guid))
 }
 
 /// The API objects among an in-game function's arguments become this game's handles for them,

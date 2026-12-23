@@ -13,7 +13,7 @@
 //!
 //! | Type | JSON |
 //! |---|---|
-//! | `int`, handles, `Any` | an integer, cut to its low 32 bits (`Any` also takes a fraction, as a float, or a string) |
+//! | `int`, handles, `Any` | an integer, cut to its low 32 bits (`Any` also takes a fraction, as a float; from the framework itself also a string) |
 //! | `BOOL` | `true` or `false` |
 //! | `float` | a number |
 //! | `Hash` | an integer (a server script may give a string: it is hashed there) |
@@ -31,7 +31,9 @@
 //! block the game makes, its address wiped from what goes back. A number a script gives for
 //! a one-cell `int`, `Any` or handle is cut to 32 bits, and the game keeps the memory below
 //! 4 GiB empty and refuses a number that points into what is there anyway
-//! ([`Call::numbers`]). Only model keys (`Hash64`) and entity references keep all their bits.
+//! ([`Call::numbers`]). What a resource gives is held to rules that do not need the table too
+//! ([`given`]). Only model keys (`Hash64`) and entity references keep all their bits.
+mod returned_objects;
 mod scratch;
 
 pub use scratch::{ALIGN, Exhausted, SCRATCH_BYTES, Scratch};
@@ -46,6 +48,9 @@ mod call;
 mod call_tests;
 pub mod effects;
 mod fill;
+pub mod given;
+#[cfg(test)]
+mod given_tests;
 mod hash;
 #[cfg(test)]
 mod index_limit_tests;
@@ -61,6 +66,7 @@ mod pools_tests;
 mod prepare;
 #[cfg(test)]
 mod script_array_cell_tests;
+mod script_objects;
 mod script_string;
 #[cfg(test)]
 mod script_string_tests;
@@ -72,6 +78,7 @@ mod table;
 #[cfg(test)]
 mod table_tests;
 pub mod unlocks;
+mod wide_numbers;
 
 pub use call::{CALL_CELLS, Call, Failure, RESULT_CELLS, marshal};
 pub use fill::{GUID, HANDLE, STRUCT};

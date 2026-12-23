@@ -164,6 +164,10 @@ fn prepare_with(native: &Native, given: &[Value], exact: bool) -> Result<Vec<Val
             },
             (_, Some(_)) => given.next().cloned().unwrap_or(Value::Null),
         };
+        // The framework hands a few natives text there; a script's call says so at once.
+        if exact && parameter.kind == Kind::Int && value.is_string() {
+            return Err(super::given::no_text(native, index));
+        }
         args.push(checked(native, index, parameter, value)?);
     }
     if given.next().is_some() {

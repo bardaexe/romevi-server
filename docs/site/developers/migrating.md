@@ -11,6 +11,15 @@ section: Moving over
 This build of ROME VI speaks protocol 40. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
 
+## Since protocol 40: what natives take
+
+The protocol is the same. A call that worked goes on working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Text for an `Any` | Refused, on the server at once: no native reads text there | Give the number the native takes; for a name, `Hash.Of('name')` |
+| 64-bit keys and handles | One the game cannot have given is refused before the call | Give what a native returned or the reference lists ([Arguments and results](natives.md#arguments-and-results)) |
+
 ## What protocol 40 adds
 
 Players need a game build of protocol 40.

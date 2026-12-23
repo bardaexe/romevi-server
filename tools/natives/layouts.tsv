@@ -1,7 +1,7 @@
 # Buffer layouts of native parameters (docs/design/NATIVES-TRACED.md, batch "native buffers").
 # Written by the layout audit; `hand` rows were read by hand. Read by generate.py.
 # hash	parameter	layout	by	evidence
-5E9BCB7E49D65BC3	p18	at8,in60,size60	hand	+0x5DAB377 cmp word [class+0x70], 0x60; fields to +0x60
+5E9BCB7E49D65BC3	args	at8,in60,size60	hand	+0x5DAB377 cmp word [class+0x70], 0x60; fields to +0x60
 95D5986334365DE0	args	in68	audit	candidate (clean read-only): 3EB3ABA 3EB3ACB 3EB3AE5 3EB3AF8
 12BD107A5DF6EB7D	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 C10B2518DEDEC47C	outData	at8	audit	2A65A3 2A65A9 2A65AC 2A65B3
@@ -10,7 +10,7 @@ E7A37576779202C1	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 3B546F7668FF1710	inData	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 816B3FF0E9A2B799	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 B818030E885E113A	args	in90	hand	the audit's candidate in90,ptr38,ptr40,ptr48: +0x38/+0x40/+0x48 are 64-bit flag words tested for 0 and stored by value (+0x4A4F4A4, +0xF2130 is mov [rcx], rdx), not pointers; fields to +0x88 (romevi-game ScriptedAnim)
-F787567009FC7988	ref0	at8,ina0	audit	5BB2D79 5BB2D88 5BB2D93 5BB2DC0
+F787567009FC7988	crime	at8,ina0	audit	5BB2D79 5BB2D88 5BB2D93 5BB2DC0
 29A34B68232D56CB	weaponGuid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 C2A86DC7ED046A01	weaponUid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 B1BB46ECEA2C5862	args	at8,in78,ptr70	audit	56DCF92 56DD006 56DD013 56DD041
@@ -24,7 +24,7 @@ D5FD8059A5ADD7F7	params	in80	audit	candidate (clean read-only): 3C390CD 3C39123 
 C19A80D20BE2AE9D	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 080ED752EDC9FB6E	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 D7FA81D97726E299	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
-FE05D47DDFE3E5D4	any1	at8,in48,size40	hand	+0x3C35CFA cmp word [class+0x70], 0x40; fields to +0x48
+FE05D47DDFE3E5D4	constraint	at8,in48,size40	hand	+0x3C35CFA cmp word [class+0x70], 0x40; fields to +0x48
 3B648C6FCA9BB8DD	shape	at8,in70,classD6B16E1E|2E7790AD|9227B471|E62146FC|CE2030E3|ED547FD8	hand	+0x3C1C5D0 switch on [class+0x18]; 0x149E6988 (a script array at +8) left out
 C465D7B835ECEA3C	args	in98	audit	candidate (clean read-only): 3C35643 3C35645 3C3564A 3C3564D
 C1250C5A07910E4B	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
@@ -46,23 +46,159 @@ FDC7DDEE3681F2DC	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 4DA0A53541FEDA8E	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 0AAC99DD4E228B5E	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 DF7F8024FCA558F1	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
-7145869C1D7EF209	any2	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
-7145869C1D7EF209	any4	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
+7145869C1D7EF209	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
+7145869C1D7EF209	otherGuid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 CBD44B3A990614BB	args	in78	audit	candidate (clean read-only): 3401957 340196B 34019FD 3401A0E
 857FC6ADF8EBF50C	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
-9D19D207FE70CF28	ref1	at8,ina0	audit	3E9A62B 3E9A63C 3E9A672 3E9A6A9
+9D19D207FE70CF28	crime	at8,ina0	audit	3E9A62B 3E9A63C 3E9A672 3E9A6A9
 BAC7810A17F0FD26	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 D7510256C5C1AE15	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 462AB879AFF3BBB1	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 3785B81DE362C478	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 6E7EEB7AAE3C48EA	weaponGuid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
-034AA91DFBAF133D	any1	at8,in50,ptr20	audit	3C1B8AC 3C1B8B2 3C1B8B8 3C1B8BC
+034AA91DFBAF133D	crime	at8,in50,ptr20	audit	3C1B8AC 3C1B8B2 3C1B8B8 3C1B8BC
 0B0E404D1B486BA1	args	in20	audit	candidate (clean read-only): 3CDE53C 3CDE54B 3CDE555 3CDE581
 9B10D2F10DC7C11E	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 14CD904C595AE9FD	shape	at8,in70,classD6B16E1E|2E7790AD|9227B471|E62146FC|CE2030E3|ED547FD8	hand	+0x3C1C5D0 switch on [class+0x18]; 0x149E6988 (a script array at +8) left out
-26DCE7A7FFB4EFE4	any4	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
+26DCE7A7FFB4EFE4	secondItem	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 26DCE7A7FFB4EFE4	inData	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 D323463F4E179BC7	guid	in10	audit	10FF7B0 10FF7B6 10FF7B9 10FF7C8
 ABA16E88DDC31078	args	in60,ptr48	hand	+0x44EC7D0 (+0x44EC8F0): +0x48 a script GUID's address, followed (+0x10FF7B0) only when not 0 (kept zero), else the 16 bytes at +0x50; +0x18 16 bytes copied as a value; other fields ints, floats, bytes
-09D93418D2E643B2	ref1	in48	hand	+0x44F7E60: reads +0x0/+0x4/+0xC/+0x34 dwords and +0x3E-+0x41 bytes into a request (+0x24AF720, read only); writes +0x4 back only when the script left it 0 (looked up from +0x0, +0x24B7390, a binary search); no field followed
+09D93418D2E643B2	args	in48	hand	+0x44F7E60: reads +0x0/+0x4/+0xC/+0x34 dwords and +0x3E-+0x41 bytes into a request (+0x24AF720, read only); writes +0x4 back only when the script left it 0 (looked up from +0x0, +0x24B7390, a binary search); no field followed
 F5DC24FD0C884394	attachment	ind8	hand	+0x4480F40 with +0x4480AF0 (+0x24) and +0x4480C70 (+0x80): flag bytes, dwords, floats passed as dword bits (+0x43A42A0), a 16-byte entity handle at +0x80 (+0x350170), vectors at +0xB0/+0xC0 (vmovaps, 16-aligned at0); +0x78 switch bounded 1..4 (+0x447F6FC); no field followed; read only
+FE7761FB8EF77B8C	conditions	in14	hand	+0x44F7C20: four floats at +0x0 to +0xC compared, the flag bits at +0x10 tested; no field followed, nothing written
+4ADD532BD741B248	speedSettings	in14	hand	reads +0x8 (a float), +0xC (above 0, else nothing) and +0x10 into a value of its own (+0x31C7FD0); no field followed
+8852786E0E699005	speedSettings	in14	hand	reads +0x8 (a float), +0xC (above 0, else nothing) and +0x10 into a value of its own (+0x31C7FD0); no field followed
+593B20376E51EA4A	speedSettings	in14	hand	reads +0x8 (a float), +0xC (above 0, else nothing) and +0x10 into a value of its own (+0x31C7FD0); no field followed
+42E65B68B32C7387	inOutEntity	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+E9D4698BB68E2D07	inOutEntity	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+78DD3D9C6CE6EBD9	inOutObject	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+066C9A3A33F10EBF	inOutPed	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+73B58F071DF56F62	inOutVehicle	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+F8174A8FF2C9CF04	train	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+B64B641744189B7C	train	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+696CF6284BD35199	vehicle	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+B0A5FD7C7E6B7201	scenarioPoint	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+4C62EA295794F116	inOutObject	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+CF5F787E2ABF6876	inOutRope	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+B8555AB50D3C3625	inOutBlip	in4	hand	a 32-bit number, read before it is written
+C1E34A625065B4E0	blip	in4	hand	a 32-bit number, read before it is written
+C1E34A625065B4E0	linkedHandle	in4	hand	a 32-bit number, read before it is written
+FC04985D630E7C93	vegModifierHandle	in4	hand	a 32-bit number, read before it is written
+63B77273C7BEBDD1	taskSequenceId	in4	hand	a 32-bit number, read before it is written
+6A6A83F1B9C66587	inOutBlockingObject	in4	hand	a 32-bit number, read before it is written
+D60E129B40A3CD50	pointIndex	in4	hand	a 32-bit number, read before it is written
+C2195EB4C8D8B319	state	in4	hand	a 32-bit number, read before it is written
+78887E27C51AC622	timestamp	in4	hand	a 32-bit number, read before it is written
+E464B64A5E486E31	timestamp	in4	hand	a 32-bit number, read before it is written
+14C14198DE653C4E	inOutTimestamp	in4	hand	a 32-bit number, read before it is written
+C3A458699A45079D	inOutSeconds	in4	hand	a 32-bit number, read before it is written
+CE7502732F028AF2	inOutSeconds	in4	hand	a 32-bit number, read before it is written
+B973BE8AF0D5B150	inOutTimestamp	in4	hand	a 32-bit number, read before it is written
+7C6034E238A3B554	inOutTimestamp	in4	hand	a 32-bit number, read before it is written
+AF864E5A1784B7A6	inOutTimestamp	in4	hand	a 32-bit number, read before it is written
+323021395B59566A	inOutTimestamp	in4	hand	a 32-bit number, read before it is written
+739CE144D3B98AE5	guid	in10	hand	16 bytes read whole: an id, never followed
+87B39BF60F47B847	guid	in10	hand	16 bytes read whole: an id, never followed
+E42A08FE3A4C3E6A	guid	in10	hand	16 bytes read whole: an id, never followed
+A60E381EC1A27E66	guid	in10	hand	16 bytes read whole: an id, never followed
+6C2584EC05513F56	guid	in10	hand	16 bytes read whole: an id, never followed
+767F0AE99870FF7A	inventoryUid	in10	hand	+0x10FF7B0 reads 16 bytes
+24F432657ED52B5A	info	in10	hand	16 bytes kept whole (+0x2B39109)
+DC34AEAED0861330	key	in10	hand	+0x447FB00: a byte, a dword at 4, a byte at 8
+22EEEF23623D1351	position	in18	hand	+0x4480E10: read by value to 0x16
+1201450B0E4B25BA	length	in24	hand	+0x447F6F0: read by value to 0x21
+BAC8226ED3D4F272	args	in20	hand	two vectors (+0x2865520)
+418326E5C44A0CB2	args	in28	hand	two handles and two dwords (+0x447E070)
+A88707D5ED8AB5BA	args	in24	hand	two handles and a dword (+0x447D230)
+4FE0642E29F94E2F	args	in40	hand	two vectors and numbers (+0x447DFA0)
+9FB305D8317CB29F	pedAndVehicle	in20	hand	two handles (+0x4BFC2E0)
+3C43E9F6C5800962	args	in58	hand	read by value to 0x20, written from 0x20 (+0x4486E30)
+079672557DDCDDD8	args	in50,ptr40	hand	+0x1A2E970: 0x18 and 0x20 are masks of 51 bits, not pointers; the 8 bytes at 0x40 were not followed, so they stay empty
+9F9D0EB5D053DCA5	nodeFilter	in50,ptr40	hand	the same block as _FIND_CLOSEST_VEHICLE_NODE's (+0x1A2E970)
+20A33A96C5D5DF8E	args	in28,ptr18	hand	+0x5E52C50: 0x18 is a script array it null-tests
+96FB48A4A6113751	data	at8,in68	hand	+0x2DADCE0: read by value
+05EEB529A39B2789	outData	at8	hand	aligned stores of 16 and 32 bytes at 0x18 and 0x28 (+0x2DADFC4)
+ABC5EDE96572F653	args	in50,ptr28,ptr40	hand	+0x1908050: 0x28 and 0x40 are script arrays it null-tests
+8D895E22CC55EBB1	target	in40	hand	+0x5803AE0: read by value
+1787362C8E3DD9D5	args	in50	hand	+0x44E3710: handles resolved, the rest read by value
+3DDECB7038C26DBE	args	in80,ptr28,ptr30,ptr38	hand	+0x44E9C40: 0x28, 0x30 and 0x38 are script arrays it null-tests
+5E4F8A54789BD137	args	in48,ptr28,ptr40	hand	+0x1D5B2D0: 0x28 and 0x40 are script arrays it null-tests
+4F7A7C3A9D5F296E	args	in48,ptr28,ptr40	hand	+0x1D5B2D0: 0x28 and 0x40 are script arrays it null-tests
+CC7409CF0061A380	args	in48,ptr28,ptr40	hand	+0x1D5B2D0: 0x28 and 0x40 are script arrays it null-tests
+CEEFB77101293046	args	in60	hand	+0x44D5D90 and +0x5BEE410: handles resolved, the rest read by value
+7446FD70077FF260	args	in60	hand	+0x44D5D90 and +0x5BEE410: handles resolved, the rest read by value
+36B0DA5231CFE40B	args	in60	hand	+0x44D5D90 and +0x5BEE410: handles resolved, the rest read by value
+F0472BBAAAD07D6D	args	in60	hand	+0x44D5D90 and +0x5BEE410: handles resolved, the rest read by value
+485347F7F7732E64	args	in60	hand	+0x44D5D90 and +0x5BEE410: handles resolved, the rest read by value
+26DCE7A7FFB4EFE4	args	in60	hand	+0x44D5D90 and +0x5BEE410: handles resolved, the rest read by value
+77D63490511C522F	args	in98,ptr0,ptr8,ptr10	hand	+0x5803780: the first three are script texts it null-tests; handles resolved, the rest read by value
+B77087C73D8C5A47	args	inb0,ptr0,ptr8,ptr10	hand	+0x4BFBEF0: as TASK_ENTER_TRANSPORT's
+F9BD99BB3DCD64FD	animScene	in40	hand	+0x44E98B0: read by value
+13AFBB72F46085FE	args	in4c	hand	+0x3401C10: the entity resolved, the rest read by value
+B1F9F3E4F917063E	frustum	in8	hand	a 64-bit id compared whole (+0x1AB1580), then cleared
+08E7C6BC9F842D48	frustum	in8	hand	a 64-bit id compared whole (+0x1AB1580), then cleared
+C9AB631CDA6A22BD	ped	in10	hand	+0x1556AA0: a 16-byte entity handle, read, then cleared
+BE729DC69D64058B	vehicle	in10	hand	+0x1556AA0: a 16-byte entity handle, read, then cleared
+A45A5C19C51DD214	object	in10	hand	+0x1556AA0: a 16-byte entity handle, read, then cleared
+50E65678F2F24D49	entity	in10	hand	a 16-byte entity handle, read (two qwords), then cleared
+E7140EE413B80B9F	entity	in10	hand	a 16-byte entity handle, read (two qwords)
+AA9383B0DA81FB6C	entity	in10	hand	a 16-byte entity handle, read (two qwords)
+24F3F576C9731D15	entity	in10	hand	a 16-byte entity handle, read (two qwords)
+A63E7E095D355162	entity	in10	hand	a 16-byte entity handle, read (two qwords)
+6E17E8E6D54EB2D2	timer	in4	hand	+0x17BB720: the timer's number, read, then cleared
+249A764B1F4692DB	distance	in4	hand	a float, only read (vmovss)
+616CFD8D8EC964A1	coords	in10	hand	a place, read, then written
+EF7CC25AAD09B971	coords	in10	hand	a place, only read
+2F4A88ADBC88B9E7	guid	in10	hand	16 bytes read whole: an id, never followed
+6E175F50E7EE34E6	guid	in10	hand	+0x4465828: 16 bytes read whole
+6831EE4F62630BBA	key	in8	hand	a 64-bit key, looked up (+0x20F3050)
+CFAA3941C99C273E	property	in4	hand	+0x40C73B0: a hash, compared
+DB9375109C264048	condition	in18	hand	+0x5A92EB0: five numbers of 4 bytes, looked up or compared
+0E710EB3F36CCAC4	owner	in34	hand	+0x18CFF50: the owner's handle resolved at 0x8, the rest numbers of 1 and 4 bytes kept by value
+1DAF9AF03C1C9880	pathParams	at8,in68	hand	+0x2DADCE0: the block _SET_SPORTS_PED_DATA takes, read by value
+8575899695989DB0	data	in10	hand	+0x3EB95A0: a place; what the record holds from 0x10 on was not read, so it stays 0
+3F78690E9BF05522	statusData	in4	hand	+0x3E94CD0: the status's hash; the 16 bytes from 0x10 on stay 0
+4FC0409EFDA5E4E0	guid	in10	hand	+0x10FF7B0 reads 16 bytes
+5A5DB0DB968C7379	vehicle	in10	hand	+0x4464D70 reads 16 bytes, resolved as an entity
+201C89D2F95C87FB	vehicle	in10	hand	reads 16 bytes, resolved as an entity
+EB9443B72FDDEC28	inOutGroup	in10	hand	+0x58061D0 reads 16 bytes, resolved by +0x1A0D960 as the other AI group natives
+0C6D702E1CFE82CE	params	in28	hand	+0x450F5E0, +0x3B49FA0: read by value
+8D57FCA15522B1C4	options	in28	hand	+0x44CEE80: five pairs of a dword and a byte, read by value
+120682EEA28614CE	tint	in28	hand	+0x45129C0: nine floats, by value
+23B6603D00ED49EC	params	in28	hand	+0x4511C60: read by value
+16C336425232BA14	params	in8	hand	+0x450F560: a dword and two bytes, read by value
+0F47A25C1177B3F4	focus	in4	hand	+0x20F4860: the focus's number, read, then cleared
+F6D6BFE6D03EA251	params	in10,ptr0	hand	+0x4510330: the float at 0x8; the first 8 bytes stay 0
+A7FDE5C56C8ECF4A	overrides	in10,ptr0	hand	+0x446B3B0: two floats at 0x8 and 0xC, by value; nothing reads the first 8 bytes
+AC416AA38CE5CC87	params	in8	hand	two bytes, read by value
+DE0658B8A0336CC0	target	in30	hand	+0x450FEE0: a number, an entity handle and a place
+B156FF787B8057AC	times	in18	hand	+0x1ABFF00: six numbers, copied by value
+11FC6C41BCF22916	params	in20	hand	an entity handle, two numbers and a byte, by value
+2C9D74213EE6EBC6	params	in30	hand	an entity handle, a place, then numbers and bytes by value
+0E602F844822A017	params	in38	hand	+0x5A7D590: an entity handle, a place, then floats, numbers and bytes by value
+518C0B70EE4A192D	statId	in10	hand	+0xCA35D0: a hash and two numbers, read by value
+870F945DF6893C47	statId	in10	hand	+0xCA35D0: a hash and two numbers, read by value
+63953AB228519363	statId	in10	hand	+0xCA35D0: a hash and two numbers, read by value
+37FD10C1898043D5	statId	in10	hand	+0xCA35D0: a hash and two numbers, read by value
+E368BC003B701E68	statId	in10	hand	+0xCA35D0: a hash and two numbers, read by value
+CD98285EC4AEF8CA	statId	in10	hand	+0xCA35D0: a hash and two numbers, read by value
+EF3A1097B7E42095	statId	in10	hand	+0xCA35D0: a hash and two numbers, read by value
+6A19A1115B220A20	statId	in10	hand	+0xCA35D0: a hash and two numbers, read by value
+A2198AE3A7ABEE4B	statId	in10	hand	+0xCA35D0: a hash and two numbers, read by value
+5C29F6C6B5B81C71	statId	in10	hand	+0xCA35D0: a hash and two numbers, read by value
+FB320DA195FE7B16	statId	in10	hand	+0xCA35D0: a hash and two numbers, read by value
+FE12A1B36E5B0A71	statId	in10	hand	+0xCA35D0: a hash and two numbers, read by value
+1EEF0DE8A8245FB6	gamerHandle1	in10	hand	a gamer handle: 12 bytes, copied by value (+0x17592B0)
+1EEF0DE8A8245FB6	gamerHandle2	in10	hand	a gamer handle: 12 bytes, copied by value (+0x17592B0)
+0A5F5B6231A09763	gamerHandle	in10	hand	a gamer handle: 12 bytes, copied by value (+0x17592B0)
+30D35713A7A8A53C	gamerHandle	in10	hand	a gamer handle: 12 bytes, copied by value (+0x17592B0)
+F571BECC908646C4	gamerHandle	in10	hand	a gamer handle: 12 bytes, copied by value (+0x17592B0)
+5FC24D5E36ADEC2C	gamerHandle	in10	hand	a gamer handle: 12 bytes, copied by value (+0x17592B0)
+7CA254F9DFD62ED1	gamerHandle	in10	hand	a gamer handle: 12 bytes, copied by value (+0x17592B0)
+E469432E8083F500	gamerHandle	in10	hand	a gamer handle: 12 bytes, copied by value (+0x17592B0)
+3F5312683BF8A426	gamerHandle	in10	hand	a gamer handle: 12 bytes, copied by value (+0x17592B0)
+AAAFF85ECD474B49	definition	in80,ptr50,ptr58,ptr68	hand	+0x2E89200: read by value; 0x50, 0x58 and 0x68 are script arrays it null-tests
+45E5B9B501DFA9A8	area	in30	hand	+0x3CEB0D0: 0x30 bytes copied by value
+54B629567F80CD9A	args	in80	hand	+0x4BE4600: read by value, the handle at 0x70 resolved
+0D8AD85198086247	args	in3c	hand	+0x447E010: two places, two model keys and numbers, by value
