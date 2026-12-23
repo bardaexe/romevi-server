@@ -285,6 +285,13 @@ pub enum Request {
         in_place: bool,
         why: Option<String>,
         in_world: bool,
+        /// On a server: whether the game can go back to single player by itself now. Left out in
+        /// single player.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        leave_in_place: Option<bool>,
+        /// Why it cannot: a word for the launcher's log.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        leave_why: Option<String>,
     },
     /// The player's own overlay, the overlay (`crate::pages::social`), asked about once a
     /// second for the game's whole run and at once when the player opens it: answered at once with
@@ -319,6 +326,18 @@ pub enum Request {
 pub struct SwitchAnswer {
     #[serde(default)]
     pub switch: Option<SwitchTo>,
+    /// The player pressed Leave: back to single player. Given once.
+    #[serde(default)]
+    pub leave: Option<LeaveTo>,
+}
+
+/// The order to go back to single player.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct LeaveTo {
+    /// The launcher's number for it, of the switches' own count.
+    pub id: u64,
+    /// In the running game, or by a restart that is the launcher's to carry out.
+    pub way: SwitchWay,
 }
 
 /// A server the player chose to switch to, and how.
@@ -545,6 +564,16 @@ mod tests {
         let none: SwitchAnswer =
             serde_json::from_value(serde_json::json!({"switch": null})).unwrap();
         assert!(none.switch.is_none());
+        let leave: SwitchAnswer = serde_json::from_value(
+            serde_json::json!({"switch": null, "leave": {"id": 7, "way": "restart"}}),
+        )
+        .unwrap();
+        assert!(leave.switch.is_none());
+        let restart = LeaveTo {
+            id: 7,
+            way: SwitchWay::Restart,
+        };
+        assert_eq!(leave.leave, Some(restart));
         let to: SwitchAnswer = serde_json::from_value(serde_json::json!({"switch": {
             "id": 7, "address": "203.0.113.4:46060", "world": "ab".repeat(16), "name": "B",
             "telemetry": false, "proximity_voice": true, "way": "in-place"
@@ -618,10 +647,26 @@ mod tests {
                 in_place: false,
                 why: Some("streamed".into()),
                 in_world: true,
+                leave_in_place: Some(false),
+                leave_why: Some("off".into()),
             })
             .unwrap(),
             serde_json::json!({"op": "switch", "protocol": "25", "in_place": false,
-                "why": "streamed", "in_world": true})
+                "why": "streamed", "in_world": true, "leave_in_place": false, "leave_why": "off"})
+        );
+        // In single player there is nothing to leave, and nothing is said of it.
+        assert_eq!(
+            serde_json::to_value(Request::Switch {
+                protocol: "25".into(),
+                in_place: false,
+                why: Some("single-player".into()),
+                in_world: false,
+                leave_in_place: None,
+                leave_why: None,
+            })
+            .unwrap(),
+            serde_json::json!({"op": "switch", "protocol": "25", "in_place": false,
+                "why": "single-player", "in_world": false})
         );
         assert_eq!(
             serde_json::to_value(Request::SwitchState {

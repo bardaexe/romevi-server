@@ -35,6 +35,14 @@ pub(crate) fn restarting(name: &str) -> [String; 2] {
     ]
 }
 
+/// The cover's words while the launcher restarts the game into single player.
+pub(crate) fn leaving() -> [String; 2] {
+    [
+        "Restarting into single player".to_owned(),
+        "Leaving the server".to_owned(),
+    ]
+}
+
 /// The fade out the cover asks for.
 pub(crate) fn fade_out() -> (&'static NamedNative, Vec<Value>) {
     (
@@ -60,10 +68,10 @@ pub(crate) fn fade_in() -> (&'static NamedNative, Vec<Value>) {
     )
 }
 
-/// Raise the cover for a switch to `name`.
-pub(crate) fn raise(game: &Game, name: &str) {
+/// Raise the cover with `lines`.
+pub(crate) fn raise(game: &Game, lines: [String; 2]) {
     join::set_covered(true);
-    crate::pages::notice::cover(joining(name));
+    crate::pages::notice::cover(lines);
     let (native, args) = fade_out();
     game.run(native, &args);
 }

@@ -13,7 +13,7 @@ mod join_hold;
 mod player_group;
 mod probe;
 mod schedule;
-mod switch;
+pub(crate) mod switch;
 pub(crate) mod telemetry;
 
 pub(crate) use schedule::tick;

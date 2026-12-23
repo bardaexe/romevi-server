@@ -25,7 +25,7 @@ impl Steps for Live<'_> {
     fn begin(&mut self, stage: Stage, to: &SwitchTo) {
         tracing::info!("switch: {}", stage.name());
         match stage {
-            Stage::Cover => cover::raise(self.game, &to.name),
+            Stage::Cover => cover::raise(self.game, cover::joining(&to.name)),
             Stage::Leave => {
                 *self.old = session::take();
                 if let Some(old) = self.old.as_ref() {

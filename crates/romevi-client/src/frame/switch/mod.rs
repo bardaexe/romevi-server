@@ -10,12 +10,14 @@
 //! stages ([`machine`]): the cover up ([`cover`]), the old session's teardown, the resources'
 //! functions closed, every part of the framework put back ([`inventory`], [`player`]), a fresh
 //! script thread, the census of what is left, the new session, and its spawn under the cover
-//! (the join hold, armed again, lowers it). While the old server is being left the rest of the
+//! (the join hold, armed again, lowers it). The way back to single player ([`leaving`]) comes on the
+//! same line and is a restart: the cover goes up and the launcher starts the game again. While the old server is being left the rest of the
 //! frame is skipped. A failure keeps the cover up, tells the launcher why, and the launcher
 //! restarts the game; if the launcher is gone, the game closes as when a session goes offline.
 
 mod cover;
 mod inventory;
+mod leaving;
 mod machine;
 mod player;
 mod poll;
@@ -35,7 +37,9 @@ use crate::game::Game;
 use crate::platform::launcher::{SwitchTo, SwitchWay};
 use crate::platform::session::{self, Session};
 
+use leaving::{Leaving, Step};
 use machine::{Progress, Stage, Under};
+use poll::Order;
 use stages::Live;
 
 pub(crate) use cover::lower;
@@ -55,15 +59,26 @@ struct Switching {
     failed: Option<(Instant, String)>,
 }
 
-static SWITCHING: Mutex<Option<Switching>> = Mutex::new(None);
+/// What is under way: to another server, or back to single player.
+enum Way {
+    Switch(Box<Switching>),
+    Leave(Leaving),
+}
 
-fn switching() -> MutexGuard<'static, Option<Switching>> {
+static SWITCHING: Mutex<Option<Way>> = Mutex::new(None);
+
+fn switching() -> MutexGuard<'static, Option<Way>> {
     SWITCHING
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Whether a switch is under way (or failed and waits for the restart).
+/// In single player, from attach on: the launcher is asked for orders without a frame of ours.
+pub(crate) fn listen() {
+    poll::start();
+}
+
+/// Whether a switch is under way (or failed, or waits for the restart).
 pub(crate) fn under_way() -> bool {
     switching().is_some()
 }
@@ -73,24 +88,20 @@ pub(crate) fn under_way() -> bool {
 pub(crate) fn tick(game: &Game, owner: u32) -> bool {
     poll::start();
     let mut guard = switching();
-    if guard.is_none() {
-        let Some(to) = poll::take() else {
-            return true;
-        };
-        if !accepted(&to) {
-            return true;
-        }
-        *guard = Some(Switching {
-            under: Under::accept(to),
-            old: None,
-            recycled: None,
-            failed: None,
-        });
-    }
-    let Some(switch) = guard.as_mut() else {
-        return true;
-    };
     let now = Instant::now();
+    if guard.is_none() {
+        *guard = poll::take().and_then(|order| taken(game, order, now));
+    }
+    let switch = match guard.as_mut() {
+        None => return true,
+        Some(Way::Switch(switch)) => switch,
+        Some(Way::Leave(leaving)) => {
+            let step = leaving.step(cover::faded(game), poll::launcher_gone(), now);
+            drop(guard);
+            leave(step);
+            return false;
+        }
+    };
     if let Some((at, reason)) = switch.failed.clone() {
         if poll::launcher_gone() || now.saturating_duration_since(at) >= RESTART_WAIT {
             drop(guard);
@@ -120,6 +131,47 @@ pub(crate) fn tick(game: &Game, owner: u32) -> bool {
             switch.failed = Some((now, reason));
             false
         }
+    }
+}
+
+/// What the game does with an order, if anything.
+fn taken(game: &Game, order: Order, now: Instant) -> Option<Way> {
+    match order {
+        Order::Switch(to) => accepted(&to).then(|| {
+            Way::Switch(Box::new(Switching {
+                under: Under::accept(to),
+                old: None,
+                recycled: None,
+                failed: None,
+            }))
+        }),
+        Order::Leave(to) => match leaving::accept(&to, now) {
+            Ok(leaving) => {
+                tracing::info!("leave: to single player by a restart (the launcher's)");
+                cover::raise(game, cover::leaving());
+                Some(Way::Leave(leaving))
+            }
+            Err(why) => {
+                tracing::warn!("leave: asked in place, which this build cannot");
+                poll::tell(to.id, machine::FAILED, Some(why.to_owned()));
+                None
+            }
+        },
+    }
+}
+
+/// Carry out this frame's step of a way back to single player.
+fn leave(step: Step) {
+    match step {
+        Step::Wait => {}
+        Step::TellCovered(id) => {
+            if let Some(told) = Stage::Cover.told() {
+                poll::tell(id, told, None);
+            }
+        }
+        Step::Close => crate::platform::fatal::offline(
+            "The game could not be restarted into single player. Start it again from ROME VI.",
+        ),
     }
 }
 
