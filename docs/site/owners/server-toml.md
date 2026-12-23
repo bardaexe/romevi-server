@@ -534,7 +534,12 @@ back or stops.
 | [`game.trunk_loot = true\|false`](ref:setting/trunk_loot) | The items the game stocks in cars' trunks are taken away, so players cannot pick up the game's goods outside your economy. The trunk still opens. A car emptied stays empty when you turn it on again | `true` | `set trunk_loot` |
 | [`game.body_loot = true\|false`](ref:setting/body_loot) | Nobody can search a person who is dead or knocked out, player or not (see below). Not checked in the game yet | `true` | `set body_loot` |
 | [`game.weapon_drops = true\|false`](ref:setting/weapon_drops) | Nobody leaves a weapon behind when they die or are knocked out (see below). Not checked in the game yet | `true` | `set weapon_drops` |
-| [`game.world_loot = true\|false`](ref:setting/world_loot) | The items the game lays out around its world are not there to take, and its safes are empty; food, drink, phones and notes stay (see below). Not checked in the game yet | `true` | `set world_loot` |
+| [`game.world_loot = true\|false`](ref:setting/world_loot) | The items the game lays out around its world are not there to take, and its stores' shelves, cash registers and safes are empty; food, drink, phones and notes stay (see below). Not checked in the game yet | `true` | `set world_loot` |
+| [`game.gun_shop_loot = true\|false`](ref:setting/gun_shop_loot) | The guns and other goods on the gun shops' shelves and walls are not there to take. Not checked in the game yet | follows `game.world_loot` | `set gun_shop_loot` |
+| [`game.jewelry_store_loot = true\|false`](ref:setting/jewelry_store_loot) | The jewelry stores' cases are empty. Not checked in the game yet | follows `game.world_loot` | `set jewelry_store_loot` |
+| [`game.shop_loot = true\|false`](ref:setting/shop_loot) | What a player could take in every other shop (pawn, clothing, electronics, hardware, gas stations and so on) is not there. Not checked in the game yet | follows `game.world_loot` | `set shop_loot` |
+| [`game.register_loot = true\|false`](ref:setting/register_loot) | Cash registers are empty, in every shop. Not checked in the game yet | follows `game.world_loot` | `set register_loot` |
+| [`game.safe_loot = true\|false`](ref:setting/safe_loot) | Safes, lockboxes and locked cash drawers are empty. Not checked in the game yet | follows `game.world_loot` | `set safe_loot` |
 | [`game.personal_vehicles = true\|false`](ref:setting/personal_vehicles) | The game's own personal-vehicle system is held, as the cash machines are with `places.atms` off. Not checked in the game yet | `true` | `set personal_vehicles` |
 | [`death.wasted_screen = true\|false`](ref:setting/wasted_screen) | Off, with `death.enabled` on: no Wasted text and no red screen while a player is dead. The rest of the HUD is not drawn either until they live again. Not checked in the game yet | `true` | `set wasted_screen` |
 | [`game.combat_roll = true\|false`](ref:setting/combat_roll) | A dodge roll the game itself does not have. On: Jump while aiming rolls the player the way they move (see below). Off by default | `false` | `set combat_roll` |
@@ -742,21 +747,22 @@ weapon_drops = false
 **What the game lays out in its world.** Around the map the game leaves things for a player to
 take: guns, knives and grenades, ammunition, bags of drugs, jewellery and watches, gold and gems,
 cash, medicine, body armour, parachutes, trading cards and other collectibles, cannabis plants, wallets and bags to search, and
-what is in its safes. Each gives a player something your server never handed out. With
+what is in its cash registers and safes. Each gives a player something your server never handed out. With
 `game.world_loot = false` they are gone.
 
 - Each player's game hides these items as the area around the player loads, before the player can
   reach them. It takes effect within a second or so, for players already in the world and for
   whoever joins later. Turned on again, everything is back.
-- A safe stays where it stands, since it is part of the room and a resource may build a robbery
-  around it. It is empty, as after a robbery.
+- A safe or a cash register stays where it stands, since it is part of the room and a resource may
+  build a robbery around it. It is empty, as after a robbery.
 - **Food, drink, cigarettes, phones, notes and books stay**, and can still be used or taken. So does
   everything your resources create or place (objects, pickups, interactions).
 - Weapons people leave behind have their own switch (`game.weapon_drops`), and so do bodies
   (`game.body_loot`), car trunks (`game.trunk_loot`) and the collectibles' icons on the map
   (`game.collectibles`).
 - The shops show their wares with the same items, so the guns on a gun shop's wall and the pieces in a
-  jeweller's cases go too. The cases, racks and counters stay.
+  jeweler's cases go too, unless you say otherwise (next section). The cases, racks and counters
+  stay.
 - Boxes of ammunition, gun cases and kitchen knives that are only decoration stay: nobody can take
   them.
 - The server is not told of an item a player takes in their own game, so a player with a changed
@@ -775,6 +781,41 @@ weapon_drops = false
 
 A resource can turn it on or off for one player or one bucket
 ([`player:SetGameSystem('world_loot', false)`](ref:method/Player:SetGameSystem)).
+
+**Stores, cash registers and safes.** Five settings decide for one kind of place each:
+
+| Setting | What it covers |
+|---|---|
+| `game.gun_shop_loot` | Guns, ammunition and everything else to take in gun shops |
+| `game.jewelry_store_loot` | Jewellery, watches and gems in jewelry stores |
+| `game.shop_loot` | The same in every other shop: pawn shops, clothing, shoe, electronics, hardware, convenience, liquor and drug stores, gas stations, delis, malls and tattoo parlors |
+| `game.register_loot` | The cash in cash registers, whichever shop they stand in |
+| `game.safe_loot` | Safes, lockboxes and locked cash drawers, wherever they stand |
+
+- **Left out, each follows `game.world_loot`.** With `game.world_loot = false` and nothing else set,
+  the stores, registers and safes are empty too.
+- **Set, it decides for its own place alone**, whatever `game.world_loot` says.
+- A safe or a register in a jewelry store goes by its own setting, not by the store's.
+- They say only what a player can take without paying. Whether a store works and shows its icon is
+  `places.gun_shops`, `places.jewelry_stores` and the like. The game's own robbery missions
+  (`game.robberies`) are something else again, and do not run yet.
+- On the console, `set jewelry_store_loot on` sets one, `set jewelry_store_loot` shows it, and
+  `unset jewelry_store_loot` has it follow `world_loot` again.
+
+Jewelers to rob, and nothing lying around anywhere else:
+
+```toml
+[game]
+world_loot = false
+jewelry_store_loot = true
+# Their cash registers and safes too:
+# register_loot = true
+# safe_loot = true
+```
+
+A resource can open one robbery for a while: put its players in a bucket, or name them one by one,
+with [`player:SetGameSystem('jewelry_store_loot', true)`](ref:method/Player:SetGameSystem), and take
+the rule back with `nil`. It opens every jewelry store to those players, not one alone.
 
 **Always off on a server.** Some parts of the game never run on a ROME VI server and have no
 switch: the story's missions and what starts them, the tutorials, random encounters written as

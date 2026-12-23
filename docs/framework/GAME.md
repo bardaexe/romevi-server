@@ -322,11 +322,17 @@ places' step):
   tables: 2,051 model records, of which those with one of nine pickups count, and the models with
   one of five loot configurations; guns have no record, so the fifteen stand-ins the map lays them
   out with, and any object of the map that is a weapon by its component, count too. The game's step that makes an object something to take
-  (`+0x2F7C7C0`) passes over a hidden one, so it is stopped there. The map's safes get the state
-  `empty_safe` (`_SET_ROBBERY_SAFE_STATE`), the one the game's scripts give a robbed safe; state 0
+  (`+0x2F7C7C0`) passes over a hidden one, so it is stopped there. The map's safes and lockboxes
+  get the state `empty_safe` (`_SET_ROBBERY_SAFE_STATE`), the one the game's scripts give a robbed safe; state 0
   gives them back their own contents. Only objects of the map (owner 12 or 15) that nobody holds
   are touched. The log counts what was done and names, by owner, objects of the same models that
-  were left. Read from the code, the scripts and a dump; not seen in the game.
+  were left. **The stores** have systems of their own (`gun_shop_loot`, `jewelry_store_loot`,
+  `shop_loot`), told by the inside the item stands in: its model key is looked up in
+  `world_loot/stores.txt`. **Cash registers** (`register_loot`) and locked cash drawers (with
+  `safe_loot`) have their money set to none with `_SET_ENTITY_ROBBERY_INFO`, and set back
+  (`world_loot/tills.rs`). The server resolves what follows `world_loot`
+  (`romevi-server/src/world/features/follows.rs`); the game is told each as it is to be. Read
+  from the code, the scripts and a dump; not seen in the game.
 - **The HUD** (`hud.rs`, once a second, with `romevi-game/src/hud.rs`): `money_hud` off hides the
   cash and the bank, `health_hud` off the health bar, `stamina` off the stamina bar; the focus bar is always hidden. The HUD manager
   (pointer at image `+0x78AEED0`) holds a node of visibility rules per element (pointers at

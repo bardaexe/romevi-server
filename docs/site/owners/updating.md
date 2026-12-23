@@ -187,8 +187,12 @@ New for resources: a person's height, vehicles held in place or invincible, prom
 of a model, a prop in a player's hand and a car on a truck, the same for everyone. The server keeps
 flags against players it or a resource doubts, and you can see and clear them
 ([Anti-cheat](anti-cheat.md)). You can also clear the world of the items the game itself lays out
-to take, such as guns, drugs, jewellery and cash, and empty its safes
-([`world_loot`](ref:setting/world_loot); on, as before, unless you turn it off).
+to take, such as guns, drugs, jewellery and cash, and empty its safes and cash registers
+([`world_loot`](ref:setting/world_loot); on, as before, unless you turn it off), and decide for gun
+shops ([`gun_shop_loot`](ref:setting/gun_shop_loot)), jewelry stores
+([`jewelry_store_loot`](ref:setting/jewelry_store_loot)), other shops
+([`shop_loot`](ref:setting/shop_loot)), registers ([`register_loot`](ref:setting/register_loot)) and
+safes ([`safe_loot`](ref:setting/safe_loot)) one by one.
 
 Since protocol 38, the build before, resources are written in Pluto, a superset of Lua 5.5
 (before: Lua 5.4). The database does not change, and nearly every

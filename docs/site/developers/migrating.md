@@ -59,7 +59,11 @@ A game system an owner can turn off, and a resource for one player or one bucket
 ([`player:SetGameSystem`](ref:method/Player:SetGameSystem),
 [`bucket:SetGameSystem`](ref:method/Bucket:SetGameSystem)): [`world_loot`](ref:setting/world_loot),
 whether the guns, drugs, jewellery, cash and other items the game itself lays out are there to take,
-and whether its safes hold anything. On unless set, as before.
+and whether its safes and cash registers hold anything. On unless set, as before. Five more decide for
+one kind of place each and follow it until somebody sets them:
+[`gun_shop_loot`](ref:setting/gun_shop_loot), [`jewelry_store_loot`](ref:setting/jewelry_store_loot),
+[`shop_loot`](ref:setting/shop_loot), [`register_loot`](ref:setting/register_loot) and
+[`safe_loot`](ref:setting/safe_loot).
 
 ## What protocol 39 changes
 

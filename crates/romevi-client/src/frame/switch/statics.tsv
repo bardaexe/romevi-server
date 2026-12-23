@@ -290,6 +290,7 @@ run	game knowledge, hooks and the game's own threads	romevi-game: static KEEPING
 run	game knowledge, hooks and the game's own threads	romevi-game: static KILL_STEP_AT: AtomicU64 = AtomicU64::new(0)
 run	set once for the game run	romevi-game: static KIND_BIT: OnceLock<KindBit> = OnceLock::new()
 run	game knowledge, hooks and the game's own threads	romevi-game: static KIT_MODEL: LazyLock<Vec<(u32, u64)>> = LazyLock::new(|| parse_kit_models(KIT_MODELS).unwrap_or_default())
+run	game knowledge, hooks and the game's own threads	romevi-game: static STORES: LazyLock<BTreeMap<u64, Store>> = LazyLock::new(|| parse(LIST).unwrap_or_default())
 run	the game hooks, installed once	romevi-game: static KNOCK_AT: AtomicU64 = AtomicU64::new(0)
 run	set once for the game run	romevi-game: static KNOWN: OnceLock<bool> = OnceLock::new()
 run	game knowledge, hooks and the game's own threads	romevi-game: static LABEL: AtomicU32 = AtomicU32::new(0)

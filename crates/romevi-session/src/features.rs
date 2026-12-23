@@ -27,8 +27,9 @@ const MAX_NAME: usize = 64;
 
 /// Every game system by its setting's name, with its default: what a game takes for a system
 /// the server does not name, and the server's list of settings. A new system is a new entry
-/// here, not a change of the wire.
-pub const SYSTEMS: [(&str, bool); 60] = [
+/// here, not a change of the wire. The five `..._loot` systems after `world_loot` follow it on the
+/// server while nothing sets them; a game is told each as it is to be.
+pub const SYSTEMS: [(&str, bool); 65] = [
     ("phone", true),
     ("phone_camera", true),
     ("weapon_wheel", true),
@@ -47,6 +48,11 @@ pub const SYSTEMS: [(&str, bool); 60] = [
     ("body_loot", true),
     ("weapon_drops", true),
     ("world_loot", true),
+    ("gun_shop_loot", true),
+    ("jewelry_store_loot", true),
+    ("shop_loot", true),
+    ("register_loot", true),
+    ("safe_loot", true),
     ("personal_vehicles", true),
     ("vehicle_call_prompt", true),
     ("trunk_prompt", true),
