@@ -209,7 +209,7 @@ is closed: open it for UDP in the relay machine's firewall and its provider's. I
 the relay to your server. `relays` shows the round trip between your server and the relay: put
 the relay closer to your server, or between your server and most players. If `relays` shows
 many refusals while real players are in, raise relay.toml's limits (see
-[Hosting behind a relay](relay.md#relaycfg)).
+[Hosting behind a relay](relay.md#relaytoml)).
 
 **Players wait about a minute on the loading screen at every join.** A player's game keeps its
 loading screen up until the server has spawned them, their character is made and the ground
