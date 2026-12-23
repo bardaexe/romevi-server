@@ -630,7 +630,8 @@ description = """
 `name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,
 `emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
 `police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,
-`body_loot`, `weapon_drops`, `world_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,
+`body_loot`, `weapon_drops`, `world_loot`,
+`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,
 `game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, the unlocks such as
 `unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type
 (`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml

@@ -17,10 +17,12 @@
 //! a new one changes no schema: a game ignores a name it does not know, takes a place type that
 //! is missing as off and a game system that is missing as its default.
 
+pub(crate) mod follows;
 pub(crate) mod rules;
 
 use crate::config::registry::{after_prefix, before_suffix, same_text};
 use crate::config::{Place, Setting, Takes, Value, place};
+use follows::OnTheirOwn;
 use romevi_session::Order;
 use std::collections::BTreeMap;
 
@@ -135,13 +137,18 @@ const fn system_place(name: &'static str) -> Place {
     place(GAME, name)
 }
 
-/// One switch of this module as a setting.
+/// One switch of this module as a setting. One that follows another ([`follows`]) has no default
+/// of its own.
 const fn switch((name, default): (&'static str, bool), place: Place) -> Setting {
     Setting::live(
         name,
         place,
         Takes::Switch,
-        Value::Switch(default),
+        if follows::follows(name) {
+            Value::Unset
+        } else {
+            Value::Switch(default)
+        },
         module_path!(),
     )
 }
@@ -156,6 +163,8 @@ pub(crate) struct Features {
     pub world_events: bool,
     /// One per [`SYSTEMS`], in its order.
     pub systems: [bool; SYSTEMS.len()],
+    /// Which of the systems that follow another something set.
+    pub own: OnTheirOwn,
     /// The server hands voice on (`set voice_radius`); not a switch of its own.
     pub voice: bool,
     /// The server keeps money (`set money_enabled`, laid on by the hub with [`Self::with_money`]):
@@ -216,6 +225,7 @@ impl Features {
     /// From the convars; a switch not set, or set to something that is not a switch, is its
     /// default.
     pub(crate) fn from_convars(convars: &BTreeMap<String, String>) -> Self {
+        let own = OnTheirOwn::of(convars);
         let switch = |(name, default): (&str, bool)| {
             convars
                 .get(name)
@@ -227,7 +237,8 @@ impl Features {
             places: PLACES.map(switch),
             activities: switch(ACTIVITIES),
             world_events: switch(WORLD_EVENTS),
-            systems: SYSTEMS.map(switch),
+            systems: own.follow(SYSTEMS.map(switch)),
+            own,
             voice: false,
             money: true,
         }
@@ -259,6 +270,8 @@ impl Features {
                 self.systems[at] = *on;
             }
         }
+        self.own = self.own.with(overrides);
+        self.systems = self.own.follow(self.systems);
         self.money_hud_kept()
     }
 
@@ -343,7 +356,7 @@ mod tests {
             .chain(SYSTEMS.map(|(name, _)| name));
         let base = Features::default();
         for name in names {
-            let default = crate::world::default_of(name).unwrap() == "on";
+            let default = crate::world::default_of(name).is_none_or(|default| default == "on");
             let flipped =
                 Features::from_convars(&convars(&[(name, if default { "off" } else { "on" })]));
             let differences = [
@@ -362,7 +375,13 @@ mod tests {
             )
             .filter(|differs| *differs)
             .count();
-            assert_eq!(differences, 1, "{name}");
+            // What follows it goes along.
+            let along = if name == follows::LEADER {
+                follows::FOLLOWERS.len()
+            } else {
+                0
+            };
+            assert_eq!(differences, 1 + along, "{name}");
         }
         // Other spellings, and something that is not a switch (the default).
         let odd = Features::from_convars(&convars(&[
@@ -408,7 +427,8 @@ mod tests {
         {
             let setting = crate::world::setting(name).unwrap_or_else(|| panic!("{name}"));
             assert_eq!(setting.takes, Takes::Switch, "{name}");
-            assert!(setting.default.shown().is_some(), "{name}");
+            let follows = follows::follows(name);
+            assert_eq!(setting.default.shown().is_none(), follows, "{name}");
         }
         let check = |name: &str, value: &str| crate::world::setting(name).unwrap().check(value);
         assert!(check("gun_shops", "sometimes").is_err());
@@ -443,6 +463,9 @@ mod tests {
         let features = Features::default();
         for (name, default) in SYSTEMS {
             assert_eq!(features.switch(name), Some(default), "{name}");
+            if follows::follows(name) {
+                continue;
+            }
             assert_eq!(
                 crate::world::default_of(name).as_deref(),
                 Some(if default { "on" } else { "off" }),

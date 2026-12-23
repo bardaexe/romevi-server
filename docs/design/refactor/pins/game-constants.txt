@@ -985,6 +985,65 @@ src/entities/weapons/take.rs: const ITEM_ID_BYTES: usize = 16
 src/entities/weapons/take.rs: const HANDLE: u64 = 0x9C
 src/entities/weapons/take.rs: const REASON: u32 = 0xE4DF_46D5
 src/entities/weapons/take.rs: const ONE: u32 = 1
+src/entities/world_loot/stores.rs: 0x9E576C8
+src/entities/world_loot/stores.rs: 0xA4
+src/entities/world_loot/stores.rs: 0xA0
+src/entities/world_loot/stores.rs: 0x110
+src/entities/world_loot/stores.rs: const INTERIORS: u64 = 0x9E5_76C8
+src/entities/world_loot/stores.rs: const BY_DOORWAY: usize = 0xA4
+src/entities/world_loot/stores.rs: const BY_ROOM: usize = 0xA0
+src/entities/world_loot/stores.rs: const MODEL_KEY: u64 = 0x110
+src/entities/world_loot/stores.rs: const HALF_BITS: u32 = 16
+src/entities/world_loot/stores.rs: const LIST: &str = include_str!("stores.txt")
+src/entities/world_loot/stores.rs: const COMMENT: char = '#'
+src/entities/world_loot/tills.rs: 0xABBE040
+src/entities/world_loot/tills.rs: 0x11
+src/entities/world_loot/tills.rs: 0x10
+src/entities/world_loot/tills.rs: 0x190FFF0
+src/entities/world_loot/tills.rs: 0x10428B0
+src/entities/world_loot/tills.rs: 0xE4
+src/entities/world_loot/tills.rs: 0xE8
+src/entities/world_loot/tills.rs: 0x28
+src/entities/world_loot/tills.rs: 0x04
+src/entities/world_loot/tills.rs: 0x0C
+src/entities/world_loot/tills.rs: 0x4DA0B18B
+src/entities/world_loot/tills.rs: 0x6A54FCE6354A2F0D
+src/entities/world_loot/tills.rs: 0x2D01ACA2B83EC5A9
+src/entities/world_loot/tills.rs: 0xF617273349FC8CD9
+src/entities/world_loot/tills.rs: 0x7BA37DEC1485C5B0
+src/entities/world_loot/tills.rs: 0x2F2FFA11161ED137
+src/entities/world_loot/tills.rs: 0x4306C6398CC9A8B8
+src/entities/world_loot/tills.rs: 0x929462B02E2B6545
+src/entities/world_loot/tills.rs: 0xE9599BADF4685266
+src/entities/world_loot/tills.rs: 0x65A725D75A600A83
+src/entities/world_loot/tills.rs: 0x8CFB053EC9F64948
+src/entities/world_loot/tills.rs: 0xF8B515B7D2063969
+src/entities/world_loot/tills.rs: 0xDD67B85D5B973470
+src/entities/world_loot/tills.rs: 0x1BEED6BAC0323AC3
+src/entities/world_loot/tills.rs: 0x6CD64856D4EADB19
+src/entities/world_loot/tills.rs: 0xD92953A063BCE171
+src/entities/world_loot/tills.rs: 0xD1F781C3A58215FB
+src/entities/world_loot/tills.rs: 0x18
+src/entities/world_loot/tills.rs: 0x08
+src/entities/world_loot/tills.rs: 0x18
+src/entities/world_loot/tills.rs: 0x20
+src/entities/world_loot/tills.rs: const OBJECT_COMPONENT_STORES: u64 = 0xABB_E040
+src/entities/world_loot/tills.rs: const ROBBERY_COLUMN: u32 = 0x11
+src/entities/world_loot/tills.rs: const PART: u64 = 0x10
+src/entities/world_loot/tills.rs: const IS_SAFE: u64 = 0x190_FFF0
+src/entities/world_loot/tills.rs: const IS_TILL: u64 = 0x104_28B0
+src/entities/world_loot/tills.rs: const BUNDLE_COUNT: u64 = 0xE4
+src/entities/world_loot/tills.rs: const BUNDLES: u32 = 8
+src/entities/world_loot/tills.rs: const FIRST_BUNDLE: u64 = 0xE8
+src/entities/world_loot/tills.rs: const BUNDLE_BYTES: u64 = 0x28
+src/entities/world_loot/tills.rs: const WORTH: u64 = 0x04
+src/entities/world_loot/tills.rs: const STATE: u64 = 0x0C
+src/entities/world_loot/tills.rs: const GONE: u32 = 3
+src/entities/world_loot/tills.rs: const TILL_INFO: u32 = 0x4DA0_B18B
+src/entities/world_loot/tills.rs: const TYPE_ID: usize = 0x18
+src/entities/world_loot/tills.rs: const INFO_WORTH: usize = 0x08
+src/entities/world_loot/tills.rs: const INFO_BUNDLES: usize = 0x18
+src/entities/world_loot/tills.rs: const INFO_BYTES: usize = 0x20
 src/entities/world_loot.rs: 0xAB7F650
 src/entities/world_loot.rs: 0xA02E2C8
 src/entities/world_loot.rs: 0x370
@@ -1047,6 +1106,12 @@ src/entities/world_loot.rs: 0x2F7D16F
 src/entities/world_loot.rs: 0x1167D02
 src/entities/world_loot.rs: 0x1676F1E
 src/entities/world_loot.rs: 0x2F7C906
+src/entities/world_loot.rs: 0x7BA57D
+src/entities/world_loot.rs: 0x7BA5E0
+src/entities/world_loot.rs: 0x4F57885
+src/entities/world_loot.rs: 0x1B01E4
+src/entities/world_loot.rs: 0x2E05550
+src/entities/world_loot.rs: 0x2E055B0
 src/entities/world_loot.rs: const RECORDS_OWNER: u64 = 0xAB7_F650
 src/entities/world_loot.rs: const LOOT_OWNER: u64 = 0xA02_E2C8
 src/entities/world_loot.rs: const RECORDS_TABLE: u64 = 0x370

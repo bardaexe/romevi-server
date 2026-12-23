@@ -627,6 +627,24 @@
             }
           }
         },
+        "gun_shop_loot": {
+          "description": "The guns, ammunition and other goods on the shelves and walls of the game's gun shops, for a player to take. Off: the shelves are bare. Not set, it follows `world_loot`.\n\nConsole: `set gun_shop_loot`.",
+          "type": "boolean",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/gun_shop_loot"
+            }
+          }
+        },
+        "jewelry_store_loot": {
+          "description": "The jewellery, watches and gems in the cases of the game's jewelry stores, for a player to take. Off: the cases are empty. Not set, it follows `world_loot`.\n\nConsole: `set jewelry_store_loot`.",
+          "type": "boolean",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/jewelry_store_loot"
+            }
+          }
+        },
         "personal_vehicles": {
           "default": true,
           "description": "The game's own personal vehicles in every player's game. Off: the game holds its personal-vehicle system, as it holds the cash machines when `atms` is off.\n\nConsole: `set personal_vehicles`.",
@@ -677,6 +695,15 @@
             }
           }
         },
+        "register_loot": {
+          "description": "The cash in the game's cash registers, in every shop. Off: a register can still be broken open, and is empty. Not set, it follows `world_loot`.\n\nConsole: `set register_loot`.",
+          "type": "boolean",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/register_loot"
+            }
+          }
+        },
         "rentals": {
           "default": true,
           "description": "The game's own scooter rentals in every player's game. Off: each game keeps the game's rentals held, so their icons leave the map and the game's cash is not spent on them.\n\nConsole: `set rentals`.",
@@ -694,6 +721,24 @@
           "x-taplo": {
             "links": {
               "key": "https://docs.romevi.net/reference/setting/robberies"
+            }
+          }
+        },
+        "safe_loot": {
+          "description": "What is in the game's safes, lockboxes and locked cash drawers, in stores, homes and everywhere else. Off: each stays where it stands, and is empty. Not set, it follows `world_loot`.\n\nConsole: `set safe_loot`.",
+          "type": "boolean",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/safe_loot"
+            }
+          }
+        },
+        "shop_loot": {
+          "description": "The goods a player can take in the game's other shops: pawn shops, clothing, shoe, electronics, hardware, convenience, liquor and drug stores, gas stations, delis, malls and tattoo parlors. Off: they are not there. Not set, it follows `world_loot`.\n\nConsole: `set shop_loot`.",
+          "type": "boolean",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/shop_loot"
             }
           }
         },

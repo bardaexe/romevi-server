@@ -11,6 +11,13 @@ use crate::world::rules::systems::Refused;
 use romevi_session::PlayerId;
 
 impl Hub {
+    /// The setting that `name` goes by while nothing sets it, and whether that makes it on now;
+    /// none when `name` goes by none.
+    pub(crate) fn followed(&self, name: &str) -> Option<(&'static str, bool)> {
+        let on = self.features().switch(name)?;
+        features::follows::follows(name).then_some((features::follows::LEADER, on))
+    }
+
     /// What player `id`'s game is told exists: the owner's switches, with their bucket's and
     /// their own rules laid over them. The owner's alone when no such player is here.
     pub(crate) fn features_for(&self, id: PlayerId) -> features::Features {

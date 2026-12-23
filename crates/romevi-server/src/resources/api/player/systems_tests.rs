@@ -161,6 +161,31 @@ fn world_loot_is_set_for_one_player_over_the_owner_s() {
 }
 
 #[test]
+fn one_jeweler_s_robbery_is_opened_for_a_player_where_nothing_else_is_to_take() {
+    let server = server();
+    let set = |name: &str, value: &str| {
+        let mut convars = server.shared.convars.write().unwrap();
+        convars.insert(name.to_owned(), value.to_owned());
+    };
+    set("world_loot", "off");
+    let fixture = Fixture::new(SCRIPT);
+    let mut host = fixture.host(Some(Arc::downgrade(&server.shared)));
+    host.players(vec![player(1), player(2)]);
+    turn(&mut host);
+    let hub = &server.shared;
+    let told = |number| {
+        let theirs = hub.features_for(PlayerId::new(number));
+        ["world_loot", "jewelry_store_loot", "safe_loot"].map(|name| theirs.switch(name))
+    };
+    assert_eq!(told(1), [Some(false); 3], "both follow world_loot");
+    run(&mut host, "set 1 jewelry_store_loot on");
+    assert_eq!(told(1), [Some(false), Some(true), Some(false)]);
+    assert_eq!(told(2), [Some(false); 3]);
+    host.stop_all();
+    assert_eq!(told(1), [Some(false); 3]);
+}
+
+#[test]
 fn mistakes_in_the_arguments_raise_and_a_player_who_left_is_gone() {
     let server = server();
     let fixture = Fixture::new(SCRIPT);

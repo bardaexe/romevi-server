@@ -166,17 +166,33 @@ pub(super) fn set(shared: &Arc<Hub>, name: Option<&str>, value: &str) {
         ("sv_maxclients", _) => slots(shared, value),
         ("voice_radius", _) => voice(shared, value),
         ("verbosity", _) => super::server::set_verbosity(value),
-        (_, None) => match shared
-            .convars
-            .read()
-            .ok()
-            .and_then(|v| v.get(name).cloned())
-        {
-            Some(value) => say(&format!("{name} = {}", shown(shared, name, &value))),
-            None => fail(&format!("{name} is not set")),
-        },
+        (_, None) => show(shared, name),
         (_, Some(value)) => variable(shared, name, value),
     }
+}
+
+/// `set <name>`: what a variable or setting is.
+fn show(shared: &Hub, name: &str) {
+    let set = shared
+        .convars
+        .read()
+        .ok()
+        .and_then(|variables| variables.get(name).cloned());
+    match set {
+        Some(value) => say(&format!("{name} = {}", shown(shared, name, &value))),
+        None => match following(shared, name) {
+            Some(follows) => say(&follows),
+            None => fail(&format!("{name} is not set")),
+        },
+    }
+}
+
+/// What a setting that follows another while it is not set says then: which one, and what that
+/// comes to now.
+fn following(shared: &Hub, name: &str) -> Option<String> {
+    let (leader, on) = shared.followed(name)?;
+    let now = if on { "on" } else { "off" };
+    Some(format!("{name} is not set: it follows {leader} ({now})"))
 }
 
 /// `set` alone: the server's settings, then the variables.
@@ -294,7 +310,7 @@ pub(super) fn unset(shared: &Hub, name: &str) {
         .is_ok_and(|mut v| v.remove(name).is_some());
     if removed {
         info!("setting", "variable {name} removed");
-        done(&format!("{name} removed"));
+        done(&following(shared, name).unwrap_or_else(|| format!("{name} removed")));
     } else {
         fail(&format!("{name} is not set"));
     }
@@ -310,5 +326,35 @@ pub(in crate::console) fn shown(shared: &Hub, name: &str, value: &str) -> String
         "•••••• (hidden)".to_owned()
     } else {
         value.to_owned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_setting_that_follows_another_says_so_until_it_is_set() {
+        let server = crate::Server::bind(crate::ServerOptions {
+            listen: "127.0.0.1:0".parse().unwrap(),
+            capacity: 4,
+            key: String::new(),
+        })
+        .unwrap();
+        let hub = &server.shared;
+        let safes = || following(hub, "safe_loot");
+        let says = |now: &str| {
+            Some(format!(
+                "safe_loot is not set: it follows world_loot ({now})"
+            ))
+        };
+        assert_eq!(safes(), says("on"));
+        put_variable(hub, "world_loot", "off").unwrap();
+        assert_eq!(safes(), says("off"));
+        assert!(put_variable(hub, "safe_loot", "on").unwrap());
+        unset(hub, "safe_loot");
+        assert_eq!(safes(), says("off"));
+        assert_eq!(following(hub, "world_loot"), None);
+        assert_eq!(following(hub, "greeting"), None);
     }
 }

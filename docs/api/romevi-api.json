@@ -25,7 +25,7 @@
     "aces": 39,
     "classes": 69,
     "commands": 38,
-    "convars": 174,
+    "convars": 179,
     "globals": 2,
     "manifest": 14,
     "members": 862,
@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 27,
-    "settings": 199,
+    "settings": 204,
     "shapes": 89
   },
   "classes": [
@@ -20818,7 +20818,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `world_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,\n`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `world_loot`,\n`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,\n`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -38299,6 +38299,33 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/gun_shop_loot",
+      "name": "gun_shop_loot",
+      "table": "game",
+      "key": "gun_shop_loot",
+      "summary": "The guns, ammunition and other goods on the shelves and walls of the game's gun shops, for a player to take. Off: the shelves are bare. Not set, it follows `world_loot`.",
+      "description": "What a player can take in a gun shop without paying, and nothing else: `gun_shops` says whether\nthe shop works and has an icon on the map. Set, it decides for the gun shops alone, whatever\n`world_loot` says; `unset gun_shop_loot` on the console has it follow `world_loot` again. A safe in\nthe shop goes by `safe_loot`, its cash register by `register_loot`. Not checked in the game yet.",
+      "type": "switch",
+      "file_type": "boolean",
+      "takes": "`true` or `false` (on the console `on` or `off`)",
+      "range": null,
+      "default": null,
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[game]\ngun_shop_loot = false",
+      "console_example": "set gun_shop_loot off",
+      "see": [
+        "ref:setting/world_loot",
+        "ref:setting/gun_shops",
+        "ref:setting/safe_loot",
+        "ref:setting/register_loot",
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/gun_shops",
       "name": "gun_shops",
       "table": "places",
@@ -38543,6 +38570,33 @@
       "console_example": "set interaction_resource_limit 256",
       "see": [
         "ref:class/Interaction"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/jewelry_store_loot",
+      "name": "jewelry_store_loot",
+      "table": "game",
+      "key": "jewelry_store_loot",
+      "summary": "The jewellery, watches and gems in the cases of the game's jewelry stores, for a player to take. Off: the cases are empty. Not set, it follows `world_loot`.",
+      "description": "What a player can take in a jewelry store without paying, and nothing else: `jewelry_stores` says\nwhether the store works and has an icon on the map. Set, it decides for the jewelry stores alone,\nwhatever `world_loot` says: with `world_loot off` and this on, players can rob a jeweler's cases and\nfind nothing lying anywhere else. `unset jewelry_store_loot` on the console has it follow\n`world_loot` again. A safe in the store goes by `safe_loot`, its cash register by `register_loot`.\nNot checked in the game yet.",
+      "type": "switch",
+      "file_type": "boolean",
+      "takes": "`true` or `false` (on the console `on` or `off`)",
+      "range": null,
+      "default": null,
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[game]\njewelry_store_loot = true",
+      "console_example": "set jewelry_store_loot on",
+      "see": [
+        "ref:setting/world_loot",
+        "ref:setting/jewelry_stores",
+        "ref:setting/safe_loot",
+        "ref:setting/register_loot",
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -39844,6 +39898,32 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/register_loot",
+      "name": "register_loot",
+      "table": "game",
+      "key": "register_loot",
+      "summary": "The cash in the game's cash registers, in every shop. Off: a register can still be broken open, and is empty. Not set, it follows `world_loot`.",
+      "description": "Set, it decides for the registers alone, whatever `world_loot` says; `unset register_loot` on the\nconsole has it follow `world_loot` again. A register the game has not made part of a store that can\nbe robbed holds nothing either way, and so do self-service ones. Not checked in the game yet.",
+      "type": "switch",
+      "file_type": "boolean",
+      "takes": "`true` or `false` (on the console `on` or `off`)",
+      "range": null,
+      "default": null,
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[game]\nregister_loot = false",
+      "console_example": "set register_loot off",
+      "see": [
+        "ref:setting/world_loot",
+        "ref:setting/safe_loot",
+        "ref:setting/money_from_game",
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/rentals",
       "name": "rentals",
       "table": "game",
@@ -40085,6 +40165,32 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/safe_loot",
+      "name": "safe_loot",
+      "table": "game",
+      "key": "safe_loot",
+      "summary": "What is in the game's safes, lockboxes and locked cash drawers, in stores, homes and everywhere else. Off: each stays where it stands, and is empty. Not set, it follows `world_loot`.",
+      "description": "Set, it decides for the safes alone, whatever `world_loot` says; `unset safe_loot` on the console has\nit follow `world_loot` again. A resource can build its own robbery around a safe that is empty.\nNot checked in the game yet.",
+      "type": "switch",
+      "file_type": "boolean",
+      "takes": "`true` or `false` (on the console `on` or `off`)",
+      "range": null,
+      "default": null,
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[game]\nsafe_loot = false",
+      "console_example": "set safe_loot off",
+      "see": [
+        "ref:setting/world_loot",
+        "ref:setting/register_loot",
+        "ref:setting/money_from_game",
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/safehouses",
       "name": "safehouses",
       "table": "places",
@@ -40142,6 +40248,33 @@
       "example": "[prompts]\nsecurity_system = false",
       "console_example": "set security_system_prompt off",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/shop_loot",
+      "name": "shop_loot",
+      "table": "game",
+      "key": "shop_loot",
+      "summary": "The goods a player can take in the game's other shops: pawn shops, clothing, shoe, electronics, hardware, convenience, liquor and drug stores, gas stations, delis, malls and tattoo parlors. Off: they are not there. Not set, it follows `world_loot`.",
+      "description": "Jewellery and watches in the pawn shops' and clothing stores' cases, tools, medicine, trading cards\nand the like. Set, it decides for these shops alone, whatever `world_loot` says; `unset shop_loot` on\nthe console has it follow `world_loot` again. Gun shops and jewelry stores have their own\n(`gun_shop_loot`, `jewelry_store_loot`), and so have cash registers (`register_loot`) and safes\n(`safe_loot`). Food, drink and cigarettes stay on the shelves either way. Not checked in the game\nyet.",
+      "type": "switch",
+      "file_type": "boolean",
+      "takes": "`true` or `false` (on the console `on` or `off`)",
+      "range": null,
+      "default": null,
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[game]\nshop_loot = false",
+      "console_example": "set shop_loot off",
+      "see": [
+        "ref:setting/world_loot",
+        "ref:setting/gun_shop_loot",
+        "ref:setting/jewelry_store_loot",
+        "ref:setting/register_loot",
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -41562,7 +41695,7 @@
       "table": "game",
       "key": "world_loot",
       "summary": "The items the game itself lays out around its world for a player to take: guns, ammunition, drugs, jewellery and watches, gold and gems, cash, medicine, body armour, parachutes, collectibles, cannabis plants, wallets and bags to search, and what is in its safes. Off: they are not there, and the safes are empty.",
-      "description": "Each game hides the map's own items as they load, so nobody can take one, and gives its safes the\nstate of a safe already robbed: a safe stays where it stands. It takes effect within a second or\nso, for players already in the world too; turned on again, the items and what the safes hold are\nback. The guns on a gun shop's wall and the pieces in a jeweller's cases go with them. Left as\nthey are: food, drink, cigarettes, phones, notes and books, everything your resources make or\nplace, weapons people leave behind (`weapon_drops`), bodies (`body_loot`) and car trunks\n(`trunk_loot`). Not checked in the game yet.",
+      "description": "Each game hides the map's own items as they load, so nobody can take one, and gives its safes the\nstate of a safe already robbed: a safe stays where it stands. It takes effect within a second or\nso, for players already in the world too; turned on again, the items and what the safes hold are\nback. What lies in the stores, the cash registers and the safes go with them, unless their own\nsettings say otherwise (`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`,\n`safe_loot`). Left as they are: food, drink, cigarettes, phones, notes and books, everything your\nresources make or place, weapons people leave behind (`weapon_drops`), bodies (`body_loot`) and car trunks\n(`trunk_loot`). Not checked in the game yet.",
       "type": "switch",
       "file_type": "boolean",
       "takes": "`true` or `false` (on the console `on` or `off`)",
@@ -41574,6 +41707,11 @@
       "example": "[game]\nworld_loot = false",
       "console_example": "set world_loot off",
       "see": [
+        "ref:setting/gun_shop_loot",
+        "ref:setting/jewelry_store_loot",
+        "ref:setting/shop_loot",
+        "ref:setting/register_loot",
+        "ref:setting/safe_loot",
         "ref:setting/trunk_loot",
         "ref:setting/body_loot",
         "ref:setting/weapon_drops",
@@ -42011,6 +42149,14 @@
       "setting": "ref:setting/gas_stations"
     },
     {
+      "id": "ref:convar/gun_shop_loot",
+      "name": "gun_shop_loot",
+      "summary": "The guns, ammunition and other goods on the shelves and walls of the game's gun shops, for a player to take. Off: the shelves are bare. Not set, it follows `world_loot`.",
+      "type": "switch",
+      "default": null,
+      "setting": "ref:setting/gun_shop_loot"
+    },
+    {
       "id": "ref:convar/gun_shops",
       "name": "gun_shops",
       "summary": "Gun shops in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
@@ -42089,6 +42235,14 @@
       "type": "whole",
       "default": "256",
       "setting": "ref:setting/interaction_resource_limit"
+    },
+    {
+      "id": "ref:convar/jewelry_store_loot",
+      "name": "jewelry_store_loot",
+      "summary": "The jewellery, watches and gems in the cases of the game's jewelry stores, for a player to take. Off: the cases are empty. Not set, it follows `world_loot`.",
+      "type": "switch",
+      "default": null,
+      "setting": "ref:setting/jewelry_store_loot"
     },
     {
       "id": "ref:convar/jewelry_stores",
@@ -42515,6 +42669,14 @@
       "setting": "ref:setting/reduced_vehicle_damage"
     },
     {
+      "id": "ref:convar/register_loot",
+      "name": "register_loot",
+      "summary": "The cash in the game's cash registers, in every shop. Off: a register can still be broken open, and is empty. Not set, it follows `world_loot`.",
+      "type": "switch",
+      "default": null,
+      "setting": "ref:setting/register_loot"
+    },
+    {
       "id": "ref:convar/rentals",
       "name": "rentals",
       "summary": "The game's own scooter rentals in every player's game. Off: each game keeps the game's rentals held, so their icons leave the map and the game's cash is not spent on them.",
@@ -42595,6 +42757,14 @@
       "setting": "ref:setting/routing_bucket_idle_seconds"
     },
     {
+      "id": "ref:convar/safe_loot",
+      "name": "safe_loot",
+      "summary": "What is in the game's safes, lockboxes and locked cash drawers, in stores, homes and everywhere else. Off: each stays where it stands, and is empty. Not set, it follows `world_loot`.",
+      "type": "switch",
+      "default": null,
+      "setting": "ref:setting/safe_loot"
+    },
+    {
       "id": "ref:convar/safehouses",
       "name": "safehouses",
       "summary": "Safehouses in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
@@ -42617,6 +42787,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/security_system_prompt"
+    },
+    {
+      "id": "ref:convar/shop_loot",
+      "name": "shop_loot",
+      "summary": "The goods a player can take in the game's other shops: pawn shops, clothing, shoe, electronics, hardware, convenience, liquor and drug stores, gas stations, delis, malls and tattoo parlors. Off: they are not there. Not set, it follows `world_loot`.",
+      "type": "switch",
+      "default": null,
+      "setting": "ref:setting/shop_loot"
     },
     {
       "id": "ref:convar/shot_check",
@@ -173955,7 +174133,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": "framework",
         "fully_documented": false,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []

@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the game lays out in its world for a player to take, read without calling the game: the
-//! map's own objects that give an item (drugs, jewellery, cash, ammunition, guns, ...) and its
-//! safes.
+//! map's own objects that give an item (drugs, jewellery, cash, ammunition, guns, ...), the store
+//! each stands in ([`stores`]), and its safes, lockboxes, cash registers and cash drawers
+//! ([`tills`]).
 //! Every read goes through [`Memory`] and is refused ([`Untrusted`]) rather than guessed.
 //!
 //! What this build shows (offsets from the image base, read with a disassembler and checked in
@@ -31,6 +32,9 @@
 //! The reads are vouched for by the bytes of the game's own code that make them ([`CODES`]);
 //! another build has the feature do nothing ([`supported`]).
 
+pub mod stores;
+pub mod tills;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
@@ -39,6 +43,8 @@ use crate::image::Image;
 use crate::map_objects::{self, OBJECT};
 use crate::pools::{self, Untrusted};
 use crate::ui::code::{self, Code};
+use stores::{Insides, Store};
+use tills::{DRAWERS, LOCKBOXES, Money, Part, Parts, TILLS};
 
 /// Where the image holds the pointer to the object with the models' records (`+0x2F7C9D2`:
 /// `mov rcx, [rip+0x7C02C77]`).
@@ -171,7 +177,7 @@ pub const EMPTY_SAFE: u32 = 0x11D9_C27F;
 pub const GAMES_SAFE: u32 = 0;
 
 /// The byte runs of the game's code that make the reads, checked once before the first.
-pub const CODES: [Code; 7] = [
+pub const CODES: [Code; 15] = [
     Code {
         name: "which object is a weapon",
         rva: 0x4F3_9FE4,
@@ -207,6 +213,47 @@ pub const CODES: [Code; 7] = [
         rva: 0x2F7_C906,
         bytes: "F6 47 34 01 41 B7 01 74 A1",
     },
+    Code {
+        name: "an object's inside",
+        rva: 0x7B_A57D,
+        bytes: "8B 80 A4 00 00 00 66 85 C0 78 58 8B B1 A0 00 00 00",
+    },
+    Code {
+        name: "an inside by its doorway",
+        rva: 0x7B_A5E0,
+        bytes: "48 8B 15 E1 D0 69 09 C1 F8 10 25 FF FF FF 00 48 8B 4A 28",
+    },
+    Code {
+        name: "where the insides are",
+        rva: 0x4F5_7885,
+        bytes: "48 8B 0D 3C FE EF 04 0F BF C6 39 41 0C",
+    },
+    Code {
+        name: "an object's part of a robbery",
+        rva: 0x1B_01E4,
+        bytes: "0F AF 0D 39 DE A0 0A 48 8B 05 3E DE A0 0A 83 C1 11 0F B7 04 48",
+    },
+    Code {
+        name: "that a part is a safe",
+        rva: tills::IS_SAFE,
+        bytes: "83 FA 01 0F 94 C1 81 FA 1F 2C 00 7F",
+    },
+    Code {
+        name: "that a part is a cash register",
+        rva: tills::IS_TILL,
+        bytes: "83 FA 02 0F 94 C1 81 FA 1F 2C 00 7F",
+    },
+    Code {
+        name: "the bundles in a cash register",
+        rva: 0x2E0_5550,
+        bytes: "8B 41 04 48 85 C0 74 24 48 C1 E0 03 45 31 C0 48 8D 14 80 31 C0 42 83 7C 01 14 02 77 05 \
+                42 03 44 01 0C 49 83 C0 28",
+    },
+    Code {
+        name: "how a cash register is given its money",
+        rva: 0x2E0_55B0,
+        bytes: "56 57 48 83 EC 28 80 7A 14 00 48 89 D7 48 89 CE 75 16 8B 17 44 8B 47 10",
+    },
 ];
 
 /// Whether this game's code reads objects as this module does (checked once; another build is
@@ -221,7 +268,7 @@ pub fn supported(image: &Image) -> bool {
             .collect();
         if !missing.is_empty() {
             tracing::warn!(
-                "world loot: this game build does not have {}; world_loot off does nothing",
+                "world loot: this game build does not have {}; world_loot and the stores' loot settings do nothing",
                 missing.join(", ")
             );
         }
@@ -325,13 +372,26 @@ pub struct Item {
     /// Its own pool handle, which names its slot's generation.
     pub handle: u32,
     pub visible: bool,
+    /// The store it stands in; none outside, and in every other building.
+    pub store: Option<Store>,
+}
+
+/// A cash register or a cash drawer, and what is left in it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Till {
+    pub item: Item,
+    pub money: Money,
 }
 
 /// What one look at the object pool found.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Look {
     pub items: Vec<Item>,
+    /// The safes and lockboxes that are part of a loaded robbery place: the others hold nothing.
     pub safes: Vec<Item>,
+    /// Likewise the cash registers, and the locked cash drawers.
+    pub registers: Vec<Till>,
+    pub drawers: Vec<Till>,
     /// Objects of the same models that are not the map's (a script's, a resource's, carried or
     /// dropped), by owner: left alone, counted for the log.
     pub others: BTreeMap<u8, u32>,
@@ -361,12 +421,43 @@ fn components(memory: &impl Memory, base: u64) -> Option<(u32, u64)> {
 enum Kind {
     Item,
     Safe,
+    Register,
+    Drawer,
     Neither,
 }
 
-/// Every object of the map that gives something and every safe of the map, from the pool table
-/// at `table` ([`map_objects::table`]) of the image at `base`. Refused as a census is when the
-/// pool does not add up. A model is asked once a look, by its first object.
+/// What `model` is, when its key alone tells.
+fn kind(model: u64, models: &Models) -> Option<Kind> {
+    if SAFES.contains(&model) || LOCKBOXES.contains(&model) {
+        Some(Kind::Safe)
+    } else if TILLS.contains(&model) {
+        Some(Kind::Register)
+    } else if DRAWERS.contains(&model) {
+        Some(Kind::Drawer)
+    } else {
+        models.keys.contains(&model).then_some(Kind::Item)
+    }
+}
+
+impl Look {
+    /// `item`, of the kind `kind`, kept where it belongs; `part` is its part of a robbery.
+    fn keep(&mut self, kind: Kind, item: Item, part: Option<Part>) {
+        match (kind, part) {
+            (Kind::Item, _) => self.items.push(item),
+            (Kind::Safe, Some(Part::Safe)) => self.safes.push(item),
+            (Kind::Register, Some(Part::Till(money))) => {
+                self.registers.push(Till { item, money });
+            }
+            (Kind::Drawer, Some(Part::Till(money))) => self.drawers.push(Till { item, money }),
+            _ => {}
+        }
+    }
+}
+
+/// Every object of the map that gives something and every safe, cash register and cash drawer of
+/// the map, from the pool table at `table` ([`map_objects::table`]) of the image at `base`.
+/// Refused as a census is when the pool, or the insides', does not add up. A model is asked once
+/// a look, by its first object.
 pub fn look(
     memory: &impl Memory,
     base: u64,
@@ -374,6 +465,8 @@ pub fn look(
     models: &Models,
 ) -> Result<Look, Untrusted> {
     let components = components(memory, base);
+    let parts = components.and_then(|components| Parts::of(memory, base, components));
+    let mut insides = Insides::of(memory, base)?;
     let pool = pools::pool(memory, pools::slot_of(table, OBJECT))?;
     let mut look = Look::default();
     let mut kinds: BTreeMap<u64, Kind> = BTreeMap::new();
@@ -381,12 +474,16 @@ pub fn look(
         let at = map_objects::field::ARCHETYPE as usize;
         let archetype = u64::from_le_bytes(entity[at..at + 8].try_into().expect("8 bytes"));
         let kind = *kinds.entry(archetype).or_insert_with(|| {
-            match map_objects::model_key(memory, archetype) {
-                Some(key) if SAFES.contains(&key) => Kind::Safe,
-                Some(key) if models.keys.contains(&key) => Kind::Item,
-                Some(_) if is_weapon(memory, components, handle & pools::SLOT_MASK) => Kind::Item,
-                _ => Kind::Neither,
-            }
+            let Some(model) = map_objects::model_key(memory, archetype) else {
+                return Kind::Neither;
+            };
+            kind(model, models).unwrap_or_else(|| {
+                if is_weapon(memory, components, handle & pools::SLOT_MASK) {
+                    Kind::Item
+                } else {
+                    Kind::Neither
+                }
+            })
         });
         if kind == Kind::Neither {
             return true;
@@ -402,11 +499,12 @@ pub fn look(
             address,
             handle,
             visible: entity[field::VISIBLE_BYTE as usize] & VISIBLE_BIT != 0,
+            store: insides.store_of(entity),
         };
-        match kind {
-            Kind::Safe => look.safes.push(item),
-            _ => look.items.push(item),
-        }
+        let part = parts
+            .filter(|_| kind != Kind::Item)
+            .and_then(|parts| parts.part(memory, handle));
+        look.keep(kind, item, part);
         true
     })?;
     Ok(look)

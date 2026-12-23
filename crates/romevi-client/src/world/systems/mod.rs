@@ -18,7 +18,8 @@
 //! - **Bodies** ([`bodies`]): `body_loot` off closes everyone who is dead or knocked out to a
 //!   search, a census at a time; `weapon_drops` off keeps their weapons from falling.
 //! - **The world's items** ([`world_loot`]): `world_loot` off hides the items the game lays out in
-//!   the world to take, and empties its safes.
+//!   the world to take, and empties its registers and safes; `gun_shop_loot`, `jewelry_store_loot`,
+//!   `shop_loot`, `register_loot` and `safe_loot` each decide for their place.
 //! - **The game's prompts** ([`prompts`]): `vehicle_call_prompt`, `trunk_prompt` and the others
 //!   off switch the game's own player actions they name off, once a second.
 //! - **The Wasted screen** ([`wasted`]): `wasted_screen` off hides its text and its red screen
@@ -122,7 +123,7 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
     prompts::tick(game, &features, now);
     wasted::tick(game, &features);
     bodies::tick(&features);
-    world_loot::tick(game, features.system(world_loot::SYSTEM), now);
+    world_loot::tick(game, world_loot::On::of(&features), now);
     effects::tick(game, &features, now);
     minimap::tick(game, &features, now);
     log_shown_on_change(game, &features);

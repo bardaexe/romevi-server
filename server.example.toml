@@ -252,6 +252,14 @@ weapon_drops = true
 # false: the items the game lays out around its world to take (guns, drugs, jewellery, cash,
 # ...) are not there, and its safes are empty. Food, drink, phones and notes stay.
 world_loot = true
+# What a player can take in the stores, their cash registers and the safes. Left out, as here,
+# each follows world_loot; true or false decides for that place alone. ([places] says which
+# stores work at all.)
+# gun_shop_loot = true
+# jewelry_store_loot = true
+# shop_loot = true
+# register_loot = true
+# safe_loot = true
 # false: stamina never runs out and its bar leaves the HUD.
 stamina = true
 # true: the doors the game's story keeps locked stay locked. false opens them, but never a door

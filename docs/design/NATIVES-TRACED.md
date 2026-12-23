@@ -403,7 +403,28 @@ where the items lying in the world come from, and the one place they can be stop
   part, asks it whether it is a safe (else answers false), keeps the state at `+0xF4`
   (`+0x2E04D40`) and has the contents made again (`+0x2DF0CE0`): 0 means the contents the safe
   chooses itself. The scripts give a safe already robbed `joaat("empty_safe")` (`0x11D9C27F`).
-- To confirm in the game: what model and owner the object made from a gun's stand-in has; that a
+- **Cash registers** (`prop_am_till_01a` to `04a`) and the locked cash drawers
+  (`prop_am_rob_drawers_secure_01a/b`) have no record and no loot configuration: they are parts of
+  robbery places too, of kind 2 (the part's first method, `+0x10428B0`; a safe's is `+0x190FFF0`, kind 1),
+  found at `+0x10` of the object's component in column `0x11` (`+0x1B01D0`). A part of kind 2 holds up
+  to eight bundles of money (count at `+0xE4`, `0x28` bytes each from `+0xE8`: worth at `+4`, state at
+  `+0xC`, from 3 on taken or lost). The game rolls them itself (`+0x1A2A780`, `+0x1A2A970`) and hands them
+  out itself when the register is broken open (`+0x1247DD0`, event `0x087598E2`), with no script. Of
+  a register with none it says that it is empty (state 2 at `+0x228`).
+- **`_SET_ENTITY_ROBBERY_INFO(object, info)`** (worker `+0x446B7D0`) reads the type id of the script
+  object at `[[info]+0x18]`: `0x4DA0B18B` is kind 2's. Its fields from `+0x08`: worth of all bundles, worth
+  left, taken, lost, how many bundles (`+0x18`), a byte that leaves the bundles as they are (`+0x1C`)
+  and a flag (`+0x1D`). Without that byte `+0x2E055B0` deletes the bundles and rolls new ones; a worth
+  of 0 rolls none. `_GET_ENTITY_ROBBERY_INFO` fills the same object (`+0x2E054B0`). The framework
+  lays the object out itself, so the setter is `framework-only`.
+- **Which building an object stands in** is what `GET_INTERIOR_FROM_ENTITY` reads (`+0x7BA550`): the
+  u32 at `+0xA4` with a negative low half has the inside's slot in its high half, else the low half of
+  the u32 at `+0xA0` is the slot, negative outside. The insides' pool is at `[image+0x9E576C8]`, `0x150`
+  bytes each, the model's 64-bit key at `+0x110`; in the dump all 534 objects with owner 15 lead to
+  the prison's key. The model's name says what kind of place it is (`_gun_`, `_jwl_`, `_pwn_`, ...).
+- To confirm in the game: that a store's items carry its inside and none of a neighbour's; that a
+  register emptied stays empty when it is broken open and is full again after; what model and owner
+  the object made from a gun's stand-in has; that a
   hidden item stays hidden and offers nothing; that a safe is empty
   after the state and full again after 0; whether anything to take has another owner than 12 and
   15 (the log's `world loot` line counts those).
