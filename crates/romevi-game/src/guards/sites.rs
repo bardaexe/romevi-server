@@ -438,6 +438,19 @@ fn owned(base: usize, helpers: &Helpers) -> Vec<Site> {
     );
     sites.push(
         Site::new(
+            "person entering",
+            base + ENTERING_AT,
+            &ENTERING_BYTES,
+            entering(
+                after(ENTERING_AT, &ENTERING_BYTES),
+                base + ENTERING_NOTHING,
+                base + ENTERING_LOOKUP,
+            ),
+        )
+        .needs(base, ENTERING_NOTHING, &ENTERING_NOTHING_BYTES),
+    );
+    sites.push(
+        Site::new(
             "update handle",
             base + HANDLE_AT,
             &HANDLE_BYTES,
@@ -644,8 +657,8 @@ mod tests {
     #[test]
     fn every_guard_has_room_for_its_jump_and_a_name_of_its_own() {
         let sites = all();
-        // 52 of FasterMP's 53: the seat walk is ROME VI's repair's.
-        assert_eq!(sites.len(), 52);
+        // 52 of FasterMP's 53 (the seat walk is ROME VI's repair's), and ROME VI's "person entering".
+        assert_eq!(sites.len(), 53);
         let mut names: Vec<&str> = sites.iter().map(|site| site.name).collect();
         names.sort_unstable();
         names.dedup();
@@ -682,6 +695,6 @@ mod tests {
         assert!(!names.contains(&"contacts given back"));
         assert!(!names.contains(&"owner map"));
         assert!(!names.contains(&"owner map reader"));
-        assert_eq!(names.len(), 29);
+        assert_eq!(names.len(), 30);
     }
 }

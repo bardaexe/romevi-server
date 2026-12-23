@@ -976,6 +976,33 @@ fn a_record_whose_owner_went_answers_nothing() {
 }
 
 #[test]
+fn a_person_without_a_record_of_tasks_is_getting_into_nothing() {
+    use super::owners::{ENTERING_NOTHING_BYTES, entering};
+    /// Where the record keeps its list.
+    const LIST_AT: usize = 0x650;
+    extern "system" fn lookup(list: usize, task: u32) -> usize {
+        list + task as usize
+    }
+    // push rsi; push rdi; push rbx; sub rsp,20h; mov rax,rcx (the record: the first argument).
+    let wrapper = [0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xC8];
+    let nothing = [&[0x31, 0xC0][..], &ENTERING_NOTHING_BYTES].concat(); // xor eax,eax
+    let h = Harness::new(
+        &wrapper,
+        &ENTERING_NOTHING_BYTES,
+        &nothing,
+        |resume, out| entering(resume, out, lookup as *const () as usize),
+    );
+    let mut record = [0usize; LIST_AT / size_of::<usize>() + 1];
+    // SAFETY: the stand-ins are ours and live for the calls.
+    unsafe {
+        assert_eq!(h.call(0, 0), 0, "no record");
+        assert_eq!(h.call(record.as_ptr() as usize, 0), 0, "no list");
+        record[LIST_AT / size_of::<usize>()] = 0x1000;
+        assert_eq!(h.call(record.as_ptr() as usize, 0), 0x109D);
+    }
+}
+
+#[test]
 fn an_update_whose_handle_went_marks_nothing() {
     use super::owners::handle;
     // push rdi; RDI the pages (second argument), and from the handle (first): EAX the handle,
