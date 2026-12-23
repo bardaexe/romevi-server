@@ -322,7 +322,7 @@ it again afterwards, and the last choice wins.
 | [`vehicle:GetRadioStation()`](ref:method/Vehicle:GetRadioStation) | `integer\|'off'\|'server'\|nil` | The station: the hash of the game's name for it, `'off'`, `'server'` for the server's own station, or nil when nothing is known yet. |
 | [`vehicle:SetRadioStation(station)`](ref:method/Vehicle:SetRadioStation) | `boolean, reason?` | Tunes it for everyone: a station's name or hash, `'off'`, `'server'`, or nil to leave it to the games again. |
 
-The **server's own station** is a stream on the web that the owner names in server.cfg
+The **server's own station** is a stream on the web that the owner names in `server.toml`
 ([`radio_station_url`](ref:setting/radio_station_url) and
 [`radio_station_name`](ref:setting/radio_station_name)). A car tuned to `'server'` turns the
 game's radio off and plays the stream instead: loudest in the car, a little softer just outside

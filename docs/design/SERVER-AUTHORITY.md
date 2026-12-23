@@ -384,7 +384,7 @@ Which channel carries what:
 | **TCP** (the push stream and `PUSH` packets: `push.rs`, `packet.rs`) | What must arrive, in order | Hits, damage, deaths, spawns, orders, explosions, entities created, deleted and handed over, seat changes, proposals |
 
 Since protocol 17 both are one QUIC connection: "UDP" is its datagrams and "TCP" its streams,
-and every host has them (the server listens on `endpoint_add_udp` only).
+and every host has them (the server listens on one UDP address only).
 
 This is a new protocol version. `docs/framework/SECURITY.md`'s list "What the game sends"
 grows by: the full state of its player, the state of entities the server told it to simulate,
@@ -571,7 +571,7 @@ street car's wheel pulls the driver out and owns the car as one brought in. **Sc
 registry indexes who simulates what (a view no longer walks every entity for it); the cells
 reuse the registry's grid; `sv_maxclients` goes from `PLAYER_FLOOR` (1) up to `PLAYER_CEILING` (2048 since protocol 22;
 128 when this was measured) with `MAX_PLAYERS` (8) the default, lowered only to what the portal's lease allows; every server setting is a
-server.cfg command checked at start and on the console (each declared by its owner, listed in
+server.toml setting checked at start and on the console (each declared by its owner, listed in
 `world::SETTINGS`). Measured
 (`app/tests/streets_load.rs`, headless games over loopback TCP, release build):
 

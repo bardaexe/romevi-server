@@ -16,16 +16,16 @@ assistant its console.
 
 It starts the server itself, as its own child process, and types into the server's console the
 way a service manager does. It opens no network port, needs no password and reads none of the
-server's files (not `server.cfg`, not the database).
+server's files (not its `.toml` files, not the database).
 
 > **Only for a development server on your own PC.** Whoever uses the assistant has the server's
-> console, with every admin command. Use a server with `set development_mode on` and no license
+> console, with every admin command. Use a server with `development = true` and no license
 > key (see [Testing with bots](../owners/testing-with-bots.md)), never your public server.
 
 ## What you need
 
-- A development server folder: `romevi-server init` in a new folder, then `set development_mode
-  on` and no `license_key` line in its `server.cfg`.
+- A development server folder: `romevi-server init` in a new folder, then `development = true`
+  under `[server]` and no `license_key` in its `secrets.toml`.
 - Node.js 20 or newer. The tool has no other dependencies.
 - The tool itself. It comes with the server: in the server's folder, open `tools`, then
   `server-mcp`. It holds `romevi-server-mcp.mjs` and its `lib` folder. Keep the two together;
@@ -36,7 +36,7 @@ server's files (not `server.cfg`, not the database).
 The tool is started by the assistant, with the path to the server program:
 
 ```text
-node <server folder>/tools/server-mcp/romevi-server-mcp.mjs --server <path to romevi-server> [--dir <server folder>] [--config <file.cfg>] [--start]
+node <server folder>/tools/server-mcp/romevi-server-mcp.mjs --server <path to romevi-server> [--dir <server folder>] [--config <file.toml>] [--start]
 ```
 
 Give full paths: the assistant may start the tool from another folder, and relative paths are
@@ -45,8 +45,8 @@ read from there.
 | Option | What it does |
 |---|---|
 | `--server` | The `romevi-server` program (`romevi-server.exe` on Windows). Required. |
-| `--dir` | The server's folder, with its `server.cfg`, `resources` and `db`. The program's own folder when left out. |
-| `--config` | A `.cfg` file to run instead of `server.cfg` (as `romevi-server serve --config`). |
+| `--dir` | The server's folder, with its `server.toml`, `resources` and `db`. The program's own folder when left out. |
+| `--config` | A `.toml` file to read instead of `server.toml` (as `romevi-server serve --config`). |
 | `--start` | Start the server as soon as the assistant connects. Without it the server starts on `server_start`. |
 
 In Claude Code:

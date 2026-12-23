@@ -20,7 +20,7 @@ in the game client, and **not tried in the game yet**.
 
 - **Bucket 0** is the default world. Every player starts there, every entity a resource creates is
   there, and it never closes. Its time and weather are the server's (its clock, and
-  [`world_weather`](ref:setting/world_weather) in [server.cfg](../owners/server-cfg.md)) unless
+  [`world_weather`](ref:setting/world_weather) in [server.toml](../owners/server-toml.md)) unless
   the owner lets resources set them: see [The main world's weather and time](#the-main-worlds-weather-and-time).
 - **Any other bucket** is a number from 1 to 4294967295. It needs no creating: it opens as soon as
   a player or an entity is put in it, or one of its settings is set. It starts with bucket 0's
@@ -176,7 +176,7 @@ end)
 
 Bucket 0's weather and time are the server's: its clock, 30 times faster than real time, which
 the server keeps across restarts, and the owner's `world_weather`. When the server's owner puts
-[`set resources_set_weather_time on`](ref:setting/resources_set_weather_time) in `server.cfg`,
+[`resources_set_weather_time = true`](ref:setting/resources_set_weather_time) in `server.toml`,
 resources set them on `Bucket.Get(0)` as they do on any bucket: its weather, time, clock speed
 and a stopped clock.
 

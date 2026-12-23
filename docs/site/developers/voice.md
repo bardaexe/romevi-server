@@ -8,7 +8,7 @@ section: The shared world
 
 # Voice
 
-When the server's owner turns voice on (`set voice_radius` in `server.cfg`), players hear the
+When the server's owner turns voice on (`radius` under `[voice]` in `server.toml`), players hear the
 players near them. Each player's game sends its speech to the server, and the server hands it on
 at once to everyone who should hear it: the game never decides who hears whom. Your resources
 decide how far each voice carries, and who hears whom from anywhere, with the

@@ -47,8 +47,7 @@ This means:
 - a server **cannot add to it** or redirect it;
 - a resource has **no function** for it.
 
-A server cannot turn it off either. Older versions had a `server.cfg` setting for that; a
-line that still has it is skipped with a note in the log.
+A server cannot turn it off either.
 
 Players read what is recorded and accept it in the launcher before their first join, and have no
 setting to turn it off. Nothing is recorded in two cases that are for testing: the games of players

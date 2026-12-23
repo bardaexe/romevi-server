@@ -11,6 +11,18 @@ section: Moving over
 This build of ROME VI speaks protocol 40. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
 
+## The configuration is TOML
+
+The server reads `server.toml` ([table by table](../owners/server-toml.md)). A resource sees little
+of it: [`Server.GetSetting`](ref:function/Server.GetSetting) and the console's names are the same.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Your read-me | An owner writes your settings under `[variables]`, or `[variables.<resource>]` for names like `garage.price`, passwords in `secrets.toml`, permissions under `[permissions.resource.<name>]`, and your resource's name in `start` under `[resources]` | Show the TOML to paste |
+| [`Command.Run('exec ...')`](ref:command/exec) | Applies a `.toml` file; it no longer runs a file of console lines | Run the commands one by one |
+| [`Server.GetSetting`](ref:function/Server.GetSetting) of `hit_cover` | Gives `log` when nothing sets it (before: your default) | Nothing |
+| The reference | Schema 4: a setting has `table`, `key`, `file_type`, `secret` and `console_example`; its `example` and `default` are TOML; `status` and `console` are gone from settings and commands. The file's other keys are settings too, such as [`ref:setting/network.listen`](ref:setting/network.listen). `ref:command/endpoint_add_udp`, `endpoint_add_tcp`, `add_blocked_name` and `sets` are gone | A tool that checks the schema accepts 4 |
+
 ## What protocol 40 adds
 
 Players need a game build of protocol 40.
@@ -245,7 +257,7 @@ scripts change only if they use safe zones, a player's look, a vehicle's look or
 
 | Where | What is new | What you do |
 | --- | --- | --- |
-| `set telemetry` | Gone: a server can no longer turn telemetry off. A line that still has it is skipped with a note, and the server starts as before ([Telemetry](../owners/server-cfg.md#telemetry)) | Remove the line |
+| `telemetry` | Gone: a server can no longer turn telemetry off ([Telemetry](../owners/server-toml.md#telemetry)) | Nothing |
 
 ## What protocol 37 adds
 
@@ -342,7 +354,7 @@ set and put back those objects, and hear each change. Nothing you have stops wor
 | --- | --- | --- |
 | [`World.GetMapObjects`](ref:function/World.GetMapObjects), [`World.SetMapObject`](ref:function/World.SetMapObject), [`World.ResetMapObjects`](ref:function/World.ResetMapObjects) | New: the objects of the map the server holds as broken or looted, by bucket | Use them for robberies and the like ([Broken and looted map objects](map-objects.md)) |
 | [`World.OnMapObjectChanged`](ref:hook/World.OnMapObjectChanged) | New: heard for each change, with the player who made it | Pay or punish there |
-| `server.cfg` | [`map_object_reset_seconds`](ref:setting/map_object_reset_seconds): how long an object stays broken or looted | Nothing, unless 30 minutes does not suit you |
+| `server.toml` | [`map_object_reset_seconds`](ref:setting/map_object_reset_seconds): how long an object stays broken or looted | Nothing, unless 30 minutes does not suit you |
 
 ### Bodies and weapons left behind
 
@@ -401,7 +413,7 @@ was added, and nothing else renamed.
 
 | Where | What changed | What you do |
 | --- | --- | --- |
-| `set name_plates`, `set map_idle_entry`, `set body_poses`, `set body_pose_clips`, `set character_wheel` | Removed: a line that still sets one is skipped with a one-line note in the log, and the server starts as before | Remove the lines |
+| `name_plates`, `map_idle_entry`, `body_poses`, `body_pose_clips`, `character_wheel` | Removed: they are no settings any more | Nothing |
 | [`player:SetGameSystem`](ref:method/Player:SetGameSystem), [`player:IsGameSystemEnabled`](ref:method/Player:IsGameSystemEnabled) | `'name_plates'` and `'character_wheel'` are no game systems any more: the call raises an error that names the closest one | Take the call out; draw names yourself ([below](#names-over-heads-are-gone)) |
 | [`player:GetGameSystems`](ref:method/Player:GetGameSystems) | The table has no `name_plates` and no `character_wheel` | Nothing, unless you read them: names over heads are never drawn and the character wheel is always disabled |
 | [`Server.GetSetting`](ref:function/Server.GetSetting) | The five names are no settings any more: it gives the default you pass | Don't ask for them |
@@ -526,7 +538,7 @@ you have stops working, but an armoured player or ped now loses less health to t
 ### Money the game hands out
 
 [`money_from_game`](ref:setting/money_from_game) takes `log` and `spend` besides `on` and `off`, and
-is `log` when `server.cfg` does not set it. `log` changes no balance: money the game hands out
+is `log` when `server.toml` does not set it. `log` changes no balance: money the game hands out
 counts as before, and the server's log says when no resource agreed to it. With `spend` such money
 counts only when a handler of [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) returns
 `true`.
@@ -638,7 +650,7 @@ balance back. Nothing renamed; nothing you have stops working.
 ## What protocol 26 adds
 
 The main world's weather and time, when the server's owner allows it. With
-[`set resources_set_weather_time on`](ref:setting/resources_set_weather_time) in `server.cfg`,
+[`resources_set_weather_time = true`](ref:setting/resources_set_weather_time) in `server.toml`,
 `Bucket.Get(0)` takes [`SetWeather`](ref:method/Bucket:SetWeather),
 [`SetTime`](ref:method/Bucket:SetTime), [`SetTimeFrozen`](ref:method/Bucket:SetTimeFrozen) and
 the new [`SetTimeSpeed`](ref:method/Bucket:SetTimeSpeed) as every other bucket does. Every bucket
@@ -655,7 +667,7 @@ also tells how fast its clock runs and whether it stands still. Nothing renamed.
 ## Explosions respect walls
 
 Not a protocol change, but one your game modes may notice. An explosion no longer hurts a player
-an occluder box shields from its centre: a box of the owner's (`occluder` in server.cfg) or of a
+an occluder box shields from its centre: a box of the owner's (`[visibility.occluders.<name>]` in `server.toml`) or of a
 resource ([`Occluder`](ref:class/Occluder)). Before, every player within the blast's radius was
 hurt, whatever stood between. Without boxes nothing changes, and the owner's
 [`hit_cover off`](ref:setting/hit_cover) brings back the old behaviour. On doubt the explosion
@@ -722,7 +734,7 @@ working.
 
 | Where | What is new | What you do |
 | --- | --- | --- |
-| `server.cfg` | [`sv_maxclients`](ref:command/sv_maxclients) is 1 to 2048 | Nothing, unless you want more slots or a single one |
+| `server.toml` | [`sv_maxclients`](ref:command/sv_maxclients) is 1 to 2048 | Nothing, unless you want more slots or a single one |
 | Resources | [`Player.All`](ref:function/Player.All) and every loop over the players may see up to 2048 of them | Keep work done for every player each frame small |
 | Protocol | 21 | 22. Players need a game build of protocol 22 |
 
@@ -748,7 +760,7 @@ Players' own characters. Five methods of [`Player`](ref:class/Player) make a pla
 their own and hold their spawn for a screen. See [Characters and clothing](characters.md).
 
 It also adds the game systems: the phone, the wheels, the police and the rest, switches in
-`server.cfg` that a resource may change for one player
+`server.toml` that a resource may change for one player
 ([`player:SetGameSystem`](ref:method/Player:SetGameSystem)).
 
 It also adds what the server and the games say to each other for a few things that need
@@ -785,15 +797,12 @@ that tools read.
 | Console | `voice_radius <m>` | [`set voice_radius <m>`](ref:setting/voice_radius) | Use `set`, in `Command.Run` too |
 | Permissions | `command.hostname`, `command.maxclients`, `command.voice_radius` | `command.sv_hostname`, `command.sv_maxclients`, `command.set` | Tell the server's owner which one your resource needs |
 | Console | `set hostname ...`, `set maxclients ...` | Plain variables that change nothing | Use `sv_hostname` and `sv_maxclients` |
-| Console | `set` of a line read at start only (the license key, the endpoint, the blocked names) | Refused, with a note to change `server.cfg` and restart | Nothing |
+| Console | `set` of a line read at start only (the license key, the endpoint, the blocked names) | Refused, with a note to change `server.toml` and restart | Nothing |
 | Server program | `romevi-server inspect --name <x>` (the option did nothing) | Refused | Leave the option out |
 | Protocol | 18: the server's orders to a game (spawn, teleport, damage, the time and weather...) as named messages | 19: each order in a typed form of its own | Nothing in a resource. Players need a game build of protocol 19 |
 | Protocol | A game tolerated an older server | Only a game and a server of the same protocol talk | Nothing |
 | Reference | Schema 2, with a list of events | Schema 3: no events | Tools: see [below](#for-tools-that-read-the-reference) |
 
-`server.cfg` and the console share one list of commands now, so a command has the same name in
-both. [`server.cfg`](../owners/server-cfg.md) files load as before, and lines that are gone keep
-their notes.
 
 ## Entity data is new
 
@@ -972,11 +981,14 @@ Command.Run('set voice_radius 30')
 
 The same goes for a line a player runs through [`player:RunCommand`](ref:method/Player:RunCommand).
 A resource needs the new command's permission to run it, given by the server's owner in
-`permissions.cfg`:
+`permissions.toml`:
 
-```cfg
-add_ace resource.my-admin command.sv_hostname allow
-add_ace resource.my-admin command.set allow
+```toml
+[permissions.resource.my-admin]
+allow = [
+    "command.sv_hostname",
+    "command.set",
+]
 ```
 
 ## Damage is asked first
@@ -1013,7 +1025,7 @@ read) changed with the protocol:
   [`population_crowd`](ref:setting/population_crowd) no longer links to an event.
 - **Commands.** `ref:command/hostname`, `ref:command/maxclients` and `ref:command/voice_radius`
   are gone. [`ref:command/sv_hostname`](ref:command/sv_hostname) and
-  [`ref:command/sv_maxclients`](ref:command/sv_maxclients) cover `server.cfg`, the console and
+  [`ref:command/sv_maxclients`](ref:command/sv_maxclients) cover the console and
   resources (their `contexts`), and [`ref:setting/voice_radius`](ref:setting/voice_radius) says
   `"console": "set"`.
 - **`defined_in`** says where an entry is described in the server's source. Some of those

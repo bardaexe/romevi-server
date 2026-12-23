@@ -8,9 +8,9 @@ section: The shared world
 
 # Game systems per player and bucket
 
-The server's owner turns parts of the game on or off for everyone in `server.cfg`: the phone, the
+The server's owner turns parts of the game on or off for everyone in `server.toml`: the phone, the
 weapon wheel, the police, the game's own prompts, the cash machines' icons and the rest (see
-[server.cfg](../owners/server-cfg.md#game-systems)). A resource can change any of them for one
+[server.toml](../owners/server-toml.md#game-systems)). A resource can change any of them for one
 player, or for everyone in one [routing bucket](routing-buckets.md):
 
 | Method | Returns | What it does |
@@ -22,7 +22,8 @@ player, or for everyone in one [routing bucket](routing-buckets.md):
 | [`bucket:IsGameSystemEnabled(name)`](ref:method/Bucket:IsGameSystemEnabled) | `boolean` | What a game in the bucket is told when its player has no rule of their own. |
 | [`bucket:GetGameSystems()`](ref:method/Bucket:GetGameSystems) | `table` | Every name, as above. |
 
-`name` is the setting's name, the same word the owner writes in `server.cfg`.
+`name` is the setting's name on the console; its reference page shows the key the owner writes in
+`server.toml` (`phone` is `enabled` under `[phone]`).
 
 ## Who wins
 
@@ -31,7 +32,7 @@ the first that has a rule for the name:
 
 1. a rule for the player (`player:SetGameSystem`);
 2. a rule for the bucket they are in (`bucket:SetGameSystem`);
-3. the owner's setting in `server.cfg`.
+3. the owner's setting in `server.toml`.
 
 When two resources set the same name for the same player (or the same bucket), the later call
 wins. When the winner takes its rule back with `nil`, or stops, the other's rule counts again;
@@ -209,8 +210,8 @@ mean 'phone'?)`).
 
 ## Liveries a player has to earn
 
-On a server where upgrades are earned, the owner writes `set unlock_vehicle_liveries off` in
-`server.cfg`. A resource then opens the kind for each player who has earned it:
+On a server where upgrades are earned, the owner writes `vehicle_liveries = false` under
+`[unlocks]` in `server.toml`. A resource then opens the kind for each player who has earned it:
 
 ```lua
 Command.Register('licence', function(player)
@@ -277,5 +278,5 @@ server. A script written now keeps working when it does.
 - The player's game is told at once; it carries the change out within a second or so.
 - For everyone at once, loop over [`Player.All()`](ref:function/Player.All) and set it in
   [`Player.OnJoining`](ref:hook/Player.OnJoining) for those who come later, or ask the owner to
-  change `server.cfg`. [`Server.GetSetting('phone')`](ref:function/Server.GetSetting) reads the
+  change `server.toml`. [`Server.GetSetting('phone')`](ref:function/Server.GetSetting) reads the
   owner's own setting.

@@ -12,23 +12,24 @@ server provides.
 Download the server for your system (Windows or Linux) from the Downloads page of the
 ROME VI portal (https://portal.romevi.net/downloads) and unpack it. On Linux, run
 `chmod +x romevi-server`. New versions appear there; to update, stop the server, replace
-the `romevi-server` program with the new one and start it again (your `server.cfg`,
-resources and databases stay as they are), or let the server do it: `set sv_autoupdate on` in
-`server.cfg` installs each newer build at the next start
+the `romevi-server` program with the new one and start it again (your `.toml` files,
+resources and databases stay as they are), or let the server do it: `automatic = true` under
+`[updates]` in `server.toml` installs each newer build at the next start
 (https://docs.romevi.net/owners/updating). The server also comes as a container image,
 `ghcr.io/bardaexe/romevi-server` (https://docs.romevi.net/owners/docker).
 Run `romevi-server init --directory .` (Windows: `./romevi-server.exe init`).
-If a `server.cfg` or `permissions.cfg` is already there, `init` leaves it as it is.
+It writes `server.toml`, `permissions.toml` and `secrets.toml`; one that is already there stays as it is.
 Create a server on the portal (Servers > New server) and put its license key in
-`server.cfg` (`set license_key "romevi_sk_..."`): a server does not start without
+`secrets.toml` (`license_key = "romevi_sk_..."` under `[server]`): a server does not start without
 one. Then start `romevi-server` (Windows: open `romevi-server.exe`). It reads
-`server.cfg` from the folder it runs in, or else from next to the program;
-`romevi-server serve --config <file>` runs another.
+`server.toml` from the folder it runs in, or else from next to the program;
+`romevi-server serve --config <file.toml>` reads another, and `romevi-server check` says what is
+wrong with the files without starting anything.
 
-The example file listens on this PC only (loopback) until you change `endpoint_add_udp`. The
+The example file listens on this PC only (loopback) until you change `listen` under
+`[network]`. The
 server listens on that one UDP port and on nothing else, no TCP: open it in the host's firewall
-and in your provider's, and forward it on your router. An old `endpoint_add_tcp` line is taken
-as the UDP address when there is no `endpoint_add_udp` line, with a warning at start. Playing
+and in your provider's, and forward it on your router. Playing
 online always takes a ROME VI portal account and a live launcher session; there is no shared
 password to set.
 Players sign in on the portal (its own OAuth 2.0 server); the launcher then asks
@@ -44,10 +45,10 @@ launcher can also get it from the server); run it only while the server is stopp
 Registering an account never makes anyone an administrator.
 
 Only one process at a time can open an account database. To run several servers, give each its
-own folder (its own `server.cfg`, `resources` and `db`) and its own endpoint. Each signs
+own folder (its own `server.toml`, `resources` and `db`) and its own address. Each signs
 players in through the portal, and a player's profile id is the same on all of them.
 
-`sv_maxclients` sets the player limit (1 to 2048, 8 when not set). What more players cost is measured under
+`max_players` under `[server]` sets the player limit (1 to 2048, 8 when not set). What more players cost is measured under
 [Shared streets](#shared-streets); every setting is listed under [Settings](#settings).
 
 ## What the server does and what resources do
@@ -71,16 +72,16 @@ classes (`Player`, `Vehicle`, `Bucket`...), groups (`World`, `Nui`, `Command`...
   spawn. `player:Despawn()` hides the player again.
 - **Permissions.** ACEs and principals: see [Permissions](#permissions-aces-and-principals).
   The server's owner (the portal account holding the license) is always in `group.admin`,
-  which may run every command; `permissions.cfg` adds others with
-  `add_principal identifier.account:<portal account id> group.admin`.
+  which may run every command; `permissions.toml` adds others: their
+  `"identifier.account:<portal account id>"` in `members` under `[permissions.group.admin]`.
   `player:IsAdmin()` tells resources whether a player is in `group.admin`.
 - **Commands.** The server's own commands (`kick`, `ban`, `stop`...) and the ones
   resources register run from the console, and for players through a resource: there is
   no built-in chat. A chat resource's page sends what the player typed to its server
   script, which runs it as that player with `player:RunCommand(line)`. See
   [Commands of your own](#commands-of-your-own).
-- **Variables.** `Server.GetSetting(name, default)` reads `set name "value"` lines from
-  server.cfg and the console's `set`, and the server's own settings.
+- **Variables.** `Server.GetSetting(name, default)` reads what `[variables]` in
+  server.toml and the console's `set` say, and the server's own settings.
 - **Teleports.** `player:SetPosition(position)` moves a player: the server orders their
   game to, and it does.
 - **Other players.** Each game sends its player's state 20 times a second (place,
@@ -91,9 +92,9 @@ classes (`Player`, `Vehicle`, `Bucket`...), groups (`World`, `Nui`, `Command`...
   driver's game drives it, and the server decides who sits where. Resources create, delete,
   lock and move them, and may refuse a seat or a car. See [Vehicles](#vehicles).
 - **The world.** Every game follows the server's clock and weather (unless you let resources
-  set the main world's: `set resources_set_weather_time on`), has no police, and
+  set the main world's: `world.resources_set_weather_time = true`), has no police, and
   has as many people and cars in the streets as you set:
-  `set population_crowd 0.5` and `set population_traffic 0.5` (0 to 1.5; 1, the
+  `world.population_crowd = 0.5` and `world.population_traffic = 0.5` (0 to 1.5; 1, the
   default, is the game's own density). On your server these replace each player's own
   density setting. A change reaches every game within a few seconds. The streets are
   shared: every player sees the same pedestrians and traffic ([Shared streets](#shared-streets)).
@@ -124,8 +125,9 @@ rules, lowers the health it keeps and orders every game concerned to show it. At
 player is dead until a resource spawns them again (`player:Spawn`). A game never names an
 amount, and a stand-in cannot be hurt in the game that shows it.
 
-```cfg
-set hit_rewind_ms 200
+```toml
+[combat]
+hit_rewind_ms = 200
 ```
 
 The weapon table gives each hit points of a 100-point health bar (scaled to the victim's own
@@ -211,8 +213,9 @@ in leaves the server; `'forever'` never (until a resource deletes it). The serve
 vehicle across a restart: keeping them is the resources' business (the valet example below
 saves its parked cars in its own storage). A server-side save is not built.
 
-```cfg
-set vehicle_abandon_seconds 600
+```toml
+[world]
+vehicle_abandon_seconds = 600
 ```
 
 What resources call, from a server script. A vehicle is a `Vehicle` object, and every
@@ -403,10 +406,13 @@ vehicles). When a resource stops, everything it made leaves the world, its vehic
 what it keeps by its lifetime: an entity it set to `'forever'` stays (until another resource
 deletes it).
 
-```cfg
-set resource_entity_limit 1024
-set resource_ped_limit 128
-set ped_dead_remove_seconds 60
+```toml
+[world]
+ped_dead_remove_seconds = 60
+
+[resources]
+entity_limit = 1024
+ped_limit = 128
 ```
 
 | Call | Does |
@@ -495,7 +501,7 @@ server shares them, so two players standing together see one crowd, not two.
   `street_player_vehicles` (32) for what one game simulates of them. People in a car count with
   the car: the pedestrian limits count pedestrians on foot, so a full bus is taken whole, and
   only the server's 2048 counts everyone. A parked car counts as a car. Both cell limits at 0
-  (`set street_cell_peds 0` and `set street_cell_vehicles 0`) turn the sharing off everywhere,
+  (`streets.cell_peds = 0` and `streets.cell_vehicles = 0`) turn the sharing off everywhere,
   whatever a resource does to a routing bucket: each game's streets are its own.
 - **A routing bucket without population** (`bucket:SetPopulationEnabled(false)`) has empty
   streets: its games spawn no pedestrians or traffic (every density 0), and each removes what
@@ -544,11 +550,12 @@ Streets.OnProposed(function(player, proposal)
 end)
 ```
 
-```cfg
-set street_cell_peds 12
-set street_cell_vehicles 8
-set street_player_peds 48
-set street_player_vehicles 32
+```toml
+[streets]
+cell_peds = 12
+cell_vehicles = 8
+player_peds = 48
+player_vehicles = 32
 ```
 
 **What it costs.** Measured on loopback with headless games syncing every 50 ms as the game
@@ -614,7 +621,7 @@ over (the log counts the outfits put on and the ones the game refused). The game
 Resources keep worlds side by side on one server: routing buckets. Bucket 0 is the default
 world: every player starts there, every entity a resource makes is there, its time and weather
 are the server's (its clock and `world_weather`) unless the owner lets resources set them
-(`set resources_set_weather_time on`; off, those calls raise, and turning it off gives bucket 0
+(`world.resources_set_weather_time = true`; off, those calls raise, and turning it off gives bucket 0
 back to the server at once; nothing a resource set is saved across a restart), and it never
 closes. Any other bucket (1 to 4294967295) opens when a player or entity is put in it or a
 resource sets one of its settings, starting with bucket 0's time, weather, clock speed and
@@ -629,8 +636,9 @@ and drops the old bucket's players and entities. A bucket nobody has been in for
 `routing_bucket_idle_seconds` (300; 0 never) closes as `bucket:Close()` closes it: its players
 go to bucket 0 and its entities leave the world.
 
-```cfg
-set routing_bucket_idle_seconds 300
+```toml
+[world]
+routing_bucket_idle_seconds = 300
 ```
 
 | Call | Does |
@@ -640,7 +648,7 @@ set routing_bucket_idle_seconds 300
 | `entity:SetBucket(bucket)`, `entity:GetBucket()` | A vehicle's, ped's or object's |
 | `bucket:SetPopulationEnabled(on)` | Street population on (the default) or off; off, its street entities leave at once, its games' crowd and traffic are 0 and each game removes its own pedestrians and cars there (never what a resource or the server made) |
 | `bucket:SetEntityLockdown(mode)` | `'inactive'` (the default), `'relaxed'` (no car a game drives in from traffic), `'strict'` (nor its street population) |
-| `bucket:SetWeather(weather, seconds)`, `bucket:GetWeather()` | Its weather, by name (`'CLEAR'`) or hash, at once or over `seconds` (0 to 600; `set weather_change_seconds` when left out) (bucket 0 only with `resources_set_weather_time`) |
+| `bucket:SetWeather(weather, seconds)`, `bucket:GetWeather()` | Its weather, by name (`'CLEAR'`) or hash, at once or over `seconds` (0 to 600; `world.weather_change_seconds` when left out) (bucket 0 only with `resources_set_weather_time`) |
 | `bucket:SetTime(hour, minute)`, `bucket:GetTime()` | Its time of day, which runs on at its clock's speed (bucket 0 only with `resources_set_weather_time`) |
 | `bucket:SetTimeFrozen(frozen)`, `bucket:IsTimeFrozen()` | Stops or starts its clock (bucket 0 only with `resources_set_weather_time`) |
 | `bucket:SetTimeSpeed(speed)`, `bucket:GetTimeSpeed()` | How many times faster than real time its clock runs, above 0 to 1440 (30) (bucket 0 only with `resources_set_weather_time`) |
@@ -696,7 +704,7 @@ in-game framework) is released from romevi-client-artifacts.
 
 ## Resources and configuration
 
-Resources run when server.cfg names them in `ensure <name>` or `start <name>` lines.
+Resources run when `start` under `[resources]` in server.toml names them.
 
 Resource folders can be grouped in **category folders**: a folder in `resources` whose name
 is in square brackets is not a resource but holds resources, and categories can hold
@@ -705,20 +713,20 @@ categories.
 ```text
 resources/
   [core]/
-    spawn/          ensure spawn
+    spawn/          "spawn"
     chat/
   [gameplay]/
     [jobs]/
-      taxi/         ensure taxi
+      taxi/         "taxi"
     shops/
-  loading/          ensure loading
+  loading/          "loading"
 ```
 
-A resource is named after its own folder, wherever that is (`ensure taxi`, not
-`ensure [gameplay]/[jobs]/taxi`), so two folders of one name anywhere in `resources`
-are refused, naming both, until one is renamed. `ensure [core]` starts every resource
+A resource is named after its own folder, wherever that is (`"taxi"`, not
+`"[gameplay]/[jobs]/taxi"`), so two folders of one name anywhere in `resources`
+are refused, naming both, until one is renamed. `"[core]"` starts every resource
 inside `[core]`, its nested categories included, in dependency order; the same works
-for `start`, `stop` and `restart` on the console (`stop [gameplay]` stops dependants
+for `ensure`, `start`, `stop` and `restart` on the console (`stop [gameplay]` stops dependants
 first; a resource another running resource still needs keeps running and is reported).
 A category that does not exist is an error naming it. Two categories of one name
 (`[a]/[misc]` and `[b]/[misc]`) count as one. New folders are found by `refresh` and the
@@ -790,26 +798,26 @@ resource  error: shops did not start: it depends on `money`, which did not load:
 
 `resources` on the console lists each resource with the same reason.
 
-When the server starts, `exec file.cfg` reads another file from the configuration folder, as
-part of server.cfg. A cycle of includes, an include that leaves the folder or an unknown
-directive stops the start, naming the file and the line. On the console (and from a resource's
-`Command.Run`, when `command.exec` is
-allowed), `exec file.cfg` runs a file in server.cfg's folder line by line as console
-commands, while the server runs: `set`, `ensure`, `add_ace`, `exec` of further files and
-the rest take effect at once, and each line is shown as it runs. Lines only read at
-start (`endpoint_add_udp`, `set license_key`...) are refused with a note; a file cannot
-leave server.cfg's folder or nest more than 8 deep. Settings come only from server.cfg and the
-console; the program takes none. server.cfg is the only start list; a
-server with no `ensure` lines starts without resources. The `resources/` folder
+`include`, above the first `[table]` line of server.toml, names other `.toml` files of its folder to
+read first; the starter includes `permissions.toml`. A cycle of includes, a file outside the folder
+or a key the server does not know stops the start, naming the file, the line and the column of every
+mistake. On the console (and from a resource's `Command.Run`, when `command.exec` is allowed),
+`exec file.toml` reads a file while the server runs and applies what counts at once: settings,
+variables, permissions, boxes, and the resources of its list that do not run. What is only read at
+start is named and left. Settings come only from these files and the console; the program takes none.
+`start` under `[resources]` is the only start list; with an empty one the server starts without
+resources. The `resources/` folder
 is yours and is not tracked by git.
 
 ## License key and the server list
 
 Create a server in the ROME VI portal to get its license key (shown once),
-then add to server.cfg:
+then write it in secrets.toml:
 
-```cfg
-set license_key "romevi_sk_..."
+```toml
+# secrets.toml
+[server]
+license_key = "romevi_sk_..."
 ```
 
 On start the server opens a lease on the key and renews it every 30 seconds with
@@ -820,8 +828,8 @@ server at a time: if the last run crashed without releasing it, a new server on 
 same key waits up to 90 seconds for the lease to end; a server whose lease is taken
 over stops.
 While licensed and listed, the server appears in the launcher's server list at
-the address it connects from, on the `endpoint_add_udp` port, once the portal has reached it
-there with its server key (below). Player slots are the server's `sv_maxclients`.
+the address it connects from, on the port of `listen`, once the portal has reached it
+there with its server key (below). Player slots are the server's `max_players`.
 
 **The server key.** At its first start the server makes an Ed25519 key and keeps it in
 `db/profiles.redb`; its fingerprint (64 hex) is the server key. The server reports it to the
@@ -842,9 +850,8 @@ resource. New asset versions load on the next server start.
 Players click a server in the list to open its page. Its owner sets everything
 on it in the portal, under Manage servers: the name in the list, description,
 tags, country, extra details (such as a Discord invite), logo and banner.
-Nothing in server.cfg changes it; `sv_hostname` only names the server for its
-owner. The `sv_description`, `sv_tags`, `sv_region`, `sv_icon`, `sv_banner` and
-`sets` lines of older configurations are skipped with a note.
+Nothing in server.toml changes it; `name` there only names the server for its
+owner.
 
 Players count, the 24-hour peak and which server each player is on (for their
 friends) come from the license heartbeat; nothing else needs setting.
@@ -854,67 +861,63 @@ small values) and `Database` (SQL). Scripts are Pluto 0.14, a superset of Lua 5.
 
 ## Settings
 
-Everything is set in server.cfg, a command a line, and nothing else: no environment variables,
-no other files. The console takes the same commands while the server runs, where noted.
+Everything is set in server.toml, in the files it includes and in secrets.toml, and nowhere else: no
+environment variables. Below, `world.population_crowd` is the key `population_crowd` under `[world]`.
+"Console" says how it changes while the server runs, `set` by the console's name of the setting:
+every setting's page on https://docs.romevi.net shows both names.
 
-| Command | What it sets | Console |
+| Key | What it sets | Console |
 | --- | --- | --- |
-| `sv_hostname "name"` | The server's name, up to 64 characters | yes |
-| `sv_maxclients n` | Player slots, 1 to 2048 (8 when not set) | yes |
-| `endpoint_add_udp "ip:port"` | Where the server listens, on UDP (127.0.0.1:46060 when not set); `endpoint_add_tcp` is its old name | restart |
-| `ensure name`, `start name` | Resources to start, in order | yes |
-| `exec file.cfg` | Another file in server.cfg's folder, line by line | yes |
-| `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | [Permissions](#permissions-aces-and-principals) | yes |
-| `set license_key "romevi_sk_..."` | The key from the portal | restart |
-| `set world_weather hash` | The weather at start | restart |
-| `set resources_set_weather_time on\|off` | Whether resources may set the main world's weather and time (off) | `set` |
-| `set voice_radius m` | How far voices carry, 1 to 100 metres (off when not set) | `set` |
-| `add_blocked_name word` | A word player names may not contain, besides the built-in ones; a line each | restart |
-| `set verbosity level` | How much the log shows | `verbosity` |
-| `set population_crowd n`, `set population_traffic n` | The streets' pedestrians and traffic, 0 to 1.5 (1) | `set` |
-| `set vehicle_fuel_use n` | How much fuel vehicles use, 0 (none) to 10 (1, the game's own) | `set` |
-| `set hit_rewind_ms n` | How far back a shot is judged, 0 to 1000 ms (200) | `set` |
-| `set shot_check`, `set blast_claim_check`, `set player_health_check` `off\|log\|refuse` | What the server does with a hit, a blast or a health that does not pass its checks: nothing, a line in the log, or a refusal (log) | `set` |
-| `set weapons_from_game on\|log\|off` | Whether hits count with weapons `player:GiveWeapon` did not give (on) | `set` |
-| `set player_max_health n`, `set health_regen_from_game n` | The most a player's maximum health may be (200); how fast health comes back by itself, a second (5) | `set` |
-| `set unknown_model_check off\|log\|refuse`, `set known_model_players n` | A model games bring in that the server does not know (log); how many accounts make one known, 0 to 16 (3) | `set` |
-| `set packet_budget_check off\|log\|refuse` | A game that sends far more than games do (log) | `set` |
-| `set blast_claim_reach n`, `set blast_claims_per_minute n` | Parts of the check of explosions and fires games report (150, 120) | `set` |
-| `set vehicle_abandon_seconds n` | An abandoned vehicle stays, 0 (for ever) to 604800 s (600) | `set` |
-| `set ped_dead_remove_seconds n` | A dead ped or street wreck stays, 0 (for ever) to 604800 s (60) | `set` |
-| `set entity_report_check`, `set silent_travel_check` `off\|log\|refuse` | Reports of shared entities, and of players after a silence, that do not pass the server's checks (log) | `set` |
-| `set vehicle_repair_from_game on\|log\|off` | Whether a game may raise the health of a vehicle it simulates (log) | `set` |
-| `set resource_entity_limit n`, `set resource_ped_limit n` | Entities and peds one resource may have, 0 to 4096 (1024, 128) | `set` |
-| `set street_cell_peds n`, `set street_cell_vehicles n` | Shared streets: a cell's pedestrians and cars, 0 to 64 (12, 8); both 0 turns sharing off | `set` |
-| `set street_player_peds n`, `set street_player_vehicles n` | Shared streets: what one game simulates of them, 0 to 256 (48, 32) | `set` |
-| `set routing_bucket_idle_seconds n` | An empty routing bucket other than 0 stays open, 0 (only resources close them) to 604800 s (300) | `set` |
-| `set radio_station_url "https://..."`, `set radio_station_name "name"` | The server's own radio station: a stream cars tuned to it play (`vehicle:SetRadioStation('server')`); unset: none | `set` |
-| `set map_revealed on\|off` | The whole map uncovered, no fog (on); off fogs it again, visited places included | `set` |
-| `set gun_shops`, `clothing_shops`, `barbers`, `tattoo_shops`, `pawn_shops`, `jewelry_stores`, `convenience_stores`, `liquor_stores`, `restaurants`, `bars`, `mod_shops`, `pay_and_spray`, `car_washes`, `gas_stations`, `clubs`, `banks`, `atms`, `safehouses`, `garages` `on\|off` | Each kind of place in every game (on); not yet active | `set` |
-| `set real_estate`, `activities`, `world_events` `on\|off` | Property for sale, the game's activities, its street events (off); not yet active | `set` |
-| `set money_start_cash n`, `set money_start_bank n` | Cash and bank of a portal account the server sees for the first time, 0 to 2147483647 dollars (0, 0) | `set` |
-| `set money_from_game on\|log\|spend\|off` | Whether money the game itself hands out counts: yes, yes and logged when no resource agreed, only when one agreed, never (log) | `set` |
-| `set interaction_limit n`, `set interaction_resource_limit n` | Interactions (`Interaction`) the server and one resource may have, 0 to 65536 (2048, 256) | `set` |
-| `set pause_page_limit n`, `set pause_page_resource_limit n` | Pages of the pause menu (`PausePage`) the server and one resource may have, 0 to 4096 (64, 16) | `set` |
-| `set name "value"` | Any other name is a variable for resources (`Server.GetSetting`) | `set` |
+| `server.name = "name"` | The server's name, up to 64 characters | `sv_hostname` |
+| `server.max_players = n` | Player slots, 1 to 2048 (8 when not set) | `sv_maxclients` |
+| `network.listen = "ip:port"` | Where the server listens, on UDP (127.0.0.1:46060 when not set) | restart |
+| `resources.start = ["name", "[category]"]` | Resources to start, in order | `ensure`, `start` |
+| `include = ["file.toml"]` | Other files of server.toml's folder, read first | `exec` |
+| `[permissions.<principal>]` | [Permissions](#permissions-aces-and-principals) | `add_ace`, `remove_ace`, `add_principal`, `remove_principal` |
+| `server.license_key = "romevi_sk_..."` | The key from the portal, in secrets.toml | restart |
+| `world.weather = hash` | The weather at start | restart |
+| `world.resources_set_weather_time = true\|false` | Whether resources may set the main world's weather and time (false) | `set` |
+| `voice.radius = m` | How far voices carry, 1 to 100 metres (off when not set) | `set` |
+| `players.blocked_names = ["word"]` | Words player names may not contain, besides the built-in ones | restart |
+| `server.verbosity = "level"` | How much the log shows | `verbosity` |
+| `world.population_crowd = n`, `world.population_traffic = n` | The streets' pedestrians and traffic, 0 to 1.5 (1) | `set` |
+| `world.vehicle_fuel_use = n` | How much fuel vehicles use, 0 (none) to 10 (1, the game's own) | `set` |
+| `combat.hit_rewind_ms = n` | How far back a shot is judged, 0 to 1000 ms (200) | `set` |
+| `combat.shot_check = "off"\|"log"\|"refuse"`, `combat.blast_claim_check = "off"\|"log"\|"refuse"`, `combat.player_health_check = "off"\|"log"\|"refuse"` | What the server does with a hit, a blast or a health that does not pass its checks: nothing, a line in the log, or a refusal (log) | `set` |
+| `combat.weapons_from_game = "on"\|"log"\|"off"` | Whether hits count with weapons `player:GiveWeapon` did not give (on) | `set` |
+| `combat.player_max_health = n`, `combat.health_regen_from_game = n` | The most a player's maximum health may be (200); how fast health comes back by itself, a second (5) | `set` |
+| `world.unknown_model_check = "off"\|"log"\|"refuse"`, `world.known_model_players = n` | A model games bring in that the server does not know (log); how many accounts make one known, 0 to 16 (3) | `set` |
+| `world.packet_budget_check = "off"\|"log"\|"refuse"` | A game that sends far more than games do (log) | `set` |
+| `combat.blast_claim_reach = n`, `combat.blast_claims_per_minute = n` | Parts of the check of explosions and fires games report (150, 120) | `set` |
+| `world.vehicle_abandon_seconds = n` | An abandoned vehicle stays, 0 (for ever) to 604800 s (600) | `set` |
+| `world.ped_dead_remove_seconds = n` | A dead ped or street wreck stays, 0 (for ever) to 604800 s (60) | `set` |
+| `world.entity_report_check = "off"\|"log"\|"refuse"`, `world.silent_travel_check = "off"\|"log"\|"refuse"` | Reports of shared entities, and of players after a silence, that do not pass the server's checks (log) | `set` |
+| `world.vehicle_repair_from_game = "on"\|"log"\|"off"` | Whether a game may raise the health of a vehicle it simulates (log) | `set` |
+| `resources.entity_limit = n`, `resources.ped_limit = n` | Entities and peds one resource may have, 0 to 4096 (1024, 128) | `set` |
+| `streets.cell_peds = n`, `streets.cell_vehicles = n` | Shared streets: a cell's pedestrians and cars, 0 to 64 (12, 8); both 0 turns sharing off | `set` |
+| `streets.player_peds = n`, `streets.player_vehicles = n` | Shared streets: what one game simulates of them, 0 to 256 (48, 32) | `set` |
+| `world.routing_bucket_idle_seconds = n` | An empty routing bucket other than 0 stays open, 0 (only resources close them) to 604800 s (300) | `set` |
+| `radio.station_url = "https://..."`, `radio.station_name = "name"` | The server's own radio station: a stream cars tuned to it play (`vehicle:SetRadioStation('server')`); unset: none | `set` |
+| `world.map_revealed = true\|false` | The whole map uncovered, no fog (true); off fogs it again, visited places included | `set` |
+| `places.gun_shops = true\|false`, `places.clothing_shops = true\|false`, `places.barbers = true\|false`, `places.tattoo_shops = true\|false`, `places.pawn_shops = true\|false`, `places.jewelry_stores = true\|false`, `places.convenience_stores = true\|false`, `places.liquor_stores = true\|false`, `places.restaurants = true\|false`, `places.bars = true\|false`, `places.mod_shops = true\|false`, `places.pay_and_spray = true\|false`, `places.car_washes = true\|false`, `places.gas_stations = true\|false`, `places.clubs = true\|false`, `places.banks = true\|false`, `places.atms = true\|false`, `places.safehouses = true\|false`, `places.garages = true\|false` | Each kind of place in every game (true); not yet active | `set` |
+| `places.real_estate = true\|false`, `world.activities = true\|false`, `world.world_events = true\|false` | Property for sale, the game's activities, its street events (false); not yet active | `set` |
+| `money.start_cash = n`, `money.start_bank = n` | Cash and bank of a portal account the server sees for the first time, 0 to 2147483647 dollars (0, 0) | `set` |
+| `money.from_game = "on"\|"log"\|"spend"\|"off"` | Whether money the game itself hands out counts: yes, yes and logged when no resource agreed, only when one agreed, never (log) | `set` |
+| `resources.interaction_limit = n`, `resources.interaction_resource_limit = n` | Interactions (`Interaction`) the server and one resource may have, 0 to 65536 (2048, 256) | `set` |
+| `resources.pause_page_limit = n`, `resources.pause_page_resource_limit = n` | Pages of the pause menu (`PausePage`) the server and one resource may have, 0 to 4096 (64, 16) | `set` |
+| `[variables]` | Any name: a variable for resources (`Server.GetSetting`) | `set` |
 
 A value out of its range stops the server at start with the line and what the setting takes
 (`hit_rewind_ms must be a whole number, 0 to 1000 milliseconds`); on the console it is refused
 the same way and the old value stays. `unset name` puts one back to its default.
 
-The program itself takes no settings. `romevi-server` (or `romevi-server serve`) runs
-server.cfg from the folder it runs in, else from next to the program; `romevi-server serve
---config <file>` runs another .cfg file instead, and that file's folder holds `resources`
+The program itself takes no settings. `romevi-server` (or `romevi-server serve`) reads
+server.toml from the folder it runs in, else from next to the program; `romevi-server serve
+--config <file>` reads another .toml file instead, and that file's folder holds `resources`
 and `db`. Besides that, `--help` and `--version`, and the tools: `init [--directory <folder>]`
-writes starter files, `server-key`, `auth-key` and `profiles` read the account database,
+writes starter files, `check [--config <file>]` says what is wrong with them, `server-key`, `auth-key` and `profiles` read the account database,
 `inspect --server <ip:port> [--server-key <key>]` lists who is on a server (another PC's needs
-its key). Earlier builds also took `--listen`,
-`--udp-listen`, `--capacity`, `--name`, `--voice-radius`, `--world-weather`, `--directory` and
-`--blocked-names`: they are gone, and each is the server.cfg command above
-(`endpoint_add_udp`, `sv_maxclients`, `sv_hostname`, `set voice_radius`, `set world_weather`,
-`add_blocked_name`). The central host's `--master-directory`,
-`--launcher-files` and `--game-files`, and the `directory` tool, are gone with no replacement:
-see [Discovery](#discovery).
+its key).
 
 ## The console
 
@@ -938,24 +941,25 @@ and `trace`) hooks, commands and every event resources handle.
 | `status` | Name, UDP address, server key, connections, players, resources, voice, whether anti-cheat detection runs, uptime |
 | `players` | Who is on, their ids, admins and reconnecting players |
 | `kick <player> [reason]`, `ban <player> [reason]`, `unban <account>` | Moderation |
-| `admins`, `admin add\|remove <account>` | Admins; `admin` lasts until a restart (use permissions.cfg to keep one) |
+| `admins`, `admin add\|remove <account>` | Admins; `admin` lasts until a restart (use permissions.toml to keep one) |
 | `money <player> [cash\|bank set\|add\|remove <amount>]` | A player's cash and bank, or change one; refused past 2,147,483,647 or below 0 (ACE `command.money`) |
 | `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | Permissions, until a restart ([Permissions](#permissions-aces-and-principals)) |
 | `list_aces`, `list_principals`, `test_ace <principal> <object>` | What the permissions are, and whether one is allowed |
 | `resources` | Every resource: running, stopped, or why it failed |
 | `start`, `stop`, `restart`, `ensure <resource or [category]>`, `refresh` | Resources from their files; dependencies are checked |
-| `sv_hostname [name]`, `sv_maxclients [slots]` | The server.cfg commands, shown or changed live (`set voice_radius [metres]` for voice; earlier builds called these `hostname`, `maxclients` and `voice_radius` on the console) |
+| `sv_hostname [name]`, `sv_maxclients [slots]` | The server's name and slots, shown or changed live (`voice.radius = [metres]` for voice; earlier builds called these `hostname`, `maxclients` and `voice_radius` on the console) |
 | `set [name] [value]`, `unset <name>` | List, show or set a setting or a variable for `Server.GetSetting` |
 | `verbosity [level] [topic]` | How much the log shows: `error`, `warn`, `info` (default), `debug`, `trace` |
-| `exec <file.cfg>` | Run a .cfg file in server.cfg's folder, line by line, as console commands |
+| `exec <file.toml>` | Read a file of the server's folder and apply what counts at once |
 | `clear`, `quit` | Clear the screen; stop the server |
 
 `verbosity debug resource` shows more for one topic only; `verbosity default resource`
 puts it back. Topics: `server`, `portal`, `player`, `admin`, `resource`, `script`,
-`hook`, `event`, `command`, `setting`, `money`. `set verbosity debug` in server.cfg sets the
-level at start. `license_key`, endpoints, the directory and the world settings are
-read at start only: change them in server.cfg and restart. A variable whose name
-contains `key`, `secret`, `token`, `password` or `connection_string` is never shown.
+`hook`, `event`, `command`, `setting`, `money`. `verbosity` under `[server]` in server.toml sets the
+level at start. The license key, the address, the relays and a few others are
+read at start only: change them in the file and restart. A variable whose name
+contains `key`, `secret`, `token`, `password` or `connection_string`, and every one of
+secrets.toml, is never shown.
 
 ### Commands of your own
 
@@ -990,16 +994,31 @@ the line; last only). `optional` params come after the required ones, and
 An **ACE** allows or denies a **principal** an **object**; a principal can **inherit** from
 others.
 
-```cfg
-# permissions.cfg (server.cfg runs it with `exec permissions.cfg`)
-add_principal identifier.account:3f2a-77 group.admin     # a portal account joins group.admin
-add_principal group.admin group.mod                       # admins get everything mods get
-add_ace group.mod command.kick allow                      # mods may /kick
-add_ace group.admin command.quit deny                     # nobody in group.admin may quit
-add_ace resource.admin_tools command.add_ace allow        # admin_tools may change ACEs itself
-add_ace resource.admin_tools command.remove_ace allow
-add_ace resource.admin_tools command.add_principal allow
-add_ace resource.admin_tools command.remove_principal allow
+```toml
+# permissions.toml, which server.toml includes
+[permissions.group.admin]
+members = [
+    "identifier.account:3f2a-77",  # a portal account joins group.admin
+]
+deny = [
+    "command.quit",  # nobody in group.admin may quit
+]
+
+[permissions.group.mod]
+members = [
+    "group.admin",  # admins get everything mods get
+]
+allow = [
+    "command.kick",  # mods may /kick
+]
+
+[permissions.resource.admin_tools]
+allow = [
+    "command.add_ace",  # admin_tools may change ACEs itself
+    "command.remove_ace",
+    "command.add_principal",
+    "command.remove_principal",
+]
 ```
 
 - **Principals:** `player.<id>` (a player's server id), `identifier.account:<portal account id>`
@@ -1015,17 +1034,16 @@ add_ace resource.admin_tools command.remove_principal allow
 - **Commands** are guarded by `command.<name>`. A player may run a command when they
   are allowed `command.<name>`; a command its resource did not restrict (no
   `restricted = true` in its options) runs for anyone unless an ACE denies it.
-  Every server starts with `add_ace group.admin command allow`; `remove_ace group.admin
-  command allow` takes it away. The console may always run everything.
-- **Where:** `add_ace`, `remove_ace`, `add_principal` and `remove_principal` work in
-  server.cfg (and the files it `exec`s), on the console, and from a resource's
-  `Command.Run('add_ace ...')` when that resource is allowed `command.add_ace`
-  (and so on), exactly like the example above. Changes made on the console or by
-  resources last until the server stops; put lines in permissions.cfg to keep them.
+  On every server `group.admin` is allowed `command`; `deny` takes single commands from it. The
+  console may always run everything.
+- **Where:** `add_ace`, `remove_ace`, `add_principal` and `remove_principal` change them
+  on the console, and from a resource's `Command.Run('add_ace ...')` when that resource is allowed
+  `command.add_ace` (and so on). Changes made on the console or by
+  resources last until the server stops; write them in permissions.toml to keep them.
 
 A resource's `Command.Run(line)` runs as `resource.<its name>`: the server's own commands
 (`stop`, `kick`, `set`...) and restricted commands need `command.<name>` allowed; other
-resource commands run unless denied. A refused one is logged with the line to add.
+resource commands run unless denied. A refused one is logged with what to write in permissions.toml.
 
 `player:RunCommand(line)` runs the line as that player instead: their ACEs decide, the
 handler's `player` is that player, and the resource's own ACEs play no part. This is how
@@ -1394,10 +1412,10 @@ before a resource's hook runs.
 
 | Setting | Default | What it limits |
 | --- | --- | --- |
-| `set interaction_limit n` | 2048 | Interactions the server holds at once, every resource's together |
-| `set interaction_resource_limit n` | 256 | Interactions one resource may have at once |
-| `set pause_page_limit n` | 64 | Pages of the pause menu the server holds at once, every resource's together |
-| `set pause_page_resource_limit n` | 16 | Pages of the pause menu one resource may have at once |
+| `resources.interaction_limit = n` | 2048 | Interactions the server holds at once, every resource's together |
+| `resources.interaction_resource_limit = n` | 256 | Interactions one resource may have at once |
+| `resources.pause_page_limit = n` | 64 | Pages of the pause menu the server holds at once, every resource's together |
+| `resources.pause_page_resource_limit = n` | 16 | Pages of the pause menu one resource may have at once |
 
 A player's game that cannot show one of them (a build of the title other than the one ROME VI
 supports) says so when it joins; the server sends it none, and the calls answer
@@ -1476,7 +1494,7 @@ when it stops, and whatever is left unset is ROME VI's again.
 
 ## Persistence and shared world
 
-Every database lives in the `db` folder beside `server.cfg`, under fixed names:
+Every database lives in the `db` folder beside `server.toml`, under fixed names:
 
 | File | Belongs to | Holds |
 |---|---|---|
@@ -1488,13 +1506,8 @@ Back the `db` folder up while the server is stopped, or with a backup method tha
 SQLite. The world database also holds the world's own identity and its clock and weather
 configuration.
 
-The shared world's population (`set world_population`)
-and the fights between players' worlds (hostiles, hits, whose game runs the
-police) left with protocol 12. An old `set world_population` line is ignored
-with a warning; remove it.
-
 **The connection.** Each game, launcher and look at the server (the portal's probe,
-`inspect`) is a QUIC connection to `endpoint_add_udp`, encrypted with TLS 1.3, and the client
+`inspect`) is a QUIC connection to the address the server listens on, encrypted with TLS 1.3, and the client
 checks the server's certificate against the server key before sending anything. A connection
 carries streams (a game's control stream: sign-in, resources, requests and answers; its files
 stream: the pages' files, sent after everything else so a download never delays the game; its
@@ -1527,7 +1540,4 @@ The portal runs the server list and hands out the launcher and the game. A licen
 listed through its license heartbeat, and every server signs players in with their portal
 account. Characters and each server's economy stay separate, server by server.
 
-A server no longer runs a server list for others or hands out downloads. The central host's
-`set master_directory`, `set launcher_files` and `set game_files` lines are ignored with a
-warning (`server.cfg: master_directory was removed ...`), and so is `set directory_endpoint`,
-which advertised to another server list: the portal is the only one. Remove them.
+A server no longer runs a server list for others or hands out downloads.

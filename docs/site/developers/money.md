@@ -19,8 +19,8 @@ database, across visits and restarts. Your resources read and change them with m
 - A change that takes more than there is is **refused with `not-enough`, and nothing is taken**.
 - The money belongs to the player's portal account ([`player.Account`](ref:property/Player.Account)),
   on this server only. It is the same whichever routing bucket they are in.
-- A player the server sees for the first time starts with what the owner set in `server.cfg`:
-  `set money_start_cash` and `set money_start_bank` (both 0 unless set).
+- A player the server sees for the first time starts with what the owner set in `server.toml`:
+  `start_cash` and `start_bank` under `[money]` (both 0 unless set).
 
 ## In the player's game
 
@@ -263,12 +263,15 @@ end)
 ## Running your own money
 
 A server whose resources keep money their own way (per character, in several currencies, shown
-in their own page) turns the server's money off in `server.cfg`:
+in their own page) turns the server's money off in `server.toml`:
 
-```cfg
-set money_enabled off
-set banks off
-set atms off
+```toml
+[places]
+banks = false
+atms = false
+
+[money]
+enabled = false
 ```
 
 While it is off:

@@ -57,10 +57,11 @@ A ban's reason stays in the server's log; the banned player gets the short messa
 ## Who may use them
 
 Admins may run every command. The owner of the license is always an admin. Add others in
-`permissions.cfg` by their portal account id:
+`permissions.toml` by their portal account id:
 
-```cfg
-add_principal identifier.account:9c41-0b... group.admin
+```toml
+[permissions.group.admin]
+members = ["identifier.account:9c41-0b..."]
 ```
 
 For moderators who should kick but not ban, see
@@ -103,7 +104,7 @@ command was refused) comes back to the resources through
   from before bans could end makes it a ban for ever.
 - Bans are by account only. Bans by device or by IP address are not implemented.
 - A player whose [anti-cheat](anti-cheat.md) flag is confirmed is banned the same way, once you
-  let flags count (`set anticheat_mode live`); `unban` lifts that ban like any other, and
+  let flags count (`mode = "live"` under `[anticheat]`); `unban` lifts that ban like any other, and
   `anticheat clear account:<number>` the flag.
 - Moderation does not make a game trustworthy. The anti-cheat's detection is not shipped yet; the
   telemetry players' games send to the portal is being collected for future anti-cheat work.

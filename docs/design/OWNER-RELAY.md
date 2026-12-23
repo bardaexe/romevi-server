@@ -14,7 +14,7 @@ Where the parts are:
   `Limits::direct` with `endpoint/address.rs::is_local`, `Endpoint::connect_as`,
   `Connection::via`.
 - `romevi-relay`: `secret.rs`, `link/` (lines, dial, accept, stats), `flows.rs`, `budget.rs`,
-  `quic_look.rs`, `forward.rs`, `config.rs` (relay.cfg), `run.rs`, `log.rs`, the program.
+  `quic_look.rs`, `forward.rs`, `config.rs` (relay.toml), `run.rs`, `log.rs`, the program.
 - `romevi-server`: `net/owner_relay.rs` (settings and start rules), `app/owner_relay/` (the
   hub's state and each relay's link thread), `app/reach.rs` (`Hub::reached`, the workers
   skipped behind relays), the portal guard (`portal/client.rs`, `portal/lease.rs`), the
@@ -29,7 +29,7 @@ What the implementation settled beyond the plan:
   smaller idle timeout of the two.
 - Loopback players pass a tunnel only from a relay that is itself on this PC (its link address
   is loopback): only such a relay can see a player on this PC.
-- Behind relays with `sv_relay_direct off`, `sv_upnp on` warns and the router is not asked.
+- Behind relays without `relay_direct`, `upnp = true` warns and the router is not asked.
 - The relay sweeps idle flows from its players' thread once a second (no thread of its own).
 - `ServerOptions` is unchanged; `Server::bind_accounts_with` takes the `Direct` setting.
 
@@ -59,8 +59,8 @@ Independent of `romevi_session::VERSION`.
 
 The server dials with `Endpoint::connect_as(relay, Trust::Key(fingerprint of the derived
 identity), b"romevi-relay/1")`. A relay with another secret fails TLS (`Reason::Identity`); the
-log says "the relay at {address} did not prove the secret: `sv_relay_secret` and relay.cfg's
-`relay_secret` must be the same". Then, on one bidirectional stream, lines of at most 512
+log says "the relay at {address} did not prove the secret: `relay_secret` in the server's
+secrets.toml and `secret` in the relay's relay.toml must be the same". Then, on one bidirectional stream, lines of at most 512
 bytes:
 
 ```
@@ -136,19 +136,19 @@ last  16  tag
 A flow is one player socket address. It is **unverified** until a frame for it carries the
 verified bit.
 
-| Check | Default | relay.cfg |
+| Check | Default | relay.toml |
 |---|---|---|
 | First packet of a new flow must look like QUIC version 1 (fixed bit set; a long-header Initial at least 1200 bytes) | fixed | |
-| New flows a second, all addresses | 100 | `relay_new_flows_per_second` |
-| New flows a second from one IP (IPv6: its /64), burst of twice that | 8 | `relay_new_flows_per_ip` |
-| Flows at once from one IP | 32 | `relay_flows_per_ip` |
-| Flows at once | 8192 | `relay_max_flows` |
-| Packets a second of an unverified flow | 30 | `relay_unverified_packets_per_second` |
-| Packets a second of a verified flow, from the player | 2000 | `relay_packets_per_second` |
-| Megabits a second to the game server, all flows; `0` no cap | 0 | `relay_to_server_mbit` |
+| New flows a second, all addresses | 100 | `limits.new_flows_per_second` |
+| New flows a second from one IP (IPv6: its /64), burst of twice that | 8 | `limits.new_flows_per_ip` |
+| Flows at once from one IP | 32 | `limits.flows_per_ip` |
+| Flows at once | 8192 | `limits.max_flows` |
+| Packets a second of an unverified flow | 30 | `limits.unverified_packets_per_second` |
+| Packets a second of a verified flow, from the player | 2000 | `limits.packets_per_second` |
+| Megabits a second to the game server, all flows; `0` no cap | 0 | `limits.to_server_mbit` |
 
 - When the table is full, the oldest unverified flow makes room; verified flows are never
-  evicted for a new one. With `relay_to_server_mbit` set, unverified flows are dropped first
+  evicted for a new one. With `limits.to_server_mbit` set, unverified flows are dropped first
   (they may use at most a tenth of the cap).
 - A flow ends after 30 s without a packet either way (QUIC's idle timeout is 5 s).
 - One join is up to three flows from one IP (the launcher's look, its asset download, the
@@ -168,7 +168,7 @@ verified bit.
 - **Not stopped:** an attack larger than the relay's own line. The guide says so: rent the
   relay where the provider filters volumetric attacks; the relay keeps the attack off the home
   line and the home address out of sight.
-- **Several relays:** `sv_relay` names up to four; the server links to all and accepts players
+- **Several relays:** `network.relays` names up to four; the server links to all and accepts players
   through any. The portal is told the first one that is up (the portal), so a dead relay is replaced in
   the list at the next heartbeat. Players on the dead one reconnect through the list.
 
@@ -186,24 +186,23 @@ verified bit.
 
 ## 3. The game server
 
-### 3.1 Settings (server.cfg; all read at start; all off or unset by default)
+### 3.1 Settings (server.toml; all read at start; all off or unset by default)
 
-| Line | Takes | Default | Meaning |
+| Key (console name) | Takes | Default | Meaning |
 |---|---|---|---|
-| `set sv_relay "host:port ..."` | up to 4 link addresses, separated by spaces | unset: no relay | The relays' link ports the server connects out to |
-| `set sv_relay_secret "romevi_rs_..."` | the secret `romevi-relay init` made | unset | Shared with relay.cfg's `relay_secret`. Required with `sv_relay` |
-| `set sv_relay_direct on\|off` | switch | `off` | Also accept players from the internet on the server's own port. Off: only this PC and the home network connect directly |
+| `network.relays` (`sv_relay`) | up to 4 link addresses | unset: no relay | The relays' link ports the server connects out to |
+| `network.relay_secret` (`sv_relay_secret`), in secrets.toml | the secret `romevi-relay init` made | unset | The same as `secret` in relay.toml. Required with `relays` |
+| `network.relay_direct` (`sv_relay_direct`) | switch | `false` | Also accept players from the internet on the server's own port. Off: only this PC and the home network connect directly |
 
-Existing names are reused where the thing is the same: `endpoint_add_udp` stays the server's
-socket (it must not be a loopback address when a relay is elsewhere: the start is refused with
-that text), and in relay.cfg it is the players' address. Nothing else existing fits.
+`network.listen` stays the server's socket: it must not be a loopback address when a relay is
+elsewhere (the start is refused with that text).
 
 Start rules (`bin/romevi-server/serve.rs`, `development.rs`), each a refusal with its reason:
 
-- `sv_relay` without `sv_relay_secret`, or a secret in another form.
+- `relays` without `relay_secret`, or a secret in another form.
 - `development_mode` with a relay that is not on this PC (a development server lets in players
   without accounts: a public relay in front of it would expose that).
-- With `sv_relay` set and `sv_relay_direct off`: the STUN and punch workers do not start and
+- With `relays` set and no `relay_direct`: the STUN and punch workers do not start and
   no `outside_port` is reported; `sv_upnp on` only warns ("not needed behind a relay").
 
 ### 3.2 The endpoint (`romevi-quic`, behind its `server` feature except where noted)
@@ -235,8 +234,8 @@ as a full socket loses any packet; the blocked-send slot stays for direct packet
   why, the players' address, round trip, the relay's last `STATS`), and one thread per relay
   (`romevi-relay-link`): resolve, `direct_peer`, `romevi_relay::link::dial`, `tunnel_open`,
   ping, read `STATS`, redial on loss. `Relays::primary()`: the first linked relay in
-  server.cfg's order whose pings are answered; a change wakes the lease worker.
-- The players' address of a relay: `RELAY`'s public `host:port` when relay.cfg names one
+  server.toml's order whose pings are answered; a change wakes the lease worker.
+- The players' address of a relay: `RELAY`'s public `host:port` when relay.toml names one
   (resolved by the server), else the IP the server dialled with the players' port.
 - Log lines (never the secret): linked (`relay {address} linked · players connect to
   {players' address} · {rtt} ms`), lost, refused, and a join's line gains `via {relay}`.

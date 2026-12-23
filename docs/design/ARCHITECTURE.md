@@ -37,7 +37,7 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | `romevi-script-plugin` | The Lua DLL | `romevi-script`, `romevi-session`, `romevi-natives` |
 | `romevi-client` | The in-game framework | abi, game, prompts, natives, session, link, nui, script-loader, voice |
 | `romevi-server` | The dedicated server | natives, session, link, quic, relay, script, voice, guard-api |
-| `romevi-api` | The reference | server, script, session, natives |
+| `romevi-api` | The reference | server, relay, script, session, natives |
 
 The release workflows of this repo and of the runtime repo build by crate name and output path:
 `romevi-client` (`romevi_client.dll`), `romevi-script-plugin` (`romevi_script_plugin.dll`),
@@ -56,9 +56,13 @@ src/
   bin/romevi-server/  main.rs, cli.rs, serve.rs, keys.rs, inspect.rs, updates.rs, development.rs
                       (a server started with development_mode), bot.rs (the bot command)
   log.rs
-  config/             server.cfg: registry.rs (what a command and a setting are, the
-                      Registry, the start-only lines), reader.rs, tokenize.rs, values.rs,
-                      retired.rs
+  config/             server.toml: registry.rs (what a command, a setting and its Place are,
+                      the Registry), keys.rs (the file's keys that are no settings), files.rs
+                      (includes, secrets.toml), document.rs (one file parsed, with places),
+                      walk.rs, own.rs and permissions.rs (tables and keys against the registry),
+                      typed.rs (TOML values to a setting's text and back), statement.rs (what
+                      the files say, one thing at a time), values.rs (what a start keeps),
+                      problems.rs
   store/              what is on disk: accounts, bans, names, world, scripts (the money store
                       stays in app/money: it keeps world::money's types, and store may not
                       use world)
@@ -131,9 +135,9 @@ hub.dispatch(decisions);
 A setting is declared by the module that owns it as a `config::Setting` value (the world's
 parts, listed once in `world/settings.rs`; voice; the license lease; the log's level in
 `config/registry.rs`), and `app/registry.rs` names each module's list once. A command is one
-`config::Command` in the table of its group under `console/commands/` (the lines read at start
-only are `config::registry::START`). `console::REGISTRY` puts the tables and the settings in the
-one `config::Registry`; the reader of server.cfg is given it (so `config` knows no feature), and
+`config::Command` in the table of its group under `console/commands/`. `console::REGISTRY` puts
+the tables, the settings and the file's other keys (`config::KEYS`) in the one `config::Registry`;
+the reader of server.toml is given it (so `config` knows no feature), and
 the console's `set`, `exec` and completion, `Server.GetSetting` (from `world::SETTINGS`) and the
 reference read it.
 
@@ -496,7 +500,7 @@ Code that only runs inside the game has no test that can run it, so what it does
 | Statics of the client and game with type and first value | `pins/statics.txt` | no state changed kind or start value |
 | Layouts of what crosses a DLL or process boundary | tests in their crates | `repr(C)` sizes and offsets |
 | The protocol's bytes | `pins/wire.txt`, a test in `romevi-session` | the wire |
-| The parsed starter `server.cfg`, `permissions.cfg` and the console's help | `pins/config.txt`, `pins/console-help.txt` | server.cfg and the console |
+| The parsed starter files, every key of `server.toml` and the console's help | `pins/config.txt`, `pins/server-toml-keys.txt`, `pins/console-help.txt` | server.toml and the console |
 
 A pin that changes on purpose is rewritten in the same commit (`python scripts/pins.py --write`, or
 the test's own write switch), and the commit message says why.
@@ -507,11 +511,15 @@ the test's own write switch), and the commit message says why.
   `<class>.examples.toml`; its Rust side, if any, in `romevi-script/src/classes/<class>.rs`; its
   server side in `romevi-server/src/resources/api/<class>.rs`. The stems match (checked).
 - **A setting**: a `config::Setting` value in the module that owns it, in its module's list
-  (`world/settings.rs` for the world's parts; `app/registry.rs` names each module's list). The
-  reader, the console, `Server.GetSetting`, the reference and the docs follow.
-- **A console command**: one entry in the table of its group under `console/commands/`. It is a
-  server.cfg line too unless it is `When::Console`, and a line read at start only is
-  `When::Start`. The reference and the editor extension follow; `config.api.toml` describes it
+  (`world/settings.rs` for the world's parts; `app/registry.rs` names each module's list):
+  `Setting::live("console_name", place("table", "key"), takes, default, module_path!())`, or
+  `Setting::start(...)` for one read at start only. The key is the console name without what the
+  table already says. The reader, the console, `Server.GetSetting`, the reference and the JSON
+  schema follow. Then: its `[[setting]]` in `config.api.toml`, its line in `server.example.toml`,
+  its row in `docs/site/owners/server-toml.md`, and the pin of the keys
+  (`ROMEVI_PIN_WRITE=1 cargo test -p romevi-server --test config_pins`).
+- **A console command**: one entry in the table of its group under `console/commands/`. The
+  reference follows; `config.api.toml` describes it
   (`cargo run -p romevi-api -- --check` names one that is missing).
 - **An order from the server to a game**: one variant of `romevi_session::Order`
   (`romevi-session/src/order/mod.rs`), its body a typed struct in `order/bodies.rs` and its name

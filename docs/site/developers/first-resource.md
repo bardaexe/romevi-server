@@ -78,10 +78,11 @@ change, read without parentheses. `$"..."` puts the value of each `{...}` in the
 
 ## Step 5: start it
 
-Add a line to `server.cfg`:
+Add its name to the list in `server.toml`:
 
-```cfg
-ensure welcome
+```toml
+[resources]
+start = ["welcome"]
 ```
 
 Start the server, or, if it already runs, type `ensure welcome` on its console. You should see:

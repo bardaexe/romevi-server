@@ -16,7 +16,7 @@ ghcr.io/bardaexe/romevi-server
 
 The image holds the same files as the Linux download (the program, its license texts, the
 starter files and the example resources) and nothing else: no license key, no configuration.
-You give it your `server.cfg`, and it keeps your resources and databases in volumes that
+You give it your `.toml` files, and it keeps your resources and databases in volumes that
 outlive the container.
 
 ## Tags
@@ -35,8 +35,8 @@ outlive the container.
 | --- | --- |
 | `/opt/romevi/` | The program and the package's files, read-only |
 | `/romevi/` | The server's folder, where it runs |
-| `/romevi/server.cfg` | Yours, mounted from your machine (read-only is fine) |
-| `/romevi/permissions.cfg` | Yours, mounted the same way |
+| `/romevi/server.toml` | Yours, mounted from your machine (read-only is fine) |
+| `/romevi/permissions.toml`, `/romevi/secrets.toml` | Yours, mounted the same way |
 | `/romevi/resources/` | A volume: your resources. A new volume starts with the example resources |
 | `/romevi/db/` | A volume: the profile store with the server key, the world, what resources save |
 
@@ -54,13 +54,24 @@ games, launchers, voice and the portal's check). It runs as a user without right
    docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/out" ghcr.io/bardaexe/romevi-server init --directory /out
    ```
 
-2. In `server.cfg`, set your license key from the portal (see
-   [Get a license key](install.md#3-get-a-license-key)) and listen on every address inside the
-   container:
+2. In `server.toml`, listen on every address inside the container, and in `secrets.toml` put your
+   license key from the portal (see [Get a license key](install.md#3-get-a-license-key)):
 
-   ```cfg
-   set license_key "romevi_sk_..."
-   endpoint_add_udp "0.0.0.0:46060"
+   ```toml
+   [network]
+   listen = "0.0.0.0:46060"
+   ```
+
+   ```toml
+   # secrets.toml
+   [server]
+   license_key = "romevi_sk_..."
+   ```
+
+   On Linux, `init` lets only you read `secrets.toml`. Give it to the container's user:
+
+   ```sh
+   sudo chown 65532 secrets.toml
    ```
 
 3. Save this as `docker-compose.yml` in the same folder:
@@ -76,8 +87,9 @@ games, launchers, voice and the portal's check). It runs as a user without right
        ports:
          - "46060:46060/udp"
        volumes:
-         - ./server.cfg:/romevi/server.cfg:ro
-         - ./permissions.cfg:/romevi/permissions.cfg:ro
+         - ./server.toml:/romevi/server.toml:ro
+         - ./permissions.toml:/romevi/permissions.toml:ro
+         - ./secrets.toml:/romevi/secrets.toml:ro
          - resources:/romevi/resources
          - db:/romevi/db
        stop_grace_period: 20s
@@ -101,7 +113,7 @@ number only (`"47000:46060/udp"`) and open that one.
 Behind a relay ([Hosting behind a relay](relay.md)) the container needs no published port: the
 server connects out to the relay, and players come in through it.
 
-`server.cfg` holds your license key: keep it on the server's machine only, never in an image,
+`secrets.toml` holds your license key: keep it on the server's machine only, never in an image,
 a repository or a shared folder.
 
 ## The console
@@ -125,7 +137,7 @@ portal (up to 90 seconds).
 ## Your resources and data
 
 Resources live in the `resources` volume. Copy a resource in with `docker cp`, then start it
-from `server.cfg` or the console:
+from `server.toml` or the console:
 
 ```sh
 docker cp ./my-resource romevi-server:/romevi/resources/my-resource
@@ -152,7 +164,7 @@ key stays the same.
 
 The image checks itself every 30 seconds: it asks the running server who is on, over the
 container's own loopback. `docker ps` shows the server as `healthy` once it answers. The check
-expects port 46060 inside the container; a server.cfg that listens on another port inside
+expects port 46060 inside the container; a `server.toml` that listens on another port inside
 needs its own check in `docker-compose.yml`:
 
 ```yaml
@@ -203,8 +215,9 @@ docker volume create romevi-resources
 docker volume create romevi-db
 docker run -d --name romevi-server --restart unless-stopped -it \
   -p 46060:46060/udp \
-  -v "$PWD/server.cfg:/romevi/server.cfg:ro" \
-  -v "$PWD/permissions.cfg:/romevi/permissions.cfg:ro" \
+  -v "$PWD/server.toml:/romevi/server.toml:ro" \
+  -v "$PWD/permissions.toml:/romevi/permissions.toml:ro" \
+  -v "$PWD/secrets.toml:/romevi/secrets.toml:ro" \
   -v romevi-resources:/romevi/resources \
   -v romevi-db:/romevi/db \
   --stop-timeout 20 \

@@ -10,7 +10,7 @@ section: The shared world
 
 Every player sees the same pedestrians and traffic. They come from the players' own games: each
 game's population makes them, and the server shares them, so two players standing together see
-one crowd, not two. The owner sets how busy the streets are in `server.cfg`; a resource decides
+one crowd, not two. The owner sets how busy the streets are in `server.toml`; a resource decides
 what may come in with the [`Streets`](ref:class/Streets) group and, per routing bucket, with
 [`Bucket`](ref:class/Bucket).
 
@@ -151,7 +151,7 @@ end)
 
 ## The owner's settings
 
-The owner sets these in `server.cfg` (see [Population](../owners/server-cfg.md#population)). A
+The owner sets these in `server.toml` (see [Population](../owners/server-toml.md#population)). A
 resource reads them with [`Server.GetSetting`](ref:function/Server.GetSetting), which gives the
 value the server uses:
 
@@ -183,4 +183,4 @@ end)
 
 Street sharing is the most network-heavy part of the server: what one player receives levels off
 near 22 KB/s however many players are near. The owners' guide has the measured costs and the
-settings that control them: see [Population](../owners/server-cfg.md#population).
+settings that control them: see [Population](../owners/server-toml.md#population).

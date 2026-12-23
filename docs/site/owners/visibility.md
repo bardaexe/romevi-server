@@ -13,7 +13,7 @@ server does not send a game what its player cannot see: a player behind a wall i
 that game's view, exactly as a player far away is. The game filters nothing; it simply never
 has the data.
 
-What blocks sight are **boxes**: the ones your `server.cfg` and console put up
+What blocks sight are **boxes**: the ones your `server.toml` and the console put up
 ([`occluder`](ref:command/occluder)), and those your resources make
 ([`Occluder`](ref:class/Occluder)), and the **occlusion map**: the game world's hills, walls,
 floors and roofs, baked from the game (below). Where neither blocks, everything in range is
@@ -69,22 +69,22 @@ is told to every game: it says nothing of where they are.
 
 | Command | What it does | Default |
 | --- | --- | --- |
-| [`set visibility on\|off`](ref:setting/visibility) | Whether boxes hide anything. `off`: everything in range is sent, as before | on |
-| [`set visibility_lookahead_ms n`](ref:setting/visibility_lookahead_ms) | How far ahead the server looks, 0 to 2000 ms | 750 |
-| [`set visibility_margin n`](ref:setting/visibility_margin) | How far round the eyes and round a target it tries, 0 to 10 m; doubled in a vehicle | 3 |
-| [`set visibility_hold_ms n`](ref:setting/visibility_hold_ms) | How long someone stays shown after they were last in sight, 0 to 10000 ms | 1500 |
-| [`set visibility_near n`](ref:setting/visibility_near) | Always shown within this, 0 to 50 m | 10 |
-| [`set visibility_rays n`](ref:setting/visibility_rays) | The most sight checks one view may cost, 50 to 5000 | 600 |
-| [`set hit_cover off\|log\|refuse`](ref:setting/hit_cover) | What a hit through a wall gets (below) | log |
+| [`visibility.enabled = true\|false`](ref:setting/visibility) | Whether boxes hide anything. `off`: everything in range is sent, as before | `true` |
+| [`visibility.lookahead_ms = n`](ref:setting/visibility_lookahead_ms) | How far ahead the server looks, 0 to 2000 ms | 750 |
+| [`visibility.margin = n`](ref:setting/visibility_margin) | How far round the eyes and round a target it tries, 0 to 10 m; doubled in a vehicle | 3 |
+| [`visibility.hold_ms = n`](ref:setting/visibility_hold_ms) | How long someone stays shown after they were last in sight, 0 to 10000 ms | 1500 |
+| [`visibility.near = n`](ref:setting/visibility_near) | Always shown within this, 0 to 50 m | 10 |
+| [`visibility.rays = n`](ref:setting/visibility_rays) | The most sight checks one view may cost, 50 to 5000 | 600 |
+| [`visibility.hit_cover = "off"\|"log"\|"refuse"`](ref:setting/hit_cover) | What a hit through a wall gets (below) | log |
 
 Each can be changed on the console while the server runs. The map's settings are read when the
 server starts:
 
 | Command | What it does | Default |
 | --- | --- | --- |
-| [`set occlusion_map file`](ref:setting/occlusion_map) | Your own baked map, beside `server.cfg` unless the path says otherwise | `occlusion.rvo` |
-| [`set occlusion_published on\|off`](ref:setting/occlusion_published) | Without a map of your own, take the one ROME VI publishes | on |
-| [`set visibility_cache_mb n`](ref:setting/visibility_cache_mb) | Room for the map's shared cache of sight checks, 0 to 1024 MB (0: none) | 64 |
+| [`visibility.occlusion_map = "file"`](ref:setting/occlusion_map) | Your own baked map, beside `server.toml` unless the path says otherwise | `occlusion.rvo` |
+| [`visibility.occlusion_published = true\|false`](ref:setting/occlusion_published) | Without a map of your own, take the one ROME VI publishes | `true` |
+| [`visibility.cache_mb = n`](ref:setting/visibility_cache_mb) | Room for the map's shared cache of sight checks, 0 to 1024 MB (0: none) | 64 |
 
 ## The occlusion map
 
@@ -100,7 +100,7 @@ file.
   the file against its SHA-256, keeps it in `db/occlusion-published.rvo` and downloads it again
   only when the portal publishes a new one. The server starts at once; the map counts from the
   moment it is loaded.
-- **Your own map** wins over it: put `occlusion.rvo` beside `server.cfg`, or name it with
+- **Your own map** wins over it: put `occlusion.rvo` beside `server.toml`, or name it with
   `occlusion_map`.
 - A file that is damaged, of another format or not the game build the portal names is refused
   as a whole, the log says why, and the server runs without a map: nothing is hidden by a map it
@@ -129,7 +129,7 @@ whole of it, from your own game):
    home folder, so a bake you stop (close the game) goes on where it stopped next time. The
    game's log says each tile.
 4. When every tile is there, the tiles are joined into `occlusion-bake/occlusion.rvo`. Copy it
-   beside your `server.cfg` (or name it with `occlusion_map`) and restart the server.
+   beside your `server.toml` (or name it with `occlusion_map`) and restart the server.
    `romevi-server occlusion-map occlusion.rvo` checks it first, the way the server will.
 
 Nothing is sent anywhere: the bake writes files on your PC only. The file holds heights and
@@ -138,14 +138,20 @@ baked from another build is baked again.
 
 ## Boxes
 
-```cfg
+```toml
+[visibility.occluders.arena_wall_north]
+center = [-990, -2650, 25]
+size = [100, 1, 12]
+heading = 0
+
+[visibility.occluders.warehouse]
 # occluder <name> <x> <y> <z> <sizeX> <sizeY> <sizeZ> [heading]
-occluder warehouse -1010.0 -2690.0 25.0 40.0 30.0 15.0
-occluder arena_wall_north -990.0 -2650.0 25.0 100.0 1.0 12.0 0
+center = [-1010, -2690, 25]
+size = [40, 30, 15]
 ```
 
 The numbers are the box's centre, its full sides in metres (`x` across, `y` along, `z` up, each
-above 0 and at most 2000) and its heading in degrees. A box of `server.cfg` or the console blocks
+above 0 and at most 2000) and its heading in degrees. A box of `server.toml` or the console blocks
 sight in every routing bucket. The same name again replaces the box; `occluder_remove <name>`
 takes it away. There may be 4096 of them, and each resource may make 4096 more of its own.
 
@@ -183,7 +189,7 @@ shields them. Nothing is shielded with `hit_cover off` or without boxes.
 ```text
 romevi › visibility
   visibility  on  (look-ahead 750 ms, margin 3 m, hold 1500 ms, near 10 m, 600 rays a view)
-  boxes       2 from server.cfg and the console, 14 from resources
+  boxes       2 from server.toml and the console, 14 from resources
   map         the published map v3 · 8812 tiles · 96 MB · ray cache 64 MB, 52810 rays asked, 6120 marched
   last views  31 pairs shown, 6 hidden, 212 rays, 0 at the ray limit
   cover       hit_cover Log: 0 hits refused, 1 taken that refuse would refuse, 0 players shielded from explosions

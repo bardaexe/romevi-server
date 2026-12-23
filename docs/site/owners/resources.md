@@ -14,7 +14,7 @@ without them. This page shows what a resource is, where it goes, and how to star
 
 ## What a resource is
 
-Resources live in the `resources` folder beside `server.cfg`. Each resource is a folder with a
+Resources live in the `resources` folder beside `server.toml`. Each resource is a folder with a
 `manifest.pluto` in it:
 
 ```text
@@ -103,19 +103,22 @@ resources/
 - A category that does not exist is an error that names it.
 
 The server package ships its examples in `resources/[examples]`. They do not start unless you
-`ensure` them.
+list them.
 
 ## Starting resources at boot
 
-List them in `server.cfg`. They start in that order, each after the resources it depends on:
+List them in `server.toml`. They start in that order, each after the resources it depends on:
 
-```cfg
-ensure [core]
-ensure chat
-ensure nui-demo
+```toml
+[resources]
+start = [
+    "[core]",
+    "chat",
+    "nui-demo",
+]
 ```
 
-`server.cfg` is the only start list: a server with no `ensure` lines starts with no resources. There is
+`server.toml` is the only start list: with an empty list the server starts without resources. There is
 no limit on how many resources a server runs: a full game mode with a few hundred resources
 starts like a small one.
 
@@ -131,7 +134,7 @@ These work on the console while the server runs. Each takes a resource or a `[ca
 | [`restart name`](ref:command/restart) | Stop it, then start it again from its files |
 | [`refresh`](ref:command/refresh) | Restart every running resource from its files |
 | [`resources`](ref:command/resources) | List every resource: running, stopped, or why it failed |
-| [`exec file.cfg`](ref:command/exec) | Run a .cfg file's lines as console commands |
+| [`exec file.toml`](ref:command/exec) | Read a file of the server's folder again and start the resources of its list that do not run |
 
 A few things to know:
 
@@ -160,7 +163,7 @@ that one first, or restart the whole category with `ensure [gameplay]`.
 
 A resource lists the resources it needs with `dependencies` in its manifest.
 
-- At boot, a resource's dependencies start before it, even ones `server.cfg` does not list.
+- At boot, a resource's dependencies start before it, even ones `server.toml` does not list.
 - If a dependency does not load or start, the resource that needs it does not start either,
   and the console says which one failed and why.
 - On the console, `start` refuses a resource whose dependency is not running:
@@ -194,22 +197,23 @@ page: HTML, CSS, JavaScript, images, fonts) and its **streamed assets** (the fil
 - The server checks every file when its resource starts: only the game's own formats, each with
   its header, no code of any kind. A file that fails stops its resource, and the console says
   which and why. Players' games check every file again, and its hash, before the game sees it.
-- What you allow is in `server.cfg`:
+- What you allow is in `server.toml`, under `[assets]`:
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| [`assets`](ref:setting/assets) | `on` | Whether resources may stream assets at all. |
-| [`assets_replace`](ref:setting/assets_replace) | `on` | Whether a resource may replace the game's own assets, its textures among them (`replace`, `Textures.Replace`). |
-| [`assets_max_file_mb`](ref:setting/assets_max_file_mb) | `256` | The largest file, in MiB (at most 2048). |
-| [`assets_max_resource_mb`](ref:setting/assets_max_resource_mb) | `2048` | The most one resource streams, in MiB. |
-| [`assets_max_total_mb`](ref:setting/assets_max_total_mb) | `8192` | The most every running resource streams together, in MiB. |
-| [`assets_max_files`](ref:setting/assets_max_files) | `4096` | The most files every running resource streams together. |
-| [`assets_download_kib_player`](ref:setting/assets_download_kib_player) | `0` | Each player's download rate in KiB a second; 0 for no limit. |
-| [`assets_download_kib_total`](ref:setting/assets_download_kib_total) | `0` | Every player's downloads together, in KiB a second; 0 for no limit. |
+| [`enabled`](ref:setting/assets) | `true` | Whether resources may stream assets at all. |
+| [`replace`](ref:setting/assets_replace) | `true` | Whether a resource may replace the game's own assets, its textures among them (`replace`, `Textures.Replace`). |
+| [`max_file_mb`](ref:setting/assets_max_file_mb) | `256` | The largest file, in MiB (at most 2048). |
+| [`max_resource_mb`](ref:setting/assets_max_resource_mb) | `2048` | The most one resource streams, in MiB. |
+| [`max_total_mb`](ref:setting/assets_max_total_mb) | `8192` | The most every running resource streams together, in MiB. |
+| [`max_files`](ref:setting/assets_max_files) | `4096` | The most files every running resource streams together. |
+| [`download_kib_player`](ref:setting/assets_download_kib_player) | `0` | Each player's download rate in KiB a second; 0 for no limit. |
+| [`download_kib_total`](ref:setting/assets_download_kib_total) | `0` | Every player's downloads together, in KiB a second; 0 for no limit. |
 
-```cfg
-set assets_max_total_mb 4096
-set assets_download_kib_player 8192
+```toml
+[assets]
+max_total_mb = 4096
+download_kib_player = 8192
 ```
 
 - A resource whose files would go over a limit does not start, and the console says which
@@ -219,30 +223,26 @@ set assets_download_kib_player 8192
 - The server keeps the files' hashes in `db/asset-hashes.json`, so a restart does not read every
   file again. Deleting it costs one read of each file at the next start.
 
-## exec: more .cfg files
+## A list in a file of its own
 
-`exec file.cfg` runs another file's lines. It is how `server.cfg` pulls in
-`permissions.cfg`, and you can use it to split a long configuration:
+A long list can live in its own file. `include`, above the first `[table]` line of `server.toml`,
+reads other `.toml` files of the server's folder first:
 
-```cfg
-# server.cfg
-exec permissions.cfg
-exec resources.cfg
+```toml
+include = ["permissions.toml", "resources.toml"]
 ```
 
-```cfg
-# resources.cfg
-ensure [core]
-ensure [gameplay]
+```toml
+# resources.toml
+[resources]
+start = ["[core]", "[gameplay]"]
 ```
 
-- At start, `exec` reads the file as part of `server.cfg`. A loop of files including each
-  other, a file outside server.cfg's folder, or an unknown command stops the server, naming
-  the file and line.
-- On the console, `exec file.cfg` runs the file line by line while the server runs, and shows
-  each line. `set`, `ensure`, `add_ace` and the rest take effect at once. Lines that are only
-  read at start (`endpoint_add_udp`, `set license_key` and the like) are refused with a note.
-- A file must be inside server.cfg's folder, and files may nest at most 8 deep.
+The lists of all files add up, in the order the files are read: those a file includes, then its own.
+[More than one file](server-toml.md#more-than-one-file) has the rules.
+
+On the console, `exec resources.toml` reads the file while the server runs and starts what does not
+run yet. Resources that run are left alone.
 
 ## When a resource fails
 
@@ -270,8 +270,9 @@ On the portal a developer can upload resources as **assets** and assign them to 
 against its SHA-256, and keeps it in memory only. An asset is a resource like any other, with
 its own manifest. Start one by its asset name:
 
-```cfg
-ensure my-asset
+```toml
+[resources]
+start = ["my-asset"]
 ```
 
 A new version of an asset loads at the next server start.
@@ -293,8 +294,9 @@ files. A resource reaches only its own folder, with plain names, and these limit
 | [`files_max_resource_mb`](ref:setting/files_max_resource_mb) | `256` | The most one resource keeps, every file together, in MiB. |
 | [`files_max_count`](ref:setting/files_max_count) | `1000` | The most files one resource keeps (at most 10000). |
 
-```cfg
-set files_max_resource_mb 1024
+```toml
+[files]
+max_resource_mb = 1024
 ```
 
 A write past a limit fails in the resource's script, which is told which limit; the files

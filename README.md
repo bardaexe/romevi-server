@@ -86,8 +86,8 @@ request, run the checks of [the architecture](docs/design/ARCHITECTURE.md#the-ch
 `python scripts/check-licenses.py`, `check-layers.py`, `check-sizes.py`, `check-packaging.py`,
 `pins.py --check`.
 
-Before the first start, put the server's license key from the portal into the `server.cfg` that
-`init` wrote. A server needs one UDP port that players can reach (`endpoint_add_udp`); nothing
+Before the first start, put the server's license key from the portal into the `secrets.toml` that
+`init` wrote. A server needs one UDP port that players can reach (`listen` in `server.toml`); nothing
 listens on TCP. Players sign in through the launcher with their portal account, so there is no
 shared password. A game and a server only talk when they speak the same protocol version.
 

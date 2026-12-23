@@ -42,8 +42,9 @@ By default the server only **records** (`anticheat_mode record`): what the anti-
 kept, and raises no flag, tells no resource and removes nobody. Switch to `live` when you want
 flags to count:
 
-```cfg
-set anticheat_mode live
+```toml
+[anticheat]
+mode = "live"
 ```
 
 There is no setting that turns the anti-cheat, its records or its reports to ROME VI off, and
@@ -54,13 +55,13 @@ server; yours cannot lift it.
 
 | Command | What it does | Default |
 | --- | --- | --- |
-| [`set anticheat_mode record\|live`](ref:setting/anticheat_mode) | Only record, or raise flags | record |
-| [`set anticheat_category_<category> record\|live`](ref:setting/anticheat_category_movement) | The same for one category, while the mode is `live`: `anticheat_category_movement`, `anticheat_category_combat`, `anticheat_category_entity`, `anticheat_category_economy`, `anticheat_category_protocol`, `anticheat_category_integrity`, `anticheat_category_environment`, `anticheat_category_resource` | live |
-| [`set anticheat_on_suspect none\|kick`](ref:setting/anticheat_on_suspect) | What the server does when a flag becomes `suspect` | none |
-| [`set anticheat_on_confirmed ban\|kick\|none`](ref:setting/anticheat_on_confirmed) | What it does at `confirmed` | ban |
-| [`set anticheat_ban_days n`](ref:setting/anticheat_ban_days) | How long that ban lasts, 1 to 3650 days; 0 for ever | 0 |
-| [`set anticheat_trust_strong names`](ref:setting/anticheat_trust_strong) | Resources whose reports may make a player `suspect` | none |
-| [`set anticheat_trust_proof names`](ref:setting/anticheat_trust_proof) | Resources whose reports may make a player `confirmed`, which bans them | none |
+| [`anticheat.mode = "record"\|"live"`](ref:setting/anticheat_mode) | Only record, or raise flags | record |
+| [`anticheat.categories.<category> = "record"\|"live"`](ref:setting/anticheat_category_movement) | The same for one category, while the mode is `live`: `movement`, `combat`, `entity`, `economy`, `protocol`, `integrity`, `environment`, `resource` | live |
+| [`anticheat.on_suspect = "none"\|"kick"`](ref:setting/anticheat_on_suspect) | What the server does when a flag becomes `suspect` | none |
+| [`anticheat.on_confirmed = "ban"\|"kick"\|"none"`](ref:setting/anticheat_on_confirmed) | What it does at `confirmed` | ban |
+| [`anticheat.ban_days = n`](ref:setting/anticheat_ban_days) | How long that ban lasts, 1 to 3650 days; 0 for ever | 0 |
+| [`anticheat.trust_strong = ["names"]`](ref:setting/anticheat_trust_strong) | Resources whose reports may make a player `suspect` | none |
+| [`anticheat.trust_proof = ["names"]`](ref:setting/anticheat_trust_proof) | Resources whose reports may make a player `confirmed`, which bans them | none |
 
 All of them take effect at once, also on the console. Your resources hear of a flag first
 (`AntiCheat.OnFlag`), then the server does what you set.

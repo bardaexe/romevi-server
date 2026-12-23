@@ -158,10 +158,11 @@ The server checks before the handler runs, so a restricted command's handler nee
 its own. A player who may not run it gets `Command unavailable or not permitted.` through
 [`Command.OnReply`](ref:hook/Command.OnReply).
 
-The owner hands a restricted command to others in `permissions.cfg`:
+The owner hands a restricted command to others in `permissions.toml`:
 
-```cfg
-add_ace group.mod command.heal allow
+```toml
+[permissions.group.mod]
+allow = ["command.heal"]
 ```
 
 See [Permissions](permissions.md) for asking the lists from a script, and
@@ -199,8 +200,9 @@ end)
   `set`...) and for restricted ones. A refused line is logged on the console with the `add_ace`
   line the owner must add:
 
-```cfg
-add_ace resource.admin-menu command.restart allow
+```toml
+[permissions.resource.admin-menu]
+allow = ["command.restart"]
 ```
 
 ## Replies

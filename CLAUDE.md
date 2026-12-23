@@ -11,4 +11,4 @@ AGENTS.md above is the whole guide. In short:
 - Code goes where `docs/design/ARCHITECTURE.md` puts it; the layer and size lists only shrink.
 - API, setting or guide changes are documented in `docs/site/` and the reference in the same work.
 - Commit what you change; push only when the owner asks (a push to `main` can publish a release).
-- Never read `server.cfg` files with real keys, account files or other secrets.
+- Never read `secrets.toml` files with real keys, account files or other secrets.

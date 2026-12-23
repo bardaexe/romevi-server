@@ -85,7 +85,7 @@ resource that set them last.
 
 - [`'full'`](ref:reason/full): from `Allow`, the server has no free seat, and **the hold
   stays**: call `Allow` again when a seat frees (`Player.OnLeft`). From `Hold`, the server
-  already holds as many players as `set sv_connecting_max` allows (128 when not set; 0 turns
+  already holds as many players as the owner's `connecting_max` (under `[players]`) allows (128 when not set; 0 turns
   holding off): the player is then decided by refusals alone.
 - [`'gone'`](ref:reason/gone): they no longer wait (their game went away, or another resource
   refused them).
@@ -218,7 +218,7 @@ end)
 
 ## For the server owner
 
-- `set sv_connecting_max n` (0 to 2048, 128 when not set) is the most players held at once. The
+- [`sv_connecting_max`](ref:setting/sv_connecting_max) (0 to 2048, 128 when not set) is the most players held at once. The
   console's `status` counts them (`· 3 connecting`), and the debug log names every held player
   and the resources holding them once a minute.
 - A held player is not on the server yet: `status` lists them only as a count, and the console's

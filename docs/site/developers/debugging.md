@@ -156,7 +156,7 @@ romevi › verbosity default event
 | `command` | Commands run, and those refused. |
 | `player` | Players joining and leaving. |
 
-`set verbosity debug` in `server.cfg` sets the level at start.
+`verbosity = "debug"` under `[server]` in `server.toml` sets the level at start.
 
 ## A fast loop
 

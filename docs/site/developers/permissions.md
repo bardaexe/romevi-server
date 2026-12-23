@@ -49,11 +49,12 @@ Command.Register('car', function(player)
 end)
 ```
 
-The owner gives the object to whom they choose, in `permissions.cfg`:
+The owner gives the object to whom they choose, in `permissions.toml`:
 
-```cfg
-add_principal identifier.account:3f2a-77 group.vip
-add_ace group.vip vehicle.spawn allow
+```toml
+[permissions.group.vip]
+members = ["identifier.account:3f2a-77"]
+allow = ["vehicle.spawn"]
 ```
 
 ```lua
@@ -97,8 +98,8 @@ A player's identifiers, the account first, are
 
 ## Who writes the lists
 
-The owner, with [`add_ace`](ref:command/add_ace) and [`add_principal`](ref:command/add_principal)
-in `server.cfg` or `permissions.cfg`, and on the console. If your resource needs an object of its
+The owner, in `permissions.toml`, and with [`add_ace`](ref:command/add_ace) and
+[`add_principal`](ref:command/add_principal) on the console. If your resource needs an object of its
 own, say so in its description, with the line to add. [`test_ace`](ref:command/test_ace) on the
 console shows whether a principal is allowed an object, and why.
 
@@ -111,11 +112,14 @@ shop that sells a VIP rank) runs the four permission commands, [`add_ace`](ref:c
 [`remove_ace`](ref:command/remove_ace), [`add_principal`](ref:command/add_principal) and
 [`remove_principal`](ref:command/remove_principal), with
 [`Command.Run`](ref:function/Command.Run). They run as the principal `resource.<name>`, so the
-owner allows the resource each command it uses once, in `permissions.cfg`:
+owner allows the resource each command it uses once, in `permissions.toml`:
 
-```cfg
-add_ace resource.staff command.add_principal allow
-add_ace resource.staff command.remove_principal allow
+```toml
+[permissions.resource.staff]
+allow = [
+    "command.add_principal",
+    "command.remove_principal",
+]
 ```
 
 ```lua
@@ -132,7 +136,7 @@ end, { restricted = true, params = { { name = 'player', type = 'player' } } })
 - Without the owner's lines the command is refused, and the console logs a warning that names
   the resource and the line to add.
 - **What lasts.** A change made this way lasts until the server restarts, and nothing is written
-  to `permissions.cfg`. `player.<id>` is that player while they are on: what is given to it goes
+  to `permissions.toml`. `player.<id>` is that player while they are on: what is given to it goes
   when they leave. `identifier.account:<id>` is the same player on every visit. A rank that must
   outlast a restart is kept by the resource (in [Storage](storage.md) or a database) and added
   again when it starts and when the player joins.
