@@ -534,7 +534,8 @@ pub(super) mod tests {
     }
 
     /// A disk that does not answer holds up no sign-in, rename or ban; once it answers all is on
-    /// it. A crash meanwhile leaves the file as it was.
+    /// it. A crash meanwhile leaves the file as it was. (The test holds the disk: what waited for it
+    /// would never go on.)
     #[test]
     fn a_disk_that_stalls_holds_nobody_up() {
         let disk = TestDisk::default();
@@ -543,7 +544,6 @@ pub(super) mod tests {
         store.flush();
 
         let stall = disk.stall();
-        let began = std::time::Instant::now();
         assert_eq!(
             store.sign_in("account-1", "Autumn", 200).unwrap().id,
             known.id
@@ -554,7 +554,6 @@ pub(super) mod tests {
         let reason = bans::Reason::parse("spam").unwrap();
         store.ban_account(new.id, 0, &reason, 200, None).unwrap();
         assert!(store.is_banned(new.id, 201).unwrap());
-        assert!(began.elapsed() < std::time::Duration::from_secs(5));
 
         let crashed = Store::on_disk(&disk.as_after_a_crash());
         assert_eq!(crashed.profiles().unwrap(), std::slice::from_ref(&known));

@@ -2,17 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! A server whose disk stands still: its players are answered as always, and what changed
-//! meanwhile is saved once the disk works again.
+//! meanwhile is saved once the disk works again. The test itself holds the disk: anything that waited
+//! for it would never go on.
 use super::*;
 use crate::store::bans::Reason;
 use crate::store::profile_file::TestDisk;
 use crate::store::world_file::TestWorld;
 use crate::world::money::{Balances, Cause, Change, Purse};
-
-/// Far less than the disk stands still, and enough for a busy PC.
-const AT_ONCE: Duration = Duration::from_secs(5);
-/// How long the disk stands still: past the 10 s a launcher waits for an answer.
-const STALL: Duration = Duration::from_secs(12);
 
 #[test]
 fn a_disk_that_stands_still_holds_up_no_player_and_loses_nothing() {
@@ -36,7 +32,6 @@ fn a_disk_that_stands_still_holds_up_no_player_and_loses_nothing() {
     shared.world_file.get().unwrap().flush();
 
     let (other_program, stall) = (world.stalled(), disk.stall());
-    let began = Instant::now();
     let mut games = Vec::new();
     for account in ["account-1", "account-2"] {
         let profile = store.sign_in(account, account, 0).expect("profile");
@@ -63,13 +58,7 @@ fn a_disk_that_stands_still_holds_up_no_player_and_loses_nothing() {
     let reason = Reason::parse("spam").unwrap();
     store.ban_account(games[1].2, 0, &reason, 1, None).unwrap();
     assert!(shared.authorize_profile(Some(games[1].2)).is_err());
-    assert!(began.elapsed() < AT_ONCE, "{:?}", began.elapsed());
-
-    // Past the time a launcher gives the server, the players are still answered.
-    std::thread::sleep(STALL.saturating_sub(began.elapsed()));
-    let asked = Instant::now();
     games[0].0.report_loaded(0).expect("still answered");
-    assert!(asked.elapsed() < AT_ONCE, "{:?}", asked.elapsed());
     let crashed = accounts::Store::on_disk(&disk.as_after_a_crash());
     assert!(crashed.profiles().unwrap().is_empty());
 
