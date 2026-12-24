@@ -251,7 +251,7 @@ impl Game {
 
     fn online(&self) -> Option<u64> {
         match self.session.status() {
-            Status::Online { player } => Some(player.into()),
+            Status::Online { player } => Some(player),
             _ => None,
         }
     }
