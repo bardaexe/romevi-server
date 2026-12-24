@@ -48,7 +48,7 @@ static STARTED: Once = Once::new();
 /// player may join one from single player.
 pub(crate) fn start() {
     STARTED.call_once(|| {
-        let Ok(link) = Link::from_env() else {
+        let Ok(link) = Link::of_game() else {
             return;
         };
         if !single_player() && crate::platform::target::server().is_none() {

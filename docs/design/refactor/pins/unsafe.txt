@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 465, unsafe fn 168, unsafe impl 8
+romevi-client: blocks 473, unsafe fn 170, unsafe impl 8
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the shot is only touched under its lock.
@@ -10,6 +10,8 @@ romevi-client: SAFETY: ReadProcessMemory refuses unmapped addresses; `out` is ou
 romevi-client: SAFETY: Release is method 2; the reference just taken goes back.
 romevi-client: SAFETY: Windows just wrote `copied` bytes there.
 romevi-client: SAFETY: Windows wrote `count` blocks, each starting with its header.
+romevi-client: SAFETY: Windows' own NUL-terminated string, there for the process's whole life.
+romevi-client: SAFETY: Windows' own call, which other threads may make at the same time. A title that starts itself again keeps the link with it.
 romevi-client: SAFETY: XInputGetState's documented signature.
 romevi-client: SAFETY: `CALLING` is set only by `execute`, around the call this fault ends, whose frame (the native and the arguments) is still on the stack below this one.
 romevi-client: SAFETY: `Game` is only made inside the script scope on the main thread, the functions were checked just above, and `ped` is a ped of this game.
@@ -35,6 +37,7 @@ romevi-client: SAFETY: a COM method table's slot; DXGI's tables are shared and r
 romevi-client: SAFETY: a COM object starts with its vtable, which has the device's methods.
 romevi-client: SAFETY: a COM object: its first field is its table.
 romevi-client: SAFETY: a HID device's info, as its type says.
+romevi-client: SAFETY: a NUL-terminated name, no security of its own; the handle is the file's from here.
 romevi-client: SAFETY: a NUL-terminated path; the library stays loaded for the process.
 romevi-client: SAFETY: a NUL-terminated path; the module stays loaded while the game runs.
 romevi-client: SAFETY: a NUL-terminated string Windows wrote.
@@ -93,6 +96,7 @@ romevi-client: SAFETY: an open list on `device`, live objects, the back buffer i
 romevi-client: SAFETY: an open list on the device, the frame a render target.
 romevi-client: SAFETY: an open list; our texture rests readable by pixel shaders (a new one is a copy destination) and holds the footprint; the buffer is kept until the list ran.
 romevi-client: SAFETY: an open list; the back buffer goes back to the render-target state it came in.
+romevi-client: SAFETY: an open pipe's handle; the process's handle is ours and closed.
 romevi-client: SAFETY: as above, and `pipeline` is one of ours for the target's format.
 romevi-client: SAFETY: as above, outside the owner's scope.
 romevi-client: SAFETY: as above, with no keys.
@@ -292,6 +296,7 @@ romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
+romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract; at most 512 are read.
 romevi-client: SAFETY: the caller's contract; nothing is drawn into the back buffer yet.
 romevi-client: SAFETY: the caller's contract; one upload a frame through this DUI's buffers.
@@ -302,6 +307,7 @@ romevi-client: SAFETY: the caller's contract; the scissor is the frame's upper p
 romevi-client: SAFETY: the caller's description, if any.
 romevi-client: SAFETY: the caller's device.
 romevi-client: SAFETY: the caller's expected bytes.
+romevi-client: SAFETY: the caller's handle, and locals of the sizes said; the token is ours and closed.
 romevi-client: SAFETY: the caller's promise for the thread and scope.
 romevi-client: SAFETY: the caller's promise for the thread and scope.
 romevi-client: SAFETY: the caller's promise for the thread and scope.
@@ -404,6 +410,7 @@ romevi-client: SAFETY: the original, same signature.
 romevi-client: SAFETY: the original, same signature.
 romevi-client: SAFETY: the original, same signature.
 romevi-client: SAFETY: the original, same signature.
+romevi-client: SAFETY: the pipe just made; a client that is there already is as good.
 romevi-client: SAFETY: the program's own handle.
 romevi-client: SAFETY: the program's own image: its headers are valid, and every page of it stays mapped and readable while the process runs. Bytes it changes meanwhile are only compared.
 romevi-client: SAFETY: the reference reading as the runtime gave it.
@@ -456,6 +463,7 @@ romevi-client: SAFETY: the title's struct of that size.
 romevi-client: SAFETY: the title's struct, just filled.
 romevi-client: SAFETY: the vtable's slot, read before ours goes in so a call sees the method there.
 romevi-client: SAFETY: the wrapper's one reference.
+romevi-client: SAFETY: this process's own handle.
 romevi-client: SAFETY: this thread's own pseudo-handle, valid for the call.
 romevi-client: SAFETY: this thread's own queue, the message ours.
 romevi-client: SAFETY: this thread's queue; nothing is removed.
@@ -1085,13 +1093,15 @@ romevi-guard-api: SAFETY: the functions above read no pointer, keep nothing and 
 romevi-guard-api: SAFETY: the stub's functions and the one above keep to what `Functions` says.
 romevi-guard-api: SAFETY: the stub's functions and the ones above keep to what `Functions` says.
 romevi-link: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-mod: blocks 10, unsafe fn 4, unsafe impl 0
+romevi-mod: blocks 12, unsafe fn 5, unsafe impl 0
 romevi-mod: SAFETY: Windows' own call, which other threads may make at the same time.
 romevi-mod: SAFETY: a NUL-terminated path of a file whose content was checked.
 romevi-mod: SAFETY: a loaded DLL and a NUL-terminated name.
 romevi-mod: SAFETY: as above.
+romevi-mod: SAFETY: both live through the call, with the lengths said.
 romevi-mod: SAFETY: called once, on a thread of its own, outside the loader's lock.
 romevi-mod: SAFETY: the caller's promise.
+romevi-mod: SAFETY: the framework's export of that signature.
 romevi-mod: SAFETY: the framework's export of that signature.
 romevi-mod: SAFETY: the framework's export of that signature.
 romevi-mod: SAFETY: the program's own image: its headers are valid, every page of it stays mapped and readable while the process runs. Bytes the program changes meanwhile are only compared.

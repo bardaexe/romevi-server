@@ -5,9 +5,10 @@
 //! the game started, or another runtime, as a mod. As a mod it hosts itself (`crate::selfhost`) and
 //! changes nothing of the game's until the player joins a server.
 
-use std::path::Path;
-use std::sync::OnceLock;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 use romevi_abi::runtimes::{Description, Runtime, own_client};
 
@@ -88,6 +89,25 @@ pub fn programs_checked(signed: bool) {
 /// Whether the framework may start its programs: as a mod only once they were found as signed.
 pub fn may_start_programs() -> bool {
     other_runtime().is_none() || PROGRAMS.load(Ordering::Acquire) == SIGNED
+}
+
+/// The files of this version that are signed and run outside the game, each with its SHA-256 in hex.
+static SIGNED_FILES: Mutex<BTreeMap<PathBuf, String>> = Mutex::new(BTreeMap::new());
+
+/// The mod's first DLL says that `path` is signed with this SHA-256.
+pub fn file_is_signed(path: PathBuf, sha256: String) {
+    let mut files = SIGNED_FILES.lock().unwrap_or_else(|e| e.into_inner());
+    files.insert(path, sha256);
+}
+
+/// The signed files in `folder`, and in no folder below it: each with its SHA-256.
+pub fn signed_in(folder: &Path) -> BTreeMap<PathBuf, String> {
+    let files = SIGNED_FILES.lock().unwrap_or_else(|e| e.into_inner());
+    let here = files
+        .iter()
+        .filter(|(path, _)| path.parent() == Some(folder));
+    here.map(|(path, sha256)| (path.clone(), sha256.clone()))
+        .collect()
 }
 
 #[cfg(test)]

@@ -5,6 +5,7 @@
 //! the flight recorder beside it, ending the game on purpose, and the link to the launcher. Uses
 //! nothing else of the crate.
 
+pub(crate) mod companion;
 pub(crate) mod fatal;
 pub(crate) mod features;
 pub(crate) mod host;

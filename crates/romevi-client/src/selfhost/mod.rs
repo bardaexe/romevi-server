@@ -10,7 +10,7 @@
 //! input's gates ([`gate`]). The rest is Windows: `start`, what a runtime needs of its own code
 //! ([`family`]), `attach`, `host` (the table), `present` and `ring` (DXGI), `window` (the window and
 //! the runtime's input imports), `gameinput` (the title's input interface), `look` (what else is in the
-//! game), `os`.
+//! game), `companion` (a launcher for a game that another launcher started), `os`.
 
 pub mod family;
 pub mod gate;
@@ -18,6 +18,8 @@ pub mod pe;
 
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod attach;
+#[cfg(all(windows, target_arch = "x86_64"))]
+mod companion;
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod gameinput;
 #[cfg(all(windows, target_arch = "x86_64"))]
@@ -36,4 +38,4 @@ mod start;
 mod window;
 
 #[cfg(all(windows, target_arch = "x86_64"))]
-pub use start::{romevi_selfhost_files_v1, romevi_selfhost_v1};
+pub use start::{romevi_selfhost_files_v1, romevi_selfhost_signed_v1, romevi_selfhost_v1};

@@ -13,7 +13,7 @@
 //! whatever the runtime's mods switches say.
 
 use std::collections::BTreeSet;
-use std::sync::OnceLock;
+use std::sync::Mutex;
 
 /// What the check looks at.
 #[derive(Clone, Debug, Default)]
@@ -229,16 +229,20 @@ impl Report {
     }
 }
 
-static REPORT: OnceLock<Report> = OnceLock::new();
+static REPORT: Mutex<Option<Report>> = Mutex::new(None);
 
-/// What was found in this game run; none in ROME VI's own game client.
-pub fn report() -> Option<&'static Report> {
-    REPORT.get()
+/// What was found last; none in ROME VI's own game client.
+pub fn report() -> Option<Report> {
+    REPORT.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
-/// Keep what was found, once a game run.
-pub fn found(report: Report) -> &'static Report {
-    REPORT.get_or_init(|| report)
+/// Keep what was found now. Whether other mods and loaders are not those found before.
+pub fn found(report: Report) -> bool {
+    let mut kept = REPORT.lock().unwrap_or_else(|e| e.into_inner());
+    let known = kept.as_ref().map(Report::findings);
+    let changed = known != Some(report.findings());
+    *kept = Some(report);
+    changed
 }
 
 #[cfg(test)]

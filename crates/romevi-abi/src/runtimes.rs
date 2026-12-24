@@ -81,6 +81,10 @@ pub struct Folders {
     pub data: String,
     /// Shaders and pipelines.
     pub cache: String,
+    /// Its folder in the user's local application data, for when no variable names one.
+    pub user: String,
+    /// The data folder's name, in that folder or beside the program.
+    pub data_name: String,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]

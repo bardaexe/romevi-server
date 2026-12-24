@@ -43,6 +43,7 @@ pub(super) fn attach(title: &Title) {
         Err(error) => tracing::warn!("input: {error}; pads and keys are not held for pages"),
     }
     super::look::look(family, runtime);
+    super::companion::run_beside(family, runtime);
 }
 
 /// Which saves the game uses, as ROME VI's own game client says it.

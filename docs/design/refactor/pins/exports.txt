@@ -3,6 +3,7 @@ romevi-client: #[unsafe(no_mangle)] pub extern "C" fn romevi_selfhost_v1(_reserv
 romevi-client: #[unsafe(no_mangle)] pub unsafe extern "C" fn romevi_attach_host_v1(host: *const HostV1) -> i32
 romevi-client: #[unsafe(no_mangle)] pub unsafe extern "C" fn romevi_input_v1(input: *const Input) -> u32
 romevi-client: #[unsafe(no_mangle)] pub unsafe extern "C" fn romevi_present_v1(present: *const Present)
+romevi-client: #[unsafe(no_mangle)] pub unsafe extern "C" fn romevi_selfhost_signed_v1( path: *const u16, length: usize, sha256: *const u8, )
 romevi-client: #[unsafe(no_mangle)] pub unsafe extern "C" fn romevi_storage_context_v1( online: u32, world: *const u8, length: usize, ) -> i32
 romevi-mod: #[unsafe(no_mangle)] unsafe extern "system" fn DllMain(module: *mut c_void, reason: u32, _: *mut c_void) -> i32
 romevi-script-plugin: #[unsafe(no_mangle)] pub extern "C" fn romevi_script_abi_version() -> u32

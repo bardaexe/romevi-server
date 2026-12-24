@@ -32,6 +32,10 @@ off = "LARP_NO_MODS"
 [folders]
 data = "LARP_DATA_DIR"
 cache = "LARP_CACHE_DIR"
+# Without the variables: data and cache beside the program when they are there, else in this folder of
+# the user's local application data.
+user = "larp"
+data_name = "data"
 
 [settings]
 file = ["7952987A", "settings.ini"]

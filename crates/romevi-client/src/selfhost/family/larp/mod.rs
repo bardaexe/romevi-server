@@ -19,6 +19,7 @@ mod driver {
     use romevi_abi::runtimes::Runtime;
 
     use super::trigger;
+    use crate::platform::companion::Settings;
     use crate::platform::settings;
     use crate::selfhost::family::{Family, Title};
     use crate::selfhost::{gameinput, present, window};
@@ -57,6 +58,24 @@ mod driver {
                 .into_iter()
                 .chain((!alone).then(|| beside.join(&mods.folder)))
                 .collect()
+        }
+
+        /// In the data folder: the one a variable names, else the one beside the program when it is
+        /// there, else the user's.
+        fn settings_file(&self, runtime: &Runtime, beside: &Path) -> Option<Settings> {
+            let folders = &runtime.description.folders;
+            let named = settings::path(&folders.data).filter(|path| !path.as_os_str().is_empty());
+            let portable = || Some(beside.join(&folders.data_name)).filter(|path| path.is_dir());
+            let users = || {
+                let base = settings::path("LOCALAPPDATA")?;
+                Some(base.join(&folders.user).join(&folders.data_name))
+            };
+            let data = named.or_else(portable).or_else(users)?;
+            let parts = &runtime.description.settings.file;
+            Some(Settings {
+                file: parts.iter().fold(data, |at, part| at.join(part)),
+                place: parts.join("/"),
+            })
         }
     }
 }

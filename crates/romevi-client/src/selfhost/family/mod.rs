@@ -15,6 +15,7 @@ mod driver {
     use romevi_abi::runtimes::Runtime;
 
     use super::larp;
+    use crate::platform::companion::Settings;
 
     /// The title as the runtime mapped it, checked.
     #[derive(Debug)]
@@ -39,6 +40,8 @@ mod driver {
         fn title_input(&self, title: &Title) -> Result<(), String>;
         /// The folders the runtime loaded mods from; its program lies in `beside`.
         fn mods_folders(&self, runtime: &Runtime, beside: &Path) -> Vec<PathBuf>;
+        /// The runtime's settings file in this run.
+        fn settings_file(&self, runtime: &Runtime, beside: &Path) -> Option<Settings>;
     }
 
     /// The code of the family a description names.

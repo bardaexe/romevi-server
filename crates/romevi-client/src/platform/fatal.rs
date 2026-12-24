@@ -65,7 +65,7 @@ pub(crate) fn end(ending: Ending) -> ! {
 /// The game's last request: why it closes, for the launcher to show the player. An older
 /// launcher does not know it; the game closes all the same.
 fn tell_launcher(reason: &str) {
-    if let Ok(link) = crate::platform::launcher::Link::from_env() {
+    if let Ok(link) = crate::platform::launcher::Link::of_game() {
         let reason: String = reason.chars().take(REASON_CHARS).collect();
         // The game's last request: no number can come after it.
         if let Err(error) = link.request(

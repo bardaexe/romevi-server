@@ -4,6 +4,7 @@
 //! The start in the game's process: `DllMain` makes one thread, and the thread does the rest.
 
 use std::ffi::c_void;
+use std::os::windows::ffi::OsStrExt;
 use std::path::PathBuf;
 
 use romevi_abi::runtimes;
@@ -18,8 +19,14 @@ const LOADED: u32 = 1;
 type SelfHost = unsafe extern "C" fn(u32) -> i32;
 /// The framework hears whether the version's other files are as signed (1) or not (0).
 type FilesChecked = unsafe extern "C" fn(u32);
+/// The framework hears of a file outside the game's process that is signed: its path (so many UTF-16
+/// units) and its SHA-256 in hex (64 characters). It checks one against that before it starts it.
+type SignedFile = unsafe extern "C" fn(*const u16, usize, *const u8);
 const SELF_HOST: &std::ffi::CStr = c"romevi_selfhost_v1";
 const FILES_CHECKED: &std::ffi::CStr = c"romevi_selfhost_files_v1";
+const SIGNED_FILE: &std::ffi::CStr = c"romevi_selfhost_signed_v1";
+/// The characters of a SHA-256 in hex.
+const SHA256_HEX: usize = 64;
 /// What the framework reads: where it is, and ROME VI's home for its log and its settings.
 const FRAMEWORK_VARIABLE: &str = "ROMEVI_CLIENT_DLL";
 const FRAMEWORK_HOME_VARIABLE: &str = "ROMEVI_HOME";
@@ -86,6 +93,7 @@ fn host(package: &Package) -> Result<(), String> {
         .ok_or("its framework cannot host itself")?;
     // SAFETY: the framework's export of that signature.
     let start: SelfHost = unsafe { std::mem::transmute(start) };
+    tell_signed_files(&framework, package);
     // SAFETY: called once, on a thread of its own, outside the loader's lock.
     match unsafe { start(0) } {
         0 => log::line(&format!("ROME VI {} is in the game", package.version)),
@@ -105,4 +113,21 @@ fn host(package: &Package) -> Result<(), String> {
         unsafe { told(u32::from(wrong.is_none())) };
     }
     Ok(())
+}
+
+/// Tell the framework which files outside the game's process are signed. An older one does not ask.
+fn tell_signed_files(framework: &os::Dll, package: &Package) {
+    let Some(told) = framework.export(SIGNED_FILE) else {
+        return;
+    };
+    // SAFETY: the framework's export of that signature.
+    let told: SignedFile = unsafe { std::mem::transmute(told) };
+    for (path, sha256) in &package.rest {
+        if sha256.len() != SHA256_HEX {
+            continue;
+        }
+        let path: Vec<u16> = path.as_os_str().encode_wide().collect();
+        // SAFETY: both live through the call, with the lengths said.
+        unsafe { told(path.as_ptr(), path.len(), sha256.as_ptr()) };
+    }
 }

@@ -211,7 +211,7 @@ impl Ahead {
 
 /// Start asking the launcher, for the whole game run.
 pub(super) fn start(social: &'static Social) {
-    let Ok(launcher) = launcher::Link::from_env() else {
+    let Ok(launcher) = launcher::Link::of_game() else {
         return;
     };
     let spawned = std::thread::Builder::new()

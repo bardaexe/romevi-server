@@ -88,13 +88,21 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
 }
 
 /// Single player, as a mod: not one patch is placed in the game and no script thread of the
-/// framework's starts. Only the player's own overlay is there, once a
-/// launcher answers for it, and the launcher is asked for the server the player joins from it.
+/// framework's starts. Only the player's own overlay is there, once a launcher answers for it
+/// ([`linked`]): at once when one started the game.
 fn idle() -> Result<(), String> {
-    crate::pages::social::start();
-    crate::frame::switch::listen();
+    if crate::platform::launcher::Link::of_game().is_ok() {
+        linked();
+    }
     tracing::info!("ROME VI is idle: single player is the game's own, and nothing is patched");
     Ok(())
+}
+
+/// In single player, the game has its link: the launcher is asked for the player's overlay, and for
+/// the server they join from it.
+pub(crate) fn linked() {
+    crate::pages::social::start();
+    crate::frame::switch::listen();
 }
 
 /// Free roam refuses the game's later script starts, hooks or not.

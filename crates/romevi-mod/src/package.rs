@@ -35,7 +35,7 @@ const SHARE_READ: u32 = 1;
 pub struct Package {
     pub version: String,
     pub framework: PathBuf,
-    /// Its files outside the game's process, not checked yet.
+    /// Its files outside the game's process, not checked yet: each with the SHA-256 it is signed with.
     pub rest: Vec<(PathBuf, String)>,
     /// The checked files, held open until the framework is loaded.
     _held: Vec<File>,

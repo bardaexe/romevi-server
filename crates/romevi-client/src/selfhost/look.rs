@@ -50,8 +50,9 @@ fn files_below(folder: &Path, name: &str) -> Vec<String> {
     found
 }
 
-/// Look around the program and at the loaded modules, and say in the log what was found.
-pub(super) fn look(family: &dyn Family, runtime: &Runtime) -> &'static self_check::Report {
+/// Look around the program and at the loaded modules, and say in the log what is new. Whether other
+/// mods are not those found before.
+pub(super) fn look(family: &dyn Family, runtime: &Runtime) -> bool {
     let runtime_dir = os::program_dir().unwrap_or_default();
     let framework_dir = os::own_dir(look as *const () as usize).unwrap_or_default();
     let report = self_check::check(self_check::Inputs {
@@ -71,9 +72,12 @@ pub(super) fn look(family: &dyn Family, runtime: &Runtime) -> &'static self_chec
         windows_dir: os::windows_dir(),
         wine: os::wine(),
     });
-    for finding in report.findings() {
-        tracing::warn!("self-check: {finding}: this game does not join a server");
+    let changed = self_check::found(report.clone());
+    if changed {
+        for finding in report.findings() {
+            tracing::warn!("self-check: {finding}: this game does not join a server");
+        }
+        tracing::info!("self-check: other modules loaded: {:?}", report.modules);
     }
-    tracing::info!("self-check: other modules loaded: {:?}", report.modules);
-    self_check::found(report)
+    changed
 }

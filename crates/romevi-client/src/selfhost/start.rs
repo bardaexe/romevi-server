@@ -7,6 +7,7 @@
 //! attaches and takes over frames and input: none of it does anything until something of ROME VI's
 //! shows.
 
+use std::os::windows::ffi::OsStringExt;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use romevi_abi::runtimes;
@@ -45,10 +46,41 @@ pub extern "C" fn romevi_selfhost_files_v1(signed: u32) {
     }
 }
 
+/// The characters of a SHA-256 in hex.
+const SHA256_HEX: usize = 64;
+
+/// The mod's first DLL tells of a file of this version that is signed and runs outside the game: its
+/// path, and its SHA-256 in hex.
+///
+/// # Safety
+/// `path` points to `length` UTF-16 units and `sha256` to 64 characters, for the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn romevi_selfhost_signed_v1(
+    path: *const u16,
+    length: usize,
+    sha256: *const u8,
+) {
+    if path.is_null() || sha256.is_null() {
+        return;
+    }
+    // SAFETY: the caller's contract.
+    let (path, sha256) = unsafe {
+        (
+            std::slice::from_raw_parts(path, length),
+            std::slice::from_raw_parts(sha256, SHA256_HEX),
+        )
+    };
+    if let Ok(sha256) = std::str::from_utf8(sha256) {
+        let path = std::ffi::OsString::from_wide(path);
+        host::file_is_signed(path.into(), sha256.to_owned());
+    }
+}
+
 fn start() -> Result<(), String> {
     if STARTED.swap(true, Ordering::AcqRel) {
         return Ok(());
     }
+    super::companion::remember_the_start();
     if let Some(home) = crate::platform::settings::home() {
         crate::platform::log::init(&home);
     }

@@ -74,6 +74,7 @@ unsafe extern "system" {
         size: usize,
         read: *mut usize,
     ) -> i32;
+    fn GetCommandLineW() -> *const u16;
     pub fn GetWindowsDirectoryW(out: *mut u16, size: u32) -> u32;
     pub fn LocalFree(memory: *mut c_void) -> *mut c_void;
     pub fn CreateEventW(
@@ -188,6 +189,18 @@ pub fn windows_dir() -> String {
     // SAFETY: a buffer of that many characters.
     let length = unsafe { GetWindowsDirectoryW(buffer.as_mut_ptr(), buffer.len() as u32) };
     String::from_utf16_lossy(&buffer[..(length as usize).min(buffer.len())])
+}
+
+/// The whole command line, as Windows gave it to the process.
+pub fn command_line() -> String {
+    /// The longest Windows allows, in characters.
+    const LONGEST: usize = 32_768;
+    // SAFETY: Windows' own NUL-terminated string, there for the process's whole life.
+    unsafe {
+        let line = GetCommandLineW();
+        let length = (0..LONGEST).take_while(|&at| *line.add(at) != 0).count();
+        String::from_utf16_lossy(std::slice::from_raw_parts(line, length))
+    }
 }
 
 /// Every module loaded in the process, by full path.

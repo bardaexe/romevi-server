@@ -23,8 +23,8 @@ pub(super) fn only_mod(link: &Link, counter: &AtomicU64) -> Result<(), String> {
         return Ok(());
     };
     let request = Request::SelfCheck {
-        loaders: report.loaders.clone(),
-        vise: report.vise.clone(),
+        loaders: report.loaders,
+        vise: report.vise,
     };
     let number = counter.fetch_add(1, Ordering::AcqRel) + 1;
     if let Err(error) = link.request(number, &request) {
@@ -38,7 +38,7 @@ pub(super) fn tell(connection: &mut Connection) {
     let Some(runtime) = crate::platform::host::other_runtime() else {
         return;
     };
-    let report = self_check::report().cloned().unwrap_or_default();
+    let report = self_check::report().unwrap_or_default();
     if let Err(error) = connection.push(&packet(runtime, &report)) {
         tracing::info!("the server did not take the runtime's name: {error}");
     }

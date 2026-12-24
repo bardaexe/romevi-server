@@ -80,6 +80,11 @@ pub fn counter() -> Arc<AtomicU64> {
     COUNTER.get_or_init(Arc::default).clone()
 }
 
+/// The number of the game's next request.
+pub fn next_number() -> u64 {
+    counter().fetch_add(1, std::sync::atomic::Ordering::AcqRel) + 1
+}
+
 /// The pipe and secret, from the environment the launcher started the game with.
 #[derive(Clone)]
 pub struct Link {
@@ -95,8 +100,21 @@ impl std::fmt::Debug for Link {
     }
 }
 
+/// The link a game that another launcher started asked for ([`Link::attach`]).
+static ATTACHED: OnceLock<Link> = OnceLock::new();
+
 impl Link {
-    pub fn from_env() -> Result<Self, Error> {
+    /// This game's link: the one its launcher started it with, else the one it asked for since.
+    pub fn of_game() -> Result<Self, Error> {
+        Self::from_env().or_else(|missing| ATTACHED.get().cloned().ok_or(missing))
+    }
+
+    /// The link the game asked for is this one, for the whole game run.
+    pub fn attach(self) {
+        let _ = ATTACHED.set(self);
+    }
+
+    fn from_env() -> Result<Self, Error> {
         let endpoint =
             crate::platform::settings::text("ROMEVI_LAUNCHER_PIPE").ok_or(Error::Missing)?;
         let secret =

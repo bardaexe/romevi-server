@@ -25,6 +25,8 @@ off = "STANDIN_MODS_OFF"
 [folders]
 data = "STANDIN_DATA"
 cache = "STANDIN_CACHE"
+user = "standin"
+data_name = "saves"
 
 [settings]
 file = ["config.ini"]

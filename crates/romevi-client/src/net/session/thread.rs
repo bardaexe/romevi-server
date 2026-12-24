@@ -90,7 +90,7 @@ impl Session {
     }
 
     pub(super) fn run(&self) -> Result<(), String> {
-        let link = Link::from_env().map_err(|_| launcher::REQUIRED.to_string())?;
+        let link = Link::of_game().map_err(|_| launcher::REQUIRED.to_string())?;
         let server = crate::platform::target::server()
             .ok_or_else(|| "No server was chosen in the launcher.".to_string())?;
         let address = resolve(&server)

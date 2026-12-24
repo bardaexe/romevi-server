@@ -135,6 +135,28 @@ single player with it is as without it; the overlay draws and takes the input, w
 off and on, in SDR and HDR, after a resize and Alt+Enter; no key or button is stuck after it closes; a
 run started into a server joins, and pages work.
 
+## A launcher for the game
+
+In single player the framework needs a ROME VI launcher for the player's overlay and for joining
+(`selfhost/companion`; the launcher's side is romevi-client `docs/ROMEVI-MOD.md`). A game that ROME VI's
+launcher started has its link already. Any other asks on the pipe of the Windows user
+(`\\.\pipe\romevi-launcher-<SID>`): an open launcher answers; without one, ROME VI's own program is
+started once (`romevi.exe social --game <pid>`) and asked for a minute, then an open launcher is looked
+for every 30 seconds. Nothing of the game waits for it.
+
+- **The line** says the version, the runtime with the names of its switches, its mods folders and
+  settings file, and how the game was started: the command line, the folder and the environment as they
+  were before the framework set anything. It is never logged.
+- **Who hears it.** Any user of the PC could make a pipe of that name first. The line is sent only when
+  the program at the other end runs as the same user, and that program may not act as the game.
+- **Which program is started.** Only `launcher\romevi.exe` of the version the framework was loaded from,
+  when the version's signed manifest lists it. `romevi.dll` tells the framework what is signed
+  (`romevi_selfhost_signed_v1`); the file is hashed right before the start and held until it runs, and
+  an unsigned file beside it stops the start. No setting, variable or registry key names a place for it.
+- **What else is in the game** (`self-check`) is told as soon as the link is there, and again when it
+  changes; it is looked at every 10 seconds.
+- A title that starts itself again keeps its link's secret (`ROMEVI_KEPT_LINK`) and says it when it asks.
+
 ## Leaving a server
 
 The launcher's answer to the `switch` poll may be `leave`. With `way: restart` the cover goes up
