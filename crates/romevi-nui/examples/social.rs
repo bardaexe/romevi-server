@@ -8,6 +8,7 @@
 //! ```text
 //! cargo run -p romevi-nui --example social -- <romevi-nui.exe> <folder> [<width>x<height>]
 //! cargo run -p romevi-nui --example social -- <romevi-nui.exe> --check
+//! cargo run -p romevi-nui --example social -- <romevi-nui.exe> --measure [<busy threads>]
 //! ```
 //!
 //! With a folder, commands come on standard input, a JSON object a line, and each is answered
@@ -19,6 +20,10 @@
 //! `--check` shows `examples/pages/social` instead and goes through the whole contract by itself:
 //! the page's files, a call and its error, a change told, what the pictures are of, typing, a held
 //! key, pasting, copying, the cursor, closing, and an end when the launcher goes.
+
+//!
+//! `--measure` says how long a start and the openings after it take, full and compact, with that many
+//! threads of this program keeping the processor busy meanwhile (a game that compiles its shaders).
 
 use romevi_nui::{
     ipc,
@@ -271,6 +276,67 @@ fn check(program: &str) {
     println!("all of it");
 }
 
+/// How often `--measure` opens the overlay, and how long it rests before each.
+const OPENINGS: usize = 10;
+const BETWEEN: Duration = Duration::from_secs(2);
+
+/// Threads that keep the processor busy until this program ends.
+fn keep_busy(threads: usize) {
+    for _ in 0..threads {
+        std::thread::spawn(|| {
+            let mut number = 1u64;
+            loop {
+                number = std::hint::black_box(number.wrapping_mul(6_364_136_223_846_793_005) + 1);
+            }
+        });
+    }
+}
+
+/// How long until the latest picture is of `state`.
+fn takes(host: &Host, state: u32) -> u128 {
+    let begun = Instant::now();
+    while host
+        .picture
+        .peek()
+        .is_none_or(|picture| picture.state != state)
+    {
+        assert!(begun.elapsed() < LONGEST_MEASURED, "no picture of {state}");
+        // The page's calls are left unanswered; what the host logs is said.
+        for word in host.said.try_iter() {
+            if let FromSocial::Log { text } = word {
+                println!("log: {text}");
+            }
+        }
+        std::thread::sleep(LOOK_EVERY);
+    }
+    begun.elapsed().as_millis()
+}
+
+/// The longest wait for a picture on a busy processor.
+const LONGEST_MEASURED: Duration = Duration::from_secs(300);
+
+fn measure(program: &str, threads: usize) {
+    keep_busy(threads);
+    println!("{threads} busy threads");
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/pages/social");
+    let begun = Instant::now();
+    let mut host = Host::start(program, folder, ("1920", "1080"));
+    println!("its links after {} ms", begun.elapsed().as_millis());
+    takes(&host, PICTURE_CLOSED);
+    println!("its first picture after {} ms", begun.elapsed().as_millis());
+    let mut opened = Vec::new();
+    for _ in 0..OPENINGS {
+        std::thread::sleep(BETWEEN);
+        host.game(&Input::Shown { open: true });
+        opened.push(takes(&host, PICTURE_OPEN));
+        host.game(&Input::Shown { open: false });
+        takes(&host, PICTURE_CLOSED);
+    }
+    println!("openings of a host that runs, in ms: {opened:?}");
+    host.launcher(&ToSocial::Quit);
+    let _ = host.child.wait();
+}
+
 /// Typing in the page's field, which calls `typed` with its text after every change.
 fn typing(host: &mut Host) {
     let typed = |host: &mut Host, what: &str, text: &str| {
@@ -372,6 +438,10 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.as_slice() {
         [program, option] if option == "--check" => check(program),
+        [program, option, rest @ ..] if option == "--measure" => {
+            let threads = rest.first().map_or(Ok(0), |count| count.parse());
+            measure(program, threads.expect("a number of threads"));
+        }
         [program, folder, rest @ ..] => {
             let size = rest.first().map_or("1920x1080", String::as_str);
             let size = size.split_once('x').expect("a size as 1920x1080");
@@ -381,7 +451,9 @@ fn main() {
             let _ = host.child.wait();
         }
         _ => {
-            eprintln!("usage: social <romevi-nui.exe> (<folder> [<width>x<height>] | --check)");
+            eprintln!(
+                "usage: social <romevi-nui.exe> (<folder> [<width>x<height>] | --check | --measure [<busy threads>])"
+            );
             std::process::exit(2);
         }
     }

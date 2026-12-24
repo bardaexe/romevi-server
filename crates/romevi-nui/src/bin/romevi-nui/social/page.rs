@@ -12,10 +12,11 @@ use romevi_nui::{
 };
 use servo::{
     ClipboardDelegate, ConsoleLogLevel, Cursor as EngineCursor, LoadStatus, NavigationRequest,
-    PermissionRequest, StringRequest, WebResourceLoad, WebView, WebViewDelegate,
+    PermissionRequest, Servo, StringRequest, UserContentManager, UserScript, WebResourceLoad,
+    WebView, WebViewDelegate,
 };
 use std::{
-    cell::{Cell, RefCell},
+    cell::{Cell, OnceCell, RefCell},
     rc::Rc,
     time::{Duration, Instant},
 };
@@ -28,8 +29,20 @@ const MAX_REFUSED: usize = 64;
 /// How often the page is asked whether its script still runs.
 const ASK_EVERY: Duration = Duration::from_secs(1);
 
+/// What the page finds in `window.romeviSocial` before its first script runs.
+struct Early {
+    content: Rc<UserContentManager>,
+    script: RefCell<Rc<UserScript>>,
+}
+
+/// The page's state, set in it.
+fn state(open: bool, compact: bool) -> String {
+    format!("window.romeviSocial={{open:{open},compact:{compact}}};")
+}
+
 #[derive(Default)]
 pub(super) struct Page {
+    early: OnceCell<Early>,
     /// The page has loaded: it can be told things.
     ready: Cell<bool>,
     /// The engine has a new picture.
@@ -55,17 +68,41 @@ impl Page {
         self.compact.set(compact);
     }
 
-    /// Tell the page whether the overlay is wanted open: at once, or when it has loaded.
+    /// What the page's view is made with, so that it knows its state from its first script on.
+    pub(super) fn early(&self, servo: &Servo) -> Rc<UserContentManager> {
+        let early = self.early.get_or_init(|| {
+            let script: Rc<UserScript> = Rc::new(self.state().as_str().into());
+            let content = Rc::new(UserContentManager::new(servo));
+            content.add_script(Rc::clone(&script));
+            Early {
+                content,
+                script: RefCell::new(script),
+            }
+        });
+        Rc::clone(&early.content)
+    }
+
+    fn state(&self) -> String {
+        state(self.open.get(), self.compact.get())
+    }
+
+    /// Tell the page whether the overlay is wanted open. One that is still loading finds it there,
+    /// and is told again when it has loaded.
     pub(super) fn tell_state(&self, webview: &WebView, open: bool) {
         self.open.set(open);
-        if self.ready.get() {
-            let compact = self.compact.get();
-            let script = format!(
-                "window.romeviSocial={{open:{open},compact:{compact}}};window.dispatchEvent(new CustomEvent(\
-                 'romevi-social',{{detail:window.romeviSocial}}))"
-            );
-            webview.evaluate_javascript(script, |_| {});
+        let state = self.state();
+        if !self.ready.get()
+            && let Some(early) = self.early.get()
+        {
+            let script: Rc<UserScript> = Rc::new(state.as_str().into());
+            early.content.add_script(Rc::clone(&script));
+            early.content.remove_script(early.script.replace(script));
         }
+        let script = format!(
+            "{state}window.dispatchEvent(new CustomEvent('romevi-social',\
+             {{detail:window.romeviSocial}}))"
+        );
+        webview.evaluate_javascript(script, |_| {});
     }
 
     /// Whether the page has loaded: once.

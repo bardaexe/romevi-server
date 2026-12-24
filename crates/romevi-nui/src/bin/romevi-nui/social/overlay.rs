@@ -86,21 +86,22 @@ impl Overlay {
             .build();
         steps.done("the engine");
         let (page, clipboard) = (Rc::new(Page::default()), Rc::new(Clipboard::default()));
+        let mut state = State::default();
+        if std::env::var(COMPACT).is_ok_and(|value| value == "1") {
+            state.fold(true, Instant::now());
+        }
+        page.fold(state.compact());
         let address = web::URL
             .parse()
             .map_err(|error| format!("the overlay's address: {error}"))?;
         let webview = WebViewBuilder::new(&servo, context.clone())
             .delegate(page.clone())
             .clipboard_delegate(clipboard.clone())
+            .user_content_manager(page.early(&servo))
             .url(address)
             .build();
         webview.show();
         webview.set_focused(true);
-        let mut state = State::default();
-        if std::env::var(COMPACT).is_ok_and(|value| value == "1") {
-            state.fold(true, Instant::now());
-        }
-        page.fold(state.compact());
         Ok(Self {
             servo,
             canvas: Canvas::new(webview, context, picture),

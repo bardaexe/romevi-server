@@ -7,7 +7,7 @@ use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 use romevi_nui::shm::Shared;
-use romevi_nui::social::{PICTURE_CLOSED, PICTURE_OPEN, ipc::Input as Word};
+use romevi_nui::social::{PICTURE_CLOSED, PICTURE_COMPACT, PICTURE_OPEN, ipc::Input as Word};
 
 use super::club::{DEFAULT_KEY, Settings};
 use super::desk::Desk;
@@ -18,6 +18,8 @@ use super::*;
 const HOME: u32 = DEFAULT_KEY;
 const FORWARD: u32 = 0x57;
 const STICKS: u32 = 0x3000;
+const ENTER: u32 = 0x0d;
+const ESCAPE: u32 = 0x1b;
 
 #[derive(Default)]
 struct Fake {
@@ -31,6 +33,9 @@ impl Desk for Fake {
     fn move_cursor(&self, right: i32, down: i32) {
         let (x, y) = self.moved.get();
         self.moved.set((x + right, y + down));
+    }
+    fn still(&self) -> bool {
+        false
     }
 }
 
@@ -88,6 +93,13 @@ impl Test {
         self.social.shown(self.at(ms), false)
     }
 
+    /// What its place says at `ms`; none when it is not drawn.
+    fn waits(&self, ms: u64) -> Option<State> {
+        self.social
+            .opening(self.at(ms))
+            .map(|opening| opening.state)
+    }
+
     /// Opened with Home, all the way down, nothing held.
     fn open(&self) -> (Arc<Link>, Receiver<Word>) {
         let (link, heard) = self.host();
@@ -114,23 +126,33 @@ fn rest() -> Share {
 #[test]
 fn a_slow_host_is_waited_for_and_opens_when_its_picture_comes() {
     let test = Test::new();
-    let opening = || super::lock(&test.social.overlay).rule.opening();
-    let notice = |ms| {
-        test.social
-            .notice(test.at(ms))
-            .map(|lines| lines[0].clone())
-    };
+    test.social.without_a_launcher();
     test.poll(&[HOME], 0);
+    assert_eq!(test.waits(10), Some(State::Launcher));
+    test.social.set_settings(Settings::default(), test.at(3000));
     test.poll(&[], 11_000);
-    assert!(opening(), "the launcher and the host take their time");
-    let (link, _heard) = test.host();
+    assert_eq!(test.waits(11_000), Some(State::Host));
+    let (link, heard) = test.host();
     for ms in [20_000, 60_000, 200_000] {
-        assert!(matches!(test.poll(&[FORWARD], ms), Share::Rest { .. }));
-        assert_eq!(notice(ms).as_deref(), Some("Opening ROME VI\u{2026}"));
+        assert_eq!(test.poll(&[FORWARD], ms), Share::Overlay(Cursor::Arrow));
+        assert_eq!(test.waits(ms), Some(State::Page));
+        assert!(test.shown(ms).is_none());
     }
+    assert!(
+        !heard
+            .try_iter()
+            .any(|word| matches!(word, Word::Key { .. })),
+        "a page that is not there hears of no key"
+    );
     draws(&link, PICTURE_OPEN);
-    assert!(test.shown(200_100).is_some());
-    assert!(matches!(test.poll(&[], 200_200), Share::Overlay(_)));
+    // It fades in over its place.
+    test.shown(200_100);
+    let half = test.shown(200_160).unwrap();
+    assert!(half.share == 1.0 && half.over > 0.4 && half.over < 0.6);
+    assert!(test.waits(200_160).is_some());
+    assert_eq!(test.shown(200_300).map(|shown| shown.over), Some(1.0));
+    assert_eq!(test.waits(200_300), None);
+    assert!(matches!(test.poll(&[], 200_300), Share::Overlay(_)));
 }
 
 #[test]
@@ -144,16 +166,66 @@ fn a_slow_opening_is_stopped_by_the_key_and_fails_when_its_host_ends() {
     assert!(!opening());
     draws(&link, PICTURE_OPEN);
     assert!(test.shown(30_200).is_none(), "its picture comes too late");
-    assert!(test.social.notice(test.at(30_200)).is_none());
+    assert!(test.waits(30_200).is_some(), "its place slides up");
+    assert_eq!(test.waits(30_400), None);
     test.poll(&[], 40_000);
     link.picture.0.set_state(PICTURE_CLOSED);
     test.poll(&[HOME], 40_100);
     test.poll(&[], 41_000);
     test.social.set_link(None);
     test.poll(&[], 41_100);
-    assert!(!opening());
-    let lines = test.social.notice(test.at(41_200)).unwrap();
-    assert_eq!(lines[0], "ROME VI did not open");
+    assert_eq!(test.waits(41_100), Some(State::Failed(Why::Ended)));
+    // It stays, and Enter tries again.
+    test.poll(&[], 90_000);
+    assert_eq!(test.waits(90_000), Some(State::Failed(Why::Ended)));
+    test.poll(&[ENTER], 90_010);
+    assert!(opening());
+    test.poll(&[ENTER], 90_020);
+    assert_eq!(test.waits(90_020), Some(State::Host));
+    assert!(test.social.asked().start);
+}
+
+#[test]
+fn escape_stops_an_opening_and_the_game_does_not_hear_of_it() {
+    let test = Test::new();
+    test.poll(&[HOME], 0);
+    test.poll(&[], 1000);
+    assert_eq!(
+        test.poll(&[ESCAPE], 1010),
+        Share::Rest {
+            keys: Some(vec![]),
+            withheld: true
+        }
+    );
+    assert_eq!(test.poll(&[], 1020), rest());
+    assert_eq!(test.waits(1300), None);
+    // Held since before the press: not this overlay's.
+    test.poll(&[ESCAPE], 2000);
+    test.poll(&[ESCAPE, HOME], 2010);
+    test.poll(&[ESCAPE], 2020);
+    assert!(test.waits(2020).is_some());
+}
+
+#[test]
+fn the_compact_one_is_opened_in_its_own_shape() {
+    let test = Test::new();
+    let settings = Settings {
+        compact: true,
+        ..Settings::default()
+    };
+    test.social.set_settings(settings, test.at(0));
+    let (link, _heard) = test.host();
+    test.poll(&[HOME], 0);
+    assert!(
+        test.social
+            .opening(test.at(10))
+            .is_some_and(|opening| opening.compact)
+    );
+    draws(&link, PICTURE_COMPACT);
+    assert_eq!(test.shown(20).map(|shown| shown.of), Some(PICTURE_COMPACT));
+    // Unfolded by the player: the picture says so.
+    draws(&link, PICTURE_OPEN);
+    assert_eq!(test.shown(900).map(|shown| shown.of), Some(PICTURE_OPEN));
 }
 
 #[test]
@@ -184,7 +256,10 @@ fn home_opens_it_once_its_picture_is_there_and_home_closes_it() {
     let test = Test::new();
     let (link, heard) = test.host();
     draws(&link, PICTURE_CLOSED);
-    assert!(matches!(test.poll(&[HOME, FORWARD], 0), Share::Rest { .. }));
+    assert_eq!(
+        test.poll(&[HOME, FORWARD], 0),
+        Share::Overlay(Cursor::Arrow)
+    );
     assert_eq!(
         heard.try_iter().collect::<Vec<_>>(),
         [
@@ -195,14 +270,16 @@ fn home_opens_it_once_its_picture_is_there_and_home_closes_it() {
             Word::Shown { open: true }
         ]
     );
-    // The page has not drawn for it: a toast shows, and the overlay does not.
-    assert_eq!(test.shown(8).map(|shown| shown.of), Some(PICTURE_CLOSED));
+    // The page has not drawn for it: its place shows, and no toast over that.
+    assert!(test.shown(8).is_none());
+    assert_eq!(test.waits(8), Some(State::Page));
     draws(&link, PICTURE_OPEN);
     let shown = test.shown(16).unwrap();
     assert_eq!(
-        (shown.of, shown.share, shown.fresh),
-        (PICTURE_OPEN, 0.0, true)
+        (shown.of, shown.over, shown.fresh),
+        (PICTURE_OPEN, 1.0, true)
     );
+    assert!(shown.share > 0.0 && shown.share < 1.0);
     assert_eq!(
         test.poll(&[HOME, FORWARD], 20),
         Share::Overlay(Cursor::Arrow)
@@ -284,7 +361,8 @@ fn a_host_that_dies_gives_the_game_its_input_back_and_home_asks_for_another() {
     test.poll(&[], 700);
     assert!(!test.social.asked().start);
     draws(&link, PICTURE_OPEN);
-    assert!(test.shown(708).is_some());
+    test.shown(708);
+    assert!(test.shown(760).is_some());
     assert!(matches!(test.poll(&[], 716), Share::Overlay(_)));
 }
 
@@ -416,19 +494,22 @@ fn it_closes_as_a_switchs_cover_goes_up_and_opens_again_under_it() {
 }
 
 #[test]
-fn an_opening_that_takes_long_or_fails_says_so() {
+fn an_opening_that_fails_says_why_until_it_is_closed() {
     let test = Test::new();
-    let words = |ms| test.social.notice(test.at(ms)).map(|[words, _]| words);
     test.poll(&[HOME], 0);
-    assert_eq!(words(100), None);
-    assert!(words(400).unwrap().starts_with("Opening"));
-    test.social
-        .troubled("it is not installed".into(), test.at(500));
-    assert!(words(500).unwrap().ends_with("it is not installed"));
+    assert_eq!(test.waits(0), Some(State::Host), "from the first frame on");
+    test.social.troubled("it is not installed".into());
+    let why = Some(State::Failed(Why::Said("it is not installed".into())));
+    assert_eq!(test.waits(500), why);
+    assert!(matches!(test.poll(&[], 60_000), Share::Overlay(_)));
+    assert_eq!(test.waits(60_000), why);
     assert!(!test.social.overlay.lock().unwrap().rule.wanted());
+    test.poll(&[ESCAPE], 60_010);
+    assert_eq!(test.waits(60_100), why, "while it slides up");
+    assert_eq!(test.waits(60_400), None);
     // Not opening: a problem is nobody's news.
-    test.social.troubled("again".into(), test.at(9000));
-    assert_eq!(words(9000), None);
+    test.social.troubled("again".into());
+    assert_eq!(test.waits(60_500), None);
 }
 
 #[test]
@@ -437,6 +518,7 @@ fn without_a_launcher_that_has_it_there_is_no_overlay_and_home_is_a_key() {
     test.social.off();
     assert_eq!(test.poll(&[HOME], 0), rest());
     assert!(test.shown(0).is_none() && test.social.notice(test.at(0)).is_none());
+    assert_eq!(test.waits(0), None);
 }
 
 /// Every file of `folder` that names the overlay's module, by its path under `src`.
