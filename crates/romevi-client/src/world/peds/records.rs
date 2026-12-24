@@ -13,9 +13,10 @@ use std::time::{Duration, Instant};
 
 use crate::game::{Game, native};
 
-/// How long a copy the game keeps no records for is left alone before it is made again. A guess:
-/// of 27 such people, 26 were still without after three seconds, and one made anew had them.
-const PATIENCE: Duration = Duration::from_secs(3);
+/// How long a copy without a record is left alone before it is made again. In five starts 27 to 46 people
+/// of the streets were found so in 90 seconds each, and of those watched for three seconds one in 27 got
+/// a record: waiting longer only shows a person who stands idle before the new one takes their place.
+const PATIENCE: Duration = Duration::from_millis(250);
 
 /// What to do with a copy this frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
