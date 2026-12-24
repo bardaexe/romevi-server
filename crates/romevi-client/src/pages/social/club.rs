@@ -177,7 +177,7 @@ impl Social {
         let waits_for = self.waits_for(self.link().is_some());
         let mut overlay = lock(&self.overlay);
         let view = overlay.rule.view(now)?;
-        if view.page >= 1.0 {
+        if view.covered {
             return None;
         }
         let settings = lock(&self.settings).clone().unwrap_or_default();

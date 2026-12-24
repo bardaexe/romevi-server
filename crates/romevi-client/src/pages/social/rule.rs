@@ -56,6 +56,9 @@ pub(super) struct View {
     pub(super) share: f32,
     /// How much of its page is there, from 0 to 1.
     pub(super) page: f32,
+    /// The page is there for long enough that nothing needs to be drawn under it: also when its
+    /// first picture was not whole yet as the frame wanted it.
+    pub(super) covered: bool,
 }
 
 pub(super) struct Rule {
@@ -145,7 +148,7 @@ impl Rule {
             return;
         }
         self.phase = match self.view(now) {
-            Some(View { share, page }) if !self.still && share > 0.0 => Phase::Closing {
+            Some(View { share, page, .. }) if !self.still && share > 0.0 => Phase::Closing {
                 since: now,
                 from: share,
                 page,
@@ -221,12 +224,14 @@ impl Rule {
             Phase::Opening { since } | Phase::Failed { since } => Some(View {
                 share: down(since),
                 page: 0.0,
+                covered: false,
             }),
             Phase::Open { since, ready } => {
                 let quick = still || ready.saturating_duration_since(since) <= QUICK;
                 Some(View {
                     share: down(since),
                     page: if quick { 1.0 } else { eased(ready, FADE, now) },
+                    covered: now.saturating_duration_since(ready) >= FADE,
                 })
             }
             Phase::Closing { since, from, page } => {
@@ -235,7 +240,11 @@ impl Rule {
                     self.phase = Phase::Closed;
                     return None;
                 }
-                Some(View { share, page })
+                Some(View {
+                    share,
+                    page,
+                    covered: page >= 1.0,
+                })
             }
         }
     }
@@ -297,7 +306,10 @@ mod tests {
             "said once"
         );
         assert!(rule.open() && rule.ready(at(start, 41)).is_none());
-        assert_eq!(page(&mut rule, at(start, 40)), 1.0, "too soon to fade");
+        let view = rule.view(at(start, 40)).unwrap();
+        assert_eq!(view.page, 1.0, "too soon to fade");
+        assert!(!view.covered, "its place stays under it for a moment");
+        assert!(rule.view(at(start, 190)).unwrap().covered);
         let half = share(&mut rule, at(start, 125)).unwrap();
         assert!(half > 0.5 && half < 1.0);
         assert_eq!(share(&mut rule, at(start, 250)), Some(1.0));
