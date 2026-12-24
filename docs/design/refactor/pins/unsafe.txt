@@ -445,7 +445,7 @@ romevi-client: SAFETY: the title's arguments.
 romevi-client: SAFETY: the title's arguments.
 romevi-client: SAFETY: the title's bound import slot; no title code has run.
 romevi-client: SAFETY: the title's code, checked byte for byte; no title code runs during the attach.
-romevi-client: SAFETY: the title's entry point, mapped and not yet run (the runtime runs it on `title-main` after binding); `fired` undoes the detour first.
+romevi-client: SAFETY: the title's entry point, mapped and not yet run (the runtime runs it on its own thread after binding); `fired` undoes the detour first.
 romevi-client: SAFETY: the title's struct of that size.
 romevi-client: SAFETY: the vtable's slot, read before ours goes in so a call sees the method there.
 romevi-client: SAFETY: the wrapper's one reference.

@@ -41,20 +41,26 @@ says why. A released `romevi.dll` carries the launcher's release keys (none is m
 idle). `package-local.ps1 -Mod` in the runtime's repository makes a package for this PC: a key of its
 own, a `romevi.dll` that takes that key alone, and a version signed with it.
 
-## The table of runtimes
+## The runtimes
 
-**One place describes a runtime:** `crates/romevi-abi/src/runtimes.rs`. A `Family` has the name, how
-the title's mapped copy is named, the mods folder, the variables for mods, saves, logs, keys and
-white in HDR, the menu key and the modules it loads itself; a `Release` has what one version can do
-and its switches. The rest of the framework and the mod ask it (`platform::host::family`) and name no
-runtime, so another runtime is a family and its rows, plus the vehicle rows of the key prompts
-(`romevi-prompts`, `rules`) if it maps the keys differently.
+**One description per runtime:** a file in `crates/romevi-abi/runtimes/`, read by the mod and the
+framework (`romevi_abi::runtimes` says what each key means). It has the runtime's name, the text its
+program is known by, how the title's mapped copy is named, its folders, variables, settings file and
+log, its menu key, the modules it loads itself, and a row for each release that was read, with its
+switches and whether it goes on without a mod that does not load. A build that is not listed runs with
+the newest row, and the log says so. A switch counts only when the program itself names it.
 
-`romevi_abi::runtimes::RELEASES` has a row for each release that was read: the text its program is
-known by, its environment switches, and whether it goes on without a mod that does not load. A build
-that is not in the table runs with its family's newest row, and the log says so. A switch counts only
-when the program itself names it. Read so far: VODKA 0.7.3 and 0.9.2. larp and its other forks were
-not read yet and are refused with those words.
+**One folder of code per family:** `romevi-client/src/selfhost/family/`, behind the trait `Family`: how
+the title is found and when the framework attaches, where frames and input come by, which folders mods
+were loaded from. A runtime of the family `larp` is a description alone; another family is a folder
+beside it, plus the vehicle rows of the key prompts (`romevi-prompts`, `rules`) if it maps the keys
+differently.
+
+Nothing else names a runtime: `crates/romevi-abi/tests/no_runtime_names.rs` fails when it does. A
+description of a runtime that does not exist (`tests/stand-in.toml`) keeps the reading of them general.
+
+Read so far: VODKA 0.7.3 and 0.9.2. larp and its other forks were not read yet and are refused with
+those words.
 
 Both releases load every `.dll` and `.asi` of `LARP_MODS_DIR`, then of `mods\` beside the program,
 before they read their switches and before they map the title; so a mod may still set a switch of its

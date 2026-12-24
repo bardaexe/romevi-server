@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 //! The game runtime's side of the contract, version 1: what it passes to `romevi_attach_host_v1`
-//! and the UI callbacks. Layouts are fixed by the runtime (larp-hle `romevi_host/abi.rs` and
+//! and the UI callbacks. Layouts are fixed by the runtime (its `romevi_host/abi.rs` and
 //! `ui/bitmap.rs`); the asserts below keep them byte-for-byte.
 
 pub mod runtimes;

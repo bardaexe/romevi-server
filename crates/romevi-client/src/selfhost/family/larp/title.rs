@@ -4,14 +4,14 @@
 //! Finding the title in the runtime (`docs/design/ROMEVI-MOD.md`).
 //!
 //! The runtime maps a prepared copy of the game's executable with the Windows loader, named after
-//! the original's BLAKE3 ([`Family::image_name`]), then binds its imports,
+//! the original's BLAKE3 ([`Description::title_name`]), then binds its imports,
 //! patches it and starts its entry point on a thread named `title-main`. The copy's header has
 //! its entry point and import directory cleared (the runtime calls them itself), so both come from the
 //! original executable on disk, whose BLAKE3 the framework checks against the supported build.
 
 use std::path::{Path, PathBuf};
 
-use romevi_abi::runtimes::Family;
+use romevi_abi::runtimes::Description;
 use romevi_game::image::{MIN_IMAGE_SIZE, SUPPORTED_BLAKE3};
 
 use crate::selfhost::pe::{self, Import, Pe};
@@ -21,23 +21,23 @@ pub const GAMEINPUT_DLL: &str = "gameinput.dll";
 pub const GAMEINPUT_CREATE: Import = Import::Ordinal(1);
 
 /// The name of the supported build's mapped copy.
-pub fn supported_name(family: &Family) -> String {
-    family.image_name(&SUPPORTED_BLAKE3)
+pub fn supported_name(runtime: &Description) -> String {
+    runtime.title_name(&SUPPORTED_BLAKE3)
 }
 
 /// Whether a loaded module's path or name is the supported title's copy.
-pub fn is_title(family: &Family, path: &str) -> bool {
+pub fn is_title(runtime: &Description, path: &str) -> bool {
     let name = path.rsplit(['\\', '/']).next().unwrap_or(path);
-    name.eq_ignore_ascii_case(&supported_name(family))
+    name.eq_ignore_ascii_case(&supported_name(runtime))
 }
 
 /// The game executable: the path after the runtime's word for a game run on its command line
 /// (`<program> run <exe> ...`).
-pub fn game_exe(family: &Family, arguments: &[String]) -> Option<PathBuf> {
+pub fn game_exe(runtime: &Description, arguments: &[String]) -> Option<PathBuf> {
     let at = arguments
         .iter()
         .skip(1)
-        .position(|a| a.eq_ignore_ascii_case(family.run))?;
+        .position(|a| a.eq_ignore_ascii_case(&runtime.run))?;
     arguments
         .get(at + 2)
         .filter(|a| !a.starts_with('-'))
@@ -126,25 +126,19 @@ impl Original {
 
 #[cfg(test)]
 mod tests {
-    use romevi_abi::runtimes::OWN_CLIENT;
+    use romevi_abi::runtimes::own_client;
 
     use super::*;
 
     #[test]
     fn the_supported_copy_is_known_by_its_name() {
-        assert_eq!(
-            supported_name(OWN_CLIENT),
-            "larp-image-b99f876b74d4a77f.dll"
-        );
-        assert!(is_title(
-            OWN_CLIENT,
-            r"C:\Users\p\AppData\Local\larp\cache\images\LARP-IMAGE-B99F876B74D4A77F.dll"
-        ));
-        assert!(!is_title(
-            OWN_CLIENT,
-            r"C:\x\larp-image-b99f876b74d4a770.dll"
-        ));
-        assert!(!is_title(OWN_CLIENT, "larp-image-b99f876b74d4a77f.dll.bak"));
+        let runtime = own_client();
+        let name = supported_name(runtime);
+        assert!(is_title(runtime, &name));
+        let shouted = format!(r"C:\Users\p\AppData\Local\cache\{}", name.to_uppercase());
+        assert!(is_title(runtime, &shouted));
+        assert!(!is_title(runtime, &runtime.title_name(&[0; 32])));
+        assert!(!is_title(runtime, &format!("{name}.bak")));
     }
 
     #[test]
@@ -153,17 +147,17 @@ mod tests {
         let game = r"F:\T\game_scarlett_master.exe";
         assert_eq!(
             game_exe(
-                OWN_CLIENT,
+                own_client(),
                 &args(&["runtime.exe", "run", game, "--execute"])
             ),
             Some(PathBuf::from(game))
         );
         assert_eq!(
-            game_exe(OWN_CLIENT, &args(&["runtime.exe", "run", "--execute"])),
+            game_exe(own_client(), &args(&["runtime.exe", "run", "--execute"])),
             None
         );
         assert_eq!(
-            game_exe(OWN_CLIENT, &args(&["runtime.exe", "config"])),
+            game_exe(own_client(), &args(&["runtime.exe", "config"])),
             None
         );
     }

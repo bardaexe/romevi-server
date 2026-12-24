@@ -168,7 +168,7 @@ pub fn route(message: u32, wparam: usize, lparam: isize, held: Held) -> Route {
 
 /// Whether `vk` opens the runtime's own menu.
 fn is_menu(vk: u32) -> bool {
-    crate::platform::host::family().menu_key == vk
+    crate::platform::host::runtime().menu_key == vk
 }
 
 /// `GetAsyncKeyState` as the runtime sees it: whether to answer "up" for `vk`.

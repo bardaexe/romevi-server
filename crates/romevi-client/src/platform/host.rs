@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use romevi_abi::runtimes::{Family, OWN_CLIENT, Runtime};
+use romevi_abi::runtimes::{Description, Runtime, own_client};
 
 use super::settings;
 
@@ -27,8 +27,8 @@ pub fn other_runtime() -> Option<&'static Runtime> {
 }
 
 /// What is peculiar to the runtime this game runs in.
-pub fn family() -> &'static Family {
-    other_runtime().map_or(OWN_CLIENT, |runtime| runtime.release.family)
+pub fn runtime() -> &'static Description {
+    other_runtime().map_or_else(own_client, |runtime| runtime.description)
 }
 
 /// What the framework may do in this game run.
@@ -69,7 +69,7 @@ pub fn current() -> Role {
     role(
         other_runtime().is_some(),
         settings::server().as_deref(),
-        settings::path(family().data_variable).as_deref(),
+        settings::path(&runtime().folders.data).as_deref(),
         settings::home().as_deref(),
     )
 }

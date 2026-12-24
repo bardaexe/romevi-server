@@ -155,7 +155,7 @@ fn loaded(inputs: &Inputs, report: &mut Report) {
             || name.ends_with(".exe")
             || under(path, &inputs.windows_dir)
             || under(path, &inputs.framework_dir)
-            || super::host::family().loads(&name)
+            || super::host::runtime().loads(&name)
             || name == OVERLAY
             || name.starts_with(OVERLAY_START)
         {
@@ -249,23 +249,28 @@ mod tests {
         names.iter().map(|name| name.to_string()).collect()
     }
 
+    /// The modules of [`stock`], but for the title.
+    const MODULES: &[&str] = &[
+        r"C:\Runtime\runtime.exe",
+        r"C:\Runtime\mods\romevi.dll",
+        r"C:\Runtime\streamline\sl.interposer.dll",
+        r"C:\Runtime\D3D12\D3D12Core.dll",
+        r"C:\Runtime\mfg\MFGUnlocker.dll",
+        r"C:\Windows\System32\winmm.dll",
+        r"C:\Users\p\AppData\Local\ROME VI\mod\versions\1.0\framework\romevi-client.dll",
+        r"C:\Program Files (x86)\Steam\gameoverlayrenderer64.dll",
+    ];
+
     /// A stock runtime with ROME VI as its only mod.
     fn stock() -> Inputs {
+        let title = super::super::host::runtime().title_name(&[0xb9; 32]);
+        let mut modules = names(MODULES);
+        modules.push(format!(r"C:\Users\p\AppData\Local\images\{title}"));
         Inputs {
             beside: names(&["runtime.exe", "SDL3.dll", "README.md", "launcher.exe"]),
             inside: names(&[r"scripts\get-runtimes.ps1"]),
             mods: names(&["romevi.dll", "readme.txt"]),
-            modules: names(&[
-                r"C:\Runtime\runtime.exe",
-                r"C:\Runtime\mods\romevi.dll",
-                r"C:\Runtime\streamline\sl.interposer.dll",
-                r"C:\Runtime\D3D12\D3D12Core.dll",
-                r"C:\Runtime\mfg\MFGUnlocker.dll",
-                r"C:\Windows\System32\winmm.dll",
-                r"C:\Users\p\AppData\Local\ROME VI\mod\versions\1.0\framework\romevi-client.dll",
-                r"C:\Users\p\AppData\Local\larp\images\larp-image-b99f876b74d4a77f.dll",
-                r"C:\Program Files (x86)\Steam\gameoverlayrenderer64.dll",
-            ]),
+            modules,
             runtime_dir: r"C:\Runtime".into(),
             framework_dir: r"C:\Users\p\AppData\Local\ROME VI\mod\versions\1.0\framework\".into(),
             windows_dir: r"C:\WINDOWS".into(),

@@ -64,17 +64,18 @@ const PAPER_WHITE_RANGE: (f32, f32) = (80.0, 1000.0);
 fn paper_white() -> f32 {
     static WHITE: OnceLock<f32> = OnceLock::new();
     *WHITE.get_or_init(|| {
-        let family = host::family();
-        let white = &family.paper_white;
+        let runtime = host::runtime();
+        let white = &runtime.paper_white;
         let file = || {
-            let folder = settings::path(family.data_variable)?;
-            let path = family
-                .settings_file
+            let folder = settings::path(&runtime.folders.data)?;
+            let path = runtime
+                .settings
+                .file
                 .iter()
                 .fold(folder, |at, part| at.join(part));
-            paper_white_in(&std::fs::read_to_string(path).ok()?, white.key)
+            paper_white_in(&std::fs::read_to_string(path).ok()?, &white.key)
         };
-        [OWN_PAPER_WHITE, white.variable]
+        [OWN_PAPER_WHITE, &white.variable]
             .iter()
             .find_map(|name| settings::text(name)?.trim().parse().ok())
             .or_else(file)

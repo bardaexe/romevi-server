@@ -1,20 +1,17 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The self-hosted start. The mod's first DLL (`crates/romevi-mod`), which the runtime loads before
-//! the title, loads this DLL from a thread of its own and calls [`romevi_selfhost_v1`]. From there:
+//! Finding the title and the moment to attach:
 //!
-//! 1. The game executable (`run <exe>` on the runtime's command line) is read for its BLAKE3, its
-//!    entry point and its input import (`title.rs`), on a thread of its own that needs nothing of
-//!    the loader's.
+//! 1. The game executable (after the runtime's word for a game run on its command line) is read for
+//!    its BLAKE3, its entry point and its input import (`title.rs`), on a thread of its own that needs
+//!    nothing of the loader's.
 //! 2. Windows tells the framework of every DLL loaded from now on (`LdrRegisterDllNotification`).
-//! 3. DXGI's swap chain creation and the program's input imports are watched (`present.rs`,
-//!    `window.rs`): both do nothing until something of ROME VI's shows.
-//! 4. When the runtime maps the prepared copy (`title::supported_name`), the framework
-//!    checks it is that executable's and places a one-shot detour on its entry point.
-//! 5. The runtime binds the copy, patches it and runs its entry point on `title-main`: the detour
-//!    fires there once, after all of the runtime's own patching and before any game code, and the
-//!    framework attaches (`attach.rs`).
+//! 3. When the runtime maps the prepared copy (`title::supported_name`), the framework checks it is
+//!    that executable's and places a one-shot detour on its entry point.
+//! 4. The runtime binds the copy, patches it and runs its entry point on the title's thread: the
+//!    detour fires there once, after all of the runtime's own patching and before any game code, and
+//!    the framework attaches (`attach.rs`).
 //!
 //! If the detour has not fired a minute after the copy was mapped, `framework.log` says so.
 
@@ -23,15 +20,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use romevi_abi::runtimes;
 use romevi_game::callhook::{OneShot, Regs};
 
 use super::title::{self, Original};
 use crate::platform::host;
+use crate::selfhost::family::Title;
 use crate::selfhost::os;
 use crate::selfhost::pe::Pe;
 
-static STARTED: AtomicBool = AtomicBool::new(false);
 static FIRED: AtomicBool = AtomicBool::new(false);
 static ORIGINAL: Mutex<Option<Result<Original, String>>> = Mutex::new(None);
 static READ: Condvar = Condvar::new();
@@ -45,44 +41,6 @@ const READ_LIMIT: Duration = Duration::from_secs(5);
 /// How often the watch looks, and how long after the mapping the detour should have fired.
 const WATCH_EVERY: Duration = Duration::from_secs(1);
 const FIRES_WITHIN: Duration = Duration::from_secs(60);
-/// The thread this family of runtimes starts the title on.
-const TITLE_THREAD: &str = "title-main";
-/// The export's answers.
-const STARTS: i32 = 0;
-const REFUSED: i32 = -1;
-
-/// The title the runtime mapped, checked.
-#[derive(Debug)]
-pub(in crate::selfhost) struct Title {
-    pub(in crate::selfhost) base: usize,
-    pub(in crate::selfhost) size: usize,
-    pub(in crate::selfhost) original: Original,
-}
-
-/// Called once by the mod's first DLL, from its own thread (never under the loader's lock). 0: the
-/// framework hosts itself.
-#[unsafe(no_mangle)]
-pub extern "C" fn romevi_selfhost_v1(_reserved: u32) -> i32 {
-    match std::panic::catch_unwind(start) {
-        Ok(Ok(())) => STARTS,
-        Ok(Err(error)) => {
-            tracing::error!("ROME VI does not host itself in this game: {error}");
-            REFUSED
-        }
-        Err(_) => REFUSED,
-    }
-}
-
-/// The mod's first DLL checked the version's other files: 1, all are as signed. Until then the
-/// framework starts none of its programs.
-#[unsafe(no_mangle)]
-pub extern "C" fn romevi_selfhost_files_v1(signed: u32) {
-    host::programs_checked(signed == 1);
-    if signed != 1 {
-        tracing::error!("ROME VI's programs are not as signed: none is started");
-    }
-}
-
 #[repr(C)]
 struct UnicodeString {
     length: u16,
@@ -104,39 +62,20 @@ type Notification = unsafe extern "system" fn(u32, *const Loaded, *mut c_void);
 /// `ntdll!LdrRegisterDllNotification`: documented, but in no import library, so found at run time.
 type Register = unsafe extern "system" fn(u32, Notification, *mut c_void, *mut *mut c_void) -> i32;
 
-fn start() -> Result<(), String> {
-    if STARTED.swap(true, Ordering::AcqRel) {
-        return Ok(());
-    }
-    if let Some(home) = crate::platform::settings::home() {
-        crate::platform::log::init(&home);
-    }
-    let runtime = runtimes::identify(os::program()).map_err(|why| why.words().to_owned())?;
-    tracing::info!(
-        "ROME VI hosts itself in {} (build {}, {}); the title {} is expected",
-        runtime.name(),
-        runtime.build,
-        if runtime.known {
-            "in the table"
-        } else {
-            "not in the table: taken as the newest known"
-        },
-        title::supported_name(runtime.release.family)
-    );
-    host::hosts_itself_in(runtime);
+/// Watch for the title from now on. An error: it was mapped already, or cannot be watched for.
+pub(super) fn watch_for_the_title() -> Result<(), String> {
     read_the_executable()?;
     watch_the_loader()?;
+    let runtime = host::runtime();
     if let Some(path) = os::loaded_modules()
         .iter()
-        .find(|p| title::is_title(host::family(), p))
+        .find(|p| title::is_title(runtime, p))
     {
         // Mapped before the framework could watch: its entry point may already be running.
         return Err(format!(
             "the title ({path}) was mapped before the framework started"
         ));
     }
-    crate::selfhost::present::install();
-    crate::selfhost::window::install_imports();
     std::thread::Builder::new()
         .name("romevi-watch".into())
         .spawn(watch)
@@ -164,7 +103,7 @@ fn watch_the_loader() -> Result<(), String> {
 /// that needs the loader.
 fn read_the_executable() -> Result<(), String> {
     let arguments: Vec<String> = std::env::args().collect();
-    let path = title::game_exe(host::family(), &arguments)
+    let path = title::game_exe(host::runtime(), &arguments)
         .ok_or_else(|| title::Error::NoPath.to_string())?;
     let (runs, running) = std::sync::mpsc::channel();
     std::thread::Builder::new()
@@ -253,7 +192,7 @@ unsafe extern "system" fn loaded(reason: u32, data: *const Loaded, _context: *mu
         let Some(name) = wide_string(data.full_name).or_else(|| wide_string(data.base_name)) else {
             return;
         };
-        if !title::is_title(host::family(), &name) {
+        if !title::is_title(host::runtime(), &name) {
             return;
         }
         *MAPPED_AT.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
@@ -288,19 +227,20 @@ fn prepare(base: usize, size: usize) -> Result<usize, String> {
         return Err("the mapped title is smaller than the executable".into());
     }
     let entry = base + original.entry as usize;
-    // SAFETY: the title's entry point, mapped and not yet run (the runtime runs it on `title-main`
-    // after binding); `fired` undoes the detour first.
+    // SAFETY: the title's entry point, mapped and not yet run (the runtime runs it on its
+    // own thread after binding); `fired` undoes the detour first.
     let shot = unsafe { OneShot::place(entry, fired) }.map_err(|e| e.to_string())?;
     let _ = SHOT.set(shot);
     let _ = TITLE.set(Title {
         base,
         size,
-        original,
+        blake3: original.blake3,
+        input: original.gameinput,
     });
     Ok(entry)
 }
 
-/// The detour: on `title-main`, once, before the title's first instruction.
+/// The detour: on the title's thread, once, before the title's first instruction.
 unsafe extern "C" fn fired(_registers: *mut Regs) {
     if let Some(shot) = SHOT.get() {
         // SAFETY: the detour's routine, the only thread at the entry.
@@ -323,9 +263,10 @@ fn attach() {
         "entry detour fired on thread {:?}, before the title's first instruction",
         thread.as_deref().unwrap_or("?")
     );
-    if thread.as_deref().is_some_and(|name| name != TITLE_THREAD) {
+    let expected = &host::runtime().title_thread;
+    if thread.as_deref().is_some_and(|name| name != expected) {
         tracing::warn!(
-            "the entry ran on a thread not named {TITLE_THREAD}: the runtime changed its start"
+            "the entry ran on a thread not named {expected}: the runtime changed its start"
         );
     }
     crate::selfhost::attach::attach(title);

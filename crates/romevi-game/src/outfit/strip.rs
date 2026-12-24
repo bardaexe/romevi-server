@@ -12,7 +12,7 @@
 //! and skin never are. A ped whose clothes are its skin (no body layers under
 //! them) is left alone: taking its clothes off would leave holes.
 //!
-//! The removal routine, its first bytes and flags, VODKA's detour over its
+//! The removal routine, its first bytes and flags, a game runtime's detour over its
 //! entry, where a piece's category is kept and which categories are clothes
 //! and which are the body follow Kerosene's MetaPed research (`src/metaped.cpp`,
 //! github.com/ACDevkit/Kerosene), by ACDevkit and the Kerosene contributors,
@@ -35,7 +35,7 @@ const NOP: u8 = 0x90;
 /// The length of a `jmp rel32`.
 const JUMP_BYTES: usize = 5;
 
-/// VODKA 4.3 detours the routine's entry: a jump and five NOPs over its first
+/// A runtime may detour the routine's entry: a jump and five NOPs over its first
 /// 10 bytes. The game's own callers go through it too, so it's called the same.
 const DETOURED: usize = 10;
 /// The flags the game's own wardrobe passes for a removal.
@@ -173,7 +173,7 @@ pub fn plan(
     Ok((off, kept.len()))
 }
 
-/// The routine's first bytes as the build has them, or with VODKA's detour
+/// The routine's first bytes as the build has them, or with a runtime's detour
 /// over its entry and the rest unchanged.
 pub(super) fn starts_right(got: &[u8; REMOVE_CHECKED]) -> bool {
     got == &REMOVE_STARTS
@@ -266,7 +266,7 @@ mod tests {
     }
 
     #[test]
-    fn the_routine_is_called_as_built_or_behind_vodkas_detour() {
+    fn the_routine_is_called_as_built_or_behind_a_runtimes_detour() {
         assert!(starts_right(&REMOVE_STARTS));
         let mut detoured = REMOVE_STARTS;
         detoured[..DETOURED].copy_from_slice(&[0xe9, 1, 2, 3, 4, 0x90, 0x90, 0x90, 0x90, 0x90]);

@@ -1,0 +1,66 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: MIT
+
+# One game runtime, as ROME VI needs to know it (crates/romevi-abi/src/runtimes.rs says what each key
+# means). Everything here was read from the source and the programs of the releases below.
+
+id = "vodka"
+name = "VODKA"
+site = "https://vodka.build"
+family = "larp"
+program = "vodka.exe"
+mark = "VODKA-BUILD-ID:"
+run = "run"
+title_prefix = "larp-image-"
+title_thread = "title-main"
+# F10.
+menu_key = 0x79
+modules = [
+    "d3dcompiler_47.dll",
+    "sdl3.dll",
+    "mfgunlocker.dll",
+    "d3d12core.dll",
+    "d3d12sdklayers.dll",
+]
+module_starts = ["larp-image-", "sl.", "nvngx", "amd_fidelityfx", "ffx_", "libxess"]
+
+[mods]
+folder = "mods"
+variable = "LARP_MODS_DIR"
+off = "LARP_NO_MODS"
+
+[folders]
+data = "LARP_DATA_DIR"
+cache = "LARP_CACHE_DIR"
+
+[settings]
+file = ["7952987A", "settings.ini"]
+bindings = "LARP_MNK_BINDINGS"
+prompts = "LARP_PROMPTS"
+
+[paper_white]
+variable = "LARP_HDR_PAPER_WHITE"
+key = "hdr_paper_white"
+default = 150
+
+[log]
+file = "LARP_LOG_FILE"
+frame_rate = "larp_gpu::host"
+
+[[release]]
+version = "0.7.3"
+build = "8ae22b02f19c"
+goes_on_without_a_mod = true
+switches = { owned = "LARP_OWNED", weather_fix = "LARP_WEATHER_FIX" }
+
+[[release]]
+version = "0.9.2"
+build = "91e3fde53d93"
+goes_on_without_a_mod = true
+
+[release.switches]
+only_mods_folder = "LARP_MODS_DIR_ONLY"
+owned = "LARP_OWNED"
+weather_fix = "LARP_WEATHER_FIX"
+rain_fix = "LARP_RAIN_FIX"
+steadier_sound = { LARP_AUDIO_BUFFER_MS = "150", LARP_AUDIO_MMCSS = "1" }

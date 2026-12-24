@@ -4,12 +4,13 @@
 //! What else is in this game: the folders beside the program and the modules loaded, gathered for
 //! `crate::platform::self_check`.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use romevi_abi::runtimes::Runtime;
 
+use super::family::Family;
 use super::os;
-use crate::platform::{self_check, settings};
+use crate::platform::self_check;
 
 /// The most files read of one folder, and of all its folders.
 const FILES_MAX: usize = 4096;
@@ -49,21 +50,8 @@ fn files_below(folder: &Path, name: &str) -> Vec<String> {
     found
 }
 
-/// The folders this runtime loaded mods from: the one named for it, and its own unless it was told
-/// to load from the named one alone.
-fn mods_folders(runtime: &Runtime, beside: &Path) -> Vec<PathBuf> {
-    let family = runtime.release.family;
-    let named = settings::path(family.mods_variable).filter(|path| !path.as_os_str().is_empty());
-    let only = runtime.release.switches.only_folder;
-    let alone = named.is_some() && only.is_some_and(settings::switch);
-    named
-        .into_iter()
-        .chain((!alone).then(|| beside.join(family.mods)))
-        .collect()
-}
-
 /// Look around the program and at the loaded modules, and say in the log what was found.
-pub(super) fn look(runtime: &Runtime) -> &'static self_check::Report {
+pub(super) fn look(family: &dyn Family, runtime: &Runtime) -> &'static self_check::Report {
     let runtime_dir = os::program_dir().unwrap_or_default();
     let framework_dir = os::own_dir(look as *const () as usize).unwrap_or_default();
     let report = self_check::check(self_check::Inputs {
@@ -72,7 +60,8 @@ pub(super) fn look(runtime: &Runtime) -> &'static self_check::Report {
             .iter()
             .flat_map(|name| files_below(&runtime_dir.join(name), name))
             .collect(),
-        mods: mods_folders(runtime, &runtime_dir)
+        mods: family
+            .mods_folders(runtime, &runtime_dir)
             .iter()
             .flat_map(|folder| files(folder))
             .collect(),

@@ -1,0 +1,47 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: MIT
+
+# A runtime that does not exist, for the tests: every name differs from the real ones.
+
+id = "stand-in"
+name = "Stand-in"
+site = "https://example.com"
+family = "larp"
+program = "standin.exe"
+mark = "STANDIN-BUILD:"
+run = "play"
+title_prefix = "title-"
+title_thread = "game"
+# F1.
+menu_key = 0x70
+modules = ["standin-audio.dll"]
+module_starts = ["title-"]
+
+[mods]
+folder = "plugins"
+variable = "STANDIN_MODS"
+off = "STANDIN_MODS_OFF"
+
+[folders]
+data = "STANDIN_DATA"
+cache = "STANDIN_CACHE"
+
+[settings]
+file = ["config.ini"]
+bindings = "STANDIN_KEYS"
+prompts = "STANDIN_PROMPTS"
+
+[paper_white]
+variable = "STANDIN_WHITE"
+key = "white"
+default = 200
+
+[log]
+file = "STANDIN_LOG"
+frame_rate = "standin::frames"
+
+[[release]]
+version = "1.0"
+build = "aa11"
+goes_on_without_a_mod = false
+switches = {}

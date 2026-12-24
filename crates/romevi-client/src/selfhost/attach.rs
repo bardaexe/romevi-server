@@ -4,7 +4,7 @@
 //! Attaching to the title, on its own thread before its first instruction: the save scope, the host
 //! table, the title's input import and the look at what else is in the game.
 
-use super::family::larp::trigger::Title;
+use super::family::{self, Title};
 use crate::platform::host::{self, Role};
 use crate::platform::storage;
 
@@ -24,16 +24,25 @@ pub(super) fn attach(title: &Title) {
         ),
     }
     save_scope(role);
-    let table = super::host::table(title.base as u64, title.size as u64, title.original.blake3);
+    let table = super::host::table(title.base as u64, title.size as u64, title.blake3);
     let code = super::host::registering(|| crate::attach::attach_from(&table));
     if code != 0 {
         tracing::error!("ROME VI did not attach to the title (code {code})");
         return;
     }
-    take_input(title);
-    if let Some(runtime) = host::other_runtime() {
-        super::look::look(runtime);
+    let Some(runtime) = host::other_runtime() else {
+        return;
+    };
+    let Some(family) = family::of(&runtime.description.family) else {
+        return;
+    };
+    // The title's pads, keys and mouse go through ROME VI, which passes all of them on while
+    // nothing of its own has them.
+    match family.title_input(title) {
+        Ok(()) => tracing::info!("input: the title's GameInput import is ROME VI's"),
+        Err(error) => tracing::warn!("input: {error}; pads and keys are not held for pages"),
     }
+    super::look::look(family, runtime);
 }
 
 /// Which saves the game uses, as ROME VI's own game client says it.
@@ -48,19 +57,5 @@ fn save_scope(role: Role) {
             storage::accept(&scope);
         }
         None => tracing::warn!("the server's world is not a world's id: no save scope"),
-    }
-}
-
-/// The title's pads, keys and mouse go through ROME VI, which passes all of them on while nothing
-/// of its own has them.
-fn take_input(title: &Title) {
-    let Some(slot) = title.original.gameinput else {
-        tracing::warn!("input: the title imports no GameInput; pads are not held");
-        return;
-    };
-    // SAFETY: the title's bound import slot; no title code has run.
-    match unsafe { super::gameinput::install(title.base + slot as usize) } {
-        Ok(()) => tracing::info!("input: the title's GameInput import is ROME VI's"),
-        Err(error) => tracing::warn!("input: {error}; pads and keys are not held for pages"),
     }
 }

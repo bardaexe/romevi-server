@@ -1,193 +1,197 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: MIT
 
-//! The game runtimes ROME VI may be loaded into as a mod: everything that is peculiar to one is
-//! here and nowhere else, for the mod's first DLL and the framework alike. A [`Family`] says how its
-//! programs map the title and where their folders, settings and logs are; a [`Release`] what one
-//! version of it can do. Another runtime is another family and its rows. A runtime is known by the
-//! text its program carries, never by its file name.
+//! The game runtimes ROME VI may be loaded into as a mod. Each has one description, a file in
+//! `runtimes/`, and nothing else in ROME VI names a runtime but the code of its family
+//! (`romevi-client/src/selfhost/family`): `tests/no_runtime_names.rs` holds that. The mod's first
+//! DLL and the framework read the same descriptions.
 //!
-//! A release that is not in the table runs with its family's newest row. Whatever the row says, a
-//! switch counts only when the program itself names it ([`names`]): a runtime that does not know a
-//! switch is never given it.
+//! A runtime is known by the text its program carries, never by its file name. A release that is not
+//! listed runs with its runtime's newest row. Whatever the row says, a switch counts only when the
+//! program itself names it ([`names`]): a runtime that does not know a switch is never given it.
 
-/// Runtimes that map the title the same way and read the same variables.
-#[derive(Debug, PartialEq, Eq)]
-pub struct Family {
-    /// What it is called, for the log and the server.
-    pub name: &'static str,
+use std::collections::BTreeMap;
+use std::sync::LazyLock;
+
+use serde::Deserialize;
+
+/// The descriptions built in. The first is of the runtime ROME VI's own game client is made from.
+const DESCRIPTIONS: [&str; 1] = [include_str!("../runtimes/vodka.toml")];
+
+/// ROME VI's own game client carries this, and attaches the framework itself.
+const OWN_MARK: &[u8] = b"romevi_attach_host_v1";
+/// The longest build mark read.
+const BUILD_MAX: usize = 64;
+/// How many hex digits of the executable's BLAKE3 the title's mapped copy is named with.
+const TITLE_DIGITS: usize = 16;
+
+/// One runtime.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Description {
+    pub id: String,
+    /// What it is called, for the log, the player and the server.
+    pub name: String,
+    pub site: String,
+    /// The family whose code drives it.
+    pub family: String,
+    /// Its program's file name.
+    pub program: String,
+    /// The text its program carries before its build and `;`.
+    pub mark: String,
     /// The word on the program's command line that the game executable follows.
-    pub run: &'static str,
-    /// How the name of the title's mapped copy begins, before [`IMAGE_DIGITS`] of the executable's
+    pub run: String,
+    /// How the name of the title's mapped copy begins, before the first digits of the executable's
     /// BLAKE3 and `.dll`; in lower case.
-    pub image_prefix: &'static str,
-    /// Its own mods folder, beside its program.
-    pub mods: &'static str,
-    /// The variable that names another folder it loads mods from, before its own.
-    pub mods_variable: &'static str,
-    /// The variable that turns its mods off.
-    pub no_mods_variable: &'static str,
-    /// The variable that names the folder of the player's saves and settings.
-    pub data_variable: &'static str,
-    /// Its settings file, in that folder.
-    pub settings_file: [&'static str; 2],
-    /// The variable that names the file its log also goes to.
-    pub log_variable: &'static str,
-    /// The variables that name the player's keys file, and the look of the key prompts.
-    pub bindings_variable: &'static str,
-    pub prompts_variable: &'static str,
-    pub paper_white: PaperWhite,
+    pub title_prefix: String,
+    /// The thread it starts the title on.
+    pub title_thread: String,
     /// The key of its own menu, as Windows numbers keys.
     pub menu_key: u32,
     /// The modules it loads itself, by name in lower case, then by how the name begins.
-    pub modules: &'static [&'static str],
-    pub module_starts: &'static [&'static str],
+    pub modules: Vec<String>,
+    pub module_starts: Vec<String>,
+    pub mods: Mods,
+    pub folders: Folders,
+    pub settings: Settings,
+    pub paper_white: PaperWhite,
+    pub log: Log,
+    /// Oldest first. Each was read before it was written down.
+    #[serde(rename = "release")]
+    pub releases: Vec<Release>,
+}
+
+/// Where it loads mods from.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Mods {
+    /// Its own folder, beside its program.
+    pub folder: String,
+    /// The variable that names another folder, read first.
+    pub variable: String,
+    /// The variable that turns mods off.
+    pub off: String,
+}
+
+/// The variables that name the folders it writes to.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Folders {
+    /// The player's saves and settings.
+    pub data: String,
+    /// Shaders and pipelines.
+    pub cache: String,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Settings {
+    /// Its settings file, in the data folder.
+    pub file: Vec<String>,
+    /// The variables that name the player's keys file, and the look of the key prompts.
+    pub bindings: String,
+    pub prompts: String,
 }
 
 /// Where the brightness of white in HDR is said, in nits.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct PaperWhite {
-    pub variable: &'static str,
-    /// The key in [`Family::settings_file`].
-    pub key: &'static str,
+    pub variable: String,
+    /// The key in the settings file.
+    pub key: String,
     /// When neither says one.
     pub default: u16,
 }
 
-/// How many hex digits of the executable's BLAKE3 the title's mapped copy is named with.
-pub const IMAGE_DIGITS: usize = 16;
-
-/// VODKA, read from the source and the programs of the releases below.
-pub static VODKA: Family = Family {
-    name: "VODKA",
-    run: "run",
-    image_prefix: "larp-image-",
-    mods: "mods",
-    mods_variable: "LARP_MODS_DIR",
-    no_mods_variable: "LARP_NO_MODS",
-    data_variable: "LARP_DATA_DIR",
-    settings_file: ["7952987A", "settings.ini"],
-    log_variable: "LARP_LOG_FILE",
-    bindings_variable: "LARP_MNK_BINDINGS",
-    prompts_variable: "LARP_PROMPTS",
-    paper_white: PaperWhite {
-        variable: "LARP_HDR_PAPER_WHITE",
-        key: "hdr_paper_white",
-        default: 150,
-    },
-    // F10.
-    menu_key: 0x79,
-    modules: &[
-        "d3dcompiler_47.dll",
-        "sdl3.dll",
-        "mfgunlocker.dll",
-        "d3d12core.dll",
-        "d3d12sdklayers.dll",
-    ],
-    module_starts: &[
-        "larp-image-",
-        "sl.",
-        "nvngx",
-        "amd_fidelityfx",
-        "ffx_",
-        "libxess",
-    ],
-};
-
-/// The family ROME VI's own game client is of.
-pub static OWN_CLIENT: &Family = &VODKA;
-
-/// The environment switches of a release: read by it once, after its mods are loaded.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Switches {
-    /// Loads mods only from the folder [`Family::mods_variable`] names, not from the program's own `mods` folder.
-    pub only_folder: Option<&'static str>,
-    /// The store ids of the add-ons the player owns.
-    pub owned: Option<&'static str>,
-    pub weather_fix: Option<&'static str>,
-    pub rain_fix: Option<&'static str>,
-    /// Steadier sound: each switch with its value.
-    pub steadier_sound: &'static [(&'static str, &'static str)],
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Log {
+    /// The variable that names the file its log also goes to.
+    pub file: String,
+    /// Which part of it writes the frame rate's line.
+    pub frame_rate: String,
 }
 
-/// One release of a runtime.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// One release of a runtime: what it can do.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct Release {
-    pub family: &'static Family,
-    pub version: &'static str,
+    pub version: String,
     /// What the program's build mark says, up to its first `-`.
-    pub build: &'static str,
-    /// The runtime goes on without a mod that does not load.
+    pub build: String,
+    /// It goes on without a mod that does not load.
     pub goes_on_without_a_mod: bool,
     pub switches: Switches,
 }
 
-/// What VODKA's program carries: this, its build and `;`.
-const VODKA_MARK: &[u8] = b"VODKA-BUILD-ID:";
-/// Every program of the larp family names the title's mapped copy so.
-const IMAGE_MARK: &[u8] = b"larp-image-";
-/// ROME VI's own game client is of this family too, and attaches the framework itself.
-const OWN_MARK: &[u8] = b"romevi_attach_host_v1";
-/// The longest build mark read.
-const BUILD_MAX: usize = 64;
+/// The environment switches of a release: read by it once, after its mods are loaded.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Switches {
+    /// Loads mods only from the folder [`Mods::variable`] names, not from its own.
+    pub only_mods_folder: Option<String>,
+    /// The store ids of the add-ons the player owns.
+    pub owned: Option<String>,
+    pub weather_fix: Option<String>,
+    pub rain_fix: Option<String>,
+    /// Steadier sound: each switch with its value.
+    pub steadier_sound: BTreeMap<String, String>,
+}
 
-/// Oldest first within a family. Each row was read from the release's own source and program.
-pub static RELEASES: [Release; 2] = [
-    Release {
-        family: &VODKA,
-        version: "0.7.3",
-        build: "8ae22b02f19c",
-        goes_on_without_a_mod: true,
-        switches: Switches {
-            only_folder: None,
-            owned: Some("LARP_OWNED"),
-            weather_fix: Some("LARP_WEATHER_FIX"),
-            rain_fix: None,
-            steadier_sound: &[],
-        },
-    },
-    Release {
-        family: &VODKA,
-        version: "0.9.2",
-        build: "91e3fde53d93",
-        goes_on_without_a_mod: true,
-        switches: Switches {
-            only_folder: Some("LARP_MODS_DIR_ONLY"),
-            owned: Some("LARP_OWNED"),
-            weather_fix: Some("LARP_WEATHER_FIX"),
-            rain_fix: Some("LARP_RAIN_FIX"),
-            steadier_sound: &[("LARP_AUDIO_BUFFER_MS", "150"), ("LARP_AUDIO_MMCSS", "1")],
-        },
-    },
-];
+impl Description {
+    /// Read a description.
+    pub fn read(text: &str) -> Result<Description, String> {
+        let read: Description = toml::from_str(text).map_err(|error| error.to_string())?;
+        if read.releases.is_empty() {
+            return Err(format!("{} has no release", read.id));
+        }
+        Ok(read)
+    }
+
+    /// The name of the title's mapped copy, for the game executable with this BLAKE3.
+    pub fn title_name(&self, blake3: &[u8; 32]) -> String {
+        let digits: String = blake3.iter().map(|byte| format!("{byte:02x}")).collect();
+        format!("{}{}.dll", self.title_prefix, &digits[..TITLE_DIGITS])
+    }
+
+    /// Whether a module of this name, in lower case, is one it loads itself.
+    pub fn loads(&self, module: &str) -> bool {
+        self.modules.iter().any(|own| own == module)
+            || self.module_starts.iter().any(|s| module.starts_with(s))
+    }
+}
+
+/// Every runtime described.
+pub fn all() -> &'static [Description] {
+    static ALL: LazyLock<Vec<Description>> = LazyLock::new(|| {
+        // A description that cannot be read fails this crate's tests, never a player.
+        let read = |text: &&str| Description::read(text).ok();
+        DESCRIPTIONS.iter().filter_map(read).collect()
+    });
+    &ALL
+}
+
+/// What ROME VI's own game client is like.
+pub fn own_client() -> &'static Description {
+    &all()[0]
+}
 
 /// The runtime a program is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Runtime {
+    pub description: &'static Description,
     pub release: &'static Release,
     /// The program's build mark, whole.
     pub build: String,
-    /// This very release is in the table; else the row is its family's newest.
+    /// This very release is described; else the row is the newest.
     pub known: bool,
 }
 
 impl Runtime {
     /// Its name and version, for the log and the server.
     pub fn name(&self) -> String {
-        format!("{} {}", self.release.family.name, self.release.version)
-    }
-}
-
-impl Family {
-    /// The name of the title's mapped copy, for the game executable with this BLAKE3.
-    pub fn image_name(&self, blake3: &[u8; 32]) -> String {
-        let digits: String = blake3.iter().map(|byte| format!("{byte:02x}")).collect();
-        format!("{}{}.dll", self.image_prefix, &digits[..IMAGE_DIGITS])
-    }
-
-    /// Whether a module of this name, in lower case, is one it loads itself.
-    pub fn loads(&self, module: &str) -> bool {
-        self.modules.contains(&module) || self.module_starts.iter().any(|s| module.starts_with(s))
+        format!("{} {}", self.description.name, self.release.version)
     }
 }
 
@@ -196,9 +200,9 @@ impl Family {
 pub enum Refused {
     /// ROME VI's own game client, which attaches the framework itself.
     Own,
-    /// It maps the title as a family here does, but no release of it has been read yet.
+    /// It maps the title as a runtime here does, but is not described.
     NotVerified,
-    /// Not of a family ROME VI knows.
+    /// Not of a kind ROME VI knows.
     Unknown,
 }
 
@@ -233,28 +237,43 @@ pub fn names(program: &[u8], switch: &str) -> bool {
 
 /// Which runtime `program` is, from its bytes (the file, or the image as mapped).
 pub fn identify(program: &[u8]) -> Result<Runtime, Refused> {
+    identify_among(all(), program)
+}
+
+/// [`identify`], among these descriptions.
+pub fn identify_among(
+    runtimes: &'static [Description],
+    program: &[u8],
+) -> Result<Runtime, Refused> {
     if find(program, OWN_MARK).is_some() {
         return Err(Refused::Own);
     }
-    let Some(mark) = find(program, VODKA_MARK) else {
-        return Err(match find(program, IMAGE_MARK) {
-            Some(_) => Refused::NotVerified,
-            None => Refused::Unknown,
+    let marked = runtimes
+        .iter()
+        .find_map(|runtime| Some((runtime, find(program, runtime.mark.as_bytes())?)));
+    let Some((description, mark)) = marked else {
+        let alike = runtimes
+            .iter()
+            .any(|runtime| names(program, &runtime.title_prefix));
+        return Err(if alike {
+            Refused::NotVerified
+        } else {
+            Refused::Unknown
         });
     };
-    let build: String = program[mark + VODKA_MARK.len()..]
+    let build: String = program[mark + description.mark.len()..]
         .iter()
         .take(BUILD_MAX)
         .take_while(|byte| byte.is_ascii_alphanumeric() || **byte == b'-')
         .map(|&byte| char::from(byte))
         .collect();
     let commit = build.split('-').next().unwrap_or_default();
-    let of_family = || RELEASES.iter().filter(|release| release.family == &VODKA);
-    let exact = of_family().find(|release| release.build == commit);
+    let exact = description.releases.iter().find(|r| r.build == commit);
     let release = exact
-        .or_else(|| of_family().next_back())
+        .or(description.releases.last())
         .ok_or(Refused::NotVerified)?;
     Ok(Runtime {
+        description,
         release,
         known: exact.is_some(),
         build,
@@ -265,6 +284,9 @@ pub fn identify(program: &[u8]) -> Result<Runtime, Refused> {
 mod tests {
     use super::*;
 
+    /// A runtime that is none: other names for everything, so nothing can lean on one runtime's.
+    const STAND_IN: &str = include_str!("../tests/stand-in.toml");
+
     fn program(parts: &[&str]) -> Vec<u8> {
         let mut bytes = b"MZ....V.".to_vec();
         for part in parts {
@@ -274,53 +296,77 @@ mod tests {
         bytes
     }
 
+    fn marked(runtime: &Description, build: &str) -> Vec<u8> {
+        program(&[&format!("{}{build};", runtime.mark)])
+    }
+
     #[test]
-    fn a_release_in_the_table_is_known_and_a_newer_one_takes_the_newest_row() {
-        let old = identify(&program(&["VODKA-BUILD-ID:8ae22b02f19c-20261214171456;"])).unwrap();
-        assert!(old.known);
-        assert_eq!(old.release.version, "0.7.3");
-        assert_eq!(old.build, "8ae22b02f19c-20261214171456");
-        let newer = identify(&program(&["VODKA-BUILD-ID:0123456789ab-20270101000000;"])).unwrap();
-        assert!(!newer.known);
-        assert_eq!(newer.release, RELEASES.last().unwrap());
+    fn every_description_is_read_and_its_releases_go_from_old_to_new() {
+        assert_eq!(all().len(), DESCRIPTIONS.len());
+        for runtime in all() {
+            for pair in runtime.releases.windows(2) {
+                assert_ne!(pair[0].build, pair[1].build);
+                assert!(pair[0].version < pair[1].version);
+            }
+        }
+    }
+
+    #[test]
+    fn a_described_release_is_known_and_a_newer_one_takes_the_newest_row() {
+        for runtime in all() {
+            let oldest = &runtime.releases[0];
+            let build = format!("{}-20261214171456", oldest.build);
+            let old = identify(&marked(runtime, &build)).unwrap();
+            assert!(old.known);
+            assert_eq!((old.release, old.build), (oldest, build));
+            let newer = identify(&marked(runtime, "0123456789ab-20270101000000")).unwrap();
+            assert!(!newer.known);
+            assert_eq!(Some(newer.release), runtime.releases.last());
+        }
     }
 
     #[test]
     fn our_own_client_and_what_was_never_read_are_left_alone() {
-        let own = program(&["VODKA-BUILD-ID:dev;", "romevi_attach_host_v1"]);
+        let first = own_client();
+        let own = program(&[&format!("{}dev;", first.mark), "romevi_attach_host_v1"]);
         assert_eq!(identify(&own), Err(Refused::Own));
-        assert_eq!(
-            identify(&program(&["larp-image-"])),
-            Err(Refused::NotVerified)
-        );
+        let alike = program(&[&first.title_prefix]);
+        assert_eq!(identify(&alike), Err(Refused::NotVerified));
         assert_eq!(identify(&program(&["a game"])), Err(Refused::Unknown));
         assert_eq!(identify(&[]), Err(Refused::Unknown));
     }
 
     #[test]
+    fn another_runtime_is_only_another_description() {
+        let stand_in = Description::read(STAND_IN).unwrap();
+        let both: &'static [Description] = vec![own_client().clone(), stand_in].leak();
+        let found = identify_among(both, &marked(&both[1], "aa11")).unwrap();
+        assert!(found.known);
+        assert_eq!(found.name(), "Stand-in 1.0");
+        assert_eq!(
+            found.description.title_name(&[0xab; 32]),
+            "title-abababababababab.dll"
+        );
+        assert!(found.description.loads("standin-audio.dll"));
+        assert!(!found.description.loads("sdl3.dll"));
+        assert_eq!(found.release.switches, Switches::default());
+        // The first is still found by its own mark.
+        let first = identify_among(both, &marked(&both[0], "x")).unwrap();
+        assert_eq!(first.description, &both[0]);
+    }
+
+    #[test]
+    fn a_description_with_an_unknown_key_or_no_release_is_refused() {
+        assert!(Description::read(&format!("unknown = 1\n{STAND_IN}")).is_err());
+        let none = STAND_IN.split("[[release]]").next().unwrap();
+        assert!(Description::read(none).is_err());
+        assert!(Description::read(&format!("release = []\n{none}")).is_err());
+    }
+
+    #[test]
     fn a_switch_counts_only_when_the_program_names_it() {
-        let bytes = program(&["LARP_RAIN_FI", "LARP_LARP_OWNED"]);
-        assert!(!names(&bytes, "LARP_RAIN_FIX"));
-        assert!(names(&bytes, "LARP_OWNED"));
-    }
-
-    #[test]
-    fn a_family_names_the_title_and_its_own_modules() {
-        let mut hash = [0; 32];
-        hash[..8].copy_from_slice(&[0xb9, 0x9f, 0x87, 0x6b, 0x74, 0xd4, 0xa7, 0x7f]);
-        let title = VODKA.image_name(&hash);
-        assert_eq!(title, "larp-image-b99f876b74d4a77f.dll");
-        assert!(VODKA.loads(&title) && VODKA.loads("sdl3.dll"));
-        assert!(!VODKA.loads("fps.dll"));
-    }
-
-    #[test]
-    fn the_rows_go_from_old_to_new_with_one_row_a_build() {
-        for pair in RELEASES.windows(2) {
-            assert_ne!(pair[0].build, pair[1].build);
-            if pair[0].family == pair[1].family {
-                assert!(pair[0].version < pair[1].version);
-            }
-        }
+        let bytes = program(&["RUNTIME_RAIN_FI", "RUN_RUNTIME_OWNED"]);
+        assert!(!names(&bytes, "RUNTIME_RAIN_FIX"));
+        assert!(names(&bytes, "RUNTIME_OWNED"));
     }
 }

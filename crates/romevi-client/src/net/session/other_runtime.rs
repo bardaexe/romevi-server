@@ -61,12 +61,13 @@ fn packet(runtime: &Runtime, report: &Report) -> ToServer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use romevi_abi::runtimes::RELEASES;
+    use romevi_abi::runtimes::own_client;
 
     #[test]
     fn the_server_hears_the_runtime_within_its_bounds() {
         let runtime = Runtime {
-            release: RELEASES.last().unwrap(),
+            description: own_client(),
+            release: &own_client().releases[0],
             build: "0123456789ab".into(),
             known: false,
         };
@@ -82,7 +83,7 @@ mod tests {
         else {
             panic!("another packet")
         };
-        assert!(runtime.ends_with(RELEASES[RELEASES.len() - 1].version));
+        assert!(runtime.ends_with(&own_client().releases[0].version));
         assert_eq!(build, "0123456789ab");
         assert_eq!(findings.len(), MAX_CHECK_FINDINGS);
         assert_eq!(findings[0].chars().count(), MAX_CHECK_TEXT);

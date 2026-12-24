@@ -106,7 +106,7 @@ packet.to_server.projectile	{"t":"blast.projectile","id":3,"weapon":2625071102,"
 packet.to_server.fire	{"t":"blast.fire","at":[1.0,2.0,3.0],"on":"player","player":2,"own":true,"weapon":2138347493}
 packet.to_server.burning	{"t":"blast.burning","burning":true}
 packet.to_server.hooks	{"t":"game.hooks","on":true}
-packet.to_server.check	{"t":"game.check","runtime":"Vodka 0.9.2","build":"0123456789ab","findings":["loader:fps.dll"]}
+packet.to_server.check	{"t":"game.check","runtime":"Stand-in 1.0","build":"0123456789ab","findings":["loader:fps.dll"]}
 packet.to_server.ended	{"t":"game.ended","reason":"native fault","resource":"hud","native":"GET_ENTITY_COORDS"}
 packet.to_server.model_facts	{"t":"model.facts","model":81985529216486895,"size":[[-1.0,-2.5,-0.5],[1.0,2.5,1.0]],"bones":[["chassis",-1,[0.0,0.0,0.0],[0.0,0.0,0.0]],["boot",0,[0.0,-2.0,0.5],[0.0,0.0,90.0]]]}
 packet.to_server.ui_used	{"t":"ui.used","id":1,"at":[1.0,2.0,3.0]}

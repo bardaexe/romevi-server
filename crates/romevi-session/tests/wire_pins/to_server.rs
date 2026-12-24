@@ -164,7 +164,7 @@ pub(crate) fn to_server() -> Vec<ToServer> {
         ToServer::Burning { burning: true },
         ToServer::Hooks { on: true },
         ToServer::Check {
-            runtime: "Vodka 0.9.2".into(),
+            runtime: "Stand-in 1.0".into(),
             build: "0123456789ab".into(),
             findings: vec!["loader:fps.dll".into()],
         },

@@ -6,7 +6,7 @@
 //! icon movie (`romevi_prompts::movie`) and answers each live icon with the class to show now:
 //! the player's key for that pad control in the situation they are in, or a pad's picture.
 //!
-//! What it follows: the bindings file the launcher writes (the runtime's `bindings_variable`, read again when
+//! What it follows: the bindings file the launcher writes (the runtime's description names its variable; read again when
 //! it changes), the device used last ([`devices`], [`keys_used`]), and the situation (the game's
 //! menus and map from the host, the player's vehicle and seat from natives, once a frame).
 //!
@@ -338,7 +338,7 @@ pub fn install(image: &Image) {
     if !on {
         return;
     }
-    let named = crate::platform::host::family().bindings_variable;
+    let named = &crate::platform::host::runtime().settings.bindings;
     let Some(path) = crate::platform::settings::path(named) else {
         tracing::info!("prompts: no bindings file named ({named}); the runtime's prompts stay");
         return;
@@ -356,7 +356,7 @@ pub fn install(image: &Image) {
 
 /// Reads the bindings file again and again; a text two reads agree on is applied.
 fn follow(path: &std::path::Path) {
-    let style = crate::platform::settings::text(crate::platform::host::family().prompts_variable)
+    let style = crate::platform::settings::text(&crate::platform::host::runtime().settings.prompts)
         .as_deref()
         .and_then(Shown::parse);
     let mut watch = Watch::new();

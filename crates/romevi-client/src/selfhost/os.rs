@@ -242,7 +242,7 @@ impl super::pe::Source for Memory {
     }
 }
 
-/// The calling thread's description (`title-main` on the runtime's title thread), where Windows has
+/// The calling thread's description (the runtime names the one it runs the title on), where Windows has
 /// `GetThreadDescription` (Windows 10 1607 and later, recent Wine).
 pub fn thread_description() -> Option<String> {
     type Describe = unsafe extern "system" fn(*mut c_void, *mut *mut u16) -> i32;
