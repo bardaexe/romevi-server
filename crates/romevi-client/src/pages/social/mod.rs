@@ -41,7 +41,7 @@ use romevi_nui::social::ipc::Cursor;
 use club::Social;
 use desk::Windows;
 use hands::Poll;
-pub(crate) use opening::{Opening, State, Why, buttons};
+pub(crate) use opening::{Opening, State, Why};
 
 use super::dui::Memory;
 use super::host::Input;
@@ -80,6 +80,8 @@ pub(crate) struct Shown {
     pub(crate) share: f32,
     /// How much of its page is there, from 0 to 1: it fades in over its place ([`opening()`]).
     pub(crate) over: f32,
+    /// The player wants no motion.
+    pub(crate) still: bool,
 }
 
 static SOCIAL: Social = Social::new();
@@ -92,6 +94,7 @@ fn lock<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
 /// start, which draws nothing over the game.
 pub(crate) fn start() {
     if crate::platform::settings::drawing_layer() {
+        super::compose::warm();
         link::start(&SOCIAL);
     }
 }
