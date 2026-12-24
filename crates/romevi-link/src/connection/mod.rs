@@ -5,6 +5,7 @@
 //! (`RESUME`), and the connection that holds it.
 
 mod body_poses;
+mod exchange;
 mod held;
 mod requests;
 mod resources;
@@ -19,7 +20,6 @@ pub(crate) use voice::{MAX_OTHERS, lane_over};
 use crate::connect::control;
 use crate::{Stream, error::transport, punch::Punch};
 pub(crate) use held::answered;
-use requests::ask;
 use romevi_quic::Trust;
 use romevi_session::{
     CONNECT_TIMEOUT, Deltas, Error, Held, PLAYER_ROLE, PlayerId, VERSION, Wire, body_pose,
@@ -32,7 +32,7 @@ use std::{net::SocketAddr, sync::Arc, time::Instant};
 pub struct Connection {
     pub(crate) quic: romevi_quic::Connection,
     /// The control stream: requests and their answers, one at a time.
-    pub(crate) wire: Wire<Stream>,
+    pub(super) control: exchange::Exchange<Stream>,
     /// The `MOTION` lane of the connection's datagrams.
     pub(super) lane: datagram::Lane,
     /// The `VOICE` lane, shared with the voice worker.
@@ -144,7 +144,7 @@ impl Connection {
         shared.connected(&quic);
         Self {
             quic,
-            wire,
+            control: exchange::Exchange::over(wire),
             lane: datagram::Lane::new(Instant::now()),
             voice: shared,
             body_poses: body_pose::lane::Inbox::default(),
@@ -166,8 +166,8 @@ impl Connection {
     ///
     /// [`RECONNECT_WINDOW`]: romevi_session::RECONNECT_WINDOW
     pub fn resume(&mut self) -> Result<(), Error> {
-        let (quic, mut wire) = control(self.address, self.trust, self.punch.as_deref())?;
-        let answer = ask(&mut wire, &format!("RESUME {VERSION} {}", self.token))?;
+        let (quic, wire) = control(self.address, self.trust, self.punch.as_deref())?;
+        let (control, answer) = exchange::Exchange::resuming(wire, &self.token)?;
         let (player_id, token) = parse_joined(&answer)?;
         if player_id != self.player_id {
             return Err(Error::BadFrame);
@@ -175,7 +175,7 @@ impl Connection {
         // Every resume gives a new token; the old one is spent.
         self.voice.connected(&quic);
         self.quic = quic;
-        self.wire = wire;
+        self.control = control;
         self.token = token;
         self.lane = datagram::Lane::new(Instant::now());
         self.body_poses.clear();

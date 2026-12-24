@@ -53,7 +53,7 @@ not show, and nothing else changes.
   the system sooner. "Very light" also caps textures, for 8 GB graphics cards. **Lower stream
   budget** helps a graphics card whose memory fills up.
 - **The game closes with exit code 69.** It was not on the server: it could not join, or it lost
-  the server or the launcher. The launcher says why; see [Joining fails](#joining-fails).
+  the server for more than 60 seconds, or the launcher. The launcher says why; see [Joining fails](#joining-fails).
 - **The game closes at once with exit code 70.** ROME VI's own memory for game calls ran out.
   That is a bug in ROME VI: send a problem report.
 - **Server pages keep disappearing, or never show.** Pages (a server's menus, HUD and other
@@ -85,22 +85,26 @@ not show, and nothing else changes.
 
 ## The connection to the server is lost
 
-When the game loses the server (your internet drops for a moment, or the server restarts), it
-does not close at once. A panel in the middle of the screen says **Connection to the server
-lost** and **Reconnecting… 42 s**, counting down from 60 seconds, while the game tries to get
-back on by itself once a second. You do not need to do anything.
+When the game loses the server (your internet drops for a moment, the server is closed or
+restarts), you hear of it within a few seconds: a panel in the middle of the screen says
+**Connection to the server lost** and **Reconnecting… 42 s**, counting down from 60 seconds. The
+game tries to get back on by itself once a second; you do not need to do anything. The launcher,
+the overlay and your Discord status also stop saying that you play there.
 
 - **The ROME VI portal has to answer too.** Nobody gets on a server while it cannot be reached.
   The game then waits and asks again every second, and goes back on once the portal answers.
 - **Back within 60 seconds:** the panel goes and you are on the server again. You usually keep
   your place as the same player; if the server restarted, you join it again as a new player.
-  Either way the server places you in its world again, as when you first joined.
-- **Not back after 60 seconds:** the game closes with exit code 69, and the launcher says "The
-  connection to the server was lost." When the portal could not be reached it says that instead,
-  or that your internet connection is down. Check your internet connection, then join again from
-  the launcher.
-- **Removed by the server meanwhile** (kicked or banned): the game closes at once and the launcher
-  says why.
+  Either way the server places you in its world again, as when you first joined, and its pages
+  start afresh.
+- **Not back after 60 seconds:** you are taken off the server, with the reason: "The connection to
+  the server was lost." When the portal could not be reached it says that instead, or that your
+  internet connection is down. A game started by another launcher, with ROME VI in it as a mod,
+  shows the reason and starts again in single player, as when you leave a server. A game started
+  by the ROME VI launcher closes with exit code 69, and the launcher shows the reason. Check your
+  internet connection, then join again.
+- **Removed by the server** (kicked or banned): the same happens at once, with the server's own
+  reason.
 - **The launcher must stay open** while the game reconnects: it signs you in again when the
   server needs it.
 

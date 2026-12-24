@@ -5,6 +5,7 @@
 //! when the connection drops.
 
 use std::net::{SocketAddr, ToSocketAddrs};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -28,6 +29,18 @@ const PING_EVERY: Duration = Duration::from_secs(2);
 
 /// What a player sees when the launcher gave no key for a server on another PC.
 pub(super) const UPDATE_LAUNCHER: &str = "Update the ROME VI launcher to join this server.";
+
+/// What a player sees when the session thread failed.
+pub(super) const FAILED: &str = "ROME VI's connection to the server failed.";
+
+/// What a panic said.
+fn words_of(failure: &(dyn std::any::Any + Send)) -> &str {
+    failure
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .or_else(|| failure.downcast_ref::<&str>().copied())
+        .unwrap_or("it did not say why")
+}
 
 /// Whom the game trusts as the server at `address`: the key the launcher was given for it (the
 /// portal vouches for it). Without one, only a server on this PC: the game never connects to
@@ -74,19 +87,32 @@ impl Session {
         let spawned = std::thread::Builder::new()
             .name("romevi-session".into())
             .spawn(move || {
-                let reason = match worker.run() {
-                    Ok(()) => "You left the server.".to_string(),
-                    Err(reason) => reason,
-                };
-                tracing::info!("offline: {reason}");
-                worker.set_status(Status::Offline(reason));
-                worker.set_ended();
+                worker.over(catch_unwind(AssertUnwindSafe(|| worker.run())));
             });
         if spawned.is_err() {
             session.set_status(Status::Offline("The session could not start.".into()));
             session.set_ended();
         }
         session
+    }
+
+    /// The thread's last step, whatever `outcome` it came to, a failure of our own code too: the
+    /// session is offline and says why, so nobody goes on waiting for it.
+    pub(super) fn over(&self, outcome: std::thread::Result<Result<(), String>>) {
+        let reason = match outcome {
+            Ok(Ok(())) => "You left the server.".to_string(),
+            Ok(Err(reason)) => reason,
+            Err(failure) => {
+                tracing::error!("the session thread failed: {}", words_of(failure.as_ref()));
+                self.state.clear_poison();
+                self.set_in_world(false);
+                FAILED.to_string()
+            }
+        };
+        tracing::info!("offline: {reason}");
+        self.watch.over();
+        self.set_status(Status::Offline(reason));
+        self.set_ended();
     }
 
     pub(super) fn run(&self) -> Result<(), String> {
@@ -125,6 +151,7 @@ impl Session {
         tracing::info!("joined {server} as player {}", connection.player_id);
         super::other_runtime::tell(&mut connection);
         crate::voice::seated(connection.voice_lane());
+        self.watch.heard(Instant::now());
         self.set_status(Status::Online {
             player: connection.player_id.get(),
         });
@@ -140,6 +167,9 @@ impl Session {
             crate::pages::files::Pages::new(settings::home().as_deref(), &address.to_string());
         crate::platform::log::register_logger();
         let result = self.play(&mut connection, &mut seat, &launcher_lost, &mut pages);
+        // What follows waits for the launcher, not for the server: off it already.
+        self.watch.over();
+        self.set_status(Status::Connecting);
         crate::pages::notice::hide();
         pages.close();
         self.stop.store(true, Ordering::Relaxed);
@@ -213,17 +243,22 @@ impl Session {
         self.set_status(status);
     }
 
-    /// The connection to the server dropped: get back on within [`reconnect::WINDOW`], with the
-    /// notice over the game counting down, or give up and say why.
+    /// The connection to the server dropped: get back on within [`reconnect::WINDOW`] (counted
+    /// from when the frame noticed the silence, if it did first), with the notice over the game
+    /// counting down, or give up and say why.
     pub(super) fn reconnect(
         &self,
         connection: &mut Connection,
         seat: &mut Seat,
         launcher_lost: &AtomicBool,
     ) -> Result<(), String> {
-        let window = Window::new(Instant::now());
+        let window = Window::new(self.watch.returning(Instant::now()));
         crate::pages::notice::show(window.deadline());
         let result = self.get_back(connection, seat, launcher_lost, window);
+        match &result {
+            Ok(()) => self.watch.back(Instant::now()),
+            Err(_) => self.watch.over(),
+        }
         crate::pages::notice::hide();
         result
     }
@@ -330,7 +365,9 @@ impl Session {
         if let Some(since) = held_since {
             crate::pages::notice::hide_hold();
             self.set_status(Status::Connecting);
-            *window = window.paused(since.elapsed());
+            let held = since.elapsed();
+            *window = window.paused(held);
+            self.watch.paused(held);
             crate::pages::notice::show(window.deadline());
         }
         joined

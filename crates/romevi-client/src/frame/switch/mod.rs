@@ -12,10 +12,12 @@
 //! script thread, the census of what is left, the new session, and its spawn under the cover
 //! (the join hold, armed again, lowers it). The way back to single player ([`leaving`]) comes on the
 //! same line and is a restart: the cover goes up and the launcher starts the game again. While the old server is being left the rest of the
-//! frame is skipped. A failure keeps the cover up, tells the launcher why, and the launcher
+//! frame is skipped. A game that lost its server for good goes the same way back, asked for by the
+//! game ([`drop_from_server`], [`dropped`]). A failure keeps the cover up, tells the launcher why, and the launcher
 //! restarts the game; if the launcher is gone, the game closes as when a session goes offline.
 
 mod cover;
+mod dropped;
 mod inventory;
 mod leaving;
 mod machine;
@@ -43,6 +45,7 @@ use poll::Order;
 use stages::Live;
 
 pub(crate) use cover::lower;
+pub(crate) use dropped::drop_from_server;
 
 /// How long a failed switch waits under its cover for the launcher to restart the game before
 /// the game closes on its own.
@@ -59,10 +62,12 @@ struct Switching {
     failed: Option<(Instant, String)>,
 }
 
-/// What is under way: to another server, or back to single player.
+/// What is under way: to another server, or back to single player (the player's wish, or because
+/// the server was lost).
 enum Way {
     Switch(Box<Switching>),
     Leave(Leaving),
+    Dropped(dropped::Dropped),
 }
 
 static SWITCHING: Mutex<Option<Way>> = Mutex::new(None);
@@ -99,6 +104,10 @@ pub(crate) fn tick(game: &Game, owner: u32) -> bool {
             let step = leaving.step(cover::faded(game), poll::launcher_gone(), now);
             drop(guard);
             leave(step);
+            return false;
+        }
+        Some(Way::Dropped(dropped)) => {
+            dropped.frame(now).carry_out(guard);
             return false;
         }
     };

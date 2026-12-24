@@ -85,13 +85,25 @@ playing for real: anyone with that file can read the traffic.
 
 ### Losing the connection
 
-When the session's connection drops, the game does not close at once. For 60 seconds
+When the session's connection drops, the game does not leave at once. For 60 seconds
 (`romevi_session::RECONNECT_WINDOW`) the session thread tries to get back on, once a second, and a
 notice over the game says "Connection to the server lost" and "Reconnecting… 42 s", counting the
 seconds left (`romevi-client/src/net/reconnect.rs`). The framework draws that notice itself, a
 dimmed panel in the middle of the frame with its text drawn by the system's font
 (`pages/notice.rs`, `pages/compose/`): it shows when the server has no pages and when the pages'
 host is down.
+
+The notice and its time do not hang on the session thread. The thread says when something of the
+server's came; the game's frame looks (`platform/server_watch.rs`, `net::reconnect::follow`), and
+after 8 seconds of silence (`SILENT_AFTER`) the connection counts as lost, whatever the thread
+does: waits on a server that is gone, hangs, or has ended. Time in which the game itself stood
+still (a load) does not count. A thread that fails (a panic) leaves the session offline with a
+reason.
+
+Requests on the control stream stay in step (`romevi-link`, `connection/exchange.rs`): an answer
+that comes after its 5 seconds is read and dropped before the next request goes, so it is never
+taken for that one's. A server that lets two waits pass, or a control stream that ended, counts as
+a lost connection.
 
 1. It first takes its seat back with the session's token (`RESUME`): the same player id, and
    resources hear `Player.OnLeft(…, 'reconnected')` then `Player.OnJoining`. The server keeps a
@@ -106,7 +118,7 @@ host is down.
    not the server's key either, the game stops with "This server's identity does not match what
    the ROME VI portal lists. ...".
 3. Back on, the notice goes, the seat starts outside the world again (free roam is reported
-   anew) and the pages are listed again. A kick, a ban, a server of another protocol version or
+   anew), and the resources' pages and in-game functions start afresh. A kick, a ban, a server of another protocol version or
    the launcher closing end the tries at once.
 4. Nobody comes on a server while the ROME VI portal cannot be reached, back on a seat neither.
    Before each try to come back the game asks the launcher (`{"op":"portal"}`). When the launcher says the portal cannot be reached (the
@@ -115,9 +127,10 @@ host is down.
    notice stays and it asks again a second later. A launcher that does not answer within 10
    seconds, or an older one that does not know the question, does not hold the seat back.
 
-When the 60 seconds are over without getting back on, the game closes as below with "The
-connection to the server was lost." If a try is still under way 10 seconds after the window (a
-join the launcher is slow to answer), the game's frame closes it all the same. When the portal
+When the 60 seconds are over without getting back on, the game leaves the server as below with
+"The connection to the server was lost." If a try is still under way 10 seconds after the window (a
+join the launcher is slow to answer), the game's frame leaves all the same; it does not wait for a
+session thread that is not trying. When the portal
 could not be reached at the last try, it says so instead: "The ROME VI portal cannot be reached,
 so the game could not join again.", or "Your internet connection is down, so the game could not
 get back on the server."
@@ -136,6 +149,17 @@ good) does not go on alone: at its next frame it tells the launcher why
 (`{"op":"offline","reason":…}`, the game's last request on the pipe), which shows it, and closes
 with exit code 69 (`romevi-client/src/platform/fatal.rs`).
 
+As a mod in another launcher's game it goes back to single player instead
+(`frame/switch/dropped.rs`): the cover goes up with the reason, the game asks the launcher
+(`{"op":"server-lost","reason":…}`), and the launcher answers with the order to leave, as when the
+player leaves. The reason stays before the player for at least 4 seconds, and the overlay says it
+once more in single player. When the launcher is gone, or too old for the request, the game closes
+as above after those seconds.
+
+The launcher shows the real connection: the game's `switch` request, once a second and from a
+thread of its own, says `connection` (`connecting`, `connected` or `lost`) and, while it is lost,
+`seconds_left`.
+
 The server owns the session: it orders, the game carries out and answers, and the game never
 asks the server to run anything. A server is not trusted with the player's computer. Both
 rules, and where each is enforced, are in [SECURITY.md](SECURITY.md).
@@ -147,8 +171,9 @@ The session thread talks to the server; the game's main thread acts, once a fram
 
 1. It reads what it needs of the session under one lock (`Session::frame_view`: the status, its
    own player's id, whether it is in the world, the shared entities and the other players), so
-   every step of the frame sees the same session. Offline, or still not back well after the
-   reconnect window, the game closes.
+   every step of the frame sees the same session. It keeps the notice
+   of a lost connection. Offline, or not back within the reconnect window, the game leaves the
+   server.
 2. Its own player (`game/local.rs`), the key prompts' vehicle, the state the next sync sends, and
    free roam.
 3. The server's orders for the player and the world's time and weather (`world/spawn/`), the

@@ -333,7 +333,20 @@ pub enum Request {
         /// Why it cannot: a word for the launcher's log.
         #[serde(skip_serializing_if = "Option::is_none")]
         leave_why: Option<String>,
+        /// How the game is connected to its server now, for what the launcher shows. Left out in
+        /// single player. An older launcher does not read it.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        connection: Option<ConnectionState>,
+        /// While the connection is lost: the seconds left to get back on.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        seconds_left: Option<u64>,
     },
+    /// The game is not on its server any more, for good, and why, in words for the player: the
+    /// launcher takes it back to single player as when the player leaves, with the order to leave
+    /// on [`Request::Switch`]. Asked only by a game another launcher started
+    /// (`crate::frame::switch::drop_from_server`). An older launcher does not know it and refuses;
+    /// the game closes then.
+    ServerLost { reason: String },
     /// The player's own overlay, the overlay (`crate::pages::social`), asked about once a
     /// second for the game's whole run and at once when the player opens it: answered at once with
     /// its key, how many messages wait, and the names of the running host's links (null while
@@ -360,6 +373,15 @@ pub enum Request {
         stage: String,
         reason: Option<String>,
     },
+}
+
+/// How the game is connected to its server, as the launcher shows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ConnectionState {
+    Connecting,
+    Connected,
+    Lost,
 }
 
 /// The launcher's answer to [`Request::Switch`]: none, or the server to go to.
@@ -690,10 +712,21 @@ mod tests {
                 in_world: true,
                 leave_in_place: Some(false),
                 leave_why: Some("off".into()),
+                connection: Some(ConnectionState::Lost),
+                seconds_left: Some(42),
             })
             .unwrap(),
             serde_json::json!({"op": "switch", "protocol": "25", "in_place": false,
-                "why": "streamed", "in_world": true, "leave_in_place": false, "leave_why": "off"})
+                "why": "streamed", "in_world": true, "leave_in_place": false, "leave_why": "off",
+                "connection": "lost", "seconds_left": 42})
+        );
+        assert_eq!(
+            serde_json::to_value(Request::ServerLost {
+                reason: "The connection to the server was lost.".into(),
+            })
+            .unwrap(),
+            serde_json::json!({"op": "server-lost",
+                "reason": "The connection to the server was lost."})
         );
         // In single player there is nothing to leave, and nothing is said of it.
         assert_eq!(
@@ -704,6 +737,8 @@ mod tests {
                 in_world: false,
                 leave_in_place: None,
                 leave_why: None,
+                connection: None,
+                seconds_left: None,
             })
             .unwrap(),
             serde_json::json!({"op": "switch", "protocol": "25", "in_place": false,

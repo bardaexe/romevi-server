@@ -83,7 +83,18 @@ impl Fetcher {
         Ok(Self { fetched, stop })
     }
 
-    /// What the thread brought, if anything waits.
+    /// A thread that said why it ended, and ended.
+    #[cfg(test)]
+    pub(super) fn ended(error: Error) -> Self {
+        let (send, fetched) = mpsc::channel();
+        let _ = send.send(Fetched::Ended(error));
+        Self {
+            fetched,
+            stop: Arc::default(),
+        }
+    }
+
+    /// What the thread brought, if anything waits. Once it ended, its end, every time.
     pub fn take(&self) -> Option<Fetched> {
         match self.fetched.try_recv() {
             Ok(fetched) => Some(fetched),

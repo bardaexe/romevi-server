@@ -19,6 +19,7 @@ pub(crate) mod radio;
 pub(crate) mod recorder;
 pub(crate) mod recycle;
 pub(crate) mod self_check;
+pub(crate) mod server_watch;
 pub mod session;
 pub mod settings;
 pub(crate) mod shared_world;
