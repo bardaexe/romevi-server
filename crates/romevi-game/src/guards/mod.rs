@@ -6,7 +6,7 @@
 // `mods/sixm/src/crashfix.rs` (`apply`) and `docs/history/native-crash-guards.md`. Changed by
 // the ROME VI contributors, 2026: the guards are put in from the game image ROME VI attached,
 // and what came of each is returned for the framework's log; the engine's guards (`engine.rs`),
-// the gearbox natives' guards (`gearbox.rs`) and the continued start's (`forced_save.rs`, with the
+// the gearbox natives' guards (`gearbox.rs`), the maximum health's (`ped_health.rs`) and the continued start's (`forced_save.rs`, with the
 // probe's word only), written by the ROME VI contributors, are put in after them.
 
 //! Guards for faults in the game itself: about forty places where the game reads through a
@@ -45,6 +45,7 @@ mod owners;
 mod parts;
 pub mod patch;
 mod ped_arrays;
+mod ped_health;
 pub mod place;
 mod plausible;
 mod reread;
@@ -61,6 +62,8 @@ mod world;
 mod engine_tests;
 #[cfg(all(test, windows, target_arch = "x86_64"))]
 mod gearbox_tests;
+#[cfg(all(test, windows, target_arch = "x86_64"))]
+mod ped_health_tests;
 #[cfg(all(test, windows, target_arch = "x86_64"))]
 mod stub_tests;
 
@@ -88,7 +91,8 @@ pub fn install(image: &Image) -> Vec<(&'static str, Outcome)> {
         .into_iter()
         .chain(sites::later(base, &helpers))
         .chain(engine::engine(base, image.size as usize, counters))
-        .chain(gearbox::gearbox(base));
+        .chain(gearbox::gearbox(base))
+        .chain(ped_health::ped_health(base));
     for site in all {
         done.push((site.name, put(&read, &site)));
     }

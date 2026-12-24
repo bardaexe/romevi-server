@@ -690,6 +690,18 @@ number itself is held to -2 to 14 (the seat component keeps sixteen, the driver'
 rest of the worker must be this build's too) by a stub that does the same steps with the null
 test the game leaves out: no gearbox answers 0 gears, or sets nothing.
 
+`SET_PED_MAX_HEALTH` (handler `+0x4BD9830`, worker `+0x1A448F0`) looks the person's health record up
+(`+0x5049640`), has one made when there is none (`+0x52A0C0`) and reads it unchecked at `+0x1A44954`.
+The maker may refuse: the kind of person takes none, the person is on its way out, or the store is
+full. The crash guard `ped-max-health-no-record` tests the answer there and takes the worker's own way
+out (`+0x1A44975`): nothing is set. `SET_ENTITY_HEALTH` on a person does the same at `+0x191D9E0` (worker
+`+0x191D9B0`, maker `+0x1A61C00`; guard `ped-health-no-record`).
+
+Why the maker makes none for these people is not known: it has several ways to refuse, and the marks it
+asks for first (`+0x4EF4040`) were not set on any of 27 found so on 2026-12-24. They stayed without one for
+the three seconds they were watched. `romevi_game::ped_records` reads whether a person has a record; a shared
+copy that has none is left alone and made anew.
+
 ## The engine's crash guards, and the creation sets
 
 Beside the guards ported in `guards/sites.rs`, `guards/engine.rs` puts in guards for crashes of

@@ -32,6 +32,7 @@ mod copies;
 mod detail;
 mod leave;
 mod orders;
+mod records;
 mod riding;
 mod skins;
 mod tasks;

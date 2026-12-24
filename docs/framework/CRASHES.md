@@ -17,6 +17,8 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 | `pending-creation-set-full` | `+0x20A34A0` | A pending-creation set is full (100 of a kind). | `pending-creation-set-full` | stub test | guarded |
 | `vehicle-gears-no-gearbox` | `+0x4AAEC44` | `_GET_NUM_AVAILABLE_VEHICLE_GEARS` on a vehicle without a gearbox. | `vehicle-gears-count-no-gearbox` | stub test | guarded |
 | `vehicle-gears-set-no-gearbox` | not known | `_SET_VEHICLE_MAXIMUM_AND_MINIMUM_GEAR` on a vehicle without a gearbox. | `vehicle-gears-set-no-gearbox` | stub test | guarded |
+| `ped-max-health-no-record` | `+0x1A44954` | `SET_PED_MAX_HEALTH` on a person the game keeps no health record for. | `ped-max-health-no-record` | stub test | guarded |
+| `ped-health-no-record` | `+0x191D9E0` | `SET_ENTITY_HEALTH` on a person the game keeps no health record for. | `ped-health-no-record` | stub test | guarded |
 | `seat-component-missing` | `+0x4C030B9`, `+0x2145F93` | `SET_PED_INTO_VEHICLE` or `TASK_WARP_PED_INTO_VEHICLE` on a vehicle without seats. | none | framework test | refused |
 | `seat-index` | not known | A seat number past the vehicle's seats. | none | framework test | refused |
 | `script-call-stack-full` | `+0x3DE5877`, `+0x3DE5D73` | A game script restarted itself until its call stack was full. | none | in the game | refused |
@@ -112,6 +114,10 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 **`vehicle-gears-no-gearbox`.** The worker reads the gear count through the gearbox lookup's answer unchecked. Reached: the native on a vehicle without a gearbox.
 
 **`vehicle-gears-set-no-gearbox`.** The worker gives the gearbox lookup's answer to the setter (`+0x24E58A0`) unchecked; where in the setter it faults was not read. Reached: the native on a vehicle without a gearbox.
+
+**`ped-max-health-no-record`.** The worker has a record made when there is none and reads it unchecked; the maker may refuse. Reached: the native on a driver of the game's own streets, a few seconds after a join.
+
+**`ped-health-no-record`.** As `ped-max-health-no-record`, in the worker that sets the health. Reached: the native on a driver of the game's own streets, a few seconds after a join.
 
 **`seat-component-missing`.** The workers read the seat component lookup's answer unchecked. Reached: either native on a vehicle without a seat component.
 

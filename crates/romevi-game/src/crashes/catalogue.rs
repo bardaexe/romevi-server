@@ -145,6 +145,27 @@ pub const CRASHES: &[Crash] = &[
         state: State::Guarded,
     },
     Crash {
+        id: "ped-max-health-no-record",
+        offsets: &[0x1A4_4954],
+        what: "`SET_PED_MAX_HEALTH` on a person the game keeps no health record for.",
+        cause: "The worker has a record made when there is none and reads it unchecked; the maker \
+                may refuse.",
+        reproduce: "the native on a driver of the game's own streets, a few seconds after a join",
+        guard: Some("ped-max-health-no-record"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
+    Crash {
+        id: "ped-health-no-record",
+        offsets: &[0x191_D9E0],
+        what: "`SET_ENTITY_HEALTH` on a person the game keeps no health record for.",
+        cause: "As `ped-max-health-no-record`, in the worker that sets the health.",
+        reproduce: "the native on a driver of the game's own streets, a few seconds after a join",
+        guard: Some("ped-health-no-record"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
+    Crash {
         id: "seat-component-missing",
         offsets: &[0x4C0_30B9, 0x214_5F93],
         what: "`SET_PED_INTO_VEHICLE` or `TASK_WARP_PED_INTO_VEHICLE` on a vehicle without seats.",

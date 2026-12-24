@@ -47,6 +47,6 @@ pub mod unlocks;
 pub mod vehicle_input;
 pub mod wasted_screen;
 
-pub use entities::{map_objects, player, pools, script_pools, spawn, world_loot};
+pub use entities::{map_objects, ped_records, player, pools, script_pools, spawn, world_loot};
 pub use image::{guard, lock, memory, repair};
 pub use script::{frame, holds, shop_type, story};

@@ -35,6 +35,8 @@ pub(super) struct Copy {
     pub(super) heal: Take,
     /// Its ped's wait before its health is written (`crate::game::settling`).
     pub(super) settling: Settling,
+    /// Since when the game keeps no records for its ped (`super::records`).
+    pub(super) bare: Option<Instant>,
     /// The detail last applied.
     pub(super) applied: Option<PedDetail>,
     /// The task number started here, when, and whether its end was told.
@@ -101,6 +103,7 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         generation: 0,
         heal: Take::NONE,
         settling: Settling::default(),
+        bare: None,
         applied: None,
         task: None,
         dead: false,

@@ -23,6 +23,7 @@ use crate::world::registry;
 
 use super::copies::{Copy, PEDS, Peds, kill, publish, record, state};
 use super::detail::apply;
+use super::records::{self, Now};
 use super::tasks::{ended, start};
 
 /// Once a frame: the copies of `entities` (the shared peds and vehicles near this player), what
@@ -177,6 +178,11 @@ fn show(
         // `making::lost` found it in the game this frame.
         settled: copy.settling.due(guid, Instant::now(), true),
     };
+    match writable(game, copy, &this) {
+        Now::Write => {}
+        Now::Leave => return,
+        Now::Remake => return remake(game, peds, shared.id, guid),
+    }
     hand_over(game, copy, &this);
     if super::skins::dress_copy(shared.id.get(), guid, copy.model, &mut copy.worn) {
         return remake(game, peds, shared.id, guid);
@@ -201,6 +207,19 @@ fn show(
         walk_copy(game, copy, &this);
     }
     revive(game, copy, &this);
+}
+
+/// Whether the copy's ped can be written to (`super::records`); said once when it cannot.
+fn writable(game: &Game, copy: &mut Copy, this: &Shown) -> Now {
+    let max_health = i64::from(this.detail.max_health);
+    let whole = records::whole(game, this.guid, &this.ped, max_health);
+    if !whole && copy.bare.is_none() {
+        tracing::info!(
+            "shared ped {}: the game keeps no health record for it and makes none now; left alone",
+            this.shared.id.get()
+        );
+    }
+    records::now(whole, &mut copy.bare, Instant::now())
 }
 
 /// A copy this game simulates that rides with a player: seated where the server says, and out
@@ -238,6 +257,7 @@ fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared
         generation: 0,
         heal: Take::NONE,
         settling: Settling::default(),
+        bare: None,
         applied: None,
         task: None,
         dead: false,

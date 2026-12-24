@@ -458,6 +458,8 @@ src/crashes/catalogue.rs: 0x613B56
 src/crashes/catalogue.rs: 0x20A34A0
 src/crashes/catalogue.rs: 0x4AAEC44
 src/crashes/catalogue.rs: 0x24E58A0
+src/crashes/catalogue.rs: 0x1A44954
+src/crashes/catalogue.rs: 0x191D9E0
 src/crashes/catalogue.rs: 0x4C030B9
 src/crashes/catalogue.rs: 0x2145F93
 src/crashes/catalogue.rs: 0x3DE5877
@@ -668,6 +670,8 @@ src/entities/number_plate.rs: const LOOKUP_COLUMN: Code = Code { name: "plates: 
 src/entities/number_plate.rs: const DRAW_TEXT: Code = Code { name: "plates: the drawn text", rva: 0x52E_5370, bytes: "41 B8 08 00 00 00 48 81 C2 08 05 00 00", }
 src/entities/number_plate.rs: const REBUILD_TEST: Code = Code { name: "plates: the rebuild test", rva: 0x52E_528E, bytes: "F6 80 10 05 00 00 01", }
 src/entities/number_plate.rs: const RESET_STORE: Code = Code { name: "plates: the reset's store", rva: 0x3D4_58DD, bytes: "48 8B 00 48 89 86 08 05 00 00", }
+src/entities/ped_records.rs: 0x4D
+src/entities/ped_records.rs: const HEALTH_COLUMN: u64 = 0x4D
 src/entities/pending.rs: 0x99AAD30
 src/entities/pending.rs: 0x2F60
 src/entities/pending.rs: 0x30F8
@@ -2880,6 +2884,83 @@ src/guards/ped_arrays.rs: const MASK_LOAD: std::ops::Range<usize> = 5..15
 src/guards/ped_arrays.rs: const ENTRY_LOAD: std::ops::Range<usize> = 15..19
 src/guards/ped_arrays.rs: const FIRST: Loop = Loop { bytes: FIRST_BYTES, entry: Register::R14, vtable: &FIRST_VTABLE, }
 src/guards/ped_arrays.rs: const SECOND: Loop = Loop { bytes: SECOND_BYTES, entry: Register::R12, vtable: &SECOND_VTABLE, }
+src/guards/ped_health.rs: 0x1A44954
+src/guards/ped_health.rs: 0x48
+src/guards/ped_health.rs: 0x8B
+src/guards/ped_health.rs: 0x40
+src/guards/ped_health.rs: 0x20
+src/guards/ped_health.rs: 0x48
+src/guards/ped_health.rs: 0x8B
+src/guards/ped_health.rs: 0x48
+src/guards/ped_health.rs: 0x68
+src/guards/ped_health.rs: 0x48
+src/guards/ped_health.rs: 0x85
+src/guards/ped_health.rs: 0xC9
+src/guards/ped_health.rs: 0x74
+src/guards/ped_health.rs: 0x14
+src/guards/ped_health.rs: 0xC5
+src/guards/ped_health.rs: 0xF8
+src/guards/ped_health.rs: 0x28
+src/guards/ped_health.rs: 0xCE
+src/guards/ped_health.rs: 0x1A44965
+src/guards/ped_health.rs: 0x1A44975
+src/guards/ped_health.rs: 0xC5
+src/guards/ped_health.rs: 0xF8
+src/guards/ped_health.rs: 0x28
+src/guards/ped_health.rs: 0x74
+src/guards/ped_health.rs: 0x24
+src/guards/ped_health.rs: 0x50
+src/guards/ped_health.rs: 0x48
+src/guards/ped_health.rs: 0x83
+src/guards/ped_health.rs: 0xC4
+src/guards/ped_health.rs: 0x60
+src/guards/ped_health.rs: 0x5E
+src/guards/ped_health.rs: 0xC3
+src/guards/ped_health.rs: 0x191D9D6
+src/guards/ped_health.rs: 0xC5
+src/guards/ped_health.rs: 0xF8
+src/guards/ped_health.rs: 0x28
+src/guards/ped_health.rs: 0xD6
+src/guards/ped_health.rs: 0xC5
+src/guards/ped_health.rs: 0xF8
+src/guards/ped_health.rs: 0x28
+src/guards/ped_health.rs: 0x74
+src/guards/ped_health.rs: 0x24
+src/guards/ped_health.rs: 0x20
+src/guards/ped_health.rs: 0x48
+src/guards/ped_health.rs: 0x8B
+src/guards/ped_health.rs: 0x50
+src/guards/ped_health.rs: 0x08
+src/guards/ped_health.rs: 0x48
+src/guards/ped_health.rs: 0x8B
+src/guards/ped_health.rs: 0x48
+src/guards/ped_health.rs: 0x20
+src/guards/ped_health.rs: 0x41
+src/guards/ped_health.rs: 0x89
+src/guards/ped_health.rs: 0xD9
+src/guards/ped_health.rs: 0x48
+src/guards/ped_health.rs: 0x83
+src/guards/ped_health.rs: 0xC4
+src/guards/ped_health.rs: 0x38
+src/guards/ped_health.rs: 0x5B
+src/guards/ped_health.rs: 0x5E
+src/guards/ped_health.rs: 0xC3
+src/guards/ped_health.rs: 0x48
+src/guards/ped_health.rs: 0x85
+src/guards/ped_health.rs: 0xC0
+src/guards/ped_health.rs: 0x74
+src/guards/ped_health.rs: const AT: usize = 0x1A4_4954
+src/guards/ped_health.rs: const RESUME: usize = 0x1A4_4965
+src/guards/ped_health.rs: const OUT: usize = 0x1A4_4975
+src/guards/ped_health.rs: const HEALTH_AT: usize = 0x191_D9D6
+src/guards/ped_health.rs: const HEALTH_SAVED: std::ops::Range<usize> = 4..10
+src/guards/ped_health.rs: const HEALTH_FRAME: std::ops::Range<usize> = 7..13
+src/guards/ped_health.rs: const RETURN: u8 = 0xC3
+src/guards/ped_health.rs: const EQUAL: u8 = 0x74
+src/guards/ped_health.rs: const VALUES: std::ops::Range<usize> = 0..11
+src/guards/ped_health.rs: const MAXIMUM: std::ops::Range<usize> = 13..17
+src/guards/ped_health.rs: const NAME: &str = "ped-max-health-no-record"
+src/guards/ped_health.rs: const HEALTH_NAME: &str = "ped-health-no-record"
 src/guards/place.rs: 0x90
 src/guards/place.rs: const NOT_EXPECTED: Refused = "the code is not as expected"
 src/guards/place.rs: const NOT_READABLE: Refused = "the code can't be read"
