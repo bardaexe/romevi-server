@@ -36,6 +36,8 @@ pub(crate) struct Hub {
     pub(crate) account_only: AtomicBool,
     /// The world database, once set.
     pub(crate) world_store: std::sync::OnceLock<world::Service>,
+    /// The world file, once set: what its stores change is written behind them.
+    pub(crate) world_file: std::sync::OnceLock<Arc<crate::store::world_file::WorldFile>>,
     /// The players' money, once set.
     pub(crate) money: std::sync::OnceLock<crate::app::money::Store>,
     /// The server kept no money at the last look (`Hub::follow_money`).
@@ -308,6 +310,17 @@ impl Hub {
     /// server, and on any server running resources.
     pub(crate) fn requires_spawn(&self) -> bool {
         self.account_only.load(Ordering::Acquire) || self.resources.get().is_some()
+    }
+
+    /// The last save, when the server stops: returns once the profiles and the world are on the
+    /// disk, however long it takes.
+    pub(crate) fn finish_saves(&self) {
+        if let Some(accounts) = self.accounts.get() {
+            accounts.store().finish();
+        }
+        if let Some(file) = self.world_file.get() {
+            file.finish();
+        }
     }
 
     /// The players' persisted data. A server given no world file keeps it in memory.

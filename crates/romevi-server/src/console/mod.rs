@@ -91,7 +91,7 @@ impl crate::Server {
     }
 }
 
-/// Stops the resources when the server closes.
+/// Stops the resources and saves when the server closes.
 #[derive(Clone)]
 pub struct Handle(std::sync::Weak<Hub>);
 
@@ -105,6 +105,14 @@ impl Handle {
             .resources
             .get()
             .is_none_or(|service| service.shutdown(timeout))
+    }
+
+    /// Returns once everything the server keeps is on the disk. The last step: what changes
+    /// after it is not saved.
+    pub fn finish_saves(&self) {
+        if let Some(shared) = self.0.upgrade() {
+            shared.finish_saves();
+        }
     }
 }
 

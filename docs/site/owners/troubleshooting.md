@@ -344,6 +344,14 @@ time a player does something. Its author must update it; see
 Raise the log for that topic to see more: `verbosity debug script`, or `verbosity debug
 hook` to see every hook the resources handle.
 
+## The console says the disk is slow
+
+`the disk is slow: saving world.sqlite has taken 3 seconds so far` means another program (a
+download, a virus scan, a backup) keeps the disk busy. Nobody on the server is held up, and what
+waits is saved as soon as the disk answers; the console says when. Don't end the server's process
+meanwhile: what is not saved yet would be lost. Stop it with `quit`, which waits for the saves. If it
+happens often, move the server to a faster disk.
+
 ## A player is missing from another player's game
 
 With boxes that block sight up (`occluder`, or a resource's), the server leaves a player out of

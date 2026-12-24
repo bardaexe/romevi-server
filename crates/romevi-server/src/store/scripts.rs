@@ -11,7 +11,7 @@ use rusqlite::{
 };
 use std::{
     path::Path,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, Weak},
     time::{Duration, Instant},
 };
 
@@ -25,15 +25,27 @@ const MAX_SQL: i32 = 65_536;
 const MAX_ROWS: usize = 4096;
 /// How long a statement (or a transaction's statements together) may run.
 const TIME: Duration = Duration::from_millis(100);
+/// How often the write-ahead log is copied into the database.
+const COPY_EVERY: Duration = Duration::from_secs(60);
+/// How often the thread that copies looks whether the database is still open.
+const LOOK_EVERY: Duration = Duration::from_secs(5);
 /// How many virtual-machine steps pass between two looks at the clock.
 const STEPS: i32 = 1000;
 
 /// Opens (or makes) the resources' database at `path`, shared.
+///
+/// A script's statement does not wait for the disk to confirm it: the change is with the
+/// operating system when it returns, and on the disk with the next copy into the database, which
+/// a thread of its own makes ([`copy_behind`]). A server that crashes loses nothing of it; a PC
+/// that loses power may lose the changes since the last copy, and the database stays whole.
 pub(crate) fn open(path: &Path) -> anyhow::Result<Arc<Mutex<Connection>>> {
     let db = Connection::open(path)?;
     db.busy_timeout(BUSY)?;
     // Answers with the mode it took.
     db.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))?;
+    db.pragma_update(None, "synchronous", "NORMAL")?;
+    // Answers with the number of pages it took.
+    db.query_row("PRAGMA wal_autocheckpoint = 0", [], |_| Ok(()))?;
     db.pragma_update(None, "foreign_keys", true)?;
     // The format existing databases have.
     db.execute(
@@ -58,7 +70,43 @@ pub(crate) fn open(path: &Path) -> anyhow::Result<Arc<Mutex<Connection>>> {
         }
         _ => Authorization::Allow,
     }))?;
-    Ok(Arc::new(Mutex::new(db)))
+    let db = Arc::new(Mutex::new(db));
+    let (path, held) = (path.to_owned(), Arc::downgrade(&db));
+    std::thread::Builder::new()
+        .name("romevi-database".into())
+        .spawn(move || copy_behind(&path, &held))?;
+    Ok(db)
+}
+
+/// Copies the write-ahead log into the database at `path` every [`COPY_EVERY`], on a connection
+/// of its own that holds up no statement, for as long as the database is open.
+fn copy_behind(path: &Path, held: &Weak<Mutex<Connection>>) {
+    let mut copied = Instant::now();
+    let mut failed = false;
+    loop {
+        std::thread::sleep(LOOK_EVERY);
+        if held.strong_count() == 0 {
+            return;
+        }
+        if copied.elapsed() < COPY_EVERY {
+            continue;
+        }
+        copied = Instant::now();
+        match copy(path) {
+            Ok(()) => failed = false,
+            Err(error) if !std::mem::replace(&mut failed, true) => warn!(
+                "server",
+                "the resources' database could not be brought up to date and is tried again: {error}"
+            ),
+            Err(_) => {}
+        }
+    }
+}
+
+/// Copies what it can of the write-ahead log into the database at `path`, waiting for nobody.
+fn copy(path: &Path) -> rusqlite::Result<()> {
+    let db = Connection::open(path)?;
+    db.query_row("PRAGMA wal_checkpoint(PASSIVE)", [], |_| Ok(()))
 }
 
 /// `values`, then `NULL` for each of `sql`'s placeholders past the last of them: a list written
@@ -213,4 +261,23 @@ pub(crate) fn columns(db: &Connection, name: &str) -> anyhow::Result<Option<serd
 pub(crate) fn deadline(db: &Connection) -> rusqlite::Result<()> {
     let until = Instant::now() + TIME;
     db.progress_handler(STEPS, Some(move || Instant::now() >= until))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::world_file::TestWorld;
+
+    #[test]
+    fn statements_wait_for_no_disk_and_the_copy_brings_the_database_up_to_date() {
+        let file = TestWorld::new("scripts");
+        let db = open(&file.0).unwrap();
+        let held = db.lock().unwrap();
+        let before = std::fs::metadata(&file.0).unwrap().len();
+        run(&held, "CREATE TABLE things (n INTEGER)", &[]).unwrap();
+        run(&held, "INSERT INTO things VALUES (7)", &[]).unwrap();
+        assert_eq!(std::fs::metadata(&file.0).unwrap().len(), before);
+        copy(&file.0).unwrap();
+        assert!(std::fs::metadata(&file.0).unwrap().len() > before);
+    }
 }

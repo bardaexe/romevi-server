@@ -289,6 +289,7 @@ pub(crate) fn run_until_stopped(
     updates: Option<Updates>,
     router: Option<RouterPort>,
 ) -> Result<()> {
+    romevi_server::log::print_behind();
     let updater = updates.as_ref().map(Updates::updater);
     let shutdown = Arc::new(Shutdown {
         resources: server.handle(),
@@ -358,7 +359,7 @@ impl Shutdown {
         std::process::exit(1);
     }
 
-    /// Stops the resources, releases the license and closes every connection, once: a second
+    /// Stops the resources, releases the license, closes every connection and saves, once: a second
     /// caller waits for the first to end the process.
     fn stop(&self, why: &str) {
         use std::sync::atomic::Ordering;
@@ -385,6 +386,7 @@ impl Shutdown {
         let _ = released.join();
         let _ = unforwarded.join();
         self.connections.close();
+        self.resources.finish_saves();
         info!("server", "stopped");
         romevi_server::console::restore_terminal();
     }

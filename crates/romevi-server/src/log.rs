@@ -16,8 +16,10 @@ use std::{
     io::{IsTerminal, Write},
     sync::{
         Mutex, OnceLock,
-        atomic::{AtomicBool, AtomicU8, Ordering},
+        atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering},
+        mpsc::{Receiver, SyncSender, TrySendError},
     },
+    time::Duration,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -171,11 +173,27 @@ impl Levels {
 
 static LEVELS: Levels = Levels::new();
 static COLOR: OnceLock<bool> = OnceLock::new();
-/// Where lines go while the interactive console runs (above its prompt).
 /// Where lines go instead of stderr (the console's printer).
 type Sink = Box<dyn Fn(String) + Send>;
 static SINK: Mutex<Option<Sink>> = Mutex::new(None);
 static QUIET: AtomicBool = AtomicBool::new(false);
+/// The lines on their way to the log's thread, once it runs.
+static LINES: OnceLock<SyncSender<Passed>> = OnceLock::new();
+/// The lines left out since the last one printed: too many waited.
+static LEFT_OUT: AtomicU64 = AtomicU64::new(0);
+
+/// The most lines that wait for a console that stands still (text marked in its window, or a
+/// file on a slow disk behind it).
+const MOST_WAITING: usize = 4096;
+/// How long [`flush`] waits for a console that stands still.
+const FLUSH_WITHIN: Duration = Duration::from_secs(1);
+
+/// What the log's thread is passed.
+enum Passed {
+    Line(String),
+    /// Answered once every line before it is printed.
+    Flush(SyncSender<()>),
+}
 
 pub fn level() -> Level {
     Level::from_u8(LEVELS.overall.load(Ordering::Relaxed))
@@ -331,6 +349,62 @@ fn clock() -> String {
 
 pub fn write(level: Level, topic: &str, args: fmt::Arguments<'_>) {
     let line = format_line(level, topic, &args.to_string(), color(), &clock());
+    let Some(lines) = LINES.get() else {
+        return print(line);
+    };
+    match lines.try_send(Passed::Line(line)) {
+        Ok(()) => {}
+        Err(TrySendError::Full(_)) => {
+            LEFT_OUT.fetch_add(1, Ordering::Relaxed);
+        }
+        Err(TrySendError::Disconnected(passed)) => {
+            if let Passed::Line(line) = passed {
+                print(line);
+            }
+        }
+    }
+}
+
+/// From now on a thread of the log's own prints its lines: a console that stands still holds up
+/// nobody who has something to say.
+pub fn print_behind() {
+    let (send, lines) = std::sync::mpsc::sync_channel(MOST_WAITING);
+    let started = std::thread::Builder::new()
+        .name("romevi-log".into())
+        .spawn(move || print_all(&lines));
+    if started.is_ok() {
+        let _ = LINES.set(send);
+    }
+}
+
+/// The log's thread.
+fn print_all(lines: &Receiver<Passed>) {
+    for passed in lines {
+        let left_out = LEFT_OUT.swap(0, Ordering::Relaxed);
+        if left_out > 0 {
+            let said = format!("{left_out} lines were left out: the console stood still");
+            print(format_line(Level::Warn, "server", &said, color(), &clock()));
+        }
+        match passed {
+            Passed::Line(line) => print(line),
+            Passed::Flush(answer) => {
+                let _ = answer.try_send(());
+            }
+        }
+    }
+}
+
+/// Waits until the lines so far are printed, a second at most: before the process exits.
+pub fn flush() {
+    let Some(lines) = LINES.get() else { return };
+    let (answer, printed) = std::sync::mpsc::sync_channel(1);
+    if lines.try_send(Passed::Flush(answer)).is_ok() {
+        let _ = printed.recv_timeout(FLUSH_WITHIN);
+    }
+}
+
+/// Prints one line now, on this thread.
+fn print(line: String) {
     if let Ok(slot) = SINK.lock()
         && let Some(sink) = slot.as_ref()
     {
@@ -386,8 +460,10 @@ macro_rules! trace {
     };
 }
 
-/// Puts the terminal back as it was (the editor's raw mode off) before the process exits.
+/// Prints what waits, then puts the terminal back as it was (the editor's raw mode off), before
+/// the process exits.
 pub fn restore_terminal() {
+    flush();
     let _ = crossterm::terminal::disable_raw_mode();
 }
 

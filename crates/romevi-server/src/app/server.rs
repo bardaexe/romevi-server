@@ -6,6 +6,7 @@ use crate::{
     app::{Hub, Lobby},
     identity::auth,
     net::{accept::accept, connection::word, datagrams, load::Load},
+    store::world_file::WorldFile,
     world,
 };
 use romevi_quic::{Close, Direct, Endpoint, Fingerprint, Identity};
@@ -123,6 +124,7 @@ impl Server {
             portal_id: Default::default(),
             account_only: AtomicBool::new(account_only),
             world_store: Default::default(),
+            world_file: Default::default(),
             money: Default::default(),
             money_was_off: Default::default(),
             player_data: Default::default(),
@@ -215,28 +217,32 @@ impl Server {
         if self.shared.world_store.set(world).is_err() {
             anyhow::bail!("the shared world is already configured");
         }
-        let money = crate::app::money::Store::open(path)?;
+        let file = &WorldFile::open(path)?;
+        if self.shared.world_file.set(Arc::clone(file)).is_err() {
+            anyhow::bail!("the world file is already configured");
+        }
+        let money = crate::app::money::Store::open(file)?;
         if self.shared.money.set(money).is_err() {
             anyhow::bail!("the money store is already configured");
         }
-        self.shared.open_flags(path)?;
-        let looks = crate::app::looks::Store::open(path)?;
+        self.shared.open_flags(file)?;
+        let looks = crate::app::looks::Store::open(file)?;
         if self.shared.looks.set(looks).is_err() {
             anyhow::bail!("the looks store is already configured");
         }
-        let data = crate::store::player_data::Store::open(path)?;
+        let data = crate::store::player_data::Store::open(file)?;
         if self.shared.player_data.set(data).is_err() {
             anyhow::bail!("the players' data store is already configured");
         }
-        let ranks = crate::store::attribute_ranks::Store::open(path)?;
+        let ranks = crate::store::attribute_ranks::Store::open(file)?;
         if self.shared.attribute_ranks.set(ranks).is_err() {
             anyhow::bail!("the attribute ranks store is already configured");
         }
-        let ammo = crate::store::ammo::Store::open(path)?;
+        let ammo = crate::store::ammo::Store::open(file)?;
         if self.shared.ammo.set(ammo).is_err() {
             anyhow::bail!("the ammunition store is already configured");
         }
-        let models = crate::store::known_models::Store::open(path)?;
+        let models = crate::store::known_models::Store::open(file)?;
         self.shared.know_models(&models.load()?);
         if self.shared.known_models.set(models).is_err() {
             anyhow::bail!("the known models store is already configured");

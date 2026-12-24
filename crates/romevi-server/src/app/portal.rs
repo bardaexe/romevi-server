@@ -4,12 +4,13 @@
 //! The portal's workers a running server keeps: the license lease's renewal and the profile
 //! calls (`crate::portal` holds the calls themselves).
 use std::{
-    sync::Arc,
+    sync::{Arc, Weak},
     thread,
     time::{Duration, Instant},
 };
 
 use crate::Server;
+use crate::app::Hub;
 use crate::portal::{Lease, Portal, PortalError, Reached, Report};
 
 /// How often the lease's worker wakes to see whether a heartbeat is due or the server is gone.
@@ -71,7 +72,7 @@ impl Server {
                         next = renewed + lease.heartbeat;
                     }
                     Err(error @ (PortalError::InUse | PortalError::RelaysUnsupported)) => {
-                        stop_for(&portal, &error)
+                        stop_for(&weak, &portal, &error)
                     }
                     Err(error) => {
                         warn!("portal", "heartbeat failed: {error}");
@@ -110,17 +111,24 @@ fn heartbeat(portal: &Portal, report: &Report, beat: Beat<'_>) -> Result<Lease, 
 
 /// Stops the server for a portal answer it cannot run on: the key in use elsewhere, or a
 /// portal that would list the home address of a relayed server.
-fn stop_for(portal: &Portal, error: &PortalError) -> ! {
+fn stop_for(server: &Weak<Hub>, portal: &Portal, error: &PortalError) -> ! {
+    let save = || {
+        if let Some(shared) = server.upgrade() {
+            shared.finish_saves();
+        }
+    };
     if matches!(error, PortalError::InUse) {
         error!(
             "portal",
             "another server is running on this license key; stopping"
         );
+        save();
         crate::log::restore_terminal();
         std::process::exit(EXIT_KEY_IN_USE);
     }
     error!("portal", "{error}; stopping");
     portal.release();
+    save();
     crate::log::restore_terminal();
     std::process::exit(EXIT_RELAYS_UNSUPPORTED);
 }

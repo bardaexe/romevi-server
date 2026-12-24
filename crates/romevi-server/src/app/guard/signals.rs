@@ -58,9 +58,12 @@ impl Hub {
         })
     }
 
-    /// Takes up the flags kept in the database at `path`.
-    pub(crate) fn open_flags(&self, path: &std::path::Path) -> anyhow::Result<()> {
-        let store = Store::open(path, wall_ms())?;
+    /// Takes up the flags kept in the world file.
+    pub(crate) fn open_flags(
+        &self,
+        file: &std::sync::Arc<crate::store::world_file::WorldFile>,
+    ) -> anyhow::Result<()> {
+        let store = Store::open(file, wall_ms())?;
         let mut flags = self.guard.flags();
         for flag in store.flags()? {
             // One written by a server that knew other words is left where it is.

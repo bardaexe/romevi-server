@@ -67,7 +67,8 @@ src/
                       problems.rs
   store/              what is on disk: accounts, bans, names, world, scripts (the money store
                       stays in app/money: it keeps world::money's types, and store may not
-                      use world)
+                      use world). Read and changed in memory; writer.rs puts it on the disk
+                      behind, for profile_file.rs (redb) and world_file.rs (SQLite)
   world/              the rules. Pure: no locks, threads, clocks, sockets
     mod.rs            World: the one owner of everything below
     decisions.rs      what a rule returns: orders to games, notices for hooks, removals

@@ -4,11 +4,10 @@
 //! The anti-cheat's flags and the signals they came from, by profile, in the world file
 //! (`db/world.sqlite`, tables `anticheat_flags` and `anticheat_signals`). A signal is kept
 //! [`KEPT_MS`]; a flag until it fades or is cleared.
+use super::world_file::{Kept, WorldFile};
 use rusqlite::{Connection, params};
-use std::{path::Path, sync::Mutex, time::Duration};
+use std::sync::Arc;
 
-/// How long a write waits for the database's lock before it fails.
-const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long a signal is kept: 90 days, in milliseconds.
 pub(crate) const KEPT_MS: u64 = 90 * 24 * 60 * 60 * 1000;
 /// The most signals kept of one profile; past it the oldest go.
@@ -40,7 +39,7 @@ pub(crate) struct Signal {
 }
 
 pub(crate) struct Store {
-    db: Mutex<Connection>,
+    db: Kept,
 }
 
 /// SQLite's integers are signed: a profile's id keeps its bits.
@@ -48,55 +47,55 @@ fn signed(value: u64) -> i64 {
     value.cast_signed()
 }
 
+/// Makes the tables when they are not there.
+fn prepare(db: &Connection) -> rusqlite::Result<()> {
+    db.execute_batch(
+        "CREATE TABLE IF NOT EXISTS anticheat_flags (
+             account INTEGER NOT NULL,
+             category TEXT NOT NULL,
+             state TEXT NOT NULL,
+             count INTEGER NOT NULL,
+             first_at INTEGER NOT NULL,
+             last_at INTEGER NOT NULL,
+             fades_in INTEGER,
+             PRIMARY KEY (account, category)
+         ) STRICT;
+         CREATE TABLE IF NOT EXISTS anticheat_signals (
+             id BLOB NOT NULL PRIMARY KEY,
+             account INTEGER NOT NULL,
+             at INTEGER NOT NULL,
+             record BLOB NOT NULL,
+             words TEXT
+         ) STRICT;
+         CREATE INDEX IF NOT EXISTS anticheat_signals_of ON anticheat_signals (account, at);",
+    )
+}
+
 impl Store {
-    /// The tables in the database at `path` (made when they are not there), without the signals
-    /// too old at `now` (Unix milliseconds).
-    pub(crate) fn open(path: &Path, now: u64) -> anyhow::Result<Self> {
-        Self::with(Connection::open(path)?, now)
+    /// The tables in the world file (made when they are not there), without the signals too old
+    /// at `now` (Unix milliseconds).
+    pub(crate) fn open(file: &Arc<WorldFile>, now: u64) -> anyhow::Result<Self> {
+        let store = Self {
+            db: Kept::open(file, prepare, &["anticheat_flags"])?,
+        };
+        let oldest = signed(now.saturating_sub(KEPT_MS));
+        store.db.record(move |db| {
+            db.execute("DELETE FROM anticheat_signals WHERE at < ?1", [oldest])
+                .map(|_| ())
+        })?;
+        Ok(store)
     }
 
     /// A database of its own in memory: a server that was given no world file (tests).
     pub(crate) fn memory() -> anyhow::Result<Self> {
-        Self::with(Connection::open_in_memory()?, 0)
-    }
-
-    fn with(db: Connection, now: u64) -> anyhow::Result<Self> {
-        db.busy_timeout(BUSY_TIMEOUT)?;
-        db.execute_batch(
-            "PRAGMA journal_mode=WAL;
-             CREATE TABLE IF NOT EXISTS anticheat_flags (
-                 account INTEGER NOT NULL,
-                 category TEXT NOT NULL,
-                 state TEXT NOT NULL,
-                 count INTEGER NOT NULL,
-                 first_at INTEGER NOT NULL,
-                 last_at INTEGER NOT NULL,
-                 fades_in INTEGER,
-                 PRIMARY KEY (account, category)
-             ) STRICT;
-             CREATE TABLE IF NOT EXISTS anticheat_signals (
-                 id BLOB NOT NULL PRIMARY KEY,
-                 account INTEGER NOT NULL,
-                 at INTEGER NOT NULL,
-                 record BLOB NOT NULL,
-                 words TEXT
-             ) STRICT;
-             CREATE INDEX IF NOT EXISTS anticheat_signals_of ON anticheat_signals (account, at);",
-        )?;
-        db.execute(
-            "DELETE FROM anticheat_signals WHERE at < ?1",
-            [signed(now.saturating_sub(KEPT_MS))],
-        )?;
-        Ok(Self { db: Mutex::new(db) })
-    }
-
-    fn db(&self) -> std::sync::MutexGuard<'_, Connection> {
-        self.db.lock().unwrap_or_else(|e| e.into_inner())
+        Ok(Self {
+            db: Kept::memory(prepare)?,
+        })
     }
 
     /// Every flag kept.
     pub(crate) fn flags(&self) -> rusqlite::Result<Vec<Flag>> {
-        let db = self.db();
+        let db = self.db.now();
         let mut statement = db.prepare(
             "SELECT account, category, state, count, first_at, last_at, fades_in \
              FROM anticheat_flags ORDER BY account, category",
@@ -117,64 +116,71 @@ impl Store {
 
     /// Keeps `flag` in place of the profile's one in its category.
     pub(crate) fn keep(&self, flag: &Flag) -> rusqlite::Result<()> {
-        self.db().execute(
-            "INSERT OR REPLACE INTO anticheat_flags \
-             (account, category, state, count, first_at, last_at, fades_in) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![
-                signed(flag.account),
-                flag.category,
-                flag.state,
-                flag.count,
-                signed(flag.first_at),
-                signed(flag.last_at),
-                flag.fades_in.map(signed),
-            ],
-        )?;
+        let flag = flag.clone();
+        self.db.change(move |db| {
+            db.execute(
+                "INSERT OR REPLACE INTO anticheat_flags \
+                 (account, category, state, count, first_at, last_at, fades_in) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![
+                    signed(flag.account),
+                    flag.category,
+                    flag.state,
+                    flag.count,
+                    signed(flag.first_at),
+                    signed(flag.last_at),
+                    flag.fades_in.map(signed),
+                ],
+            )
+        })?;
         Ok(())
     }
 
     /// Forgets the flag of `account` in `category`.
     pub(crate) fn forget(&self, account: u64, category: &str) -> rusqlite::Result<()> {
-        self.db().execute(
-            "DELETE FROM anticheat_flags WHERE account = ?1 AND category = ?2",
-            params![signed(account), category],
-        )?;
+        let category = category.to_owned();
+        self.db.change(move |db| {
+            db.execute(
+                "DELETE FROM anticheat_flags WHERE account = ?1 AND category = ?2",
+                params![signed(account), category],
+            )
+        })?;
         Ok(())
     }
 
     /// Records `signal`; one recorded before stays as it is. A profile's oldest go past
     /// [`MOST_SIGNALS`].
     pub(crate) fn record(&self, signal: &Signal) -> rusqlite::Result<()> {
-        let db = self.db();
-        db.execute(
-            "INSERT OR IGNORE INTO anticheat_signals (id, account, at, record, words) \
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![
-                signal.id,
-                signed(signal.account),
-                signed(signal.at),
-                signal.record,
-                signal.words,
-            ],
-        )?;
-        db.execute(
-            "DELETE FROM anticheat_signals WHERE account = ?1 AND id NOT IN \
-             (SELECT id FROM anticheat_signals WHERE account = ?1 ORDER BY at DESC LIMIT ?2)",
-            params![signed(signal.account), MOST_SIGNALS],
-        )?;
-        Ok(())
+        let signal = signal.clone();
+        self.db.record(move |db| {
+            db.execute(
+                "INSERT OR IGNORE INTO anticheat_signals (id, account, at, record, words) \
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    signal.id,
+                    signed(signal.account),
+                    signed(signal.at),
+                    signal.record,
+                    signal.words,
+                ],
+            )?;
+            db.execute(
+                "DELETE FROM anticheat_signals WHERE account = ?1 AND id NOT IN \
+                 (SELECT id FROM anticheat_signals WHERE account = ?1 ORDER BY at DESC LIMIT ?2)",
+                params![signed(signal.account), MOST_SIGNALS],
+            )
+            .map(|_| ())
+        })
     }
 
     /// The signals recorded of `account`, the oldest first: for the tests.
     #[cfg(test)]
     pub(crate) fn signals(&self, account: u64) -> Vec<Signal> {
-        let db = self.db();
-        let mut statement = db
-            .prepare("SELECT id, at, record, words FROM anticheat_signals WHERE account = ?1 ORDER BY at")
-            .unwrap();
-        let rows = statement
-            .query_map([signed(account)], |row| {
+        let read = |db: &Connection| {
+            let mut statement = db.prepare(
+                "SELECT id, at, record, words FROM anticheat_signals WHERE account = ?1 ORDER BY at",
+            )?;
+            let rows = statement.query_map([signed(account)], |row| {
                 Ok(Signal {
                     id: row.get(0)?,
                     account,
@@ -182,15 +188,17 @@ impl Store {
                     record: row.get(2)?,
                     words: row.get(3)?,
                 })
-            })
-            .unwrap();
-        rows.collect::<Result<_, _>>().unwrap()
+            })?;
+            rows.collect()
+        };
+        self.db.recorded(read).unwrap()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::store::world_file::TestWorld;
 
     fn flag(account: u64, category: &str) -> Flag {
         Flag {
@@ -255,16 +263,12 @@ mod tests {
 
     #[test]
     fn old_signals_go_when_the_store_opens() {
-        let folder = std::env::temp_dir().join(format!("romevi-flags-{}", std::process::id()));
-        std::fs::create_dir_all(&folder).unwrap();
-        let path = folder.join("world.sqlite");
-        let store = Store::open(&path, 0).unwrap();
+        let world = TestWorld::new("flags");
+        let store = Store::open(&world.open(), 0).unwrap();
         store.record(&signal(10)).unwrap();
         store.record(&signal(KEPT_MS)).unwrap();
         drop(store);
-        let store = Store::open(&path, KEPT_MS + 11).unwrap();
+        let store = Store::open(&world.open(), KEPT_MS + 11).unwrap();
         assert_eq!(store.signals(u64::MAX).len(), 1);
-        drop(store);
-        std::fs::remove_dir_all(&folder).unwrap();
     }
 }

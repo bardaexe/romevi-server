@@ -5,15 +5,14 @@
 //! account, its model, its pieces (4 bytes each, little endian) and the colours of the pieces
 //! not in their normal one (`variants`: a piece and its key, 4 bytes each; null for none, as in
 //! the rows kept before colours were), and its height in centimetres (`height`; null for none).
-use std::path::Path;
-use std::sync::Mutex;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use romevi_session::Look;
 use rusqlite::{Connection, OptionalExtension, params};
 
-/// How long a write waits for the database's lock before it fails.
-const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
+use crate::store::world_file::{Kept, WorldFile};
+
 /// The bytes of one piece in the `pieces` column.
 const PIECE_BYTES: usize = std::mem::size_of::<u32>();
 /// The bytes of one colour in the `variants` column: a piece and its key.
@@ -43,54 +42,54 @@ fn failed(error: rusqlite::Error) -> Failed {
 
 /// The kept looks, in the server's database.
 pub(crate) struct Store {
-    db: Mutex<Connection>,
+    db: Kept,
+}
+
+/// Makes the table when it is not there, and the columns an older server's does not have: its
+/// rows keep none.
+fn prepare(db: &Connection) -> rusqlite::Result<()> {
+    db.execute_batch(
+        "CREATE TABLE IF NOT EXISTS looks (
+             account TEXT PRIMARY KEY NOT NULL,
+             model INTEGER NOT NULL,
+             pieces BLOB NOT NULL,
+             updated INTEGER NOT NULL
+         ) STRICT;",
+    )?;
+    for (column, kind) in LATER_COLUMNS {
+        let there: bool = db.query_row(
+            "SELECT COUNT(*) > 0 FROM pragma_table_info('looks') WHERE name = ?1",
+            [column],
+            |row| row.get(0),
+        )?;
+        if !there {
+            db.execute_batch(&format!("ALTER TABLE looks ADD COLUMN {column} {kind};"))?;
+        }
+    }
+    Ok(())
 }
 
 impl Store {
-    /// The table `looks` in the database at `path` (made when it is not there).
-    pub(crate) fn open(path: &Path) -> anyhow::Result<Self> {
-        Self::with(Connection::open(path)?)
+    /// The table `looks` in the world file (made when it is not there).
+    pub(crate) fn open(file: &Arc<WorldFile>) -> anyhow::Result<Self> {
+        Ok(Self {
+            db: Kept::open(file, prepare, &["looks"])?,
+        })
     }
 
     /// A database of its own in memory: a server that was given no world file.
     pub(crate) fn memory() -> anyhow::Result<Self> {
-        Self::with(Connection::open_in_memory()?)
-    }
-
-    fn with(db: Connection) -> anyhow::Result<Self> {
-        db.busy_timeout(BUSY_TIMEOUT)?;
-        db.execute_batch(
-            "PRAGMA journal_mode=WAL;
-             CREATE TABLE IF NOT EXISTS looks (
-                 account TEXT PRIMARY KEY NOT NULL,
-                 model INTEGER NOT NULL,
-                 pieces BLOB NOT NULL,
-                 updated INTEGER NOT NULL
-             ) STRICT;",
-        )?;
-        // The columns a database of an older server does not have: its rows keep none.
-        for (column, kind) in LATER_COLUMNS {
-            let there: bool = db.query_row(
-                "SELECT COUNT(*) > 0 FROM pragma_table_info('looks') WHERE name = ?1",
-                [column],
-                |row| row.get(0),
-            )?;
-            if !there {
-                db.execute_batch(&format!("ALTER TABLE looks ADD COLUMN {column} {kind};"))?;
-            }
-        }
-        Ok(Self { db: Mutex::new(db) })
-    }
-
-    fn lock(&self) -> std::sync::MutexGuard<'_, Connection> {
-        self.db.lock().unwrap_or_else(|e| e.into_inner())
+        Ok(Self {
+            db: Kept::memory(prepare)?,
+        })
     }
 
     /// The look kept for `account` (without `account:`); none when there is none, or when the
     /// row is damaged (said in the log, and left for the owner to see).
     pub(crate) fn load(&self, account: &str) -> Result<Option<Look>, Failed> {
         let row: Option<Row> = self
-            .lock()
+            .db
+            .now()
             .query_row(
                 "SELECT model, pieces, variants, height FROM looks WHERE account = ?1",
                 [account],
@@ -129,29 +128,35 @@ impl Store {
         let height = (look.height != 0).then_some(look.height);
         // The column is signed: the key's bits as they are.
         let model = look.model as i64;
-        self.lock()
-            .execute(
-                "INSERT INTO looks (account, model, pieces, variants, height, updated)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-                 ON CONFLICT(account) DO UPDATE
-                 SET model = ?2, pieces = ?3, variants = ?4, height = ?5, updated = ?6",
-                params![account, model, pieces, variants, height, now()],
-            )
+        let (account, now) = (account.to_owned(), now());
+        self.db
+            .change(move |db| {
+                db.execute(
+                    "INSERT INTO looks (account, model, pieces, variants, height, updated)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                     ON CONFLICT(account) DO UPDATE
+                     SET model = ?2, pieces = ?3, variants = ?4, height = ?5, updated = ?6",
+                    params![account, model, pieces, variants, height, now],
+                )
+            })
             .map(|_| ())
             .map_err(failed)
     }
 
     /// Remove the look kept for `account`; whether there was one.
     pub(crate) fn clear(&self, account: &str) -> Result<bool, Failed> {
-        self.lock()
-            .execute("DELETE FROM looks WHERE account = ?1", [account])
+        let account = account.to_owned();
+        self.db
+            .change(move |db| db.execute("DELETE FROM looks WHERE account = ?1", [&account]))
             .map(|removed| removed > 0)
             .map_err(failed)
     }
 
     /// Remove every kept look; how many there were.
     pub(crate) fn clear_all(&self) -> Result<usize, Failed> {
-        self.lock().execute("DELETE FROM looks", []).map_err(failed)
+        self.db
+            .change(|db| db.execute("DELETE FROM looks", []))
+            .map_err(failed)
     }
 }
 

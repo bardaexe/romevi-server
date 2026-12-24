@@ -4,50 +4,46 @@
 //! The players' data that resources keep across joins (`player:SetData(key, value, { persist =
 //! true })`): one row per portal account and key, its value as JSON, in the world file
 //! (`db/world.sqlite`, table `player_data`). What is not persisted never comes here.
+use super::world_file::{Kept, WorldFile};
 use rusqlite::{Connection, params};
-use std::{path::Path, sync::Mutex, time::Duration};
-
-/// How long a write waits for the database's lock before it fails.
-const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
+use std::sync::Arc;
 
 /// The persisted entries of the players' data.
 pub(crate) struct Store {
-    db: Mutex<Connection>,
+    db: Kept,
+}
+
+/// Makes the table when it is not there.
+fn prepare(db: &Connection) -> rusqlite::Result<()> {
+    db.execute_batch(
+        "CREATE TABLE IF NOT EXISTS player_data (
+             account TEXT NOT NULL,
+             key TEXT NOT NULL,
+             value TEXT NOT NULL,
+             updated INTEGER NOT NULL,
+             PRIMARY KEY (account, key)
+         ) STRICT;",
+    )
 }
 
 impl Store {
-    /// The table `player_data` in the database at `path` (made when it is not there).
-    pub(crate) fn open(path: &Path) -> anyhow::Result<Self> {
-        Self::with(Connection::open(path)?)
+    /// The table `player_data` in the world file (made when it is not there).
+    pub(crate) fn open(file: &Arc<WorldFile>) -> anyhow::Result<Self> {
+        Ok(Self {
+            db: Kept::open(file, prepare, &["player_data"])?,
+        })
     }
 
     /// A database of its own in memory: a server that was given no world file (tests).
     pub(crate) fn memory() -> anyhow::Result<Self> {
-        Self::with(Connection::open_in_memory()?)
-    }
-
-    fn with(db: Connection) -> anyhow::Result<Self> {
-        db.busy_timeout(BUSY_TIMEOUT)?;
-        db.execute_batch(
-            "PRAGMA journal_mode=WAL;
-             CREATE TABLE IF NOT EXISTS player_data (
-                 account TEXT NOT NULL,
-                 key TEXT NOT NULL,
-                 value TEXT NOT NULL,
-                 updated INTEGER NOT NULL,
-                 PRIMARY KEY (account, key)
-             ) STRICT;",
-        )?;
-        Ok(Self { db: Mutex::new(db) })
-    }
-
-    fn db(&self) -> std::sync::MutexGuard<'_, Connection> {
-        self.db.lock().unwrap_or_else(|e| e.into_inner())
+        Ok(Self {
+            db: Kept::memory(prepare)?,
+        })
     }
 
     /// Every persisted entry of `account` (without `account:`), as `(key, JSON)`, by key.
     pub(crate) fn load(&self, account: &str) -> rusqlite::Result<Vec<(String, String)>> {
-        let db = self.db();
+        let db = self.db.now();
         let mut statement =
             db.prepare("SELECT key, value FROM player_data WHERE account = ?1 ORDER BY key")?;
         let rows = statement.query_map([account], |row| Ok((row.get(0)?, row.get(1)?)))?;
@@ -63,20 +59,27 @@ impl Store {
         value: &str,
         now: i64,
     ) -> rusqlite::Result<()> {
-        self.db().execute(
-            "INSERT INTO player_data (account, key, value, updated) VALUES (?1, ?2, ?3, ?4) \
-             ON CONFLICT(account, key) DO UPDATE SET value = excluded.value, updated = excluded.updated",
-            params![account, key, value, now],
-        )?;
+        let row = (account.to_owned(), key.to_owned(), value.to_owned(), now);
+        self.db.change(move |db| {
+            db.execute(
+                "INSERT INTO player_data (account, key, value, updated) VALUES (?1, ?2, ?3, ?4) \
+                 ON CONFLICT(account, key) \
+                 DO UPDATE SET value = excluded.value, updated = excluded.updated",
+                params![row.0, row.1, row.2, row.3],
+            )
+        })?;
         Ok(())
     }
 
     /// Forgets `key` of `account`; nothing happens when it was not kept.
     pub(crate) fn remove(&self, account: &str, key: &str) -> rusqlite::Result<()> {
-        self.db().execute(
-            "DELETE FROM player_data WHERE account = ?1 AND key = ?2",
-            params![account, key],
-        )?;
+        let (account, key) = (account.to_owned(), key.to_owned());
+        self.db.change(move |db| {
+            db.execute(
+                "DELETE FROM player_data WHERE account = ?1 AND key = ?2",
+                params![account, key],
+            )
+        })?;
         Ok(())
     }
 }
@@ -84,6 +87,7 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::store::world_file::TestWorld;
 
     /// A moment for the tests' rows.
     const NOW: i64 = 1_800_000_000;
@@ -114,25 +118,12 @@ mod tests {
 
     #[test]
     fn a_file_keeps_its_entries_across_opens() {
-        let path = std::env::temp_dir().join(format!(
-            "romevi-player-data-test-{}-{}.sqlite",
-            std::process::id(),
-            NOW
-        ));
-        let remove = || {
-            for suffix in ["", "-wal", "-shm"] {
-                let mut name = path.clone().into_os_string();
-                name.push(suffix);
-                let _ = std::fs::remove_file(name);
-            }
-        };
-        remove();
-        Store::open(&path)
+        let world = TestWorld::new("player-data");
+        Store::open(&world.open())
             .unwrap()
             .save("a1", "house", "{\"id\":7}", NOW)
             .unwrap();
-        let again = Store::open(&path).unwrap().load("a1").unwrap();
-        remove();
+        let again = Store::open(&world.open()).unwrap().load("a1").unwrap();
         assert_eq!(again, vec![("house".to_owned(), "{\"id\":7}".to_owned())]);
     }
 }

@@ -70,6 +70,21 @@ Every server owns its own world and its own database, in the `db` folder beside
 | `db/framework.sqlite` | What your resources save (characters, money, key-value data) |
 | `db/files/` | Your resources' own files (maps, saved layouts), a folder each |
 
+### When the disk is slow
+
+Players never wait for your disk. Profiles, bans, money, kept looks and saved player data are held
+in memory and written to their files right behind each change, in order. When another program keeps
+the disk busy, the console says so once, names the file and how long the save has taken, and says
+when it is saved again.
+
+- A server that stops (`quit`, Ctrl+C, an update) saves everything first, however long that takes.
+- A server that is killed or crashes loses only what was not written yet: usually the last
+  fraction of a second, with a disk that stands still everything since it stopped answering. The
+  files stay whole.
+- What resources save with `Storage` and `Database` survives a crash of the server. A PC that loses
+  power may lose the last minute of it.
+- Change these files only while the server is stopped: a running server does not read them again.
+
 A player's characters and money on your server are yours. They are not shared with other
 servers, and they never touch the player's single-player saves.
 

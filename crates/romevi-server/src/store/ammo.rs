@@ -3,44 +3,46 @@
 
 //! The players' ammunition between their visits: one row per portal account and ammunition type,
 //! in the world file (`db/world.sqlite`, table `ammunition`).
+use super::world_file::{Kept, WorldFile};
 use rusqlite::{Connection, params};
-use std::{path::Path, sync::Mutex, time::Duration};
-
-/// How long a write waits for the database's lock before it fails.
-const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
+use std::sync::Arc;
 
 /// The kept ammunition.
 pub(crate) struct Store {
-    db: Mutex<Connection>,
+    db: Kept,
+}
+
+/// Makes the table when it is not there.
+fn prepare(db: &Connection) -> rusqlite::Result<()> {
+    db.execute_batch(
+        "CREATE TABLE IF NOT EXISTS ammunition (
+             account TEXT NOT NULL,
+             ammo INTEGER NOT NULL,
+             rounds INTEGER NOT NULL,
+             PRIMARY KEY (account, ammo)
+         ) STRICT;",
+    )
 }
 
 impl Store {
-    /// The table `ammunition` in the database at `path` (made when it is not there).
-    pub(crate) fn open(path: &Path) -> anyhow::Result<Self> {
-        Self::with(Connection::open(path)?)
+    /// The table `ammunition` in the world file (made when it is not there).
+    pub(crate) fn open(file: &Arc<WorldFile>) -> anyhow::Result<Self> {
+        Ok(Self {
+            db: Kept::open(file, prepare, &["ammunition"])?,
+        })
     }
 
-    fn with(db: Connection) -> anyhow::Result<Self> {
-        db.busy_timeout(BUSY_TIMEOUT)?;
-        db.execute_batch(
-            "PRAGMA journal_mode=WAL;
-             CREATE TABLE IF NOT EXISTS ammunition (
-                 account TEXT NOT NULL,
-                 ammo INTEGER NOT NULL,
-                 rounds INTEGER NOT NULL,
-                 PRIMARY KEY (account, ammo)
-             ) STRICT;",
-        )?;
-        Ok(Self { db: Mutex::new(db) })
-    }
-
-    fn db(&self) -> std::sync::MutexGuard<'_, Connection> {
-        self.db.lock().unwrap_or_else(|e| e.into_inner())
+    /// A database of its own in memory (tests).
+    #[cfg(test)]
+    pub(crate) fn memory() -> anyhow::Result<Self> {
+        Ok(Self {
+            db: Kept::memory(prepare)?,
+        })
     }
 
     /// The rounds kept for `account`, by type.
     pub(crate) fn load(&self, account: &str) -> rusqlite::Result<Vec<(u32, u32)>> {
-        let db = self.db();
+        let db = self.db.now();
         let mut statement =
             db.prepare("SELECT ammo, rounds FROM ammunition WHERE account = ?1 ORDER BY ammo")?;
         let rows = statement.query_map([account], |row| Ok((row.get(0)?, row.get(1)?)))?;
@@ -49,16 +51,18 @@ impl Store {
 
     /// Keeps `rounds` for `account`, in place of all that was there.
     pub(crate) fn keep(&self, account: &str, rounds: &[(u32, u32)]) -> rusqlite::Result<()> {
-        let mut db = self.db();
-        let all = db.transaction()?;
-        all.execute("DELETE FROM ammunition WHERE account = ?1", [account])?;
-        for (ammo, rounds) in rounds {
-            all.execute(
-                "INSERT INTO ammunition (account, ammo, rounds) VALUES (?1, ?2, ?3)",
-                params![account, ammo, rounds],
-            )?;
-        }
-        all.commit()
+        let (account, rounds) = (account.to_owned(), rounds.to_owned());
+        self.db.change(move |db| {
+            let all = db.savepoint()?;
+            all.execute("DELETE FROM ammunition WHERE account = ?1", [&account])?;
+            for (ammo, rounds) in &rounds {
+                all.execute(
+                    "INSERT INTO ammunition (account, ammo, rounds) VALUES (?1, ?2, ?3)",
+                    params![account, ammo, rounds],
+                )?;
+            }
+            all.commit()
+        })
     }
 }
 
@@ -68,7 +72,7 @@ mod tests {
 
     #[test]
     fn an_account_s_rounds_are_kept_whole_and_apart() {
-        let store = Store::with(Connection::open_in_memory().unwrap()).unwrap();
+        let store = Store::memory().unwrap();
         store.keep("one", &[(u32::MAX, 30), (7, 5)]).unwrap();
         store.keep("two", &[(7, 1)]).unwrap();
         assert_eq!(store.load("one").unwrap(), [(7, 5), (u32::MAX, 30)]);

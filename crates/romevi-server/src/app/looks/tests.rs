@@ -3,9 +3,11 @@
 
 //! The looks store and the console's `skin_clear`, against real databases.
 use super::{Store, command};
+use crate::store::world_file::WorldFile;
 use romevi_session::Look;
 use rusqlite::{Connection, params};
 use std::path::PathBuf;
+use std::sync::Arc;
 
 /// A street people's body model, past the signed 64-bit range, and two of its pieces.
 const BODY: u64 = 0xF696_E2E6_6386_F821;
@@ -31,6 +33,10 @@ impl Folder {
     fn world(&self) -> PathBuf {
         self.0.join("world.sqlite")
     }
+
+    fn file(&self) -> Arc<WorldFile> {
+        WorldFile::open(&self.world()).unwrap()
+    }
 }
 
 impl Drop for Folder {
@@ -42,16 +48,18 @@ impl Drop for Folder {
 #[test]
 fn a_height_is_kept_and_one_no_look_has_makes_the_row_damaged() {
     let folder = Folder::new();
-    let store = Store::open(&folder.world()).unwrap();
+    let store = Store::open(&folder.file()).unwrap();
     let tall = Look::new(BODY, vec![HEAD]).with_height(192);
     store.save("acc1", &tall).unwrap();
     assert_eq!(store.load("acc1"), Ok(Some(tall)));
     store.save("acc1", &Look::new(BODY, vec![HEAD])).unwrap();
     assert_eq!(store.load("acc1").unwrap().unwrap().height, 0);
+    drop(store);
     let db = Connection::open(folder.world()).unwrap();
     for wrong in [-1i64, 100, 70_000] {
         db.execute("UPDATE looks SET height = ?1", params![wrong])
             .unwrap();
+        let store = Store::open(&folder.file()).unwrap();
         assert_eq!(store.load("acc1"), Ok(None), "{wrong} centimetres");
     }
 }
@@ -79,12 +87,12 @@ fn a_look_is_kept_replaced_and_cleared_per_account() {
 fn a_kept_look_outlives_the_store_and_its_pieces_are_four_bytes_each() {
     let folder = Folder::new();
     let look = Look::new(BODY, vec![HEAD, EYES]);
-    Store::open(&folder.world())
+    Store::open(&folder.file())
         .unwrap()
         .save("acc1", &look)
         .unwrap();
     assert_eq!(
-        Store::open(&folder.world()).unwrap().load("acc1"),
+        Store::open(&folder.file()).unwrap().load("acc1"),
         Ok(Some(look))
     );
     let db = Connection::open(folder.world()).unwrap();
@@ -108,12 +116,13 @@ const COLOUR: u32 = 0x55AA_1234;
 fn a_look_s_colours_are_kept_with_it() {
     let folder = Folder::new();
     let look = Look::with_variants(BODY, vec![HEAD, EYES], vec![(EYES, COLOUR)]);
-    let store = Store::open(&folder.world()).unwrap();
+    let store = Store::open(&folder.file()).unwrap();
     store.save("acc1", &look).unwrap();
     assert_eq!(store.load("acc1"), Ok(Some(look)));
     let plain = Look::new(BODY, vec![HEAD]);
     store.save("acc1", &plain).unwrap();
     assert_eq!(store.load("acc1"), Ok(Some(plain)));
+    drop(store);
     let db = Connection::open(folder.world()).unwrap();
     let variants: Option<Vec<u8>> = db
         .query_row(
@@ -145,12 +154,13 @@ fn a_database_from_before_colours_is_read_and_kept_in() {
         )
         .unwrap();
     }
-    let store = Store::open(&folder.world()).unwrap();
+    let store = Store::open(&folder.file()).unwrap();
     assert_eq!(store.load("acc1"), Ok(Some(Look::new(BODY, vec![HEAD]))));
     let look = Look::with_variants(BODY, vec![HEAD], vec![(HEAD, COLOUR)]);
     store.save("acc2", &look).unwrap();
+    drop(store);
     assert_eq!(
-        Store::open(&folder.world()).unwrap().load("acc2"),
+        Store::open(&folder.file()).unwrap().load("acc2"),
         Ok(Some(look))
     );
 }
@@ -158,7 +168,7 @@ fn a_database_from_before_colours_is_read_and_kept_in() {
 #[test]
 fn a_damaged_row_is_no_look() {
     let folder = Folder::new();
-    let store = Store::open(&folder.world()).unwrap();
+    drop(Store::open(&folder.file()).unwrap());
     let db = Connection::open(folder.world()).unwrap();
     let rows: [(&str, i64, Vec<u8>); 4] = [
         // Not whole pieces.
@@ -180,6 +190,7 @@ fn a_damaged_row_is_no_look() {
             params![account, model, pieces],
         )
         .unwrap();
+        let store = Store::open(&folder.file()).unwrap();
         assert_eq!(store.load(account), Ok(None), "{account}");
     }
     let colours: [(&str, Vec<u8>); 3] = [
@@ -200,6 +211,7 @@ fn a_damaged_row_is_no_look() {
             params![account, BODY as i64, HEAD.to_le_bytes().to_vec(), variants],
         )
         .unwrap();
+        let store = Store::open(&folder.file()).unwrap();
         assert_eq!(store.load(account), Ok(None), "{account}");
     }
 }

@@ -1502,6 +1502,11 @@ Every database lives in the `db` folder beside `server.toml`, under fixed names:
 | `db/world.sqlite` | the server | the shared world: clock and weather (vehicles are not saved: see [Vehicles](#vehicles)); every portal account's cash and bank (table `money`) |
 | `db/framework.sqlite` | your resources | what resources save with `Storage` and `Database` (characters, money) |
 
+Profiles, bans and the tables of the world file are held in memory and written behind each change by
+a thread of their own (`store/writer.rs`), so no answer to a player waits for the disk. A normal stop
+waits for the writes; a killed server loses only what still waited. The resources' database commits
+without a sync and is synced every minute on a connection of its own (`store/scripts.rs`).
+
 Back the `db` folder up while the server is stopped, or with a backup method that understands
 SQLite. The world database also holds the world's own identity and its clock and weather
 configuration.

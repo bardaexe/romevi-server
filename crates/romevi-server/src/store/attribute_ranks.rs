@@ -5,51 +5,47 @@
 //! per portal account and attribute, in the world file (`db/world.sqlite`, table
 //! `attribute_ranks`). Each server has its own file, so a player has the ranks of each server
 //! there only. An account with no row has the game's own ranks.
+use super::world_file::{Kept, WorldFile};
 use rusqlite::{Connection, params};
-use std::{path::Path, sync::Mutex, time::Duration};
-
-/// How long a write waits for the database's lock before it fails.
-const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
+use std::sync::Arc;
 
 /// The kept attribute ranks.
 pub(crate) struct Store {
-    db: Mutex<Connection>,
+    db: Kept,
+}
+
+/// Makes the table when it is not there.
+fn prepare(db: &Connection) -> rusqlite::Result<()> {
+    db.execute_batch(
+        "CREATE TABLE IF NOT EXISTS attribute_ranks (
+             account TEXT NOT NULL,
+             attribute INTEGER NOT NULL,
+             rank INTEGER NOT NULL,
+             updated INTEGER NOT NULL,
+             PRIMARY KEY (account, attribute)
+         ) STRICT;",
+    )
 }
 
 impl Store {
-    /// The table `attribute_ranks` in the database at `path` (made when it is not there).
-    pub(crate) fn open(path: &Path) -> anyhow::Result<Self> {
-        Self::with(Connection::open(path)?)
+    /// The table `attribute_ranks` in the world file (made when it is not there).
+    pub(crate) fn open(file: &Arc<WorldFile>) -> anyhow::Result<Self> {
+        Ok(Self {
+            db: Kept::open(file, prepare, &["attribute_ranks"])?,
+        })
     }
 
     /// A database of its own in memory: a server that was given no world file (tests).
     pub(crate) fn memory() -> anyhow::Result<Self> {
-        Self::with(Connection::open_in_memory()?)
-    }
-
-    fn with(db: Connection) -> anyhow::Result<Self> {
-        db.busy_timeout(BUSY_TIMEOUT)?;
-        db.execute_batch(
-            "PRAGMA journal_mode=WAL;
-             CREATE TABLE IF NOT EXISTS attribute_ranks (
-                 account TEXT NOT NULL,
-                 attribute INTEGER NOT NULL,
-                 rank INTEGER NOT NULL,
-                 updated INTEGER NOT NULL,
-                 PRIMARY KEY (account, attribute)
-             ) STRICT;",
-        )?;
-        Ok(Self { db: Mutex::new(db) })
-    }
-
-    fn db(&self) -> std::sync::MutexGuard<'_, Connection> {
-        self.db.lock().unwrap_or_else(|e| e.into_inner())
+        Ok(Self {
+            db: Kept::memory(prepare)?,
+        })
     }
 
     /// Every rank kept for `account` (without `account:`), as `(attribute, rank)`, by attribute.
     /// A row whose numbers are no attribute or rank (a file edited by hand) is left out.
     pub(crate) fn load(&self, account: &str) -> rusqlite::Result<Vec<(u8, u8)>> {
-        let db = self.db();
+        let db = self.db.now();
         let mut statement = db.prepare(
             "SELECT attribute, rank FROM attribute_ranks WHERE account = ?1 ORDER BY attribute",
         )?;
@@ -75,21 +71,27 @@ impl Store {
         rank: u8,
         now: i64,
     ) -> rusqlite::Result<()> {
-        self.db().execute(
-            "INSERT INTO attribute_ranks (account, attribute, rank, updated) \
-             VALUES (?1, ?2, ?3, ?4) ON CONFLICT(account, attribute) \
-             DO UPDATE SET rank = excluded.rank, updated = excluded.updated",
-            params![account, attribute, rank, now],
-        )?;
+        let account = account.to_owned();
+        self.db.change(move |db| {
+            db.execute(
+                "INSERT INTO attribute_ranks (account, attribute, rank, updated) \
+                 VALUES (?1, ?2, ?3, ?4) ON CONFLICT(account, attribute) \
+                 DO UPDATE SET rank = excluded.rank, updated = excluded.updated",
+                params![account, attribute, rank, now],
+            )
+        })?;
         Ok(())
     }
 
     /// Forgets `attribute` of `account`; nothing happens when it was not kept.
     pub(crate) fn remove(&self, account: &str, attribute: u8) -> rusqlite::Result<()> {
-        self.db().execute(
-            "DELETE FROM attribute_ranks WHERE account = ?1 AND attribute = ?2",
-            params![account, attribute],
-        )?;
+        let account = account.to_owned();
+        self.db.change(move |db| {
+            db.execute(
+                "DELETE FROM attribute_ranks WHERE account = ?1 AND attribute = ?2",
+                params![account, attribute],
+            )
+        })?;
         Ok(())
     }
 }
@@ -97,6 +99,7 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::store::world_file::TestWorld;
 
     /// A moment for the tests' rows.
     const NOW: i64 = 1_800_000_000;
@@ -120,7 +123,8 @@ mod tests {
     fn rows_that_are_no_rank_are_left_out() {
         let store = Store::memory().unwrap();
         store
-            .db()
+            .db
+            .now()
             .execute(
                 "INSERT INTO attribute_ranks VALUES ('a1', 300, 5, 0), ('a1', 2, -1, 0)",
                 [],
@@ -132,29 +136,18 @@ mod tests {
 
     #[test]
     fn the_ranks_share_the_world_file_with_the_players_data() {
-        let path = std::env::temp_dir().join(format!(
-            "romevi-attribute-ranks-test-{}-{}.sqlite",
-            std::process::id(),
-            NOW
-        ));
-        let remove = || {
-            for suffix in ["", "-wal", "-shm"] {
-                let mut name = path.clone().into_os_string();
-                name.push(suffix);
-                let _ = std::fs::remove_file(name);
-            }
-        };
-        remove();
-        let data = crate::store::player_data::Store::open(&path).unwrap();
-        data.save("a1", "job", "\"police\"", NOW).unwrap();
-        Store::open(&path).unwrap().save("a1", 31, 70, NOW).unwrap();
-        let again = Store::open(&path).unwrap().load("a1").unwrap();
-        let data_again = crate::store::player_data::Store::open(&path)
-            .unwrap()
-            .load("a1")
-            .unwrap();
-        remove();
+        let world = TestWorld::new("attribute-ranks");
+        {
+            let file = world.open();
+            let data = crate::store::player_data::Store::open(&file).unwrap();
+            data.save("a1", "job", "\"police\"", NOW).unwrap();
+            let ranks = Store::open(&file).unwrap();
+            ranks.save("a1", 31, 70, NOW).unwrap();
+        }
+        let file = world.open();
+        let again = Store::open(&file).unwrap().load("a1").unwrap();
+        let data = crate::store::player_data::Store::open(&file).unwrap();
         assert_eq!(again, vec![(31, 70)]);
-        assert_eq!(data_again.len(), 1);
+        assert_eq!(data.load("a1").unwrap().len(), 1);
     }
 }

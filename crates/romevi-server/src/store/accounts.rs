@@ -8,8 +8,9 @@
 //! server's QUIC identity, and the portal's published keys. Only one process may have the file
 //! open at a time.
 //!
-//! Every method is one transaction: a change is committed before the method returns, and
-//! changes from several threads are put in order by the database's write lock.
+//! Every method is one transaction: a change is seen by all once the method returns, and changes
+//! from several threads are put in order by the database's write lock. The file follows behind
+//! (`super::profile_file`): no method waits for the disk.
 
 use std::path::Path;
 
@@ -19,6 +20,7 @@ use redb::{Database, ReadableTable, TableDefinition, WriteTransaction};
 use crate::store::names::{NameError, Rules, key, numbered};
 
 use super::bans;
+use super::profile_file::{FileWriter, InFront};
 
 /// Profile id -> profile record.
 pub(super) const PROFILES: TableDefinition<u64, &str> = TableDefinition::new("profiles");
@@ -95,16 +97,69 @@ impl Profile {
 /// The profile database and the name rules in force.
 pub struct Store {
     pub(super) db: Database,
+    /// None for a store that lives in memory only. After `db`: a database that closes gives its
+    /// last steps to the writer, which then writes them.
+    file: Option<FileWriter>,
     rules: Rules,
 }
+
+/// The memory the database itself keeps read pages and unwritten ones in: small, its file is in
+/// memory already.
+const CACHE_BYTES: usize = 4 * 1024 * 1024;
 
 impl Store {
     /// The database at `path`, made if it is not there.
     pub fn open(path: &Path, rules: Rules) -> anyhow::Result<Self> {
-        let db = Database::create(path).with_context(|| format!("opening {}", path.display()))?;
-        let store = Self { db, rules };
+        let opening = || format!("opening {}", path.display());
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(path)
+            .with_context(opening)?;
+        let file = redb::backends::FileBackend::new(file).with_context(opening)?;
+        let name = path.file_name().unwrap_or(path.as_os_str());
+        Self::on(file, name.to_string_lossy().into_owned(), rules).with_context(opening)
+    }
+
+    /// The database kept in `file`, which the console calls `name`.
+    fn on(file: impl redb::StorageBackend, name: String, rules: Rules) -> anyhow::Result<Self> {
+        let (front, writer) = InFront::of(file, name)?;
+        let db = Database::builder()
+            .set_cache_size(CACHE_BYTES)
+            .create_with_backend(front)?;
+        let store = Self {
+            db,
+            file: Some(writer),
+            rules,
+        };
         store.ready()?;
         Ok(store)
+    }
+
+    /// The last save, when the server stops (`super::writer::Writer::finish`).
+    pub(crate) fn finish(&self) {
+        if let Some(file) = &self.file {
+            file.finish();
+        }
+    }
+
+    /// The store on a test's disk.
+    #[cfg(test)]
+    pub(crate) fn on_disk(disk: &super::profile_file::TestDisk) -> Self {
+        Self::on(
+            disk.clone(),
+            "a test's profiles".to_owned(),
+            Rules::default(),
+        )
+        .expect("a store on a test's disk")
+    }
+
+    /// Waits until everything so far is on the disk.
+    #[cfg(test)]
+    pub(crate) fn flush(&self) {
+        assert!(self.file.as_ref().is_none_or(|file| file.flush()));
     }
 
     /// A fresh store that lives in memory only.
@@ -115,6 +170,7 @@ impl Store {
             .expect("an in-memory database");
         let store = Self {
             db,
+            file: None,
             rules: Rules::default(),
         };
         store.ready().expect("an in-memory database set up");
@@ -322,6 +378,7 @@ pub fn random_secret() -> anyhow::Result<[u8; SECRET_LEN]> {
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
+    use crate::store::profile_file::TestDisk;
 
     /// A file in the temporary folder, removed when dropped.
     pub(crate) struct TempFile(pub(crate) std::path::PathBuf);
@@ -474,5 +531,47 @@ pub(super) mod tests {
             Store::in_memory().ticket_secret().unwrap(),
             store.ticket_secret().unwrap()
         );
+    }
+
+    /// A disk that does not answer holds up no sign-in, rename or ban; once it answers all is on
+    /// it. A crash meanwhile leaves the file as it was.
+    #[test]
+    fn a_disk_that_stalls_holds_nobody_up() {
+        let disk = TestDisk::default();
+        let store = Store::on_disk(&disk);
+        let known = store.sign_in("account-1", "Autumn", 100).unwrap();
+        store.flush();
+
+        let stall = disk.stall();
+        let began = std::time::Instant::now();
+        assert_eq!(
+            store.sign_in("account-1", "Autumn", 200).unwrap().id,
+            known.id
+        );
+        let new = store.sign_in("account-2", "Autumn", 200).unwrap();
+        assert_eq!(new.name, "Autumn2");
+        store.rename(known.id, "Winter").unwrap().unwrap();
+        let reason = bans::Reason::parse("spam").unwrap();
+        store.ban_account(new.id, 0, &reason, 200, None).unwrap();
+        assert!(store.is_banned(new.id, 201).unwrap());
+        assert!(began.elapsed() < std::time::Duration::from_secs(5));
+
+        let crashed = Store::on_disk(&disk.as_after_a_crash());
+        assert_eq!(crashed.profiles().unwrap(), std::slice::from_ref(&known));
+
+        drop(stall);
+        store.finish();
+        let after = Store::on_disk(&disk.as_after_a_crash());
+        assert_eq!(after.profile(known.id).unwrap().unwrap().name, "Winter");
+        assert!(after.is_banned(new.id, 201).unwrap());
+    }
+
+    #[test]
+    fn a_file_is_open_in_one_store_at_a_time() {
+        let file = TempFile::new("twice");
+        let store = Store::open(&file.0, Rules::default()).unwrap();
+        assert!(Store::open(&file.0, Rules::default()).is_err());
+        drop(store);
+        assert!(Store::open(&file.0, Rules::default()).is_ok());
     }
 }

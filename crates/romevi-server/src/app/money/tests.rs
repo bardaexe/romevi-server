@@ -3,6 +3,7 @@
 
 //! The money store, its rules and the console's `money`, against real databases.
 use super::{Store, command};
+use crate::store::world_file::WorldFile;
 use crate::world::money::*;
 use rusqlite::{Connection, params};
 use std::collections::BTreeMap;
@@ -30,6 +31,10 @@ impl Folder {
 
     fn world(&self) -> PathBuf {
         self.0.join("world.sqlite")
+    }
+
+    fn file(&self) -> Arc<WorldFile> {
+        WorldFile::open(&self.world()).unwrap()
     }
 }
 
@@ -145,7 +150,7 @@ fn a_withdrawal_past_the_cash_limit_is_refused() {
 #[test]
 fn the_table_refuses_a_balance_out_of_range_by_itself() {
     let folder = Folder::new();
-    drop(Store::open(&folder.world()).unwrap());
+    drop(Store::open(&folder.file()).unwrap());
     let db = Connection::open(folder.world()).unwrap();
     let insert = |cash: i64, bank: i64| {
         db.execute(
@@ -175,7 +180,7 @@ fn balances_survive_a_restart_and_the_start_amounts_come_once() {
         bank: 250,
     };
     {
-        let store = Store::open(&folder.world()).unwrap();
+        let store = Store::open(&folder.file()).unwrap();
         assert_eq!(store.seen("acc", start).unwrap(), start);
         store
             .change(
@@ -192,7 +197,7 @@ fn balances_survive_a_restart_and_the_start_amounts_come_once() {
             Balances { cash: 0, bank: 250 }
         );
     }
-    let store = Store::open(&folder.world()).unwrap();
+    let store = Store::open(&folder.file()).unwrap();
     assert_eq!(
         store.balances("acc").unwrap(),
         Some(Balances { cash: 0, bank: 250 })
@@ -219,29 +224,19 @@ fn balances_survive_a_restart_and_the_start_amounts_come_once() {
 }
 
 #[test]
-fn changes_from_two_connections_at_once_are_each_one_transaction() {
+fn changes_from_several_threads_at_once_are_each_whole() {
     let folder = Folder::new();
-    let first = Arc::new(Store::open(&folder.world()).unwrap());
-    let second = Arc::new(Store::open(&folder.world()).unwrap());
-    // What is tested is that each change is whole and none is lost, not the disk: without a
-    // sync to the disk per commit, a slow disk cannot keep one connection waiting past its
-    // timeout while the other one's threads take turns.
-    for store in [&first, &second] {
-        let db = store.db.lock().unwrap();
-        db.execute_batch("PRAGMA synchronous=OFF;").unwrap();
-    }
+    let store = Arc::new(Store::open(&folder.file()).unwrap());
     let start = Balances {
         cash: 1000,
         bank: 1000,
     };
-    first.seen("acc", start).unwrap();
+    store.seen("acc", start).unwrap();
     const ROUNDS: i64 = 100;
     let barrier = Arc::new(Barrier::new(4));
-    let workers: Vec<_> = [&first, &second, &first, &second]
-        .into_iter()
-        .enumerate()
-        .map(|(at, store)| {
-            let (store, barrier) = (Arc::clone(store), Arc::clone(&barrier));
+    let workers: Vec<_> = (0..4)
+        .map(|at| {
+            let (store, barrier) = (Arc::clone(&store), Arc::clone(&barrier));
             std::thread::spawn(move || {
                 barrier.wait();
                 for round in 0..ROUNDS {
@@ -263,12 +258,15 @@ fn changes_from_two_connections_at_once_are_each_one_transaction() {
     for worker in workers {
         worker.join().unwrap();
     }
-    let after = second.balances("acc").unwrap().unwrap();
+    let after = store.balances("acc").unwrap().unwrap();
     assert_eq!(after.cash + after.bank, 2000, "{after:?}");
     assert_eq!(after, start, "every change came back");
-    // Each store heard its own changes: four workers, a hundred each, one or two balances each.
-    let heard = first.take_changed().len() + second.take_changed().len();
+    // Four workers, a hundred changes each, one or two balances each.
+    let heard = store.take_changed().len();
     assert_eq!(heard, 2 * ROUNDS as usize + 2 * 2 * ROUNDS as usize);
+    drop(store);
+    let kept = Store::open(&folder.file()).unwrap();
+    assert_eq!(kept.balances("acc").unwrap(), Some(after));
 }
 
 #[test]

@@ -167,22 +167,18 @@ fn a_signal_about_someone_else_or_in_another_s_name_is_dropped() {
 
 #[test]
 fn flags_are_there_again_after_a_restart() {
-    let folder = std::env::temp_dir().join(format!("romevi-guard-{}", std::process::id()));
-    std::fs::create_dir_all(&folder).unwrap();
-    let path = folder.join("world.sqlite");
+    let world = crate::store::world_file::TestWorld::new("guard");
     let (server, id, profile) = playing();
-    server.shared.open_flags(&path).unwrap();
+    server.shared.open_flags(&world.open()).unwrap();
     set(&server.shared, "anticheat_mode", "live");
     server
         .shared
         .library_signal(signal(1, id, profile, Level::Suspicion));
     drop(server);
     let (server, ..) = playing();
-    server.shared.open_flags(&path).unwrap();
+    server.shared.open_flags(&world.open()).unwrap();
     let flags = server.shared.flags_of(Who::Account(profile));
     assert_eq!(flags, [("movement", "watch")]);
-    drop(server);
-    let _ = std::fs::remove_dir_all(&folder);
 }
 
 #[test]

@@ -6,6 +6,10 @@
 //! (`files`), and the world file (`world`, and in it the players' persisted data, `player_data`,
 //! the character attribute ranks resources set, `attribute_ranks`, and the anti-cheat's flags,
 //! `flags`).
+//!
+//! Nobody who answers a player waits for the disk: what the profile store and the world file
+//! hold is in memory, and changes are written behind it in order (`writer`, `profile_file`,
+//! `world_file`).
 pub mod accounts;
 pub(crate) mod ammo;
 pub(crate) mod attribute_ranks;
@@ -15,5 +19,8 @@ pub(crate) mod flags;
 pub(crate) mod known_models;
 pub mod names;
 pub(crate) mod player_data;
+pub(crate) mod profile_file;
 pub(crate) mod scripts;
 pub(crate) mod world;
+pub(crate) mod world_file;
+pub(crate) mod writer;

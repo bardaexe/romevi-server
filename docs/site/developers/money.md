@@ -344,6 +344,7 @@ it changes nothing and says so.
 
 ## What the server keeps
 
-The balances are in the server's `db/world.sqlite`, one row per portal account. Every change is
-written at once, in one transaction, and the database itself refuses a balance below 0 or above
-2,147,483,647. Keep this file when moving the server: it holds everyone's money.
+The balances are in the server's `db/world.sqlite`, one row per portal account. Every change
+counts at once and is written to the file right behind it, so nobody waits for the disk
+([what a crash can lose](../owners/index.md#when-the-disk-is-slow)). The database itself refuses a
+balance below 0 or above 2,147,483,647. Keep this file when moving the server: it holds everyone's money.
