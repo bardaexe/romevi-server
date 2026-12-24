@@ -59,10 +59,12 @@ pub(crate) fn execute_in(
         Err(Failure::Refused(why)) => return Err(Failed::Refused(why)),
         Err(Failure::Exhausted(exhausted)) => return Err(ending(resource, native, exhausted)),
     };
-    // A script's number is never an address: below 4 GiB nothing is mapped that the
-    // framework did not hold empty, and a number pointing into what was there before is
-    // refused here.
-    for (index, number) in call.numbers() {
+    // A resource's numbers are looked at here; the framework's own are hashes and counts it wrote itself.
+    let scripts = (resource != FRAMEWORK)
+        .then(|| call.numbers())
+        .into_iter()
+        .flatten();
+    for (index, number) in scripts {
         if let Err(in_use) = romevi_game::memory::check(number) {
             let parameter = &native.parameters[index];
             return Err(Failed::Refused(format!(
@@ -270,17 +272,17 @@ mod tests {
         let mut scratch = Scratch::heap(SCRATCH_BYTES);
         // Windows maps its shared user data at 0x7FFE0000; the bits above 32 are cut first.
         let shared = 0x7FFE_0010u64;
+        let asked_with = |number: u64| {
+            vec![
+                json!(null),
+                json!(number),
+                json!(null),
+                json!(false),
+                json!(false),
+            ]
+        };
         for number in [shared, shared | 0x7FF6_0000_0000_0000] {
-            let asked = request(
-                "SET_ENTITY_HEALTH",
-                vec![
-                    json!(null),
-                    json!(number),
-                    json!(null),
-                    json!(false),
-                    json!(false),
-                ],
-            );
+            let asked = request("SET_ENTITY_HEALTH", asked_with(number));
             match laid_out(&mut scratch, &asked) {
                 Err(Failed::Refused(error)) => {
                     assert!(
@@ -293,6 +295,12 @@ mod tests {
                 other => panic!("{other:?}"),
             }
         }
+        // The framework's own number is taken as it is.
+        let own = Request {
+            resource: Some(FRAMEWORK.into()),
+            ..request("SET_ENTITY_HEALTH", asked_with(shared))
+        };
+        assert!(laid_out(&mut scratch, &own).is_ok());
         // `Any` too; a string there is ROME VI's own pointer and goes through.
         let any = romevi_natives::table()
             .find("_CREATE_LOCALIZED_TEXT_FROM_LABEL_WITH_ARG")
