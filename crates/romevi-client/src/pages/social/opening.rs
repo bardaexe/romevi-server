@@ -126,11 +126,7 @@ pub(super) fn over(buttons: Option<[Panel; 2]>, (x, y): (i32, i32)) -> Option<us
     })
 }
 
-/// Where the two buttons of a failure are on a frame of size `frame`, in its pixels: try again, and
-/// close. None while there is no failure.
-pub(crate) fn buttons(_opening: &Opening, _frame: (u32, u32)) -> Option<[Panel; 2]> {
-    None
-}
+pub(super) use crate::pages::opening::buttons;
 
 #[cfg(test)]
 mod tests {

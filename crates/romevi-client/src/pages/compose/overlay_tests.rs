@@ -55,7 +55,7 @@ struct Stage {
     fenced: u64,
 }
 
-fn resource(
+pub(super) fn resource(
     device: &ID3D12Device,
     heap: D3D12_HEAP_TYPE,
     description: &D3D12_RESOURCE_DESC,
@@ -261,7 +261,11 @@ impl Stage {
         self.frame(|stage, present, list| {
             // SAFETY: `kept` is the frame's own list, alive until it has run.
             let hand_over = |object: *mut c_void| unsafe { keep(present.keep_context, object) };
-            let content = Content { servers, overlay };
+            let content = Content {
+                servers,
+                overlay,
+                ..Content::default()
+            };
             // SAFETY: an open list on the device, the frame a render target.
             unsafe {
                 compose.draw_all(
@@ -300,6 +304,7 @@ fn shown(picture: Shared, share: f32) -> Shown {
         fresh: true,
         share,
         over: 1.0,
+        still: false,
     }
 }
 

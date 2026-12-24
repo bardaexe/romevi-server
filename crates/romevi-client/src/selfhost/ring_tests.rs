@@ -296,6 +296,7 @@ fn with_the_overlay_open(test: impl FnOnce(&mut Generator, &Shared) + Send) {
         fresh: true,
         share: 1.0,
         over: 1.0,
+        still: false,
     });
     let mut generator = Generator::new();
     taken();

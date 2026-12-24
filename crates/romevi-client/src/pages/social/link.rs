@@ -6,6 +6,7 @@
 //! opened here. The launcher starts the host when this asks it to.
 
 use std::{
+    collections::BTreeMap,
     fs::File,
     path::Path,
     sync::{
@@ -70,6 +71,12 @@ pub(super) struct Answer {
     /// overlay opens to show what comes of it. It never grows for a server.
     #[serde(default)]
     open: u64,
+    /// The words of its opening (`crate::pages::opening`) in the player's language, by key, and
+    /// whether they read from right to left. A launcher from before them sends none.
+    #[serde(default)]
+    text: BTreeMap<String, String>,
+    #[serde(default)]
+    rtl: bool,
 }
 
 impl Answer {
@@ -306,6 +313,7 @@ fn run(social: &Social) {
 /// The launcher's answer taken: the settings, and the host's links opened, or let go of.
 pub(super) fn answered(social: &Social, answer: &Answer) {
     social.set_settings(answer.settings(), Instant::now());
+    crate::pages::opening::set_words(answer.text.clone(), answer.rtl);
     social.pressed_elsewhere(answer.open, Instant::now());
     if let Some(problem) = answer.problem() {
         social.troubled(problem);
