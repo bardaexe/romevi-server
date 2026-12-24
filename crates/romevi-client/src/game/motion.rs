@@ -43,8 +43,8 @@ const RUN_SPEED: f32 = 2.0;
 const SPRINT_SPEED: f32 = 3.0;
 /// The walking tasks' `targetRadius`, in metres.
 const TARGET_RADIUS: f32 = 0.25;
-/// `TASK_GO_STRAIGHT_TO_COORD`'s `timeBeforeTeleport`: never.
-const NEVER_TELEPORT: i32 = -1;
+/// `TASK_GO_STRAIGHT_TO_COORD`'s time in ms: none.
+const NO_TIME_LIMIT: i32 = -1;
 
 /// What a stand-in is told this frame.
 #[derive(Clone, Debug, PartialEq)]
@@ -192,19 +192,7 @@ pub(crate) fn walk(
         Move::Walk { to, speed, heading } => {
             game.run(
                 native!("TASK_GO_STRAIGHT_TO_COORD"),
-                &[
-                    ped.clone(),
-                    json!(to[0]),
-                    json!(to[1]),
-                    json!(to[2]),
-                    json!(speed),
-                    Value::Null,
-                    json!(NEVER_TELEPORT),
-                    Value::Null,
-                    json!(heading),
-                    json!(TARGET_RADIUS),
-                    json!(0),
-                ],
+                &go_straight(ped, *to, *speed, *heading),
             );
             *tasked = Some(Instant::now());
         }
@@ -231,6 +219,25 @@ pub(crate) fn walk(
         told: told.word(),
         snapped: matches!(told, Move::Snap { .. }),
     }
+}
+
+/// The arguments of `TASK_GO_STRAIGHT_TO_COORD`. After the ped it takes one block with its fields four
+/// bytes apart (docs/design/NATIVES-TRACED.md), so a cell holds two of them: the speed and the time in
+/// ms, a flag and the radius, the heading to end with in radians and the start of an entity to face;
+/// the rest of that entity and a place to face are left empty, so the heading counts.
+fn go_straight(ped: &Value, to: [f32; 3], speed: f32, heading: f32) -> [Value; 9] {
+    let cell = |low: u32, high: u32| json!(u64::from(low) | u64::from(high) << u32::BITS);
+    [
+        ped.clone(),
+        vector(to),
+        cell(speed.to_bits(), NO_TIME_LIMIT as u32),
+        cell(0, TARGET_RADIUS.to_bits()),
+        cell(heading.to_radians().to_bits(), 0),
+        cell(0, 0),
+        cell(0, 0),
+        cell(0, 0),
+        vector([0.0; 3]),
+    ]
 }
 
 /// What [`walk`] did: where the game had the ped before, what it was told (none when it keeps
@@ -277,6 +284,33 @@ pub(crate) fn pose_of(at: [f32; 3], heading: f32, velocity: [f32; 3]) -> Option<
 mod tests {
     use super::*;
     use romevi_session::Combat;
+
+    #[test]
+    fn a_walk_is_laid_out_as_the_native_reads_it() {
+        const TARGET: [f32; 3] = [1.0, 2.0, 3.0];
+        let native = romevi_natives::table()
+            .find("TASK_GO_STRAIGHT_TO_COORD")
+            .unwrap();
+        let ped = json!("000000000000000A000000000000000B");
+        let mut scratch = romevi_natives::Scratch::heap(romevi_natives::SCRATCH_BYTES);
+        let args = go_straight(&ped, TARGET, RUN_SPEED, HALF_TURN);
+        let call = romevi_natives::marshal(native, &args, &mut scratch).expect("laid out");
+        // After the ped's two cells, the block the native copies, as its 4-byte fields.
+        let fields: Vec<u32> = call.cells()[2..]
+            .iter()
+            .flat_map(|cell| [*cell as u32, (*cell >> u32::BITS) as u32])
+            .collect();
+        assert_eq!(fields.len(), 20, "80 bytes");
+        let floats: Vec<f32> = fields.iter().map(|&field| f32::from_bits(field)).collect();
+        assert_eq!(floats[..3], TARGET);
+        assert_eq!(floats[4], RUN_SPEED);
+        assert_eq!(fields[5] as i32, NO_TIME_LIMIT);
+        assert_eq!(fields[6], 0);
+        assert_eq!(floats[7], TARGET_RADIUS);
+        assert_eq!(floats[8], std::f32::consts::PI);
+        // No entity and no place to face: the heading counts.
+        assert!(fields[9..].iter().all(|&field| field == 0));
+    }
 
     fn at(x: f32, gait: Gait, flags: u16) -> Transform {
         Transform::new([x, 0.0, 0.0], std::f32::consts::FRAC_PI_2)
