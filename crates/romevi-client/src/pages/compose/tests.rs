@@ -108,6 +108,7 @@ fn nothing_is_drawn_while_the_join_hides_the_ui() {
 /// back: premultiplied alpha over what the game drew, and nothing when nothing shows.
 #[test]
 fn the_pages_are_blended_over_the_frame() {
+    let _one = super::overlay_tests::one_software_device();
     // SAFETY: plain Direct3D 12 on objects of this test, waited on before reading.
     unsafe {
         let factory: IDXGIFactory4 = CreateDXGIFactory1().unwrap();

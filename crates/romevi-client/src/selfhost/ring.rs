@@ -406,6 +406,7 @@ mod tests {
         let _one = crate::pages::compose::FRAME_COUNT
             .lock()
             .unwrap_or_else(|e| e.into_inner());
+        let _one = crate::pages::compose::one_software_device();
         let (mut state, device, chain) = software_chain();
         // SAFETY: plain calls on objects of the test's own.
         let desc = unsafe { chain.GetDesc1() }.unwrap();

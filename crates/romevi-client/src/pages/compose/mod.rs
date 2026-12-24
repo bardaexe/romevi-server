@@ -69,3 +69,5 @@ pub use draw::{drawn_lately, present, skip, wanted};
 pub(crate) use tests::FRAME_COUNT;
 #[cfg(test)]
 mod overlay_tests;
+#[cfg(test)]
+pub(crate) use overlay_tests::one_software_device;

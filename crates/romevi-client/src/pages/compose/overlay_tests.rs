@@ -82,6 +82,13 @@ fn resource(
     made.unwrap()
 }
 
+/// Held by a test for as long as it draws on the software device. Windows' own (d3d10warp.dll) ends
+/// the program now and then when several are drawn on at once.
+pub(crate) fn one_software_device() -> std::sync::MutexGuard<'static, ()> {
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    ONE.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 impl Stage {
     fn new() -> Self {
         let sample = DXGI_SAMPLE_DESC {
@@ -310,6 +317,7 @@ fn a_server_that_covers_all(page: &Shared) -> Servers<'_> {
 
 #[test]
 fn the_overlay_lies_over_everything_a_server_shows() {
+    let _one = one_software_device();
     let mut stage = Stage::new();
     let mut compose = Compose::new(&stage.device).unwrap();
     let page = picture(0, RED, RED);
@@ -325,6 +333,7 @@ fn the_overlay_lies_over_everything_a_server_shows() {
 
 #[test]
 fn it_slides_down_from_the_top_with_its_lower_edge_first() {
+    let _one = one_software_device();
     let mut stage = Stage::new();
     let mut compose = Compose::new(&stage.device).unwrap();
     let mut overlay = shown(picture(PICTURE_OPEN, GREEN, RED), 0.0);
@@ -344,6 +353,7 @@ fn it_slides_down_from_the_top_with_its_lower_edge_first() {
 
 #[test]
 fn a_toast_is_never_shown_as_the_overlay_nor_the_overlay_as_a_toast() {
+    let _one = one_software_device();
     let mut stage = Stage::new();
     let mut compose = Compose::new(&stage.device).unwrap();
     let overlay = shown(picture(PICTURE_OPEN, GREEN, GREEN), 1.0);
@@ -375,6 +385,7 @@ fn a_server_s_photo_of_a_frame_with_the_overlay_open_does_not_show_it() {
     let _frames = FRAME_COUNT.lock().unwrap_or_else(|e| e.into_inner());
     let _photos = photo::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     photo::clear();
+    let _one = one_software_device();
     let mut stage = Stage::new();
     let overlay = shown(picture(PICTURE_OPEN, GREEN, GREEN), 1.0);
     *SHOWN_IN_TESTS.lock().unwrap() = Some(overlay);
