@@ -339,6 +339,10 @@ pub fn install(image: &Image) {
     if !on {
         return;
     }
+    if !crate::platform::host::runtime().settings.keys_known {
+        tracing::info!("prompts: this runtime's own key pictures stay: they follow its keys");
+        return;
+    }
     let named = &crate::platform::host::runtime().settings.bindings;
     let Some(path) = crate::platform::settings::path(named) else {
         tracing::info!("prompts: no bindings file named ({named}); the runtime's prompts stay");

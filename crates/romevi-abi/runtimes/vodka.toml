@@ -42,6 +42,7 @@ portable = true
 file = ["7952987A", "settings.ini"]
 bindings = "LARP_MNK_BINDINGS"
 prompts = "LARP_PROMPTS"
+keys_known = true
 
 [paper_white]
 variable = "LARP_HDR_PAPER_WHITE"

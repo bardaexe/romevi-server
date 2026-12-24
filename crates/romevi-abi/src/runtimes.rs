@@ -118,6 +118,10 @@ pub struct Settings {
     /// The variables that name the player's keys file, and the look of the key prompts.
     pub bindings: String,
     pub prompts: String,
+    /// ROME VI's own key pictures know which keys it gives a control in a vehicle (`romevi-prompts`,
+    /// `rules::stock`). Else the runtime's own pictures stay: only they are right there.
+    #[serde(default)]
+    pub keys_known: bool,
 }
 
 /// Where the brightness of white in HDR is said, in nits.
