@@ -26,6 +26,63 @@ pub fn fit(width: u32, height: u32) -> (u32, u32) {
     )
 }
 
+/// The compact overlay's picture is this large at most ...
+const COMPACT_WIDTH: u32 = 880;
+const COMPACT_HEIGHT: u32 = 640;
+/// ... and at most this share of the full one's width and height.
+const COMPACT_SHARE: f64 = 0.78;
+
+/// The size of the open overlay's picture for a game frame of size `frame`.
+pub fn size(compact: bool, frame: (u32, u32)) -> (u32, u32) {
+    let (width, height) = fit(frame.0, frame.1);
+    if !compact {
+        return (width, height);
+    }
+    let held = |most: u32, of: u32| most.min((f64::from(of) * COMPACT_SHARE).round() as u32);
+    (held(COMPACT_WIDTH, width), held(COMPACT_HEIGHT, height))
+}
+
+/// Where the open overlay lies on a game frame, in the frame's pixels.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Place {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// The open overlay's place on a game frame of size `frame`: all of it, or, `compact`, hanging
+/// from the middle of its top edge.
+pub fn place(compact: bool, frame: (u32, u32)) -> Place {
+    if !compact {
+        return Place {
+            x: 0,
+            y: 0,
+            width: frame.0,
+            height: frame.1,
+        };
+    }
+    let (full, held) = (fit(frame.0, frame.1), size(true, frame));
+    let scaled = |length: u32, of: u32, to: u32| {
+        (f64::from(length) * f64::from(to) / f64::from(of)).round() as u32
+    };
+    let width = scaled(held.0, full.0, frame.0);
+    Place {
+        x: (frame.0 - width.min(frame.0)) / 2,
+        y: 0,
+        width,
+        height: scaled(held.1, full.1, frame.1),
+    }
+}
+
+impl Place {
+    /// Whether `x`, `y` of the frame is on it.
+    pub fn holds(&self, x: f32, y: f32) -> bool {
+        let (right, bottom) = (self.x + self.width, self.y + self.height);
+        x >= self.x as f32 && x < right as f32 && y >= self.y as f32 && y < bottom as f32
+    }
+}
+
 /// The place `x`, `y` of a game frame of size `frame` on a picture of size `picture`, held
 /// within it.
 pub fn on_picture((x, y): (f32, f32), frame: (u32, u32), picture: (u32, u32)) -> (f32, f32) {
@@ -54,6 +111,33 @@ mod tests {
         ] {
             assert_eq!(fit(frame.0, frame.1), picture, "{frame:?}");
         }
+    }
+
+    #[test]
+    fn the_compact_overlay_hangs_from_the_middle_of_the_top_edge() {
+        for (frame, picture) in [
+            ((1920, 1080), (880, 640)),
+            ((1280, 720), (880, 562)),
+            ((1024, 640), (799, 499)),
+            ((3840, 2160), (880, 640)),
+        ] {
+            assert_eq!(size(true, frame), picture, "{frame:?}");
+        }
+        assert_eq!(size(false, (3840, 2160)), (1920, 1080));
+        let place = place(true, (3840, 2160));
+        assert_eq!((place.x, place.y), (1040, 0));
+        assert_eq!((place.width, place.height), (1760, 1280));
+        assert!(place.holds(1040.0, 0.0) && place.holds(2799.0, 1279.0));
+        for (x, y) in [(1039.0, 5.0), (2800.0, 5.0), (1500.0, 1280.0), (-1.0, -1.0)] {
+            assert!(!place.holds(x, y), "{x}, {y}");
+        }
+    }
+
+    #[test]
+    fn the_full_one_covers_the_frame() {
+        let place = place(false, (2560, 1440));
+        assert_eq!((place.x, place.y), (0, 0));
+        assert_eq!((place.width, place.height), (2560, 1440));
     }
 
     #[test]

@@ -11,7 +11,7 @@ mod starter;
 mod words;
 
 use overlay::Overlay;
-use romevi_nui::shm::Shared;
+use romevi_nui::{launch::steps::Steps, shm::Shared};
 
 use super::*;
 
@@ -23,12 +23,13 @@ const PAGE_HUNG: Duration = Duration::from_secs(20);
 /// The exit code of a host whose page crashed or hung.
 const PAGE_LOST: i32 = 3;
 
-/// `--social`: run the overlay's host until the launcher goes. `input` is the game's pipe.
-pub(super) fn run(arguments: &Arguments, input: usize) -> ! {
+/// `--social`: run the overlay's host until the launcher goes. `input` is the game's pipe,
+/// `steps` what its start took until now.
+pub(super) fn run(arguments: &Arguments, input: usize, steps: Steps) -> ! {
     let picture =
         Shared::from_handle(arguments.frame).unwrap_or_else(|e| fail("the picture's memory", &e));
     let words = words::listen(connect(arguments), input);
-    let mut overlay = Overlay::new(picture, (arguments.width, arguments.height))
+    let mut overlay = Overlay::new(picture, (arguments.width, arguments.height), steps)
         .unwrap_or_else(|e| fail("starting the overlay", &e));
     while overlay.turn(&words) {
         if overlay.page.lost(&overlay.canvas.webview, PAGE_HUNG) {
@@ -37,7 +38,9 @@ pub(super) fn run(arguments: &Arguments, input: usize) -> ! {
         }
         TURNED.store(since_born().max(1), Ordering::Release);
         phase(Phase::Rest);
-        std::thread::sleep(TURN_REST);
+        if !overlay.rest(&words) {
+            break;
+        }
     }
     // As the pages' host: the engine's threads do not all end by themselves.
     std::process::exit(0);

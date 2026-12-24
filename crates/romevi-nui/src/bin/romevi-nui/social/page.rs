@@ -38,8 +38,11 @@ pub(super) struct Page {
     loads: RefCell<Vec<WebResourceLoad>>,
     /// The state the page was last told of.
     open: Cell<bool>,
+    compact: Cell<bool>,
     cursor: Cell<EngineCursor>,
     crashed: Cell<bool>,
+    /// It has loaded since [`Page::loaded`] was asked.
+    news: Cell<bool>,
     /// When the page was asked whether it runs, and has not answered since.
     asked: Rc<Cell<Option<Instant>>>,
     /// When it was last asked.
@@ -47,16 +50,27 @@ pub(super) struct Page {
 }
 
 impl Page {
+    /// The open overlay is the compact one, or the full one: what [`Page::tell_state`] says next.
+    pub(super) fn fold(&self, compact: bool) {
+        self.compact.set(compact);
+    }
+
     /// Tell the page whether the overlay is wanted open: at once, or when it has loaded.
     pub(super) fn tell_state(&self, webview: &WebView, open: bool) {
         self.open.set(open);
         if self.ready.get() {
+            let compact = self.compact.get();
             let script = format!(
-                "window.romeviSocial={{open:{open}}};window.dispatchEvent(new CustomEvent(\
+                "window.romeviSocial={{open:{open},compact:{compact}}};window.dispatchEvent(new CustomEvent(\
                  'romevi-social',{{detail:window.romeviSocial}}))"
             );
             webview.evaluate_javascript(script, |_| {});
         }
+    }
+
+    /// Whether the page has loaded: once.
+    pub(super) fn loaded(&self) -> bool {
+        self.news.replace(false)
     }
 
     /// The cursor's shape over the page now.
@@ -100,7 +114,7 @@ impl WebViewDelegate for Page {
     }
     fn notify_load_status_changed(&self, webview: WebView, status: LoadStatus) {
         if matches!(status, LoadStatus::Complete) {
-            self.ready.set(true);
+            self.news.set(!self.ready.replace(true));
             self.tell_state(&webview, self.open.get());
         }
     }
@@ -228,6 +242,10 @@ impl Overlay {
                 if self.state.told(open) {
                     self.page.dirty.set(true);
                 }
+                Host::respond(load, web::done());
+            }
+            Route::Compact { compact } => {
+                self.fold(compact);
                 Host::respond(load, web::done());
             }
             Route::Close => {

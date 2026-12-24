@@ -7,7 +7,7 @@
 
 use romevi_nui::{
     ipc,
-    launch::{Limits, Options, Priority, social},
+    launch::{Limits, Options, Priority, social, steps},
     social::ipc::Starting,
 };
 use std::collections::BTreeMap;
@@ -33,10 +33,11 @@ fn options(values: &BTreeMap<String, String>) -> Options {
 /// Start the host as the command line's `values` say, tell its links on standard output, and wait
 /// for its end.
 pub(crate) fn start(values: &BTreeMap<String, String>) -> ! {
+    let begun = steps::begun();
     social::raise_this_process();
     let started = std::env::current_exe()
         .map_err(|error| error.to_string())
-        .and_then(|program| social::start(&program, &options(values)));
+        .and_then(|program| social::start(&program, &options(values), &begun));
     let (word, host) = match started {
         Ok(host) => (host.started(), Some(host)),
         Err(why) => (Starting::Failed { why }, None),

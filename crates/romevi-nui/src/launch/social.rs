@@ -141,12 +141,14 @@ pub fn raise_this_process() {
 /// Start `program` (romevi-nui.exe) as the social host, talking to whoever holds this process's
 /// standard input and output. It waits for [`Social::resume`], so that the links' names
 /// ([`Social::started`]) are said before its own first word.
-pub fn start(program: &Path, options: &Options) -> Result<Social, String> {
+///
+/// `begun` ([`super::steps::begun`]) is what the host's log of its start counts from.
+pub fn start(program: &Path, options: &Options, begun: &str) -> Result<Social, String> {
     let links = Links::new()?;
     let (host_input, host_output) = (inherited(STD_INPUT_HANDLE)?, inherited(STD_OUTPUT_HANDLE)?);
     let picture = frame_handle(&links.picture)?;
     let arguments = format!(
-        "--social {} --frame {} --input {}",
+        "--social {} --frame {} --input {} {begun}",
         control_arguments(&host_input, &host_output),
         number(&picture),
         number(&links.input)

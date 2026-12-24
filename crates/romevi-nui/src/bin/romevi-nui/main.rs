@@ -21,7 +21,10 @@
 //! ([`FromHost::Alive`](romevi_nui::ipc::FromHost::Alive)), so a host that gets no processor
 //! time is told from one whose loop is stuck. A panic in any thread is written to the game's
 //! log before the program ends.
-use romevi_nui::shm::Shared;
+use romevi_nui::{
+    launch::steps::{self, Steps},
+    shm::Shared,
+};
 use servo::{RenderingContext, Servo, ServoBuilder, SoftwareRenderingContext, WebViewBuilder};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -108,7 +111,10 @@ fn main() {
         std::process::exit(NOT_STARTED_RIGHT);
     };
     match (mode, number(&values, "--input")) {
-        (Some(_), Some(input)) => social::run(&arguments, input),
+        (Some(_), Some(input)) => {
+            let begun = values.get(steps::ARGUMENT).map(String::as_str);
+            social::run(&arguments, input, Steps::new(begun))
+        }
         (Some(_), None) => fail("--social", &"it needs --input <handle>"),
         (None, _) => run_pages(&arguments),
     }

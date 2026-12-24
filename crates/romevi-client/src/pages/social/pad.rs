@@ -12,8 +12,14 @@ use crate::pages::host::{LEFT_BUTTON, NOTCH_PIXELS, Pad};
 /// The runtime's bits of A and B.
 const A: u32 = 0x4;
 const B: u32 = 0x8;
-/// Escape's virtual key: what B does in the overlay.
+/// ... and of its cross, left and right.
+const CROSS_LEFT: u32 = 0x100;
+const CROSS_RIGHT: u32 = 0x200;
+/// Virtual keys: Escape (what B does in the overlay), Enter, left and right.
 const ESCAPE: u32 = 0x1b;
+const ENTER: u32 = 0x0d;
+const LEFT: u32 = 0x25;
+const RIGHT: u32 = 0x27;
 /// A stick nearer its middle than this rests.
 const REST: f32 = 0.2;
 /// How far a stick held all the way moves the cursor in a second, as a share of the frame's
@@ -42,6 +48,21 @@ impl Pad {
             .into_iter()
             .filter(move |(button, _)| buttons & button != 0)
             .map(|(_, code)| code)
+    }
+
+    /// The keys its buttons stand for while the overlay's page is not there: A presses the chosen
+    /// button, and the cross chooses another.
+    pub(super) fn chooses(&self) -> impl Iterator<Item = u32> + use<> {
+        let buttons = self.buttons;
+        [
+            (A, ENTER),
+            (B, ESCAPE),
+            (CROSS_LEFT, LEFT),
+            (CROSS_RIGHT, RIGHT),
+        ]
+        .into_iter()
+        .filter(move |(button, _)| buttons & button != 0)
+        .map(|(_, code)| code)
     }
 
     /// Whether anything on it is pressed or off its rest.

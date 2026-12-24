@@ -61,6 +61,8 @@ pub enum Route {
     Events { after: u64 },
     /// The page draws for the open overlay now (or for the closed one).
     Shown { open: bool },
+    /// The player wants the open overlay compact, or full.
+    Compact { compact: bool },
     /// The page closes the overlay.
     Close,
     /// Answered with this status and reason.
@@ -151,16 +153,13 @@ fn own_route(
     }
 }
 
-/// A call: of the launcher (`api/<name>`), or of the host itself (`host/shown`, `host/close`).
+/// A call: of the launcher (`api/<name>`), or of the host itself (`host/shown`, `host/compact`,
+/// `host/close`).
 fn call_route(path: &str, args: Value) -> Route {
     match path {
         "host/close" => return Route::Close,
-        "host/shown" => {
-            return args.as_bool().map_or_else(
-                || refused(BAD_REQUEST, "true or false"),
-                |open| Route::Shown { open },
-            );
-        }
+        "host/shown" => return either(&args, |open| Route::Shown { open }),
+        "host/compact" => return either(&args, |compact| Route::Compact { compact }),
         _ => {}
     }
     let name = path.strip_prefix("api/").filter(|name| {
@@ -177,6 +176,12 @@ fn call_route(path: &str, args: Value) -> Route {
         },
         None => refused(NOT_FOUND, "no such call"),
     }
+}
+
+/// What a call that takes true or false asks for.
+fn either(args: &Value, route: impl FnOnce(bool) -> Route) -> Route {
+    args.as_bool()
+        .map_or_else(|| refused(BAD_REQUEST, "true or false"), route)
 }
 
 /// A call's arguments, from its header; `null` without one.
@@ -419,6 +424,12 @@ mod tests {
         let shown = "https://social.romevi/host/shown";
         assert_eq!(post(shown, "true"), Route::Shown { open: true });
         assert_eq!(post(shown, "false"), Route::Shown { open: false });
+        let compact = "https://social.romevi/host/compact";
+        assert_eq!(post(compact, "true"), Route::Compact { compact: true });
+        assert!(matches!(
+            post(compact, "null"),
+            Route::Refused { status: 400, .. }
+        ));
         assert!(matches!(
             post(shown, "1"),
             Route::Refused { status: 400, .. }

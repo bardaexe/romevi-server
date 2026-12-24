@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The two things of the player's desktop the open overlay touches: their clipboard, read when they
-//! press Control and V, and the cursor, moved by the pad's stick.
+//! What of the player's desktop the open overlay touches: their clipboard, read when they press
+//! Control and V, the cursor, moved by the pad's stick, and whether they want motion on the screen.
 
 use windows::Win32::{
     Foundation::{HGLOBAL, POINT},
@@ -10,8 +10,12 @@ use windows::Win32::{
         DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard},
         Memory::{GlobalLock, GlobalSize, GlobalUnlock},
     },
-    UI::WindowsAndMessaging::{GetCursorPos, SetCursorPos},
+    UI::WindowsAndMessaging::{
+        GetCursorPos, SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+        SetCursorPos, SystemParametersInfoW,
+    },
 };
+use windows::core::BOOL;
 
 /// The clipboard's format of text in UTF-16 (`CF_UNICODETEXT`).
 const UNICODE_TEXT: u32 = 13;
@@ -23,6 +27,8 @@ pub(super) trait Desk {
     fn clipboard(&self) -> Option<String>;
     /// Move the cursor this many pixels to the right and down.
     fn move_cursor(&self, right: i32, down: i32);
+    /// Whether the player turned motion off in Windows.
+    fn still(&self) -> bool;
 }
 
 pub(super) struct Windows;
@@ -36,6 +42,20 @@ impl Desk for Windows {
             let _ = CloseClipboard();
             text
         }
+    }
+
+    fn still(&self) -> bool {
+        let mut moves = BOOL(1);
+        // SAFETY: Windows writes one BOOL into ours. When it does not, motion stays on.
+        let _ = unsafe {
+            SystemParametersInfoW(
+                SPI_GETCLIENTAREAANIMATION,
+                0,
+                Some((&raw mut moves).cast()),
+                SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+            )
+        };
+        !moves.as_bool()
     }
 
     fn move_cursor(&self, right: i32, down: i32) {

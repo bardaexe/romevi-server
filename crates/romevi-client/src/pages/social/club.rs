@@ -11,16 +11,17 @@ use std::sync::{
 };
 use std::time::{Duration, Instant};
 
-use romevi_nui::social::{PICTURE_CLOSED, PICTURE_OPEN, ipc::Cursor};
+use romevi_nui::social::{PICTURE_CLOSED, PICTURE_COMPACT, PICTURE_OPEN, ipc::Cursor};
 
 use super::desk::Desk;
 use super::hands::Poll;
 use super::link::Link;
-use super::overlay::{NOTICE_FOR, Overlay};
+use super::opening::{Opening, State, Why};
+use super::overlay::Overlay;
 use super::{Share, Shown, lock};
 
-/// An opening that takes longer than this says so.
-const SAY_OPENING: Duration = Duration::from_millis(300);
+/// How long the notice of a new message shows.
+const NOTICE_FOR: Duration = Duration::from_secs(5);
 
 /// The key that opens it when the launcher says none: Home (its virtual key).
 pub(super) const DEFAULT_KEY: u32 = 0x24;
@@ -34,6 +35,8 @@ pub(super) struct Settings {
     /// The pad's buttons that open it when held together; 0 for none.
     pub(super) pad_buttons: u32,
     pub(super) unread: u32,
+    /// The overlay is the compact one.
+    pub(super) compact: bool,
 }
 
 impl Default for Settings {
@@ -43,6 +46,7 @@ impl Default for Settings {
             key_name: DEFAULT_KEY_NAME.to_owned(),
             pad_buttons: 0,
             unread: 0,
+            compact: false,
         }
     }
 }
@@ -59,6 +63,8 @@ pub(super) struct Asked {
 pub(super) struct Social {
     /// The launcher has a overlay.
     on: AtomicBool,
+    /// A launcher answers this game.
+    launcher: AtomicBool,
     pub(super) overlay: Mutex<Overlay>,
     link: Mutex<Option<Arc<Link>>>,
     settings: Mutex<Option<Settings>>,
@@ -72,6 +78,7 @@ impl Social {
     pub(super) const fn new() -> Self {
         Self {
             on: AtomicBool::new(false),
+            launcher: AtomicBool::new(false),
             overlay: Mutex::new(Overlay::new()),
             link: Mutex::new(None),
             settings: Mutex::new(None),
@@ -90,13 +97,19 @@ impl Social {
         }
         let settings = lock(&self.settings).clone().unwrap_or_default();
         let link = self.link();
+        let waits_for = self.waits_for(link.is_some());
         let mut overlay = lock(&self.overlay);
-        overlay.decide(poll, &settings, link.as_deref(), now);
+        overlay.decide(poll, &settings, link.as_deref(), now, desk);
+        if overlay.has_input {
+            overlay.handle(poll, &settings, waits_for, now);
+        }
         self.ask(overlay.rule.opening() && link.is_none(), poll.size);
         overlay.tell(poll, &settings, link.as_deref(), now, desk);
         if overlay.has_input {
-            let cursor = link.map_or(0, |link| link.picture.0.cursor());
-            return Share::Overlay(Cursor::of(cursor));
+            let page = link.filter(|_| overlay.rule.open());
+            return Share::Overlay(
+                page.map_or(overlay.cursor, |link| Cursor::of(link.picture.0.cursor())),
+            );
         }
         let withheld = overlay.hands.keeps(poll, settings.key);
         Share::Rest {
@@ -123,16 +136,17 @@ impl Social {
         let mut overlay = lock(&self.overlay);
         let latest = link.picture.0.peek().filter(|picture| picture.visible);
         let latest = latest.map(|picture| picture.state);
-        if latest == Some(PICTURE_OPEN) {
-            overlay.rule.ready(now);
+        if let Some(of) = latest.filter(|of| matches!(*of, PICTURE_OPEN | PICTURE_COMPACT)) {
+            overlay.drawn(of, now);
         }
         let picture = Arc::clone(&link.picture);
-        if let Some(share) = overlay.rule.share(now) {
-            return Some(Shown {
+        if let Some(view) = overlay.rule.view(now) {
+            return (view.page > 0.0).then_some(Shown {
                 picture,
-                of: PICTURE_OPEN,
+                of: overlay.of,
                 fresh: overlay.rule.open(),
-                share,
+                share: view.share,
+                over: view.page,
             });
         }
         (latest == Some(PICTURE_CLOSED) && !hidden).then_some(Shown {
@@ -140,6 +154,7 @@ impl Social {
             of: PICTURE_CLOSED,
             fresh: true,
             share: 1.0,
+            over: 1.0,
         })
     }
 
@@ -148,20 +163,36 @@ impl Social {
             return None;
         }
         let overlay = lock(&self.overlay);
-        let slow = overlay
-            .rule
-            .opening_since()
-            .is_some_and(|since| now.saturating_duration_since(since) >= SAY_OPENING);
-        let words = if slow {
-            "Opening ROME VI\u{2026}"
-        } else {
-            let (words, until) = overlay.notice.as_ref()?;
-            if now >= *until {
-                return None;
-            }
-            words.as_str()
-        };
-        Some([words.to_owned(), String::new()])
+        let (words, until) = overlay.notice.as_ref()?;
+        (now < *until && !overlay.rule.has_input()).then(|| [words.clone(), String::new()])
+    }
+
+    /// The overlay's place until its page covers it; none (and no work) while it is closed.
+    pub(super) fn opening(&self, now: Instant) -> Option<Opening> {
+        if !self.on.load(Ordering::Acquire) {
+            return None;
+        }
+        let waits_for = self.waits_for(self.link().is_some());
+        let mut overlay = lock(&self.overlay);
+        let view = overlay.rule.view(now)?;
+        if view.page >= 1.0 {
+            return None;
+        }
+        let settings = lock(&self.settings).clone().unwrap_or_default();
+        Some(overlay.opening(view, &settings, waits_for, now))
+    }
+
+    /// What an opening waits for now, with a host (`runs`) or without.
+    fn waits_for(&self, runs: bool) -> State {
+        match (runs, self.launcher.load(Ordering::Acquire)) {
+            (true, _) => State::Page,
+            (false, true) => State::Host,
+            (false, false) => State::Launcher,
+        }
+    }
+
+    pub(super) fn has_host(&self) -> bool {
+        self.link().is_some()
     }
 
     /// The running host's link; none once it stopped reading.
@@ -189,6 +220,7 @@ impl Social {
             let words = format!("{count} new {messages} - {key}");
             lock(&self.overlay).notice = Some((words, now + NOTICE_FOR));
         }
+        self.launcher.store(true, Ordering::Release);
         self.on.store(true, Ordering::Release);
     }
 
@@ -202,13 +234,12 @@ impl Social {
         }
     }
 
-    /// The launcher could not start the host: an opening ends, and says why.
-    pub(super) fn troubled(&self, why: String, now: Instant) {
+    /// The launcher could not start the host: an opening has failed, and says why.
+    pub(super) fn troubled(&self, why: String) {
         let mut overlay = lock(&self.overlay);
         if overlay.rule.opening() {
             tracing::warn!("overlay: its host cannot be started: {why}");
-            overlay.rule.lost();
-            overlay.notice = Some((format!("ROME VI cannot open: {why}"), now + NOTICE_FOR));
+            overlay.fail(Why::Said(why));
         }
     }
 
@@ -216,6 +247,7 @@ impl Social {
     pub(super) fn without_a_launcher(&self) {
         // The next one counts for itself.
         *lock(&self.pressed) = None;
+        self.launcher.store(false, Ordering::Release);
         self.set_link(None);
         self.on.store(true, Ordering::Release);
     }

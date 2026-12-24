@@ -40,6 +40,8 @@ pub(super) struct Hands {
     held: BTreeMap<u32, Option<char>>,
     /// Keys held since before the overlay opened: the game's, not the overlay's, until let go.
     before: BTreeSet<u32>,
+    /// What the last poll held while its page was not there ([`Self::waits`]).
+    seen: BTreeSet<u32>,
     pointer: (i32, i32),
     size: (u32, u32),
     /// Keys, buttons and the pad held when the overlay closed: not the game's until let go.
@@ -52,6 +54,7 @@ impl Hands {
         Self {
             held: BTreeMap::new(),
             before: BTreeSet::new(),
+            seen: BTreeSet::new(),
             pointer: (-1, -1),
             size: (0, 0),
             kept: BTreeSet::new(),
@@ -59,7 +62,27 @@ impl Hands {
         }
     }
 
-    /// The overlay opens with this poll: what is held now stays out of it.
+    /// The player asks for the overlay with this poll: what is held now does nothing in its place.
+    pub(super) fn waits(&mut self, poll: &Poll) {
+        self.seen = waiting(poll);
+        self.pointer = poll.pointer;
+    }
+
+    /// The keys and buttons pressed since the last poll while its page is not there, and whether the
+    /// pointer moved.
+    pub(super) fn pressed(&mut self, poll: &Poll) -> (Vec<u32>, bool) {
+        if !poll.front {
+            return (Vec::new(), false);
+        }
+        let down = waiting(poll);
+        let pressed = down.difference(&self.seen).copied().collect();
+        self.seen = down;
+        let moved = self.pointer != poll.pointer;
+        self.pointer = poll.pointer;
+        (pressed, moved)
+    }
+
+    /// The overlay's page is there from this poll on: what is held now stays out of it.
     pub(super) fn opened(&mut self, poll: &Poll) {
         self.before = codes(poll);
         self.pointer = (-1, -1);
@@ -183,6 +206,14 @@ fn codes(poll: &Poll) -> BTreeSet<u32> {
         .iter()
         .map(|value| value & KEY_CODE)
         .chain(poll.pad.pressed())
+        .filter(|code| *code != 0)
+        .collect()
+}
+
+/// The same while the overlay's page is not there: the pad's buttons are keys then.
+fn waiting(poll: &Poll) -> BTreeSet<u32> {
+    let keys = poll.keys.iter().map(|value| value & KEY_CODE);
+    keys.chain(poll.pad.chooses())
         .filter(|code| *code != 0)
         .collect()
 }

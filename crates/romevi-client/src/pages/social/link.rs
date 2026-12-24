@@ -33,10 +33,13 @@ const ASK_EVERY: Duration = Duration::from_secs(1);
 const ASK_AGAIN: Duration = Duration::from_millis(100);
 /// How many asks in a row may fail before the launcher, and its host with it, counts as gone.
 const LOST_AFTER: u32 = 5;
-/// The host is started before it is asked for this long after the player came into the world ...
-const AHEAD_AFTER: Duration = Duration::from_secs(30);
-/// ... on a PC with this much memory: 16 GB, less what Windows keeps from the count.
+/// The host is started before it is asked for on a PC with this much memory: 16 GB, less what Windows
+/// keeps from the count.
 const AHEAD_MEMORY: u64 = 15 << 30;
+/// One that does not come, or ends, is started ahead again this long after the last time ...
+const AHEAD_AGAIN: Duration = Duration::from_secs(60);
+/// ... and this often in a game run: one that keeps ending waits for the player's key.
+const MAX_AHEAD: u32 = 4;
 /// The most words waiting for the host: many seconds of input. A host that lets them pile up
 /// has stopped reading.
 const MAX_WAITING: usize = 4096;
@@ -57,6 +60,9 @@ pub(super) struct Answer {
     pad_buttons: u32,
     #[serde(default)]
     unread: u32,
+    /// The player's overlay is the compact one.
+    #[serde(default)]
+    compact: bool,
     picture: Option<String>,
     input: Option<String>,
     problem: Option<String>,
@@ -89,6 +95,7 @@ impl Answer {
             },
             pad_buttons: self.pad_buttons,
             unread: self.unread,
+            compact: self.compact,
         }
     }
 
@@ -177,12 +184,6 @@ fn write(mut input: File, words: &Receiver<Input>) {
     }
 }
 
-/// Whether the host is to be started before the player asks, so that their first press shows it
-/// at once: some time into the world, where there is memory to spare.
-fn ahead(in_world: Option<Duration>, memory: u64) -> bool {
-    memory >= AHEAD_MEMORY && in_world.is_some_and(|time| time >= AHEAD_AFTER)
-}
-
 /// The PC's memory in bytes; 0 when Windows does not say.
 fn memory() -> u64 {
     use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
@@ -194,21 +195,36 @@ fn memory() -> u64 {
     unsafe { GlobalMemoryStatusEx(&mut status) }.map_or(0, |()| status.ullTotalPhys)
 }
 
-/// When the host is started ahead: once a game run.
+/// When the host is started before the player asks for the overlay, so that their first press shows it at
+/// once: as soon as the game draws, and again when it is gone.
 struct Ahead {
     memory: u64,
-    since: Option<Instant>,
-    done: bool,
+    last: Option<Instant>,
+    times: u32,
 }
 
 impl Ahead {
-    fn due(&mut self, now: Instant) -> bool {
-        let in_world =
-            crate::platform::session::current().is_some_and(|session| session.in_world());
-        self.since = in_world.then(|| self.since.unwrap_or(now));
-        let time = self.since.map(|since| now.saturating_duration_since(since));
-        let due = !self.done && ahead(time, self.memory);
-        self.done |= due;
+    fn new(memory: u64) -> Self {
+        Self {
+            memory,
+            last: None,
+            times: 0,
+        }
+    }
+
+    /// Whether it is to be started at `now`, with the game's frame this size (nothing yet: 0) and a
+    /// host that `runs` or not.
+    fn due(&mut self, now: Instant, (width, height): (u32, u32), runs: bool) -> bool {
+        let draws = width > 0 && height > 0;
+        let rested = self
+            .last
+            .is_none_or(|last| now.saturating_duration_since(last) >= AHEAD_AGAIN);
+        let enough = self.memory >= AHEAD_MEMORY && self.times < MAX_AHEAD;
+        let due = draws && !runs && rested && enough;
+        if due {
+            self.last = Some(now);
+            self.times += 1;
+        }
         due
     }
 }
@@ -237,17 +253,17 @@ pub(super) fn start(social: &'static Social) {
 /// Each ask goes to the link the game has then: another launcher may have come.
 fn run(social: &Social) {
     let counter = launcher::counter();
-    let mut ahead = Ahead {
-        memory: memory(),
-        since: None,
-        done: false,
-    };
+    let mut ahead = Ahead::new(memory());
     let mut failed = 0u32;
     loop {
         let asked = social.asked();
         let (width, height) = asked.size;
+        let early = ahead.due(Instant::now(), asked.size, social.has_host());
+        if early {
+            tracing::info!("overlay: its host is started before it is asked for");
+        }
         let request = Request::Social {
-            start: asked.start || ahead.due(Instant::now()),
+            start: asked.start || early,
             width,
             height,
         };
@@ -292,7 +308,7 @@ pub(super) fn answered(social: &Social, answer: &Answer) {
     social.set_settings(answer.settings(), Instant::now());
     social.pressed_elsewhere(answer.open, Instant::now());
     if let Some(problem) = answer.problem() {
-        social.troubled(problem, Instant::now());
+        social.troubled(problem);
     }
     let names = answer.names();
     let known = social.known_link();
@@ -358,12 +374,22 @@ mod tests {
     }
 
     #[test]
-    fn the_host_is_started_ahead_only_in_the_world_and_with_memory_to_spare() {
-        let long = Some(Duration::from_secs(31));
-        assert!(ahead(long, 16 << 30) && ahead(long, AHEAD_MEMORY));
-        assert!(!ahead(long, 8 << 30));
-        assert!(!ahead(Some(Duration::from_secs(29)), 32 << 30));
-        assert!(!ahead(None, 32 << 30));
+    fn the_host_is_started_ahead_once_the_game_draws_and_again_when_it_is_gone() {
+        let start = Instant::now();
+        let at = |seconds| start + Duration::from_secs(seconds);
+        const FRAME: (u32, u32) = (1920, 1080);
+        let mut ahead = Ahead::new(16 << 30);
+        assert!(!ahead.due(at(0), (0, 0), false), "no window yet");
+        assert!(ahead.due(at(1), FRAME, false));
+        assert!(!ahead.due(at(2), FRAME, false), "it is on its way");
+        assert!(!ahead.due(at(500), FRAME, true), "it runs");
+        assert!(ahead.due(at(501), FRAME, false), "gone");
+        assert!(ahead.due(at(561), FRAME, false) && ahead.due(at(621), FRAME, false));
+        assert!(!ahead.due(at(9000), FRAME, false), "it keeps ending");
+        assert!(
+            !Ahead::new(8 << 30).due(at(1), FRAME, false),
+            "little memory"
+        );
     }
 
     #[test]

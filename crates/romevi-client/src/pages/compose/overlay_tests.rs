@@ -299,6 +299,7 @@ fn shown(picture: Shared, share: f32) -> Shown {
         of: PICTURE_OPEN,
         fresh: true,
         share,
+        over: 1.0,
     }
 }
 

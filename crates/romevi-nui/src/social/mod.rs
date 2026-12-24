@@ -27,6 +27,8 @@ pub mod web;
 pub const PICTURE_OPEN: u32 = 1;
 /// A picture for the closed overlay: toasts, or nothing.
 pub const PICTURE_CLOSED: u32 = 2;
+/// The open overlay in its compact size ([`frame::place`]).
+pub const PICTURE_COMPACT: u32 = 3;
 
 /// How the name of the picture's memory starts; random hex follows.
 pub const PICTURE_PREFIX: &str = r"Local\romevi-social-";

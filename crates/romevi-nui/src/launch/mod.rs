@@ -44,6 +44,7 @@ mod job;
 mod pipes;
 pub mod social;
 mod start;
+pub mod steps;
 mod token;
 
 pub use job::*;

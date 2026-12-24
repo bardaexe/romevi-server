@@ -7,7 +7,7 @@
 
 use std::time::{Duration, Instant};
 
-use super::{PICTURE_CLOSED, PICTURE_OPEN};
+use super::{PICTURE_CLOSED, PICTURE_COMPACT, PICTURE_OPEN};
 
 /// How long the page has to say it draws the open overlay before the pictures count as that
 /// anyway: the player pressed the key, and sees what there is.
@@ -17,10 +17,14 @@ const LONGEST_WAIT: Duration = Duration::from_secs(1);
 #[derive(Debug, Default)]
 pub struct State {
     open: bool,
+    /// The open overlay is the compact one.
+    compact: bool,
     /// Since when the page has been asked for `open` and has not answered.
     asked: Option<Instant>,
     /// What the pictures are of, once the page said it.
-    drawn: Option<bool>,
+    drawn: Option<u32>,
+    /// The page draws for another size and has not said so: its pictures are not handed over.
+    held: bool,
 }
 
 impl State {
@@ -29,7 +33,41 @@ impl State {
         if self.open != open {
             self.open = open;
             self.asked = Some(now);
+            self.held = self.compact;
         }
+    }
+
+    /// The open overlay is wanted compact or full, from `now`. Whether that is new.
+    pub fn fold(&mut self, compact: bool, now: Instant) -> bool {
+        if self.compact == compact {
+            return false;
+        }
+        self.compact = compact;
+        if self.open {
+            self.asked = Some(now);
+            self.held = true;
+        }
+        true
+    }
+
+    /// Whether the overlay is wanted open.
+    pub fn wanted(&self) -> bool {
+        self.open
+    }
+
+    /// Whether the open overlay is the compact one.
+    pub fn compact(&self) -> bool {
+        self.compact
+    }
+
+    /// Whether its pictures have the compact size: the closed overlay's never do.
+    pub fn small(&self) -> bool {
+        self.open && self.compact
+    }
+
+    /// Whether the page's pictures are to be handed over: not while it lays itself out anew.
+    pub fn hands_over(&self) -> bool {
+        !self.held
     }
 
     /// The page says what it draws. An answer to an earlier wish is left. Whether the pictures
@@ -39,7 +77,13 @@ impl State {
             return false;
         }
         self.asked = None;
-        self.drawn.replace(open) != Some(open)
+        self.held = false;
+        let drawn = match (open, self.compact) {
+            (false, _) => PICTURE_CLOSED,
+            (true, false) => PICTURE_OPEN,
+            (true, true) => PICTURE_COMPACT,
+        };
+        self.drawn.replace(drawn) != Some(drawn)
     }
 
     /// Whether the pictures count as the open overlay from `now` on although the page has not
@@ -54,11 +98,7 @@ impl State {
 
     /// The number the pictures carry (`crate::shm::Shared::set_state`).
     pub fn picture(&self) -> u32 {
-        match self.drawn {
-            None => 0,
-            Some(true) => PICTURE_OPEN,
-            Some(false) => PICTURE_CLOSED,
-        }
+        self.drawn.unwrap_or(0)
     }
 }
 
@@ -85,6 +125,29 @@ mod tests {
         assert!(!state.told(true));
         assert!(state.told(false));
         assert_eq!(state.picture(), PICTURE_CLOSED);
+    }
+
+    #[test]
+    fn pictures_of_the_old_size_are_not_handed_over_as_the_new_one() {
+        let start = Instant::now();
+        let mut state = State::default();
+        state.told(false);
+        assert!(state.fold(true, start) && !state.fold(true, start));
+        assert!(state.hands_over(), "closed, both are the same");
+        assert!(!state.small());
+        state.want(true, start);
+        assert!(state.small() && !state.hands_over());
+        assert!(state.told(true) && state.hands_over());
+        assert_eq!(state.picture(), PICTURE_COMPACT);
+        // Unfolded while open: the page says when it draws for the new size, or the clock does.
+        state.fold(false, start);
+        assert!(!state.small() && !state.hands_over());
+        assert_eq!(state.picture(), PICTURE_COMPACT);
+        assert!(state.overdue(start + LONGEST_WAIT) && state.hands_over());
+        assert_eq!(state.picture(), PICTURE_OPEN);
+        // The full one needs no other size to open or close.
+        state.want(false, start);
+        assert!(state.hands_over());
     }
 
     #[test]

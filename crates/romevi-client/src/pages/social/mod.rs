@@ -11,6 +11,8 @@
 //!   in-game functions and the game hear of a key;
 //! - while it is open, the player's input as words for its host ([`hands`], [`pad`]), and for
 //!   everything else a poll with nothing held;
+//! - until its page has drawn, its place in the frame ([`opening()`]), with what it waits for or why
+//!   it failed;
 //! - as the cover of a switch between servers goes up it closes, and may be opened again under it;
 //! - its picture for each frame ([`shown`]), drawn over all else by `crate::pages::compose`;
 //! - its links and settings, asked of the launcher ([`link`]).
@@ -24,6 +26,7 @@ mod club;
 mod desk;
 mod hands;
 mod link;
+mod opening;
 mod overlay;
 mod pad;
 mod rule;
@@ -38,6 +41,7 @@ use romevi_nui::social::ipc::Cursor;
 use club::Social;
 use desk::Windows;
 use hands::Poll;
+pub(crate) use opening::{Opening, State, Why, buttons};
 
 use super::dui::Memory;
 use super::host::Input;
@@ -66,13 +70,16 @@ pub(crate) static SHOWN_IN_TESTS: Mutex<Option<Shown>> = Mutex::new(None);
 #[derive(Clone)]
 pub(crate) struct Shown {
     pub(crate) picture: Arc<Memory>,
-    /// Which of its host's pictures: of the open overlay, or of the closed one's toasts.
+    /// Which of its host's pictures: of the open overlay, full or compact, or of the closed one's
+    /// toasts.
     pub(crate) of: u32,
     /// A newer picture may be taken. Not while it slides up: the page draws for the closed
     /// overlay by then.
     pub(crate) fresh: bool,
     /// How much of it is on the screen, from the top, from 0 to 1.
     pub(crate) share: f32,
+    /// How much of its page is there, from 0 to 1: it fades in over its place ([`opening()`]).
+    pub(crate) over: f32,
 }
 
 static SOCIAL: Social = Social::new();
@@ -103,9 +110,9 @@ pub(crate) fn wanted_within(time: std::time::Duration) -> bool {
     SOCIAL.asked().start
 }
 
-/// An opening ends with `why` for the player; nothing without one.
+/// An opening has failed with `why` for the player; nothing without one.
 pub(crate) fn cannot_open(why: &str) {
-    SOCIAL.troubled(why.to_owned(), Instant::now());
+    SOCIAL.troubled(why.to_owned());
 }
 
 /// The runtime's input poll, before anyone else hears of it: who it is for.
@@ -145,8 +152,13 @@ pub(crate) fn shown() -> Option<Shown> {
     SOCIAL.shown(Instant::now(), crate::platform::join::hides_ui())
 }
 
+/// Its place at `now` until its page covers it, or why it did not open; none (and no work) else.
+pub(crate) fn opening(now: Instant) -> Option<Opening> {
+    SOCIAL.opening(now)
+}
+
 /// Its notice at `now`, drawn by the framework: a new message while its host does not run to say
-/// so itself, that it is opening, or why it did not.
+/// so itself.
 pub(crate) fn notice(now: Instant) -> Option<[String; 2]> {
     SOCIAL.notice(now)
 }
