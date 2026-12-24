@@ -1,11 +1,12 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 473, unsafe fn 170, unsafe impl 8
+romevi-client: blocks 474, unsafe fn 170, unsafe impl 8
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the shot is only touched under its lock.
 romevi-client: SAFETY: Direct3D 12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: NUL-terminated strings.
+romevi-client: SAFETY: NUL-terminated texts and a block that ends with two, and structures of the sizes Windows expects, all alive through the call; the two handles are ours and closed.
 romevi-client: SAFETY: ReadProcessMemory refuses unmapped addresses; `out` is ours.
 romevi-client: SAFETY: Release is method 2; the reference just taken goes back.
 romevi-client: SAFETY: Windows just wrote `copied` bytes there.
@@ -1093,7 +1094,8 @@ romevi-guard-api: SAFETY: the functions above read no pointer, keep nothing and 
 romevi-guard-api: SAFETY: the stub's functions and the one above keep to what `Functions` says.
 romevi-guard-api: SAFETY: the stub's functions and the ones above keep to what `Functions` says.
 romevi-link: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-mod: blocks 12, unsafe fn 5, unsafe impl 0
+romevi-mod: blocks 13, unsafe fn 5, unsafe impl 0
+romevi-mod: SAFETY: NUL-terminated texts, and structures of the sizes Windows expects, all alive through the call; the two handles are ours and closed.
 romevi-mod: SAFETY: Windows' own call, which other threads may make at the same time.
 romevi-mod: SAFETY: a NUL-terminated path of a file whose content was checked.
 romevi-mod: SAFETY: a loaded DLL and a NUL-terminated name.

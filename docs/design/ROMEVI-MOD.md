@@ -36,6 +36,12 @@ when it was started into a server (`ROMEVI_SERVER`) with its saves inside ROME V
 4. checks the version's other files and tells the framework (`romevi_selfhost_files_v1`), which starts
    none of its programs before.
 
+Which version is the next one is a rule the launcher has too: both test it against the same table
+(`crates/romevi-mod/tests/next-version.json`; a change goes into both repositories). When versions are
+there and none may be loaded, `romevi.dll` starts `launcher\romevi.exe social --repair` of the newest
+version where that program is as signed and nothing unsigned lies beside it; this game goes on without
+ROME VI.
+
 Without a home, a key or a complete version the game runs as if no mod were there, and `mod.log`
 says why. A released `romevi.dll` carries the launcher's release keys (none is made yet, so it stays
 idle). `package-local.ps1 -Mod` in the runtime's repository makes a package for this PC: a key of its

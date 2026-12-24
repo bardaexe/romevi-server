@@ -69,7 +69,7 @@ impl PartialOrd for Version {
     }
 }
 
-/// The versions in `home`, the newest first.
+/// The versions in `home`, the newest first. A link to a folder is none.
 pub fn versions(home: &Path) -> Vec<(Version, PathBuf)> {
     let Ok(entries) = std::fs::read_dir(home.join(VERSIONS)) else {
         return Vec::new();

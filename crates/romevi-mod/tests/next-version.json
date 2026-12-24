@@ -1,0 +1,41 @@
+{
+  "about": "Which version of ROME VI a game loads next. romevi-server (crates/romevi-mod) and romevi-client (src-tauri/src/online/mod_home.rs) test their rule against this same table: change it in both.",
+  "oldest_first": [
+    "0.0.20261224101500",
+    "0.1",
+    "0.1.0-dev",
+    "0.1.0-dev.2",
+    "0.1.0",
+    "0.1.9",
+    "0.1.10-dev.1",
+    "0.1.10",
+    "0.2",
+    "0.2.0-dev.7",
+    "0.2.0",
+    "1.0.0",
+    "10.0.0"
+  ],
+  "no_versions": ["", "notes", "0.2.part", "v0.2.0", "0..2", "0.2.0.", ".partial", "-dev"],
+  "states": {
+    "whole": "every file as the signed manifest says",
+    "no-manifest": "still being put in, or its manifest is gone",
+    "other-key": "signed with a key that is not built in",
+    "other-version": "its manifest is of another version",
+    "framework-changed": "framework/romevi-client.dll is not as signed",
+    "script-missing": "framework/romevi-lua.dll is gone",
+    "program-changed": "a file that runs outside the game is not as signed: the version loads all the same"
+  },
+  "next": [
+    { "home": {}, "is": null },
+    { "home": { "0.1.9": "whole", "0.1.10": "whole" }, "is": "0.1.10" },
+    { "home": { "0.2.0": "whole", "0.2.0-dev.7": "whole" }, "is": "0.2.0" },
+    { "home": { "0.1.9": "whole", "0.2.0": "no-manifest" }, "is": "0.1.9" },
+    { "home": { "0.1.9": "whole", "0.2.0": "other-key" }, "is": "0.1.9" },
+    { "home": { "0.1.9": "whole", "0.2.0": "other-version" }, "is": "0.1.9" },
+    { "home": { "0.1.9": "whole", "0.2.0": "framework-changed" }, "is": "0.1.9" },
+    { "home": { "0.1.9": "whole", "0.2.0": "script-missing" }, "is": "0.1.9" },
+    { "home": { "0.1.9": "whole", "0.2.0": "program-changed" }, "is": "0.2.0" },
+    { "home": { "0.2.0": "framework-changed", "0.1.9": "no-manifest" }, "is": null },
+    { "home": { "notes": "whole", "0.1.9": "whole" }, "is": "0.1.9" }
+  ]
+}

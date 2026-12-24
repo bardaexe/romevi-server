@@ -30,6 +30,8 @@ const SHA256_HEX: usize = 64;
 /// What the framework reads: where it is, and ROME VI's home for its log and its settings.
 const FRAMEWORK_VARIABLE: &str = "ROMEVI_CLIENT_DLL";
 const FRAMEWORK_HOME_VARIABLE: &str = "ROMEVI_HOME";
+/// What ROME VI's own program is told to put the home right.
+const REPAIR: &str = "social --repair";
 /// The framework's folder in the home: it stays when a version goes.
 const FRAMEWORK_HOME: &str = "data";
 
@@ -70,11 +72,15 @@ fn run() -> Result<(), String> {
         },
         runtime.name()
     ));
-    let (found, passed) = package::newest(home::versions(&home), &manifest::keys());
+    let versions = home::versions(&home);
+    let (found, passed) = package::newest(&versions, &manifest::keys());
     for (version, why) in passed {
         log::line(&format!("version {version} is passed over: {why}"));
     }
-    let package = found.ok_or_else(|| format!("no complete ROME VI in {}", home.display()))?;
+    let Some(package) = found else {
+        repair(&versions);
+        return Err(format!("no complete ROME VI in {}", home.display()));
+    };
     let home = home.join(FRAMEWORK_HOME);
     std::fs::create_dir_all(&home).map_err(|error| error.to_string())?;
     // SAFETY: Windows' own call, which other threads may make at the same time.
@@ -83,6 +89,19 @@ fn run() -> Result<(), String> {
         std::env::set_var(FRAMEWORK_HOME_VARIABLE, &home);
     }
     host(&package)
+}
+
+/// Without a version to load: ROME VI's own program, if one is as signed, puts the home right for the
+/// next start. This game goes on without ROME VI.
+fn repair(versions: &[(home::Version, PathBuf)]) {
+    let Some(program) = package::repairer(versions, &manifest::keys()) else {
+        return;
+    };
+    let started = os::start(&program.path, REPAIR);
+    log::line(&match started {
+        Ok(()) => "ROME VI repairs its files for the next start".to_owned(),
+        Err(error) => format!("ROME VI could not be started to repair its files: {error}"),
+    });
 }
 
 /// Load the framework and let it host itself, then check what it starts later.

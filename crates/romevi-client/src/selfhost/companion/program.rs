@@ -9,15 +9,15 @@
 //! Windows would load a DLL from. No place of it is taken from a setting, a variable or the registry:
 //! any program could write there.
 
+use std::ffi::OsString;
 use std::fs::File;
 use std::io::Read;
 use std::os::windows::fs::OpenOptionsExt;
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
 use sha2::{Digest, Sha256};
 
+use super::process;
 use crate::platform::companion::OWN_VARIABLES;
 use crate::platform::host;
 use crate::selfhost::os;
@@ -29,9 +29,8 @@ const PROGRAM: &str = "romevi.exe";
 const CHUNK: usize = 1 << 20;
 /// FILE_SHARE_READ: others may read the file, not write, move or remove it.
 const SHARE_READ: u32 = 1;
-/// CREATE_NO_WINDOW, and CREATE_BREAKAWAY_FROM_JOB: it outlives the game to start it again, whatever
-/// the player's launcher does with what the game started.
-const NO_WINDOW: u32 = 0x0800_0000;
+/// CREATE_BREAKAWAY_FROM_JOB: it outlives the game to start it again, whatever the player's launcher
+/// does with what the game started.
 const BREAKAWAY: u32 = 0x0100_0000;
 
 /// The folder of the version this DLL is of.
@@ -90,24 +89,16 @@ pub(super) fn start() -> Result<(), String> {
         .join(FOLDER);
     let program = folder.join(PROGRAM);
     let _held = held(&program)?;
-    let spawn = |flags: u32| {
-        let mut command = Command::new(&program);
-        command
-            .args(["social", "--game", &std::process::id().to_string()])
-            .current_dir(&folder)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .creation_flags(flags);
-        for name in OWN_VARIABLES {
-            command.env_remove(name);
-        }
-        command.spawn()
+    let arguments = format!("social --game {}", std::process::id());
+    let own = |name: &OsString| {
+        OWN_VARIABLES
+            .iter()
+            .any(|own| name.eq_ignore_ascii_case(own))
     };
+    let environment: Vec<_> = std::env::vars_os().filter(|(name, _)| !own(name)).collect();
     // A job that lets nothing out refuses the first.
-    spawn(NO_WINDOW | BREAKAWAY)
-        .or_else(|_| spawn(NO_WINDOW))
-        .map(drop)
+    process::start(&program, &arguments, BREAKAWAY, &environment)
+        .or_else(|_| process::start(&program, &arguments, 0, &environment))
         .map_err(|error| error.to_string())
 }
 

@@ -24,6 +24,8 @@ const MANIFEST_MAX: u64 = 8 * 1024 * 1024;
 /// What the game's process loads: the framework and its script runtime.
 const FRAMEWORK: &str = "framework/romevi-client.dll";
 const IN_GAME: [&str; 2] = [FRAMEWORK, "framework/romevi-lua.dll"];
+/// ROME VI's own program in a version.
+const LAUNCHER: &str = "launcher/romevi.exe";
 /// Bytes read at once while hashing.
 const CHUNK: usize = 1 << 20;
 /// FILE_SHARE_READ: others may read a file held open here, not write or remove it.
@@ -94,14 +96,19 @@ fn checked(path: &Path, sha256: &str) -> Option<File> {
     found.eq_ignore_ascii_case(sha256).then_some(file)
 }
 
-/// The version in `folder`, when its manifest is signed with one of `keys` and what the game loads
-/// of it is what the manifest says.
-pub fn open(folder: &Path, version: &str, keys: &[&str]) -> Result<Package, Error> {
+/// The files the signed manifest in `folder` lists.
+fn signed(folder: &Path, version: &str, keys: &[&str]) -> Result<Vec<manifest::File>, Error> {
     let mut text = String::new();
     File::open(folder.join(MANIFEST))
         .and_then(|file| file.take(MANIFEST_MAX).read_to_string(&mut text))
         .map_err(|_| Error::NoManifest)?;
-    let files = manifest::open(&text, keys, version)?;
+    Ok(manifest::open(&text, keys, version)?)
+}
+
+/// The version in `folder`, when its manifest is signed with one of `keys` and what the game loads
+/// of it is what the manifest says.
+pub fn open(folder: &Path, version: &str, keys: &[&str]) -> Result<Package, Error> {
+    let files = signed(folder, version, keys)?;
     let mut package = Package {
         version: version.to_owned(),
         framework: PathBuf::new(),
@@ -131,17 +138,45 @@ pub fn open(folder: &Path, version: &str, keys: &[&str]) -> Result<Package, Erro
 
 /// The newest complete version, and why each newer one was passed over.
 pub fn newest(
-    versions: Vec<(Version, PathBuf)>,
+    versions: &[(Version, PathBuf)],
     keys: &[&str],
 ) -> (Option<Package>, Vec<(String, Error)>) {
     let mut passed = Vec::new();
     for (version, folder) in versions {
-        match open(&folder, version.text(), keys) {
+        match open(folder, version.text(), keys) {
             Ok(package) => return (Some(package), passed),
             Err(error) => passed.push((version.text().to_owned(), error)),
         }
     }
     (None, passed)
+}
+
+/// ROME VI's own program, checked and held so until it is dropped.
+#[derive(Debug)]
+pub struct Program {
+    pub path: PathBuf,
+    _held: File,
+}
+
+/// The program that puts the home right again, for when no version may be loaded: of the newest
+/// version whose signed manifest lists it, where it is as signed and nothing unsigned lies beside it
+/// (Windows would load a DLL from there).
+pub fn repairer(versions: &[(Version, PathBuf)], keys: &[&str]) -> Option<Program> {
+    versions.iter().find_map(|(version, folder)| {
+        let files = signed(folder, version.text(), keys).ok()?;
+        let file = files.iter().find(|file| file.path == LAUNCHER)?;
+        let path = inside(folder, LAUNCHER)?;
+        let known: Vec<PathBuf> = files
+            .iter()
+            .filter_map(|file| inside(folder, &file.path))
+            .collect();
+        let mut beside = std::fs::read_dir(path.parent()?).ok()?;
+        beside
+            .all(|entry| entry.is_ok_and(|entry| known.contains(&entry.path())))
+            .then_some(())?;
+        let _held = checked(&path, &file.sha256)?;
+        Some(Program { path, _held })
+    })
 }
 
 impl Package {
@@ -177,7 +212,7 @@ mod tests {
         fn install(&self, version: &str, key: &TestKey) -> PathBuf {
             let folder = self.0.join("versions").join(version);
             let mut files = Vec::new();
-            for path in [FRAMEWORK, IN_GAME[1], NUI] {
+            for path in [FRAMEWORK, IN_GAME[1], NUI, LAUNCHER] {
                 let at = inside(&folder, path).unwrap();
                 std::fs::create_dir_all(at.parent().unwrap()).unwrap();
                 let content = format!("{path} of {version}");
@@ -195,7 +230,7 @@ mod tests {
         }
 
         fn newest(&self, key: &str) -> (Option<String>, Vec<String>) {
-            let (found, passed) = newest(home::versions(&self.0), &[key]);
+            let (found, passed) = newest(&home::versions(&self.0), &[key]);
             (
                 found.map(|package| package.version),
                 passed
@@ -267,5 +302,82 @@ mod tests {
             inside(folder, "a/b.dll"),
             Some(folder.join("a").join("b.dll"))
         );
+    }
+
+    /// Put a version in as the shared table's `state` says.
+    fn put(home: &Home, version: &str, state: &str, key: &TestKey) {
+        let signer = TestKey::new(if state == "other-key" { 2 } else { 1 });
+        let folder = home.install(version, if state == "other-key" { &signer } else { key });
+        let change = |path: &str| {
+            std::fs::write(inside(&folder, path).unwrap(), "something else").unwrap();
+        };
+        match state {
+            "whole" | "other-key" => {}
+            "no-manifest" => std::fs::remove_file(folder.join(MANIFEST)).unwrap(),
+            "other-version" => {
+                let other = home.install("0.0.1", key);
+                std::fs::copy(other.join(MANIFEST), folder.join(MANIFEST)).unwrap();
+                std::fs::remove_dir_all(other).unwrap();
+            }
+            "framework-changed" => change(FRAMEWORK),
+            "script-missing" => std::fs::remove_file(inside(&folder, IN_GAME[1]).unwrap()).unwrap(),
+            "program-changed" => change(NUI),
+            other => panic!("the table has a state this test does not know: {other}"),
+        }
+    }
+
+    /// The table both sides pick the next version by: the launcher tests its rule against it too.
+    #[test]
+    fn the_next_version_is_the_one_the_launcher_expects() {
+        let table: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/next-version.json")).unwrap();
+        let text = |value: &serde_json::Value| value.as_str().unwrap().to_owned();
+        let ordered = table["oldest_first"].as_array().unwrap();
+        let ordered: Vec<Version> = ordered
+            .iter()
+            .map(|name| Version::parse(&text(name)).unwrap())
+            .collect();
+        assert!(
+            ordered.is_sorted_by(|older, newer| older < newer),
+            "{ordered:?}"
+        );
+        for name in table["no_versions"].as_array().unwrap() {
+            assert_eq!(Version::parse(&text(name)), None, "{name}");
+        }
+        let key = TestKey::new(1);
+        for (number, case) in table["next"].as_array().unwrap().iter().enumerate() {
+            let home = Home::new(&format!("romevi-mod-table-{number}"));
+            for (version, state) in case["home"].as_object().unwrap() {
+                put(&home, version, &text(state), &key);
+            }
+            let (found, _) = home.newest(&key.public());
+            assert_eq!(found.as_deref(), case["is"].as_str(), "{case}");
+        }
+    }
+
+    #[test]
+    fn the_home_is_repaired_by_a_program_as_signed_with_nothing_strange_beside_it() {
+        let home = Home::new("romevi-mod-repair");
+        let key = TestKey::new(1);
+        let public = key.public();
+        let repairs = || {
+            let found = repairer(&home::versions(&home.0), &[&public])?;
+            let folder = found.path.parent()?.parent()?;
+            Some(folder.file_name()?.to_str()?.to_owned())
+        };
+        assert_eq!(repairs(), None);
+        put(&home, "0.1.0", "whole", &key);
+        put(&home, "0.2.0", "framework-changed", &key);
+        put(&home, "0.3.0", "no-manifest", &key);
+        put(&home, "0.4.0", "other-key", &key);
+        assert_eq!(repairs().as_deref(), Some("0.2.0"));
+        let program = |version: &str| {
+            let folder = home.0.join("versions").join(version);
+            inside(&folder, LAUNCHER).unwrap()
+        };
+        std::fs::write(program("0.2.0").with_file_name("version.dll"), "planted").unwrap();
+        assert_eq!(repairs().as_deref(), Some("0.1.0"));
+        std::fs::write(program("0.1.0"), "something else").unwrap();
+        assert_eq!(repairs(), None);
     }
 }
