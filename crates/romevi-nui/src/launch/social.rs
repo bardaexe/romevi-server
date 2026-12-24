@@ -3,7 +3,7 @@
 
 //! Starting the social host ([`crate::social`]) for the launcher.
 //!
-//! The launcher runs `romevi-nui.exe --social-start` with its standard input and output as pipes:
+//! The launcher runs `romevi-nui-start.exe` ([`super::starter`]) with its standard input and output as pipes:
 //! a small process that holds nothing back of what the player's user may do, makes the overlay's
 //! two links, starts the locked host with them and with those same two pipe ends, says the links'
 //! names in one line, and then only waits. So the launcher needs no sandbox of its own to start

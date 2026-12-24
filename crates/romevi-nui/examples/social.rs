@@ -11,6 +11,8 @@
 //! cargo run -p romevi-nui --example social -- <romevi-nui.exe> --measure [<busy threads>]
 //! ```
 //!
+//! The program may be `romevi-nui-start.exe` beside it instead, as the launcher prefers.
+//!
 //! With a folder, commands come on standard input, a JSON object a line, and each is answered
 //! with a line: `{"game": <a word of the game's>}`, `{"launcher": <a word of the launcher's>}`,
 //! `{"shot": "file.bgra"}` (the newest picture as it is), `{"asks": true}` (the cursor and how
@@ -70,8 +72,12 @@ fn file(folder: &Path, path: &str) -> Option<Vec<u8>> {
 
 impl Host {
     fn start(program: &str, folder: PathBuf, (width, height): (&str, &str)) -> Self {
+        let small = Path::new(program)
+            .file_stem()
+            .is_some_and(|name| name == "romevi-nui-start");
         let mut child = Command::new(program)
-            .args(["--social-start", "--width", width, "--height", height])
+            .args((!small).then_some("--social-start"))
+            .args(["--width", width, "--height", height])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()

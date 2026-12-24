@@ -14,15 +14,6 @@ pub(super) struct Arguments {
     pub(super) height: u32,
 }
 
-/// The command line's names and values.
-pub(super) fn values(mut args: impl Iterator<Item = String>) -> BTreeMap<String, String> {
-    let mut values = BTreeMap::new();
-    while let (Some(name), Some(value)) = (args.next(), args.next()) {
-        values.insert(name, value);
-    }
-    values
-}
-
 pub(super) fn number(values: &BTreeMap<String, String>, name: &str) -> Option<usize> {
     values.get(name)?.parse().ok()
 }

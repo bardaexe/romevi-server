@@ -7,15 +7,12 @@
 
 mod overlay;
 mod page;
-mod starter;
 mod words;
 
 use overlay::Overlay;
 use romevi_nui::{launch::steps::Steps, shm::Shared};
 
 use super::*;
-
-pub(super) use starter::start;
 
 /// The page has not answered a question for this long: its script does not return. The host ends,
 /// and the next press of the key starts another.

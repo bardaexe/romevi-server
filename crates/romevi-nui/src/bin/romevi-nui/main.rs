@@ -13,7 +13,8 @@
 //! It ends when the game closes the pipes.
 //!
 //! With `--social` first, and `--input <handle>`, it is the player's own overlay instead
-//! ([`social`]); with `--social-start` it starts that one, for the launcher.
+//! ([`social`]); with `--social-start` it starts that one, for a launcher that does not
+//! know `romevi-nui-start.exe`.
 //!
 //! One thread (`main`) does everything the player sees: the engine's turns, the game's words
 //! and input, the pictures. Another (`romevi-nui-alive`) tells the game once a second how long
@@ -22,7 +23,10 @@
 //! time is told from one whose loop is stuck. A panic in any thread is written to the game's
 //! log before the program ends.
 use romevi_nui::{
-    launch::steps::{self, Steps},
+    launch::{
+        starter::{self, values},
+        steps::{self, Steps},
+    },
     shm::Shared,
 };
 use servo::{RenderingContext, Servo, ServoBuilder, SoftwareRenderingContext, WebViewBuilder};
@@ -100,7 +104,7 @@ fn main() {
     let mode = args.next_if(|name| name.starts_with("--social"));
     let values = values(args);
     if mode.as_deref() == Some("--social-start") {
-        social::start(&values);
+        starter::start(&values);
     }
     #[cfg(feature = "media")]
     prepare_media();

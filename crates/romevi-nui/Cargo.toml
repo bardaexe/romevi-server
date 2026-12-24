@@ -21,6 +21,11 @@ name = "romevi-nui"
 path = "src/bin/romevi-nui/main.rs"
 required-features = ["engine"]
 
+# Starts that one for the launcher. Small, and built without the engine.
+[[bin]]
+name = "romevi-nui-start"
+path = "src/bin/romevi-nui-start.rs"
+
 # Starts itself locked down, so it is a program and not a list of tests.
 [[test]]
 name = "social_isolation"
