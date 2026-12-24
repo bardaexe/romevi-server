@@ -19,7 +19,7 @@ use crate::platform::session::{Session, Status};
 use crate::platform::settings;
 
 use super::portal::{ANSWER_WAIT, Portal};
-use super::seat::{Entry, Seat};
+use super::seat::{Entry, Seat, first_answer};
 
 /// A whole, in percent.
 const PERCENT: f32 = 100.0;
@@ -134,14 +134,16 @@ impl Session {
             address,
             lease: None,
         };
-        let joined = seat.ask().map_err(|error| match error {
-            launcher::Error::Refused(reason) | launcher::Error::Portal { words: reason, .. }
-                if !reason.is_empty() =>
-            {
-                reason
-            }
-            _ => launcher::REQUIRED.to_string(),
-        })?;
+        let window = Window::new(Instant::now());
+        let joined = first_answer(
+            window,
+            || seat.ask(),
+            |time| self.wait_on(time, &launcher_lost),
+        );
+        if joined.is_err() {
+            crate::pages::notice::hide_hold();
+        }
+        let joined = joined?;
         if let Some(path) = romevi_link::quic::keylog::path() {
             tracing::warn!("{}", romevi_link::quic::keylog::warning(&path));
         }
@@ -181,6 +183,14 @@ impl Session {
         let lease = seat.lease.take();
         seat.give_back(lease);
         result
+    }
+
+    /// The server is silent before the first join: the player is told that the game is still
+    /// connecting, and `time` passes. False once there is nothing to wait for.
+    fn wait_on(&self, time: Duration, launcher_lost: &AtomicBool) -> bool {
+        crate::pages::notice::show_hold("", None);
+        std::thread::sleep(time);
+        !self.stop.load(Ordering::Relaxed) && !launcher_lost.load(Ordering::Relaxed)
     }
 
     /// The launcher has to stay with the game: lose it, and the game goes offline. Its presence

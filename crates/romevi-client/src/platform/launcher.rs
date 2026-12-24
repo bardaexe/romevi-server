@@ -40,6 +40,10 @@ const PORTAL_UNREACHABLE_WORDS: [&str; 2] = [
     "The ROME VI portal cannot be reached",
     "Could not reach the ROME VI portal",
 ];
+/// The code of a launcher's refusal when the server took too long to answer it.
+const SERVER_SILENT: &str = "server_silent";
+/// How such a refusal begins, for launchers that give no code.
+const SERVER_SILENT_WORDS: &str = "The server did not answer";
 /// The launcher's own frame limit (8 KiB), and room for the line's other fields.
 const LINE_LIMIT: usize = 8192 + 256;
 /// The launcher's secret: 32 bytes, given as hex.
@@ -66,6 +70,10 @@ pub enum Error {
     /// The launcher answered and refused, with a message for the player.
     #[error("{0}")]
     Refused(String),
+    /// The server did not answer the launcher, or not in time: it may the next moment. The
+    /// launcher's words.
+    #[error("{0}")]
+    Silent(String),
     /// Telemetry is off at the portal (`telemetry_disabled`).
     #[error("telemetry is off")]
     Disabled,
@@ -241,6 +249,8 @@ fn refusal(reply: Reply) -> Error {
             words,
             offline: reply.offline,
         },
+        Some(SERVER_SILENT) => Error::Silent(words),
+        _ if words.starts_with(SERVER_SILENT_WORDS) => Error::Silent(words),
         _ if PORTAL_UNREACHABLE_WORDS
             .iter()
             .any(|start| words.starts_with(start)) =>
@@ -616,6 +626,14 @@ mod tests {
             refused("telemetry is turned off", Some("telemetry_disabled")),
             Error::Disabled
         ));
+        // The server was too slow for the launcher.
+        for (words, code) in [
+            ("The server did not answer in time.", None),
+            ("The server did not answer.", None),
+            ("Le serveur n'a pas r\u{e9}pondu.", Some("server_silent")),
+        ] {
+            assert!(matches!(refused(words, code), Error::Silent(said) if said == words));
+        }
         assert!(matches!(
             refused("the server is full", None),
             Error::Refused(words) if words == "the server is full"

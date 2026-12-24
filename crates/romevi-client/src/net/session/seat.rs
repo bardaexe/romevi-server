@@ -6,11 +6,12 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
 
 use romevi_link::{Connection, Introducer, Joining, Punch};
 use romevi_session::{Held, PLAYER_ROLE};
 
-use crate::net::reconnect::Unreachable;
+use crate::net::reconnect::{self, Unreachable, Window};
 use crate::platform::launcher::{self, Joined, Link, Request};
 
 use super::thread::trust;
@@ -116,6 +117,35 @@ impl Seat {
     pub(super) fn give_back(&self, lease: Option<String>) {
         if let Some(lease) = lease {
             let _ = self.link.request(self.next(), &Request::Leave { lease });
+        }
+    }
+}
+
+/// The first join's words from the launcher: `ask` again while the server is only silent (its disk
+/// or the network stands still for a moment), as long as `window` lasts and `wait` (told how
+/// long) says to go on. Otherwise why there are none, for the player.
+pub(super) fn first_answer(
+    window: Window,
+    mut ask: impl FnMut() -> Result<Joined, launcher::Error>,
+    mut wait: impl FnMut(Duration) -> bool,
+) -> Result<Joined, String> {
+    loop {
+        let words = match ask() {
+            Ok(joined) => return Ok(joined),
+            Err(launcher::Error::Silent(words)) => words,
+            Err(launcher::Error::Refused(words) | launcher::Error::Portal { words, .. })
+                if !words.is_empty() =>
+            {
+                return Err(words);
+            }
+            Err(_) => return Err(launcher::REQUIRED.to_owned()),
+        };
+        let Some(left) = window.left(Instant::now()) else {
+            return Err(words);
+        };
+        tracing::warn!("the launcher heard nothing of the server ({words}); asking again");
+        if !wait(reconnect::RETRY_EVERY.min(left)) {
+            return Err(words);
         }
     }
 }

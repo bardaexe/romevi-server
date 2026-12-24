@@ -11,7 +11,7 @@ use crate::platform::session::Session;
 
 use super::inbox::{Line, ViewLog, changed_bucket, delays_line};
 use super::play::{CALLBACK_LOOK, look};
-use super::seat::{Entry, not_joined_again};
+use super::seat::{Entry, first_answer, not_joined_again};
 use super::thread::{FAILED, UPDATE_LAUNCHER, resolve, trust};
 
 #[test]
@@ -59,6 +59,50 @@ fn a_join_again_the_portal_cannot_serve_waits_and_says_which_connection_is_down(
             Entry::Session(romevi_session::Error::Io(_))
         ));
     }
+}
+
+#[test]
+fn a_first_join_asks_a_silent_server_again_until_its_time_is_over() {
+    use crate::net::reconnect::{WINDOW, Window};
+    let silent = || launcher::Error::Silent("The server did not answer in time.".into());
+    let joined =
+        || serde_json::from_value::<launcher::Joined>(serde_json::json!({"name": "Ana"})).unwrap();
+    let now = Instant::now();
+
+    let mut asked = 0;
+    let late = first_answer(
+        Window::new(now),
+        || {
+            asked += 1;
+            if asked < 4 {
+                Err(silent())
+            } else {
+                Ok(joined())
+            }
+        },
+        |_| true,
+    );
+    assert_eq!((late.unwrap().name.as_str(), asked), ("Ana", 4));
+
+    // The time is over: the launcher's words, without another wait.
+    let over = first_answer(
+        Window::new(now.checked_sub(WINDOW).unwrap()),
+        || Err(silent()),
+        |_| unreachable!(),
+    );
+    assert_eq!(over.err().unwrap(), "The server did not answer in time.");
+
+    // The player left meanwhile.
+    let left = first_answer(Window::new(now), || Err(silent()), |_| false);
+    assert!(left.is_err());
+
+    // What asking again would not change ends at once.
+    let full = first_answer(
+        Window::new(now),
+        || Err(launcher::Error::Refused("the server is full".into())),
+        |_| unreachable!(),
+    );
+    assert_eq!(full.err().unwrap(), "the server is full");
 }
 
 #[test]

@@ -21,7 +21,7 @@ when it was started into a server (`ROMEVI_SERVER`) with its saves inside ROME V
 | --- | --- | --- |
 | `romevi.dll` (`crates/romevi-mod`, GPL) | the runtime's `mods` folder | The only file there, and it does not change with ROME VI's versions |
 | `%LOCALAPPDATA%\ROME VI\mod\versions\<version>\` | ROME VI's home | A version: `framework\` as in the client package, and `manifest.jws` |
-| `...\mod\mod.log`, `...\mod\data\framework.log` | ROME VI's home | What `romevi.dll` did, and the framework's log |
+| `...\mod\mod.log`, `...\mod\data\framework.log` | ROME VI's home | What `romevi.dll` did, and the framework's log (`framework.1.log` to `framework.4.log`: the last game starts') |
 
 `romevi.dll` does nothing under the loader's lock but start one thread, and hold a title that is mapped
 already (below). The thread:

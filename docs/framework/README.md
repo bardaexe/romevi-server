@@ -127,6 +127,10 @@ a lost connection.
    notice stays and it asks again a second later. A launcher that does not answer within 10
    seconds, or an older one that does not know the question, does not hold the seat back.
 
+The first join waits the same way: when the launcher says that the server did not answer it
+(`server_silent`), the game asks it again every second for up to 60 seconds, saying "Connecting to
+the server…", before it gives up with the launcher's words.
+
 When the 60 seconds are over without getting back on, the game leaves the server as below with
 "The connection to the server was lost." If a try is still under way 10 seconds after the window (a
 join the launcher is slow to answer), the game's frame leaves all the same; it does not wait for a
