@@ -184,8 +184,8 @@ launcher started has its link already. Any other asks on the pipe of the Windows
 (`\\.\pipe\romevi-launcher-<SID>`): an open launcher answers; without one, ROME VI's own program is
 started once (`romevi.exe social --game <pid>`) and asked for a minute, then an open launcher is looked
 for every 30 seconds. Nothing of the game waits for it. The
-overlay's key works meanwhile: a press starts a launcher at once, and the player reads that it opens or
-why it cannot. When the launcher of the link is closed, the game asks for another the same way, but then
+overlay's key works meanwhile: a press starts a launcher at once, and the overlay's place comes down and
+says what it waits for or why it cannot open. When the launcher of the link is closed, the game asks for another the same way, but then
 starts one only when the player presses the key.
 
 - **The line** says the version, the runtime with the names of its switches, its mods folders and
@@ -206,6 +206,18 @@ starts one only when the player presses the key.
   in Discord, the `open` number of the launcher's `social` answer grows and the overlay opens once.
 - **The player's settings.** `carry` names the title's settings file and settings container of the data folder
   in use, which the launcher copies into a server's empty one; the story save is never named.
+- **The overlay's host is started early.** Loading `romevi-nui.exe` takes seconds on a processor that the
+  runtime's shader compilers fill, so the game asks for the host (`start`) as soon as it draws, on a PC with
+  16 GB or more, and again when it is gone (at most four times in a game run). A small program
+  (`romevi-nui-start.exe`) makes its sandbox. It stays until the game ends and rests while it is closed.
+- **From the press to the page.** The overlay slides down at the press. Until the page has drawn, the
+  framework draws its place (`pages/social/opening.rs`: `State`, `Why`) and has the player's input: Escape
+  closes, and after a failure Enter tries again. A host that runs is waited for five minutes, one that
+  does not come two. The page then fades in. `framework.log` says how long each opening took, the
+  launcher's log which steps the host's start had.
+- **Full or compact.** The page says which (`/host/compact`), each picture says what it is of
+  (`PICTURE_OPEN`, `PICTURE_COMPACT`, `PICTURE_CLOSED`), and `romevi_nui::social::frame::place` says where
+  it lies. Input beside the compact one is nobody's.
 - **What else is in the game** (`self-check`) is told as soon as the link is there, and again when it
   changes; it is looked at every 10 seconds.
 - A title that starts itself again keeps its link's secret (`ROMEVI_KEPT_LINK`) and says it when it asks.
