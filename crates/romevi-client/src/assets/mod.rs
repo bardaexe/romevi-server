@@ -121,7 +121,6 @@ impl Assets {
         let Some(fetcher) = &self.fetcher else {
             return;
         };
-        let mut ended = None;
         while let Some(fetched) = fetcher.take() {
             let mut guard = shared::lock();
             let Some(shared) = guard.as_mut() else {
@@ -150,12 +149,13 @@ impl Assets {
                     shared.failure = Some(failure);
                     tracing::warn!("assets: refused here ({})", failure.word());
                 }
-                Fetched::Ended(error) => ended = Some(error),
+                // The last thing it brought: asked again, a thread that ended says so for ever.
+                Fetched::Ended(error) => {
+                    tracing::info!("assets: the asset files stream ended ({error})");
+                    self.fetcher = None;
+                    return;
+                }
             }
-        }
-        if let Some(error) = ended {
-            tracing::info!("assets: the asset files stream ended ({error})");
-            self.fetcher = None;
         }
     }
 
@@ -183,5 +183,22 @@ impl Assets {
         }
         self.sent = Some((report, Instant::now()));
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The session's turn once hung here for ever, as with the pages' files thread.
+    #[test]
+    fn an_assets_thread_that_ended_is_taken_once_and_let_go() {
+        let mut assets = Assets::new(None);
+        assets.fetcher = Some(Fetcher::ended(Error::Io(
+            std::io::ErrorKind::TimedOut.into(),
+        )));
+        assets.collect();
+        assert!(assets.fetcher.is_none());
+        assets.collect();
     }
 }

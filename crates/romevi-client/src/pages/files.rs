@@ -62,12 +62,14 @@ impl Pages {
         }
     }
 
-    /// The connection was lost and taken back: the server starts over with this game, and the
-    /// files stream (the old connection's) is gone.
+    /// The connection was lost and taken back (or joined again): the server starts over with this
+    /// game, so its pages do too (each is loaded anew, from the files kept here), and the files
+    /// stream (the old connection's) is gone.
     pub fn reconnected(&mut self) {
         crate::pages::host::release_focus();
         crate::natives::clear();
         crate::ingame::mailbox::reconnected();
+        unload_all();
         self.restart();
         self.started = None;
         self.assets.reconnected();
@@ -78,9 +80,7 @@ impl Pages {
         self.files = None;
         crate::natives::clear();
         crate::ingame::mailbox::reconnected();
-        for resource in crate::pages::host::pages().into_keys() {
-            crate::pages::host::unload(&resource);
-        }
+        unload_all();
     }
 
     /// The files thread is let go; every running page is looked at again with the next one.
@@ -149,7 +149,6 @@ impl Pages {
         let Some(files) = &self.files else {
             return;
         };
-        let mut ended = None;
         while let Some(fetched) = files.take() {
             match fetched {
                 Fetched::Page(page) => {
@@ -173,13 +172,14 @@ impl Pages {
                     self.seen.remove(&resource);
                     self.listed = None;
                 }
-                Fetched::Ended(error) => ended = Some(error),
+                // The last thing it brought: asked again, a thread that ended says so for ever.
+                // Whether the connection is gone, the next synchronisation finds out.
+                Fetched::Ended(error) => {
+                    tracing::warn!("pages (NUI): the files stream ended ({error})");
+                    self.restart();
+                    return;
+                }
             }
-        }
-        if let Some(error) = ended {
-            // The next synchronisation finds out whether the connection is gone.
-            tracing::warn!("pages (NUI): the files stream ended ({error})");
-            self.restart();
         }
     }
 
@@ -196,6 +196,13 @@ impl Pages {
     pub fn talk_now(&mut self, connection: &mut Connection) -> Result<(), Error> {
         push_callbacks(connection)?;
         push_released(connection)
+    }
+}
+
+/// Every resource's page goes.
+fn unload_all() {
+    for resource in crate::pages::host::pages().into_keys() {
+        crate::pages::host::unload(&resource);
     }
 }
 
@@ -373,7 +380,7 @@ impl Fetcher {
         });
     }
 
-    /// What the thread brought, if anything waits.
+    /// What the thread brought, if anything waits. Once it ended, its end, every time.
     fn take(&self) -> Option<Fetched> {
         match self.fetched.try_recv() {
             Ok(fetched) => Some(fetched),
@@ -578,6 +585,27 @@ mod tests {
         assert!(matches!(next(&fetcher), Fetched::Ended(_)));
         side.join().unwrap();
         let _ = std::fs::remove_dir_all(&home);
+    }
+
+    /// The session's turn once hung here for ever: a slow server ended the files stream, and the
+    /// thread's end was taken again and again.
+    #[test]
+    fn a_files_thread_that_ended_is_taken_once_and_let_go() {
+        let (send, fetched) = mpsc::channel();
+        send.send(Fetched::Ended(Error::Io(
+            std::io::ErrorKind::TimedOut.into(),
+        )))
+        .unwrap();
+        drop(send);
+        let mut pages = Pages::new(None, "127.0.0.1:46060");
+        pages.files = Some(Fetcher {
+            jobs: mpsc::channel().0,
+            fetched,
+            stop: Arc::default(),
+        });
+        pages.collect();
+        assert!(pages.files.is_none());
+        pages.collect();
     }
 
     #[test]
