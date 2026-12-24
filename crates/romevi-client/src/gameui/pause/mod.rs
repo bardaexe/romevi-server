@@ -41,8 +41,7 @@ pub(crate) struct Pause {
     given_up: bool,
 }
 
-/// The words a server gives the game's Store entry. Whatever a server asks, no other entry of the
-/// game is touched; hiding one is not possible yet.
+/// The words a server gives the game's Store entry, the one entry a server can touch.
 fn store_words(changed: &[GameEntry]) -> Option<&str> {
     let [store] = GAME_ENTRIES;
     changed
@@ -63,13 +62,13 @@ pub(crate) fn ours(packet: &ToClient) -> bool {
     )
 }
 
-/// Put the hooks in. Called while the runtime attaches the framework.
 pub(crate) fn install(image: &Image) {
     // SAFETY: called from attach, before any game thread runs.
-    match unsafe { pages::install(image) } {
-        Ok(()) => tracing::info!("pause menu: resources' pages can be shown in Settings"),
-        Err(why) => tracing::warn!("pause menu: resources' pages are not shown: {why}"),
-    }
+    let Err(why) = (unsafe { pages::install(image) }) else {
+        return tracing::info!("pause menu: resources' pages can be shown in Settings");
+    };
+    tracing::warn!("pause menu: resources' pages are not shown: {why}");
+    crate::platform::parts_off::add("servers' pages in the pause menu");
 }
 
 /// The game's Settings screen.

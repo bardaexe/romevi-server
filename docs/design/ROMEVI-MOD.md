@@ -23,11 +23,12 @@ when it was started into a server (`ROMEVI_SERVER`) with its saves inside ROME V
 | `%LOCALAPPDATA%\ROME VI\mod\versions\<version>\` | ROME VI's home | A version: `framework\` as in the client package, and `manifest.jws` |
 | `...\mod\mod.log`, `...\mod\data\framework.log` | ROME VI's home | What `romevi.dll` did, and the framework's log |
 
-`romevi.dll` does nothing under the loader's lock but start one thread. The thread:
+`romevi.dll` does nothing under the loader's lock but start one thread, and hold a title that is mapped
+already (below). The thread:
 
 1. finds out which runtime it is in from what the program carries, not from its name
-   (`romevi_abi::runtimes`). In a runtime that was never read, or in ROME VI's own client, it stays
-   idle;
+   (`romevi_abi::runtimes`). In a program that is of no family it knows, or in ROME VI's own client, it
+   stays idle;
 2. takes the newest complete version: `manifest.jws` is signed with a key built into this DLL and is
    of this version of the mod, and `romevi-client.dll` and `romevi-lua.dll` have the SHA-256 it says.
    Both are held open, read only, until they are loaded, so nothing changes them in between. A
@@ -42,6 +43,13 @@ there and none may be loaded, `romevi.dll` starts `launcher\romevi.exe social --
 version where that program is as signed and nothing unsigned lies beside it; this game goes on without
 ROME VI.
 
+**Holding the title** (`hold.rs`). Most runtimes load mods before they map the title. larp-more-better loads
+them once the title is mapped and patched and starts it right after, long before the framework could be
+ready. So when the title is mapped already as `romevi.dll` is loaded, its entry point gets a jump to a
+wait; the title's thread stays there until the framework has placed its own detour over it, at most 30
+seconds, and then the title's own bytes go back. The mapped copy is known by the game executable's size and
+link time; nothing is hashed under the loader's lock.
+
 Without a home, a key or a complete version the game runs as if no mod were there, and `mod.log`
 says why. A released `romevi.dll` carries the launcher's release keys (none is made yet, so it stays
 idle). `package-local.ps1 -Mod` in the runtime's repository makes a package for this PC: a key of its
@@ -54,7 +62,11 @@ framework (`romevi_abi::runtimes` says what each key means). It has the runtime'
 program is known by, how the title's mapped copy is named, its folders, variables, settings file and
 log, its menu key, the modules it loads itself, and a row for each release that was read, with its
 switches and whether it goes on without a mod that does not load. A build that is not listed runs with
-the newest row, and the log says so. A switch counts only when the program itself names it.
+the newest row, and the log says so. Forks share their program's name, so each is known by a text only it
+carries (`mark`); the one description without a mark takes every other program that maps the title as the
+family does. Whatever the runtime, a place in the game is only patched where its bytes are as expected;
+what is off for that reason is in the log, and the player reads it once on a server
+(`platform/parts_off.rs`). A switch counts only when the program itself names it.
 
 **One folder of code per family:** `romevi-client/src/selfhost/family/`, behind the trait `Family`: how
 the title is found and when the framework attaches, where frames and input come by, which folders mods
@@ -65,10 +77,26 @@ differently.
 Nothing else names a runtime: `crates/romevi-abi/tests/no_runtime_names.rs` fails when it does. A
 description of a runtime that does not exist (`tests/stand-in.toml`) keeps the reading of them general.
 
-Read so far: VODKA 0.7.3 and 0.9.2. larp and its other forks were not read yet and are refused with
-those words.
+| | VODKA 0.7.3, 0.9.2 | VIctory Bogdy 2.7.0 | larp-more-better 0.8.1 | LarpCity ("CNF Build") 1.3.1 | any other fork |
+| --- | --- | --- | --- | --- | --- |
+| Program | `vodka.exe` | `victory-amd.exe`, `bogdy.exe` | `bin\larp.exe`, `bin\larp-znver5.exe` | `larp.exe` | `larp.exe` |
+| Known by | `VODKA-BUILD-ID:` | `BOGDY-BUILD-ID:` | its switch `LARP_PLUGIN_HOST` | a text of its log's header | its title's copy alone |
+| Switches begin | `LARP_` | `BOGDY_` | `LARP_` | `LARP_` | `LARP_` |
+| Title's copy | `larp-image-` | `bogdy-image-` | `larp-image-` | `larp-image-` | `larp-image-` |
+| Mods folders | `LARP_MODS_DIR`, `mods\` beside the program | `BOGDY_MODS_DIR`, `mods\` beside the program | `mods\` above and beside the program, `%LOCALAPPDATA%\larp\mods` | as larp-more-better | as larp-more-better |
+| One folder alone | 0.9.2: `LARP_MODS_DIR_ONLY=1` | no | no | no | no |
+| Mods load | before the title is mapped | before the title is mapped | after it is mapped and patched | before the title is mapped | either |
+| Data beside the program | yes | yes | no | no | no |
+| Its menu | F10 | F10 | F10 | F10 | F10 |
 
-Both releases load every `.dll` and `.asi` of `LARP_MODS_DIR`, then of `mods\` beside the program,
+All of them start the title on `title-main`, and none uses Home. The original CNF larp (v2026.12.05, which
+LarpCity began from) has no mod loader: nothing of ours gets into it by a folder.
+
+Of the places ROME VI hooks, two are also hooked by a runtime: the movie address pointer and the class
+lookup of the key prompts (ours is chained in front), and the function that runs a render phase
+(`+0x43C3890`), which VIctory Bogdy can hook: then the server's own death screen is off.
+
+Both VODKA releases load every `.dll` and `.asi` of `LARP_MODS_DIR`, then of `mods\` beside the program,
 before they read their switches and before they map the title; so a mod may still set a switch of its
 own process. 0.9.2 has `LARP_MODS_DIR_ONLY=1`, which leaves the program's own `mods\` out.
 
@@ -148,7 +176,10 @@ In single player the framework needs a ROME VI launcher for the player's overlay
 launcher started has its link already. Any other asks on the pipe of the Windows user
 (`\\.\pipe\romevi-launcher-<SID>`): an open launcher answers; without one, ROME VI's own program is
 started once (`romevi.exe social --game <pid>`) and asked for a minute, then an open launcher is looked
-for every 30 seconds. Nothing of the game waits for it.
+for every 30 seconds. Nothing of the game waits for it. The
+overlay's key works meanwhile: a press starts a launcher at once, and the player reads that it opens or
+why it cannot. When the launcher of the link is closed, the game asks for another the same way, but then
+starts one only when the player presses the key.
 
 - **The line** says the version, the runtime with the names of its switches, its mods folders and
   settings file, and how the game was started: the command line, the folder and the environment as they

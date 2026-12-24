@@ -45,6 +45,10 @@ pub struct Game {
     pub mods_folders: Vec<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub settings: Option<Settings>,
+    /// What else of the player's data goes with them into a server's: their settings in the game and the
+    /// answers they gave its first pages, never their story. A folder goes with all that is in it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub carry: Vec<Settings>,
     pub start: Start,
     /// The secret of the link it has already ([`KEPT_LINK`]).
     pub link: Option<String>,
@@ -67,7 +71,8 @@ pub struct Switches {
     pub data_folder: Option<String>,
 }
 
-/// The runtime's settings file, and its place in a folder of saves, with `/`.
+/// The runtime's settings file, or another file or folder of the player's data, and its place in a data
+/// folder, with `/`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Settings {
     pub file: PathBuf,
@@ -179,20 +184,40 @@ pub enum Next {
     Wait(Duration),
 }
 
-/// When a launcher is asked. One is started once at the most: a player who ends it wants it ended.
-#[derive(Debug, Default)]
+/// When a launcher is asked. One is started by itself once at the most: a player who ends it wants it
+/// ended, until they press the overlay's key.
+#[derive(Debug)]
 pub struct Asking {
     started: Option<Instant>,
+    /// One is started without the player's asking.
+    by_itself: bool,
 }
 
 impl Asking {
-    /// Nobody answered at `now`.
-    pub fn nobody(&mut self, now: Instant) -> Next {
+    /// `first`: this game had no launcher yet; else the one it had was closed.
+    pub fn new(first: bool) -> Self {
+        Self {
+            started: None,
+            by_itself: first,
+        }
+    }
+
+    /// The player pressed the overlay's key at `now`, and nobody answered.
+    pub fn wanted(&mut self, now: Instant) -> Next {
         match self.started {
-            None => {
+            Some(at) if now.saturating_duration_since(at) < STARTS_WITHIN => Next::Wait(ASK_AGAIN),
+            _ => {
                 self.started = Some(now);
                 Next::Start(ASK_AGAIN)
             }
+        }
+    }
+
+    /// Nobody answered at `now`.
+    pub fn nobody(&mut self, now: Instant) -> Next {
+        match self.started {
+            None if self.by_itself => self.wanted(now),
+            None => Next::Wait(LOOK_AGAIN),
             Some(at) if now.saturating_duration_since(at) < STARTS_WITHIN => Next::Wait(ASK_AGAIN),
             Some(_) => Next::Wait(LOOK_AGAIN),
         }
@@ -240,6 +265,7 @@ mod tests {
             },
             mods_folders: vec!["C:/game/mods".into()],
             settings: None,
+            carry: Vec::new(),
             start: start(),
             link: None,
         });
@@ -275,12 +301,27 @@ mod tests {
     #[test]
     fn a_launcher_is_started_once_and_looked_for_ever_after() {
         let start = Instant::now();
-        let mut asking = Asking::default();
+        let mut asking = Asking::new(true);
         assert_eq!(asking.nobody(start), Next::Start(ASK_AGAIN));
         let soon = start + STARTS_WITHIN / 2;
         assert_eq!(asking.nobody(soon), Next::Wait(ASK_AGAIN));
         let late = start + STARTS_WITHIN;
         assert_eq!(asking.nobody(late), Next::Wait(LOOK_AGAIN));
         assert_eq!(asking.refused(), Next::Wait(LOOK_AGAIN));
+        // The player's key starts one again, once for all its presses.
+        assert_eq!(asking.wanted(late), Next::Start(ASK_AGAIN));
+        assert_eq!(
+            asking.wanted(late + STARTS_WITHIN / 2),
+            Next::Wait(ASK_AGAIN)
+        );
+    }
+
+    #[test]
+    fn a_launcher_the_player_closed_is_started_only_by_their_key() {
+        let now = Instant::now();
+        let mut asking = Asking::new(false);
+        assert_eq!(asking.nobody(now), Next::Wait(LOOK_AGAIN));
+        assert_eq!(asking.wanted(now), Next::Start(ASK_AGAIN));
+        assert_eq!(asking.nobody(now), Next::Wait(ASK_AGAIN));
     }
 }

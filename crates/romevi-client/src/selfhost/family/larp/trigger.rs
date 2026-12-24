@@ -65,10 +65,11 @@ type Notification = unsafe extern "system" fn(u32, *const Loaded, *mut c_void);
 type Register = unsafe extern "system" fn(u32, Notification, *mut c_void, *mut *mut c_void) -> i32;
 
 /// Watch for the title from now on. An error: it was mapped already, or cannot be watched for.
-pub(super) fn watch_for_the_title() -> Result<(), String> {
+/// `held`: it is mapped, and its thread waits at its entry point (`romevi-mod`, `hold.rs`).
+pub(super) fn watch_for_the_title(held: bool) -> Result<(), String> {
     read_the_executable()?;
     watch_the_loader()?;
-    mapped_already()?;
+    mapped_already(held)?;
     std::thread::Builder::new()
         .name("romevi-watch".into())
         .spawn(watch)
@@ -79,14 +80,14 @@ pub(super) fn watch_for_the_title() -> Result<(), String> {
 /// The title may be mapped already, when this DLL took long to load (a first start after an update,
 /// read from the disk and looked at by an antivirus program). The runtime still has its imports to
 /// bind before it runs the title, so the detour is placed all the same, unless the title's thread is
-/// there.
-fn mapped_already() -> Result<(), String> {
+/// there and not held.
+fn mapped_already(held: bool) -> Result<(), String> {
     let runtime = host::runtime();
     let modules = os::loaded_modules();
     let Some(path) = modules.iter().find(|path| title::is_title(runtime, path)) else {
         return Ok(());
     };
-    if os::has_thread(&runtime.title_thread) != Some(false) {
+    if !held && os::has_thread(&runtime.title_thread) != Some(false) {
         return Err(format!(
             "the game was started before ROME VI was ready ({path}); the next start is quicker"
         ));

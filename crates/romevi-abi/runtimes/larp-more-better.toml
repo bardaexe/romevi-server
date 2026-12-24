@@ -1,0 +1,70 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: MIT
+
+# One game runtime, as ROME VI needs to know it (crates/romevi-abi/src/runtimes.rs says what each key
+# means). Read from the source of v0.8.1 (commit 82a3657).
+#
+# It loads a mod only once the title is mapped and patched, and starts the title right after: the mod's
+# first DLL holds that start (crates/romevi-mod/src/hold.rs).
+
+id = "larp-more-better"
+name = "larp-more-better"
+site = "https://github.com/larp-more-better/larp-more-better"
+family = "larp"
+program = "larp.exe"
+# It has no build mark. This switch is its own; its commit is in the program as a whole.
+mark = "LARP_PLUGIN_HOST"
+marks_build = false
+run = "run"
+title_prefix = "larp-image-"
+title_thread = "title-main"
+# F10.
+menu_key = 0x79
+modules = [
+    "d3dcompiler_47.dll",
+    "sdl3.dll",
+    "winmm.dll",
+    "mfgunlocker.dll",
+    "d3d12core.dll",
+    "d3d12sdklayers.dll",
+]
+module_starts = ["larp-image-", "sl.", "nvngx", "amd_fidelityfx", "ffx_", "libxess"]
+
+[mods]
+folder = "mods"
+# Also in the folder above the program's (its packages have the program in `bin`), and for the user.
+above = true
+user = true
+off = "LARP_NO_MODS"
+
+[folders]
+data = "LARP_DATA_DIR"
+cache = "LARP_CACHE_DIR"
+user = "larp"
+data_name = "data"
+portable = false
+
+[settings]
+file = ["7952987A", "settings.ini"]
+bindings = "LARP_MNK_BINDINGS"
+prompts = "LARP_PROMPTS"
+
+[paper_white]
+variable = "LARP_HDR_PAPER_WHITE"
+key = "hdr_paper_white"
+default = 150
+
+[log]
+file = "LARP_LOG_FILE"
+frame_rate = "larp_gpu::host"
+
+[[release]]
+version = "0.8.1"
+build = "82a3657af3d76bd4daaa305663344a59ff32d8b5"
+goes_on_without_a_mod = true
+
+[release.switches]
+owned = "LARP_OWNED"
+weather_fix = "LARP_WEATHER_FIX"
+rain_fix = "LARP_RAIN_FIX"
+steadier_sound = { LARP_AUDIO_BUFFER_MS = "150" }

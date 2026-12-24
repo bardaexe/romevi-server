@@ -49,7 +49,7 @@ src/game/local.rs::ride: GET_VEHICLE_PED_IS_USING/2 GET_VEHICLE_MAX_NUMBER_OF_PA
 src/game/making.rs::lost: DOES_ENTITY_EXIST
 src/game/making.rs::step: REQUEST_MODEL/2 HAS_MODEL_LOADED/1
 src/game/motion.rs::put: SET_ENTITY_COORDS_NO_OFFSET/7 SET_ENTITY_HEADING/2
-src/game/motion.rs::walk: GET_ENTITY_COORDS/2 GET_ENTITY_HEADING SET_ENTITY_HEADING/2 TASK_GO_STRAIGHT_TO_COORD/12 TASK_GO_TO_COORD_WHILE_AIMING_AT_COORD/10
+src/game/motion.rs::walk: GET_ENTITY_COORDS/2 GET_ENTITY_HEADING SET_ENTITY_HEADING/2 TASK_GO_STRAIGHT_TO_COORD TASK_GO_TO_COORD_WHILE_AIMING_AT_COORD/10
 src/game/natives/execute.rs::execute: PLAYER_PED_ID
 src/game/ped_flags.rs::get: GET_PED_CONFIG_FLAG/2
 src/game/ped_flags.rs::set: SET_PED_CONFIG_FLAG/3
@@ -85,7 +85,8 @@ src/platform/settings.rs::server_radio: ROMEVI_SERVER_RADIO
 src/platform/settings.rs::guests: ROMEVI_COOP_GUEST_ACTORS
 src/prompts/devices.rs::read_hid: STATIC
 src/prompts/mod.rs::ride: IS_THIS_MODEL_A_BOAT IS_THIS_MODEL_A_HELI IS_THIS_MODEL_A_PLANE
-src/selfhost/family/larp/mod.rs::settings_file: LOCALAPPDATA
+src/selfhost/family/larp/mod.rs::mods_folders: LOCALAPPDATA
+src/selfhost/family/larp/mod.rs::data_folder: LOCALAPPDATA
 src/selfhost/present.rs::color_space: HDR10 SDR
 src/world/animations.rs::tick: CLEAR_PED_TASKS/3
 src/world/animations.rs::advance: DOES_ANIM_DICT_EXIST REQUEST_ANIM_DICT HAS_ANIM_DICT_LOADED/1

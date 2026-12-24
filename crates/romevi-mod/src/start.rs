@@ -10,18 +10,20 @@ use std::path::PathBuf;
 use romevi_abi::runtimes;
 
 use crate::package::Package;
-use crate::{home, log, manifest, os, package};
+use crate::{hold, home, log, manifest, os, package};
 
 /// DLL_PROCESS_ATTACH
 const LOADED: u32 = 1;
 
-/// The framework's entry: hosts itself in this process. 0: it does.
+/// The framework's entry: hosts itself in this process, told what it finds ([`TITLE_HELD`]). 0: it does.
 type SelfHost = unsafe extern "C" fn(u32) -> i32;
 /// The framework hears whether the version's other files are as signed (1) or not (0).
 type FilesChecked = unsafe extern "C" fn(u32);
 /// The framework hears of a file outside the game's process that is signed: its path (so many UTF-16
 /// units) and its SHA-256 in hex (64 characters). It checks one against that before it starts it.
 type SignedFile = unsafe extern "C" fn(*const u16, usize, *const u8);
+/// The title is mapped and its thread waits at its entry point.
+const TITLE_HELD: u32 = 1;
 const SELF_HOST: &std::ffi::CStr = c"romevi_selfhost_v1";
 const FILES_CHECKED: &std::ffi::CStr = c"romevi_selfhost_files_v1";
 const SIGNED_FILE: &std::ffi::CStr = c"romevi_selfhost_signed_v1";
@@ -44,19 +46,25 @@ unsafe extern "system" fn DllMain(module: *mut c_void, reason: u32, _: *mut c_vo
     if reason == LOADED {
         // SAFETY: this DLL's own handle.
         unsafe { os::no_thread_calls(module) };
+        let held = std::panic::catch_unwind(hold::hold).unwrap_or(false);
         // Whatever happens the runtime hears that the mod loaded: the game runs either way.
-        let _ = std::thread::Builder::new()
+        let started = std::thread::Builder::new()
             .name("romevi-mod".into())
-            .spawn(|| {
-                if let Err(why) = std::panic::catch_unwind(run).unwrap_or(Err("it failed".into())) {
+            .spawn(move || {
+                let ran = std::panic::catch_unwind(|| run(held));
+                hold::release();
+                if let Err(why) = ran.unwrap_or(Err("it failed".into())) {
                     log::line(&format!("ROME VI stays off in this game: {why}"));
                 }
             });
+        if started.is_err() {
+            hold::release();
+        }
     }
     1
 }
 
-fn run() -> Result<(), String> {
+fn run(held: bool) -> Result<(), String> {
     let folder = |name: &str| std::env::var_os(name).map(PathBuf::from);
     let home = home::home(folder(home::HOME_VARIABLE), folder("LOCALAPPDATA"))
         .ok_or("this Windows user has no folder for programs' data")?;
@@ -88,7 +96,7 @@ fn run() -> Result<(), String> {
         std::env::set_var(FRAMEWORK_VARIABLE, &package.framework);
         std::env::set_var(FRAMEWORK_HOME_VARIABLE, &home);
     }
-    host(&package)
+    host(&package, held)
 }
 
 /// Without a version to load: ROME VI's own program, if one is as signed, puts the home right for the
@@ -105,7 +113,7 @@ fn repair(versions: &[(home::Version, PathBuf)]) {
 }
 
 /// Load the framework and let it host itself, then check what it starts later.
-fn host(package: &Package) -> Result<(), String> {
+fn host(package: &Package, held: bool) -> Result<(), String> {
     let framework = os::Dll::load(&package.framework).map_err(|error| error.to_string())?;
     let start = framework
         .export(SELF_HOST)
@@ -113,8 +121,15 @@ fn host(package: &Package) -> Result<(), String> {
     // SAFETY: the framework's export of that signature.
     let start: SelfHost = unsafe { std::mem::transmute(start) };
     tell_signed_files(&framework, package);
+    if held {
+        log::line("the title was mapped before this mod was loaded: it waits for ROME VI");
+        hold::wait_for_the_title();
+    }
     // SAFETY: called once, on a thread of its own, outside the loader's lock.
-    match unsafe { start(0) } {
+    let started = unsafe { start(if held { TITLE_HELD } else { 0 }) };
+    // What follows is not the title's to wait for.
+    hold::release();
+    match started {
         0 => log::line(&format!("ROME VI {} is in the game", package.version)),
         code => return Err(format!("its framework did not start ({code})")),
     }

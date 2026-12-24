@@ -36,6 +36,7 @@ cache = "LARP_CACHE_DIR"
 # the user's local application data.
 user = "larp"
 data_name = "data"
+portable = true
 
 [settings]
 file = ["7952987A", "settings.ini"]

@@ -7,8 +7,8 @@
 //! launcher refuses `switch`; then the thread stops, and every switch is a restart.
 
 use std::collections::VecDeque;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, Once};
 use std::time::Duration;
 
 use crate::platform::host::{self, Role};
@@ -41,26 +41,33 @@ static PENDING: Mutex<Option<Order>> = Mutex::new(None);
 static OUTBOX: Mutex<VecDeque<(u64, &'static str, Option<String>)>> = Mutex::new(VecDeque::new());
 /// The launcher stopped answering.
 static GONE: AtomicBool = AtomicBool::new(false);
-/// The thread was started (once per game run).
-static STARTED: Once = Once::new();
+/// The thread runs.
+static ASKS: AtomicBool = AtomicBool::new(false);
 
-/// Start the thread, once, when a launcher answers: it started the game for a server, or the
+/// Start the thread, unless it runs, when a launcher answers: it started the game for a server, or the
 /// player may join one from single player.
 pub(crate) fn start() {
-    STARTED.call_once(|| {
-        let Ok(link) = Link::of_game() else {
-            return;
-        };
-        if !single_player() && crate::platform::target::server().is_none() {
-            return;
-        }
-        let spawned = std::thread::Builder::new()
-            .name("romevi-switch".to_owned())
-            .spawn(move || run(&link));
-        if let Err(error) = spawned {
-            tracing::warn!("switch: the launcher is not asked for switches: {error}");
-        }
-    });
+    if ASKS.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let one_answers =
+        Link::of_game().is_ok() && (single_player() || crate::platform::target::server().is_some());
+    if !one_answers {
+        ASKS.store(false, Ordering::Release);
+        return;
+    }
+    let spawned = std::thread::Builder::new()
+        .name("romevi-switch".to_owned())
+        .spawn(|| {
+            run();
+            // Online, a launcher that refused stays refused: the frame starts this again and again.
+            if single_player() {
+                ASKS.store(false, Ordering::Release);
+            }
+        });
+    if let Err(error) = spawned {
+        tracing::warn!("switch: the launcher is not asked for switches: {error}");
+    }
 }
 
 fn single_player() -> bool {
@@ -100,8 +107,8 @@ pub(crate) fn ability(switching: bool) -> (bool, Option<String>) {
     (why.is_none(), why.map(str::to_owned))
 }
 
-/// The thread: send what is told, ask, wait.
-fn run(link: &Link) {
+/// The thread: send what is told, ask, wait. Each goes to the link the game has then.
+fn run() {
     let counter = launcher::counter();
     let next = || counter.fetch_add(1, Ordering::AcqRel) + 1;
     let mut failed = 0u32;
@@ -116,7 +123,8 @@ fn run(link: &Link) {
                 stage: stage.to_owned(),
                 reason,
             };
-            if let Err(error) = link.request(next(), &request) {
+            let told = Link::of_game().and_then(|link| link.request(next(), &request));
+            if let Err(error) = told {
                 tracing::warn!("switch: the launcher was not told {stage}: {error}");
             }
         }
@@ -132,9 +140,10 @@ fn run(link: &Link) {
             leave_in_place: (!single_player()).then_some(false),
             leave_why: (!single_player()).then(|| WHY_OFF.to_owned()),
         };
-        match link.request(next(), &request) {
+        match Link::of_game().and_then(|link| link.request(next(), &request)) {
             Ok(value) => {
                 failed = 0;
+                GONE.store(false, Ordering::Release);
                 offered(value);
             }
             Err(Error::Refused(reason)) => {

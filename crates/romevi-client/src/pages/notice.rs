@@ -411,13 +411,14 @@ pub(crate) fn paint_shown(shown: &Shown, width: u32, height: u32) -> Option<Vec<
 
 /// The notice's words at `now`: the server's hold while there is one (a rejoin's too: its
 /// countdown waits meanwhile), else the countdown while the game is trying to get back on, else
-/// why nothing was saved ([`not_saved`]).
+/// why nothing was saved ([`not_saved`]), else what of ROME VI is off in this game.
 pub(crate) fn notice(now: Instant) -> Option<[String; 2]> {
     if let Some(lines) = held() {
         return Some(lines);
     }
     let Some(deadline) = until() else {
-        return not_saved(romevi_game::saves::refused_in_menu(), now);
+        return not_saved(romevi_game::saves::refused_in_menu(), now)
+            .or_else(|| crate::platform::parts_off::words(now));
     };
     Some(lines(seconds(deadline.saturating_duration_since(now))))
 }

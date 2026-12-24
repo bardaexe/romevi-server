@@ -3,7 +3,8 @@
 
 //! `romevi.dll`: the only file ROME VI puts in another game runtime's `mods` folder
 //! (`docs/design/ROMEVI-MOD.md`). It never changes with ROME VI's versions. The runtime loads it
-//! before the title; it starts one thread and does nothing else under the loader's lock. That
+//! before the title; it starts one thread and does nothing else under the loader's lock, but hold a
+//! title that is mapped already ([`hold`]). That
 //! thread finds the newest complete version in ROME VI's home ([`home`]), checks its files against
 //! the signed manifest ([`manifest`], [`package`]), loads the framework from it and tells it to
 //! host itself ([`start`]).
@@ -15,6 +16,8 @@ mod home;
 mod manifest;
 mod package;
 
+#[cfg(all(windows, target_arch = "x86_64"))]
+mod hold;
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod log;
 #[cfg(all(windows, target_arch = "x86_64"))]

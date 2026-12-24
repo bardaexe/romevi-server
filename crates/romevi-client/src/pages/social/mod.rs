@@ -89,6 +89,25 @@ pub(crate) fn start() {
     }
 }
 
+/// The game has no launcher yet, or none any more: the player's key opens the overlay all the same, and
+/// says so to whoever waits with [`wanted_within`], who starts one.
+pub(crate) fn wait_for_a_launcher() {
+    if crate::platform::settings::drawing_layer() {
+        SOCIAL.without_a_launcher();
+    }
+}
+
+/// Wait `time`, less when the player presses the overlay's key: whether they want it now.
+pub(crate) fn wanted_within(time: std::time::Duration) -> bool {
+    SOCIAL.rest(time);
+    SOCIAL.asked().start
+}
+
+/// An opening ends with `why` for the player; nothing without one.
+pub(crate) fn cannot_open(why: &str) {
+    SOCIAL.troubled(why.to_owned(), Instant::now());
+}
+
 /// The runtime's input poll, before anyone else hears of it: who it is for.
 ///
 /// # Safety

@@ -1,5 +1,5 @@
 romevi-client: #[unsafe(no_mangle)] pub extern "C" fn romevi_selfhost_files_v1(signed: u32)
-romevi-client: #[unsafe(no_mangle)] pub extern "C" fn romevi_selfhost_v1(_reserved: u32) -> i32
+romevi-client: #[unsafe(no_mangle)] pub extern "C" fn romevi_selfhost_v1(found: u32) -> i32
 romevi-client: #[unsafe(no_mangle)] pub unsafe extern "C" fn romevi_attach_host_v1(host: *const HostV1) -> i32
 romevi-client: #[unsafe(no_mangle)] pub unsafe extern "C" fn romevi_input_v1(input: *const Input) -> u32
 romevi-client: #[unsafe(no_mangle)] pub unsafe extern "C" fn romevi_present_v1(present: *const Present)

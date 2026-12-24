@@ -209,20 +209,28 @@ impl Ahead {
     }
 }
 
-/// Start asking the launcher, for the whole game run.
+/// The launcher is asked now.
+static ASKS: AtomicBool = AtomicBool::new(false);
+
+/// Start asking the launcher, for the whole game run or until it says it has no overlay.
 pub(super) fn start(social: &'static Social) {
-    let Ok(launcher) = launcher::Link::of_game() else {
+    if launcher::Link::of_game().is_err() || ASKS.swap(true, Ordering::AcqRel) {
         return;
-    };
+    }
     let spawned = std::thread::Builder::new()
         .name("romevi-social".into())
-        .spawn(move || run(&launcher, social));
+        .spawn(move || {
+            run(social);
+            ASKS.store(false, Ordering::Release);
+        });
     if let Err(error) = spawned {
+        ASKS.store(false, Ordering::Release);
         tracing::warn!("overlay: off: {error}");
     }
 }
 
-fn run(launcher: &launcher::Link, social: &Social) {
+/// Each ask goes to the link the game has then: another launcher may have come.
+fn run(social: &Social) {
     let counter = launcher::counter();
     let mut ahead = Ahead {
         memory: memory(),
@@ -239,8 +247,8 @@ fn run(launcher: &launcher::Link, social: &Social) {
             height,
         };
         let number = counter.fetch_add(1, Ordering::AcqRel) + 1;
-        match launcher
-            .request(number, &request)
+        match launcher::Link::of_game()
+            .and_then(|link| link.request(number, &request))
             .map(serde_json::from_value)
         {
             Ok(Ok(answer)) => {
@@ -262,6 +270,7 @@ fn run(launcher: &launcher::Link, social: &Social) {
                 if failed == LOST_AFTER {
                     tracing::info!("overlay: the launcher does not answer ({error})");
                     social.set_link(None);
+                    launcher::lost();
                 }
             }
         }

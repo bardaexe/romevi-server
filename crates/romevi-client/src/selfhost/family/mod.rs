@@ -30,8 +30,9 @@ mod driver {
     /// One family of runtimes.
     pub(in crate::selfhost) trait Family: Sync {
         /// Find the title, now or when it is mapped, and attach to it once, before its first
-        /// instruction ([`crate::selfhost::attach::attach`]).
-        fn find_title(&self) -> Result<(), String>;
+        /// instruction ([`crate::selfhost::attach::attach`]). `held`: it is mapped, and its thread
+        /// waits at its entry point.
+        fn find_title(&self, held: bool) -> Result<(), String>;
         /// Every frame of the game comes by before it is presented.
         fn present_hook(&self);
         /// What the runtime itself reads of the keyboard and mouse comes by first.
@@ -42,6 +43,9 @@ mod driver {
         fn mods_folders(&self, runtime: &Runtime, beside: &Path) -> Vec<PathBuf>;
         /// The runtime's settings file in this run.
         fn settings_file(&self, runtime: &Runtime, beside: &Path) -> Option<Settings>;
+        /// What else of the player's data a server's start takes with it, where it is now: their
+        /// settings in the game and their answers to its first pages, never their story.
+        fn carried(&self, runtime: &Runtime, beside: &Path) -> Vec<Settings>;
     }
 
     /// The code of the family a description names.

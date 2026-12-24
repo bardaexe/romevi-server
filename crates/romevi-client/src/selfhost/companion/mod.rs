@@ -22,6 +22,8 @@ use crate::platform::{host, self_check, settings};
 
 /// How often what else is in the game is looked at again.
 const LOOK_EVERY: Duration = Duration::from_secs(10);
+/// How soon it is seen that the launcher was closed.
+const LOST_IS_SEEN_WITHIN: Duration = Duration::from_secs(1);
 
 /// How the game was started, taken before the framework set anything in it.
 static STARTED_AS: OnceLock<Start> = OnceLock::new();
@@ -43,11 +45,17 @@ pub(super) fn run_beside(family: &'static dyn Family, runtime: &'static Runtime)
     let spawned = std::thread::Builder::new()
         .name("romevi-companion".into())
         .spawn(move || {
-            let link = match Link::of_game() {
-                Ok(link) => link,
-                Err(_) => ask_for_a_link(family, runtime),
-            };
-            tell_what_else(&link, family, runtime);
+            let mut link = Link::of_game().ok();
+            let mut first = true;
+            loop {
+                let had = link.take();
+                let link = had.unwrap_or_else(|| ask_for_a_link(family, runtime, first));
+                tell_what_else(&link, family, runtime);
+                // It was closed. The next one gives a link of its own.
+                first = false;
+                // SAFETY: Windows' own call, which other threads may make at the same time.
+                unsafe { std::env::remove_var(companion::KEPT_LINK) };
+            }
         });
     if let Err(error) = spawned {
         tracing::warn!("launcher: not asked for a link: {error}");
@@ -66,22 +74,25 @@ fn line(family: &dyn Family, runtime: &Runtime) -> Line {
             known: runtime.known,
         },
         switches: Switches {
-            mods_folder: Some(description.mods.variable.clone()),
+            mods_folder: description.mods.variable.clone(),
             only_folder: only.filter(|name| runtimes::names(os::program(), name)),
             data_folder: Some(description.folders.data.clone()),
         },
         mods_folders: family.mods_folders(runtime, &beside),
         settings: family.settings_file(runtime, &beside),
+        carry: family.carried(runtime, &beside),
         start: STARTED_AS.get().cloned().unwrap_or_default(),
         link: settings::text(companion::KEPT_LINK),
     })
 }
 
-/// Ask until a launcher gives the link.
-fn ask_for_a_link(family: &dyn Family, runtime: &Runtime) -> Link {
+/// Ask until a launcher gives the link. The player's key for the overlay starts one at once.
+fn ask_for_a_link(family: &dyn Family, runtime: &Runtime, first: bool) -> Link {
     let line = serde_json::to_string(&line(family, runtime)).unwrap_or_default();
-    let mut asking = Asking::default();
+    let mut asking = Asking::new(first);
     let mut told = String::new();
+    let mut wanted = false;
+    crate::pages::social::wait_for_a_launcher();
     loop {
         let answer = user::launcher_pipe().map_or(Answer::Nobody, |pipe| user::ask(&pipe, &line));
         let next = match answer {
@@ -93,15 +104,17 @@ fn ask_for_a_link(family: &dyn Family, runtime: &Runtime) -> Link {
                 Err(_) => asking.refused(),
             },
             Answer::Refused(words) => {
+                crate::pages::social::cannot_open(&words);
                 if told != words {
                     tracing::warn!("launcher: it gives this game no link: {words}");
                     told = words;
                 }
                 asking.refused()
             }
+            Answer::Nobody if wanted => asking.wanted(Instant::now()),
             Answer::Nobody => asking.nobody(Instant::now()),
         };
-        std::thread::sleep(match next {
+        wanted = crate::pages::social::wanted_within(match next {
             Next::Wait(wait) => wait,
             Next::Start(wait) => {
                 start_one();
@@ -114,7 +127,10 @@ fn ask_for_a_link(family: &dyn Family, runtime: &Runtime) -> Link {
 fn start_one() {
     match program::start() {
         Ok(()) => tracing::info!("launcher: ROME VI was started beside the game"),
-        Err(why) => tracing::warn!("launcher: none is open, and none was started: {why}"),
+        Err(why) => {
+            tracing::warn!("launcher: none is open, and none was started: {why}");
+            crate::pages::social::cannot_open(&why);
+        }
     }
 }
 
@@ -128,10 +144,11 @@ fn keep(link: &Link, secret: &str) {
     crate::attach::linked();
 }
 
-/// Tell the launcher which other mods are in the game: at once, and when it changes.
+/// Tell the launcher which other mods are in the game: at once, and when it changes. Until it does not
+/// answer any more.
 fn tell_what_else(link: &Link, family: &dyn Family, runtime: &Runtime) {
     let mut untold = true;
-    loop {
+    while !launcher::is_lost() {
         let changed = super::look::look(family, runtime);
         if (changed || untold)
             && let Some(report) = self_check::report()
@@ -144,12 +161,18 @@ fn tell_what_else(link: &Link, family: &dyn Family, runtime: &Runtime) {
                 Ok(_) => untold = false,
                 Err(Error::Refused(why)) => {
                     tracing::info!("launcher: it does not hear of other mods ({why})");
+                    while !launcher::is_lost() {
+                        std::thread::sleep(LOST_IS_SEEN_WITHIN);
+                    }
                     return;
                 }
                 // Told at the next look.
                 Err(_) => untold = true,
             }
         }
-        std::thread::sleep(LOOK_EVERY);
+        let looked = Instant::now();
+        while looked.elapsed() < LOOK_EVERY && !launcher::is_lost() {
+            std::thread::sleep(LOST_IS_SEEN_WITHIN);
+        }
     }
 }

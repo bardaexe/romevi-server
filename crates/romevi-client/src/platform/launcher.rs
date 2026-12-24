@@ -16,7 +16,10 @@
 
 use std::{
     io::{BufRead, BufReader, Read, Write},
-    sync::{Arc, OnceLock, atomic::AtomicU64},
+    sync::{
+        Arc, Mutex, OnceLock,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+    },
 };
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
@@ -82,7 +85,7 @@ pub fn counter() -> Arc<AtomicU64> {
 
 /// The number of the game's next request.
 pub fn next_number() -> u64 {
-    counter().fetch_add(1, std::sync::atomic::Ordering::AcqRel) + 1
+    counter().fetch_add(1, Ordering::AcqRel) + 1
 }
 
 /// The pipe and secret, from the environment the launcher started the game with.
@@ -100,18 +103,38 @@ impl std::fmt::Debug for Link {
     }
 }
 
-/// The link a game that another launcher started asked for ([`Link::attach`]).
-static ATTACHED: OnceLock<Link> = OnceLock::new();
+/// The link the game asked for ([`Link::attach`]): none when its launcher started it, until that one
+/// was closed.
+static ATTACHED: Mutex<Option<Link>> = Mutex::new(None);
+/// The launcher of the link stopped answering.
+static LOST: AtomicBool = AtomicBool::new(false);
+
+/// The launcher does not answer any more. Only a game in single player asks for another
+/// (`crate::selfhost::companion`): a server's session is bound to its launcher.
+pub fn lost() {
+    LOST.store(true, Ordering::Release);
+}
+
+/// Whether [`lost`] was said since the link was attached.
+pub fn is_lost() -> bool {
+    LOST.load(Ordering::Acquire)
+}
 
 impl Link {
-    /// This game's link: the one its launcher started it with, else the one it asked for since.
+    /// This game's link: the one it asked for last, else the one its launcher started it with.
     pub fn of_game() -> Result<Self, Error> {
-        Self::from_env().or_else(|missing| ATTACHED.get().cloned().ok_or(missing))
+        let attached = ATTACHED
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        attached.clone().map_or_else(Self::from_env, Ok)
     }
 
-    /// The link the game asked for is this one, for the whole game run.
+    /// The link the game asked for is this one from now on.
     pub fn attach(self) {
-        let _ = ATTACHED.set(self);
+        *ATTACHED
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(self);
+        LOST.store(false, Ordering::Release);
     }
 
     fn from_env() -> Result<Self, Error> {

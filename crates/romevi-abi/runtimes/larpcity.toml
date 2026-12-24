@@ -1,0 +1,63 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: MIT
+
+# One game runtime, as ROME VI needs to know it (crates/romevi-abi/src/runtimes.rs says what each key
+# means). Read from its source of 2026-12-23 (commit de284c5, after v1.3.1). It calls itself "larp (CNF
+# Build)"; the original CNF larp it began from loads no mods.
+
+id = "larpcity"
+name = "LarpCity"
+site = "https://github.com/larpcitybackup/larp"
+family = "larp"
+program = "larp.exe"
+# It has no build mark. This is what it says of a build whose release line it does not know.
+mark = "release line not named by the build"
+marks_build = false
+run = "run"
+title_prefix = "larp-image-"
+title_thread = "title-main"
+# F10.
+menu_key = 0x79
+modules = [
+    "d3dcompiler_47.dll",
+    "sdl3.dll",
+    "winmm.dll",
+    "mfgunlocker.dll",
+    "d3d12core.dll",
+    "d3d12sdklayers.dll",
+]
+module_starts = ["larp-image-", "sl.", "nvngx", "amd_fidelityfx", "ffx_", "libxess"]
+
+[mods]
+folder = "mods"
+# Also in the folder above the program's (its packages have the program in `bin`), and for the user.
+above = true
+user = true
+off = "LARP_NO_MODS"
+
+[folders]
+data = "LARP_DATA_DIR"
+cache = "LARP_CACHE_DIR"
+user = "larp"
+data_name = "data"
+portable = false
+
+[settings]
+file = ["7952987A", "settings.ini"]
+bindings = "LARP_MNK_BINDINGS"
+prompts = "LARP_PROMPTS"
+
+[paper_white]
+variable = "LARP_HDR_PAPER_WHITE"
+key = "hdr_paper_white"
+default = 150
+
+[log]
+file = "LARP_LOG_FILE"
+frame_rate = "larp_gpu::host"
+
+[[release]]
+version = "1.3.1"
+build = "de284c5"
+goes_on_without_a_mod = true
+switches = { owned = "LARP_OWNED", weather_fix = "LARP_WEATHER_FIX" }

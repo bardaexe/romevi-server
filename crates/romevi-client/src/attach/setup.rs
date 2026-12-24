@@ -12,7 +12,7 @@ use romevi_game::image::Image;
 use romevi_game::natives::Verified;
 
 use crate::platform::host::Role;
-use crate::platform::settings;
+use crate::platform::{parts_off, settings};
 
 use super::tick::{TICK, Tick, tick};
 
@@ -137,10 +137,12 @@ fn install_unlocks(image: &Image) {
     match romevi_game::unlocks::site::install(image, romevi_natives::unlocks::kind_bit) {
         Ok(()) => tracing::info!("unlocks: installed"),
         Err(why @ romevi_game::unlocks::site::Refused::NotThisBuild) => {
-            tracing::warn!("unlocks: {why}; the unlock settings do nothing")
+            tracing::warn!("unlocks: {why}; the unlock settings do nothing");
+            parts_off::add("the server's unlocks");
         }
         Err(why) => {
-            tracing::warn!("unlocks: {why}; the unlock settings work in part or not at all")
+            tracing::warn!("unlocks: {why}; the unlock settings work in part or not at all");
+            parts_off::add("some of the server's unlocks");
         }
     }
     if romevi_game::probe::unlocks() {
@@ -162,9 +164,12 @@ fn install_weapon_drops(image: &Image) {
 fn install_fuel(image: &Image) {
     match romevi_game::fuel::install(image) {
         0 => tracing::info!("fuel: a server can set how much vehicles use"),
-        code => tracing::warn!(
-            "fuel: vehicles use the game's own amount on this build, whatever the server says (the runtime answered {code})"
-        ),
+        code => {
+            tracing::warn!(
+                "fuel: vehicles use the game's own amount on this build, whatever the server says (the runtime answered {code})"
+            );
+            parts_off::add("the server's fuel use");
+        }
     }
 }
 
@@ -178,7 +183,9 @@ fn install_phone(image: &'static Image) {
         );
         return;
     }
-    romevi_game::phone::install(image);
+    if !romevi_game::phone::install(image).apps {
+        parts_off::add("servers' apps on the phone");
+    }
     let pinned = romevi_game::phone_model::install(image);
     tracing::info!("phone: the player's phone model can be kept by the server: {pinned}");
 }
@@ -284,17 +291,23 @@ fn guard(image: &Image) {
             romevi_game::clock::Hooked::FromBefore => {
                 tracing::info!("clock hook {name}: in from before a reload, used again")
             }
-            romevi_game::clock::Hooked::Not(why) => tracing::warn!(
-                "clock hook {name}: not in ({why}); the game pauses or slows there on a server too"
-            ),
+            romevi_game::clock::Hooked::Not(why) => {
+                tracing::warn!(
+                    "clock hook {name}: not in ({why}); the game pauses or slows there on a server too"
+                );
+                parts_off::add("the world running on behind menus");
+            }
         }
     }
     match romevi_game::wasted_screen::install(image) {
         Ok(true) => tracing::info!("wasted screen hook: in"),
         Ok(false) => tracing::info!("wasted screen hook: in from before a reload, used again"),
-        Err(why) => tracing::warn!(
-            "wasted screen hook: not in ({why}); wasted_screen off hides only the red screen"
-        ),
+        Err(why) => {
+            tracing::warn!(
+                "wasted screen hook: not in ({why}); wasted_screen off hides only the red screen"
+            );
+            parts_off::add("the server's own death screen");
+        }
     }
 }
 

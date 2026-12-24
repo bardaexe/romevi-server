@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 475, unsafe fn 170, unsafe impl 8
+romevi-client: blocks 476, unsafe fn 170, unsafe impl 8
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the shot is only touched under its lock.
@@ -12,6 +12,7 @@ romevi-client: SAFETY: Release is method 2; the reference just taken goes back.
 romevi-client: SAFETY: Windows just wrote `copied` bytes there.
 romevi-client: SAFETY: Windows wrote `count` blocks, each starting with its header.
 romevi-client: SAFETY: Windows' own NUL-terminated string, there for the process's whole life.
+romevi-client: SAFETY: Windows' own call, which other threads may make at the same time.
 romevi-client: SAFETY: Windows' own call, which other threads may make at the same time. A title that starts itself again keeps the link with it.
 romevi-client: SAFETY: XInputGetState's documented signature.
 romevi-client: SAFETY: `CALLING` is set only by `execute`, around the call this fault ends, whose frame (the native and the arguments) is still on the stack below this one.
@@ -1099,19 +1100,33 @@ romevi-guard-api: SAFETY: the functions above read no pointer, keep nothing and 
 romevi-guard-api: SAFETY: the stub's functions and the one above keep to what `Functions` says.
 romevi-guard-api: SAFETY: the stub's functions and the ones above keep to what `Functions` says.
 romevi-link: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-mod: blocks 13, unsafe fn 5, unsafe impl 0
+romevi-mod: blocks 27, unsafe fn 8, unsafe impl 0
 romevi-mod: SAFETY: NUL-terminated texts, and structures of the sizes Windows expects, all alive through the call; the two handles are ours and closed.
 romevi-mod: SAFETY: Windows' own call, which other threads may make at the same time.
 romevi-mod: SAFETY: a NUL-terminated path of a file whose content was checked.
+romevi-mod: SAFETY: a list of the size said, in this process.
 romevi-mod: SAFETY: a loaded DLL and a NUL-terminated name.
+romevi-mod: SAFETY: a loaded module and a buffer of the size said.
+romevi-mod: SAFETY: a module's first page is its headers, mapped while it is loaded.
+romevi-mod: SAFETY: a page of the test's own.
 romevi-mod: SAFETY: as above.
 romevi-mod: SAFETY: both live through the call, with the lengths said.
 romevi-mod: SAFETY: called once, on a thread of its own, outside the loader's lock.
+romevi-mod: SAFETY: nothing runs the page.
 romevi-mod: SAFETY: the caller's promise.
+romevi-mod: SAFETY: the caller's promise.
+romevi-mod: SAFETY: the caller's promise.
+romevi-mod: SAFETY: the caller's promise; the page gets its protection back.
+romevi-mod: SAFETY: the entry point; the thread that would run it is this one.
 romevi-mod: SAFETY: the framework's export of that signature.
 romevi-mod: SAFETY: the framework's export of that signature.
 romevi-mod: SAFETY: the framework's export of that signature.
+romevi-mod: SAFETY: the page above, which nothing runs.
+romevi-mod: SAFETY: the page above.
+romevi-mod: SAFETY: the page holds a function of this kind, whatever is written there.
 romevi-mod: SAFETY: the program's own image: its headers are valid, every page of it stays mapped and readable while the process runs. Bytes the program changes meanwhile are only compared.
+romevi-mod: SAFETY: the title's entry point, which nothing has run yet.
+romevi-mod: SAFETY: the title's thread waits.
 romevi-mod: SAFETY: this DLL's own handle.
 romevi-natives: blocks 49, unsafe fn 6, unsafe impl 1
 romevi-natives: SAFETY: 0 is no object.

@@ -27,6 +27,7 @@ data = "STANDIN_DATA"
 cache = "STANDIN_CACHE"
 user = "standin"
 data_name = "saves"
+portable = true
 
 [settings]
 file = ["config.ini"]

@@ -199,6 +199,12 @@ impl Social {
         }
     }
 
+    /// No launcher answers: its key works, as the last one said it.
+    pub(super) fn without_a_launcher(&self) {
+        self.set_link(None);
+        self.on.store(true, Ordering::Release);
+    }
+
     /// This launcher has none: as if there were no such thing.
     pub(super) fn off(&self) {
         self.set_link(None);

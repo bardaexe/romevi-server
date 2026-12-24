@@ -23,7 +23,7 @@ const PORTED: &str = "crates/romevi-prompts/";
 /// What a file says that has ported code in it.
 const PORT_NOTICE: &str = "orted from";
 /// The families are named in code by these words, and their variables begin so.
-const FAMILIES: [&str; 2] = ["larp", "vodka"];
+const FAMILIES: [&str; 3] = ["larp", "vodka", "bogdy"];
 /// The kinds of file read.
 const KINDS: [&str; 5] = ["rs", "lua", "toml", "js", "html"];
 
@@ -52,11 +52,12 @@ fn words(runtimes: &[Description]) -> Vec<String> {
         words.extend([
             runtime.name.to_lowercase(),
             runtime.program.to_lowercase(),
-            runtime.mark.to_lowercase(),
+            runtime.mark.clone().unwrap_or_default().to_lowercase(),
             runtime.title_prefix.to_lowercase(),
             runtime.title_thread.to_lowercase(),
         ]);
     }
+    words.retain(|word| !word.is_empty());
     words
 }
 

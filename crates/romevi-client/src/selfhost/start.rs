@@ -22,11 +22,15 @@ static STARTED: AtomicBool = AtomicBool::new(false);
 const STARTS: i32 = 0;
 const REFUSED: i32 = -1;
 
-/// Called once by the mod's first DLL, from its own thread (never under the loader's lock). 0: the
-/// framework hosts itself.
+/// What the mod's first DLL says of the title: it is mapped, and its thread waits at its entry point
+/// until this returns.
+const TITLE_HELD: u32 = 1;
+
+/// Called once by the mod's first DLL, from its own thread (never under the loader's lock), with what it
+/// found ([`TITLE_HELD`]). 0: the framework hosts itself.
 #[unsafe(no_mangle)]
-pub extern "C" fn romevi_selfhost_v1(_reserved: u32) -> i32 {
-    match std::panic::catch_unwind(start) {
+pub extern "C" fn romevi_selfhost_v1(found: u32) -> i32 {
+    match std::panic::catch_unwind(|| start(found & TITLE_HELD != 0)) {
         Ok(Ok(())) => STARTS,
         Ok(Err(error)) => {
             tracing::error!("ROME VI does not host itself in this game: {error}");
@@ -76,7 +80,7 @@ pub unsafe extern "C" fn romevi_selfhost_signed_v1(
     }
 }
 
-fn start() -> Result<(), String> {
+fn start(held: bool) -> Result<(), String> {
     if STARTED.swap(true, Ordering::AcqRel) {
         return Ok(());
     }
@@ -99,7 +103,7 @@ fn start() -> Result<(), String> {
         runtime.description.title_name(&SUPPORTED_BLAKE3)
     );
     host::hosts_itself_in(runtime);
-    family.find_title()?;
+    family.find_title(held)?;
     family.present_hook();
     family.input_layers();
     Ok(())

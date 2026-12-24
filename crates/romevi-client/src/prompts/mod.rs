@@ -332,6 +332,7 @@ pub fn install(image: &Image) {
         ),
         Err(refused) => {
             tracing::warn!("prompts: not placed, the runtime's prompts stay: {refused}");
+            crate::platform::parts_off::add("ROME VI's key pictures");
             return;
         }
     }

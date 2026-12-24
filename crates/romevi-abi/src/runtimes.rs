@@ -6,7 +6,8 @@
 //! (`romevi-client/src/selfhost/family`): `tests/no_runtime_names.rs` holds that. The mod's first
 //! DLL and the framework read the same descriptions.
 //!
-//! A runtime is known by the text its program carries, never by its file name. A release that is not
+//! A runtime is known by the text its program carries, never by its file name: forks of one another
+//! share theirs. A fork nobody described is taken by the description without a mark. A release that is not
 //! listed runs with its runtime's newest row. Whatever the row says, a switch counts only when the
 //! program itself names it ([`names`]): a runtime that does not know a switch is never given it.
 
@@ -16,7 +17,14 @@ use std::sync::LazyLock;
 use serde::Deserialize;
 
 /// The descriptions built in. The first is of the runtime ROME VI's own game client is made from.
-const DESCRIPTIONS: [&str; 1] = [include_str!("../runtimes/vodka.toml")];
+/// One without a mark comes last: it stands for the rest of its family.
+const DESCRIPTIONS: [&str; 5] = [
+    include_str!("../runtimes/vodka.toml"),
+    include_str!("../runtimes/bogdy.toml"),
+    include_str!("../runtimes/larp-more-better.toml"),
+    include_str!("../runtimes/larpcity.toml"),
+    include_str!("../runtimes/larp.toml"),
+];
 
 /// ROME VI's own game client carries this, and attaches the framework itself.
 const OWN_MARK: &[u8] = b"romevi_attach_host_v1";
@@ -37,8 +45,14 @@ pub struct Description {
     pub family: String,
     /// Its program's file name.
     pub program: String,
-    /// The text its program carries before its build and `;`.
-    pub mark: String,
+    /// A text only its program carries. None: any program that maps the title under
+    /// [`Description::title_prefix`] and has no other's mark.
+    #[serde(default)]
+    pub mark: Option<String>,
+    /// The program's build and `;` follow the mark. Else the build is not said, and a release is known
+    /// by the program carrying the release's [`Release::build`] anywhere.
+    #[serde(default = "yes")]
+    pub marks_build: bool,
     /// The word on the program's command line that the game executable follows.
     pub run: String,
     /// How the name of the title's mapped copy begins, before the first digits of the executable's
@@ -67,8 +81,15 @@ pub struct Description {
 pub struct Mods {
     /// Its own folder, beside its program.
     pub folder: String,
+    /// The same folder one level above its program's is read too, before that.
+    #[serde(default)]
+    pub above: bool,
+    /// The same folder in [`Folders::user`] is read too, last.
+    #[serde(default)]
+    pub user: bool,
     /// The variable that names another folder, read first.
-    pub variable: String,
+    #[serde(default)]
+    pub variable: Option<String>,
     /// The variable that turns mods off.
     pub off: String,
 }
@@ -85,6 +106,8 @@ pub struct Folders {
     pub user: String,
     /// The data folder's name, in that folder or beside the program.
     pub data_name: String,
+    /// A data folder beside the program is used when it is there.
+    pub portable: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
@@ -143,6 +166,10 @@ pub struct Switches {
     pub steadier_sound: BTreeMap<String, String>,
 }
 
+fn yes() -> bool {
+    true
+}
+
 impl Description {
     /// Read a description.
     pub fn read(text: &str) -> Result<Description, String> {
@@ -186,7 +213,7 @@ pub fn own_client() -> &'static Description {
 pub struct Runtime {
     pub description: &'static Description,
     pub release: &'static Release,
-    /// The program's build mark, whole.
+    /// The program's build mark, whole; empty when it says none.
     pub build: String,
     /// This very release is described; else the row is the newest.
     pub known: bool,
@@ -196,6 +223,8 @@ impl Runtime {
     /// Its name and version, for the log and the server.
     pub fn name(&self) -> String {
         format!("{} {}", self.description.name, self.release.version)
+            .trim_end()
+            .to_owned()
     }
 }
 
@@ -252,10 +281,17 @@ pub fn identify_among(
     if find(program, OWN_MARK).is_some() {
         return Err(Refused::Own);
     }
-    let marked = runtimes
-        .iter()
-        .find_map(|runtime| Some((runtime, find(program, runtime.mark.as_bytes())?)));
-    let Some((description, mark)) = marked else {
+    let marked = runtimes.iter().find_map(|runtime| {
+        let mark = runtime.mark.as_ref()?;
+        Some((runtime, find(program, mark.as_bytes())? + mark.len()))
+    });
+    let unmarked = || {
+        let of_the_family = |runtime: &&Description| {
+            runtime.mark.is_none() && names(program, &runtime.title_prefix)
+        };
+        Some((runtimes.iter().find(of_the_family)?, 0))
+    };
+    let Some((description, build_at)) = marked.or_else(unmarked) else {
         let alike = runtimes
             .iter()
             .any(|runtime| names(program, &runtime.title_prefix));
@@ -265,14 +301,21 @@ pub fn identify_among(
             Refused::Unknown
         });
     };
-    let build: String = program[mark + description.mark.len()..]
-        .iter()
-        .take(BUILD_MAX)
-        .take_while(|byte| byte.is_ascii_alphanumeric() || **byte == b'-')
-        .map(|&byte| char::from(byte))
-        .collect();
-    let commit = build.split('-').next().unwrap_or_default();
-    let exact = description.releases.iter().find(|r| r.build == commit);
+    let carried = |release: &&Release| !release.build.is_empty() && names(program, &release.build);
+    let (build, exact) = if description.marks_build {
+        let build: String = program[build_at..]
+            .iter()
+            .take(BUILD_MAX)
+            .take_while(|byte| byte.is_ascii_alphanumeric() || **byte == b'-')
+            .map(|&byte| char::from(byte))
+            .collect();
+        let commit = build.split('-').next().unwrap_or_default();
+        let exact = description.releases.iter().find(|r| r.build == commit);
+        (build, exact)
+    } else {
+        let exact = description.releases.iter().rev().find(carried);
+        (exact.map(|r| r.build.clone()).unwrap_or_default(), exact)
+    };
     let release = exact
         .or(description.releases.last())
         .ok_or(Refused::NotVerified)?;
@@ -300,8 +343,14 @@ mod tests {
         bytes
     }
 
+    /// A program of `runtime`, as built from `build`.
     fn marked(runtime: &Description, build: &str) -> Vec<u8> {
-        program(&[&format!("{}{build};", runtime.mark)])
+        let prefix = &runtime.title_prefix;
+        match &runtime.mark {
+            Some(mark) if runtime.marks_build => program(&[prefix, &format!("{mark}{build};")]),
+            Some(mark) => program(&[prefix, mark, build]),
+            None => program(&[prefix]),
+        }
     }
 
     #[test]
@@ -319,9 +368,13 @@ mod tests {
     fn a_described_release_is_known_and_a_newer_one_takes_the_newest_row() {
         for runtime in all() {
             let oldest = &runtime.releases[0];
-            let build = format!("{}-20261214171456", oldest.build);
+            let build = match runtime.marks_build {
+                true => format!("{}-20261214171456", oldest.build),
+                false => oldest.build.clone(),
+            };
             let old = identify(&marked(runtime, &build)).unwrap();
-            assert!(old.known);
+            assert_eq!(old.description, runtime, "{}", runtime.id);
+            assert_eq!(old.known, runtime.mark.is_some());
             assert_eq!((old.release, old.build), (oldest, build));
             let newer = identify(&marked(runtime, "0123456789ab-20270101000000")).unwrap();
             assert!(!newer.known);
@@ -332,10 +385,8 @@ mod tests {
     #[test]
     fn our_own_client_and_what_was_never_read_are_left_alone() {
         let first = own_client();
-        let own = program(&[&format!("{}dev;", first.mark), "romevi_attach_host_v1"]);
+        let own = [marked(first, "dev"), program(&["romevi_attach_host_v1"])].concat();
         assert_eq!(identify(&own), Err(Refused::Own));
-        let alike = program(&[&first.title_prefix]);
-        assert_eq!(identify(&alike), Err(Refused::NotVerified));
         assert_eq!(identify(&program(&["a game"])), Err(Refused::Unknown));
         assert_eq!(identify(&[]), Err(Refused::Unknown));
     }
@@ -357,6 +408,31 @@ mod tests {
         // The first is still found by its own mark.
         let first = identify_among(both, &marked(&both[0], "x")).unwrap();
         assert_eq!(first.description, &both[0]);
+    }
+
+    #[test]
+    fn forks_with_the_same_names_are_told_apart_by_their_marks() {
+        let names: std::collections::BTreeSet<_> = all().iter().map(|r| &r.name).collect();
+        assert_eq!(names.len(), all().len(), "the player reads the name");
+        for runtime in all().iter().filter(|runtime| runtime.mark.is_some()) {
+            let mark = runtime.mark.as_ref().unwrap();
+            for other in all().iter().filter(|other| other.id != runtime.id) {
+                assert!(!other.mark.as_ref().is_some_and(|text| text.contains(mark)));
+            }
+        }
+    }
+
+    #[test]
+    fn a_fork_nobody_described_is_taken_by_the_one_without_a_mark() {
+        let last = all().last().unwrap();
+        assert!(last.mark.is_none());
+        assert_eq!(all().iter().filter(|r| r.mark.is_none()).count(), 1);
+        let fork = identify(&program(&["a fork", &last.title_prefix])).unwrap();
+        assert_eq!((fork.description, fork.known), (last, false));
+        // One that maps the title under a name of its own is not.
+        let marked = all().iter().find(|r| r.title_prefix != last.title_prefix);
+        let alike = program(&[&marked.unwrap().title_prefix]);
+        assert_eq!(identify(&alike), Err(Refused::NotVerified));
     }
 
     #[test]

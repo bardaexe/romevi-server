@@ -402,6 +402,7 @@ fn nothing_a_server_reaches_names_the_overlay() {
             "pages/compose/overlay.rs",
             "pages/compose/overlay_tests.rs",
             "pages/notice.rs",
+            "selfhost/companion/mod.rs",
         ]
     );
 }

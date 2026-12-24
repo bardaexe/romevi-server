@@ -1,0 +1,65 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: MIT
+
+# One game runtime, as ROME VI needs to know it (crates/romevi-abi/src/runtimes.rs says what each key
+# means). Read from the source of V2.7.0 (commit 2318db0); it grew from the runtime of vodka.toml and
+# finds, maps and starts the title as that one does.
+
+id = "bogdy"
+name = "VIctory Bogdy"
+site = "https://git.victorybogdy.com/victory-bogdy/victory-bogdy"
+family = "larp"
+program = "victory-amd.exe"
+mark = "BOGDY-BUILD-ID:"
+run = "run"
+title_prefix = "bogdy-image-"
+title_thread = "title-main"
+# F10.
+menu_key = 0x79
+modules = [
+    "sdl3.dll",
+    "d3d12core.dll",
+    "gfsdk_aftermath_lib.x64.dll",
+    "dlssg_sm86.dll",
+    "sm86_backend.dll",
+    "libxell.dll",
+]
+module_starts = ["bogdy-image-", "sl.", "nvngx", "_nvngx", "amd_fidelityfx", "libxess"]
+
+# It has no switch that leaves its own folder out when the variable names another.
+[mods]
+folder = "mods"
+variable = "BOGDY_MODS_DIR"
+off = "BOGDY_NO_MODS"
+
+[folders]
+data = "BOGDY_DATA_DIR"
+cache = "BOGDY_CACHE_DIR"
+user = "bogdy"
+data_name = "data"
+portable = true
+
+[settings]
+file = ["7952987A", "settings.ini"]
+bindings = "BOGDY_MNK_BINDINGS"
+prompts = "BOGDY_PROMPTS"
+
+# Only the variable says it; the key is never in its settings file.
+[paper_white]
+variable = "BOGDY_HDR_PAPER_WHITE"
+key = "hdr_paper_white"
+default = 150
+
+[log]
+file = "BOGDY_LOG_FILE"
+frame_rate = "bogdy_gpu::host"
+
+[[release]]
+version = "2.7.0"
+build = "2318db03"
+goes_on_without_a_mod = true
+
+[release.switches]
+owned = "BOGDY_OWNED"
+weather_fix = "BOGDY_WEATHER_FIX"
+steadier_sound = { BOGDY_AUDIO_BUFFER_MS = "150", BOGDY_AUDIO_PRIORITY = "1" }
