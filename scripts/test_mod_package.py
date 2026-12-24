@@ -68,14 +68,19 @@ class Package(unittest.TestCase):
         gone = "cd" * 32
         self.put("fetched/earlier/romevi.dll", old)
         self.put("fetched/earlier/known.sha256", f"{gone}\n{hashlib.sha256(old).hexdigest()}\n".encode())
-        self.put("fetched/earlier/built-from.txt", f"{INPUTS}\n".encode())
+        self.put("fetched/earlier/built-from.txt", f"{INPUTS}\n0ldc0de\n".encode())
         with self.pack() as package:
             self.assertEqual(package.read("mods/romevi.dll"), old)
+            self.assertEqual(package.read("mods/built-from.txt").decode().split(), [INPUTS, "0ldc0de"])
+        self.assertEqual((self.root / "out" / "github" / "romevi.dll").read_bytes(), old)
+        self.assertEqual((self.root / "out" / "github" / "SHA256SUMS.txt").read_text(), f"{hashlib.sha256(old).hexdigest()}  romevi.dll\n")
+        with self.pack() as package:
             self.assertEqual(package.read("mods/known.sha256").decode().splitlines(), [gone, hashlib.sha256(old).hexdigest()])
-        self.put("fetched/earlier/built-from.txt", b"other\n")
+        self.put("fetched/earlier/built-from.txt", b"other\n0ldc0de\n")
         with self.pack() as package:
             new = package.read("mods/romevi.dll")
             self.assertEqual(new, (self.built / "romevi.dll").read_bytes())
+            self.assertEqual(package.read("mods/built-from.txt").decode().split(), [INPUTS, "c0ffee"])
             self.assertEqual(package.read("mods/known.sha256").decode().splitlines(), [gone, hashlib.sha256(old).hexdigest(), hashlib.sha256(new).hexdigest()])
 
     def test_what_players_could_never_use_is_refused(self):

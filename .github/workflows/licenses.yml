@@ -31,7 +31,7 @@ jobs:
         run: cargo deny --locked check licenses
       - name: The third-party license lists can be made
         run: |
-          for crate in romevi-server romevi-client romevi-script-plugin; do
+          for crate in romevi-server romevi-client romevi-script-plugin romevi-mod; do
             cargo about generate --locked -c about.toml -m crates/$crate/Cargo.toml --target x86_64-pc-windows-msvc about.hbs -o "THIRD-PARTY-LICENSES-$crate.txt"
           done
           cargo about generate --locked -c about.toml -m crates/romevi-nui/Cargo.toml --features media --target x86_64-pc-windows-msvc about.hbs -o THIRD-PARTY-LICENSES-romevi-nui.txt

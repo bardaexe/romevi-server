@@ -143,7 +143,13 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: romevi-mod-windows
-          path: out/
+          path: out/*.zip
+          if-no-files-found: error
+      # romevi.dll alone, for its own repository: published there by hand.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mod-github-release
+          path: out/github/
           if-no-files-found: error
       - uses: actions/download-artifact@v8
         if: needs.version.outputs.publish == 'true'

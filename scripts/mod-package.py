@@ -14,7 +14,8 @@
     python scripts/mod-package.py pack <version> <folder> <out> --built <release folder> --nui <folder>
                                        --licenses <folder> --commit <commit>
         Checks everything and writes romevi-mod-windows.zip, and romevi-dll.zip for sites that take
-        no loose DLL, into <out>.
+        no loose DLL, into <out>; and into <out>/github romevi.dll with its SHA-256 and the commit
+        it was built from, for a release of the DLL alone.
 
 The package holds one version's folder of ROME VI's home (docs/design/ROMEVI-MOD.md; romevi-client
 docs/ROMEVI-MOD.md). SHA256SUMS at its root names every other file; the portal signs its list when
@@ -43,7 +44,7 @@ FIRST_DLL_PACKAGE = "romevi-dll.zip"
 SUMS = "SHA256SUMS"
 FIRST_DLL = "romevi.dll"
 KNOWN = "known.sha256"
-# Beside the first DLL in the package: the hash of what it was built from.
+# Beside the first DLL in the package: the hash of what it was built from, and the commit.
 BUILT_FROM = "built-from.txt"
 # What the first DLL is built from, besides its libraries.
 SOURCES = ("crates/romevi-mod", "crates/romevi-abi", "rust-toolchain.toml")
@@ -100,6 +101,13 @@ def least_launcher(source):
     if not found:
         raise Refused(f"no LEAST in {LEAST_IN.name}")
     return tuple(int(part) for part in found.groups())
+
+
+def built_from_of(folder):
+    """The two lines of a package's BUILT_FROM; none when the folder has none."""
+    path = folder / BUILT_FROM
+    lines = path.read_text(encoding="utf-8").split() if path.is_file() else []
+    return tuple(lines) if len(lines) == 2 else None
 
 
 def known_hashes(text):
@@ -174,7 +182,8 @@ def fetch(folder):
         with zipfile.ZipFile(package) as archive:
             for name in (FIRST_DLL, KNOWN, BUILT_FROM):
                 (earlier / name).write_bytes(archive.read(f"mods/{name}"))
-    same = before and (earlier / BUILT_FROM).read_text(encoding="utf-8").strip() == inputs()
+    from_before = built_from_of(earlier)
+    same = from_before and from_before[0] == inputs()
     print(f"launcher={launcher['version']}")
     print(f"earlier={before['version'] if before else ''}")
     print(f"dll={'reuse' if same else 'build'}")
@@ -195,7 +204,8 @@ def layout(folder, built, nui, licenses, commit, version, built_from):
     for file in sorted(nui.rglob("*")):
         if file.is_file():
             files[f"framework/nui/{file.relative_to(nui).as_posix()}"] = file
-    reuse = (folder / "earlier" / BUILT_FROM).is_file() and (folder / "earlier" / BUILT_FROM).read_text(encoding="utf-8").strip() == built_from
+    before = built_from_of(folder / "earlier")
+    reuse = before is not None and before[0] == built_from
     dll = folder / "earlier" / FIRST_DLL if reuse else built / FIRST_DLL
     files[f"mods/{FIRST_DLL}"] = dll
     # Every first DLL ever given out: the list only grows.
@@ -205,7 +215,7 @@ def layout(folder, built, nui, licenses, commit, version, built_from):
             known += known_hashes(list_of_them.read_text(encoding="utf-8"))
     known.append(digest(dll))
     files[f"mods/{KNOWN}"] = "".join(f"{line}\n" for line in dict.fromkeys(known)).encode()
-    files[f"mods/{BUILT_FROM}"] = f"{built_from}\n".encode()
+    files[f"mods/{BUILT_FROM}"] = "".join(f"{line}\n" for line in (before if reuse else (built_from, commit))).encode()
     for name in ("LICENSE", "NOTICE.md", "ADDITIONAL-TERMS.md"):
         files[name] = ROOT / name
     for file in sorted((ROOT / "LICENSES").iterdir()):
@@ -291,6 +301,11 @@ def pack(version, folder, out, built, nui, licenses, commit, built_from=None, ke
         },
     )
     first = digest(files[f"mods/{FIRST_DLL}"])
+    alone = out / "github"
+    alone.mkdir(exist_ok=True)
+    for name in (FIRST_DLL, BUILT_FROM):
+        (alone / name).write_bytes(content(files[f"mods/{name}"]))
+    (alone / f"{SUMS}.txt").write_text(f"{first}  {FIRST_DLL}\n", encoding="utf-8", newline="\n")
     in_repository = known_hashes(OTHER_KNOWN.read_text(encoding="utf-8")) if OTHER_KNOWN.is_file() else []
     print(f"{PACKAGE}: ROME VI {version}, {count} files, {package.stat().st_size / 1e6:.1f} MB")
     print(f"{FIRST_DLL}: {first}{'' if first in in_repository else ' (new)'}")
