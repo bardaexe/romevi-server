@@ -89,6 +89,7 @@ impl<L> World<L> {
             self.sight.rebuild();
         }
         self.sight.marks_mut().stopped(resource);
+        self.entities.hurry();
     }
 
     /// `resource` makes `subject` shown to everyone in range whatever stands between, or lets
@@ -100,6 +101,7 @@ impl<L> World<L> {
         shown: bool,
     ) -> bool {
         self.forget_gone_marks();
+        self.entities.hurry();
         self.sight.marks_mut().set_always(subject, resource, shown)
     }
 
@@ -123,6 +125,7 @@ impl<L> World<L> {
         if !self.present(subject) {
             return Err(NotHidden::Gone);
         }
+        self.entities.hurry();
         let held = self.sight.marks_mut().set_hidden(subject, resource, hidden);
         if held { Ok(()) } else { Err(NotHidden::Limit) }
     }
@@ -141,6 +144,7 @@ impl<L> World<L> {
         shown: Option<bool>,
     ) -> bool {
         self.forget_gone_marks();
+        self.entities.hurry();
         self.sight
             .marks_mut()
             .set_shown_to((viewer, subject), resource, shown)
@@ -148,6 +152,7 @@ impl<L> World<L> {
 
     /// `resource` makes `viewer` see everything in range, or lets go. False at the limit.
     pub(crate) fn set_sees_all(&mut self, viewer: PlayerId, resource: &str, all: bool) -> bool {
+        self.entities.hurry();
         self.sight.marks_mut().set_sees_all(viewer, resource, all)
     }
 

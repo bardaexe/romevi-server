@@ -173,6 +173,12 @@ fn a_game_that_is_never_shown_a_vehicle_does_not_simulate_it() {
     assert_eq!(simulator(&mut world), None);
     assert!(world.set_sees_all(PlayerId::new(2), "admin", true));
     assert_eq!(simulator(&mut world), Some(2));
+    // That right taken away: at the very next sync, whenever the last upkeep was. The game that
+    // simulates it would be sent it once more otherwise.
+    let last = now + MAINTAIN_EVERY * 4;
+    assert!(world.set_sees_all(PlayerId::new(2), "admin", false));
+    world.maintain_entities(last, false, Lifetimes::default);
+    assert_eq!(world.entities.get(car).unwrap().simulator, None);
     // Its driver has it all the same.
     world.sight_stopped("admin");
     assert_eq!(world.set_hidden(subject, "admin", true), Ok(()));

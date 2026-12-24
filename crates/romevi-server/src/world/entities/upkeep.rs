@@ -26,6 +26,12 @@ impl Registry {
             .is_none_or(|at| now.saturating_duration_since(at) >= MAINTAIN_EVERY)
     }
 
+    /// [`Registry::maintain`] is due at once: who may be shown an entity changed. A game that simulates
+    /// one is sent it whatever else holds, so the simulation goes before the next view is made.
+    pub(crate) fn hurry(&mut self) {
+        self.maintained = None;
+    }
+
     /// Hand entities over, give up the seats of players who are gone, bring taken pickups back,
     /// and let abandoned entities and dead peds go (after their [`Lifetimes`]; never without
     /// one). `players` is everyone on the server.
