@@ -74,6 +74,17 @@ pub fn skip() {
     }
 }
 
+/// A frame something was to be drawn on, presented without it: counted as `present` counts it.
+pub fn missed() {
+    let overlay = || {
+        crate::pages::social::shown().is_some()
+            || crate::pages::social::opening(Instant::now()).is_some()
+    };
+    if next_frame().is_some() && overlay() {
+        super::tally::wanted();
+    }
+}
+
 /// The count of the frame presented now; none in a safe start (the drawing layer is off):
 /// nothing of the framework's is presented then, and no frame is counted.
 fn next_frame() -> Option<u64> {
@@ -81,6 +92,7 @@ fn next_frame() -> Option<u64> {
         return None;
     }
     crate::pages::stats::presented();
+    super::tally::next(Instant::now());
     Some(FRAMES.fetch_add(1, Ordering::AcqRel) + 1)
 }
 
@@ -115,6 +127,10 @@ pub unsafe fn present(present: *const Present) -> bool {
         overlay: crate::pages::social::shown(),
         now: Some(now),
     };
+    let opening = content.opening.as_ref().is_some_and(|it| it.share > 0.0);
+    if opening || content.overlay.as_ref().is_some_and(|it| it.share > 0.0) {
+        super::tally::wanted();
+    }
     if content.servers.is_none() {
         super::phone_screen::off();
     }
@@ -178,19 +194,21 @@ impl Compose {
             tracing::warn!("overlay: a frame was not drawn: {error}");
             false
         };
+        let mut own = false;
         if let Some(opening) = &content.opening {
             // SAFETY: the caller's contract.
-            drawn |=
-                unsafe { self.draw_opening(device, list, target, present, opening, now, keep) }
-                    .unwrap_or_else(told);
+            own |= unsafe { self.draw_opening(device, list, target, present, opening, now, keep) }
+                .unwrap_or_else(told);
         }
         if let Some(overlay) = &content.overlay {
             // SAFETY: the caller's contract.
-            drawn |=
-                unsafe { self.draw_overlay(device, list, target, present, overlay, now, keep) }
-                    .unwrap_or_else(told);
+            own |= unsafe { self.draw_overlay(device, list, target, present, overlay, now, keep) }
+                .unwrap_or_else(told);
         }
-        drawn
+        if own {
+            super::tally::drawn();
+        }
+        drawn | own
     }
 
     /// Record what servers' resources show, then the framework's signs over it.

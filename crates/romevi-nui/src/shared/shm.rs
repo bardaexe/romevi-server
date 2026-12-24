@@ -384,8 +384,8 @@ impl Shared {
 
     /// Publish a picture (the host) that `fill` puts straight into the memory: `width *
     /// height * 4` bytes, rows top to bottom. `fill` says whether anything shows, or `None`
-    /// when it could not fill them: then the picture is an empty one (nothing shows), and
-    /// `false` comes back.
+    /// when it could not fill them: then the picture before stays the latest, and `false` comes
+    /// back.
     pub fn write_with(
         &self,
         width: u32,
@@ -408,19 +408,20 @@ impl Shared {
         // writes it, and the reader copes with torn reads through the sequence.
         let pixels = unsafe { std::slice::from_raw_parts_mut(self.pixels(index), length) };
         let filled = fill(pixels);
-        if filled.is_none() {
-            pixels.fill(0);
-        }
+        let Some(visible) = filled else {
+            // Written over in part, and never named: no picture at all.
+            slot.sequence.store(0, Ordering::Release);
+            return false;
+        };
         slot.width.store(width, Ordering::Release);
         slot.height.store(height, Ordering::Release);
-        slot.visible
-            .store(u32::from(filled == Some(true)), Ordering::Release);
+        slot.visible.store(u32::from(visible), Ordering::Release);
         slot.state
             .store(self.state.load(Ordering::Acquire), Ordering::Release);
         slot.sequence
             .store(last + SEQUENCE_WRITTEN, Ordering::Release);
         header.latest.store(index as u32, Ordering::Release);
-        filled.is_some()
+        true
     }
 
     /// The latest picture's state, without its pixels. `None` before the first.
@@ -566,7 +567,7 @@ mod tests {
         assert!(game.read_rows(picture, &mut rows, 16).is_none());
         // The next one, written after it, not yet.
         assert!(game.read_rows(next, &mut rows, 16).is_some());
-        // Filled in place; one that could not be is an empty picture.
+        // Filled in place; one that could not be leaves the picture before.
         assert!(host.write_with(2, 1, |pixels| {
             pixels.copy_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
             Some(true)
@@ -577,8 +578,9 @@ mod tests {
             pixels[0] = 9;
             None
         }));
-        let empty = game.read(&mut buffer).unwrap();
-        assert!(empty.sequence != filled.sequence && !empty.visible && buffer[..8] == [0; 8]);
+        assert_eq!(game.read(&mut buffer), Some(filled));
+        assert!(host.write(1, 1, true, &[7; 4]));
+        assert!(game.read(&mut buffer).unwrap().sequence > filled.sequence);
         assert!(!host.write_with(0, 1, |_| Some(true)));
         // Refused: the wrong length, no size, too large, a buffer too small.
         assert!(!host.write(2, 2, true, &[0; 4]));

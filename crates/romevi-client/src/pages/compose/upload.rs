@@ -10,31 +10,32 @@ use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::core::Interface;
 
 use super::device::{Texture, transition};
+use super::photo::only_ours;
 
-/// Upload buffers in a ring ([`Uploads`]): a buffer is written again only this many uploads
-/// later. A picture is uploaded at most once a frame, so by then the list that read it has run.
+/// The upload buffers kept for the next pictures once the graphics card has read them. While it is
+/// far behind there are more, one for each picture on its way.
 pub(super) const UPLOADS: usize = 4;
 
 /// A picture's pixel: BGRA, a byte each.
 const PIXEL_BYTES: usize = 4;
 
-/// The upload buffers of pictures of one size, used in turn instead of one made for each
-/// picture (8 MB at 1080p, about 30 times a second while a page moves).
+/// The upload buffers of pictures of one size, used again instead of one made for each picture
+/// (8 MB at 1080p, about 30 times a second while a page moves). A buffer is written again only
+/// when nobody keeps it any more ([`super::Present::keep`]), so when the lists that read it have run: a
+/// frame still on its way never shows part of a later picture.
 #[derive(Default)]
 pub(super) struct Uploads {
     /// Their size in bytes.
     size: u64,
     pub(super) buffers: Vec<ID3D12Resource>,
-    /// The one used next, once all [`UPLOADS`] are made.
-    next: usize,
     /// How many were made, in all.
     pub(super) made: u32,
 }
 
 impl Uploads {
-    /// The buffer for the next upload, of `size` bytes: made while the ring is not full, else
-    /// the one used longest ago. Another size starts a new ring; the old buffers go to `keep`,
-    /// as a list still running may read them.
+    /// A buffer for the next upload, of `size` bytes: one the graphics card is done with, else a
+    /// new one. At another size all are new; the old ones go to `keep`, as a list still running
+    /// may read them.
     ///
     /// # Safety
     /// As [`upload`].
@@ -49,46 +50,57 @@ impl Uploads {
                 keep(old.as_raw());
             }
             self.size = size;
-            self.next = 0;
         }
-        if self.buffers.len() < UPLOADS {
-            let mut buffer: Option<ID3D12Resource> = None;
-            // SAFETY: plain creation of an upload buffer.
-            unsafe {
-                device.CreateCommittedResource(
-                    &D3D12_HEAP_PROPERTIES {
-                        Type: D3D12_HEAP_TYPE_UPLOAD,
-                        ..Default::default()
-                    },
-                    D3D12_HEAP_FLAG_NONE,
-                    &D3D12_RESOURCE_DESC {
-                        Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
-                        Width: size,
-                        Height: 1,
-                        DepthOrArraySize: 1,
-                        MipLevels: 1,
-                        Format: DXGI_FORMAT_UNKNOWN,
-                        SampleDesc: DXGI_SAMPLE_DESC {
-                            Count: 1,
-                            Quality: 0,
-                        },
-                        Layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
-                        ..Default::default()
-                    },
-                    D3D12_RESOURCE_STATE_GENERIC_READ,
-                    None,
-                    &mut buffer,
-                )?;
-            }
-            let buffer = buffer.ok_or_else(windows::core::Error::empty)?;
-            self.buffers.push(buffer.clone());
-            self.made += 1;
-            return Ok(buffer);
+        let mut free = 0;
+        self.buffers.retain(|buffer| {
+            // SAFETY: a live buffer of ours.
+            let done = unsafe { only_ours(buffer) };
+            free += usize::from(done);
+            !done || free <= UPLOADS
+        });
+        // SAFETY: as above.
+        let done = |buffer: &&ID3D12Resource| unsafe { only_ours(buffer) };
+        if let Some(buffer) = self.buffers.iter().find(done) {
+            return Ok(buffer.clone());
         }
-        let buffer = self.buffers[self.next % UPLOADS].clone();
-        self.next = (self.next + 1) % UPLOADS;
+        let buffer = upload_buffer(device, size)?;
+        self.buffers.push(buffer.clone());
+        self.made += 1;
         Ok(buffer)
     }
+}
+
+/// A buffer of `size` bytes the processor writes and the graphics card reads.
+fn upload_buffer(device: &ID3D12Device, size: u64) -> windows::core::Result<ID3D12Resource> {
+    let mut buffer: Option<ID3D12Resource> = None;
+    // SAFETY: plain creation of an upload buffer.
+    unsafe {
+        device.CreateCommittedResource(
+            &D3D12_HEAP_PROPERTIES {
+                Type: D3D12_HEAP_TYPE_UPLOAD,
+                ..Default::default()
+            },
+            D3D12_HEAP_FLAG_NONE,
+            &D3D12_RESOURCE_DESC {
+                Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
+                Width: size,
+                Height: 1,
+                DepthOrArraySize: 1,
+                MipLevels: 1,
+                Format: DXGI_FORMAT_UNKNOWN,
+                SampleDesc: DXGI_SAMPLE_DESC {
+                    Count: 1,
+                    Quality: 0,
+                },
+                Layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
+                ..Default::default()
+            },
+            D3D12_RESOURCE_STATE_GENERIC_READ,
+            None,
+            &mut buffer,
+        )?;
+    }
+    buffer.ok_or_else(windows::core::Error::empty)
 }
 
 /// `pixels` (premultiplied BGRA rows, `width` wide) into `memory`, a row every `pitch` bytes.
@@ -106,7 +118,7 @@ pub(super) fn copy_rows(pixels: &[u8], width: u32, memory: &mut [u8], pitch: usi
 /// could not (then nothing changes).
 ///
 /// # Safety
-/// `list` is open on `device`; at most one upload a frame goes through `uploads`.
+/// `list` is open on `device`; `keep` keeps what it is given until `list` has run.
 pub(super) unsafe fn upload(
     device: &ID3D12Device,
     list: &ID3D12GraphicsCommandList,
@@ -133,17 +145,16 @@ pub(super) unsafe fn upload(
     if !filled {
         return Ok(());
     }
-    if slot
+    let fresh = slot
         .as_ref()
-        .is_some_and(|t| (t.width, t.height) != (width, height))
-        && let Some(old) = slot.take()
-    {
-        // A list still running may read it.
-        keep(old.resource.as_raw());
-    }
-    let fresh = slot.is_none();
+        .is_none_or(|t| (t.width, t.height) != (width, height));
     if fresh {
-        *slot = Some(texture(device, width, height)?);
+        // The one before stays when no new one can be made.
+        let new = texture(device, width, height)?;
+        if let Some(old) = slot.replace(new) {
+            // A list still running may read it.
+            keep(old.resource.as_raw());
+        }
     }
     let Some(texture) = slot.as_mut() else {
         return Ok(());
