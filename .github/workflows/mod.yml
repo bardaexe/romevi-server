@@ -1,0 +1,156 @@
+name: Mod release
+
+# ROME VI as a mod for game runtimes (product `mod`): the framework, the program that draws pages,
+# romevi.dll (the one file a player puts in the runtime's mods folder) and the launcher that runs
+# beside such a game, in one ZIP. The portal signs its list of files; launchers and romevi.dll take
+# nothing else. Always run by hand, on `main` or `release-candidate`: on Dev or on Release, one
+# count (X.Y.Z) for both, and a commit published on Dev keeps its version on Release.
+#
+# Before the first run: the portal has its release key, that key is in RELEASE_KEYS of the launcher
+# (romevi-client src-tauri/src/core/brand.rs) and of romevi.dll (crates/romevi-mod/src/manifest.rs),
+# and such a launcher is published, not older than LEAST. scripts/mod-package.py refuses to make a
+# package otherwise.
+#
+# romevi.dll is built only when something it is made of changed since the published package; else
+# the published file goes out again, byte for byte. The portal offers it alone out of the package.
+# romevi-dll.zip, for sites that take only archives, is a file of the run (Artifacts).
+# On any other branch the package is made and not published.
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: The channel to publish on
+        type: choice
+        options: [dev, release]
+        default: dev
+
+permissions:
+  contents: read
+
+concurrency:
+  # One at a time, so two runs never take the same version.
+  group: mod-release
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  # The version series (major.minor); raise it to start a new one at .0. Versions only ever rise.
+  SERIES: '1.0'
+
+jobs:
+  version:
+    name: Pick the version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.pick.outputs.version }}
+      source: ${{ steps.pick.outputs.source }}
+      publish: ${{ steps.pick.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Test the release scripts
+        run: python -m unittest discover -s scripts -p "test_*.py"
+      - id: pick
+        env:
+          PORTAL_RELEASE_TOKEN: ${{ secrets.PORTAL_RELEASE_TOKEN }}
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          case "$GITHUB_REF" in
+            refs/heads/main | refs/heads/release-candidate) channel="$CHANNEL" ;;
+            *) channel= ;;
+          esac
+          python scripts/next-build.py --series "$SERIES" mod "$channel" "$GITHUB_SHA" windows > picked
+          grep -v '^previous=' picked >> "$GITHUB_OUTPUT"
+          value() { sed -n "s/^$1=//p" picked; }
+          publish=false
+          [ -n "$channel" ] && [ -z "$(value have)" ] && publish=true
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          python scripts/release-notes.py "ROME VI as a mod" "$(value version)" "$(value previous)" docs/release-notes/mod.md > notes.md
+          echo "ROME VI as a mod $(value version) (${channel:-not published}; publish: $publish)"
+          cat notes.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mod-notes
+          path: notes.md
+
+  package:
+    name: Package
+    needs: version
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      # First: without a launcher this package may hold, an hour of building would be for nothing.
+      - name: Fetch the published launcher and the package before
+        id: fetch
+        run: python scripts/mod-package.py fetch fetched >> "$GITHUB_OUTPUT"
+      # rust-toolchain.toml pins the toolchain; rustup installs it on first use.
+      - uses: Swatinem/rust-cache@v2
+      - name: Test the framework and romevi.dll
+        run: cargo test --locked -p romevi-client -p romevi-script-plugin -p romevi-mod -p romevi-abi
+      - name: Build the framework
+        run: cargo build --release --locked -p romevi-client -p romevi-script-plugin
+      - name: Build romevi.dll
+        if: steps.fetch.outputs.dll == 'build'
+        run: cargo build --release --locked -p romevi-mod
+      # The browser engine is a long build: kept by what it is built from.
+      - name: Cache the program that draws pages
+        id: nui
+        uses: actions/cache@v4
+        with:
+          path: |
+            target/release/romevi-nui.exe
+            target/release/romevi-nui-start.exe
+            target/nui-runtime
+          key: nui-${{ hashFiles('crates/romevi-nui/**', 'crates/romevi-session/**', 'crates/romevi-abi/**', 'Cargo.lock', 'rust-toolchain.toml', 'scripts/Get-GStreamer.ps1') }}
+      - name: Cache GStreamer
+        if: steps.nui.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/gstreamer
+          key: gstreamer-${{ hashFiles('scripts/Get-GStreamer.ps1') }}
+      - name: Build the program that draws pages
+        if: steps.nui.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          ./scripts/Get-GStreamer.ps1 -Sdk "$env:RUNNER_TEMP/gstreamer" -Runtime target/nui-runtime
+          cargo build --release --locked -p romevi-nui --features media
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about
+      - name: List the libraries' licenses
+        run: |
+          mkdir -p licenses
+          for crate in romevi-client romevi-script-plugin romevi-mod; do
+            cargo about generate --locked -c about.toml -m crates/$crate/Cargo.toml --target x86_64-pc-windows-msvc about.hbs -o licenses/THIRD-PARTY-LICENSES-$crate.txt
+          done
+          cargo about generate --locked -c about.toml -m crates/romevi-nui/Cargo.toml --features media --target x86_64-pc-windows-msvc about.hbs -o licenses/THIRD-PARTY-LICENSES-romevi-nui.txt
+      - name: Package
+        run: |
+          python scripts/mod-package.py pack "${{ needs.version.outputs.version }}" fetched out \
+            --built target/release --nui target/nui-runtime --licenses licenses --commit "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: romevi-mod-windows
+          path: out/
+          if-no-files-found: error
+      - uses: actions/download-artifact@v8
+        if: needs.version.outputs.publish == 'true'
+        with:
+          name: mod-notes
+      - name: Publish on the portal
+        if: needs.version.outputs.publish == 'true'
+        env:
+          PORTAL_RELEASE_TOKEN: ${{ secrets.PORTAL_RELEASE_TOKEN }}
+        run: python scripts/publish-to-portal.py mod "${{ inputs.channel }}" windows "${{ needs.version.outputs.version }}" out/romevi-mod-windows.zip --notes notes.md --source "${{ needs.version.outputs.source }}"

@@ -62,6 +62,23 @@ class Pick(unittest.TestCase):
         self.assertEqual(nb.pick(listed, "release", "new+s")[3], "r6")
         self.assertEqual(nb.pick(listed, "release", "r6+s")[3], "r3")
 
+    def test_a_series_counts_its_third_number(self):
+        series = (1, 0)
+        self.assertEqual(nb.pick([], "release", "a", series=series), ("1.0.0", "a", [], ""))
+        listed = [rel("dev", "1.0.4", "x"), rel("release", "1.0.2", "y"), rel("release", "7", "old")]
+        self.assertEqual(nb.pick(listed, "release", "n", series=series)[0], "1.0.5")
+        self.assertEqual(nb.pick(listed, "release", "x", ["windows"], series), ("1.0.4", "x", [], "y"))
+        self.assertEqual(nb.pick(listed, "release", "y", ["windows"], series)[2], ["windows"])
+        self.assertEqual(nb.pick(listed, "release", "n", series=(1, 1))[0], "1.1.0")
+        with self.assertRaises(SystemExit):
+            nb.pick(listed, "release", "n", series=(0, 9))
+
+    def test_a_series_reads_two_numbers(self):
+        self.assertEqual(nb.series_of("1.0"), (1, 0))
+        for wrong in ("1", "1.0.0", "1.x", "01.0"):
+            with self.assertRaises(SystemExit):
+                nb.series_of(wrong)
+
 
 if __name__ == "__main__":
     unittest.main()

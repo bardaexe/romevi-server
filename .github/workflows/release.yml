@@ -130,7 +130,7 @@ jobs:
       # The notes are the ones each commit's message carries (AGENTS.md, Patch notes).
       - name: Write the patch notes
         run: |
-          python scripts/release-notes.py "ROME VI server" "build ${{ steps.pick.outputs.version }}" "${{ steps.pick.outputs.previous }}" > notes.md
+          python scripts/release-notes.py "ROME VI server" "build ${{ steps.pick.outputs.version }}" "${{ steps.pick.outputs.previous }}" docs/release-notes/server.md > notes.md
           cat notes.md
       - uses: actions/upload-artifact@v7
         with:

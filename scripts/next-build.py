@@ -5,7 +5,7 @@
 """Picks a build's number: plain numbers (1, 2, 3, ...), one count per product across every
 channel, because a build goes to Dev first and then on to Release.
 
-    python scripts/next-build.py <product> <channel> <source> [platform...] >> "$GITHUB_OUTPUT"
+    python scripts/next-build.py [--series <major.minor>] <product> <channel> <source> [platform...] >> "$GITHUB_OUTPUT"
 
 <source> is what the build is made from, its commits: this repository's commit first, then any
 other joined by `+` (the game client: `<client commit>+<framework commit>`). The portal lists
@@ -20,10 +20,14 @@ every release of the product (GET /api/v1/releases, with PORTAL_RELEASE_TOKEN; D
 - Else the next number: one more than the highest so far (1 for the first). Releases numbered
   the old way (X.Y.Z) don't count.
 
+With --series the builds are numbered X.Y.Z instead (the mod): <series>.0, <series>.1 and so on, by
+the same rules; only releases whose version reads X.Y.Z count then. A series below a published
+version is refused.
+
 Prints `version`, `source`, `have` (the given platforms that already have this number on this
 channel: nothing to publish for them) and `previous` (this repository's commit of the channel's
 build before, for the patch notes; empty when there is none). Without a channel (a pull request)
-nothing is published: it prints version 0 and reads nothing. Talks to PORTAL_API_ORIGIN
+nothing is published: it prints version 0 (0.0.0) and reads nothing. Talks to PORTAL_API_ORIGIN
 (default https://api.romevi.net). Standard library only.
 """
 
@@ -41,13 +45,41 @@ def number(version):
     return int(version) if version.isdigit() and not (len(version) > 1 and version.startswith("0")) else None
 
 
+def series_of(text):
+    """MAJOR.MINOR as two integers; exits on anything else."""
+    parts = text.split(".")
+    if len(parts) != 2 or any(number(part) is None for part in parts):
+        sys.exit(f"next-build: a series reads MAJOR.MINOR (such as 1.0), not {text!r}")
+    return tuple(number(part) for part in parts)
+
+
+def order(version, series):
+    """What a version is compared by; none for one that does not count."""
+    if series is None:
+        return number(version)
+    parts = version.split(".")
+    numbers = tuple(number(part) for part in parts)
+    return numbers if len(parts) == 3 and None not in numbers else None
+
+
+def next_version(builds, series):
+    """The version after every build there is."""
+    highest = max((order(r["version"], series) for r in builds), default=None)
+    if series is None:
+        return str((highest or 0) + 1)
+    if highest and highest[:2] > series:
+        sys.exit(f"next-build: version {'.'.join(map(str, highest))} is published, above the series {series[0]}.{series[1]}; raise the series")
+    patch = highest[2] + 1 if highest and highest[:2] == series else 0
+    return f"{series[0]}.{series[1]}.{patch}"
+
+
 def commit(source):
     return (source or "").split("+", 1)[0]
 
 
-def pick(releases, channel, source, platforms=()):
+def pick(releases, channel, source, platforms=(), series=None):
     """`releases`: the portal's list, newest first. Returns (version, source, have, previous)."""
-    builds = [r for r in releases if number(r.get("version", "")) is not None]
+    builds = [r for r in releases if order(r.get("version", ""), series) is not None]
     same = [r for r in builds if r.get("source") == source]
     stage = ORDER.index(channel) if channel in ORDER else len(ORDER)
     earlier = [
@@ -59,15 +91,15 @@ def pick(releases, channel, source, platforms=()):
         and ORDER.index(r["channel"]) < stage
     ]
     here = [r for r in builds if r.get("channel") == channel]
-    newest_here = max((number(r["version"]) for r in here), default=0)
+    newest_here = max((order(r["version"], series) for r in here), default=None)
     published = [r for r in same if r.get("channel") == channel]
     promoted = (same or earlier)[:1]
-    version = str(max((number(r["version"]) for r in builds), default=0) + 1)
+    version = next_version(builds, series)
     if published:
         version = published[0]["version"]
     elif promoted:
         source = promoted[0]["source"]
-        if number(promoted[0]["version"]) > newest_here:
+        if newest_here is None or order(promoted[0]["version"], series) > newest_here:
             version = promoted[0]["version"]
     have = sorted({r.get("platform") for r in releases if r.get("channel") == channel and r.get("version") == version} & set(platforms))
     previous = next(
@@ -92,13 +124,20 @@ def listed(product):
 
 
 def main(argv):
+    series = None
+    if "--series" in argv:
+        at = argv.index("--series")
+        if at + 1 >= len(argv):
+            sys.exit(__doc__)
+        series = series_of(argv[at + 1])
+        argv = argv[:at] + argv[at + 2 :]
     if len(argv) < 3:
         sys.exit(__doc__)
     product, channel, source, platforms = argv[0], argv[1], argv[2], argv[3:]
     if channel:
-        version, source, have, previous = pick(listed(product), channel, source, platforms)
+        version, source, have, previous = pick(listed(product), channel, source, platforms, series)
     else:
-        version, have, previous = "0", [], ""
+        version, have, previous = "0" if series is None else "0.0.0", [], ""
     print(f"version={version}")
     print(f"source={source}")
     print(f"have={' '.join(have)}")
