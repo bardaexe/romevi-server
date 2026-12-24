@@ -475,3 +475,8 @@ run	the link a game asked its launcher for, as a mod	romevi-client: static LOST:
 run	the threads that ask the launcher	romevi-client: static ASKS: AtomicBool = AtomicBool::new(false)
 run	the threads that ask the launcher	romevi-client: static ASKS: AtomicBool = AtomicBool::new(false)
 run	what this game runtime does not allow, the same on every server	romevi-client: static OFF: Mutex<Off> = Mutex::new(Off::none())
+run	the drawing device and the page host	romevi-client: static BEHIND: AtomicUsize = AtomicUsize::new(0)
+run	the drawing device and the page host	romevi-client: static CODE: OnceLock<windows::core::Result<Code>> = OnceLock::new()
+run	the drawing device and the page host	romevi-client: static NOTE_HEIGHT: AtomicU32 = AtomicU32::new(0)
+run	the drawing device and the page host	romevi-client: static TALLY: Mutex<Tally> = Mutex::new(Tally::new())
+run	the drawing device and the page host	romevi-client: static WORDS: Mutex<Option<Arc<Words>>> = Mutex::new(None)

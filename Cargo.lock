@@ -5645,6 +5645,8 @@ dependencies = [
  "serde",
  "serde_json",
  "servo",
+ "servo-media",
+ "servo-media-dummy",
  "windows",
 ]
 

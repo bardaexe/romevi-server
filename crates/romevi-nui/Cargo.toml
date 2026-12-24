@@ -11,7 +11,7 @@ publish.workspace = true
 # The browser engine (Servo). Off by default: the server and the tests do not need it, and it
 # takes a long time to build. The client package builds `romevi-nui.exe` with `media`
 # (romevi-client-artifacts: scripts/package-local.ps1 and its release workflow).
-engine = ["dep:servo", "dep:dpi", "dep:http", "dep:gleam", "dep:ipc-channel"]
+engine = ["dep:servo", "dep:servo-media", "dep:servo-media-dummy", "dep:dpi", "dep:http", "dep:gleam", "dep:ipc-channel"]
 # Sound and video in pages: Servo's GStreamer backend. Needs the GStreamer SDK to build, and its
 # libraries and plugins beside the program to run (scripts/Get-GStreamer.ps1 fetches both).
 media = ["engine", "servo/media-gstreamer", "dep:gst", "dep:gst-video"]
@@ -38,6 +38,9 @@ serde_json.workspace = true
 getrandom.workspace = true
 hex.workspace = true
 servo = { version = "0.9.0", optional = true }
+# The engine's own sound and video, to leave them out of the player's overlay: the versions Servo uses.
+servo-media = { version = "0.9.0", optional = true }
+servo-media-dummy = { version = "0.9.0", optional = true }
 dpi = { version = "0.1", optional = true }
 # The engine's channels stay in this process: its own way makes named pipes, which the host's
 # AppContainer refuses (a page that sent a request with a body ended its script thread).

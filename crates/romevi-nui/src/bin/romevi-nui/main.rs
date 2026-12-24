@@ -107,8 +107,12 @@ fn main() {
     if mode.as_deref() == Some("--social-start") {
         starter::start(&values);
     }
-    #[cfg(feature = "media")]
-    prepare_media();
+    if mode.is_some() {
+        without_media();
+    } else {
+        #[cfg(feature = "media")]
+        prepare_media();
+    }
     let Some(arguments) = arguments(&values) else {
         eprintln!(
             "romevi-nui is started by the game: --control-in <handle> --control-out <handle> --frame <handle> --width <w> --height <h>"
@@ -118,8 +122,7 @@ fn main() {
     match (mode, number(&values, "--input")) {
         (Some(_), Some(input)) => {
             let begun = values.get(steps::ARGUMENT).map(String::as_str);
-            let mut steps = Steps::new(begun, runs);
-            steps.done("sound and video");
+            let steps = Steps::new(begun, runs);
             social::run(&arguments, input, steps)
         }
         (Some(_), None) => fail("--social", &"it needs --input <handle>"),

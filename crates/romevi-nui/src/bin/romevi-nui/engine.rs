@@ -447,6 +447,15 @@ impl Host {
     }
 }
 
+/// The player's overlay plays no sound and no video: the engine gets a backend that plays nothing, before
+/// it makes its own. That one looks through every GStreamer plugin the first time a copy of the program
+/// runs, which took 4 to 17 seconds on a PC whose processor was busy.
+pub(super) fn without_media() {
+    servo_media::ServoMedia::init::<servo_media_dummy::DummyBackend>();
+    // It is made on a thread of its own: the first one made stays.
+    let _ = servo_media::ServoMedia::get();
+}
+
 /// Sound and video (feature `media`): GStreamer's plugins come from `plugins\` beside this
 /// program and from nowhere else (not a GStreamer installed on the PC, not `GST_PLUGIN_PATH`).
 /// Servo first looks for its own list of plugins beside the program, does not find them all

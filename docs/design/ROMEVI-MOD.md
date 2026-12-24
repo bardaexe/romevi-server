@@ -215,7 +215,8 @@ starts one only when the player presses the key.
 - **The overlay's host is started early.** Loading `romevi-nui.exe` takes seconds on a processor that the
   runtime's shader compilers fill, so the game asks for the host (`start`) as soon as it draws, on a PC with
   16 GB or more, and again when it is gone (at most four times in a game run). A small program
-  (`romevi-nui-start.exe`) makes its sandbox. It stays until the game ends and rests while it is closed.
+  (`romevi-nui-start.exe`) makes its sandbox. The overlay plays no sound or video, so its host leaves
+  GStreamer out: listing its plugins took 4 to 17 seconds the first time a version ran. It stays until the game ends and rests while it is closed.
 - **From the press to the page.** The overlay slides down at the press. Until the page has drawn, the
   framework draws its place (`pages/social/opening.rs`: `State`, `Why`) and has the player's input: Escape
   closes, and after a failure Enter tries again. A host that runs is waited for five minutes, one that
