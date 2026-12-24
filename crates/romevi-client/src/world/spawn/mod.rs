@@ -9,7 +9,8 @@
 //! push stream; the game's main thread carries them out with the game's natives, once
 //! the game is in free roam in the server's world; the session thread sends the answers. No
 //! resource script is involved on this side. The first spawn of a session arrives held until
-//! its ground is loaded, under the join's loading screen or a fade ([`arrival`]).
+//! its ground is loaded, under the join's loading screen or a fade ([`arrival`]). The game's own respawn
+//! after a death is held all the while ([`own_respawn`]).
 //!
 //! The server's world settings (the order `world`, [`romevi_session::shared_world`]) are carried
 //! out here too, every frame: its clock and weather, how full the streets are (the owner's
@@ -21,6 +22,7 @@ mod arrival;
 mod environment;
 mod leave;
 mod orders;
+mod own_respawn;
 mod police;
 mod tick;
 mod travel;

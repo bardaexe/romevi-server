@@ -193,6 +193,8 @@ pub(super) fn keep(waiting: impl DoubleEndedIterator<Item = Order>) {
 pub unsafe fn tick(image: &Image, in_world: bool) {
     // SAFETY: the caller's promise, passed on; `game` is dropped before this returns.
     let game = unsafe { Game::new(image) };
+    // SAFETY: as above.
+    unsafe { super::own_respawn::tick(&game, std::time::Instant::now()) };
     super::arrival::tick(&game);
     super::travel::tick(&game, in_world);
     if in_world {

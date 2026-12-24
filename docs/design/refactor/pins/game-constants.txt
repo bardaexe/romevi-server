@@ -5392,58 +5392,16 @@ src/image/repair.rs: const COMPONENT_VEHICLE_WORD: usize = 1
 src/map.rs: 0x0E8E47D1
 src/map.rs: 0x44C5CF
 src/map.rs: 0x13766D
-src/map.rs: 0x9DD7C00
-src/map.rs: 0x9DD7C08
-src/map.rs: 0x9DD7C0C
-src/map.rs: 0x9DD7C48
-src/map.rs: 0x9DD7C58
-src/map.rs: 0x9DD7C60
-src/map.rs: 0x38
-src/map.rs: 0x3FFFFF
-src/map.rs: 0x654FD08
-src/map.rs: 0x10
-src/map.rs: 0xE8
-src/map.rs: 0xF8
-src/map.rs: 0x3315
-src/map.rs: 0x843D
-src/map.rs: 0x6D
-src/map.rs: 0x65
-src/map.rs: 0x85
-src/map.rs: 0x11
-src/map.rs: const PROGRAM_HASH: u32 = 0x0E8E_47D1
-src/map.rs: const CODE_LENGTH: u32 = 0x44_C5CF
+src/map.rs: const LIBRARY: Library = Library { hash: 0x0E8E_47D1, code_length: 0x44_C5CF, }
 src/map.rs: const SITE: u32 = 0x13_766D
 src/map.rs: const WINDOW_START: u32 = SITE - 4
 src/map.rs: const WINDOW: usize = 9
-src/map.rs: const POOL: u64 = 0x9DD_7C00
-src/map.rs: const POOL_STRIDE_AT: u64 = 0x9DD_7C08
-src/map.rs: const POOL_CAPACITY_AT: u64 = 0x9DD_7C0C
-src/map.rs: const ENTRIES: u64 = 0x9DD_7C48
-src/map.rs: const BUCKETS: u64 = 0x9DD_7C58
-src/map.rs: const BUCKET_COUNT: u64 = 0x9DD_7C60
-src/map.rs: const POOL_STRIDE: u32 = 0x38
-src/map.rs: const SLOT_MASK: u32 = 0x3F_FFFF
-src/map.rs: const MAX_CHAIN: usize = 4096
-src/map.rs: const PROGRAM_VTABLE: u64 = 0x654_FD08
-src/map.rs: const HASH: u64 = 0x10
-src/map.rs: const CODE: u64 = 0xE8
-src/map.rs: const CODE_LENGTH: u64 = 0xF8
 src/map.rs: const PUSH_0: u16 = 33
 src/map.rs: const CGT_I32: u16 = 205
 src/map.rs: const BRZ_SHORT: u16 = 160
 src/map.rs: const RETURN: u16 = 144
 src/map.rs: const GAME_REL: u8 = 3
 src/map.rs: const REMOVED_REL: u8 = 1
-src/map.rs: const OPCODE_KEY: u16 = 0x3315
-src/map.rs: const OPCODE_INVERSE: u16 = 0x843D
-src/map.rs: const OPERAND_KEY: u8 = 0x6D
-src/map.rs: const OPERAND_INVERSE: u8 = 0x65
-src/map.rs: const OPERAND_MASK_BASE: u8 = 0x85
-src/map.rs: const OPERAND_MASK_STEP: usize = 0x11
-src/map.rs: const BUCKET_BYTES: u64 = 4
-src/map.rs: const ENTRY_BYTES: usize = 12
-src/map.rs: const ENTRY_SLOT: usize = 4
-src/map.rs: const ENTRY_NEXT: usize = 8
 src/map.rs: const OPERAND_AT: usize = 6
 src/money/sites.rs: 0x02EDE700
 src/money/sites.rs: 0x03338D40
@@ -6373,6 +6331,62 @@ src/reduced_damage.rs: const DRIVER: u64 = 0x4EB_3750
 src/reduced_damage.rs: const IS_PLAYER: u64 = 0x4E2_38F0
 src/reduced_damage.rs: const ENTITY_HANDLE: u64 = 0x9C
 src/reduced_damage.rs: const OTHER_BYTES: i32 = -1
+src/respawn.rs: 0x08D17348
+src/respawn.rs: 0x9D2547
+src/respawn.rs: 0x7F9480
+src/respawn.rs: 0x7F90BF
+src/respawn.rs: 0x5BD4B2
+src/respawn.rs: 0x7A
+src/respawn.rs: 0x08
+src/respawn.rs: 0xB2
+src/respawn.rs: 0xC9
+src/respawn.rs: 0x25
+src/respawn.rs: 0x00
+src/respawn.rs: 0x5BD16F
+src/respawn.rs: 0x89
+src/respawn.rs: 0x82
+src/respawn.rs: 0x79
+src/respawn.rs: 0xA0
+src/respawn.rs: 0x87
+src/respawn.rs: 0xFD
+src/respawn.rs: 0x5BD377
+src/respawn.rs: 0x89
+src/respawn.rs: 0x82
+src/respawn.rs: 0x79
+src/respawn.rs: 0xA0
+src/respawn.rs: 0x87
+src/respawn.rs: 0x75
+src/respawn.rs: 0x7F904C
+src/respawn.rs: 0xDD
+src/respawn.rs: 0x0B
+src/respawn.rs: 0xDD
+src/respawn.rs: 0x0B
+src/respawn.rs: 0x3E
+src/respawn.rs: 0x5D
+src/respawn.rs: 0x7F9430
+src/respawn.rs: 0x7F9448
+src/respawn.rs: 0xC5
+src/respawn.rs: 0x2D
+src/respawn.rs: 0x8D
+src/respawn.rs: 0xE6
+src/respawn.rs: 0x03
+src/respawn.rs: 0x8B
+src/respawn.rs: 0x7F9464
+src/respawn.rs: 0x7F947C
+src/respawn.rs: 0xC5
+src/respawn.rs: 0x2D
+src/respawn.rs: 0x8D
+src/respawn.rs: 0xE6
+src/respawn.rs: 0xB9
+src/respawn.rs: 0x3E
+src/respawn.rs: const LIBRARY: Library = Library { hash: 0x08D1_7348, code_length: 0x9D_2547, }
+src/respawn.rs: const WINDOW: usize = 6
+src/respawn.rs: const JUMP: u16 = 156
+src/respawn.rs: const JUMP_SHORT: u16 = 157
+src/respawn.rs: const OPCODE: usize = 2
+src/respawn.rs: const STAYS_DEAD: u32 = 0x7F_9480
+src/respawn.rs: const ALIVE_AGAIN: u32 = 0x7F_90BF
+src/respawn.rs: const STILL_SHOWS: u32 = 0x5B_D4B2
 src/roll/glide.rs: const FASTEST: f32 = 6.5
 src/roll/glide.rs: const PEAK: f32 = 5.2
 src/roll/glide.rs: const LEAVE_SLOWEST: f32 = 0.8
@@ -6584,6 +6598,47 @@ src/script/holds.rs: const HOLDERS: u64 = 0x92D_FAF0
 src/script/holds.rs: const ENTRY: usize = 12
 src/script/holds.rs: const MAX_ENTRIES: u32 = 4096
 src/script/holds.rs: const ENTRY_CATEGORY: usize = 4
+src/script/program.rs: 0x9DD7C00
+src/script/program.rs: 0x9DD7C08
+src/script/program.rs: 0x9DD7C0C
+src/script/program.rs: 0x9DD7C48
+src/script/program.rs: 0x9DD7C58
+src/script/program.rs: 0x9DD7C60
+src/script/program.rs: 0x38
+src/script/program.rs: 0x3FFFFF
+src/script/program.rs: 0x654FD08
+src/script/program.rs: 0x10
+src/script/program.rs: 0xE8
+src/script/program.rs: 0xF8
+src/script/program.rs: 0x3315
+src/script/program.rs: 0x843D
+src/script/program.rs: 0x6D
+src/script/program.rs: 0x65
+src/script/program.rs: 0x85
+src/script/program.rs: 0x11
+src/script/program.rs: const POOL: u64 = 0x9DD_7C00
+src/script/program.rs: const POOL_STRIDE_AT: u64 = 0x9DD_7C08
+src/script/program.rs: const POOL_CAPACITY_AT: u64 = 0x9DD_7C0C
+src/script/program.rs: const ENTRIES: u64 = 0x9DD_7C48
+src/script/program.rs: const BUCKETS: u64 = 0x9DD_7C58
+src/script/program.rs: const BUCKET_COUNT: u64 = 0x9DD_7C60
+src/script/program.rs: const POOL_STRIDE: u32 = 0x38
+src/script/program.rs: const SLOT_MASK: u32 = 0x3F_FFFF
+src/script/program.rs: const MAX_CHAIN: usize = 4096
+src/script/program.rs: const PROGRAM_VTABLE: u64 = 0x654_FD08
+src/script/program.rs: const HASH: u64 = 0x10
+src/script/program.rs: const CODE: u64 = 0xE8
+src/script/program.rs: const CODE_LENGTH: u64 = 0xF8
+src/script/program.rs: const OPCODE_KEY: u16 = 0x3315
+src/script/program.rs: const OPCODE_INVERSE: u16 = 0x843D
+src/script/program.rs: const OPERAND_KEY: u8 = 0x6D
+src/script/program.rs: const OPERAND_INVERSE: u8 = 0x65
+src/script/program.rs: const OPERAND_MASK_BASE: u8 = 0x85
+src/script/program.rs: const OPERAND_MASK_STEP: usize = 0x11
+src/script/program.rs: const BUCKET_BYTES: u64 = 4
+src/script/program.rs: const ENTRY_BYTES: usize = 12
+src/script/program.rs: const ENTRY_SLOT: usize = 4
+src/script/program.rs: const ENTRY_NEXT: usize = 8
 src/script/script.rs: 0x98C1938
 src/script/script.rs: 0x6C32278
 src/script/script.rs: 0x29DE990

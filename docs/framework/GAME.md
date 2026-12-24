@@ -180,6 +180,19 @@ game's own way:
 4. **Isolated** after two plans in a row find no script thread alive but `story000` and the
    framework's; a script that appears later makes it not isolated until it is gone.
 
+**The game's own respawn is held.** `story000` runs the player's life too, a state machine of the
+launcher library (`08D17348`, built at code offset `0x8CB854`): playing (update `0x8CC4C7`), dead
+(`0x7F8F21`), the respawn (six states: a place looked for, the player resurrected and moved, a scene,
+the fade in), and a last state that gives back the controls, the clock, the fade and the effects
+(`0x8CE0E3`). Dead shows the death screen (`0x7E258F`), which shows for 3.5 s, fades to black and is
+over about 7 s after the death; the respawn follows. A player who is alive again before that goes
+straight to the last state and is not moved. `romevi-game/src/respawn.rs` changes seven places of that
+code on a server, all or none, each checked byte by byte: dead never goes on to the respawn, the death
+screen does not fade by itself, and alive again there is no fade. So the server's spawn alone brings a
+player back, also with `death_system` off. It is checked once a second and logged as `respawn: ...`. The
+way to single player starts the game anew, where nothing is changed. Read in the script's code; not yet
+seen in the running game.
+
 From the first plan on, the game may start no script by name but `story000` (which also covers
 the framework's own start of its copy). Every start by name goes through one call:
 `START_NEW_SCRIPT_WITH_NAME_HASH` (`+0x3DDF420`) calls its worker `+0x3DDF4F0` at `+0x3DDF4AB`
