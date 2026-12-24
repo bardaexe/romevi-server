@@ -135,6 +135,8 @@ pub fn install(image: &'static Image) -> Support {
     }
     // The list menus check the text lookup's first bytes once: they see them before it is hooked.
     let _ = crate::ui::list_menu::supported(image);
+    // So does the pause menu, which hooks the lookup after the phone.
+    let _ = crate::ui::pause::code::supported(image);
     let apps = code::all_hold(image, &code::APPS)
         && text::install(image).is_ok()
         && home::install(image).is_ok()
