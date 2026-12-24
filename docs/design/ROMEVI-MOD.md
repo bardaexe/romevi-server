@@ -193,6 +193,9 @@ starts one only when the player presses the key.
   were before the framework set anything. It is never logged.
 - **Who hears it.** Any user of the PC could make a pipe of that name first. The line is sent only when
   the program at the other end runs as the same user, and that program may not act as the game.
+- **Which launcher is too old.** One below a fixed version (`companion/older.rs`, `LEAST`) gets no line,
+  and the player reads which one to close. The number is raised only when the contract needs it, and set by
+  the release that publishes such a launcher.
 - **Which program is started.** Only `launcher\romevi.exe` of the version the framework was loaded from,
   when the version's signed manifest lists it. `romevi.dll` tells the framework what is signed
   (`romevi_selfhost_signed_v1`); the file is hashed right before the start and held until it runs, and

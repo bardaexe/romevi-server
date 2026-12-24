@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 476, unsafe fn 170, unsafe impl 8
+romevi-client: blocks 479, unsafe fn 174, unsafe impl 8
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the shot is only touched under its lock.
@@ -11,6 +11,7 @@ romevi-client: SAFETY: ReadProcessMemory refuses unmapped addresses; `out` is ou
 romevi-client: SAFETY: Release is method 2; the reference just taken goes back.
 romevi-client: SAFETY: Windows just wrote `copied` bytes there.
 romevi-client: SAFETY: Windows wrote `count` blocks, each starting with its header.
+romevi-client: SAFETY: Windows' exports of these signatures; NUL-terminated names, a buffer of the size said, and fields read only inside what Windows says is there.
 romevi-client: SAFETY: Windows' own NUL-terminated string, there for the process's whole life.
 romevi-client: SAFETY: Windows' own call, which other threads may make at the same time.
 romevi-client: SAFETY: Windows' own call, which other threads may make at the same time. A title that starts itself again keeps the link with it.
@@ -310,6 +311,7 @@ romevi-client: SAFETY: the caller's contract; the scissor is the frame's upper p
 romevi-client: SAFETY: the caller's description, if any.
 romevi-client: SAFETY: the caller's device.
 romevi-client: SAFETY: the caller's expected bytes.
+romevi-client: SAFETY: the caller's handle, and a buffer of the size said.
 romevi-client: SAFETY: the caller's handle, and locals of the sizes said; the token is ours and closed.
 romevi-client: SAFETY: the caller's promise for the thread and scope.
 romevi-client: SAFETY: the caller's promise for the thread and scope.
@@ -466,6 +468,7 @@ romevi-client: SAFETY: the title's struct of that size.
 romevi-client: SAFETY: the title's struct, just filled.
 romevi-client: SAFETY: the vtable's slot, read before ours goes in so a call sees the method there.
 romevi-client: SAFETY: the wrapper's one reference.
+romevi-client: SAFETY: this process's own handle (-1).
 romevi-client: SAFETY: this process's own handle.
 romevi-client: SAFETY: this thread's own pseudo-handle, valid for the call.
 romevi-client: SAFETY: this thread's own queue, the message ours.

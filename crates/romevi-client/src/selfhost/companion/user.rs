@@ -12,6 +12,7 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::AsRawHandle;
 use std::time::Duration;
 
+use super::older;
 use crate::platform::companion::{Answer, read};
 
 type Handle = *mut c_void;
@@ -100,23 +101,29 @@ pub(super) fn launcher_pipe() -> Option<String> {
     Some(format!(r"\\.\pipe\romevi-launcher-{}", own_user()?))
 }
 
-/// Whether the program at the other end of `pipe` is this user's.
-fn is_ours(pipe: &File) -> bool {
+/// Why the program at the other end of `pipe` is not asked, in words for the player: it is another
+/// user's, or a launcher that is too old.
+fn objection(pipe: &File) -> Option<String> {
     let mut server = 0;
     // SAFETY: an open pipe's handle; the process's handle is ours and closed.
-    let user = unsafe {
-        if GetNamedPipeServerProcessId(pipe.as_raw_handle(), &mut server) == 0 {
-            return false;
-        }
-        let process = OpenProcess(ASK_PROCESS, 0, server);
+    let (user, program) = unsafe {
+        let asked = GetNamedPipeServerProcessId(pipe.as_raw_handle(), &mut server) != 0;
+        let process = match asked {
+            true => OpenProcess(ASK_PROCESS, 0, server),
+            false => std::ptr::null_mut(),
+        };
         if process.is_null() {
-            return false;
+            (None, None)
+        } else {
+            let told = (user_of(process), older::program_of(process));
+            CloseHandle(process);
+            told
         }
-        let user = user_of(process);
-        CloseHandle(process);
-        user
     };
-    user.is_some() && user == own_user()
+    if user.is_none() || user != own_user() {
+        return Some("the program that answers is another user's".into());
+    }
+    older::objection(program.as_deref().and_then(older::version_of))
 }
 
 fn connect(pipe: &str) -> Option<File> {
@@ -140,8 +147,8 @@ pub(super) fn ask(pipe: &str, line: &str) -> Answer {
     let Some(mut file) = connect(pipe) else {
         return Answer::Nobody;
     };
-    if !is_ours(&file) {
-        return Answer::Refused("the program that answers is another user's".into());
+    if let Some(why) = objection(&file) {
+        return Answer::Refused(why);
     }
     let mut answer = String::new();
     let asked = file
