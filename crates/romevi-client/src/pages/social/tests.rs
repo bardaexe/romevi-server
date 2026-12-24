@@ -148,7 +148,7 @@ fn a_slow_host_is_waited_for_and_opens_when_its_picture_comes() {
     // It fades in over its place.
     test.shown(200_100);
     let half = test.shown(200_160).unwrap();
-    assert!(half.share == 1.0 && half.over > 0.4 && half.over < 0.6);
+    assert!(half.share == 1.0 && half.over > 0.5 && half.over < 1.0);
     assert!(test.waits(200_160).is_some());
     assert_eq!(test.shown(200_300).map(|shown| shown.over), Some(1.0));
     assert_eq!(test.waits(200_300), None);

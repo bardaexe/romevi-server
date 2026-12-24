@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 /// How long the overlay takes to slide down, or up.
 const SLIDE: Duration = Duration::from_millis(250);
 /// How long its page takes to fade in over the place the framework drew for it ...
-const FADE: Duration = Duration::from_millis(120);
+const FADE: Duration = Duration::from_millis(150);
 /// ... unless its picture comes this soon after the press: then it is there at once.
 const QUICK: Duration = Duration::from_millis(50);
 /// How long the pad's buttons are held to open or close it.
@@ -215,7 +215,7 @@ impl Rule {
     /// here.
     pub(super) fn view(&mut self, now: Instant) -> Option<View> {
         let still = self.still;
-        let down = |since| if still { 1.0 } else { eased(since, now) };
+        let down = |since| if still { 1.0 } else { eased(since, SLIDE, now) };
         match self.phase {
             Phase::Closed => None,
             Phase::Opening { since } | Phase::Failed { since } => Some(View {
@@ -224,14 +224,13 @@ impl Rule {
             }),
             Phase::Open { since, ready } => {
                 let quick = still || ready.saturating_duration_since(since) <= QUICK;
-                let faded = now.saturating_duration_since(ready).as_secs_f32() / FADE.as_secs_f32();
                 Some(View {
                     share: down(since),
-                    page: if quick { 1.0 } else { faded.min(1.0) },
+                    page: if quick { 1.0 } else { eased(ready, FADE, now) },
                 })
             }
             Phase::Closing { since, from, page } => {
-                let share = from * (1.0 - eased(since, now));
+                let share = from * (1.0 - eased(since, SLIDE, now));
                 if share <= 0.0 {
                     self.phase = Phase::Closed;
                     return None;
@@ -242,9 +241,10 @@ impl Rule {
     }
 }
 
-/// How far a slide that began at `since` is at `now`, from 0 to 1: quick first, then settling.
-fn eased(since: Instant, now: Instant) -> f32 {
-    let gone = now.saturating_duration_since(since).as_secs_f32() / SLIDE.as_secs_f32();
+/// How far a move of `length` that began at `since` is at `now`, from 0 to 1: quick first, then
+/// settling.
+fn eased(since: Instant, length: Duration, now: Instant) -> f32 {
+    let gone = now.saturating_duration_since(since).as_secs_f32() / length.as_secs_f32();
     let left = 1.0 - gone.min(1.0);
     1.0 - left * left * left
 }
@@ -321,9 +321,9 @@ mod tests {
         assert_eq!(page(&mut rule, at(start, 2000)), 0.0);
         rule.ready(at(start, 2000));
         assert_eq!(page(&mut rule, at(start, 2000)), 0.0);
-        let half = page(&mut rule, at(start, 2060));
-        assert!((half - 0.5).abs() < 0.01, "{half}");
-        assert_eq!(page(&mut rule, at(start, 2120)), 1.0);
+        let half = page(&mut rule, at(start, 2075));
+        assert!((half - 0.875).abs() < 0.01, "{half}");
+        assert_eq!(page(&mut rule, at(start, 2150)), 1.0);
         assert_eq!(share(&mut rule, at(start, 2000)), Some(1.0), "no jump");
     }
 
