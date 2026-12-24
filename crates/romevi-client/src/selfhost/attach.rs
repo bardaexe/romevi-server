@@ -4,7 +4,7 @@
 //! Attaching to the title, on its own thread before its first instruction: the save scope, the host
 //! table, the title's input import and the look at what else is in the game.
 
-use super::start::Title;
+use super::family::larp::trigger::Title;
 use crate::platform::host::{self, Role};
 use crate::platform::storage;
 

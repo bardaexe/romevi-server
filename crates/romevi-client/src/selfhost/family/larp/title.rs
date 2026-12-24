@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use romevi_abi::runtimes::Family;
 use romevi_game::image::{MIN_IMAGE_SIZE, SUPPORTED_BLAKE3};
 
-use super::pe::{self, Import, Pe};
+use crate::selfhost::pe::{self, Import, Pe};
 
 /// The DLL the title imports its input interface from, and the import (by ordinal).
 pub const GAMEINPUT_DLL: &str = "gameinput.dll";

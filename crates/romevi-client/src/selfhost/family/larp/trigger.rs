@@ -26,10 +26,10 @@ use std::time::{Duration, Instant};
 use romevi_abi::runtimes;
 use romevi_game::callhook::{OneShot, Regs};
 
-use super::os;
-use super::pe::Pe;
 use super::title::{self, Original};
 use crate::platform::host;
+use crate::selfhost::os;
+use crate::selfhost::pe::Pe;
 
 static STARTED: AtomicBool = AtomicBool::new(false);
 static FIRED: AtomicBool = AtomicBool::new(false);
@@ -53,10 +53,10 @@ const REFUSED: i32 = -1;
 
 /// The title the runtime mapped, checked.
 #[derive(Debug)]
-pub(super) struct Title {
-    pub(super) base: usize,
-    pub(super) size: usize,
-    pub(super) original: Original,
+pub(in crate::selfhost) struct Title {
+    pub(in crate::selfhost) base: usize,
+    pub(in crate::selfhost) size: usize,
+    pub(in crate::selfhost) original: Original,
 }
 
 /// Called once by the mod's first DLL, from its own thread (never under the loader's lock). 0: the
@@ -135,8 +135,8 @@ fn start() -> Result<(), String> {
             "the title ({path}) was mapped before the framework started"
         ));
     }
-    super::present::install();
-    super::window::install_imports();
+    crate::selfhost::present::install();
+    crate::selfhost::window::install_imports();
     std::thread::Builder::new()
         .name("romevi-watch".into())
         .spawn(watch)
@@ -328,5 +328,5 @@ fn attach() {
             "the entry ran on a thread not named {TITLE_THREAD}: the runtime changed its start"
         );
     }
-    super::attach::attach(title);
+    crate::selfhost::attach::attach(title);
 }

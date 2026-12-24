@@ -8,11 +8,11 @@
 //! | --- | --- |
 //! | Menu, Map | its keys without the mouse (the runtime gives the mouse to the menu); a menu key (Enter, Backspace, Esc, Tab, the arrows) first when one is bound |
 //! | Foot, Passenger | its keys in the file's order; for A the sprint key first when it presses A |
-//! | Driver, Boat, Pilot | what the runtime presses that control with there ([`fork`], [`vodka`]) |
+//! | Driver, Boat, Pilot | what the runtime presses that control with there ([`fork`], [`stock`]) |
 //! | any | a control left with no key: the pad's picture |
 //!
 //! The vehicle rows follow the runtime, so they are per runtime: [`fork`] mirrors the runtime
-//! ROME VI ships (`eval_pad`), [`vodka`] VODKA v0.7.x (`driving_keys_of`). In doubt, the Foot
+//! ROME VI ships (`eval_pad`), [`stock`] VODKA v0.7.x (`driving_keys_of`). In doubt, the Foot
 //! row: what the prompts showed before, never worse.
 
 use crate::bindings::{Bindings, SprintMode};
@@ -20,7 +20,7 @@ use crate::labels::{self, Cap};
 use crate::pad::{PadControl, vk};
 
 pub mod fork;
-pub mod vodka;
+pub mod stock;
 
 /// Where the player is, for the prompts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -76,7 +76,7 @@ pub fn keys(runtime: Runtime, b: &Bindings, situation: Situation, control: PadCo
         }
         Situation::Driver | Situation::Boat | Situation::Pilot => match runtime {
             Runtime::Fork => fork::vehicle(b, situation, control),
-            Runtime::Stock => vodka::vehicle(b, situation, control),
+            Runtime::Stock => stock::vehicle(b, situation, control),
         },
     }
 }
