@@ -111,6 +111,29 @@ fn rest() -> Share {
 }
 
 #[test]
+fn a_press_in_discord_opens_it_once() {
+    let test = Test::new();
+    let (link, _heard) = test.host();
+    let opening = || super::lock(&test.social.overlay).rule.opening();
+    // What a launcher says first is old.
+    test.social.pressed_elsewhere(3, test.at(0));
+    assert!(!opening());
+    test.social.pressed_elsewhere(4, test.at(1));
+    assert!(opening());
+    draws(&link, PICTURE_OPEN);
+    assert!(test.shown(2).is_some());
+    assert!(matches!(test.poll(&[HOME], 3), Share::Rest { .. }));
+    // The same number again, and another launcher's smaller one.
+    test.social.pressed_elsewhere(4, test.at(4));
+    test.social.pressed_elsewhere(0, test.at(5));
+    assert!(!opening());
+    // Another launcher's first number, however great.
+    test.social.without_a_launcher();
+    test.social.pressed_elsewhere(9, test.at(6));
+    assert!(!opening());
+}
+
+#[test]
 fn home_opens_it_once_its_picture_is_there_and_home_closes_it() {
     let test = Test::new();
     let (link, heard) = test.host();

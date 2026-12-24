@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use romevi_abi::runtimes::Setting;
 use serde::{Deserialize, Serialize};
 
 /// The form of the line, and what it asks for.
@@ -69,6 +70,9 @@ pub struct Switches {
     pub only_folder: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data_folder: Option<String>,
+    /// What takes the runtime's own Discord presence away: on a server the launcher shows the player's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub presence_off: Option<Setting>,
 }
 
 /// The runtime's settings file, or another file or folder of the player's data, and its place in a data
@@ -261,6 +265,10 @@ mod tests {
             },
             switches: Switches {
                 mods_folder: Some("MODS".into()),
+                presence_off: Some(Setting {
+                    name: "PRESENCE".into(),
+                    value: "0".into(),
+                }),
                 ..Switches::default()
             },
             mods_folders: vec!["C:/game/mods".into()],
@@ -274,7 +282,8 @@ mod tests {
             serde_json::to_value(line).unwrap(),
             json!({"op": "attach", "v": 1, "version": "0.2.0",
                 "runtime": {"name": "Stand-in 1.0", "known": true},
-                "switches": {"mods_folder": "MODS"},
+                "switches": {"mods_folder": "MODS",
+                    "presence_off": {"name": "PRESENCE", "value": "0"}},
                 "mods_folders": ["C:/game/mods"],
                 "start": {"command_line": "runtime.exe run", "folder": "C:/game",
                     "environment": {"PATH": "C:/", "ROMEVI_MOD_HOME": "D:/mod"}},

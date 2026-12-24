@@ -62,4 +62,6 @@ goes_on_without_a_mod = true
 [release.switches]
 owned = "BOGDY_OWNED"
 weather_fix = "BOGDY_WEATHER_FIX"
+# It shows one itself while the game runs.
+presence_off = { name = "VICTORY_DISCORD_PRESENCE", value = "0" }
 steadier_sound = { BOGDY_AUDIO_BUFFER_MS = "150", BOGDY_AUDIO_PRIORITY = "1" }

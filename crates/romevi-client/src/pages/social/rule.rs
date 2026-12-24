@@ -81,6 +81,13 @@ impl Rule {
         }
     }
 
+    /// As a press of the key that opens it; nothing when it is open or opening.
+    pub(super) fn open_now(&mut self, now: Instant) {
+        if matches!(self.phase, Phase::Closed | Phase::Closing { .. }) {
+            self.phase = Phase::Opening { since: now };
+        }
+    }
+
     /// The overlay's picture has come: down it slides.
     pub(super) fn ready(&mut self, now: Instant) {
         if self.opening() {

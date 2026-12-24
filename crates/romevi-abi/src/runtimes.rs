@@ -14,7 +14,7 @@
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// The descriptions built in. The first is of the runtime ROME VI's own game client is made from.
 /// One without a mark comes last: it stands for the rest of its family.
@@ -164,6 +164,16 @@ pub struct Switches {
     pub rain_fix: Option<String>,
     /// Steadier sound: each switch with its value.
     pub steadier_sound: BTreeMap<String, String>,
+    /// Takes away the Discord presence the runtime itself shows; none when it shows none.
+    pub presence_off: Option<Setting>,
+}
+
+/// A switch and the value that sets it.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Setting {
+    pub name: String,
+    pub value: String,
 }
 
 fn yes() -> bool {

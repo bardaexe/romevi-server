@@ -37,6 +37,13 @@ already (below). The thread:
 4. checks the version's other files and tells the framework (`romevi_selfhost_files_v1`), which starts
    none of its programs before.
 
+**`romevi.dll` itself renewed.** The game holds it, so ROME VI's launcher replaces it once the game has ended.
+A version carries for that `mods\romevi.dll`, the newest first DLL, and `mods\known.sha256`, the SHA-256 of
+every one ever given out (lower-case hex, one a line, the new one among them); both are in the signed manifest
+and `romevi.dll` ignores them. The launcher replaces only a plain file whose hash is in that list, so never
+another mod's. An older `romevi.dll` loads newer versions all the same: `romevi_selfhost_v1` keeps its one
+argument, where 0 says nothing.
+
 Which version is the next one is a rule the launcher has too: both test it against the same table
 (`crates/romevi-mod/tests/next-version.json`; a change goes into both repositories). When versions are
 there and none may be loaded, `romevi.dll` starts `launcher\romevi.exe social --repair` of the newest
@@ -190,6 +197,12 @@ starts one only when the player presses the key.
   when the version's signed manifest lists it. `romevi.dll` tells the framework what is signed
   (`romevi_selfhost_signed_v1`); the file is hashed right before the start and held until it runs, and
   an unsigned file beside it stops the start. No setting, variable or registry key names a place for it.
+- **Discord.** The game says nothing to Discord; the launcher that answers it does, on a server alone. A
+  runtime that shows a presence of its own (VIctory Bogdy) has its switch for that in the line
+  (`presence_off`), which the launcher sets for a start into a server. When the player presses a friend's Join
+  in Discord, the `open` number of the launcher's `social` answer grows and the overlay opens once.
+- **The player's settings.** `carry` names the title's settings file and settings container of the data folder
+  in use, which the launcher copies into a server's empty one; the story save is never named.
 - **What else is in the game** (`self-check`) is told as soon as the link is there, and again when it
   changes; it is looked at every 10 seconds.
 - A title that starts itself again keeps its link's secret (`ROMEVI_KEPT_LINK`) and says it when it asks.

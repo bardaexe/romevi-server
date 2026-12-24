@@ -60,6 +60,10 @@ pub(super) struct Answer {
     picture: Option<String>,
     input: Option<String>,
     problem: Option<String>,
+    /// How often the player pressed a friend's Join in Discord while this game runs: when it grew, the
+    /// overlay opens to show what comes of it. It never grows for a server.
+    #[serde(default)]
+    open: u64,
 }
 
 impl Answer {
@@ -285,6 +289,7 @@ fn run(social: &Social) {
 /// The launcher's answer taken: the settings, and the host's links opened, or let go of.
 pub(super) fn answered(social: &Social, answer: &Answer) {
     social.set_settings(answer.settings(), Instant::now());
+    social.pressed_elsewhere(answer.open, Instant::now());
     if let Some(problem) = answer.problem() {
         social.troubled(problem, Instant::now());
     }

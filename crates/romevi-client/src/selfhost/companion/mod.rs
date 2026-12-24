@@ -66,7 +66,9 @@ fn line(family: &dyn Family, runtime: &Runtime) -> Line {
     let beside = os::program_dir().unwrap_or_default();
     let description = runtime.description;
     // A switch the program does not name is none it has.
+    let has = |name: &String| runtimes::names(os::program(), name);
     let only = runtime.release.switches.only_mods_folder.clone();
+    let presence = runtime.release.switches.presence_off.clone();
     Line::of(Game {
         version: program::version().unwrap_or_default(),
         runtime: companion::Runtime {
@@ -75,8 +77,9 @@ fn line(family: &dyn Family, runtime: &Runtime) -> Line {
         },
         switches: Switches {
             mods_folder: description.mods.variable.clone(),
-            only_folder: only.filter(|name| runtimes::names(os::program(), name)),
+            only_folder: only.filter(has),
             data_folder: Some(description.folders.data.clone()),
+            presence_off: presence.filter(|setting| has(&setting.name)),
         },
         mods_folders: family.mods_folders(runtime, &beside),
         settings: family.settings_file(runtime, &beside),

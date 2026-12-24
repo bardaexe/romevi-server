@@ -62,6 +62,8 @@ pub(super) struct Social {
     pub(super) overlay: Mutex<Overlay>,
     link: Mutex<Option<Arc<Link>>>,
     settings: Mutex<Option<Settings>>,
+    /// The number of the last answer ([`Social::pressed_elsewhere`]); none before the first.
+    pressed: Mutex<Option<u64>>,
     asked: Mutex<Asked>,
     wake: Condvar,
 }
@@ -73,6 +75,7 @@ impl Social {
             overlay: Mutex::new(Overlay::new()),
             link: Mutex::new(None),
             settings: Mutex::new(None),
+            pressed: Mutex::new(None),
             asked: Mutex::new(Asked {
                 start: false,
                 size: (0, 0),
@@ -189,6 +192,16 @@ impl Social {
         self.on.store(true, Ordering::Release);
     }
 
+    /// The player pressed something outside the game that the overlay shows, `times` so far: it opens
+    /// when that grew. The first number a launcher says opens nothing, nor a smaller one (another
+    /// launcher's).
+    pub(super) fn pressed_elsewhere(&self, times: u64, now: Instant) {
+        let before = lock(&self.pressed).replace(times);
+        if before.is_some_and(|before| times > before) {
+            lock(&self.overlay).rule.open_now(now);
+        }
+    }
+
     /// The launcher could not start the host: an opening ends, and says why.
     pub(super) fn troubled(&self, why: String, now: Instant) {
         let mut overlay = lock(&self.overlay);
@@ -201,6 +214,8 @@ impl Social {
 
     /// No launcher answers: its key works, as the last one said it.
     pub(super) fn without_a_launcher(&self) {
+        // The next one counts for itself.
+        *lock(&self.pressed) = None;
         self.set_link(None);
         self.on.store(true, Ordering::Release);
     }
