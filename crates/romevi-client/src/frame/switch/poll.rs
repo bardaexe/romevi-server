@@ -203,7 +203,7 @@ fn run() {
 /// A game that was dropped from its server asks to be taken back to single player, once. `number`
 /// is the request's.
 fn ask_home(number: u64) {
-    let Some(Some(reason)) = with_dropped(Dropped::to_ask) else {
+    let Some(Some(reason)) = with_dropped(Dropped::take_question) else {
         return;
     };
     let asked = Request::ServerLost {

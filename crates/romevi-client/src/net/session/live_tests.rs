@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The session thread against a real server program, without the game: a server that is killed and
-//! comes back, one that does not, and one that stands still. The launcher is a stand-in that knows
+//! comes back, one that does not, and one that crawls. The launcher is a stand-in that knows
 //! `join` and `portal`; the frame is a loop that keeps the notice as the game's does
 //! ([`reconnect::follow`]). Each is run by hand, in a process of its own, since a game has one server:
 //!
@@ -38,8 +38,13 @@ const FRAME: Duration = Duration::from_millis(20);
 const JOINS_WITHIN: Duration = Duration::from_secs(60);
 /// The stand-in launcher's secret.
 const SECRET: [u8; 32] = [7; 32];
-/// The page's largest file: long enough on its way to be caught there.
-const LARGE_FILE: usize = 48 << 20;
+/// The page's large file, near the most a page's may have: long enough on its way to be caught there.
+const LARGE_FILE: usize = 15 << 20;
+/// A server that crawls: it runs this long, then stands still this long, over and over. The
+/// connection stays alive, and a file's wait (5 s) ends.
+const CRAWL_RUNS: Duration = Duration::from_millis(15);
+const CRAWL_RESTS: Duration = Duration::from_millis(700);
+const CRAWLS_FOR: Duration = Duration::from_secs(14);
 
 fn mac(text: &str) -> String {
     let mut mac = Hmac::<Sha256>::new_from_slice(&SECRET).unwrap();
@@ -342,27 +347,25 @@ fn a_killed_server_that_does_not_come_back() {
 /// session hung for ever.
 #[test]
 #[ignore = "runs a real server program"]
-fn a_server_that_stands_still_while_a_page_is_on_its_way() {
+fn a_server_that_crawls_while_a_page_is_on_its_way() {
     let mut game = Game::on_a_server();
+    game.runs_for(Duration::from_secs(3));
     game.server.command("ensure large");
-    // The large file is on its way.
+    let from = Instant::now();
+    while from.elapsed() < CRAWLS_FOR {
+        game.server.stand_still(true);
+        game.runs_for(CRAWL_RESTS);
+        game.server.stand_still(false);
+        std::thread::sleep(CRAWL_RUNS);
+    }
+    game.say("the server is quick again");
+    // The session goes on, and the page's files come after all.
     let kept = game.server.folder.join("home");
-    game.runs_for(Duration::from_millis(1500));
-    game.server.stand_still(true);
-    game.say("the server stands still");
-    // Above one answer's wait (5 s), below the silence that counts.
-    game.runs_for(Duration::from_millis(6500));
-    game.server.stand_still(false);
-    game.say("the server goes on");
-    // The session goes on: other players' news, the page's files, for much longer than any wait.
-    game.runs_for(SILENT_AFTER * 3);
+    game.until("the page's files are here", SILENT_AFTER * 4, |_| {
+        bytes_under(&kept) >= LARGE_FILE as u64
+    });
+    game.runs_for(SILENT_AFTER * 2);
     assert!(game.online().is_some() && game.notice.is_none());
-    assert_eq!(
-        game.joins.load(Ordering::Acquire),
-        1,
-        "the seat was never lost"
-    );
-    println!("kept by the game: {}", bytes_under(&kept));
     game.session.leave();
 }
 

@@ -114,7 +114,7 @@ impl Dropped {
     }
 
     /// The reason to tell the launcher, once.
-    pub(super) fn to_ask(&mut self) -> Option<String> {
+    pub(super) fn take_question(&mut self) -> Option<String> {
         (self.asked == Asked::NotYet).then(|| {
             self.asked = Asked::Yes;
             self.reason.clone()
@@ -169,8 +169,8 @@ mod tests {
     fn the_launcher_is_told_why_once_and_restarts_it_after_the_reason_was_read() {
         let start = Instant::now();
         let mut dropped = Dropped::new(WHY.into(), start);
-        assert_eq!(dropped.to_ask().as_deref(), Some(WHY));
-        assert_eq!(dropped.to_ask(), None);
+        assert_eq!(dropped.take_question().as_deref(), Some(WHY));
+        assert_eq!(dropped.take_question(), None);
         dropped.answered(true);
         dropped.ordered(7);
         assert_eq!(dropped.step(false, start), Step::Wait);
