@@ -7,6 +7,7 @@
 //! nothing, a page that slides is drawn again each time.
 
 use std::ffi::c_void;
+use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
 use romevi_nui::shm::Picture;
@@ -17,6 +18,7 @@ use windows::Win32::Graphics::Direct3D12::*;
 use super::Present;
 use super::device::{Compose, Texture};
 use super::upload::{Uploads, upload};
+use crate::pages::dui::Memory;
 use crate::pages::opening::{PAGE, PANEL_RADIUS, Scale, Shape, WHITE, rounded};
 use crate::pages::social::Shown;
 
@@ -31,6 +33,8 @@ pub(super) struct Overlay {
     /// Which of its host's pictures the texture holds (`romevi_nui::social::PICTURE_OPEN`,
     /// `PICTURE_COMPACT` or `PICTURE_CLOSED`), so that one is never shown as another.
     of: u32,
+    /// The memory it came from: another host counts its pictures from the beginning again.
+    from: Weak<Memory>,
     /// It goes from this outline to its own, since then.
     fold: Option<(Outline, Instant)>,
 }
@@ -202,7 +206,8 @@ impl Overlay {
             .texture
             .as_ref()
             .is_some_and(|texture| texture.sequence == peek.sequence);
-        if held && self.of == shown.of {
+        let same = std::ptr::eq(self.from.as_ptr(), Arc::as_ptr(&shown.picture));
+        if held && same && self.of == shown.of {
             return Ok(());
         }
         let mut taken = false;
@@ -224,6 +229,7 @@ impl Overlay {
         }
         if taken {
             self.of = shown.of;
+            self.from = Arc::downgrade(&shown.picture);
         }
         Ok(())
     }

@@ -543,8 +543,11 @@ fn pictures_of_the_opening() {
     println!("{}", folder.display());
 }
 
+/// A language's name, its words by their keys, and whether it reads from right to left.
+type Language = (&'static str, [(&'static str, &'static str); 7], bool);
+
 /// One language with long words and one that reads from right to left, only to look at.
-const LANGUAGES: [(&str, [(&str, &str); 7], bool); 2] = [
+const LANGUAGES: [Language; 2] = [
     (
         "german",
         [
