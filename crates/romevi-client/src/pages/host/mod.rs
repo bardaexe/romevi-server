@@ -44,7 +44,9 @@ mod watchdog;
 
 pub use builtin::{Builtin, is_framework_page, remove_builtin, reshow_builtin, show_builtin};
 pub use focus::{focused, picture, release_focus, released};
-pub use input::{ESCAPE_HOLD, Held, Input, KEY_CODE, KEYBOARD, POINTER, input, keys_for_functions};
+pub use input::{
+    ESCAPE_HOLD, Held, Input, KEY_CODE, KEYBOARD, POINTER, Pad, input, keys_for_functions,
+};
 pub(crate) use input::{
     LEFT_BUTTON, MIDDLE_BUTTON, NOTCH_PIXELS, RIGHT_BUTTON, keys_of, scrolled, typed,
 };

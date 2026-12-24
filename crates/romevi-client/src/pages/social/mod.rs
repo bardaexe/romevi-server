@@ -42,7 +42,7 @@ use hands::Poll;
 use super::dui::Memory;
 use super::host::Input;
 
-pub use pad::Pad;
+use super::host::Pad;
 
 /// Who a poll's input is for.
 #[derive(Debug, PartialEq)]

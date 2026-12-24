@@ -100,7 +100,14 @@ in its `settings.ini`, else 150 nits).
   always pass, so nothing stays held; so do Alt+F4 and closing the window. The runtime's F10 is kept
   from it while something of ROME VI's has the focus.
 
-The pad does not reach the overlay here yet.
+The pad for the overlay is
+the one the title reads, taken in the GameInput wrapper before anything of it is hidden. The runtime
+makes a pad of keys and mouse too, so while one of those is down and the runtime hears it, the overlay
+gets no pad.
+
+**The game's own screens** (`native_ui`): a menu, a pause, a shop or the weapon and radio wheel, read
+from the title (`romevi_game::ui::open_screens`). The map counts as a menu: to tell it apart takes a hook
+on a function that a runtime may have hooked itself. The runtime's own menu is not read.
 
 **What else is in the game** (`platform/self_check.rs`). At attach: the files in the folders the
 runtime loads mods from, proxy DLLs, `.asi` files and ViceHook beside the program, plugin folders,

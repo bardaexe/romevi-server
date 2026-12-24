@@ -7,22 +7,7 @@
 
 use std::time::Duration;
 
-use crate::pages::host::{LEFT_BUTTON, NOTCH_PIXELS};
-
-/// The pad as the runtime gives it: buttons, and the sticks from -1 to 1 (up and right positive).
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Pad {
-    pub buttons: u32,
-    pub left_x: f32,
-    pub left_y: f32,
-    pub right_x: f32,
-    pub right_y: f32,
-    pub spare: u32,
-}
-
-// The runtime's ABI: 24 bytes after the poll's 56.
-const _: () = assert!(std::mem::size_of::<Pad>() == 24);
+use crate::pages::host::{LEFT_BUTTON, NOTCH_PIXELS, Pad};
 
 /// The runtime's bits of A and B.
 const A: u32 = 0x4;

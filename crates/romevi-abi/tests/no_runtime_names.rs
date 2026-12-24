@@ -106,9 +106,9 @@ fn nothing_else_names_a_runtime() {
 #[test]
 fn a_name_is_found_and_a_ports_notice_is_not() {
     let words = words(all());
-    let ported = "// Ported from VODKA.\nlet a = \"LARP_X\";\n";
+    let ported = format!("// P{PORT_NOTICE} VODKA.\nlet a = \"LARP_X\";\n");
     assert_eq!(
-        named("crates/a/src/a.rs", ported, &words),
+        named("crates/a/src/a.rs", &ported, &words),
         ["crates/a/src/a.rs:2: let a = \"LARP_X\";"]
     );
     assert_eq!(named("a.rs", "// as Vodka does\n", &words).len(), 1);

@@ -6891,6 +6891,22 @@ src/ui/notice.rs: const TYPE: usize = 0x48
 src/ui/notice.rs: const SECONDS: usize = 0x4C
 src/ui/notice.rs: const MOST_SECONDS: f32 = 30.0
 src/ui/notice.rs: const MOST_TEXT: usize = 200
+src/ui/open_screens.rs: 0x9848C01
+src/ui/open_screens.rs: 0xABBE2E0
+src/ui/open_screens.rs: 0xABBE2E1
+src/ui/open_screens.rs: 0x7446278
+src/ui/open_screens.rs: 0xAB56E38
+src/ui/open_screens.rs: 0x4CE02008
+src/ui/open_screens.rs: 0x2C790E9C
+src/ui/open_screens.rs: 0x34
+src/ui/open_screens.rs: 0x38
+src/ui/open_screens.rs: const LOCAL_PLAYER: u64 = 0xAB5_6E38
+src/ui/open_screens.rs: const SHOP_MENU: u32 = 0x4CE0_2008
+src/ui/open_screens.rs: const WHEEL: u32 = 0x2C79_0E9C
+src/ui/open_screens.rs: const FLAGS: u64 = 0x34
+src/ui/open_screens.rs: const UNDER_WAY: u64 = 0x38
+src/ui/open_screens.rs: const HIDDEN: u32 = 1
+src/ui/open_screens.rs: const KEPT_VISIBLE: u32 = 2
 src/ui/pause/apps.rs: 0x01C46AD2
 src/ui/pause/apps.rs: 0x72417E17
 src/ui/pause/apps.rs: 0x20

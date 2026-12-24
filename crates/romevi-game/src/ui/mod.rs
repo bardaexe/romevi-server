@@ -21,6 +21,7 @@ pub mod code;
 pub mod interaction;
 pub mod list_menu;
 pub mod notice;
+pub mod open_screens;
 pub mod pause;
 pub mod prompt;
 pub mod settings_rows;

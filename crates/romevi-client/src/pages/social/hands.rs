@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use romevi_nui::social::ipc::Input;
 
-use super::pad::Pad;
+use crate::pages::host::Pad;
 use crate::pages::host::{KEY_CODE, LEFT_BUTTON, MIDDLE_BUTTON, RIGHT_BUTTON, scrolled, typed};
 
 /// Virtual keys: Control (either, left, right), Alt (the same), V and F4.

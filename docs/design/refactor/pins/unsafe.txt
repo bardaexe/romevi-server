@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 458, unsafe fn 165, unsafe impl 8
+romevi-client: blocks 462, unsafe fn 167, unsafe impl 8
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the shot is only touched under its lock.
@@ -68,7 +68,7 @@ romevi-client: SAFETY: a struct of the right size and version; with the layer of
 romevi-client: SAFETY: a structure of ours that says its own size.
 romevi-client: SAFETY: a system cursor, by its number.
 romevi-client: SAFETY: a system cursor, while a page has the mouse.
-romevi-client: SAFETY: a valid input for the call, its keys for their count.
+romevi-client: SAFETY: a valid input for the call with the pad after it, as its size says, and its keys for their count.
 romevi-client: SAFETY: a window of this process.
 romevi-client: SAFETY: a window of this process.
 romevi-client: SAFETY: a window of this process; SetWindowLongPtrW works across its threads.
@@ -77,6 +77,7 @@ romevi-client: SAFETY: a wrapper of ours.
 romevi-client: SAFETY: a wrapper of ours.
 romevi-client: SAFETY: a wrapper over the fake.
 romevi-client: SAFETY: a wrapper; QueryInterface is method 0.
+romevi-client: SAFETY: a wrapper; the method's number and signature.
 romevi-client: SAFETY: a wrapper; the method's number and signature.
 romevi-client: SAFETY: a wrapper; the method's number and signature.
 romevi-client: SAFETY: a wrapper; the method's number and signature.
@@ -93,6 +94,7 @@ romevi-client: SAFETY: an open list; the back buffer goes back to the render-tar
 romevi-client: SAFETY: as above, and `pipeline` is one of ours for the target's format.
 romevi-client: SAFETY: as above, outside the owner's scope.
 romevi-client: SAFETY: as above, with no keys.
+romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
@@ -443,10 +445,12 @@ romevi-client: SAFETY: the title's arguments.
 romevi-client: SAFETY: the title's arguments.
 romevi-client: SAFETY: the title's arguments.
 romevi-client: SAFETY: the title's arguments.
+romevi-client: SAFETY: the title's arguments.
 romevi-client: SAFETY: the title's bound import slot; no title code has run.
 romevi-client: SAFETY: the title's code, checked byte for byte; no title code runs during the attach.
 romevi-client: SAFETY: the title's entry point, mapped and not yet run (the runtime runs it on its own thread after binding); `fired` undoes the detour first.
 romevi-client: SAFETY: the title's struct of that size.
+romevi-client: SAFETY: the title's struct, just filled.
 romevi-client: SAFETY: the vtable's slot, read before ours goes in so a call sees the method there.
 romevi-client: SAFETY: the wrapper's one reference.
 romevi-client: SAFETY: this thread's own pseudo-handle, valid for the call.

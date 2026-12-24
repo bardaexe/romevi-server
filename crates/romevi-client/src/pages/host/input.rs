@@ -34,6 +34,22 @@ pub struct Input {
 // The runtime's ABI: 56 bytes.
 const _: () = assert!(std::mem::size_of::<Input>() == 56);
 
+/// The pad, which a runtime may put right after the poll: buttons, and the sticks from -1 to 1 (up and
+/// right positive).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Pad {
+    pub buttons: u32,
+    pub left_x: f32,
+    pub left_y: f32,
+    pub right_x: f32,
+    pub right_y: f32,
+    pub spare: u32,
+}
+
+// The runtime's ABI: 24 bytes after the poll's 56.
+const _: () = assert!(std::mem::size_of::<Pad>() == 24);
+
 /// The answer to `romevi_input_v1`: a page has the keyboard (the game gets no keys) ...
 pub const KEYBOARD: u32 = 1;
 

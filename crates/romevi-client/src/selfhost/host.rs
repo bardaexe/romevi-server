@@ -4,12 +4,14 @@
 //! The host table when no runtime gives one: the framework fills the same [`HostV1`] itself,
 //! so the features see no difference. `read` is a checked read in this process; `hook`,
 //! `redirect` and `replace` are `romevi_game::callhook`, refused outside the title's image and
-//! outside the attach (as the runtime refuses them); `native_ui` says a page has the mouse.
+//! outside the attach (as the runtime refuses them); `native_ui` reads the title's own screens.
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use romevi_abi::{Before, HOST_VERSION, HostV1};
+use romevi_game::image::Image;
+use romevi_game::ui::open_screens;
 
 /// The title's image, for the bounds of the patching calls.
 static REGION: OnceLock<(u64, u64)> = OnceLock::new();
@@ -110,10 +112,26 @@ unsafe extern "C" fn replace(site: u64, target: u64, replacement: u64) -> i32 {
     }
 }
 
-/// Bit 0 while a page has the mouse. The runtime's map and wheel bits, and the runtime's own menu,
-/// are the runtime's private state and not read: they stay 0.
+/// The bits of [`native_ui`], as ROME VI's own game client gives them. Bit 1 is the map's: here the
+/// map counts as a menu.
+const MENU: u32 = 1;
+const WHEEL: u32 = 1 << 2;
+
+/// What of the game's own is open, read from the title: a menu or a pause, or the wheel. A page that
+/// has the mouse counts as a menu and hides the wheel. The runtime's own menu is its private state and
+/// is not read.
 extern "C" fn native_ui() -> u32 {
-    u32::from(super::gate::Held::now().pointer)
+    if super::gate::Held::now().pointer {
+        return MENU;
+    }
+    let open = Image::get().map(open_screens::now).unwrap_or_default();
+    if open.menu {
+        MENU
+    } else if open.wheel {
+        WHEEL
+    } else {
+        0
+    }
 }
 
 #[cfg(test)]
@@ -158,6 +176,7 @@ mod tests {
                 -1
             );
         });
-        assert_eq!((host.native_ui)() & !1, 0);
+        // Without a title nothing of the game's is open.
+        assert_eq!((host.native_ui)() & !MENU, 0);
     }
 }

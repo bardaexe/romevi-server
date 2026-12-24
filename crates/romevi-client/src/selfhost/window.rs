@@ -8,9 +8,11 @@
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
+use std::time::Instant;
 
 use super::gate::{self, Held, Route, Typing};
 use super::os::{self, Hwnd, Msg, Point, Rect};
+use crate::pages::host::Pad;
 
 /// The game window, subclassed (0: none yet).
 static WINDOW: AtomicUsize = AtomicUsize::new(0);
@@ -352,6 +354,26 @@ unsafe extern "system" fn procedure(
     }
 }
 
+/// The poll with the pad after it, as `romevi_input_v1` takes it.
+#[repr(C)]
+struct WithPad {
+    input: crate::pages::host::Input,
+    pad: Pad,
+}
+
+/// The pad for a poll. The runtime makes a pad of the player's keys and mouse too, so while any of
+/// them is down and the runtime still hears it, the pad is not the player's hands on one.
+fn pad_of(before: Held, keys: &[u32], button_down: bool) -> Pad {
+    if before.keyboard || (keys.is_empty() && !button_down) {
+        super::gameinput::pad(Instant::now())
+    } else {
+        Pad::default()
+    }
+}
+
+/// The mouse's buttons, by their virtual keys.
+const BUTTONS: [i32; 3] = [1, 2, 4];
+
 /// One poll for the pages, each frame from the present hook: the keys, the pointer and the
 /// wheel to `crate::pages::host`, which answers what the pages take; that answer is what the gates
 /// hold until the next poll.
@@ -361,6 +383,7 @@ pub fn poll() {
     let (mut keys, wheel) = typing().poll();
     let mut flags = 0u32;
     let mut pointer = (-1, -1, 0u32, 0u32);
+    let mut pad = Pad::default();
     // SAFETY: user32 queries on this process's window, into locals.
     unsafe {
         let front = os::GetForegroundWindow();
@@ -369,12 +392,11 @@ pub fn poll() {
         if hwnd.is_null() || pid != os::GetCurrentProcessId() {
             flags |= 2;
         } else {
+            let down = BUTTONS.map(|button| (button, os::GetAsyncKeyState(button) < 0));
+            pad = pad_of(before, &keys, down.iter().any(|(_, down)| *down));
             if before.pointer {
-                for button in [1, 2, 4] {
-                    if os::GetAsyncKeyState(button) < 0 {
-                        keys.push(button as u32);
-                    }
-                }
+                let pressed = down.iter().filter(|(_, down)| *down);
+                keys.extend(pressed.map(|(button, _)| *button as u32));
             }
             let mut point = Point::default();
             let mut rect = Rect::default();
@@ -392,7 +414,7 @@ pub fn poll() {
         }
     }
     let input = crate::pages::host::Input {
-        size: size_of::<crate::pages::host::Input>() as u32,
+        size: size_of::<WithPad>() as u32,
         version: 1,
         keys: keys.as_ptr(),
         count: keys.len(),
@@ -404,8 +426,10 @@ pub fn poll() {
         wheel,
         dpi: dpi(hwnd),
     };
-    // SAFETY: a valid input for the call, its keys for their count.
-    let taken = unsafe { crate::attach::romevi_input_v1(&input) };
+    let poll = WithPad { input, pad };
+    // SAFETY: a valid input for the call with the pad after it, as its size says, and its keys for
+    // their count.
+    let taken = unsafe { crate::attach::romevi_input_v1((&raw const poll).cast()) };
     gate::set(taken);
     LAST.store(taken, Ordering::Release);
     let now = Held::from_bits(taken);
@@ -432,5 +456,23 @@ fn dpi(hwnd: Hwnd) -> u32 {
     match unsafe { get(hwnd) } {
         0 => 96,
         dpi => dpi,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pad_made_of_the_players_keys_is_not_theirs() {
+        let free = Held::from_bits(0);
+        assert_eq!(pad_of(free, &[0x20], false), Pad::default());
+        assert_eq!(pad_of(free, &[], true), Pad::default());
+        // The poll's share for the pad lies right after it.
+        assert_eq!(
+            std::mem::offset_of!(WithPad, pad),
+            size_of::<crate::pages::host::Input>()
+        );
+        assert_eq!(size_of::<WithPad>(), 80);
     }
 }

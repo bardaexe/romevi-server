@@ -15,8 +15,10 @@
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use super::gate::{Held, MouseRest};
+use crate::pages::host::Pad;
 
 type Hresult = i32;
 const E_POINTER: Hresult = 0x8000_4003_u32 as i32;
@@ -42,6 +44,17 @@ static TABLES: OnceLock<Option<Tables>> = OnceLock::new();
 /// The runtime's `GameInputCreate`, from the title's import slot.
 static CREATE: AtomicUsize = AtomicUsize::new(0);
 static MOUSE: Mutex<MouseRest> = Mutex::new(MouseRest::new());
+/// The pad as the title last read it, before anything of it was hidden, and when.
+static PAD: Mutex<Option<(Instant, Pad)>> = Mutex::new(None);
+/// A pad read longer ago than this is not held any more: the title reads it every frame.
+const PAD_FRESH: Duration = Duration::from_millis(250);
+
+/// The pad at `now`: at rest when the title has not read one lately.
+pub fn pad(now: Instant) -> Pad {
+    let read = *PAD.lock().unwrap_or_else(|e| e.into_inner());
+    read.filter(|(at, _)| now.saturating_duration_since(*at) <= PAD_FRESH)
+        .map_or_else(Pad::default, |(_, pad)| pad)
+}
 
 /// A forwarding thunk for method `n`: `mov rcx, [rcx+8]` (the wrapped object), then jump to
 /// its own method `n`, every other register as the caller left it.
@@ -405,14 +418,56 @@ macro_rules! state {
 }
 
 // GameInputArcadeStickState (buttons), GameInputFlightStickState (buttons, hat, roll, pitch,
-// yaw, throttle), GameInputGamepadState (buttons, two triggers, four stick axes: 28 bytes),
+// yaw, throttle),
 // GameInputRacingWheelState (buttons, gear, wheel, throttle, brake, clutch, handbrake),
 // GameInputUiNavigationState (buttons).
 state!(arcade_stick, 20, 4);
 state!(flight_stick, 21, 24);
-state!(gamepad, 22, 28);
 state!(racing_wheel, 23, 28);
 state!(ui_navigation, 24, 4);
+
+/// GameInputGamepadState: the buttons, two triggers, then the sticks (left x, y, right x, y).
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct GamepadState {
+    buttons: u32,
+    triggers: [f32; 2],
+    sticks: [f32; 4],
+}
+const _: () = assert!(size_of::<GamepadState>() == 28);
+
+/// The gamepad's state: kept for the overlay ([`pad`]), and idle for the title while the keyboard is
+/// held.
+unsafe extern "system" fn gamepad(this: *mut c_void, out: *mut u8) -> bool {
+    type F = unsafe extern "system" fn(*mut c_void, *mut u8) -> bool;
+    // SAFETY: a wrapper; the method's number and signature.
+    let (inner, f) = unsafe { method::<F>(this, 22) };
+    // SAFETY: the title's arguments.
+    let read = unsafe { f(inner, out) };
+    if !read || out.is_null() {
+        return read;
+    }
+    let out = out.cast::<GamepadState>();
+    // SAFETY: the title's struct, just filled.
+    let state = unsafe { out.read_unaligned() };
+    let [left_x, left_y, right_x, right_y] = state.sticks;
+    *PAD.lock().unwrap_or_else(|e| e.into_inner()) = Some((
+        Instant::now(),
+        Pad {
+            buttons: state.buttons,
+            left_x,
+            left_y,
+            right_x,
+            right_y,
+            spare: 0,
+        },
+    ));
+    if keyboard_held() {
+        // SAFETY: as above.
+        unsafe { out.write_unaligned(GamepadState::default()) };
+    }
+    read
+}
 
 /// GameInputMouseState: buttons (4 bytes, then 4 of padding), position x, y, wheel x, y
 /// (i64 each). While the pointer is held: no buttons, and it rests.
@@ -457,7 +512,7 @@ mod tests {
         );
     }
 
-    // A pretend reading of the runtime's: gamepad state with the A button, two keys, a moving mouse.
+    // A pretend reading of the runtime's: gamepad state with the X button, two keys, a moving mouse.
     #[repr(C)]
     struct Fake {
         table: *const usize,
@@ -472,7 +527,7 @@ mod tests {
         // SAFETY: the caller's 28 bytes.
         unsafe {
             std::ptr::write_bytes(out, 0, 28);
-            out.cast::<u32>().write_unaligned(0x10); // A
+            out.cast::<u32>().write_unaligned(0x10); // X
             out.add(12).cast::<f32>().write_unaligned(0.75); // left stick x
         }
         true
@@ -536,6 +591,11 @@ mod tests {
         assert_eq!(mouse(reading), (1, 0));
         super::super::gate::set(crate::pages::host::KEYBOARD | crate::pages::host::POINTER);
         assert_eq!(pad(reading), 0);
+        // The overlay still has it, for as long as the title goes on reading.
+        let now = Instant::now();
+        let kept = super::pad(now);
+        assert_eq!((kept.buttons, kept.left_x), (0x10, 0.75));
+        assert_eq!(super::pad(now + PAD_FRESH * 2), Pad::default());
         assert_eq!(keys(reading), 0);
         // The mouse rests where it was: x stays 10 while it moves on to 20 and 30.
         assert_eq!(mouse(reading), (0, 10));
