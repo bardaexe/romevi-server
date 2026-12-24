@@ -218,8 +218,14 @@ at attach.
 are kept in `romevi-client/src/gameui/pause/` (`tabs.rs` which page is where, `view.rs` how it
 looks) and written as numbers and words to a fixed model (`ui/pause/model.rs`), which the hooks
 read (`ui/pause/pages.rs`): the tabs are added after the game made its own, a tab's rows are made
-inside the game's own fill, on its UI thread. A press is the accept event with a button of ours
-focused; a switch or a gauge is known by the address of its value, which is ours. The game's own
+inside the game's own fill, on its UI thread. A press is the accept event with the player on a
+button of ours. Which row that is, the page itself says when the press comes (`ui/pause/focus.rs`):
+the list writes its focused row's number to `page+0x1B70`, and it counts the rows that are not
+hidden of the shown sections of the model at `page+0x1008`, without the headings. (Until 2026-12-25
+the framework remembered the row from the focus messages. In the owner's test of a page with one
+button it had none, and the press did nothing.) `framework.log` says each step, in lines starting
+`pause menu:`: the page on screen, accept heard and on which row, and what the server is
+told. A switch or a gauge is known by the address of its value, which is ours. The game's own
 switch and gauge are made from a copy of a reference in a row the game made (a gauge with ten
 steps, by the lowest and highest value and the step the game keeps in it); until one was made, a
 button that says its value stands for them. The same press is also looked for with the game's

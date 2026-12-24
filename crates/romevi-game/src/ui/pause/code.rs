@@ -179,6 +179,11 @@ pub const SETTINGS_PAGE: u64 = 0x78A_EF40;
 /// In the page: the number of the tab that is open (-1: none), and the array of its tabs.
 pub const PAGE_OPEN_TAB: u64 = 0x1B6C;
 pub const PAGE_TAB_ARRAY: u64 = 0xEF8;
+/// In the page: the number of the row the player is on, which the list writes
+/// (`FocusedItemIndex`, by its hash at +0x239D14A; read by +0x239B480), and the open tab's rows
+/// model.
+pub const PAGE_FOCUSED_ROW: u64 = 0x1B70;
+pub const PAGE_MODEL: u64 = 0x1008;
 /// In a tab: its id.
 pub const TAB_ID: u64 = 0x30;
 
@@ -193,6 +198,8 @@ pub const SECTION_ROOM: u64 = 0x00;
 pub const SECTION_ROWS: u64 = 0x04;
 pub const SECTION_ROW_ARRAY: u64 = 0x08;
 pub const SECTION_HEADING: u64 = 0x10;
+/// In a section, one byte: whether it has a row to show (set as its rows are counted, +0x23A0870).
+pub const SECTION_SHOWN: u64 = 0x18;
 
 // --- Settings: rows ------------------------------------------------------------------------------
 
@@ -270,6 +277,8 @@ pub const ROW_LABEL: u64 = 0x1C;
 pub const ROW_HELP: u64 = 0x20;
 pub const ROW_STATE: u64 = 0x38;
 pub const ROW_GREYED: u64 = 0x54;
+/// The state of a row that is not shown, and not counted.
+pub const HIDDEN_ROW: u8 = 2;
 pub const ROW_REFERENCE: u64 = 0x40;
 pub const REFERENCE_BYTES: usize = 0x18;
 /// A switch's or a gauge's functions that read its setting again: its values, and whether it can

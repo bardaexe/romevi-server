@@ -146,9 +146,8 @@ pub(super) struct Rows {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Named {
     Tab(usize),
-    /// A tab's row, by its label or its help.
+    /// A tab's row, by its label.
     RowLabel(usize, usize),
-    RowHelp(usize, usize),
     Other,
 }
 
@@ -158,11 +157,10 @@ pub(super) fn named(hash: u32) -> Option<Named> {
     let (tab, text) = (index / TAB_TEXTS, index % TAB_TEXTS);
     Some(match text {
         LABEL => Named::Tab(tab),
-        text if text < ROW_TEXTS => Named::Other,
-        text if (text - ROW_TEXTS).is_multiple_of(2) => {
+        text if text >= ROW_TEXTS && (text - ROW_TEXTS).is_multiple_of(2) => {
             Named::RowLabel(tab, (text - ROW_TEXTS) / 2)
         }
-        text => Named::RowHelp(tab, (text - ROW_TEXTS) / 2),
+        _ => Named::Other,
     })
 }
 

@@ -180,6 +180,8 @@ fn presses_are_told_by_the_page_and_the_serial_the_player_saw() {
     bench.tabs.event(press(old), &mut bench.out);
     bench.press(0, 0);
     bench.tabs.event(press(999), &mut bench.out);
+    // Only for the log.
+    bench.tabs.event(Event::NoButton { tab: 0 }, &mut bench.out);
     let selected = |serial| ToServer::UiPauseSelected {
         page: 1,
         serial,

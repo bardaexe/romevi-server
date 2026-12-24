@@ -92,7 +92,7 @@ impl<const COUNT: usize> Texts<COUNT> {
     }
 
     /// Take the range starting at `base`, with the game's image at `image`.
-    fn start(&'static self, base: u32, image: u64) {
+    pub(super) fn start(&'static self, base: u32, image: u64) {
         for text in &self.texts {
             text.entry
                 .class
