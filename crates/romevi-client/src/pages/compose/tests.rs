@@ -14,7 +14,6 @@ use windows::core::Interface;
 
 use super::device::{Compose, transition};
 use super::draw::{drawn_lately, present};
-use super::upload::UPLOADS;
 use super::{Present, VERSION};
 
 pub(super) unsafe extern "C" fn keep(context: *mut c_void, object: *mut c_void) {
@@ -285,8 +284,8 @@ fn the_pages_are_blended_over_the_frame() {
         );
         // A page with the focus is drawn even when nothing on it shows.
         assert_eq!(frame(&mut compose, (&game, true)), (true, [255, 0, 0, 255]));
-        // Ten pictures in a row (green and red in turn, opaque), each shown: the upload
-        // buffers are made once and used in turn.
+        // Ten pictures in a row (green and red in turn, opaque), each shown: each list has run
+        // before the next picture, so one upload buffer does for all.
         for picture in 0..10u8 {
             let pixel = if picture % 2 == 0 {
                 [0, 255, 0, 255]
@@ -300,8 +299,10 @@ fn the_pages_are_blended_over_the_frame() {
                 "picture {picture}"
             );
         }
-        assert!(compose.uploads.made <= UPLOADS as u32);
-        assert_eq!(compose.uploads.buffers.len(), UPLOADS);
+        assert_eq!(
+            (compose.uploads.made, compose.uploads.buffers.len()),
+            (1, 1)
+        );
         // A new size makes a new texture.
         assert!(host.write(1, 1, true, &[0, 255, 0, 255]));
         let (drawn, pixel) = frame(&mut compose, (&game, false));

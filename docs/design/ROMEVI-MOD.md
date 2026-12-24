@@ -128,8 +128,14 @@ If the detour has not fired a minute after the mapping, the log says whether it 
 
 **Drawing.** `Present` and `Present1` of the real swap chain, before the original. With nothing of
 ROME VI's to show, nothing is recorded (`pages::compose::wanted`). Else one command list of the
-framework's own on the chain's queue draws as `romevi_present_v1` does; three are used in turn, and a
-frame is skipped rather than waited for. `ResizeBuffers` waits for them. `SetColorSpace1` says when
+framework's own on the chain's queue draws as `romevi_present_v1` does. No presented frame is left
+without it because the graphics card is behind (`selfhost/ring.rs`): there are as many lists as frames
+on their way, up to eight, and only then is the oldest waited for. A generator's frames come through
+the same `Present`, from its own thread, and are drawn on one by one after they were generated, so a
+generated frame carries the pages too and is never made from a picture with them. When the player's
+overlay closes, and every ten seconds while it is open, the log says how many frames were presented
+with it and without it (`overlay: ... presented frames`, `compose/tally.rs`). `ResizeBuffers` waits
+for our lists. `SetColorSpace1` says when
 the output is HDR10; the paper white is the runtime's (`LARP_HDR_PAPER_WHITE`, else `hdr_paper_white`
 in its `settings.ini`, else 150 nits).
 

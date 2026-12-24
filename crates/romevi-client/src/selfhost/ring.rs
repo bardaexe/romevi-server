@@ -7,10 +7,14 @@
 //! present to render target, draws as `romevi_present_v1` would (`crate::pages::compose`) and takes
 //! it back. Nothing at all happens on the graphics card when nothing shows.
 //!
+//! **No frame is left out because the graphics card is behind.** With frame generation each of the
+//! game's frames is two or more of ours, and DXGI itself lets several wait to be shown, so as many
+//! lists are made as are on their way; only at [`MOST_SLOTS`] is the oldest waited for.
+//!
 //! On an HDR10 output the pages are drawn at the paper white: `ROMEVI_PAPER_WHITE`, else the
 //! runtime's variable, else its settings file's, else the runtime's own default.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -23,8 +27,10 @@ use windows::core::{IUnknown, Interface};
 use super::os;
 use crate::platform::{host, settings};
 
-/// Frames of ours in flight before one is skipped rather than waited for.
-const RING: usize = 3;
+/// The most frames of ours on their way at once: DXGI lets three wait unless a program asks for
+/// more, and the card works on others. Past it the oldest is waited for, as a present would. What
+/// the frames use in turn (`compose`'s rings of views) is counted for this many.
+const MOST_SLOTS: usize = 8;
 /// The longest wait for them before the chain's buffers change, in milliseconds.
 const SETTLE_MS: u32 = 2000;
 
@@ -42,8 +48,8 @@ struct Slot {
 struct Chain {
     queue: Option<ID3D12CommandQueue>,
     hdr: bool,
-    ring: Vec<Slot>,
-    next: usize,
+    /// The lists, the one used longest ago first.
+    ring: VecDeque<Slot>,
     fence: Option<ID3D12Fence>,
     fenced: u64,
     /// The device the ring was made on.
@@ -131,6 +137,7 @@ pub(super) fn hdr(chain: usize, hdr: bool) {
 pub(super) fn frame(chain: *mut c_void) {
     super::window::poll();
     if let Err(error) = draw(chain) {
+        crate::pages::compose::missed();
         static TOLD: AtomicBool = AtomicBool::new(false);
         if !TOLD.swap(true, Ordering::AcqRel) {
             tracing::warn!("pages: a frame was not drawn: {error}");
@@ -153,15 +160,30 @@ fn draw(raw: *mut c_void) -> windows::core::Result<()> {
     let mut chains = CHAINS.lock().unwrap_or_else(|e| e.into_inner());
     let state = chains.entry(raw as usize).or_default();
     let Some((queue, device)) = state.device(&chain)? else {
-        crate::pages::compose::skip();
+        crate::pages::compose::missed();
         return Ok(());
     };
-    match state.free_slot(&device)? {
-        Some(index) => state.record(index, &queue, &device, &chain, &desc),
-        None => {
-            crate::pages::compose::skip();
-            Ok(())
-        }
+    state.draw(&queue, &device, &Frame::of(&chain, &desc)?)
+}
+
+/// The back buffer about to be presented, in the present state.
+struct Frame {
+    back: ID3D12Resource,
+    format: DXGI_FORMAT,
+    width: u32,
+    height: u32,
+}
+
+impl Frame {
+    /// The one `chain` presents next.
+    fn of(chain: &IDXGISwapChain3, desc: &DXGI_SWAP_CHAIN_DESC1) -> windows::core::Result<Self> {
+        Ok(Self {
+            // SAFETY: plain queries on a live swap chain.
+            back: unsafe { chain.GetBuffer(chain.GetCurrentBackBufferIndex()) }?,
+            format: desc.Format,
+            width: desc.Width,
+            height: desc.Height,
+        })
     }
 }
 
@@ -185,59 +207,86 @@ impl Chain {
         Ok(device.map(|device| (queue, device)))
     }
 
-    /// A list the graphics card is done with, the ring made on `device` as it is needed; none
-    /// while the card is [`RING`] of our frames behind: the frame is skipped rather than waited for.
-    fn free_slot(&mut self, device: &ID3D12Device) -> windows::core::Result<Option<usize>> {
-        let fence = match &self.fence {
-            Some(fence) if self.device == device.as_raw() as usize => fence.clone(),
-            _ => {
-                // SAFETY: a plain call on a live device.
-                let fence: ID3D12Fence = unsafe { device.CreateFence(0, D3D12_FENCE_FLAG_NONE) }?;
-                self.ring.clear();
-                self.fence = Some(fence.clone());
-                self.fenced = 0;
-                self.device = device.as_raw() as usize;
-                fence
-            }
-        };
-        if self.ring.len() < RING {
-            self.ring.push(Slot::new(device)?);
-            self.next = self.ring.len() - 1;
-        }
-        let index = self.next % self.ring.len();
-        // SAFETY: a plain query on our fence.
-        if unsafe { fence.GetCompletedValue() } < self.ring[index].value {
-            return Ok(None);
-        }
-        self.next = self.next.wrapping_add(1);
-        Ok(Some(index))
-    }
-
-    /// Draw into the chain's current back buffer with list `index`, and run it on `queue`.
-    fn record(
+    /// Draw into `frame` with a list the graphics card is done with, and run it on `queue`.
+    fn draw(
         &mut self,
-        index: usize,
         queue: &ID3D12CommandQueue,
         device: &ID3D12Device,
-        chain: &IDXGISwapChain3,
-        desc: &DXGI_SWAP_CHAIN_DESC1,
+        frame: &Frame,
     ) -> windows::core::Result<()> {
-        let Some(fence) = self.fence.clone() else {
-            return Ok(());
-        };
-        let color = u32::from(self.hdr && desc.Format == DXGI_FORMAT_R10G10B10A2_UNORM);
-        let slot = &mut self.ring[index];
-        slot.kept.clear();
+        let fence = self.fence(device)?;
+        let mut slot = self.free_slot(device, &fence)?;
+        let drawn = self.record(&mut slot, (queue, &fence), device, frame);
+        // Back in the ring even when it failed: what it keeps may still be read.
+        self.ring.push_back(slot);
+        drawn
+    }
+
+    /// The fence of our lists; made again, with no list, on another device.
+    fn fence(&mut self, device: &ID3D12Device) -> windows::core::Result<ID3D12Fence> {
+        let made_on = device.as_raw() as usize;
+        if let Some(fence) = self.fence.as_ref().filter(|_| self.device == made_on) {
+            return Ok(fence.clone());
+        }
+        // SAFETY: a plain call on a live device.
+        let fence: ID3D12Fence = unsafe { device.CreateFence(0, D3D12_FENCE_FLAG_NONE) }?;
+        self.ring.clear();
+        self.fence = Some(fence.clone());
+        self.fenced = 0;
+        self.device = made_on;
+        Ok(fence)
+    }
+
+    /// A list the graphics card is done with, taken out of the ring: the one used longest ago, or
+    /// a new one while that is still to run, or once there are [`MOST_SLOTS`] that one waited for.
+    /// What the finished ones kept is let go, so that it can be used again.
+    fn free_slot(
+        &mut self,
+        device: &ID3D12Device,
+        fence: &ID3D12Fence,
+    ) -> windows::core::Result<Slot> {
+        // SAFETY: a plain query on our fence.
+        let done = unsafe { fence.GetCompletedValue() };
+        let mut behind = 0;
+        for slot in &mut self.ring {
+            if slot.value <= done {
+                slot.kept.clear();
+            } else {
+                behind += 1;
+            }
+        }
+        crate::pages::compose::behind(behind);
+        if (behind < self.ring.len() || behind >= MOST_SLOTS)
+            && let Some(mut slot) = self.ring.pop_front()
+        {
+            if slot.value > done && !wait(fence, slot.value) {
+                self.ring.push_front(slot);
+                return Err(DXGI_ERROR_WAIT_TIMEOUT.into());
+            }
+            slot.kept.clear();
+            return Ok(slot);
+        }
+        Slot::new(device)
+    }
+
+    /// Draw into `frame` with `slot`'s list, run it on `queue` and signal `fence` behind it.
+    fn record(
+        &mut self,
+        slot: &mut Slot,
+        (queue, fence): (&ID3D12CommandQueue, &ID3D12Fence),
+        device: &ID3D12Device,
+        frame: &Frame,
+    ) -> windows::core::Result<()> {
+        let color = u32::from(self.hdr && frame.format == DXGI_FORMAT_R10G10B10A2_UNORM);
         // SAFETY: plain Direct3D 12 calls on live objects; the list is ours and not in use, closed
         // and run on the swap chain's own queue before the present it precedes; what it reads is
         // kept in the slot until the fence passes.
         unsafe {
-            let back: ID3D12Resource = chain.GetBuffer(chain.GetCurrentBackBufferIndex())?;
             slot.allocator.Reset()?;
             slot.list.Reset(&slot.allocator, None)?;
             slot.list
                 .ResourceBarrier(&[crate::pages::compose::transition(
-                    &back,
+                    &frame.back,
                     D3D12_RESOURCE_STATE_PRESENT,
                     D3D12_RESOURCE_STATE_RENDER_TARGET,
                 )]);
@@ -246,10 +295,10 @@ impl Chain {
                 version: 1,
                 device: device.as_raw(),
                 list: slot.list.as_raw(),
-                target: back.as_raw(),
-                format: desc.Format.0 as u32,
-                width: desc.Width,
-                height: desc.Height,
+                target: frame.back.as_raw(),
+                format: frame.format.0 as u32,
+                width: frame.width,
+                height: frame.height,
                 color,
                 paper_white: paper_white(),
                 keep: Some(keep),
@@ -258,7 +307,7 @@ impl Chain {
             crate::pages::compose::present(&present);
             slot.list
                 .ResourceBarrier(&[crate::pages::compose::transition(
-                    &back,
+                    &frame.back,
                     D3D12_RESOURCE_STATE_RENDER_TARGET,
                     D3D12_RESOURCE_STATE_PRESENT,
                 )]);
@@ -266,7 +315,7 @@ impl Chain {
             queue.ExecuteCommandLists(&[Some(slot.list.cast::<ID3D12CommandList>()?)]);
             self.fenced += 1;
             slot.value = self.fenced;
-            queue.Signal(&fence, slot.value)
+            queue.Signal(fence, slot.value)
         }
     }
 }
@@ -313,19 +362,19 @@ impl Chain {
     }
 }
 
-/// Wait until `fence` passes `value`, at most [`SETTLE_MS`].
-fn wait(fence: &ID3D12Fence, value: u64) {
+/// Wait until `fence` passes `value`, at most [`SETTLE_MS`]: whether it did.
+fn wait(fence: &ID3D12Fence, value: u64) -> bool {
     // SAFETY: plain calls on a live fence; the event is ours and closed at the end.
     unsafe {
         let event = os::CreateEventW(std::ptr::null(), 0, 0, std::ptr::null());
         if event.is_null() {
-            return;
+            return false;
         }
         let event = windows::Win32::Foundation::HANDLE(event);
-        if fence.SetEventOnCompletion(value, event).is_ok() {
-            os::WaitForSingleObject(event.0, SETTLE_MS);
-        }
+        let passed = fence.SetEventOnCompletion(value, event).is_ok()
+            && os::WaitForSingleObject(event.0, SETTLE_MS) == 0;
         let _ = windows::Win32::Foundation::CloseHandle(event);
+        passed
     }
 }
 
@@ -400,9 +449,8 @@ mod tests {
     }
 
     #[test]
-    fn frames_are_drawn_in_turn_with_a_few_lists_and_the_back_buffer_is_given_back() {
-        /// More frames than lists, so each list is used again.
-        const FRAMES: usize = RING * 2;
+    fn a_list_that_has_run_is_used_again_and_the_back_buffer_is_given_back() {
+        const FRAMES: usize = 6;
         let _one = crate::pages::compose::FRAME_COUNT
             .lock()
             .unwrap_or_else(|e| e.into_inner());
@@ -412,18 +460,19 @@ mod tests {
         let desc = unsafe { chain.GetDesc1() }.unwrap();
         let (queue, found) = state.device(&chain).unwrap().unwrap();
         assert_eq!(found.as_raw(), device.as_raw());
-        let mut used = Vec::new();
         for _ in 0..FRAMES {
-            let index = state.free_slot(&device).unwrap().unwrap();
-            state.record(index, &queue, &device, &chain, &desc).unwrap();
-            used.push(index);
+            let frame = Frame::of(&chain, &desc).unwrap();
+            state.draw(&queue, &device, &frame).unwrap();
             // SAFETY: as above; a back buffer not in the present state would remove the device.
             unsafe { chain.Present(0, DXGI_PRESENT(0)) }.ok().unwrap();
             state.finished();
         }
-        assert_eq!(state.ring.len(), RING);
-        assert_eq!(used, [0, 1, 2, 0, 1, 2]);
+        assert_eq!((state.ring.len(), state.fenced), (1, FRAMES as u64));
         // SAFETY: a plain query.
         unsafe { device.GetDeviceRemovedReason() }.unwrap();
     }
 }
+
+#[cfg(test)]
+#[path = "ring_tests.rs"]
+mod behind_tests;

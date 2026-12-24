@@ -59,12 +59,16 @@ mod overlay;
 mod phone_screen;
 mod photo;
 mod quads;
+mod tally;
 #[cfg(test)]
 mod tests;
 mod upload;
 
 pub(crate) use device::transition;
-pub use draw::{drawn_lately, present, skip, wanted};
+pub use draw::{drawn_lately, missed, present, skip, wanted};
+pub(crate) use tally::behind;
+#[cfg(test)]
+pub(crate) use tally::{Said, taken};
 #[cfg(test)]
 pub(crate) use tests::FRAME_COUNT;
 #[cfg(test)]

@@ -103,11 +103,12 @@ pub(super) unsafe fn frame(present: &Present, keep: &dyn Fn(*mut c_void)) {
     }
 }
 
-/// Whether the runtime let go of `buffer`: only our reference is left.
+/// Whether the runtime let go of `buffer`: only our reference is left, so the lists it was kept
+/// for have run.
 ///
 /// # Safety
 /// `buffer` is a live COM object.
-unsafe fn only_ours(buffer: &ID3D12Resource) -> bool {
+pub(super) unsafe fn only_ours(buffer: &ID3D12Resource) -> bool {
     let Ok(counted) = buffer.cast::<IUnknown>() else {
         return false;
     };

@@ -7,6 +7,8 @@
 
 use std::ffi::c_void;
 
+use romevi_nui::shm::Picture;
+use romevi_nui::social::PICTURE_CLOSED;
 use windows::Win32::Graphics::Direct3D12::*;
 
 use super::Present;
@@ -95,7 +97,11 @@ impl Overlay {
         keep: &dyn Fn(*mut c_void),
     ) -> windows::core::Result<()> {
         let picture = &shown.picture.0;
-        let Some(peek) = picture.peek().filter(|peek| peek.state == shown.of) else {
+        // An open overlay whose picture has nothing to see is a page between two of them: what it
+        // showed before stays.
+        let good =
+            |peek: &Picture| peek.state == shown.of && (peek.visible || shown.of == PICTURE_CLOSED);
+        let Some(peek) = picture.peek().filter(good) else {
             return Ok(());
         };
         let held = self

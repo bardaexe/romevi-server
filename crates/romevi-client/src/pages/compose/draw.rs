@@ -70,6 +70,13 @@ pub fn skip() {
     }
 }
 
+/// A frame something was to be drawn on, presented without it: counted as `present` counts it.
+pub fn missed() {
+    if next_frame().is_some() && crate::pages::social::shown().is_some() {
+        super::tally::wanted();
+    }
+}
+
 /// The count of the frame presented now; none in a safe start (the drawing layer is off):
 /// nothing of the framework's is presented then, and no frame is counted.
 fn next_frame() -> Option<u64> {
@@ -77,6 +84,7 @@ fn next_frame() -> Option<u64> {
         return None;
     }
     crate::pages::stats::presented();
+    super::tally::next(std::time::Instant::now());
     Some(FRAMES.fetch_add(1, Ordering::AcqRel) + 1)
 }
 
@@ -108,6 +116,9 @@ pub unsafe fn present(present: *const Present) -> bool {
         servers: shown(present.width, present.height),
         overlay: crate::pages::social::shown(),
     };
+    if content.overlay.as_ref().is_some_and(|it| it.share > 0.0) {
+        super::tally::wanted();
+    }
     if content.servers.is_none() {
         super::phone_screen::off();
     }
@@ -165,11 +176,16 @@ impl Compose {
         }
         if let Some(overlay) = content.overlay {
             // SAFETY: the caller's contract.
-            drawn |= unsafe { self.draw_overlay(device, list, target, present, &overlay, keep) }
-                .unwrap_or_else(|error| {
-                    tracing::warn!("overlay: a frame was not drawn: {error}");
-                    false
-                });
+            let overlay =
+                unsafe { self.draw_overlay(device, list, target, present, &overlay, keep) }
+                    .unwrap_or_else(|error| {
+                        tracing::warn!("overlay: a frame was not drawn: {error}");
+                        false
+                    });
+            if overlay {
+                super::tally::drawn();
+            }
+            drawn |= overlay;
         }
         drawn
     }
