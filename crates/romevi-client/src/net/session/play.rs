@@ -77,6 +77,9 @@ impl Session {
             send_body_pose(connection, pose.is_some())?;
             match connection.synchronize_with(playing.epoch, playing.sequence, pose, &simulated) {
                 Ok(updates) => {
+                    if !updates.is_empty() {
+                        self.watch.heard(Instant::now());
+                    }
                     self.synchronized(connection, updates, pages, &mut playing)?;
                     take_body_poses(connection);
                 }
@@ -192,7 +195,10 @@ impl Session {
             };
             match pushed {
                 None => {}
-                Some(Pushed::Packets(packets)) => self.pushed(connection, packets)?,
+                Some(Pushed::Packets(packets)) => {
+                    self.watch.heard(Instant::now());
+                    self.pushed(connection, packets)?;
+                }
                 // The server removed the player: the connection closed with why.
                 Some(Pushed::Closed(error)) if final_error(&error) => {
                     return Err(error.to_string());

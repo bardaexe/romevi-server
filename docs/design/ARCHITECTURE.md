@@ -717,7 +717,7 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-client/src/scripts.rs` | `romevi-client/src/ingame/scripts.rs` (`crate::ingame::scripts`) |
 | `romevi-client/src/natives/execute.rs`, `fault.rs`, `memory.rs` | `romevi-client/src/game/natives/execute.rs`, `fault.rs`, `memory.rs` (`crate::game::natives::{run, execute, check_lock, faulted, native_fault, described}`: running a native is the game's side, which every layer may reach) |
 | `romevi-client/src/natives/handles.rs` (`shared_local`, `me`, `player_ped`, `arrive`) | `romevi-client/src/world/registry.rs` (server id to game handle; the game UI and in-game functions reach it there) |
-| `romevi-client/src/net/reconnect.rs` (`seconds`, `lines`, `UNTIL`, `until`, `show`, `hide`, `notice`) | `romevi-client/src/pages/notice.rs` (the notice's state beside its drawing; `overdue` stays in `net/reconnect.rs`) |
+| `romevi-client/src/net/reconnect.rs` (`seconds`, `lines`, `UNTIL`, `until`, `show`, `hide`, `notice`) | `romevi-client/src/pages/notice.rs` (the notice's state beside its drawing; `follow`, which keeps it, is in `net/reconnect.rs`) |
 | `romevi-client/src/ingame/scripts.rs` (`register_logger`) | `romevi-client/src/platform/log.rs` (where in-game functions' `print` goes) |
 | `romevi-server`: the type `Shared` | `Hub` (`src/app/hub.rs`) |
 | `romevi-server/src/lib.rs`: `Server`, `ServerOptions`, `Closer`, `bind*`, `run`, `set_owner`, `set_permissions` | `src/app/server.rs` (still `romevi_server::{Server, ServerOptions, Closer}`) |

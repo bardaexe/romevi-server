@@ -9,10 +9,15 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::platform::host::{self, Role};
-use crate::platform::launcher::{self, Error, LeaveTo, Link, Request, SwitchAnswer, SwitchTo};
+use crate::platform::launcher::{
+    self, ConnectionState, Error, LeaveTo, Link, Request, SwitchAnswer, SwitchTo,
+};
+use crate::platform::session::{Session, Status};
+
+use super::dropped::{Dropped, waits_for_an_order, with_dropped};
 
 /// How often the launcher is asked.
 const ASK_EVERY: Duration = Duration::from_secs(1);
@@ -33,6 +38,16 @@ pub(crate) enum Order {
     Switch(SwitchTo),
     /// Back to single player.
     Leave(LeaveTo),
+}
+
+impl Order {
+    /// The launcher's number for it.
+    pub(crate) fn id(&self) -> u64 {
+        match self {
+            Order::Switch(to) => to.id,
+            Order::Leave(to) => to.id,
+        }
+    }
 }
 
 /// The order the launcher gave and the frame has not taken yet.
@@ -107,6 +122,20 @@ pub(crate) fn ability(switching: bool) -> (bool, Option<String>) {
     (why.is_none(), why.map(str::to_owned))
 }
 
+/// How the game is connected to its server at `now`, as the launcher shows it, and while the
+/// connection is lost the seconds left to get back. The frame keeps the time, so this is true
+/// whatever the session thread does.
+fn connection(session: &Session, now: Instant) -> (ConnectionState, Option<u64>) {
+    let left = crate::net::reconnect::seconds_left(&session.watch, now);
+    let state = match session.status() {
+        _ if left.is_some() => ConnectionState::Lost,
+        Status::Online { .. } => ConnectionState::Connected,
+        Status::Connecting | Status::Held { .. } => ConnectionState::Connecting,
+        Status::Offline(_) => ConnectionState::Lost,
+    };
+    (state, left)
+}
+
 /// The thread: send what is told, ask, wait. Each goes to the link the game has then.
 fn run() {
     let counter = launcher::counter();
@@ -128,9 +157,14 @@ fn run() {
                 tracing::warn!("switch: the launcher was not told {stage}: {error}");
             }
         }
+        ask_home(next());
         let (in_place, why) = ability(super::under_way());
-        let in_world =
-            crate::platform::session::current().is_some_and(|session| session.in_world());
+        let session = crate::platform::session::current();
+        let in_world = session.as_ref().is_some_and(|session| session.in_world());
+        let (connection, seconds_left) = session
+            .filter(|_| !single_player())
+            .map(|session| connection(&session, Instant::now()))
+            .unzip();
         let request = Request::Switch {
             protocol: romevi_session::VERSION.to_owned(),
             in_place,
@@ -139,6 +173,8 @@ fn run() {
             // Until going back in the running game is proven, the launcher restarts it.
             leave_in_place: (!single_player()).then_some(false),
             leave_why: (!single_player()).then(|| WHY_OFF.to_owned()),
+            connection,
+            seconds_left: seconds_left.flatten(),
         };
         match Link::of_game().and_then(|link| link.request(next(), &request)) {
             Ok(value) => {
@@ -148,6 +184,8 @@ fn run() {
             }
             Err(Error::Refused(reason)) => {
                 tracing::info!("switch: the launcher does not switch in place ({reason})");
+                // Nor does it take a game home that lost its server: nothing waits for it.
+                GONE.store(true, Ordering::Release);
                 return;
             }
             Err(error) => {
@@ -160,6 +198,22 @@ fn run() {
         }
         std::thread::sleep(ASK_EVERY);
     }
+}
+
+/// A game that was dropped from its server asks to be taken back to single player, once. `number`
+/// is the request's.
+fn ask_home(number: u64) {
+    let Some(Some(reason)) = with_dropped(Dropped::to_ask) else {
+        return;
+    };
+    let asked = Request::ServerLost {
+        reason: crate::platform::fatal::short(&reason),
+    };
+    let taken = Link::of_game().and_then(|link| link.request(number, &asked));
+    if let Err(error) = &taken {
+        tracing::warn!("switch: the launcher does not take the game home: {error}");
+    }
+    with_dropped(|dropped| dropped.answered(taken.is_ok()));
 }
 
 /// The launcher's answer: an order is kept for the frame unless one is waiting.
@@ -178,12 +232,43 @@ fn offered(value: serde_json::Value) {
         return;
     }
     // The frame takes the switch's lock before this one: asked first, apart, never inside it.
-    if super::under_way() {
+    if super::under_way() && !waits_for_an_order() {
         return;
     }
     if let Ok(mut pending) = PENDING.lock()
         && pending.is_none()
     {
         *pending = Some(order);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_launcher_hears_the_real_connection_whatever_the_session_thread_last_said() {
+        let session = Session::default();
+        let start = Instant::now();
+        assert_eq!(
+            connection(&session, start),
+            (ConnectionState::Connecting, None)
+        );
+        session.set_status(Status::Online { player: 7 });
+        session.watch.heard(start);
+        assert_eq!(
+            connection(&session, start),
+            (ConnectionState::Connected, None)
+        );
+        // Lost while the status still says online: the thread hangs.
+        let lost = session.watch.returning(start);
+        let later = lost + Duration::from_secs(18);
+        assert_eq!(
+            connection(&session, later),
+            (ConnectionState::Lost, Some(42))
+        );
+        session.watch.over();
+        session.set_status(Status::Offline("The server closed.".into()));
+        assert_eq!(connection(&session, later), (ConnectionState::Lost, None));
     }
 }

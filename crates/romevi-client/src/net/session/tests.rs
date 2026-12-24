@@ -12,7 +12,7 @@ use crate::platform::session::Session;
 use super::inbox::{Line, ViewLog, changed_bucket, delays_line};
 use super::play::{CALLBACK_LOOK, look};
 use super::seat::{Entry, not_joined_again};
-use super::thread::{UPDATE_LAUNCHER, resolve, trust};
+use super::thread::{FAILED, UPDATE_LAUNCHER, resolve, trust};
 
 #[test]
 fn the_game_trusts_the_key_the_launcher_gave_and_without_one_only_this_pc() {
@@ -164,4 +164,25 @@ fn the_session_looks_for_callbacks_every_few_milliseconds_until_its_turn() {
     assert_eq!(look(Duration::ZERO), Duration::ZERO);
     assert_eq!(look(Duration::from_millis(3)), Duration::from_millis(3));
     assert_eq!(look(Duration::from_millis(50)), CALLBACK_LOOK);
+}
+
+#[test]
+fn a_session_thread_that_failed_is_offline_with_a_reason_and_never_playing() {
+    use crate::platform::session::Status;
+    let session = Session::default();
+    session.set_status(Status::Online { player: 7 });
+    session.set_in_world(true);
+    session.watch.heard(Instant::now());
+    let worker = session.clone();
+    let outcome = std::thread::spawn(move || -> Result<(), String> {
+        let _held = worker.state.lock();
+        panic!("a fault of ours, with the session's lock held");
+    })
+    .join();
+    session.over(outcome);
+    let view = session.frame_view();
+    assert_eq!(view.status, Status::Offline(FAILED.to_string()));
+    assert!(view.me.is_none() && !view.in_world);
+    assert!(session.has_ended());
+    assert_eq!(session.watch.loss(), None);
 }

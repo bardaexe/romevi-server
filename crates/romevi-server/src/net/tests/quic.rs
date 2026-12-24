@@ -494,7 +494,12 @@ fn a_server_back_with_a_new_key_is_not_resumed() {
         }
     };
     again.serve_in_background();
+    // The server that closed is a lost connection, not a removal.
+    assert!(matches!(closed_within(&game, WAIT * 2), Error::Io(_)));
     assert!(matches!(game.resume(), Err(Error::Identity)));
+    // Joined again with the key it has now: in its world, with a control stream in step.
+    let mut game = enter(&again, "player", 0.0);
+    assert_eq!(game.snapshot().unwrap().players.len(), 1);
 }
 
 #[test]

@@ -66,7 +66,7 @@ pub(crate) fn end(ending: Ending) -> ! {
 /// launcher does not know it; the game closes all the same.
 fn tell_launcher(reason: &str) {
     if let Ok(link) = crate::platform::launcher::Link::of_game() {
-        let reason: String = reason.chars().take(REASON_CHARS).collect();
+        let reason = short(reason);
         // The game's last request: no number can come after it.
         if let Err(error) = link.request(
             u64::MAX,
@@ -83,6 +83,11 @@ pub const OFFLINE_EXIT_CODE: i32 = 69;
 /// The longest reason sent to the launcher, in characters: the request must fit the link's
 /// 1024 bytes once encoded.
 const REASON_CHARS: usize = 300;
+
+/// `reason` as the launcher is told it.
+pub(crate) fn short(reason: &str) -> String {
+    reason.chars().take(REASON_CHARS).collect()
+}
 
 /// The game is not on the server (it could not join, or it lost the server or the launcher):
 /// it does not go on as a single-player game. The reason goes to `framework.log` and to the

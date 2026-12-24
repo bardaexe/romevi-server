@@ -43,6 +43,11 @@ pub(crate) fn leaving() -> [String; 2] {
     ]
 }
 
+/// The cover's words once the game is not on its server any more, and why.
+pub(crate) fn dropped(reason: &str) -> [String; 2] {
+    [reason.to_owned(), "Going back to single player".to_owned()]
+}
+
 /// The fade out the cover asks for.
 pub(crate) fn fade_out() -> (&'static NamedNative, Vec<Value>) {
     (

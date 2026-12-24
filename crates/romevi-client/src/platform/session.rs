@@ -13,6 +13,8 @@ use romevi_session::packet::ToServer;
 use romevi_session::remote::Remotes;
 use romevi_session::{PlayerId, Snapshot, Transform};
 
+use super::server_watch::ServerWatch;
+
 /// Milliseconds since the client started: the clock interpolation runs on.
 pub(crate) fn clock() -> f64 {
     static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
@@ -76,6 +78,8 @@ pub struct Session {
     pub(crate) stop: Arc<AtomicBool>,
     /// The session's thread has ended: everything it ran is finished and its lease given back.
     pub(crate) ended: Arc<AtomicBool>,
+    /// Whether the server is still heard from.
+    pub(crate) watch: Arc<ServerWatch>,
 }
 
 impl Session {

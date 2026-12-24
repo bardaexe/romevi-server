@@ -3,10 +3,12 @@
 
 //! Getting back on the server after the connection to it is lost.
 //!
-//! When the session's connection drops, the game does not close at once: for [`WINDOW`] (60 s) the
+//! When the session's connection drops, the game does not leave at once: for [`WINDOW`] (60 s) the
 //! session thread keeps trying to get back on, a second apart, while a notice over the game tells
 //! the player and counts the seconds left ([`notice`], drawn by `crate::pages::compose` whether or
-//! not the pages' host runs).
+//! not the pages' host runs). The game's frame keeps that notice and that time ([`follow`]), so
+//! they also come when the session thread itself hangs: nothing was heard of the server for a
+//! while (`crate::platform::server_watch`).
 //!
 //! - First it takes its seat back (`Connection::resume`, the same player id). The server keeps a
 //!   dropped seat for the same window (romevi-server `GRACE` is
@@ -24,20 +26,23 @@
 //!   says whether the portal or the player's own connection was down ([`over`]).
 //!
 //! Back on, the notice goes. When the window is over, or the server removed the player (a kick, a
-//! ban), the game closes as it does whenever it is not on the server
-//! (`crate::platform::fatal::offline`).
+//! ban), the game leaves the server and says why (`crate::frame::switch::drop_from_server`): back
+//! to single player when it runs as a mod, else it closes.
 
 use std::time::{Duration, Instant};
 
 use romevi_session::Error;
+
+use crate::pages::notice;
+use crate::platform::server_watch::{Loss, ServerWatch};
 
 /// How long the game keeps trying to get back on the server.
 pub(crate) const WINDOW: Duration = romevi_session::RECONNECT_WINDOW;
 /// Between two tries.
 pub(crate) const RETRY_EVERY: Duration = Duration::from_secs(1);
 /// How long past the window the game's frame waits for the session thread to give up on its own
-/// (a try under way, such as a join the launcher is still answering, holds it) before closing
-/// the game itself.
+/// (a try under way, such as a join the launcher is still answering, holds it) before leaving
+/// the server itself. A session thread that is not trying is not waited for.
 pub(crate) const LATE: Duration = Duration::from_secs(10);
 /// Why the game closes when the window is over.
 pub(crate) const LOST: &str = "The connection to the server was lost.";
@@ -143,17 +148,37 @@ impl Window {
     }
 }
 
-/// The game is still trying [`LATE`] after its window: the frame closes it. Not while the
-/// server holds its rejoin (the window waits meanwhile).
-pub(crate) fn overdue(now: Instant) -> bool {
-    !crate::pages::notice::holding()
-        && crate::pages::notice::until().is_some_and(|deadline| now >= deadline + LATE)
+/// Whether the time to get back is over at `now`, with [`LATE`] more for a session thread still
+/// at it.
+fn is_over(loss: Loss, now: Instant) -> bool {
+    let late = if loss.returning { LATE } else { Duration::ZERO };
+    now >= loss.since + WINDOW + late
+}
+
+/// Once a frame, at `now`: the notice shows while the connection is lost and goes when it is
+/// back. Why the game is to leave the server, once the time is over; not while the server holds
+/// its rejoin (the time waits meanwhile).
+pub(crate) fn follow(watch: &ServerWatch, now: Instant) -> Option<&'static str> {
+    let Some(loss) = watch.look(now) else {
+        notice::hide();
+        return None;
+    };
+    notice::show(loss.since + WINDOW);
+    (!notice::holding() && is_over(loss, now)).then_some(LOST)
+}
+
+/// The whole seconds left to get back on at `now`, while the connection is lost.
+pub(crate) fn seconds_left(watch: &ServerWatch, now: Instant) -> Option<u64> {
+    let loss = watch.loss()?;
+    let left = (loss.since + WINDOW).saturating_duration_since(now);
+    Some(notice::seconds(left))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::pages::notice::{hide, lines, notice, seconds, show};
+    use crate::platform::server_watch::SILENT_AFTER;
 
     #[test]
     fn the_window_is_sixty_seconds_and_the_server_keeps_the_seat_as_long() {
@@ -243,13 +268,12 @@ mod tests {
     }
 
     #[test]
-    fn the_notice_counts_down_goes_on_reconnect_and_is_overdue_after_the_window() {
+    fn the_notice_counts_down_and_goes_on_reconnect_whoever_noticed_the_loss() {
         // One test owns the shared notice, so no other test races it.
         let lost = Instant::now();
         let window = Window::new(lost);
         hide();
         assert_eq!(notice(lost), None);
-        assert!(!overdue(lost + WINDOW + LATE));
         show(window.deadline());
         assert_eq!(notice(lost), Some(lines(60)));
         assert_eq!(notice(lost + Duration::from_secs(18)), Some(lines(42)));
@@ -257,11 +281,51 @@ mod tests {
             notice(lost + WINDOW + Duration::from_secs(5)),
             Some(lines(0))
         );
-        assert!(!overdue(lost + WINDOW));
-        assert!(overdue(lost + WINDOW + LATE));
-        // Back on: no notice, and nothing for the frame to close.
+        // Back on: no notice.
         hide();
         assert_eq!(notice(lost + Duration::from_secs(18)), None);
-        assert!(!overdue(lost + WINDOW + LATE));
+        a_hung_session_thread_shows_it_and_is_left_in_time(lost);
+        a_session_thread_on_its_way_back_has_a_little_longer(lost);
+    }
+
+    /// The watch looked at each second from `from` for `seconds`: the last look's answer.
+    fn followed(watch: &ServerWatch, from: Instant, seconds: u64) -> Option<&'static str> {
+        (0..=seconds)
+            .map(|second| follow(watch, from + Duration::from_secs(second)))
+            .last()
+            .flatten()
+    }
+
+    fn a_hung_session_thread_shows_it_and_is_left_in_time(start: Instant) {
+        let watch = ServerWatch::default();
+        watch.heard(start);
+        // The thread never speaks again: a server's window closed, a cable pulled, a hang.
+        assert_eq!(followed(&watch, start, SILENT_AFTER.as_secs()), None);
+        let lost = start + SILENT_AFTER;
+        assert_eq!(notice(lost), Some(lines(60)));
+        assert_eq!(seconds_left(&watch, lost), Some(60));
+        assert_eq!(followed(&watch, lost, WINDOW.as_secs() - 1), None);
+        assert_eq!(
+            notice(lost + WINDOW - Duration::from_secs(1)),
+            Some(lines(1))
+        );
+        assert_eq!(follow(&watch, lost + WINDOW), Some(LOST));
+        // The session is over: the notice goes with it.
+        watch.over();
+        assert_eq!(follow(&watch, lost + WINDOW), None);
+        assert_eq!(notice(lost + WINDOW), None);
+        assert_eq!(seconds_left(&watch, lost + WINDOW), None);
+    }
+
+    fn a_session_thread_on_its_way_back_has_a_little_longer(start: Instant) {
+        let watch = ServerWatch::default();
+        watch.heard(start);
+        assert_eq!(watch.returning(start), start);
+        assert_eq!(followed(&watch, start, (WINDOW + LATE).as_secs() - 1), None);
+        assert_eq!(follow(&watch, start + WINDOW + LATE), Some(LOST));
+        // A restarted server let the game in again meanwhile.
+        watch.back(start + WINDOW + LATE);
+        assert_eq!(follow(&watch, start + WINDOW + LATE), None);
+        assert_eq!(notice(start + WINDOW + LATE), None);
     }
 }

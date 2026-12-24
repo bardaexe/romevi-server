@@ -57,11 +57,15 @@ impl Session {
             }
         }
         if newest != roster.0 || roster.1.is_none_or(|at| at.elapsed() >= ROSTER_EVERY) {
-            if let Ok(snapshot) = connection.snapshot() {
-                roster.0 = snapshot.revision;
-                if let Ok(mut state) = self.state.lock() {
-                    state.roster = Some(snapshot);
+            match connection.snapshot() {
+                Ok(snapshot) => {
+                    roster.0 = snapshot.revision;
+                    if let Ok(mut state) = self.state.lock() {
+                        state.roster = Some(snapshot);
+                    }
                 }
+                // The next synchronisation finds out whether the connection is gone.
+                Err(error) => tracing::warn!("reading who is on the server: {error}"),
             }
             roster.1 = Some(Instant::now());
         }

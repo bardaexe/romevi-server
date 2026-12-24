@@ -31,7 +31,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     let session = &current;
     // What this frame reads of the session, under one lock: every step sees the same session.
     let view = session.frame_view();
-    close_when_lost(&view);
+    close_when_lost(&game, session, &view);
     before_the_features(image, &view);
     let reading = crate::game::local::read(&game).map(held_aim);
     let ride = reading.as_ref().and_then(|reading| reading.ride.as_ref());
@@ -87,19 +87,21 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     crate::frame::telemetry::frame(session, reading.as_ref());
 }
 
-/// Not on the server (the join failed, or the server or the launcher was lost): the game closes
-/// rather than going on alone, and the launcher says why. Still not back on the server well after
-/// the reconnect window, with the session thread held up by a try: the game closes all the same.
-/// A switch under way says it itself.
-fn close_when_lost(view: &crate::platform::session::FrameView) {
+/// The notice of a lost connection kept, whatever the session thread does. Not on the server for
+/// good (the join failed, the server removed the player, the launcher was lost, or the time to get
+/// back is over): the game leaves it rather than going on alone, and the player reads why. A
+/// switch under way says it itself.
+fn close_when_lost(game: &Game, session: &Session, view: &crate::platform::session::FrameView) {
     if super::switch::under_way() {
         return;
     }
-    if let crate::platform::session::Status::Offline(reason) = &view.status {
-        crate::platform::fatal::offline(reason);
-    }
-    if crate::net::reconnect::overdue(Instant::now()) {
-        crate::platform::fatal::offline(crate::net::reconnect::LOST);
+    let time_over = crate::net::reconnect::follow(&session.watch, Instant::now());
+    let reason = match &view.status {
+        crate::platform::session::Status::Offline(reason) => Some(reason.as_str()),
+        _ => time_over,
+    };
+    if let Some(reason) = reason {
+        super::switch::drop_from_server(game, session, reason);
     }
 }
 

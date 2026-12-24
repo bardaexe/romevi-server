@@ -118,7 +118,8 @@ Quit the game. You can join another server from the list.
 ## When joining fails
 
 The game closes and the launcher says why: you never end up playing alone in a game that is
-not on the server. Some reasons are known before the game starts (a server on another version
+not on the server. A game started by another launcher, with ROME VI in it as a mod, shows the
+reason and starts again in single player instead. Some reasons are known before the game starts (a server on another version
 of ROME VI, the portal out of reach): the launcher says so at once, and the game is not started.
 
 | Message | What to do |
@@ -132,6 +133,8 @@ of ROME VI, the portal out of reach): the launcher says so at once, and the game
 | This server runs an older version of ROME VI than your game client (…). It can be joined once its owner updates it; a client on another channel may match it. | The server has not been updated yet. Wait for its owner, or join it with a game client of another channel (such as Release) that matches it |
 | Your game client and this server run different versions of ROME VI. Update the game client on the Builds page; if it is already the newest, the server's owner has to update the server. | The game was started and the server refused its version. Update the game client; if it is already the newest, the server is behind and only its owner can update it. Servers only take a game client of the same version: there is no way around it |
 | The ROME VI portal cannot be reached, so no server can be joined right now. Check your connection and try again in a few minutes. | Every join goes through the ROME VI portal. Check your internet connection; if it works, the portal is down for a while: try again later |
+| The connection to the server was lost. | The server closed or restarted, or your connection dropped, and it did not come back within 60 seconds. Check your internet connection, then join again |
+| ROME VI's connection to the server failed. | A fault in ROME VI ended the connection. Join again, and send a problem report |
 | The ROME VI portal cannot be reached, so the game could not join again. | Your connection to the server was lost, and the portal could not be reached for the 60 seconds the game had to get back on. Join again once the portal is back |
 | Your internet connection is down, so the game could not get back on the server. | Your connection to the server was lost, and your internet did not come back within 60 seconds. Check it, then join again |
 | Keep launcher open to play online. | Open the launcher again and join from it |
