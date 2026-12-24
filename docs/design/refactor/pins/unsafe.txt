@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 510, unsafe fn 184, unsafe impl 8
+romevi-client: blocks 512, unsafe fn 184, unsafe impl 8
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the shot is only touched under its lock.
@@ -16,6 +16,7 @@ romevi-client: SAFETY: Windows' exports of these signatures; NUL-terminated name
 romevi-client: SAFETY: Windows' own NUL-terminated string, there for the process's whole life.
 romevi-client: SAFETY: Windows' own call, which other threads may make at the same time.
 romevi-client: SAFETY: Windows' own call, which other threads may make at the same time. A title that starts itself again keeps the link with it.
+romevi-client: SAFETY: Windows' own calls, with the handle of a process of this test's own.
 romevi-client: SAFETY: XInputGetState's documented signature.
 romevi-client: SAFETY: `CALLING` is set only by `execute`, around the call this fault ends, whose frame (the native and the arguments) is still on the stack below this one.
 romevi-client: SAFETY: `Game` is only made inside the script scope on the main thread, the functions were checked just above, and `ped` is a ped of this game.
@@ -182,6 +183,7 @@ romevi-client: SAFETY: as in `tick`.
 romevi-client: SAFETY: as in `value`.
 romevi-client: SAFETY: as the game called it.
 romevi-client: SAFETY: attach runs before any title thread, on the supported build.
+romevi-client: SAFETY: before any other thread of this process reads the environment.
 romevi-client: SAFETY: borrowed for the call.
 romevi-client: SAFETY: borrowed pointers the locations never release; an open list.
 romevi-client: SAFETY: borrowed pointers the locations never release; an open list.
@@ -510,7 +512,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 684, unsafe fn 415, unsafe impl 0
+romevi-game: blocks 685, unsafe fn 416, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.

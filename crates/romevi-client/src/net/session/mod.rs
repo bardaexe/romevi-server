@@ -22,5 +22,7 @@ mod portal;
 mod seat;
 mod thread;
 
+#[cfg(all(test, windows))]
+mod live_tests;
 #[cfg(test)]
 mod tests;
