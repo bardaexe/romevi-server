@@ -55,9 +55,11 @@ pub(crate) fn add(part: &'static str) {
     }
 }
 
-/// What the player is told at `now`, for a while from when they are in a server's world.
+/// What the player is told at `now`, for a while from when they see a server's world: not over its
+/// loading screen.
 pub(crate) fn words(now: Instant) -> Option<[String; 2]> {
-    let in_world = super::session::current().is_some_and(|session| session.in_world());
+    let in_world = super::session::current().is_some_and(|session| session.in_world())
+        && !super::join::hides_ui();
     OFF.lock().ok()?.words(in_world, now)
 }
 

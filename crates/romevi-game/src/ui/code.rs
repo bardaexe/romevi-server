@@ -67,19 +67,68 @@ pub fn matches(code: &Code, read: impl Fn(u64, &mut [u8]) -> bool) -> bool {
         })
 }
 
+/// The functions a game runtime may put its own in place of while ours goes on: this framework only calls
+/// them, so whichever runs is right (larp-more-better has a quicker lock).
+const ONLY_CALLED: [u64; 2] = [super::LOCK.rva, super::UNLOCK.rva];
+/// `jmp rel32`, and what a runtime fills the rest of the bytes it moved with.
+const NEAR_JUMP: u8 = 0xE9;
+const NEAR_JUMP_LEN: usize = 5;
+const FILLERS: [u8; 2] = [0xCC, 0x90];
+/// How many of the function's own bytes must still follow the jump.
+const LEAST_LEFT: usize = 3;
+
+/// Whether `code` begins with a jump another put there and goes on with its own bytes: where the jump
+/// leads, from the image base.
+fn relayed(code: &Code, read: impl Fn(u64, &mut [u8]) -> bool) -> Option<i64> {
+    let mut found = vec![0u8; length(code.bytes)];
+    if !read(code.rva, &mut found) || *found.first()? != NEAR_JUMP {
+        return None;
+    }
+    let distance = i32::from_le_bytes(found.get(1..NEAR_JUMP_LEN)?.try_into().ok()?);
+    let left = NEAR_JUMP_LEN
+        + found[NEAR_JUMP_LEN..]
+            .iter()
+            .take_while(|byte| FILLERS.contains(byte))
+            .count();
+    let own = runs(code.bytes).into_iter().flat_map(|(at, bytes)| {
+        let place = move |(index, byte)| (at + index, byte);
+        bytes.into_iter().enumerate().map(place)
+    });
+    let own: Vec<(usize, u8)> = own.filter(|(at, _)| *at >= left).collect();
+    let kept = own.len() >= LEAST_LEFT && own.iter().all(|(at, byte)| found[*at] == *byte);
+    kept.then(|| code.rva as i64 + NEAR_JUMP_LEN as i64 + i64::from(distance))
+}
+
+/// Whether `code`, which is [`ONLY_CALLED`], runs a game runtime's function in its place.
+fn runs_the_runtimes(image: &Image, code: &Code) -> bool {
+    ONLY_CALLED.contains(&code.rva)
+        && relayed(code, |rva, out| image.read_into(image.at(rva), out)).is_some_and(|to| {
+            let to = image.base.wrapping_add_signed(to);
+            let outside = !(image.base..image.base + image.size).contains(&to);
+            outside && crate::callhook::is_code(to as usize)
+        })
+}
+
 /// The functions already logged, matched or not: each is written to `framework.log` once.
 static LOGGED: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
 
 /// Whether `code` holds in the running game, read through the runtime's guarded read. The first
 /// answer for each function is written to the log.
 pub fn holds(image: &Image, code: &Code) -> bool {
-    let held = matches(code, |rva, out| image.read_into(image.at(rva), out));
+    let own = matches(code, |rva, out| image.read_into(image.at(rva), out));
+    let held = own || runs_the_runtimes(image, code);
     let first = LOGGED
         .lock()
         .map(|mut logged| logged.insert(code.name))
         .unwrap_or(false);
     if first {
-        if held {
+        if held && !own {
+            tracing::info!(
+                "ui: {} at +{:#X} is the game runtime's own, and is called as it is",
+                code.name,
+                code.rva
+            );
+        } else if held {
             tracing::info!("ui: {} at +{:#X} matched its bytes", code.name, code.rva);
         } else {
             tracing::warn!(
@@ -186,6 +235,30 @@ mod tests {
         ));
         // Past what can be read: no match.
         assert!(!matches(&Code { rva: 4, ..code }, read));
+    }
+
+    #[test]
+    fn a_function_a_runtime_replaced_is_known_by_the_jump_and_its_own_bytes_after_it() {
+        let lock = &super::super::LOCK;
+        // As larp-more-better leaves it: twelve bytes moved, then the function's own.
+        let mut memory = vec![0u8; lock.rva as usize];
+        memory.extend([NEAR_JUMP, 0xFB, 0xFF, 0x0F, 0x00]);
+        memory.extend([0xCC; 7]);
+        memory.extend([0x8B, 0x69, 0x1C, 0x48]);
+        let asked = |memory: &[u8]| {
+            relayed(lock, |rva, out| {
+                let at = rva as usize;
+                let bytes = memory.get(at..at + out.len());
+                bytes.map(|bytes| out.copy_from_slice(bytes)).is_some()
+            })
+        };
+        assert_eq!(asked(&memory), Some(lock.rva as i64 + 0x10_0000));
+        let own_byte = memory.len() - 1;
+        memory[own_byte] ^= 1;
+        assert_eq!(asked(&memory), None, "other code follows");
+        memory[own_byte] ^= 1;
+        memory[lock.rva as usize] = 0xE8;
+        assert_eq!(asked(&memory), None, "no jump");
     }
 
     #[test]
