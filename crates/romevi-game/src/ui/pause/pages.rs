@@ -31,7 +31,7 @@ use super::ring::{Ring, WORDS};
 use super::rows::{self, Fill, Pool, Words};
 use super::texts::{FindText, answer_tables};
 use super::tree;
-use super::{apps, entries};
+use super::{apps, entries, game_entry};
 use crate::image::Image;
 
 pub use super::model::show;
@@ -512,9 +512,12 @@ unsafe extern "C" fn changed(page: u64, address: u64) -> u64 {
     }
 }
 
-/// The widgets of a page attached to the screen: the pause menu's may say which label is the
-/// Store's.
+/// The widgets of a page attached to the screen: the pause menu's loses its Game row on a server,
+/// and may say which label is the Store's.
 unsafe extern "C" fn attach(node: u64, root: u64, first: u64) -> u64 {
+    if let Some(image) = Image::get() {
+        game_entry::attached(image, root);
+    }
     if let Some(image) = game() {
         entries::attached(image, root);
     }

@@ -149,6 +149,12 @@ you are in a server's world:
 In the story, and while you join, the game pauses and slows as it always does. Neither you nor a
 server can turn this off.
 
+## The pause menu on a server
+
+The pause menu has no **Game** entry on a server: saving, loading and starting a new game belong to
+the story. It is back when you play the story. To leave, open ROME VI's overlay, which has **Leave
+the server** and **Quit game**, or press Alt+F4.
+
 ## Parts of the game a server turns off
 
 A server may turn off the phone, the weapon and emote wheels and other parts of the game, for

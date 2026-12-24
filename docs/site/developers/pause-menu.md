@@ -184,10 +184,13 @@ yet: with `hidden = true` it stays, with your `label` if you gave one.
 [`PauseMenu.GetSupport(player)`](ref:function/PauseMenu.GetSupport) says whether their game
 can do it.
 
+On every server the menu's **Game** entry (save, load, new game, exit game) is not there. That is
+ROME VI's own doing: there is nothing to set, and a script cannot bring it back.
+
 ## What a server can never do
 
 - Take a player's menu away. Escape and back are always the game's, and Settings, the map and
-  everything that resumes, saves, loads or quits stay as they are.
+  everything that resumes stay as they are.
 - Hold a player in the menu: see the limits on `page:Open`.
 - Pass for ROME VI: an entry's label cannot start with that name (`false, 'invalid'`), and your
   pages come after the game's own.
