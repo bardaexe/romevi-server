@@ -190,7 +190,18 @@ at attach.
   queues it (`+0x23098A0`).
 - **Where a press on the first list leads** is a state machine in the `pause_menu` app (`+0x68`).
   Its list state (`0x81195955`) maps eleven events to states: `0x0FD0408D` to Settings,
-  `0xEA9B3FD6` to the map, `0x0D05CB14` to help. How the list's rows are made is not known.
+  `0xEA9B3FD6` to the map, `0x0D05CB14` to help.
+- **The page is a layout file** (the page `SCRN_PauseMenu`), read in the game's own files. Its
+  widgets are not in a memory dump taken in play, so it is taken to be built anew at each opening.
+  Its first list (`STACK_Navigation_Root_Index`) holds six rows, in this
+  order: Map, Game, Store, Help, Photo Studio, Settings. Each is a widget named
+  `PREFAB_List_Item_...` with its label below it. Game opens the page's other list
+  (`SS_SaveGame_Index_Open`): Save Game, Load Game, New Game, Exit Game. The layout ties `Visible`
+  of the Store row, and `Enabled` of Map, Help and Photo Studio, to values the game keeps.
+- **A widget's fields** (memory dump and code): its layout name's hash `+0x134` (the usual hash,
+  but of the name as written, capitals kept), its parent `+0x70`, its own `Visible` `+0x154`,
+  whether it is really seen `+0x155` (its own and every parent's). `Visible` is set by
+  `+0xB844A0(widget, visible)`; a hidden widget has no size, no margins and takes no focus.
 - **Settings.** The screen makes its tabs in one call and fills one tab at a time into one model.
   The fill first gives every row of the tab before back to the pool, then clears the sections, so
   a tab built again leaks no row. **The pool has 80 rows in this build, for the whole screen**; an
@@ -218,6 +229,18 @@ accept control each frame, and counts once.
 attached (the third entry of the list whose sixth is Settings), and the text lookup answers a
 server's words for it. The game's text table is never written, so there is nothing to put back. A
 list of another shape leaves the entry alone, and the server is told.
+
+**The Game entry** is not there while the player is on a server (`ui/pause/game_entry.rs`, fixed,
+no setting and no script API): nothing behind it is a server's. As the page is attached, the row
+is known by the names of the page, the list and the row and by its label, and hidden with the
+game's own setter. The setter's bytes and the class of the stage above the page are checked at
+attach; a page of another shape, or one on no stage, is left alone with a warning in
+`framework.log`. The page is built again at the next opening, so off a server the entry is back
+then, and a menu open while the player joins or leaves changes at its next opening. Nothing else
+leads to that list: the four events of its rows (`to_game_save` and the others) come only from
+them, and no script program opens the save and load screen (`saveload_menu`, `0xB16658E1`). The code
+opens that screen itself in one place, a step of the game's own loading (`+0x21B74D9`); when that
+step runs was not traced.
 
 `ROMEVI_PAUSE_PROBE` turns on a developer's probe that writes what the menu does to
 `framework.log` (lines starting `pause probe:`): `1` only looks, `tab` adds a tab of its own to

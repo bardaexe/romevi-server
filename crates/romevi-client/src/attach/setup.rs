@@ -69,9 +69,7 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     crate::prompts::install(image);
     // The game's own phone for server resources, unless the switch is off.
     install_phone(image);
-    // Resources' pages in the pause menu, then its development probe (never on for players).
-    crate::gameui::pause::install(image);
-    crate::gameui::pause::probe::install(image);
+    install_pause_menu(image);
     // The game hooks and the body pose hooks, each only when its switch says so.
     install_hooks(image);
     // Started last, after every patch is placed and before the game's first frame.
@@ -343,6 +341,14 @@ fn set_environment(home: Option<&Path>) {
         // has started none: nothing else reads or writes the environment now.
         unsafe { std::env::set_var(name, value) };
     }
+}
+
+/// Resources' pages in the pause menu, its Game entry left out on a server, then its development
+/// probe (never on for players).
+fn install_pause_menu(image: &Image) {
+    crate::gameui::pause::install(image);
+    crate::frame::game_entry::install(image);
+    crate::gameui::pause::probe::install(image);
 }
 
 /// What starts a story save answers "not now" (`romevi_game::saves`): the two natives and the

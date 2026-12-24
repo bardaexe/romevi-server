@@ -508,7 +508,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 683, unsafe fn 414, unsafe impl 0
+romevi-game: blocks 684, unsafe fn 415, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -981,6 +981,7 @@ romevi-game: SAFETY: the game's own function, checked by its bytes: it copies th
 romevi-game: SAFETY: the game's own global of the device stores are opened with, written under the mount mutex every load of the game takes; the value is the game's static `g:` device, which `open` checked.
 romevi-game: SAFETY: the game's own instance, about to be evaluated.
 romevi-game: SAFETY: the game's own method of this context, with it as `this`; guarded.
+romevi-game: SAFETY: the game's own setter, checked by its bytes, on the game's UI thread, with a widget of the page the game is attaching now; the widget is under a stage, whose keeper the setter asks for.
 romevi-game: SAFETY: the game's removal by category, first bytes checked above, under the lock `with_ped` holds; `slice` and `off` outlive the call.
 romevi-game: SAFETY: the game's response, just read, which `Compute` is about to use.
 romevi-game: SAFETY: the game's two functions, set and checked before a call was replaced, asked as the game's own function asks them, on its thread; a driver it gives is a live ped.

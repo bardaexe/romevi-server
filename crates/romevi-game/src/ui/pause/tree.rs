@@ -5,8 +5,8 @@
 // Ported from FasterMP, https://github.com/traidy2222/FasterMP, pull request 1535, commit
 // cccd15af: `mods/sixm/src/online/pause_tab.rs` (the walk of the widget tree). Changed by the
 // ROME VI contributors, 2026: it reads only, calls nothing of the game, and hands every widget to
-// the caller; its depth, its width and the widgets it visits are bounded, and a widget inside
-// itself is not followed.
+// the caller; its depth, its width and the widgets it visits are bounded, a widget inside itself
+// is not followed, and a widget's name is read where the layout's is kept.
 
 //! The widgets of a page, read from its root while the game attaches it.
 
@@ -16,8 +16,9 @@ use super::memory::Memory;
 /// A widget's children: how many, and the array of pointers to them.
 const CHILDREN: u64 = 0x16C;
 const CHILD_ARRAY: u64 = 0x170;
-/// Two hashes in a widget: its name's, and its list's own name for it.
-const NAME: u64 = 0x80;
+/// Two hashes in a widget: its name's in the layout file (in a memory dump of this build, 3366 of
+/// 3402 widgets have the name of one in a layout file there), and its list's own name for it.
+pub(super) const NAME: u64 = 0x134;
 const LIST_ID: u64 = 0x84;
 /// A text widget's label.
 const LABEL: u64 = 0x198;

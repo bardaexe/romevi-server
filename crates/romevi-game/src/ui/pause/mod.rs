@@ -17,6 +17,7 @@ pub mod apps;
 pub mod code;
 mod detour;
 pub mod entries;
+pub mod game_entry;
 pub mod machine;
 pub mod memory;
 pub mod model;

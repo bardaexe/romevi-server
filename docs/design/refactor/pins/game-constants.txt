@@ -7154,6 +7154,26 @@ src/ui/pause/entries.rs: 0x2226FB22
 src/ui/pause/entries.rs: const SETTINGS_LABEL: u32 = 0x2226_FB22
 src/ui/pause/entries.rs: const SETTINGS_PLACE: u32 = 5
 src/ui/pause/entries.rs: const STORE_PLACE: u32 = 2
+src/ui/pause/game_entry.rs: 0xB844A0
+src/ui/pause/game_entry.rs: 0x0EFA3D24
+src/ui/pause/game_entry.rs: 0x2482E34C
+src/ui/pause/game_entry.rs: 0x1E3F2B00
+src/ui/pause/game_entry.rs: 0xA08ABCF1
+src/ui/pause/game_entry.rs: 0x70
+src/ui/pause/game_entry.rs: 0x6310BD0
+src/ui/pause/game_entry.rs: 0x1E8
+src/ui/pause/game_entry.rs: 0x76BFB0
+src/ui/pause/game_entry.rs: const SET_VISIBLE: Code = Code { name: "a widget shown or hidden", rva: 0xB8_44A0, bytes: "56 48 83 EC 20 38 91 54 01 00 00 75 06 48 83 C4 20 5E C3 88 91 54 01 00 00 BA A2 06 A8 E1", }
+src/ui/pause/game_entry.rs: const PAGE: u32 = 0x0EFA_3D24
+src/ui/pause/game_entry.rs: const LIST: u32 = 0x2482_E34C
+src/ui/pause/game_entry.rs: const ROW: u32 = 0x1E3F_2B00
+src/ui/pause/game_entry.rs: const ROW_LABEL: u32 = 0xA08A_BCF1
+src/ui/pause/game_entry.rs: const PARENT: u64 = 0x70
+src/ui/pause/game_entry.rs: const MOST_ABOVE: usize = 64
+src/ui/pause/game_entry.rs: const STAGE_CLASS: u64 = 0x631_0BD0
+src/ui/pause/game_entry.rs: const STAGE_KEEPER: u64 = 0x1E8
+src/ui/pause/game_entry.rs: const KEEPER_SLOT: u64 = 54
+src/ui/pause/game_entry.rs: const GET_KEEPER: u64 = 0x76_BFB0
 src/ui/pause/machine.rs: 0x68
 src/ui/pause/machine.rs: 0x58
 src/ui/pause/machine.rs: 0x658DE48
@@ -7292,14 +7312,14 @@ src/ui/pause/texts.rs: const MOST_WORDS: usize = BUFFER_BYTES - 1
 src/ui/pause/texts.rs: const NO_INDEX: u32 = u32::MAX
 src/ui/pause/tree.rs: 0x16C
 src/ui/pause/tree.rs: 0x170
-src/ui/pause/tree.rs: 0x80
+src/ui/pause/tree.rs: 0x134
 src/ui/pause/tree.rs: 0x84
 src/ui/pause/tree.rs: 0x198
 src/ui/pause/tree.rs: 0x5F41000
 src/ui/pause/tree.rs: 0x67E2000
 src/ui/pause/tree.rs: const CHILDREN: u64 = 0x16C
 src/ui/pause/tree.rs: const CHILD_ARRAY: u64 = 0x170
-src/ui/pause/tree.rs: const NAME: u64 = 0x80
+src/ui/pause/tree.rs: const NAME: u64 = 0x134
 src/ui/pause/tree.rs: const LIST_ID: u64 = 0x84
 src/ui/pause/tree.rs: const LABEL: u64 = 0x198
 src/ui/pause/tree.rs: const POINTER: u64 = 8
