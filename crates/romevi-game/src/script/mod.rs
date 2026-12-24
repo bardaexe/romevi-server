@@ -6,6 +6,7 @@
 
 pub mod frame;
 pub mod holds;
+pub mod program;
 // The folder is named after its main file.
 #[allow(clippy::module_inception)]
 mod script;
