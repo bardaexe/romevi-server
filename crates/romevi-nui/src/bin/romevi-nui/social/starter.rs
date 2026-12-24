@@ -33,6 +33,7 @@ fn options(values: &BTreeMap<String, String>) -> Options {
 /// Start the host as the command line's `values` say, tell its links on standard output, and wait
 /// for its end.
 pub(crate) fn start(values: &BTreeMap<String, String>) -> ! {
+    social::raise_this_process();
     let started = std::env::current_exe()
         .map_err(|error| error.to_string())
         .and_then(|program| social::start(&program, &options(values)));

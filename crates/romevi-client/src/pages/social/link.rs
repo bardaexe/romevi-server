@@ -224,6 +224,7 @@ pub(super) fn start(social: &'static Social) {
     let spawned = std::thread::Builder::new()
         .name("romevi-social".into())
         .spawn(move || {
+            crate::pages::host::raise_this_thread("the thread that asks for the overlay");
             run(social);
             ASKS.store(false, Ordering::Release);
         });

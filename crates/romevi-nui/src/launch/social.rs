@@ -130,6 +130,14 @@ fn inherited(which: STD_HANDLE) -> Result<OwnedHandle, String> {
     Ok(owned(copy))
 }
 
+/// This process, which only starts the host, runs above normal priority as the host does
+/// ([`Priority`]): beside a game that fills every core it would take seconds to get to it.
+pub fn raise_this_process() {
+    use windows::Win32::System::Threading::{ABOVE_NORMAL_PRIORITY_CLASS, SetPriorityClass};
+    // SAFETY: this process's own pseudo-handle. Without it the start is only slower.
+    let _ = unsafe { SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS) };
+}
+
 /// Start `program` (romevi-nui.exe) as the social host, talking to whoever holds this process's
 /// standard input and output. It waits for [`Social::resume`], so that the links' names
 /// ([`Social::started`]) are said before its own first word.

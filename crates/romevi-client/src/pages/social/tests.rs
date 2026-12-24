@@ -110,6 +110,52 @@ fn rest() -> Share {
     Share::rest()
 }
 
+/// The first real run: the runtime's compilers filled the processor.
+#[test]
+fn a_slow_host_is_waited_for_and_opens_when_its_picture_comes() {
+    let test = Test::new();
+    let opening = || super::lock(&test.social.overlay).rule.opening();
+    let notice = |ms| {
+        test.social
+            .notice(test.at(ms))
+            .map(|lines| lines[0].clone())
+    };
+    test.poll(&[HOME], 0);
+    test.poll(&[], 11_000);
+    assert!(opening(), "the launcher and the host take their time");
+    let (link, _heard) = test.host();
+    for ms in [20_000, 60_000, 200_000] {
+        assert!(matches!(test.poll(&[FORWARD], ms), Share::Rest { .. }));
+        assert_eq!(notice(ms).as_deref(), Some("Opening ROME VI\u{2026}"));
+    }
+    draws(&link, PICTURE_OPEN);
+    assert!(test.shown(200_100).is_some());
+    assert!(matches!(test.poll(&[], 200_200), Share::Overlay(_)));
+}
+
+#[test]
+fn a_slow_opening_is_stopped_by_the_key_and_fails_when_its_host_ends() {
+    let test = Test::new();
+    let opening = || super::lock(&test.social.overlay).rule.opening();
+    let (link, _heard) = test.host();
+    test.poll(&[HOME], 0);
+    test.poll(&[], 30_000);
+    test.poll(&[HOME], 30_100);
+    assert!(!opening());
+    draws(&link, PICTURE_OPEN);
+    assert!(test.shown(30_200).is_none(), "its picture comes too late");
+    assert!(test.social.notice(test.at(30_200)).is_none());
+    test.poll(&[], 40_000);
+    link.picture.0.set_state(PICTURE_CLOSED);
+    test.poll(&[HOME], 40_100);
+    test.poll(&[], 41_000);
+    test.social.set_link(None);
+    test.poll(&[], 41_100);
+    assert!(!opening());
+    let lines = test.social.notice(test.at(41_200)).unwrap();
+    assert_eq!(lines[0], "ROME VI did not open");
+}
+
 #[test]
 fn a_press_in_discord_opens_it_once() {
     let test = Test::new();

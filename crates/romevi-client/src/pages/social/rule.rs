@@ -10,8 +10,13 @@ use std::time::{Duration, Instant};
 const SLIDE: Duration = Duration::from_millis(250);
 /// How long the pad's buttons are held to open or close it.
 const PAD_HOLD: Duration = Duration::from_millis(500);
-/// How long an opening waits for the overlay's picture before it is given up.
-const LONGEST_OPENING: Duration = Duration::from_secs(20);
+/// How long an opening waits for the overlay's host before it is given up: the launcher may have to start
+/// too, and checks the host's file first. On a PC whose processor a runtime's shader compilers filled, that
+/// took 11 seconds. A launcher that cannot start it says so much sooner.
+const LONGEST_WITHOUT_HOST: Duration = Duration::from_secs(120);
+/// How long it waits for the picture of a host that runs: on such a PC the page takes its time, and the
+/// player reads meanwhile that it opens and may press the key again to stop it.
+const LONGEST_WITH_HOST: Duration = Duration::from_secs(300);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Phase {
@@ -125,11 +130,16 @@ impl Rule {
         }
     }
 
-    /// Whether an opening has waited too long at `now`: it is given up.
-    pub(super) fn gave_up(&mut self, now: Instant) -> bool {
+    /// Whether an opening has waited too long at `now`, for its host or (`host`: it runs) for its
+    /// picture: it is given up.
+    pub(super) fn gave_up(&mut self, host: bool, now: Instant) -> bool {
+        let longest = match host {
+            true => LONGEST_WITH_HOST,
+            false => LONGEST_WITHOUT_HOST,
+        };
         let late = self
             .opening_since()
-            .is_some_and(|since| now.saturating_duration_since(since) >= LONGEST_OPENING);
+            .is_some_and(|since| now.saturating_duration_since(since) >= longest);
         if late {
             self.phase = Phase::Closed;
         }
@@ -241,9 +251,11 @@ mod tests {
         assert!(!rule.open());
         rule.poll(false, false, true, start);
         rule.poll(true, false, true, start);
-        assert!(!rule.gave_up(at(start, 19_999)));
-        assert!(rule.gave_up(at(start, 20_000)) && !rule.wanted());
-        assert!(!rule.gave_up(at(start, 30_000)));
+        // A host that runs is waited for much longer than one that never came.
+        assert!(!rule.gave_up(false, at(start, 119_999)));
+        assert!(!rule.gave_up(true, at(start, 299_999)));
+        assert!(rule.gave_up(false, at(start, 120_000)) && !rule.wanted());
+        assert!(!rule.gave_up(false, at(start, 150_000)));
     }
 
     #[test]

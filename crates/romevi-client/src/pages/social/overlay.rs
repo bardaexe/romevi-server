@@ -28,6 +28,8 @@ pub(super) struct Overlay {
     pub(super) covered: bool,
     /// The state its host was told to draw for.
     told: Option<bool>,
+    /// A host ran since the opening under way began.
+    hosted: bool,
     /// The host's count of "close asked" when it was opened.
     closes: u32,
     /// When the last poll came, and what the pad's cursor has moved less than a pixel.
@@ -45,6 +47,7 @@ impl Overlay {
             has_input: false,
             covered: false,
             told: None,
+            hosted: false,
             closes: 0,
             polled: None,
             moved: (0.0, 0.0),
@@ -86,7 +89,17 @@ impl Overlay {
             None if self.rule.open() => self.rule.lost(),
             None => {}
         }
-        if self.rule.gave_up(now) {
+        if !self.rule.opening() {
+            self.hosted = false;
+            return;
+        }
+        let ended = self.hosted && link.is_none();
+        self.hosted |= link.is_some();
+        if ended {
+            tracing::warn!("overlay: its host ended before it drew");
+            self.rule.lost();
+        }
+        if ended || self.rule.gave_up(self.hosted, now) {
             tracing::warn!("overlay: its picture did not come");
             self.notice = Some(("ROME VI did not open".to_owned(), now + NOTICE_FOR));
         }

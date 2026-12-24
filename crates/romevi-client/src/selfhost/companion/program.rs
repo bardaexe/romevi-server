@@ -32,6 +32,9 @@ const SHARE_READ: u32 = 1;
 /// CREATE_BREAKAWAY_FROM_JOB: it outlives the game to start it again, whatever the player's launcher
 /// does with what the game started.
 const BREAKAWAY: u32 = 0x0100_0000;
+/// ABOVE_NORMAL_PRIORITY_CLASS: it only answers the game, and beside a runtime whose shader compilers
+/// fill every core it would take seconds to. What it starts runs at normal priority again.
+const SOON: u32 = 0x8000;
 
 /// The folder of the version this DLL is of.
 fn version_folder() -> Option<PathBuf> {
@@ -97,8 +100,8 @@ pub(super) fn start() -> Result<(), String> {
     };
     let environment: Vec<_> = std::env::vars_os().filter(|(name, _)| !own(name)).collect();
     // A job that lets nothing out refuses the first.
-    process::start(&program, &arguments, BREAKAWAY, &environment)
-        .or_else(|_| process::start(&program, &arguments, 0, &environment))
+    process::start(&program, &arguments, BREAKAWAY | SOON, &environment)
+        .or_else(|_| process::start(&program, &arguments, SOON, &environment))
         .map_err(|error| error.to_string())
 }
 
