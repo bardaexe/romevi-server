@@ -10,15 +10,9 @@ use crate::{
     quic,
 };
 use romevi_session::{
-    CONNECT_TIMEOUT, Error, FREE_ROAM, Files, ROSTER_LIMIT, Snapshot, Wire, packet, parse_snapshot,
+    CONNECT_TIMEOUT, Error, FREE_ROAM, Files, ROSTER_LIMIT, Snapshot, packet, parse_snapshot,
 };
 use std::time::Instant;
-
-/// Write a request on a control stream and read the server's answer to it.
-pub(crate) fn ask(wire: &mut Wire<Stream>, request: &str) -> Result<String, Error> {
-    wire.write(request)?;
-    wire.read()
-}
 
 impl Connection {
     /// Move the connection to a new local port (a new network, a router that forgot it): the
@@ -62,9 +56,10 @@ impl Connection {
     /// (`LOADED <epoch> free-roam`). Until a game says so, the server sends it no other player
     /// and ignores its state.
     pub fn report_loaded(&mut self, world_epoch: u64) -> Result<(), Error> {
-        self.wire
-            .write(&format!("LOADED {world_epoch} {FREE_ROAM}"))?;
-        self.acknowledged()
+        let answer = self
+            .control
+            .ask(&format!("LOADED {world_epoch} {FREE_ROAM}"))?;
+        acknowledged(&answer)
     }
 
     /// Open the push stream: what the server sends this player on its own (events, packets)
@@ -97,28 +92,27 @@ impl Connection {
         if sent == 0 {
             return Ok(0);
         }
-        self.wire
-            .write_with_bytes(&format!("PUSH {}", bytes.len()), &bytes)?;
-        self.acknowledged().map(|()| sent)
+        let answer = self
+            .control
+            .ask_with_bytes(&format!("PUSH {}", bytes.len()), &bytes)?;
+        acknowledged(&answer).map(|()| sent)
     }
+}
 
-    /// The server's answer to a request that is either done or refused: `OK`, or `ERROR <code>`.
-    pub(crate) fn acknowledged(&mut self) -> Result<(), Error> {
-        let frame = self.wire.read()?;
-        if frame == "OK" {
-            return Ok(());
-        }
-        // A code followed by more words is not a code this side knows.
-        Err(frame
-            .strip_prefix("ERROR ")
-            .map_or(Error::BadFrame, Error::from_code))
+/// The server's answer to a request that is either done or refused: `OK`, or `ERROR <code>`.
+fn acknowledged(answer: &str) -> Result<(), Error> {
+    if answer == "OK" {
+        return Ok(());
     }
+    // A code followed by more words is not a code this side knows.
+    Err(answer
+        .strip_prefix("ERROR ")
+        .map_or(Error::BadFrame, Error::from_code))
 }
 
 impl Connection {
     /// The roster as the server has it now (`POLL`, answered `STATE`).
     pub fn snapshot(&mut self) -> Result<Snapshot, Error> {
-        self.wire.write("POLL")?;
-        parse_snapshot(&self.wire.read_within(ROSTER_LIMIT)?)
+        parse_snapshot(&self.control.ask_within("POLL", ROSTER_LIMIT)?)
     }
 }

@@ -4,6 +4,8 @@
 //! Players' state on the datagram lane: this game's syncs and the server's views.
 
 use super::Connection;
+use super::exchange::Exchange;
+use crate::Stream;
 use crate::error::{closed, transport};
 use romevi_quic::Reason;
 use romevi_session::{Error, Transform, Update, datagram, entity};
@@ -133,6 +135,10 @@ impl Connection {
     ) -> Result<bool, Error> {
         if let Some(reason) = self.quic.closed() {
             return Err(closed(reason));
+        }
+        // The server is there and answers no request any more: as good as lost.
+        if self.control.lost() {
+            return Err(Exchange::<Stream>::given_up());
         }
         let bytes = self.deltas.sync(world_epoch, sequence, pose, simulated);
         let now = Instant::now();

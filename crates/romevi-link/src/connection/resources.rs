@@ -16,8 +16,8 @@ impl Connection {
         let mut gathered = Gathered::default();
         let mut tries = 0;
         loop {
-            self.wire.write(&request(gathered.next()))?;
-            match gathered.take(running(&self.wire.read()?)?)? {
+            let answer = self.control.ask(&request(gathered.next()))?;
+            match gathered.take(running(&answer)?)? {
                 Gathering::More => {}
                 Gathering::Done(resources) => return Ok(resources),
                 Gathering::Changed => {
