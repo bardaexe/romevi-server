@@ -116,9 +116,14 @@ impl Page {
     }
 
     /// Whether the page is of no use any more: it crashed, or its script has not returned for
-    /// `longest`. Said in the log.
-    pub(super) fn lost(&self, webview: &WebView, longest: Duration) -> bool {
+    /// `longest`, or it is `silent` ([`romevi_nui::social::state::State::silent`]). Said in the log.
+    pub(super) fn lost(&self, webview: &WebView, longest: Duration, silent: bool) -> bool {
         if self.crashed.get() {
+            return true;
+        }
+        if silent && self.ready.get() {
+            self.log
+                .note("the overlay's page does not say what it draws".into());
             return true;
         }
         let now = Instant::now();

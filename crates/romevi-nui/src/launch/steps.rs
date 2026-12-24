@@ -18,7 +18,7 @@ const EPOCHS_APART: u64 = 11_644_473_600_000;
 const UNITS_PER_MILLISECOND: u64 = 10_000;
 
 /// Now, in milliseconds since 1970: the same for both processes.
-fn now() -> u64 {
+pub fn now() -> u64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     since.map_or(0, |time| {
         u64::try_from(time.as_millis()).unwrap_or(u64::MAX)
@@ -49,12 +49,12 @@ pub struct Steps {
 }
 
 impl Steps {
-    /// The host's, in its `main`; `begun` as its starting process said it.
-    pub fn new(begun: Option<&str>) -> Self {
+    /// The host's, whose `main` began when it `runs`; `begun` as its starting process said it.
+    pub fn new(begun: Option<&str>, runs: u64) -> Self {
         let said = begun
             .and_then(|begun| begun.split_once(','))
             .and_then(|(made, ran)| Some((made.parse().ok()?, ran.parse().ok()?)));
-        Self::of(said, made(), now())
+        Self::of(said, made(), runs)
     }
 
     fn of(starter: Option<(u64, u64)>, made: u64, runs: u64) -> Self {
@@ -111,6 +111,6 @@ mod tests {
     #[test]
     fn this_process_was_made_before_now() {
         assert!(made() > 0 && made() <= now());
-        assert!(Steps::new(Some("nonsense")).done.len() == 1);
+        assert!(Steps::new(Some("nonsense"), now()).done.len() == 1);
     }
 }

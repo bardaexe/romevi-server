@@ -9,9 +9,9 @@ use std::time::{Duration, Instant};
 
 use super::{PICTURE_CLOSED, PICTURE_COMPACT, PICTURE_OPEN};
 
-/// How long the page has to say it draws the open overlay before the pictures count as that
-/// anyway: the player pressed the key, and sees what there is.
-const LONGEST_WAIT: Duration = Duration::from_secs(1);
+/// A page that has loaded and does not say within this long what it draws is broken: its host ends, and
+/// the player reads that and may try again. Long, for a PC whose processor others fill.
+const LONGEST_SILENCE: Duration = Duration::from_secs(60);
 
 /// The state wanted, and the one the pictures are of.
 #[derive(Debug, Default)]
@@ -86,14 +86,18 @@ impl State {
         self.drawn.replace(drawn) != Some(drawn)
     }
 
-    /// Whether the pictures count as the open overlay from `now` on although the page has not
-    /// said so. A closed one is never taken for granted: until the page answers, the game
-    /// shows nothing.
-    pub fn overdue(&mut self, now: Instant) -> bool {
-        let late = self
-            .asked
-            .is_some_and(|asked| now.saturating_duration_since(asked) >= LONGEST_WAIT);
-        self.open && late && self.told(true)
+    /// The page has loaded: its time to answer begins.
+    pub fn loaded(&mut self, now: Instant) {
+        if self.asked.is_some() {
+            self.asked = Some(now);
+        }
+    }
+
+    /// Whether a loaded page owes an answer for too long. Its pictures are never taken for the open
+    /// overlay without it: they may be empty.
+    pub fn silent(&self, now: Instant) -> bool {
+        self.asked
+            .is_some_and(|asked| now.saturating_duration_since(asked) >= LONGEST_SILENCE)
     }
 
     /// The number the pictures carry (`crate::shm::Shared::set_state`).
@@ -139,11 +143,11 @@ mod tests {
         assert!(state.small() && !state.hands_over());
         assert!(state.told(true) && state.hands_over());
         assert_eq!(state.picture(), PICTURE_COMPACT);
-        // Unfolded while open: the page says when it draws for the new size, or the clock does.
+        // Unfolded while open: the page says when it draws for the new size.
         state.fold(false, start);
         assert!(!state.small() && !state.hands_over());
         assert_eq!(state.picture(), PICTURE_COMPACT);
-        assert!(state.overdue(start + LONGEST_WAIT) && state.hands_over());
+        assert!(state.told(true) && state.hands_over());
         assert_eq!(state.picture(), PICTURE_OPEN);
         // The full one needs no other size to open or close.
         state.want(false, start);
@@ -151,20 +155,17 @@ mod tests {
     }
 
     #[test]
-    fn a_page_that_does_not_answer_is_shown_when_opened_and_never_as_a_toast() {
+    fn a_page_that_does_not_answer_is_never_taken_for_the_open_overlay() {
         let start = Instant::now();
+        let at = |seconds| start + Duration::from_secs(seconds);
         let mut state = State::default();
         state.want(true, start);
-        assert!(!state.overdue(start + LONGEST_WAIT - Duration::from_millis(1)));
-        assert!(state.overdue(start + LONGEST_WAIT));
-        assert!(!state.overdue(start + LONGEST_WAIT * 2), "once");
+        // It loads for long on a busy PC: that is no silence.
+        state.loaded(at(50));
+        assert!(!state.silent(at(100)));
+        assert_eq!(state.picture(), 0, "an empty picture ends no opening");
+        assert!(state.silent(at(110)));
+        assert!(state.told(true) && !state.silent(at(900)));
         assert_eq!(state.picture(), PICTURE_OPEN);
-        state.want(false, start);
-        assert!(!state.overdue(start + LONGEST_WAIT * 5));
-        assert_eq!(
-            state.picture(),
-            PICTURE_OPEN,
-            "the game shows no such toast"
-        );
     }
 }

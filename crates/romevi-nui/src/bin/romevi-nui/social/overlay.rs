@@ -80,6 +80,7 @@ impl Overlay {
     pub(super) fn new(picture: Shared, size: (u32, u32), mut steps: Steps) -> Result<Self, String> {
         let (width, height) = frame::fit(size.0, size.1);
         let context = drawing(width, height)?;
+        steps.done("the graphics");
         let servo = ServoBuilder::default()
             .preferences(preferences())
             .event_loop_waker(Box::new(Waker))
@@ -221,9 +222,6 @@ impl Overlay {
 
     /// Hand over the page's new picture, if there is one, as a picture of the state it is of.
     fn publish(&mut self) {
-        if self.state.overdue(Instant::now()) {
-            self.page.dirty.set(true);
-        }
         if self.state.hands_over() && self.page.dirty.replace(false) {
             self.canvas.picture.set_state(self.state.picture());
             self.canvas.publish(&self.page.log, self.stats.as_mut());
@@ -297,10 +295,11 @@ impl Overlay {
     pub(super) fn turn(&mut self, words: &Words) -> bool {
         phase(Phase::Spin);
         self.servo.spin_event_loop();
-        if self.page.loaded()
-            && let Some(steps) = &mut self.starting
-        {
-            steps.done("the page");
+        if self.page.loaded() {
+            self.state.loaded(Instant::now());
+            if let Some(steps) = &mut self.starting {
+                steps.done("the page");
+            }
         }
         phase(Phase::Serve);
         self.serve();

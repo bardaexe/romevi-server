@@ -29,7 +29,11 @@ pub(super) fn run(arguments: &Arguments, input: usize, steps: Steps) -> ! {
     let mut overlay = Overlay::new(picture, (arguments.width, arguments.height), steps)
         .unwrap_or_else(|e| fail("starting the overlay", &e));
     while overlay.turn(&words) {
-        if overlay.page.lost(&overlay.canvas.webview, PAGE_HUNG) {
+        let silent = overlay.state.silent(Instant::now());
+        if overlay
+            .page
+            .lost(&overlay.canvas.webview, PAGE_HUNG, silent)
+        {
             overlay.tell();
             std::process::exit(PAGE_LOST);
         }

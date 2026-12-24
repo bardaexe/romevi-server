@@ -100,6 +100,7 @@ fn connect(arguments: &Arguments) -> File {
 
 fn main() {
     BORN.get_or_init(Instant::now);
+    let runs = steps::now();
     let mut args = std::env::args().skip(1).peekable();
     let mode = args.next_if(|name| name.starts_with("--social"));
     let values = values(args);
@@ -117,7 +118,9 @@ fn main() {
     match (mode, number(&values, "--input")) {
         (Some(_), Some(input)) => {
             let begun = values.get(steps::ARGUMENT).map(String::as_str);
-            social::run(&arguments, input, Steps::new(begun))
+            let mut steps = Steps::new(begun, runs);
+            steps.done("sound and video");
+            social::run(&arguments, input, steps)
         }
         (Some(_), None) => fail("--social", &"it needs --input <handle>"),
         (None, _) => run_pages(&arguments),
