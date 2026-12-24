@@ -18,7 +18,8 @@
 //! (`crate::pages::voice_badge`), over everything in its corner. A DUI on the game phone's own
 //! screen is copied into the texture the phone shows ([`phone_screen`]). A photo of the frame for the
 //! server is copied before anything is drawn ([`photo`]). The player's own overlay
-//! (`crate::pages::social`) is drawn last, over all of it ([`overlay`]).
+//! (`crate::pages::social`) is drawn last, over all of it ([`overlay`]), and until its page is there its
+//! place ([`opening`]).
 
 use std::ffi::c_void;
 
@@ -55,18 +56,22 @@ const _: () = assert!(std::mem::size_of::<Present>() == 72);
 mod badge;
 mod device;
 mod draw;
+mod opening;
 mod overlay;
 mod phone_screen;
 mod photo;
 mod quads;
+mod shapes;
 #[cfg(test)]
 mod tests;
 mod upload;
 
-pub(crate) use device::transition;
+pub(crate) use device::{transition, warm};
 pub use draw::{drawn_lately, present, skip, wanted};
 #[cfg(test)]
 pub(crate) use tests::FRAME_COUNT;
+#[cfg(test)]
+mod opening_tests;
 #[cfg(test)]
 mod overlay_tests;
 #[cfg(test)]

@@ -6,6 +6,7 @@
 
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Instant;
 
 use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Direct3D::D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
@@ -49,7 +50,10 @@ pub fn wanted(width: u32, height: u32) -> bool {
     if !crate::platform::settings::drawing_layer() || BROKEN.load(Ordering::Acquire) {
         return false;
     }
-    if super::photo::wanted() || crate::pages::social::shown().is_some() {
+    if super::photo::wanted()
+        || crate::pages::social::shown().is_some()
+        || crate::pages::social::opening(Instant::now()).is_some()
+    {
         return true;
     }
     shown(width, height).is_some_and(|shown| {
@@ -104,14 +108,17 @@ pub unsafe fn present(present: *const Present) -> bool {
     // A photo for the server first, of the frame as the game drew it.
     // SAFETY: the caller's contract; nothing is drawn into the back buffer yet.
     unsafe { super::photo::frame(present, &keep) };
+    let now = Instant::now();
     let content = Content {
         servers: shown(present.width, present.height),
+        opening: crate::pages::social::opening(now),
         overlay: crate::pages::social::shown(),
+        now: Some(now),
     };
     if content.servers.is_none() {
         super::phone_screen::off();
     }
-    if content.servers.is_none() && content.overlay.is_none() {
+    if content.servers.is_none() && content.opening.is_none() && content.overlay.is_none() {
         return false;
     }
     // SAFETY: the caller's contract.
@@ -135,8 +142,11 @@ pub unsafe fn present(present: *const Present) -> bool {
 pub(super) struct Content<'a> {
     /// What servers' resources show, and the framework's signs over it.
     pub(super) servers: Option<Shown<'a>>,
-    /// The player's own overlay.
+    /// The place of the player's own overlay until its page covers it, and the overlay.
+    pub(super) opening: Option<crate::pages::social::Opening>,
     pub(super) overlay: Option<crate::pages::social::Shown>,
+    /// The frame's time, by which these move; now when left out.
+    pub(super) now: Option<Instant>,
 }
 
 impl Compose {
@@ -163,13 +173,22 @@ impl Compose {
             drawn |=
                 unsafe { self.draw_servers(device, list, target, present, frame, servers, keep) };
         }
-        if let Some(overlay) = content.overlay {
+        let now = content.now.unwrap_or_else(Instant::now);
+        let told = |error| {
+            tracing::warn!("overlay: a frame was not drawn: {error}");
+            false
+        };
+        if let Some(opening) = &content.opening {
             // SAFETY: the caller's contract.
-            drawn |= unsafe { self.draw_overlay(device, list, target, present, &overlay, keep) }
-                .unwrap_or_else(|error| {
-                    tracing::warn!("overlay: a frame was not drawn: {error}");
-                    false
-                });
+            drawn |=
+                unsafe { self.draw_opening(device, list, target, present, opening, now, keep) }
+                    .unwrap_or_else(told);
+        }
+        if let Some(overlay) = &content.overlay {
+            // SAFETY: the caller's contract.
+            drawn |=
+                unsafe { self.draw_overlay(device, list, target, present, overlay, now, keep) }
+                    .unwrap_or_else(told);
         }
         drawn
     }

@@ -180,7 +180,7 @@ unsafe fn draw_line(dc: HDC, line: &Line, width: u32, height: u32) {
 }
 
 /// The picture's bitmap: `w` x `h`, top-down rows of 32-bit pixels.
-fn bitmap_info(w: i32, h: i32) -> BITMAPINFO {
+pub(crate) fn bitmap_info(w: i32, h: i32) -> BITMAPINFO {
     BITMAPINFO {
         bmiHeader: BITMAPINFOHEADER {
             biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,

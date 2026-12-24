@@ -3,7 +3,7 @@
 
 //! The device's side: the shader, the pipelines (SDR or HDR10), the texture the picture goes in.
 
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 use windows::Win32::Graphics::Direct3D::Fxc::D3DCompile;
 use windows::Win32::Graphics::Direct3D::ID3DBlob;
@@ -11,6 +11,7 @@ use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::core::{Interface, PCSTR, s};
 
+use super::shapes;
 use super::upload::Uploads;
 
 /// What both shaders share: the picture, its sampler, and a texel of it as the frame takes it
@@ -27,8 +28,7 @@ float3 linear_to_pq(float3 nits) {
     float3 p = pow(y, 0.1593017578125);
     return pow((0.8359375 + 18.8515625 * p) / (1.0 + 18.6875 * p), 78.84375);
 }
-float4 shade(float2 uv, float paper_white_nits, uint hdr) {
-    float4 col = picture.Sample(stretch, uv);
+float4 to_frame(float4 col, float paper_white_nits, uint hdr) {
     if (hdr != 0u) {
         // An SDR picture over an HDR10 back buffer: un-premultiply, sRGB to PQ, premultiply.
         float alpha = saturate(col.a);
@@ -43,6 +43,9 @@ float4 shade(float2 uv, float paper_white_nits, uint hdr) {
         col.a = alpha;
     }
     return col;
+}
+float4 shade(float2 uv, float paper_white_nits, uint hdr) {
+    return to_frame(picture.Sample(stretch, uv), paper_white_nits, hdr);
 }
 "#;
 
@@ -64,8 +67,8 @@ float4 texel(Corner c) : SV_Target {
 "#;
 
 /// Views of the picture and of the back buffer, in rings: a slot is used again only many
-/// frames later, long after the list that used it has run (at most four a frame: the pages, the
-/// notice, the voice's sign, the player's own overlay).
+/// frames later, long after the list that used it has run (at most five a frame: the pages, the
+/// notice, the voice's sign, the player's own overlay and its place before it).
 pub(super) const VIEWS: u32 = 96;
 
 /// A pipeline's render target formats (`D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT`).
@@ -90,6 +93,8 @@ pub(super) struct Compose {
     /// The device these were made on: another device, and they are made again.
     pub(super) device: usize,
     pub(super) pipelines: Pipelines,
+    /// What draws the player's own overlay and its opening (`super::shapes`).
+    pub(super) shapes: Pipelines,
     pub(super) views: ID3D12DescriptorHeap,
     pub(super) targets: ID3D12DescriptorHeap,
     pub(super) view_step: u32,
@@ -114,8 +119,9 @@ pub(super) struct Compose {
         crate::pages::notice::Panel,
     )>,
     pub(super) badge_uploads: Uploads,
-    /// The player's own overlay.
+    /// The player's own overlay, and its place until its page is there.
     pub(super) overlay: super::overlay::Overlay,
+    pub(super) opening: super::opening::Opening,
     /// What draws the pages in the world, made the first time one shows; its error when it
     /// could not be made (not tried again).
     pub(super) quads: Option<Result<super::quads::Quads, String>>,
@@ -157,6 +163,41 @@ pub(super) fn compile(source: &str, entry: PCSTR, target: PCSTR) -> windows::cor
     }
 }
 
+/// The compiled shaders of what every frame may draw, each a vertex and a pixel shader.
+struct Code {
+    pages: [Vec<u8>; 2],
+    shapes: [Vec<u8>; 2],
+}
+
+/// The shaders, compiled the first time they are asked for.
+fn code() -> windows::core::Result<&'static Code> {
+    static CODE: OnceLock<windows::core::Result<Code>> = OnceLock::new();
+    let both = |source| -> windows::core::Result<[Vec<u8>; 2]> {
+        Ok([
+            compile(source, s!("corner"), s!("vs_5_1"))?,
+            compile(source, s!("texel"), s!("ps_5_1"))?,
+        ])
+    };
+    let made = CODE.get_or_init(|| {
+        Ok(Code {
+            pages: both(SHADER)?,
+            shapes: both(shapes::SHADER)?,
+        })
+    });
+    made.as_ref().map_err(Clone::clone)
+}
+
+/// Compile the shaders on a thread of its own, so that the first frame with something to draw does
+/// not wait for them.
+pub(crate) fn warm() {
+    let compiled = std::thread::Builder::new()
+        .name("romevi-shaders".to_owned())
+        .spawn(|| drop(code()));
+    if let Err(error) = compiled {
+        tracing::debug!("the pages' shaders are compiled when first drawn: {error}");
+    }
+}
+
 /// The pages' constants: the paper white and whether the frame is HDR10.
 const PAGE_CONSTANTS: u32 = 2;
 
@@ -191,7 +232,9 @@ pub(super) fn root_signature(
 
 impl Compose {
     pub(super) fn new(device: &ID3D12Device) -> windows::core::Result<Compose> {
-        let root = root_signature(device, PAGE_CONSTANTS, D3D12_SHADER_VISIBILITY_PIXEL)?;
+        let pages = root_signature(device, PAGE_CONSTANTS, D3D12_SHADER_VISIBILITY_PIXEL)?;
+        let shapes = root_signature(device, shapes::CONSTANTS, D3D12_SHADER_VISIBILITY_ALL)?;
+        let code = code()?;
         // SAFETY: plain object creation.
         unsafe {
             let views: ID3D12DescriptorHeap =
@@ -210,12 +253,8 @@ impl Compose {
                 })?;
             Ok(Compose {
                 device: device.as_raw() as usize,
-                pipelines: Pipelines {
-                    root,
-                    made: Vec::new(),
-                    vs: compile(SHADER, s!("corner"), s!("vs_5_1"))?,
-                    ps: compile(SHADER, s!("texel"), s!("ps_5_1"))?,
-                },
+                pipelines: Pipelines::with(pages, &code.pages),
+                shapes: Pipelines::with(shapes, &code.shapes),
                 view_step: device
                     .GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV),
                 target_step: device
@@ -231,6 +270,7 @@ impl Compose {
                 badge: None,
                 badge_uploads: Uploads::default(),
                 overlay: super::overlay::Overlay::default(),
+                opening: super::opening::Opening::default(),
                 quads: None,
             })
         }
@@ -297,6 +337,15 @@ fn picture_sampler() -> D3D12_STATIC_SAMPLER_DESC {
 }
 
 impl Pipelines {
+    fn with(root: ID3D12RootSignature, [vs, ps]: &[Vec<u8>; 2]) -> Self {
+        Self {
+            root,
+            made: Vec::new(),
+            vs: vs.clone(),
+            ps: ps.clone(),
+        }
+    }
+
     /// The pipeline that blends into a target of `format`.
     pub(super) fn get(
         &mut self,

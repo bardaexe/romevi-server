@@ -550,9 +550,16 @@ fn nothing_a_server_reaches_names_the_overlay() {
             "attach/input.rs",
             "attach/setup.rs",
             "pages/compose/draw.rs",
+            "pages/compose/opening.rs",
+            "pages/compose/opening_tests.rs",
             "pages/compose/overlay.rs",
             "pages/compose/overlay_tests.rs",
             "pages/notice.rs",
+            "pages/opening/draw.rs",
+            "pages/opening/layout.rs",
+            "pages/opening/mod.rs",
+            "pages/opening/paint.rs",
+            "pages/opening/words.rs",
             "selfhost/companion/mod.rs",
         ]
     );

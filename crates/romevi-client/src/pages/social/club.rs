@@ -147,6 +147,7 @@ impl Social {
                 fresh: overlay.rule.open(),
                 share: view.share,
                 over: view.page,
+                still: overlay.rule.still,
             });
         }
         (latest == Some(PICTURE_CLOSED) && !hidden).then_some(Shown {
@@ -155,6 +156,7 @@ impl Social {
             fresh: true,
             share: 1.0,
             over: 1.0,
+            still: overlay.rule.still,
         })
     }
 
