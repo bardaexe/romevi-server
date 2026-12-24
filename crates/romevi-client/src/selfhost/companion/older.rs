@@ -45,7 +45,7 @@ impl std::fmt::Display for Version {
 
 /// The first launcher that knows all of the contract (romevi-client `docs/ROMEVI-MOD.md`). Raised only
 /// when the contract needs it; the release that publishes such a launcher sets its number here.
-const LEAST: Version = Version([2, 99, 5, 0]);
+const LEAST: Version = Version([3, 0, 0, 0]);
 
 /// The words for the player when a launcher of version `answering` is too old; none when it is not, or
 /// says no version.
@@ -119,9 +119,9 @@ mod tests {
 
     #[test]
     fn a_launcher_too_old_is_named_and_any_other_is_not() {
-        let words = objection(Some(Version([2, 99, 4, 0]))).unwrap();
-        assert!(words.contains("2.99.4"), "{words}");
-        for known in [Some(LEAST), Some(Version([2, 100, 0, 0])), None] {
+        let words = objection(Some(Version([2, 99, 9, 0]))).unwrap();
+        assert!(words.contains("2.99.9"), "{words}");
+        for known in [Some(LEAST), Some(Version([3, 1, 0, 0])), None] {
             assert_eq!(objection(known), None);
         }
     }
