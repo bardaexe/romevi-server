@@ -309,34 +309,7 @@ unsafe extern "system" fn procedure(
     };
     let decided = std::panic::catch_unwind(|| {
         let route = gate::route(message, wparam, lparam, held());
-        let mut typing = typing();
-        match (message, route) {
-            (gate::WM_KEYDOWN | gate::WM_SYSKEYDOWN, _) => {
-                let mut msg = Msg {
-                    hwnd,
-                    message: 0,
-                    wparam: 0,
-                    lparam: 0,
-                    time: 0,
-                    pt: Point::default(),
-                    private: 0,
-                };
-                // SAFETY: this thread's queue; nothing is removed.
-                let text = unsafe {
-                    os::PeekMessageW(&mut msg, hwnd, gate::WM_CHAR, gate::WM_SYSDEADCHAR, 0)
-                } != 0;
-                typing.key_down((wparam & 0xFF) as u32, text);
-            }
-            (gate::WM_KEYUP | gate::WM_SYSKEYUP, _) => typing.key_up((wparam & 0xFF) as u32),
-            (gate::WM_CHAR | gate::WM_SYSCHAR, _) => {
-                if let Some(ch) = char::from_u32(wparam as u32) {
-                    typing.text(ch);
-                }
-            }
-            (gate::WM_MOUSEWHEEL, Route::Wheel(delta)) => typing.wheel(delta, true),
-            (WM_KILLFOCUS, _) => typing.clear(),
-            _ => {}
-        }
+        heard(&TYPING, message, wparam, route, || text_waits(hwnd));
         route
     });
     match decided.unwrap_or(Route::Pass) {
@@ -351,6 +324,50 @@ unsafe extern "system" fn procedure(
         | Route::KeyUpSwallowed(_)
         | Route::Text(_)
         | Route::Wheel(_) => 0,
+    }
+}
+
+/// Whether this thread's queue has the text of the key that went down. Windows first delivers what other
+/// threads sent to the window, and so may call [`procedure`] again before this returns: never asked
+/// while a lock is held that the procedure takes.
+fn text_waits(hwnd: Hwnd) -> bool {
+    let mut msg = Msg {
+        hwnd,
+        message: 0,
+        wparam: 0,
+        lparam: 0,
+        time: 0,
+        pt: Point::default(),
+        private: 0,
+    };
+    // SAFETY: this thread's queue; nothing is removed.
+    unsafe { os::PeekMessageW(&mut msg, hwnd, gate::WM_CHAR, gate::WM_SYSDEADCHAR, 0) != 0 }
+}
+
+/// Keep what a message says of the keys, the text and the wheel. `text_waits` is asked before `typing`
+/// is locked ([`text_waits`]).
+fn heard(
+    typing: &Mutex<Typing>,
+    message: u32,
+    wparam: usize,
+    route: Route,
+    text_waits: impl FnOnce() -> bool,
+) {
+    let key = (wparam & 0xFF) as u32;
+    let down = matches!(message, gate::WM_KEYDOWN | gate::WM_SYSKEYDOWN);
+    let text = down && text_waits();
+    let mut typing = typing.lock().unwrap_or_else(|e| e.into_inner());
+    match (message, route) {
+        _ if down => typing.key_down(key, text),
+        (gate::WM_KEYUP | gate::WM_SYSKEYUP, _) => typing.key_up(key),
+        (gate::WM_CHAR | gate::WM_SYSCHAR, _) => {
+            if let Some(ch) = char::from_u32(wparam as u32) {
+                typing.text(ch);
+            }
+        }
+        (gate::WM_MOUSEWHEEL, Route::Wheel(delta)) => typing.wheel(delta, true),
+        (WM_KILLFOCUS, _) => typing.clear(),
+        _ => {}
     }
 }
 
@@ -462,6 +479,30 @@ fn dpi(hwnd: Hwnd) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// While Windows is asked for a key's text it may call the window's procedure again, with a message
+    /// another thread sent. With the lock held then, the window's thread waited for itself for ever,
+    /// and the next frame waited for it.
+    #[test]
+    fn a_message_that_comes_while_a_keys_text_is_looked_for_is_heard_too() {
+        const ENTER: usize = 0x0D;
+        const SHIFT: usize = 0x10;
+        let typing = Mutex::new(Typing::EMPTY);
+        let nothing_more = || panic!("only a key that goes down has text");
+        for message in [gate::WM_KEYDOWN, gate::WM_SYSKEYDOWN] {
+            heard(&typing, message, ENTER, Route::Pass, || {
+                assert!(
+                    typing.try_lock().is_ok(),
+                    "the lock is held while Windows is asked"
+                );
+                heard(&typing, WM_KILLFOCUS, 0, Route::Pass, nothing_more);
+                heard(&typing, gate::WM_KEYDOWN, SHIFT, Route::Pass, || false);
+                false
+            });
+            let (keys, _) = typing.lock().unwrap().poll();
+            assert_eq!(keys, [ENTER as u32, SHIFT as u32]);
+        }
+    }
 
     #[test]
     fn a_pad_made_of_the_players_keys_is_not_theirs() {
