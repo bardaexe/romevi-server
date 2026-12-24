@@ -92,6 +92,7 @@ romevi-client: static LOGGED: Mutex<Option<Vec<&'static str>>> = Mutex::new(None
 romevi-client: static LOOKS: Mutex<BTreeMap<u64, Look>> = Mutex::new(BTreeMap::new())
 romevi-client: static LOOKS: Mutex<Option<Looks>> = Mutex::new(None)
 romevi-client: static MAILBOX: Mutex<Option<Mailbox>> = Mutex::new(None)
+romevi-client: static MAPPED: AtomicBool = AtomicBool::new(false)
 romevi-client: static MAPPED_AT: Mutex<Option<Instant>> = Mutex::new(None)
 romevi-client: static MARKED: Mutex<BTreeSet<u32>> = Mutex::new(BTreeSet::new())
 romevi-client: static MARKS: Mutex<Option<Marks>> = Mutex::new(None)

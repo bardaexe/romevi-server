@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 462, unsafe fn 167, unsafe impl 8
+romevi-client: blocks 465, unsafe fn 168, unsafe impl 8
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the shot is only touched under its lock.
@@ -36,6 +36,7 @@ romevi-client: SAFETY: a COM object starts with its vtable, which has the device
 romevi-client: SAFETY: a COM object: its first field is its table.
 romevi-client: SAFETY: a HID device's info, as its type says.
 romevi-client: SAFETY: a NUL-terminated path; the library stays loaded for the process.
+romevi-client: SAFETY: a NUL-terminated path; the module stays loaded while the game runs.
 romevi-client: SAFETY: a NUL-terminated string Windows wrote.
 romevi-client: SAFETY: a `Game` exists only inside the framework's script scope on the main thread.
 romevi-client: SAFETY: a borrowed pointer the description never releases.
@@ -62,6 +63,7 @@ romevi-client: SAFETY: a read-back buffer of `length` bytes the graphics card is
 romevi-client: SAFETY: a runtime that says this size put the pad there, right after the poll.
 romevi-client: SAFETY: a slot of our own heap; the back buffer is live.
 romevi-client: SAFETY: a slot of our own heap; the caller's contract for `target`.
+romevi-client: SAFETY: a snapshot of our own, walked with an entry of the size it says, and closed.
 romevi-client: SAFETY: a static function that lives as long as the process; the cookie is ours.
 romevi-client: SAFETY: a struct of the right size and version; hidden, nothing of it is read.
 romevi-client: SAFETY: a struct of the right size and version; with the layer off nothing of it is read.
@@ -350,11 +352,12 @@ romevi-client: SAFETY: the caller's promise; the font is made and deleted here.
 romevi-client: SAFETY: the caller's promise; the movie is ours and live.
 romevi-client: SAFETY: the caller's resource, borrowed for the call.
 romevi-client: SAFETY: the caller's slot.
+romevi-client: SAFETY: the caller's thread; Windows allocates the text, freed below.
 romevi-client: SAFETY: the caller's writable buffer of `length` bytes (the ABI's `*const` is the runtime's spelling of the output).
+romevi-client: SAFETY: the calling thread's own handle.
 romevi-client: SAFETY: the clipboard is opened for this call and closed after it.
 romevi-client: SAFETY: the clipboard's own memory, locked while it is read and as long as it says it is.
 romevi-client: SAFETY: the current process's pseudo handle; the counters are ours and their size is given.
-romevi-client: SAFETY: the current thread; Windows allocates the text, freed below.
 romevi-client: SAFETY: the description points at live data through the call.
 romevi-client: SAFETY: the description points at live data; the blob's bytes are used before it goes; plain object creation.
 romevi-client: SAFETY: the detour's routine, the only thread at the entry.

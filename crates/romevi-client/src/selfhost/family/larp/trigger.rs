@@ -29,6 +29,8 @@ use crate::selfhost::os;
 use crate::selfhost::pe::Pe;
 
 static FIRED: AtomicBool = AtomicBool::new(false);
+/// The title was seen mapped: by the loader's word or by looking.
+static MAPPED: AtomicBool = AtomicBool::new(false);
 static ORIGINAL: Mutex<Option<Result<Original, String>>> = Mutex::new(None);
 static READ: Condvar = Condvar::new();
 static TITLE: OnceLock<Title> = OnceLock::new();
@@ -66,20 +68,34 @@ type Register = unsafe extern "system" fn(u32, Notification, *mut c_void, *mut *
 pub(super) fn watch_for_the_title() -> Result<(), String> {
     read_the_executable()?;
     watch_the_loader()?;
-    let runtime = host::runtime();
-    if let Some(path) = os::loaded_modules()
-        .iter()
-        .find(|p| title::is_title(runtime, p))
-    {
-        // Mapped before the framework could watch: its entry point may already be running.
-        return Err(format!(
-            "the title ({path}) was mapped before the framework started"
-        ));
-    }
+    mapped_already()?;
     std::thread::Builder::new()
         .name("romevi-watch".into())
         .spawn(watch)
         .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// The title may be mapped already, when this DLL took long to load (a first start after an update,
+/// read from the disk and looked at by an antivirus program). The runtime still has its imports to
+/// bind before it runs the title, so the detour is placed all the same, unless the title's thread is
+/// there.
+fn mapped_already() -> Result<(), String> {
+    let runtime = host::runtime();
+    let modules = os::loaded_modules();
+    let Some(path) = modules.iter().find(|path| title::is_title(runtime, path)) else {
+        return Ok(());
+    };
+    if os::has_thread(&runtime.title_thread) != Some(false) {
+        return Err(format!(
+            "the game was started before ROME VI was ready ({path}); the next start is quicker"
+        ));
+    }
+    // SAFETY: a NUL-terminated path; the module stays loaded while the game runs.
+    let base = unsafe { os::GetModuleHandleW(os::wide(path).as_ptr()) } as usize;
+    let mapped = Pe::parse(&os::Memory(base), false).ok_or("the mapped title has no headers")?;
+    tracing::info!("the title was mapped before the framework was ready");
+    title_mapped(path, base, mapped.size_of_image as usize);
     Ok(())
 }
 
@@ -195,17 +211,24 @@ unsafe extern "system" fn loaded(reason: u32, data: *const Loaded, _context: *mu
         if !title::is_title(host::runtime(), &name) {
             return;
         }
-        *MAPPED_AT.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
-        match prepare(data.base as usize, data.size as usize) {
-            Ok(entry) => tracing::info!(
-                "title {name} mapped at {:#x}: entry detour placed at {entry:#x}",
-                data.base as usize
-            ),
-            Err(error) => {
-                tracing::error!("title {name} mapped, but ROME VI does not attach: {error}")
-            }
-        }
+        title_mapped(&name, data.base as usize, data.size as usize);
     });
+}
+
+/// The title's copy is mapped, and has not run: place the detour, once.
+fn title_mapped(name: &str, base: usize, size: usize) {
+    if MAPPED.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    *MAPPED_AT.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+    match prepare(base, size) {
+        Ok(entry) => {
+            tracing::info!("title {name} mapped at {base:#x}: entry detour placed at {entry:#x}")
+        }
+        Err(error) => {
+            tracing::error!("title {name} mapped, but ROME VI does not attach: {error}")
+        }
+    }
 }
 
 fn prepare(base: usize, size: usize) -> Result<usize, String> {

@@ -468,3 +468,4 @@ run	the keys held in the game's window	romevi-client: static TYPING: Mutex<Typin
 run	the paper white, read once	romevi-client: static WHITE: OnceLock<f32> = OnceLock::new()
 run	how the framework hosts itself, as a mod	romevi-client: static WINDOW: AtomicUsize = AtomicUsize::new(0)
 run	the pad as the title read it	romevi-client: static PAD: Mutex<Option<(Instant, Pad)>> = Mutex::new(None)
+run	how the framework hosts itself, as a mod	romevi-client: static MAPPED: AtomicBool = AtomicBool::new(false)

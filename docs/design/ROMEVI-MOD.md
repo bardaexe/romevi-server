@@ -77,7 +77,8 @@ own process. 0.9.2 has `LARP_MODS_DIR_ONLY=1`, which leaves the program's own `m
    imports are taken over. Neither does anything until something of ROME VI's shows.
 4. When the runtime maps `larp-image-<first 16 hex digits of the BLAKE3>.dll`, the framework checks
    that it is the supported build and this executable's copy, and places a one-shot detour on the
-   entry point.
+   entry point. When the copy was mapped before the framework was ready (its first load after an update
+   can take seconds), the detour is still placed, unless the title's thread is there already.
 5. The detour fires once on `title-main`, after the runtime's own patches and before the title's first
    instruction. It takes itself back, fills the host table (`host.rs`: checked reads, and hooks
    through `romevi_game::callhook`, only while attaching) and attaches as with ROME VI's own client.
