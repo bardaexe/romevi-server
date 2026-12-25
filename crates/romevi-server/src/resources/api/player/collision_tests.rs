@@ -55,6 +55,6 @@ fn a_pair_goes_with_a_player_who_leaves() {
         book.tell_collisions();
         assert_eq!(taken(&mut book), [(1, false, vec![2]), (2, false, vec![1])]);
     }
-    left(&players, 2);
+    left(&players, 2, None);
     assert_eq!(taken(&mut super::book(&players)), [(1, false, vec![])]);
 }

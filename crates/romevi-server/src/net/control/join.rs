@@ -54,6 +54,7 @@ impl Hub {
         let asked = Join::parse(frame)?;
         let who = self.admit(&asked)?;
         let (id, connection, token) = if self.connecting_heard() {
+            info!("player", "{} is connecting: the resources decide", who.name);
             self.wait_held(wire, who)?
         } else {
             self.seat_now(&who)?

@@ -144,6 +144,7 @@ impl Server {
             development: AtomicBool::new(false),
             launchers: Default::default(),
             removals: Default::default(),
+            refused: Default::default(),
             capacity: AtomicUsize::new(options.capacity),
             slot_limit: AtomicUsize::new(MAX_PLAYERS),
             load: Load::default(),

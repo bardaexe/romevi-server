@@ -836,7 +836,7 @@ entity argument, as a ped's target, as an argument of an in-game function. There
 | `Player.OnConnecting(fn)` | `fn(arrival)` | **Asks.** Their game asked to join and passed the server's own checks; they have no seat yet (3.1.4). **New (protocol 27).** |
 | `Player.OnConnectingEnded(fn)` | `fn(arrival, outcome)` | A wait a resource held or refused ended: `'joined'` (just before `OnJoining`), `'refused'` or `'left'`. **New (protocol 27).** |
 | `Player.OnJoining(fn)` | `fn(player)` | Their game reached the server's world. They are hidden until a resource spawns them. |
-| `Player.OnLeft(fn)` | `fn(player, reason)` | They are gone. `reason` is `'disconnected'`, `'reconnected'` or `'kicked'`. The object's properties still read. |
+| `Player.OnLeft(fn)` | `fn(player, reason)` | They are gone. `reason` is `'left'`, `'disconnected'`, `'reconnected'`, `'kicked'` or `'crashed'`. The object's properties still read. |
 | `Player.OnSpawned(fn)` | `fn(player)` | Their game confirmed a spawn: they are in the world and others see them. |
 | `Player.OnDamaged(fn)` | `fn(player, hit)` | The server lowered their health. `hit = { attacker, weapon, damage, health, bone, part, cause }`: `attacker` a `Player`, a `Ped` or nil; `cause` `'explosion'`, `'fire'` or nil for a hit. |
 | `Player.OnDied(fn)` | `fn(player, death)` | They died. `death = { killer, weapon, bone, part }`: `killer` a `Player`, a `Ped` or nil. |

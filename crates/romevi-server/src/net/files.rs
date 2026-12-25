@@ -70,6 +70,9 @@ impl Hub {
             return wire.write("ERROR bad-frame");
         }
         let _open = FilesOpen(open);
+        if !assets_only {
+            self.loads_files(id);
+        }
         wire.set_priority(romevi_session::files::PRIORITY);
         wire.write("FILES")?;
         let mut last = Instant::now();

@@ -4,6 +4,7 @@
 //! The roster: seats taken, placed in the world, taken back and freed.
 use crate::world::World;
 use crate::world::decisions::Decisions;
+use crate::world::departures::Took;
 use crate::world::respawns::{Fallen, Place};
 use crate::world::roster::{GRACE, Handover};
 use romevi_session::entity::player_flag;
@@ -220,10 +221,11 @@ impl<L> World<L> {
         self.roster_changed();
         info!(
             "player",
-            "player {} ({}) is back, on connection {}",
-            handover.id.get(),
-            self.name(handover.id),
-            handover.to
+            "{} came back{}",
+            self.who(handover.id),
+            handover
+                .away
+                .map_or_else(String::new, |away| format!(" after {}", Took(away)))
         );
     }
 

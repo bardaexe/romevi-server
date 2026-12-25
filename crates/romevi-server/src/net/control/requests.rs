@@ -3,6 +3,7 @@
 
 //! The requests of a control stream whose seat it holds.
 use crate::world::budgets::for_resources;
+use crate::world::departures::Took;
 use crate::world::fights::Claim;
 use crate::world::vehicles::Pending;
 use crate::{
@@ -217,8 +218,9 @@ impl Hub {
                         if seat.loaded.is_none() {
                             info!(
                                 "player",
-                                "{name} (player {}) is in free roam",
-                                asking.id.get()
+                                "{name} (player {}) is in free roam, after {}",
+                                asking.id.get(),
+                                Took(seat.waiting.elapsed())
                             );
                         }
                         seat.loaded = Some(epoch);

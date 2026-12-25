@@ -23,6 +23,7 @@
 //!   `Player.OnDamaged` is asked before the damage is dealt ([`damage_asked`]).
 use crate::world::blasts::orders::{EXPLOSION, FIRE, PROJECTILE};
 use crate::world::carries::{CARRY_ENDED, CARRY_STARTED};
+use crate::world::departures::Departure;
 use crate::world::fights::orders::PLAYER_DIED;
 use crate::world::objects::map::MAP_OBJECT_CHANGED;
 use romevi_script::{Runtime, ScriptPlayer, mlua};
@@ -195,8 +196,13 @@ impl Book {
 }
 
 /// Player `id` is gone: the server forgets what it kept, and says why they went, as
-/// `Player.OnLeft` gives it. A removal the server ordered counts before the game's own end.
-pub(in crate::resources) fn left(players: &Players, id: u64) -> &'static str {
+/// `Player.OnLeft` gives it. A removal the server ordered counts before the game's own end,
+/// and that before `departure`, how their seat ended (none: it was lost and not taken back).
+pub(in crate::resources) fn left(
+    players: &Players,
+    id: u64,
+    departure: Option<Departure>,
+) -> &'static str {
     let mut book = book(players);
     book.stop_animation(id);
     book.spawned.remove(&id);
@@ -209,12 +215,10 @@ pub(in crate::resources) fn left(players: &Players, id: u64) -> &'static str {
     book.collisions.left(id);
     book.tell_collisions();
     let ended = book.ended.remove(&id);
-    if book.kicked.remove(&id) {
-        "kicked"
-    } else if ended {
-        "crashed"
-    } else {
-        "disconnected"
+    match (book.kicked.remove(&id), ended) {
+        (true, _) => "kicked",
+        (_, true) => "crashed",
+        _ => departure.map_or("disconnected", Departure::word),
     }
 }
 

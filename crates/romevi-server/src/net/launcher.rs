@@ -12,6 +12,7 @@ use romevi_session::{Duplex, Error, VERSION, Wire};
 use serde_json::{Value, json};
 
 use crate::app::Hub;
+use crate::app::comings::Starting;
 use crate::identity::launcher::leases::{LIFE, Owner};
 use crate::identity::launcher::seal::{decode, seal};
 use crate::net::connection::Link;
@@ -31,6 +32,11 @@ pub(crate) struct Stream<'a> {
     /// The launcher's key, from its first request: every later one must carry the same.
     peer: Option<[u8; KEY_LEN]>,
     lease: Option<Owner<'a>>,
+    /// The profile it was opened for, and its player's name.
+    profile: Option<u64>,
+    name: Option<String>,
+    /// The game its launcher starts for this server, until it joins with a lease of its own.
+    starting: Option<Starting>,
     /// The last ping sequence taken.
     sequence: u64,
 }
@@ -108,6 +114,9 @@ impl Hub {
         let mut stream = Stream {
             peer: None,
             lease: None,
+            profile: None,
+            name: None,
+            starting: None,
             sequence: 0,
         };
         let mut line = first.to_owned();
@@ -163,7 +172,22 @@ impl Hub {
                 }
             }
             Some("wishes") if stream.lease.is_some() => self.wishes_from(&request),
+            // The launcher found nothing in the way and starts the game for this server.
+            Some("start") if stream.lease.is_some() => {
+                if stream.starting.is_none() {
+                    stream.starting = stream.name.as_deref().map(Starting::announced);
+                }
+                json!({ "starting": true })
+            }
             Some("close") if stream.lease.is_some() => {
+                match (stream.starting.take(), &stream.lease) {
+                    // Nobody is seated for it: a seat of the same profile is another game's.
+                    (Some(starting), _) => starting.closed(&request),
+                    (None, Some(lease)) => {
+                        self.launcher_closed(&lease.token, stream.profile, &request);
+                    }
+                    (None, None) => {}
+                }
                 stream.lease = None;
                 json!({ "closed": true })
             }
@@ -200,15 +224,16 @@ impl Hub {
             .as_str()
             .filter(|ticket| !ticket.is_empty());
         let allowed = self.signed_in(ticket).and_then(|signed| {
-            let profile = signed.map(|(profile, ..)| profile);
-            self.authorize_profile(profile).map(|()| profile)
+            let profile = signed.as_ref().map(|(profile, ..)| *profile);
+            self.authorize_profile(profile).map(|()| signed)
         });
-        let profile = match allowed {
-            Ok(profile) => profile,
+        let signed = match allowed {
+            Ok(signed) => signed,
             // Told as such (the launcher says so), and the stream ends with no lease open.
             Err(Error::Banned) => return Ok(banned()),
             Err(error) => return Err(error),
         };
+        let profile = signed.as_ref().map(|(profile, ..)| *profile);
         if profile.is_none() {
             let key = request["key"].as_str().unwrap_or_default();
             if self.key.is_empty() || !crate::identity::token::key_matches(&self.key, key) {
@@ -220,6 +245,8 @@ impl Hub {
             registry: &self.launchers,
             token: token.clone(),
         });
+        stream.profile = profile;
+        stream.name = signed.map(|(_, name, _)| name);
         *opened = Some(Opened {
             token: token.clone(),
             profile,

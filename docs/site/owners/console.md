@@ -22,6 +22,28 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 `warning:`. A resource's own [`print`](ref:global/print) shows under the `script` topic as
 `<resource> · <text>`.
 
+## Players coming and going
+
+Each step of a player has its line, under the topic `player`:
+
+| Line | What happened |
+| --- | --- |
+| `Kai is connecting: their game is starting` | They pressed Join and answered what the launcher asked; it starts their game |
+| `Kai's game has started, after 48 s` | The game runs and joins now |
+| `Kai is connecting: the resources decide` | A resource (a queue, a whitelist) lets them in or refuses them |
+| `Kai was not let in, after 0 s: the server is full` | The join was refused, and why. Said once a minute for each name |
+| `Kai joined as player 4 (1/32 players, ...)` | They have a slot; the game is still loading |
+| `Kai (player 4) is loading the server's files` | Their game fetches your resources' pages |
+| `Kai (player 4) is in free roam, after 21 s` | They are in the server's world |
+| `Kai spawned at ...` | A resource spawned them: others see them |
+| `Kai (player 4) left: they quit the game` | They left on purpose, with the way when it is known (another server, single player, their launcher closed). The slot is free at once |
+| `Kai (player 4)'s game crashed (exit code 0xC0000005)` | Their game crashed or was ended from outside. The slot is free at once |
+| `... while still loading, after 40 s` | After a line above: they never got into the world |
+| `lost the connection to Kai (player 4): the seat is kept for 60 s` | Their game went silent. Next comes `Kai (player 4) came back after 6 s` or `Kai (player 4) did not come back: the seat is free` |
+| `lost the connection to Kai (player 4) and their launcher: the seat is free` | Both went silent, on a server that needs the launcher. When their connection is back, the game joins again as a new player |
+
+How a player left is what their own game or launcher says: useful to know, never proof.
+
 ## Keys
 
 - **Tab** opens completions with a description of each: commands first, then whatever the

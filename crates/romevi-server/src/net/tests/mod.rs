@@ -35,6 +35,7 @@ use std::{
 mod capacity;
 mod capture;
 mod expiry;
+mod goodbye;
 mod lobby;
 mod names;
 mod quic;

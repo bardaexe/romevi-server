@@ -66,6 +66,8 @@ pub(crate) struct Hub {
     pub(crate) launchers: launcher::Registry,
     /// Why a connection's seat was taken, told on its next request.
     pub(crate) removals: moderation::Pending,
+    /// The refused joins said on the console lately.
+    pub(crate) refused: crate::app::comings::Refused,
     /// Player slots now; the console may change it.
     pub(crate) capacity: AtomicUsize,
     /// The most slots the license allows.
@@ -408,11 +410,11 @@ impl Hub {
                 .map(|(id, seat)| (*id, seat.connection))
                 .collect();
             for (id, connection) in unleased {
+                // One its launcher closed freed the seat then: this lease was lost.
                 info!(
                     "player",
-                    "{} (player {}) left: their launcher closed",
-                    lobby.name(id),
-                    id.get()
+                    "lost the connection to {} and their launcher: the seat is free",
+                    lobby.who(id)
                 );
                 self.hang_up(connection, Close::Launcher);
                 lobby.remove(id);

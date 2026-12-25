@@ -19,7 +19,8 @@ use romevi_session::{Duplex, Error, PlayerId, Wire};
 use std::{sync::atomic::Ordering, time::Instant};
 
 /// A seat held by one control stream, from `JOIN` or `RESUME` until the stream ends: dropping it
-/// lets the seat go (kept for [`GRACE`], or freed at once when its lease is gone).
+/// lets the seat go (kept for [`GRACE`], or freed at once when its game said goodbye or its lease
+/// is gone).
 pub(crate) struct Member<'a> {
     pub(crate) shared: &'a Hub,
     pub(crate) id: PlayerId,
@@ -30,7 +31,13 @@ pub(crate) struct Member<'a> {
 impl Drop for Member<'_> {
     fn drop(&mut self) {
         let shared = self.shared;
+        let goodbye = shared.goodbye(self.connection);
         shared.unbind(self.connection);
+        if let Some(departure) = goodbye {
+            shared.removals.forget(self.connection);
+            shared.free_left(self.id, self.connection, departure);
+            return;
+        }
         let mut lobby = shared.lobby.lock().unwrap_or_else(|e| e.into_inner());
         shared.removals.forget(self.connection);
         let Some(seat) = lobby.seats.get(&self.id) else {
@@ -43,9 +50,8 @@ impl Drop for Member<'_> {
         if shared.requires_launcher() && !shared.lease_live(seat) {
             info!(
                 "player",
-                "{} (player {}) left: their launcher closed",
-                lobby.name(self.id),
-                self.id.get()
+                "lost the connection to {} and their launcher: the seat is free",
+                lobby.who(self.id)
             );
             lobby.remove(self.id);
             return;
@@ -61,11 +67,10 @@ impl Drop for Member<'_> {
         lobby.roster_changed();
         let mut decisions = Decisions::default();
         lobby.keep_pouch(self.id, Instant::now(), true, &mut decisions);
-        debug!(
+        info!(
             "player",
-            "{} (player {}) lost their connection; the seat is kept {} s",
-            lobby.name(self.id),
-            self.id.get(),
+            "lost the connection to {}: the seat is kept for {} s",
+            lobby.who(self.id),
             GRACE.as_secs()
         );
         drop(lobby);
@@ -93,6 +98,7 @@ impl Hub {
         if link.control.swap(true, Ordering::AcqRel) {
             return wire.write("ERROR bad-frame");
         }
+        let since = Instant::now();
         let (taken, stage) = if hello.split_whitespace().next() == Some("RESUME") {
             (self.resume(hello), Stage::Resumed)
         } else {
@@ -101,6 +107,7 @@ impl Hub {
         let (member, token) = match taken {
             Ok(taken) => taken,
             Err(error) => {
+                self.join_failed(hello, &error, since);
                 // The connection may try again.
                 link.control.store(false, Ordering::Release);
                 return wire.write(&refusal(&error));

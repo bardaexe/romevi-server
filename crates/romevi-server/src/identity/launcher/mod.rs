@@ -16,4 +16,6 @@ pub(crate) mod seal;
 pub(crate) use leases::Registry;
 
 #[cfg(test)]
+mod closing_tests;
+#[cfg(test)]
 mod tests;

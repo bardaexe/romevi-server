@@ -923,12 +923,18 @@ See [Characters and clothing](characters.md).
 
 | Reason | When |
 | --- | --- |
-| `'disconnected'` | They left, or their connection was lost. Players also leave when they close the launcher: online play needs it open. |
+| `'left'` | They left on purpose: **Leave the server**, another server, quitting the game or closing its window, or closing the launcher, which online play needs. Heard at once. |
+| `'disconnected'` | Their connection was lost and they did not come back in time. |
 | `'kicked'` | A resource (`player:Kick`) or the server (the console's [`kick`](ref:command/kick), a ban) removed them. |
 | `'reconnected'` | Their game came back. `Player.OnJoining` follows for the **same** object, and they need a new spawn. |
-| `'crashed'` | Their game told the server it was closing itself after a fault, then its connection ended. A game that comes back in time is heard as `'reconnected'` instead. |
+| `'crashed'` | Their game crashed or was ended from outside, or closed itself after a fault. Heard at once when their game or launcher could still say so. |
 
-A player who switches to another server from the launcher is heard as `'disconnected'`, once,
+To act on every player who is gone for good, look for anything but `'reconnected'`, as the example
+below does. The reason is what the player's own game or launcher says: good for a message or a
+statistic, never proof of anything. An older launcher does not say it, so a player of one who left
+can still be heard as `'disconnected'`.
+
+A player who switches to another server from the launcher is heard as `'left'`, once,
 when their game leaves. Nothing of your resource survives in their game, whether the launcher
 restarts it or it switches in place: your pages, in-game functions, entities, blips, streamed
 files and the settings your server gave the game are all gone before the next server's start.

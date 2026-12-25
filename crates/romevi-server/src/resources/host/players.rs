@@ -10,7 +10,9 @@ use crate::resources::{
     api::{player, voice},
     entry,
 };
+use crate::world::departures::Departure;
 use romevi_script::ScriptPlayer;
+use romevi_session::PlayerId;
 use romevi_session::order::{Order, SpawnTaken};
 use romevi_session::resource::{self, Event};
 use std::{
@@ -54,7 +56,7 @@ impl Host {
             // Before the book forgets them: what waited for their game ends as gone.
             self.looks_gone(id, true);
             self.forget_assets(id);
-            let reason = player::left(&self.book, id);
+            let reason = player::left(&self.book, id, self.departure(id));
             if let Some(player) = self.players.get(&id).cloned() {
                 player::departed(&self.book, &player, Instant::now());
                 player::leaving(&mut self.runtime, &player, reason);
@@ -91,6 +93,12 @@ impl Host {
             }
             player::joining(&mut self.runtime, id);
         }
+    }
+
+    /// How player `id`'s seat ended, when the world knows.
+    fn departure(&self, id: u64) -> Option<Departure> {
+        let hub = self.world.as_ref()?.upgrade()?;
+        hub.world(|world| world.take_departure(PlayerId::new(id)))
     }
 
     /// Connection `connection` holds player `source`'s seat. Another than the one before: the
@@ -212,7 +220,7 @@ impl Host {
     /// world; none without a world or armour.
     fn spawn_armour(&self, id: u64) -> Option<Order> {
         let shared = self.world.as_ref().and_then(std::sync::Weak::upgrade)?;
-        shared.world(|world| world.spawn_armour(romevi_session::PlayerId::new(id)))
+        shared.world(|world| world.spawn_armour(PlayerId::new(id)))
     }
 
     /// Whether a resource hears the streets' proposals.

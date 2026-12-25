@@ -85,7 +85,7 @@ fn a_player_who_spawns_again_or_leaves_stops_their_animation() {
     assert!(stopped.contains(&(2, 1, false)), "{stopped:?}");
     players.lock().unwrap().play(2, playing("dance", -1, 0));
     players.lock().unwrap().orders.clear();
-    super::left(&players, 2);
+    super::left(&players, 2, None);
     let stopped = taken(&mut players.lock().unwrap());
     assert_eq!(stopped, [(1, 2, false)]);
 }

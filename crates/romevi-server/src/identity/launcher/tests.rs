@@ -60,7 +60,7 @@ fn a_ping_tells_the_launcher_the_count_and_its_players_presence() {
 }
 /// A launcher's end of a lease, as the launcher (romevi-client `online.rs`) speaks it: a new
 /// X25519 key, HKDF-SHA256 (salt: its key, then the server's) to one ChaCha20-Poly1305 key.
-struct LeaseClient {
+pub(super) struct LeaseClient {
     ours: [u8; 32],
     cipher: ChaCha20Poly1305,
     stream: std::io::BufReader<Box<dyn ByteStream>>,
@@ -70,7 +70,7 @@ struct LeaseClient {
 trait ByteStream: std::io::Read + std::io::Write + Send {}
 impl<T: std::io::Read + std::io::Write + Send> ByteStream for T {}
 impl LeaseClient {
-    fn connect(address: std::net::SocketAddr, server_key: &str, seed: u8) -> Self {
+    pub(super) fn connect(address: std::net::SocketAddr, server_key: &str, seed: u8) -> Self {
         // The launcher's QUIC connection to the server, and its lease's stream.
         let connection = romevi_link::connect(address, romevi_quic::Trust::Loopback).unwrap();
         let stream = connection.open_bi(None).unwrap();
@@ -100,7 +100,7 @@ impl LeaseClient {
             _connection: connection,
         }
     }
-    fn call(&mut self, request: Value) -> Value {
+    pub(super) fn call(&mut self, request: Value) -> Value {
         use std::io::{BufRead, Write};
         let nonce = [9u8; 12];
         let body = self
@@ -210,7 +210,7 @@ impl LeaseClient {
 }
 
 /// An account server with one signed-in profile for each name: its id and a ticket.
-fn players_server(names: &[&str]) -> (crate::Server, Vec<(u64, String)>) {
+pub(super) fn players_server(names: &[&str]) -> (crate::Server, Vec<(u64, String)>) {
     let store = crate::store::accounts::Store::in_memory();
     let key = crate::identity::ticket::Key::stored_in(&store).unwrap();
     let players = names
@@ -382,9 +382,9 @@ fn an_expired_lease_cannot_be_renewed() {
 }
 
 #[test]
-fn at_most_a_lease_a_player_lives_at_once() {
+fn at_most_two_leases_a_player_live_at_once() {
     let registry = Registry::default();
-    let most = romevi_session::PLAYER_CEILING as u64;
+    let most = MAX_LEASES as u64;
     let tokens: Vec<String> = (0..most)
         .map(|n| registry.issue(Some(n)).unwrap())
         .collect();

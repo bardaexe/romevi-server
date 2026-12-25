@@ -92,7 +92,7 @@ fn a_spawn_tells_everyone_again_and_a_leaving_player_takes_theirs_off() {
     let orders = taken(&mut players.lock().unwrap());
     let games: Vec<u64> = orders.iter().map(|(game, _)| *game).collect();
     assert_eq!(games, [1, 2, 3]);
-    left(&players, 1);
+    left(&players, 1, None);
     let orders = taken(&mut players.lock().unwrap());
     assert!(orders.contains(&(2, vec![(1, RIFLE, vec![])])));
     assert!(players.lock().unwrap().attachments(1).is_empty());

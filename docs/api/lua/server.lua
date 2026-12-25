@@ -11575,7 +11575,7 @@ function Player.OnJoining(fn) end
 ---    print(player.Name, 'left:', reason)
 ---end)
 ---```
----@param fn fun(player: Player, reason: 'disconnected'|'reconnected'|'kicked'|'crashed') The handler.
+---@param fn fun(player: Player, reason: 'left'|'disconnected'|'reconnected'|'kicked'|'crashed') The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnLeft(fn) end
 

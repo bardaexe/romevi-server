@@ -23376,7 +23376,7 @@
             },
             {
               "name": "reason",
-              "type": "'disconnected'|'reconnected'|'kicked'|'crashed'",
+              "type": "'left'|'disconnected'|'reconnected'|'kicked'|'crashed'",
               "optional": false,
               "variadic": false,
               "doc": ""

@@ -137,6 +137,48 @@ fn leaving_the_server_is_never_a_death() {
     );
 }
 
+/// The resources hear why a seat ended; a removal the server ordered counts before it.
+#[test]
+fn the_reason_a_player_left_is_what_ended_their_seat() {
+    use crate::world::departures::{Departure, Way};
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 8,
+        key: String::new(),
+    })
+    .unwrap();
+    let fixture = Fixture::new(
+        r#"
+        Player.OnLeft(function(player, reason) seen('left', player.Id, reason) end)
+        Command.Register('boot', function() Player.Get(4):Kick('Bye.') end)
+        "#,
+    );
+    let mut host = fixture.host(Some(std::sync::Arc::downgrade(&server.shared)));
+    host.players((1..=4).map(player).collect());
+    host.connection(4, 14);
+    turn(&mut host);
+    run(&mut host, "boot");
+    server.shared.world(|world| {
+        for (id, departure) in [
+            (1, Departure::Left(Way::Quit)),
+            (2, Departure::Crashed(Some(1))),
+            (4, Departure::Left(Way::Out)),
+        ] {
+            world
+                .departures
+                .insert(romevi_session::PlayerId::new(id), departure);
+        }
+    });
+    host.players(Vec::new());
+    turn(&mut host);
+    let reasons = ["left", "crashed", "disconnected", "kicked"];
+    let expected: Vec<_> = (1..=4)
+        .zip(reasons)
+        .map(|(id, reason)| vec![json!("left"), json!(id), json!(reason)])
+        .collect();
+    assert_eq!(seen(&mut host), expected);
+}
+
 /// An event the world tells the resources about a ped, by its name.
 fn about_ped(name: &str, body: Value) -> Event {
     Event::new(name, vec![body]).unwrap()

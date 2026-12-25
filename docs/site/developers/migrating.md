@@ -23,6 +23,12 @@ of it: [`Server.GetSetting`](ref:function/Server.GetSetting) and the console's n
 | [`Server.GetSetting`](ref:function/Server.GetSetting) of `hit_cover` | Gives `log` when nothing sets it (before: your default) | Nothing |
 | The reference | Schema 4: a setting has `table`, `key`, `file_type`, `secret` and `console_example`; its `example` and `default` are TOML; `status` and `console` are gone from settings and commands. The file's other keys are settings too, such as [`ref:setting/network.listen`](ref:setting/network.listen). `ref:command/endpoint_add_udp`, `endpoint_add_tcp`, `add_blocked_name` and `sets` are gone | A tool that checks the schema accepts 4 |
 
+## New since protocol 42, with the same number
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Player.OnLeft`](ref:hook/Player.OnLeft) | New reason `'left'`: a player who leaves on purpose was heard as `'disconnected'` before, which now means only a lost connection. `'crashed'` also covers a game that crashed without a word, when its launcher says so | A script that compares with `'disconnected'` to know that a player is gone for good checks for anything but `'reconnected'` ([Leaving](players.md#leaving)) |
+
 ## What protocol 42 adds
 
 **Angles are degrees** in every function of ROME VI, given and taken. Only the game's own natives count

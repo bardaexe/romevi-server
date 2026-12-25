@@ -433,7 +433,7 @@ The server's events become hooks on their class. The handler gets the player, ne
 | FiveM | ROME VI | Note |
 | --- | --- | --- |
 | `playerJoining` | [`Player.OnJoining(fn(player))`](ref:hook/Player.OnJoining) | Not for players already here when the resource starts: loop `Player.All()` at the top of the script for those. |
-| `playerDropped` | [`Player.OnLeft(fn(player, reason))`](ref:hook/Player.OnLeft) | `reason` is `'disconnected'`, `'reconnected'` or `'kicked'`. |
+| `playerDropped` | [`Player.OnLeft(fn(player, reason))`](ref:hook/Player.OnLeft) | `reason` is `'left'`, `'disconnected'`, `'reconnected'`, `'kicked'` or `'crashed'`. |
 | spawnmanager's `playerSpawned` | [`Player.OnSpawned(fn(player))`](ref:hook/Player.OnSpawned) | |
 | `onResourceStart` | [`Resource.OnStarted(fn(name))`](ref:hook/Resource.OnStarted) | |
 | `onResourceStop` | [`Resource.OnStopping(fn(name))`](ref:hook/Resource.OnStopping) | The one handler that cannot wait. |

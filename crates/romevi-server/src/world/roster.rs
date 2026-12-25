@@ -136,6 +136,13 @@ impl<L> Seat<L> {
         }
     }
 
+    /// How long this game has been loading at `now`, since it joined; none once it was in the
+    /// server's world, and for a seat taken back.
+    pub(crate) fn loading(&self, now: Instant) -> Option<Duration> {
+        (self.loaded.is_none() && self.waiting == self.joined)
+            .then(|| now.saturating_duration_since(self.joined))
+    }
+
     /// The seat starts over on `connection` with a new `link`, as at `JOIN` save for what stays
     /// with the player (profile, account, health and a dead
     /// one's wait, condition, model, when they joined). The
@@ -172,4 +179,6 @@ pub(crate) struct Handover {
     pub(crate) id: PlayerId,
     pub(crate) from: u64,
     pub(crate) to: u64,
+    /// How long no connection held it; none when one still did.
+    pub(crate) away: Option<Duration>,
 }
