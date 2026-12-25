@@ -43715,9 +43715,9 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6523,
+    "callable": 6480,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4092,
+    "fully_documented": 4060,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -47040,7 +47040,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
@@ -64104,7 +64104,7 @@
         "aliases": [
           "GET_ENTITY_VELOCITY"
         ],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -70260,8 +70260,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -70292,7 +70292,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -72689,15 +72689,10 @@
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
-        "examples": [
-          {
-            "title": "Create a tracked point and print its handle",
-            "lua": "Command.Register('newpoint', function(player)\n    if not player then return end\n    local result = player.Native.Await.Graphics.CREATE_TRACKED_POINT()\n    print(result)\nend)\n"
-          }
-        ]
+        "examples": []
       },
       {
         "id": "ref:native/DESTROY_TRACKED_POINT",
@@ -72714,15 +72709,10 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
-        "examples": [
-          {
-            "title": "Destroy a tracked point after creating it",
-            "lua": "Command.Register('droppoint', function(player)\n    if not player then return end\n    local point = player.Native.Await.Graphics.CREATE_TRACKED_POINT()\n    player.Native.Graphics.DESTROY_TRACKED_POINT(point)\nend)\n"
-          }
-        ]
+        "examples": []
       },
       {
         "id": "ref:native/DISABLE_COMPOSITE_SHOTGUN_DECALS",
@@ -73451,7 +73441,7 @@
         "returns": "BOOL",
         "confidence": "vise:named",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -73471,15 +73461,10 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
-        "examples": [
-          {
-            "title": "Check whether a new tracked point is visible",
-            "lua": "Command.Register('pointseen', function(player)\n    if not player then return end\n    local point = player.Native.Await.Graphics.CREATE_TRACKED_POINT()\n    local visible = player.Native.Await.Graphics.IS_TRACKED_POINT_VISIBLE(point)\n    print(visible)\nend)\n"
-          }
-        ]
+        "examples": []
       },
       {
         "id": "ref:native/PLAY_BINK_MOVIE",
@@ -74263,15 +74248,10 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
-        "examples": [
-          {
-            "title": "Place a tracked point with a 2 metre radius",
-            "lua": "Command.Register('setpoint', function(player)\n    if not player then return end\n    local point = player.Native.Await.Graphics.CREATE_TRACKED_POINT()\n    player.Native.Graphics.SET_TRACKED_POINT_INFO(point, Vector3(-990.0, -2700.0, 20.0), 2.0)\nend)\n"
-          }
-        ]
+        "examples": []
       },
       {
         "id": "ref:native/SET_TRANSITION_OUT_OF_TIMECYCLE_MODIFIER",
@@ -76017,8 +75997,8 @@
         "returns": "float",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
       },
@@ -76037,8 +76017,8 @@
         "returns": "float",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
       },
@@ -76057,8 +76037,8 @@
         "returns": "Vector3",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
       },
@@ -76092,8 +76072,8 @@
         "returns": "float",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
       },
@@ -76112,8 +76092,8 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
       },
@@ -76132,8 +76112,8 @@
         "returns": "Entity",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
       },
@@ -76267,8 +76247,8 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
       },
@@ -76287,8 +76267,8 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
       },
@@ -76307,8 +76287,8 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
       },
@@ -76640,8 +76620,8 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
       },
@@ -77259,7 +77239,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -78249,8 +78229,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
       },
@@ -80235,7 +80215,7 @@
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -85252,8 +85232,8 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
       },
@@ -99267,7 +99247,7 @@
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -101739,8 +101719,8 @@
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -101763,8 +101743,8 @@
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -101819,7 +101799,7 @@
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -104614,8 +104594,8 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -109082,8 +109062,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -109110,8 +109090,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -109138,7 +109118,7 @@
         "returns": "void",
         "confidence": "vise:proposed",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -109166,8 +109146,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -110394,7 +110374,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -122605,8 +122585,8 @@
         "returns": "Ped",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
       },
@@ -151224,8 +151204,8 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -151259,8 +151239,8 @@
         "returns": "float",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -151279,8 +151259,8 @@
         "returns": "float",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -151602,8 +151582,8 @@
         "returns": "float",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -151622,8 +151602,8 @@
         "returns": "float",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -152563,8 +152543,8 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -161388,8 +161368,8 @@
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/POPULATION.md",
         "examples": []
       },
@@ -164141,7 +164121,7 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
+        "refused": "crash",
         "structs": [
           {
             "parameter": "outInfo",
@@ -208242,8 +208222,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "crash",
+        "fully_documented": false,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -209952,6 +209932,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `tyreIndex` less than 0 or more than 7: a vehicle has eight wheels.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []

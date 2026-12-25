@@ -257,6 +257,12 @@ const HELD: &[(&str, &str, Option<f64>, Option<f64>)] = &[
     ("IS_VEHICLE_TYRE_BURST", "wheelIndex", Some(0.0), Some(7.0)),
     ("SET_VEHICLE_TYRE_BURST", "wheelIndex", Some(0.0), Some(7.0)),
     ("SET_VEHICLE_TYRE_FIXED", "wheelIndex", Some(0.0), Some(7.0)),
+    (
+        "_SET_VEHICLE_TYRE_BULLETPROOF",
+        "tyreIndex",
+        Some(0.0),
+        Some(7.0),
+    ),
     ("GET_CURRENT_PED_WEAPON", "attachPoint", None, Some(63.0)),
     (
         "GET_CURRENT_PED_WEAPON_ENTITY_INDEX",

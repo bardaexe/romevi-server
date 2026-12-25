@@ -34,26 +34,6 @@ Command.Register('cleartc', function(player)
 end)
 '''
 
-[["ref:native/CREATE_TRACKED_POINT"]]
-title = "Create a tracked point and print its handle"
-lua = '''
-Command.Register('newpoint', function(player)
-    if not player then return end
-    local result = player.Native.Await.Graphics.CREATE_TRACKED_POINT()
-    print(result)
-end)
-'''
-
-[["ref:native/DESTROY_TRACKED_POINT"]]
-title = "Destroy a tracked point after creating it"
-lua = '''
-Command.Register('droppoint', function(player)
-    if not player then return end
-    local point = player.Native.Await.Graphics.CREATE_TRACKED_POINT()
-    player.Native.Graphics.DESTROY_TRACKED_POINT(point)
-end)
-'''
-
 [["ref:native/DISABLE_ENTITYMASK"]]
 title = "Disable the entity mask"
 lua = '''
@@ -146,17 +126,6 @@ Command.Register('tcindex', function(player)
 end)
 '''
 
-[["ref:native/IS_TRACKED_POINT_VISIBLE"]]
-title = "Check whether a new tracked point is visible"
-lua = '''
-Command.Register('pointseen', function(player)
-    if not player then return end
-    local point = player.Native.Await.Graphics.CREATE_TRACKED_POINT()
-    local visible = player.Native.Await.Graphics.IS_TRACKED_POINT_VISIBLE(point)
-    print(visible)
-end)
-'''
-
 [["ref:native/QUEUE_OPERATION_TO_CREATE_SORTED_LIST_OF_PHOTOS"]]
 title = "Queue the creation of a sorted list of photos"
 lua = '''
@@ -219,16 +188,6 @@ lua = '''
 Command.Register('tcstrength', function(player)
     if not player then return end
     player.Native.Graphics.SET_TIMECYCLE_MODIFIER_STRENGTH(0.5)
-end)
-'''
-
-[["ref:native/SET_TRACKED_POINT_INFO"]]
-title = "Place a tracked point with a 2 metre radius"
-lua = '''
-Command.Register('setpoint', function(player)
-    if not player then return end
-    local point = player.Native.Await.Graphics.CREATE_TRACKED_POINT()
-    player.Native.Graphics.SET_TRACKED_POINT_INFO(point, Vector3(-990.0, -2700.0, 20.0), 2.0)
 end)
 '''
 

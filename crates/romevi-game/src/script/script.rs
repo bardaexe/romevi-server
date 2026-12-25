@@ -325,17 +325,15 @@ pub unsafe fn within<R>(
     let entered = unsafe { current_id(image) } == thread.id;
     let result = entered.then(|| {
         let outer = SCOPED.swap(thread.address, Ordering::AcqRel);
-        // Put back however `body` ends: a panic unwinds through here to the frame driver.
-        struct Restore(u64);
-        impl Drop for Restore {
-            fn drop(&mut self) {
-                SCOPED.store(self.0, Ordering::Release);
-            }
-        }
-        let _restore = Restore(outer);
-        body()
+        // A panic is held until the game's scope is left: the frame driver runs the tick again
+        // next frame, which needs the game's scope as it was.
+        let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(body));
+        SCOPED.store(outer, Ordering::Release);
+        ended
     });
     unsafe { leave(saved.as_mut_ptr()) };
+    // The scope is left: the panic goes on to the frame driver.
+    let result = result.map(|ended| ended.unwrap_or_else(|panic| std::panic::resume_unwind(panic)));
     if unsafe { current_id(image) } != before {
         return Err(Error::Scope);
     }

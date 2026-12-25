@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 525, unsafe fn 184, unsafe impl 9
+romevi-client: blocks 528, unsafe fn 185, unsafe impl 9
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the shot is only touched under its lock.
@@ -114,6 +114,7 @@ romevi-client: SAFETY: an open pipe's handle; the process's handle is ours and c
 romevi-client: SAFETY: as above, and `pipeline` is one of ours for the target's format.
 romevi-client: SAFETY: as above, outside the owner's scope.
 romevi-client: SAFETY: as above, with no keys.
+romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
@@ -396,6 +397,7 @@ romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
+romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise: a wrapper, whose object is a COM object with that method.
 romevi-client: SAFETY: the caller's promise: the movie is held by this thread.
 romevi-client: SAFETY: the caller's promise: the movie is new, ours, and on this thread.
@@ -413,6 +415,7 @@ romevi-client: SAFETY: the caller's writable buffer of `length` bytes (the ABI's
 romevi-client: SAFETY: the calling thread's own handle.
 romevi-client: SAFETY: the clipboard is opened for this call and closed after it.
 romevi-client: SAFETY: the clipboard's own memory, locked while it is read and as long as it says it is.
+romevi-client: SAFETY: the conditions step runs from the features' tick, inside the framework's script scope on the game's main thread.
 romevi-client: SAFETY: the current process's pseudo handle; the counters are ours and their size is given.
 romevi-client: SAFETY: the description points at live data through the call.
 romevi-client: SAFETY: the description points at live data; the blob's bytes are used before it goes; plain object creation.
