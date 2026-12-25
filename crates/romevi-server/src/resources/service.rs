@@ -16,8 +16,11 @@ use std::{
 
 /// What the owner allows of streamed assets, for the files streams' pace.
 pub(crate) use super::assets::Rules as AssetRules;
-/// The pace of one connection's asset downloads, for the files streams.
+/// The pace of one connection's asset downloads, for the files streams (and of its capture
+/// stream's parts).
 pub(crate) use super::assets::pacing::Bucket as AssetPace;
+/// The recordings under way, for the capture streams: what became of a part, and the table.
+pub(crate) use super::recordings::{Kept as RecordingKept, lock as lock_recordings};
 
 use super::queue::{NotTaken, Queue};
 

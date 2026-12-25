@@ -347,6 +347,11 @@ channel is empty. A player's range, transmitting, channels, mutes, volumes, chan
 effects go when they leave the server. Nothing of it is saved across restarts: set your ranges and
 effects when your resource starts.
 
+## Recording a player
+
+A resource can record a player's microphone into a file, once the player allows it in their game:
+see [Recordings of players](recordings.md).
+
 ## Limits
 
 - A speaker sends at most 30 frames of speech a second (a frame is 40 ms of sound); more are

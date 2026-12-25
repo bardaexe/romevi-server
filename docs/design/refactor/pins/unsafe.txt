@@ -1,8 +1,11 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 268, unsafe fn 75, unsafe impl 7
+romevi-client: blocks 300, unsafe fn 85, unsafe impl 10
+romevi-client: SAFETY: COM for this thread, stopped when this goes.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
+romevi-client: SAFETY: D3D12 resources are free-threaded; a grabbed frame is used by one thread at a time.
+romevi-client: SAFETY: D3D12 resources are free-threaded; the copies are only touched under their lock.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the shot is only touched under its lock.
 romevi-client: SAFETY: XInputGetState's documented signature.
 romevi-client: SAFETY: `CALLING` is set only by `execute`, around the call this fault ends, whose frame (the native and the arguments) is still on the stack below this one.
@@ -17,6 +20,7 @@ romevi-client: SAFETY: `Game` is only made inside the script scope, in the frame
 romevi-client: SAFETY: `Game` is only made inside the script scope, in the framework's tick.
 romevi-client: SAFETY: `IMAGE` is set on this thread only inside `tick`, whose caller promises the scope, and the reference outlives it.
 romevi-client: SAFETY: `States::step` writes only after `plates_supported` held, from the features' tick inside the framework's script scope on the game's main thread.
+romevi-client: SAFETY: `count` activation objects Windows allocated; each is taken (and released) once, then the list is freed as `MFTEnumEx` says.
 romevi-client: SAFETY: `new`'s promise for the thread and scope.
 romevi-client: SAFETY: `new`'s promise for the thread and scope; the caller's for the cells.
 romevi-client: SAFETY: `new`'s promise.
@@ -28,22 +32,36 @@ romevi-client: SAFETY: a borrowed pointer the description never releases.
 romevi-client: SAFETY: a borrowed pointer the location never releases.
 romevi-client: SAFETY: a borrowed pointer the location never releases.
 romevi-client: SAFETY: a borrowed pointer; the barrier never releases it.
+romevi-client: SAFETY: a buffer of ours added to a sample of ours.
+romevi-client: SAFETY: a documented setting and a value of its documented type.
 romevi-client: SAFETY: a live resource's description.
 romevi-client: SAFETY: a live resource.
 romevi-client: SAFETY: a message-only window of the system's static class, ours for the thread's life.
 romevi-client: SAFETY: a read-back buffer of `length` bytes the graphics card is done with, mapped for the length of the copy out.
+romevi-client: SAFETY: a read-back buffer of at least `length` bytes the graphics card is done with, mapped for the length of the work and unmapped with nothing written.
+romevi-client: SAFETY: a sample of the input type the encoder was given.
 romevi-client: SAFETY: a slot of our own heap; the back buffer is live.
 romevi-client: SAFETY: a slot of our own heap; the caller's contract for `target`.
 romevi-client: SAFETY: a struct of the right size and version; hidden, nothing of it is read.
 romevi-client: SAFETY: a struct of the right size and version; with the layer off nothing of it is read.
+romevi-client: SAFETY: a system library by name, from System32 only; each function is looked up by its documented name and given its documented signature.
 romevi-client: SAFETY: an aligned slot of the device's vtable; one pointer-sized write.
+romevi-client: SAFETY: an open list on `device` and the back buffer in the render-target state.
 romevi-client: SAFETY: an open list on `device` and the back buffer in the render-target state.
 romevi-client: SAFETY: an open list on `device`, live objects, the back buffer in the render-target state the contract promises; what the list reads is kept until it has run.
 romevi-client: SAFETY: an open list on `device`; what it reads is kept until it has run.
 romevi-client: SAFETY: an open list; our texture rests readable by pixel shaders (a new one is a copy destination) and holds the footprint; the buffer is kept until the list ran.
 romevi-client: SAFETY: an open list; the back buffer goes back to the render-target state it came in.
+romevi-client: SAFETY: an out pointer to an empty interface slot.
+romevi-client: SAFETY: as `Grabbed`: the buffers are free-threaded and only touched under the lock.
 romevi-client: SAFETY: as above, and `pipeline` is one of ours for the target's format.
+romevi-client: SAFETY: as above, once the encoder gave what it held.
 romevi-client: SAFETY: as above, outside the owner's scope.
+romevi-client: SAFETY: as above, then the documented order of the types on the encoder.
+romevi-client: SAFETY: as above.
+romevi-client: SAFETY: as above.
+romevi-client: SAFETY: as above.
+romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
@@ -129,12 +147,17 @@ romevi-client: SAFETY: on the game's thread, in the features' tick.
 romevi-client: SAFETY: on the game's thread, in the features' tick.
 romevi-client: SAFETY: on the game's thread, in the features' tick.
 romevi-client: SAFETY: one UTF-16 unit in and one index out; the outline call with no buffer only measures.
+romevi-client: SAFETY: one output buffer for the encoder's one stream; what it holds after the call (a sample, events) is taken back and released below, each once.
 romevi-client: SAFETY: our live texture (never let go) and a description of it.
+romevi-client: SAFETY: our own buffer.
 romevi-client: SAFETY: our own buffer.
 romevi-client: SAFETY: out of the list and shut down frames ago.
 romevi-client: SAFETY: plain Direct3D 12 on objects of this test, waited on before reading.
 romevi-client: SAFETY: plain GDI calls; `face` is NUL-terminated and outlives the call that reads it.
 romevi-client: SAFETY: plain GDI on objects made here and deleted before returning; the DIB's bits hold `length` bytes (32-bit rows need no padding) and are read only after `GdiFlush`.
+romevi-client: SAFETY: plain attribute calls on a media type this owns.
+romevi-client: SAFETY: plain calls on the encoder made above.
+romevi-client: SAFETY: plain calls on the encoder.
 romevi-client: SAFETY: plain calls with no pointers.
 romevi-client: SAFETY: plain creation of a buffer.
 romevi-client: SAFETY: plain creation of a buffer.
@@ -146,16 +169,25 @@ romevi-client: SAFETY: plain object creation.
 romevi-client: SAFETY: set before the slot was changed; the method that was there.
 romevi-client: SAFETY: slots of our own heaps; live objects; an open list.
 romevi-client: SAFETY: slots of our own heaps; live objects; an open list; the back buffer is a render target in that state, as the contract says.
+romevi-client: SAFETY: started by `start` on this thread.
 romevi-client: SAFETY: the arena is page-aligned, readable and writable for its size, and used by nothing else; the scratch is dropped before it (`Memory`).
 romevi-client: SAFETY: the arena is page-aligned, writable for its size and used by nothing else; the scratch is dropped first.
 romevi-client: SAFETY: the arena's pages and the scratch over them belong to this value alone (nothing else keeps a pointer into them between calls: a call's pointers live for that call only), and the value is only reached under `MEMORY`'s lock. Which OS thread holds the lock does not matter.
+romevi-client: SAFETY: the blob read into a buffer of the size the media type says.
 romevi-client: SAFETY: the buffer has room for `size` bytes, 8-aligned.
 romevi-client: SAFETY: the buffer holds `pitch` bytes for each of `height` rows, mapped for the length of the fill.
 romevi-client: SAFETY: the buffer is `size` bytes, the size the call just asked for.
 romevi-client: SAFETY: the buffer is ours, its length given with it.
 romevi-client: SAFETY: the buffer is ours, its length given with it.
 romevi-client: SAFETY: the buffer starts with the header, aligned.
+romevi-client: SAFETY: the buffer was made `length` bytes long; it is locked for the copy and unlocked.
 romevi-client: SAFETY: the caller's contract, passed on.
+romevi-client: SAFETY: the caller's contract.
+romevi-client: SAFETY: the caller's contract.
+romevi-client: SAFETY: the caller's contract.
+romevi-client: SAFETY: the caller's contract.
+romevi-client: SAFETY: the caller's contract.
+romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
@@ -227,6 +259,8 @@ romevi-client: SAFETY: the current process's pseudo handle; the counters are our
 romevi-client: SAFETY: the description points at live data through the call.
 romevi-client: SAFETY: the description points at live data; the blob's bytes are used before it goes; plain object creation.
 romevi-client: SAFETY: the diagnostic runs from the features' tick, inside the framework's script scope on the game's main thread.
+romevi-client: SAFETY: the documented call, with out pointers for the list and its length.
+romevi-client: SAFETY: the documented messages that end a stream, then its last output.
 romevi-client: SAFETY: the entity's two cells, then the address of the framework's own block, which lives on this frame through the call and is as large as the native reads (the task copies what it keeps).
 romevi-client: SAFETY: the entity's two cells, then the address of the framework's own block, which lives on this frame through the call and is as large as the native reads.
 romevi-client: SAFETY: the entity's two cells, then the address of the framework's own block, which the caller holds through the call and is as large as the native reads (the task copies what it keeps).
@@ -248,6 +282,7 @@ romevi-client: SAFETY: the one pointer is to `cell`, sixteen aligned bytes of th
 romevi-client: SAFETY: the runtime attaches the framework before any game thread starts, and this DLL has started none: nothing else reads or writes the environment now.
 romevi-client: SAFETY: the runtime passes two live, initialised, disjoint buffers of these lengths for the length of the call.
 romevi-client: SAFETY: the runtime takes its own reference to a live object of ours.
+romevi-client: SAFETY: the sample's bytes, locked for the copy and unlocked.
 romevi-client: SAFETY: the shared picture is plain memory behind atomics (its sequence protocol), and the mapping lives as long as this does.
 romevi-client: SAFETY: the shared picture is plain memory behind atomics; everything else is behind locks.
 romevi-client: SAFETY: the source and names live through the call; out pointers are ours.

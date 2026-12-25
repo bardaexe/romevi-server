@@ -54,6 +54,11 @@ windows = { workspace = true, features = [
     "Win32_Graphics_Dxgi_Common",
     # The framework's own notice over the game, its text drawn with the system's font (notice.rs).
     "Win32_Graphics_Gdi",
+    # Screen recordings: Windows' own H.264 encoder, and the settings it takes (capture/screen/).
+    "Win32_Media_MediaFoundation",
+    "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_System_Variant",
     # The key prompts: the keyboard layout's characters, and the pads used last (prompts/).
     "Win32_UI_Input",
     "Win32_UI_Input_KeyboardAndMouse",

@@ -15,7 +15,7 @@ use std::{
 };
 
 /// A connection's files stream (or its asset files stream), open while this is kept.
-pub(crate) struct FilesOpen<'a>(&'a std::sync::atomic::AtomicBool);
+pub(crate) struct FilesOpen<'a>(pub(crate) &'a std::sync::atomic::AtomicBool);
 
 impl Drop for FilesOpen<'_> {
     fn drop(&mut self) {

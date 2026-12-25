@@ -163,6 +163,7 @@ impl Server {
             streamed: Default::default(),
             asset_states: Default::default(),
             asset_pace: Default::default(),
+            recordings: Default::default(),
             scope: Default::default(),
             streams: Default::default(),
             started: Instant::now(),

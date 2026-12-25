@@ -28,6 +28,7 @@ mod phone;
 mod photos;
 mod players;
 mod presence;
+mod recordings;
 mod scope;
 pub(crate) use crate::world::decisions::Outgoing;
 use romevi_script::{Outbound, Runtime, ScriptPlayer};
@@ -103,6 +104,8 @@ pub(super) struct Host {
     connections: BTreeMap<u64, u64>,
     /// Per player: the photos of their game the scripts wait on, oldest first (`photos`).
     photos: BTreeMap<u64, Vec<romevi_session::photo::Assembly>>,
+    /// The recordings of players under way (`recordings`), shared with the capture streams.
+    recordings: crate::resources::recordings::Shared,
     /// Per player: when their game's answers to spawns within the last second came.
     answers: BTreeMap<u64, VecDeque<Instant>>,
     /// Each running resource's script time per second (`resources::script_time`).

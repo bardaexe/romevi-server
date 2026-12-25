@@ -209,6 +209,11 @@ pub(crate) const PARTS: &[Part] = &[
         holds: crate::pages::site_consent::holds,
     },
     Part {
+        name: "capture consent",
+        leave: |_| crate::pages::capture::clear(),
+        holds: crate::pages::capture::holds,
+    },
+    Part {
         name: "resources",
         leave: |_| {},
         holds: || crate::ingame::scripts::running() || crate::pages::dui::any(),

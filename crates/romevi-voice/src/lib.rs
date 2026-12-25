@@ -17,10 +17,14 @@
 //! suppression, telling speech from silence) it brings as [`stages`]. Audio devices are
 //! Windows' own (WinMM): the ones the player chose in the launcher, or Windows' default.
 //!
+//! A recording of the microphone (`player:RecordVoice`) is written as an Ogg Opus clip
+//! ([`clip`]) from the frames the capture worker hands to a [`stages::RecordSink`].
+//!
 //! Local companion speech (speech recognition and synthesis for an in-game companion) is not
 //! part of this crate.
 
 pub mod client;
+pub mod clip;
 pub mod codec;
 mod device;
 pub mod effects;

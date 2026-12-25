@@ -71,6 +71,7 @@ src/gameui/pause/mod.rs::close: _CLOSE_ALL_UIAPPS/0
 src/gameui/pause/mod.rs::events: IS_CONTROL_JUST_PRESSED/2
 src/ingame/scripts.rs::take_back_fades: _REVOKE_SCREEN_FADE_OUT
 src/net/telemetry/write.rs::batch: RVTM
+src/pages/capture/sign.rs::words: MIC SCREEN
 src/pages/dui/camera.rs::read: GET_FINAL_RENDERED_CAM_COORD/0 GET_FINAL_RENDERED_CAM_ROT/1 GET_FINAL_RENDERED_CAM_FOV/0
 src/pages/dui/camera.rs::settle: GET_SCREEN_COORD_FROM_WORLD_COORD/1
 src/pages/voice_badge.rs::word: MIC
