@@ -169,14 +169,20 @@ fn watch() {
         }
         // SAFETY: the title stays mapped while the game runs.
         let armed = SHOT.get().map(|shot| unsafe { shot.armed() });
+        let why = match armed {
+            // A busy PC: ROME VI starts with the title, whenever that is.
+            Some(true) => {
+                tracing::warn!(
+                    "the title was mapped a minute ago and has not started yet; ROME VI starts with it"
+                );
+                return;
+            }
+            Some(false) => "something wrote over the detour",
+            None => "no detour was placed; see above",
+        };
         tracing::error!(
             "ROME VI's trigger never fired: the title was mapped a minute ago and its entry point \
-             has not run through the detour ({}). ROME VI stays off in this game.",
-            match armed {
-                Some(true) => "the detour is still in place: the title has not started",
-                Some(false) => "something wrote over the detour",
-                None => "no detour was placed; see above",
-            }
+             has not run through the detour ({why}). ROME VI stays off in this game."
         );
         return;
     }
