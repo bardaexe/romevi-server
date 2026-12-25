@@ -117,7 +117,7 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
     );
     assert!(
         why("web_page").starts_with(
-            "manifest.lua:2: in `files`, `html/index.html` is not a .pluto, .lua, .json or .txt file"
+            "manifest.lua:2: in `files`, `html/index.html` is not a .pluto, .lua, .json, .txt or .png file"
         ),
         "{}",
         why("web_page")
@@ -236,6 +236,21 @@ fn two_folders_of_one_name_are_refused_naming_both() {
 
 /// A resource's scripts, run in the order `scripts` lists them, and its data files are the
 /// server's own: players are offered a resource's name and version, never a file of it.
+#[test]
+fn a_script_reads_the_bytes_of_a_picture_its_manifest_lists() {
+    let fixture = Fixture::new();
+    fixture.resource(
+        "pictures",
+        "script 'server.lua'\nfile 'icon.png'",
+        "assert(Resource.LoadFile('icon.png') == '\\x89PNG\\0\\xFF')\n\
+         assert(Resource.LoadFile('other.png') == nil)",
+    );
+    std::fs::write(fixture.0.join("pictures/icon.png"), b"\x89PNG\0\xFF").unwrap();
+    std::fs::write(fixture.0.join("pictures/other.png"), b"\x89PNG").unwrap();
+    let host = fixture.host(&["pictures"]);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+}
+
 #[test]
 fn a_resource_s_scripts_and_files_stay_on_the_server() {
     let fixture = Fixture::new();

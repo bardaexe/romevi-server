@@ -75,7 +75,7 @@ the server, where the resource's one program runs.
 | `server_scripts` (`server_script`) | [`scripts`](ref:manifest/scripts) (`script`) | There is one kind of script. Paths in full, no wildcards. |
 | `shared_scripts` (`shared_script`) | [`scripts`](ref:manifest/scripts) | List them first. Nothing is shared with players. |
 | `client_scripts` (`client_script`) | none | Client scripts are gone: [move what they did](#moving-a-client-script). |
-| `files` (`file`) | [`files`](ref:manifest/files) (`file`) | The page's files, and data the scripts read with `Resource.LoadFile` (`.pluto`, `.lua`, `.json`, `.txt`). |
+| `files` (`file`) | [`files`](ref:manifest/files) (`file`) | The page's files, and data the scripts read with `Resource.LoadFile` (`.pluto`, `.lua`, `.json`, `.txt`, `.png`). |
 | `dependencies` (`dependency`) | [`dependencies`](ref:manifest/dependencies) (`dependency`) | |
 | `ui_page` | [`ui_page`](ref:manifest/ui_page) | |
 | `description`, `author`, `version` | [`description`](ref:manifest/description), [`author`](ref:manifest/author), [`version`](ref:manifest/version) | Text for people. |

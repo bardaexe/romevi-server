@@ -11956,7 +11956,7 @@ function RelationshipGroup.Get(name) end
 ---@field Name string This resource's name.
 Resource = {}
 
----The text of one of this resource's own files.
+---The text, or a picture's bytes, of one of this resource's own files.
 ---
 ---**Print the text of a data file of this resource**
 ---```lua
@@ -11966,7 +11966,7 @@ Resource = {}
 ---end)
 ---```
 ---@param path string From the resource's folder: `data/items.json`.
----@return string? # Nil when there is none.
+---@return string? # Nil when there is none, or `files` in the manifest does not list it.
 function Resource.LoadFile(path) end
 
 ---Offers a function to other resources.

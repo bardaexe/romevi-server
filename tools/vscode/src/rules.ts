@@ -6,7 +6,7 @@
 // examples and by reading those files when they change.
 
 /** Script and data paths: what `scripts` and (without a page) `files` take. */
-const SCRIPT_EXTENSIONS = ['.pluto', '.lua', '.json', '.txt'];
+const SCRIPT_EXTENSIONS = ['.pluto', '.lua', '.json', '.txt', '.png'];
 
 /** The extensions of a script (and of a map): both are Pluto, the name changes nothing. */
 export const LUA_EXTENSIONS = ['.pluto', '.lua'];
@@ -43,7 +43,7 @@ export function checkScriptPath(path: string): string | undefined {
     if (part.endsWith('.')) return `\`${path}\` has a name ending in \`.\`, which Windows cannot store`;
   }
   if (!SCRIPT_EXTENSIONS.some((ext) => path.endsWith(ext))) {
-    return `\`${path}\` is not a .pluto, .lua, .json or .txt file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in \`files\` of a resource with \`ui_page\``;
+    return `\`${path}\` is not a .pluto, .lua, .json, .txt or .png file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in \`files\` of a resource with \`ui_page\``;
   }
   if (path.split('/').some(deviceName)) return `\`${path}\` uses a Windows device name (CON, PRN, AUX, NUL, COM1-9, LPT1-9)`;
   return undefined;

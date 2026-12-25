@@ -103,7 +103,7 @@ fn refusals_name_the_line_and_what_is_wrong() {
     let error = |source: &str| Manifest::parse(source.as_bytes()).unwrap_err().to_string();
     assert_eq!(
         error("description 'x'\nscript 'server.lua'\nfiles {\n 'html/index.html',\n}"),
-        "manifest.lua:3: in `files`, `html/index.html` is not a .pluto, .lua, .json or .txt file; \
+        "manifest.lua:3: in `files`, `html/index.html` is not a .pluto, .lua, .json, .txt or .png file; \
              scripts and their data are only those. A page's files (HTML, CSS, JavaScript, \
              images, fonts) go in `files` of a resource with `ui_page`"
     );

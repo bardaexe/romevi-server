@@ -18,7 +18,7 @@ see = ["ref:global/require"]
 name = "files"
 aliases = ["file"]
 takes = "list"
-summary = "Data the scripts read with `Resource.LoadFile`: .pluto, .lua, .json and .txt only; with `ui_page` or `dui_pages`, the pages' files of any kind."
+summary = "Data the scripts read with `Resource.LoadFile`: .pluto, .lua, .json, .txt and .png only; with `ui_page` or `dui_pages`, the pages' files of any kind."
 description = """
 With `ui_page` or `dui_pages`, entries may be patterns (`*` inside one folder name, `**` across folders), and
 the page's files are sent to players: 16 MiB a file, 64 MiB and 2048 files a page. The scripts
