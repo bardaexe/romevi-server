@@ -101,6 +101,10 @@ pub(crate) struct State {
     pub(super) dirty: Vec<usize>,
     pub(super) starved: Vec<usize>,
     pub(super) accepted: VecDeque<usize>,
+    /// What the connections brought, for [`super::Endpoint::arrival`].
+    pub(super) arrivals: VecDeque<super::arrivals::Arrived>,
+    /// Connections and streams are queued as arrivals, not for `accept` and `accept_bi`.
+    pub(super) by_arrival: bool,
     pub(super) datagrams: VecDeque<usize>,
     pub(super) per_ip: HashMap<IpAddr, super::per_ip::PerIp>,
     pub(super) blocked: Option<Blocked>,
@@ -171,6 +175,14 @@ impl Entry {
     }
 }
 
+impl Entry {
+    /// Whether the connection came in (a peer dialled this server), not dialled out from it
+    /// (a game server's link to its relay): only one that came in is an arrival.
+    pub(super) fn came_in(&self) -> bool {
+        self.seen.is_none()
+    }
+}
+
 impl State {
     /// The live entry of a handle's slot, or the connection's reason as an error.
     pub(crate) fn entry(&mut self, slot: &Slot) -> io::Result<&mut Entry> {
@@ -220,6 +232,10 @@ impl State {
         }
         if let Some(ip) = entry.counted_ip {
             self.forget_ip(ip);
+        }
+        if self.by_arrival && entry.connected && entry.came_in() {
+            self.arrivals
+                .push_back(super::arrivals::Arrived::Closed(entry.slot.id));
         }
         let _ = entry
             .slot

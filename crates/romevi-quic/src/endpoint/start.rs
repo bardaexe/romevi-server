@@ -163,6 +163,8 @@ fn fresh_state(
         last_rebind: None,
         wake: false,
         notify_accept: false,
+        arrivals: VecDeque::new(),
+        by_arrival: false,
         notify_datagrams: false,
         transmit: Vec::with_capacity(usize::from(MAX_UDP_PAYLOAD) * TRANSMIT_DATAGRAMS),
         received: Vec::with_capacity(RECEIVE_BATCH),

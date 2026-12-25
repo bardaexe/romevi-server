@@ -21,6 +21,7 @@ use mio::Token;
 
 mod accept;
 mod address;
+mod arrivals;
 mod beside;
 mod commands;
 mod drive;
@@ -33,6 +34,7 @@ mod state;
 #[cfg(feature = "server")]
 mod tunnel;
 
+pub use arrivals::Arrival;
 pub(crate) use state::Slot;
 use state::{Command, Shared};
 
