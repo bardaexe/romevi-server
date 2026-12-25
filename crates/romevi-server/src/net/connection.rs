@@ -28,6 +28,16 @@ use std::{
 /// joining or looking. (Connections are capped by the transport: `romevi_quic::Limits`.)
 pub(crate) const MAX_STREAM_WORKERS: usize = 5 * romevi_session::PLAYER_CEILING + 64;
 
+/// Connections open at once beyond two for each player (its game's and its launcher's): games
+/// joining, launchers asking for leases, listings and lookups.
+pub(crate) const SPARE_CONNECTIONS: usize = 64;
+
+/// Every connection the server takes at once: room for every player the protocol carries
+/// ([`romevi_session::PLAYER_CEILING`]), each with a game and a launcher connected, and
+/// [`SPARE_CONNECTIONS`]. The slots `sv_maxclients` sets can be raised while the server runs,
+/// so the room is the most slots there may be, not the slots of now.
+pub(crate) const MOST_CONNECTIONS: usize = 2 * romevi_session::PLAYER_CEILING + SPARE_CONNECTIONS;
+
 /// The shortest time between two requests the server takes on one control stream or one files
 /// stream. A request that comes sooner is not refused: it waits until the gap has passed.
 pub(crate) const MIN_REQUEST_GAP: Duration = Duration::from_millis(25);

@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 27,
-    "settings": 223,
+    "settings": 224,
     "shapes": 89
   },
   "classes": [
@@ -40670,6 +40670,25 @@
       "status": "active",
       "example": "set sv_connecting_max \"200\"",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/sv_connections_per_address",
+      "name": "sv_connections_per_address",
+      "summary": "The most connections open at once from one IP address (an IPv6 address counts as its /64 network), 1 to 4160; 0, the default, keeps the server's default of 32.",
+      "description": "Each player's PC holds two connections, the game's and the launcher's, and one more for a moment\nwhile the game reconnects: allow three for each player you expect behind one address (a\ndormitory, an internet café, a mobile network's shared address, a proxy). One more is refused in\nthe handshake, before it costs the server a thread, and the player's game says the server is\nfull. How fast an address may open connections follows the limit: an address may open all of\nthem within ten seconds, and never fewer than twenty (the default, about two joins a second).\nThis PC is never counted; players who come through the owner's relays count by their own\naddress. A high value lets one machine hold that many connections that never join. When the\nlimit turns players away, the log says so once a minute. Read at start.",
+      "type": "text",
+      "takes": "a whole number, 0 to 4160",
+      "range": null,
+      "default": "0",
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set sv_connections_per_address \"48\"",
+      "see": [
+        "ref:setting/sv_connecting_max"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
