@@ -205,7 +205,6 @@ fn show(
     } else {
         walk_copy(game, copy, &this);
     }
-    revive(game, copy, &this);
 }
 
 /// One of the streets whose model does not load waits for it: they are not made as the story's
@@ -241,8 +240,12 @@ fn rest(game: &Game, copy: &mut Copy, guid: u128) {
 }
 
 /// The copy's ped is drawn, and whether it can be written to (`super::records`); said once when it
-/// cannot. One the game never seated rests.
+/// cannot. One the game never seated rests; one that was brought back to life is made again: a new
+/// ped takes up all the server has of it.
 fn usable(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown) -> Now {
+    if copy.dead && !this.dead {
+        return Now::Remake;
+    }
     if draw(game, copy, entities, this) {
         let id = this.shared.id.get();
         tracing::info!(
@@ -278,7 +281,8 @@ fn ride_along(
     }
 }
 
-/// A copy whose skin was taken away goes: it is made again, in its model's own look, next frame.
+/// A copy whose skin was taken away, or that was brought back to life, goes: it is made again,
+/// in its model's own look and with all the server has of it, next frame.
 fn remake(game: &Game, peds: &mut Peds, id: EntityId, guid: u128) {
     game.delete(guid);
     peds.copies.remove(&id);
@@ -318,10 +322,15 @@ fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared
     copy
 }
 
-/// Who simulates the copy changed: this game's own to move, or one only the server moves.
+/// Who simulates the copy changed: this game's own to move, or one only the server moves. A
+/// copy handed away while the game has it limp keeps its ragdoll and its task until it is up
+/// ([`motion::limp`]): the hand-over is tried again each frame.
 fn hand_over(game: &Game, copy: &mut Copy, this: &Shown) {
     let (ped, simulating) = (&this.ped, this.simulating);
     if copy.simulating != Some(simulating) {
+        if !simulating && motion::limp(game, ped) {
+            return;
+        }
         game.run(
             native!("SET_ENTITY_AS_MISSION_ENTITY"),
             &[ped.clone(), json!(true), json!(true)],
@@ -363,7 +372,7 @@ fn hand_over(game: &Game, copy: &mut Copy, this: &Shown) {
 }
 
 /// Its seat, as the server has it: a copy is put there; a simulated ped gets in by its task, or
-/// is put there when no task takes it.
+/// is put there when no task takes it. A limp ped is seated once it is up ([`motion::limp`]).
 fn seat(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown) {
     let (ped, detail, simulating, dead) = (&this.ped, this.detail, this.simulating, this.dead);
     let seat = entity::Shared::seat_of_ped(entities, this.shared.id)
@@ -373,6 +382,9 @@ fn seat(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown)
         && detail.flags & ped_flag::TASK_ENDED == 0;
     if seat != copy.seated && !dead && (!simulating || !entering) {
         if let Some((car, seat)) = seat {
+            if motion::limp(game, ped) {
+                return;
+            }
             game.run(
                 native!("SET_PED_INTO_VEHICLE"),
                 &[ped.clone(), handle(car), json!(seat)],
@@ -383,7 +395,9 @@ fn seat(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown)
 }
 
 /// A copy this game simulates: a new generation put and healed once (healed once its ped may be
-/// written to), its death shown, its task followed, its state read back for the report.
+/// written to), its death shown, its task followed, its state read back for the report. One that
+/// moves a limp ped is taken up once the ped is up ([`waits`]), and reported as the generation
+/// before until then, which the server drops.
 fn simulate(
     game: &Game,
     outgoing: &mut Vec<ToServer>,
@@ -393,16 +407,17 @@ fn simulate(
     reports: &mut Vec<Report>,
 ) {
     let (shared, ped, dead) = (this.shared, &this.ped, this.dead);
-    if copy.generation != shared.generation {
-        // Only what the server changed (all of it for a copy new to this game); a ped stays
-        // upright, and walks on as this game moves it.
-        let take = if copy.generation == 0 {
-            Take::ALL
-        } else {
-            shared.take
-        };
-        if copy.seated.is_none() {
-            let placed = Take::parts(take.parts & (take::POSITION | take::HEADING));
+    // Only what the server changed (all of it for a copy new to this game); a ped stays
+    // upright, and walks on as this game moves it.
+    let take = if copy.generation == 0 {
+        Take::ALL
+    } else {
+        shared.take
+    };
+    let placed = Take::parts(take.parts & (take::POSITION | take::HEADING));
+    let moves = copy.seated.is_none() && placed != Take::NONE;
+    if copy.generation != shared.generation && !waits(moves, dead, || motion::limp(game, ped)) {
+        if moves {
             take_up::place(game, ped, &shared.body, placed);
         }
         // Waits with what an earlier generation still has to set.
@@ -433,7 +448,7 @@ fn simulate(
     {
         reports.push(Report {
             id: shared.id,
-            generation: shared.generation,
+            generation: copy.generation,
             body,
         });
     }
@@ -501,7 +516,9 @@ fn follow_task(
 
 /// A copy another game simulates walks where the views have it, as a player's stand-in does:
 /// animated, not put there each frame; a dead or frozen one, or one far from it, is put there.
-/// Each new generation gives it the server's armour.
+/// One the game has limp is left where it lies ([`motion::limp`]): it gets up by itself, and one
+/// that is dead is put only when it lies far from its place (a resource moved it). Each new
+/// generation gives it the server's armour.
 fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
     let (shared, ped, dead) = (this.shared, &this.ped, this.dead);
     if copy.generation != shared.generation && !dead {
@@ -512,7 +529,7 @@ fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
         );
     }
     copy.generation = shared.generation;
-    if copy.seated.is_none() {
+    if copy.seated.is_none() && !lies(game, this) {
         let frozen = this.detail.flags & ped_flag::FROZEN != 0;
         let pose = motion::pose_of(
             shared.body.position,
@@ -535,19 +552,42 @@ fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
     }
 }
 
-/// A resource brought it back to life: a new copy.
-fn revive(game: &Game, copy: &mut Copy, this: &Shown) {
-    if !this.dead && copy.dead {
-        copy.dead = false;
-        game.delete(this.guid);
-        copy.body = making::Body::Loading {
-            model: copy.model,
-            frames: 0,
-        };
-        copy.applied = None;
-        copy.task = None;
-        copy.seated = None;
-        copy.tasked = None;
-        copy.seen = Default::default();
+/// Whether a new generation is not taken up yet: one that `moves` a living ped the game has
+/// limp. A dead one never gets up, so it is not waited for.
+fn waits(moves: bool, dead: bool, limp: impl FnOnce() -> bool) -> bool {
+    moves && !dead && limp()
+}
+
+/// Whether a copy another game simulates is left where it lies: limp, and not a dead one far
+/// from where the server has it.
+fn lies(game: &Game, this: &Shown) -> bool {
+    motion::limp(game, &this.ped) && !(this.dead && far(game, this))
+}
+
+/// Whether the copy is as far from the server's place as a standing one may be before it is put.
+fn far(game: &Game, this: &Shown) -> bool {
+    let arguments = [this.ped.clone(), json!(true)];
+    let wanted = this.shared.body.position;
+    game.vector(native!("GET_ENTITY_COORDS"), &arguments)
+        .is_some_and(|at| {
+            let off: [f32; 3] = std::array::from_fn(|axis| at[axis] - wanted[axis]);
+            off[0].hypot(off[1]).hypot(off[2]) > motion::snap_distance([0.0; 3])
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::waits;
+
+    #[test]
+    fn only_a_living_limp_ped_that_would_be_moved_waits() {
+        assert!(waits(true, false, || true));
+        assert!(!waits(true, false, || false), "on its feet");
+        let asked = || -> bool { panic!("the game is not asked") };
+        assert!(!waits(true, true, asked), "a dead one never gets up");
+        assert!(
+            !waits(false, false, asked),
+            "healed or armoured where it lies"
+        );
     }
 }
