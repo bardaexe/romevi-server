@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The server's world settings carried out every frame: its clock and weather, how full the
-//! streets are, and the police (none unless the server's `police` switch is on).
+//! streets are, and the police (none unless the server's `police` switch is on; with it on, an
+//! arrest is let go).
 
 use std::sync::Mutex;
 
@@ -204,8 +205,8 @@ fn received(now: &Reading) -> Option<(std::time::Duration, bool)> {
 }
 
 /// The server's weather ([`weather_state`]: none for the game's own) and the wanted level as the
-/// `police` switch says ([`super::police`]), set again every [`SET_EVERY`], or every
-/// [`BLEND_EVERY`] while the weather changes.
+/// `police` switch says ([`super::police`]), with an arrest let go ([`super::arrest`]), set again
+/// every [`SET_EVERY`], or every [`BLEND_EVERY`] while the weather changes.
 fn weather_and_wanted(game: &crate::game::Game, weather: Option<(u32, u32, f32)>) {
     if let Some((from, to, share)) = weather {
         game.run(
@@ -218,4 +219,5 @@ fn weather_and_wanted(game: &crate::game::Game, weather: Option<(u32, u32, f32)>
     let police =
         crate::platform::features::current().is_some_and(|features| features.system("police"));
     super::police::wanted(game, police);
+    super::arrest::tick(game, police, std::time::Instant::now());
 }

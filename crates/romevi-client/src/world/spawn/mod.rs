@@ -15,8 +15,10 @@
 //! out here too, every frame: its clock and weather, how full the streets are (the owner's
 //! `population_crowd` and `population_traffic`, which replace the player's own density setting
 //! on a server), and the wanted level as the server's `police` switch says (off by default: the
-//! server keeps no wanted level).
+//! server keeps no wanted level). With it on, a player this game's police arrests is let go
+//! after a few seconds ([`arrest`]).
 
+mod arrest;
 mod arrival;
 mod environment;
 mod leave;
