@@ -1574,6 +1574,34 @@ example = "1000"
 see = ["ref:class/Files", "ref:setting/files_max_resource_mb"]
 
 [[setting]]
+name = "recordings_max_resource_mb"
+summary = "The most one resource may keep of recordings of players (`player:RecordVoice`), every recording together, in MiB; 0 turns recordings off."
+description = """
+A recording that would go over it ends (`full`) and keeps what it had; a new one is refused. Voice
+takes about 14 MB an hour. Recordings are kept in the data folder's `recordings` folder, apart
+from the resources' files.
+"""
+example = "1024"
+see = ["ref:class/Recording", "ref:setting/recordings_max_total_mb", "ref:setting/recordings_max_at_once"]
+
+[[setting]]
+name = "recordings_max_total_mb"
+summary = "The most every resource may keep of recordings of players together, in MiB."
+description = "A recording that would go over it ends (`full`) and keeps what it had; a new one is refused."
+example = "8192"
+see = ["ref:class/Recording", "ref:setting/recordings_max_resource_mb"]
+
+[[setting]]
+name = "recordings_max_at_once"
+summary = "The most recordings of players under way at once on the whole server."
+description = """
+A player is recorded at most once in each kind at a time. Raise it knowingly on a large server:
+each recording under way takes a stream of its player's connection and a little disk bandwidth.
+"""
+example = "32"
+see = ["ref:class/Recording", "ref:setting/recordings_max_resource_mb"]
+
+[[setting]]
 name = "anticheat_mode"
 summary = "Whether what the anti-cheat says raises flags (`live`), or is only recorded (`record`)."
 description = """

@@ -58,6 +58,7 @@ impl Host {
         storage::install(&mut runtime, storage::open(&database)?, world.clone());
         let data = database.parent().unwrap_or(std::path::Path::new("."));
         files::install(&mut runtime, data.join(files::FOLDER));
+        let recordings = super::recordings::shared(&mut runtime, data, world.as_ref());
         // Everything is installed before a resource starts: scripts see it from their first
         // line.
         let book = player::Players::default();
@@ -105,6 +106,7 @@ impl Host {
             phones,
             connections: BTreeMap::new(),
             photos: BTreeMap::new(),
+            recordings,
             answers: BTreeMap::new(),
             script_time: Default::default(),
             #[cfg(test)]
@@ -413,6 +415,7 @@ impl Host {
     /// peds and objects it made leave the world (`World::resource_stopped`), and it lets go of
     /// the players it held while they connected.
     pub(super) fn stopped(&self, name: &str) {
+        self.recordings_stopped(name);
         crate::resources::api::phone::lock(&self.phones).stopped(name);
         player::stopped(&self.book, name);
         crate::resources::gameui::lock(&self.ui)

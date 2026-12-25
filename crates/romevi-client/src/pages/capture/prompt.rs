@@ -85,6 +85,11 @@ pub(crate) fn decided(kind: Kind) -> Vec<(Want, Decision)> {
     with(|state| state.consent.decided(kind))
 }
 
+/// Whether a capture of `kind` is allowed by an answer the launcher keeps now.
+pub(crate) fn allows(kind: Kind) -> bool {
+    with(|state| state.consent.allows(kind))
+}
+
 /// The server's name as the launcher lists it (its address before the launcher answered).
 pub(crate) fn server_name() -> String {
     with(|state| state.server.clone())

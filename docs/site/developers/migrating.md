@@ -1,19 +1,25 @@
 ---
-title: Moving to protocol 42
-description: What changed for resource authors in protocols 39 to 42 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
+title: Moving to protocol 43
+description: What changed for resource authors in protocols 39 to 43 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 42
+# Moving to protocol 43
 
-This build of ROME VI speaks protocol 42. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
+This build of ROME VI speaks protocol 43. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
 
-## What protocol 42 changes
+## What protocol 43 adds
 
-Players need a game build of protocol 42.
+Players need a game build of protocol 43. Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:RecordVoice`](ref:method/Player:RecordVoice), [`Recording`](ref:class/Recording) | New: a recording of a player's microphone into a file of your resource's, once the player allows it in their game | Use it for voicemails and reports instead of sending voice to a page ([Recordings of players](recordings.md)) |
+
+## What protocol 42 changes
 
 ### Screenshots the player allows in their game
 

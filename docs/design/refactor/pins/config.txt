@@ -608,6 +608,18 @@ Settings {
             "1000",
         ),
         (
+            "recordings_max_resource_mb",
+            "1024",
+        ),
+        (
+            "recordings_max_total_mb",
+            "8192",
+        ),
+        (
+            "recordings_max_at_once",
+            "32",
+        ),
+        (
             "sv_autoupdate",
             "off",
         ),

@@ -176,6 +176,17 @@ pub enum Outbound {
         resource: String,
         reason: String,
     },
+    /// `player:RecordVoice`: record player `player`'s microphone as recording `id` of
+    /// `resource`, named `name` (empty: the server names it), with `reason` shown to the player.
+    Record {
+        player: u64,
+        id: u64,
+        resource: String,
+        name: String,
+        reason: String,
+    },
+    /// `recording:Stop`: end recording `id` of `resource`.
+    RecordStop { id: u64, resource: String },
 }
 
 /// The game an in-game function runs in.

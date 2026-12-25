@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The captures' sign over the game, in the top-left corner: the framework's own, drawn by
-//! `crate::pages::compose` after every page, so no page covers or hides it. While a screenshot
-//! was just taken it says so ([`noticed`], for [`NOTICE_FOR`]). The compose step says when it
-//! drew the sign ([`drawn`]); a screenshot leaves the game only once its notice was drawn
-//! ([`drawn_since`]).
+//! `crate::pages::compose` after every page, so no page covers or hides it. While a recording
+//! runs it says `REC` and what is recorded, and names the key that stops it ([`set_recording`]);
+//! while a screenshot was just taken it says so ([`noticed`], for [`NOTICE_FOR`]). The compose
+//! step says when it drew the sign ([`drawn`]); a screenshot leaves the game only once its
+//! notice was drawn ([`drawn_since`]), and a recording takes frames only while the sign was
+//! drawn lately ([`seen`]).
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -14,6 +16,9 @@ use windows::Win32::Graphics::Gdi::FW_BOLD;
 
 use crate::pages::notice::{Line, Panel, paint_lines};
 
+/// The sign counts as showing this long after it was last drawn: a recording takes frames only
+/// within it.
+pub(crate) const SIGN_SEEN: Duration = Duration::from_millis(500);
 /// How long the notice of a screenshot shows.
 pub(crate) const NOTICE_FOR: Duration = Duration::from_secs(4);
 /// The longest server name the notice shows, in characters.
@@ -35,14 +40,45 @@ pub(crate) struct Sign {
     pub text: String,
 }
 
+/// What is being recorded, for the sign.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Recording {
+    pub microphone: bool,
+    pub screen: bool,
+    /// The key that stops every recording when held.
+    pub stop_key: &'static str,
+}
+
+impl Recording {
+    /// The sign's words while recording, none when nothing is.
+    fn words(self) -> Option<String> {
+        let what = match (self.microphone, self.screen) {
+            (true, true) => "MIC + SCREEN",
+            (true, false) => "MIC",
+            (false, true) => "SCREEN",
+            (false, false) => return None,
+        };
+        Some(format!(
+            "\u{25CF} REC {what} \u{2014} hold {} to stop",
+            self.stop_key
+        ))
+    }
+}
+
 struct Shown {
     /// The notice's words and when they were set.
     notice: Option<(String, Instant)>,
+    recording: Recording,
     drawn: Option<Instant>,
 }
 
 static SHOWN: Mutex<Shown> = Mutex::new(Shown {
     notice: None,
+    recording: Recording {
+        microphone: false,
+        screen: false,
+        stop_key: "",
+    },
     drawn: None,
 });
 
@@ -67,13 +103,37 @@ pub(crate) fn noticed(words: String, now: Instant) {
     shown().notice = Some((words, now));
 }
 
-/// The sign to draw at `now`, if any.
+/// What is being recorded from now on (nothing: the sign shows only notices).
+pub(crate) fn set_recording(recording: Recording) {
+    shown().recording = recording;
+}
+
+/// The sign to draw at `now`, if any: the recording's words, then the notice's.
 pub(crate) fn current(now: Instant) -> Option<Sign> {
     let shown = shown();
-    let (words, at) = shown.notice.as_ref()?;
-    (now.saturating_duration_since(*at) < NOTICE_FOR).then(|| Sign {
-        text: words.clone(),
-    })
+    let notice = shown
+        .notice
+        .as_ref()
+        .filter(|(_, at)| now.saturating_duration_since(*at) < NOTICE_FOR)
+        .map(|(words, _)| words.clone());
+    let text = match (shown.recording.words(), notice) {
+        (Some(recording), Some(notice)) => format!("{recording} \u{00B7} {notice}"),
+        (Some(words), None) | (None, Some(words)) => words,
+        (None, None) => return None,
+    };
+    Some(Sign { text })
+}
+
+/// Whether the sign was drawn within [`SIGN_SEEN`] of `now`.
+pub(crate) fn seen(now: Instant) -> bool {
+    shown()
+        .drawn
+        .is_some_and(|at| now.saturating_duration_since(at) < SIGN_SEEN)
+}
+
+/// When the sign was last drawn, if ever since the game came to this server.
+pub(crate) fn last_drawn() -> Option<Instant> {
+    shown().drawn
 }
 
 /// The compose step drew the sign at `now`.
@@ -90,6 +150,7 @@ pub(crate) fn drawn_since(at: Instant) -> bool {
 pub(crate) fn clear() {
     let mut shown = shown();
     shown.notice = None;
+    shown.recording = Recording::default();
     shown.drawn = None;
 }
 
@@ -149,5 +210,34 @@ mod tests {
         assert!(drawn_since(start));
         assert!(screenshot_words(&"x".repeat(200)).len() < 100);
         clear();
+    }
+
+    #[test]
+    fn a_recording_shows_while_it_runs_and_names_its_stop_key() {
+        let _alone = crate::pages::capture::prompt::tests::ALONE
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        clear();
+        let start = Instant::now();
+        assert!(current(start).is_none());
+        set_recording(Recording {
+            microphone: true,
+            screen: false,
+            stop_key: "F10",
+        });
+        let sign = current(start).unwrap();
+        assert!(
+            sign.text.contains("REC MIC") && sign.text.contains("hold F10"),
+            "{}",
+            sign.text
+        );
+        assert!(!seen(start));
+        drawn(start);
+        assert!(seen(start + SIGN_SEEN / 2));
+        assert!(!seen(start + SIGN_SEEN));
+        noticed(screenshot_words("Leaf City"), start);
+        assert!(current(start).unwrap().text.contains("took a screenshot"));
+        clear();
+        assert!(current(start).is_none());
     }
 }

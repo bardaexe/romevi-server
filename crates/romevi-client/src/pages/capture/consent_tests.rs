@@ -169,8 +169,10 @@ fn a_kind_the_launcher_takes_back_is_revoked() {
             .heard(kept(&[Kind::Microphone, Kind::Screen], &[], &[]))
             .is_empty()
     );
+    assert!(consent.allows(Kind::Microphone));
     let revoked = consent.heard(kept(&[Kind::Screen], &[], &[]));
     assert_eq!(revoked, [Kind::Microphone].into());
+    assert!(!consent.allows(Kind::Microphone));
 }
 
 #[test]

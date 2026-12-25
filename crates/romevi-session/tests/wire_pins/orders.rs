@@ -111,6 +111,13 @@ pub(crate) fn orders() -> Vec<Order> {
             resource: "gallery".into(),
             reason: "for the gallery".into(),
         }),
+        Order::Record(romevi_session::record::Ask {
+            id: 4,
+            kind: romevi_session::capture::Kind::Microphone,
+            resource: "voicemail".into(),
+            reason: "a message for your friend".into(),
+        }),
+        Order::RecordStop(romevi_session::record::Stop { id: 4 }),
         Order::Model(romevi_session::model::Ask {
             model: 0x0123_4567_89AB_CDEF,
         }),

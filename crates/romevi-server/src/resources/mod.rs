@@ -31,6 +31,7 @@ mod probe;
 mod queue;
 #[cfg(test)]
 mod queue_tests;
+pub(crate) mod recordings;
 mod script_time;
 pub(crate) use probe::{surface, try_resources};
 pub(crate) mod service;

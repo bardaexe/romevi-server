@@ -9,4 +9,4 @@ pub(crate) mod consent;
 pub(crate) mod prompt;
 pub(crate) mod sign;
 
-pub(crate) use prompt::{clear, decided, holds, server_name, start, take_callback, want};
+pub(crate) use prompt::{allows, clear, decided, holds, server_name, start, take_callback, want};

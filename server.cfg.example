@@ -370,6 +370,13 @@ set files_max_file_mb 4
 set files_max_resource_mb 256
 set files_max_count 1000
 
+# Resources' recordings of players (Recording), kept in db/recordings/<resource>/ once each
+# player allowed it in their game: the most one resource keeps (MiB; 0 turns recordings off),
+# the most every resource keeps together (MiB), and how many may be under way at once.
+set recordings_max_resource_mb 1024
+set recordings_max_total_mb 8192
+set recordings_max_at_once 32
+
 # Resources start in the order listed. `ensure [category]` starts every resource in a
 # [category] folder.
 # ensure my-resource

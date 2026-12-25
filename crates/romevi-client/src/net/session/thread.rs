@@ -147,6 +147,7 @@ impl Session {
         prompts.finish();
         sites.finish();
         captures.finish();
+        crate::capture::clear();
         crate::voice::left();
         voice.finish();
         let lease = seat.lease.take();

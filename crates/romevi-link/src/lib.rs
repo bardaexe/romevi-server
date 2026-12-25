@@ -15,6 +15,7 @@ pub use romevi_quic as quic;
 
 pub mod asset_cache;
 pub mod asset_fetch;
+mod capture;
 mod connect;
 mod connection;
 pub mod discovery;
@@ -28,6 +29,7 @@ pub mod punch;
 mod push;
 mod stream;
 
+pub use capture::CaptureLink;
 pub use connect::connect;
 pub use connection::{Connection, Joining, VoiceLane};
 pub use files::FilesLink;

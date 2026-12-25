@@ -118,6 +118,9 @@ pub(crate) struct Hub {
     pub(crate) streamed: std::sync::RwLock<Arc<resources::assets::Published>>,
     /// What each player's game last said about the assets.
     pub(crate) asset_states: Mutex<resources::assets::States>,
+    /// The recordings of players under way, once the resources' host made them: what the capture
+    /// streams write to (`net::capture`).
+    pub(crate) recordings: std::sync::OnceLock<resources::recordings::Shared>,
     /// Every connection's asset downloads together (`assets_download_kib_total`).
     pub(crate) asset_pace: Mutex<resources::assets::pacing::Bucket>,
     /// The players' newest body poses and what each game was passed of them. Its lock is taken

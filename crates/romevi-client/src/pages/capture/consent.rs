@@ -117,6 +117,16 @@ impl Consent {
         }
     }
 
+    /// Whether a capture of `kind` is allowed by an answer kept now (a recording of a kind no
+    /// longer allowed ends).
+    pub(crate) fn allows(&self, kind: Kind) -> bool {
+        !self.unkept
+            && self
+                .kept
+                .as_ref()
+                .is_some_and(|kept| kept.allowed.contains(&kind))
+    }
+
     /// A capture is asked for: what becomes of it now.
     pub(crate) fn want(&mut self, want: Want) -> Decision {
         match self.decide(want.kind) {

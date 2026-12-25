@@ -683,11 +683,9 @@ fn samples() -> Vec<(Order, Event)> {
                 })],
             ),
         ),
-        // New in protocol 27: no event carried it before; the sample's event is its fields.
-        (
-            Order::Photo(crate::photo::Ask::sample()),
-            old(PHOTO, vec![json!(crate::photo::Ask::sample())]),
-        ),
+        super::capture_tests::photo(),
+        super::capture_tests::record(),
+        super::capture_tests::record_stop(),
         // New in protocol 28: no event carried it before; the sample's event is its fields.
         (
             Order::Condition(Condition { flags: 3 }),

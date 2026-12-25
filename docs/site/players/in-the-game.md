@@ -73,6 +73,12 @@ A server may ask for a screenshot of your game. The game asks you first, on a pr
 that no page of the server's can answer; see [Privacy](privacy.md#screenshots-servers-take). Each
 screenshot taken shows a notice in the top-left corner for a few seconds.
 
+## Recordings
+
+A server may ask to record your microphone; the game asks you first. While it records,
+**REC MIC** shows in the top-left corner: hold **F10** for a second to stop it. See
+[Privacy](privacy.md#recordings-servers-make).
+
 ## Keys the game shows
 
 The game was made for controllers: wherever it tells you which button to press ("Jump",

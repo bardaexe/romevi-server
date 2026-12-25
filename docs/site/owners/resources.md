@@ -300,6 +300,27 @@ set files_max_resource_mb 1024
 A write past a limit fails in the resource's script, which is told which limit; the files
 already kept stay as they were.
 
+## Recordings of players
+
+A resource may record a player's microphone ([Recordings of players](../developers/recordings.md)),
+once that player allowed it in their own game. The recordings are kept in `db/recordings/`, one
+folder per resource, apart from its files. Voice takes about 14 MB an hour. These limits hold:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| [`recordings_max_resource_mb`](ref:setting/recordings_max_resource_mb) | `1024` | The most one resource keeps, every recording together, in MiB; `0` turns recordings off. |
+| [`recordings_max_total_mb`](ref:setting/recordings_max_total_mb) | `8192` | The most every resource keeps together, in MiB. |
+| [`recordings_max_at_once`](ref:setting/recordings_max_at_once) | `32` | The most recordings under way on the whole server. |
+
+```cfg
+set recordings_max_resource_mb 0
+```
+
+A recording that would pass a limit ends and keeps what it had, and a new one is refused. A
+recording cut off (the server stopped, the player left) is still a file that plays: the server
+keeps it as it was at its next start. Recordings are players' voices: delete those your server no
+longer needs, and say on your server's page what you record and why.
+
 ## Next
 
 - [Permissions](permissions.md): who may run which command.

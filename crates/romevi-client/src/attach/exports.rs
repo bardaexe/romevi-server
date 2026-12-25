@@ -65,6 +65,7 @@ pub unsafe extern "C" fn romevi_input_v1(input: *const crate::pages::host::Input
         if let Some(held) = held {
             let page_has_keyboard = taken & crate::pages::host::KEYBOARD != 0;
             crate::voice::keys(&held.codes, held.blocked, page_has_keyboard);
+            crate::capture::keys(&held.codes, std::time::Instant::now());
         }
         taken
     })

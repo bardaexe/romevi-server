@@ -68,6 +68,9 @@ pub(crate) fn of(packet: &ToServer) -> Option<Budget> {
         | ToServer::LookMade { .. }
         | ToServer::PhotoPart(_)
         | ToServer::PhotoFailed(_)
+        | ToServer::RecordStarted { .. }
+        | ToServer::RecordRefused { .. }
+        | ToServer::RecordEnded { .. }
         | ToServer::Model(_) => None,
         // One each time a player takes a car, a seat or a thing: a few a minute.
         ToServer::Propose { .. } => budget("vehicle.propose", 1.0, 10.0),
@@ -146,6 +149,9 @@ pub(crate) fn for_resources(packet: &ToServer) -> bool {
             | ToServer::AssetsState(_)
             | ToServer::PhotoPart(_)
             | ToServer::PhotoFailed(_)
+            | ToServer::RecordStarted { .. }
+            | ToServer::RecordRefused { .. }
+            | ToServer::RecordEnded { .. }
             | ToServer::Model(_)
     )
 }

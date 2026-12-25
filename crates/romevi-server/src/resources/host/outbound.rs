@@ -184,6 +184,14 @@ impl Host {
                 resource,
                 reason,
             } => self.photo(player, id, width, (resource, reason)),
+            Outbound::Record {
+                player,
+                id,
+                resource,
+                name,
+                reason,
+            } => self.record((player, id), resource, (name, reason)),
+            Outbound::RecordStop { id, resource } => self.record_stop(&resource, id),
         }
     }
 
