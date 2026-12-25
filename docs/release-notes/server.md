@@ -8,6 +8,7 @@
 - Dead players come back by themselves after 8 seconds. A game mode with deaths of its own turns that off under `[death]`.
 - The server holds every player's ammunition and keeps it between visits.
 - A weapon a resource takes from a player leaves their weapon wheel too.
+- Some of the game's native functions are no longer available to resources. The reference marks them.
 - Names are no longer drawn over players' heads by the game; a resource can draw its own.
 - Telemetry has no setting any more. Every player reads what is recorded and accepts it before the first server.
 
@@ -18,10 +19,12 @@
 - Broken and looted objects of the map, torn doors, burst tyres and missing windows are the same in every player's game.
 - You decide whether the items the game lays out can be taken, and whether shops, registers and safes can be robbed.
 - Bots for testing, a relay for servers that cannot open a port, and a container image.
+- You can limit how many connections one address may open at once: `connections_per_address` under `[players]`.
 
 **Improved**
 - A resource that does not start is listed by `resources` on the console, with its reason.
 - The server window says when a message from a player's game could not be understood.
+- The server says at start how much network buffer the system gives it, and on Linux how to raise it when it is too small for a busy server.
 - Moving pages are drawn with the game's own frames.
 - Pages and radio reach a site on the web only with the player's own yes.
 
@@ -32,5 +35,6 @@
 - Players can shoot at each other whatever character they play.
 - A script that makes a car and puts the player in it at once seats them every time.
 - A resource can read its own PNG pictures, for the phone's icons and albums.
+- A player whose game takes the server's messages too slowly no longer makes the server use more and more memory.
 
 Everything in detail: https://docs.romevi.net/owners/updating and, for script developers, https://docs.romevi.net/developers/migrating
