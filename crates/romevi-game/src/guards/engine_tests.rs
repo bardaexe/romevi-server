@@ -12,7 +12,9 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use super::code::jump;
 use super::kernel;
-use super::{commands, creation, dependencies, instances, listeners, ped_arrays, streams};
+use super::{
+    commands, creation, dependencies, instances, listeners, new_object, ped_arrays, streams,
+};
 
 /// The harness's memory, and where in it the wrapper, the two ways on and the stub are.
 const SIZE: usize = 4096;
@@ -337,4 +339,37 @@ fn a_full_pending_set_drops_a_new_id() {
     let set = unsafe { std::ptr::read_volatile(&set) };
     assert_eq!(set, [2, 2, 5, 6, 0xFEED]);
     assert_eq!(dropped.load(Ordering::SeqCst), 1);
+}
+
+extern "system" fn first_of(list: *const usize) -> usize {
+    // SAFETY: the test's list.
+    unsafe { list.read_volatile() }
+}
+
+extern "system" fn put(target: *mut usize, source: usize) -> usize {
+    // SAFETY: the test's target.
+    unsafe { target.write_volatile(source) };
+    1
+}
+
+#[test]
+fn a_new_object_without_a_list_finds_nothing_and_gets_no_copy() {
+    let lookup = Harness::new(&[], &[], &[], |_, _| {
+        new_object::only_with_rcx(first_of as *const () as usize)
+    });
+    let list = [0xBEEFusize];
+    assert_eq!(
+        lookup.call(list.as_ptr() as usize, 0, 0, 0),
+        0xBEEF,
+        "a list is looked in"
+    );
+    assert_eq!(lookup.call(0, 0, 0, 0), 0, "no list: nothing found");
+    let copy = Harness::new(&[], &[], &[], |_, _| {
+        new_object::only_with_rcx(put as *const () as usize)
+    });
+    let mut target = 0usize;
+    let at = std::ptr::from_mut(&mut target) as usize;
+    assert_eq!(copy.call(at, 7, 0, 0), 1, "a target is copied to");
+    assert_eq!(unsafe { std::ptr::read_volatile(&target) }, 7);
+    assert_eq!(copy.call(0, 7, 0, 0), 0, "no target: no copy");
 }
