@@ -236,7 +236,26 @@ limit turns players away, the log says so once a minute. Read at start.
 takes = "a whole number, 0 to 4160"
 default = "0"
 example = "48"
-see = ["ref:setting/sv_connecting_max"]
+see = ["ref:setting/sv_connecting_max", "ref:setting/sv_shared_addresses"]
+
+[[setting]]
+name = "sv_shared_addresses"
+summary = "The addresses or networks of a proxy or DDoS protection service that forwards players from its own addresses: each may hold every slot's connections."
+description = """
+Up to 16 addresses (`203.0.113.7`) or networks (`198.51.100.0/24`, `2001:db8:5::/48`), separated
+by spaces. Each address in the list may hold two connections for each slot of `sv_maxclients`
+and 64 for those joining (4160 at 2048 slots), and open all of them within ten seconds, in place
+of the limit per address; the numbers follow `sv_maxclients` when it changes on the console.
+Inside a listed network each address is still counted on its own (an IPv6 address as its /64
+network); every other address keeps `sv_connections_per_address`. A network wider than an IPv4
+/16 or an IPv6 /32, or an entry that is not an address, stops the server at start. Before
+players sign in, the server cannot tell those behind the service apart: the service's own
+limits per player hold them. Not needed when the protection keeps players' addresses, nor
+behind the owner's own relays. Read at start.
+"""
+takes = "up to 16 addresses or networks, separated by spaces"
+example = '203.0.113.7 198.51.100.0/24'
+see = ["ref:setting/sv_connections_per_address"]
 
 [[setting]]
 name = "sv_upnp"

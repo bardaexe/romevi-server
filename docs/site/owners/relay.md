@@ -32,7 +32,8 @@ connects. Each player's datagram is wrapped, unchanged, in a sealed frame and se
 link; your server unwraps it and answers the player through the same relay. The players' games
 still check your server's key end to end: the relay cannot read or change what they say, and it
 cannot stand in for your server. Your server still sees each player's real address, so its
-limits, bans and logs work as on a direct server.
+limits, bans and logs work as on a direct server: nothing to set for the limit per address
+(see [Behind a proxy or DDoS protection](server-cfg.md#behind-a-proxy-or-ddos-protection)).
 
 The relay and the server share one **secret**. The relay's identity comes from it (your server
 checks it when it connects), and your server proves it holds the secret too, so nobody else can

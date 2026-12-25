@@ -15,6 +15,7 @@ use bytes::Bytes;
 use quinn_proto::{NoneTokenStore, VarInt, crypto::rustls::QuicClientConfig};
 
 use crate::{
+    Network,
     config::SERVER_NAME,
     connection::{Connection, Reason},
     trust::{Seen, Trust, client_tls},
@@ -40,6 +41,21 @@ impl Endpoint {
         let limits = &mut lock(&self.shared().state).config.limits;
         limits.connections_per_ip = limit.clamp(1, limits.max_connections.max(1));
         limits.handshakes_per_ip = handshakes_for(limits.connections_per_ip);
+    }
+
+    /// From now on, the addresses in `networks` are shared addresses ([`crate::Limits::shared`]),
+    /// in place of any listed before; connections open now stay counted as they were.
+    pub fn share_addresses(&self, networks: Vec<Network>) {
+        lock(&self.shared().state).config.limits.shared = networks;
+    }
+
+    /// From now on, at most `limit` connections open at once from one shared address, at least
+    /// one and at most every connection the endpoint takes; the handshakes a shared address
+    /// may start in a window follow as they do for [`Endpoint::limit_connections_per_ip`].
+    pub fn limit_shared_addresses(&self, limit: usize) {
+        let limits = &mut lock(&self.shared().state).config.limits;
+        limits.shared_connections = limit.clamp(1, limits.max_connections.max(1));
+        limits.shared_handshakes = handshakes_for(limits.shared_connections);
     }
 
     /// Connection attempts refused since the endpoint started because their address held as

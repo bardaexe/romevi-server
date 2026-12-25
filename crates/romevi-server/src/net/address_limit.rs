@@ -43,7 +43,7 @@ pub(crate) fn refusal_note(before: u64, now: u64) -> Option<String> {
     let refused = now.checked_sub(before).filter(|refused| *refused > 0)?;
     let attempts = if refused == 1 { "attempt" } else { "attempts" };
     Some(format!(
-        "refused {refused} connection {attempts} over the limit per address; players behind one shared address or a proxy need a higher {NAME}"
+        "refused {refused} connection {attempts} over the limit per address; players behind one shared address need a higher {NAME}, and a proxy's addresses belong in sv_shared_addresses"
     ))
 }
 

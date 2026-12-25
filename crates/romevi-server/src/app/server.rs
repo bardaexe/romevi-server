@@ -263,6 +263,25 @@ impl Server {
         }
     }
 
+    /// Applies `sv_shared_addresses` from server.cfg's variables: the addresses listed may each
+    /// hold the connections of every slot. A value the setting does not take stops the start.
+    pub fn share_addresses(&self, variables: &[(String, String)]) -> anyhow::Result<()> {
+        let networks = crate::net::shared_addresses::read(variables).map_err(anyhow::Error::msg)?;
+        if networks.is_empty() {
+            return Ok(());
+        }
+        let listed: Vec<String> = networks.iter().map(ToString::to_string).collect();
+        self.shared.endpoint.share_addresses(networks);
+        self.shared
+            .follow_slots(self.shared.capacity.load(Ordering::Acquire));
+        info!(
+            "server",
+            "shared addresses (a proxy's): {}; each may hold every slot's connections",
+            listed.join(" ")
+        );
+        Ok(())
+    }
+
     /// The server's key: what the portal lists and games pin.
     pub fn server_key(&self) -> Fingerprint {
         self.shared.server_key

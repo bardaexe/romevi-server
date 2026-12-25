@@ -295,6 +295,46 @@ fn a_vouched_connection_stops_counting_toward_its_address() {
     );
 }
 
+/// Connects from `count` ports of `host` and keeps what connected; the first refusal ends it.
+fn connect_from(
+    network: &MemoryNetwork,
+    host: &str,
+    count: u16,
+) -> Vec<(romevi_quic::Connection, Endpoint)> {
+    let trust = Trust::Key(identity(1).fingerprint());
+    let mut kept = Vec::new();
+    for port in 0..count {
+        let one = player(network, &format!("{host}:{}", 51000 + port));
+        match one.connect(address(SERVER), trust) {
+            Ok(connection) => kept.push((connection, one)),
+            Err(reason) => {
+                assert_eq!(reason, Reason::Refused);
+                break;
+            }
+        }
+    }
+    kept
+}
+
+#[test]
+fn a_shared_address_has_limits_of_its_own() {
+    let network = MemoryNetwork::new(14);
+    let mut config = Config::server();
+    config.limits.connections_per_ip = 2;
+    let server = Endpoint::server_on(network.link(address(SERVER)), &identity(1), config).unwrap();
+    serve_echo_reporting(&server);
+    let proxy = romevi_quic::Network::new("203.0.113.0".parse().unwrap(), 24).unwrap();
+    server.share_addresses(vec![proxy]);
+    server.limit_shared_addresses(3);
+    assert_eq!(connect_from(&network, "203.0.113.20", 5).len(), 3);
+    assert_eq!(
+        connect_from(&network, "203.0.113.21", 5).len(),
+        3,
+        "each counted alone"
+    );
+    assert_eq!(connect_from(&network, "198.51.100.20", 5).len(), 2);
+}
+
 #[test]
 fn a_local_only_server_answers_no_stranger() {
     let network = MemoryNetwork::new(9);
