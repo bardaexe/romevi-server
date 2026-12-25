@@ -208,6 +208,14 @@ impl Remotes {
         Some(local + self.offset? - track.delay.at(local))
     }
 
+    /// The server's clock at this game's `local` milliseconds, as the server counts them
+    /// (wrapping): the newest view's time carried on at this game's pace, from the fastest
+    /// arrival seen. Every game of a server reckons the same clock, each early by its own
+    /// fastest one-way trip. None before the first view.
+    pub fn server_now(&self, local: f64) -> Option<u32> {
+        self.wrapped(local + self.offset?)
+    }
+
     /// The moment this game shows shared entities at, as the server counts milliseconds: what a
     /// report of a blast or a shot at no player names.
     pub fn shown_at(&self, local: f64) -> Option<u32> {
