@@ -98,6 +98,8 @@ pub(crate) struct Hub {
     pub(crate) accounts: std::sync::OnceLock<auth::Auth>,
     /// The resources, once set.
     pub(crate) resources: std::sync::OnceLock<resources::Service>,
+    /// The voice recordings played to players (`net::voice::playing`).
+    pub(crate) playing: voice::Playing,
     /// The voice relay, once set.
     pub(crate) voice: std::sync::OnceLock<Mutex<voice::Relay>>,
     /// ACEs, principals and the owner.

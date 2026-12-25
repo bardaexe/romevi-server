@@ -630,6 +630,16 @@
 ---@field intakes? VehicleIntakes Intake and air filter levels.
 ---@field brakes? string[] Brake levels.
 
+---What `VoicePlayback.Play` takes: `players`, or a `position`.
+---@class VoicePlaybackOptions
+---@field players Player[]? These players hear it, wherever they are in the world.
+---@field position Vector3? Without `players`: where it plays from; everyone near hears it there.
+---@field range number? With `position`: how far it carries, 1 to 100 metres; 25 when left out.
+---@field bucket integer? With `position`: the routing bucket it plays in; 0 when left out.
+---@field effect string? A voice effect's name (`Voice.DefineEffect`) it is heard through.
+---@field volume integer? How loud, 0 to 200 percent; 100 when left out.
+---@field from number? Seconds into the recording to start at; 0 when left out.
+
 ---One category of a model's wardrobe, as `Wardrobe.GetCategories` gives it.
 ---@class WardrobeCategory
 ---@field category integer The category's hash.
@@ -15064,6 +15074,98 @@ function Voice.GetHeardEffect(listener, speaker, channel) end
 ---@param fn fun(player: Player, talking: boolean) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Voice.OnTalkingChanged(fn) end
+
+---A voice recording of this resource's playing to players.
+---
+---`VoicePlayback.Play` starts one. It plays through the voice relay as a speaker no player is:
+---straight to chosen players wherever they are (as on a channel), or placed in the world and heard
+---by everyone near, faded with distance. A player's mute or volume of another player never reaches
+---it. It ends at the file's end, when stopped, or when its resource stops; `VoicePlayback.OnEnded`
+---says how.
+---
+---A recording is a player's voice: never play it to others as if they were speaking now.
+---
+---**Play a voicemail to the player it is for**
+---```lua
+---Command.Register('listen', function(player, args)
+---    local ok, playback = pcall(VoicePlayback.Play, args[1], { players = { player } })
+---    if not ok then return 'Cannot play it: ' .. tostring(playback) end
+---    return 'Playing ' .. playback.Name
+---end, { params = { { name = 'name', type = 'string' } } })
+---```
+---@class VoicePlayback
+---@field Id integer Its number on this server.
+---@field Name string The recording it plays (`hello.ogg`).
+---@field Active boolean Whether it is still playing.
+local VoicePlayback_methods = {}
+
+---Stops it: whether it was playing.
+---
+---**Stop a playback after five seconds**
+---```lua
+---local function preview(player, name)
+---    local playback = VoicePlayback.Play(name, { players = { player } })
+---    Thread.Wait(5000)
+---    if playback.Active then playback:Stop() end
+---end
+---```
+---@return boolean
+function VoicePlayback_methods:Stop() end
+
+---A voice recording of this resource's playing to players.
+---@class romevi.class.VoicePlayback
+VoicePlayback = {}
+
+---Whether a value is a `VoicePlayback`.
+---
+---**Stop a playback kept in a table**
+---```lua
+---local playing = {}
+---local function stop(key)
+---    if VoicePlayback.Is(playing[key]) then playing[key]:Stop() end
+---    playing[key] = nil
+---end
+---```
+---@param value any Anything.
+---@return boolean
+function VoicePlayback.Is(value) end
+
+---Plays one of this resource's voice recordings to players, placed in the world or straight to chosen players.
+---
+---Only this resource's own voice recordings (`Recording.List`), from the start or `from` seconds
+---in. It plays in real time, a frame every 40 ms; a listener hears at most 4 playbacks at once, and
+---the server plays at most 16. Raises when the server has no voice, the name is not a voice
+---recording of this resource, the effect is not defined, or too many play.
+---
+---**Play a recording from a radio in the world**
+---```lua
+---Command.Register('radio', function(player, args)
+---    local playback = VoicePlayback.Play(args[1], {
+---        position = player:GetPosition(), range = 15, effect = args[2],
+---    })
+---    return 'Playing on the radio: ' .. playback.Name
+---end, { restricted = true, params = { { name = 'name', type = 'string' }, { name = 'effect', type = 'string' } } })
+---```
+---
+---See: ref:class/Recording, ref:hook/VoicePlayback.OnEnded
+---@param name string The recording's whole name, with its extension (`hello.ogg`).
+---@param options VoicePlaybackOptions
+---@return VoicePlayback
+function VoicePlayback.Play(name, options) end
+
+---One of this resource's playbacks ended.
+---
+---`reason` is `finished` (the file ended), `stopped` (stopped, or the resource stopped) or `missing` (the file could not be read).
+---
+---**Say when a playback ended**
+---```lua
+---VoicePlayback.OnEnded(function(playback, reason)
+---    print(('%s ended (%s)'):format(playback.Name, reason))
+---end)
+---```
+---@param fn fun(playback: VoicePlayback, reason: string) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function VoicePlayback.OnEnded(fn) end
 
 ---What a ped model can wear, by category, the other colours of its pieces, and the game's outfits for it.
 ---

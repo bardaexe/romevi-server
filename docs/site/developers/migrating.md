@@ -18,6 +18,7 @@ Players need a game build of protocol 43. Nothing you have stops working.
 | Where | What changed | What you do |
 | --- | --- | --- |
 | [`player:RecordVoice`](ref:method/Player:RecordVoice), [`Recording`](ref:class/Recording) | New: a recording of a player's microphone into a file of your resource's, once the player allows it in their game | Use it for voicemails and reports instead of sending voice to a page ([Recordings of players](recordings.md)) |
+| [`VoicePlayback`](ref:class/VoicePlayback) | New: a voice recording played to players through voice, placed or to chosen players | Use it to play a voicemail or a radio message ([Playing a recording](voice.md#playing-a-recording)) |
 
 ## What protocol 42 changes
 

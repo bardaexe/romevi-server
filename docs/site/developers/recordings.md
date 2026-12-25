@@ -86,6 +86,9 @@ a recording cut off (the player left, the server stopped) still plays. It plays 
   1 MiB, to hand on to a page or over [HTTP](http.md) a piece at a time.
 - [`Recording.Delete(name)`](ref:function/Recording.Delete) deletes one (not while it records),
   and [`Recording.GetUsage()`](ref:function/Recording.GetUsage) says how much room they take.
+- [`VoicePlayback.Play(name, options)`](ref:function/VoicePlayback.Play) plays a voice
+  recording to players through voice: a voicemail to the friend it was left for, or a radio
+  message placed in the world ([Playing a recording](voice.md#playing-a-recording)).
 
 The server's owner sets how much your resource may keep
 ([`recordings_max_resource_mb`](ref:setting/recordings_max_resource_mb), 1 GiB unless set; `0`

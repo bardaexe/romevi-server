@@ -152,6 +152,7 @@ impl Server {
             accounts: Default::default(),
             resources: Default::default(),
             voice: Default::default(),
+            playing: Default::default(),
             permissions: Default::default(),
             console: Default::default(),
             convars: Default::default(),

@@ -352,6 +352,30 @@ effects when your resource starts.
 A resource can record a player's microphone into a file, once the player allows it in their game:
 see [Recordings of players](recordings.md).
 
+## Playing a recording
+
+[`VoicePlayback.Play(name, options)`](ref:function/VoicePlayback.Play) plays one of your
+resource's voice recordings through voice, in real time:
+
+- `players`: these players hear it wherever they are in the world, as on a channel;
+- or `position` (with `range`, 1 to 100 metres, 25 unless set, and `bucket`): everyone near
+  hears it from there, faded with distance, as a player standing there would be;
+- `effect` (a voice effect's name), `volume` (0 to 200 percent) and `from` (seconds in).
+
+```lua
+Command.Register('listen', function(player, args)
+    local playback = VoicePlayback.Play(args[1], { players = { player }, effect = 'radio' })
+    return 'Playing ' .. playback.Name
+end, { params = { { name = 'name', type = 'string' } } })
+```
+
+It plays as a speaker no player is: a player's mute or volume of another player never reaches it.
+A listener hears at most 4 playbacks at once, and the server plays at most 16.
+[`playback:Stop()`](ref:method/VoicePlayback:Stop) ends one, and
+[`VoicePlayback.OnEnded`](ref:hook/VoicePlayback.OnEnded) says how each ended (`finished`,
+`stopped`, `missing`). A recording is a player's voice: never play it to others as if they were
+speaking now.
+
 ## Limits
 
 - A speaker sends at most 30 frames of speech a second (a frame is 40 ms of sound); more are

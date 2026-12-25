@@ -54,7 +54,7 @@ A resource's script sees three kinds of names, and nothing else that ROME VI add
 
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
-| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `PausePage`, `PauseEntry`, `Area`, `InGameFunction`, `Recording`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
+| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `PausePage`, `PauseEntry`, `Area`, `InGameFunction`, `Recording`, `VoicePlayback`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
 | Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `PauseMenu`, `Voice`, `Wardrobe`, `Textures` |
 | Natives | The game's own functions, by domain. | `Native.Ped.NAME(...)`, `player.Native.Ped.NAME(...)` | `Native` |
 
@@ -2077,6 +2077,12 @@ over their game while it records, naming the stop key (F10, held a second). File
 
 It is a class, not a group of `Files`: the server orders, watches and ends a recording, and keeps
 its files apart, with limits of their own.
+
+`VoicePlayback.Play(name, { players | position, range, bucket, effect, volume, from })` plays one
+of the resource's voice recordings through the voice relay, as a speaker no player is (ids from
+`1 << 62`), a frame every 40 ms; `playback:Stop()`, `.Active`, `.Name`;
+`VoicePlayback.OnEnded(fn(playback, reason))` (`finished`, `stopped`, `missing`). At most 16 on
+the server and 4 a listener.
 
 ## 4. Natives
 

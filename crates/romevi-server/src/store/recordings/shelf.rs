@@ -152,6 +152,16 @@ impl Shelf {
         Ok(bytes)
     }
 
+    /// The file of voice recording `whole` of `resource`, to play it; refused when there is no
+    /// such voice recording.
+    pub(crate) fn voice_file(&self, resource: &str, whole: &str) -> anyhow::Result<PathBuf> {
+        let path = self.file(resource, whole)?;
+        if Format::of(whole) != Some(Format::Voice) || !path.is_file() {
+            bail!("`{whole}` is not a voice recording of this resource");
+        }
+        Ok(path)
+    }
+
     /// Delete recording `whole` of `resource`: whether there was one.
     pub(crate) fn delete(&self, resource: &str, whole: &str) -> anyhow::Result<bool> {
         let path = self.file(resource, whole)?;

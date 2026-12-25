@@ -630,6 +630,16 @@
 ---@field intakes? VehicleIntakes Intake and air filter levels.
 ---@field brakes? string[] Brake levels.
 
+---What `VoicePlayback.Play` takes: `players`, or a `position`.
+---@class VoicePlaybackOptions
+---@field players Player[]? These players hear it, wherever they are in the world.
+---@field position Vector3? Without `players`: where it plays from; everyone near hears it there.
+---@field range number? With `position`: how far it carries, 1 to 100 metres; 25 when left out.
+---@field bucket integer? With `position`: the routing bucket it plays in; 0 when left out.
+---@field effect string? A voice effect's name (`Voice.DefineEffect`) it is heard through.
+---@field volume integer? How loud, 0 to 200 percent; 100 when left out.
+---@field from number? Seconds into the recording to start at; 0 when left out.
+
 ---One category of a model's wardrobe, as `Wardrobe.GetCategories` gives it.
 ---@class WardrobeCategory
 ---@field category integer The category's hash.

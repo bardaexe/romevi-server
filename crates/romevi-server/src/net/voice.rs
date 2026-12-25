@@ -25,9 +25,12 @@ use romevi_session::{
     resource::Event,
 };
 
+mod playback;
+mod playing;
 mod relay;
 use crate::world::decisions::Decisions;
 use crate::world::voice::{Talk, effects::Effects};
+pub(crate) use playing::Playing;
 use relay::Presence;
 pub(crate) use relay::Relay;
 
@@ -240,23 +243,7 @@ impl Hub {
                 seat.profile,
                 lobby.players.contains_key(&id),
             );
-            let world = lobby.world_epoch;
-            let roster: Vec<(Presence, u64)> = lobby
-                .seats
-                .iter()
-                .filter(|(_, seat)| seat.left.is_none() && seat.loaded == Some(world))
-                .filter_map(|(player, seat)| {
-                    let pose = lobby.players.get(player)?.motion?.transform?;
-                    let presence = Presence {
-                        id: player.get(),
-                        position: pose.position(),
-                        world,
-                        bucket: lobby.entities.routing.bucket_of(*player),
-                    };
-                    Some((presence, seat.connection))
-                })
-                .collect();
-            (roster, lease)
+            (presences(&lobby), lease)
         };
         // The lease is checked outside the lobby's lock, as the other handlers do.
         if self.require_launcher.load(Ordering::Acquire) {
@@ -269,10 +256,43 @@ impl Hub {
                 return Err(Error::Launcher);
             }
         }
-        let connections = roster
-            .iter()
-            .map(|(presence, connection)| (presence.id, *connection))
-            .collect();
-        Ok((roster.into_iter().map(|(p, _)| p).collect(), connections))
+        Ok(split(roster))
     }
+
+    /// The players voice can place, and the number of each one's connection: what a playback is
+    /// heard by (`playing`).
+    fn playback_roster(&self) -> (Vec<Presence>, BTreeMap<u64, u64>) {
+        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        split(presences(&lobby))
+    }
+}
+
+/// The players voice can place: seated, loaded in the current world, with a position the server
+/// accepted, in id order; each with the number of their connection.
+fn presences(lobby: &crate::app::Lobby) -> Vec<(Presence, u64)> {
+    let world = lobby.world_epoch;
+    lobby
+        .seats
+        .iter()
+        .filter(|(_, seat)| seat.left.is_none() && seat.loaded == Some(world))
+        .filter_map(|(player, seat)| {
+            let pose = lobby.players.get(player)?.motion?.transform?;
+            let presence = Presence {
+                id: player.get(),
+                position: pose.position(),
+                world,
+                bucket: lobby.entities.routing.bucket_of(*player),
+            };
+            Some((presence, seat.connection))
+        })
+        .collect()
+}
+
+/// The roster and each player's connection, apart.
+fn split(roster: Vec<(Presence, u64)>) -> (Vec<Presence>, BTreeMap<u64, u64>) {
+    let connections = roster
+        .iter()
+        .map(|(presence, connection)| (presence.id, *connection))
+        .collect();
+    (roster.into_iter().map(|(p, _)| p).collect(), connections)
 }

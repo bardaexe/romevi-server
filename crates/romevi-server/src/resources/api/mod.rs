@@ -39,5 +39,6 @@ pub(super) mod streets;
 pub(super) mod textures;
 pub(super) mod vehicle;
 pub(super) mod voice;
+pub(super) mod voiceplayback;
 pub(super) mod wardrobe;
 pub(super) mod world;

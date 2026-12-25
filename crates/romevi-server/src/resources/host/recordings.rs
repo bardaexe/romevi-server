@@ -30,6 +30,7 @@ pub(super) fn shared(
     let table = Table::new(data.join(recordings::FOLDER), runtime.convars());
     let shared = Arc::new(Mutex::new(table));
     crate::resources::api::recording::install(runtime, Arc::clone(&shared));
+    crate::resources::api::voiceplayback::install(runtime, Arc::clone(&shared), world.cloned());
     if let Some(hub) = world.and_then(Weak::upgrade) {
         let _ = hub.recordings.set(Arc::clone(&shared));
     }

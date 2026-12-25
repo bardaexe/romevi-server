@@ -23,18 +23,18 @@
   },
   "counts": {
     "aces": 39,
-    "classes": 70,
+    "classes": 71,
     "commands": 42,
     "convars": 176,
     "globals": 2,
     "manifest": 14,
-    "members": 878,
+    "members": 885,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 27,
     "settings": 226,
-    "shapes": 92
+    "shapes": 93
   },
   "classes": [
     {
@@ -31653,6 +31653,222 @@
       "defined_in": "crates/romevi-script/src/api/voice.api.toml"
     },
     {
+      "id": "ref:class/VoicePlayback",
+      "name": "VoicePlayback",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A voice recording of this resource's playing to players.",
+      "description": "`VoicePlayback.Play` starts one. It plays through the voice relay as a speaker no player is:\nstraight to chosen players wherever they are (as on a channel), or placed in the world and heard\nby everyone near, faded with distance. A player's mute or volume of another player never reaches\nit. It ends at the file's end, when stopped, or when its resource stops; `VoicePlayback.OnEnded`\nsays how.\n\nA recording is a player's voice: never play it to others as if they were speaking now.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/VoicePlayback.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its number on this server.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/voiceplayback.api.toml"
+        },
+        {
+          "id": "ref:property/VoicePlayback.Name",
+          "name": "Name",
+          "type": "string",
+          "sides": [
+            "server"
+          ],
+          "summary": "The recording it plays (`hello.ogg`).",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/voiceplayback.api.toml"
+        },
+        {
+          "id": "ref:property/VoicePlayback.Active",
+          "name": "Active",
+          "type": "boolean",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it is still playing.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/voiceplayback.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/VoicePlayback.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is a `VoicePlayback`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Stop a playback kept in a table",
+              "lua": "local playing = {}\nlocal function stop(key)\n    if VoicePlayback.Is(playing[key]) then playing[key]:Stop() end\n    playing[key] = nil\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voiceplayback.api.toml"
+        },
+        {
+          "id": "ref:function/VoicePlayback.Play",
+          "name": "Play",
+          "sides": [
+            "server"
+          ],
+          "summary": "Plays one of this resource's voice recordings to players, placed in the world or straight to chosen players.",
+          "description": "Only this resource's own voice recordings (`Recording.List`), from the start or `from` seconds\nin. It plays in real time, a frame every 40 ms; a listener hears at most 4 playbacks at once, and\nthe server plays at most 16. Raises when the server has no voice, the name is not a voice\nrecording of this resource, the effect is not defined, or too many play.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The recording's whole name, with its extension (`hello.ogg`)."
+            },
+            {
+              "name": "options",
+              "type": "VoicePlaybackOptions",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "VoicePlayback",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:class/Recording",
+            "ref:hook/VoicePlayback.OnEnded"
+          ],
+          "examples": [
+            {
+              "title": "Play a recording from a radio in the world",
+              "lua": "Command.Register('radio', function(player, args)\n    local playback = VoicePlayback.Play(args[1], {\n        position = player:GetPosition(), range = 15, effect = args[2],\n    })\n    return 'Playing on the radio: ' .. playback.Name\nend, { restricted = true, params = { { name = 'name', type = 'string' }, { name = 'effect', type = 'string' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voiceplayback.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/VoicePlayback:Stop",
+          "name": "Stop",
+          "sides": [
+            "server"
+          ],
+          "summary": "Stops it: whether it was playing.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Stop a playback after five seconds",
+              "lua": "local function preview(player, name)\n    local playback = VoicePlayback.Play(name, { players = { player } })\n    Thread.Wait(5000)\n    if playback.Active then playback:Stop() end\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voiceplayback.api.toml"
+        }
+      ],
+      "hooks": [
+        {
+          "id": "ref:hook/VoicePlayback.OnEnded",
+          "name": "OnEnded",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "playback",
+              "type": "VoicePlayback",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "reason",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "One of this resource's playbacks ended.",
+          "description": "`reason` is `finished` (the file ended), `stopped` (stopped, or the resource stopped) or `missing` (the file could not be read).",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say when a playback ended",
+              "lua": "VoicePlayback.OnEnded(function(playback, reason)\n    print(('%s ended (%s)'):format(playback.Name, reason))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voiceplayback.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [],
+      "examples": [
+        {
+          "title": "Play a voicemail to the player it is for",
+          "lua": "Command.Register('listen', function(player, args)\n    local ok, playback = pcall(VoicePlayback.Play, args[1], { players = { player } })\n    if not ok then return 'Cannot play it: ' .. tostring(playback) end\n    return 'Playing ' .. playback.Name\nend, { params = { { name = 'name', type = 'string' } } })\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/voiceplayback.api.toml"
+    },
+    {
       "id": "ref:class/Wardrobe",
       "name": "Wardrobe",
       "kind": "group",
@@ -35883,6 +36099,59 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+    },
+    {
+      "id": "ref:shape/VoicePlaybackOptions",
+      "name": "VoicePlaybackOptions",
+      "summary": "What `VoicePlayback.Play` takes: `players`, or a `position`.",
+      "description": "",
+      "fields": [
+        {
+          "name": "players",
+          "type": "Player[]?",
+          "optional": false,
+          "doc": "These players hear it, wherever they are in the world."
+        },
+        {
+          "name": "position",
+          "type": "Vector3?",
+          "optional": false,
+          "doc": "Without `players`: where it plays from; everyone near hears it there."
+        },
+        {
+          "name": "range",
+          "type": "number?",
+          "optional": false,
+          "doc": "With `position`: how far it carries, 1 to 100 metres; 25 when left out."
+        },
+        {
+          "name": "bucket",
+          "type": "integer?",
+          "optional": false,
+          "doc": "With `position`: the routing bucket it plays in; 0 when left out."
+        },
+        {
+          "name": "effect",
+          "type": "string?",
+          "optional": false,
+          "doc": "A voice effect's name (`Voice.DefineEffect`) it is heard through."
+        },
+        {
+          "name": "volume",
+          "type": "integer?",
+          "optional": false,
+          "doc": "How loud, 0 to 200 percent; 100 when left out."
+        },
+        {
+          "name": "from",
+          "type": "number?",
+          "optional": false,
+          "doc": "Seconds into the recording to start at; 0 when left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/voiceplayback.api.toml"
     },
     {
       "id": "ref:shape/WardrobeCategory",
