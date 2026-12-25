@@ -147,7 +147,11 @@ occluder arena_wall_north -990.0 -2650.0 25.0 100.0 1.0 12.0 0
 The numbers are the box's centre, its full sides in metres (`x` across, `y` along, `z` up, each
 above 0 and at most 2000) and its heading in degrees. A box of `server.cfg` or the console blocks
 sight in every routing bucket. The same name again replaces the box; `occluder_remove <name>`
-takes it away. There may be 4096 of them, and each resource may make 4096 more of its own.
+takes it away. There may be 4096 of them, and each resource may make 4096 more of its own, up to
+16384 from all resources together: every player's view is tested against the boxes each tick, so
+their number stays bounded however many resources run. A resource that asks for one past that
+gets an error until a box is deleted or a resource that made some stops; boxes already made are
+never taken away for it.
 
 Put a box inside a wall, a little thinner than the wall itself: a box that sticks out past a
 corner hides a player who could be seen. A box over a door or a window hides whoever is behind

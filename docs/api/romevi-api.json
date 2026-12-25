@@ -11857,7 +11857,7 @@
       "extends": null,
       "global": true,
       "summary": "A resource's own box that blocks sight: what it hides from a player is not sent to their game.",
-      "description": "The server leaves out of each player's view the players and entities that such boxes hide from\nthem, from wherever their camera could be within a moment, and shows them again before they\ncome round the corner. Boxes are for walls the server does not know of: a building of a\nresource, a level's walls, the sides of an arena. With the server setting `hit_cover`, a hit\nwhose shot no ray from round the shooter could have made through the boxes is logged or\nrefused, and an explosion does not hurt a player behind one.\n\nA box belongs to the resource that made it: another resource's are not in `Get` or `All`. It goes\nwhen `occluder:Delete()` is called or its resource stops. A resource has at most 4,096. Nothing of\nit reaches the players' games. Only what is in a box blocks sight: on doubt, the server shows.",
+      "description": "The server leaves out of each player's view the players and entities that such boxes hide from\nthem, from wherever their camera could be within a moment, and shows them again before they\ncome round the corner. Boxes are for walls the server does not know of: a building of a\nresource, a level's walls, the sides of an arena. With the server setting `hit_cover`, a hit\nwhose shot no ray from round the shooter could have made through the boxes is logged or\nrefused, and an explosion does not hurt a player behind one.\n\nA box belongs to the resource that made it: another resource's are not in `Get` or `All`. It goes\nwhen `occluder:Delete()` is called or its resource stops. A resource has at most 4,096, and all\nresources together at most 16,384: every player's view is tested against the boxes each tick, so\ntheir number stays bounded however many resources run. Boxes already made are never taken back\nfor another resource; one deleted, or a resource that stops, makes room again. Nothing of it\nreaches the players' games. Only what is in a box blocks sight: on doubt, the server shows.",
       "call": null,
       "operators": [],
       "properties": [
@@ -11924,7 +11924,7 @@
             "server"
           ],
           "summary": "A new box that blocks sight, turned by a heading.",
-          "description": "`size` is the box's full sides: `x` across, `y` along and `z` up, each above 0 and at most 2,000\nmetres. With a heading the box turns about the vertical as an entity does. Without a bucket it\nblocks sight in every routing bucket. Raises when the resource has 4,096 boxes already.",
+          "description": "`size` is the box's full sides: `x` across, `y` along and `z` up, each above 0 and at most 2,000\nmetres. With a heading the box turns about the vertical as an entity does. Without a bucket it\nblocks sight in every routing bucket. Raises when the resource has 4,096 boxes already, or when\nall resources together have 16,384.",
           "params": [
             {
               "name": "center",
