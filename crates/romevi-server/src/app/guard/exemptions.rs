@@ -19,7 +19,8 @@ use crate::guard::orders;
 
 impl Hub {
     /// Exempts player `player` for `what`, for `lasts` or until it is ended: the exemption's
-    /// number. `resource` gives it, or an admin. Refused, with a word why, when the player is
+    /// number. `resource` gives it, or an admin. A length past what the clock can count lasts
+    /// until it is ended or the player leaves. Refused, with a word why, when the player is
     /// gone or whoever gives it holds too many.
     pub(crate) fn exempt(
         &self,
@@ -38,7 +39,7 @@ impl Hub {
             player,
             what,
             resource: resource.map(str::to_owned),
-            until: lasts.map(|lasts| Instant::now() + lasts),
+            until: lasts.and_then(|lasts| Instant::now().checked_add(lasts)),
         };
         let (id, news) = self.guard.holds().state(stated).ok_or("limit")?;
         self.observe_all(vec![news]);
