@@ -36,7 +36,7 @@ You also need:
 - Windows 10 or 11, 64-bit. This way of playing has not been tried on Linux;
 - your own copy of GTA VI, already working in that runtime. ROME VI ships no game files and
   downloads none, and it does not install a runtime for you;
-- a ROME VI account, made on the portal at [portal.romevi.net](https://portal.romevi.net);
+- a ROME VI account, for people 18 or older, made on the portal at [portal.romevi.net](https://portal.romevi.net);
 - an internet connection.
 
 ## Install
