@@ -34,6 +34,7 @@ mod leave;
 mod orders;
 mod records;
 mod riding;
+mod seen;
 mod skins;
 mod tasks;
 mod tick;

@@ -187,6 +187,8 @@ src/world/peds/riding.rs::board: SET_PED_INTO_VEHICLE/3
 src/world/peds/riding.rs::get_out: GET_VEHICLE_PED_IS_USING/2 TASK_LEAVE_VEHICLE/6
 src/world/peds/riding.rs::free_seat: GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS/1 IS_VEHICLE_SEAT_FREE/2
 src/world/peds/riding.rs::in_a_vehicle: IS_PED_IN_ANY_VEHICLE/4
+src/world/peds/seen.rs::step: SET_ENTITY_VISIBLE/2 RESET_ENTITY_ALPHA/1
+src/world/peds/seen.rs::sits: IS_PED_IN_VEHICLE/3 SET_PED_INTO_VEHICLE/3
 src/world/peds/tasks.rs::start: CLEAR_PED_TASKS/3 TASK_STAND_STILL/2 TASK_WANDER_STANDARD/3 TASK_LEAVE_VEHICLE/6 TASK_ACHIEVE_HEADING/3 TASK_COMBAT_PED/6
 src/world/peds/tasks.rs::go_to: TASK_GO_TO_COORD_ANY_MEANS/8
 src/world/peds/tasks.rs::follow: TASK_FOLLOW_TO_OFFSET_OF_ENTITY/12

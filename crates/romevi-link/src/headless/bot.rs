@@ -5,6 +5,7 @@
 //! its owner with the time passed in.
 
 use super::pilot::Pilot;
+use super::streets::{Recording, Streets};
 use crate::{Connection, Listener};
 use romevi_session::packet::ToClient;
 use romevi_session::{Error, PlayerId, Pushed, Update};
@@ -23,6 +24,10 @@ pub struct Bot {
     sequence: u32,
     /// The newest view.
     view: Option<Update>,
+    /// The streets it plays back as its own.
+    streets: Option<Streets>,
+    /// The streets around it, written down; the lines not taken yet.
+    recording: Option<(Recording, Vec<String>)>,
 }
 
 impl Bot {
@@ -38,7 +43,32 @@ impl Bot {
             epoch: 0,
             sequence: 0,
             view: None,
+            streets: None,
+            recording: None,
         })
+    }
+
+    /// Play `streets` back as this bot's own from the first step on.
+    pub fn play(&mut self, streets: Streets) {
+        self.streets = Some(streets);
+    }
+
+    /// Write the streets around it down from the next step on.
+    pub fn record(&mut self) {
+        self.recording = Some(Default::default());
+    }
+
+    /// The recording's lines since the last call.
+    pub fn recorded(&mut self) -> Vec<String> {
+        self.recording
+            .as_mut()
+            .map(|(_, lines)| std::mem::take(lines))
+            .unwrap_or_default()
+    }
+
+    /// How many of the streets it plays the server took, and how many proposals it refused.
+    pub fn streets(&self) -> Option<(usize, u32)> {
+        self.streets.as_ref().map(Streets::count)
     }
 
     /// The seat's number.
@@ -73,18 +103,33 @@ impl Bot {
         if !turn.send.is_empty() {
             self.connection.push_all(&turn.send)?;
         }
+        let (proposals, reports) = self
+            .streets
+            .as_mut()
+            .map(|streets| streets.step(now, self.view.as_ref()))
+            .unwrap_or_default();
+        for proposal in &proposals {
+            self.connection.push(proposal)?;
+        }
         self.sequence = self.sequence.wrapping_add(1);
         let update = self.connection.synchronize_waiting(
             self.epoch,
             self.sequence,
             Some(turn.pose),
-            &[],
+            &reports,
             VIEW_WAIT,
         )?;
         // Another world (the server's world was reset): in it, in free roam, at once.
         if update.world_epoch != self.epoch {
             self.epoch = update.world_epoch;
             self.connection.report_loaded(self.epoch)?;
+        }
+        if let Some((recording, lines)) = &mut self.recording {
+            let (line, ask) = recording.view(&update, now);
+            lines.push(line);
+            if let Some(ask) = ask {
+                self.connection.push(&ask)?;
+            }
         }
         self.view = Some(update);
         Ok(())
@@ -100,6 +145,12 @@ impl Bot {
             };
             for packet in packets {
                 if let ToClient::Order(order) = packet {
+                    if let Some(streets) = &mut self.streets {
+                        streets.heard(&order);
+                    }
+                    if let Some((recording, lines)) = &mut self.recording {
+                        lines.extend(recording.heard(&order));
+                    }
                     answers.extend(self.pilot.heard(&order, now));
                 }
             }

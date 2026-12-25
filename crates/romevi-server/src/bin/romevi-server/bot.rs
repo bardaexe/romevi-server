@@ -5,10 +5,12 @@
 //! stepped every [`TICK`] with the real clock passed in, until their time is up or Ctrl+C.
 use anyhow::{Context, Result, bail};
 use romevi_link::Connection;
-use romevi_link::headless::{Bot, Path, Pilot, Plan, TICK};
+use romevi_link::headless::{Bot, Path, Pilot, Plan, Streets, TICK};
 use romevi_session::entity::EntityId;
 use romevi_session::{Error, MAX_SEAT, validate_name};
+use std::io::Write;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -20,6 +22,8 @@ use crate::tone::{Source, Tone};
 const MAX_BOTS: usize = romevi_session::PLAYER_CEILING;
 /// The largest path file read, in bytes.
 const MAX_PATH_FILE: u64 = 16 * 1024 * 1024;
+/// How often a bot that plays streets says how many the server took.
+const STREETS_TOLD_EVERY: u32 = 200;
 
 /// Runs the bots `options` describe until their time is up or Ctrl+C.
 pub(crate) fn run(options: BotOptions) -> Result<()> {
@@ -47,9 +51,10 @@ pub(crate) fn run(options: BotOptions) -> Result<()> {
     for (index, name) in names.into_iter().enumerate() {
         let plan = plan_for(&base, index)?;
         let (stop, address, voice) = (Arc::clone(&stop), options.server, voice.clone());
+        let files = (options.record_streets.clone(), options.play_streets.clone());
         threads.push(std::thread::spawn(move || {
             let pilot = Pilot::new(plan, start);
-            let result = one(address, &name, (pilot, voice), until, &stop);
+            let result = one(address, &name, (pilot, voice), files, (until, &stop));
             if let Err(error) = &result {
                 eprintln!("{name}: {error:#}");
             }
@@ -140,15 +145,27 @@ fn one(
     address: SocketAddr,
     name: &str,
     (pilot, voice): (Pilot, Option<Source>),
-    until: Option<Duration>,
-    stop: &AtomicBool,
+    (record, play): (Option<PathBuf>, Option<PathBuf>),
+    (until, stop): (Option<Duration>, &AtomicBool),
 ) -> Result<()> {
+    let streets = play.as_deref().map(streets).transpose()?;
+    let mut written = record
+        .map(|file| {
+            std::fs::File::create_new(&file).with_context(|| format!("making {}", file.display()))
+        })
+        .transpose()?;
     let connection = Connection::join(address, name, "").map_err(refused)?;
     let mut tone = match voice {
         Some(source) => Some(Tone::new(connection.voice_lane(), source)?),
         None => None,
     };
     let mut bot = Bot::enter(connection, pilot).map_err(refused)?;
+    if let Some(streets) = streets {
+        bot.play(streets);
+    }
+    if written.is_some() {
+        bot.record();
+    }
     println!("{name} joined as player {}", bot.player_id().get());
     let started = Instant::now();
     let mut steps: u32 = 0;
@@ -169,12 +186,27 @@ fn one(
         if let Some(tone) = &mut tone {
             tone.speak(now);
         }
+        for line in bot.recorded() {
+            if let Some(file) = &mut written {
+                writeln!(file, "{line}").context("writing the streets down")?;
+            }
+        }
+        if let Some((taken, refused)) = bot.streets().filter(|_| steps % STREETS_TOLD_EVERY == 0) {
+            println!("{name}: streets: {taken} taken, {refused} refused so far");
+        }
         steps = steps.saturating_add(1);
         let due = started + TICK * steps;
         std::thread::sleep(due.saturating_duration_since(Instant::now()));
     }
     println!("{name} leaves");
     Ok(())
+}
+
+/// The recorded streets in `file`.
+fn streets(file: &std::path::Path) -> Result<Streets> {
+    let text =
+        std::fs::read_to_string(file).with_context(|| format!("reading {}", file.display()))?;
+    Streets::parse(&text).map_err(|error| anyhow::anyhow!("reading {}: {error}", file.display()))
 }
 
 /// Why a server did not take a bot, in words that say what to do.

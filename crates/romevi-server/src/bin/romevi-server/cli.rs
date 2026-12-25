@@ -135,6 +135,13 @@ pub(crate) struct BotOptions {
     /// WAV at 48,000 samples a second (the server needs radius under [voice])
     #[arg(long, value_name = "FILE.WAV", conflicts_with = "tone")]
     pub(crate) speech: Option<PathBuf>,
+    /// Write down the people and cars of the streets another player's game shares near the bot
+    #[arg(long, value_name = "FILE")]
+    pub(crate) record_streets: Option<PathBuf>,
+    /// Play such a file back as this bot's own streets, once: another game's people and cars
+    /// without another game
+    #[arg(long, value_name = "FILE", conflicts_with = "record_streets")]
+    pub(crate) play_streets: Option<PathBuf>,
 }
 
 /// `x,y,z` in metres.

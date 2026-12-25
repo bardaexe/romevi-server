@@ -53,6 +53,8 @@ pub(super) struct Copy {
     pub(super) riding: Riding,
     /// The skin a resource gave it, as this game's ped is dressed in it.
     pub(super) worn: super::skins::Worn,
+    /// Whether it is drawn (`super::seen`).
+    pub(super) seen: super::seen::Seen,
 }
 
 #[derive(Default)]
@@ -112,6 +114,7 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         armed: Armed::Unarmed,
         riding: Riding::default(),
         worn: None,
+        seen: Default::default(),
     });
     let adopted = match copy.body {
         making::Body::Loading { .. } | making::Body::Resting(_) => {
