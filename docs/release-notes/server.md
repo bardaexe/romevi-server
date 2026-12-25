@@ -17,9 +17,12 @@
 - Resources are written in Pluto, a superset of Lua 5.5. Nearly every resource runs as it is; `compatible_mode 'on'` in its manifest helps one that doesn't.
 - Resources can find the parts of cars and people by name, tune one vehicle's power, top speed and grip, open garage doors, gates and vaults for everyone, attach players to things, choose how voices sound, and add pages to the pause menu.
 - Broken and looted objects of the map, torn doors, burst tyres and missing windows are the same in every player's game.
+- Every player sees the same traffic light at a junction at the same moment.
 - You decide whether the items the game lays out can be taken, and whether shops, registers and safes can be robbed.
 - Bots for testing, a relay for servers that cannot open a port, and a container image.
 - A resource can keep a blip's icon on the big map however far out a player zooms.
+- Resources can draw text on each player's screen in the game's own fonts: https://docs.romevi.net/developers/screen-text
+- Resources can play the game's particle effects, once or lasting, for every player near them: https://docs.romevi.net/developers/particle-effects
 - You can limit how many connections one address may open at once: `connections_per_address` under `[players]`.
 
 **Improved**
@@ -36,6 +39,7 @@
 - Players can shoot at each other whatever character they play.
 - A script that makes a car and puts the player in it at once seats them every time.
 - A resource can read its own PNG pictures, for the phone's icons and albums.
+- A resource that stops gives the player back what it changed: they are no longer left invisible, frozen, invincible or with a faded screen.
 - A player whose game takes the server's messages too slowly no longer makes the server use more and more memory.
 
 Everything in detail: https://docs.romevi.net/owners/updating and, for script developers, https://docs.romevi.net/developers/migrating
