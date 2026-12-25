@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The players' games and the server's money: what a game is told, and what its own reports do.
-use std::sync::mpsc::{Receiver, channel};
+use crate::resources::push_queue::{PushReceiver, channel};
 
 use romevi_session::Order;
 use romevi_session::PlayerId;
@@ -16,7 +16,7 @@ use crate::world::money::{Balances, Cause};
 
 /// A server without a world file and one player of `account` (none: signed in without one),
 /// connected, with a push stream whose orders the receiver gets.
-fn with_player(account: Option<&str>) -> (crate::Server, Requester, Receiver<Outgoing>) {
+fn with_player(account: Option<&str>) -> (crate::Server, Requester, PushReceiver) {
     let server = crate::Server::bind(crate::ServerOptions {
         listen: "127.0.0.1:0".parse().unwrap(),
         capacity: 4,
@@ -51,7 +51,7 @@ fn with_player(account: Option<&str>) -> (crate::Server, Requester, Receiver<Out
 }
 
 /// The balances each `money` order on the stream so far told the game.
-fn told(pushed: &Receiver<Outgoing>) -> Vec<(i64, i64)> {
+fn told(pushed: &PushReceiver) -> Vec<(i64, i64)> {
     pushed
         .try_iter()
         .filter_map(|outgoing| match outgoing {

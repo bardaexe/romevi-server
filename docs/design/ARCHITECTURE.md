@@ -101,7 +101,8 @@ src/
                       `updates/` beside the program and put in place at the next start
   resources/          the script host: service.rs (the thread), host/, catalog, entry,
                       api/ (one file per class, named as the class), hooks.rs, listing.rs
-                      (what it publishes for the console)
+                      (what it publishes for the console), push_queue.rs (what waits for
+                      each push stream, bounded; `net/push.rs` writes it)
   net/                connections and streams: accept, connection, control/ (join.rs,
                       held.rs: a join waiting for the resources, its HELD lines), push,
                       files, datagrams, voice, discovery, load, reach and owner_relay

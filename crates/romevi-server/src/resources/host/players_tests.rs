@@ -133,9 +133,9 @@ fn answers_are_rate_limited_and_orders_queued_once_and_frame_bounded() {
     for amount in 0..20 {
         queue(&mut host, Order::Armour(order::Armour { amount }));
     }
-    let (send, stream) = std::sync::mpsc::channel();
+    let (send, stream) = crate::resources::push_queue::channel();
     host.listen(1, 7, send);
-    let batches = |stream: &std::sync::mpsc::Receiver<Outgoing>| {
+    let batches = |stream: &crate::resources::push_queue::PushReceiver| {
         stream
             .try_iter()
             .filter_map(|outgoing| match outgoing {

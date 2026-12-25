@@ -129,8 +129,7 @@ pub(crate) struct Hub {
     pub(crate) scope: Mutex<world::views::Scope>,
     /// Explosions, projectiles and fires.
     /// Each player's push stream channel, with the number of the connection it belongs to.
-    pub(crate) streams:
-        Mutex<BTreeMap<PlayerId, (u64, std::sync::mpsc::Sender<resources::Outgoing>)>>,
+    pub(crate) streams: Mutex<BTreeMap<PlayerId, (u64, resources::push_queue::PushSender)>>,
     /// When the server started: the origin of its clock.
     pub(crate) started: Instant,
     /// The address the endpoint is bound to.

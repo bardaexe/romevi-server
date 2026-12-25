@@ -4,12 +4,12 @@
 //! A player's health and armour set by a resource: both the world's.
 
 use crate::resources::host::{Host, WorldAction};
+use crate::resources::push_queue::PushReceiver;
 use crate::resources::tests::{Fixture, player, seen};
 use crate::world::decisions::Outgoing;
 use romevi_session::PlayerId;
 use romevi_session::resource::Event;
 use serde_json::{Value, json};
-use std::sync::mpsc::Receiver;
 
 fn server() -> crate::Server {
     crate::Server::bind(crate::ServerOptions {
@@ -27,7 +27,7 @@ fn seated<'a>(
     server: &'a crate::Server,
     fixture: &Fixture,
     script: &str,
-) -> (impl Sized + 'a, PlayerId, Receiver<Outgoing>, Host) {
+) -> (impl Sized + 'a, PlayerId, PushReceiver, Host) {
     let shared = &server.shared;
     let (member, _) = shared
         .join(&format!("JOIN {} guest p1 -", romevi_session::VERSION))
@@ -61,7 +61,7 @@ fn seated<'a>(
             &sync,
         )
         .unwrap();
-    let (stream, orders) = std::sync::mpsc::channel();
+    let (stream, orders) = crate::resources::push_queue::channel();
     shared
         .streams
         .lock()
@@ -80,7 +80,7 @@ fn seated<'a>(
 }
 
 /// The orders that reached the player's game, as events.
-fn ordered(orders: &Receiver<Outgoing>) -> Vec<Event> {
+fn ordered(orders: &PushReceiver) -> Vec<Event> {
     orders
         .try_iter()
         .flat_map(|outgoing| match outgoing {

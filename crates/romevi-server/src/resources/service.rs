@@ -5,7 +5,7 @@
 //! the resource host (a player's frames and packets, what the server tells resources, the
 //! decisions they may refuse, console lines).
 
-use super::Outgoing;
+pub(crate) use super::push_queue::{Behind, PushReceiver, PushSender, channel as push_channel};
 use crate::{world::streets::Asked, world::vehicles::Pending};
 use romevi_session::{Error, PlayerId};
 use std::{
@@ -29,7 +29,7 @@ pub(super) enum Request {
     /// `RESOURCES` or `UI` from a player: the seat, its connection, the frame.
     Frame(u64, u64, String, mpsc::SyncSender<Result<String, Error>>),
     /// A player's push stream opened, on that connection.
-    Listen(u64, u64, mpsc::Sender<Outgoing>),
+    Listen(u64, u64, PushSender),
     /// `PUSH`: packets from a player's game.
     Push(u64, u64, Vec<u8>, mpsc::SyncSender<Result<Vec<u8>, Error>>),
     /// What the server tells resources on its own: each with the player it concerns.
@@ -175,12 +175,7 @@ impl Service {
     }
 
     /// Player `id`'s push stream opened on `connection`: it reads from `send`.
-    pub fn listen(
-        &self,
-        id: PlayerId,
-        connection: u64,
-        send: mpsc::Sender<Outgoing>,
-    ) -> Result<(), Error> {
+    pub fn listen(&self, id: PlayerId, connection: u64, send: PushSender) -> Result<(), Error> {
         self.requests
             .put(Request::Listen(id.get(), connection, send))
             .map_err(|_| Error::Resource)
