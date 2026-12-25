@@ -50,6 +50,8 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     configure_probe(image);
     // The game's own crash guards and the shared clock's hooks, hooks or not.
     guard(image);
+    // More places for archetype files, before the game sets its table up.
+    raise_archetype_room(image);
     install_fuel(image);
     // Reduced vehicle damage, the kill shot and crash cameras and their settings' rows: the
     // game's own until this game is in a server's world.
@@ -269,6 +271,23 @@ fn guard(image: &Image) {
         Ok(false) => tracing::info!("wasted screen hook: in from before a reload, used again"),
         Err(why) => tracing::warn!(
             "wasted screen hook: not in ({why}); wasted_screen off hides only the red screen"
+        ),
+    }
+}
+
+/// The game's table of archetype files given more places, when the code that sizes it is
+/// known for this build and the table is not set up yet: one line in the log either way.
+fn raise_archetype_room(image: &Image) {
+    use romevi_game::stream::room::{self, Raised};
+    match room::install(image) {
+        Raised::Now { from, to } => {
+            tracing::info!("archetype files: room raised from {from} to {to}")
+        }
+        Raised::Before { to } => {
+            tracing::info!("archetype files: room of {to}, raised before a reload")
+        }
+        Raised::Not(why) => tracing::info!(
+            "archetype files: room as the game has it ({why}); a full table refuses new files"
         ),
     }
 }

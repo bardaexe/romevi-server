@@ -9,6 +9,7 @@
 
 pub mod code;
 pub mod live;
+pub mod room;
 pub mod routes;
 pub mod slots;
 
