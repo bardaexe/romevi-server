@@ -279,6 +279,23 @@ pub enum Request {
     /// The player's answer about one site, given in the game: whether this server's pages may
     /// reach it.
     SiteAnswer { site: String, allow: bool },
+    /// Whether the game may download the server's files it lacks now (`total` bytes in all,
+    /// `missing` of them in `files` files): answered `{decision, name}`, "allow" or "refuse" from
+    /// the player's choice and kept answer, or "ask" with the words for the framework's own page
+    /// (`text`), while the launcher's window asks too (`crate::assets::consent`). An older
+    /// launcher does not know it and refuses.
+    AssetsConsent {
+        total: u64,
+        missing: u64,
+        files: usize,
+    },
+    /// The player's answer about the server's files, given in the game: kept by the launcher
+    /// for the server with `remember`.
+    AssetsAnswer {
+        allow: bool,
+        remember: bool,
+        total: u64,
+    },
     /// The server is reached through its router ([`Joined::punch`]): this is where the game's
     /// new socket is seen from outside (`ip:port`), for the launcher to give the portal, which
     /// has the server knock on it. Answered once the server has been asked. An older launcher

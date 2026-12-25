@@ -6,6 +6,7 @@
 //! stopped), and places the files for the game. It never touches the game: the main thread gives
 //! the placed files to it.
 
+use super::consent::{self, Launcher, Question};
 use super::place::{Mount, Placed};
 use romevi_link::asset_cache::AssetCache;
 use romevi_link::asset_fetch::{AssetFetch, fetch_index};
@@ -26,8 +27,8 @@ const PROGRESS_EVERY: Duration = Duration::from_millis(500);
 /// How long the thread sleeps between looks at its stop flag while it waits.
 const NAP: Duration = Duration::from_millis(100);
 
-/// What the player allows (`ROMEVI_ASSETS`: `never`, else downloads are allowed here: the
-/// launcher asked before the game started).
+/// What the player allows (`ROMEVI_ASSETS`: `never`, else downloads are allowed here, asked
+/// first through the launcher when it can: [`super::consent`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Consent {
     Allowed,
@@ -109,6 +110,8 @@ fn run<S: Duplex>(
     stop: &AtomicBool,
 ) -> Error {
     let mut done: Option<String> = None;
+    // The launcher is asked before files this game lacks are downloaded (never with `never`).
+    let mut ask = consent::Pipe::asker(work.consent == Consent::Allowed);
     loop {
         if stop.load(Ordering::Relaxed) {
             return Error::Io(std::io::ErrorKind::Interrupted.into());
@@ -126,7 +129,7 @@ fn run<S: Duplex>(
         let version = listed.as_ref().map(|(hash, _)| hash.clone());
         if version != done {
             let result = match listed {
-                Some((_, index)) => one_index(files, &mut work, &index, send, stop),
+                Some((_, index)) => one_index(files, &mut work, &mut ask, &index, send, stop),
                 None => {
                     let _ = send.send(Fetched::Listed(Vec::new(), 0));
                     let _ = send.send(Fetched::Placed(Vec::new()));
@@ -149,11 +152,36 @@ fn run<S: Duplex>(
     }
 }
 
+/// Whether the files `fetch` lacks may be downloaded: asked through the launcher, the state
+/// staying `downloading` at the bytes there meanwhile. `Err(None)`: the thread was stopped.
+fn allowed(
+    work: &mut Work,
+    ask: &mut Option<Box<dyn Launcher>>,
+    index: &AssetIndex,
+    fetch: &AssetFetch,
+    send: &mpsc::Sender<Fetched>,
+    stop: &AtomicBool,
+) -> Result<bool, Option<Failure>> {
+    let (bytes, total) = fetch.progress();
+    let Some(launcher) = ask.as_mut().filter(|_| bytes < total) else {
+        return Ok(true);
+    };
+    let _ = send.send(Fetched::Progress(bytes, total));
+    let question = Question {
+        total,
+        missing: total - bytes,
+        files: consent::lacking(index, &mut work.cache),
+    };
+    let mut nap = || std::thread::sleep(NAP);
+    consent::settle(launcher.as_mut(), &question, stop, &mut nap).ok_or(None)
+}
+
 /// Download and place what `index` needs: `Err(Some)` refused here, `Err(None)` the stream
 /// ended or the thread was stopped.
 fn one_index<S: Duplex>(
     files: &mut Files<S>,
     work: &mut Work,
+    ask: &mut Option<Box<dyn Launcher>>,
     index: &AssetIndex,
     send: &mpsc::Sender<Fetched>,
     stop: &AtomicBool,
@@ -171,6 +199,9 @@ fn one_index<S: Duplex>(
         return Err(Some(Failure::Declined));
     }
     let mut fetch = AssetFetch::new(index, &mut work.cache);
+    if !allowed(work, ask, index, &fetch, send, stop)? {
+        return Err(Some(Failure::Declined));
+    }
     let mut said = Instant::now();
     while !fetch.finished() {
         if stop.load(Ordering::Relaxed) {

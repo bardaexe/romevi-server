@@ -5,8 +5,9 @@
 //! ([`fetch`]) going and tells the server where this game is (`assets.state`); the game's main
 //! thread gives placed files to the game ([`tick`], through `romevi_game::stream`), and streamed
 //! textures to its texture stores ([`textures`]); the model requests ask [`waiting`] first, so a
-//! streamed model is not asked of the game before its files are live.
+//! streamed model is not asked of the game before its files are live; [`consent`] asks first.
 
+pub(crate) mod consent;
 mod fetch;
 mod give;
 mod orders;
@@ -19,8 +20,7 @@ pub use orders::orders;
 pub(crate) use shared::gave_anything;
 
 use fetch::{Consent, Fetched, Fetcher, Work};
-use romevi_link::Connection;
-use romevi_link::asset_cache::AssetCache;
+use romevi_link::{Connection, asset_cache::AssetCache};
 use romevi_session::assets::state::Report;
 use romevi_session::{Error, packet::ToServer};
 use std::path::PathBuf;
