@@ -73,7 +73,8 @@ add up. `description`, `author` and `version` are one line of at most 200 charac
 ## Files
 
 Without `ui_page`, `files` lists data the scripts read with `Resource.LoadFile`: `.pluto`,
-`.lua`, `.json`, `.txt` and `.png` files only, written in full.
+`.lua`, `.json`, `.txt` and `.png` files only, written in full. With `ui_page` or `dui_pages` the
+pictures are the page's, and scripts cannot read them: keep pictures for the phone in a resource without a page.
 
 ```lua
 script 'server.pluto'

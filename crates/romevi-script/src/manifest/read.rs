@@ -118,7 +118,12 @@ impl Manifest {
             }
         };
         let mut list = |name: &str| reading.lists.remove(name).unwrap_or_default();
-        let (scripts, files, dependencies) = (list("scripts"), list("files"), list("dependencies"));
+        let (scripts, mut files, dependencies) =
+            (list("scripts"), list("files"), list("dependencies"));
+        // A page may have far more pictures than a resource has scripts and data.
+        if ui_page.is_some() || !dui_pages.is_empty() {
+            files.retain(|file| !file.ends_with(romevi_session::resource::PICTURE));
+        }
         let (replace, maps) = (list("replace"), list("maps"));
         let twins = both_extensions("scripts", &scripts).or_else(|| both_extensions("maps", &maps));
         if let Some(why) = twins {

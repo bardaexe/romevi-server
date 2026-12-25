@@ -7,7 +7,7 @@
 import { Reference } from '../api';
 import { Finding, FolderListing, lookup } from '../findings';
 import { BOTH_MANIFESTS, MANIFEST_LUA, MANIFEST_PLUTO, isManifestName } from '../folders';
-import { LUA_EXTENSIONS, MAX_DUI_PAGES, MAX_LISTED_FILES, MAX_MOVIES, MAX_SITES, checkMovieName, checkPageFile, checkPagePath, checkResourceName, checkScriptPath, checkSite, globMatch, isGlob, isScriptFile, near } from '../rules';
+import { LUA_EXTENSIONS, MAX_DUI_PAGES, MAX_LISTED_FILES, MAX_MOVIES, MAX_SITES, PICTURE, checkMovieName, checkPageFile, checkPagePath, checkResourceName, checkScriptPath, checkSite, globMatch, isGlob, isScriptFile, near } from '../rules';
 import { COMPATIBLE_MODE, COMPATIBLE_VALUES, ManifestCall, ManifestValue, ParsedManifest } from './parse';
 
 const LISTS: Record<string, string> = {
@@ -172,7 +172,7 @@ export function checkManifest(parsed: ParsedManifest, ref: Reference, folder: Fo
   for (const list of STEM_LISTS) bothExtensions(list, entries[list] ?? [], add);
 
   // Of `files`, those a script may read: patterns and a page's other files have their own limit.
-  const data = (entries.files ?? []).filter((file) => checkScriptPath(file.value) === undefined);
+  const data = (entries.files ?? []).filter((file) => checkScriptPath(file.value) === undefined && !(hasPage && file.value.endsWith(PICTURE)));
   const count = (entries.scripts ?? []).length + data.length;
   if (count > MAX_LISTED_FILES) {
     const first = parsed.calls[0];

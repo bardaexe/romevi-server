@@ -11966,7 +11966,7 @@ Resource = {}
 ---end)
 ---```
 ---@param path string From the resource's folder: `data/items.json`.
----@return string? # Nil when there is none, or `files` in the manifest does not list it.
+---@return string? # Nil when there is none, or `files` in the manifest does not list it. In a resource with `ui_page` or `dui_pages` a picture is the page's: nil too.
 function Resource.LoadFile(path) end
 
 ---Offers a function to other resources.

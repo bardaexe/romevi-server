@@ -7,6 +7,8 @@
 
 /** Script and data paths: what `scripts` and (without a page) `files` take. */
 const SCRIPT_EXTENSIONS = ['.pluto', '.lua', '.json', '.txt', '.png'];
+/** A picture's extension: in a resource with a page the pictures are the page's, not the scripts'. */
+export const PICTURE = '.png';
 
 /** The extensions of a script (and of a map): both are Pluto, the name changes nothing. */
 export const LUA_EXTENSIONS = ['.pluto', '.lua'];

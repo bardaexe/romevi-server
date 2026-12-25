@@ -51,7 +51,9 @@ pub fn validate_path(path: &str) -> Result<(), Error> {
 
 /// The extensions of a resource's scripts and their data. A page's files (`ui_page`) are sent
 /// to players apart and may be of any kind (see [`crate::nui`]).
-pub const EXTENSIONS: [&str; 5] = [".pluto", ".lua", ".json", ".txt", ".png"];
+pub const EXTENSIONS: [&str; 5] = [".pluto", ".lua", ".json", ".txt", PICTURE];
+/// A picture's extension. In a resource with a page the pictures are the page's, not the scripts'.
+pub const PICTURE: &str = ".png";
 
 /// Why a resource name is refused, in words for whoever named it.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
