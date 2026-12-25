@@ -271,7 +271,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 675, unsafe fn 413, unsafe impl 0
+romevi-game: blocks 677, unsafe fn 413, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -323,6 +323,7 @@ romevi-game: SAFETY: a new mapping at a free fixed address, or a null if it is n
 romevi-game: SAFETY: a new page of our own, larger than the stub, made read and execute before anyone may jump to it.
 romevi-game: SAFETY: a new reservation anywhere (high, away from the low 4 GiB), then the commit of its first `size` bytes; the page after them stays reserved, no-access.
 romevi-game: SAFETY: a null string and one past the address space are not read; the blocks are ours, end in a NUL and are read no further than it.
+romevi-game: SAFETY: a page of our own, with a leaf function that writes its two out arguments.
 romevi-game: SAFETY: a page of ours.
 romevi-game: SAFETY: a place inside the section's array, which has room for it.
 romevi-game: SAFETY: a query; `info` is ours and as large as said.
@@ -468,6 +469,7 @@ romevi-game: SAFETY: inside the game's own count of this tab's rows, on its thre
 romevi-game: SAFETY: inside the harness's own memory, checked above.
 romevi-game: SAFETY: into our own buffer; from ourselves, where a bad address fails the call.
 romevi-game: SAFETY: lookups by NUL-terminated names; kernel32 is loaded in every process.
+romevi-game: SAFETY: mapped code of the game's, compared above with the whole stock function and again by `replace` while every other thread is stopped; the eight bytes written are two whole instructions, and the function's later instructions stay where they were.
 romevi-game: SAFETY: memory of our own, executable, run only as the code written into it.
 romevi-game: SAFETY: memory of our own, starting with a jump elsewhere.
 romevi-game: SAFETY: memory of this thread's own, executable, that nothing runs.
