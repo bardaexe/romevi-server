@@ -320,8 +320,20 @@ fn the_script_array_object_readers_are_refused() {
 /// raw path with cells it lays out. `_ADD_WEAPON_OBJECT_COMPONENTS` reads a script array object
 /// through `components` (batch 46) and is how the framework puts components on weapon objects.
 /// In table order. `_CREATE_MARKER` (batch 53): the game reads the type of the object in its
-/// buffer, so a zeroed one faults; the framework lays the object out itself.
-const FRAMEWORK_ONLY: &[&str] = &["_CREATE_MARKER", "_ADD_WEAPON_OBJECT_COMPONENTS"];
+/// buffer, so a zeroed one faults; the framework lays the object out itself. The script thread
+/// natives: a resource's call runs on the framework's own script thread, so the "this script"
+/// ones would change the framework's thread, and ending or asking a thread to exit could end
+/// the framework's thread or the game's own scripts; the framework calls the ones it needs
+/// through its own catalogue.
+const FRAMEWORK_ONLY: &[&str] = &[
+    "_CREATE_MARKER",
+    "NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME",
+    "SET_THIS_SCRIPT_CAN_BE_PAUSED",
+    "TERMINATE_THREAD",
+    "_REQUEST_THREAD_EXIT",
+    "SET_THIS_THREAD_PRIORITY",
+    "_ADD_WEAPON_OBJECT_COMPONENTS",
+];
 
 #[test]
 fn a_framework_only_native_is_refused_to_resources_but_not_to_the_framework() {

@@ -405,12 +405,17 @@ errors you may see:
   others. Natives that only hand back a new list in that form (`GET_PED_NEARBY_VEHICLES`,
   `GET_PED_NEARBY_PEDS`) still run, but what they leave is the game's own list, which a resource
   cannot read.
-- **Some natives only ROME VI calls.** A native ROME VI itself needs, but which takes something
-  a resource cannot give safely, is refused to resources only: a call from a server script or
-  an in-game function fails with an error saying only ROME VI's framework calls it, while ROME
-  VI's own calls, which build the argument themselves, still run. Today that is
-  `_ADD_WEAPON_OBJECT_COMPONENTS` (it takes a list in the game's own form; ROME VI uses it to
-  put components on weapons in the world). Its reference entry says "Refused to resources".
+- **Some natives only ROME VI calls.** A native ROME VI itself needs, but which a resource
+  cannot call safely, is refused to resources only: a call from a server script or an in-game
+  function fails with an error saying only ROME VI's framework may call it, while ROME VI's own
+  calls still run. Today these are `_ADD_WEAPON_OBJECT_COMPONENTS` (it takes a list in the
+  game's own form; ROME VI uses it to put components on weapons in the world), `_CREATE_MARKER`
+  (it reads an object in the game's own form, which ROME VI builds itself), and the natives that
+  end a script thread or change "this script": `TERMINATE_THREAD`, `_REQUEST_THREAD_EXIT`,
+  `SET_THIS_THREAD_PRIORITY`, `SET_THIS_SCRIPT_CAN_BE_PAUSED` and
+  `NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME`. Every native a resource calls runs on ROME VI's
+  own script thread, so "this script" is ROME VI's, and ending a thread could end ROME VI's
+  thread or the game's own scripts. Their reference entries say "Refused to resources".
 - **A handle must be one the game gave.** Volumes, item sets, prompts, interactions, cover
   points, scenario blocking areas, looped particle effects, shape tests, interiors, script
   instances, localized texts and the other numbered handles are found by the game in its own

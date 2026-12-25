@@ -117,9 +117,10 @@ pub struct Native {
     pub aliases: Vec<&'static str>,
     /// Never callable: it crashes the game.
     pub denied: bool,
-    /// Refused to resources (flag `framework-only`): only ROME VI's framework calls it, with
+    /// Refused to resources (flag `framework-only`): only ROME VI's framework may call it, with
     /// cells it lays out itself on its raw path, which reads no refusal (a resource could not
-    /// give it a safe argument, such as a script array the game reads).
+    /// call it safely: it takes an argument a resource cannot give safely, such as a script array
+    /// the game reads, or it acts on the script thread the framework runs every call on).
     pub framework_only: bool,
     /// The parameters that are handles of the game's pools ([`crate::pools`]), in the table's
     /// order.
@@ -138,7 +139,7 @@ impl Native {
     pub fn refusal(&self) -> Option<String> {
         if self.framework_only && !self.denied && self.named() {
             Some(format!(
-                "{} is refused: only ROME VI's framework calls it, a resource cannot give it a safe argument",
+                "{} is refused: only ROME VI's framework may call it, a resource cannot call it safely",
                 self.name
             ))
         } else {

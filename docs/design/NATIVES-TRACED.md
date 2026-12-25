@@ -2579,11 +2579,29 @@ one to be named only as the first argument of `.raw(`, so the framework never se
 path that refuses it. The reference gives such a native `refused: "framework"`; the natives
 pages say "Refused to resources: only the framework calls it".
 
-`_ADD_WEAPON_OBJECT_COMPONENTS` is the only one: it reads a script array object through
-`components` (count `+0x08`, item size `+0x10`, items `+0x28`, batch 46), which a resource's
-buffer would choose, and the framework builds that array itself to put components on weapon
-objects (`world/attachments/game.rs`). Test:
-`a_framework_only_native_is_refused_to_resources_but_not_to_the_framework`
+`_ADD_WEAPON_OBJECT_COMPONENTS` reads a script array object through `components` (count
+`+0x08`, item size `+0x10`, items `+0x28`, batch 46), which a resource's buffer would choose,
+and the framework builds that array itself to put components on weapon objects
+(`world/attachments/game.rs`). `_CREATE_MARKER` is batch 53's.
+
+The script thread natives are flagged too. Every resource call runs on the framework's own
+script thread (`Owner`, `romevi-game/src/script/script.rs`), so a native that acts on "this script" changes
+the framework's thread, and one that takes a thread id can end any thread:
+
+- `TERMINATE_THREAD` (`0xBF15E5AD7812AD51`) and `_REQUEST_THREAD_EXIT` (`0xA8529B93821B9BCE`)
+  take any thread id: a resource could end the framework's thread (the session with it) or
+  the game's own scripts, which the framework stops and keeps stopped itself
+  (`romevi-game/src/script/story.rs`).
+- `SET_THIS_THREAD_PRIORITY` (`0x0D120D5EBD49A211`): the framework sets its thread's priority
+  once at start (`Owner::start`, which checks it took) and nothing else may change it.
+- `SET_THIS_SCRIPT_CAN_BE_PAUSED` (`0x860915E7CDEAC891`), by its name, changes whether the
+  framework's thread stops while the game is paused (not traced further), and `NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME`
+  (`0x7A229EFFC2F1539C`) changes how the game treats it in a network game; neither does
+  anything a resource owns.
+
+The framework's own calls of the first three go through `romevi_game::natives::CATALOG`
+(`natives::call`, `script::request_exit`), which never reads the table's flags, so they are
+unchanged. Test: `a_framework_only_native_is_refused_to_resources_but_not_to_the_framework`
 (`array_limit_tests.rs`: refused by `callable`, `prepare` and `marshal`; no other row flagged).
 
 ### Batch 48: natives that read the script array already in their cell (safety)
