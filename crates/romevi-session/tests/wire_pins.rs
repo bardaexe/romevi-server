@@ -463,10 +463,11 @@ fn car(x: f32) -> PackedEntity {
         body: body([x, 2.0, 3.0], 90.0),
         simulator: 4,
         generation: 2,
-        // A resource turned it and opened its boot: what its simulator takes up (protocol 31).
+        // A resource turned it and opened its boot and door 31: what its simulator takes up
+        // (protocol 31; thirty-two doors, protocol 42).
         take: romevi_session::entity::Take {
             parts: romevi_session::entity::take::HEADING,
-            doors: 1 << 5,
+            doors: 1 << 5 | 1 << 31,
         },
         seats: vec![(DRIVER, 4), (0, 7)],
         detail: Detail::None,
@@ -555,9 +556,9 @@ fn street_car() -> PackedEntity {
             },
             dirt: Some(120),
             plate: Some(Plate::new("12ABC345").unwrap()),
-            // Its broken parts (protocol 34).
+            // Its broken parts (protocol 34), door 31 among them (protocol 42).
             condition: VehicleCondition {
-                doors_off: 0b10,
+                doors_off: 0b10 | 1 << 31,
                 tyres_burst: 0b1001,
                 windows_gone: 0x801,
                 repairs: 3,

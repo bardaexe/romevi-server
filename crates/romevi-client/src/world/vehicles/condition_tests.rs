@@ -84,7 +84,7 @@ impl BodyShop for Fake {
     }
 }
 
-fn parts(doors_off: u8, tyres_burst: u8, windows_gone: u16, repairs: u8) -> VehicleCondition {
+fn parts(doors_off: u32, tyres_burst: u8, windows_gone: u16, repairs: u8) -> VehicleCondition {
     VehicleCondition {
         doors_off,
         tyres_burst,
@@ -109,6 +109,8 @@ fn copy(view: VehicleCondition) -> Car {
         driven: false,
         wrecked: false,
         bones: true,
+        // Every door: the tests that name doors use those they need.
+        doors: u32::MAX,
     }
 }
 
@@ -364,4 +366,65 @@ fn another_server_s_car_of_the_same_number_starts_over() {
     conditions.step(&mut game, &[car], now);
     assert_eq!(game.calls.len(), broken + 1);
     assert_eq!(game.of(1).doors_off, 1);
+}
+
+/// A truck's rear door, door 31 among the doors: broken and said like the others. A door the copy
+/// does not have is never broken, read nor said, though the views have it off.
+#[test]
+fn only_the_doors_a_copy_has_are_broken_read_and_said() {
+    let now = Instant::now();
+    let (mut conditions, mut shop) = (Conditions::default(), Fake::default());
+    let (rear, last) = (1 << 7, 1 << 31);
+    let truck = Car {
+        doors: 0b11_1111 | rear,
+        ..driven(parts(rear | last, 0, 0, 0))
+    };
+    conditions.step(&mut shop, &[truck], now);
+    assert_eq!(shop.calls, ["break 1 10000000/0/0"]);
+    // A whole truck whose door 31 reads off in the game: the copy does not have it, so it is not
+    // said.
+    let whole = Car {
+        id: id(2),
+        guid: 2,
+        ..Car {
+            view: parts(0, 0, 0, 0),
+            ..truck
+        }
+    };
+    shop.broken.insert(2, parts(last, 0, 0, 0));
+    let later = now + READ_DRIVEN_EVERY + SETTLE;
+    conditions.step(&mut shop, &[whole], now);
+    assert!(said(&conditions.step(&mut shop, &[whole], later)).is_empty());
+    // A van that has door 31: torn off there, it is said.
+    let van = Car {
+        doors: last,
+        ..driven(parts(0, 0, 0, 0))
+    };
+    let (mut conditions, mut shop) = (Conditions::default(), Fake::default());
+    conditions.step(&mut shop, &[van], now);
+    shop.broken.insert(1, parts(last, 0, 0, 0));
+    assert_eq!(
+        said(&conditions.step(&mut shop, &[van], later)),
+        [parts(last, 0, 0, 0)]
+    );
+}
+
+/// A car whose list of doors is not there yet: its torn off door is broken as soon as it is, and a
+/// motorbike, which never has one, is not told of doors again and again.
+#[test]
+fn a_door_is_broken_once_the_copy_s_list_of_doors_is_there() {
+    let now = Instant::now();
+    let (mut conditions, mut shop) = (Conditions::default(), Fake::default());
+    let rear = 1 << 7;
+    let far = Car {
+        doors: 0,
+        ..copy(parts(rear, 0, 0, 0))
+    };
+    conditions.step(&mut shop, &[far], now);
+    conditions.step(&mut shop, &[far], now);
+    assert!(shop.calls.is_empty());
+    conditions.step(&mut shop, &[Car { doors: rear, ..far }], now);
+    assert_eq!(shop.calls, ["break 1 10000000/0/0 protected"]);
+    conditions.step(&mut shop, &[Car { doors: rear, ..far }], now);
+    assert_eq!(shop.calls.len(), 1);
 }

@@ -4,11 +4,11 @@
 //! The servers' pages' host: set up, and its main loop.
 
 use romevi_nui::{
-    keys,
+    guard, keys,
     shm::{self, Shared},
     web::{self, Pages},
 };
-use servo::{RenderingContext, ServoBuilder, WebViewBuilder};
+use servo::{Preferences, RenderingContext, ServoBuilder, WebViewBuilder};
 use std::{
     cell::RefCell,
     collections::{BTreeMap, BTreeSet, VecDeque},
@@ -26,6 +26,46 @@ pub(super) fn clamp(width: u32, height: u32) -> (u32, u32) {
     )
 }
 
+/// The engine's preferences for servers' pages: no proxy, not even one of the player's environment
+/// (the engine reads no other). It would look the sites' names up and connect to them itself, out of
+/// the connection guard's sight.
+fn without_proxy() -> Preferences {
+    Preferences {
+        network_http_proxy_uri: String::new(),
+        network_https_proxy_uri: String::new(),
+        network_http_no_proxy: String::new(),
+        ..preferences()
+    }
+}
+
+impl Host {
+    /// Where the program may connect: the internet while a page of a running resource (over the
+    /// screen or in a view) lists a site the player allowed, nowhere otherwise. Before each of the
+    /// engine's turns, so no page's first request comes too early.
+    fn reach(&self) {
+        let web = self.pages.borrow().reach_the_web() || self.views.reach_the_web();
+        let policy = if web {
+            guard::Policy::Public
+        } else {
+            guard::Policy::Nothing
+        };
+        if policy != guard::policy() {
+            // Libraries loaded since the last look are covered before anything connects.
+            guard::refresh();
+            guard::set_policy(policy);
+        }
+    }
+
+    /// Once a second: libraries that came late (GStreamer's plugins) are covered too, and the log
+    /// hears of refused connections.
+    pub(super) fn watch_connections(&self) {
+        guard::refresh();
+        for note in guard::notes(Instant::now()) {
+            self.delegate.note(note);
+        }
+    }
+}
+
 /// The host with its engine, showing the frame holder and no page yet.
 fn pages_host(
     picture: Shared,
@@ -34,7 +74,7 @@ fn pages_host(
     waker: Waker,
 ) -> Host {
     let servo = ServoBuilder::default()
-        .preferences(preferences())
+        .preferences(without_proxy())
         .event_loop_waker(Box::new(waker.clone()))
         .build();
     let pages = Rc::new(RefCell::new(Pages::default()));
@@ -91,6 +131,7 @@ pub(super) fn run_pages(arguments: &Arguments) -> ! {
     'run: loop {
         let turn_began = Instant::now();
         phase(Phase::Spin);
+        host.reach();
         host.servo.spin_event_loop();
         phase(Phase::Serve);
         host.serve();
@@ -117,6 +158,7 @@ pub(super) fn run_pages(arguments: &Arguments) -> ! {
             break 'run;
         }
         phase(Phase::Spin);
+        host.reach();
         host.servo.spin_event_loop();
         host.keep_pace();
         TURNED.store(since_born().max(1), Ordering::Release);

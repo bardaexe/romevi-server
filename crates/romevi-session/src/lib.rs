@@ -308,6 +308,8 @@ pub mod state;
 /// hurt ([`order::Order::Spared`]).
 /// Protocol 42: the server's particle effects: the orders `particlePlay`, `particlesPut` and
 /// `particlesStop` ([`order::particles`]).
+/// Protocol 42: a vehicle's doors are thirty-two bits, not six, in its body, in what a simulating
+/// game takes up and in its broken parts ([`entity::door`], [`condition::DOORS`]).
 /// Only a game and a server that are both 42 talk.
 pub const VERSION: &str = "42";
 pub mod condition;

@@ -378,12 +378,15 @@ pub mod status {
 
 /// A vehicle's doors, as bits of [`Body::doors`]: bit `n` is the game's door `n` open. The game
 /// numbers them front left 0, rear left 1, front right 2, rear right 3, the hood 4 and the boot 5
-/// (as read on one car: needs checking on others).
+/// (as read on one car: needs checking on others); 6 and up are a vehicle's further doors, of which
+/// the game's own missions open 17 most often. Protocol 42 carries every number there is: the game
+/// keeps a set of doors in 32 bits too, and stops at 32 where it walks them all. A game touches only
+/// the doors its copy has.
 pub mod door {
-    /// The doors a body carries.
-    pub const COUNT: u8 = 6;
-    /// Every door bit this protocol knows; others are dropped when a body is read.
-    pub const KNOWN: u8 = (1 << COUNT) - 1;
+    /// The doors a body carries: 0 to 31.
+    pub const COUNT: u8 = 32;
+    /// Every door bit this protocol knows: all of them.
+    pub const KNOWN: u32 = u32::MAX;
 }
 
 pub mod take;
@@ -419,7 +422,7 @@ pub struct Body {
     pub body: f32,
     pub flags: u16,
     /// A vehicle's open doors ([`door`]); 0 for peds and objects.
-    pub doors: u8,
+    pub doors: u32,
     /// A vehicle's driver's controls ([`crate::inputs`]); all 0 for peds, objects and vehicles
     /// no one drives.
     pub inputs: Inputs,
@@ -468,7 +471,7 @@ pub struct PackedBody {
     pub engine: i16,
     pub body: u16,
     pub flags: u16,
-    pub doors: u8,
+    pub doors: u32,
     pub inputs: PackedInputs,
 }
 
@@ -680,7 +683,7 @@ mod tests {
             engine: 999.6,
             body: 512.2,
             flags: status::ENGINE | status::LIGHTS | status::PARKED | status::HAZARD | 0x8000,
-            doors: 0b10_0101 | 0x80,
+            doors: 0x8002_0041,
             inputs: Inputs {
                 steering: 0.5,
                 throttle: -1.0,
@@ -698,8 +701,8 @@ mod tests {
             back.flags,
             status::ENGINE | status::LIGHTS | status::PARKED | status::HAZARD
         );
-        // The front left and right doors and the boot; a door this protocol does not know goes.
-        assert_eq!(back.doors, 0b10_0101);
+        // The front left door, door 6, door 17 and door 31: every door id travels.
+        assert_eq!(back.doors, 0x8002_0041);
         assert_eq!(back.inputs.throttle, -1.0);
         assert!(back.inputs.handbrake && (back.inputs.steering - 0.5).abs() < 0.01);
         assert_eq!(PackedBody::pack(&back).unwrap(), packed);

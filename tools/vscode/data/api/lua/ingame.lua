@@ -602,7 +602,7 @@
 
 ---A vehicle's broken parts, by the game's numbers. Read, all three lists are there.
 ---@class VehicleCondition
----@field doorsOff? integer[] The doors that are off: 0 to 5.
+---@field doorsOff? integer[] The doors that are off: 0 to 31 (see `Vehicle:IsDoorOpen`).
 ---@field tyresBurst? integer[] The wheels whose tyre is burst: 0 to 5.
 ---@field windowsGone? integer[] The windows that are gone: 0 to 11.
 
