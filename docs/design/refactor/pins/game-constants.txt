@@ -109,6 +109,26 @@ src/camera/mod.rs: 0x3D
 src/camera/mod.rs: const READY: u64 = 0xAB7_F998
 src/camera/mod.rs: const TEST_LENGTH: usize = 7
 src/camera/mod.rs: const READY_VALUE: u8 = 1
+src/clock/lights.rs: 0x220CBB0
+src/clock/lights.rs: 0x8B
+src/clock/lights.rs: 0x05
+src/clock/lights.rs: 0x8A
+src/clock/lights.rs: 0x23
+src/clock/lights.rs: 0x9B
+src/clock/lights.rs: 0x08
+src/clock/lights.rs: 0x89
+src/clock/lights.rs: 0x05
+src/clock/lights.rs: 0xB8
+src/clock/lights.rs: 0x85
+src/clock/lights.rs: 0x74
+src/clock/lights.rs: 0x08
+src/clock/lights.rs: 0xC3
+src/clock/lights.rs: 0x10000
+src/clock/lights.rs: const SET_CLOCK_AT: usize = 0x220_CBB0
+src/clock/lights.rs: const DISPLACEMENT_AT: usize = 2
+src/clock/lights.rs: const READ_END: usize = 6
+src/clock/lights.rs: const NEAR_TRIES: usize = 1024
+src/clock/lights.rs: const ALLOCATION_STEP: usize = 0x1_0000
 src/clock/mod.rs: const PAGE: usize = 4096
 src/clock/pause.rs: 0x22269B0
 src/clock/pause.rs: 0x56

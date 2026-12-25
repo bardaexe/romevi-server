@@ -67,6 +67,9 @@ pub(crate) struct FrameView {
     pub(crate) entities: Vec<Shared>,
     /// As [`Session::others`].
     pub(crate) others: Vec<(PlayerId, Transform)>,
+    /// The server's clock now, in its milliseconds (wrapping), as the views let this game
+    /// reckon it: the same on every game of the server. None before the first view.
+    pub(crate) server_clock: Option<u32>,
 }
 
 /// What the game tick and the session thread share.
@@ -125,6 +128,7 @@ impl Session {
                     in_world: state.in_world,
                     entities: state.remotes.entities(local),
                     others: state.remotes.poses(local),
+                    server_clock: state.remotes.server_now(local),
                 }
             }
             Err(_) => FrameView {
@@ -133,6 +137,7 @@ impl Session {
                 in_world: false,
                 entities: Vec::new(),
                 others: Vec::new(),
+                server_clock: None,
             },
         }
     }
@@ -158,6 +163,13 @@ impl Session {
         self.lock()
             .map(|state| state.remotes.entities(local))
             .unwrap_or_default()
+    }
+
+    /// The server's clock at this game's `local` milliseconds. The frame reads it through
+    /// [`Session::frame_view`]; this getter is the reference it is tested against.
+    #[cfg(test)]
+    fn server_clock_at(&self, local: f64) -> Option<u32> {
+        self.lock().ok()?.remotes.server_now(local)
     }
 
     /// How old the newest sample of `player` is, in milliseconds (the stand-ins' check line).
@@ -444,6 +456,7 @@ pub(crate) mod tests {
             in_world: session.in_world(),
             entities: session.entities_at(local),
             others: session.others_at(local),
+            server_clock: session.server_clock_at(local),
         }
     }
 
@@ -457,6 +470,7 @@ pub(crate) mod tests {
         assert!(view.in_world);
         assert_eq!(view.entities.len(), 3);
         assert_eq!(view.others.len(), 2);
+        assert!(view.server_clock.is_some());
     }
 
     #[test]
