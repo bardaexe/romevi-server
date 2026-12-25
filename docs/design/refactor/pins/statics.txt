@@ -14,6 +14,7 @@ romevi-client: static BURNING: AtomicBool = AtomicBool::new(false)
 romevi-client: static CALLING: Cell<Option<(*const romevi_natives::Native, *const [Value])>> = const { Cell::new(None) }
 romevi-client: static CAMERA: Mutex<Option<Camera>> = Mutex::new(None)
 romevi-client: static CARRIER: carrier::Carrier = carrier::Carrier::new()
+romevi-client: static CHANGED: Mutex<BTreeMap<String, BTreeSet<Setting>>> = Mutex::new(BTreeMap::new())
 romevi-client: static CHANGED: Mutex<Option<Changed>> = Mutex::new(None)
 romevi-client: static CHECK: Mutex<Check> = Mutex::new(Check { settled: None, tries: 0, })
 romevi-client: static CHECKED: Mutex<Checked> = Mutex::new(Checked { at: None, outcomes: [None; Element::ALL.len()], })

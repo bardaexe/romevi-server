@@ -8,6 +8,7 @@
 
 use serde_json::{Value, json};
 
+use crate::game::natives::own_ped::{Setting, back};
 use crate::game::{Game, NamedNative, native};
 
 /// A native and its arguments.
@@ -31,19 +32,11 @@ pub(crate) fn ped_back(ped: &Value, health: Option<i64>) -> Vec<Call> {
             vec![ped.clone(), json!(NO_ARMOUR)],
         ),
         (native!("CLEAR_PLAYER_WANTED_LEVEL"), vec![ped.clone()]),
-        (
-            native!("SET_ENTITY_INVINCIBLE"),
-            vec![ped.clone(), json!(false)],
-        ),
-        (
-            native!("SET_ENTITY_VISIBLE"),
-            vec![ped.clone(), json!(true)],
-        ),
-        (
-            native!("SET_ENTITY_COLLISION"),
-            vec![ped.clone(), json!(true), json!(true), json!(true)],
-        ),
-        (native!("RESET_ENTITY_ALPHA"), vec![ped.clone()]),
+        // As a resource that stops gives them back.
+        back(Setting::Invincible, ped),
+        back(Setting::Hidden, ped),
+        back(Setting::NoCollision, ped),
+        back(Setting::SeeThrough, ped),
         (
             native!("CLEAR_PED_TASKS_IMMEDIATELY"),
             vec![ped.clone(), json!(false), json!(false)],

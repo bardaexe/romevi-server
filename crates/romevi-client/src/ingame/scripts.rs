@@ -38,6 +38,8 @@ pub unsafe fn tick(image: &Image) {
     let mut frame = crate::ingame::mailbox::frame();
     // SAFETY: the caller's promise for the thread and scope.
     unsafe { take_back_fades(image, &frame) };
+    // SAFETY: as above.
+    unsafe { give_back_own_ped(image, &frame) };
     // The API objects a run is given are this game's handles for them.
     for packet in &mut frame.packets {
         if let romevi_session::packet::ToClient::Run { args, .. } = packet {
@@ -101,6 +103,43 @@ unsafe fn take_back_fades(image: &Image, frame: &crate::ingame::mailbox::Frame) 
         match outcome {
             Ok(_) => tracing::info!("in-game function: a screen fade left asked for taken back"),
             Err(why) => tracing::warn!("in-game function: a fade could not be taken back: {why}"),
+        }
+    }
+}
+
+/// What a resource that stopped (`fn.forget`) left changed of the player's own person, or every
+/// resource's when the session was taken back, given back (`crate::game::natives::own_ped`).
+///
+/// # Safety
+/// As [`tick`].
+unsafe fn give_back_own_ped(image: &Image, frame: &crate::ingame::mailbox::Frame) {
+    use crate::game::natives::own_ped;
+    let mut left = Vec::new();
+    if frame.reset {
+        left.extend(own_ped::taken_back(None));
+    }
+    for packet in &frame.packets {
+        if let romevi_session::packet::ToClient::Forget { resource } = packet {
+            left.extend(own_ped::taken_back(Some(resource)));
+        }
+    }
+    if left.is_empty() {
+        return;
+    }
+    // SAFETY: the caller's promise for the thread and scope.
+    let own =
+        unsafe { crate::game::natives::run(image, crate::game::native!("PLAYER_PED_ID"), &[]) };
+    let Some(ped) = own.ok().and_then(|results| results.into_iter().next()) else {
+        return;
+    };
+    for setting in left {
+        let (native, args) = own_ped::back(setting, &ped);
+        // SAFETY: as above.
+        match unsafe { crate::game::natives::run(image, native, &args) } {
+            Ok(_) => tracing::info!("in-game function: the player's own {setting:?} given back"),
+            Err(why) => tracing::warn!(
+                "in-game function: the player's own {setting:?} could not be given back: {why}"
+            ),
         }
     }
 }
