@@ -40,7 +40,7 @@ local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
 
 Interaction.OnUsed(function(interaction, player)
     if interaction ~= counter then return end
-    player:Notify('Here you go.', { kind = 'toast' })
+    player:Notify('Here you go.')
 end)
 ```
 
@@ -215,11 +215,28 @@ end)
 | [`player:ClearNotices(kind?)`](ref:method/Player:ClearNotices) | `true`, or `false` and why | Takes down the notices shown, of one kind or all. |
 | [`player:SetObjective(text?)`](ref:method/Player:SetObjective) | `true`, or `false` and why | The line that says what to do now; nil clears it. |
 
-The kinds: `'toast'` (a small message at the side, the default), `'tip'` (a help box), `'card'`
-(a card with a title), `'big'` (a big message in the middle) and `'banner'` (a banner across the
-screen). `title` is shown where the kind has one; `duration` is 1000 to 30000 milliseconds. Text
-is at most 200 bytes. A player gets at most ten notices a second; past that `Notify` answers
-`false, 'limit'`.
+The kinds are the game's own, each in its own place:
+
+| `kind` | What it is | What it has room for |
+| --- | --- | --- |
+| `'tip'` (the default) | The game's help box, at the top left. A `title` is a bold line over the text. | The whole text, over as many lines as it takes. |
+| `'toast'` | A line of the game's feed, at the right. No title. | The whole text, over as many lines as it takes. |
+| `'card'` | A box at the top right with a title. | A title of about 20 letters and a text of about 44. |
+| `'big'` | A headline in the middle of the screen, with a line under it. | A headline of about 24 letters. The line under it wraps. |
+| `'banner'` | The game's words for a place the player comes to: the `title`, or the text without one. | About 40 letters. |
+
+A text is never cut: when a `'card'`, a `'big'` or a `'banner'` has no room for it, the player gets
+it as a `'tip'`. A text is at most 200 letters, in any language, and a title at most 60 bytes.
+
+- **A new line** in the text is a new line on the screen.
+- **A `~`** is shown as `-`, except in the game's own marks: `~b~` before and after bold words, and
+  `~INPUT_SPRINT~` and the like for the player's own key or button.
+- **How long.** `duration` is 1000 to 30000 milliseconds. Without it a notice stays as long as the
+  game keeps that kind, and a long text long enough to be read.
+- **Several at once.** A player gets at most ten notices a second; past that `Notify` answers
+  `false, 'limit'`. For news that comes in quick succession use `'toast'`: the feed is a list.
+- **The player's settings.** The game's settings can turn its help and its feed off. A `'tip'` is
+  then shown at the top right, a long one in parts, one after the other. A `'toast'` is not shown.
 
 ## What the player sees
 

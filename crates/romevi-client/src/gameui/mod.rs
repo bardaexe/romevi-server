@@ -70,7 +70,7 @@ struct State {
     interactions: Interactions,
     models: models::Models,
     menus: Menus,
-    /// The notices posted: their kind's type and id, to take them down.
+    /// The notices posted: the kind asked for, and the game's type and id, to take them down.
     notices: Vec<(&'static str, u32, u32)>,
     objective: bool,
     pause: pause::Pause,
@@ -258,9 +258,9 @@ fn post_notice(
     };
     let seconds = ms.map(|ms| ms as f32 / 1000.0);
     // SAFETY: on the game's thread, in the features' tick.
-    if let Some(id) = unsafe { notice::post(game.image(), kind, title, text, seconds) } {
+    for (ty, id) in unsafe { notice::show(game.image(), kind, title, text, seconds) } {
         state.notices.retain(|(_, _, old)| *old != id);
-        state.notices.push((kind.name, kind.ty, id));
+        state.notices.push((kind.name, ty, id));
         // The newest are kept; the game drops the old ones itself.
         if state.notices.len() > 32 {
             state.notices.remove(0);
@@ -575,7 +575,7 @@ impl Screen for List<'_, '_> {
     fn card(&mut self, title: &str, text: &str) {
         if let Some(card) = notice::kind("card") {
             // SAFETY: on the game's thread, in the features' tick.
-            unsafe { notice::post(self.game.image(), card, title, text, None) };
+            unsafe { notice::show(self.game.image(), card, title, text, None) };
         }
     }
 }

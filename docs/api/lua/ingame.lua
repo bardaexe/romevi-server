@@ -314,9 +314,9 @@
 
 ---What `player:Notify` takes.
 ---@class NoticeOptions
----@field kind? 'toast'|'tip'|'card'|'big'|'banner' `'toast'` if left out.
----@field title? string At most 60 bytes: for `'card'`, `'big'` and `'banner'`.
----@field duration? integer 1000 to 30000 milliseconds. The kind's own if left out.
+---@field kind? 'toast'|'tip'|'card'|'big'|'banner' `'tip'` if left out.
+---@field title? string At most 60 bytes. `'toast'` shows none.
+---@field duration? integer 1000 to 30000 milliseconds. The kind's own if left out, longer for a long text.
 
 ---What `Occluder.CreateBox` takes about a box.
 ---@class OccluderBoxOptions

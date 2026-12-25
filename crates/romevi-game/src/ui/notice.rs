@@ -12,11 +12,13 @@
 //! Ported from SixM (`mods/sixm/src/game_notice.rs`, GPL-3.0-or-later); the addresses, record
 //! sizes and field offsets come from VISE (github.com/letilav0/VISE, Copyright (c) 2026 letilav0,
 //! MIT), which saw all five kinds drawing on this build. Every function is compared with its
-//! bytes before the first call; a game whose bytes differ posts nothing.
+//! bytes before the first call; a game whose bytes differ posts nothing. Which kind has room for a
+//! text is `notice_fit`.
 
 use std::sync::OnceLock;
 
 use super::code::{self, Code};
+use super::notice_fit::{self, Shown};
 use super::{
     ALLOCATE, NOTICE_BANNER, NOTICE_BIG, NOTICE_CARD, NOTICE_MANAGER, NOTICE_POST,
     NOTICE_SET_STRING, NOTICE_TIP, NOTICE_TOAST,
@@ -33,8 +35,9 @@ const SECONDS: usize = 0x4C;
 
 /// The longest a notice is asked to stay, in seconds.
 pub const MOST_SECONDS: f32 = 30.0;
-/// Bytes of words a field takes.
-pub const MOST_TEXT: usize = 200;
+/// Bytes of words a field takes: 200 letters of any language, with marks. (The game's own longest
+/// tip has 433 letters.)
+pub const MOST_TEXT: usize = 1000;
 
 /// A kind of notice: its name, type, record size, default seconds, category, its constructor
 /// and where its words go (the first line, and the one under it).
@@ -44,16 +47,14 @@ pub struct Kind {
     pub ty: u32,
     size: u64,
     pub seconds: f32,
-    category: u32,
+    pub category: u32,
     ctor: &'static Code,
-    title_at: usize,
+    title_at: Option<usize>,
     line_at: Option<usize>,
-    /// With one field: whether the title, when given, goes there rather than the line.
-    title_first: bool,
 }
 
 pub const KINDS: [Kind; 5] = [
-    // The wide band across the screen, with a title.
+    // The name of a place as the player comes there (`areaname_feedcat_general`): one line.
     Kind {
         name: "banner",
         ty: 0,
@@ -61,9 +62,8 @@ pub const KINDS: [Kind; 5] = [
         seconds: 4.0,
         category: 0xB603_BEDA,
         ctor: &NOTICE_BANNER,
-        title_at: 0xD0,
+        title_at: Some(0xD0),
         line_at: None,
-        title_first: true,
     },
     // The big headline in the middle, with a line under it.
     Kind {
@@ -73,11 +73,10 @@ pub const KINDS: [Kind; 5] = [
         seconds: 4.0,
         category: 0,
         ctor: &NOTICE_BIG,
-        title_at: 0x60,
+        title_at: Some(0x60),
         line_at: Some(0x58),
-        title_first: false,
     },
-    // The help tip.
+    // The game's help box, top left (`help_feedcat_general`): as many lines as the text takes.
     Kind {
         name: "tip",
         ty: 4,
@@ -85,23 +84,21 @@ pub const KINDS: [Kind; 5] = [
         seconds: 7.5,
         category: 0xEDE1_1BCF,
         ctor: &NOTICE_TIP,
-        title_at: 0x60,
-        line_at: None,
-        title_first: false,
+        title_at: None,
+        line_at: Some(0x60),
     },
-    // The small message at the side.
+    // A line of the feed at the right (`ticker_feedcat_general`): as many lines as the text takes.
     Kind {
         name: "toast",
         ty: 11,
         size: 0x68,
         seconds: 5.0,
-        category: 0,
+        category: 0xBC0D_EBB4,
         ctor: &NOTICE_TOAST,
-        title_at: 0x60,
-        line_at: None,
-        title_first: false,
+        title_at: None,
+        line_at: Some(0x60),
     },
-    // A card with a title and a line.
+    // The toast at the top right (`toast_feedcat_general`): a title of one line, a text of two.
     Kind {
         name: "card",
         ty: 12,
@@ -109,9 +106,8 @@ pub const KINDS: [Kind; 5] = [
         seconds: 5.0,
         category: 0x3310_4E7C,
         ctor: &NOTICE_CARD,
-        title_at: 0x98,
+        title_at: Some(0x98),
         line_at: Some(0xA8),
-        title_first: false,
     },
 ];
 
@@ -130,49 +126,55 @@ pub fn supported(image: &Image) -> bool {
     })
 }
 
-/// What a kind shows, given a title and a line: the kinds with one field show the line there
-/// (or the title when there is no line; the banner the title when there is one); the kinds with
-/// two put the title first. None when nothing would show.
-pub fn fields(kind: &Kind, title: &str, line: &str) -> Option<(String, String)> {
-    let (title, line) = (title.trim(), line.trim());
-    let (first, second) = match kind.line_at {
-        None if kind.title_first && !title.is_empty() => (title, ""),
-        None if !line.is_empty() => (line, ""),
-        None => (title, ""),
-        Some(_) if title.is_empty() => (line, ""),
-        Some(_) => (title, line),
-    };
-    (!first.is_empty()).then(|| (first.to_owned(), second.to_owned()))
-}
-
-/// How long a notice is asked to stay: `seconds` when given and sensible (at most
-/// [`MOST_SECONDS`]), else the kind's own.
-pub fn seconds(kind: &Kind, seconds: Option<f32>) -> f32 {
+/// How long a notice is asked to stay: `seconds` when given and sensible, else its own; at most
+/// [`MOST_SECONDS`].
+fn seconds(shown: &Shown, seconds: Option<f32>) -> f32 {
     seconds
         .filter(|s| s.is_finite() && *s > 0.0)
-        .map_or(kind.seconds, |s| s.min(MOST_SECONDS))
+        .unwrap_or_else(|| shown.seconds())
+        .min(MOST_SECONDS)
+}
+
+/// Show `title` and `line` as `kind`, or as the kind that shows them whole: the type and id of each
+/// notice posted, none when the game took none.
+///
+/// # Safety
+/// On the framework's script thread, inside its scope (the features' tick).
+pub unsafe fn show(
+    image: &Image,
+    kind: &'static Kind,
+    title: &str,
+    line: &str,
+    seconds: Option<f32>,
+) -> Vec<(u32, u32)> {
+    let Some(shown) = notice_fit::shown(kind, title, line) else {
+        return Vec::new();
+    };
+    if !supported(image) {
+        return Vec::new();
+    }
+    // SAFETY: the caller's promise.
+    let post = |shown: &Shown| unsafe { post(image, shown, self::seconds(shown, seconds)) };
+    if let Some(id) = post(&shown) {
+        return vec![(shown.kind.ty, id)];
+    }
+    if shown.kind.name != "tip" {
+        return Vec::new();
+    }
+    notice_fit::without_tips(&shown)
+        .iter()
+        .filter_map(|toast| Some((toast.kind.ty, post(toast)?)))
+        .collect()
 }
 
 /// Post a notice; its id, or none when the game has no manager or refused it.
 ///
 /// # Safety
-/// On the framework's script thread, inside its scope (the features' tick).
-pub unsafe fn post(
-    image: &Image,
-    kind: &Kind,
-    title: &str,
-    line: &str,
-    seconds: Option<f32>,
-) -> Option<u32> {
-    if !supported(image) {
-        return None;
-    }
-    let (first, second) = fields(kind, title, line)?;
-    let (first, second) = (
-        super::words(&first, MOST_TEXT),
-        super::words(&second, MOST_TEXT),
-    );
-    let seconds = self::seconds(kind, seconds);
+/// As [`show`]; the game is [`supported`].
+unsafe fn post(image: &Image, shown: &Shown, seconds: f32) -> Option<u32> {
+    let kind = shown.kind;
+    let fields = [(kind.title_at, &shown.title), (kind.line_at, &shown.line)];
+    let fields = fields.map(|(at, words)| (at, super::words(words, MOST_TEXT)));
     code::first_use(kind.ctor);
     let at = |code: &Code| image.at(code.rva) as usize;
     let (manager, allocate, construct, set_string, post) = (
@@ -204,17 +206,18 @@ pub unsafe fn post(
             }
             construct(record);
             let put = |at: usize, value: u32| ((record + at) as *mut u32).write_unaligned(value);
-            put(CATEGORY, kind.category);
+            put(CATEGORY, shown.category);
             put(BUTTONS, 0);
             put(SOUND_A, 0);
             put(SOUND_B, 0);
             put(TYPE, kind.ty);
             ((record + SECONDS) as *mut f32).write_unaligned(seconds);
-            set_string(record + kind.title_at, first.as_ptr());
-            if let Some(at) = kind.line_at
-                && !second.is_empty()
-            {
-                set_string(record + at, second.as_ptr());
+            for (at, words) in &fields {
+                if let Some(at) = at
+                    && !words.is_empty()
+                {
+                    set_string(record + at, words.as_ptr());
+                }
             }
             // The queue owns the record from here, and frees it if refused.
             id = post(m, kind.ty, record);
@@ -233,12 +236,10 @@ mod tests {
     fn every_kind_has_its_words_inside_its_record() {
         for kind in &KINDS {
             // A string field is 8 bytes (the setter fills it).
-            assert!(kind.title_at + 8 <= kind.size as usize, "{}", kind.name);
-            assert!(
-                kind.line_at.is_none_or(|at| at + 8 <= kind.size as usize),
-                "{}",
-                kind.name
-            );
+            for at in [kind.title_at, kind.line_at].into_iter().flatten() {
+                assert!(at + 8 <= kind.size as usize, "{}", kind.name);
+            }
+            assert!(kind.title_at.or(kind.line_at).is_some(), "{}", kind.name);
             assert!(SECONDS + 4 <= kind.size as usize);
         }
         assert_eq!(kind("toast").unwrap().ty, 11);
@@ -246,45 +247,15 @@ mod tests {
     }
 
     #[test]
-    fn a_kind_with_one_field_shows_the_line_and_one_with_two_shows_both() {
-        let toast = kind("toast").unwrap();
-        let card = kind("card").unwrap();
-        assert_eq!(
-            fields(toast, "", "Hello"),
-            Some(("Hello".into(), String::new()))
-        );
-        assert_eq!(
-            fields(toast, "Title", ""),
-            Some(("Title".into(), String::new()))
-        );
-        assert_eq!(
-            fields(card, "Garage", "Sold"),
-            Some(("Garage".into(), "Sold".into()))
-        );
-        assert_eq!(
-            fields(card, " ", "Sold"),
-            Some(("Sold".into(), String::new()))
-        );
-        assert_eq!(fields(card, "", " "), None);
-        let banner = kind("banner").unwrap();
-        assert_eq!(
-            fields(banner, "Wasted", "You died"),
-            Some(("Wasted".into(), String::new()))
-        );
-        assert_eq!(
-            fields(banner, "", "You died"),
-            Some(("You died".into(), String::new()))
-        );
-    }
-
-    #[test]
-    fn a_notice_stays_its_kinds_time_or_what_was_asked_up_to_thirty_seconds() {
-        let tip = kind("tip").unwrap();
-        assert_eq!(seconds(tip, None), 7.5);
-        assert_eq!(seconds(tip, Some(2.0)), 2.0);
-        assert_eq!(seconds(tip, Some(90.0)), MOST_SECONDS);
-        assert_eq!(seconds(tip, Some(f32::NAN)), 7.5);
-        assert_eq!(seconds(tip, Some(-1.0)), 7.5);
+    fn a_notice_stays_its_own_time_or_what_was_asked_up_to_thirty_seconds() {
+        let tip = notice_fit::shown(kind("tip").unwrap(), "", "Hi").unwrap();
+        assert_eq!(seconds(&tip, None), 7.5);
+        assert_eq!(seconds(&tip, Some(2.0)), 2.0);
+        assert_eq!(seconds(&tip, Some(90.0)), MOST_SECONDS);
+        assert_eq!(seconds(&tip, Some(f32::NAN)), 7.5);
+        assert_eq!(seconds(&tip, Some(-1.0)), 7.5);
+        let long = notice_fit::shown(kind("tip").unwrap(), "", &"word ".repeat(200)).unwrap();
+        assert_eq!(seconds(&long, None), MOST_SECONDS);
     }
 
     #[test]
@@ -293,7 +264,7 @@ mod tests {
             super::super::words("GO\0!\n", MOST_TEXT).to_str().unwrap(),
             "GO!"
         );
-        let long = "é".repeat(150);
+        let long = "é".repeat(MOST_TEXT);
         let cut = super::super::words(&long, MOST_TEXT);
         assert!(cut.as_bytes().len() <= MOST_TEXT);
         assert!(cut.to_str().is_ok());

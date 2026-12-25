@@ -552,7 +552,7 @@ fn a_dialog_and_a_menu_share_the_games_list() {
 #[test]
 fn notices_are_cleaned_and_held_to_ten_a_second() {
     let (world, mut registry, now) = (world(), Registry::default(), Instant::now());
-    let long = format!("Hello\n{}", "é".repeat(200));
+    let long = format!("Hello\n{}", "é".repeat(195));
     assert_eq!(
         registry.notify(&world, now, 1, "toast", "", &long, Some(99_999)),
         Ok(())
@@ -560,7 +560,7 @@ fn notices_are_cleaned_and_held_to_ten_a_second() {
     let Some((1, ToClient::UiNotice { text, ms, .. })) = registry.take_out().pop() else {
         panic!("no notice was sent");
     };
-    assert!(text.len() <= wire::MAX_TEXT && !text.contains('\n'));
+    assert_eq!(text, format!("Hello~n~{}", "é".repeat(195)), "whole");
     assert_eq!(ms, Some(wire::MAX_NOTICE_MS));
     for _ in 1..NOTICES_PER_SECOND {
         registry

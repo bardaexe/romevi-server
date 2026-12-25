@@ -7012,6 +7012,7 @@ src/ui/notice.rs: 0x68
 src/ui/notice.rs: 0xEDE11BCF
 src/ui/notice.rs: 0x60
 src/ui/notice.rs: 0x68
+src/ui/notice.rs: 0xBC0DEBB4
 src/ui/notice.rs: 0x60
 src/ui/notice.rs: 0xC8
 src/ui/notice.rs: 0x33104E7C
@@ -7024,7 +7025,20 @@ src/ui/notice.rs: const SOUND_B: usize = 0x40
 src/ui/notice.rs: const TYPE: usize = 0x48
 src/ui/notice.rs: const SECONDS: usize = 0x4C
 src/ui/notice.rs: const MOST_SECONDS: f32 = 30.0
-src/ui/notice.rs: const MOST_TEXT: usize = 200
+src/ui/notice.rs: const MOST_TEXT: usize = 1000
+src/ui/notice_fit.rs: 0xFDECCF42
+src/ui/notice_fit.rs: b"_|=,"
+src/ui/notice_fit.rs: const SKINNY_TOAST: u32 = 0xFDEC_CF42
+src/ui/notice_fit.rs: const CARD_TITLE: usize = 20
+src/ui/notice_fit.rs: const CARD_TEXT: usize = 44
+src/ui/notice_fit.rs: const HEADLINE: usize = 24
+src/ui/notice_fit.rs: const BANNER: usize = 40
+src/ui/notice_fit.rs: const SKINNY: usize = 90
+src/ui/notice_fit.rs: const LETTERS_A_SECOND: f32 = 15.0
+src/ui/notice_fit.rs: const NOTICED_AFTER: f32 = 2.0
+src/ui/notice_fit.rs: const WIDE: std::ops::Range<char> = '\u{1100}'..'\u{1200}'
+src/ui/notice_fit.rs: const WIDE_FROM: char = '\u{2E80}'
+src/ui/notice_fit.rs: const A_LINE: usize = CARD_TEXT / 2
 src/ui/open_screens.rs: 0x9848C01
 src/ui/open_screens.rs: 0xABBE2E0
 src/ui/open_screens.rs: 0xABBE2E1
