@@ -2894,6 +2894,12 @@ src/guards/patch.rs: 0x4D0
 src/guards/patch.rs: 0x30
 src/guards/patch.rs: 0xF8
 src/guards/patch.rs: const READ_BACK: usize = 64
+src/guards/patch.rs: const NOT_OPENED: Refused = "peer thread could not be opened"
+src/guards/patch.rs: const NOT_STOPPED: Refused = "peer thread could not be stopped"
+src/guards/patch.rs: const CONTEXT_UNREAD: Refused = "peer context could not be read"
+src/guards/patch.rs: const INSIDE: Refused = "peer is inside the patch site"
+src/guards/patch.rs: const TRIES: usize = 50
+src/guards/patch.rs: const TRY_AGAIN: std::time::Duration = std::time::Duration::from_millis(1)
 src/guards/patch.rs: const INVALID_HANDLE: Handle = -1isize as Handle
 src/guards/patch.rs: const SNAPSHOT_THREADS: u32 = 0x4
 src/guards/patch.rs: const THREAD_GET_CONTEXT: u32 = 0x0008
@@ -2908,9 +2914,6 @@ src/guards/patch.rs: const CONTEXT_CONTROL: u32 = 0x10_0001
 src/guards/patch.rs: const CONTEXT_SIZE: usize = 0x4D0
 src/guards/patch.rs: const CONTEXT_FLAGS_AT: usize = 0x30
 src/guards/patch.rs: const CONTEXT_RIP_AT: usize = 0xF8
-src/guards/patch.rs: const CONTEXT_UNREAD: Refused = "peer context could not be read"
-src/guards/patch.rs: const TRIES: u32 = 20
-src/guards/patch.rs: const TRY_AGAIN: std::time::Duration = std::time::Duration::from_millis(1)
 src/guards/ped_arrays.rs: 0x613B56
 src/guards/ped_arrays.rs: 0x6F9AD6
 src/guards/ped_arrays.rs: 0x48

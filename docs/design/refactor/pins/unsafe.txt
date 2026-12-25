@@ -619,7 +619,7 @@ romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: within the samples the caller vouches for.
-romevi-game: blocks 711, unsafe fn 421, unsafe impl 0
+romevi-game: blocks 709, unsafe fn 420, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -696,7 +696,6 @@ romevi-game: SAFETY: as `load_store`.
 romevi-game: SAFETY: as above, inside the ring.
 romevi-game: SAFETY: as above, on the game's thread, with the page whose tabs it just made.
 romevi-game: SAFETY: as above, with the functions of [`sites::HUD`] checked.
-romevi-game: SAFETY: as above.
 romevi-game: SAFETY: as above.
 romevi-game: SAFETY: as above.
 romevi-game: SAFETY: as above.
@@ -906,7 +905,6 @@ romevi-game: SAFETY: the call filled it.
 romevi-game: SAFETY: the call the game was making anyway, with its own argument.
 romevi-game: SAFETY: the caller guarantees the script context; the handler reads `argc` slots and writes at most `result_slots`, both of which live on this stack frame for the call.
 romevi-game: SAFETY: the caller holds the lock, the array holds at least `items.len()` pointers (its capacity), and both ends were just found writable.
-romevi-game: SAFETY: the caller's contract; a try that says this has changed nothing.
 romevi-game: SAFETY: the caller's mapped code, made writable for the copy, then put back.
 romevi-game: SAFETY: the caller's mapped code.
 romevi-game: SAFETY: the caller's mapped code.

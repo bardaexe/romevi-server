@@ -39,8 +39,21 @@ static PATCHING: Mutex<()> = Mutex::new(());
 /// nothing may allocate while the other threads are stopped.
 const READ_BACK: usize = 64;
 
+/// Why a patch is not written now, though it may be a moment later: a thread is there, or one is just
+/// ending (Windows does not open it, stop it or give its registers; it still counts as running, runs no
+/// code of the process any more, and is gone a moment later). Nothing has been changed then.
+const NOT_OPENED: Refused = "peer thread could not be opened";
+const NOT_STOPPED: Refused = "peer thread could not be stopped";
+const CONTEXT_UNREAD: Refused = "peer context could not be read";
+const INSIDE: Refused = "peer is inside the patch site";
+/// The reasons that may be gone a moment later.
+const FOR_NOW: [Refused; 4] = [NOT_OPENED, NOT_STOPPED, CONTEXT_UNREAD, INSIDE];
+/// How often a patch is tried while a thread is in the way or ending, and the time between two tries.
+const TRIES: usize = 50;
+const TRY_AGAIN: std::time::Duration = std::time::Duration::from_millis(1);
+
 /// Writes `bytes` over the code at `at`, which must still be `expected`, while every other
-/// thread is stopped and none of them is inside those bytes.
+/// thread is stopped and none of them is inside those bytes. With a thread in the way it is tried again.
 ///
 /// # Safety
 /// `at..at + bytes.len()` is mapped code whose first `expected.len()` bytes were checked by the
@@ -52,8 +65,16 @@ pub unsafe fn replace(
     read: Read<'_>,
 ) -> Result<(), Refused> {
     let _one_at_a_time = PATCHING.lock().unwrap_or_else(PoisonError::into_inner);
-    // SAFETY: the caller's promise.
-    unsafe { os::replace(at, expected, bytes, read) }
+    let mut result = Err(INSIDE);
+    for _ in 0..TRIES {
+        // SAFETY: the caller's promise.
+        result = unsafe { os::replace(at, expected, bytes, read) };
+        if !matches!(result, Err(why) if FOR_NOW.contains(&why)) {
+            break;
+        }
+        std::thread::sleep(TRY_AGAIN);
+    }
+    result
 }
 
 /// Compares the code at `at` with `expected`, read again piece by piece into a buffer of its
@@ -74,7 +95,7 @@ fn still_there(at: usize, expected: &[u8], read: Read<'_>) -> Result<(), Refused
 
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod os {
-    use super::{Read, Refused, still_there};
+    use super::{CONTEXT_UNREAD, INSIDE, NOT_OPENED, NOT_STOPPED, Read, Refused, still_there};
     use std::ffi::c_void;
 
     type Handle = *mut c_void;
@@ -194,12 +215,12 @@ mod os {
                 if handle.is_null() {
                     // Snapshot entries can exit before OpenThread. An absent thread cannot
                     // execute the patched bytes; other failures (including denied access to a
-                    // live peer) remain fatal.
+                    // live peer) refuse this try.
                     // SAFETY: the last error of this thread.
                     if unsafe { GetLastError() } != ERROR_INVALID_PARAMETER {
                         // SAFETY: the snapshot opened above.
                         unsafe { CloseHandle(snapshot) };
-                        return Err("peer thread could not be opened");
+                        return Err(NOT_OPENED);
                     }
                 } else {
                     threads.0.push(Thread {
@@ -225,7 +246,7 @@ mod os {
                 if exited(thread.handle) {
                     continue;
                 }
-                return Err("peer thread could not be stopped");
+                return Err(NOT_STOPPED);
             }
             thread.held = true;
         }
@@ -243,46 +264,17 @@ mod os {
             let rip = &context.0[CONTEXT_RIP_AT..CONTEXT_RIP_AT + 8];
             let rip = u64::from_le_bytes(rip.try_into().expect("eight bytes")) as usize;
             if site.contains(&rip) {
-                return Err("peer is inside the patch site; restart to retry");
+                return Err(INSIDE);
             }
         }
         Ok(())
     }
-
-    /// A stopped peer whose registers Windows does not give. One that is just ending is such: it
-    /// still counts as running, runs no code of the process any more, and is gone a moment later.
-    const CONTEXT_UNREAD: Refused = "peer context could not be read";
-    /// How often the patch is tried while a peer is ending.
-    const TRIES: u32 = 20;
-    /// Between two tries, with every peer running.
-    const TRY_AGAIN: std::time::Duration = std::time::Duration::from_millis(1);
 
     /// See [`super::replace`].
     ///
     /// # Safety
     /// As [`super::replace`].
     pub(super) unsafe fn replace(
-        at: *mut u8,
-        expected: &[u8],
-        bytes: &[u8],
-        read: Read<'_>,
-    ) -> Result<(), Refused> {
-        for _ in 1..TRIES {
-            // SAFETY: the caller's contract; a try that says this has changed nothing.
-            match unsafe { replace_once(at, expected, bytes, read) } {
-                Err(CONTEXT_UNREAD) => std::thread::sleep(TRY_AGAIN),
-                done => return done,
-            }
-        }
-        // SAFETY: as above.
-        unsafe { replace_once(at, expected, bytes, read) }
-    }
-
-    /// One try at [`replace`].
-    ///
-    /// # Safety
-    /// As [`super::replace`].
-    unsafe fn replace_once(
         at: *mut u8,
         expected: &[u8],
         bytes: &[u8],
