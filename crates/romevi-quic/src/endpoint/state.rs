@@ -82,12 +82,6 @@ pub(crate) struct Entry {
     pub(super) queued_datagrams: bool,
 }
 
-#[derive(Default)]
-pub(super) struct PerIp {
-    pub(super) connections: usize,
-    pub(super) handshakes: VecDeque<Instant>,
-}
-
 pub(super) struct Blocked {
     pub(super) data: Vec<u8>,
     pub(super) destination: SocketAddr,
@@ -108,7 +102,7 @@ pub(crate) struct State {
     pub(super) starved: Vec<usize>,
     pub(super) accepted: VecDeque<usize>,
     pub(super) datagrams: VecDeque<usize>,
-    pub(super) per_ip: HashMap<IpAddr, PerIp>,
+    pub(super) per_ip: HashMap<IpAddr, super::per_ip::PerIp>,
     pub(super) blocked: Option<Blocked>,
     /// The last pass stopped reading before the socket was empty (or failed): read again after
     /// this long.
@@ -132,6 +126,9 @@ pub(crate) struct State {
     pub(super) direct_peers: HashSet<SocketAddr>,
     /// Datagrams from the internet dropped because only local players connect directly.
     pub(super) strangers_dropped: u64,
+    /// Connection attempts refused for the limits per address ([`crate::Limits::connections_per_ip`]
+    /// and [`crate::Limits::handshakes_per_ip`]), since the endpoint started.
+    pub(super) refused_per_ip: u64,
     /// Relays' tunnels (either side).
     #[cfg(feature = "server")]
     pub(super) tunnels: super::tunnel::Tunnels,

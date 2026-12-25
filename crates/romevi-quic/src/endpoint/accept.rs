@@ -16,6 +16,7 @@ use crate::{
     trust::Seen,
 };
 
+use super::per_ip::Allowance;
 use super::state::{Entry, Slot, State};
 use super::{Endpoint, address};
 
@@ -84,23 +85,11 @@ impl State {
         }
         let counted_ip = if loopback && limits.exempt_loopback {
             None
-        } else {
-            let per_ip = self.per_ip.entry(ip).or_default();
-            while per_ip
-                .handshakes
-                .front()
-                .is_some_and(|at| now.saturating_duration_since(*at) >= limits.handshake_window)
-            {
-                per_ip.handshakes.pop_front();
-            }
-            if per_ip.connections >= limits.connections_per_ip
-                || per_ip.handshakes.len() >= limits.handshakes_per_ip
-            {
-                return self.refuse(incoming);
-            }
-            per_ip.connections += 1;
-            per_ip.handshakes.push_back(now);
+        } else if self.admit(ip, now) {
             Some(ip)
+        } else {
+            self.refused_per_ip += 1;
+            return self.refuse(incoming);
         };
         let mut buffer = std::mem::take(&mut self.transmit);
         buffer.clear();
@@ -122,6 +111,18 @@ impl State {
                 }
             }
         }
+    }
+
+    /// Whether `ip` (as [`address::counted`] has it) may start one more connection at `now`
+    /// under the limits per address; if so it is counted.
+    fn admit(&mut self, ip: IpAddr, now: Instant) -> bool {
+        let limits = &self.config.limits;
+        let allowance = Allowance {
+            connections: limits.connections_per_ip,
+            handshakes: limits.handshakes_per_ip,
+            window: limits.handshake_window,
+        };
+        self.per_ip.entry(ip).or_default().admit(allowance, now)
     }
 
     pub(super) fn refuse(&mut self, incoming: Incoming) {

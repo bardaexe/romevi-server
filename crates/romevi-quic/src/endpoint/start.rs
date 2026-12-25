@@ -170,6 +170,7 @@ fn fresh_state(
         notify_beside: false,
         direct_peers: HashSet::new(),
         strangers_dropped: 0,
+        refused_per_ip: 0,
         #[cfg(feature = "server")]
         tunnels: super::tunnel::Tunnels::new(config.limits.max_connections),
         config,
