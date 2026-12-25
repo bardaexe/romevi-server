@@ -17,14 +17,18 @@
 //! A native that hands the game an index it uses unchecked (a slot, a flag bit, a table entry)
 //! has that index held to the array's real size ([`INDEX_LIMITS`], [`ARRAY_LIMITS`]), and one the
 //! game bounds only from above with a signed compare is held to at least 0 ([`SIGNED_LIMITS`]).
+//! An index whose handler's bound is not read yet is held to what any index of its kind must be
+//! ([`UNREAD_LIMITS`]).
 
 mod arrays;
 mod indexes;
 mod signed;
+mod unread;
 
 pub use arrays::ARRAY_LIMITS;
 pub use indexes::INDEX_LIMITS;
 pub use signed::SIGNED_LIMITS;
+pub use unread::UNREAD_LIMITS;
 
 use super::layout::OUT_BYTES;
 
@@ -91,6 +95,7 @@ pub fn all_limits() -> impl Iterator<Item = &'static Limit> {
         .chain(INDEX_LIMITS)
         .chain(ARRAY_LIMITS)
         .chain(SIGNED_LIMITS)
+        .chain(UNREAD_LIMITS)
 }
 
 impl Native {

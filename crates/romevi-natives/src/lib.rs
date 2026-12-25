@@ -70,6 +70,8 @@ mod table;
 #[cfg(test)]
 mod table_tests;
 pub mod unlocks;
+#[cfg(test)]
+mod unread_limit_tests;
 
 pub use call::{CALL_CELLS, Call, Failure, RESULT_CELLS, marshal};
 pub use fill::{GUID, HANDLE, STRUCT};
@@ -79,7 +81,8 @@ pub use layout::{
     CLASS_BYTES, CLASS_HASH_AT, CLASS_SIZE_AT, Class, HEADER_BYTES, Layout, OUT_BYTES,
 };
 pub use limits::{
-    ARRAY_LIMITS, INDEX_LIMITS, LIMITS, Limit, NORMAL_SPEED, SIGNED_LIMITS, all_limits,
+    ARRAY_LIMITS, INDEX_LIMITS, LIMITS, Limit, NORMAL_SPEED, SIGNED_LIMITS, UNREAD_LIMITS,
+    all_limits,
 };
 pub use own_ped::{OWN_PED_ONLY, check_own_ped};
 pub use pools::{NotAHandle, Pool, PoolHandle, admit};

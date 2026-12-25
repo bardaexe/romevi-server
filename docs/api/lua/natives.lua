@@ -938,6 +938,8 @@ function Native_Audio._ADD_ENTITY_AUDIO_SETTING(entity, setting, toggle) end
 function Native_Audio._ADD_ITEM_TO_AI_GROUP_SECTION(entity, ref1, i2) end
 
 ---_ADD_MEMBER_TO_AI_GROUP `0x4ADBA08B32C26691`. Name known: traced. [Reference](docs/natives/AUDIO.md)
+---
+---A resource may not give `i1` less than 0: the game takes it as an index, and an index is never negative.
 ---@param entity romevi.native.Entity Entity
 ---@param i1 integer int
 ---@param entity2 romevi.native.Entity Entity
@@ -8929,6 +8931,8 @@ function Native_Graphics.CREATE_TRACKED_POINT() end
 
 ---DESTROY_TRACKED_POINT `0xEF6070E3C85A66DD`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
 ---
+---A resource may not give `point` less than 0: the game uses the tracked point given to reach its table of them, and no tracked point is negative.
+---
 ---**Destroy a tracked point after creating it**
 ---```lua
 ---Command.Register('droppoint', function(player)
@@ -9183,6 +9187,8 @@ function Native_Graphics.IS_TRACKED_POINT_VALID(trackedPoint) end
 
 ---IS_TRACKED_POINT_VISIBLE `0xEA604B72344FA945`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
 ---
+---A resource may not give `point` less than 0: the game uses the tracked point given to reach its table of them, and no tracked point is negative.
+---
 ---**Check whether a new tracked point is visible**
 ---```lua
 ---Command.Register('pointseen', function(player)
@@ -9415,6 +9421,8 @@ function Native_Graphics.SET_TIMECYCLE_MODIFIER(modifierNameHash) end
 function Native_Graphics.SET_TIMECYCLE_MODIFIER_STRENGTH(strength) end
 
 ---SET_TRACKED_POINT_INFO `0xBFB2B0D309025C2B`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
+---
+---A resource may not give `point` less than 0: the game uses the tracked point given to reach its table of them, and no tracked point is negative.
 ---
 ---**Place a tracked point with a 2 metre radius**
 ---```lua
@@ -9959,6 +9967,8 @@ function Native_Graphics._MODIFY_GLOBAL_EFFECT_STRENGTH(strength, durationMs) en
 function Native_Graphics._MODIFY_GLOBAL_EFFECT_STRENGTH_TO_ZERO(durationMs) end
 
 ---_NUM_PIXELS_VISIBLE_AT_TRACKED_POINT `0x25901836201CCD5A`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
+---
+---A resource may not give `iTrackedPoint` less than 0: the game uses the tracked point given to reach its table of them, and no tracked point is negative.
 ---@param iTrackedPoint integer int
 ---@return integer # int
 function Native_Graphics._NUM_PIXELS_VISIBLE_AT_TRACKED_POINT(iTrackedPoint) end
@@ -30787,6 +30797,8 @@ function Native_Player.REPORT_POLICE_SPOTTED_PLAYER(player, i1) end
 function Native_Player.RESET_PLAYER_ARREST_STATE(player) end
 
 ---RESET_PLAYER_INPUT_GAIT `0x4D8B7D649E5D1135`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---A resource may not give `player` less than 0 or more than 255: a player index is 0 to 255, and the game finds the player's state by the index given.
 ---@param player integer int
 function Native_Player.RESET_PLAYER_INPUT_GAIT(player) end
 
@@ -32670,6 +32682,8 @@ function Native_Player._RESET_PLAYER_AUTO_DEPLOY_HEIGHT(player) end
 function Native_Player._RESET_PLAYER_BEHAVIOUR_OVERRIDE_FLAGS() end
 
 ---_RESET_PLAYER_HEALTH_RECHARGE `0xB7B70316C9EB9659`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---A resource may not give `player` less than 0 or more than 255: a player index is 0 to 255, and the game finds the player's state by the index given.
 ---@param player integer int
 function Native_Player._RESET_PLAYER_HEALTH_RECHARGE(player) end
 

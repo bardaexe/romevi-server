@@ -3066,6 +3066,19 @@ called: `+0x5803780` checks the timeout (`-1`, or above 0), keeps `seat + 1` in 
 vehicle without seats was not read. Nothing in the table changed for these: the plan's
 framework check is the fix.
 
+### Indexes held before their handlers are read
+
+`limits/unread.rs` (`UNREAD_LIMITS`) holds seven indexes to what any index of their kind must
+be, without a read of their handlers' own bounds on this build: `RESET_PLAYER_INPUT_GAIT` and
+`_RESET_PLAYER_HEALTH_RECHARGE` take `player` 0 to 255 (the highest index a player can have,
+`MAX_PLAYER_INDEX` in `romevi-game/src/script/story.rs`); `_ADD_MEMBER_TO_AI_GROUP.i1` and the
+tracked point of `_NUM_PIXELS_VISIBLE_AT_TRACKED_POINT`, `SET_TRACKED_POINT_INFO`,
+`IS_TRACKED_POINT_VISIBLE` and `DESTROY_TRACKED_POINT` at least 0. Open: the size of the
+tracked point table (nothing in this repository gives it, so no upper bound is held), whether
+the two player natives take any index but the local player's, and whether
+`CREATE_TRACKED_POINT` (typed `Hash`) ever gives a number with the top bit set, which the
+lower bound would refuse. Test: `unread_limit_tests.rs`.
+
 ## Pool handles
 
 Static reading of build 1.0.2.1 (the pool scan of 2026-12-20). Not yet confirmed in the game:
