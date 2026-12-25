@@ -28,7 +28,7 @@ fn a_vehicle_s_detail_round_trips_in_every_combination() {
             ..Default::default()
         },
         VehicleCondition {
-            doors_off: 0x3F,
+            doors_off: u16::MAX,
             tyres_burst: 0x3F,
             windows_gone: 0xFFF,
             repairs: u8::MAX,

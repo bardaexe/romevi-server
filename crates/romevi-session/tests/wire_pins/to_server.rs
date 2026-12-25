@@ -80,7 +80,7 @@ pub(crate) fn to_server() -> Vec<ToServer> {
         },
         ToServer::Condition {
             entity: 1_048_577,
-            doors: 0b10,
+            doors: 0b10 | 1 << 15,
             tyres: 0b1001,
             windows: 0x801,
             repairs: 3,

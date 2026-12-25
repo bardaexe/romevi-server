@@ -81,7 +81,7 @@ impl BodyShop for Fake {
     }
 }
 
-fn parts(doors_off: u8, tyres_burst: u8, windows_gone: u16, repairs: u8) -> VehicleCondition {
+fn parts(doors_off: u16, tyres_burst: u8, windows_gone: u16, repairs: u8) -> VehicleCondition {
     VehicleCondition {
         doors_off,
         tyres_burst,
@@ -105,6 +105,8 @@ fn copy(view: VehicleCondition) -> Car {
         protected: true,
         driven: false,
         wrecked: false,
+        // Every door: the tests that name doors use those they need.
+        doors: u16::MAX,
     }
 }
 
@@ -340,4 +342,45 @@ fn another_server_s_car_of_the_same_number_starts_over() {
     conditions.step(&mut game, &[car], now);
     assert_eq!(game.calls.len(), broken + 1);
     assert_eq!(game.of(1).doors_off, 1);
+}
+
+/// A truck's rear door, door 15 among the doors: broken and said like the others. A door the copy
+/// does not have is never broken, read nor said, though the views have it off.
+#[test]
+fn only_the_doors_a_copy_has_are_broken_read_and_said() {
+    let now = Instant::now();
+    let (mut conditions, mut shop) = (Conditions::default(), Fake::default());
+    let (rear, last) = (1 << 7, 1 << 15);
+    let truck = Car {
+        doors: 0b11_1111 | rear,
+        ..driven(parts(rear | last, 0, 0, 0))
+    };
+    conditions.step(&mut shop, &[truck], now);
+    assert_eq!(shop.calls, ["break 1 10000000/0/0"]);
+    // A whole truck whose door 15 reads off in the game: the copy does not have it, so it is not
+    // said.
+    let whole = Car {
+        id: id(2),
+        guid: 2,
+        ..Car {
+            view: parts(0, 0, 0, 0),
+            ..truck
+        }
+    };
+    shop.broken.insert(2, parts(last, 0, 0, 0));
+    let later = now + READ_DRIVEN_EVERY + SETTLE;
+    conditions.step(&mut shop, &[whole], now);
+    assert!(said(&conditions.step(&mut shop, &[whole], later)).is_empty());
+    // A van that has door 15: torn off there, it is said.
+    let van = Car {
+        doors: last,
+        ..driven(parts(0, 0, 0, 0))
+    };
+    let (mut conditions, mut shop) = (Conditions::default(), Fake::default());
+    conditions.step(&mut shop, &[van], now);
+    shop.broken.insert(1, parts(last, 0, 0, 0));
+    assert_eq!(
+        said(&conditions.step(&mut shop, &[van], later)),
+        [parts(last, 0, 0, 0)]
+    );
 }

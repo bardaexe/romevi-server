@@ -4,9 +4,9 @@
 //! The parts of a shared vehicle that are broken (protocol 34): doors torn off, tyres burst and
 //! windows gone, as bits, and how often the vehicle was repaired.
 
-/// The doors a condition names: 0 to 5, the same six a body has open or shut
-/// ([`crate::entity::door`]).
-pub const DOORS: u8 = 6;
+/// The doors a condition names: 0 to 15, the same sixteen a body has open or shut
+/// ([`crate::entity::door`], protocol 42).
+pub const DOORS: u8 = crate::entity::door::COUNT;
 /// The wheels a condition names. `IS_VEHICLE_TYRE_BURST`'s wheel indexes a table of eight at
 /// `+0x66CEA50` whose entries 6 and 7 name the same wheels as 0 and 4 (game build 1.0.2.1).
 pub const WHEELS: u8 = 6;
@@ -17,8 +17,8 @@ pub const WINDOWS: u8 = 12;
 /// The parts of a vehicle that are broken, and how often it was repaired.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct VehicleCondition {
-    /// Bit n: door n is off. Doors 0 to [`DOORS`] - 1.
-    pub doors_off: u8,
+    /// Bit n: door n is off. Doors 0 to [`DOORS`] - 1: every bit names one.
+    pub doors_off: u16,
     /// Bit n: the tyre of wheel n is burst. Wheels 0 to [`WHEELS`] - 1.
     pub tyres_burst: u8,
     /// Bit n: window n is gone. Windows 0 to [`WINDOWS`] - 1.
@@ -28,11 +28,9 @@ pub struct VehicleCondition {
 }
 
 impl VehicleCondition {
-    /// Whether every bit names a part there is.
+    /// Whether every bit names a part there is (every door bit does).
     pub fn valid(&self) -> bool {
-        self.doors_off >> DOORS == 0
-            && self.tyres_burst >> WHEELS == 0
-            && self.windows_gone >> WINDOWS == 0
+        self.tyres_burst >> WHEELS == 0 && self.windows_gone >> WINDOWS == 0
     }
 
     /// Whether no part is broken.
@@ -68,17 +66,19 @@ mod tests {
     #[test]
     fn a_condition_names_only_parts_there_are() {
         let all = VehicleCondition {
-            doors_off: 0x3F,
+            doors_off: u16::MAX,
             tyres_burst: 0x3F,
             windows_gone: 0xFFF,
             repairs: u8::MAX,
         };
         assert!(all.valid() && !all.whole());
+        // Door 15, the last: valid on its own.
+        let last_door = VehicleCondition {
+            doors_off: 1 << (DOORS - 1),
+            ..Default::default()
+        };
+        assert!(last_door.valid() && !last_door.whole());
         for bad in [
-            VehicleCondition {
-                doors_off: 0x40,
-                ..all
-            },
             VehicleCondition {
                 tyres_burst: 0x40,
                 ..all

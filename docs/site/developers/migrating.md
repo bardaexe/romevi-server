@@ -1,15 +1,29 @@
 ---
-title: Moving to protocol 40
-description: What changed for resource authors in protocols 39 and 40 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
+title: Moving to protocol 42
+description: What changed for resource authors in protocols 39 to 42 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 40
+# Moving to protocol 42
 
-This build of ROME VI speaks protocol 40. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
+This build of ROME VI speaks protocol 42. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
+
+## What protocol 42 changes
+
+Players need a game build of protocol 42. Nothing renamed; nothing you have stops working.
+
+### Every door of a vehicle
+
+The server keeps every door of a vehicle open or shut and torn off or not, a van's or a truck's
+rear doors too (see [Doors](vehicles.md#doors)).
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`vehicle:IsDoorOpen`](ref:method/Vehicle:IsDoorOpen), [`vehicle:SetDoorOpen`](ref:method/Vehicle:SetDoorOpen), [`vehicle:GetOpenDoors`](ref:method/Vehicle:GetOpenDoors) | Door numbers go to 15, not 5: 6 and up are a vehicle's further doors | Nothing; use the higher numbers for vans and trucks |
+| [`VehicleCondition`](ref:shape/VehicleCondition)'s `doorsOff` | Numbers 0 to 15, as the doors' | Nothing |
 
 ## What protocol 40 adds
 

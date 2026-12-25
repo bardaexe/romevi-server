@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::game::Game;
 
-use super::body::{state, take_up};
+use super::body::{copy_state, take_up};
 use super::copies::Copy;
 use super::lights;
 
@@ -26,8 +26,11 @@ pub(super) fn simulate(
     reports: &mut Vec<Report>,
 ) {
     let now = Instant::now();
-    // A door that is off is neither opened, shut nor said to be open.
-    let doors_there = !shared.detail.vehicle_detail().condition.doors_off;
+    // A door that is off, or that the copy does not have, is neither opened, shut nor said to be
+    // open.
+    let condition = shared.detail.vehicle_detail().condition;
+    let there = copy.doors.of_vehicle(game, vehicle, condition.repairs);
+    let doors_there = there & !condition.doors_off;
     if copy.generation != shared.generation {
         if copy.generation != 0 || !copy.adopted {
             // A copy new to this game starts from the whole of the server's state.
@@ -37,12 +40,12 @@ pub(super) fn simulate(
                 shared.take
             };
             take.doors &= doors_there;
-            let swinging = take_up(game, vehicle, &shared.body, take);
+            let swinging = take_up(game, vehicle, (&shared.body, take), there);
             copy.held.hold(swinging, shared.body.doors, now);
         }
         copy.generation = shared.generation;
     }
-    let Some(mut state) = state(game, vehicle, shared.body.flags) else {
+    let Some(mut state) = copy_state(game, vehicle, shared.body.flags, there) else {
         return;
     };
     state.doors = copy.held.report(state.doors, now) & doors_there;

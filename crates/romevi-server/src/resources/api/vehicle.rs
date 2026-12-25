@@ -31,11 +31,11 @@ pub(super) fn vehicles(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Res
 
 /// The bit of door `door` (`romevi_session::entity::door`), or an error for a number the body
 /// has no door for (the class file raises first).
-fn door_bit(door: i64) -> mlua::Result<u8> {
+fn door_bit(door: i64) -> mlua::Result<u16> {
     u8::try_from(door)
         .ok()
         .filter(|door| *door < door::COUNT)
-        .map(|door| 1 << door)
+        .map(|door| 1u16 << door)
         .ok_or_else(|| mlua::Error::runtime("no such door"))
 }
 
@@ -87,7 +87,7 @@ fn doors(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
                         body.doors | bit
                     } else {
                         body.doors & !bit
-                    } & door::KNOWN;
+                    };
                 },
             )))
         })?,

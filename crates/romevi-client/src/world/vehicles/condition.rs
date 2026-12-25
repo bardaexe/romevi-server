@@ -84,6 +84,9 @@ pub(super) struct Car {
     pub(super) driven: bool,
     /// A wreck, whose parts nobody looks at.
     pub(super) wrecked: bool,
+    /// The doors the copy has, as door bits (`super::doors_there`): no other door is broken,
+    /// read or said.
+    pub(super) doors: u16,
 }
 
 /// What this game did with one copy.
@@ -272,6 +275,10 @@ fn put(shop: &mut impl BodyShop, car: &Car, kept: &mut Kept, now: Instant) {
         (kept.misses, kept.refused) = (0, VehicleCondition::default());
         kept.repaired = car.simulating;
     }
+    let broken = VehicleCondition {
+        doors_off: broken.doors_off & car.doors,
+        ..broken
+    };
     if !broken.whole() {
         shop.break_parts(car.guid, &broken, car.protected);
     }
@@ -306,14 +313,14 @@ fn mended(
     lacking: &VehicleCondition,
 ) -> VehicleCondition {
     let view = car.view.broke(refused).broke(lacking);
-    let has = |mask: u8, n: u8| mask & (1 << n) != 0;
     let doors = bits(DOORS, |door| {
-        has(view.doors_off, door) && shop.door_off(car.guid, door) == Some(false)
+        view.doors_off & car.doors & (1 << door) != 0
+            && shop.door_off(car.guid, door) == Some(false)
     });
     let tyres = view.tyres_burst != 0 && shop.any_tyre_burst(car.guid) == Some(false);
     let whole = view.windows_gone != 0 && shop.every_window_whole(car.guid) == Some(true);
     VehicleCondition {
-        doors_off: doors as u8,
+        doors_off: doors,
         tyres_burst: if tyres { view.tyres_burst } else { 0 },
         windows_gone: if whole { view.windows_gone } else { 0 },
         repairs: view.repairs,
@@ -352,7 +359,9 @@ fn keep(
 
 /// The parts that read broken in this game, those the model lacks among them.
 fn reading(shop: &mut impl BodyShop, car: &Car) -> VehicleCondition {
-    let doors = bits(DOORS, |door| shop.door_off(car.guid, door) == Some(true));
+    let doors = bits(DOORS, |door| {
+        car.doors & (1 << door) != 0 && shop.door_off(car.guid, door) == Some(true)
+    });
     let mut tyres = 0;
     if shop.any_tyre_burst(car.guid) == Some(true) {
         tyres = bits(WHEELS, |wheel| {
@@ -366,7 +375,7 @@ fn reading(shop: &mut impl BodyShop, car: &Car) -> VehicleCondition {
         });
     }
     VehicleCondition {
-        doors_off: doors as u8,
+        doors_off: doors,
         tyres_burst: tyres as u8,
         windows_gone: windows,
         repairs: car.view.repairs,

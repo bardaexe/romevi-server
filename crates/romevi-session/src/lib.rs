@@ -301,8 +301,10 @@ pub mod state;
 /// ([`handling::Handling`]), behind a second byte of what it has.
 /// Protocol 40: a door says how far the server holds it open, and how it gets there
 /// ([`held_door`]).
-/// Only a game and a server that are both 40 talk.
-pub const VERSION: &str = "40";
+/// Protocol 42: a vehicle's doors are sixteen bits, not six, in its body, in what a simulating
+/// game takes up and in its broken parts ([`entity::door`], [`condition::DOORS`]).
+/// Only a game and a server that are both 42 talk.
+pub const VERSION: &str = "42";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;

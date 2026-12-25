@@ -256,13 +256,14 @@ fn what_the_simulator_takes_up_travels_with_its_generation() {
     let id = EntityId::new(u64::from(crate::entity::ENTITY_BASE) + 1).unwrap();
     let opened = PackedEntity {
         generation: 3,
-        take: Take::parts(take::HEADING).with(Take::doors(1 << 5)),
+        // The boot and door 15, the last a body carries (protocol 42).
+        take: Take::parts(take::HEADING).with(Take::doors(1 << 5 | 1 << 15)),
         ..car(1.0)
     };
     let mut out = Writer::default();
     write_entity(&mut out, id, Some(&opened), Some(&car(1.0)));
-    // Its id, the mask, the simulator and the generation, and the take's two bytes.
-    assert_eq!(out.0.len(), 3 + 1 + 1 + 1 + 2);
+    // Its id, the mask, the simulator and the generation, and the take's three bytes.
+    assert_eq!(out.0.len(), 3 + 1 + 1 + 1 + 3);
     let (_, back) = read_entity(&mut Reader::new(&out.0), Some(&car(1.0))).unwrap();
     assert_eq!(back, Some(opened.clone()));
     // Taken up and reported: the take goes back to none, which costs nothing to say.
@@ -271,15 +272,15 @@ fn what_the_simulator_takes_up_travels_with_its_generation() {
         ..opened.clone()
     };
     assert_eq!(entity_changed(&reported, Some(&opened)), 0);
-    for unknown in [Take::parts(take::ALL + 1), Take::doors(door::KNOWN + 1)] {
-        let bad = PackedEntity {
-            take: unknown,
-            ..car(1.0)
-        };
-        let mut out = Writer::default();
-        write_entity(&mut out, id, Some(&bad), None);
-        assert!(read_entity(&mut Reader::new(&out.0), None).is_err());
-    }
+    let bad = PackedEntity {
+        take: Take::parts(take::ALL + 1),
+        ..car(1.0)
+    };
+    let mut out = Writer::default();
+    write_entity(&mut out, id, Some(&bad), None);
+    assert!(read_entity(&mut Reader::new(&out.0), None).is_err());
+    // Every door bit is one a body carries.
+    assert!(Take::doors(door::KNOWN).valid());
     assert_eq!(Take::ALL.with(Take::NONE), Take::ALL);
     assert!(Take::ALL.has(take::TILT) && !Take::doors(1).has(take::POSITION));
 }

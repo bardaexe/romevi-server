@@ -139,7 +139,7 @@ pub enum ToServer {
     #[serde(rename = "vehicle.condition")]
     Condition {
         entity: u32,
-        doors: u8,
+        doors: u16,
         tyres: u8,
         windows: u16,
         repairs: u8,

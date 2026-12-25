@@ -14,7 +14,7 @@ local LAST_HASH = 4294967295
 -- A number plate (romevi_session::plate): 1 to 8 printable ASCII characters (space to '~').
 local MAX_PLATE = 8
 -- The parts a condition names (romevi_session::condition): each list and how many there are.
-local PARTS = { { 'doorsOff', 6 }, { 'tyresBurst', 6 }, { 'windowsGone', 12 } }
+local PARTS = { { 'doorsOff', 16 }, { 'tyresBurst', 6 }, { 'windowsGone', 12 } }
 
 local Vehicle = api.Class('Vehicle', { var = 'vehicle', extends = 'Entity' })
 api.EntityClass(Vehicle)
@@ -310,8 +310,8 @@ reader('IsDestroyed', 'destroyed', false)
 
 -- Doors ------------------------------------------------------------------------------------
 
--- The game's door numbers (romevi_session::entity::door): 0 to 5.
-local LAST_DOOR = 5
+-- The game's door numbers (romevi_session::entity::door): 0 to 15.
+local LAST_DOOR = 15
 
 local function doorArg(where, door)
     door = api.Arg(where, 1, door, 'integer', 'door')

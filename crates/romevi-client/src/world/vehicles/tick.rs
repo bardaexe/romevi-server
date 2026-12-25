@@ -223,6 +223,7 @@ fn new_copy(shared: &entity::Shared) -> Copy {
         generation: 0,
         wrecked: false,
         held: Default::default(),
+        doors: Default::default(),
         following: Following::default(),
     }
 }
@@ -292,13 +293,16 @@ fn show_or_wreck(
             wreck(game, vehicle);
         }
     } else {
-        let shown = (&mut copy.following.shown, &mut copy.following.track);
         let detail = shared.detail.vehicle_detail();
+        let there = copy
+            .doors
+            .of_vehicle(game, vehicle, detail.condition.repairs);
+        let shown = (&mut copy.following.shown, &mut copy.following.track);
         lights::show(
             game,
             vehicle,
             shown,
-            (shared.id, &detail),
+            (shared.id, &detail, there),
             &shared.body,
             now,
         );
@@ -410,6 +414,7 @@ fn proposal_answered(vehicles: &mut Vehicles, reference: u32, entity: Option<Ent
                     generation: 0,
                     wrecked: false,
                     held: Default::default(),
+                    doors: Default::default(),
                     following: Following::default(),
                 },
             );

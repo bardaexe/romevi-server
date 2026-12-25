@@ -227,7 +227,12 @@ fn doors_open_and_shut_one_by_one_and_the_driver_s_game_has_the_last_word() {
         local open = car:GetOpenDoors()
         assert(#open == 3 and open[1] == 0 and open[2] == 2 and open[3] == 5)
         assert(car:SetDoorOpen(0, false) and not car:IsDoorOpen(0))
-        for _, door in ipairs({ 6, -1 }) do
+        -- A van's or truck's further doors: up to 15.
+        assert(car:SetDoorOpen(7, true) and car:SetDoorOpen(15, true) and car:IsDoorOpen(15))
+        assert(car:SetDoorOpen(15, false) and car:IsDoorOpen(7))
+        open = car:GetOpenDoors()
+        assert(#open == 3 and open[1] == 2 and open[2] == 5 and open[3] == 7)
+        for _, door in ipairs({ 16, -1 }) do
             fails(car.SetDoorOpen, car, door, true)
             fails(car.IsDoorOpen, car, door)
         end
@@ -257,7 +262,7 @@ fn doors_open_and_shut_one_by_one_and_the_driver_s_game_has_the_last_word() {
     use romevi_session::entity::{PackedBody, Report, Take, take};
     let car = server.shared.vehicles()[0];
     let doors = |shared: &crate::app::Hub| shared.with_entity(car, |entity| entity.body.doors);
-    assert_eq!(doors(&server.shared), Some(1 << 2 | 1 << 5));
+    assert_eq!(doors(&server.shared), Some(1 << 2 | 1 << 5 | 1 << 7));
     let mut lobby = server.shared.lobby.lock().unwrap();
     let driver = romevi_session::PlayerId::new(1);
     let now = std::time::Instant::now();
@@ -272,7 +277,7 @@ fn doors_open_and_shut_one_by_one_and_the_driver_s_game_has_the_last_word() {
             now,
         )
         .unwrap();
-    let report = |entities: &crate::world::entities::Registry, open: u8| {
+    let report = |entities: &crate::world::entities::Registry, open: u16| {
         let entity = entities.get(car).unwrap();
         let mut body = entity.body.unpack().unwrap();
         body.doors = open;
@@ -285,7 +290,7 @@ fn doors_open_and_shut_one_by_one_and_the_driver_s_game_has_the_last_word() {
     let reported = report(&lobby.entities, 1 << 5);
     assert!(lobby.entities.report(driver, 1, &reported));
     drop(lobby);
-    // The player shut door 2 by hand: the server has it shut.
+    // The player shut doors 2 and 7 by hand: the server has them shut.
     assert_eq!(doors(&server.shared), Some(1 << 5));
     // A resource opens door 1: the driver's game takes that door up, and nothing else.
     assert!(
@@ -597,8 +602,11 @@ fn resources_break_and_repair_parts() {
         assert(car:Repair() and shown(car) == '//')
         assert(car:GetBodyHealth() == 1000 and car:GetEngineHealth() == 1000)
         assert(car:SetCondition(saved) and shown(car) == '0//')
+        -- A van's or truck's further doors: up to 15.
+        assert(car:SetCondition({ doorsOff = { 15, 6 } }) and shown(car) == '6,15//')
+        assert(car:SetCondition(saved) and shown(car) == '0//')
         for _, bad in ipairs({
-            { doorsOff = { 6 } }, { doorsOff = { -1 } }, { tyresBurst = { 6 } },
+            { doorsOff = { 16 } }, { doorsOff = { -1 } }, { tyresBurst = { 6 } },
             { windowsGone = { 12 } }, { windowsGone = { 1.5 } }, { windowsGone = { 'left' } },
             { doorsOff = 1 }, { doors = { 1 } },
         }) do

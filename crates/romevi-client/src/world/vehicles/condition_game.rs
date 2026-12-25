@@ -58,6 +58,7 @@ pub(super) fn conditions(
                 protected: !simulating || detail.invincible,
                 driven: inside == Some(guid),
                 wrecked: copy.wrecked || shared.body.flags & status::DESTROYED != 0,
+                doors: copy.doors.known(guid),
             })
         })
         .collect();

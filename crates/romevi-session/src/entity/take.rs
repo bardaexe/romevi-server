@@ -32,7 +32,7 @@ pub struct Take {
     /// The parts, as this module's bits ([`POSITION`] and the others).
     pub parts: u8,
     /// The doors whose being open or shut it takes up, as [`door`] bits.
-    pub doors: u8,
+    pub doors: u16,
 }
 
 impl Take {
@@ -50,7 +50,7 @@ impl Take {
     }
 
     /// These [`door`]s.
-    pub const fn doors(doors: u8) -> Self {
+    pub const fn doors(doors: u16) -> Self {
         Self { parts: 0, doors }
     }
 
@@ -67,8 +67,8 @@ impl Take {
         self.parts & part != 0
     }
 
-    /// Only parts and doors this protocol knows.
+    /// Only parts this protocol knows (every door bit is one).
     pub const fn valid(self) -> bool {
-        self.parts & !ALL == 0 && self.doors & !door::KNOWN == 0
+        self.parts & !ALL == 0
     }
 }

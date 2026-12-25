@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "40",
+  "protocol": "42",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28728,7 +28728,7 @@
               "type": "integer",
               "optional": false,
               "variadic": false,
-              "doc": "The game's door number, 0 to 5: front left 0, rear left 1, front right 2, rear right 3, the hood 4, the boot 5 (as read on one car)."
+              "doc": "The game's door number, 0 to 15: front left 0, rear left 1, front right 2, rear right 3, the hood 4, the boot 5 (as read on one car); higher numbers are a vehicle's further doors (a van's or truck's rear doors, for example), as the game numbers them."
             }
           ],
           "returns": [
@@ -28761,7 +28761,7 @@
           "returns": [
             {
               "type": "integer[]",
-              "doc": "The open doors' numbers (0 to 5), rising; empty when none is open or the vehicle is gone."
+              "doc": "The open doors' numbers (0 to 15), rising; empty when none is open or the vehicle is gone."
             }
           ],
           "reasons": [],
@@ -28790,7 +28790,7 @@
               "type": "integer",
               "optional": false,
               "variadic": false,
-              "doc": "The game's door number, 0 to 5 (see `IsDoorOpen`)."
+              "doc": "The game's door number, 0 to 15 (see `IsDoorOpen`)."
             },
             {
               "name": "open",
@@ -35140,7 +35140,7 @@
           "name": "doorsOff",
           "type": "integer[]",
           "optional": true,
-          "doc": "The doors that are off: 0 to 5."
+          "doc": "The doors that are off: 0 to 15 (see `Vehicle:IsDoorOpen`)."
         },
         {
           "name": "tyresBurst",
