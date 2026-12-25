@@ -29,7 +29,7 @@ impl Steps for Live<'_> {
             Stage::Leave => {
                 *self.old = session::take();
                 if let Some(old) = self.old.as_ref() {
-                    old.leave();
+                    old.leave_for_another();
                 }
             }
             Stage::Resources => resources(self.game),

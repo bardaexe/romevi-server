@@ -10,8 +10,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use romevi_link::Connection;
 use romevi_link::quic::{Fingerprint, Trust};
+use romevi_link::{Connection, Goodbye};
 
 use crate::net::reconnect::{self, Next, Way, Window};
 use crate::platform::launcher::{self, Link};
@@ -170,6 +170,9 @@ impl Session {
             crate::pages::files::Pages::new(settings::home().as_deref(), &address.to_string());
         crate::platform::log::register_logger();
         let result = self.play(&mut connection, &mut seat, &launcher_lost, &mut pages);
+        // The seat is free at once, not kept for a game that does not come back.
+        let launcher_lost = launcher_lost.load(Ordering::Relaxed);
+        connection.say_goodbye(goodbye(&result, self.goes_on(), launcher_lost));
         // What follows waits for the launcher, not for the server: off it already.
         self.watch.over();
         self.set_status(Status::Connecting);
@@ -392,6 +395,16 @@ impl Session {
             crate::pages::notice::show(window.deadline());
         }
         joined
+    }
+}
+
+/// What the server is told as the session ends with `result`; `goes_on`: to another server.
+pub(super) fn goodbye(result: &Result<(), String>, goes_on: bool, launcher_lost: bool) -> Goodbye {
+    match result {
+        _ if launcher_lost => Goodbye::LauncherGone,
+        Ok(()) if goes_on => Goodbye::OtherServer,
+        Ok(()) => Goodbye::Left,
+        Err(_) => Goodbye::Failed,
     }
 }
 

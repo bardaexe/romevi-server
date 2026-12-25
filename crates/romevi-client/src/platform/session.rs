@@ -53,6 +53,8 @@ pub(crate) struct State {
     free_roam_failed: Option<String>,
     /// The game is ending itself: what to tell the server before leaving.
     ending: Option<ToServer>,
+    /// The player leaves for another server.
+    goes_on: bool,
 }
 
 /// What one frame reads of the session, taken under one lock at the top of the frame
@@ -254,6 +256,19 @@ impl Session {
     /// Leave the server and give the lease back.
     pub fn leave(&self) {
         self.stop.store(true, Ordering::Relaxed);
+    }
+
+    /// [`Session::leave`], on the way to another server, which the one left hears.
+    pub(crate) fn leave_for_another(&self) {
+        if let Ok(mut state) = self.lock() {
+            state.goes_on = true;
+        }
+        self.leave();
+    }
+
+    /// Whether the player goes on to another server.
+    pub(crate) fn goes_on(&self) -> bool {
+        self.lock().is_ok_and(|state| state.goes_on)
     }
 
     /// Whether the session's thread has ended (it left, or never got on).

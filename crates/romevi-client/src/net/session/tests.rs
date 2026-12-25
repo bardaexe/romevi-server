@@ -12,7 +12,20 @@ use crate::platform::session::Session;
 use super::inbox::{Line, ViewLog, changed_bucket, delays_line};
 use super::play::{CALLBACK_LOOK, look};
 use super::seat::{Entry, first_answer, not_joined_again};
-use super::thread::{FAILED, UPDATE_LAUNCHER, resolve, trust};
+use super::thread::{FAILED, UPDATE_LAUNCHER, goodbye, resolve, trust};
+
+#[test]
+fn the_server_hears_whether_the_player_left_or_the_game_failed() {
+    use romevi_link::Goodbye;
+    assert_eq!(goodbye(&Ok(()), false, false), Goodbye::Left);
+    assert_eq!(goodbye(&Ok(()), true, false), Goodbye::OtherServer);
+    let failed = Err("no way on".into());
+    assert_eq!(goodbye(&failed, false, false), Goodbye::Failed);
+    // Without its launcher the game cannot stay, whatever it was doing.
+    assert_eq!(goodbye(&Ok(()), true, true), Goodbye::LauncherGone);
+    let lost = Err(launcher::REQUIRED.to_string());
+    assert_eq!(goodbye(&lost, false, true), Goodbye::LauncherGone);
+}
 
 #[test]
 fn the_game_trusts_the_key_the_launcher_gave_and_without_one_only_this_pc() {
