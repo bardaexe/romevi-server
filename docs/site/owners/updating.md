@@ -170,8 +170,12 @@ checks off, and `enabled = false` sends everything in range again. See [Visibili
 
 ## What changed in this build
 
-This build speaks **protocol 40**. Players need a game build of protocol 40 to join; the launcher
-brings it. Resources can now find the parts of cars and people by name, tune one vehicle's power,
+This build speaks **protocol 41**. Players need ROME VI of protocol 41 to join; those who play with
+[ROME VI in their own game runtime](../players/other-launchers.md) get it by themselves. The
+configuration is TOML now: **write your `server.toml` before you update**
+([The settings](server-toml.md)); a `.cfg` file is not read any more.
+
+Resources can now find the parts of cars and people by name, tune one vehicle's power,
 top speed and grip for everyone who drives it, and open garage doors, gates and vault doors for
 everyone, slowly or at once. Four things work differently without a change of yours:
 
@@ -394,10 +398,6 @@ Before you update a server that runs resources you did not write, ask their auth
 versions written for this API. Keep the old server build and its `resources` folder until
 they are ready.
 
-This version's session protocol is 46 (see below): players need this version's game client
-to join, and a server of this version does not talk to older clients, nor this version's
-clients to older servers.
-
 ## Players' game builds and channels
 
 Players run a **game build** from one of two channels in the launcher:
@@ -413,9 +413,9 @@ when it goes from Dev to Release.
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 40, so it needs a game build of
-protocol 40 as well: protocol 39 games cannot join it, nor can this build's games join a protocol
-39 server. A game of another protocol, older or newer, is refused when it joins, and the player
+conversation between them. This server build speaks protocol 41, so it needs a game of
+protocol 41 as well: protocol 40 games cannot join it, nor can this build's games join a protocol
+40 server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 
 In practice:

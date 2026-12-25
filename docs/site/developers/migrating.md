@@ -1,14 +1,14 @@
 ---
-title: Moving to protocol 40
+title: Moving to protocol 41
 description: What changed for resource authors in protocols 39 and 40 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 40
+# Moving to protocol 41
 
-This build of ROME VI speaks protocol 40. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
+This build of ROME VI speaks protocol 41. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
 
 ## The configuration is TOML
@@ -23,9 +23,12 @@ of it: [`Server.GetSetting`](ref:function/Server.GetSetting) and the console's n
 | [`Server.GetSetting`](ref:function/Server.GetSetting) of `hit_cover` | Gives `log` when nothing sets it (before: your default) | Nothing |
 | The reference | Schema 4: a setting has `table`, `key`, `file_type`, `secret` and `console_example`; its `example` and `default` are TOML; `status` and `console` are gone from settings and commands. The file's other keys are settings too, such as [`ref:setting/network.listen`](ref:setting/network.listen). `ref:command/endpoint_add_udp`, `endpoint_add_tcp`, `add_blocked_name` and `sets` are gone | A tool that checks the schema accepts 4 |
 
-## What protocol 40 adds
+## What protocol 41 adds
 
-Players need a game build of protocol 40.
+Nothing for your scripts. ROME VI also runs [as a mod in other game runtimes](../players/other-launchers.md), and such a
+game names its runtime to the server, which writes it in its log. Everything below holds there as well.
+
+## What protocol 40 adds
 
 ### Bones and sizes
 
