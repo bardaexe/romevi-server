@@ -168,8 +168,13 @@ fn the_launchers_words_mean_what_they_say() {
     assert_eq!(heard(Ok(json!({ "decision": "maybe" }))), Heard::Unheard);
     assert_eq!(heard(Ok(json!(null))), Heard::Unheard);
     assert_eq!(
-        heard(Err(launcher::Error::Refused("unknown request".into()))),
+        heard(Err(launcher::Error::Refused(UNKNOWN_REQUEST.into()))),
         Heard::Older
+    );
+    assert_eq!(
+        heard(Err(launcher::Error::Refused("not now".into()))),
+        Heard::Unheard,
+        "no yes: a refusal for another reason is asked again"
     );
     assert_eq!(heard(Err(launcher::Error::Protocol)), Heard::Unheard);
 }

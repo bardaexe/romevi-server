@@ -29,6 +29,9 @@ const PROMPT_ID_BYTES: usize = 16;
 /// The thread's naps between two asks of the launcher: an answer in the window reaches the game
 /// within this many naps.
 const NAPS_PER_ASK: u32 = 20;
+/// How a launcher refuses a request it does not know, the first released one included. Any other
+/// refusal is no word on the files: nothing is downloaded for it.
+const UNKNOWN_REQUEST: &str = "The launcher did not understand the game.";
 /// The longest server name shown.
 const MAX_NAME: usize = 100;
 
@@ -264,7 +267,7 @@ fn heard(reply: Result<Value, launcher::Error>) -> Heard {
             },
             Err(_) => Heard::Unheard,
         },
-        Err(launcher::Error::Refused(_)) => Heard::Older,
+        Err(launcher::Error::Refused(words)) if words == UNKNOWN_REQUEST => Heard::Older,
         Err(_) => Heard::Unheard,
     }
 }
