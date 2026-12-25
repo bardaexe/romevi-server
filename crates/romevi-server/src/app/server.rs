@@ -5,7 +5,12 @@
 use crate::{
     app::{Hub, Lobby},
     identity::auth,
-    net::{accept::accept, connection::word, datagrams, load::Load},
+    net::{
+        accept::accept,
+        connection::{MOST_CONNECTIONS, word},
+        datagrams,
+        load::Load,
+    },
     world,
 };
 use romevi_quic::{Close, Direct, Endpoint, Fingerprint, Identity};
@@ -286,17 +291,11 @@ impl Server {
     }
 }
 
-/// Connections open at once beyond two for each player (its game's and its launcher's): games
-/// joining, launchers asking for leases, listings and lookups.
-const SPARE_CONNECTIONS: usize = 64;
-
-/// The transport as a server uses it: room for every player the protocol carries
-/// ([`PLAYER_CEILING`]), each with a game and a launcher connected, and [`SPARE_CONNECTIONS`].
-/// The slots `sv_maxclients` sets can be raised while the server runs, so the room is the most
-/// slots there may be, not the slots of now. `direct`: who may reach it without a relay.
+/// The transport as a server uses it: room for [`MOST_CONNECTIONS`]. `direct`: who may reach
+/// it without a relay.
 fn quic_config(direct: Direct) -> romevi_quic::Config {
     let mut config = romevi_quic::Config::server();
-    config.limits.max_connections = 2 * PLAYER_CEILING + SPARE_CONNECTIONS;
+    config.limits.max_connections = MOST_CONNECTIONS;
     config.limits.direct = direct;
     config
 }
