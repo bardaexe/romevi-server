@@ -257,10 +257,15 @@ fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared
     copy
 }
 
-/// Who simulates the copy changed: this game's own to move, or one only the server moves.
+/// Who simulates the copy changed: this game's own to move, or one only the server moves. A
+/// copy handed away while the game has it limp keeps its ragdoll and its task until it is up
+/// ([`motion::limp`]): the hand-over is tried again each frame.
 fn hand_over(game: &Game, copy: &mut Copy, this: &Shown) {
     let (ped, simulating) = (&this.ped, this.simulating);
     if copy.simulating != Some(simulating) {
+        if !simulating && motion::limp(game, ped) {
+            return;
+        }
         game.run(
             native!("SET_ENTITY_AS_MISSION_ENTITY"),
             &[ped.clone(), json!(true), json!(true)],
@@ -302,7 +307,7 @@ fn hand_over(game: &Game, copy: &mut Copy, this: &Shown) {
 }
 
 /// Its seat, as the server has it: a copy is put there; a simulated ped gets in by its task, or
-/// is put there when no task takes it.
+/// is put there when no task takes it. A limp ped is seated once it is up ([`motion::limp`]).
 fn seat(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown) {
     let (ped, detail, simulating, dead) = (&this.ped, this.detail, this.simulating, this.dead);
     let seat = entity::Shared::seat_of_ped(entities, this.shared.id)
@@ -312,6 +317,9 @@ fn seat(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown)
         && detail.flags & ped_flag::TASK_ENDED == 0;
     if seat != copy.seated && !dead && (!simulating || !entering) {
         if let Some((car, seat)) = seat {
+            if motion::limp(game, ped) {
+                return;
+            }
             game.run(
                 native!("SET_PED_INTO_VEHICLE"),
                 &[ped.clone(), handle(car), json!(seat)],
@@ -322,7 +330,8 @@ fn seat(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown)
 }
 
 /// A copy this game simulates: a new generation put and healed once (healed once its ped may be
-/// written to), its death shown, its task followed, its state read back for the report.
+/// written to; taken up once it is no longer limp when it would be put, [`motion::limp`]), its
+/// death shown, its task followed, its state read back for the report.
 fn simulate(
     game: &Game,
     outgoing: &mut Vec<ToServer>,
@@ -332,7 +341,7 @@ fn simulate(
     reports: &mut Vec<Report>,
 ) {
     let (shared, ped, dead) = (this.shared, &this.ped, this.dead);
-    if copy.generation != shared.generation {
+    if copy.generation != shared.generation && !(copy.seated.is_none() && motion::limp(game, ped)) {
         // Only what the server changed (all of it for a copy new to this game); a ped stays
         // upright, and walks on as this game moves it.
         let take = if copy.generation == 0 {
@@ -440,7 +449,8 @@ fn follow_task(
 
 /// A copy another game simulates walks where the views have it, as a player's stand-in does:
 /// animated, not put there each frame; a dead or frozen one, or one far from it, is put there.
-/// Each new generation gives it the server's armour.
+/// One the game has limp is left where it lies ([`motion::limp`]). Each new generation gives it
+/// the server's armour.
 fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
     let (shared, ped, dead) = (this.shared, &this.ped, this.dead);
     if copy.generation != shared.generation && !dead {
@@ -451,7 +461,7 @@ fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
         );
     }
     copy.generation = shared.generation;
-    if copy.seated.is_none() {
+    if copy.seated.is_none() && !motion::limp(game, ped) {
         let frozen = this.detail.flags & ped_flag::FROZEN != 0;
         let pose = motion::pose_of(
             shared.body.position,
