@@ -388,7 +388,9 @@ errors you may see:
   `timeoutIndex` 0 to 3 and `windowIndex` 0 to 11; an event tracker `slot` 0 to 3 and its
   `eventType` 0 to 700; `_PED_SET_RECEIVED_EVENT`'s `event` 0 to 291; the ped, vehicle,
   scenario, transport and object flag natives' `flag` to the size of their flag set (31, 63,
-  96, 127 or 255); a weapon `attachPoint` at most 63; a Bink movie at least -1.
+  96, 127 or 255); a weapon `attachPoint` at most 63; a Bink movie at least -1; the `player`
+  index of `RESET_PLAYER_INPUT_GAIT` and `_RESET_PLAYER_HEALTH_RECHARGE` 0 to 255; a tracked
+  point at least 0.
   `_CLEAR_PED_MELEE_ACTION_DISABLE_FLAGS`, `_CLEAR_PED_TARGET_ACTION_DISABLE_MULTIPLE_FLAGS` and
   `_SET_PED_TARGET_ACTION_DISABLE_MASK` are refused outright: they take every flag of an array
   unchecked. Use the one-flag natives instead.

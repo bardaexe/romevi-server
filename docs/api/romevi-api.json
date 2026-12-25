@@ -46903,6 +46903,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `i1` less than 0: the game takes it as an index, and an index is never negative.",
         "fully_documented": false,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
@@ -72577,6 +72578,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `point` less than 0: the game uses the tracked point given to reach its table of them, and no tracked point is negative.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": [
@@ -73334,6 +73336,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `point` less than 0: the game uses the tracked point given to reach its table of them, and no tracked point is negative.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": [
@@ -74126,6 +74129,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `point` less than 0: the game uses the tracked point given to reach its table of them, and no tracked point is negative.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": [
@@ -76503,6 +76507,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `iTrackedPoint` less than 0: the game uses the tracked point given to reach its table of them, and no tracked point is negative.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -147183,6 +147188,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `player` less than 0 or more than 255: a player index is 0 to 255, and the game finds the player's state by the index given.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -155253,6 +155259,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `player` less than 0 or more than 255: a player index is 0 to 255, and the game finds the player's state by the index given.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
