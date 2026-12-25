@@ -694,7 +694,7 @@ B6D82EB7FC834996	3CDA6E0	DECORATOR	_DECOR_RELEASE_REGISTER_LOCK	traced	void
 6F9A64F38E2B40A7	3CCE040	DLC	GET_IS_LOADING_SCREEN_ACTIVE	traced	BOOL				
 CCC0F63B0EA170A2	3C05850	ENTITY	APPLY_FORCE_TO_ENTITY	traced	void	entity:Entity,forceFlags:int,coords:Vector3,off:Vector3,boneIndex:int,isDirectionRel:BOOL,ignoreUpVec:BOOL,isForceRel:BOOL,p12:BOOL,p13:BOOL			
 ACCB24C8CE258313	3C057C0	ENTITY	APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS	traced	void	entity:Entity,forceType:int,coords:Vector3,unused5:BOOL,isDirectionRel:BOOL,isForceRel:BOOL,p8:BOOL			
-54F86920946442C7	3C05B90	ENTITY	ATTACH_ENTITY_TO_ENTITY	traced	void	entity:Entity,targetEntity:Entity,boneIndex:int,offset:Vector3,rotation:Vector3,p9:BOOL,useSoftPinning:BOOL,collision:BOOL,isPed:BOOL,rotationOrder:int			
+54F86920946442C7	3C05B90	ENTITY	ATTACH_ENTITY_TO_ENTITY	traced	void	entity:Entity,targetEntity:Entity,boneIndex:int,offset:Vector3,rotationRadians:Vector3,p9:BOOL,useSoftPinning:BOOL,collision:BOOL,isPed:BOOL,rotationOrder:int			
 5E9BCB7E49D65BC3	3C05B30	ENTITY	ATTACH_ENTITY_TO_ENTITY_PHYSICALLY	traced	void	entity:Entity,p18:Any*			p18=at8,in60,size60
 B23102F044E65382	3C063A0	ENTITY	CLEAR_ENTITY_LAST_DAMAGE_ENTITY	traced	void	entity:Entity			
 1220024A2C5E21A7	3C06400	ENTITY	CLEAR_ENTITY_LAST_WEAPON_DAMAGE	vise:named	void	entity:Entity			
@@ -812,7 +812,7 @@ F9F5FD94F97BC258	3C13760	ENTITY	SET_ENTITY_COORDS	traced	void	entity:Entity,coor
 53E25C7ADC65CCAE	3C136D0	ENTITY	SET_ENTITY_COORDS_NO_OFFSET	traced	void	entity:Entity,coords:Vector3,xAxis:BOOL,yAxis:BOOL,zAxis:BOOL,f5:float			
 09931CBB0403BB8C	3C138E0	ENTITY	SET_ENTITY_DYNAMIC	traced	void	entity:Entity,toggle:BOOL			
 5EF7C058F31248D7	3C13B20	ENTITY	SET_ENTITY_HAS_GRAVITY	traced	void	entity:Entity,toggle:BOOL			
-BA3B9AE430D463F9	3C13B80	ENTITY	SET_ENTITY_HEADING	traced	void	entity:Entity,heading:float			
+BA3B9AE430D463F9	3C13B80	ENTITY	SET_ENTITY_HEADING	traced	void	entity:Entity,headingRadians:float			
 742054EA53D89812	3C13BE0	ENTITY	SET_ENTITY_HEALTH	traced	void	entity:Entity,healthAmount:int,entityKilledBy:Entity,b3:BOOL,b4:BOOL			
 7B3970ECBECF5106	3C13C60	ENTITY	SET_ENTITY_INITIAL_VELOCITY	vise:named	void	entity:Entity,velocity:Vector3			
 3BD903475A3C78C9	3C14370	ENTITY	SET_ENTITY_INVINCIBLE	verified-medium	void	entity:Entity,toggle:BOOL			
@@ -3357,7 +3357,7 @@ F86A1FE660886B8C	3CD7A40	PED	SET_PED_COMBAT_ATTRIBUTES	traced	void	ped:Ped,attri
 C5B50052BEC39389	3CD7FC0	PED	SET_PED_DEFENSIVE_AREA_DIRECTION	traced	void	ped:Ped,direction:Vector3,useSecondaryArea:BOOL			
 7EBB327E03C24663	3CD80E0	PED	SET_PED_DEFENSIVE_AREA_VOLUME	traced	void	ped:Ped,volume:Volume,p2:BOOL,useSecondaryArea:BOOL,p4:BOOL				volume=handles
 20E10293D13ADD21	4BD8960	PED	SET_PED_DENSITY_MULTIPLIER_THIS_FRAME	inferred-medium	void	multiplier:float			
-D557018F55A58131	4BD89B0	PED	SET_PED_DESIRED_HEADING	traced	void	ped:Ped,heading:float			
+D557018F55A58131	4BD89B0	PED	SET_PED_DESIRED_HEADING	traced	void	ped:Ped,headingRadians:float			
 3AF3ADE13DC2D490	4BD8AC0	PED	SET_PED_DIES_WHEN_INJURED	vise:named	void	ped:Ped,toggle:BOOL			
 904A2993EA9F3327	4BD8CD0	PED	SET_PED_EMISSIVE_SCALE	inferred-medium	void	ped:Ped,intensity:float	_SET_PED_FALL_HEIGHT_THRESHOLD		
 5ED52756653A880A	3CD82C0	PED	SET_PED_FIRING_PATTERN	traced	void	ped:Ped,patternHash:Hash			
@@ -3413,7 +3413,7 @@ CD5AC2445A790414	4BDC1E0	PED	SPAWNPOINTS_IS_SEARCH_COMPLETE	traced	BOOL
 6F52AD9BD206FC73	4BDC280	PED	SPAWNPOINTS_START_SEARCH	traced	void	coords:Vector3,width:float,p4:float,spawnpointsFlag:int,p6:float,duration:int,f6:float,p8:float			
 5D6B73FD4A1FFE7F	4BDC3D0	PED	STOP_PED_WEAPON_FIRING_WHEN_DROPPED	vise:named	void	ped:Ped			
 38D4FA96D7A2C93A	4BDC590	PED	TIME_SINCE_PED_LAST_SHOT	traced	float	ped:Ped			
-84FAC91ED5FE7B56	4BC8CF0	PED	VI_CREATE_PED_ASYNC	traced	Any	modelKey:Hash64,coords:Vector3,heading:float,b3:BOOL,b4:BOOL,b5:BOOL,unused7:int,any8:Any,i9:int,b10:BOOL,any11:Any,cancelToken:Any,taskTypeToken:int	_CREATE_PED_OUTFIT_VARIANT	framework-only	
+84FAC91ED5FE7B56	4BC8CF0	PED	VI_CREATE_PED_ASYNC	traced	Any	modelKey:Hash64,coords:Vector3,headingRadians:float,b3:BOOL,b4:BOOL,b5:BOOL,unused7:int,any8:Any,i9:int,b10:BOOL,any11:Any,cancelToken:Any,taskTypeToken:int	_CREATE_PED_OUTFIT_VARIANT	framework-only	
 8A0D044446E8FB87	4BCB960	PED	VI_GET_PED_VITAL	verified-descriptive	float	ped:Ped,index:int	_GET_PED_ARMOUR_ON_BODY_PART		
 9B2B5774602469A3	4BCD1B0	PED	VI_GET_PED_VITAL_MAX	verified-descriptive	float	ped:Ped,index:int	_GET_PED_MAX_ARMOUR_ON_BODY_PART,GET_PED_LASSO_HOGTIE_FLAG		
 2E7315027B8AAD03	4BCFBB0	PED	VI_IS_PED_USABLE	verified-descriptive	BOOL	ped:Ped,allowFlags:int	_IS_PED_ACTIVE		
@@ -5383,7 +5383,7 @@ DCBB31CE88D92416	44C3E50	TASK	SET_TEAM_CARRIABLE_ENTITY	vise:named	void	ped:Ped,
 2DC73A2E11F7366D	44C4140	TASK	STOP_ANIM_PLAYBACK	traced	void	entity:Entity,priority:int,secondary:BOOL			
 2BF15FF56800C95E	44C41A0	TASK	STOP_ANIM_TASK	traced	void	entity:Entity,animDictionary:Hash,animationName:Hash,blendDelta:float			
 C5915E096167EC72	44C4200	TASK	SWAP_REINS_FOR_PEDS	vise:named	void	ped:Ped			
-6780E0C26C46C5C8	44C42E0	TASK	TASK_ACHIEVE_HEADING	traced	void	ped:Ped,heading:float,timeout:int			
+6780E0C26C46C5C8	44C42E0	TASK	TASK_ACHIEVE_HEADING	traced	void	ped:Ped,headingRadians:float,timeout:int			
 D0373A9A68626CC8	44C4340	TASK	TASK_ANIMAL_ALERTED	traced	void	ped:Ped,targetPed:Ped,p2:int			
 A301E31ADE02065D	44C88D0	TASK	TASK_ANIMAL_UNALERTED	guide-order-conflict	void	ped:Ped,durationMs:int,volume:int,p3:BOOL,p4:BOOL				volume=handles
 E87A8D4E0C465875	44C43D0	TASK	TASK_ARREST_PED	traced	void	ped:Ped,target:Ped			
@@ -5478,7 +5478,7 @@ D675188DF7556A17	44C8CF0	TASK	TASK_SHOOT_WITH_WEAPON	guide-order-conflict	void	p
 4259BC148557FDF6	44C8410	TASK	TASK_SHUFFLE_TO_NEXT_VEHICLE_SEAT	traced	void	ped:Ped,vehicle:Vehicle,useAlternateShuffle:int			
 1AC94F5F9FE8C930	44C8480	TASK	TASK_SKY_DIVE	traced	void	ped:Ped,instant:BOOL			
 126CE6A66E641EC1	44C84E0	TASK	TASK_STAND_STILL	traced	void	ped:Ped,time:int			
-CB50C32EB2E09E03	44C8540	TASK	TASK_START_SCENARIO_AT_POSITION	traced	void	ped:Ped,scenarioHash:Hash,coords:Vector3,heading:float,duration:int,sittingScenario:BOOL,teleport:BOOL,conditionalAnim:Hash,p10:float,p11:BOOL			
+CB50C32EB2E09E03	44C8540	TASK	TASK_START_SCENARIO_AT_POSITION	traced	void	ped:Ped,scenarioHash:Hash,coords:Vector3,headingRadians:float,duration:int,sittingScenario:BOOL,teleport:BOOL,conditionalAnim:Hash,p10:float,p11:BOOL			
 EDD6EAB0ADB4ABC9	44C85F0	TASK	TASK_START_SCENARIO_IN_PLACE_HASH	traced	void	ped:Ped,scenarioHash:Hash,duration:int,playEnterAnim:BOOL,conditionalHash:Hash,heading:float,p6:BOOL			
 58D8DD25D3D753CF	44C8720	TASK	TASK_SWAP_FISHING_BAIT	traced	void	ped:Ped,bait:int,ref2:Any*			
 F53C7A8EE2256CF5	44C8780	TASK	TASK_TURN_PED_TO_FACE_COORD	traced	void	ped:Ped,coords:Vector3,duration:int			
@@ -6188,7 +6188,7 @@ AB0EAE71BC5183FC	4A95500	VEHICLE	SKIP_TIME_IN_PLAYBACK_RECORDED_VEHICLE	inferred
 2D3301DFFC5A2B99	4A959E0	VEHICLE	SUPPRESS_NEONS_ON_VEHICLE	inferred-medium	void	vehicle:Vehicle,toggle:BOOL	_STOP_VEHICLE_ALARM		
 868063AAEC38E430	4A96330	VEHICLE	TRACK_VEHICLE_VISIBILITY	inferred-medium	void	vehicle:Vehicle	_TRIGGER_ENGINE_FAILURE		
 F8D9720AB9633C40	4A7E390	VEHICLE	VI_APPLY_VEHICLE_LOOK_RECIPE	xbox-reviewed-descriptive	void	vehicle:Vehicle,recipeHash:Hash32	_ADD_MOD_ITEM_TO_VEHICLE		
-E964952958DEF7B3	4A80260	VEHICLE	VI_CREATE_VEHICLE_ASYNC	traced	Any	modelKey:Hash64,populationSet:Hash,hashList:Any*,values18And1C:Hash64,coords:Vector3,heading:float,flags38:Hash64,flags40:Hash64,flags48:Hash64,f50:float,unused58:Any,cancelToken:Any,taskTypeToken:int	_CREATE_VEHICLE_FROM_SETUP_ASYNC		
+E964952958DEF7B3	4A80260	VEHICLE	VI_CREATE_VEHICLE_ASYNC	traced	Any	modelKey:Hash64,populationSet:Hash,hashList:Any*,values18And1C:Hash64,coords:Vector3,headingRadians:float,flags38:Hash64,flags40:Hash64,flags48:Hash64,f50:float,unused58:Any,cancelToken:Any,taskTypeToken:int	_CREATE_VEHICLE_FROM_SETUP_ASYNC		
 9CD285459F2C40F9	4A86340	VEHICLE	VI_GET_VEHICLE_TRANSFORM_BOUNDS	xbox-reviewed-descriptive	void	vehicle:Vehicle,outMinimum:Vector3*,outMaximum:Vector3*	_GET_VEHICLE_DIMENSIONS		
 2A3EF9B7C56C783A	4A89070	VEHICLE	VI_HAS_VEHICLE_LOOK_RECIPE	xbox-reviewed-descriptive	BOOL	vehicle:Vehicle,recipeHash:Hash32	_IS_MOD_INSTALLED_ON_VEHICLE		
 BAF45734DD937C4E	4A8CF40	VEHICLE	VI_REMOVE_VEHICLE_LOOK_RECIPE	xbox-reviewed-descriptive	void	vehicle:Vehicle,recipeHash:Hash32	_REMOVE_MOD_ITEM_FROM_VEHICLE		
@@ -6627,7 +6627,7 @@ BE922981C1D5DA4D	4A87870	VOLUME	GET_VOLUME_SCALE	traced	Vector3	volume:Volume			
 EF3A3F140DA958AD	4A89530	VOLUME	IS_POINT_IN_VOLUME	traced	BOOL	volume:Volume,coords:Vector3				volume=handles
 ABC5EDE96572F653	4A8D6F0	VOLUME	REQUEST_VOLUME_LOCK_WITH_ARGS	vise:named	Hash	args:Any*			
 9EA3CC21ABE47A89	4A950D0	VOLUME	SET_VOLUME_COORDS	traced	BOOL	volume:Volume,pos:Vector3				volume=handles
-E4A90FBE5F830E4D	4A95200	VOLUME	SET_VOLUME_ROTATION	traced	BOOL	volume:Volume,rot:Vector3				volume=handles
+E4A90FBE5F830E4D	4A95200	VOLUME	SET_VOLUME_ROTATION	traced	BOOL	volume:Volume,rotationRadians:Vector3				volume=handles
 3BF81DC25B916742	4A95260	VOLUME	SET_VOLUME_SCALE	traced	BOOL	volume:Volume,scale:Vector3				volume=handles
 EAB275276BE6456D	4A7E220	VOLUME	_ADD_ACTIVE_PLAYER_VOLUME	traced	void	volume:int				volume=handles
 7D72588C91F2C3C0	4A7E500	VOLUME	_ADD_BOUNDS_TO_AGGREGATE_VOLUME	traced	void	volume:Volume,aggregate:Volume				volume=handles;aggregate=handles

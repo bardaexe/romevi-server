@@ -15,9 +15,9 @@ use romevi_session::entity::{
 use romevi_session::packet::ToServer;
 use serde_json::json;
 
-use crate::game::local::{ROTATION_ORDER, Reading};
+use crate::game::local::Reading;
 use crate::game::native;
-use crate::game::{Game, entity as handle, motion, take_up};
+use crate::game::{Game, angles, entity as handle, motion, take_up};
 use crate::platform::telemetry::{self, Entity, Record, act, decision};
 
 use super::copies::{
@@ -196,7 +196,12 @@ fn make(game: &Game, copy: &mut Copy, shared: &entity::Shared, starts: &mut usiz
             match unsafe { creation.poll(game.image()) } {
                 Progress::Waiting => {}
                 Progress::Done(guid) => {
-                    made(game, guid, shared.body.position, shared.body.heading());
+                    made(
+                        game,
+                        guid,
+                        shared.body.position,
+                        shared.body.heading().to_radians(),
+                    );
                     copy.body = Body::Live(guid);
                 }
                 Progress::Failed(error) => {
@@ -260,16 +265,13 @@ fn simulate_or_follow(
         }
     } else if detail.flags & object_flag::FROZEN == 0 || copy.generation != shared.generation {
         copy.generation = shared.generation;
-        motion::put(game, &object, shared.body.position, shared.body.heading());
-        game.run(
-            native!("SET_ENTITY_ROTATION"),
-            &[
-                object,
-                motion::vector(shared.body.rotation),
-                json!(ROTATION_ORDER),
-                json!(true),
-            ],
+        motion::put(
+            game,
+            &object,
+            shared.body.position,
+            shared.body.heading().to_radians(),
         );
+        angles::turn(game, &object, shared.body.rotation);
     }
 }
 

@@ -11,9 +11,8 @@ use std::time::Instant;
 use romevi_session::entity::{Body, Shared, status};
 use serde_json::{Value, json};
 
-use crate::game::local::ROTATION_ORDER;
 use crate::game::native;
-use crate::game::{Game, motion};
+use crate::game::{Game, angles, motion};
 use crate::platform::settings;
 
 use super::body::place;
@@ -286,10 +285,7 @@ fn read(game: &Game, vehicle: &Value) -> Option<Seen> {
         native!("GET_ENTITY_COORDS"),
         &[vehicle.clone(), json!(true)],
     )?;
-    let rotation = game.vector(
-        native!("GET_ENTITY_ROTATION"),
-        &[vehicle.clone(), json!(ROTATION_ORDER)],
-    )?;
+    let rotation = angles::rotation(game, vehicle)?;
     let velocity = game.vector(
         native!("GET_ENTITY_SPEED_VECTOR"),
         &[vehicle.clone(), json!(false)],
@@ -301,18 +297,10 @@ fn read(game: &Game, vehicle: &Value) -> Option<Seen> {
     })
 }
 
-/// Turn the copy to `rotation`, as the game gave it. Before the velocity: a rotation written
+/// Turn the copy to `rotation` (degrees). Before the velocity: a rotation written
 /// can stop it for the frame.
 pub(super) fn turn_to(game: &Game, vehicle: &Value, rotation: [f32; 3]) {
-    game.run(
-        native!("SET_ENTITY_ROTATION"),
-        &[
-            vehicle.clone(),
-            motion::vector(rotation),
-            json!(ROTATION_ORDER),
-            json!(true),
-        ],
-    );
+    angles::turn(game, vehicle, rotation);
 }
 
 pub(super) fn set_velocity(game: &Game, vehicle: &Value, velocity: [f32; 3]) {
@@ -324,7 +312,12 @@ pub(super) fn set_velocity(game: &Game, vehicle: &Value, velocity: [f32; 3]) {
 
 /// Put the copy where the body has it, turned and moving as the body.
 pub(super) fn snap(game: &Game, vehicle: &Value, wanted: &Body) {
-    motion::put(game, vehicle, wanted.position, wanted.heading());
+    motion::put(
+        game,
+        vehicle,
+        wanted.position,
+        wanted.heading().to_radians(),
+    );
     turn_to(game, vehicle, wanted.rotation);
     set_velocity(game, vehicle, wanted.velocity);
 }

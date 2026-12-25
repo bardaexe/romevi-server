@@ -85,7 +85,7 @@ pub(crate) fn read(game: &Game, aspect: Option<f32>) {
 /// matches; said in the log once.
 fn settle(game: &Game, check: &mut Check, camera: &mut Camera, aspect: f32) {
     check.tries += 1;
-    let [right, forward, up] = super::space::basis(camera.rotation, false);
+    let [right, forward, up] = super::space::basis(camera.rotation, true);
     let mut point = camera.position;
     for (axis, metres) in [(forward, TEST_AHEAD), (right, TEST_ASIDE), (up, TEST_UP)] {
         for (value, step) in point.iter_mut().zip(axis) {

@@ -76,7 +76,10 @@ fn object(marker: &Marker) -> Option<ObjectBuffer> {
     };
     put(POSITION_AT, &vector(marker.position));
     put(COLOUR_AT, &marker.colour.to_le_bytes());
-    put(ROTATION_AT, &vector(marker.rotation));
+    put(
+        ROTATION_AT,
+        &vector(crate::game::angles::to_game(marker.rotation)),
+    );
     let width = marker.radius * 2.0;
     put(SCALE_AT, &vector([width, width, marker.height]));
     put(ALPHA_AT, &marker.alpha.to_le_bytes());
@@ -248,7 +251,8 @@ mod tests {
         assert_eq!(word(MODEL_AT), CHEVRON_MODEL);
         assert_eq!(float(POSITION_AT + 8), 3.0);
         assert_eq!(word(COLOUR_AT), 0x333F_C632);
-        assert_eq!(float(ROTATION_AT + 8), 90.0);
+        // Its degrees as the radians the game draws it by.
+        assert_eq!(float(ROTATION_AT + 8), std::f32::consts::FRAC_PI_2);
         assert_eq!([float(SCALE_AT), float(SCALE_AT + 8)], [3.0, 2.0]);
         assert_eq!(float(ALPHA_AT), 0.5);
         // The vectors sit on sixteen-byte boundaries.

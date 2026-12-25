@@ -13,14 +13,11 @@
 //! [`LONGEST_CURVE`] is a straight line. Past the newest sample a player is carried on along
 //! its velocity, slowing evenly until it stands after [`MAX_EXTRAPOLATION`] (someone who stopped
 //! is not run on past where they stand); an entity at its velocity for as long.
-//!
-//! Rotations are radians, as the game's natives give them (a player's vehicle and the shared
-//! entities carry them as they are).
 
 use std::collections::VecDeque;
 
 use super::{MAX_EXTRAPOLATION, MS_PER_SECOND};
-use crate::entity::Body;
+use crate::entity::{Body, FULL_TURN_DEGREES, HALF_TURN_DEGREES};
 use crate::{Action, Ride, Transform};
 
 /// How far (metres a second) a sample's velocity may be from its segment's chord velocity and
@@ -108,7 +105,7 @@ pub(super) fn body_at(bodies: &VecDeque<(f64, Body)>, time: f64) -> Option<Body>
     };
     Some(Body {
         position: segment.at(t),
-        rotation: std::array::from_fn(|i| lerp_angle(a.rotation[i], b.rotation[i], t)),
+        rotation: std::array::from_fn(|i| lerp_degrees(a.rotation[i], b.rotation[i], t)),
         velocity: lerp3(a.velocity, b.velocity, t),
         engine: lerp(a.engine, b.engine, t),
         body: lerp(a.body, b.body, t),
@@ -128,7 +125,13 @@ fn lerp3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
     ]
 }
 
-/// The shorter way round, in radians.
+/// The shorter way round, in degrees: a body's and a ride's rotation.
+fn lerp_degrees(a: f32, b: f32, t: f32) -> f32 {
+    let delta = (b - a + HALF_TURN_DEGREES).rem_euclid(FULL_TURN_DEGREES) - HALF_TURN_DEGREES;
+    a + delta * t
+}
+
+/// The shorter way round, in radians: a pose's heading.
 fn lerp_angle(a: f32, b: f32, t: f32) -> f32 {
     use std::f32::consts::{PI, TAU};
     let delta = (b - a + PI).rem_euclid(TAU) - PI;
@@ -197,7 +200,7 @@ fn moved(
                 seconds,
             }
             .at(t),
-            rotation: std::array::from_fn(|i| lerp_angle(ra.rotation[i], rb.rotation[i], t)),
+            rotation: std::array::from_fn(|i| lerp_degrees(ra.rotation[i], rb.rotation[i], t)),
             velocity: lerp3(ra.velocity, rb.velocity, t),
             ..ra
         }),

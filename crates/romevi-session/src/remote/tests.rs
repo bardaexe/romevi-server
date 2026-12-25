@@ -227,3 +227,27 @@ fn a_late_sample_is_gone_over_to_and_only_a_teleport_is_a_jump() {
     see(&mut remotes, 2000, 300.0, 0.0);
     assert_eq!(x(&remotes, 2000.0), 300.0);
 }
+
+#[test]
+fn a_car_that_turns_across_south_turns_the_short_way() {
+    use crate::entity::{ENTITY_BASE, Kind};
+    let id = EntityId::new(u64::from(ENTITY_BASE)).unwrap();
+    let mut remotes = Remotes::default();
+    for (time, heading) in [(0u32, 178.0), (100, -178.0)] {
+        let car = Shared {
+            id,
+            kind: Kind::Vehicle,
+            model: 7,
+            body: Body::at([0.0; 3], heading),
+            simulator: None,
+            generation: 1,
+            take: crate::entity::Take::ALL,
+            seats: vec![],
+            street: false,
+            detail: crate::entity::Detail::None,
+        };
+        remotes.receive(time, f64::from(time), &[], &[car]);
+    }
+    let heading = remotes.entities(150.0)[0].body.heading();
+    assert!((heading.abs() - 180.0).abs() < 0.01, "{heading}");
+}

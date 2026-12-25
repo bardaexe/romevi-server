@@ -319,12 +319,14 @@ pub(super) fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [
     }
 }
 
+/// The arguments of `TASK_ACHIEVE_HEADING` that turn `ped` to `heading` (degrees).
+pub(super) fn turning(ped: Value, heading: f32) -> [Value; 3] {
+    [ped, json!(heading.to_radians()), json!(TURN_TIMEOUT_MS)]
+}
+
 /// Turn `ped` to `heading` (degrees, as the order counts; the game counts radians).
 fn turn(game: &Game, ped: Value, heading: f32) -> bool {
-    game.run(
-        native!("TASK_ACHIEVE_HEADING"),
-        &[ped, json!(heading.to_radians()), json!(TURN_TIMEOUT_MS)],
-    )
+    game.run(native!("TASK_ACHIEVE_HEADING"), &turning(ped, heading))
 }
 
 /// Whether a ped heading `now` faces `heading` (both degrees) within [`TURN_DONE`].

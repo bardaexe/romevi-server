@@ -64,7 +64,7 @@ end)
 '''
 
 [["ref:native/GET_FINAL_RENDERED_CAM_ROT"]]
-title = "Print the rotation of the player's final camera"
+title = "Print the rotation of the player's final camera (radians)"
 lua = '''
 Command.Register('get-final-rendered-cam-rot', function(player)
     if not player then return end
@@ -94,7 +94,7 @@ end)
 '''
 
 [["ref:native/GET_GAMEPLAY_CAM_RELATIVE_HEADING"]]
-title = "Print the gameplay camera heading relative to the player"
+title = "Print the gameplay camera heading relative to the player (radians)"
 lua = '''
 Command.Register('get-gameplay-cam-relative-heading', function(player)
     if not player then return end

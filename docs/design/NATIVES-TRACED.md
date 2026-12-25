@@ -843,7 +843,7 @@ offset / 8):
 | `+0x10` | pointer | a script array (count `u32` at `+0x08`, item size at `+0x10`, items from `+0x28`): up to 7 dwords copied into the creation's `+0xE8` ... `+0x118`; null or empty skips it | `hashList:Any*` (what the dwords are is not known) |
 | `+0x18`, `+0x1C` | u32, u32 | `+0x18` to the creation's `+0xE0` when not 0; `+0x1C` to `+0xDC` (the game's calls give -1) | `values18And1C:Hash64` (both halves kept) |
 | `+0x20` | Vector3 | the position; refused unless \|x\|, \|y\| < 32768 and \|z\| < 2700. At z <= -100 the ground's height is found there (`+0xFDBA70`) and the model's lower bound taken off | `coords:Vector3` |
-| `+0x30` | f32 | the heading in degrees, brought into one turn | `heading:float` |
+| `+0x30` | f32 | the heading in radians, brought into one turn | `headingRadians:float` |
 | `+0x34` | f32 | with `+0x3A`: to the creation's `+0x620` (left 0 by the float cell) | (high half of `heading`'s cell) |
 | `+0x38` | u8 | to `+0x6C4`; when 0, `+0x39` is cleared first | `flags38:Hash64`, byte 0 |
 | `+0x39` | u8 | handed with the calling script to `+0xC16810`, which asks the script's network handler (`+0x378` of the script) and, when the byte is 1, a method of it: owned by the script's host | byte 1 |

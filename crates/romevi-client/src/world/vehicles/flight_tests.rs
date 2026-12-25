@@ -9,22 +9,13 @@ use super::craft::{BLADES_EVERY, Craft, Kept, LET_GO_EVERY};
 use super::flight::{
     self, AIR_CLOSE_RATE, AIR_CORRECTION_MOST, AIR_SNAP, AIR_TURN_AT_ONCE, GRAVITY,
 };
-use super::push::{ROTATION_IN_RADIANS, Seen, Snap};
+use super::push::{Seen, Snap};
 use super::turn::Turn;
-
-/// A rotation of (pitch, roll, heading) in degrees, as a body carries it.
-fn rotation(degrees: [f32; 3]) -> [f32; 3] {
-    if ROTATION_IN_RADIANS {
-        degrees.map(f32::to_radians)
-    } else {
-        degrees
-    }
-}
 
 fn pilot(position: [f32; 3], velocity: [f32; 3], turned: [f32; 3]) -> Body {
     Body {
         velocity,
-        rotation: rotation(turned),
+        rotation: turned,
         ..Body::at(position, 0.0)
     }
 }
@@ -32,7 +23,7 @@ fn pilot(position: [f32; 3], velocity: [f32; 3], turned: [f32; 3]) -> Body {
 fn copy(position: [f32; 3], turned: [f32; 3]) -> Seen {
     Seen {
         position,
-        rotation: rotation(turned),
+        rotation: turned,
         velocity: [0.0; 3],
     }
 }
@@ -41,14 +32,14 @@ const FRAME: f32 = 1.0 / 60.0;
 
 #[test]
 fn rotations_are_compared_whole() {
-    let level = Turn::from_body(rotation([0.0, 0.0, 90.0]));
+    let level = Turn::from_body([0.0, 0.0, 90.0]);
     assert!(level.degrees_to(level) < 1e-3);
     // 359 and 1 degrees of heading are two apart.
-    let a = Turn::from_body(rotation([0.0, 0.0, 359.0]));
-    let b = Turn::from_body(rotation([0.0, 0.0, 1.0]));
+    let a = Turn::from_body([0.0, 0.0, 359.0]);
+    let b = Turn::from_body([0.0, 0.0, 1.0]);
     assert!((a.degrees_to(b) - 2.0).abs() < 1e-2);
     // A 30 degree bank, whatever the heading.
-    let banked = Turn::from_body(rotation([0.0, 30.0, 90.0]));
+    let banked = Turn::from_body([0.0, 30.0, 90.0]);
     assert!((level.degrees_to(banked) - 30.0).abs() < 1e-2);
     // The spin from level to banked turns about the aircraft's own long axis, which is level:
     // the axis is horizontal, and the angle is the bank.

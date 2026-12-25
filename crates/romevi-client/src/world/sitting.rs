@@ -82,8 +82,7 @@ pub(crate) fn tick(game: &Game, in_world: bool, reading: Option<&Reading>) {
                 able,
                 using,
                 position: reading.position,
-                // As the game's own headings: radians.
-                heading: reading.heading.to_radians(),
+                heading: reading.heading,
                 point: &point,
             };
             with(|state| state.watch.step(&seen, now))
@@ -120,7 +119,7 @@ fn point_of(game: &Game, reading: &Reading) -> Option<Point> {
     let Some(point) = point else {
         return (scenario != 0).then_some(Point {
             at: reading.position,
-            heading: reading.heading.to_radians(),
+            heading: reading.heading,
             scenario,
         });
     };
@@ -128,7 +127,8 @@ fn point_of(game: &Game, reading: &Reading) -> Option<Point> {
     let at = game.vector(native!("_GET_SCENARIO_POINT_COORDS"), &world)?;
     let heading = game
         .float(native!("_GET_SCENARIO_POINT_HEADING"), &world)
-        .unwrap_or(reading.heading.to_radians());
+        .map(f32::to_degrees)
+        .unwrap_or(reading.heading);
     Some(Point {
         at,
         heading,

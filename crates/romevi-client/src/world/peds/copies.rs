@@ -205,7 +205,8 @@ pub(super) fn state(game: &Game, ped: &Value, server: &State) -> Option<State> {
     let position = game.vector(native!("GET_ENTITY_COORDS"), &[ped.clone(), json!(true)])?;
     let heading = game
         .float(native!("GET_ENTITY_HEADING"), std::slice::from_ref(ped))
-        .unwrap_or(0.0);
+        .unwrap_or(0.0)
+        .to_degrees();
     let velocity = game
         .vector(
             native!("GET_ENTITY_SPEED_VECTOR"),

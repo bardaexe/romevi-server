@@ -9,7 +9,7 @@
 use romevi_session::{Action, Combat, DRIVER, Gait, MAX_SEAT, Ride, Transform, action};
 use serde_json::{Value, json};
 
-use crate::game::{Game, NamedNative, native};
+use crate::game::{Game, NamedNative, angles, native};
 
 /// The rotation order the framework reads and sets rotations in (`GET_ENTITY_ROTATION`).
 pub(crate) const ROTATION_ORDER: i64 = 2;
@@ -103,7 +103,7 @@ pub(crate) fn read(game: &Game) -> Option<Reading> {
         .unwrap_or(0);
     let camera = game
         .vector(native!("GET_GAMEPLAY_CAM_COORD"), &[])
-        .zip(game.vector(native!("GET_GAMEPLAY_CAM_ROT"), &[json!(ROTATION_ORDER)]))
+        .zip(angles::camera(game, native!("GET_GAMEPLAY_CAM_ROT")))
         .map(|(at, rotation)| (at, direction(rotation)));
     Some(Reading {
         ped,
@@ -208,12 +208,7 @@ fn ride(game: &Game, ped: &Value) -> Option<(Ride, Value)> {
             native!("GET_ENTITY_COORDS"),
             &[vehicle.clone(), json!(true)],
         )?,
-        rotation: game
-            .vector(
-                native!("GET_ENTITY_ROTATION"),
-                &[vehicle.clone(), json!(ROTATION_ORDER)],
-            )
-            .unwrap_or_default(),
+        rotation: angles::rotation(game, &vehicle).unwrap_or_default(),
         velocity: game
             .vector(
                 native!("GET_ENTITY_SPEED_VECTOR"),
@@ -321,6 +316,9 @@ mod tests {
         assert!((ahead[1] - 1.0).abs() < 1e-6);
         let west = direction([0.0, 0.0, 90.0]);
         assert!((west[0] + 1.0).abs() < 1e-6);
+        // As the camera's native gives it: radians.
+        let south = direction(angles::from_game([0.0, 0.0, std::f32::consts::PI]));
+        assert!((south[1] + 1.0).abs() < 1e-6, "{south:?}");
         let up = direction([90.0, 0.0, 0.0]);
         assert!((up[2] - 1.0).abs() < 1e-6);
         assert_eq!(gait(true, true, true), Gait::Sprint);

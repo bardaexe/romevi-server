@@ -32,3 +32,10 @@ fn the_relationship_table_is_read_and_nothing_else() {
     );
     assert_eq!(read_relations(&other), None);
 }
+
+#[test]
+fn a_ped_s_turn_reaches_the_game_in_radians() {
+    let arguments = super::tasks::turning(json!("0A"), 270.0);
+    let heading = arguments[1].as_f64().unwrap();
+    assert!((heading - 1.5 * std::f64::consts::PI).abs() < 1e-5);
+}

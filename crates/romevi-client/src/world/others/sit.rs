@@ -16,8 +16,7 @@
 //! (`IS_PED_USING_ANY_SCENARIO`), started again at most [`RESTARTS`] times, then given up (the
 //! stand-in follows its player again) and told once. At most [`STARTS_MAX`] new seats are started
 //! in [`STARTS_WINDOW`]. None of these natives has been checked in the game yet; nor has the
-//! heading `TASK_START_SCENARIO_AT_POSITION` is given (degrees, as `SET_ENTITY_HEADING` takes it),
-//! nor the meaning of its booleans (taken from their names in the natives table).
+//! meaning of its booleans (taken from their names in the natives table).
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -254,23 +253,29 @@ fn stop(game: &Game, ped: &Value) {
     );
 }
 
+/// The arguments of `TASK_START_SCENARIO_AT_POSITION` that sit `ped` on `sit`; its degrees reach
+/// the game as radians.
+pub(super) fn at_seat(ped: &Value, sit: &Sit) -> [Value; 10] {
+    [
+        ped.clone(),
+        json!(sit.scenario),
+        vector(sit.at),
+        json!(sit.heading.to_radians()),
+        json!(UNTIL_STOPPED),
+        json!(true),
+        json!(true),
+        json!(0),
+        json!(GAME_BLEND),
+        json!(false),
+    ]
+}
+
 fn start(game: &Game, ped: &Value, how: Start) {
     let sit = match how {
         Start::Scenario(sit) if has_point(game, &sit) => {
             game.run(
                 native!("TASK_START_SCENARIO_AT_POSITION"),
-                &[
-                    ped.clone(),
-                    json!(sit.scenario),
-                    vector(sit.at),
-                    json!(sit.heading),
-                    json!(UNTIL_STOPPED),
-                    json!(true),
-                    json!(true),
-                    json!(0),
-                    json!(GAME_BLEND),
-                    json!(false),
-                ],
+                &at_seat(ped, &sit),
             );
             return;
         }

@@ -63,7 +63,7 @@ end)
 '''
 
 [["ref:native/GET_VOLUME_ROTATION"]]
-title = "Print the rotation of a new volume aggregate"
+title = "Print the rotation of a new volume aggregate (radians)"
 lua = '''
 local showRotation = InGameFunction(function()
     local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
@@ -123,7 +123,7 @@ title = "Rotate a new volume aggregate"
 lua = '''
 local turnVolume = InGameFunction(function()
     local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
-    Native.Volume.SET_VOLUME_ROTATION(volume, Vector3(0.0, 0.0, 90.0))
+    Native.Volume.SET_VOLUME_ROTATION(volume, Vector3(0.0, 0.0, math.rad(90)))
 end)
 
 Command.Register('volturn', function(player)

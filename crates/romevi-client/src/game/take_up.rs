@@ -9,9 +9,8 @@
 use romevi_session::entity::{Body, Take, take};
 use serde_json::{Value, json};
 
-use crate::game::local::ROTATION_ORDER;
 use crate::game::motion::vector;
-use crate::game::{Game, native};
+use crate::game::{Game, angles, native};
 
 /// Write to `entity` where it is, which way it faces and how it moves, as far as `parts` (the
 /// [`take`] bits) name them. Pitch and roll come with the heading as one rotation (the game's
@@ -31,19 +30,11 @@ pub(crate) fn place(game: &Game, entity: &Value, body: &Body, parts: Take) {
         );
     }
     if parts.has(take::TILT) {
-        game.run(
-            native!("SET_ENTITY_ROTATION"),
-            &[
-                entity.clone(),
-                vector(body.rotation),
-                json!(ROTATION_ORDER),
-                json!(true),
-            ],
-        );
+        angles::turn(game, entity, body.rotation);
     } else if parts.has(take::HEADING) {
         game.run(
             native!("SET_ENTITY_HEADING"),
-            &[entity.clone(), json!(body.heading())],
+            &[entity.clone(), json!(body.heading().to_radians())],
         );
     }
     if parts.has(take::VELOCITY) {

@@ -160,7 +160,7 @@ fn show(
         game,
         &mut copy.body,
         shared.body.position,
-        shared.body.heading(),
+        shared.body.heading().to_radians(),
         false,
         &mut round.starts,
         &|| format!("shared ped {}", shared.id.get()),
@@ -475,7 +475,7 @@ fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
         let frozen = this.detail.flags & ped_flag::FROZEN != 0;
         let pose = motion::pose_of(
             shared.body.position,
-            shared.body.heading(),
+            shared.body.heading().to_radians(),
             shared.body.velocity,
         );
         match pose.filter(|_| !dead && !frozen) {
@@ -483,7 +483,12 @@ fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
                 motion::walk(game, ped, &mut copy.tasked, &pose, false);
             }
             None => {
-                motion::put(game, ped, shared.body.position, shared.body.heading());
+                motion::put(
+                    game,
+                    ped,
+                    shared.body.position,
+                    shared.body.heading().to_radians(),
+                );
                 copy.tasked = None;
             }
         }

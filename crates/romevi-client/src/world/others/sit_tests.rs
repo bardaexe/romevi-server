@@ -177,3 +177,14 @@ fn new_seats_are_started_only_so_often() {
         Step::Start(_)
     ));
 }
+
+#[test]
+fn a_seat_s_heading_reaches_the_game_in_radians() {
+    let sit = Sit {
+        heading: 90.0,
+        ..bench()
+    };
+    let arguments = super::sit::at_seat(&serde_json::json!("0A"), &sit);
+    let heading = arguments[3].as_f64().unwrap();
+    assert!((heading - std::f64::consts::FRAC_PI_2).abs() < 1e-6);
+}

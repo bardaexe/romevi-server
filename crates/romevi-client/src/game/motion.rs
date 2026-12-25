@@ -5,7 +5,7 @@
 //! (running, sprinting), the way the stand-ins and the copies of shared peds another game
 //! simulates are moved ([`steer`]).
 //!
-//! **Headings are radians here.** `GET_ENTITY_HEADING` gives 0 to 2 pi and
+//! **Headings are radians here** (see [`super::angles`]). `GET_ENTITY_HEADING` gives 0 to 2 pi and
 //! `SET_ENTITY_HEADING` wraps what it takes by 2 pi (both read in the game's code, and seen in
 //! play on 25 December 2026: the headings a game reported were the way its player ran, in
 //! radians).

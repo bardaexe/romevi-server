@@ -14,8 +14,8 @@ use romevi_session::packet::{Ambient, MAX_STREET_PROPOSALS};
 use romevi_session::{DRIVER, MAX_SEAT};
 use serde_json::{Value, json};
 
-use crate::game::local::{ROTATION_ORDER, Reading};
-use crate::game::{Game, native};
+use crate::game::local::Reading;
+use crate::game::{Game, angles, native};
 
 use super::appearance::appearance;
 use super::cover::{Clearing, Lane, hold};
@@ -436,12 +436,7 @@ fn proposed_state(game: &Game, kind: Kind, entity: &Value) -> Option<Body> {
         }
         _ => Some(Body {
             position: game.vector(native!("GET_ENTITY_COORDS"), &[entity.clone(), json!(true)])?,
-            rotation: game
-                .vector(
-                    native!("GET_ENTITY_ROTATION"),
-                    &[entity.clone(), json!(ROTATION_ORDER)],
-                )
-                .unwrap_or_default(),
+            rotation: angles::rotation(game, entity).unwrap_or_default(),
             velocity: game
                 .vector(
                     native!("GET_ENTITY_SPEED_VECTOR"),

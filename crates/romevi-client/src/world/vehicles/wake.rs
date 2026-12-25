@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use romevi_session::entity::Body;
 
-use super::push::{Seen, radians};
+use super::push::Seen;
 
 /// A copy slower than this across, in metres a second, is dead still: asleep, as the game left
 /// it. A copy awake and setting off, or braking, reads more.
@@ -48,7 +48,7 @@ pub(super) fn speed(seen: &Seen, wanted: &Body, driver_before: f32) -> Option<f3
         return None;
     }
     // The game's heading: 0 faces north (+y), turning left as it grows.
-    let (sin, cos) = radians(seen.rotation[2]).sin_cos();
+    let (sin, cos) = seen.rotation[2].to_radians().sin_cos();
     let along = -sin * wanted.velocity[0] + cos * wanted.velocity[1];
     (along.is_finite() && along.abs() >= ALONG_NOSE_SHARE * across).then_some(along)
 }

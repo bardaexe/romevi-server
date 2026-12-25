@@ -41,7 +41,7 @@ pub(super) fn follow(
 
 /// A stand-in whose player drives: its car's copy kept, made and driven.
 fn drive(game: &Game, stand_in: &mut StandIn, ped: &Value, ride: Ride, starts: &mut usize) {
-    let heading = ride.rotation[2];
+    let heading = ride.rotation[2].to_radians();
     let (model, car) = stand_in.car.get_or_insert((
         ride.model,
         Body::Loading {
@@ -152,7 +152,7 @@ fn ride_along(
         Some(_) => {}
         None => {
             stand_in.seated = None;
-            put(game, ped, ride.position, ride.rotation[2]);
+            put(game, ped, ride.position, ride.rotation[2].to_radians());
             stand_in.told = "put";
         }
     }
