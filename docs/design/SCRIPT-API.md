@@ -54,7 +54,7 @@ A resource's script sees three kinds of names, and nothing else that ROME VI add
 
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
-| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `PausePage`, `PauseEntry`, `Area`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
+| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `PausePage`, `PauseEntry`, `Area`, `ParticleEffect`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
 | Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `PauseMenu`, `Voice`, `Wardrobe`, `Textures` |
 | Natives | The game's own functions, by domain. | `Native.Ped.NAME(...)`, `player.Native.Ped.NAME(...)` | `Native` |
 
@@ -66,7 +66,7 @@ Resources are written in Pluto, a superset of Lua 5.5 (SCRIPT-RUNTIME.md). Lua's
 Lua has them: `print`, `require`, `pairs`, `string`, `table`, `math` and the rest of what the
 sandbox allows today. Those are the only lower-case globals.
 
-That is 44 global names for the whole API. A name that is not on this list and not Lua's own does
+That is 45 global names for the whole API. A name that is not on this list and not Lua's own does
 not exist: using it is an ordinary Lua error (`attempt to call a nil value (global 'GetPlayers')`).
 
 ### 1.2 Casing
@@ -2056,6 +2056,25 @@ and their rules are the server's (`guard/`); a script sees a flag's category and
 - The API's own actions need none: every order to a game, every native a resource sends and every
   in-game function it runs is told to the anti-cheat by what it does (`guard/orders.rs`,
   `romevi_natives::effects`). A new order does not compile until it is given its kind there.
+
+### 3.47 `ParticleEffect`
+
+The game's particle effects, from the server alone (protocol 41). **New.** A game never shares
+one of its own: some of the game's effects start a real fire.
+
+- `ParticleEffect.Play(asset, name, position, { rotation, scale, alpha, tint, bucket })`: once,
+  in the games whose player is within 150 m; returns how many. `asset` and `name` are names (up
+  to 64 bytes) or hashes; `tint = { r, g, b }` of 0 to 255.
+- `ParticleEffect.Create(asset, name, target, { rotation, offset, scale, alpha, tint, bucket })`:
+  a loop at a place or on a vehicle, ped or object. The server keeps it (`world/particles/`) and
+  gives it to each game whose player comes within 150 m (`particlesPut`), late arrivals included,
+  and takes it out at 175 m (`particlesStop`). One on an entity is seen in its bucket and ends
+  with it. At most 256 on the server and 64 a resource; a resource's fade out when it stops.
+  `ParticleEffect.Get`, `ParticleEffect.All`; methods `Get`/`Set` for `Scale`, `Alpha`, `Tint`;
+  `Exists`, `Stop` (fades out), `Remove` (at once).
+- The game loads the asset without blocking its frame (`REQUEST_NAMED_PTFX_ASSET`,
+  `HAS_NAMED_PTFX_ASSET_LOADED`) and plays with `USE_PARTICLE_FX_ASSET` and the starters; a
+  one-shot waits at most ten seconds for its asset.
 
 ## 4. Natives
 

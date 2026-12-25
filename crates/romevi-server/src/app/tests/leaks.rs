@@ -81,7 +81,8 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         // The game's own textures, the same for everyone.
         | Order::TextureReplacements(_)
         // How the effects resources defined sound: numbers, nobody's.
-        | Order::VoiceEffects(_) => Nothing,
+        | Order::VoiceEffects(_)
+        | Order::ParticlesStop(_) => Nothing,
         // The viewer's own cells of the streets: where the viewer is, not anyone else.
         Order::Streets(_) => Nothing,
         Order::Spawn(spawn) => place(
@@ -177,6 +178,19 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         Order::MapObjects(put) => place(
             Vec::new(),
             put.objects.iter().map(|object| object.position).collect(),
+        ),
+        Order::ParticlePlay(play) => place(Vec::new(), vec![play.position]),
+        // A loop on an entity names it; one at a place, where it runs.
+        Order::ParticlesPut(put) => place(
+            put.effects
+                .iter()
+                .filter_map(|effect| effect.entity.map(u64::from))
+                .collect(),
+            put.effects
+                .iter()
+                .filter(|effect| effect.entity.is_none())
+                .map(|effect| effect.position)
+                .collect(),
         ),
         Order::MarkerPut(put) => place(
             Vec::new(),

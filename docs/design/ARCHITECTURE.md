@@ -77,6 +77,9 @@ src/
     gameui/  money/  looks/ (who each player is drawn as, and the spawn hold)
     marks/            resources' blips and markers: who sees which, who is inside a marker
                       (pure; the host's `resources/marks.rs` and `host/marks.rs` carry it out)
+    particles/        resources' particle effects: the games near a one-shot, which game runs
+                      which loop (pure; the host's `resources/particles.rs` and
+                      `host/particles.rs` carry it out)
     sight/            what a player can see: occluder boxes and the baked occlusion map
                       (`map.rs`, a ray through it `march.rs`, the shared cache of rays round
                       a pair `cells.rs`) in their scene, resources' marks (always shown,
@@ -191,7 +194,8 @@ src/
   world/        the shared world in this game: mod.rs (orders, requests, clear, moved),
                 registry.rs (server id to game handle, for every kind), spawn/, look/, others/,
                 vehicles/ (with looks.rs: resources' vehicle looks), peds/, objects/, streets/,
-                places/, indoors, marks/ (blips and markers), money/
+                places/, indoors, marks/ (blips and markers), particles/ (resources' particle
+                effects), money/
                 (the server's money in the game's own, and the game's own changes reported),
                 interiors, map_parts, scenery/ (the game's own world as resources change it),
                 roll/ (GPL: the combat roll),

@@ -17,6 +17,9 @@ mod bodies;
 mod fastened_tests;
 pub mod marks;
 mod names;
+pub mod particles;
+#[cfg(test)]
+mod particles_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -38,6 +41,7 @@ pub use bodies::{
 pub use bodies::{MAX_TEXTURE_NAME, MAX_TEXTURE_REPLACEMENTS};
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
+pub use particles::{ParticlePlay, ParticlesPut, ParticlesStop};
 
 use crate::features::Features;
 use crate::shared_world::Environment;
@@ -184,4 +188,12 @@ pub enum Order {
     Ammo(Ammo),
     /// Say what a model is: its size and its bones (protocol 40, [`crate::model`]).
     Model(crate::model::Ask),
+    /// Play one of the game's particle effects once, at a place (protocol 41): sent to the games
+    /// near it.
+    ParticlePlay(ParticlePlay),
+    /// Start these looped particle effects, or change how they are drawn (protocol 41): to a
+    /// game as one comes near its player.
+    ParticlesPut(ParticlesPut),
+    /// Stop these looped particle effects (protocol 41): they ended, or left the game's reach.
+    ParticlesStop(ParticlesStop),
 }

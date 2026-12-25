@@ -786,7 +786,7 @@ fn fields_of(order: &Order, old: &Event) -> Value {
 #[test]
 fn every_order_is_a_packet_of_its_name_and_its_old_event_s_fields() {
     let mut seen = [false; VARIANTS];
-    for (order, old) in samples() {
+    for (order, old) in super::particles_tests::with(samples()) {
         seen[covered(&order)] = true;
         let packet = ToClient::Order(order.clone());
         let mut value = serde_json::to_value(&packet).unwrap();

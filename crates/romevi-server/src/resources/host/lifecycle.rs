@@ -68,6 +68,7 @@ impl Host {
         crate::resources::gameui::install(&mut runtime, Arc::clone(&ui), world.clone());
         let marks = crate::resources::marks::Shared::default();
         crate::resources::marks::install(&mut runtime, Arc::clone(&marks), world.clone());
+        let particles = crate::resources::particles::installed(&mut runtime, world.clone());
         let models = crate::resources::models::installed(&mut runtime);
         let phones = crate::resources::api::phone::Phones::default();
         crate::resources::api::phone::install(&mut runtime, Arc::clone(&phones), world.clone());
@@ -101,6 +102,7 @@ impl Host {
             ui_maintained: None,
             marks,
             marks_maintained: None,
+            particles,
             models,
             phones,
             connections: BTreeMap::new(),
@@ -409,7 +411,8 @@ impl Host {
     }
 
     /// Resource `name` stopped, or did not start after its scripts ran: what it took is given
-    /// back as at a stop (its interiors' sets, map parts, phone screens, pages, marks), the
+    /// back as at a stop (its interiors' sets, map parts, phone screens, pages, marks, particle
+    /// effects), the
     /// peds and objects it made leave the world (`World::resource_stopped`), and it lets go of
     /// the players it held while they connected.
     pub(super) fn stopped(&self, name: &str) {
@@ -420,6 +423,9 @@ impl Host {
             .stopped(name);
         // What it sends goes with the next turn's outgoing.
         crate::resources::marks::lock(&self.marks)
+            .registry
+            .stopped(name);
+        crate::resources::particles::lock(&self.particles)
             .registry
             .stopped(name);
         if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {
