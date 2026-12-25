@@ -118,6 +118,7 @@ pub(super) fn slots(shared: &Hub, value: Option<&str>) {
     match value.parse::<usize>() {
         Ok(n) if (MIN_SLOTS..=limit).contains(&n) => {
             shared.capacity.store(n, Ordering::Release);
+            shared.follow_slots(n);
             info!("setting", "player slots are {n} now");
             done(&format!("{n} slots; players already on stay"));
         }

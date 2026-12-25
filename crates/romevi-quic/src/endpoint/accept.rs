@@ -12,12 +12,14 @@ use std::{
 use quinn_proto::{ConnectionHandle, Incoming};
 
 use crate::{
+    Limits,
     connection::{Connection, Handle},
     trust::Seen,
 };
 
+use super::per_ip::Allowance;
 use super::state::{Entry, Slot, State};
-use super::{Endpoint, address};
+use super::{Endpoint, address, lock};
 
 impl Endpoint {
     pub(super) fn insert(
@@ -40,6 +42,21 @@ impl Endpoint {
         Connection(owner)
     }
 
+    /// The connection of `slot` stops counting toward its address's limit of connections open
+    /// at once: the application knows who it is now. Its handshake stays counted in its window.
+    /// Once is enough; nothing for a connection that is not counted (a client's, loopback's)
+    /// or that ended.
+    pub(crate) fn vouch(&self, slot: &Arc<Slot>) {
+        let mut state = lock(&self.shared().state);
+        let counted = state
+            .entry(slot)
+            .ok()
+            .and_then(|entry| entry.counted_ip.take());
+        if let Some(ip) = counted {
+            state.forget_ip(ip);
+        }
+    }
+
     /// Gives an accepted connection its first handle.
     pub(super) fn adopt(&self, state: &mut State, handle: usize) -> Option<Connection> {
         let entry = state.entries.get_mut(&handle)?;
@@ -57,16 +74,18 @@ impl Endpoint {
 
 impl State {
     pub(super) fn incoming(&mut self, now: Instant, incoming: Incoming) {
-        let limits = self.config.limits.clone();
-        let ip = incoming.remote_address().ip().to_canonical();
-        let loopback = ip.is_loopback();
-        let ip = address::counted(ip);
-        if !self.server || self.closing || self.entries.len() >= limits.max_connections {
+        let limits = &self.config.limits;
+        let (max_connections, retry_loopback) = (limits.max_connections, limits.retry_loopback);
+        let exempt_loopback = limits.exempt_loopback;
+        let source = incoming.remote_address().ip().to_canonical();
+        let loopback = source.is_loopback();
+        let ip = address::counted(source);
+        if !self.server || self.closing || self.entries.len() >= max_connections {
             return self.refuse(incoming);
         }
         if !incoming.remote_address_validated()
             && incoming.may_retry()
-            && (!loopback || limits.retry_loopback)
+            && (!loopback || retry_loopback)
         {
             let mut buffer = std::mem::take(&mut self.transmit);
             buffer.clear();
@@ -82,25 +101,13 @@ impl State {
             }
             return;
         }
-        let counted_ip = if loopback && limits.exempt_loopback {
+        let counted_ip = if loopback && exempt_loopback {
             None
-        } else {
-            let per_ip = self.per_ip.entry(ip).or_default();
-            while per_ip
-                .handshakes
-                .front()
-                .is_some_and(|at| now.saturating_duration_since(*at) >= limits.handshake_window)
-            {
-                per_ip.handshakes.pop_front();
-            }
-            if per_ip.connections >= limits.connections_per_ip
-                || per_ip.handshakes.len() >= limits.handshakes_per_ip
-            {
-                return self.refuse(incoming);
-            }
-            per_ip.connections += 1;
-            per_ip.handshakes.push_back(now);
+        } else if self.admit(source, ip, now) {
             Some(ip)
+        } else {
+            self.refused_per_ip += 1;
+            return self.refuse(incoming);
         };
         let mut buffer = std::mem::take(&mut self.transmit);
         buffer.clear();
@@ -122,6 +129,13 @@ impl State {
                 }
             }
         }
+    }
+
+    /// Whether `source` may start one more connection at `now` under the limits per address,
+    /// counted under `ip` (as [`address::counted`] has it); if so it is counted.
+    fn admit(&mut self, source: IpAddr, ip: IpAddr, now: Instant) -> bool {
+        let allowance = allowance(&self.config.limits, source);
+        self.per_ip.entry(ip).or_default().admit(allowance, now)
     }
 
     pub(super) fn refuse(&mut self, incoming: Incoming) {
@@ -153,5 +167,43 @@ impl State {
                 self.mark(handle);
             }
         }
+    }
+}
+
+/// The limits `source` is held to: a shared address's ([`crate::Limits::shared`]) or the
+/// limits per IP.
+fn allowance(limits: &Limits, source: IpAddr) -> Allowance {
+    let shared = limits.shared.iter().any(|network| network.contains(source));
+    let (connections, handshakes) = if shared {
+        (limits.shared_connections, limits.shared_handshakes)
+    } else {
+        (limits.connections_per_ip, limits.handshakes_per_ip)
+    };
+    Allowance {
+        connections,
+        handshakes,
+        window: limits.handshake_window,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Network;
+
+    #[test]
+    fn a_listed_address_is_held_to_the_shared_limits() {
+        let limits = Limits {
+            shared: vec![Network::new("2001:db8:5::".parse().unwrap(), 48).unwrap()],
+            shared_connections: 4160,
+            shared_handshakes: 4100,
+            ..Limits::default()
+        };
+        let listed = allowance(&limits, "2001:db8:5:1::7".parse().unwrap());
+        assert_eq!((listed.connections, listed.handshakes), (4160, 4100));
+        assert_eq!(listed.window, limits.handshake_window);
+        let other = allowance(&limits, "2001:db8:6::7".parse().unwrap());
+        let defaults = (limits.connections_per_ip, limits.handshakes_per_ip);
+        assert_eq!((other.connections, other.handshakes), defaults);
     }
 }

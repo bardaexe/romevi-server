@@ -52,6 +52,15 @@ pub struct Config {
     pub limits: Limits,
 }
 
+/// The most connections open at once from one IP address (an IPv6 /64 network) by default.
+/// [`crate::Endpoint::limit_connections_per_ip`] sets another, up to
+/// [`Limits::max_connections`].
+pub const CONNECTIONS_PER_IP: usize = 32;
+
+/// The handshakes one IP address (an IPv6 /64 network) may start within
+/// [`Limits::handshake_window`] by default: two a second.
+pub const HANDSHAKES_PER_IP: usize = 20;
+
 /// What a server accepts.
 #[derive(Clone, Debug)]
 pub struct Limits {
@@ -65,6 +74,15 @@ pub struct Limits {
     pub handshakes_per_ip: usize,
     /// The window of [`Limits::handshakes_per_ip`].
     pub handshake_window: Duration,
+    /// Shared addresses: networks whose addresses each carry many peers (a proxy that forwards
+    /// from its own addresses). An address in one of them is held to
+    /// [`Limits::shared_connections`] and [`Limits::shared_handshakes`] instead of the limits
+    /// per IP; it is still counted on its own (an IPv6 address as its /64 network).
+    pub shared: Vec<crate::Network>,
+    /// Connections open at once from one shared address.
+    pub shared_connections: usize,
+    /// Handshakes one shared address may start within [`Limits::handshake_window`].
+    pub shared_handshakes: usize,
     /// Loopback sources skip the per-IP limits (the server's own tests and local tools).
     pub exempt_loopback: bool,
     /// Address validation by Retry for loopback sources too (other sources always get it).
@@ -89,9 +107,12 @@ impl Default for Limits {
     fn default() -> Self {
         Self {
             max_connections: 320,
-            connections_per_ip: 32,
-            handshakes_per_ip: 20,
+            connections_per_ip: CONNECTIONS_PER_IP,
+            handshakes_per_ip: HANDSHAKES_PER_IP,
             handshake_window: Duration::from_secs(10),
+            shared: Vec::new(),
+            shared_connections: CONNECTIONS_PER_IP,
+            shared_handshakes: HANDSHAKES_PER_IP,
             exempt_loopback: true,
             retry_loopback: false,
             direct: Direct::All,

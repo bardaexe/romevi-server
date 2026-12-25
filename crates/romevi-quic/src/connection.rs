@@ -315,6 +315,15 @@ impl Connection {
         );
     }
 
+    /// The server knows who is on this connection now (its peer proved an account): from now
+    /// on it no longer counts toward the limit of connections open at once from its address
+    /// ([`crate::Limits::connections_per_ip`]), so any number of known peers can share one
+    /// address. Its handshake still counts toward the address's handshakes in their window.
+    /// Calling it again does nothing; neither does it on a client's connection.
+    pub fn vouch(&self) {
+        self.endpoint().vouch(self.slot());
+    }
+
     /// Why the connection ended, once it has.
     pub fn closed(&self) -> Option<Reason> {
         self.slot().closed.get().cloned()

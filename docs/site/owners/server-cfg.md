@@ -196,6 +196,8 @@ connect, the round trip, the players through it and what it refused.
 | [`sv_maxclients n`](ref:command/sv_maxclients) | Player slots, 1 to 2048. 8 when not set | live |
 | [`set voice_radius m`](ref:setting/voice_radius) | How far proximity voice carries, 1 to 100 metres. Off when not set. Resources may give players other ranges and voice channels | live |
 | [`set sv_connecting_max n`](ref:setting/sv_connecting_max) | The most players resources may hold while they connect (a check, a queue), 0 to 2048. 128 when not set; 0 turns holding off. One more is not held | live |
+| [`set sv_connections_per_address n`](ref:setting/sv_connections_per_address) | The most connections open at once from one IP address, 1 to 4160. 0 when not set: then the default of 32 holds. Each player's PC holds two (the game's and the launcher's) | restart |
+| [`set sv_shared_addresses "list"`](ref:setting/sv_shared_addresses) | The addresses or networks of a proxy or DDoS protection service that forwards players from its own addresses, up to 16, separated by spaces: each may hold every slot's connections. Not set: none | restart |
 
 ```cfg
 sv_maxclients 32
@@ -205,6 +207,83 @@ set sv_connecting_max 200
 
 A player that a resource holds while they connect takes no slot of `sv_maxclients`: a queue
 can hold more players than the server has slots. `status` counts them (`· 3 connecting`).
+
+### Connections from one address
+
+Every player's PC opens two connections to the server, the game's and the launcher's, and one
+more for a moment while the game reconnects. By default the server takes at most 32 at once from
+one address, and about two new ones a second (20 in ten seconds); it checks that an address is
+real before a connection counts. An IPv6 address counts as its whole /64 network.
+`sv_connections_per_address` sets another limit, lower or higher:
+
+```cfg
+# Two players' PCs behind one home router, with room to reconnect.
+set sv_connections_per_address 6
+```
+
+```cfg
+# An internet café or a dormitory with up to 40 players behind one address.
+set sv_connections_per_address 120
+```
+
+Players who are signed in are counted per account, not per address: once a player's launcher
+or game has shown a valid sign-in ticket, its connection no longer counts toward its address
+(each account holds at most four that way: the game, the launcher, and one of each
+reconnecting). So on a server with accounts, any number of signed-in players can share one
+address with the default limit; the limit holds the connections that have not signed in yet.
+Players without an account (a server with a join key) are always counted by their address.
+
+Allow three for each player you expect behind one address who is not signed in. Players in one
+household, a dormitory, an internet café, a campus or behind a mobile network's shared address
+share one address. All players behind a proxy or a DDoS protection service that forwards their
+packets from its own addresses share a few: list those with `sv_shared_addresses` instead
+([Behind a proxy or DDoS protection](#behind-a-proxy-or-ddos-protection)). How fast an address
+may open connections follows the limit: it may open all of them within ten seconds, so a full
+café gets back in quickly after a restart.
+The limit goes up to 4160, every connection the server takes (two for each of 2048 players, and
+room for those joining).
+
+What a high value gives up: one machine can then hold that many connections at once without
+ever joining, and each costs the server memory and a thread. Raise it only as far as the
+players behind one address need.
+
+One connection more is refused before it costs the server anything, and that player's game says
+the server is full. When the limit turns connections away, the log says so once a minute
+(`refused 12 connection attempts over the limit per address`): raise it if those are your
+players. This PC is never counted, and players who come through
+[your own relays](relay.md) count by their own address. Read at start.
+
+### Behind a proxy or DDoS protection
+
+How players reach the server through a protection service decides what to set:
+
+1. **The protection keeps players' addresses** (most hosting providers' filtering, which drops
+   attacks in front of your machine and lets players' packets through as they are): nothing to
+   set. Every player is counted by their own address.
+2. **Your own relay on the protected machine** ([Hosting behind a relay](relay.md)): players
+   keep their own addresses at your server, through the relay's sealed link. Nothing to set.
+3. **A service that forwards players from its own addresses** (a UDP proxy): every player
+   then looks like one of a few addresses. List those addresses with `sv_shared_addresses`:
+
+```cfg
+# The proxy's addresses: one address, an IPv4 network and an IPv6 network.
+set sv_shared_addresses "203.0.113.7 198.51.100.0/24 2001:db8:5::/48"
+```
+
+Each address in the list may hold the connections of every slot (two for each slot of
+`sv_maxclients` and 64 for those joining: 4160 at 2048 slots) and open them as fast (all of
+them within ten seconds, so a full server refills in well under a minute after a restart). The
+numbers follow `sv_maxclients` when you change it on the console. Inside a listed network each
+address is still counted on its own (an IPv6 address as its /64 network), and every address
+not in the list keeps the limit of `sv_connections_per_address`. Up to 16 entries; a network
+may be no wider than an IPv4 /16 or an IPv6 /32, so a typo cannot lift the limit for the whole
+internet: a wider one, or an entry that is not an address, stops the server at start with a
+line that says why. Read at start.
+
+What you give up: before players sign in, the server can no longer tell those behind the
+service apart, so the service's own limits per player are what stands between one attacker and
+the server's connections. Signed-in players are counted per account as everywhere (see
+[Connections from one address](#connections-from-one-address)).
 
 What more players cost the server is measured under [Population](#population).
 

@@ -236,6 +236,9 @@ pub(crate) fn configure(
     server.set_permissions(std::mem::take(&mut settings.permissions));
     server.set_owner(lease.and_then(|lease| lease.owner.clone()));
     server.set_portal_id(lease.and_then(|lease| lease.server_id.clone()));
+    // As soon as server.cfg is read, before the resources start and the server is listed.
+    server.limit_connections_per_address(&settings.convars);
+    server.share_addresses(&settings.convars)?;
     server.set_convars(std::mem::take(&mut settings.convars));
     server.set_occluders(&settings.occluders);
     let portal = licensed.map(|(_, portal)| Arc::clone(portal));
