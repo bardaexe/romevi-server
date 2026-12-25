@@ -1580,6 +1580,135 @@ src/guards/engine.rs: const COMMAND_QUEUE: &str = "deferred-command-queue-full"
 src/guards/engine.rs: const PED_FIRST: &str = "ped-array-first"
 src/guards/engine.rs: const PED_SECOND: &str = "ped-array-second"
 src/guards/engine.rs: const PENDING_SET: &str = "pending-creation-set-full"
+src/guards/far_world.rs: 0x9E71460
+src/guards/far_world.rs: 0x9E71470
+src/guards/far_world.rs: 0x78B0B50
+src/guards/far_world.rs: 0x40
+src/guards/far_world.rs: 0x5BB0550
+src/guards/far_world.rs: 0x56
+src/guards/far_world.rs: 0x57
+src/guards/far_world.rs: 0x48
+src/guards/far_world.rs: 0x83
+src/guards/far_world.rs: 0xEC
+src/guards/far_world.rs: 0x28
+src/guards/far_world.rs: 0x48
+src/guards/far_world.rs: 0x8B
+src/guards/far_world.rs: 0x35
+src/guards/far_world.rs: 0xF3
+src/guards/far_world.rs: 0x05
+src/guards/far_world.rs: 0xD0
+src/guards/far_world.rs: 0x01
+src/guards/far_world.rs: 0x48
+src/guards/far_world.rs: 0x85
+src/guards/far_world.rs: 0xF6
+src/guards/far_world.rs: 0x74
+src/guards/far_world.rs: 0x2E
+src/guards/far_world.rs: 0x48
+src/guards/far_world.rs: 0x83
+src/guards/far_world.rs: 0xC6
+src/guards/far_world.rs: 0x08
+src/guards/far_world.rs: 0x89
+src/guards/far_world.rs: 0xCF
+src/guards/far_world.rs: 0x2982345
+src/guards/far_world.rs: 0x298233D
+src/guards/far_world.rs: 0x5BB0577
+src/guards/far_world.rs: 0x8B
+src/guards/far_world.rs: 0x51
+src/guards/far_world.rs: 0x40
+src/guards/far_world.rs: 0x89
+src/guards/far_world.rs: 0x79
+src/guards/far_world.rs: 0x40
+src/guards/far_world.rs: 0x5BB05C5
+src/guards/far_world.rs: 0xC6
+src/guards/far_world.rs: 0x47
+src/guards/far_world.rs: 0x28
+src/guards/far_world.rs: 0x00
+src/guards/far_world.rs: 0x2853AA9
+src/guards/far_world.rs: 0x8B
+src/guards/far_world.rs: 0x0D
+src/guards/far_world.rs: 0xB9
+src/guards/far_world.rs: 0xFC
+src/guards/far_world.rs: 0x0E
+src/guards/far_world.rs: 0x08
+src/guards/far_world.rs: 0x2B
+src/guards/far_world.rs: 0x4F
+src/guards/far_world.rs: 0x44
+src/guards/far_world.rs: 0x81
+src/guards/far_world.rs: 0xF9
+src/guards/far_world.rs: 0x60
+src/guards/far_world.rs: 0xEA
+src/guards/far_world.rs: 0x00
+src/guards/far_world.rs: 0x00
+src/guards/far_world.rs: 0x7C
+src/guards/far_world.rs: 0x04
+src/guards/far_world.rs: 0xC6
+src/guards/far_world.rs: 0x47
+src/guards/far_world.rs: 0x28
+src/guards/far_world.rs: 0x01
+src/guards/far_world.rs: 0x2853A69
+src/guards/far_world.rs: 0x83
+src/guards/far_world.rs: 0x7F
+src/guards/far_world.rs: 0x40
+src/guards/far_world.rs: 0x02
+src/guards/far_world.rs: 0xC5
+src/guards/far_world.rs: 0xF8
+src/guards/far_world.rs: 0x28
+src/guards/far_world.rs: 0x0D
+src/guards/far_world.rs: 0x2B
+src/guards/far_world.rs: 0xF1
+src/guards/far_world.rs: 0x4E
+src/guards/far_world.rs: 0x07
+src/guards/far_world.rs: 0xC5
+src/guards/far_world.rs: 0xF8
+src/guards/far_world.rs: 0x28
+src/guards/far_world.rs: 0x15
+src/guards/far_world.rs: 0x13
+src/guards/far_world.rs: 0xF1
+src/guards/far_world.rs: 0x4E
+src/guards/far_world.rs: 0x07
+src/guards/far_world.rs: const LOW: usize = 0x9E7_1460
+src/guards/far_world.rs: const HIGH: usize = 0x9E7_1470
+src/guards/far_world.rs: const WATCH: usize = 0x78B_0B50
+src/guards/far_world.rs: const STATE: usize = 0x40
+src/guards/far_world.rs: const SET_WATCH: usize = 0x5BB_0550
+src/guards/far_world.rs: const SETTER_WATCH_DISPLACEMENT: usize = 9
+src/guards/far_world.rs: const SETTER_WATCH_END: usize = 13
+src/guards/far_world.rs: const READ_LOW_AT: usize = 0x298_2345
+src/guards/far_world.rs: const READ_HIGH_AT: usize = 0x298_233D
+src/guards/far_world.rs: const READ_DISPLACEMENT: usize = 4
+src/guards/far_world.rs: const READ_LEN: usize = 8
+src/guards/far_world.rs: const WORLD: Box3 = [ [-32_768.0, -32_768.0, -1_700.0], [32_768.0, 32_768.0, 2_700.0], ]
+src/guards/far_world.rs: const MARGIN: f32 = 1_000.0
+src/guards/far_world_live.rs: 0x85
+src/guards/far_world_live.rs: 0xC9
+src/guards/far_world_live.rs: 0x74
+src/guards/far_world_live.rs: 0x10
+src/guards/far_world_live.rs: 0x48
+src/guards/far_world_live.rs: 0xB8
+src/guards/far_world_live.rs: 0x83
+src/guards/far_world_live.rs: 0x38
+src/guards/far_world_live.rs: 0x00
+src/guards/far_world_live.rs: 0x74
+src/guards/far_world_live.rs: 0x01
+src/guards/far_world_live.rs: 0xC3
+src/guards/far_world_live.rs: 0x56
+src/guards/far_world_live.rs: 0x57
+src/guards/far_world_live.rs: 0x48
+src/guards/far_world_live.rs: 0x83
+src/guards/far_world_live.rs: 0xEC
+src/guards/far_world_live.rs: 0x28
+src/guards/far_world_live.rs: 0x48
+src/guards/far_world_live.rs: 0xBE
+src/guards/far_world_live.rs: 0x48
+src/guards/far_world_live.rs: 0x8B
+src/guards/far_world_live.rs: 0x36
+src/guards/far_world_live.rs: 0x48
+src/guards/far_world_live.rs: 0x85
+src/guards/far_world_live.rs: 0xF6
+src/guards/far_world_live.rs: const STOLEN: usize = 16
+src/guards/far_world_live.rs: const SWITCH_AT: usize = 6
+src/guards/far_world_live.rs: const FLOAT: usize = size_of::<f32>()
+src/guards/far_world_live.rs: const CORNER: usize = 3 * FLOAT
 src/guards/forced_save.rs: 0x1B6B6FB
 src/guards/forced_save.rs: 0x83
 src/guards/forced_save.rs: 0xF8

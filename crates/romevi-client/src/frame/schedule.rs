@@ -112,12 +112,13 @@ fn drawn_over(game: &Game, in_world: bool) {
     unsafe { crate::gfx::tick(in_world) };
 }
 
-/// What the game does not decide alone in a server's world (its clock, and what the player's own
-/// game settings would), and what its engine has queued: its creation sets, its crash guards'
-/// drops.
+/// What the game does not decide alone in a server's world (its clock, what the player's own
+/// game settings would, and its rules at the edge of its world for a far map), and what its
+/// engine has queued: its creation sets, its crash guards' drops.
 fn before_the_features(image: &Image, view: &crate::platform::session::FrameView) {
     crate::frame::clock::tick(image, view);
     crate::frame::game_settings::tick(view);
+    crate::world::map_bounds::tick(image);
     super::engine_watch::tick(image);
 }
 
