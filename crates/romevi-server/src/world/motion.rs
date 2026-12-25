@@ -249,6 +249,15 @@ mod tests {
     }
 
     #[test]
+    fn a_pose_and_a_teleport_far_from_the_game_s_own_world_are_taken() {
+        let start = Instant::now();
+        let far = Transform::new([29_000.0, -29_000.0, 50.0], 0.0).unwrap();
+        let mut check = MotionCheck::default();
+        assert!(check.authorize_teleport(far, start));
+        assert!(check.accept(Some(far), secs(start, 1.0)));
+    }
+
+    #[test]
     fn places_past_the_map_s_edge_are_never_stored_even_first() {
         let start = Instant::now();
         let mut check = MotionCheck::default();

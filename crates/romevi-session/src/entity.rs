@@ -722,6 +722,12 @@ mod tests {
     }
 
     #[test]
+    fn a_body_of_a_map_far_from_the_game_s_own_world_is_valid() {
+        let body = Body::at([29_000.0, -29_000.0, 50.0], 0.0);
+        assert!(body.valid());
+    }
+
+    #[test]
     fn a_body_is_valid_on_the_map_and_finite() {
         let body = Body::at([MAP_LIMIT, -MAP_LIMIT, 0.0], 90.0);
         assert!(body.valid());

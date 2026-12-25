@@ -101,6 +101,9 @@ mod interiors;
 mod interiors_tests;
 #[cfg(test)]
 mod look_tests;
+mod map_bounds;
+#[cfg(test)]
+mod map_bounds_tests;
 mod map_parts;
 #[cfg(test)]
 mod map_parts_tests;
@@ -152,6 +155,8 @@ pub(in crate::resources) struct Book {
     interiors: BTreeMap<([i32; 3], u32), interiors::Changed>,
     /// The map parts of the game's own world resources show or hide, and who holds each.
     map_parts: holds::Holds<u64, bool>,
+    /// The box each resource's map fills (`map_bounds`), by resource.
+    map_bounds: BTreeMap<String, romevi_session::order::MapBox>,
     /// The game's own scenery objects resources hide, and who hides each.
     scenery: holds::Holds<scenery::Scenery, ()>,
     /// Orders to players' games, until the host queues them.
@@ -187,9 +192,11 @@ impl Book {
         self.orders.push((player, order));
     }
 
-    /// Resource `name` is gone: the map parts and scenery objects it held go back.
+    /// Resource `name` is gone: the map parts and scenery objects it held go back, and its
+    /// map's box goes.
     fn give_back_world_of(&mut self, name: &str) {
         self.stop_map_parts_of(name);
+        self.stop_map_bounds_of(name);
         self.stop_scenery_of(name);
     }
 }
@@ -253,6 +260,7 @@ pub(in crate::resources) fn spawned(players: &Players, id: u64) {
     book.show_animations(id);
     book.show_interiors(id);
     book.show_map_parts(id);
+    book.show_map_bounds(id);
     book.show_scenery_hides(id);
     book.show_collisions(id);
 }
@@ -274,16 +282,11 @@ pub(in crate::resources) fn rule(
     rule: &romevi_script::FightRule,
 ) {
     if let romevi_script::FightRule::Team { player, team } = rule {
-        let mut book = book(players);
+        let teams = &mut book(players).teams;
         match team {
-            Some(team) => {
-                book.teams
-                    .insert(*player, (team.clone(), resource.to_owned()));
-            }
-            None => {
-                book.teams.remove(player);
-            }
-        }
+            Some(team) => teams.insert(*player, (team.clone(), resource.to_owned())),
+            None => teams.remove(player),
+        };
     }
 }
 
@@ -349,6 +352,7 @@ fn primitives(
     animation::primitives(name, lua, &primitives, players)?;
     interiors::primitives(name, lua, &primitives, players)?;
     map_parts::primitives(name, lua, &primitives, players)?;
+    map_bounds::primitives(name, lua, &primitives, players)?;
     scenery::primitives(name, lua, &primitives, players)?;
     collision::primitives(name, lua, &primitives, players)?;
     departed::primitives(lua, &primitives, players)?;
