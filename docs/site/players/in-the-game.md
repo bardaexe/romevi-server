@@ -119,6 +119,23 @@ sound and work as the game's own: the use key you set, the menu keys to move, ch
 While such a menu is open, attacking, aiming, the phone and getting into a vehicle do nothing;
 go back on its first page to close it. The pause menu and the map close it too.
 
+## A server's files that arrive while you play
+
+A server can start new resources with their own textures, models and map files while you play.
+Before the game downloads files it does not have yet, it asks: the framework's own page shows the
+server's name, how much there is to download and in how many files, and the server's files in
+all. Choose **Allow once** (downloaded now; asked again the next time something new arrives),
+**Allow for this server** (the launcher remembers it until the server's files grow) or **Not
+now** (nothing is downloaded, and you see the game's own things where the server uses its own).
+The launcher's window shows the same question, marked "Also shown in the game": the first answer,
+in either, settles both. Until you answer, nothing is downloaded.
+
+Nothing is asked when your PC already has every file, when your answer for the server is
+remembered, or when your launcher's **Server assets** setting is **Always** or **Never**
+([Settings](settings.md#storage)). Only your click answers it: nothing a server sends can answer
+for you. **Settings › General › Privacy › Servers' files** in the launcher lists the remembered
+answers, and **Forget** makes the game ask again ([Privacy](privacy.md#a-servers-files)).
+
 ## The map
 
 On most servers the whole map is uncovered from the start: no fog on the radar or on the pause
