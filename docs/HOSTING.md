@@ -749,7 +749,7 @@ ui_sites { 'https://cdn.example.com' }
 | Key | Takes |
 |---|---|
 | `scripts` (`script`) | The resource's scripts (`.pluto` or `.lua`), run on the server in this order when it starts; `require` finds them |
-| `files` (`file`) | Data the scripts read with `Resource.LoadFile`: `.pluto`, `.lua`, `.json` and `.txt` only. With `ui_page`, the page's files of any kind |
+| `files` (`file`) | Data the scripts read with `Resource.LoadFile`: `.pluto`, `.lua`, `.json`, `.txt` and `.png` only. With `ui_page`, the page's files of any kind |
 | `dependencies` (`dependency`) | Resources that must start first, exactly once |
 | `ui_page` | An HTML page drawn over each player's game (see [Pages over the game](#pages-over-the-game)) |
 | `ui_sites` (`ui_site`) | The sites on the web the page may reach; none by default |
@@ -790,7 +790,7 @@ start normally, and players are never sent a resource that is not running.
 file and on which line, for example:
 
 ```text
-resource  error: chat did not start: manifest.pluto:9: in `files`, `html/index.html` is not a .pluto, .lua, .json or .txt file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with `ui_page`
+resource  error: chat did not start: manifest.pluto:9: in `files`, `html/index.html` is not a .pluto, .lua, .json, .txt or .png file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with `ui_page`
 resource  error: jobs did not start: server.pluto line 42: attempt to index a nil value (local 'job')
 resource  error: shops did not start: it depends on `money`, which did not load: `scripts` names money.pluto, which does not exist in resources/[core]/money
 ```

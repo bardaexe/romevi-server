@@ -39,7 +39,7 @@ script 'server.pluto'
 | Key | Takes | What it does |
 | --- | --- | --- |
 | [`scripts`](ref:manifest/scripts) / `script` | A list of paths | The resource's scripts, run on the server in this order when it starts. [`require`](ref:global/require) finds these and only these. |
-| [`files`](ref:manifest/files) / `file` | A list of paths | Without `ui_page`: data the scripts read with [`Resource.LoadFile`](ref:function/Resource.LoadFile), `.pluto`, `.lua`, `.json` and `.txt` only. With `ui_page` or `dui_pages`: the pages' files, of any kind. |
+| [`files`](ref:manifest/files) / `file` | A list of paths | Without `ui_page`: data the scripts read with [`Resource.LoadFile`](ref:function/Resource.LoadFile), `.pluto`, `.lua`, `.json`, `.txt` and `.png` only. With `ui_page` or `dui_pages`: the pages' files, of any kind. |
 | [`dependencies`](ref:manifest/dependencies) / `dependency` | A list of resource names | Resources that must start first, each exactly once. One that fails keeps this one from starting. |
 | [`ui_page`](ref:manifest/ui_page) | A path | The page drawn over each player's game: a HUD, a menu, a shop. See [Pages](pages.md). |
 | [`dui_pages`](ref:manifest/dui_pages) / `dui_page` | A list of paths | HTML pages an in-game function may draw into the world, on a sign or a screen. See [Pages in the world](world-pages.md). |
@@ -73,7 +73,7 @@ add up. `description`, `author` and `version` are one line of at most 200 charac
 ## Files
 
 Without `ui_page`, `files` lists data the scripts read with `Resource.LoadFile`: `.pluto`,
-`.lua`, `.json` and `.txt` files only, written in full.
+`.lua`, `.json`, `.txt` and `.png` files only, written in full.
 
 ```lua
 script 'server.pluto'
