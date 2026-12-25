@@ -2424,7 +2424,7 @@ function Native_Cam.GET_FINAL_RENDERED_CAM_NEAR_CLIP() end
 
 ---GET_FINAL_RENDERED_CAM_ROT `0x7A22D9359FD97A42`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---
----**Print the rotation of the player's final camera**
+---**Print the rotation of the player's final camera (radians)**
 ---```lua
 ---Command.Register('get-final-rendered-cam-rot', function(player)
 ---    if not player then return end
@@ -2464,7 +2464,7 @@ function Native_Cam.GET_GAMEPLAY_CAM_FOV() end
 
 ---GET_GAMEPLAY_CAM_RELATIVE_HEADING `0xFB7667553B540AC9`. Name known: traced. [Reference](docs/natives/CAM.md)
 ---
----**Print the gameplay camera heading relative to the player**
+---**Print the gameplay camera heading relative to the player (radians)**
 ---```lua
 ---Command.Register('get-gameplay-cam-relative-heading', function(player)
 ---    if not player then return end
@@ -4815,13 +4815,13 @@ function Native_Entity.APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS(entity, forceType, c
 ---@param targetEntity romevi.native.Entity Entity
 ---@param boneIndex integer int
 ---@param offset Vector3 Vector3
----@param rotation Vector3 Vector3
+---@param rotationRadians Vector3 Vector3
 ---@param p9 boolean BOOL
 ---@param useSoftPinning boolean BOOL
 ---@param collision boolean BOOL
 ---@param isPed boolean BOOL
 ---@param rotationOrder integer int
-function Native_Entity.ATTACH_ENTITY_TO_ENTITY(entity, targetEntity, boneIndex, offset, rotation, p9, useSoftPinning, collision, isPed, rotationOrder) end
+function Native_Entity.ATTACH_ENTITY_TO_ENTITY(entity, targetEntity, boneIndex, offset, rotationRadians, p9, useSoftPinning, collision, isPed, rotationOrder) end
 
 ---ATTACH_ENTITY_TO_ENTITY_PHYSICALLY `0x5E9BCB7E49D65BC3`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---
@@ -5119,12 +5119,12 @@ function Native_Entity.GET_ENTITY_FORWARD_VECTOR(entity) end
 
 ---GET_ENTITY_HEADING `0x91D0AAF83DCF226A`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---
----**Print the player's ped heading**
+---**Print the player's ped heading in degrees (the game gives radians)**
 ---```lua
 ---Command.Register('getentityheading', function(player, args)
 ---    if not player then return end
 ---    local result = player.Native.Await.Entity.GET_ENTITY_HEADING(player)
----    print(result)
+---    print(result and math.deg(result))
 ---end)
 ---```
 ---@param entity romevi.native.Entity Entity
@@ -6109,8 +6109,8 @@ function Native_Entity.SET_ENTITY_HAS_GRAVITY(entity, toggle) end
 ---end)
 ---```
 ---@param entity romevi.native.Entity Entity
----@param heading number float
-function Native_Entity.SET_ENTITY_HEADING(entity, heading) end
+---@param headingRadians number float
+function Native_Entity.SET_ENTITY_HEADING(entity, headingRadians) end
 
 ---SET_ENTITY_HEALTH `0x742054EA53D89812`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---
@@ -7760,7 +7760,7 @@ function Native_Entity._WAS_ENTITY_OWNED_BY_ENTITY(entity, owner) end
 ---@class romevi.native.send.Entity
 ---@field APPLY_FORCE_TO_ENTITY fun(entity: romevi.native.Entity, forceFlags: integer, coords: Vector3, off: Vector3, boneIndex: integer, isDirectionRel: boolean, ignoreUpVec: boolean, isForceRel: boolean, p12: boolean, p13: boolean)
 ---@field APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS fun(entity: romevi.native.Entity, forceType: integer, coords: Vector3, unused5: boolean, isDirectionRel: boolean, isForceRel: boolean, p8: boolean)
----@field ATTACH_ENTITY_TO_ENTITY fun(entity: romevi.native.Entity, targetEntity: romevi.native.Entity, boneIndex: integer, offset: Vector3, rotation: Vector3, p9: boolean, useSoftPinning: boolean, collision: boolean, isPed: boolean, rotationOrder: integer)
+---@field ATTACH_ENTITY_TO_ENTITY fun(entity: romevi.native.Entity, targetEntity: romevi.native.Entity, boneIndex: integer, offset: Vector3, rotationRadians: Vector3, p9: boolean, useSoftPinning: boolean, collision: boolean, isPed: boolean, rotationOrder: integer)
 ---@field ATTACH_ENTITY_TO_ENTITY_PHYSICALLY fun(entity: romevi.native.Entity, p18: romevi.native.Struct|romevi.native.Out?)
 ---@field CLEAR_ENTITY_LAST_DAMAGE_ENTITY fun(entity: romevi.native.Entity)
 ---@field CLEAR_ENTITY_LAST_WEAPON_DAMAGE fun(entity: romevi.native.Entity)
@@ -7878,7 +7878,7 @@ function Native_Entity._WAS_ENTITY_OWNED_BY_ENTITY(entity, owner) end
 ---@field SET_ENTITY_COORDS_NO_OFFSET fun(entity: romevi.native.Entity, coords: Vector3, xAxis: boolean, yAxis: boolean, zAxis: boolean, f5: number)
 ---@field SET_ENTITY_DYNAMIC fun(entity: romevi.native.Entity, toggle: boolean)
 ---@field SET_ENTITY_HAS_GRAVITY fun(entity: romevi.native.Entity, toggle: boolean)
----@field SET_ENTITY_HEADING fun(entity: romevi.native.Entity, heading: number)
+---@field SET_ENTITY_HEADING fun(entity: romevi.native.Entity, headingRadians: number)
 ---@field SET_ENTITY_HEALTH fun(entity: romevi.native.Entity, healthAmount: integer, entityKilledBy: romevi.native.Entity, b3: boolean, b4: boolean)
 ---@field SET_ENTITY_INITIAL_VELOCITY fun(entity: romevi.native.Entity, velocity: Vector3)
 ---@field SET_ENTITY_INVINCIBLE fun(entity: romevi.native.Entity, toggle: boolean)
@@ -24439,16 +24439,16 @@ function Native_Ped.SET_PED_DENSITY_MULTIPLIER_THIS_FRAME(multiplier) end
 
 ---SET_PED_DESIRED_HEADING `0xD557018F55A58131`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----**Turn the player's ped to heading 90**
+---**Turn the player's ped to heading 90 (the game counts radians)**
 ---```lua
 ---Command.Register('t', function(player, args)
 ---    if not player then return end
----    player.Native.Ped.SET_PED_DESIRED_HEADING(player, 90.0)
+---    player.Native.Ped.SET_PED_DESIRED_HEADING(player, math.rad(90))
 ---end)
 ---```
 ---@param ped romevi.native.Entity Ped
----@param heading number float
-function Native_Ped.SET_PED_DESIRED_HEADING(ped, heading) end
+---@param headingRadians number float
+function Native_Ped.SET_PED_DESIRED_HEADING(ped, headingRadians) end
 
 ---SET_PED_DIES_WHEN_INJURED `0x3AF3ADE13DC2D490`. Name known: vise:named. [Reference](docs/natives/PED.md)
 ---@param ped romevi.native.Entity Ped
@@ -28585,7 +28585,7 @@ function Native_Ped._WAS_PED_ALLOCATED_AS_AMBIENT(ped) end
 ---@field SET_PED_DEFENSIVE_AREA_DIRECTION fun(ped: romevi.native.Entity, direction: Vector3, useSecondaryArea: boolean)
 ---@field SET_PED_DEFENSIVE_AREA_VOLUME fun(ped: romevi.native.Entity, volume: integer, p2: boolean, useSecondaryArea: boolean, p4: boolean)
 ---@field SET_PED_DENSITY_MULTIPLIER_THIS_FRAME fun(multiplier: number)
----@field SET_PED_DESIRED_HEADING fun(ped: romevi.native.Entity, heading: number)
+---@field SET_PED_DESIRED_HEADING fun(ped: romevi.native.Entity, headingRadians: number)
 ---@field SET_PED_DIES_WHEN_INJURED fun(ped: romevi.native.Entity, toggle: boolean)
 ---@field SET_PED_EMISSIVE_SCALE fun(ped: romevi.native.Entity, intensity: number)
 ---@field SET_PED_FIRING_PATTERN fun(ped: romevi.native.Entity, patternHash: integer|string)
@@ -38104,17 +38104,17 @@ function Native_Task.SWAP_REINS_FOR_PEDS(ped) end
 
 ---TASK_ACHIEVE_HEADING `0x6780E0C26C46C5C8`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---
----**Turn the player to face heading 90.0**
+---**Turn the player to face heading 90 (the game counts radians)**
 ---```lua
 ---Command.Register('taskachieveheading', function(player, args)
 ---    if not player then return end
----    player.Native.Task.TASK_ACHIEVE_HEADING(player, 90.0, 2000)
+---    player.Native.Task.TASK_ACHIEVE_HEADING(player, math.rad(90), 2000)
 ---end)
 ---```
 ---@param ped romevi.native.Entity Ped
----@param heading number float
+---@param headingRadians number float
 ---@param timeout integer int
-function Native_Task.TASK_ACHIEVE_HEADING(ped, heading, timeout) end
+function Native_Task.TASK_ACHIEVE_HEADING(ped, headingRadians, timeout) end
 
 ---TASK_ANIMAL_ALERTED `0xD0373A9A68626CC8`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---@param ped romevi.native.Entity Ped
@@ -39080,14 +39080,14 @@ function Native_Task.TASK_STAND_STILL(ped, time) end
 ---@param ped romevi.native.Entity Ped
 ---@param scenarioHash integer|string Hash
 ---@param coords Vector3 Vector3
----@param heading number float
+---@param headingRadians number float
 ---@param duration integer int
 ---@param sittingScenario boolean BOOL
 ---@param teleport boolean BOOL
 ---@param conditionalAnim integer|string Hash
 ---@param p10 number float
 ---@param p11 boolean BOOL
-function Native_Task.TASK_START_SCENARIO_AT_POSITION(ped, scenarioHash, coords, heading, duration, sittingScenario, teleport, conditionalAnim, p10, p11) end
+function Native_Task.TASK_START_SCENARIO_AT_POSITION(ped, scenarioHash, coords, headingRadians, duration, sittingScenario, teleport, conditionalAnim, p10, p11) end
 
 ---TASK_START_SCENARIO_IN_PLACE_HASH `0xEDD6EAB0ADB4ABC9`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---@param ped romevi.native.Entity Ped
@@ -41667,7 +41667,7 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field STOP_ANIM_PLAYBACK fun(entity: romevi.native.Entity, priority: integer, secondary: boolean)
 ---@field STOP_ANIM_TASK fun(entity: romevi.native.Entity, animDictionary: integer|string, animationName: integer|string, blendDelta: number)
 ---@field SWAP_REINS_FOR_PEDS fun(ped: romevi.native.Entity)
----@field TASK_ACHIEVE_HEADING fun(ped: romevi.native.Entity, heading: number, timeout: integer)
+---@field TASK_ACHIEVE_HEADING fun(ped: romevi.native.Entity, headingRadians: number, timeout: integer)
 ---@field TASK_ANIMAL_ALERTED fun(ped: romevi.native.Entity, targetPed: romevi.native.Entity, p2: integer)
 ---@field TASK_ANIMAL_UNALERTED fun(ped: romevi.native.Entity, durationMs: integer, volume: integer, p3: boolean, p4: boolean)
 ---@field TASK_ARREST_PED fun(ped: romevi.native.Entity, target: romevi.native.Entity)
@@ -41762,7 +41762,7 @@ function Native_Task._WAYPOINT_RECORDING_SET_TASK_FLAG(ped, toggle) end
 ---@field TASK_SHUFFLE_TO_NEXT_VEHICLE_SEAT fun(ped: romevi.native.Entity, vehicle: romevi.native.Entity, useAlternateShuffle: integer)
 ---@field TASK_SKY_DIVE fun(ped: romevi.native.Entity, instant: boolean)
 ---@field TASK_STAND_STILL fun(ped: romevi.native.Entity, time: integer)
----@field TASK_START_SCENARIO_AT_POSITION fun(ped: romevi.native.Entity, scenarioHash: integer|string, coords: Vector3, heading: number, duration: integer, sittingScenario: boolean, teleport: boolean, conditionalAnim: integer|string, p10: number, p11: boolean)
+---@field TASK_START_SCENARIO_AT_POSITION fun(ped: romevi.native.Entity, scenarioHash: integer|string, coords: Vector3, headingRadians: number, duration: integer, sittingScenario: boolean, teleport: boolean, conditionalAnim: integer|string, p10: number, p11: boolean)
 ---@field TASK_START_SCENARIO_IN_PLACE_HASH fun(ped: romevi.native.Entity, scenarioHash: integer|string, duration: integer, playEnterAnim: boolean, conditionalHash: integer|string, heading: number, p6: boolean)
 ---@field TASK_SWAP_FISHING_BAIT fun(ped: romevi.native.Entity, bait: integer, ref2: romevi.native.Out|romevi.native.Struct?)
 ---@field TASK_TURN_PED_TO_FACE_COORD fun(ped: romevi.native.Entity, coords: Vector3, duration: integer)
@@ -44817,7 +44817,7 @@ function Native_Vehicle.VI_APPLY_VEHICLE_LOOK_RECIPE(vehicle, recipeHash) end
 ---@param hashList romevi.native.Out|romevi.native.Struct? Any*
 ---@param values18And1C integer Hash64
 ---@param coords Vector3 Vector3
----@param heading number float
+---@param headingRadians number float
 ---@param flags38 integer Hash64
 ---@param flags40 integer Hash64
 ---@param flags48 integer Hash64
@@ -44826,7 +44826,7 @@ function Native_Vehicle.VI_APPLY_VEHICLE_LOOK_RECIPE(vehicle, recipeHash) end
 ---@param cancelToken number|boolean|romevi.native.Handle Any
 ---@param taskTypeToken integer int
 ---@return number # Any
-function Native_Vehicle.VI_CREATE_VEHICLE_ASYNC(modelKey, populationSet, hashList, values18And1C, coords, heading, flags38, flags40, flags48, f50, unused58, cancelToken, taskTypeToken) end
+function Native_Vehicle.VI_CREATE_VEHICLE_ASYNC(modelKey, populationSet, hashList, values18And1C, coords, headingRadians, flags38, flags40, flags48, f50, unused58, cancelToken, taskTypeToken) end
 
 ---VI_GET_VEHICLE_TRANSFORM_BOUNDS `0x9CD285459F2C40F9`. Name known: xbox-reviewed-descriptive. [Reference](docs/natives/VEHICLE.md)
 ---@param vehicle romevi.native.Entity Vehicle
@@ -47380,7 +47380,7 @@ function Native_Vehicle._UPDATE_KEPT_VEHICLE_STATE(vehicle, state, b2) end
 ---@field SUPPRESS_NEONS_ON_VEHICLE fun(vehicle: romevi.native.Entity, toggle: boolean)
 ---@field TRACK_VEHICLE_VISIBILITY fun(vehicle: romevi.native.Entity)
 ---@field VI_APPLY_VEHICLE_LOOK_RECIPE fun(vehicle: romevi.native.Entity, recipeHash: integer|string)
----@field VI_CREATE_VEHICLE_ASYNC fun(modelKey: integer|string, populationSet: integer|string, hashList: romevi.native.Out|romevi.native.Struct?, values18And1C: integer, coords: Vector3, heading: number, flags38: integer, flags40: integer, flags48: integer, f50: number, unused58: number|boolean|romevi.native.Handle, cancelToken: number|boolean|romevi.native.Handle, taskTypeToken: integer)
+---@field VI_CREATE_VEHICLE_ASYNC fun(modelKey: integer|string, populationSet: integer|string, hashList: romevi.native.Out|romevi.native.Struct?, values18And1C: integer, coords: Vector3, headingRadians: number, flags38: integer, flags40: integer, flags48: integer, f50: number, unused58: number|boolean|romevi.native.Handle, cancelToken: number|boolean|romevi.native.Handle, taskTypeToken: integer)
 ---@field VI_GET_VEHICLE_TRANSFORM_BOUNDS fun(vehicle: romevi.native.Entity, outMinimum: romevi.native.Out|romevi.native.Struct?, outMaximum: romevi.native.Out|romevi.native.Struct?)
 ---@field VI_HAS_VEHICLE_LOOK_RECIPE fun(vehicle: romevi.native.Entity, recipeHash: integer|string)
 ---@field VI_REMOVE_VEHICLE_LOOK_RECIPE fun(vehicle: romevi.native.Entity, recipeHash: integer|string)
@@ -47873,7 +47873,7 @@ function Native_Volume.GET_VOLUME_LOCK_REQUEST_STATUS(volLockRequestId) end
 ---
 ---`volume` takes a handle the game gave: any other number is refused.
 ---
----**Print the rotation of a new volume aggregate**
+---**Print the rotation of a new volume aggregate (radians)**
 ---```lua
 ---local showRotation = InGameFunction(function()
 ---    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
@@ -47964,7 +47964,7 @@ function Native_Volume.SET_VOLUME_COORDS(volume, pos) end
 ---```lua
 ---local turnVolume = InGameFunction(function()
 ---    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()
----    Native.Volume.SET_VOLUME_ROTATION(volume, Vector3(0.0, 0.0, 90.0))
+---    Native.Volume.SET_VOLUME_ROTATION(volume, Vector3(0.0, 0.0, math.rad(90)))
 ---end)
 ---
 ---Command.Register('volturn', function(player)
@@ -47973,9 +47973,9 @@ function Native_Volume.SET_VOLUME_COORDS(volume, pos) end
 ---end)
 ---```
 ---@param volume integer Volume
----@param rot Vector3 Vector3
+---@param rotationRadians Vector3 Vector3
 ---@return boolean # BOOL
-function Native_Volume.SET_VOLUME_ROTATION(volume, rot) end
+function Native_Volume.SET_VOLUME_ROTATION(volume, rotationRadians) end
 
 ---SET_VOLUME_SCALE `0x3BF81DC25B916742`. Name known: traced. [Reference](docs/natives/VOLUME.md)
 ---
@@ -48193,7 +48193,7 @@ function Native_Volume._TRY_ACQUIRE_VOLUME_LOCK(args) end
 ---@field IS_POINT_IN_VOLUME fun(volume: integer, coords: Vector3)
 ---@field REQUEST_VOLUME_LOCK_WITH_ARGS fun(args: romevi.native.Out|romevi.native.Struct?)
 ---@field SET_VOLUME_COORDS fun(volume: integer, pos: Vector3)
----@field SET_VOLUME_ROTATION fun(volume: integer, rot: Vector3)
+---@field SET_VOLUME_ROTATION fun(volume: integer, rotationRadians: Vector3)
 ---@field SET_VOLUME_SCALE fun(volume: integer, scale: Vector3)
 ---@field _ADD_ACTIVE_PLAYER_VOLUME fun(volume: integer)
 ---@field _ADD_BOUNDS_TO_AGGREGATE_VOLUME fun(volume: integer, aggregate: integer)

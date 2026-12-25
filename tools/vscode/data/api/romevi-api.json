@@ -5364,7 +5364,7 @@
           "returns": [
             {
               "type": "Player?",
-              "doc": "Nil when no game does."
+              "doc": "Nil when no game does: none is near, or the entity waits for one that answers."
             }
           ],
           "reasons": [],
@@ -53362,7 +53362,7 @@
         "docs_page": "docs/natives/CAM.md",
         "examples": [
           {
-            "title": "Print the rotation of the player's final camera",
+            "title": "Print the rotation of the player's final camera (radians)",
             "lua": "Command.Register('get-final-rendered-cam-rot', function(player)\n    if not player then return end\n    local result = player.Native.Await.Cam.GET_FINAL_RENDERED_CAM_ROT(2)\n    print('GET_FINAL_RENDERED_CAM_ROT', result)\nend)\n"
           }
         ]
@@ -53422,7 +53422,7 @@
         "docs_page": "docs/natives/CAM.md",
         "examples": [
           {
-            "title": "Print the gameplay camera heading relative to the player",
+            "title": "Print the gameplay camera heading relative to the player (radians)",
             "lua": "Command.Register('get-gameplay-cam-relative-heading', function(player)\n    if not player then return end\n    local result = player.Native.Await.Cam.GET_GAMEPLAY_CAM_RELATIVE_HEADING()\n    print('GET_GAMEPLAY_CAM_RELATIVE_HEADING', result)\nend)\n"
           }
         ]
@@ -61063,7 +61063,7 @@
             "type": "Vector3"
           },
           {
-            "name": "rotation",
+            "name": "rotationRadians",
             "type": "Vector3"
           },
           {
@@ -61896,8 +61896,8 @@
         "docs_page": "docs/natives/ENTITY.md",
         "examples": [
           {
-            "title": "Print the player's ped heading",
-            "lua": "Command.Register('getentityheading', function(player, args)\n    if not player then return end\n    local result = player.Native.Await.Entity.GET_ENTITY_HEADING(player)\n    print(result)\nend)\n"
+            "title": "Print the player's ped heading in degrees (the game gives radians)",
+            "lua": "Command.Register('getentityheading', function(player, args)\n    if not player then return end\n    local result = player.Native.Await.Entity.GET_ENTITY_HEADING(player)\n    print(result and math.deg(result))\nend)\n"
           }
         ]
       },
@@ -64336,7 +64336,7 @@
             "type": "Entity"
           },
           {
-            "name": "heading",
+            "name": "headingRadians",
             "type": "float"
           }
         ],
@@ -128202,7 +128202,7 @@
             "type": "Ped"
           },
           {
-            "name": "heading",
+            "name": "headingRadians",
             "type": "float"
           }
         ],
@@ -128214,8 +128214,8 @@
         "docs_page": "docs/natives/PED.md",
         "examples": [
           {
-            "title": "Turn the player's ped to heading 90",
-            "lua": "Command.Register('t', function(player, args)\n    if not player then return end\n    player.Native.Ped.SET_PED_DESIRED_HEADING(player, 90.0)\nend)\n"
+            "title": "Turn the player's ped to heading 90 (the game counts radians)",
+            "lua": "Command.Register('t', function(player, args)\n    if not player then return end\n    player.Native.Ped.SET_PED_DESIRED_HEADING(player, math.rad(90))\nend)\n"
           }
         ]
       },
@@ -129722,7 +129722,7 @@
             "type": "Vector3"
           },
           {
-            "name": "heading",
+            "name": "headingRadians",
             "type": "float"
           },
           {
@@ -177716,7 +177716,7 @@
             "type": "Ped"
           },
           {
-            "name": "heading",
+            "name": "headingRadians",
             "type": "float"
           },
           {
@@ -177732,8 +177732,8 @@
         "docs_page": "docs/natives/TASK.md",
         "examples": [
           {
-            "title": "Turn the player to face heading 90.0",
-            "lua": "Command.Register('taskachieveheading', function(player, args)\n    if not player then return end\n    player.Native.Task.TASK_ACHIEVE_HEADING(player, 90.0, 2000)\nend)\n"
+            "title": "Turn the player to face heading 90 (the game counts radians)",
+            "lua": "Command.Register('taskachieveheading', function(player, args)\n    if not player then return end\n    player.Native.Task.TASK_ACHIEVE_HEADING(player, math.rad(90), 2000)\nend)\n"
           }
         ]
       },
@@ -181640,7 +181640,7 @@
             "type": "Vector3"
           },
           {
-            "name": "heading",
+            "name": "headingRadians",
             "type": "float"
           },
           {
@@ -201065,7 +201065,7 @@
             "type": "Vector3"
           },
           {
-            "name": "heading",
+            "name": "headingRadians",
             "type": "float"
           },
           {
@@ -211690,7 +211690,7 @@
         "docs_page": "docs/natives/VOLUME.md",
         "examples": [
           {
-            "title": "Print the rotation of a new volume aggregate",
+            "title": "Print the rotation of a new volume aggregate (radians)",
             "lua": "local showRotation = InGameFunction(function()\n    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()\n    print(Native.Volume.GET_VOLUME_ROTATION(volume))\nend)\n\nCommand.Register('volrot', function(player)\n    if not player then return end\n    showRotation:Run(player)\nend)\n"
           }
         ]
@@ -211813,7 +211813,7 @@
             "type": "Volume"
           },
           {
-            "name": "rot",
+            "name": "rotationRadians",
             "type": "Vector3"
           }
         ],
@@ -211827,7 +211827,7 @@
         "examples": [
           {
             "title": "Rotate a new volume aggregate",
-            "lua": "local turnVolume = InGameFunction(function()\n    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()\n    Native.Volume.SET_VOLUME_ROTATION(volume, Vector3(0.0, 0.0, 90.0))\nend)\n\nCommand.Register('volturn', function(player)\n    if not player then return end\n    turnVolume:Run(player)\nend)\n"
+            "lua": "local turnVolume = InGameFunction(function()\n    local volume = Native.Volume.CREATE_VOLUME_AGGREGATE()\n    Native.Volume.SET_VOLUME_ROTATION(volume, Vector3(0.0, 0.0, math.rad(90)))\nend)\n\nCommand.Register('volturn', function(player)\n    if not player then return end\n    turnVolume:Run(player)\nend)\n"
           }
         ]
       },

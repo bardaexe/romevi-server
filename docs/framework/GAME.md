@@ -469,7 +469,7 @@ return a task; the entity is in the task once the game finishes it, some frames 
 `external/vicehook`, `docs/SPAWNING.md` and `src/spawn.cpp`):
 
 - `VI_CREATE_PED_ASYNC` (`0x84FAC91ED5FE7B56`, `+0x4BC8CF0`), 14 cells: the 64-bit model key,
-  position, heading in degrees, `1, 0, 1`, an unread cell, a per-call number (0), `-15793149`,
+  position, heading in radians, `1, 0, 1`, an unread cell, a per-call number (0), `-15793149`,
   `1`, two cells `0, 0`, and the calling program's token for the ped task type
   (`0x50C400F33D4A0D55`).
 - `VI_CREATE_VEHICLE_ASYNC` (`0xE964952958DEF7B3`, `+0x4A80260`), 14 cells: a 96-byte block

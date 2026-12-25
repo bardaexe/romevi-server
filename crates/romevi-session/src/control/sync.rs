@@ -22,12 +22,18 @@ pub struct Update {
 /// generation and body.
 type Reported = std::collections::BTreeMap<entity::EntityId, (u32, entity::PackedBody)>;
 
+/// Every this many syncs (half a second) a game says how an entity it simulates is even when it did
+/// not change: a server that hears nothing of it takes it for a game that hangs.
+const SAID_AGAIN: u32 = 10;
+
 /// What a connection keeps to send and read deltas: its own samples and reports by number, and
 /// what it knew after each view it decoded.
 #[derive(Default)]
 pub struct Deltas {
     sent: state::Baselines<Option<state::Packed>>,
     reported: state::Baselines<Reported>,
+    /// The sync each entity this game simulates was last said in.
+    said: std::collections::BTreeMap<entity::EntityId, u32>,
     /// The last sample of ours the server decoded.
     acked: u32,
     views: state::Baselines<state::Seen>,
@@ -37,7 +43,8 @@ pub struct Deltas {
 
 impl Deltas {
     /// The bytes of a sync: the sample against the last one the server decoded, when it is
-    /// still kept, and the reports of the entities `simulated` that changed since then.
+    /// still kept, and the reports of the entities `simulated` that changed since then or were
+    /// not said for a while ([`SAID_AGAIN`]).
     pub fn sync(
         &mut self,
         epoch: u64,
@@ -56,11 +63,25 @@ impl Deltas {
             .then(|| self.reported.get(self.acked))
             .flatten()
             .unwrap_or_default();
-        let reports: Vec<entity::Report> = simulated
+        // What changed and what was not said for a while; what was said longest ago first, so that
+        // of more than one sync carries none is left out for long.
+        let said = |report: &entity::Report| self.said.get(&report.id).copied();
+        let mut reports: Vec<entity::Report> = simulated
             .iter()
-            .filter(|report| confirmed.get(&report.id) != Some(&(report.generation, report.body)))
-            .take(state::MAX_REPORTS)
+            .filter(|report| {
+                confirmed.get(&report.id) != Some(&(report.generation, report.body))
+                    || said(report).is_none_or(|before| sequence.wrapping_sub(before) >= SAID_AGAIN)
+            })
             .copied()
+            .collect();
+        reports.sort_by_key(|report| {
+            std::cmp::Reverse(said(report).map_or(u32::MAX, |before| sequence.wrapping_sub(before)))
+        });
+        reports.truncate(state::MAX_REPORTS);
+        self.said = simulated
+            .iter()
+            .filter_map(|report| Some((report.id, *self.said.get(&report.id)?)))
+            .chain(reports.iter().map(|report| (report.id, sequence)))
             .collect();
         // What the server has once it confirms this sync: what it had, and these.
         let mut after: Reported = simulated
@@ -189,5 +210,37 @@ mod tests {
         assert_eq!(read.len(), 1);
         assert_eq!(unread, 3);
         assert_eq!(deltas.newest, 7);
+    }
+    #[test]
+    fn what_does_not_change_is_still_said_every_half_second() {
+        let report = |n: u64| entity::Report {
+            id: entity::EntityId::new(u64::from(entity::ENTITY_BASE) + n).unwrap(),
+            generation: 1,
+            body: entity::PackedBody::pack(&entity::Body::at([0.0; 3], 0.0)).unwrap(),
+        };
+        // Forty that move all the time, more than a sync carries, and ten that stand still.
+        let moving = 40;
+        let still_ones: Vec<entity::Report> = (0..50).map(report).collect();
+        let mut deltas = Deltas::default();
+        let mut said = std::collections::BTreeMap::new();
+        for sequence in 1..=100u32 {
+            let mut simulated = still_ones.clone();
+            for report in &mut simulated[..moving] {
+                report.body.velocity[0] = sequence as i16;
+            }
+            let bytes = deltas.sync(1, sequence, None, &simulated);
+            let sync = state::Sync::decode(&bytes, |_| None).unwrap();
+            // The server confirms each.
+            deltas.acked = sequence;
+            assert!(sync.reports.len() <= state::MAX_REPORTS);
+            for report in &sync.reports {
+                if let Some(before) = said.insert(report.id, sequence) {
+                    let since = sequence - before;
+                    assert!(since <= SAID_AGAIN + 2, "{:?}: {since}", report.id);
+                }
+            }
+        }
+        assert_eq!(said.len(), still_ones.len());
+        assert!(said.values().all(|last| *last >= 100 - SAID_AGAIN - 2));
     }
 }

@@ -230,7 +230,7 @@ fn show(
             seen,
         );
     }
-    record(id, stand_in, pose, seen.now);
+    record(id, stand_in, pose, seen);
 }
 
 /// A stand-in something else holds this frame (`told` says what): it is not moved after its
@@ -238,7 +238,7 @@ fn show(
 fn held_still(stand_in: &mut StandIn, told: &'static str) {
     stand_in.tasked = None;
     stand_in.told = told;
-    (stand_in.actual, stand_in.snapped) = (None, false);
+    (stand_in.actual, stand_in.facing, stand_in.snapped) = (None, None, false);
 }
 
 /// A live stand-in out of any shared vehicle: what it acts out of its player's flags, then moved
@@ -297,7 +297,8 @@ fn redressed(
 
 /// The flight recorder's sample of a stand-in this frame: where its player is drawn against
 /// where the game had its ped, and what it was told.
-fn record(id: PlayerId, stand_in: &StandIn, pose: &Transform, now: Instant) {
+fn record(id: PlayerId, stand_in: &StandIn, pose: &Transform, seen: &Seen) {
+    let (now, age) = (seen.now, (seen.age)(id));
     recorder::record(
         Track::Player(id.get()),
         Sample {
@@ -305,6 +306,8 @@ fn record(id: PlayerId, stand_in: &StandIn, pose: &Transform, now: Instant) {
             wanted: pose.position(),
             heading: pose.heading().to_degrees(),
             actual: stand_in.actual,
+            facing: stand_in.facing.map(f32::to_degrees),
+            age,
             told: stand_in.told,
             snapped: stand_in.snapped,
         },
@@ -335,7 +338,7 @@ fn make(
             }
         }
     }
-    let heading = pose.heading().to_degrees();
+    let heading = pose.heading();
     if matches!(stand_in.ped, Body::Resting(0)) {
         stand_in.ped = Body::loading(stand_in.model);
     }

@@ -301,6 +301,14 @@ pub enum Detail {
 }
 
 impl Detail {
+    /// Whether some game simulates an entity decided like this: not a frozen prop, a door or a
+    /// pickup, where the server's state is all there is.
+    pub fn is_simulated(&self) -> bool {
+        self.object().is_none_or(|object| {
+            object.role == Role::Prop && object.flags & object_flag::FROZEN == 0
+        })
+    }
+
     /// Whether this is the detail an entity of `kind` has.
     pub fn fits(&self, kind: Kind) -> bool {
         matches!(
@@ -491,6 +499,29 @@ pub(crate) fn centi(value: f32) -> i16 {
 }
 
 impl PackedBody {
+    /// Whether it has a speed, or controls a driver holds.
+    pub fn moves(&self) -> bool {
+        self.velocity != [0; 3] || self.inputs != PackedInputs::default()
+    }
+
+    /// It without a speed, its driver's controls let go.
+    pub fn at_rest(self) -> Self {
+        Self {
+            velocity: [0; 3],
+            inputs: PackedInputs::default(),
+            ..self
+        }
+    }
+
+    /// It with the speed and the controls of `other`.
+    pub fn moving_as(self, other: &Self) -> Self {
+        Self {
+            velocity: other.velocity,
+            inputs: other.inputs,
+            ..self
+        }
+    }
+
     /// Quantize a body; one that is not [`Body::valid`] is refused.
     pub fn pack(body: &Body) -> Result<Self, Error> {
         if !body.valid() {
@@ -589,6 +620,13 @@ pub struct Shared {
 }
 
 impl Shared {
+    /// Whether it waits for a game to simulate it: one would, and none does now. Its copies are
+    /// held where they are. What nobody ever simulates (a frozen prop, a door, a pickup) does not
+    /// wait.
+    pub fn waits(&self) -> bool {
+        self.simulator.is_none() && self.detail.is_simulated()
+    }
+
     /// Read what a view carried.
     pub fn read(id: EntityId, packed: &PackedEntity) -> Result<Self, Error> {
         let kind = Kind::from_code(packed.kind & !STREET).ok_or(Error::BadFrame)?;
@@ -762,5 +800,36 @@ mod tests {
             }
             .valid()
         );
+    }
+    #[test]
+    fn only_what_a_game_would_simulate_waits_for_one() {
+        let shared = |detail: Detail, simulator: Option<u64>| Shared {
+            id: EntityId::new(u64::from(ENTITY_BASE)).unwrap(),
+            kind: Kind::Object,
+            model: 7,
+            body: Body::at([0.0; 3], 0.0),
+            simulator: simulator.map(crate::PlayerId::new),
+            generation: 1,
+            take: Take::ALL,
+            seats: Vec::new(),
+            detail,
+            street: false,
+        };
+        let object = |role, flags| Detail::Object(ObjectDetail::new(role, flags));
+        for detail in [
+            Detail::None,
+            Detail::Ped(PedDetail::default()),
+            object(Role::Prop, 0),
+        ] {
+            assert!(shared(detail.clone(), None).waits());
+            assert!(!shared(detail, Some(3)).waits());
+        }
+        for detail in [
+            object(Role::Prop, object_flag::FROZEN),
+            object(Role::Door, 0),
+            object(Role::Pickup, 0),
+        ] {
+            assert!(!shared(detail, None).waits());
+        }
     }
 }

@@ -70,6 +70,12 @@ impl Fixture {
                 local weapon = player.Native.Await.Weapon._GET_PED_EQUIPPED_WEAPON_GUID(player, Native.Out('guid'))
                 player.Native.Weapon.SET_AMMO_IN_CLIP(player, weapon, 12)
             end, { restricted = true })
+            -- Where a bone is in a game: the rotation comes back as a heading that is set.
+            Command.Register('bone', function(_, args)
+                local player = Player.Get(tonumber(args[1]))
+                local bone = player:AskBone('hand'):Await()
+                player.Native.Entity.SET_ENTITY_HEADING(player, math.round(bone.rotation.z))
+            end, { restricted = true })
             Command.Register('burst', function(_, args)
                 local player = Player.Get(tonumber(args[1]))
                 for i = 1, 300 do
@@ -354,6 +360,32 @@ fn structs_and_guids_cross_to_the_game_and_back() {
         args,
         [json!({ "player": me }), json!({ "guid": PED }), json!(12)]
     );
+}
+
+#[test]
+fn a_bone_s_rotation_reaches_a_script_in_degrees() {
+    let mut fixture = Fixture::start();
+    let mut a = Connection::join(fixture.address, "alice", "").unwrap();
+    let heard_a = a.listen().unwrap();
+    writeln!(fixture.console, "bone {}", a.player_id.get()).unwrap();
+    // Its index, its place, and its rotation as the game gives it: radians.
+    for result in [
+        json!(3),
+        json!({"x": 1.0, "y": 2.0, "z": 3.0}),
+        json!({"x": 0.0, "y": 0.0, "z": std::f64::consts::FRAC_PI_2}),
+    ] {
+        let asked = packets(&heard_a);
+        let (id, _, _) = native(&asked[0]);
+        a.push(&ToServer::NativeResult {
+            id,
+            error: None,
+            results: vec![result],
+        })
+        .unwrap();
+    }
+    let asked = packets(&heard_a);
+    let degrees = native(&asked[0]).2[1].as_f64().unwrap();
+    assert_eq!(degrees, 90.0);
 }
 
 /// The packets of `packets` that are not the server's orders, which come on their own (the

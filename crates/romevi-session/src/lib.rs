@@ -308,6 +308,10 @@ pub mod state;
 /// hurt ([`order::Order::Spared`]).
 /// Protocol 42: the server's particle effects: the orders `particlePlay`, `particlesPut` and
 /// `particlesStop` ([`order::particles`]).
+/// Protocol 42: angles are what their types say. A pose's heading is radians (a game sent radians
+/// divided by 57.3) and the rotation of bodies, rides, fastenings, markers and seats degrees (games
+/// sent and showed radians); an aim point is where the camera looks. A game says how what it
+/// simulates is every half second even when it did not change ([`control::Deltas`]).
 /// Only a game and a server that are both 42 talk.
 pub const VERSION: &str = "42";
 pub mod condition;

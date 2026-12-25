@@ -127,6 +127,7 @@ fn point_of(game: &Game, reading: &Reading) -> Option<Point> {
     let at = game.vector(native!("_GET_SCENARIO_POINT_COORDS"), &world)?;
     let heading = game
         .float(native!("_GET_SCENARIO_POINT_HEADING"), &world)
+        .map(f32::to_degrees)
         .unwrap_or(reading.heading);
     Some(Point {
         at,

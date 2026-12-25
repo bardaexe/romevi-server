@@ -125,6 +125,13 @@ impl Connection {
         }
     }
 
+    /// The views that arrived since they were last read, oldest first, without sending anything:
+    /// for a game that waits between two syncs.
+    pub fn arrived_views(&mut self) -> Result<Vec<Update>, Error> {
+        self.receive(Instant::now())?;
+        Ok(self.views())
+    }
+
     /// Send this game's state as a sync datagram if the lane allows one now; whether it went.
     fn send_sync(
         &mut self,

@@ -59,7 +59,7 @@ pub(super) const REST_DISTANCE: f32 = 0.3;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Seen {
     pub(super) position: [f32; 3],
-    /// As the game gives it (see [`degrees`]).
+    /// Pitch, roll and heading, in degrees.
     pub(super) rotation: [f32; 3],
     pub(super) velocity: [f32; 3],
 }
@@ -93,36 +93,13 @@ pub(super) enum Step {
     Snap(Snap),
 }
 
-/// The game's rotation natives give and take radians (as others found in play, December 2026;
-/// ROME VI's earlier notes call them degrees: needs checking in game). A body carries what the game
-/// gives; this is the one place that says what that is.
-pub(super) const ROTATION_IN_RADIANS: bool = true;
-
-/// `value`, as a body carries a rotation, in degrees.
-pub(super) fn degrees(value: f32) -> f32 {
-    if ROTATION_IN_RADIANS {
-        value.to_degrees()
-    } else {
-        value
-    }
-}
-
-/// `value`, as a body carries a rotation, in radians.
-pub(super) fn radians(value: f32) -> f32 {
-    if ROTATION_IN_RADIANS {
-        value
-    } else {
-        value.to_radians()
-    }
-}
-
 /// Half a turn and a whole turn, in degrees.
 const HALF_TURN: f32 = 180.0;
 const FULL_TURN: f32 = 360.0;
 
-/// The smallest turn from `from` to `to`, in degrees, within ±180.
+/// The smallest turn from `from` to `to` (degrees), within ±180.
 pub(super) fn turn_between(from: f32, to: f32) -> f32 {
-    (degrees(to) - degrees(from) + HALF_TURN).rem_euclid(FULL_TURN) - HALF_TURN
+    (to - from + HALF_TURN).rem_euclid(FULL_TURN) - HALF_TURN
 }
 
 /// How far a copy may be from where it should be at `speed` before it is put there.

@@ -5,8 +5,6 @@
 //! how far apart two rotations are and the spin that closes the gap, the same through banks,
 //! loops and a helicopter on its side, where angles one by one go wrong.
 
-use super::push::radians;
-
 /// A unit quaternion: `x`, `y`, `z` the axis scaled by the sine of half the angle, `w` its cosine.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Turn {
@@ -27,12 +25,12 @@ impl Turn {
         Self::new(axis[0] * sin, axis[1] * sin, axis[2] * sin, cos)
     }
 
-    /// A rotation as a body carries it (pitch about x, roll about y, heading about z), in the
+    /// A rotation as a body carries it (degrees: pitch about x, roll about y, heading about z), in the
     /// game's rotation order 2: the heading first, then the pitch, then the roll.
     pub(super) fn from_body(rotation: [f32; 3]) -> Self {
-        let pitch = Self::about([1.0, 0.0, 0.0], radians(rotation[0]));
-        let roll = Self::about([0.0, 1.0, 0.0], radians(rotation[1]));
-        let heading = Self::about([0.0, 0.0, 1.0], radians(rotation[2]));
+        let pitch = Self::about([1.0, 0.0, 0.0], rotation[0].to_radians());
+        let roll = Self::about([0.0, 1.0, 0.0], rotation[1].to_radians());
+        let heading = Self::about([0.0, 0.0, 1.0], rotation[2].to_radians());
         heading.then(pitch).then(roll)
     }
 

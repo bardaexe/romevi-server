@@ -192,7 +192,7 @@ fn answer_unless_own(token: u32, made: bool, missing: Vec<u32>) {
     }
 }
 
-/// Where the player's ped stands and faces (degrees).
+/// Where the player's ped stands and faces (radians).
 fn player_place(game: &Game) -> Option<(Value, [f32; 3], f32)> {
     let ped = game.ped()?;
     let at = game.vector(native!("GET_ENTITY_COORDS"), &[ped.clone(), json!(false)])?;
@@ -341,7 +341,7 @@ fn move_in(game: &Game, own: &mut Own, ped: u128, now: Instant) -> bool {
     true
 }
 
-/// Put `ped` at `at`, facing `heading` (degrees).
+/// Put `ped` at `at`, facing `heading` (radians).
 pub(super) fn place(game: &Game, ped: &Value, at: [f32; 3], heading: f32) {
     game.run(
         native!("SET_ENTITY_COORDS"),

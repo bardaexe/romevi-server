@@ -8,22 +8,20 @@ use serde_json::{Value, json};
 
 use super::stand_in::{REMAKE_FRAMES, StandIn, leave_car};
 use crate::game::making::{Body, step};
-use crate::game::motion::{Move, distance, put, vector, walk};
+use crate::game::motion::{distance, put, vector, walk};
 use crate::game::native;
 use crate::game::{Game, entity};
 
 /// A passenger sits in a driver's copy whose vehicle is this near its own seat.
 pub(crate) const PASSENGER_REACH: f32 = 3.0;
 
-/// A stand-in on foot that is not put where its player is yet: put there first.
-pub(super) fn opening(placed: bool, pose: &Transform) -> Option<Move> {
-    (!placed).then(|| Move::Snap {
-        at: pose.position(),
-        heading: pose.heading().to_degrees(),
-    })
+/// A stand-in on foot that is not put where its player is yet: put there first, at this place
+/// and heading (radians).
+pub(super) fn opening(placed: bool, pose: &Transform) -> Option<([f32; 3], f32)> {
+    (!placed).then(|| (pose.position(), pose.heading()))
 }
 
-/// Move one live stand-in after its player; on foot, not while `held` (an act plays).
+/// Move one live stand-in after its player; on foot and `held` (an act plays), only brought along.
 pub(super) fn follow(
     game: &Game,
     stand_in: &mut StandIn,
@@ -33,7 +31,7 @@ pub(super) fn follow(
     starts: &mut usize,
     held: bool,
 ) {
-    (stand_in.actual, stand_in.snapped) = (None, false);
+    (stand_in.actual, stand_in.facing, stand_in.snapped) = (None, None, false);
     match pose.ride() {
         Some(ride) if ride.seat == DRIVER => drive(game, stand_in, ped, ride, starts),
         Some(ride) => ride_along(game, stand_in, ped, ride, copies),
@@ -43,7 +41,7 @@ pub(super) fn follow(
 
 /// A stand-in whose player drives: its car's copy kept, made and driven.
 fn drive(game: &Game, stand_in: &mut StandIn, ped: &Value, ride: Ride, starts: &mut usize) {
-    let heading = ride.rotation[2];
+    let heading = ride.rotation[2].to_radians();
     let (model, car) = stand_in
         .car
         .get_or_insert((ride.model, Body::loading(ride.model)));
@@ -144,14 +142,14 @@ fn ride_along(
         Some(_) => {}
         None => {
             stand_in.seated = None;
-            put(game, ped, ride.position, ride.rotation[2]);
+            put(game, ped, ride.position, ride.rotation[2].to_radians());
             stand_in.told = "put";
         }
     }
 }
 
-/// A stand-in whose player is on foot: out of any car, put once, then walked unless an act
-/// holds it (then walked at once after).
+/// A stand-in whose player is on foot: out of any car, put once, then held to its player's place;
+/// its legs walk unless an act has them (then they walk at once after).
 fn on_foot(game: &Game, stand_in: &mut StandIn, ped: &Value, pose: &Transform, held: bool) {
     leave_car(game, stand_in);
     if stand_in.seated.take().is_some() {
@@ -163,19 +161,18 @@ fn on_foot(game: &Game, stand_in: &mut StandIn, ped: &Value, pose: &Transform, h
     }
     // Made: put where its player is once, before it is walked (a made ped lands on a
     // ground it finds, sometimes below).
-    if let Some(Move::Snap { at, heading }) = opening(stand_in.placed, pose) {
+    if let Some((at, heading)) = opening(stand_in.placed, pose) {
         put(game, ped, at, heading);
         stand_in.placed = true;
         stand_in.tasked = None;
     }
+    let walked = walk(game, ped, &mut stand_in.tasked, pose, held);
     if held {
-        stand_in.tasked = None;
         stand_in.told = "act";
-        return;
     }
-    let walked = walk(game, ped, &mut stand_in.tasked, pose);
     if let Some(told) = walked.told {
         stand_in.told = told;
     }
-    (stand_in.actual, stand_in.snapped) = (walked.at, walked.snapped);
+    (stand_in.actual, stand_in.facing) = (walked.at, walked.facing);
+    stand_in.snapped = walked.snapped;
 }

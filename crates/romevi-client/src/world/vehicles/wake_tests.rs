@@ -5,19 +5,14 @@ use std::time::{Duration, Instant};
 
 use romevi_session::entity::Body;
 
-use super::push::{self, Seen};
+use super::push::Seen;
 use super::wake::{self, MOVE_OFF_SPEED, SETTLING, WAKE_EVERY, Waking};
 
 /// A copy at rest facing `degrees` (0: north), as the game gives a rotation.
 fn asleep(degrees: f32) -> Seen {
-    let raw = if push::ROTATION_IN_RADIANS {
-        degrees.to_radians()
-    } else {
-        degrees
-    };
     Seen {
         position: [0.0; 3],
-        rotation: [0.0, 0.0, raw],
+        rotation: [0.0, 0.0, degrees],
         velocity: [0.0; 3],
     }
 }

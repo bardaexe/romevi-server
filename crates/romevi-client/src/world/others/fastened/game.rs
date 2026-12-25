@@ -73,6 +73,27 @@ fn vector(value: [f32; 3]) -> Value {
     json!({"x": value[0], "y": value[1], "z": value[2]})
 }
 
+/// The arguments of `ATTACH_ENTITY_TO_ENTITY` that hang `subject` on `target`'s `bone` as `how`
+/// says; its degrees reach the game as radians.
+fn attaching(
+    (subject, target, bone): (u128, u128, i64),
+    how: &Fastening,
+    person: bool,
+) -> [Value; 10] {
+    [
+        entity(subject),
+        entity(target),
+        json!(bone),
+        vector(how.offset),
+        vector(crate::game::angles::to_game(how.rotation)),
+        json!(false),
+        json!(false),
+        json!(how.collision),
+        json!(person),
+        json!(VERTEX_INDEX),
+    ]
+}
+
 impl Scene for GameScene<'_, '_> {
     fn entity(&self, id: u64) -> Option<u128> {
         let found = match EntityId::new(id) {
@@ -96,18 +117,7 @@ impl Scene for GameScene<'_, '_> {
         let person = EntityId::new(how.subject).is_none();
         self.game.run(
             native!("ATTACH_ENTITY_TO_ENTITY"),
-            &[
-                entity(subject),
-                entity(target),
-                json!(bone),
-                vector(how.offset),
-                vector(how.rotation),
-                json!(false),
-                json!(false),
-                json!(how.collision),
-                json!(person),
-                json!(VERTEX_INDEX),
-            ],
+            &attaching((subject, target, bone), how, person),
         );
     }
 
@@ -118,5 +128,25 @@ impl Scene for GameScene<'_, '_> {
                 &[entity(subject), json!(true), json!(true)],
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_fastening_s_rotation_reaches_the_game_in_radians() {
+        let how = Fastening {
+            subject: 1,
+            target: 2,
+            bone: 0,
+            offset: [0.0; 3],
+            rotation: [0.0, 0.0, 180.0],
+            collision: false,
+        };
+        let arguments = attaching((1, 2, 0), &how, true);
+        let heading = arguments[4]["z"].as_f64().unwrap();
+        assert!((heading - std::f64::consts::PI).abs() < 1e-6);
     }
 }

@@ -12,7 +12,6 @@ use super::model::{MODEL_WAIT_FRAMES, ModelStep, first_model, model_step};
 use super::stand_in::{REMAKE_FRAMES, StandIn, next_making, restart};
 use super::tick::{Presence, presence, worth_telling};
 use crate::game::making::{Body, FALLBACK_MODEL, LOAD_FRAMES, Told, first};
-use crate::game::motion::Move;
 
 fn at(x: f32, gait: Gait, flags: u16) -> Transform {
     Transform::new([x, 0.0, 0.0], std::f32::consts::FRAC_PI_2)
@@ -57,10 +56,7 @@ fn a_new_stand_in_is_put_where_its_player_is_first() {
     let stand_in = StandIn::new(1);
     assert_eq!(
         opening(stand_in.placed, &pose),
-        Some(Move::Snap {
-            at: [4.0, 0.0, 0.0],
-            heading: 90.0
-        })
+        Some(([4.0, 0.0, 0.0], std::f32::consts::FRAC_PI_2))
     );
     // Once put, it is walked as any other.
     assert_eq!(opening(true, &pose), None);

@@ -150,7 +150,10 @@ fn the_server_s_events_become_orders_and_anything_else_is_ignored() {
     assert_eq!(steps[1].0.name(), "SET_ENTITY_COORDS");
     assert_eq!(
         (steps[2].0.name(), &steps[2].1),
-        ("SET_ENTITY_HEADING", &vec![ped.clone(), json!(180.0)])
+        (
+            "SET_ENTITY_HEADING",
+            &vec![ped.clone(), json!(std::f64::consts::PI)]
+        )
     );
     // Every step is a call the game's own check accepts.
     for (native, args) in &steps {

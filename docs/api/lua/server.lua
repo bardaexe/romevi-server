@@ -3074,7 +3074,7 @@ function Entity_methods:GetCreator() end
 ---    end
 ---end)
 ---```
----@return Player? # Nil when no game does.
+---@return Player? # Nil when no game does: none is near, or the entity waits for one that answers.
 function Entity_methods:GetSimulator() end
 
 ---Whether it came from the game's own traffic and pedestrians.

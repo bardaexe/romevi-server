@@ -17,7 +17,7 @@ const REQUEST_AMOUNT: usize = 7;
 const REQUEST_REASON: usize = 9;
 
 /// The cells `VI_CREATE_PED_ASYNC` takes, as the game's own calls give them: model, position,
-/// heading (degrees), true, false, true, (unread), a per-call number (0 works), -15793149,
+/// heading (radians), true, false, true, (unread), a per-call number (0 works), -15793149,
 /// true, two cells (0, 0 work), the task type's token.
 pub fn ped_cells(model: u64, position: [f32; 3], heading: f32, token: u32) -> [u64; 14] {
     let float = |value: f32| u64::from(value.to_bits());

@@ -289,20 +289,20 @@ fn poses_are_shown_at_the_player_s_delay() {
     let base = pose(4, STILL, [0.0; 3]);
     let mut playback = Playback::default();
     assert!(playback.shown(player, 0.0, 100.0).is_none());
-    playback.receive(player, at(&base, 1), 1000.0);
-    playback.receive(player, at(&base, 2), 1050.0);
-    playback.receive(player, at(&base, 3), 1100.0);
+    playback.receive(player, at(&base, 1000), 1000.0);
+    playback.receive(player, at(&base, 1050), 1050.0);
+    playback.receive(player, at(&base, 1100), 1100.0);
     // 100 ms behind 1125: halfway from the first to the second.
     let shown = playback.shown(player, 1125.0, 100.0).unwrap();
-    assert_eq!((shown.from.sampled, shown.to.sampled), (1, 2));
-    assert_eq!(shown.fraction, 0.5);
+    assert_eq!((shown.from.sampled, shown.to.sampled), (1000, 1050));
+    assert!((shown.fraction - 0.5).abs() < 0.01);
     // Before the first: the first. Past the newest: the newest.
     let early = playback.shown(player, 1000.0, 100.0).unwrap();
-    assert_eq!((early.from.sampled, early.to.sampled), (1, 1));
+    assert_eq!((early.from.sampled, early.to.sampled), (1000, 1000));
     let late = playback.shown(player, 1300.0, 100.0).unwrap();
     assert_eq!(
         (late.from.sampled, late.to.sampled, late.fraction),
-        (3, 3, 1.0)
+        (1100, 1100, 1.0)
     );
     // Too long without a pose: none, and the player is forgotten later.
     assert!(
@@ -315,12 +315,38 @@ fn poses_are_shown_at_the_player_s_delay() {
 }
 
 #[test]
+fn a_pose_that_came_late_is_shown_when_it_was_read() {
+    let player = PlayerId::new(4);
+    let base = pose(4, STILL, [0.0; 3]);
+    let mut playback = Playback::default();
+    // Read every 50 ms on a clock of their own, the odd ones 60 ms late: each comes after the
+    // next one.
+    for (n, late) in [(0u32, 0.0), (2, 0.0), (1, 60.0), (4, 0.0), (3, 60.0)] {
+        let came = 1000.0 + f64::from(n) * 50.0 + late;
+        playback.receive(player, at(&base, 7_000 + n * 50), came);
+    }
+    for (local, from, to) in [
+        (1175.0, 7050, 7100),
+        (1225.0, 7100, 7150),
+        (1275.0, 7150, 7200),
+    ] {
+        let shown = playback.shown(player, local, 100.0).unwrap();
+        assert_eq!((shown.from.sampled, shown.to.sampled), (from, to));
+        assert!((shown.fraction - 0.5).abs() < 0.01, "{}", shown.fraction);
+    }
+    // Their game began anew: its clock starts again, and so do their poses.
+    playback.receive(player, at(&base, 3), 1300.0);
+    let shown = playback.shown(player, 1400.0, 100.0).unwrap();
+    assert_eq!(shown.from.sampled, 3);
+}
+
+#[test]
 fn a_new_rig_is_not_gone_through_and_few_poses_are_kept() {
     let player = PlayerId::new(4);
     let mut playback = Playback::default();
-    let old = pose(4, STILL, [0.0; 3]);
+    let old = at(&pose(4, STILL, [0.0; 3]), 0);
     let mut new = pose(5, STILL, [0.0; 3]);
-    new.sampled = 9;
+    new.sampled = 100;
     playback.receive(player, old, 0.0);
     playback.receive(player, new, 100.0);
     let shown = playback.shown(player, 50.0, 0.0).unwrap();
@@ -328,11 +354,11 @@ fn a_new_rig_is_not_gone_through_and_few_poses_are_kept() {
     for index in 0..(MAX_KEPT as u32 + 4) {
         playback.receive(
             player,
-            at(&pose(4, STILL, [0.0; 3]), index),
+            at(&pose(4, STILL, [0.0; 3]), 200 + index),
             200.0 + f64::from(index),
         );
     }
     // Only the last few: the oldest kept is shown before any of them.
     let first = playback.shown(player, 0.0, 0.0).unwrap();
-    assert_eq!(first.from.sampled, 4);
+    assert_eq!(first.from.sampled, 204);
 }

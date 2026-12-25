@@ -122,14 +122,29 @@ gait, aim, weapon and seat. The server relays; the motion checks in `world/motio
 are.
 
 **Playback** (`romevi-session/src/remote/`): each other player is drawn at their own delay
-behind the server's newest view, 100 ms on a good line and up to 250 ms for a player whose
+behind the server's newest view, 60 ms on a good line and up to 250 ms for a player whose
 samples come late or seldom, measured from the changed samples as they arrive (the send
 interval, the 90th percentile of lateness counted over time, and 10 ms); it grows at most
-0.15 ms a millisecond and shrinks at most 0.03. Between two samples the place follows a cubic
-Hermite curve whose end velocities are believed only when they agree with the chord. A shot
-names the moment its target was drawn at. In the game (`game/motion.rs`) a standing stand-in
-turns smoothly towards its heading every frame, and a moving one is put in place only when
-farther than 3 m plus half a second of its speed (at most 6 m). **Still players** are put into
+0.15 ms a millisecond and shrinks at most 0.05. A sample is put at the time it was taken, not at
+the time the server had it: how far a moving player came at the speed they say tells how long it
+took (`remote/timing.rs`), so a line's jitter does not make an even run uneven. Between two
+samples the place follows a cubic Hermite curve whose end velocities are believed only when they
+agree with the chord. Past the newest sample a player is carried on, slowing to a stand over
+250 ms, and the sample that comes then is gone over to in about 0.1 s (`remote/catch_up.rs`); one
+who was put elsewhere (over 5 m, faster than 90 m/s) is drawn there at once. A shot names the
+moment its target was drawn at. Body poses are shown by their own game's clock, at the same delay.
+
+In the game (`game/motion/steer.rs`) a stand-in is held to that place every frame: its walking
+task only moves its legs, because a ped left to the task starts from standing and never catches
+up. A gap one frame cannot close is caught up at 4 m/s more than its player's speed; only past
+6 m is it put there. A standing one is told once to stand, and turned only when 3 degrees off.
+The bench in `romevi-client/src/world/others/bench/` measures all of it without the game, over
+connections with delay, jitter, loss and stalls.
+
+**The pace of syncs** (`romevi-session/src/datagram/pace.rs`): one every 50 ms whatever the round
+trip is, 500 ms apart only while the server is not heard. The server takes one every 50 ms on
+average and up to 150 ms before it is due, because a line bunches together what was sent evenly;
+"not sooner than 50 ms after the last" would refuse every other one. **Still players** are put into
 views at most every 250 ms while their pose only wobbles (`world/motion/idle.rs`); the first
 real change goes at once.
 
@@ -327,6 +342,60 @@ designed here.
 The same holds for what resources keep on an entity (`entity:SetData`, SCRIPT-API 3.2.1): it
 ends with the entity and is never saved by the server; a resource that wants it after a restart
 saves it under its own key (`Storage`) and sets it again on the entity it creates.
+
+### 3.11 A game that goes silent
+
+A game simulates what is near its player. It may hang, load, be minimised, or lose one thing while it
+still reports the rest. **The server manages that, by one rule for every shared entity that needs a
+game to simulate it, whatever its kind** (`world/entities/silence.rs`):
+
+1. A game says how each entity it simulates is at least every half second, moved or not. No word of
+   an entity for 3 s (8 s after it was given, while its model may load) and it is taken away.
+   A line that loses one datagram in twenty loses five such words in a row once in three
+   million; one that stands still for a second is no silence.
+2. It goes to the game near it that would have it, with the speed it had. The silent one is passed
+   over for 4 s, twice as long each time in a row, at most a minute; its late reports carry an old
+   generation and are dropped. So nothing goes back and forth.
+3. With no such game it **waits**: nobody simulates it, the server keeps all of it, and its speed and
+   its driver's controls are set aside. A view that names no simulator for something a game would
+   simulate says so to the games; they hold their copies where they are, in the air and on the
+   water too. Nothing is thrown away: the lifetimes of an abandoned entity and of the streets run
+   as they always do, by who is near and not by who simulates.
+4. The next game that can has the whole of it and goes on, as fast as it was.
+
+A server that stood still itself (a suspended machine, a stalled disk) hears nobody, and the first
+sync it reads after that would make every other game look silent. A round more than a second after
+the last one therefore listens anew before anyone is judged; the same holds for the 2 s after which a
+silent player loses their seat.
+
+The drawing's own rule (`romevi-session/src/remote/curve.rs`: a body whose updates stopped has no
+speed after 250 ms) covers the seconds until the server has spoken.
+
+What is simulated together goes and waits together: a vehicle with the peds in it. A word about any
+of them counts for all.
+
+| What | Who simulates it | Its game goes silent, leaves or is too far | Kept while it waits |
+|---|---|---|---|
+| A car, bike, boat, aircraft or trailer nobody drives | The last driver's game within 200 m, else the nearest within 150 m | Another game near, else it waits | Place, all three rotations, speed and controls (set aside), health, damage, doors, lights, look, seats |
+| One a ped drives | The ped's game, driver, passengers and vehicle as one | The same, all of them together | The same, and each ped's |
+| One a player drives | The driver's game, always | The driver's player is there: it stands still, stays theirs and drives on with the next report. Nothing at all from the player for 2 s: the seat is given up and it is one nobody drives | The same |
+| A person or an animal | The nearest game within 150 m, kept to 80 m | Another game near, else it waits, held in the air too | Place, rotation, health, armour, weapon, task and its number, look, group, limp or not |
+| A loose object (pushed, thrown, falling, floating) | As a car nobody drives | Another game near, else it waits | Place, all three rotations, speed (set aside), what a resource decided |
+| Something fastened to a player or an entity | Nobody: it is where its target is | Goes where the target goes, waits where it waits | What it hangs on, where and how turned |
+| A frozen object, a door, a pickup | Nobody: the server's word is all there is | Nothing | Everything, as always |
+| A resource's frozen or held vehicle or ped | A game, as any | The same rule; held before, during and after | The same |
+| Blips, markers, areas, world pages, sounds | Nobody: they have no body | Nothing | - |
+| A player's own person | Their own game, never another's | Others see them carried on, slowing, for 250 ms, then standing. Nothing from their game for 2 s: what it simulated and their seat are given up. The body stays where it was until the connection ends or is taken back | Place, health, armour, weapon, look (the server's) |
+| A bullet, a rocket, a grenade in flight, an explosion | The thrower's game; the others draw their own copy of the throw | Nothing is handed over: it lives a few seconds, each copy flies on by itself, and with nobody to report the detonation there is none | Nothing |
+
+A new kind needs nothing here: whether a game simulates an entity is `Detail::is_simulated`, and the
+rule asks only that. `silence_tests.rs` runs it for every code a kind can have, so one added later is
+tested by itself.
+
+**Not known to the server: what is hitched to what.** No game reports that a trailer hangs on a car
+or a car on a tow truck, and nothing hitches a copy. Each is a vehicle of its own here: near each
+other they are nearly always with the same game, but nothing makes sure of it, and a new game does
+not hitch them again.
 
 ## 4. The game's own network layer
 

@@ -13,6 +13,7 @@ use romevi_session::packet::ToServer;
 use serde_json::{Value, json};
 
 use crate::game::arming::Armed;
+use crate::game::motion::Kept;
 use crate::game::native;
 use crate::game::settling::Settling;
 use crate::game::{Game, entity as handle, making};
@@ -47,8 +48,8 @@ pub(super) struct Copy {
     pub(super) rising: crate::game::limp::Rising,
     /// The vehicle copy and seat it was put in.
     pub(super) seated: Option<(u128, i8)>,
-    /// A copy another game simulates: when it was last told where to walk.
-    pub(super) tasked: Option<Instant>,
+    /// A copy another game simulates: what is kept to move it from frame to frame.
+    pub(super) tasked: Option<Kept>,
     /// The server's weapon, given to this game's ped or being given.
     pub(super) armed: Armed,
     /// Riding with a player: the seats asked for and taken.
@@ -216,7 +217,8 @@ pub(super) fn state(game: &Game, ped: &Value, server: &State) -> Option<State> {
     let position = game.vector(native!("GET_ENTITY_COORDS"), &[ped.clone(), json!(true)])?;
     let heading = game
         .float(native!("GET_ENTITY_HEADING"), std::slice::from_ref(ped))
-        .unwrap_or(0.0);
+        .unwrap_or(0.0)
+        .to_degrees();
     let velocity = game
         .vector(
             native!("GET_ENTITY_SPEED_VECTOR"),

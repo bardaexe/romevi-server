@@ -59,6 +59,8 @@ mod tick;
 #[cfg(test)]
 mod acts_tests;
 #[cfg(test)]
+mod bench;
+#[cfg(test)]
 mod carry_tests;
 #[cfg(test)]
 mod sit_tests;

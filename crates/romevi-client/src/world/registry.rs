@@ -203,6 +203,12 @@ pub(crate) fn entity_fastened(id: EntityId) -> bool {
     })
 }
 
+/// Whether this game holds its copy of `shared` where it is: no game simulates it now and one would
+/// (`Shared::waits`), and nothing here carries it.
+pub(crate) fn waits(shared: &romevi_session::entity::Shared) -> bool {
+    shared.waits() && !entity_fastened(shared.id)
+}
+
 /// Whether `player`'s stand-in is attached to something here: it is not moved after its samples.
 pub(crate) fn fastened(player: PlayerId) -> bool {
     read(false, |registry| registry.fastened.contains(&player.get()))

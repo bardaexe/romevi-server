@@ -70,11 +70,11 @@ end)
 '''
 
 [["ref:native/SET_PED_DESIRED_HEADING"]]
-title = "Turn the player's ped to heading 90"
+title = "Turn the player's ped to heading 90 (the game counts radians)"
 lua = '''
 Command.Register('t', function(player, args)
     if not player then return end
-    player.Native.Ped.SET_PED_DESIRED_HEADING(player, 90.0)
+    player.Native.Ped.SET_PED_DESIRED_HEADING(player, math.rad(90))
 end)
 '''
 

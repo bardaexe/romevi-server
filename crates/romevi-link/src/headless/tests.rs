@@ -73,6 +73,22 @@ fn a_spawn_is_answered_and_the_plan_starts_there() {
 }
 
 #[test]
+fn a_spawned_bot_faces_the_way_it_was_told() {
+    let mut order = spawn(0.0);
+    if let Order::Spawn(spawn) = &mut order {
+        // 220 degrees, as the server sends it.
+        spawn.heading = 220f64.to_radians();
+    }
+    let mut pilot = Pilot::new(Plan::Stand, [0.0; 3]);
+    pilot.heard(&order, at(0));
+    let heading = pilot.tick(at(1), None).pose.heading().to_degrees();
+    assert!(
+        (heading.rem_euclid(360.0) - 220.0).abs() < 0.01,
+        "{heading}"
+    );
+}
+
+#[test]
 fn standing_stays_put() {
     let mut pilot = Pilot::new(Plan::Stand, [1.0, 2.0, 3.0]);
     for step in 0..10 {

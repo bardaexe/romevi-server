@@ -656,6 +656,15 @@ Once a vehicle has left the world its properties still read, its `Get...` method
 `Is...` methods return false, and anything that would change it returns `false, 'gone'`. That is
 never an error.
 
+**When that game stops answering.** A game can hang or load while its player is still connected.
+What it says nothing about for 3 seconds goes to another game nearby, which goes on from there; this
+holds for vehicles, peds and loose objects alike, and a vehicle goes with the peds in it. When no
+other game is near, it **waits**: it stands where it is, in the air and on the water too, with
+everything the server keeps of it (seats, health, damage, doors, a ped's task), and goes on as fast
+as it was once a game can take it. While it waits `GetSimulator()` is nil and its speed is 0. A
+vehicle a player drives stays that player's and stands still until their game answers.
+[`Entity.OnSimulatorChanged`](ref:hook/Entity.OnSimulatorChanged) tells you of each change.
+
 ## When vehicles leave the world
 
 A vehicle nobody sits in, with no player within 300 m, is **abandoned**. After

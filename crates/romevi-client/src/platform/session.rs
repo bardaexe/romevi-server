@@ -216,6 +216,20 @@ impl Session {
             .collect()
     }
 
+    /// Each player in range as they are drawn now: how far behind the newest state, and how their
+    /// samples have been arriving.
+    pub(crate) fn drawn(&self) -> Vec<(PlayerId, f64, Option<romevi_session::remote::Arrivals>)> {
+        let local = clock();
+        let Ok(state) = self.lock() else {
+            return Vec::new();
+        };
+        let remotes = &state.remotes;
+        remotes
+            .players()
+            .filter_map(|id| Some((id, remotes.delay_of(id, local)?, remotes.arrivals_of(id))))
+            .collect()
+    }
+
     /// Whether this game is in the server's world: others are shown only then.
     pub fn in_world(&self) -> bool {
         self.lock().is_ok_and(|state| state.in_world)

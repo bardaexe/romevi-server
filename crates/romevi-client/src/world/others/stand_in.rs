@@ -15,6 +15,7 @@ use super::acts::Acting;
 use crate::game::arming::Armed;
 use crate::game::limp::{self, Death};
 use crate::game::making::Body;
+use crate::game::motion::Kept;
 use crate::game::native;
 use crate::game::settling::Settling;
 use crate::game::{Game, entity};
@@ -46,7 +47,8 @@ pub(super) struct StandIn {
     pub(super) ped: Body,
     /// The copy of the vehicle this stand-in drives.
     pub(super) car: Option<(u64, Body)>,
-    pub(super) tasked: Option<Instant>,
+    /// What is kept to move it from frame to frame ([`crate::game::motion`]).
+    pub(super) tasked: Option<Kept>,
     /// What it acts out of its player's flags ([`super::acts`]).
     pub(super) acting: Acting,
     /// Its player's weapon, given to its ped or being given.
@@ -82,6 +84,8 @@ pub(super) struct StandIn {
     /// Where the game had its ped this frame (on foot), and whether it was put where its
     /// player is because it was too far: for the flight recorder.
     pub(super) actual: Option<[f32; 3]>,
+    /// The way the game had it facing then (radians).
+    pub(super) facing: Option<f32>,
     pub(super) snapped: bool,
     /// The phone state it holds (none: no phone), and when that last changed
     /// (`super::phone`).
@@ -122,6 +126,7 @@ impl StandIn {
             checked: None,
             told: "nothing",
             actual: None,
+            facing: None,
             snapped: false,
             phone: None,
             phone_at: None,

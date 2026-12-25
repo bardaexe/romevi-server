@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use romevi_session::entity::{
-    Detail, ENTITY_BASE, EntityId, Kind, ObjectDetail, PackedBody, PackedEntity, PedDetail, Role,
-    STREET, Take, object_flag, ped, status,
+    Detail, ENTITY_BASE, EntityId, Kind, ObjectDetail, PackedBody, PackedEntity, PedDetail, STREET,
+    Take, ped, status,
 };
 use romevi_session::{DRIVER, PlayerId};
 
@@ -192,6 +192,8 @@ pub(crate) struct Entity {
     pub weapon_ammo: BTreeMap<u32, u32>,
     /// How it was reported lately (`bounds`).
     pub(super) track: super::bounds::Track,
+    /// How its simulator's game is heard, and what waits for one (`silence`).
+    pub(super) watch: super::silence::Watch,
     /// Fastened to a player or an entity (`crate::world::fastenings`): nobody simulates it.
     pub(super) fastened: bool,
 }
@@ -256,10 +258,7 @@ impl Entity {
         if self.fastened {
             return false;
         }
-        match self.object() {
-            Some(object) => object.role == Role::Prop && object.flags & object_flag::FROZEN == 0,
-            None => true,
-        }
+        self.detail.is_simulated()
     }
 
     /// The resource that made it, if one did.
@@ -323,6 +322,10 @@ impl Entity {
         self.take = Take::ALL;
         self.reported = None;
         self.track.restart();
+        self.watch.restart();
+        if simulator.is_some() {
+            self.go_on();
+        }
         Some(Happening::Simulator {
             entity: self.id,
             from,

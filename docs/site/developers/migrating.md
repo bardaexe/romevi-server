@@ -25,13 +25,20 @@ of it: [`Server.GetSetting`](ref:function/Server.GetSetting) and the console's n
 
 ## What protocol 42 adds
 
-Nothing you have stops working.
+**Angles are in degrees now, as the reference always said.** Until protocol 41 many were not: the
+game counts radians, and they came through as they were. A resource that worked around it has to
+take the workaround out; one that used the functions as documented has nothing to do and is right
+now. Everything else is new and breaks nothing.
 
 | Where | What changed | What you do |
 | --- | --- | --- |
 | [`Blip.Create`](ref:function/Blip.Create), [`blip:SetSeenAtEveryZoom`](ref:method/Blip:SetSeenAtEveryZoom) | New: the option `everyZoom` keeps a blip's icon on the big map however far out the player zooms | Use it for the few places players must always find ([Blips and markers](blips-and-markers.md)) |
 | [`Fight.SetFriendlyFire`](ref:function/Fight.SetFriendlyFire), [`player:SetInvincible`](ref:method/Player:SetInvincible) | The shooter's game shows no hit marker on whoever they cannot hurt | Nothing ([Hit markers](fights.md#hit-markers)) |
 | [`ParticleEffect`](ref:class/ParticleEffect) | New: the game's particle effects, once or looped, for every player near them | Use it instead of starting effects in each player's game ([Particle effects](particle-effects.md)) |
+| [`player:GetHeading`](ref:method/Player:GetHeading), [`entity:GetHeading`](ref:method/Entity:GetHeading), [`entity:GetRotation`](ref:method/Entity:GetRotation), [`entity:AskBone`](ref:method/Entity:AskBone) | Give degrees (before: radians, 0 to 6.28, for a player and for what a game simulated) | Take out a `math.deg` you put around them. A heading you saved is in radians: save it again |
+| [`player:Spawn`](ref:method/Player:Spawn), [`entity:SetHeading`](ref:method/Entity:SetHeading), [`entity:SetRotation`](ref:method/Entity:SetRotation), [`ped:TurnTo`](ref:method/Ped:TurnTo), the rotation in `AttachTo` and of a [`Marker`](ref:class/Marker) | Are shown turned as you say in degrees (before: read as radians) | Take out a `math.rad` you put into them |
+| `player.Native` and `Native` | The game's own natives count radians, as before | `math.rad` for what you give, `math.deg` for what you get ([Natives](natives.md)) |
+| [`entity:GetSimulator`](ref:method/Entity:GetSimulator), [`Entity.OnSimulatorChanged`](ref:hook/Entity.OnSimulatorChanged) | What a game goes silent about goes to another game after 3 seconds, or waits with no simulator | Nothing ([Who simulates it](vehicles.md#who-made-it-and-who-simulates-it)) |
 
 ## What protocol 41 adds
 
