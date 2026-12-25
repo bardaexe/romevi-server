@@ -43,6 +43,12 @@ fn movements() -> Vec<(&'static str, Path, bool)> {
             Path::made(0.8, &[(15.0, RUN, 0.2)]).over([0.15, 0.25]),
             true,
         ),
+        // As steep as stairs, down and up.
+        (
+            "stairs",
+            Path::made(0.0, &[(15.0, WALK, 0.4)]).over([0.0, -0.36]),
+            true,
+        ),
         ("turns", Path::made(0.8, &turns), true),
         ("stop and go", Path::made(0.8, &stops), true),
         (
@@ -72,7 +78,7 @@ fn measured((path, on_foot): (&Path, bool), line: Line, theirs: f64, ours: f64) 
 
 fn row(name: &str, line: &Line, ours: f64, m: &Measured) {
     println!(
-        "{name:<12} {:<15} {ours:>4.0} | {:>5.1} {:>5.0} {:>6.0} | {:>5.2} {:>5.2} | {:>5} {:>6.2} {:>4} | {:>6.2} | {:>6.2} {:>6.0} {:>5.0} | {:>4.1}",
+        "{name:<12} {:<15} {ours:>4.0} | {:>5.1} {:>5.0} {:>6.0} | {:>5.2} {:>5.2} | {:>5} {:>6.2} {:>4} | {:>6.2} | {:>6.2} {:>6.0} {:>5.0} | {:>4.1} {:>6.2}",
         line.name,
         m.samples,
         m.delay,
@@ -87,6 +93,7 @@ fn row(name: &str, line: &Line, ours: f64, m: &Measured) {
         m.sways,
         m.faces_off,
         m.bobs,
+        m.floats,
     );
 }
 
@@ -95,7 +102,7 @@ fn row(name: &str, line: &Line, ours: f64, m: &Measured) {
 #[ignore = "prints a table; run by hand"]
 fn bench_report() {
     println!(
-        "movement     connection       fps |  smp/s delay behind |   off worst | jumps longest puts | jitter | strays  sways faces | bobs"
+        "movement     connection       fps |  smp/s delay behind |   off worst | jumps longest puts | jitter | strays  sways faces | bobs floats"
     );
     for (name, path, on_foot) in movements() {
         for line in [GOOD, FRIEND, BAD] {
@@ -133,7 +140,9 @@ fn no_connection_makes_a_player_jump_or_twitch() {
                 assert_eq!(m.puts, 0, "{which}");
                 assert!(m.strays < 0.1 && m.sways < 10.0, "{which}");
                 if on_foot && name != "jumps" {
-                    assert!(m.bobs < 3.0, "{which}");
+                    let sloped = name == "hill" || name == "stairs";
+                    let most = if sloped { 5.0 } else { 3.0 };
+                    assert!(m.bobs < most && m.floats < 0.1, "{which}");
                 }
                 if on_foot {
                     assert_eq!(m.jumps, 0, "{which}");

@@ -28,6 +28,9 @@ const CREEP: f32 = 0.7;
 const SETTLES: f32 = 0.4;
 const SETTLES_WITHIN: f32 = 0.5;
 
+/// How far one brought somewhere sinks in a frame, in metres.
+const SINKS: f32 = 0.006;
+
 /// A walking task.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Task {
@@ -78,9 +81,14 @@ impl Ped {
         self.task = None;
     }
 
-    /// The game puts the feet on the `ground`.
-    pub(super) fn settle(&mut self, ground: f32, dt: f32) {
+    /// The game puts the feet on the `ground`: up at once, down by its weight. One `brought`
+    /// somewhere this frame hardly falls (seen in the game: 4 to 9 mm a frame).
+    pub(super) fn settle(&mut self, ground: f32, brought: bool, dt: f32) {
         let off = ground - self.at[2];
+        if brought && off < 0.0 {
+            self.at[2] += off.max(-SINKS);
+            return;
+        }
         if off.abs() < SETTLES_WITHIN {
             self.at[2] += off * (1.0 - (1.0 - SETTLES).powf(dt * 60.0));
         }

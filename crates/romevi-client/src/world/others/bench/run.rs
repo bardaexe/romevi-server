@@ -152,11 +152,14 @@ struct StandIn {
     ped: Ped,
     placed: bool,
     kept: Option<Kept>,
+    /// It was brought somewhere this frame.
+    brought: bool,
 }
 
 impl StandIn {
     /// One frame: moved after `pose`, then the game's own step. Whether it was put by force.
     fn frame(&mut self, pose: &Transform, clock: Instant, dt: f32) -> bool {
+        self.brought = false;
         if !self.placed {
             self.ped.put(pose.position(), pose.heading());
             self.placed = true;
@@ -168,6 +171,7 @@ impl StandIn {
             (place, heading) => {
                 if let Some(at) = place {
                     self.ped.bring(at);
+                    self.brought = true;
                 }
                 if let Some(heading) = heading {
                     self.ped.face(heading);
@@ -186,6 +190,11 @@ impl StandIn {
         }
         self.ped.frame(dt);
         step.put
+    }
+
+    /// The game's ground under it, on `path`.
+    fn settle(&mut self, path: &Path, dt: f32) {
+        self.ped.settle(path.ground(self.ped.at), self.brought, dt);
     }
 }
 
@@ -239,7 +248,7 @@ pub(super) fn run(setup: &Setup) -> Ran {
             if let Some((_, pose)) = remotes.poses(now).first() {
                 let put = setup.on_foot && stand_in.frame(pose, clock(now), dt);
                 if setup.settles {
-                    stand_in.ped.settle(setup.path.ground(stand_in.ped.at), dt);
+                    stand_in.settle(setup.path, dt);
                 }
                 frames.push(Frame {
                     ms: now,

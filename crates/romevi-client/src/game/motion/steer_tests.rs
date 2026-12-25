@@ -237,3 +237,49 @@ fn a_ped_brought_up_a_hill_rises_with_it() {
     let [x, _, z] = step.place.unwrap();
     assert!((x - 0.2).abs() < 1e-5 && (z - 0.05).abs() < 1e-5);
 }
+
+#[test]
+fn a_ped_left_in_the_air_behind_a_step_comes_down_and_a_steady_difference_is_left() {
+    // Walked over a step 30 cm down; writing its height each frame keeps it from falling.
+    let start = Instant::now();
+    let run = |step_down: f32, frames: u32| {
+        let (mut kept, mut z, mut x) = (None, 0.0f32, 0.0f32);
+        let mut turns = 0;
+        for n in 0..frames {
+            let ground = if n < 20 { 0.0 } else { -step_down };
+            let velocity = [1.4, 0.0, 0.0];
+            let wanted = Transform::new([n as f32 * 0.07 + 0.05, 0.0, ground], EAST)
+                .unwrap()
+                .with_action(Action {
+                    velocity,
+                    gait: Gait::Walk,
+                    flags: 0,
+                })
+                .unwrap();
+            let at = ([x, 0.0, z], Some(EAST));
+            let step = follow(at, &wanted, &mut kept, false, start + FRAME * n);
+            let to = step.place.map_or(z, |place| place[2]);
+            turns += u32::from((to - z).abs() > 0.004);
+            (x, z) = (step.place.map_or(x, |place| place[0]), to);
+        }
+        (z + step_down, turns)
+    };
+    let (over, _) = run(0.3, 60);
+    assert!(over < 0.1, "{over}");
+    // 3 cm, as two games' ground differ: not touched at all.
+    assert_eq!(run(0.03, 60).1, 0);
+}
+
+#[test]
+fn a_standing_ped_hung_in_the_air_is_brought_down() {
+    // Seen at the foot of stairs: in the right place, 27 cm over the ground, and it stayed there.
+    let start = Instant::now();
+    let pose = Transform::new([0.0; 3], EAST).unwrap();
+    let (mut kept, mut z) = (None, 0.27f32);
+    for n in 0..60 {
+        let at = ([0.0, 0.0, z], Some(EAST));
+        let step = follow(at, &pose, &mut kept, false, start + FRAME * n);
+        z = step.place.map_or(z, |place| place[2]);
+    }
+    assert!(z < 0.1, "{z}");
+}

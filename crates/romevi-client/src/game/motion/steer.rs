@@ -15,10 +15,13 @@
 //! (seen in the game, 25 December 2026). So each step is made from where the ped was held last,
 //! not from where its stride took it since: what it strays is one frame's worth and never adds up.
 //!
-//! **Height.** On the ground only the level place is held: the game puts the feet on the ground
-//! itself, a few centimetres from where its player's game had them, and setting the height too
-//! made a walking ped go up and down between the two. Its height is taken from the pose when it is
-//! more than a step off ([`STEP`]), and whenever its player is not on their feet ([`AFLOAT`]).
+//! **Height.** On the ground the game puts the feet on the ground itself, a few centimetres from
+//! where its player's game had them; setting the sent height made a walking ped go up and down
+//! between the two. So that steady difference is learned ([`Kept::ground`]) and left alone, and only
+//! what goes past it is brought back, smoothly: a ped brought along hardly falls (its height is
+//! written each frame), and hung in the air behind a step (seen in the game, 26 December 2026).
+//! On a slope or stairs its height is its player's, with that difference.
+//! More than [`STEP`] off, or its player not on their feet ([`AFLOAT`]), its height is the pose's.
 //!
 //! Standing, the ped is told once to stand. It is not walked the last steps and turned at the
 //! same time: the task and the turn work against each other, and the ped circles its place. A
@@ -36,6 +39,18 @@ pub(crate) const PUT_DISTANCE: f32 = 6.0;
 const NEAR_ENOUGH: f32 = 0.02;
 /// A ped on the ground this much (metres) higher or lower than its player is on another ground.
 const STEP: f32 = 0.35;
+/// The most (metres) the ground of two games is taken to differ by for good, and how long two
+/// thirds of a difference take to be learned, in seconds: longer than a step takes.
+const GROUND_DIFFERS: f32 = 0.1;
+const GROUND_LEARNED: f32 = 1.0;
+/// It is learned only where the ground rises less than this, in metres a metre: on a slope the
+/// ped, a frame behind its player, is lower or higher for that alone.
+const LEVEL: f32 = 0.05;
+/// Past the difference learned by more than this, in metres, a ped on level ground is brought back
+/// to it (on a slope or stairs always)...
+const HEIGHT_OFF: f32 = 0.04;
+/// ...smoothed over this many seconds.
+const HEIGHT_SETTLES: f32 = 0.1;
 /// What a player does off their feet: the ground says nothing of their height.
 const AFLOAT: u16 =
     action::JUMPING | action::IN_AIR | action::SWIMMING | action::CLIMBING | action::RAGDOLL;
@@ -107,6 +122,8 @@ pub(crate) struct Kept {
     /// Where it was held then, and the way it was turned if a turn is under way.
     place: [f32; 3],
     heading: Option<f32>,
+    /// How much higher it stands on its feet here than its player there, as learned.
+    ground: f32,
     /// The task it was given last, and when; none when something else moved it since.
     task: Option<(Task, Instant)>,
     turning: bool,
@@ -126,6 +143,12 @@ fn share(dt: f32, over: f32) -> f32 {
 fn stands(pose: &Transform) -> bool {
     let motion = pose.action();
     motion.velocity[0].hypot(motion.velocity[1]) < STANDS
+}
+
+/// Whether the player of `pose` stands or goes over level ground.
+fn on_level(pose: &Transform) -> bool {
+    let [x, y, z] = pose.action().velocity;
+    stands(pose) || z.abs() <= x.hypot(y) * LEVEL
 }
 
 /// Whether the height of a ped at `at` is the game's to find: it walks on the ground its player
@@ -148,17 +171,18 @@ fn closing(gap: f32, pose: &Transform, dt: f32) -> f32 {
 }
 
 /// Where a ped at `at`, last held at `held`, is brought in a frame of `dt` seconds, following
-/// `pose`; none when it is there. On its feet (`grounded`) its height stays its own, with what
-/// the ground its player goes over rises on the way it is brought.
+/// `pose`; none when it is there. On its feet (`ground`: how much higher it stands here) its height
+/// is its own, with what the ground its player goes over rises on the way it is brought, and
+/// brought back when it is off.
 fn brought(
     at: [f32; 3],
     held: [f32; 3],
     pose: &Transform,
-    grounded: bool,
+    ground: Option<f32>,
     dt: f32,
 ) -> Option<[f32; 3]> {
     let wanted = pose.position();
-    if !grounded {
+    let Some(ground) = ground else {
         if super::distance(at, wanted) <= NEAR_ENOUGH {
             return None;
         }
@@ -166,9 +190,11 @@ fn brought(
         return Some(std::array::from_fn(|k| {
             held[k] + (wanted[k] - held[k]) * part
         }));
-    }
+    };
     let level = |from: [f32; 3], to: [f32; 3]| (to[0] - from[0]).hypot(to[1] - from[1]);
-    if level(at, wanted) <= NEAR_ENOUGH {
+    let off_ground = |height: f32| height - wanted[2] - ground;
+    let left_alone = if on_level(pose) { HEIGHT_OFF } else { 0.0 };
+    if level(at, wanted) <= NEAR_ENOUGH && off_ground(at[2]).abs() <= left_alone {
         return None;
     }
     let part = closing(level(held, wanted), pose, dt);
@@ -180,7 +206,16 @@ fn brought(
     } else {
         ((x - at[0]) * vx + (y - at[1]) * vy) / over_ground * vz
     };
-    Some([x, y, at[2] + rise.clamp(-STEP, STEP)])
+    let height = at[2] + rise.clamp(-STEP, STEP);
+    let off = off_ground(height);
+    let back = if off.abs() > left_alone {
+        // On a slope also what its player rose or sank: its legs do not take it up or down.
+        let most = off.abs() * share(dt, HEIGHT_SETTLES) + vz.abs() * dt;
+        off.clamp(-most, most)
+    } else {
+        0.0
+    };
+    Some([x, y, height - back])
 }
 
 /// The task for following `pose`, when it is time to give one.
@@ -255,14 +290,22 @@ pub(crate) fn follow(
         };
     }
     let held = before.map_or(at, |kept| kept.place);
+    let on_feet = grounded(at, pose, acting);
+    let mut ground = before.map_or(0.0, |kept| kept.ground);
+    if on_feet && on_level(pose) {
+        let higher = at[2] - pose.position()[2];
+        ground += (higher - ground) * share(dt, GROUND_LEARNED);
+        ground = ground.clamp(-GROUND_DIFFERS, GROUND_DIFFERS);
+    }
     let mut step = Step {
-        place: brought(at, held, pose, grounded(at, pose, acting), dt).filter(|_| dt > 0.0),
+        place: brought(at, held, pose, on_feet.then_some(ground), dt).filter(|_| dt > 0.0),
         ..Step::default()
     };
     let mut keeps = Kept {
         frame: now,
         place: step.place.unwrap_or(at),
         heading: None,
+        ground,
         task: None,
         turning: false,
     };
