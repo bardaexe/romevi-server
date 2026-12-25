@@ -68,6 +68,13 @@ impl<L> World<L> {
         if !self.entities.due(now) {
             return Vec::new();
         }
+        // After the server stood still every player counts as heard now, or the first sync read
+        // would put all the others out of their seats.
+        if self.entities.held_up(now) {
+            for seat in self.seats.values_mut().filter(|seat| seat.heard.is_some()) {
+                seat.heard = Some(now);
+            }
+        }
         let presences = self.presences(now, requires_spawn);
         let withheld = self
             .sight

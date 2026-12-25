@@ -20,6 +20,9 @@
 //!    to hold their copies where they are, in the air and on the water too.
 //! 4. **Going on.** The next game that can has it whole, with the speed that was set aside.
 //!
+//! A server that stood still itself hears nobody: it listens anew before it judges
+//! ([`Registry::held_up`]).
+//!
 //! A vehicle a player drives is never given to another: the driver's game is the only one that
 //! knows the wheel. It stands still until that game is heard again.
 
@@ -42,6 +45,10 @@ pub(crate) const PASSED_OVER: Duration = Duration::from_secs(4);
 const PASSED_OVER_MOST: Duration = Duration::from_secs(60);
 /// A game passed over this long ago starts afresh.
 const FORGOTTEN: Duration = Duration::from_secs(120);
+
+/// A round of upkeep this long after the last one was held up, not the games: rounds come with the
+/// games' syncs, 20 a second for each. Shorter than any silence a game is judged by.
+const HELD_UP: Duration = Duration::from_secs(1);
 
 /// The motion set aside while an entity waits: how fast it went and its driver's controls.
 type Pause = PackedBody;
@@ -81,6 +88,13 @@ impl Watch {
     /// A game has it: it is listened for from `now`, if it was not yet.
     pub(super) fn begin(&mut self, now: Instant) {
         self.heard.get_or_insert(now);
+    }
+
+    /// What was heard before counts for nothing: it is listened for from `now`.
+    fn begin_anew(&mut self, now: Instant) {
+        if self.heard.is_some() {
+            self.heard = Some(now);
+        }
     }
 
     fn silent(&self, now: Instant) -> bool {
@@ -145,12 +159,25 @@ impl Entity {
 }
 
 impl Registry {
+    /// Whether the server stood still until `now` (a suspended machine, a stalled disk). The first
+    /// sync read after that brings a round before the others are read, and every other game would
+    /// look silent.
+    pub(crate) fn held_up(&self, now: Instant) -> bool {
+        self.last_round
+            .is_some_and(|last| now.saturating_duration_since(last) > HELD_UP)
+    }
+
     /// Take what a game is silent about away from it, whole units at a time: the round of
     /// [`Registry::maintain`] that calls this then gives them to other games, or they wait. The
     /// hand-overs it made.
     pub(super) fn take_from_silent(&mut self, now: Instant) -> Vec<Happening> {
+        let held_up = self.held_up(now);
+        self.last_round = Some(now);
         let mut silent = Vec::new();
         for entity in self.entities.values_mut() {
+            if held_up {
+                entity.watch.begin_anew(now);
+            }
             entity
                 .watch
                 .passed

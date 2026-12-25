@@ -363,6 +363,11 @@ game to simulate it, whatever its kind** (`world/entities/silence.rs`):
    as they always do, by who is near and not by who simulates.
 4. The next game that can has the whole of it and goes on, as fast as it was.
 
+A server that stood still itself (a suspended machine, a stalled disk) hears nobody, and the first
+sync it reads after that would make every other game look silent. A round more than a second after
+the last one therefore listens anew before anyone is judged; the same holds for the 2 s after which a
+silent player loses their seat.
+
 The drawing's own rule (`romevi-session/src/remote/curve.rs`: a body whose updates stopped has no
 speed after 250 ms) covers the seconds until the server has spoken.
 

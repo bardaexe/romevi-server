@@ -327,3 +327,21 @@ fn what_nobody_simulates_does_not_wait() {
         assert!(!registry.get(id).unwrap().waits());
     }
 }
+
+#[test]
+fn a_server_that_stood_still_takes_no_game_for_silent() {
+    for kind in every_kind() {
+        let mut world = World::new(&[there(A, 5.0), there(B, 20.0)]);
+        let id = world.make(kind);
+        world.round();
+        world.pass(Duration::from_secs(2), &[(A, id)]);
+        // A minute's stall, then a round before A's sync is read.
+        world.now += Duration::from_secs(60);
+        world.round();
+        assert_eq!(world.holder(id), Some(A), "{kind:?}");
+        assert!(world.says(A, id, 1.0), "{kind:?}");
+        // One that is silent all the same is found out, only later.
+        world.pass(UNREPORTED + EVERY, &[]);
+        assert_eq!(world.holder(id), Some(B), "{kind:?}");
+    }
+}

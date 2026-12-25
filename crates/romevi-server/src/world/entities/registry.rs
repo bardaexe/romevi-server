@@ -30,6 +30,8 @@ pub(crate) struct Registry {
     pub(super) withheld: BTreeMap<EntityId, BTreeSet<PlayerId>>,
     pub(super) issued: u32,
     pub(super) maintained: Option<Instant>,
+    /// When the last round of upkeep was, whatever hurried the next.
+    pub(super) last_round: Option<Instant>,
     /// How many entities each player's game lost in the current minute (`lost`).
     pub(super) losses: super::lost::Losses,
 }
