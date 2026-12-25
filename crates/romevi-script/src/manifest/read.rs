@@ -117,9 +117,9 @@ impl Manifest {
                 (None, Vec::new(), Vec::new())
             }
         };
-        let mut list = |name: &str| reading.lists.remove(name).unwrap_or_default();
-        let (scripts, files, dependencies) = (list("scripts"), list("files"), list("dependencies"));
-        let (replace, maps) = (list("replace"), list("maps"));
+        let [scripts, files, dependencies, replace, maps] =
+            LISTS_READ.map(|name| reading.lists.remove(name).unwrap_or_default());
+        let files = scripts_own(files, ui_page.is_some() || !dui_pages.is_empty());
         let twins = both_extensions("scripts", &scripts).or_else(|| both_extensions("maps", &maps));
         if let Some(why) = twins {
             return Err(Read::Manifest(ManifestError::new(None, why)));
@@ -156,6 +156,16 @@ impl Manifest {
             notes: reading.notes,
         })
     }
+}
+
+/// The lists a manifest gives, in the order [`Manifest::read`] takes them.
+const LISTS_READ: [&str; 5] = ["scripts", "files", "dependencies", "replace", "maps"];
+
+/// Of the `files` listed, those the scripts may read: in a resource with a page (`paged`) the
+/// pictures are the page's, which may have far more than a resource has scripts and data.
+fn scripts_own(mut files: Vec<String>, paged: bool) -> Vec<String> {
+    files.retain(|file| !(paged && file.ends_with(romevi_session::resource::PICTURE)));
+    files
 }
 
 /// The extensions a script or a map file may end in; a name without one is looked up with

@@ -50,7 +50,9 @@ app is its resource's: other resources do not hear its hooks, and it goes when t
 
 [`phone:SetPicture(name, png)`](ref:method/PlayerPhone:SetPicture) gives the player's game a PNG of
 at most 512 pixels a side and 160 KiB, under a name an icon or an album then uses.
-[`Resource.LoadFile`](ref:function/Resource.LoadFile) gives a file's bytes:
+[`Resource.LoadFile`](ref:function/Resource.LoadFile) gives the bytes of a file that
+[`files`](ref:manifest/files) in the manifest lists (`files { 'pictures/logo.png' }`, in a resource
+without a page of its own):
 
 ```lua
 Player.OnSpawned(function(player)

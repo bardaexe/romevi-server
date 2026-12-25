@@ -146,7 +146,7 @@ test("the reference's own example of every key has no problem", () => {
 test('paths and names follow the server rules', () => {
   assert.match(check("script '@other/x.lua'")[0]!.message, /names another resource's file/);
   assert.match(check("script '../x.lua'")[0]!.message, /uses `.` or `..`/);
-  assert.match(check("script 'x.js'")[0]!.message, /is not a .pluto, .lua, .json or .txt file/);
+  assert.match(check("script 'x.js'")[0]!.message, /is not a .pluto, .lua, .json, .txt or .png file/);
   assert.match(check("dependency 'Base'")[0]!.message, /has capital letters/);
   assert.match(check("script 'manifest.lua'")[0]!.message, /lists manifest.lua/);
   // The server takes a script listed in `files` too, and never sends it: no error.

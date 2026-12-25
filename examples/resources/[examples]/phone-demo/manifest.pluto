@@ -7,3 +7,9 @@
 description 'The phone: apps, pictures, contacts, a call, messages and news from the server'
 
 scripts { 'server.pluto' }
+files {
+    'pictures/grid.png',
+    'pictures/icon.png',
+    'pictures/sea.png',
+    'pictures/sunset.png',
+}

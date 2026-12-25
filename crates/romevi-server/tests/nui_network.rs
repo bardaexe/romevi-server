@@ -323,11 +323,14 @@ fn a_page_is_downloaded_cached_by_hash_and_talks_with_the_server() {
     fixture.console.write_all(b"refresh\n").unwrap();
     let until = Instant::now() + Duration::from_secs(5);
     let entry = loop {
-        let entry = files_a.ui("hud").unwrap().unwrap();
-        if entry.hash != page.version {
-            break entry;
+        // While the server starts the resource again it has none of that name, and says so.
+        match files_a.ui("hud") {
+            Ok(Some(entry)) if entry.hash != page.version => break entry,
+            Ok(Some(_)) | Err(Error::Resource) => {}
+            other => panic!("{other:?}"),
         }
         assert!(Instant::now() < until);
+        std::thread::sleep(Duration::from_millis(5));
     };
     let download = cache.begin("hud", entry).unwrap();
     // The index and the page; the image and the font are already here.

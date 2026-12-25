@@ -51,7 +51,9 @@ pub fn validate_path(path: &str) -> Result<(), Error> {
 
 /// The extensions of a resource's scripts and their data. A page's files (`ui_page`) are sent
 /// to players apart and may be of any kind (see [`crate::nui`]).
-pub const EXTENSIONS: [&str; 4] = [".pluto", ".lua", ".json", ".txt"];
+pub const EXTENSIONS: [&str; 5] = [".pluto", ".lua", ".json", ".txt", PICTURE];
+/// A picture's extension. In a resource with a page the pictures are the page's, not the scripts'.
+pub const PICTURE: &str = ".png";
 
 /// Why a resource name is refused, in words for whoever named it.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -92,7 +94,7 @@ pub enum PathProblem {
     #[error("`{0}` contains `{1}`; paths use letters, digits, `.`, `_`, `-` and `/` only")]
     Character(String, char),
     #[error(
-        "`{0}` is not a .pluto, .lua, .json or .txt file; scripts and their data are only those. A \
+        "`{0}` is not a .pluto, .lua, .json, .txt or .png file; scripts and their data are only those. A \
          page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with \
          `ui_page`"
     )]
@@ -240,7 +242,7 @@ mod tests {
     #[test]
     fn refusals_say_what_is_wrong() {
         let path = |p: &str| check_path(p).unwrap_err().to_string();
-        assert!(path("html/index.html").contains("not a .pluto, .lua, .json or .txt file"));
+        assert!(path("html/index.html").contains("not a .pluto, .lua, .json, .txt or .png file"));
         assert!(path("lib/*.lua").contains("wildcards"));
         assert!(path("@ox_lib/init.lua").contains("another resource's file"));
         assert!(path("../server.lua").contains("`.` or `..`"));

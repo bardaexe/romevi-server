@@ -103,7 +103,7 @@ fn refusals_name_the_line_and_what_is_wrong() {
     let error = |source: &str| Manifest::parse(source.as_bytes()).unwrap_err().to_string();
     assert_eq!(
         error("description 'x'\nscript 'server.lua'\nfiles {\n 'html/index.html',\n}"),
-        "manifest.lua:3: in `files`, `html/index.html` is not a .pluto, .lua, .json or .txt file; \
+        "manifest.lua:3: in `files`, `html/index.html` is not a .pluto, .lua, .json, .txt or .png file; \
              scripts and their data are only those. A page's files (HTML, CSS, JavaScript, \
              images, fonts) go in `files` of a resource with `ui_page`"
     );
@@ -139,7 +139,25 @@ fn a_page_takes_files_of_any_kind_and_patterns() {
     );
     // Scripts' data stays what it was; the rest is only the page's.
     assert_eq!(manifest.files, ["data/items.json"]);
+    // Pictures are the scripts' only where no page has them, and count only there.
+    let pictures = |from: usize| {
+        let names: Vec<_> = (from..from + 40)
+            .map(|n| format!("'ui/p{n}.png'"))
+            .collect();
+        format!("files {{ {} }}\n", names.join(", "))
+    };
+    let many = pictures(0) + &pictures(40);
+    for page in ["ui_page 'ui/index.html'", "dui_page 'ui/index.html'"] {
+        let manifest = Manifest::parse((many.clone() + page).as_bytes()).unwrap();
+        assert!(manifest.files.is_empty());
+        assert_eq!(manifest.ui_files.len(), 80);
+    }
+    assert_eq!(
+        Manifest::parse(b"file 'icon.png'").unwrap().files,
+        ["icon.png"]
+    );
     let error = |source: &str| Manifest::parse(source.as_bytes()).unwrap_err().to_string();
+    assert!(error(&many).contains("it lists 80 files"));
     assert!(
         error("files { 'ui/**/*' }")
             .starts_with("manifest.lua:1: in `files`, `ui/**/*` uses wildcards")

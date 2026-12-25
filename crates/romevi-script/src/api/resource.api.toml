@@ -21,9 +21,9 @@ summary = "This resource's name."
 [[class.function]]
 name = "LoadFile"
 side = "server"
-summary = "The text of one of this resource's own files."
+summary = "The text, or a picture's bytes, of one of this resource's own files."
 params = [{ name = "path", type = "string", doc = "From the resource's folder: `data/items.json`." }]
-returns = [{ type = "string?", doc = "Nil when there is none." }]
+returns = [{ type = "string?", doc = "Nil when there is none, or `files` in the manifest does not list it. In a resource with `ui_page` or `dui_pages` a picture is the page's: nil too." }]
 
 [[class.function]]
 name = "Export"
