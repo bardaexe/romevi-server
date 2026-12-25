@@ -39,10 +39,12 @@ unsafe extern "system" {
     fn ConvertSidToStringSidW(sid: *const c_void, text: *mut *mut u16) -> i32;
 }
 
-/// PROCESS_QUERY_LIMITED_INFORMATION, TOKEN_QUERY, and the class TokenUser.
+/// PROCESS_QUERY_LIMITED_INFORMATION, TOKEN_QUERY, and the classes TokenUser and
+/// TokenIntegrityLevel, whose answers both begin with the pointer to an id.
 const ASK_PROCESS: u32 = 0x1000;
 const ASK_TOKEN: u32 = 0x8;
 const TOKEN_USER: u32 = 1;
+const TOKEN_INTEGRITY: u32 = 25;
 /// SECURITY_IDENTIFICATION: the other end learns who asks, and cannot act as them.
 const IDENTIFICATION: u32 = 0x1_0000;
 /// The bytes a user's id with its header takes at the most, in eights: the header (16) and the
@@ -57,11 +59,30 @@ const PIPE_BUSY: i32 = 231;
 const TRIES: usize = 20;
 const BUSY_WAIT: Duration = Duration::from_millis(50);
 
-/// The id of the user a process runs as (`S-1-5-21-...`).
+/// The user a process runs as, and with which rights (an administrator's program has more than the
+/// same user's others).
 ///
 /// # Safety
 /// `process` is a process's handle that may be asked for its token.
+pub(super) unsafe fn rights_of(process: Handle) -> Option<(String, String)> {
+    // SAFETY: the caller's promise.
+    unsafe { Some((user_of(process)?, id_of(process, TOKEN_INTEGRITY)?)) }
+}
+
+/// The id of the user a process runs as (`S-1-5-21-...`).
+///
+/// # Safety
+/// As [`rights_of`].
 unsafe fn user_of(process: Handle) -> Option<String> {
+    // SAFETY: the caller's promise.
+    unsafe { id_of(process, TOKEN_USER) }
+}
+
+/// The id a process's token names for `class`.
+///
+/// # Safety
+/// As [`rights_of`]; the answer for `class` begins with the pointer to an id.
+unsafe fn id_of(process: Handle, class: u32) -> Option<String> {
     let mut token = std::ptr::null_mut();
     // In eights, so that it is aligned for the header's pointer.
     let mut user = [0u64; USER_WORDS];
@@ -73,7 +94,7 @@ unsafe fn user_of(process: Handle) -> Option<String> {
             return None;
         }
         let out = user.as_mut_ptr().cast();
-        let got = GetTokenInformation(token, TOKEN_USER, out, size, &mut needed);
+        let got = GetTokenInformation(token, class, out, size, &mut needed);
         CloseHandle(token);
         if got == 0 {
             return None;
