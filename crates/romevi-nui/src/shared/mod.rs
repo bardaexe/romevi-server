@@ -6,5 +6,6 @@
 
 pub mod audio;
 pub mod ipc;
+pub mod pace;
 #[cfg(windows)]
 pub mod shm;

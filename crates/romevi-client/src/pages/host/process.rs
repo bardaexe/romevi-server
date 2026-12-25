@@ -264,6 +264,7 @@ impl Nui {
         };
         log_started(&host, program, &options);
         let started = Instant::now();
+        let _ends = super::talk::Ends(&self.picture);
         // What it says (`listen`), for `judge`.
         let heard = Arc::new(Mutex::new(Heard::default()));
         if let Err(ended) = hear(&host, &heard, started, called, run) {

@@ -223,6 +223,18 @@ end)
   pages do). A page that needs a feature only one browser has may look different. Test in the
   game; a page's script errors are in the player's debug log.
 
+## How often a page is drawn
+
+A page that moves (a CSS animation, a transition, `requestAnimationFrame`) is drawn with the frames the
+player's game shows, frame generation counted: with each of them up to about 144 a second while the page has the
+focus, and about 60 while the player plays, evenly spaced. When the player's PC is short of processor
+time it is drawn less often, so that the game does not slow down. So move things by the time that has
+passed and not by a fixed step a frame. A page on which nothing moves is not drawn again and costs
+nothing, so hide what is not needed (`display: none`) and end animations nobody sees.
+
+The mouse wheel scrolls smoothly by itself. A page that uses the wheel for something else calls
+`preventDefault()` in its `wheel` listener, as in a browser.
+
 ## Sites on the web: `ui_sites`
 
 A page reaches **nothing on the web** unless its manifest lists the site with

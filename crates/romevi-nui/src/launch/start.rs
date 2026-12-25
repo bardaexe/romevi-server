@@ -52,10 +52,11 @@ pub struct Options {
 ///
 /// The host is a background process without a window, beside a game in front that fills every
 /// core (and raises some of its own threads above normal). At normal priority its one thread
-/// that does everything for the player (the engine's turns, input, pictures, "alive") then
-/// waits seconds for a processor: pages lag, and the game takes the silence for a hang. Above
-/// normal it runs when it has something to do; the job's processor cap ([`Limits`]) still
-/// holds it to its share.
+/// that does everything for the player (the engine's turns, input, pictures) then waits seconds for
+/// a processor: with seven threads as the game's raised ones and a compiler on eight cores, moving
+/// pages came to a halt. Above normal it runs when it has something to do. That the game does not lose
+/// by it is the pace's to see to (`crate::pace`), and the job's processor cap ([`Limits`]) holds it to
+/// its share.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Priority {
     Normal,

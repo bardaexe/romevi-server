@@ -3,7 +3,8 @@
 
 //! What the social host is told and says: JSON, a line each, written and read as the pages'
 //! host's words are ([`crate::ipc::write`], [`crate::ipc::read`]). The launcher and the host talk
-//! on the two control pipes; the game only writes, to the input pipe.
+//! on the two control pipes; the game only writes, to the input pipe: the player's input, and that
+//! a frame is presented.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -93,6 +94,11 @@ pub enum Input {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         paste: Option<String>,
     },
+    /// A frame is presented, a generated one or the game's own. Said while the host wants to hear
+    /// of them (`crate::shm::Shared::want_frames`), with the time it is (`crate::shm::clock`).
+    Frame {
+        at: u64,
+    },
 }
 
 /// The cursor's shapes the game is asked for, as the picture's header carries them
@@ -143,7 +149,7 @@ mod tests {
     }
 
     #[test]
-    fn the_game_can_say_nothing_but_input() {
+    fn the_game_can_say_nothing_but_input_and_frames() {
         // What a word of the launcher's or of the pages' host's would be on the input pipe.
         for other in [
             r#"{"t":"reply","id":1,"ok":true,"body":null}"#,

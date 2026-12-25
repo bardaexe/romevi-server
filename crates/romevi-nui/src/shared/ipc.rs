@@ -90,6 +90,9 @@ pub enum ToHost {
         down: bool,
         text: Option<String>,
     },
+    /// The game presents a frame, a generated one or its own. Said while the host wants to hear of
+    /// them (`shm::Shared::want_frames`), with the time it did (`shm::clock`).
+    Frame { at: u64 },
     /// The game is closing.
     Quit,
 }

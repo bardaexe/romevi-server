@@ -11,7 +11,10 @@ use std::sync::{
 };
 use std::time::{Duration, Instant};
 
-use romevi_nui::social::{PICTURE_CLOSED, PICTURE_COMPACT, PICTURE_OPEN, ipc::Cursor};
+use romevi_nui::social::{
+    PICTURE_CLOSED, PICTURE_COMPACT, PICTURE_OPEN,
+    ipc::{Cursor, Input},
+};
 
 use super::desk::Desk;
 use super::hands::Poll;
@@ -158,6 +161,17 @@ impl Social {
             over: 1.0,
             still: overlay.rule.still,
         })
+    }
+
+    pub(super) fn presented(&self) {
+        if self.on.load(Ordering::Acquire)
+            && let Some(link) = self.link()
+            && link.picture.0.frames_wanted()
+        {
+            link.say(Input::Frame {
+                at: romevi_nui::shm::clock(),
+            });
+        }
     }
 
     pub(super) fn notice(&self, now: Instant) -> Option<[String; 2]> {

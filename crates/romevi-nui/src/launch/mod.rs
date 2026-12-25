@@ -15,7 +15,9 @@
 //!   the game (the job closes with the game's handle to it).
 //! - **Above-normal priority** ([`Priority`]): a window-less background process at normal
 //!   priority gets next to no processor time beside a game that fills every core, and the
-//!   pages then lag or stop. The job's processor cap still holds it to its share.
+//!   pages then lag or stop. So that the game does not wait for pages either, the host makes fewer
+//!   pictures when the processor is short (`crate::pace`), and the job's processor cap holds it to its
+//!   share.
 //! - **Mitigations**: no extension points (no DLL that Windows would inject), no DLL from the
 //!   network or written by a low process, heap corruption ends the process. Strict handle
 //!   checks stay on as the AppContainer gives them, unless the player turned them off

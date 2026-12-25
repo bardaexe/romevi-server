@@ -206,3 +206,23 @@ pub fn fail(id: u64, status: u16, reason: &str) {
         body: serde_json::json!({ "error": reason }),
     });
 }
+
+/// The game presents a frame, a generated one or its own: said to a host that wants to hear of them.
+pub fn presented() {
+    if let Some(nui) = nui()
+        && nui.picture.frames_wanted()
+    {
+        nui.send(ToHost::Frame {
+            at: romevi_nui::shm::clock(),
+        });
+    }
+}
+
+/// A host that ended wants to hear of no frame any more.
+pub(super) struct Ends<'a>(pub(super) &'a romevi_nui::shm::Shared);
+
+impl Drop for Ends<'_> {
+    fn drop(&mut self) {
+        self.0.want_frames(false);
+    }
+}

@@ -24,7 +24,10 @@ use super::words::{Said, Words};
 
 pub(super) struct Overlay {
     servo: Servo,
+    waker: Waker,
     pub(super) canvas: Canvas,
+    /// When the canvas's frames start.
+    frames: Rc<Frames>,
     pub(super) page: Rc<Page>,
     clipboard: Rc<Clipboard>,
     hands: Hands,
@@ -48,16 +51,8 @@ pub(super) struct Overlay {
     pub(super) refused: BTreeSet<String>,
     /// The steps of its start, until its first picture.
     starting: Option<Steps>,
-    /// When the last picture was handed over.
-    pictured: Option<Instant>,
     stats: Option<Stats>,
 }
-
-/// How long the closed overlay, with nothing moving on it, rests between two turns: a word of the
-/// game's or the launcher's wakes it at once.
-const ASLEEP: Duration = Duration::from_millis(25);
-/// It falls asleep this long after its last picture.
-const AWAKE_FOR: Duration = Duration::from_millis(500);
 
 /// The launcher starts the host with this set to 1 when the player's overlay is the compact one.
 const COMPACT: &str = "ROMEVI_OVERLAY_COMPACT";
@@ -77,13 +72,19 @@ fn preferences() -> Preferences {
 }
 
 impl Overlay {
-    pub(super) fn new(picture: Shared, size: (u32, u32), mut steps: Steps) -> Result<Self, String> {
+    pub(super) fn new(
+        picture: Shared,
+        size: (u32, u32),
+        waker: Waker,
+        mut steps: Steps,
+    ) -> Result<Self, String> {
         let (width, height) = frame::fit(size.0, size.1);
-        let context = drawing(width, height)?;
+        let frames = Rc::new(Frames::new(LOOKED_AT));
+        let context = drawing(width, height, &frames)?;
         steps.done("the graphics");
         let servo = ServoBuilder::default()
             .preferences(preferences())
-            .event_loop_waker(Box::new(Waker))
+            .event_loop_waker(Box::new(waker.clone()))
             .build();
         steps.done("the engine");
         let (page, clipboard) = (Rc::new(Page::default()), Rc::new(Clipboard::default()));
@@ -105,7 +106,9 @@ impl Overlay {
         webview.set_focused(true);
         Ok(Self {
             servo,
+            waker,
             canvas: Canvas::new(webview, context, picture),
+            frames,
             page,
             clipboard,
             hands: Hands::new(),
@@ -121,7 +124,6 @@ impl Overlay {
             outbox: Vec::new(),
             refused: BTreeSet::new(),
             starting: Some(steps),
-            pictured: None,
             stats: stats_wanted().then(Stats::default),
         })
     }
@@ -129,10 +131,15 @@ impl Overlay {
     /// One word of the game's: the player's input, or whether the overlay is wanted.
     fn input(&mut self, input: Input) {
         let now = Instant::now();
-        if let Some(stats) = &mut self.stats {
+        if let Some(stats) = self
+            .stats
+            .as_mut()
+            .filter(|_| !matches!(input, Input::Frame { .. }))
+        {
             stats.input(now);
         }
         match input {
+            Input::Frame { at } => self.frames.presented(moment(at), self.canvas.room()),
             Input::Shown { open } => {
                 self.state.want(open, now);
                 self.repeat.stop();
@@ -222,9 +229,14 @@ impl Overlay {
 
     /// Hand over the page's new picture, if there is one, as a picture of the state it is of.
     fn publish(&mut self) {
-        if self.state.hands_over() && self.page.dirty.replace(false) {
-            self.canvas.picture.set_state(self.state.picture());
-            self.canvas.publish(&self.page.log, self.stats.as_mut());
+        let now = Instant::now();
+        let made = self.page.dirty.get() && self.canvas.room();
+        if made && self.state.hands_over() && self.frames.may(now) {
+            self.page.dirty.set(false);
+            let state = self.state.picture();
+            self.canvas
+                .publish(state, &self.page.log, self.stats.as_mut());
+            self.frames.made(now);
             self.pictured();
         }
         self.canvas.picture.set_cursor(self.page.cursor() as u32);
@@ -232,7 +244,6 @@ impl Overlay {
 
     /// A picture was handed over: the first that is of something ends the start, which is said.
     fn pictured(&mut self) {
-        self.pictured = Some(Instant::now());
         if self.state.picture() == 0 {
             return;
         }
@@ -258,13 +269,29 @@ impl Overlay {
         say_all(&std::mem::take(&mut self.outbox))
     }
 
-    /// Everything said to the host since the last look. `false` when the launcher said to quit or
-    /// is gone.
+    /// Everything said to the host since the last look: of the mouse's moves in a row only the last.
+    /// `false` when the launcher said to quit or is gone.
     fn hear(&mut self, words: &Words) -> bool {
+        let mut moved = None;
         while let Ok(said) = words.try_recv() {
-            if !self.heard(said) {
-                return false;
+            match said {
+                Said::Game(Input::MouseMove { .. }) => moved = Some(said),
+                Said::Woken | Said::Game(Input::Frame { .. }) => {
+                    self.heard(said);
+                }
+                // The mouse is where it was before what comes now.
+                _ => {
+                    if let Some(moved) = moved.take() {
+                        self.heard(moved);
+                    }
+                    if !self.heard(said) {
+                        return false;
+                    }
+                }
             }
+        }
+        if let Some(moved) = moved {
+            self.heard(moved);
         }
         true
     }
@@ -273,18 +300,41 @@ impl Overlay {
         match said {
             Said::Launcher(word, bytes) => return self.launcher(word, bytes),
             Said::Game(input) => self.input(input),
+            Said::Woken => self.waker.heard(),
             Said::Gone => return false,
         }
         true
     }
 
+    /// How often pictures are made from now on, and whether the game is to tell of its frames.
+    fn keep_pace(&self) {
+        let now = Instant::now();
+        let picture = &self.canvas.picture;
+        self.frames.limit(if self.state.wanted() {
+            HANDS_ON
+        } else if picture.peek().is_some_and(|picture| picture.visible) {
+            LOOKED_AT
+        } else {
+            UNSEEN
+        });
+        if let Some(said) = self.frames.turn(now) {
+            self.page.log.note(said);
+        }
+        picture.want_frames(self.frames.wanted(now));
+    }
+
     /// Rest until the next turn, or the next word. `false` when the launcher is gone.
     pub(super) fn rest(&mut self, words: &Words) -> bool {
-        let quiet = self
-            .pictured
-            .is_some_and(|last| last.elapsed() >= AWAKE_FOR);
-        let asleep = quiet && !self.state.wanted() && self.starting.is_none();
-        match words.recv_timeout(if asleep { ASLEEP } else { TURN_REST }) {
+        if let Some(took) = self.canvas.collect(self.stats.as_mut()) {
+            self.frames.handed(took);
+        }
+        let dirty = self.page.dirty.get() && self.state.hands_over();
+        if self.canvas.awaits() || dirty || self.repeat.holds() {
+            // What came meanwhile is heard in the next turn.
+            nap();
+            return true;
+        }
+        match words.recv_timeout(TURN_REST) {
             Ok(said) => self.heard(said),
             Err(RecvTimeoutError::Timeout) => true,
             Err(RecvTimeoutError::Disconnected) => false,
@@ -320,6 +370,7 @@ impl Overlay {
         }
         phase(Phase::Spin);
         self.servo.spin_event_loop();
+        self.keep_pace();
         true
     }
 }

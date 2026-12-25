@@ -18,6 +18,8 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 
 const BRIDGE: &str = include_str!("../assets/bridge.js");
+/// What makes input and the wheel smooth, in every page and in the player's overlay.
+pub const SMOOTH: &str = include_str!("../assets/smooth.js");
 pub const ROOT: &str = include_str!("../assets/root.html");
 /// The frame holder's address.
 pub const ROOT_URL: &str = "https://frames.romevi/";
@@ -422,7 +424,7 @@ fn prepare(resource: &str, token: &str, dui: Option<u32>, html: &[u8]) -> Vec<u8
     let html = String::from_utf8_lossy(html);
     let quote = |text: &str| serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
     let bridge = format!(
-        "<script>{}</script>",
+        "<script>{}\n{SMOOTH}</script>",
         BRIDGE
             .replace("__RESOURCE__", &quote(resource))
             .replace("__TOKEN__", &quote(token))

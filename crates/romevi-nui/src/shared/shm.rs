@@ -20,6 +20,11 @@
 //! ([`Shared::create_named`]), by which the game opens it to read alone ([`Shared::open`]). Its
 //! header also carries the little the overlay's host asks of the game: the cursor's shape and
 //! that it wants to close; and each of its pictures says what it is of ([`Picture::state`]).
+//!
+//! Every picture says when it was begun ([`Picture::begun`]) and which part of it differs from the
+//! one before ([`Shared::changed_since`]), so a reader that has that one copies no more. And the
+//! host says whether it wants to hear of the frames the game presents ([`Shared::want_frames`]),
+//! which it does while something on its pages moves (`crate::pace`).
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use windows::Win32::Foundation::{
     CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, INVALID_HANDLE_VALUE,
@@ -31,6 +36,9 @@ use windows::Win32::System::Memory::{
     VirtualQuery,
 };
 use windows::core::PCWSTR;
+
+pub use clock::clock;
+pub use part::{Part, shows};
 
 /// The largest picture: 4K.
 pub const MAX_WIDTH: u32 = 3840;
@@ -80,6 +88,13 @@ struct Header {
     cursor: AtomicU32,
     /// How often the host asked the game to close what the picture shows.
     closes: AtomicU32,
+    /// 1 while the host wants to hear of every frame presented. A host from before says 0.
+    frames_wanted: AtomicU32,
+    spare: AtomicU32,
+    /// When each slot's picture was begun ([`clock`]); 0: not said.
+    begun: [AtomicU64; SLOTS],
+    /// What of each slot's picture differs from the one before it ([`Part::packed`]); 0: not said.
+    changed: [AtomicU64; SLOTS],
 }
 
 const _: () = assert!(std::mem::size_of::<Header>() <= HEADER);
@@ -98,6 +113,8 @@ pub struct Shared {
     read_only: bool,
     /// What the pictures written from now on are of ([`Shared::set_state`]).
     state: AtomicU32,
+    /// When the next picture written was begun ([`Shared::set_begun`]).
+    begun: AtomicU64,
 }
 
 /// The bytes of one slot of pictures up to `width` x `height`, whole pages.
@@ -137,6 +154,8 @@ pub struct Picture {
     pub visible: bool,
     /// What it is of, as its host said ([`Shared::set_state`]); 0 when it said nothing.
     pub state: u32,
+    /// When its host began it ([`clock`]); 0 when it did not say.
+    pub begun: u64,
     slot: usize,
 }
 
@@ -317,7 +336,28 @@ impl Shared {
             capacity: slot_bytes(width, height),
             read_only,
             state: AtomicU32::new(0),
+            begun: AtomicU64::new(0),
         })
+    }
+
+    /// The next picture written was begun at `begun`, a time of [`clock`]'s (the host).
+    pub fn set_begun(&self, begun: u64) {
+        self.begun.store(begun, Ordering::Release);
+    }
+
+    /// Whether the host wants to hear of every frame the game presents (the host).
+    pub fn want_frames(&self, wanted: bool) {
+        if !self.read_only {
+            let header = self.header();
+            header
+                .frames_wanted
+                .store(u32::from(wanted), Ordering::Release);
+        }
+    }
+
+    /// Whether the host wants to hear of every frame presented (the game).
+    pub fn frames_wanted(&self) -> bool {
+        self.header().frames_wanted.load(Ordering::Acquire) == 1
     }
 
     /// The pictures written from now on are of `state` (the host; the numbers are its own).
@@ -392,6 +432,51 @@ impl Shared {
         height: u32,
         fill: impl FnOnce(&mut [u8]) -> Option<bool>,
     ) -> bool {
+        self.write_slot(width, height, |latest, _, pixels| {
+            let visible = fill(pixels)?;
+            Some((visible, self.changed(latest, (width, height), pixels)))
+        })
+    }
+
+    /// Publish a picture (the host) of the rows `row` gives, from the top one, `width * 4` bytes
+    /// each. Each is looked at once, and only those are copied that the memory does not hold yet.
+    pub fn write_rows<'a>(&self, width: u32, height: u32, row: impl Fn(usize) -> &'a [u8]) -> bool {
+        self.write_slot(width, height, |latest, held, pixels| {
+            let size = (width, height);
+            let before = self.same_size(latest, size);
+            let stale = before.and_then(|_| self.stale(held, latest, size));
+            let (mut changed, mut some) = (Part::NONE, false);
+            let length = width as usize * BYTES_PER_PIXEL;
+            for (y, to) in pixels.chunks_exact_mut(length).enumerate() {
+                let from = row(y);
+                let old = before.map(|before| &before[y * length..][..length]);
+                let part = match old {
+                    Some(old) if old == from => None,
+                    Some(old) => Some(Part::of_row(old, from, y as u32)),
+                    None => Some(Part::whole(width, y as u32 + 1)),
+                };
+                if part.is_some() || stale.is_none_or(|stale| stale.has_row(y as u32)) {
+                    to.copy_from_slice(from);
+                }
+                if let Some(part) = part {
+                    changed = changed.with(part);
+                    some = some || shows(from);
+                }
+            }
+            // What did not change is only looked through when nothing that did shows.
+            Some((some || shows(pixels), changed))
+        })
+    }
+
+    /// Write the next picture into the slot for it: `fill` is given the latest picture's slot and
+    /// number, this one's slot with the number of what it still holds, and its pixels; it says
+    /// whether anything shows and what differs from the latest.
+    fn write_slot(
+        &self,
+        width: u32,
+        height: u32,
+        fill: impl FnOnce((usize, u64), (usize, u64), &mut [u8]) -> Option<(bool, Part)>,
+    ) -> bool {
         let length = width as usize * height as usize * BYTES_PER_PIXEL;
         if self.read_only || !self.fits(width, height) {
             return false;
@@ -402,13 +487,14 @@ impl Shared {
         let last = header.slots[latest].sequence.load(Ordering::Acquire);
         let index = (latest + 1) % SLOTS;
         let slot = &header.slots[index];
-        slot.sequence
-            .store(last + SEQUENCE_WRITING, Ordering::Release);
+        let held = slot
+            .sequence
+            .swap(last + SEQUENCE_WRITING, Ordering::AcqRel);
         // SAFETY: length <= capacity by the bounds above, inside the slot; only the host
         // writes it, and the reader copes with torn reads through the sequence.
         let pixels = unsafe { std::slice::from_raw_parts_mut(self.pixels(index), length) };
-        let filled = fill(pixels);
-        let Some(visible) = filled else {
+        let begun = self.begun.swap(0, Ordering::AcqRel);
+        let Some((visible, changed)) = fill((latest, last), (index, held), pixels) else {
             // Written over in part, and never named: no picture at all.
             slot.sequence.store(0, Ordering::Release);
             return false;
@@ -418,10 +504,82 @@ impl Shared {
         slot.visible.store(u32::from(visible), Ordering::Release);
         slot.state
             .store(self.state.load(Ordering::Acquire), Ordering::Release);
+        header.begun[index].store(begun, Ordering::Release);
+        header.changed[index].store(changed.packed(), Ordering::Release);
         slot.sequence
             .store(last + SEQUENCE_WRITTEN, Ordering::Release);
         header.latest.store(index as u32, Ordering::Release);
         true
+    }
+
+    /// The pixels of the picture in `slot` numbered `sequence` (0: none), when it has this `size`.
+    fn same_size(&self, (slot, sequence): (usize, u64), size: (u32, u32)) -> Option<&[u8]> {
+        let header = &self.header().slots[slot];
+        let its = (
+            header.width.load(Ordering::Acquire),
+            header.height.load(Ordering::Acquire),
+        );
+        let length = size.0 as usize * size.1 as usize * BYTES_PER_PIXEL;
+        // SAFETY: a slot of that size, so inside the view; the host alone writes, and writes
+        // another slot now.
+        (sequence != 0 && its == size)
+            .then(|| unsafe { std::slice::from_raw_parts(self.pixels(slot), length) })
+    }
+
+    /// What of the picture `held`, a slot's old one, differs from the `latest`. None when that is
+    /// not known: then all of it may.
+    fn stale(&self, held: (usize, u64), latest: (usize, u64), size: (u32, u32)) -> Option<Part> {
+        let pictures = SLOTS - 1;
+        let expected = latest
+            .1
+            .checked_sub(pictures as u64 * SEQUENCE_WRITTEN)
+            .filter(|expected| *expected == held.1)?;
+        self.same_size((held.0, expected), size)?;
+        (0..pictures).try_fold(Part::NONE, |part, back| {
+            let between = (latest.0 + SLOTS - back) % SLOTS;
+            self.same_size((between, latest.1), size)?;
+            let packed = self.header().changed[between].load(Ordering::Acquire);
+            Some(part.with(Part::unpacked(packed, size.0, size.1)?))
+        })
+    }
+
+    /// What of `pixels`, a picture of `size`, differs from the `latest` one: all of it when there is
+    /// none, or one of another size.
+    fn changed(&self, latest: (usize, u64), size: (u32, u32), pixels: &[u8]) -> Part {
+        match self.same_size(latest, size) {
+            Some(before) => Part::between(before, pixels, size.0),
+            None => Part::whole(size.0, size.1),
+        }
+    }
+
+    /// The part of `latest` (as [`Self::peek`] gave it) that a reader copies who holds the picture
+    /// numbered `held`, of the same size, from this memory. None when that is not known any more:
+    /// then all of it.
+    pub fn changed_since(&self, held: u64, latest: Picture) -> Option<Part> {
+        let behind = latest.sequence.checked_sub(held)? / SEQUENCE_WRITTEN;
+        if behind >= SLOTS as u64 {
+            return None;
+        }
+        let header = self.header();
+        let mut part = Part::NONE;
+        for back in 0..behind {
+            let index = (latest.slot + SLOTS - back as usize) % SLOTS;
+            let (slot, sequence) = (
+                &header.slots[index],
+                latest.sequence - back * SEQUENCE_WRITTEN,
+            );
+            let same = || slot.sequence.load(Ordering::Acquire) == sequence;
+            let size = (
+                slot.width.load(Ordering::Acquire),
+                slot.height.load(Ordering::Acquire),
+            );
+            let packed = header.changed[index].load(Ordering::Acquire);
+            if !same() || size != (latest.width, latest.height) {
+                return None;
+            }
+            part = part.with(Part::unpacked(packed, latest.width, latest.height)?);
+        }
+        Some(part)
     }
 
     /// The latest picture's state, without its pixels. `None` before the first.
@@ -439,6 +597,7 @@ impl Shared {
             sequence,
             visible: slot.visible.load(Ordering::Acquire) != 0,
             state: slot.state.load(Ordering::Acquire),
+            begun: header.begun[index].load(Ordering::Acquire),
             slot: index,
         };
         let sane = self.fits(picture.width, picture.height);
@@ -474,19 +633,40 @@ impl Shared {
     /// no other. `None` when it does not fit, or the host wrote over it (before or while this
     /// read): ask again next frame.
     pub fn read_rows(&self, expected: Picture, output: &mut [u8], pitch: usize) -> Option<()> {
+        let whole = Part::whole(expected.width, expected.height);
+        self.read_part(expected, whole, output, pitch)
+    }
+
+    /// As [`Self::read_rows`], `part` of it alone: each of its pixels goes where it would with all
+    /// of them, and nothing else of `output` is touched.
+    pub fn read_part(
+        &self,
+        expected: Picture,
+        part: Part,
+        output: &mut [u8],
+        pitch: usize,
+    ) -> Option<()> {
         let row = expected.width as usize * BYTES_PER_PIXEL;
         let height = expected.height as usize;
         if pitch < row || output.len() < pitch * height.saturating_sub(1) + row {
             return None;
         }
-        if !self.holds(expected) {
+        if part.right > expected.width || part.bottom > expected.height || !self.holds(expected) {
             return None;
         }
         let pixels = self.pixels(expected.slot);
-        for (y, line) in output.chunks_mut(pitch).take(height).enumerate() {
-            // SAFETY: row * height <= capacity (the picture's bounds were checked by `peek`),
-            // inside the slot; a torn copy is discarded by the check below.
-            unsafe { std::ptr::copy_nonoverlapping(pixels.add(y * row), line.as_mut_ptr(), row) };
+        let from = part.left as usize * BYTES_PER_PIXEL;
+        let bytes = part.right.saturating_sub(part.left) as usize * BYTES_PER_PIXEL;
+        let lines = output.chunks_mut(pitch).enumerate();
+        let rows = part.bottom.saturating_sub(part.top) as usize;
+        for (y, line) in lines.skip(part.top as usize).take(rows) {
+            // SAFETY: row * height <= capacity (the picture's bounds were checked by `peek`), and
+            // the part lies within the picture, so inside the slot and the line; a torn copy is
+            // discarded by the check below.
+            unsafe {
+                let source = pixels.add(y * row + from);
+                std::ptr::copy_nonoverlapping(source, line.as_mut_ptr().add(from), bytes);
+            }
         }
         self.holds(expected).then_some(())
     }
@@ -502,8 +682,10 @@ impl Drop for Shared {
     }
 }
 
+mod clock;
 #[cfg(test)]
 mod layout_pins;
+mod part;
 
 #[cfg(test)]
 mod tests {
@@ -673,5 +855,121 @@ mod tests {
         assert_eq!(game.peek().unwrap().sequence, picture.sequence);
         drop((host, game));
         assert!(Shared::open(&name).is_err(), "gone with the last handle");
+    }
+
+    #[test]
+    fn a_reader_copies_only_what_changed_since_the_picture_it_holds() {
+        const WIDTH: u32 = 8;
+        const HEIGHT: u32 = 6;
+        let memory = Shared::create_sized(WIDTH, HEIGHT).unwrap();
+        let mut page = vec![0u8; (WIDTH * HEIGHT * 4) as usize];
+        let mut write = |changes: &[(u32, u32)]| {
+            for (x, y) in changes {
+                page[((y * WIDTH + x) * 4) as usize] += 1;
+            }
+            assert!(memory.write(WIDTH, HEIGHT, true, &page));
+            (memory.peek().unwrap(), page.clone())
+        };
+        let part = |left, top, right, bottom| Part {
+            left,
+            top,
+            right,
+            bottom,
+        };
+        let (first, pixels) = write(&[]);
+        // The first is all new, to one who holds none.
+        assert_eq!(
+            memory.changed_since(0, first),
+            Some(Part::whole(WIDTH, HEIGHT))
+        );
+        let mut held = pixels;
+        let (second, _) = write(&[(2, 1), (4, 3)]);
+        assert_eq!(
+            memory.changed_since(first.sequence, second),
+            Some(part(2, 1, 5, 4))
+        );
+        // One it did not see between: both changes.
+        let (third, wanted) = write(&[(7, 5)]);
+        assert_eq!(
+            memory.changed_since(second.sequence, third),
+            Some(part(7, 5, 8, 6))
+        );
+        let both = memory.changed_since(first.sequence, third).unwrap();
+        assert_eq!(both, part(2, 1, 8, 6));
+        memory
+            .read_part(third, both, &mut held, WIDTH as usize * 4)
+            .unwrap();
+        assert_eq!(held, wanted);
+        // Nothing changed; too long ago; another size; not of this picture.
+        let (fourth, _) = write(&[]);
+        assert!(
+            memory
+                .changed_since(third.sequence, fourth)
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(memory.changed_since(first.sequence, fourth), None);
+        assert_eq!(memory.changed_since(fourth.sequence + 2, fourth), None);
+        assert!(memory.write(2, 2, true, &[0; 16]));
+        let small = memory.peek().unwrap();
+        assert_eq!(
+            memory.changed_since(fourth.sequence, small),
+            Some(Part::whole(2, 2))
+        );
+        assert_eq!(memory.changed_since(third.sequence, small), None);
+        let outside = part(0, 0, 3, 2);
+        assert!(memory.read_part(small, outside, &mut held, 8).is_none());
+    }
+
+    #[test]
+    fn a_picture_says_when_it_was_begun_and_the_host_whether_it_wants_frames() {
+        let memory = Shared::create_sized(1, 1).unwrap();
+        let before = clock();
+        memory.set_begun(clock());
+        assert!(memory.write(1, 1, true, &[1; 4]));
+        let begun = memory.peek().unwrap().begun;
+        assert!(begun >= before && begun <= clock());
+        assert!(memory.write(1, 1, true, &[2; 4]));
+        assert_eq!(memory.peek().unwrap().begun, 0, "not said of this one");
+        assert!(!memory.frames_wanted());
+        memory.want_frames(true);
+        assert!(memory.frames_wanted());
+        memory.want_frames(false);
+        assert!(!memory.frames_wanted());
+    }
+
+    #[test]
+    fn a_picture_written_row_by_row_is_whole_though_only_what_differs_is_copied() {
+        const WIDTH: u32 = 6;
+        const HEIGHT: u32 = 5;
+        const ROW: usize = WIDTH as usize * 4;
+        let rows = Shared::create_sized(WIDTH, HEIGHT).unwrap();
+        let plain = Shared::create_sized(WIDTH, HEIGHT).unwrap();
+        let mut page = vec![0u8; ROW * HEIGHT as usize];
+        let mut read = vec![0u8; page.len()];
+        // A pixel here and there, the same page again and again, and one that goes clear.
+        let steps = [0usize, 7, 7, 29, 12, 12, 12, 12, 3, 3, 25, 0, 18];
+        for (step, at) in steps.into_iter().enumerate() {
+            page[at * 4 + 3] = (step % 4) as u8;
+            assert!(rows.write_rows(WIDTH, HEIGHT, |y| &page[y * ROW..][..ROW]));
+            assert!(plain.write(WIDTH, HEIGHT, shows(&page), &page));
+            let picture = rows.read(&mut read).unwrap();
+            assert_eq!(read, page, "step {step}");
+            assert_eq!(Some(picture), plain.peek(), "step {step}");
+            let held = picture.sequence - SEQUENCE_WRITTEN;
+            assert_eq!(
+                rows.changed_since(held, picture),
+                plain.changed_since(held, picture),
+                "step {step}"
+            );
+        }
+        // Another size between, and back: nothing old is left in it.
+        assert!(rows.write_rows(2, 2, |_| &[9; 8]));
+        page.fill(5);
+        for _ in 0..4 {
+            assert!(rows.write_rows(WIDTH, HEIGHT, |y| &page[y * ROW..][..ROW]));
+            rows.read(&mut read).unwrap();
+            assert_eq!(read, page);
+        }
     }
 }

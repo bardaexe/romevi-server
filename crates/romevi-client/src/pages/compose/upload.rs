@@ -5,6 +5,7 @@
 
 use std::ffi::c_void;
 
+use romevi_nui::shm::{Part, Picture, Shared};
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::core::Interface;
@@ -20,7 +21,7 @@ pub(super) const UPLOADS: usize = 4;
 const PIXEL_BYTES: usize = 4;
 
 /// The upload buffers of pictures of one size, used again instead of one made for each picture
-/// (8 MB at 1080p, about 30 times a second while a page moves). A buffer is written again only
+/// (8 MB at 1080p, with every frame while a page moves). A buffer is written again only
 /// when nobody keeps it any more ([`super::Present::keep`]), so when the lists that read it have run: a
 /// frame still on its way never shows part of a later picture.
 #[derive(Default)]
@@ -112,10 +113,85 @@ pub(super) fn copy_rows(pixels: &[u8], width: u32, memory: &mut [u8], pitch: usi
     true
 }
 
-/// Put a picture (premultiplied BGRA, `width` x `height`, numbered `sequence`) into `slot`'s
-/// texture (made, or made again at a new size), through the next buffer of `uploads`: `fill`
-/// writes its rows into the upload memory, a row every `pitch` bytes, and says `false` when it
-/// could not (then nothing changes).
+/// The picture an upload puts into a texture.
+#[derive(Clone, Copy)]
+pub(super) struct Fill {
+    width: u32,
+    height: u32,
+    /// Its number and when it was begun, as its host says; 0 for one of our own.
+    sequence: u64,
+    begun: u64,
+    /// What of it the texture, which has its size, does not hold yet; none: all of it.
+    part: Option<Part>,
+}
+
+impl Fill {
+    /// All of a picture of our own.
+    pub(super) fn whole(width: u32, height: u32) -> Self {
+        Self {
+            width,
+            height,
+            sequence: 0,
+            begun: 0,
+            part: None,
+        }
+    }
+
+    /// All of a host's picture.
+    pub(super) fn of(picture: &Picture) -> Self {
+        Self {
+            sequence: picture.sequence,
+            begun: picture.begun,
+            ..Self::whole(picture.width, picture.height)
+        }
+    }
+}
+
+/// Put `peek`, the newest picture in `memory`, into `slot`'s texture: only what differs from the
+/// one it holds, when that came from the same memory (`same`). Whether it is there; not when the
+/// host wrote meanwhile (the next frame tries again).
+///
+/// # Safety
+/// As [`upload`].
+#[allow(clippy::too_many_arguments)]
+pub(super) unsafe fn take(
+    device: &ID3D12Device,
+    list: &ID3D12GraphicsCommandList,
+    slot: &mut Option<Texture>,
+    uploads: &mut Uploads,
+    memory: &Shared,
+    (peek, same): (Picture, bool),
+    keep: &dyn Fn(*mut c_void),
+) -> windows::core::Result<bool> {
+    let held = slot.as_mut().filter(|held| {
+        same && held.sequence != 0 && (held.width, held.height) == (peek.width, peek.height)
+    });
+    let mut part = None;
+    if let Some(held) = held {
+        part = memory.changed_since(held.sequence, peek);
+        if part.is_some_and(|part| part.is_empty()) {
+            (held.sequence, held.begun) = (peek.sequence, peek.begun);
+            return Ok(true);
+        }
+    }
+    let read = part.unwrap_or(Part::whole(peek.width, peek.height));
+    let mut taken = false;
+    let mut fill = |rows: &mut [u8], pitch: usize| {
+        taken = memory.read_part(peek, read, rows, pitch).is_some();
+        taken
+    };
+    let picture = Fill {
+        part,
+        ..Fill::of(&peek)
+    };
+    // SAFETY: the caller's contract.
+    unsafe { upload(device, list, slot, uploads, &mut fill, picture, keep) }?;
+    Ok(taken)
+}
+
+/// Put a picture (premultiplied BGRA) into `slot`'s texture (made, or made again at a new size),
+/// through the next buffer of `uploads`: `fill` writes its rows into the upload memory, a row every
+/// `pitch` bytes, and says `false` when it could not (then nothing changes).
 ///
 /// # Safety
 /// `list` is open on `device`; `keep` keeps what it is given until `list` has run.
@@ -125,9 +201,10 @@ pub(super) unsafe fn upload(
     slot: &mut Option<Texture>,
     uploads: &mut Uploads,
     fill: &mut dyn FnMut(&mut [u8], usize) -> bool,
-    (width, height, sequence): (u32, u32, u64),
+    picture: Fill,
     keep: &dyn Fn(*mut c_void),
 ) -> windows::core::Result<()> {
+    let (width, height) = (picture.width, picture.height);
     let row = width as usize * PIXEL_BYTES;
     let pitch = row.next_multiple_of(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT as usize);
     // SAFETY: the caller's contract.
@@ -159,27 +236,50 @@ pub(super) unsafe fn upload(
     let Some(texture) = slot.as_mut() else {
         return Ok(());
     };
-    let (from, to) = locations(&buffer, texture, pitch);
-    // SAFETY: an open list; our texture rests readable by pixel shaders (a new one is a
-    // copy destination) and holds the footprint; the buffer is kept until the list ran.
+    let part = picture.part.filter(|_| !fresh);
+    let part = part.unwrap_or(Part::whole(width, height));
+    // SAFETY: an open list; a new texture is a copy destination, ours otherwise rests readable;
+    // the buffer is kept until the list ran.
+    unsafe { copy(list, (&buffer, pitch), texture, fresh, part) };
+    keep(buffer.as_raw());
+    (texture.sequence, texture.begun) = (picture.sequence, picture.begun);
+    Ok(())
+}
+
+/// Copy `part` of the picture in `buffer`, a row every `pitch` bytes, to its place in `texture`, which
+/// pixel shaders can read after it (and, but for a `fresh` one, before it).
+///
+/// # Safety
+/// `list` is open; `texture` is a copy destination when `fresh`, else readable by pixel shaders;
+/// both hold the part, and live until the list has run.
+unsafe fn copy(
+    list: &ID3D12GraphicsCommandList,
+    (buffer, pitch): (&ID3D12Resource, usize),
+    texture: &Texture,
+    fresh: bool,
+    part: Part,
+) {
+    let (from, to) = locations(buffer, texture, pitch);
+    let cut = D3D12_BOX {
+        left: part.left,
+        top: part.top,
+        front: 0,
+        right: part.right,
+        bottom: part.bottom,
+        back: 1,
+    };
+    let (readable, written) = (
+        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
+        D3D12_RESOURCE_STATE_COPY_DEST,
+    );
+    // SAFETY: the caller's contract.
     unsafe {
         if !fresh {
-            list.ResourceBarrier(&[transition(
-                &texture.resource,
-                D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
-                D3D12_RESOURCE_STATE_COPY_DEST,
-            )]);
+            list.ResourceBarrier(&[transition(&texture.resource, readable, written)]);
         }
-        list.CopyTextureRegion(&to, 0, 0, 0, &from, None);
-        list.ResourceBarrier(&[transition(
-            &texture.resource,
-            D3D12_RESOURCE_STATE_COPY_DEST,
-            D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
-        )]);
+        list.CopyTextureRegion(&to, part.left, part.top, 0, &from, Some(&cut));
+        list.ResourceBarrier(&[transition(&texture.resource, written, readable)]);
     }
-    keep(buffer.as_raw());
-    texture.sequence = sequence;
-    Ok(())
 }
 
 /// A texture for pictures of `width` x `height`, a copy destination.
@@ -216,6 +316,7 @@ fn texture(device: &ID3D12Device, width: u32, height: u32) -> windows::core::Res
         width,
         height,
         sequence: 0,
+        begun: 0,
     })
 }
 

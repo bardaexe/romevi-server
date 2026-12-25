@@ -18,7 +18,11 @@ use std::{
     cell::{Cell, RefCell},
     collections::{BTreeMap, BTreeSet, VecDeque},
     rc::Rc,
-    sync::mpsc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
     time::{Duration, Instant},
 };
 
@@ -27,13 +31,38 @@ use super::*;
 /// HTTP's "Not Found": the answer to a file of a view that closed meanwhile.
 const STATUS_NOT_FOUND: u16 = 404;
 
+/// Wakes the main loop when the engine has something for it: one word for all that comes before the
+/// loop looks.
 #[derive(Clone)]
-pub(super) struct Waker;
+pub(super) struct Waker {
+    say: Arc<dyn Fn() + Send + Sync>,
+    said: Arc<AtomicBool>,
+}
+
+impl Waker {
+    /// `say` puts a word where the loop waits.
+    pub(super) fn new(say: impl Fn() + Send + Sync + 'static) -> Self {
+        Self {
+            say: Arc::new(say),
+            said: Arc::default(),
+        }
+    }
+
+    /// The loop looks at what the engine has: the next word is a new one.
+    pub(super) fn heard(&self) {
+        self.said.store(false, Ordering::Release);
+    }
+}
+
 impl EventLoopWaker for Waker {
     fn clone_box(&self) -> Box<dyn EventLoopWaker> {
         Box::new(self.clone())
     }
-    fn wake(&self) {}
+    fn wake(&self) {
+        if !self.said.swap(true, Ordering::AcqRel) {
+            (self.say)();
+        }
+    }
 }
 
 #[derive(Default)]
@@ -132,6 +161,11 @@ pub(super) struct Host {
     pub(super) servo: Servo,
     /// The screen's pages: one view, a frame for each resource's page.
     pub(super) canvas: Canvas,
+    /// When the canvas's frames start.
+    pub(super) frames: Rc<Frames>,
+    /// The resources whose page has the player's hands.
+    pub(super) focused: BTreeSet<String>,
+    pub(super) waker: Waker,
     pub(super) delegate: Rc<Delegate>,
     pub(super) pages: Rc<RefCell<Pages>>,
     /// The pages drawn into the world, a view each.

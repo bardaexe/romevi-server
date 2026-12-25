@@ -17,3 +17,4 @@ input.mouse_button	{"t":"mouse_button","button":0,"down":true}
 input.wheel	{"t":"wheel","delta":-100.0}
 input.key	{"t":"key","key":65,"down":true,"text":"a"}
 input.key	{"t":"key","key":86,"down":true,"paste":"pasted"}
+input.frame	{"t":"frame","at":1234567}
