@@ -22,11 +22,14 @@
 **Improved**
 - A resource that does not start is listed by `resources` on the console, with its reason.
 - The server window says when a message from a player's game could not be understood.
+- Moving pages are drawn with the game's own frames.
 - Pages and radio reach a site on the web only with the player's own yes.
 
 **Fixed**
 - Shots, hits, getting into vehicles and picking things up no longer go missing now and then when several things happen at the same moment.
 - Shots and hits reach the server in every game.
 - The rounds a server gives a player are the rounds their weapon really has, and both stay the same while they shoot and reload.
+- Players can shoot at each other whatever character they play.
+- A script that makes a car and puts the player in it at once seats them every time.
 
 Everything in detail: https://docs.romevi.net/owners/updating and, for script developers, https://docs.romevi.net/developers/migrating
