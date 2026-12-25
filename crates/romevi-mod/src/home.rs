@@ -13,7 +13,7 @@ pub const HOME_VARIABLE: &str = "ROMEVI_MOD_HOME";
 /// The home under the user's local application data.
 const HOME: [&str; 2] = ["ROME VI", "mod"];
 /// The folder of the installed versions.
-const VERSIONS: &str = "versions";
+pub const VERSIONS: &str = "versions";
 
 /// The home: the one named, else the user's; none without either.
 pub fn home(named: Option<PathBuf>, local: Option<PathBuf>) -> Option<PathBuf> {
@@ -69,6 +69,20 @@ impl PartialOrd for Version {
     }
 }
 
+/// The longest version, in bytes.
+const VERSION_MAX: usize = 64;
+
+/// The folder of `version`, there or not; none for a name that is no version's or leaves the home. The
+/// launcher takes the same names.
+pub fn folder_of(home: &Path, version: &str) -> Option<PathBuf> {
+    let plain = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-');
+    let named = version.len() <= VERSION_MAX
+        && version.bytes().all(plain)
+        && !version.contains("..")
+        && Version::parse(version).is_some();
+    named.then(|| home.join(VERSIONS).join(version))
+}
+
 /// The versions in `home`, the newest first. A link to a folder is none.
 pub fn versions(home: &Path) -> Vec<(Version, PathBuf)> {
     let Ok(entries) = std::fs::read_dir(home.join(VERSIONS)) else {
@@ -110,5 +124,17 @@ mod tests {
         assert!(version("0.2.0-dev") > version("0.1.9"));
         assert_eq!(Version::parse("notes"), None);
         assert_eq!(Version::parse("0.2.part"), None);
+    }
+
+    #[test]
+    fn a_versions_folder_stays_in_the_home() {
+        let home = Path::new("home");
+        assert_eq!(
+            folder_of(home, "0.2.0-dev.1"),
+            Some(home.join("versions").join("0.2.0-dev.1"))
+        );
+        for name in ["", "downloading", "1-/../..", "1-..", "1-\\a", "1-a:b"] {
+            assert_eq!(folder_of(home, name), None, "{name}");
+        }
     }
 }

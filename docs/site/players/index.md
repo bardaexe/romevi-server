@@ -16,8 +16,8 @@ roam, roleplay, racing, game modes. Each server decides what its world is like.
 - **Your own copy of GTA VI.** ROME VI ships no game files and downloads none.
 - **A PC running Windows 10 or 11, 64-bit**, or **Linux** (the game runs through Proton or Wine).
 - **A ROME VI account**, made on the portal at [portal.romevi.net](https://portal.romevi.net).
-- **The ROME VI launcher.** It installs ROME VI, keeps it up to date, signs you in and starts
-  the game.
+- **The ROME VI launcher**, which installs ROME VI, keeps it up to date, signs you in and starts the
+  game; or [ROME VI in the game runtime you use already](other-launchers.md).
 
 ## From nothing to playing
 

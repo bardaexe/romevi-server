@@ -21,9 +21,9 @@ which is made for playing on servers. Both ways join the same servers with the s
 | Runtime | Where `romevi.dll` goes | Tried in the game |
 | --- | --- | --- |
 | **VODKA** 0.7.3 and 0.9.2 | `mods` beside `vodka.exe` | Yes |
-| **VIctory Bogdy** 2.7.0 | `mods` beside `victory-amd.exe` | Not fully |
-| **larp-more-better** 0.8.1 | `mods` in its main folder, beside the `bin` folder | Not fully |
-| **LarpCity** 1.3.1 | `mods` in its main folder, beside the `bin` folder | Not fully |
+| **VIctory Bogdy** 2.7.0 | `mods` beside `victory-amd.exe` or `bogdy.exe` | Not fully |
+| **larp-more-better** 0.8.1 | `mods` in its main folder, or beside `larp.exe` | Not fully |
+| **LarpCity** 1.3.1 | `mods` in its main folder, or beside `larp.exe` | Not fully |
 
 ROME VI was made for all four from how each of them works, but **only VODKA has really been
 played** so far. In the other three something may not work yet:
@@ -45,8 +45,8 @@ You also need:
 2. Download `romevi.dll` from [Downloads](https://portal.romevi.net/downloads) on the portal.
 3. Copy it into your runtime's `mods` folder, as in the table above. If there is no `mods` folder
    there, make one. Put it in one place only.
-4. Start the game as you always do. A small sign in the corner shows the download. You can play
-   meanwhile.
+4. Start the game as you always do. A small window in the upper right corner shows the download.
+   You can play meanwhile.
 5. When it says **ROME VI is installed**, restart the game once.
 6. Press **Home**: ROME VI opens over the game. Sign in, and pick a server.
 
@@ -92,7 +92,8 @@ changes, moves or deletes another mod's files.
 ## Updates
 
 New versions come by themselves while you play and are used the next time the game starts.
-`romevi.dll` in your `mods` folder is renewed after the game has closed, when there is a newer one.
+`romevi.dll` in your `mods` folder is renewed after the game has closed, when there is a newer one: you never
+have to replace it yourself. When a file of ROME VI's is missing or changed, it is downloaded again.
 
 A server and your game need the same version of ROME VI. If a server is older or newer, you read
 which of the two is behind: see [When joining fails](joining.md#when-joining-fails).
@@ -115,10 +116,24 @@ Your game is then as it was before. Your ROME VI account stays:
 
 ## When it does not work
 
-- **Home does nothing.** Restart the game once more. If it still does nothing, look at
-  `%LOCALAPPDATA%\ROME VI\mod\mod.log`: its last lines say why ROME VI was not started.
-- **"ROME VI was not installed".** The line below it says why, such as no connection or a full disk.
-  The next start of the game tries again.
-- **"On servers ROME VI is the only mod".** Move the files it names out of the `mods` folder, then
-  start the game again. Put them back when you play your story.
-- **Something else.** Press **Home** and open **Support**.
+**The window says "ROME VI was not installed".** The game runs without ROME VI. The line below says why:
+
+| It says | What to do |
+| --- | --- |
+| No connection to romevi.net | Check your internet connection, and that a firewall does not block the game. Then start the game again |
+| The connection was lost | Start the game again: the download goes on where it stopped |
+| The disk is full | Free some space on the drive Windows is on. ROME VI asks for about four times the size of the download |
+| The download was not right | Something on the way changed the download, so nothing of it was used. Start the game again |
+| romevi.net has a problem | Wait a little, then start the game again |
+| Its files could not be written | An antivirus program may hold them. Start the game again |
+| There is no version to download yet | Nothing is published yet |
+
+**Nothing shows at all, and Home does nothing.** The runtime did not load the file: look at the folder's
+place and name again, and that mods are on in the runtime. After the first install, restart the game once.
+
+**"On servers ROME VI is the only mod".** Move the files it names out of the `mods` folder, then start
+the game again. Put them back when you play your story.
+
+**Something else.** Press **Home** and open **Support**. What `romevi.dll` did is written in
+`%LOCALAPPDATA%\ROME VI\mod\mod.log`: paste that address into the Explorer, and attach the file when
+you ask for help.

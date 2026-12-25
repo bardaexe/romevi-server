@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use romevi_abi::runtimes;
 
 use crate::package::Package;
-use crate::{hold, home, log, manifest, os, package};
+use crate::{hold, home, log, manifest, os, package, update};
 
 /// DLL_PROCESS_ATTACH
 const LOADED: u32 = 1;
@@ -32,8 +32,6 @@ const SHA256_HEX: usize = 64;
 /// What the framework reads: where it is, and ROME VI's home for its log and its settings.
 const FRAMEWORK_VARIABLE: &str = "ROMEVI_CLIENT_DLL";
 const FRAMEWORK_HOME_VARIABLE: &str = "ROMEVI_HOME";
-/// What ROME VI's own program is told to put the home right.
-const REPAIR: &str = "social --repair";
 /// The framework's folder in the home: it stays when a version goes.
 const FRAMEWORK_HOME: &str = "data";
 
@@ -46,6 +44,7 @@ unsafe extern "system" fn DllMain(module: *mut c_void, reason: u32, _: *mut c_vo
     if reason == LOADED {
         // SAFETY: this DLL's own handle.
         unsafe { os::no_thread_calls(module) };
+        os::stay_loaded();
         let held = std::panic::catch_unwind(hold::hold).unwrap_or(false);
         // Whatever happens the runtime hears that the mod loaded: the game runs either way.
         let started = std::thread::Builder::new()
@@ -70,6 +69,9 @@ fn run(held: bool) -> Result<(), String> {
         .ok_or("this Windows user has no folder for programs' data")?;
     log::start(&home);
     let runtime = runtimes::identify(os::program()).map_err(|why| why.words().to_owned())?;
+    // A game runtime's first start with this DLL: ROME VI goes here.
+    let _ = std::fs::create_dir_all(&home);
+    log::start(&home);
     log::line(&format!(
         "game runtime: build {}, {} {}",
         runtime.build,
@@ -86,30 +88,25 @@ fn run(held: bool) -> Result<(), String> {
         log::line(&format!("version {version} is passed over: {why}"));
     }
     let Some(package) = found else {
-        repair(&versions);
-        return Err(format!("no complete ROME VI in {}", home.display()));
+        log::line(&format!(
+            "ROME VI stays off in this game: no complete version in {}",
+            home.display()
+        ));
+        // The title waits for nothing that takes long.
+        hold::release();
+        update::without_a_version(&home, &versions);
+        return Ok(());
     };
-    let home = home.join(FRAMEWORK_HOME);
-    std::fs::create_dir_all(&home).map_err(|error| error.to_string())?;
+    let data = home.join(FRAMEWORK_HOME);
+    std::fs::create_dir_all(&data).map_err(|error| error.to_string())?;
     // SAFETY: Windows' own call, which other threads may make at the same time.
     unsafe {
         std::env::set_var(FRAMEWORK_VARIABLE, &package.framework);
-        std::env::set_var(FRAMEWORK_HOME_VARIABLE, &home);
+        std::env::set_var(FRAMEWORK_HOME_VARIABLE, &data);
     }
-    host(&package, held)
-}
-
-/// Without a version to load: ROME VI's own program, if one is as signed, puts the home right for the
-/// next start. This game goes on without ROME VI.
-fn repair(versions: &[(home::Version, PathBuf)]) {
-    let Some(program) = package::repairer(versions, &manifest::keys()) else {
-        return;
-    };
-    let started = os::start(&program.path, REPAIR);
-    log::line(&match started {
-        Ok(()) => "ROME VI repairs its files for the next start".to_owned(),
-        Err(error) => format!("ROME VI could not be started to repair its files: {error}"),
-    });
+    host(&package, held)?;
+    update::beside(&home, &package);
+    Ok(())
 }
 
 /// Load the framework and let it host itself, then check what it starts later.

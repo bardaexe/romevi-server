@@ -18,12 +18,12 @@ use crate::home::Version;
 use crate::manifest;
 
 /// The signed manifest in a version's folder.
-const MANIFEST: &str = "manifest.jws";
+pub const MANIFEST: &str = "manifest.jws";
 /// The largest manifest read, in bytes.
 const MANIFEST_MAX: u64 = 8 * 1024 * 1024;
 /// What the game's process loads: the framework and its script runtime.
 const FRAMEWORK: &str = "framework/romevi-client.dll";
-const IN_GAME: [&str; 2] = [FRAMEWORK, "framework/romevi-lua.dll"];
+pub const IN_GAME: [&str; 2] = [FRAMEWORK, "framework/romevi-lua.dll"];
 /// ROME VI's own program in a version.
 const LAUNCHER: &str = "launcher/romevi.exe";
 /// Bytes read at once while hashing.
@@ -37,6 +37,7 @@ const SHARE_READ: u32 = 1;
 pub struct Package {
     pub version: String,
     pub framework: PathBuf,
+    folder: PathBuf,
     /// Its files outside the game's process, not checked yet: each with the SHA-256 it is signed with.
     pub rest: Vec<(PathBuf, String)>,
     /// The checked files, held open until the framework is loaded.
@@ -58,7 +59,7 @@ pub enum Error {
 }
 
 /// The path of a manifest's file inside `folder`: plain names between `/`, nothing that leaves it.
-fn inside(folder: &Path, path: &str) -> Option<PathBuf> {
+pub fn inside(folder: &Path, path: &str) -> Option<PathBuf> {
     let plain = |part: &str| {
         !part.is_empty() && part != "." && part != ".." && !part.contains(['\\', ':', '\0'])
     };
@@ -76,8 +77,13 @@ fn hold(path: &Path) -> std::io::Result<File> {
     options.open(path)
 }
 
+/// A SHA-256 as 64 hex digits.
+pub fn hex(digest: &[u8]) -> String {
+    digest.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 /// The file, when its SHA-256 is `sha256`; held open for reading only.
-fn checked(path: &Path, sha256: &str) -> Option<File> {
+pub fn checked(path: &Path, sha256: &str) -> Option<File> {
     let mut file = hold(path).ok()?;
     let mut hasher = Sha256::new();
     let mut chunk = vec![0u8; CHUNK];
@@ -88,16 +94,13 @@ fn checked(path: &Path, sha256: &str) -> Option<File> {
         }
     }
     file.rewind().ok()?;
-    let found: String = hasher
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
-    found.eq_ignore_ascii_case(sha256).then_some(file)
+    hex(&hasher.finalize())
+        .eq_ignore_ascii_case(sha256)
+        .then_some(file)
 }
 
-/// The files the signed manifest in `folder` lists.
-fn signed(folder: &Path, version: &str, keys: &[&str]) -> Result<Vec<manifest::File>, Error> {
+/// What the signed manifest in `folder` says.
+pub fn signed(folder: &Path, version: &str, keys: &[&str]) -> Result<manifest::Release, Error> {
     let mut text = String::new();
     File::open(folder.join(MANIFEST))
         .and_then(|file| file.take(MANIFEST_MAX).read_to_string(&mut text))
@@ -108,10 +111,11 @@ fn signed(folder: &Path, version: &str, keys: &[&str]) -> Result<Vec<manifest::F
 /// The version in `folder`, when its manifest is signed with one of `keys` and what the game loads
 /// of it is what the manifest says.
 pub fn open(folder: &Path, version: &str, keys: &[&str]) -> Result<Package, Error> {
-    let files = signed(folder, version, keys)?;
+    let files = signed(folder, version, keys)?.files;
     let mut package = Package {
         version: version.to_owned(),
         framework: PathBuf::new(),
+        folder: folder.to_path_buf(),
         rest: Vec::new(),
         _held: Vec::new(),
     };
@@ -158,28 +162,51 @@ pub struct Program {
     _held: File,
 }
 
+/// What lies beside ROME VI's own program in the version in `folder` and is not one of its `files`:
+/// Windows would load a DLL from there. None when the folder cannot be read.
+pub fn strange(folder: &Path, files: &[manifest::File]) -> Option<Vec<PathBuf>> {
+    let known: Vec<PathBuf> = (files.iter())
+        .filter_map(|file| inside(folder, &file.path))
+        .collect();
+    let mut strange = Vec::new();
+    for entry in std::fs::read_dir(inside(folder, LAUNCHER)?.parent()?).ok()? {
+        let path = entry.ok()?.path();
+        if !known.iter().any(|known| known.starts_with(&path)) {
+            strange.push(path);
+        }
+    }
+    Some(strange)
+}
+
+/// ROME VI's own program in the version in `folder`, where it is as signed and nothing unsigned lies
+/// beside it.
+fn program(folder: &Path, files: &[manifest::File]) -> Option<Program> {
+    let file = files.iter().find(|file| file.path == LAUNCHER)?;
+    let path = inside(folder, LAUNCHER)?;
+    strange(folder, files)?.is_empty().then_some(())?;
+    let _held = checked(&path, &file.sha256)?;
+    Some(Program { path, _held })
+}
+
 /// The program that puts the home right again, for when no version may be loaded: of the newest
-/// version whose signed manifest lists it, where it is as signed and nothing unsigned lies beside it
-/// (Windows would load a DLL from there).
+/// version whose signed manifest lists it and that has it whole.
 pub fn repairer(versions: &[(Version, PathBuf)], keys: &[&str]) -> Option<Program> {
     versions.iter().find_map(|(version, folder)| {
-        let files = signed(folder, version.text(), keys).ok()?;
-        let file = files.iter().find(|file| file.path == LAUNCHER)?;
-        let path = inside(folder, LAUNCHER)?;
-        let known: Vec<PathBuf> = files
-            .iter()
-            .filter_map(|file| inside(folder, &file.path))
-            .collect();
-        let mut beside = std::fs::read_dir(path.parent()?).ok()?;
-        beside
-            .all(|entry| entry.is_ok_and(|entry| known.contains(&entry.path())))
-            .then_some(())?;
-        let _held = checked(&path, &file.sha256)?;
-        Some(Program { path, _held })
+        let release = signed(folder, version.text(), keys).ok()?;
+        program(folder, &release.files)
     })
 }
 
 impl Package {
+    /// Whether the version should have ROME VI's own program and has none that may be started: then
+    /// nobody else brings new versions or repairs this one.
+    pub fn lacks_its_program(&self, keys: &[&str]) -> bool {
+        signed(&self.folder, &self.version, keys).is_ok_and(|release| {
+            let listed = release.files.iter().any(|file| file.path == LAUNCHER);
+            listed && program(&self.folder, &release.files).is_none()
+        })
+    }
+
     /// The first of the other files that is missing or not as signed.
     pub fn wrong(&self) -> Option<&Path> {
         self.rest
@@ -217,10 +244,7 @@ mod tests {
                 std::fs::create_dir_all(at.parent().unwrap()).unwrap();
                 let content = format!("{path} of {version}");
                 std::fs::write(&at, &content).unwrap();
-                let hash: String = Sha256::digest(&content)
-                    .iter()
-                    .map(|byte| format!("{byte:02x}"))
-                    .collect();
+                let hash = hex(&Sha256::digest(&content));
                 files.push(json!({ "path": path, "sha256": hash }));
             }
             let manifest = key.sign(&json!({ "format": 1, "product": "mod",
@@ -377,7 +401,14 @@ mod tests {
         };
         std::fs::write(program("0.2.0").with_file_name("version.dll"), "planted").unwrap();
         assert_eq!(repairs().as_deref(), Some("0.1.0"));
+        let lacks = |version: &str| {
+            let folder = home.0.join("versions").join(version);
+            let package = open(&folder, version, &[&public]).unwrap();
+            package.lacks_its_program(&[&public])
+        };
+        assert!(!lacks("0.1.0"));
         std::fs::write(program("0.1.0"), "something else").unwrap();
+        assert!(lacks("0.1.0"));
         assert_eq!(repairs(), None);
     }
 }
