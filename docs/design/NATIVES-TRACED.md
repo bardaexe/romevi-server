@@ -3066,6 +3066,23 @@ called: `+0x5803780` checks the timeout (`-1`, or above 0), keeps `seat + 1` in 
 vehicle without seats was not read. Nothing in the table changed for these: the plan's
 framework check is the fix.
 
+### An entity of the wrong kind first
+
+Natives that take a person, a vehicle or an object first and read that kind's parts without a
+look fault in the game given another kind (`SET_TAXI_LIGHTS` or
+`SET_VEHICLE_TURRET_SPEED_THIS_FRAME` given a non-vehicle, `SET_OBJECT_FORCE_VEHICLES_TO_AVOID`
+a non-object, `IS_USING_SLIPSTREAM` a non-ped), and a fault in a native ends the game
+(`game/natives/fault.rs`). Before a resource's call, the game looks the first argument up with
+its own lookup and reads the entity's kind byte (`+0x30`: 2 vehicle, 3 ped, 4 object; the seat
+check's lookup, `game/natives/kind_checks.rs`), and `romevi_natives::check_entity_kind` refuses
+an entity clearly of another of the three kinds. A native is held when its first parameter is
+typed `Ped`, `Vehicle` or `Object` and a name agrees (the parameter's, as batch 8 named them
+from the lookup the handler calls, or a word of the native's name); a type no name agrees with
+(`NETWORK_USE_LOGARITHMIC_BLENDING_THIS_FRAME`'s `entity:Object`) is not held. An entity the
+lookup does not find, or of another kind byte, goes to the native. The framework's own calls
+are not held. Test: `entity_kinds_tests.rs`. Open: natives that read a ped component the ped may
+lack (their offsets need tracing on this build), and the other entity parameters than the first.
+
 ## Pool handles
 
 Static reading of build 1.0.2.1 (the pool scan of 2026-12-20). Not yet confirmed in the game:

@@ -435,6 +435,16 @@ errors you may see:
   when asked about anyone else (another player or a person of the street), and the game would
   stand still soon after. A call with someone else is refused, with an error naming the native and
   your resource. Ask them about `PLAYER_PED_ID()` only.
+- **A native for people, vehicles or objects takes only that kind first.** Many natives read the
+  parts of the kind they take without a look, and given another kind they fault inside the game,
+  which then closes. So when a native's first parameter is a person (`Ped`), a vehicle
+  (`Vehicle`) or an object (`Object`), and its name says so too (as in
+  [`SET_TAXI_LIGHTS`](ref:native/SET_TAXI_LIGHTS)`(vehicle, toggle)` or
+  [`IS_USING_SLIPSTREAM`](ref:native/IS_USING_SLIPSTREAM)`(ped)`), the player's game looks the
+  entity up before the call: one that is clearly another of the three kinds is refused, with an
+  error naming the native, both kinds and your resource. An entity the game does not find, or
+  one of some other kind, still goes to the native, which answers as it always did. A native
+  that takes any entity (`Entity`) is not held.
 
 ## Trust
 
