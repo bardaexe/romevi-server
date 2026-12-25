@@ -270,6 +270,30 @@ journalctl -u romevi -f      # follow the log
 Without a terminal, the console reads one command per line from standard input, and prints
 the log without colours.
 
+## Give the network room on Linux
+
+The server asks the system for 2 MiB of room for packets waiting to be read and 2 MiB for
+packets waiting to be sent. Linux gives no more than its limits, which are about 208 KiB on most
+machines, and a busy server with too little room drops packets without a word: players see
+others jump about and lag. The start's log says what the server got:
+
+```text
+14:02:11  server    UDP buffers: receive 208 KiB, send 208 KiB (asked 2048 KiB)
+14:02:11  server    warning: the system gave the UDP socket less room than the 2048 KiB it asked for ...
+```
+
+Raise the limits once, as root, and keep them for the next boot:
+
+```sh
+sudo sysctl -w net.core.rmem_max=2097152 net.core.wmem_max=2097152
+printf 'net.core.rmem_max=2097152\nnet.core.wmem_max=2097152\n' | sudo tee /etc/sysctl.d/90-romevi.conf
+```
+
+Then restart the server: the line reads `receive 2048 KiB, send 2048 KiB` and the warning is
+gone. In Docker or on Pterodactyl, set the limits on the machine that runs the containers. A
+host that does not let you change them (some shared hosting) still runs the server; it is only
+more likely to drop packets when it is full.
+
 ## More than one server
 
 Only one process may open a server's account database at a time. To run several servers on
