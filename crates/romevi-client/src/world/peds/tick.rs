@@ -244,6 +244,10 @@ fn rest(game: &Game, copy: &mut Copy, guid: u128) {
 /// cannot. One the game never seated rests.
 fn usable(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown) -> Now {
     if draw(game, copy, entities, this) {
+        let id = this.shared.id.get();
+        tracing::info!(
+            "shared ped {id}: the game does not seat it in its vehicle; made anew later"
+        );
         rest(game, copy, this.guid);
         return Now::Leave;
     }
