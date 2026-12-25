@@ -315,9 +315,9 @@
 
 ---What `player:Notify` takes.
 ---@class NoticeOptions
----@field kind? 'toast'|'tip'|'card'|'big'|'banner' `'toast'` if left out.
----@field title? string At most 60 bytes: for `'card'`, `'big'` and `'banner'`.
----@field duration? integer 1000 to 30000 milliseconds. The kind's own if left out.
+---@field kind? 'toast'|'tip'|'card'|'big'|'banner' `'tip'` if left out.
+---@field title? string At most 60 bytes. `'toast'` shows none.
+---@field duration? integer 1000 to 30000 milliseconds. The kind's own if left out, longer for a long text.
 
 ---What `Occluder.CreateBox` takes about a box.
 ---@class OccluderBoxOptions
@@ -602,7 +602,7 @@
 
 ---A vehicle's broken parts, by the game's numbers. Read, all three lists are there.
 ---@class VehicleCondition
----@field doorsOff? integer[] The doors that are off: 0 to 5.
+---@field doorsOff? integer[] The doors that are off: 0 to 31 (see `Vehicle:IsDoorOpen`).
 ---@field tyresBurst? integer[] The wheels whose tyre is burst: 0 to 5.
 ---@field windowsGone? integer[] The windows that are gone: 0 to 11.
 

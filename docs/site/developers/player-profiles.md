@@ -61,7 +61,7 @@ end)
 | --- | --- | --- |
 | `avatar` | An `https://` address of their picture on the portal, or `''` | Always shared |
 | `username` | Their portal username (unique, lower case) | Always shared |
-| `nickname` | The name they chose to be called, or `''` | Always shared |
+| `nickname` | The name they chose to be called, or `''`. A `~` in it is a `-`, so it cannot bring the game's marks into your texts | Always shared |
 | `email` | Their email address, only while it is verified on the portal | The player |
 | `about` | What they wrote about themselves | The player |
 | `screenshots` | `''`: a permission, not a value. While it is shared, [`player:TakePhoto`](ref:method/Player:TakePhoto) may take photos of their game ([Photos of the player's game](#photos-of-the-players-game)) | The player |

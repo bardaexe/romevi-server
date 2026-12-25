@@ -14,10 +14,10 @@
 
 
 [["ref:method/Player:Notify"]]
-title = "Welcome every player who spawns with a card"
+title = "Tell every player who spawns what to do, over several lines"
 lua = '''
 Player.OnSpawned(function(player)
-    player:Notify('Have a look around.', { kind = 'card', title = 'Welcome' })
+    player:Notify('Find the coffee shop at the beach.\nTalk to the owner there to get your first job, and come back before night.')
 end)
 '''
 

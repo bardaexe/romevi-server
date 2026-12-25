@@ -10,6 +10,7 @@
 // continued start's (`forced_save.rs`, with the probe's word only), written by the ROME VI
 // contributors, are put in after them; the new object's component copy (`new_object.rs`, written
 // by the ROME VI contributors) goes in last, by changing where two calls go (`near_calls.rs`).
+// The far grid's change (`far_grid.rs`, from FasterMP's `mods/sixm/src/far_grid.rs`) follows it.
 
 //! Guards for faults in the game itself: about forty places where the game reads through a
 //! pointer without looking, each found in crash reports with other players' people and cars
@@ -26,6 +27,9 @@
 //! - The jump is written while every other thread of the process is stopped and none is inside
 //!   the bytes it replaces (`patch`).
 //!
+//! One fault is not a crash but a standstill near the edge of the world: eight bytes of the game's
+//! own function are changed for it, with no stub (`far_grid`).
+//!
 //! One fault no stub can guard, a read through a list pointer that is not null but points at
 //! nothing, is taken by an exception handler instead (`scan_list`).
 //!
@@ -37,6 +41,7 @@ mod commands;
 mod creation;
 mod dependencies;
 pub mod engine;
+mod far_grid;
 mod forced_save;
 mod gearbox;
 mod instances;
@@ -121,6 +126,7 @@ pub fn install(image: &Image) -> Vec<(&'static str, Outcome)> {
     ));
     done.push(("target-scan list", scan_list::install(base, &read)));
     done.push((engine::NEW_OBJECT, new_object::install(base, &read)));
+    done.push(("far grid cell", far_grid::install(base, &read)));
     done
 }
 

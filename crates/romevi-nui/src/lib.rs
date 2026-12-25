@@ -11,7 +11,9 @@
 //! engine asks about every request before it makes it ([`web`]), a page's files come from the
 //! player's cache through the game, its callbacks (`fetch('https://<resource>/<name>')`) go
 //! to the game, and every other address is refused but for the sites its manifest lists.
-//! The game starts the program locked down ([`launch`]).
+//! The game starts the program locked down ([`launch`]), and with the servers' pages it connects only
+//! to addresses on the internet, never to this PC or its network, on Windows and under Wine alike
+//! ([`guard`]).
 //!
 //! The same program with `--social` shows the player's own overlay to the game:
 //! another process, held apart from the pages' ([`social`]).
@@ -21,6 +23,7 @@
 //! H.264 video is decoded by Windows' own decoder (`h264`), and Ogg goes through a fix for
 //! GStreamer's Ogg demuxer ([`ogg`]).
 pub mod consent;
+pub mod guard;
 pub mod keys;
 #[cfg(windows)]
 pub mod launch;

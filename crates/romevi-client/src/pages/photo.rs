@@ -3,9 +3,10 @@
 
 //! Photos of this game's frame for the server (`romevi_session::photo`, `player:TakePhoto`).
 //!
-//! The server orders a photo (`photo`) only once the player shares `screenshots` with it: the
-//! player decides on the ROME VI portal's prompt, which the server asks before every photo. The
-//! order waits here ([`receive`]); the pages' drawing (`crate::pages::compose`) takes the next
+//! The game takes none yet: every order is answered with a refusal ([`receive`]), until the player is
+//! asked in the game. What follows is what an order goes through then.
+//!
+//! The order waits here; the pages' drawing (`crate::pages::compose`) takes the next
 //! frame as the game drew it, before anything of the server's or the framework's is drawn on
 //! it, and hands the pixels back once the copy has run ([`captured`]). They are made RGBA and
 //! scaled down to the width asked for ([`scaled`]), encoded as PNG off the game's threads, and
@@ -19,8 +20,8 @@ use romevi_session::Order;
 use romevi_session::packet::ToServer;
 use romevi_session::photo::{self, Ask, Failed, MAX_WHY};
 
-/// The most orders kept waiting; past it, the newest is refused.
-const MOST_WAITING: usize = 16;
+/// What the server hears of every order.
+const NOT_YET: &str = "this version of the game takes no photos";
 /// The most parts sent each time the session sends (about 1 MiB of PNG).
 const PARTS_PER_SEND: usize = 8;
 /// A pixel of a photo: RGBA, a byte each.
@@ -65,19 +66,19 @@ fn with<T>(work: impl FnOnce(&mut State) -> T) -> T {
     work(&mut STATE.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
-/// The server's photo orders, from the session's thread.
+/// The server's photo orders, from the session's thread: each is refused.
 pub(crate) fn receive(orders: &[Order]) {
     for order in orders {
         if let Order::Photo(ask) = order {
-            with(|state| {
-                if state.waiting.len() < MOST_WAITING {
-                    state.waiting.push_back(ask.clone());
-                } else {
-                    fail(state, ask.id, "too many photos were asked for at once");
-                }
-            });
+            with(|state| fail(state, ask.id, NOT_YET));
         }
     }
+}
+
+/// `ask` as if it were allowed: it waits for the frame.
+#[cfg(test)]
+pub(crate) fn allowed(ask: Ask) {
+    with(|state| state.waiting.push_back(ask));
 }
 
 fn fail(state: &mut State, id: u64, why: &str) {
@@ -256,13 +257,25 @@ mod tests {
     }
 
     #[test]
+    fn every_order_is_refused_and_no_frame_is_taken() {
+        let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        clear();
+        receive(&[3, 4].map(|id| Order::Photo(Ask { id, width: 64 })));
+        assert!(!waiting() && next().is_none(), "no frame is looked at");
+        let sent = requests();
+        assert_eq!(sent.len(), 2);
+        for (said, id) in sent.iter().zip([3, 4]) {
+            assert!(matches!(said, ToServer::PhotoFailed(f) if f.id == id && f.why == NOT_YET));
+        }
+        clear();
+    }
+
+    #[test]
     fn one_photo_at_a_time_goes_out_as_a_png_in_parts() {
         let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         clear();
-        receive(&[
-            Order::Photo(Ask { id: 1, width: 64 }),
-            Order::Photo(Ask { id: 2, width: 64 }),
-        ]);
+        allowed(Ask { id: 1, width: 64 });
+        allowed(Ask { id: 2, width: 64 });
         let first = next().unwrap();
         assert!(next().is_none(), "one at a time");
         encoded(&first, &frame(Layout::Rgba8, [5, 5, 5, 0], 128, 72));

@@ -36,7 +36,7 @@ pub unsafe fn set_words(image: &Image, id: i32, words: &str) -> bool {
     if !supported(image) || id == 0 {
         return false;
     }
-    let text = super::words(words, MOST_WORDS);
+    let text = super::plain_words(words, MOST_WORDS);
     code::first_use(&INTERACTION_SET_TEXT);
     let set_text = image.at(INTERACTION_SET_TEXT.rva) as usize;
     let mut body = || {

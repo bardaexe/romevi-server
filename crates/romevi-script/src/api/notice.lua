@@ -4,7 +4,7 @@
 -- player:Notify, player:ClearNotices and player:SetObjective (3.35): the
 -- game's own notices and objective line, with a resource's words (`P.ui`, the server's `ui.rs`).
 local api, P = ...
-local type, tostring, pairs = type, tostring, pairs
+local type, tostring, pairs, select = type, tostring, pairs, select
 
 local Player = api.Extend('Player')
 
@@ -31,16 +31,22 @@ local function bytes(where, what, value, most)
     return value
 end
 
+-- The letters of a text, in any language: every byte but those that go on with a letter.
+local function letters(value) return select(2, value:gsub('[^\128-\191]', '')) end
+
 Player:Method('Notify', function(self, text, options)
     local where = 'player:Notify'
-    bytes(where, 'argument 1 (text)', api.Arg(where, 1, text, 'string', 'text'), MAX_TEXT)
+    local count = letters(api.Arg(where, 1, text, 'string', 'text'))
+    if count > MAX_TEXT then
+        api.Fail('%s: argument 1 (text) is at most %d letters, not %d', where, MAX_TEXT, count)
+    end
     options = api.Arg(where, 2, options, 'table?', 'options') or {}
     for key in pairs(options) do
         if key ~= 'kind' and key ~= 'title' and key ~= 'duration' then
             api.Unknown('A notice option', key, { 'kind', 'title', 'duration' })
         end
     end
-    local shown = kind(where, 2, options.kind) or 'toast'
+    local shown = kind(where, 2, options.kind) or 'tip'
     local title = api.Arg(where, 2, options.title, 'string?', 'title') or ''
     bytes(where, 'title', title, MAX_TITLE)
     local duration = api.Arg(where, 2, options.duration, 'integer?', 'duration')

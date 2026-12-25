@@ -59,6 +59,7 @@ pub(super) fn conditions(
                 driven: inside == Some(guid),
                 wrecked: copy.wrecked || shared.body.flags & status::DESTROYED != 0,
                 bones: bones(game, guid),
+                doors: copy.doors.known(guid).unwrap_or(0),
             })
         })
         .collect();

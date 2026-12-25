@@ -404,6 +404,10 @@ fn notices_reach_the_game_within_their_rate() {
          Command.Register('bad', function(player) \
              local ok, err = pcall(function() player:Notify('x', { kind = 'popup' }) end) \
              seen('bad', ok, tostring(err):find(\"must be 'toast'\", 1, true) ~= nil) \
+         end) \
+         Command.Register('long', function(player) \
+             seen('fits', player:Notify(('ש'):rep(200))) \
+             seen('over', (pcall(function() player:Notify(('ש'):rep(201)) end))) \
          end)",
     );
     run(&mut host, "hello");
@@ -441,6 +445,15 @@ fn notices_reach_the_game_within_their_rate() {
     assert_eq!(
         seen_named(&mut host),
         [("bad".to_owned(), vec![json!(false), json!(true)])]
+    );
+    run(&mut host, "long");
+    assert_eq!(
+        seen_named(&mut host),
+        [
+            // The ten of this second are used up; the text itself was taken.
+            ("fits".to_owned(), vec![json!(false), json!("limit")]),
+            ("over".to_owned(), vec![json!(false)]),
+        ]
     );
     host.stop_all();
 }

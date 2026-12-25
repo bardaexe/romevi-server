@@ -14,8 +14,18 @@ server. Only the server's scripts start them: what a player's game plays by itse
 player alone. Some of the game's effects start a real fire.
 
 An effect is named by two words of the game's: its **asset**, the dictionary it is in, and its
-**name** in that asset. Either can be given as its hash. The examples on this page use the
-placeholders `'your_asset'` and `'your_effect'`: put an effect of the game's in their place.
+**name** in that asset. Either can be given as its hash. Some of the game's, each used by the game
+in the way the table says:
+
+| Asset | Name | What it is | Use it |
+| --- | --- | --- | --- |
+| `ent_core` | `ent_brk_electric_spark` | Electric sparks | once |
+| `scr_water` | `scr_obj_splash_out` | Something coming out of the water | once |
+| `ent_core_amb` | `ent_amb_fire_bonfire` | A bonfire | looped |
+| `scr_ie` | `scr_ie_bdc_engine_smoke` | Smoke from an engine | looped, on a vehicle |
+
+An effect made to play once ends by itself: with `Create` it is started again every few seconds.
+One made to loop belongs with `Create`, which can stop it.
 
 ## Once, at a place
 
@@ -26,7 +36,7 @@ that was. A player who comes near afterwards sees nothing of it.
 ```lua
 Command.Register('burst', function(player)
     if not player then return end
-    ParticleEffect.Play('your_asset', 'your_effect', player:GetPosition(), { scale = 2.0 })
+    ParticleEffect.Play('ent_core', 'ent_brk_electric_spark', player:GetPosition(), { scale = 2.0 })
 end)
 ```
 
@@ -40,12 +50,12 @@ takes it away once its player is 175 metres from it. A loop on an entity moves w
 is seen in the entity's routing bucket, and ends when the entity goes.
 
 ```lua
-local campfire = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))
+local bonfire = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0))
 
-Command.Register('flare', function(player)
+Command.Register('smoke', function(player)
     if not player then return end
     local car = Vehicle.Create('airbus', Vector3(-985.0, -2700.0, 20.0))
-    ParticleEffect.Create('your_asset', 'your_effect', car, { offset = Vector3(0.0, 0.0, 1.0) })
+    ParticleEffect.Create('scr_ie', 'scr_ie_bdc_engine_smoke', car, { offset = Vector3(0.0, 0.0, 1.0) })
 end)
 ```
 
