@@ -20,15 +20,9 @@ in the way the table says:
 | Asset | Name | What it is | Use it |
 | --- | --- | --- | --- |
 | `ent_core` | `ent_brk_electric_spark` | Electric sparks | once |
-| `ent_core` | `ent_sht_water_pipe` | Water from a pipe that was hit | once |
 | `scr_water` | `scr_obj_splash_out` | Something coming out of the water | once |
-| `scr_ie_hauwh` | `scr_ie_hauwh_atk_appear_smoke_burst` | A burst of smoke | once |
-| `scr_generic` | `scr_generic_door_dust_ground` | Dust on the ground | once |
 | `ent_core_amb` | `ent_amb_fire_bonfire` | A bonfire | looped |
 | `scr_ie` | `scr_ie_bdc_engine_smoke` | Smoke from an engine | looped, on a vehicle |
-| `scr_sec_arom` | `scr_sec_arom_electric_sparks` | Electric sparks that go on | looped |
-| `anm_liquid` | `anm_liquid_water_shower` | A shower's water | looped |
-| `scr_cont` | `scr_insects_flies` | Flies | looped |
 
 An effect made to play once ends by itself: with `Create` it is started again every few seconds.
 One made to loop belongs with `Create`, which can stop it.
