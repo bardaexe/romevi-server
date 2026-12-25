@@ -84,6 +84,7 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
         "{hostname} on UDP {} · {capacity} slots",
         server.local_addr()?
     );
+    server.report_socket_buffers();
     server.start_relays(&relays)?;
     server.keep_lease(Arc::clone(&license), report, lease)?;
     server.start_reach(reach, router.clone(), Arc::clone(&license))?;

@@ -248,6 +248,11 @@ impl Server {
         self.shared.endpoint.local_addr()
     }
 
+    /// Logs the room the system gave the UDP socket, with a warning when it is less than asked.
+    pub fn report_socket_buffers(&self) {
+        crate::net::socket_buffers::report(self.shared.endpoint.socket_buffers());
+    }
+
     /// The server's key: what the portal lists and games pin.
     pub fn server_key(&self) -> Fingerprint {
         self.shared.server_key
