@@ -248,6 +248,15 @@ impl Server {
         self.shared.endpoint.local_addr()
     }
 
+    /// Applies `sv_connections_per_address` from server.cfg's variables: from now on at most
+    /// that many connections from one address, refused in the handshake. Nothing when it is off.
+    pub fn limit_connections_per_address(&self, variables: &[(String, String)]) {
+        if let Some(limit) = crate::net::address_limit::read(variables) {
+            self.shared.endpoint.limit_connections_per_ip(limit);
+            info!("server", "at most {limit} connections from one address");
+        }
+    }
+
     /// The server's key: what the portal lists and games pin.
     pub fn server_key(&self) -> Fingerprint {
         self.shared.server_key

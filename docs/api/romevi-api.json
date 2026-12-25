@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 27,
-    "settings": 223,
+    "settings": 224,
     "shapes": 89
   },
   "classes": [
@@ -40670,6 +40670,25 @@
       "status": "active",
       "example": "set sv_connecting_max \"200\"",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/sv_connections_per_address",
+      "name": "sv_connections_per_address",
+      "summary": "The most connections open at once from one IP address (an IPv6 address counts as its /64 network), 1 to 32; 0, the default, leaves only the server's own limit of 32.",
+      "description": "Each player's PC holds two connections, the game's and the launcher's, and one more for a moment\nwhile the game reconnects: allow three for each player you expect behind one address. One more\nis refused in the handshake, before it costs the server a thread, and the player's game says the\nserver is full. This PC is never counted; players who come through the owner's relays count by\ntheir own address. Leave it off behind a proxy or a DDoS protection service that forwards\nplayers from its own addresses: every player would look like the same address. Read at start.",
+      "type": "text",
+      "takes": "a whole number, 0 to 32",
+      "range": null,
+      "default": "0",
+      "live": false,
+      "console": null,
+      "convar": false,
+      "status": "active",
+      "example": "set sv_connections_per_address \"6\"",
+      "see": [
+        "ref:setting/sv_connecting_max"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {

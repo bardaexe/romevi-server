@@ -217,6 +217,22 @@ console = "set"
 example = "200"
 
 [[setting]]
+name = "sv_connections_per_address"
+summary = "The most connections open at once from one IP address (an IPv6 address counts as its /64 network), 1 to 32; 0, the default, leaves only the server's own limit of 32."
+description = """
+Each player's PC holds two connections, the game's and the launcher's, and one more for a moment
+while the game reconnects: allow three for each player you expect behind one address. One more
+is refused in the handshake, before it costs the server a thread, and the player's game says the
+server is full. This PC is never counted; players who come through the owner's relays count by
+their own address. Leave it off behind a proxy or a DDoS protection service that forwards
+players from its own addresses: every player would look like the same address. Read at start.
+"""
+takes = "a whole number, 0 to 32"
+default = "0"
+example = "6"
+see = ["ref:setting/sv_connecting_max"]
+
+[[setting]]
 name = "sv_upnp"
 summary = "Ask the home router to forward the server's UDP port (UPnP), renewed while the server runs and taken back when it stops."
 description = """
