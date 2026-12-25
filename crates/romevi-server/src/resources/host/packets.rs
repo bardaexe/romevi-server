@@ -144,6 +144,9 @@ impl Host {
             ToServer::AssetsState(report) => self.assets_state(source, report),
             ToServer::PhotoPart(part) => self.photo_part(source, &part),
             ToServer::PhotoFailed(failed) => self.photo_failed(source, &failed),
+            ToServer::RecordStarted { id } => self.record_started(source, id),
+            ToServer::RecordRefused { id, why } => self.record_refused(source, id, &why),
+            ToServer::RecordEnded { id, end } => self.record_ended(source, id, end),
             ToServer::Model(facts) => self.model_told(source, facts),
             // The server takes these itself, before the resources see them (`Hub::own_packet`).
             ToServer::Shot { .. }

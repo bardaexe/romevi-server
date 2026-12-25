@@ -161,6 +161,8 @@ fn voice(
         romevi_voice::state::Sign::Listening => crate::pages::voice_badge::Badge::Listening,
     }));
     crate::voice::badge_shown(crate::pages::voice_badge::seen(Instant::now()));
+    // The recordings the server asked for: the player's answers, and what must end.
+    crate::capture::frame(Instant::now());
 }
 
 /// The shared entities near this player, in their order, after the census's game systems: the

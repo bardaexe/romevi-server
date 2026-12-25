@@ -279,6 +279,19 @@ pub enum Request {
     /// The player's answer about one site, given in the game: whether this server's pages may
     /// reach it.
     SiteAnswer { site: String, allow: bool },
+    /// The player's answers about this server taking screenshots and recordings of them (the
+    /// launcher's Settings › Privacy keeps them): answered `{server, allowed, refused,
+    /// never_ask}`, the server's name and the kinds (`screenshots`, `microphone`, `screen`)
+    /// allowed, refused, and refused without asking again (`crate::pages::capture`). An older
+    /// launcher does not know it and refuses: nothing is allowed then.
+    CaptureConsent,
+    /// The player's answer about one kind of capture, given in the game: whether this server may
+    /// take it, and for a refusal, whether the game is not to ask again.
+    CaptureAnswer {
+        kind: String,
+        allow: bool,
+        never_ask: bool,
+    },
     /// The server is reached through its router ([`Joined::punch`]): this is where the game's
     /// new socket is seen from outside (`ip:port`), for the launcher to give the portal, which
     /// has the server knock on it. Answered once the server has been asked. An older launcher
@@ -620,6 +633,20 @@ mod tests {
         assert_eq!(
             serde_json::to_value(Request::ProfilePrompt).unwrap(),
             serde_json::json!({"op": "profile-prompt"})
+        );
+        assert_eq!(
+            serde_json::to_value(Request::CaptureConsent).unwrap(),
+            serde_json::json!({"op": "capture-consent"})
+        );
+        assert_eq!(
+            serde_json::to_value(Request::CaptureAnswer {
+                kind: "screen".into(),
+                allow: false,
+                never_ask: true,
+            })
+            .unwrap(),
+            serde_json::json!({"op": "capture-answer", "kind": "screen", "allow": false,
+                "never_ask": true})
         );
         assert_eq!(
             serde_json::to_value(Request::ProfileAnswer {

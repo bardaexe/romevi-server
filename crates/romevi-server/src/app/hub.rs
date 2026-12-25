@@ -98,6 +98,8 @@ pub(crate) struct Hub {
     pub(crate) accounts: std::sync::OnceLock<auth::Auth>,
     /// The resources, once set.
     pub(crate) resources: std::sync::OnceLock<resources::Service>,
+    /// The voice recordings played to players (`net::voice::playing`).
+    pub(crate) playing: voice::Playing,
     /// The voice relay, once set.
     pub(crate) voice: std::sync::OnceLock<Mutex<voice::Relay>>,
     /// ACEs, principals and the owner.
@@ -118,6 +120,9 @@ pub(crate) struct Hub {
     pub(crate) streamed: std::sync::RwLock<Arc<resources::assets::Published>>,
     /// What each player's game last said about the assets.
     pub(crate) asset_states: Mutex<resources::assets::States>,
+    /// The recordings of players under way, once the resources' host made them: what the capture
+    /// streams write to (`net::capture`).
+    pub(crate) recordings: std::sync::OnceLock<resources::recordings::Shared>,
     /// Every connection's asset downloads together (`assets_download_kib_total`).
     pub(crate) asset_pace: Mutex<resources::assets::pacing::Bucket>,
     /// The players' newest body poses and what each game was passed of them. Its lock is taken

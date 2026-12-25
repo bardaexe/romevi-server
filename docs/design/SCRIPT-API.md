@@ -54,7 +54,7 @@ A resource's script sees three kinds of names, and nothing else that ROME VI add
 
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
-| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `PausePage`, `PauseEntry`, `Area`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
+| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `PausePage`, `PauseEntry`, `Area`, `InGameFunction`, `Recording`, `VoicePlayback`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
 | Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `PauseMenu`, `Voice`, `Wardrobe`, `Textures` |
 | Natives | The game's own functions, by domain. | `Native.Ped.NAME(...)`, `player.Native.Ped.NAME(...)` | `Native` |
 
@@ -2056,6 +2056,33 @@ and their rules are the server's (`guard/`); a script sees a flag's category and
 - The API's own actions need none: every order to a game, every native a resource sends and every
   in-game function it runs is told to the anti-cheat by what it does (`guard/orders.rs`,
   `romevi_natives::effects`). A new order does not compile until it is given its kind there.
+
+### 3.47 `Recording`
+
+A recording of a player's microphone, kept by the server as a file of its resource's. **New.**
+`player:RecordVoice({ name, reason })` asks the player's game, which asks the player on a prompt
+of its own (the answer kept by their launcher, never told the server) and refuses what they did
+not allow; it resolves with the `Recording` once their game started it. A `REC MIC` sign shows
+over their game while it records, naming the stop key (F10, held a second). Files are Ogg Opus in
+`db/recordings/<resource>/`, valid at every part written, within `recordings_max_resource_mb`,
+`recordings_max_total_mb` and `recordings_max_at_once`.
+
+- `recording.Id`, `.Player`, `.Kind` (`'voice'`), `.Name` (`hello.ogg`), `.Active`;
+  `recording:Stop()` (a promise of its `RecordingFile`), `recording:GetBytes()`,
+  `recording:GetSeconds()`.
+- `Recording.List()`, `Recording.GetInfo(name)`, `Recording.Read(name, offset, length)` (at most
+  1 MiB a call), `Recording.Delete(name)`, `Recording.GetUsage()`: the resource's own recordings.
+- `Recording.OnEnded(fn(recording, reason, file))`: `reason` is `stopped`, `player`, `revoked`,
+  `hidden`, `slow`, `left`, `full` or `failed`.
+
+It is a class, not a group of `Files`: the server orders, watches and ends a recording, and keeps
+its files apart, with limits of their own.
+
+`VoicePlayback.Play(name, { players | position, range, bucket, effect, volume, from })` plays one
+of the resource's voice recordings through the voice relay, as a speaker no player is (ids from
+`1 << 62`), a frame every 40 ms; `playback:Stop()`, `.Active`, `.Name`;
+`VoicePlayback.OnEnded(fn(playback, reason))` (`finished`, `stopped`, `missing`). At most 16 on
+the server and 4 a listener.
 
 ## 4. Natives
 

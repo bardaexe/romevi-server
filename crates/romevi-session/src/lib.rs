@@ -301,8 +301,15 @@ pub mod state;
 /// ([`handling::Handling`]), behind a second byte of what it has.
 /// Protocol 40: a door says how far the server holds it open, and how it gets there
 /// ([`held_door`]).
-/// Only a game and a server that are both 40 talk.
-pub const VERSION: &str = "40";
+/// Protocol 42: the player allows captures on their own PC ([`capture`]): the order `photo`
+/// names the resource that asks and its reason ([`photo::Ask`]), and the game refuses one the
+/// player did not allow.
+/// Protocol 43: a resource records the player's microphone once they allow it ([`record`]): the
+/// orders `record` and `recordStop`, the game's `record.started`, `record.refused` and
+/// `record.ended`, and the capture stream (`CAPTURE <version>`) that carries the recordings.
+/// Only a game and a server that are both 43 talk.
+pub const VERSION: &str = "43";
+pub mod capture;
 pub mod condition;
 pub mod datagram;
 pub mod dirt;
@@ -331,6 +338,7 @@ pub mod photo;
 pub mod plate;
 pub mod push;
 pub mod radio;
+pub mod record;
 pub mod sit;
 pub mod voice_effect;
 pub use push::Pushed;

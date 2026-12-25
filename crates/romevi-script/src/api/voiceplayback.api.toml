@@ -1,0 +1,79 @@
+[[class]]
+name = "VoicePlayback"
+kind = "class"
+sides = ["server"]
+summary = "A voice recording of this resource's playing to players."
+description = """
+`VoicePlayback.Play` starts one. It plays through the voice relay as a speaker no player is:
+straight to chosen players wherever they are (as on a channel), or placed in the world and heard
+by everyone near, faded with distance. A player's mute or volume of another player never reaches
+it. It ends at the file's end, when stopped, or when its resource stops; `VoicePlayback.OnEnded`
+says how.
+
+A recording is a player's voice: never play it to others as if they were speaking now.
+"""
+
+[[class.function]]
+name = "Is"
+summary = "Whether a value is a `VoicePlayback`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "Its number on this server."
+
+[[class.property]]
+name = "Name"
+type = "string"
+summary = "The recording it plays (`hello.ogg`)."
+
+[[class.property]]
+name = "Active"
+type = "boolean"
+summary = "Whether it is still playing."
+
+[[class.method]]
+name = "Stop"
+summary = "Stops it: whether it was playing."
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "Play"
+summary = "Plays one of this resource's voice recordings to players, placed in the world or straight to chosen players."
+description = """
+Only this resource's own voice recordings (`Recording.List`), from the start or `from` seconds
+in. It plays in real time, a frame every 40 ms; a listener hears at most 4 playbacks at once, and
+the server plays at most 16. Raises when the server has no voice, the name is not a voice
+recording of this resource, the effect is not defined, or too many play.
+"""
+params = [
+  { name = "name", type = "string", doc = "The recording's whole name, with its extension (`hello.ogg`)." },
+  { name = "options", type = "VoicePlaybackOptions" },
+]
+returns = [{ type = "VoicePlayback" }]
+see = ["ref:class/Recording", "ref:hook/VoicePlayback.OnEnded"]
+
+[[class.hook]]
+name = "OnEnded"
+summary = "One of this resource's playbacks ended."
+description = "`reason` is `finished` (the file ended), `stopped` (stopped, or the resource stopped) or `missing` (the file could not be read)."
+asks = false
+args = [
+  { name = "playback", type = "VoicePlayback" },
+  { name = "reason", type = "string" },
+]
+
+[[shape]]
+name = "VoicePlaybackOptions"
+summary = "What `VoicePlayback.Play` takes: `players`, or a `position`."
+fields = [
+  { name = "players", type = "Player[]?", doc = "These players hear it, wherever they are in the world." },
+  { name = "position", type = "Vector3?", doc = "Without `players`: where it plays from; everyone near hears it there." },
+  { name = "range", type = "number?", doc = "With `position`: how far it carries, 1 to 100 metres; 25 when left out." },
+  { name = "bucket", type = "integer?", doc = "With `position`: the routing bucket it plays in; 0 when left out." },
+  { name = "effect", type = "string?", doc = "A voice effect's name (`Voice.DefineEffect`) it is heard through." },
+  { name = "volume", type = "integer?", doc = "How loud, 0 to 200 percent; 100 when left out." },
+  { name = "from", type = "number?", doc = "Seconds into the recording to start at; 0 when left out." },
+]

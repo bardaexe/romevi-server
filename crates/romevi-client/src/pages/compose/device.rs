@@ -108,12 +108,11 @@ pub(super) struct Compose {
         crate::pages::notice::Panel,
     )>,
     /// The voice's sign: its picture, and the sign and panel it was drawn for; its uploads.
-    pub(super) badge: Option<(
-        Texture,
-        crate::pages::voice_badge::Badge,
-        crate::pages::notice::Panel,
-    )>,
+    pub(super) badge: super::badge::Kept<crate::pages::voice_badge::Badge>,
     pub(super) badge_uploads: Uploads,
+    /// The captures' sign: its picture, and the sign and panel it was drawn for; its uploads.
+    pub(super) capture: super::badge::Kept<crate::pages::capture::sign::Sign>,
+    pub(super) capture_uploads: Uploads,
     /// What draws the pages in the world, made the first time one shows; its error when it
     /// could not be made (not tried again).
     pub(super) quads: Option<Result<super::quads::Quads, String>>,
@@ -228,6 +227,8 @@ impl Compose {
                 notice: None,
                 badge: None,
                 badge_uploads: Uploads::default(),
+                capture: None,
+                capture_uploads: Uploads::default(),
                 quads: None,
             })
         }

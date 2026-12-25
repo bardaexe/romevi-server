@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Each frame: the pages' picture, the notice and the voice's sign drawn into the game's.
+//! Each frame: the pages' picture, the notice and the framework's signs drawn into the game's.
 
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -111,17 +111,13 @@ pub unsafe fn present(present: *const Present) -> bool {
                 false
             });
     }
-    // SAFETY: as above; the framework's own signs, over the pages.
-    drawn |= unsafe {
-        compose.draw_signs(
-            device,
-            list,
-            target,
-            present,
-            (content.notice, content.badge),
-            &keep,
-        )
+    let signs = super::badge::Signs {
+        notice: content.notice,
+        badge: content.badge,
+        capture: content.capture,
     };
+    // SAFETY: as above; the framework's own signs, over the pages.
+    drawn |= unsafe { compose.draw_signs(device, list, target, present, signs, &keep) };
     drawn
 }
 
@@ -148,6 +144,7 @@ struct Shown {
     notice: Option<crate::pages::notice::Shown>,
     duis: Vec<crate::pages::dui::Drawn>,
     badge: Option<crate::pages::voice_badge::Badge>,
+    capture: Option<crate::pages::capture::sign::Sign>,
     phone: Option<std::sync::Arc<crate::pages::dui::Memory>>,
 }
 
@@ -167,6 +164,7 @@ fn shown(present: &Present) -> Option<Shown> {
             notice,
             duis: Vec::new(),
             badge: None,
+            capture: None,
             phone: None,
         }
     } else {
@@ -175,11 +173,13 @@ fn shown(present: &Present) -> Option<Shown> {
             notice,
             duis: crate::pages::dui::drawn(present.width, present.height),
             badge: crate::pages::voice_badge::current(),
+            capture: crate::pages::capture::sign::current(std::time::Instant::now()),
             phone: crate::pages::dui::on_phone(),
         }
     };
     let nothing = shown.picture.is_none() && shown.notice.is_none() && shown.duis.is_empty();
-    (!nothing || shown.badge.is_some() || shown.phone.is_some()).then_some(shown)
+    let signs = shown.badge.is_some() || shown.capture.is_some();
+    (!nothing || signs || shown.phone.is_some()).then_some(shown)
 }
 
 impl Compose {
