@@ -4,7 +4,7 @@
 //! Where a headless player is at a moment: a [`Place`], a loop around a point ([`Circle`]), and
 //! a move toward a place no faster than the server believes ([`toward`]).
 
-use romevi_session::{Action, Gait, Transform};
+use romevi_session::{Action, Combat, Gait, Transform, action};
 use std::f32::consts::{PI, TAU};
 use std::time::Duration;
 
@@ -27,7 +27,24 @@ pub struct Place {
     pub position: [f32; 3],
     pub heading: f32,
     pub velocity: [f32; 3],
+    pub doing: Doing,
 }
+
+/// What a headless player does besides moving.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Doing {
+    /// Bits of [`action`].
+    pub flags: u16,
+    /// The weapon in its hand (the game's hash; 0 none): aimed straight ahead while it aims or shoots.
+    pub weapon: u32,
+}
+
+/// How far ahead of it a headless player aims, in metres.
+const AIMS_AHEAD: f32 = 20.0;
+/// How far over its place its aim is, in metres.
+const AIMS_OVER: f32 = 0.5;
+/// The health a headless player with a weapon says it has: a game's usual one.
+const HEALTH: u16 = 200;
 
 impl Place {
     /// Standing at `position`, facing `heading` (radians).
@@ -36,6 +53,7 @@ impl Place {
             position,
             heading: wrap(heading),
             velocity: [0.0; 3],
+            doing: Doing::default(),
         }
     }
 
@@ -47,9 +65,28 @@ impl Place {
             .with_action(Action {
                 velocity: self.velocity,
                 gait: Gait::of_velocity(self.velocity),
-                flags: 0,
+                flags: self.doing.flags,
             })
+            .ok()?
+            .with_combat(self.combat())
             .ok()
+    }
+
+    /// What it says of its weapon; none without one.
+    fn combat(&self) -> Option<Combat> {
+        let aims = self.doing.flags & (action::AIMING | action::SHOOTING) != 0;
+        let [x, y, z] = self.position;
+        let (sine, cosine) = self.heading.sin_cos();
+        (self.doing.weapon != 0).then_some(Combat {
+            weapon: self.doing.weapon,
+            health: HEALTH,
+            max_health: HEALTH,
+            aim: aims.then_some([
+                x - sine * AIMS_AHEAD,
+                y + cosine * AIMS_AHEAD,
+                z + AIMS_OVER,
+            ]),
+        })
     }
 }
 
@@ -109,6 +146,7 @@ impl Circle {
             position,
             heading: heading_of(velocity).unwrap_or(0.0),
             velocity,
+            doing: Doing::default(),
         }
     }
 }
@@ -140,6 +178,7 @@ pub fn toward(from: [f32; 3], target: &Place, step: Duration) -> Place {
             delta[1] * share / seconds,
             delta[2] * share / seconds,
         ],
+        doing: Doing::default(),
     }
 }
 

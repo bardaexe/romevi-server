@@ -109,7 +109,7 @@ pub(crate) struct BotOptions {
     /// Walk a loop of 10 m that starts where the bot was put
     #[arg(long, group = "plan")]
     pub(crate) walk: bool,
-    /// Replay a recorded path over and over: a CSV file of seconds,x,y,z,heading
+    /// Replay a recorded path over and over: a CSV file of seconds,x,y,z,heading, and what it does (jump, aim, swim and more) when wanted
     #[arg(long, group = "plan")]
     pub(crate) path: Option<PathBuf>,
     /// Play the path from where the bot was put, not where it was recorded

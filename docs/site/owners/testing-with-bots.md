@@ -145,6 +145,7 @@ seconds,x,y,z,heading
 | `seconds` | The time from the path's start, 0 or more. Each line's time is later than the line before |
 | `x`, `y`, `z` | The place in the game's world, in metres |
 | `heading` | The way the bot faces, in degrees, as the game counts them: 0 faces north, 90 west |
+| `doing` | May be left out. What the bot does from this point on: `jump`, `air`, `climb`, `swim`, `crouch`, `aim`, `shoot`, `melee`, `reload`, `limp`, `dead`, several joined by `+`; `weapon:` with a weapon's hash in hexadecimal digits puts it in its hand, aimed straight ahead (`aim+weapon:63701876`) |
 
 Blank lines and lines starting with `#` are skipped, and so is a first line of column names.
 Between two points the bot moves in a straight line at the speed between them, turning the short

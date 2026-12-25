@@ -12,17 +12,37 @@
 //! `seconds` is the time from the path's start (each later than the one before), `x`, `y` and
 //! `z` the place in the game's world in metres, `heading` the way it faces in degrees (the
 //! game's: 0 north, 90 west). Blank lines and lines starting with `#` are skipped, and so is a
-//! first line of column names. Between two points the place is drawn on a straight line, the
+//! first line of column names. A line may have a sixth column, what it does from that point on: words of
+//! [`WORDS`] joined by `+` (`jump+air`), and `weapon:` with the game's hash in hexadecimal digits for the
+//! weapon in its hand (`aim+weapon:63701876`). Between two points the place is drawn on a straight line, the
 //! heading turns the short way, and the speed is the one between them.
 
-use super::route::{Place, wrap};
+use super::route::{Doing, Place, wrap};
+use romevi_session::action;
 use std::fmt;
 use std::time::Duration;
 
 /// The most points a path may have.
 pub const MAX_POINTS: usize = 100_000;
-/// The columns of a line.
+/// The columns of a line, without what it does.
 const COLUMNS: usize = 5;
+
+/// The words of the sixth column, and the flag each sets.
+pub const WORDS: [(&str, u16); 11] = [
+    ("jump", action::JUMPING),
+    ("air", action::IN_AIR),
+    ("swim", action::SWIMMING),
+    ("limp", action::RAGDOLL),
+    ("dead", action::DEAD),
+    ("aim", action::AIMING),
+    ("shoot", action::SHOOTING),
+    ("melee", action::MELEE),
+    ("reload", action::RELOADING),
+    ("climb", action::CLIMBING),
+    ("crouch", action::CROUCHING),
+];
+/// What comes before a weapon's hash in the sixth column.
+const WEAPON: &str = "weapon:";
 
 /// One point of a path.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -32,6 +52,7 @@ pub struct Point {
     pub position: [f32; 3],
     /// Degrees, the game's heading.
     pub heading: f32,
+    pub doing: Doing,
 }
 
 /// A path: at least one point, in time order.
@@ -139,7 +160,10 @@ impl Path {
         let one = self.points[before];
         let place = match self.points.get(after) {
             Some(two) => between(one, *two, time),
-            None => Place::standing(one.position, one.heading.to_radians()),
+            None => Place {
+                doing: one.doing,
+                ..Place::standing(one.position, one.heading.to_radians())
+            },
         };
         Place {
             position: [
@@ -171,15 +195,22 @@ fn between(one: Point, two: Point, time: f64) -> Place {
         ],
         heading,
         velocity: [delta[0] / span, delta[1] / span, delta[2] / span],
+        doing: one.doing,
     }
 }
 
 /// One line's point.
 fn parse_point(line: &str) -> Result<Point, &'static str> {
     let fields: Vec<&str> = line.split(',').map(str::trim).collect();
-    if fields.len() != COLUMNS {
-        return Err("a line has 5 columns: seconds,x,y,z,heading");
-    }
+    let (fields, words) = match fields.get(COLUMNS) {
+        Some(words) if fields.len() == COLUMNS + 1 => (&fields[..COLUMNS], *words),
+        None if fields.len() == COLUMNS => (&fields[..], ""),
+        _ => {
+            return Err(
+                "a line has 5 columns, seconds,x,y,z,heading, and may have a sixth, what it does",
+            );
+        }
+    };
     let number = |field: &str| field.parse::<f64>().ok().filter(|value| value.is_finite());
     let values: Option<Vec<f64>> = fields.iter().map(|field| number(field)).collect();
     let values = values.ok_or("every column is a number")?;
@@ -195,7 +226,29 @@ fn parse_point(line: &str) -> Result<Point, &'static str> {
         seconds: values[0],
         position: [x, y, z],
         heading: small(values[4]).ok_or("a heading is out of range")?,
+        doing: parse_doing(words)?,
     })
+}
+
+/// What the sixth column says.
+fn parse_doing(words: &str) -> Result<Doing, &'static str> {
+    let mut doing = Doing::default();
+    for word in words
+        .split('+')
+        .map(str::trim)
+        .filter(|word| !word.is_empty())
+    {
+        if let Some(hash) = word.strip_prefix(WEAPON) {
+            doing.weapon = u32::from_str_radix(hash, 16).map_err(|_| "a weapon is a hash")?;
+        } else {
+            let (_, flag) = WORDS
+                .iter()
+                .find(|(known, _)| *known == word)
+                .ok_or("what it does is a word the bot does not know")?;
+            doing.flags |= flag;
+        }
+    }
+    Ok(doing)
 }
 
 #[cfg(test)]
@@ -211,6 +264,25 @@ mod tests {
         10,-10,10,5,180\n\
         15,-10,0,5,270\n\
         20,0,0,5,360\n";
+
+    #[test]
+    fn a_path_says_what_is_done_from_a_point_on() {
+        let path = Path::parse(
+            "0,0,0,5,0\n1,0,2,6,0,jump+air\n2,0,4,5,0,aim+weapon:63701876\n3,0,6,5,0\n",
+        )
+        .unwrap();
+        let at = |ms| path.at(Duration::from_millis(ms), [0.0; 3]);
+        assert_eq!(at(500).doing, Doing::default());
+        assert_eq!(at(1500).doing.flags, action::JUMPING | action::IN_AIR);
+        let aims = at(2500).transform().unwrap();
+        assert!(aims.action().has(action::AIMING));
+        let combat = aims.combat().unwrap();
+        assert_eq!(combat.weapon, 0x6370_1876);
+        assert_eq!(combat.aim, Some([0.0, 25.0, 5.5]), "ahead, to the north");
+        assert!(at(500).transform().unwrap().combat().is_none());
+        assert!(Path::parse("0,0,0,5,0,fly\n").is_err());
+        assert!(Path::parse("0,0,0,5,0,aim,1\n").is_err());
+    }
 
     #[test]
     fn a_path_is_read_with_its_names_comments_and_blank_lines() {
