@@ -6416,6 +6416,8 @@ src/script/story.rs: const PLAYER_ACTIVE: usize = 78
 src/script/story.rs: const PLAYER_HELD: usize = 79
 src/script/story.rs: const SCREEN_TAKEN: usize = 90
 src/script/story.rs: const PLAYER_POSITION: usize = 91
+src/script/tick_failures.rs: const FAILURE_LIMIT: usize = 5
+src/script/tick_failures.rs: const FAILURE_WINDOW: Duration = Duration::from_secs(30)
 src/shot_cameras.rs: 0xC76710
 src/shot_cameras.rs: 0xC7590A
 src/shot_cameras.rs: 0xC76FF0
