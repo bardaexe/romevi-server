@@ -239,7 +239,14 @@ fn the_tools_check_a_resource_and_survey_a_folder() {
     );
     let text = super::tools::check_resource(&root).unwrap();
     assert!(text.contains("model") && text.contains("stream/garage_shelf.zdr"));
-    assert!(text.contains("2 files"));
+    assert!(text.contains("2 files") && text.contains("archetype files: 0"));
+    write(
+        &root,
+        "stream/garage_shelf.ztyp",
+        &resource_file(0x1F02, 0x40, 0, 4),
+    );
+    let text = super::tools::check_resource(&root).unwrap();
+    assert!(text.contains("3 files") && text.contains("archetype files: 1"));
     write(&root, "stream/run.lua", b"print(1)");
     assert!(
         super::tools::check_resource(&root)
