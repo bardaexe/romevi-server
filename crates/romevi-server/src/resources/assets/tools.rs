@@ -61,7 +61,12 @@ pub fn check_resource(folder: &Path) -> Result<String, String> {
             out.push_str(&texture_line(&scanned.disk));
         }
     }
-    out.push_str(&format!("{} files, {}\n", files.len(), mebibytes(weight)));
+    out.push_str(&format!(
+        "{} files, {}; archetype files: {}\n",
+        files.len(),
+        mebibytes(weight),
+        super::scan::archetype_files(&files)
+    ));
     Ok(out)
 }
 

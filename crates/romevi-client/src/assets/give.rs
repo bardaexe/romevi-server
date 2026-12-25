@@ -6,6 +6,7 @@
 use super::{place, shared};
 use romevi_game::image::Image;
 use romevi_game::stream::Offer;
+use romevi_session::assets::state::Failure;
 
 /// How many files are given to the game in one frame at most.
 const OFFERS_PER_FRAME: usize = 8;
@@ -57,12 +58,16 @@ unsafe fn files(image: &Image) {
     // SAFETY: the caller's promise.
     let outcomes = unsafe { romevi_game::stream::give(image, &mut shared.routes, &offers) };
     for (placed, outcome) in batch.iter().zip(outcomes) {
-        if let romevi_game::stream::Outcome::Refused(why) = outcome
-            && !romevi_game::stream::code::supported(image)
-        {
-            tracing::warn!("assets: {why}");
-            shared.failure = Some(romevi_session::assets::state::Failure::Build);
-            shared.pending.clear();
+        if let romevi_game::stream::Outcome::Refused(why) = outcome {
+            if !romevi_game::stream::code::supported(image) {
+                tracing::warn!("assets: {why}");
+                shared.failure = Some(Failure::Build);
+                shared.pending.clear();
+            } else if why == romevi_game::stream::NO_ROOM {
+                // The game's table of archetype files is full: this one and later ones are
+                // refused, the rest still go.
+                shared.failure = Some(Failure::Limit);
+            }
         }
         shared.offered(&placed.key, outcome);
     }

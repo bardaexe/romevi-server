@@ -271,7 +271,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 675, unsafe fn 413, unsafe impl 0
+romevi-game: blocks 677, unsafe fn 413, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -325,6 +325,7 @@ romevi-game: SAFETY: a new reservation anywhere (high, away from the low 4 GiB),
 romevi-game: SAFETY: a null string and one past the address space are not read; the blocks are ours, end in a NUL and are read no further than it.
 romevi-game: SAFETY: a page of ours.
 romevi-game: SAFETY: a place inside the section's array, which has room for it.
+romevi-game: SAFETY: a place of the game's start-up code whose stock bytes were compared above and are compared again with every other thread stopped; only the immediate of one whole instruction changes, before the code that runs it has run (the store is not set up).
 romevi-game: SAFETY: a query; `info` is ours and as large as said.
 romevi-game: SAFETY: a readable i64 field of the wallet's cash item, written on the game's thread under the native lock, as the game's own booking writes it.
 romevi-game: SAFETY: a row the game just took from its pool for us; the fields are inside it.
@@ -401,6 +402,7 @@ romevi-game: SAFETY: as above.
 romevi-game: SAFETY: as above.
 romevi-game: SAFETY: as above.
 romevi-game: SAFETY: as above.
+romevi-game: SAFETY: as above: the bytes this wrote are put back to the stock ones.
 romevi-game: SAFETY: as above: the value it held goes back.
 romevi-game: SAFETY: as above; `outer` has the function's ABI.
 romevi-game: SAFETY: as above; null is allowed.

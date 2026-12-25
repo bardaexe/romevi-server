@@ -216,6 +216,14 @@ Wrote data/handling_fast.zmt
 | Every running resource together | 8192 MiB | [`assets_max_total_mb`](ref:setting/assets_max_total_mb) |
 | Files of every running resource | 4096 | [`assets_max_files`](ref:setting/assets_max_files) |
 | `replace` entries | 1024 | |
+| Archetype files (`.ztyp`) in a player's game | What the game has room for: a fixed number, most of it taken by the game's own files | |
+
+One `.ztyp` holds the archetypes of many models: put a map's archetypes in few files. Each new
+archetype file takes one of the game's places for archetype files in every player's game, and
+when none is free the file is refused instead of being given (`Assets.OnFailed` hears `limit`):
+the game stops when it is given one with no room. The models of that file do not appear; the
+resource's other files still go. Files that replace one of the game's own take no new place. The
+server prints how many archetype files a resource has when it starts, and `asset check` does too.
 
 A resource that breaks one does not start, and the console names the file and the rule:
 
@@ -235,7 +243,7 @@ romevi-server asset check resources/garage-props
 model          0.1 MiB  stream/garage_shelf.zdr
 archetypes     0.0 MiB  stream/garage_shelf.ztyp
 texture        0.5 MiB  stream/garage_shelf.ztd
-3 files, 0.6 MiB
+3 files, 0.6 MiB; archetype files: 1
 ```
 
 `romevi-server asset survey <folder>` counts, for a folder of files you extracted from your own
@@ -410,6 +418,7 @@ again for each.
 | `is refused: ...` | The file is not one the game's tools wrote, or it was cut short. |
 | `the same game asset` | Two files stream one name with other content: rename one. |
 | A player's state stays `downloading` | Their download is slow, or the server's download rates are low. |
+| `Assets.OnFailed` with `limit`, and some streamed models do not appear | The player's game has no room for another archetype file: put the archetypes in fewer `.ztyp` files. |
 | `Assets.OnFailed` with `build` | Their game is not the build ROME VI knows: nothing is given to it, to keep it safe. It is also what a game says when it would not load a texture store. |
 | `is refused: it is not a DDS file` | The `.dds` is another kind of file renamed, or was cut short. |
 | `is refused: ... save it without mip levels` (or another advice) | The texture fits none of the shapes of [Textures](#textures): do what the line says. |

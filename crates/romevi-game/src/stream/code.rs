@@ -20,6 +20,13 @@ pub const STREAMING_MANAGER: u64 = 0x0764_B240;
 pub const MAP_TYPES_STORE: u64 = 0x07C2_1AC8;
 /// The file type of archetype files (`.ztyp`).
 pub const MAP_TYPES_TYPE: u32 = 0x4A;
+/// Where a store keeps how many slots it has (a u32). Read from the layout the game's other
+/// streaming stores share; not yet seen in the game for the archetype store, so a count that is
+/// not plausible is not used ([`super::slots`]).
+pub const STORE_SLOT_COUNT: u64 = 0x44;
+/// Where a store keeps the bitmap of its slots in use (a pointer): as [`MODULE_SLOT`] reads it
+/// (`mov rdx, [rcx+60h]`, then the slot's bit at `slot >> 3`).
+pub const STORE_USED_BITMAP: u64 = 0x60;
 
 /// Byte offsets of the raw streamer's vtable slots used.
 pub const SLOT_ENTRY: u64 = 0x2A8;
