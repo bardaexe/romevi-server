@@ -80,6 +80,8 @@ pub(crate) struct Hub {
     pub(crate) server_key: Fingerprint,
     /// The connections that hold seats.
     pub(crate) links: Mutex<Links>,
+    /// The connections counted by their player's profile instead of their address.
+    pub(crate) vouched: crate::net::vouched::Vouched,
     /// Streams being served now.
     pub(crate) stream_workers: AtomicUsize,
     /// The players connecting while resources decide (`app::arrivals`). Taken before the

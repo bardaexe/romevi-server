@@ -8,6 +8,7 @@ use crate::{
     identity::token::key_matches,
     net::control::unspelled,
     net::traffic::{Lane, Metered},
+    net::vouched::{Vouch, Vouched},
 };
 use romevi_link::Stream;
 use romevi_quic::Close;
@@ -55,6 +56,9 @@ pub(crate) struct Link {
     pub(crate) files: AtomicBool,
     /// Whether its asset files stream (`FILES <version> assets`) is open.
     pub(crate) asset_files: AtomicBool,
+    /// Its count toward its player's profile, once it showed a valid ticket and the transport
+    /// stopped counting it toward its address ([`Link::vouch_for`]).
+    pub(crate) vouch: Mutex<Option<Vouch>>,
 }
 
 impl Link {
@@ -65,7 +69,34 @@ impl Link {
             control: AtomicBool::new(false),
             files: AtomicBool::new(false),
             asset_files: AtomicBool::new(false),
+            vouch: Mutex::new(None),
         }
+    }
+
+    /// The connection showed a valid ticket for `profile`: it is counted toward that profile
+    /// from now on, not toward its address, unless the profile holds as many connections as
+    /// [`crate::net::vouched::PROFILE_CONNECTIONS`] already (then it stays counted by its
+    /// address). Once is enough; later calls do nothing.
+    pub(crate) fn vouch_for(&self, vouched: &Vouched, profile: u64) {
+        let mut vouch = self.vouch.lock().unwrap_or_else(|e| e.into_inner());
+        if vouch.is_some() {
+            return;
+        }
+        *vouch = vouched.take(profile);
+        if vouch.is_some()
+            && let Some(quic) = &self.quic
+        {
+            quic.vouch();
+        }
+    }
+
+    /// Whether the connection is counted toward a profile ([`Link::vouch_for`]).
+    #[cfg(test)]
+    pub(crate) fn vouched(&self) -> bool {
+        self.vouch
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_some()
     }
 
     pub(crate) fn seat(&self) -> Option<(PlayerId, u64)> {
@@ -187,6 +218,15 @@ impl Hub {
         }
     }
 
+    /// `id`'s seat was just bound to `link`: when a sign-in ticket proved its profile, the
+    /// connection is counted toward that profile from now on, not toward its address.
+    pub(crate) fn vouch_seat(&self, link: &Link, id: PlayerId) {
+        let profile = self.world(|lobby| lobby.seats.get(&id).and_then(|seat| seat.profile));
+        if let Some(profile) = profile {
+            link.vouch_for(&self.vouched, profile);
+        }
+    }
+
     /// The connection numbered `connection` no longer acts for a seat.
     pub(crate) fn unbind(&self, connection: u64) {
         let mut links = self.links.lock().unwrap_or_else(|e| e.into_inner());
@@ -277,7 +317,7 @@ impl Hub {
             return wire.write(&format!("SERVER 1 {facts}"));
         }
         match hello.split_whitespace().next() {
-            Some("LAUNCHER") => self.serve_launcher(wire, hello),
+            Some("LAUNCHER") => self.serve_launcher(wire, hello, link),
             Some("LISTEN") => self.serve_listen(wire, hello, link),
             Some("FILES") => self.serve_files(wire, hello, link),
             Some("ASSETFILES") => self.serve_asset_files(wire, hello),

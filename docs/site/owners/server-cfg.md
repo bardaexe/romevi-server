@@ -225,10 +225,17 @@ set sv_connections_per_address 6
 set sv_connections_per_address 120
 ```
 
-Allow three for each player you expect behind one address. Players in one household, a
-dormitory, an internet café, a campus or behind a mobile network's shared address share one
-address, and so do all players behind a proxy or a DDoS protection service that forwards their
-packets from its own addresses. How fast an address may open connections follows the limit: it
+Players who are signed in are counted per account, not per address: once a player's launcher
+or game has shown a valid sign-in ticket, its connection no longer counts toward its address
+(each account holds at most four that way: the game, the launcher, and one of each
+reconnecting). So on a server with accounts, any number of signed-in players can share one
+address with the default limit; the limit holds the connections that have not signed in yet.
+Players without an account (a server with a join key) are always counted by their address.
+
+Allow three for each player you expect behind one address who is not signed in. Players in one
+household, a dormitory, an internet café, a campus or behind a mobile network's shared address
+share one address, and so do all players behind a proxy or a DDoS protection service that
+forwards their packets from its own addresses. How fast an address may open connections follows the limit: it
 may open all of them within ten seconds, so a full café gets back in quickly after a restart.
 The limit goes up to 4160, every connection the server takes (two for each of 2048 players, and
 room for those joining).
