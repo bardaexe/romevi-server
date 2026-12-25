@@ -102,8 +102,8 @@ game. Choose whether the launcher downloads them before Play:
 
 | Choice | What happens |
 | --- | --- |
-| **Always** | Every server's assets are downloaded before the game starts. |
-| **Up to a size** (the default, 1024 MB) | A server whose assets you still lack weigh more than **Most per server** starts without them. |
+| **Ask** (the default) | Before a server's files are downloaded, the launcher tells you their size and asks: **Allow once**, **Allow for this server**, **Join without them** or **Cancel** ([Joining a server](joining.md#join)). |
+| **Always** | Every server's assets are downloaded before the game starts, without asking. |
 | **Never** | Nothing is downloaded, and the game takes none from the server. You can still join; you see the game's own things where the server uses its own. |
 
 **Most to keep** (20 GB by default) caps the downloaded files: past it, those used least recently

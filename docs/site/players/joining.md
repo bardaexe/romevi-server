@@ -31,8 +31,29 @@ Click a server's name to open its page: its description, **Players**, **24-hour 
    [Privacy and telemetry](privacy.md#gameplay-telemetry)). It asks again only when that text
    changes, whichever way you join. Then the launcher says "Starting ROME VI…" and starts the game. A server with its
    own textures, props or vehicles first has them downloaded ("Downloading the server's
-   assets", with a bar), as your **Server assets** setting allows ([Settings](settings.md#storage)).
-   The next time, only what changed is downloaded.
+   assets (1.8 GB)", with a bar), as your **Server assets** setting allows
+   ([Settings](settings.md#storage)). The next time, only what changed is downloaded.
+
+**Before a server's files are downloaded, the launcher asks you.** When a server streams files
+your PC does not have yet, the join stops at "Waiting for your answer" and the launcher comes to
+the front with **Download this server's files?**: the server's name (as the server list shows it,
+or its address on your home network), how much there is to download and in how many files, the
+server's files in all, and the free space on the drive they go to. Choose:
+
+| Choice | What happens |
+| --- | --- |
+| **Allow once** | The files are downloaded and the game starts. Nothing is remembered: the next join asks again if there is something new to download. |
+| **Allow for this server** | The same, and the launcher remembers it: later joins of this server download without asking while its files in all are not larger than now. When the server's files grow, you are asked again with the new sizes. |
+| **Join without them** | Nothing is downloaded, and the game takes none of this server's files. You see the game's own things where the server uses its own. |
+| **Cancel** | The join ends: nothing is downloaded and no game starts. Closing the window, or **Stop**, does the same. |
+
+There is no time limit: the join waits for your answer. Nothing is asked when your PC already has
+every file, or when your **Server assets** setting is **Always** or **Never**. The files are
+textures, models and map files of the game's own kinds: every file is checked before the game
+uses it, and no server can send programs. A switch to another server while you play asks the same
+way, and the game stays where it is until you answer. Starting the game from the launcher's
+command line cannot ask: it uses your remembered answer for the server, or starts without its
+files and says so in the log.
 3. The game loads as usual, and its loading screen stays up until you stand where the server
    puts you, as your character: ROME VI ends the game's story under it (its opening cutscene
    never plays, its missions leave and no new ones start), makes your character and waits for
