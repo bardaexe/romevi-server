@@ -30,6 +30,7 @@ use crate::{PlayerId, Transform};
 mod catch_up;
 mod curve;
 mod delay;
+mod rotation;
 #[cfg(test)]
 mod tests;
 mod timing;
