@@ -37,6 +37,8 @@ struct SpecIn {
     radius: Option<f32>,
     #[serde(default)]
     flashing: bool,
+    #[serde(default, rename = "everyZoom")]
+    every_zoom: bool,
     #[serde(default)]
     label: Option<String>,
     /// A colour's word (`red`, `green`...).
@@ -59,6 +61,7 @@ struct StateOut {
     #[serde(skip_serializing_if = "Option::is_none")]
     radius: Option<f32>,
     flashing: bool,
+    every_zoom: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     label: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -129,6 +132,7 @@ fn new_blip(lua: &Lua, spec: Table) -> mlua::Result<Result<NewBlip, Problem>> {
         scale: spec.scale,
         radius: spec.radius,
         flashing: spec.flashing,
+        every_zoom: spec.every_zoom,
         label: spec.label,
         colour,
         audience: visible,
@@ -148,6 +152,7 @@ fn change(lua: &Lua, key: &str, value: Value) -> mlua::Result<Result<BlipChange,
         "scale" => BlipChange::Scale(romevi_script::from_lua(lua, value)?),
         "radius" => BlipChange::Radius(romevi_script::from_lua(lua, value)?),
         "flashing" => BlipChange::Flashing(romevi_script::from_lua(lua, value)?),
+        "everyZoom" => BlipChange::EveryZoom(romevi_script::from_lua(lua, value)?),
         "label" => BlipChange::Label(maybe(lua, value)?),
         "colour" => match colour_of(maybe(lua, value)?) {
             Ok(colour) => BlipChange::Colour(colour),
@@ -166,6 +171,7 @@ fn state(blip: &Blip, position: [f32; 3]) -> StateOut {
         scale: blip.scale,
         radius: blip.radius,
         flashing: blip.flashing,
+        every_zoom: blip.every_zoom,
         label: blip.label.clone(),
         colour: blip.colour.map(colour_word),
         visible_to: audience_ids(&blip.audience),

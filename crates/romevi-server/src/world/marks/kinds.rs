@@ -136,6 +136,8 @@ pub(crate) struct Blip {
     pub scale: f32,
     pub radius: Option<f32>,
     pub flashing: bool,
+    /// Its icon stays on the big map at every zoom.
+    pub every_zoom: bool,
     /// Its name on the map; none: the name the game gives it.
     pub label: Option<String>,
     /// One of the game's named colours (the hash of its `color_*` name); none: its own.
@@ -216,6 +218,7 @@ pub(crate) struct NewBlip {
     pub scale: f32,
     pub radius: Option<f32>,
     pub flashing: bool,
+    pub every_zoom: bool,
     pub label: Option<String>,
     pub colour: Option<u32>,
     pub audience: Audience,
@@ -233,6 +236,8 @@ pub(crate) enum BlipChange {
     /// An area's radius (refused for a blip that is not an area).
     Radius(f32),
     Flashing(bool),
+    /// Its icon on the big map at every zoom, or as the game's plain style has it.
+    EveryZoom(bool),
     /// Its name on the map, or none (the name the game gives it).
     Label(Option<String>),
     /// One of the game's named colours, or none (its own).

@@ -303,8 +303,10 @@ pub mod state;
 /// ([`held_door`]).
 /// Protocol 41: a game that runs in another game runtime says so once after its join (`game.check`,
 /// [`packet::ToServer::Check`]).
-/// Only a game and a server that are both 41 talk.
-pub const VERSION: &str = "41";
+/// Protocol 42: a blip says whether its icon stays on the big map at every zoom
+/// ([`order::marks::Blip::every_zoom`]).
+/// Only a game and a server that are both 42 talk.
+pub const VERSION: &str = "42";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;

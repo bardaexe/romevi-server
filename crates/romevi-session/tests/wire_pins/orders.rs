@@ -259,6 +259,7 @@ pub(crate) fn orders() -> Vec<Order> {
                 flashing: false,
                 label: Some("Safe zone: South side".to_owned()),
                 colour: Some(0x30A7_7F66),
+                every_zoom: true,
             }],
         }),
         Order::BlipMove(order::BlipMove {
