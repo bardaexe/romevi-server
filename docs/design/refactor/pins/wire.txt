@@ -36,6 +36,9 @@ packet.to_client.order.mapPart	{"t":"order","order":"mapPart","part":15180641337
 packet.to_client.order.sceneryHide	{"t":"order","order":"sceneryHide","model":3013873767313607485,"at":[-990.25,-2700.0,20.5],"hidden":true}
 packet.to_client.order.photo	{"t":"order","order":"photo","id":7,"width":640}
 packet.to_client.order.model	{"t":"order","order":"model","model":81985529216486895}
+packet.to_client.order.particlePlay	{"t":"order","order":"particlePlay","asset":1511787822,"name":195939070,"position":[1.0,-2.5,30.25],"rotation":[0.0,0.0,90.0],"look":{"scale":2.0,"alpha":0.5,"tint":[1.0,0.0,0.0]}}
+packet.to_client.order.particlesPut	{"t":"order","order":"particlesPut","effects":[{"id":3,"asset":1511787822,"name":195939070,"position":[0.0,0.0,1.0],"rotation":[0.0,0.0,0.0],"entity":1048576,"look":{"scale":1.0,"alpha":1.0}}]}
+packet.to_client.order.particlesStop	{"t":"order","order":"particlesStop","ids":[3,4],"at_once":true}
 packet.to_client.order.textureReplacements	{"t":"order","order":"textureReplacements","entries":[{"original":14379553479707958937,"texture":"ad_summer"}]}
 packet.to_client.order.mapObjects	{"t":"order","order":"mapObjects","objects":[{"model":17297481743799992047,"position":[12.5,-40.25,30.0],"state":1}]}
 packet.to_client.order.teleport	{"t":"order","order":"teleport","position":[4.0,5.5,6.0]}

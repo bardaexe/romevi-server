@@ -1,0 +1,142 @@
+[[class]]
+name = "ParticleEffect"
+kind = "class"
+sides = ["server"]
+summary = "One of the game's particle effects: played once at a place, or looped at a place or on an entity."
+description = """
+Effects come from the server alone, and every game near one shows it. `Play` plays an effect once
+in the games whose player is within 150 metres of it. `Create` starts a looped effect that runs
+until it is stopped: the server keeps it, gives it to each game as its player comes within 150
+metres (a player who arrives later sees it too), and takes it out of a game once its player is
+175 metres away. A loop on a vehicle, a ped or an object moves with it, is seen in its bucket and
+goes when it does.
+
+An effect is named by its asset (the dictionary it is in) and its own name, as the game has
+them, or by their hashes. Each game loads the asset before it plays the effect, which can take a
+few seconds the first time; a one-shot whose asset does not load within ten seconds is not played
+there. Some of the game's effects start a real fire. `scale`, `alpha` and `tint` change how it is
+drawn; a tint shows on some effects and not on others.
+
+A loop belongs to the resource that started it: another resource's are not in `Get` or `All`. It
+fades out when its resource stops. A server runs at most 256 loops and a resource 64.
+"""
+see = ["ref:shape/ParticleOptions", "ref:shape/Tint"]
+
+[[class.function]]
+name = "Is"
+summary = "Whether a value is a `ParticleEffect`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "Play"
+summary = "Plays an effect once at a place, in every game near it."
+description = "Raises for a name that is empty or longer than 64 bytes, or an option that is not what it should be."
+params = [
+  { name = "asset", type = "string|integer", doc = "The asset the effect is in: its name or its hash." },
+  { name = "name", type = "string|integer", doc = "The effect's name in the asset, or its hash." },
+  { name = "position", type = "Vector3|Vector4|table" },
+  { name = "options", type = "ParticleOptions", optional = true, doc = "`offset` is not taken." },
+]
+returns = [{ type = "integer", doc = "How many games it was sent to." }]
+
+[[class.function]]
+name = "Create"
+summary = "Starts a looped effect at a place or on an entity, in every game near it now and later."
+description = """
+Raises when the server or the resource is at its limit, when the entity is gone, or when an
+argument is not what it should be.
+"""
+params = [
+  { name = "asset", type = "string|integer", doc = "The asset the effect is in: its name or its hash." },
+  { name = "name", type = "string|integer", doc = "The effect's name in the asset, or its hash." },
+  { name = "target", type = "Vector3|Vector4|Vehicle|Ped|Object|table", doc = "A place, or the entity it runs on." },
+  { name = "options", type = "ParticleOptions", optional = true },
+]
+returns = [{ type = "ParticleEffect" }]
+
+[[class.function]]
+name = "Get"
+summary = "This resource's looped effect with this id."
+params = [{ name = "id", type = "integer" }]
+returns = [{ type = "ParticleEffect?", doc = "Nil when there is none, or it stopped." }]
+
+[[class.function]]
+name = "All"
+summary = "Every looped effect of this resource that runs, by id."
+returns = [{ type = "ParticleEffect[]" }]
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "The server's id for it."
+
+[[class.method]]
+name = "Exists"
+summary = "Whether it still runs."
+description = "A loop ends when it is stopped, when its entity goes, and when its resource stops."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "GetScale"
+summary = "How big it is drawn."
+returns = [{ type = "number?", doc = "Nil when it stopped." }]
+
+[[class.method]]
+name = "SetScale"
+summary = "Changes how big it is drawn, in every game that shows it."
+params = [{ name = "scale", type = "number", doc = "0.01 to 10; 1 is the game's own size." }]
+returns = [{ type = "boolean", doc = "False when it stopped." }]
+
+[[class.method]]
+name = "GetAlpha"
+summary = "How opaque it is drawn."
+returns = [{ type = "number?", doc = "0 to 1; nil when it stopped." }]
+
+[[class.method]]
+name = "SetAlpha"
+summary = "Changes how opaque it is drawn, in every game that shows it."
+params = [{ name = "alpha", type = "number", doc = "0 (unseen) to 1." }]
+returns = [{ type = "boolean", doc = "False when it stopped." }]
+
+[[class.method]]
+name = "GetTint"
+summary = "The colour laid over it."
+returns = [{ type = "Tint?", doc = "Nil when it has none (its own colours), or when it stopped." }]
+
+[[class.method]]
+name = "SetTint"
+summary = "Lays a colour over it, or gives it its own colours again."
+params = [{ name = "tint", type = "Tint", optional = true, doc = "Nil: its own colours." }]
+returns = [{ type = "boolean", doc = "False when it stopped." }]
+
+[[class.method]]
+name = "Stop"
+summary = "Ends it in every game: what it gave off fades out."
+returns = [{ type = "boolean", doc = "False when it had stopped already." }]
+
+[[class.method]]
+name = "Remove"
+summary = "Ends it in every game at once: what it gave off goes too."
+returns = [{ type = "boolean", doc = "False when it had stopped already." }]
+
+[[shape]]
+name = "ParticleOptions"
+summary = "What `ParticleEffect.Play` and `ParticleEffect.Create` take about an effect."
+fields = [
+  { name = "rotation", type = "Vector3|table", optional = true, doc = "Turned about x, y and z, in degrees. Not turned if left out." },
+  { name = "offset", type = "Vector3|table", optional = true, doc = "On an entity: where on it, in metres from its middle (up to 50). Its middle if left out." },
+  { name = "scale", type = "number", optional = true, doc = "How big it is drawn: 0.01 to 10. 1 if left out." },
+  { name = "alpha", type = "number", optional = true, doc = "How opaque: 0 to 1. 1 if left out." },
+  { name = "tint", type = "Tint", optional = true, doc = "A colour laid over it. Its own colours if left out." },
+  { name = "bucket", type = "Bucket|integer", optional = true, doc = "At a place: only players in this routing bucket see it. Every bucket if left out. On an entity, its bucket rules." },
+]
+
+[[shape]]
+name = "Tint"
+summary = "A colour laid over a particle effect."
+fields = [
+  { name = "r", type = "integer", doc = "Red, 0 to 255." },
+  { name = "g", type = "integer", doc = "Green, 0 to 255." },
+  { name = "b", type = "integer", doc = "Blue, 0 to 255." },
+]
