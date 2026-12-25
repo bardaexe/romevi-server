@@ -75,7 +75,7 @@ pub unsafe fn set_words(image: &Image, handle: i32, words: &str) -> bool {
     if !supported(image) || handle == 0 {
         return false;
     }
-    let words = crate::ui::words(words, MOST_WORDS);
+    let words = crate::ui::plain_words(words, MOST_WORDS);
     for function in ALL {
         code::first_use(function);
     }

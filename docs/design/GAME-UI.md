@@ -184,6 +184,16 @@ The game's own scripts give these fields words with its marks in them (`~b~`, `~
 refuse a post (id 0): help and ticker when the player turned them off in the settings, help also
 while the death camera runs. A refused tip is posted as skinny toasts, a long one in parts.
 
+The text fields read HTML too: a `<b>` in a resource's words was gone and made the rest bold (seen in
+the game, 2026-12-25). The reader of that (`+0x458D9B0`) knows `&lt;`, `&gt;`, `&amp;`, `&quot;`,
+`&apos;`, `&nbsp;` and `&#...;`, so `notice.rs` posts `<`, `>` and `&` as the first three. Whether the
+labels of menus, interactions, prompts and blips are read the same way was not seen: there `<` and
+`>` become the look-alikes U+2039 and U+203A (`ui::plain_words`).
+
+The game draws text with one font library for its language (`gfxfontlib_efigs`, and one each for
+Japanese, Korean and the two Chinese). None has a Hebrew, Arabic or Thai letter, and Japanese ones
+are only in the Japanese library: letters a library lacks show as empty boxes.
+
 ## 6. Probes (for the owner)
 
 `interaction-probe` (a server resource, in the owner's test server under `resources/[probes]/`)

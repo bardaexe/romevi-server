@@ -128,6 +128,15 @@ pub fn words(text: &str, most: usize) -> std::ffi::CString {
     std::ffi::CString::new(clean).unwrap_or_default()
 }
 
+/// [`words`] for a text that is not known to be read as HTML, as a notice's is: `<` and `>` become
+/// the signs that look like them, so no text brings marks of its own.
+pub fn plain_words(text: &str, most: usize) -> std::ffi::CString {
+    words(
+        &text.replace('<', "\u{2039}").replace('>', "\u{203A}"),
+        most,
+    )
+}
+
 // --- Notices (`notice`) ------------------------------------------------------------------------
 
 /// The message manager: `fn() -> manager`.

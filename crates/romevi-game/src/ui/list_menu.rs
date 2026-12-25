@@ -191,7 +191,7 @@ pub unsafe fn lend(image: &Image, first: usize, words: &[String]) -> Result<Vec<
     let pointers: Vec<usize> = words
         .iter()
         .map(|text| {
-            let text = super::words(text, MOST_WORDS);
+            let text = super::plain_words(text, MOST_WORDS);
             let key = text.to_string_lossy().into_owned();
             *state
                 .kept

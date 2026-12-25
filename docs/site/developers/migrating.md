@@ -316,7 +316,8 @@ Nothing renamed; nothing you have stops working.
 [`player:Notify(text)`](ref:method/Player:Notify) without a `kind` is now the game's help box
 (`'tip'`), which shows the whole text. Before it was a line of the feed: pass `kind = 'toast'` where
 you want that. A text that a card, a headline or a banner has no room for is shown in the help box
-instead of being cut, and a text may have 200 letters in any language, with line breaks.
+instead of being cut, and a text may have 200 letters, with line breaks. `<`, `>` and `&` are shown as
+they are, not taken as markup.
 
 ### Entries and pages in the pause menu
 

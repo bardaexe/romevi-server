@@ -226,9 +226,11 @@ The kinds are the game's own, each in its own place:
 | `'banner'` | The game's words for a place the player comes to: the `title`, or the text without one. | About 40 letters. |
 
 A text is never cut: when a `'card'`, a `'big'` or a `'banner'` has no room for it, the player gets
-it as a `'tip'`. A text is at most 200 letters, in any language, and a title at most 60 bytes.
+it as a `'tip'`. A text is at most 200 letters, and a title at most 60 bytes.
 
 - **A new line** in the text is a new line on the screen.
+- **Letters.** Letters the game's own fonts don't have, such as Hebrew, show as empty boxes.
+- **`<`, `>` and `&`** are shown as they are: a text cannot bring markup of its own.
 - **A `~`** is shown as `-`, except in the game's own marks: `~b~` before and after bold words, and
   `~INPUT_SPRINT~` and the like for the player's own key or button.
 - **How long.** `duration` is 1000 to 30000 milliseconds. Without it a notice stays as long as the

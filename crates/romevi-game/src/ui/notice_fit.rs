@@ -89,6 +89,21 @@ pub fn shown(kind: &'static Kind, title: &str, line: &str) -> Option<Shown> {
     })
 }
 
+/// `text` as the game's text fields take it: they read HTML, so its signs are written as HTML has
+/// them, and a `<b>` in a text is shown, not followed.
+pub fn escaped(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for letter in text.chars() {
+        match letter {
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '&' => out.push_str("&amp;"),
+            _ => out.push(letter),
+        }
+    }
+    out
+}
+
 /// The same words as toasts one after the other, for a player who turned the game's help off in
 /// their settings: the game refuses a tip then.
 pub fn without_tips(tip: &Shown) -> Vec<Shown> {
@@ -260,6 +275,17 @@ mod tests {
         assert_eq!(width("~b~Press~b~ ~INPUT_AIM~"), 8);
         assert_eq!(width("日本"), 4);
         assert_eq!(width("שלום"), 4);
+    }
+
+    #[test]
+    fn html_s_marks_are_letters_like_any_other() {
+        let html = "<b> & {x} &lt; ~b~END~b~";
+        let shown = "&lt;b&gt; &amp; {x} &amp;lt; ~b~END~b~";
+        assert_eq!(escaped(html), shown);
+        assert_eq!(
+            escaped("Bob <font size='90' & <"),
+            "Bob &lt;font size='90' &amp; &lt;"
+        );
     }
 
     #[test]

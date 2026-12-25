@@ -15,6 +15,7 @@
 //! bytes before the first call; a game whose bytes differ posts nothing. Which kind has room for a
 //! text is `notice_fit`.
 
+use std::ffi::CString;
 use std::sync::OnceLock;
 
 use super::code::{self, Code};
@@ -167,6 +168,13 @@ pub unsafe fn show(
         .collect()
 }
 
+/// `text` as a record's field takes it.
+fn written(text: &str) -> CString {
+    let cut = super::words(text, MOST_TEXT);
+    let escaped = notice_fit::escaped(&cut.to_string_lossy());
+    CString::new(escaped).unwrap_or_default()
+}
+
 /// Post a notice; its id, or none when the game has no manager or refused it.
 ///
 /// # Safety
@@ -174,7 +182,7 @@ pub unsafe fn show(
 unsafe fn post(image: &Image, shown: &Shown, seconds: f32) -> Option<u32> {
     let kind = shown.kind;
     let fields = [(kind.title_at, &shown.title), (kind.line_at, &shown.line)];
-    let fields = fields.map(|(at, words)| (at, super::words(words, MOST_TEXT)));
+    let fields = fields.map(|(at, words)| (at, written(words)));
     code::first_use(kind.ctor);
     let at = |code: &Code| image.at(code.rva) as usize;
     let (manager, allocate, construct, set_string, post) = (
@@ -259,6 +267,16 @@ mod tests {
     }
 
     #[test]
+    fn no_text_brings_marks_of_its_own() {
+        assert_eq!(
+            written("<b>Bob & <").to_str(),
+            Ok("&lt;b&gt;Bob &amp; &lt;")
+        );
+        let label = super::super::plain_words("Buy <b>bread", MOST_TEXT);
+        assert_eq!(label.to_str(), Ok("Buy \u{2039}b\u{203A}bread"));
+    }
+
+    #[test]
     fn words_lose_control_characters_and_stop_at_a_character() {
         assert_eq!(
             super::super::words("GO\0!\n", MOST_TEXT).to_str().unwrap(),
@@ -268,5 +286,8 @@ mod tests {
         let cut = super::super::words(&long, MOST_TEXT);
         assert!(cut.as_bytes().len() <= MOST_TEXT);
         assert!(cut.to_str().is_ok());
+        // What HTML's signs take is not cut from the text.
+        let signs = written(&"<".repeat(MOST_TEXT));
+        assert_eq!(signs.as_bytes().len(), MOST_TEXT * "&lt;".len());
     }
 }

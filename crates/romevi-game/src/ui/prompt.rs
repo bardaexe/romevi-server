@@ -34,7 +34,7 @@ pub unsafe fn set_words(image: &Image, handle: i32, words: &str) -> bool {
     if !supported(image) || handle == 0 {
         return false;
     }
-    let text = super::words(words, MOST_WORDS);
+    let text = super::plain_words(words, MOST_WORDS);
     code::first_use(&PROMPT_SET_TEXT);
     let lookup = image.at(PROMPT_LOOKUP.rva) as usize;
     let set_text = image.at(PROMPT_SET_TEXT.rva) as usize;
