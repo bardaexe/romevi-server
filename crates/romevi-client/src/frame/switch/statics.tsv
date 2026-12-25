@@ -503,3 +503,7 @@ run	the game's own respawn, held on every server	romevi-client: static DONE: Mut
 server	weapons	romevi-client: static TAKING: Mutex<Option<Weapons>> = Mutex::new(None)
 server	weapons	romevi-client: static GIVEN: Mutex<BTreeSet<u32>> = Mutex::new(BTreeSet::new())
 server	spawn	romevi-client: static OWN: Mutex<Option<(u32, u32)>> = Mutex::new(None)
+server	files question	romevi-client: static ASKING: Mutex<Option<Asking>> = Mutex::new(None)
+server	files question	romevi-client: static LOADED: AtomicU64 = AtomicU64::new(0)
+server	files question	romevi-client: static SHOWN: Mutex<Option<String>> = Mutex::new(None)
+run	set once for the game run	romevi-client: static PAGE: Builtin = Builtin { resource: RESOURCE, files: &[( "index.html", include_bytes!("../../assets/assets-consent.html"), )], sites: Vec::new, }

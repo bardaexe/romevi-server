@@ -81,9 +81,8 @@ the next time.
 A server can stream its own textures, models and map files to your game. With **Server assets**
 on **Ask** (the default, [Settings](settings.md#storage)), the launcher tells you how much a
 server's files weigh before they are downloaded and waits for your answer
-([Joining a server](joining.md#join)). Only your click answers it: nothing a server sends can
-answer for you, and the server is never told what you chose, only whether its files reached your
-game.
+([Joining a server](joining.md#before-a-servers-files-are-downloaded)). Only your click answers it: nothing a server sends can
+answer for you. The server learns only whether your game has its files or takes none.
 
 **Allow once** remembers nothing. **Allow for this server** is kept on your PC by the launcher
 (in `asset-consent.json`, beside its settings), with the server's name and the size you allowed;

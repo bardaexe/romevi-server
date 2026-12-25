@@ -219,6 +219,11 @@ pub(crate) const PARTS: &[Part] = &[
         leave: |_| crate::pages::site_consent::clear(),
         holds: crate::pages::site_consent::holds,
     },
+    Part {
+        name: "files question",
+        leave: |_| crate::pages::assets_consent::clear(),
+        holds: crate::pages::assets_consent::holds,
+    },
     // Resources' texts on the screen: forgotten, the next frame draws none.
     Part {
         name: "screen text",

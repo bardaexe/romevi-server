@@ -321,15 +321,16 @@ pub enum Request {
     /// The player's answer about one site, given in the game: whether this server's pages may
     /// reach it.
     SiteAnswer { site: String, allow: bool },
-    /// Whether the game may download the server's files it lacks now (`total` bytes in all,
-    /// `missing` of them in `files` files): answered `{decision, name}`, "allow" or "refuse" from
-    /// the player's choice and kept answer, or "ask" with the words for the framework's own page
-    /// (`text`), while the launcher's window asks too (`crate::assets::consent`). An older
-    /// launcher does not know it and refuses.
+    /// Whether the game may take the server's files as they are now: `total` bytes in all, `missing`
+    /// of them still to come in `files` files, after `loaded` bytes since it came to this server.
+    /// Answered `{decision, name}`: "allow" or "refuse" from the player's choice and answers, or
+    /// "ask" with the words for the framework's own page (`text`), while the launcher's window asks
+    /// too (`crate::assets::consent`). An older launcher does not know it and refuses.
     AssetsConsent {
         total: u64,
         missing: u64,
         files: usize,
+        loaded: u64,
     },
     /// The player's answer about the server's files, given in the game: kept by the launcher
     /// for the server with `remember`.

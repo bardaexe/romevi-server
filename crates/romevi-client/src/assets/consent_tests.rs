@@ -12,6 +12,7 @@ const QUESTION: Question = Question {
     total: 2000,
     missing: 500,
     files: 3,
+    loaded: 100,
 };
 
 /// A launcher that answers from a list (the last answer repeats) and notes what it was told.
@@ -57,7 +58,7 @@ fn ask() -> Heard {
 fn settled(fake: &mut Fake, mut during: impl FnMut(usize)) -> Option<bool> {
     let stop = AtomicBool::new(false);
     let mut naps = 0;
-    settle(fake, &QUESTION, &stop, &mut || {
+    settle(fake, true, &QUESTION, &stop, &mut || {
         naps += 1;
         during(naps);
     })
@@ -79,6 +80,12 @@ fn an_older_launcher_leaves_the_download_as_it_was() {
     let _alone = ALONE.lock().unwrap_or_else(|e| e.into_inner());
     let mut older = Fake::new(&[Heard::Older]);
     assert_eq!(settled(&mut older, |_| panic!("no wait")), Some(true));
+    // The game was started to take none, and that launcher has nothing else to say.
+    let stop = AtomicBool::new(false);
+    let none = settle(&mut older, false, &QUESTION, &stop, &mut || {
+        panic!("no wait")
+    });
+    assert_eq!(none, Some(false));
 }
 
 #[test]
@@ -125,11 +132,23 @@ fn a_stop_ends_the_wait_and_downloads_nothing() {
     let _alone = ALONE.lock().unwrap_or_else(|e| e.into_inner());
     let mut fake = Fake::new(&[ask()]);
     let stop = AtomicBool::new(false);
-    let result = settle(&mut fake, &QUESTION, &stop, &mut || {
+    let result = settle(&mut fake, true, &QUESTION, &stop, &mut || {
         stop.store(true, Ordering::Relaxed)
     });
     assert_eq!(result, None);
     assert!(open().is_none());
+}
+
+#[test]
+fn a_new_server_starts_with_nothing_asked_and_nothing_loaded() {
+    let _alone = ALONE.lock().unwrap_or_else(|e| e.into_inner());
+    ask_player(&QUESTION, "Leaf City", Value::Null);
+    loaded(500);
+    assert!(open().is_some());
+    assert_eq!(loaded_here(), 500);
+    begin();
+    assert!(open().is_none());
+    assert_eq!(loaded_here(), 0);
 }
 
 #[test]
@@ -161,10 +180,11 @@ fn the_requests_read_as_the_launcher_reads_them() {
         total: 2000,
         missing: 500,
         files: 3,
+        loaded: 100,
     };
     assert_eq!(
         serde_json::to_value(consent).unwrap(),
-        json!({ "op": "assets-consent", "total": 2000, "missing": 500, "files": 3 })
+        json!({ "op": "assets-consent", "total": 2000, "missing": 500, "files": 3, "loaded": 100 })
     );
     let answer = Request::AssetsAnswer {
         allow: true,

@@ -12,7 +12,7 @@
   #veil { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: none;
           align-items: center; justify-content: center; background: rgba(6, 5, 10, 0.55); }
   #veil.open { display: flex; }
-  #card { position: relative; width: 520px; max-width: calc(100% - 48px); box-sizing: border-box;
+  #card { position: relative; width: 600px; max-width: calc(100% - 48px); box-sizing: border-box;
           padding: 24px; border-radius: 16px; background: rgba(24, 21, 32, 0.96);
           border: 1px solid rgba(255, 255, 255, 0.10); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5); }
   h1 { margin: 0 0 6px; font-size: 20px; font-weight: 600; }
@@ -23,7 +23,7 @@
          border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
   .row span:last-child { color: #f2f0f7; font-weight: 600; font-variant-numeric: tabular-nums; }
   .small { margin-top: 10px; font-size: 12px; color: #8d879b; }
-  .buttons { display: flex; flex-direction: row-reverse; gap: 8px; margin-top: 20px; }
+  .buttons { display: flex; flex-direction: row-reverse; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
   button.act { height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.14);
                background: rgba(255, 255, 255, 0.06); color: #f2f0f7; font-size: 14px; font-weight: 600; cursor: pointer; }
   button.act:hover { background: rgba(255, 255, 255, 0.12); }
@@ -67,13 +67,13 @@
     title: "Download this server's files?",
     asks: '{server} streams its own files to your game.',
     download: 'To download',
-    files: '{size} ({files} files)',
+    files: '{size} (files: {files})',
     total: "This server's files in all",
     what: 'They are textures, models and map files. Every file is checked before the game uses it, and no server can send programs.',
     once: 'Allow once',
     remember: 'Allow for this server',
     not_now: 'Not now',
-    later: "Not now: you see the game's own things where the server uses its own. You can forget an answer in the launcher's Settings, General, Privacy."
+    later: "Not now: you see the game's own things where the server uses its own, until you join again. You can forget an answer in the launcher's Settings, General, Privacy."
   };
   var $ = function (id) { return document.getElementById(id); };
 

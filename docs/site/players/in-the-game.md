@@ -126,9 +126,12 @@ Before the game downloads files it does not have yet, it asks: the framework's o
 server's name, how much there is to download and in how many files, and the server's files in
 all. Choose **Allow once** (downloaded now; asked again the next time something new arrives),
 **Allow for this server** (the launcher remembers it until the server's files grow) or **Not
-now** (nothing is downloaded, and you see the game's own things where the server uses its own).
+now** (nothing is downloaded, you see the game's own things where the server uses its own, and you
+are not asked again until you join the next time).
 The launcher's window shows the same question, marked "Also shown in the game": the first answer,
-in either, settles both. Until you answer, nothing is downloaded.
+in either, settles both. Until you answer, nothing is downloaded, and never more than the size you
+were shown. A server that keeps replacing its files makes the game ask again, also after **Allow for
+this server**, once it sent as much as you allowed.
 
 Nothing is asked when your PC already has every file, when your answer for the server is
 remembered, or when your launcher's **Server assets** setting is **Always** or **Never**

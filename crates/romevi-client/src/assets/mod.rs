@@ -52,6 +52,7 @@ pub struct Assets {
 impl Assets {
     /// `home` is the ROME VI folder (none: no assets).
     pub fn new(home: Option<PathBuf>) -> Self {
+        consent::begin();
         Self {
             home,
             fetcher: None,

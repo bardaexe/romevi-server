@@ -3,24 +3,22 @@
 
 //! The player's yes before the assets thread downloads a server's files while the game plays.
 //!
-//! Before the first byte of an index whose files this game lacks, the thread asks the launcher
-//! (`assets-consent`, with the sizes): it answers from the player's choice and their kept answer
-//! for the server ("allow" or "refuse"), or "ask". Then the framework's own page asks the player
+//! Before the first byte of an index's files the thread asks the launcher (`assets-consent`, with
+//! the sizes and what this game loaded on this server already, so that an answer never covers more
+//! than the player agreed to): it answers from the player's choice and their answers for the server
+//! ("allow" or "refuse"), or "ask". Then the framework's own page asks the player
 //! (`crate::pages::assets_consent`, shown from [`open`]) while the launcher's window shows the
 //! same question; the first answer, from either, settles both: one given here goes to the
 //! launcher (`assets-answer`), one given there comes back at the next ask. Until then nothing is
 //! fetched and the game's state stays `downloading` at the bytes it has.
 //!
-//! An older launcher refuses the request: the game then downloads as before (that launcher
-//! asked before the start by its own setting). `ROMEVI_ASSETS=never` wins over all of this: the
-//! thread never asks then.
+//! An older launcher refuses the request, and a game may run without one: then `ROMEVI_ASSETS`
+//! decides, as it did before (`never`: none). With a launcher that answers it does not count: it is of
+//! the game's start, and the player may be on another server by now, with another answer.
 
 use crate::platform::launcher::{self, Link, Request};
-use romevi_link::asset_cache::AssetCache;
-use romevi_session::assets::AssetIndex;
 use serde::Deserialize;
 use serde_json::Value;
-use std::collections::BTreeSet;
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, AtomicU64, Ordering},
@@ -41,6 +39,8 @@ pub struct Question {
     pub total: u64,
     pub missing: u64,
     pub files: usize,
+    /// The bytes this game loaded already since it came to this server.
+    pub loaded: u64,
 }
 
 /// What the launcher said to `assets-consent`.
@@ -93,6 +93,24 @@ struct Asking {
 }
 
 static ASKING: Mutex<Option<Asking>> = Mutex::new(None);
+/// The bytes of its files this server sent since the game came to it.
+static LOADED: AtomicU64 = AtomicU64::new(0);
+
+/// The game comes to a server: nothing is asked and nothing loaded yet.
+pub fn begin() {
+    close();
+    LOADED.store(0, Ordering::Relaxed);
+}
+
+/// The server sent `bytes` more.
+pub fn loaded(bytes: u64) {
+    LOADED.fetch_add(bytes, Ordering::Relaxed);
+}
+
+/// What [`loaded`] counted.
+pub fn loaded_here() -> u64 {
+    LOADED.load(Ordering::Relaxed)
+}
 
 fn with<T>(work: impl FnOnce(&mut Asking) -> T) -> T {
     let mut asking = ASKING.lock().unwrap_or_else(|e| e.into_inner());
@@ -160,9 +178,11 @@ fn close() {
 }
 
 /// Whether the files of `question` may be downloaded: asks the launcher, and the player while
-/// it says "ask"; `nap` waits a little between looks. None when `stop` ended the wait.
+/// it says "ask"; `nap` waits a little between looks. `before`: what holds with an older launcher.
+/// None when `stop` ended the wait.
 pub fn settle(
     launcher: &mut dyn Launcher,
+    before: bool,
     question: &Question,
     stop: &AtomicBool,
     nap: &mut dyn FnMut(),
@@ -174,7 +194,8 @@ pub fn settle(
         }
         if naps.is_multiple_of(NAPS_PER_ASK) {
             match launcher.consent(question) {
-                Heard::Allow | Heard::Older => break Some(true),
+                Heard::Allow => break Some(true),
+                Heard::Older => break Some(before),
                 Heard::Refuse => break Some(false),
                 Heard::Ask { name, text } => ask_player(question, &name, text),
                 Heard::Unheard => {}
@@ -192,16 +213,6 @@ pub fn settle(
     settled
 }
 
-/// How many files of `index` the cache lacks (each distinct file once).
-pub fn lacking(index: &AssetIndex, cache: &mut AssetCache) -> usize {
-    let mut seen = BTreeSet::new();
-    index
-        .files()
-        .filter(|(_, file)| seen.insert(file.hash.clone()))
-        .filter(|(_, file)| !cache.has(&file.hash, file.size))
-        .count()
-}
-
 /// The launcher on the game's pipe.
 pub struct Pipe {
     link: Link,
@@ -209,19 +220,17 @@ pub struct Pipe {
 }
 
 impl Pipe {
-    /// The launcher the game was started by; none without one.
-    pub fn from_env() -> Option<Self> {
+    /// This game's launcher, whether it started the game or the game asked for it; none without one.
+    pub fn of_game() -> Option<Self> {
         Some(Self {
-            link: Link::from_env().ok()?,
+            link: Link::of_game().ok()?,
             counter: launcher::counter(),
         })
     }
 
-    /// What the assets thread asks: the launcher, when downloads are `allowed` at all (never
-    /// with `ROMEVI_ASSETS=never`: nothing is downloaded then) and there is one.
-    pub fn asker(allowed: bool) -> Option<Box<dyn Launcher>> {
-        let pipe = allowed.then(Self::from_env).flatten()?;
-        Some(Box::new(pipe))
+    /// What the assets thread asks: the launcher, when there is one.
+    pub fn asker() -> Option<Box<dyn Launcher>> {
+        Some(Box::new(Self::of_game()?))
     }
 
     fn request(&self, request: &Request) -> Result<Value, launcher::Error> {
@@ -266,6 +275,7 @@ impl Launcher for Pipe {
             total: question.total,
             missing: question.missing,
             files: question.files,
+            loaded: question.loaded,
         }))
     }
 

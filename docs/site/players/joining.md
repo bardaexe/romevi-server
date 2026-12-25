@@ -32,28 +32,8 @@ Click a server's name to open its page: its description, **Players**, **24-hour 
    changes, whichever way you join. Then the launcher says "Starting ROME VI…" and starts the game. A server with its
    own textures, props or vehicles first has them downloaded ("Downloading the server's
    assets (1.8 GB)", with a bar), as your **Server assets** setting allows
-   ([Settings](settings.md#storage)). The next time, only what changed is downloaded.
-
-**Before a server's files are downloaded, the launcher asks you.** When a server streams files
-your PC does not have yet, the join stops at "Waiting for your answer" and the launcher comes to
-the front with **Download this server's files?**: the server's name (as the server list shows it,
-or its address on your home network), how much there is to download and in how many files, the
-server's files in all, and the free space on the drive they go to. Choose:
-
-| Choice | What happens |
-| --- | --- |
-| **Allow once** | The files are downloaded and the game starts. Nothing is remembered: the next join asks again if there is something new to download. |
-| **Allow for this server** | The same, and the launcher remembers it: later joins of this server download without asking while its files in all are not larger than now. When the server's files grow, you are asked again with the new sizes. |
-| **Join without them** | Nothing is downloaded, and the game takes none of this server's files. You see the game's own things where the server uses its own. |
-| **Cancel** | The join ends: nothing is downloaded and no game starts. Closing the window, or **Stop**, does the same. |
-
-There is no time limit: the join waits for your answer. Nothing is asked when your PC already has
-every file, or when your **Server assets** setting is **Always** or **Never**. The files are
-textures, models and map files of the game's own kinds: every file is checked before the game
-uses it, and no server can send programs. A switch to another server while you play asks the same
-way, and the game stays where it is until you answer. Starting the game from the launcher's
-command line cannot ask: it uses your remembered answer for the server, or starts without its
-files and says so in the log.
+   ([Settings](settings.md#storage)); by default the launcher [asks you first](#before-a-servers-files-are-downloaded).
+   The next time, only what changed is downloaded.
 3. The game loads as usual, and its loading screen stays up until you stand where the server
    puts you, as your character: ROME VI ends the game's story under it (its opening cutscene
    never plays, its missions leave and no new ones start), makes your character and waits for
@@ -71,6 +51,37 @@ lasts. Close the game to leave the queue. If your connection drops while you pla
 server holds you again on the way back, the 60 seconds the game has to get back on wait too.
 
 **Keep the launcher open.** It holds your connection to ROME VI. Closing it leaves the server.
+
+## Before a server's files are downloaded
+
+When a server streams files your PC does not have yet, the join waits, and the launcher comes to the
+front with **Download this server's files?** It shows the server's name (as the server list has it,
+or its address on your home network), how much there is to download and in how many files, the
+server's files in all, and the free space on the drive they go to.
+
+| Choice | What happens |
+| --- | --- |
+| **Allow once** | The files are downloaded and you join. The next join asks again if there is something new to download. |
+| **Allow for this server** | The same, and the launcher remembers it: later joins download without asking until the server's files in all are larger than now. Then you are asked again, with the new sizes. |
+| **Join without them** | Nothing is downloaded, and the game takes none of this server's files. You see the game's own things where the server uses its own. |
+| **Cancel** | Nothing is downloaded and you do not join. Closing the question does the same. |
+
+- **Never more than you agreed to.** What is downloaded stays within the size you were shown. If the
+  server has other files by the time you answer, you are asked again.
+- **Take your time.** The join waits for your answer, and connects to the server again afterwards.
+- **Stop**, while a game starts, ends the download and the join with it. What is there already is kept, and
+  only the rest is downloaded next time.
+- **Nothing is asked** when your PC already has every file, or when **Server assets** is **Always** or
+  **Never**.
+- **From one server to another** it asks the same way: you stay where you are until you answered and the
+  files are there. The same goes for a game another launcher started
+  ([Other launchers](other-launchers.md)).
+- **What the files are:** textures, models and map files. Every file is checked before the game uses
+  it, and no server can send programs.
+
+A server can also bring new files while you play: then
+[the game asks](in-the-game.md#a-servers-files-that-arrive-while-you-play). The launcher's command
+line cannot ask: it uses your remembered answer, or starts without the files and says so in its log.
 
 ## Servers behind a router
 

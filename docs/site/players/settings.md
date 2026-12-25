@@ -102,7 +102,7 @@ game. Choose whether the launcher downloads them before Play:
 
 | Choice | What happens |
 | --- | --- |
-| **Ask** (the default) | Before a server's files are downloaded, the launcher tells you their size and asks: **Allow once**, **Allow for this server**, **Join without them** or **Cancel** ([Joining a server](joining.md#join)). |
+| **Ask** (the default) | Before a server's files are downloaded, the launcher tells you their size and asks: **Allow once**, **Allow for this server**, **Join without them** or **Cancel** ([Joining a server](joining.md#before-a-servers-files-are-downloaded)). |
 | **Always** | Every server's assets are downloaded before the game starts, without asking. |
 | **Never** | Nothing is downloaded, and the game takes none from the server. You can still join; you see the game's own things where the server uses its own. |
 

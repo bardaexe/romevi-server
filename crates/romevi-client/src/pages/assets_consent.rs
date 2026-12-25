@@ -62,6 +62,19 @@ fn shown(prompt: &Prompt) -> Value {
     })
 }
 
+/// The game leaves the server: its question and the page go.
+pub(crate) fn clear() {
+    consent::begin();
+    *SHOWN.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    crate::pages::host::remove_builtin(RESOURCE);
+}
+
+/// Whether a question of a server is open or on screen.
+pub(crate) fn holds() -> bool {
+    let shown = SHOWN.lock().unwrap_or_else(|e| e.into_inner()).is_some();
+    shown || consent::open().is_some()
+}
+
 /// Each turn: the page shows the question the assets thread holds open, and goes when it is
 /// settled (here, in the launcher's window, or by the player's standing answer).
 pub(crate) fn turn() {
@@ -132,14 +145,16 @@ pub(crate) fn take_callback(callback: &ToServer) -> bool {
 }
 
 fn answer(answered: &Answered) -> (u16, Value) {
-    if !consent::answered(&answered.id, answered.choice) {
-        return (
+    // The page is gone from the screen with the click, whether its question was still open or not.
+    focus(false);
+    if consent::answered(&answered.id, answered.choice) {
+        (STATUS_OK, json!({}))
+    } else {
+        (
             STATUS_CONFLICT,
             json!({ "error": "that prompt is not open" }),
-        );
+        )
     }
-    focus(false);
-    (STATUS_OK, json!({}))
 }
 
 #[cfg(test)]
