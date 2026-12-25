@@ -25,13 +25,22 @@ of it: [`Server.GetSetting`](ref:function/Server.GetSetting) and the console's n
 
 ## What protocol 42 adds
 
-Nothing you have stops working.
+Nothing you have stops working, but a plain `player:Notify` looks different: see
+[Notices are always whole](#notices-are-always-whole).
 
 | Where | What changed | What you do |
 | --- | --- | --- |
 | [`Blip.Create`](ref:function/Blip.Create), [`blip:SetSeenAtEveryZoom`](ref:method/Blip:SetSeenAtEveryZoom) | New: the option `everyZoom` keeps a blip's icon on the big map however far out the player zooms | Use it for the few places players must always find ([Blips and markers](blips-and-markers.md)) |
 | [`Fight.SetFriendlyFire`](ref:function/Fight.SetFriendlyFire), [`player:SetInvincible`](ref:method/Player:SetInvincible) | The shooter's game shows no hit marker on whoever they cannot hurt | Nothing ([Hit markers](fights.md#hit-markers)) |
 | [`ParticleEffect`](ref:class/ParticleEffect) | New: the game's particle effects, once or looped, for every player near them | Use it instead of starting effects in each player's game ([Particle effects](particle-effects.md)) |
+
+### Notices are always whole
+
+[`player:Notify(text)`](ref:method/Player:Notify) without a `kind` is now the game's help box
+(`'tip'`), which shows the whole text. Before it was a line of the feed: pass `kind = 'toast'` where
+you want that. A text that a card, a headline or a banner has no room for is shown in the help box
+instead of being cut, and a text may have 200 letters, with line breaks. `<`, `>` and `&` are shown as
+they are, not taken as markup.
 
 ## What protocol 41 adds
 
@@ -320,14 +329,6 @@ Nothing you have stops working.
 ## What protocol 35 changes
 
 Nothing renamed; nothing you have stops working.
-
-### Notices are always whole
-
-[`player:Notify(text)`](ref:method/Player:Notify) without a `kind` is now the game's help box
-(`'tip'`), which shows the whole text. Before it was a line of the feed: pass `kind = 'toast'` where
-you want that. A text that a card, a headline or a banner has no room for is shown in the help box
-instead of being cut, and a text may have 200 letters, with line breaks. `<`, `>` and `&` are shown as
-they are, not taken as markup.
 
 ### Entries and pages in the pause menu
 

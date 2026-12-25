@@ -10,6 +10,7 @@
 - A weapon a resource takes from a player leaves their weapon wheel too.
 - Some of the game's native functions are no longer available to resources. The reference marks them.
 - Names are no longer drawn over players' heads by the game; a resource can draw its own.
+- `player:Notify` without a `kind` shows the game's help box at the top left. For the line it was before, pass `kind = 'toast'`.
 - Telemetry has no setting any more. Every player reads what is recorded and accepts it before the first server.
 
 **New**
@@ -30,6 +31,7 @@
 - The server window says when a message from a player's game could not be understood.
 - The server says at start how much network buffer the system gives it, and on Linux how to raise it when it is too small for a busy server.
 - Moving pages are drawn with the game's own frames.
+- Notices are shown whole, up to 200 letters, instead of being cut.
 - Pages and radio reach a site on the web only with the player's own yes.
 
 **Fixed**
