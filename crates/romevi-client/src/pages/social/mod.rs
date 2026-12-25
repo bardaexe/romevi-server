@@ -155,6 +155,11 @@ pub(crate) fn shown() -> Option<Shown> {
     SOCIAL.shown(Instant::now(), crate::platform::join::hides_ui())
 }
 
+/// The game presents a frame, a generated one or its own: said to a host that wants to hear of them.
+pub(crate) fn presented() {
+    SOCIAL.presented();
+}
+
 /// Its place at `now` until its page covers it, or why it did not open; none (and no work) else.
 pub(crate) fn opening(now: Instant) -> Option<Opening> {
     SOCIAL.opening(now)

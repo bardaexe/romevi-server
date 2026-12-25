@@ -25,8 +25,8 @@ const PAGE_LOST: i32 = 3;
 pub(super) fn run(arguments: &Arguments, input: usize, steps: Steps) -> ! {
     let picture =
         Shared::from_handle(arguments.frame).unwrap_or_else(|e| fail("the picture's memory", &e));
-    let words = words::listen(connect(arguments), input);
-    let mut overlay = Overlay::new(picture, (arguments.width, arguments.height), steps)
+    let (words, waker) = words::listen(connect(arguments), input);
+    let mut overlay = Overlay::new(picture, (arguments.width, arguments.height), waker, steps)
         .unwrap_or_else(|e| fail("starting the overlay", &e));
     while overlay.turn(&words) {
         let silent = overlay.state.silent(Instant::now());

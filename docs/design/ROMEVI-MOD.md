@@ -132,12 +132,36 @@ framework's own on the chain's queue draws as `romevi_present_v1` does. No prese
 without it because the graphics card is behind (`selfhost/ring.rs`): there are as many lists as frames
 on their way, up to eight, and only then is the oldest waited for. A generator's frames come through
 the same `Present`, from its own thread, and are drawn on one by one after they were generated, so a
-generated frame carries the pages too and is never made from a picture with them. When the player's
-overlay closes, and every ten seconds while it is open, the log says how many frames were presented
-with it and without it (`overlay: ... presented frames`, `compose/tally.rs`). `ResizeBuffers` waits
-for our lists. `SetColorSpace1` says when
+generated frame carries the pages too and is never made from a picture with them. Once a minute at
+most, for the overlay and for the pages, the log says how many frames were presented with them and
+without them, how many new pictures came, and how old the one shown was while something moved
+(`... presented frames`, `compose/tally.rs`). `ResizeBuffers` waits for our lists; nothing of ours is
+let go before the fence behind it has passed (`selfhost/ring.rs`). `SetColorSpace1` says when
 the output is HDR10; the paper white is the runtime's (`LARP_HDR_PAPER_WHITE`, else `hdr_paper_white`
 in its `settings.ini`, else 150 nits).
+
+**How smooth pages are.** A page's picture is made in another process, and a page that moves is as
+smooth as the game when every presented frame shows it one even step further. So the engine's frames
+start with the frames the game presents, whoever makes those: while something on a page moves its host
+sets `frames_wanted` in the picture's memory, and the framework says `frame` at every present
+(`Input::Frame`, `ToHost::Frame`). `romevi_nui::pace` decides which begin a picture: each one up to the
+limit (144, or a little more, for the overlay and a page with the focus; 60 for a page that is only
+looked at; 30 while nothing shows), else every second or third. The game goes first: when it leaves no
+processor idle, or the host's loop or the graphics card is behind, the host makes a picture with every
+second frame, then every third, and more again after a quiet while with room to spare. It does not go
+under 60 a second only because the processor is full, nor under 30 at all. The steps are whole frames
+(120, 60, 40), as anything between would be uneven. What moves is about two presented frames old. A page
+on which nothing moves asks for nothing, and its host's loop sleeps. The graphics card sends the picture
+by itself while the loop goes on, and the framework copies only the part of a picture that changed
+(`Shared::changed_since`). A change that is no animation is drawn by the engine 50 times a second at
+most, so for a moment after input `assets/smooth.js` makes it one; the same file scrolls the wheel's
+notches over several frames. The pointer is Windows' own: no picture carries it.
+
+Pages do not go through frame generation, for four reasons. A generator interpolates between two finished
+frames, so a page would be shown a whole frame of the game later than now. It moves pixels by the
+game's depth and motion vectors, which know nothing of a page: text over a moving street smears. Each
+runtime has its own generators, or none. And a page can simply be drawn for the generated frames too,
+which gives them a true picture and not a guessed one.
 
 **Input.** Two layers, both passing everything on while nothing of ROME VI's has the input:
 

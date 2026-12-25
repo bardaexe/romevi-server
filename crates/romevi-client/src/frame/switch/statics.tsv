@@ -481,6 +481,7 @@ run	what this game runtime does not allow, the same on every server	romevi-clien
 run	the drawing device and the page host	romevi-client: static BEHIND: AtomicUsize = AtomicUsize::new(0)
 run	the drawing device and the page host	romevi-client: static CODE: OnceLock<windows::core::Result<Code>> = OnceLock::new()
 run	the drawing device and the page host	romevi-client: static NOTE_HEIGHT: AtomicU32 = AtomicU32::new(0)
-run	the drawing device and the page host	romevi-client: static TALLY: Mutex<Tally> = Mutex::new(Tally::new())
+run	the drawing device and the page host	romevi-client: static OVERLAY: Mutex<Tally> = Mutex::new(Tally::new())
+run	the drawing device and the page host	romevi-client: static PAGES: Mutex<Tally> = Mutex::new(Tally::new())
 run	the drawing device and the page host	romevi-client: static WORDS: Mutex<Option<Arc<Words>>> = Mutex::new(None)
 run	the game's own respawn, held on every server	romevi-client: static DONE: Mutex<Done> = Mutex::new(Done { checked: None, found: None, })

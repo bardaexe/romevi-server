@@ -25,7 +25,7 @@ use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::core::Interface;
 
 use super::device::Texture;
-use super::upload::{Uploads, upload};
+use super::upload::{Fill, Uploads, upload};
 use crate::pages::dui::Memory;
 
 /// `ID3D12Device::CreateShaderResourceView`'s place in the device's vtable (d3d12.h): after
@@ -253,7 +253,7 @@ unsafe fn copy(
             &mut screen.texture,
             &mut screen.uploads,
             &mut |rows, pitch| memory.0.read_rows(peek, rows, pitch).is_some(),
-            (peek.width, peek.height, peek.sequence),
+            Fill::of(&peek),
             keep,
         )
     }
@@ -320,5 +320,6 @@ fn texture(device: &ID3D12Device) -> windows::core::Result<Texture> {
         width,
         height,
         sequence: 0,
+        begun: 0,
     })
 }

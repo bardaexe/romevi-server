@@ -8,7 +8,7 @@ use romevi_nui::{
         ipc::{Cursor, FromSocial, ToSocial},
         web::{self, Route},
     },
-    web::Answer,
+    web::{Answer, SMOOTH},
 };
 use servo::{
     ClipboardDelegate, ConsoleLogLevel, Cursor as EngineCursor, LoadStatus, NavigationRequest,
@@ -74,6 +74,7 @@ impl Page {
             let script: Rc<UserScript> = Rc::new(self.state().as_str().into());
             let content = Rc::new(UserContentManager::new(servo));
             content.add_script(Rc::clone(&script));
+            content.add_script(Rc::new(SMOOTH.into()));
             Early {
                 content,
                 script: RefCell::new(script),

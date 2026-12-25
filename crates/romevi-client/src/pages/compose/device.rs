@@ -87,6 +87,15 @@ pub(super) struct Texture {
     pub(super) height: u32,
     /// The picture it holds (its sequence in the shared memory).
     pub(super) sequence: u64,
+    /// When its host began that one (`romevi_nui::shm::Picture::begun`).
+    pub(super) begun: u64,
+}
+
+impl Texture {
+    /// What it holds is not known any more: the next picture is taken whole.
+    pub(super) fn forget(&mut self) {
+        self.sequence = 0;
+    }
 }
 
 pub(super) struct Compose {

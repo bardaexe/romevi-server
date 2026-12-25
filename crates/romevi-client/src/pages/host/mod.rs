@@ -52,5 +52,5 @@ pub(crate) use input::{
 };
 pub(crate) use process::raise_this_thread;
 pub use process::start;
-pub use talk::{callbacks, callbacks_waiting, deliver, fail, page, pages, unload};
+pub use talk::{callbacks, callbacks_waiting, deliver, fail, page, pages, presented, unload};
 pub(crate) use talk::{reshow_with_sites, view, view_close, view_message};

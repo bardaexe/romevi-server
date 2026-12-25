@@ -17,7 +17,7 @@ use windows::core::{Interface, s};
 use super::Present;
 use super::device::{Pipelines, Texture, compile, root_signature};
 use super::draw::picture_view;
-use super::upload::{Uploads, upload};
+use super::upload::{Fill, Uploads, upload};
 use crate::pages::dui::Drawn;
 
 /// A surface's quad: four corners in clip space, as a strip.
@@ -200,7 +200,7 @@ impl Quads {
                     &mut held.texture,
                     &mut held.uploads,
                     &mut |rows, pitch| memory.read_rows(peek, rows, pitch).is_some(),
-                    (peek.width, peek.height, peek.sequence),
+                    Fill::of(&peek),
                     keep,
                 )?;
             }

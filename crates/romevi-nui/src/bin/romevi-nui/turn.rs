@@ -15,7 +15,7 @@ use std::{
     sync::{
         Mutex, OnceLock, PoisonError, TryLockError,
         atomic::{AtomicU64, AtomicUsize, Ordering},
-        mpsc,
+        mpsc::{self, RecvTimeoutError},
     },
     time::{Duration, Instant},
 };
@@ -90,6 +90,12 @@ pub(super) fn heartbeat() {
     let spawned = std::thread::Builder::new()
         .name("romevi-nui-alive".into())
         .spawn(|| {
+            use windows::Win32::System::Threading::{
+                GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_HIGHEST,
+            };
+            // It runs a moment each second, also when the rest waits for a processor.
+            // SAFETY: this thread's own pseudo-handle.
+            let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST) };
             loop {
                 std::thread::sleep(Duration::from_secs(1));
                 if say(&heartbeat_word()).is_err() {
@@ -165,6 +171,7 @@ impl Host {
             ToHost::Unload { resource } => {
                 self.views.unload(&resource);
                 self.presses.focus(&resource, false);
+                self.focused.remove(&resource);
                 if self.versions.remove(&resource).is_some() {
                     self.pages.borrow_mut().remove(&resource);
                     self.run(format!("__nui.remove({})", quote(&resource)));
@@ -191,7 +198,7 @@ impl Host {
                 resource,
                 focus,
                 cursor,
-            } => self.focus(&resource, focus, cursor),
+            } => self.focus(resource, focus, cursor),
             ToHost::Reply { id, status, body } => {
                 if let Some((load, _)) = self.calls.remove(&id) {
                     Self::respond(load, Answer::json(status, &body));
@@ -200,30 +207,33 @@ impl Host {
             ToHost::Audio { volume, muted } => {
                 let _ = self.sound.send(audio::Level { volume, muted });
             }
-            ToHost::Resize { width, height } => {
-                let (width, height) = clamp(width, height);
-                let size = dpi::PhysicalSize::new(width, height);
-                if self.canvas.context.size() != size {
-                    self.canvas.webview.resize(size);
-                    self.delegate.dirty.set(true);
-                }
-            }
+            ToHost::Resize { width, height } => self.resize(width, height),
             ToHost::MouseMove { x, y } => self.hands.point(&self.canvas.webview, x, y),
             ToHost::MouseButton { button, down } => {
                 self.hands.button(&self.canvas.webview, button, down);
             }
             ToHost::Wheel { delta } => self.hands.wheel(&self.canvas.webview, delta),
             ToHost::Key { key, down, text } => self.key(key, down, text.as_deref()),
+            ToHost::Frame { at } => {
+                let at = moment(at);
+                self.frames.presented(at, self.canvas.room());
+                self.views.presented(at);
+            }
             ToHost::Quit => return false,
         }
         true
     }
 
     /// `resource`'s page is given the keyboard (and with `cursor` the mouse), or gives them back.
-    fn focus(&mut self, resource: &str, focus: bool, cursor: bool) {
-        self.presses.focus(resource, focus);
-        let name = serde_json::to_string(resource).unwrap_or_else(|_| "\"\"".into());
+    fn focus(&mut self, resource: String, focus: bool, cursor: bool) {
+        self.presses.focus(&resource, focus);
+        let name = serde_json::to_string(&resource).unwrap_or_else(|_| "\"\"".into());
         self.run(format!("__nui.focus({name}, {focus}, {cursor})"));
+        if focus || cursor {
+            self.focused.insert(resource);
+        } else {
+            self.focused.remove(&resource);
+        }
     }
 
     /// A key went down or up over the screen's pages.
@@ -235,12 +245,91 @@ impl Host {
             .key(&self.canvas.webview, key, (down, false), text);
     }
 
+    /// The game's picture is this large now.
+    fn resize(&mut self, width: u32, height: u32) {
+        let (width, height) = clamp(width, height);
+        let size = dpi::PhysicalSize::new(width, height);
+        if self.canvas.context.size() != size {
+            self.canvas.webview.resize(size);
+            self.delegate.dirty.set(true);
+        }
+    }
+
     /// Hand the engine's new picture of the screen's pages to the game.
     pub(super) fn publish(&mut self) {
-        if !self.delegate.dirty.replace(false) {
+        let now = Instant::now();
+        if !self.delegate.dirty.get() || !self.frames.may(now) || !self.canvas.room() {
             return;
         }
-        self.canvas.publish(&self.delegate.log, self.stats.as_mut());
+        self.delegate.dirty.set(false);
+        self.canvas
+            .publish(0, &self.delegate.log, self.stats.as_mut());
+        self.frames.made(now);
+    }
+
+    /// How often pictures are made from now on, and whether the game is to tell of its frames.
+    pub(super) fn keep_pace(&mut self) {
+        let now = Instant::now();
+        let picture = &self.canvas.picture;
+        self.frames.limit(if !self.focused.is_empty() {
+            HANDS_ON
+        } else if picture.peek().is_some_and(|picture| picture.visible) {
+            LOOKED_AT
+        } else {
+            UNSEEN
+        });
+        if let Some(said) = self.frames.turn(now) {
+            self.delegate.note(said);
+        }
+        let views = self.views.keep_pace(now);
+        picture.want_frames(self.frames.wanted(now) || views);
+    }
+
+    /// Hand over the pictures that have come from the graphics card. Whether others are on their way.
+    fn collect(&mut self) -> bool {
+        if let Some(took) = self.canvas.collect(self.stats.as_mut()) {
+            self.frames.handed(took);
+        }
+        self.views.collect() || self.canvas.awaits()
+    }
+
+    /// Rest until the next turn, or the next word. `false` when the game said to quit or is gone.
+    pub(super) fn rest(&mut self, messages: &mpsc::Receiver<Words>) -> bool {
+        if self.collect() || self.delegate.dirty.get() || self.views.dirty() {
+            // What came meanwhile is heard in the next turn.
+            nap();
+            return true;
+        }
+        match messages.recv_timeout(TURN_REST) {
+            Ok(words) => self.hear(words),
+            Err(RecvTimeoutError::Timeout) => true,
+            Err(RecvTimeoutError::Disconnected) => false,
+        }
+    }
+
+    /// One of the game's words, or the engine's. `false` when the game said to quit or is gone.
+    fn hear(&mut self, words: Words) -> bool {
+        match words {
+            Words::Said(ToHost::File { id, size }, bytes) => {
+                self.file(id, if size.is_some() { bytes } else { None });
+            }
+            Words::Said(message, _) => {
+                let input = matches!(
+                    message,
+                    ToHost::MouseMove { .. }
+                        | ToHost::MouseButton { .. }
+                        | ToHost::Wheel { .. }
+                        | ToHost::Key { .. }
+                );
+                if let Some(stats) = self.stats.as_mut().filter(|_| input) {
+                    stats.input(Instant::now());
+                }
+                return self.handle(message);
+            }
+            Words::Woken => self.waker.heard(),
+            Words::Gone => return false,
+        }
+        true
     }
 }
 
@@ -277,72 +366,77 @@ pub(super) fn say_all<Word: serde::Serialize>(messages: &[Word]) -> bool {
         .all(|message| ipc::write(&mut *output, message).is_ok())
 }
 
-/// The game's words as the reading thread hands them over (a file's bytes with its line);
-/// `None` when the game is gone.
-pub(super) type Words = Option<(ToHost, Option<Vec<u8>>)>;
+/// What the main loop waits for.
+pub(super) enum Words {
+    /// One of the game's words, a file's bytes with its line.
+    Said(ToHost, Option<Vec<u8>>),
+    /// The engine has something to do.
+    Woken,
+    /// The game is gone.
+    Gone,
+}
 
-/// The game's words that came since the last look, handed to the host. `false` when the game
-/// said to quit or is gone.
+/// The words that came since the last look, handed to the host: of the mouse's moves in a row only
+/// the last. `false` when the game said to quit or is gone.
 pub(super) fn take(host: &mut Host, messages: &mpsc::Receiver<Words>) -> bool {
-    // Whether input was handed over, for the time from input to picture.
-    let mut input = false;
+    let mut moved = None;
     loop {
-        match messages.try_recv() {
-            Ok(Some((ToHost::File { id, size }, bytes))) => {
-                host.file(id, if size.is_some() { bytes } else { None });
-            }
-            Ok(Some((message, _))) => {
-                input |= matches!(
-                    message,
-                    ToHost::MouseMove { .. }
-                        | ToHost::MouseButton { .. }
-                        | ToHost::Wheel { .. }
-                        | ToHost::Key { .. }
-                );
-                if !host.handle(message) {
+        let words = match messages.try_recv() {
+            Ok(words) => words,
+            Err(mpsc::TryRecvError::Empty) => break,
+            Err(mpsc::TryRecvError::Disconnected) => return false,
+        };
+        match words {
+            Words::Said(ToHost::MouseMove { .. }, _) => moved = Some(words),
+            Words::Woken | Words::Said(ToHost::Frame { .. }, _) => {
+                if !host.hear(words) {
                     return false;
                 }
             }
-            Ok(None) | Err(mpsc::TryRecvError::Disconnected) => return false,
-            Err(mpsc::TryRecvError::Empty) => {
-                if let Some(stats) = host.stats.as_mut().filter(|_| input) {
-                    stats.input(Instant::now());
+            // The mouse is where it was before what comes now.
+            _ => {
+                if !moved.take().is_none_or(|moved| host.hear(moved)) || !host.hear(words) {
+                    return false;
                 }
-                return true;
             }
         }
     }
+    moved.is_none_or(|moved| host.hear(moved))
 }
 
-/// The game's words from `input`, read on a thread of their own (a file's bytes with its
-/// line); `None` when it is gone.
-pub(super) fn listen(input: File) -> mpsc::Receiver<Words> {
+/// The game's words from `input`, read on a thread of their own, and what wakes the loop that waits
+/// for them.
+pub(super) fn listen(input: File) -> (mpsc::Receiver<Words>, Waker) {
     let (to_host, messages) = mpsc::channel::<Words>();
+    let woken = to_host.clone();
+    let waker = Waker::new(move || {
+        let _ = woken.send(Words::Woken);
+    });
     std::thread::spawn(move || {
         let mut input = BufReader::new(input);
         loop {
-            let message = match ipc::read::<ToHost>(&mut input) {
+            let words = match ipc::read::<ToHost>(&mut input) {
                 Ok(Some(ToHost::File {
                     id,
                     size: Some(size),
                 })) => match ipc::read_bytes(&mut input, size) {
-                    Ok(bytes) => Some((
+                    Ok(bytes) => Words::Said(
                         ToHost::File {
                             id,
                             size: Some(size),
                         },
                         Some(bytes),
-                    )),
-                    Err(_) => None,
+                    ),
+                    Err(_) => Words::Gone,
                 },
-                Ok(Some(message)) => Some((message, None)),
-                _ => None,
+                Ok(Some(message)) => Words::Said(message, None),
+                _ => Words::Gone,
             };
-            let end = message.is_none();
-            if to_host.send(message).is_err() || end {
+            let end = matches!(words, Words::Gone);
+            if to_host.send(words).is_err() || end {
                 return;
             }
         }
     });
-    messages
+    (messages, waker)
 }
