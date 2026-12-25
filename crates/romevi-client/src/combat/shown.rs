@@ -48,10 +48,11 @@ pub(super) fn plan(current: Option<i64>, ordered: f32, dead: bool, damage: f32) 
         (ordered.round() as i64).max(LOWEST_ALIVE)
     };
     let hit = match current {
+        // The death, a resource's own too (no damage): all of what the game shows, so the game plays
+        // its own death. A health only set to 0 leaves its player standing.
+        Some(current) if dead => Some(current.max(1)),
         _ if damage <= 0.0 => None,
         None => None,
-        // The death: all of what the game shows, so the game plays its own death.
-        Some(current) if dead => Some(current.max(1)),
         // A hit that leaves the ped alive in the game's sums too.
         Some(current) => {
             let room = current - LOWEST_ALIVE;
@@ -268,6 +269,8 @@ mod tests {
                 health: 0
             }
         );
+        // A resource set the health to 0: the game is to play that death too.
+        assert_eq!(plan(Some(130), 0.0, true, 0.0).hit, Some(130));
         // A ped the game already shows at 0 still gets its fatal hit.
         assert_eq!(plan(Some(0), 0.0, true, 5.0).hit, Some(1));
     }
