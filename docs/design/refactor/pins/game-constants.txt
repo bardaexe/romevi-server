@@ -456,6 +456,7 @@ src/crashes/catalogue.rs: 0x2426C2
 src/crashes/catalogue.rs: 0x613B56
 src/crashes/catalogue.rs: 0x613B56
 src/crashes/catalogue.rs: 0x20A34A0
+src/crashes/catalogue.rs: 0x50705D0
 src/crashes/catalogue.rs: 0x4AAEC44
 src/crashes/catalogue.rs: 0x24E58A0
 src/crashes/catalogue.rs: 0x4C030B9
@@ -487,7 +488,7 @@ src/crashes/catalogue.rs: 0x388B7C5
 src/crashes/catalogue.rs: 0x4FE1A18
 src/crashes/catalogue.rs: 0x4AAD563
 src/crashes/catalogue.rs: const REPORTS: &str = "playing with other players near (crash reports)"
-src/crashes/catalogue.rs: const CRASHES: &[Crash] = &[ Crash { id: "listener-list-first", offsets: &[0x4E9_8E10], what: "The game's listener list, first loop: a listener that is gone.", cause: "The loop reads each listener and its vtable without checking either.", reproduce: REPORTS, guard: Some("listener-list-first"), check: Check::Stub, state: State::Guarded, }, Crash { id: "listener-list-second", offsets: &[0x4E9_8E60], what: "The game's listener list, second loop: a listener that is gone.", cause: "The loop reads each listener and its vtable without checking either.", reproduce: REPORTS, guard: Some("listener-list-second"), check: Check::Stub, state: State::Guarded, }, Crash { id: "dependency-walk-empty-slot", offsets: &[0x395_D5B2], what: "The dependency walk lowers the count of a slot that is still empty.", cause: "The adder (`+0x4ECE180`) raises the slot count before it stores the dependant, so \ a walk on another thread can read a counted slot that is empty.", reproduce: "many vehicles made and deleted at once", guard: Some("dependency-walk-empty-slot"), check: Check::Stub, state: State::Guarded, }, Crash { id: "instance-reference-missing", offsets: &[0x33_8229], what: "An instance reference whose instance is missing.", cause: "The fast path raises the reference of the instance its lookup found, found or not.", reproduce: "the player's model changed quickly, near traffic", guard: Some("instance-reference-missing"), check: Check::Stub, state: State::Guarded, }, Crash { id: "instance-reference-callers", offsets: &[0x51F_3713], what: "A caller of the instance reference given no instance.", cause: "The caller reads the instance its global holds without checking it is there.", reproduce: "the player's model changed quickly, near traffic", guard: Some("instance-reference-callers"), check: Check::Stub, state: State::Guarded, }, Crash { id: "instance-release-null", offsets: &[0x51F_3820], what: "An instance release given no instance.", cause: "The release lowers the count of what it was given without checking it.", reproduce: "the player's model changed quickly, near traffic", guard: Some("instance-release-null"), check: Check::Stub, state: State::Guarded, }, Crash { id: "stream-reference-dead-handle", offsets: &[0x4E7_F1A9], what: "A stream reference released through a dead handle.", cause: "The release reads the handle's entry after its liveness test said it is dead.", reproduce: "the player's model changed quickly, near traffic", guard: Some("stream-reference-dead-handle"), check: Check::Stub, state: State::Guarded, }, Crash { id: "deferred-command-queue-full", offsets: &[0x24_26C2], what: "The game's deferred command queue is full.", cause: "The queue ends the game (`int3`) when its ring has no room for one more command.", reproduce: "a resource calling `DISABLE_AMBIENT_ROAD_POPULATION` every frame", guard: Some("deferred-command-queue-full"), check: Check::Stub, state: State::Guarded, }, Crash { id: "ped-array-first", offsets: &[0x61_3B56], what: "A ped array's first loop: a ped that is gone.", cause: "The loop gives each entry to a type check without checking the entry.", reproduce: "the player's model changed while peds are near", guard: Some("ped-array-first"), check: Check::Stub, state: State::Guarded, }, Crash { id: "ped-array-second", offsets: &[0x61_3B56], what: "A ped array's second loop: a ped that is gone.", cause: "The loop gives each entry to a type check without checking the entry.", reproduce: "the player's model changed while peds are near", guard: Some("ped-array-second"), check: Check::Stub, state: State::Guarded, }, Crash { id: "pending-creation-set-full", offsets: &[0x20A_34A0], what: "A pending-creation set is full (100 of a kind).", cause: "The insert writes past the set's end once it holds its capacity.", reproduce: "150 vehicles made in one tick", guard: Some("pending-creation-set-full"), check: Check::Stub, state: State::Guarded, }, Crash { id: "vehicle-gears-no-gearbox", offsets: &[0x4AA_EC44], what: "`_GET_NUM_AVAILABLE_VEHICLE_GEARS` on a vehicle without a gearbox.", cause: "The worker reads the gear count through the gearbox lookup's answer unchecked.", reproduce: "the native on a vehicle without a gearbox", guard: Some("vehicle-gears-count-no-gearbox"), check: Check::Stub, state: State::Guarded, }, Crash { id: "vehicle-gears-set-no-gearbox", offsets: &[], what: "`_SET_VEHICLE_MAXIMUM_AND_MINIMUM_GEAR` on a vehicle without a gearbox.", cause: "The worker gives the gearbox lookup's answer to the setter (`+0x24E58A0`) \ unchecked
+src/crashes/catalogue.rs: const CRASHES: &[Crash] = &[ Crash { id: "listener-list-first", offsets: &[0x4E9_8E10], what: "The game's listener list, first loop: a listener that is gone.", cause: "The loop reads each listener and its vtable without checking either.", reproduce: REPORTS, guard: Some("listener-list-first"), check: Check::Stub, state: State::Guarded, }, Crash { id: "listener-list-second", offsets: &[0x4E9_8E60], what: "The game's listener list, second loop: a listener that is gone.", cause: "The loop reads each listener and its vtable without checking either.", reproduce: REPORTS, guard: Some("listener-list-second"), check: Check::Stub, state: State::Guarded, }, Crash { id: "dependency-walk-empty-slot", offsets: &[0x395_D5B2], what: "The dependency walk lowers the count of a slot that is still empty.", cause: "The adder (`+0x4ECE180`) raises the slot count before it stores the dependant, so \ a walk on another thread can read a counted slot that is empty.", reproduce: "many vehicles made and deleted at once", guard: Some("dependency-walk-empty-slot"), check: Check::Stub, state: State::Guarded, }, Crash { id: "instance-reference-missing", offsets: &[0x33_8229], what: "An instance reference whose instance is missing.", cause: "The fast path raises the reference of the instance its lookup found, found or not.", reproduce: "the player's model changed quickly, near traffic", guard: Some("instance-reference-missing"), check: Check::Stub, state: State::Guarded, }, Crash { id: "instance-reference-callers", offsets: &[0x51F_3713], what: "A caller of the instance reference given no instance.", cause: "The caller reads the instance its global holds without checking it is there.", reproduce: "the player's model changed quickly, near traffic", guard: Some("instance-reference-callers"), check: Check::Stub, state: State::Guarded, }, Crash { id: "instance-release-null", offsets: &[0x51F_3820], what: "An instance release given no instance.", cause: "The release lowers the count of what it was given without checking it.", reproduce: "the player's model changed quickly, near traffic", guard: Some("instance-release-null"), check: Check::Stub, state: State::Guarded, }, Crash { id: "stream-reference-dead-handle", offsets: &[0x4E7_F1A9], what: "A stream reference released through a dead handle.", cause: "The release reads the handle's entry after its liveness test said it is dead.", reproduce: "the player's model changed quickly, near traffic", guard: Some("stream-reference-dead-handle"), check: Check::Stub, state: State::Guarded, }, Crash { id: "deferred-command-queue-full", offsets: &[0x24_26C2], what: "The game's deferred command queue is full.", cause: "The queue ends the game (`int3`) when its ring has no room for one more command.", reproduce: "a resource calling `DISABLE_AMBIENT_ROAD_POPULATION` every frame", guard: Some("deferred-command-queue-full"), check: Check::Stub, state: State::Guarded, }, Crash { id: "ped-array-first", offsets: &[0x61_3B56], what: "A ped array's first loop: a ped that is gone.", cause: "The loop gives each entry to a type check without checking the entry.", reproduce: "the player's model changed while peds are near", guard: Some("ped-array-first"), check: Check::Stub, state: State::Guarded, }, Crash { id: "ped-array-second", offsets: &[0x61_3B56], what: "A ped array's second loop: a ped that is gone.", cause: "The loop gives each entry to a type check without checking the entry.", reproduce: "the player's model changed while peds are near", guard: Some("ped-array-second"), check: Check::Stub, state: State::Guarded, }, Crash { id: "pending-creation-set-full", offsets: &[0x20A_34A0], what: "A pending-creation set is full (100 of a kind).", cause: "The insert writes past the set's end once it holds its capacity.", reproduce: "150 vehicles made in one tick", guard: Some("pending-creation-set-full"), check: Check::Stub, state: State::Guarded, }, Crash { id: "new-object-component-copy", offsets: &[0x507_05D0], what: "A queued job copies a component to an object it just made, which has no component \ list yet.", cause: "The component lookup reads the new object's list without checking it, and the \ copy does not check its target.", reproduce: "many shared cars made and removed quickly (a crash report)", guard: Some("new-object-component-copy"), check: Check::Stub, state: State::Guarded, }, Crash { id: "vehicle-gears-no-gearbox", offsets: &[0x4AA_EC44], what: "`_GET_NUM_AVAILABLE_VEHICLE_GEARS` on a vehicle without a gearbox.", cause: "The worker reads the gear count through the gearbox lookup's answer unchecked.", reproduce: "the native on a vehicle without a gearbox", guard: Some("vehicle-gears-count-no-gearbox"), check: Check::Stub, state: State::Guarded, }, Crash { id: "vehicle-gears-set-no-gearbox", offsets: &[], what: "`_SET_VEHICLE_MAXIMUM_AND_MINIMUM_GEAR` on a vehicle without a gearbox.", cause: "The worker gives the gearbox lookup's answer to the setter (`+0x24E58A0`) \ unchecked
 src/crashes/guarded.rs: 0x1EC8C2F
 src/crashes/guarded.rs: 0x506E0A0
 src/crashes/guarded.rs: 0x4E3FA80
@@ -1580,6 +1581,7 @@ src/guards/engine.rs: const COMMAND_QUEUE: &str = "deferred-command-queue-full"
 src/guards/engine.rs: const PED_FIRST: &str = "ped-array-first"
 src/guards/engine.rs: const PED_SECOND: &str = "ped-array-second"
 src/guards/engine.rs: const PENDING_SET: &str = "pending-creation-set-full"
+src/guards/engine.rs: const NEW_OBJECT: &str = "new-object-component-copy"
 src/guards/forced_save.rs: 0x1B6B6FB
 src/guards/forced_save.rs: 0x83
 src/guards/forced_save.rs: 0xF8
@@ -2015,10 +2017,12 @@ src/guards/kernel.rs: 0x3000
 src/guards/kernel.rs: 0x8000
 src/guards/kernel.rs: 0x04
 src/guards/kernel.rs: 0x20
+src/guards/kernel.rs: 0x10000
 src/guards/kernel.rs: const COMMIT_RESERVE: u32 = 0x3000
 src/guards/kernel.rs: const RELEASE: u32 = 0x8000
 src/guards/kernel.rs: const READWRITE: u32 = 0x04
 src/guards/kernel.rs: const EXECUTE_READ: u32 = 0x20
+src/guards/kernel.rs: const GRANULARITY: usize = 0x1_0000
 src/guards/listeners.rs: 0x4E98E10
 src/guards/listeners.rs: 0x48
 src/guards/listeners.rs: 0x8B
@@ -2077,6 +2081,52 @@ src/guards/listeners.rs: const VTABLE_LOAD: std::ops::Range<usize> = 7..10
 src/guards/listeners.rs: const SLOT_LOAD: std::ops::Range<usize> = 10..14
 src/guards/mod.rs: const NO_LOCKS: &str = "no memory for its locks"
 src/guards/mod.rs: const PROBE_ONLY: &str = "only with the development probe's word forced-save"
+src/guards/near_calls.rs: 0xE8
+src/guards/near_calls.rs: 0x40000000
+src/guards/near_calls.rs: const CALL_NEAR: u8 = 0xE8
+src/guards/near_calls.rs: const CALL_LEN: usize = 5
+src/guards/near_calls.rs: const STUB_REACH: usize = 0x4000_0000
+src/guards/new_object.rs: 0x50705D0
+src/guards/new_object.rs: 0x4F56F90
+src/guards/new_object.rs: 0xF7F7D0
+src/guards/new_object.rs: 0x389746D
+src/guards/new_object.rs: 0x3897478
+src/guards/new_object.rs: 0x3897459
+src/guards/new_object.rs: 0x48
+src/guards/new_object.rs: 0x89
+src/guards/new_object.rs: 0xC1
+src/guards/new_object.rs: 0x48
+src/guards/new_object.rs: 0x89
+src/guards/new_object.rs: 0xF2
+src/guards/new_object.rs: 0x48
+src/guards/new_object.rs: 0x8B
+src/guards/new_object.rs: 0x46
+src/guards/new_object.rs: 0x60
+src/guards/new_object.rs: 0x48
+src/guards/new_object.rs: 0x8B
+src/guards/new_object.rs: 0x48
+src/guards/new_object.rs: 0x28
+src/guards/new_object.rs: 0x48
+src/guards/new_object.rs: 0x8B
+src/guards/new_object.rs: 0x4F
+src/guards/new_object.rs: 0x28
+src/guards/new_object.rs: 0x48
+src/guards/new_object.rs: 0x89
+src/guards/new_object.rs: 0xC6
+src/guards/new_object.rs: 0x48
+src/guards/new_object.rs: 0x85
+src/guards/new_object.rs: 0xC9
+src/guards/new_object.rs: 0x74
+src/guards/new_object.rs: 0x31
+src/guards/new_object.rs: 0xC0
+src/guards/new_object.rs: 0xC3
+src/guards/new_object.rs: const FAULT: usize = 0x507_05D0
+src/guards/new_object.rs: const LOOKUP: usize = 0x4F5_6F90
+src/guards/new_object.rs: const COPY: usize = 0xF7_F7D0
+src/guards/new_object.rs: const LOOKUP_CALL_AT: usize = 0x389_746D
+src/guards/new_object.rs: const COPY_CALL_AT: usize = 0x389_7478
+src/guards/new_object.rs: const BEFORE_AT: usize = 0x389_7459
+src/guards/new_object.rs: const ZERO: u8 = 0x74
 src/guards/owners.rs: 0x4718CC0
 src/guards/owners.rs: 0x41
 src/guards/owners.rs: 0x57

@@ -15,7 +15,9 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use super::code::JUMP_LEN;
 use super::sites::Site;
-use super::{commands, creation, dependencies, instances, listeners, ped_arrays, streams};
+use super::{
+    commands, creation, dependencies, instances, listeners, new_object, ped_arrays, streams,
+};
 
 /// The counters: commands the deferred command queue dropped, ids the pending-creation sets
 /// dropped.
@@ -44,10 +46,12 @@ pub(crate) const COMMAND_QUEUE: &str = "deferred-command-queue-full";
 pub(crate) const PED_FIRST: &str = "ped-array-first";
 pub(crate) const PED_SECOND: &str = "ped-array-second";
 pub(crate) const PENDING_SET: &str = "pending-creation-set-full";
+/// Put in by changing where two calls go, not over the code (`new_object`, `super::install`).
+pub(crate) const NEW_OBJECT: &str = "new-object-component-copy";
 
 /// Where each engine guard's crash was, by the guard's name: the offset from the image base the
 /// game faulted at before the guard (for the crash catalogue and the framework's log).
-pub const CRASHES: [(&str, u64); 11] = [
+pub const CRASHES: [(&str, u64); 12] = [
     (LISTENER_FIRST, listeners::FIRST_AT as u64),
     (LISTENER_SECOND, listeners::SECOND_AT as u64),
     (DEPENDENCY, dependencies::SLOT_AT as u64),
@@ -59,6 +63,7 @@ pub const CRASHES: [(&str, u64); 11] = [
     (PED_FIRST, ped_arrays::TYPE_CHECK_CALL as u64),
     (PED_SECOND, ped_arrays::TYPE_CHECK_CALL as u64),
     (PENDING_SET, creation::INSERT_AT as u64),
+    (NEW_OBJECT, new_object::FAULT as u64),
 ];
 
 /// Where the counters are once the guards are in; 0 before.
@@ -302,7 +307,7 @@ pub(crate) fn every_site_name() -> Vec<&'static str> {
         .chain(engine(BASE, SIZE, MEMORY))
         .chain(super::gearbox::gearbox(BASE))
         .map(|site| site.name)
-        .chain(["target-scan list"])
+        .chain(["target-scan list", NEW_OBJECT])
         .collect()
 }
 
