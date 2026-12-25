@@ -21,9 +21,10 @@ use crate::game::{Game, entity as handle, limp, making, motion, take_up};
 use crate::platform::telemetry::decision;
 use crate::world::registry;
 
+use super::anew;
 use super::copies::{Copy, PEDS, Peds, kill, publish, record, state};
 use super::detail::apply;
-use super::records::{self, Now};
+use super::records::Now;
 use super::tasks::{ended, start};
 
 /// Once a frame: the copies of `entities` (the shared peds and vehicles near this player), what
@@ -46,17 +47,17 @@ struct Round {
 }
 
 /// One shared ped as the views have it this frame, with its copy's ped in this game.
-struct Shown<'a> {
-    shared: &'a entity::Shared,
-    detail: &'a PedDetail,
-    guid: u128,
-    ped: Value,
+pub(super) struct Shown<'a> {
+    pub(super) shared: &'a entity::Shared,
+    pub(super) detail: &'a PedDetail,
+    pub(super) guid: u128,
+    pub(super) ped: Value,
     /// This game simulates it.
-    simulating: bool,
-    dead: bool,
+    pub(super) simulating: bool,
+    pub(super) dead: bool,
     /// Its ped may have its health written (`crate::game::settling`): not on the frame it was
     /// bound.
-    settled: bool,
+    pub(super) settled: bool,
 }
 
 /// The frame's work of [`tick`], in its steps.
@@ -164,7 +165,7 @@ fn show(
         &mut round.starts,
         &|| format!("shared ped {}", shared.id.get()),
     );
-    nobody_else(&mut copy.body, shared);
+    anew::nobody_else(&mut copy.body, shared);
     let Some(guid) = copy.body.live() else {
         return;
     };
@@ -177,7 +178,7 @@ fn show(
         dead: shared.body.flags & ped::DEAD != 0,
         settled: copy.settling.due(guid, Instant::now(), true),
     };
-    match usable(game, copy, entities, &this) {
+    match anew::usable(game, copy, entities, &this) {
         Now::Write => {}
         Now::Leave => return,
         Now::Remake => return remake(game, peds, shared.id, guid),
@@ -205,66 +206,6 @@ fn show(
     } else {
         walk_copy(game, copy, &this);
     }
-}
-
-/// One of the streets whose model does not load waits for it: they are not made as the story's
-/// player, or a street would be full of that one person.
-fn nobody_else(body: &mut making::Body, shared: &entity::Shared) {
-    let fallback = matches!(body, making::Body::Loading { model, .. }
-        if *model == making::FALLBACK_MODEL);
-    if shared.street && fallback && shared.model != making::FALLBACK_MODEL {
-        *body = making::Body::Resting(making::RETRY_FRAMES);
-    }
-}
-
-/// Whoever is in the game is drawn (`super::seen`), before anything may leave them alone. Whether the
-/// copy is of no use.
-fn draw(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown) -> bool {
-    let rides = !this.simulating && !this.dead;
-    let ped = (this.shared, this.guid);
-    super::seen::step(game, &mut copy.seen, ped, entities, rides)
-}
-
-/// A copy the game never seated goes, and is made anew after a rest.
-fn rest(game: &Game, copy: &mut Copy, guid: u128) {
-    game.delete(guid);
-    copy.body = making::Body::Resting(making::RETRY_FRAMES);
-    copy.seen = Default::default();
-    copy.falls = Default::default();
-    copy.simulating = None;
-    copy.generation = 0;
-    copy.applied = None;
-    copy.task = None;
-    copy.seated = None;
-    copy.tasked = None;
-    copy.armed = Armed::Unarmed;
-}
-
-/// The copy's ped is drawn, and whether it can be written to (`super::records`); said once when it
-/// cannot. One the game never seated rests; one that was brought back to life is made again: a new
-/// ped takes up all the server has of it.
-fn usable(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown) -> Now {
-    let rises = copy.rising.due(copy.dead && !this.dead, Instant::now());
-    if copy.dead && !this.dead {
-        return if rises { Now::Remake } else { Now::Leave };
-    }
-    if draw(game, copy, entities, this) {
-        let id = this.shared.id.get();
-        tracing::info!(
-            "shared ped {id}: the game does not seat it in its vehicle; made anew later"
-        );
-        rest(game, copy, this.guid);
-        return Now::Leave;
-    }
-    let max_health = i64::from(this.detail.max_health);
-    let whole = records::whole(game, this.guid, &this.ped, max_health);
-    if !whole && copy.bare.is_none() {
-        tracing::info!(
-            "shared ped {}: the game keeps no health record for it and makes none now; left alone",
-            this.shared.id.get()
-        );
-    }
-    records::now(whole, &mut copy.bare, Instant::now())
 }
 
 /// A copy this game simulates that rides with a player: seated where the server says, and out
@@ -310,6 +251,7 @@ fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared
         armed: Armed::Unarmed,
         riding: Default::default(),
         worn: None,
+        reviving: None,
         falls: Default::default(),
         seen: Default::default(),
     });
@@ -419,7 +361,11 @@ fn simulate(
     };
     let placed = Take::parts(take.parts & (take::POSITION | take::HEADING));
     let moves = copy.seated.is_none() && placed != Take::NONE;
-    if copy.generation != shared.generation && !waits(moves, dead, || motion::limp(game, ped)) {
+    let limp = || motion::limp(game, ped);
+    if copy.generation != shared.generation
+        && !anew::may_revive(copy, shared, take)
+        && !waits(moves, dead, limp)
+    {
         if moves {
             take_up::place(game, ped, &shared.body, placed);
         }

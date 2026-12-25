@@ -55,6 +55,8 @@ pub(super) struct Copy {
     pub(super) riding: Riding,
     /// The skin a resource gave it, as this game's ped is dressed in it.
     pub(super) worn: super::skins::Worn,
+    /// Dead, and given a health by the server: under which generation, and since when.
+    pub(super) reviving: Option<(u32, Instant)>,
     /// Falling, and leaving its seat (`super::falls`).
     pub(super) falls: super::falls::Falls,
     /// Whether it is drawn (`super::seen`).
@@ -119,6 +121,7 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         armed: Armed::Unarmed,
         riding: Riding::default(),
         worn: None,
+        reviving: None,
         falls: Default::default(),
         seen: Default::default(),
     });

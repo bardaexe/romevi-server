@@ -152,7 +152,8 @@ fn refused_by_resource(
     }
 }
 
-/// The street drivers this game simulates drive about: told once a generation.
+/// The street drivers this game simulates drive about: told once a generation, once the driver is made
+/// and in the car (told before, the game forgets it, and the car would stand there).
 pub(super) fn drive(
     game: &Game,
     streets: &mut Streets,
@@ -175,9 +176,21 @@ pub(super) fn drive(
         else {
             continue;
         };
-        if streets.driving.get(&driver) != Some(&car.generation)
-            && let (Some(ped), Some(vehicle)) = (registry::ped(driver), registry::vehicle(car.id))
-        {
+        if streets.driving.get(&driver) != Some(&car.generation) {
+            let (Some(ped), Some(vehicle)) = (registry::ped(driver), registry::vehicle(car.id))
+            else {
+                continue;
+            };
+            let arguments = [
+                handle(ped),
+                handle(vehicle),
+                json!(false),
+                json!(false),
+                json!(false),
+            ];
+            if !game.bool(native!("IS_PED_IN_VEHICLE"), &arguments) {
+                continue;
+            }
             game.run(
                 native!("TASK_VEHICLE_DRIVE_WANDER"),
                 &[

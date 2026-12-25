@@ -31,6 +31,7 @@
 //!   `ADD_RELATIONSHIP_GROUP` for each group, then `SET_RELATIONSHIP_BETWEEN_GROUPS`; every
 //!   game puts other players' stand-ins in the game's `PLAYER` group.
 
+mod anew;
 mod copies;
 mod detail;
 mod falls;

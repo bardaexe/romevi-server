@@ -18,7 +18,7 @@ const NEVER_KNOCKED_OFF: i32 = 1;
 /// How long a dead shared ped is shown alive before it is made anew: for a moment the views, played back
 /// a little late, still show it on its feet. Only a resource brings one back, so the wait is no matter
 /// (players: [`Death`]).
-const RISES_AFTER: Duration = Duration::from_millis(500);
+pub(crate) const RISES_AFTER: Duration = Duration::from_millis(500);
 
 /// When the player whose stand-in lies dead here died, in the server's milliseconds (wrapping), or a
 /// little later. The word of a death comes ahead of the views, which are played back late: what they
