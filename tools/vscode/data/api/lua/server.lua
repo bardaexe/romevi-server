@@ -602,7 +602,7 @@
 
 ---A vehicle's broken parts, by the game's numbers. Read, all three lists are there.
 ---@class VehicleCondition
----@field doorsOff? integer[] The doors that are off: 0 to 5.
+---@field doorsOff? integer[] The doors that are off: 0 to 31 (see `Vehicle:IsDoorOpen`).
 ---@field tyresBurst? integer[] The wheels whose tyre is burst: 0 to 5.
 ---@field windowsGone? integer[] The windows that are gone: 0 to 11.
 
@@ -13982,7 +13982,7 @@ function Vehicle_methods:IsDestroyed() end
 ---Whether the server has one of its doors open.
 ---
 ---A player who opens or shuts a door by hand changes it too: the game that drives the car tells the
----server. A door the model lacks, or one torn off, reads as the server last had it.
+---server. A door the model lacks, or one torn off, reads as shut once a game simulates the vehicle.
 ---
 ---**Tell the player whether the boot of their car is open**
 ---```lua
@@ -13995,7 +13995,7 @@ function Vehicle_methods:IsDestroyed() end
 ---    return vehicle:IsDoorOpen(BOOT) and 'The boot is open' or 'The boot is shut'
 ---end)
 ---```
----@param door integer The game's door number, 0 to 5: front left 0, rear left 1, front right 2, rear right 3, the hood 4, the boot 5 (as read on one car).
+---@param door integer The game's door number, 0 to 31: front left 0, rear left 1, front right 2, rear right 3, the hood 4, the boot 5 (as read on one car); the numbers from 6 on are a vehicle's further doors, as the game numbers them (its own missions open 17 most often).
 ---@return boolean # False when the vehicle is gone.
 function Vehicle_methods:IsDoorOpen(door) end
 
@@ -14012,7 +14012,7 @@ function Vehicle_methods:IsDoorOpen(door) end
 ---    return 'Open doors: ' .. table.concat(open, ', ')
 ---end)
 ---```
----@return integer[] # The open doors' numbers (0 to 5), rising; empty when none is open or the vehicle is gone.
+---@return integer[] # The open doors' numbers (0 to 31), rising; empty when none is open or the vehicle is gone.
 function Vehicle_methods:GetOpenDoors() end
 
 ---Opens or shuts one of its doors in every game.
@@ -14032,7 +14032,7 @@ function Vehicle_methods:GetOpenDoors() end
 ---    if not ok then return 'Could not open it: ' .. why end
 ---end)
 ---```
----@param door integer The game's door number, 0 to 5 (see `IsDoorOpen`).
+---@param door integer The game's door number, 0 to 31 (see `IsDoorOpen`).
 ---@param open boolean True opens it, false shuts it.
 ---@return boolean
 ---@return reason?
@@ -14108,7 +14108,7 @@ function Vehicle_methods:ClearParts() end
 ---    print(vehicle:GetOccupant(-1))
 ---end)
 ---```
----@param seat integer -1 for the driver's, 0 to 15 for the passengers'.
+---@param seat integer -1 for the driver's, 0 to 31 for the passengers'.
 ---@return Player|Ped|nil # Nil for an empty seat.
 function Vehicle_methods:GetOccupant(seat) end
 

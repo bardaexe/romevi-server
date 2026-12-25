@@ -89,6 +89,9 @@ pub(super) struct Car {
     pub(super) wrecked: bool,
     /// Its model's bones are not known to be missing: its parts may be read and broken.
     pub(super) bones: bool,
+    /// The doors the copy has, as door bits (`super::doors_there`): no other door is broken,
+    /// read or said. None while the game has no list of them: they are broken once it has.
+    pub(super) doors: u32,
 }
 
 /// What this game did with one copy.
@@ -129,8 +132,8 @@ fn passed(last: Option<Instant>, every: Duration, now: Instant) -> bool {
 }
 
 /// The bits below `count` for which `is` answers yes.
-fn bits(count: u8, mut is: impl FnMut(u8) -> bool) -> u16 {
-    (0..count).fold(0, |mask, n| mask | u16::from(is(n)) << n)
+fn bits(count: u8, mut is: impl FnMut(u8) -> bool) -> u32 {
+    (0..count).fold(0, |mask, n| mask | u32::from(is(n)) << n)
 }
 
 impl Conditions {
@@ -277,6 +280,12 @@ fn put(shop: &mut impl BodyShop, car: &Car, kept: &mut Kept, now: Instant) {
         (kept.misses, kept.refused) = (0, VehicleCondition::default());
         kept.repaired = car.simulating;
     }
+    let on_the_copy = |parts: VehicleCondition| VehicleCondition {
+        doors_off: parts.doors_off & car.doors,
+        ..parts
+    };
+    // A door the copy does not have (yet) is not put down as done.
+    let (view, broken) = (on_the_copy(view), on_the_copy(broken));
     if !broken.whole() {
         shop.break_parts(car.guid, &broken, car.protected);
     }
@@ -311,14 +320,14 @@ fn mended(
     lacking: &VehicleCondition,
 ) -> VehicleCondition {
     let view = car.view.broke(refused).broke(lacking);
-    let has = |mask: u8, n: u8| mask & (1 << n) != 0;
     let doors = bits(DOORS, |door| {
-        has(view.doors_off, door) && shop.door_off(car.guid, door) == Some(false)
+        view.doors_off & car.doors & (1 << door) != 0
+            && shop.door_off(car.guid, door) == Some(false)
     });
     let tyres = view.tyres_burst != 0 && shop.any_tyre_burst(car.guid) == Some(false);
     let whole = view.windows_gone != 0 && shop.every_window_whole(car.guid) == Some(true);
     VehicleCondition {
-        doors_off: doors as u8,
+        doors_off: doors,
         tyres_burst: if tyres { view.tyres_burst } else { 0 },
         windows_gone: if whole { view.windows_gone } else { 0 },
         repairs: view.repairs,
@@ -357,7 +366,9 @@ fn keep(
 
 /// The parts that read broken in this game, those the model lacks among them.
 fn reading(shop: &mut impl BodyShop, car: &Car) -> VehicleCondition {
-    let doors = bits(DOORS, |door| shop.door_off(car.guid, door) == Some(true));
+    let doors = bits(DOORS, |door| {
+        car.doors & (1 << door) != 0 && shop.door_off(car.guid, door) == Some(true)
+    });
     let mut tyres = 0;
     if shop.any_tyre_burst(car.guid) == Some(true) {
         tyres = bits(WHEELS, |wheel| {
@@ -371,9 +382,9 @@ fn reading(shop: &mut impl BodyShop, car: &Car) -> VehicleCondition {
         });
     }
     VehicleCondition {
-        doors_off: doors as u8,
+        doors_off: doors,
         tyres_burst: tyres as u8,
-        windows_gone: windows,
+        windows_gone: windows as u16,
         repairs: car.view.repairs,
     }
 }

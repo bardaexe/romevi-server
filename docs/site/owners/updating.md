@@ -175,7 +175,8 @@ This build speaks **protocol 42**. Players need ROME VI of protocol 42 to join; 
 configuration is TOML now: **write your `server.toml` before you update**
 ([The settings](server-toml.md)); a `.cfg` file is not read any more.
 
-Resources can now find the parts of cars and people by name, tune one vehicle's power,
+Every door of a vehicle now opens, shuts and comes off the same for everyone. Resources can now
+find the parts of cars and people by name, tune one vehicle's power,
 top speed and grip for everyone who drives it, and open garage doors, gates and vault doors for
 everyone, slowly or at once. Four things work differently without a change of yours:
 

@@ -29499,14 +29499,14 @@
             "server"
           ],
           "summary": "Whether the server has one of its doors open.",
-          "description": "A player who opens or shuts a door by hand changes it too: the game that drives the car tells the\nserver. A door the model lacks, or one torn off, reads as the server last had it.",
+          "description": "A player who opens or shuts a door by hand changes it too: the game that drives the car tells the\nserver. A door the model lacks, or one torn off, reads as shut once a game simulates the vehicle.",
           "params": [
             {
               "name": "door",
               "type": "integer",
               "optional": false,
               "variadic": false,
-              "doc": "The game's door number, 0 to 5: front left 0, rear left 1, front right 2, rear right 3, the hood 4, the boot 5 (as read on one car)."
+              "doc": "The game's door number, 0 to 31: front left 0, rear left 1, front right 2, rear right 3, the hood 4, the boot 5 (as read on one car); the numbers from 6 on are a vehicle's further doors, as the game numbers them (its own missions open 17 most often)."
             }
           ],
           "returns": [
@@ -29539,7 +29539,7 @@
           "returns": [
             {
               "type": "integer[]",
-              "doc": "The open doors' numbers (0 to 5), rising; empty when none is open or the vehicle is gone."
+              "doc": "The open doors' numbers (0 to 31), rising; empty when none is open or the vehicle is gone."
             }
           ],
           "reasons": [],
@@ -29568,7 +29568,7 @@
               "type": "integer",
               "optional": false,
               "variadic": false,
-              "doc": "The game's door number, 0 to 5 (see `IsDoorOpen`)."
+              "doc": "The game's door number, 0 to 31 (see `IsDoorOpen`)."
             },
             {
               "name": "open",
@@ -29718,7 +29718,7 @@
               "type": "integer",
               "optional": false,
               "variadic": false,
-              "doc": "-1 for the driver's, 0 to 15 for the passengers'."
+              "doc": "-1 for the driver's, 0 to 31 for the passengers'."
             }
           ],
           "returns": [
@@ -36065,7 +36065,7 @@
           "name": "doorsOff",
           "type": "integer[]",
           "optional": true,
-          "doc": "The doors that are off: 0 to 5."
+          "doc": "The doors that are off: 0 to 31 (see `Vehicle:IsDoorOpen`)."
         },
         {
           "name": "tyresBurst",
