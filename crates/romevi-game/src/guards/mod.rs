@@ -7,7 +7,8 @@
 // the ROME VI contributors, 2026: the guards are put in from the game image ROME VI attached,
 // and what came of each is returned for the framework's log; the engine's guards (`engine.rs`),
 // the gearbox natives' guards (`gearbox.rs`) and the continued start's (`forced_save.rs`, with the
-// probe's word only), written by the ROME VI contributors, are put in after them.
+// probe's word only), written by the ROME VI contributors, are put in after them. The far grid's
+// change (`far_grid.rs`, from FasterMP's `mods/sixm/src/far_grid.rs`) is put in last.
 
 //! Guards for faults in the game itself: about forty places where the game reads through a
 //! pointer without looking, each found in crash reports with other players' people and cars
@@ -35,6 +36,7 @@ mod commands;
 mod creation;
 mod dependencies;
 pub mod engine;
+mod far_grid;
 mod forced_save;
 mod gearbox;
 mod instances;
@@ -112,6 +114,7 @@ pub fn install(image: &Image) -> Vec<(&'static str, Outcome)> {
         },
     ));
     done.push(("target-scan list", scan_list::install(base, &read)));
+    done.push(("far grid cell", far_grid::install(base, &read)));
     done
 }
 

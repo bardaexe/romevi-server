@@ -1580,6 +1580,41 @@ src/guards/engine.rs: const COMMAND_QUEUE: &str = "deferred-command-queue-full"
 src/guards/engine.rs: const PED_FIRST: &str = "ped-array-first"
 src/guards/engine.rs: const PED_SECOND: &str = "ped-array-second"
 src/guards/engine.rs: const PENDING_SET: &str = "pending-creation-set-full"
+src/guards/far_grid.rs: 0x45DA40
+src/guards/far_grid.rs: 0x81
+src/guards/far_grid.rs: 0xF9
+src/guards/far_grid.rs: 0xFF
+src/guards/far_grid.rs: 0xFF
+src/guards/far_grid.rs: 0x03
+src/guards/far_grid.rs: 0x00
+src/guards/far_grid.rs: 0x77
+src/guards/far_grid.rs: 0x0F
+src/guards/far_grid.rs: 0x89
+src/guards/far_grid.rs: 0xC8
+src/guards/far_grid.rs: 0xC1
+src/guards/far_grid.rs: 0xE9
+src/guards/far_grid.rs: 0x09
+src/guards/far_grid.rs: 0x25
+src/guards/far_grid.rs: 0xFF
+src/guards/far_grid.rs: 0x01
+src/guards/far_grid.rs: 0x00
+src/guards/far_grid.rs: 0x00
+src/guards/far_grid.rs: 0x89
+src/guards/far_grid.rs: 0x02
+src/guards/far_grid.rs: 0x41
+src/guards/far_grid.rs: 0x89
+src/guards/far_grid.rs: 0x08
+src/guards/far_grid.rs: 0xC3
+src/guards/far_grid.rs: 0x81
+src/guards/far_grid.rs: 0xE1
+src/guards/far_grid.rs: 0xFF
+src/guards/far_grid.rs: 0xFF
+src/guards/far_grid.rs: 0x03
+src/guards/far_grid.rs: 0x00
+src/guards/far_grid.rs: 0x90
+src/guards/far_grid.rs: 0x90
+src/guards/far_grid.rs: const SPLIT: usize = 0x45_DA40
+src/guards/far_grid.rs: const NOT_THIS_BUILD: Refused = "the code is not this build's"
 src/guards/forced_save.rs: 0x1B6B6FB
 src/guards/forced_save.rs: 0x83
 src/guards/forced_save.rs: 0xF8
