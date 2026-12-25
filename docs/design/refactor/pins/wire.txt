@@ -33,6 +33,7 @@ packet.to_client.order.sits	{"t":"order","order":"sits","players":[[3,{"scenario
 packet.to_client.order.ammo	{"t":"order","order":"ammo","fresh":true,"weapons":[[1668290678,30]],"types":[[195939070,-12]]}
 packet.to_client.order.money	{"t":"order","order":"money","cash":1500,"bank":20000}
 packet.to_client.order.mapPart	{"t":"order","order":"mapPart","part":15180641337967018013,"shown":false}
+packet.to_client.order.mapBounds	{"t":"order","order":"mapBounds","boxes":[[[29000.0,-29500.0,-50.0],[29800.0,-28000.0,600.5]]]}
 packet.to_client.order.sceneryHide	{"t":"order","order":"sceneryHide","model":3013873767313607485,"at":[-990.25,-2700.0,20.5],"hidden":true}
 packet.to_client.order.photo	{"t":"order","order":"photo","id":7,"width":640}
 packet.to_client.order.record	{"t":"order","order":"record","id":4,"kind":"screen","video":{"width":640,"fps":15,"kbps":800},"sound":true}

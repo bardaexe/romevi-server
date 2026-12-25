@@ -111,6 +111,7 @@ fn kind(order: &Order) -> Kind {
         | Order::Record(_)
         | Order::RecordStop(_)
         | Order::Model(_)
+        | Order::MapBounds(_)
         | Order::PedLooks(_)
         | Order::TextureReplacements(_)
         | Order::VoiceEffects(_)

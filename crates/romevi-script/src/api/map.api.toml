@@ -31,6 +31,12 @@ later too. When several resources change the same thing, the latest is what play
 resource holds is given back when it stops, or when its start fails: a map part no running
 resource holds goes back to what each game had before the server first changed it, and a hidden
 object shows again. They are the same in every routing bucket.
+
+A resource whose map lies outside the game's own world says which box the map fills
+(`Map.SetBounds`): the server keeps one box per resource and tells every player's game, a player
+who joins later too, and the box goes when the resource stops. Every place the server takes
+(spawns, teleports, placements, what games report) may be up to 30,000 m from the map's centre on
+each axis, with or without a box.
 """
 
 [[class.function]]
@@ -130,3 +136,42 @@ params = [
   { name = "position", type = "Vector3", doc = "The object's origin." },
 ]
 returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "SetBounds"
+summary = "Says which box this resource's map fills, for every player's game."
+description = """
+For a map outside the game's own world. One box per resource: set again, it replaces the one this
+resource had. Each corner is within 30,000 m of the map's centre on every axis, and `low` is at or
+under `high` on every axis; otherwise it raises. The server keeps the boxes and tells every game in
+the world, a game whose player enters the world later too; the box goes when the resource stops.
+At most 32 boxes for all resources together; one more is refused with `'limit'`. The same in every
+routing bucket.
+
+A box does not move or hide the game's own world, and places past it are not refused: the server
+takes places anywhere within the map's limit either way. Players' games use the boxes so that the
+game's own rules that end at the edge of its world (thrown and fired things, the out-of-bounds
+death) let a far map be played.
+"""
+params = [
+  { name = "low", type = "Vector3", doc = "The box's low corner: its least east, north and height." },
+  { name = "high", type = "Vector3", doc = "The box's high corner: its greatest east, north and height." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["limit"]
+
+[[class.function]]
+name = "ClearBounds"
+summary = "Takes back this resource's map box; false when it had none."
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "GetBounds"
+summary = "This resource's map box, as its low and high corners; nil when it has none."
+returns = [{ type = "Vector3?" }, { type = "Vector3?" }]
+
+[[class.function]]
+name = "GetAllBounds"
+summary = "Every running resource's map box, in the order of the resources' names."
+description = "Each entry is `{ resource = <name>, low = <Vector3>, high = <Vector3> }`."
+returns = [{ type = "table[]" }]

@@ -12,7 +12,9 @@
 // by the ROME VI contributors) goes in after them, by changing where two calls go
 // (`near_calls.rs`). The far grid's change (`far_grid.rs`, from FasterMP's
 // `mods/sixm/src/far_grid.rs`) follows it, and the room for archetype files (`type_files.rs`,
-// written by the ROME VI contributors) is last.
+// written by the ROME VI contributors) is last. The far world's rules (`far_world.rs`, from
+// FasterMP's `mods/sixm/src/stock_world.rs`) are not put in here: the framework asks for them once
+// a frame while a server declares a far map.
 
 //! Guards for faults in the game itself: about forty places where the game reads through a
 //! pointer without looking, each found in crash reports with other players' people and cars
@@ -44,6 +46,7 @@ mod creation;
 mod dependencies;
 pub mod engine;
 mod far_grid;
+pub mod far_world;
 mod forced_save;
 mod gearbox;
 mod instances;

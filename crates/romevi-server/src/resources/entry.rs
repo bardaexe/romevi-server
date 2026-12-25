@@ -154,6 +154,12 @@ mod tests {
     }
 
     #[test]
+    fn a_spawn_far_from_the_game_s_own_world_is_a_place() {
+        assert!(pose([29_000.0, -29_000.0, 50.0], 0.0).is_some());
+        assert!(pose([30_000.5, 0.0, 50.0], 0.0).is_none());
+    }
+
+    #[test]
     fn a_sent_spawn_is_answered_by_its_token_for_its_player_in_time() {
         let mut entries = Entries::default();
         let now = Instant::now();

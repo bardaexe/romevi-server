@@ -11,6 +11,11 @@
 -- keeps who holds what, every game in the world applies it, and what a resource held is given
 -- back when it stops (`P.setMapPart`, `P.hideScenery` and the rest: the server's
 -- `player/map_parts.rs` and `player/scenery.rs`). Without the server those calls raise.
+--
+-- Map bounds: a resource whose map lies outside the game's own world says which box it fills
+-- (`Map.SetBounds`); the server keeps one box per resource, tells every game the whole list, and
+-- the box goes when the resource stops (`P.setMapBounds` and the rest: the server's
+-- `player/map_bounds.rs`).
 local api, P = ...
 local type, ipairs, pairs, tostring, mathtype = type, ipairs, pairs, tostring, math.type
 
@@ -216,4 +221,66 @@ end)
 Map:Function('IsObjectHidden', function(model, position)
     local key, at = scenery('Map.IsObjectHidden', model, position)
     return P.sceneryHidden(key, at.x, at.y, at.z)
+end)
+
+-- Map bounds need the server: it keeps them and tells the games.
+local function bounds(where)
+    if not P.setMapBounds then api.Fail('%s: map bounds need the server', where) end
+end
+
+-- A box's corner, checked: on the map on every axis.
+local function corner(where, index, value, name)
+    if api.Is(value, 'Vector4') then value = value:ToVector3() end
+    local v = api.AsVector(3, where, index, value, name)
+    for _, n in ipairs({ v.x, v.y, v.z }) do
+        if n ~= n or n < -MAP_EXTENT or n > MAP_EXTENT then
+            api.Fail('%s: argument %d (%s) must be on the map, within %d m of its centre', where, index,
+                name, MAP_EXTENT)
+        end
+    end
+    return v
+end
+
+-- A box as the server gives it (six numbers): its low and high corners.
+local function corners(list)
+    return api.Vector(3, list[1], list[2], list[3]), api.Vector(3, list[4], list[5], list[6])
+end
+
+Map:Function('SetBounds', function(low, high)
+    local where = 'Map.SetBounds'
+    local from = corner(where, 1, low, 'low')
+    local to = corner(where, 2, high, 'high')
+    for _, axis in ipairs({ 'x', 'y', 'z' }) do
+        if from[axis] > to[axis] then
+            api.Fail('%s: low must be at or under high on every axis (%s: %s > %s)', where, axis,
+                tostring(from[axis]), tostring(to[axis]))
+        end
+    end
+    bounds(where)
+    if not P.setMapBounds({ from.x, from.y, from.z }, { to.x, to.y, to.z }) then
+        return false, 'limit'
+    end
+    return true
+end)
+
+Map:Function('ClearBounds', function()
+    bounds('Map.ClearBounds')
+    return P.clearMapBounds()
+end)
+
+Map:Function('GetBounds', function()
+    bounds('Map.GetBounds')
+    local list = P.mapBounds()
+    if not list then return nil end
+    return corners(list)
+end)
+
+Map:Function('GetAllBounds', function()
+    bounds('Map.GetAllBounds')
+    local all = {}
+    for index, entry in ipairs(P.allMapBounds()) do
+        local low, high = corners(entry.corners)
+        all[index] = { resource = entry.resource, low = low, high = high }
+    end
+    return all
 end)

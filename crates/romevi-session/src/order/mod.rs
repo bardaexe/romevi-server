@@ -17,6 +17,9 @@ mod bodies;
 mod capture_tests;
 #[cfg(test)]
 mod fastened_tests;
+mod map_bounds;
+#[cfg(test)]
+mod map_bounds_tests;
 pub mod marks;
 mod names;
 pub mod particles;
@@ -41,6 +44,7 @@ pub use bodies::{
     VehicleLooks, WeaponAttachments,
 };
 pub use bodies::{MAX_TEXTURE_NAME, MAX_TEXTURE_REPLACEMENTS};
+pub use map_bounds::{MAX_MAP_BOUNDS, MapBounds, MapBox, is_box};
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
 pub use particles::{ParticlePlay, ParticlesPut, ParticlesStop};
@@ -204,4 +208,7 @@ pub enum Order {
     ParticlesPut(ParticlesPut),
     /// Stop these looped particle effects (protocol 42): they ended, or left the game's reach.
     ParticlesStop(ParticlesStop),
+    /// Every box resources' maps fill (protocol 42, [`MapBounds`]): to every game when one is
+    /// set, cleared or given back, and to a game when its player spawns while any is kept.
+    MapBounds(MapBounds),
 }

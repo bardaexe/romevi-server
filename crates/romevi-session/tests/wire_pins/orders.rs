@@ -100,6 +100,9 @@ pub(crate) fn orders() -> Vec<Order> {
             part: 0xD2AC_78DD_CC22_801D,
             shown: Some(false),
         }),
+        Order::MapBounds(order::MapBounds {
+            boxes: vec![[[29_000.0, -29_500.0, -50.0], [29_800.0, -28_000.0, 600.5]]],
+        }),
         Order::SceneryHide(order::SceneryHide {
             model: 0x29D3_6E39_2298_8B3D,
             at: [-990.25, -2700.0, 20.5],

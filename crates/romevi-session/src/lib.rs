@@ -321,6 +321,8 @@ pub mod state;
 /// picture's width, frames a second and bitrate ([`screen::Video`]), the recording is a fragmented MP4
 /// file ([`mp4`]), and a part of a recording may be as large as a frame's raw bytes
 /// ([`record::PART_MAX`]).
+/// Protocol 42: the order `mapBounds` ([`order::MapBounds`]) tells every game the boxes
+/// resources' maps fill.
 /// Only a game and a server that are both 42 talk.
 /// Protocol 42: the picture of a recording of the game may be Motion JPEG in the same file (sample entry
 /// `jpeg`, [`mp4::Codec`]), made when the player's PC has no H.264 encoder that works; the server reads

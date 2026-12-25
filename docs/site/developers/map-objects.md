@@ -110,4 +110,5 @@ objects.
 | `GetMapObjects` and `ResetMapObjects` radius | up to 500 m |
 
 A server restart puts every object back. Doors of the map are not map objects: the
-[`Door`](ref:class/Door) class keeps them locked, or holds them open.
+[`Door`](ref:class/Door) class keeps them locked, or holds them open. A map of a resource's own,
+far from the game's world, is in [Custom assets](custom-assets.md#maps-far-from-the-games-own-world).

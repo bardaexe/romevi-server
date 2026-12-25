@@ -500,3 +500,14 @@ about 0.5 MB in all.
 Limits next to it that stay: the models' pool (`CBaseModelInfo`, `[+0x98F14D0]`: 55,000 of 192
 bytes, 31,145 in use in the dump) and their name index (`fwArchetypePooledMap`, `+0x76D5C98`: 60,000,
 35,053 in use), both from the same configuration.
+
+## 13. The rules at the edge of the game's world
+
+What `guards/far_world.rs` holds off for a far map, read in the image file and a memory dump.
+
+| What | Where (offset from the image base) | Notes |
+|---|---|---|
+| Whether a thrown or fired thing may be at a place | `+0x29822F0`, asked by `+0x335EF10` and twice by `+0x3B01520` | Inside the game's own limits (`+0xA9D6080`/`+0xA9D6090`: 32,768 m each way, -1,700 to 2,700 m up) and inside the box at `+0x9E71460`/`+0x9E71470`. No other code reads the box |
+| That box | Set to nothing by `+0x23C2D20`, built by `+0x23D83B0` as the union of the map's parts | -16,238.5, -8,708, -2,877 to 5,552, 10,302, 2,897 in the dump |
+| The bounds watcher | Pointer `+0x78B0B50`, state at `+40h`, its update `+0x28537D0` | In state 2 for 60 s it starts to kill |
+| The state's setter | `+0x5BB0550`, reached only by the jump at `+0x5BB0540`, the method of a small object `{table +0x63256C0, state}` | What makes such an object on a server was not found: whether the game ever counts a player out there has to be seen in the game |
