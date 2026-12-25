@@ -18962,7 +18962,7 @@
             "server"
           ],
           "summary": "Orders their game to put them in the world here.",
-          "description": "`Player.OnSpawned` follows when their game has done it and others see them. It also brings a\ndead player back, and ends the server's own respawn after a death (`death_system`). A spawn ordered before their game reached the server's world waits until then.\nThe first spawn after joining is done when the player sees the world: their game holds them there\nuntil the ground is loaded, then takes its loading screen down (or, after a held spawn or a\nreconnect, lifts a short black fade).",
+          "description": "`Player.OnSpawned` follows when their game has done it and others see them. It also brings a\ndead player back, and ends the server's own respawn after a death (`death_system`). A spawn ordered before their game reached the server's world waits until then.\nThe first spawn after joining is done when the player sees the world: their game holds them there\nuntil the ground is loaded, then takes its loading screen down (or, after a held spawn or a\nreconnect, lifts a short black fade). A later spawn far from where the player is holds them\nthere until the ground is loaded, a few seconds at most.",
           "params": [
             {
               "name": "position",

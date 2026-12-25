@@ -3,7 +3,8 @@
 
 //! The first spawn of a session arrives: held still on the spawn until the ground around the
 //! player reads as loaded (`super::trip::Trip::arrive`), so the player never stands somewhere
-//! else first or falls through the map.
+//! else first or falls through the map. A later spawn (a respawn) far from where the player is
+//! ([`super::trip::far`]) arrives the same way, without the loading screen or a fade.
 //!
 //! - **Under the loading screen**: the join's spawn while the game's loading screen is still held
 //!   (`crate::platform::join::loading`). Its answer to the server waits until the screen came
@@ -12,7 +13,7 @@
 //!   or a game that reconnected): the screen goes black (`_INITIATE_SCREEN_FADE_OUT`, as the
 //!   game's own scripts call it) until it lands, then fades back.
 //!
-//! Later spawns (respawns) are placed at once, as before; without the join hold
+//! A respawn near where the player is is placed at once; without the join hold
 //! (`ROMEVI_JOIN_HOLD=0`) every spawn is. The fade is the framework's own request: it never goes
 //! through resources' fade bookkeeping, and it never outlives its spawn ([`clear`], leaving the
 //! world).
@@ -26,6 +27,7 @@ use crate::game::{Game, native};
 use crate::platform::join;
 
 use super::orders::DONE;
+use super::trip;
 
 /// The owner the framework's arrival fade is asked and taken back under: the name hash of
 /// `romevi_join_arrival`, no script's.
@@ -77,6 +79,19 @@ pub(super) fn how() -> How {
     } else {
         How::UnderFade
     }
+}
+
+/// Whether a spawn to `to` is held until its ground is loaded, as it arrives `how`: a first
+/// spawn always; a respawn when `hold` (the join hold runs) and the player is far from `to`, or
+/// where they are (`from`) is not known.
+pub(super) fn held(how: How, hold: bool, from: Option<[f32; 3]>, to: [f32; 3]) -> bool {
+    how != How::Plain || (hold && from.is_none_or(|from| trip::far(from, to)))
+}
+
+/// Whether a spawn that arrives `how` turns the screen black until it lands: only a first spawn
+/// after the loading screen came down; a held respawn shows the player held on the spawn.
+pub(super) fn fades(how: How) -> bool {
+    how == How::UnderFade
 }
 
 /// Whether the join's spawn is placed.
@@ -195,6 +210,51 @@ pub(super) fn clear() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use super::super::trip::NEAR;
+
+    /// Where the player died, and where they come back.
+    const FROM: [f32; 3] = [100.0, 200.0, 30.0];
+
+    /// `distance` metres east of [`FROM`].
+    fn east(distance: f32) -> [f32; 3] {
+        [FROM[0] + distance, FROM[1], FROM[2]]
+    }
+
+    #[test]
+    fn a_first_spawn_is_always_held() {
+        for how in [How::UnderScreen, How::UnderFade] {
+            assert!(held(how, true, Some(FROM), FROM));
+            assert!(held(how, true, None, east(NEAR)));
+        }
+    }
+
+    #[test]
+    fn a_respawn_is_held_only_when_it_is_far() {
+        assert!(!held(How::Plain, true, Some(FROM), east(NEAR - 1.0)));
+        assert!(held(How::Plain, true, Some(FROM), east(NEAR)));
+        assert!(held(How::Plain, true, Some(FROM), east(NEAR * 10.0)));
+    }
+
+    #[test]
+    fn only_a_first_spawn_after_the_loading_screen_fades() {
+        assert!(held(How::Plain, true, Some(FROM), east(NEAR)));
+        assert!(!fades(How::Plain), "a held respawn");
+        assert!(!fades(How::UnderScreen));
+        assert!(fades(How::UnderFade));
+    }
+
+    #[test]
+    fn a_respawn_from_an_unknown_place_is_held() {
+        assert!(held(How::Plain, true, None, FROM));
+        assert!(held(How::Plain, true, Some([f32::NAN, 0.0, 0.0]), FROM));
+    }
+
+    #[test]
+    fn without_the_join_hold_a_respawn_is_placed_at_once() {
+        assert!(!held(How::Plain, false, Some(FROM), east(NEAR * 10.0)));
+        assert!(!held(How::Plain, false, None, FROM));
+    }
 
     #[test]
     fn the_fade_owner_is_the_framework_s_name_hash() {

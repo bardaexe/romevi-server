@@ -112,13 +112,17 @@ pub(super) fn arrive(game: &Game, ped: &Value, to: [f64; 3], arrival: Arrival) {
     }
 }
 
+/// Where `body` is now; none when the game does not say.
+pub(super) fn whereabouts(game: &Game, body: &Value) -> Option<[f32; 3]> {
+    game.vector(native!("GET_ENTITY_COORDS"), &[body.clone(), json!(false)])
+}
+
 /// Carry out a teleport of `ped` to `position`: at once when it is near, else the trip starts.
 pub(super) fn start(game: &Game, ped: &Value, position: [f64; 3]) -> Result<(), String> {
     end(game, "another teleport");
     let body = body(game, ped);
     let to = position.map(|value| value as f32);
-    let from = game.vector(native!("GET_ENTITY_COORDS"), &[body.clone(), json!(false)]);
-    let Some(from) = from.filter(|from| trip::far(*from, to)) else {
+    let Some(from) = whereabouts(game, &body).filter(|from| trip::far(*from, to)) else {
         let (native, args) = place(&body, &position);
         return game
             .run(native, &args)

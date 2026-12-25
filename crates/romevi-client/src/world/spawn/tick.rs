@@ -10,8 +10,9 @@ use serde_json::{Value, json};
 
 use crate::game::disarm::{Step, Taking};
 use crate::game::{Game, NamedNative, native};
+use crate::platform::join;
 
-use super::arrival::{self, Arrival, How};
+use super::arrival::{self, Arrival};
 use super::orders::{DONE, GIVING, KEPT, ORDERS, Order, TAKING, WAIT_LOG_EVERY, WAIT_LOGGED};
 
 /// Put `entity` at `position`.
@@ -214,7 +215,7 @@ pub unsafe fn tick(image: &Image, in_world: bool) {
     }
     let mut batch = batch.into_iter();
     while let Some(order) = batch.next() {
-        let arriving = matches!(order, Order::Spawn { .. }) && arrival::how() != How::Plain;
+        let arriving = arriving(&game, &order);
         // SAFETY: the caller's promise, passed on.
         let done = unsafe { carry_out(image, &game, &order, arriving) };
         match (done, order) {
@@ -242,6 +243,19 @@ pub unsafe fn tick(image: &Image, in_world: bool) {
             }
         }
     }
+}
+
+/// Whether `order` is a spawn that arrives ([`arrival::held`]): a first spawn, or one far from
+/// where the player is.
+fn arriving(game: &Game, order: &Order) -> bool {
+    let Order::Spawn { position, .. } = order else {
+        return false;
+    };
+    let from = game
+        .ped()
+        .and_then(|ped| super::travel::whereabouts(game, &ped));
+    let to = position.map(|value| value as f32);
+    arrival::held(arrival::how(), join::enabled(), from, to)
 }
 
 /// Carry out one order on the player's ped; `arriving`: a spawn that arrives ([`arrive`]).
@@ -290,8 +304,9 @@ unsafe fn carry_out(
     }
 }
 
-/// Carry out a spawn that arrives ([`arrival`]): back to life, the screen faded when the
-/// loading screen is down already, held at the spawn until landed, then turned to its heading.
+/// Carry out a spawn that arrives ([`arrival`]): back to life, the screen faded for a first
+/// spawn when the loading screen is down already, held at the spawn until landed, then turned to
+/// its heading.
 ///
 /// # Safety
 /// As [`tick`].
@@ -308,7 +323,7 @@ unsafe fn arrive(image: &Image, game: &Game, ped: &Value, order: &Order) -> Resu
     unsafe {
         crate::game::natives::run(image, native!("RESURRECT_PED"), std::slice::from_ref(ped))
     }?;
-    let fade = arrival::how() == How::UnderFade;
+    let fade = arrival::fades(arrival::how());
     if fade {
         arrival::fade_out(game);
     }

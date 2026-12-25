@@ -9181,7 +9181,8 @@ function Player_methods:RunCommand(line) end
 ---dead player back, and ends the server's own respawn after a death (`death_system`). A spawn ordered before their game reached the server's world waits until then.
 ---The first spawn after joining is done when the player sees the world: their game holds them there
 ---until the ground is loaded, then takes its loading screen down (or, after a held spawn or a
----reconnect, lifts a short black fade).
+---reconnect, lifts a short black fade). A later spawn far from where the player is holds them
+---there until the ground is loaded, a few seconds at most.
 ---
 ---**Respawn a dead player with a command**
 ---```lua
