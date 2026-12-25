@@ -2479,8 +2479,15 @@ where the game takes -1 as "none" before its check (`limits/signed.rs`, tested i
 Checked and not limited: `_ITEMDATABASE_GET_COMPONENT_ITEM.index` (`or r9d, edx; js` tests the
 sign first), `NETWORK_HAS_ROS_PRIVILEGE.index` (`lea eax, [rsi-1]; cmp eax, 0x24; ja` before the
 signed one), the two event group natives (`jae` after the same compare), and
-`VI_GET_ENTITY_BONE_POSITION_PACKED.boneIndex` (one path takes -1 as none and compares signed,
+`GET_ENTITY_VELOCITY.boneIndex` (`+0x3C0AAB0`; one path takes -1 as none and compares signed,
 another reads with no bound at all: a read, left as batch 42's read-only groups).
+
+`0x27306B56B7FA2D4E` was listed as `VI_GET_ENTITY_BONE_POSITION_PACKED`, with
+`GET_ENTITY_VELOCITY` as its second name. It is `GET_ENTITY_VELOCITY`: its worker `+0xA9D5A0`
+takes the entity's place (`+0x70`), or the bone's when `boneIndex` is not -1, and hands that
+place with the entity's physics handle to `+0xE21D0`, whose result it returns. That one
+(`+0x26E850`) adds up the velocities of the moving body and its joints at the place given, and
+answers 0 for a body that does not move. A bone's position would be the place itself.
 
 **The scan's blind spot: conditional jumps out of a function.** `_MARK_CONTENT_LOCATION_GROUP_FLAG`
 was in no scan: its worker `+0x2F6D1C0` (a leaf with no unwind entry past its loop) finds the
