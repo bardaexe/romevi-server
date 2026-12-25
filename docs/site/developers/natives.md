@@ -493,6 +493,29 @@ when the player's session ends; a fade asked for only with `player.Native` from 
 never used in-game functions stays until the session ends. The middle arguments are not known
 yet (the examples pass 0 and false), and none of this is **tried in the game yet**.
 
+## The player's own person
+
+What a resource changes of the player's own person with these natives, ROME VI gives back when
+the resource stops, as it does a fade:
+
+| Native | Changed when | Given back with |
+| --- | --- | --- |
+| [`SET_ENTITY_VISIBLE`](ref:native/SET_ENTITY_VISIBLE) | `false` | `SET_ENTITY_VISIBLE(ped, true)` |
+| [`FREEZE_ENTITY_POSITION`](ref:native/FREEZE_ENTITY_POSITION) | `true` | `FREEZE_ENTITY_POSITION(ped, false)` |
+| [`SET_ENTITY_INVINCIBLE`](ref:native/SET_ENTITY_INVINCIBLE) | `true` | `SET_ENTITY_INVINCIBLE(ped, false)` |
+| [`SET_ENTITY_COLLISION`](ref:native/SET_ENTITY_COLLISION) | either switch `false` | `SET_ENTITY_COLLISION(ped, true, true, true)` |
+| [`SET_ENTITY_ALPHA`](ref:native/SET_ENTITY_ALPHA) | below 255 | `RESET_ENTITY_ALPHA(ped)` |
+| [`SET_ENTITY_CAN_BE_DAMAGED`](ref:native/SET_ENTITY_CAN_BE_DAMAGED) | `false` | `SET_ENTITY_CAN_BE_DAMAGED(ped, true)` |
+| [`SET_ENTITY_PROOFS`](ref:native/SET_ENTITY_PROOFS) | any proof | `SET_ENTITY_PROOFS(ped, 0, false)` |
+
+Only calls given the player's own person as the game's handle (from `PLAYER_PED_ID`) count, and
+a call that puts the setting back yourself (`SET_ENTITY_VISIBLE(ped, true)`, `RESET_ENTITY_ALPHA`)
+forgets it. While another running resource still holds the same setting, it is left as that
+resource has it. Everything is given back when the player's session ends. As with fades, it happens when the resource's in-game functions are
+forgotten in each game, and none of it is **tried in the game yet**. What the server keeps on the
+player itself ([`Player:SetInvincible`](ref:method/Player:SetInvincible),
+[`Player:SetFrozen`](ref:method/Player:SetFrozen)) is applied again by ROME VI a moment later.
+
 ## Drawing on screen
 
 GTA VI's script natives for drawing on the screen are not known yet. Draw with a

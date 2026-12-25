@@ -18,6 +18,7 @@ server	combat	romevi-client: static BURNING: AtomicBool = AtomicBool::new(false)
 thread	one per OS thread, for the length of a call	romevi-client: static CALLING: Cell<Option<(*const romevi_natives::Native, *const [Value])>> = const { Cell::new(None) }
 run	the drawing device and the page host	romevi-client: static CAMERA: Mutex<Option<Camera>> = Mutex::new(None)
 server	session	romevi-client: static CARRIER: carrier::Carrier = carrier::Carrier::new()
+server	resources	romevi-client: static CHANGED: Mutex<BTreeMap<String, BTreeSet<Setting>>> = Mutex::new(BTreeMap::new())
 server	systems	romevi-client: static CHANGED: Mutex<Option<Changed>> = Mutex::new(None)
 run	the drawing device and the page host	romevi-client: static CHECK: Mutex<Check> = Mutex::new(Check { settled: None, tries: 0, })
 server	systems	romevi-client: static CHECKED: Mutex<Checked> = Mutex::new(Checked { at: None, outcomes: [None; Element::ALL.len()], })

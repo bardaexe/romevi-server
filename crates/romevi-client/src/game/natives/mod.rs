@@ -4,7 +4,8 @@
 //! Running the game's natives: one call through the game's native lock ([`execute`], [`run`]),
 //! the memory its pointers use, a native that faulted ([`faulted`], [`native_fault`]), the
 //! natives the framework names itself, each found once ([`native!`], [`NamedNative`]), the
-//! screen fades resources left asked for ([`fades`]), the pool handles a call carries, held
+//! screen fades resources left asked for ([`fades`]), what they left changed of the player's own
+//! person ([`own_ped`]), the pool handles a call carries, held
 //! to the game's pools before it runs (`pool_handles`), and the vehicle a seat native is given,
 //! held to having seats (`seat_checks`).
 
@@ -15,6 +16,7 @@ mod memory;
 mod named;
 #[cfg(test)]
 mod named_tests;
+pub(crate) mod own_ped;
 mod pool_handles;
 mod seat_checks;
 
