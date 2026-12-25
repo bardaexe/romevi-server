@@ -116,6 +116,7 @@ places.tattoo_shops = tattoo_shops: Switch, Live
 players.blocked_names = -: BlockedNames, Start
 players.connecting_max = sv_connecting_max: Whole(0, 2048, ""), Live
 players.connections_per_address = sv_connections_per_address: Whole(0, 4160, ""), Start
+players.shared_addresses = sv_shared_addresses: List { most: 16 }, Start
 prompts.clone_key = clone_key_prompt: Switch, Live
 prompts.hail = hail_prompt: Switch, Live
 prompts.hand_over_weapon = hand_over_weapon_prompt: Switch, Live

@@ -124,6 +124,7 @@ pub(super) fn set_slots(shared: &Hub, slots: usize) -> Result<bool, String> {
     }
     let changed = shared.capacity.swap(slots, Ordering::AcqRel) != slots;
     if changed {
+        shared.follow_slots(slots);
         info!("setting", "player slots are {slots} now");
     }
     Ok(changed)

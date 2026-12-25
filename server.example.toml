@@ -61,6 +61,10 @@ listen = "127.0.0.1:46060"
 # Each player's PC holds two, and a third for a moment while it reconnects.
 # connections_per_address = 0
 
+# The addresses or networks of a proxy that forwards players from its own addresses, up to 16:
+# each may hold the connections of every slot.
+# shared_addresses = ["203.0.113.7", "198.51.100.0/24"]
+
 # Words no player's name may contain, besides the server's short default list.
 # blocked_names = ["admin", "moderator"]
 

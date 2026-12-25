@@ -266,6 +266,7 @@ connect, the round trip, the players through it and what it refused.
 | [`voice.radius = m`](ref:setting/voice_radius) | How far proximity voice carries, 1 to 100 metres. Off when not set. Resources may give players other ranges and voice channels | `set voice_radius` |
 | [`players.connecting_max = n`](ref:setting/sv_connecting_max) | The most players resources may hold while they connect (a check, a queue), 0 to 2048. 128 when not set; 0 turns holding off. One more is not held | `set sv_connecting_max` |
 | [`players.connections_per_address = n`](ref:setting/sv_connections_per_address) | The most connections open at once from one IP address, 1 to 4160. 0 when not set: then the default of 32 holds. Each player's PC holds two (the game's and the launcher's) | restart |
+| [`players.shared_addresses = [...]`](ref:setting/sv_shared_addresses) | The addresses or networks of a proxy or DDoS protection service that forwards players from its own addresses, up to 16: each may hold every slot's connections. Not set: none | restart |
 
 ```toml
 [server]
@@ -316,6 +317,38 @@ the server is full. When the limit turns connections away, the log says so once 
 (`refused 12 connection attempts over the limit per address`): raise it if those are your
 players. This PC is never counted, and players who come through
 [your own relays](relay.md) count by their own address. Read at start.
+
+### Behind a proxy or DDoS protection
+
+How players reach the server through a protection service decides what to set:
+
+1. **The protection keeps players' addresses** (most hosting providers' filtering, which drops
+   attacks in front of your machine and lets players' packets through as they are): nothing to
+   set. Every player is counted by their own address.
+2. **Your own relay on the protected machine** ([Hosting behind a relay](relay.md)): players
+   keep their own addresses at your server, through the relay's sealed link. Nothing to set.
+3. **A service that forwards players from its own addresses** (a UDP proxy): every player
+   then looks like one of a few addresses. List those addresses in `players.shared_addresses`:
+
+```toml
+[players]
+# The proxy's addresses: one address, an IPv4 network and an IPv6 network.
+shared_addresses = ["203.0.113.7", "198.51.100.0/24", "2001:db8:5::/48"]
+```
+
+Each address in the list may hold the connections of every slot (two for each slot of
+`server.max_players` and 64 for those joining: 4160 at 2048 slots) and open them as fast, so a
+full server fills again soon after a restart. The numbers follow `server.max_players` when you
+change it on the console. Inside a listed network each address is still counted on its own (an
+IPv6 address as its /64 network), and every address not in the list keeps the limit of
+`players.connections_per_address`. Up to 16 entries. A network may be no wider than an IPv4 /16
+or an IPv6 /32: a wider one, or an entry that is not an address, stops the server at start with
+a line that says why. Read at start.
+
+List only addresses that the service keeps for itself, never a whole hosting provider's: the
+server takes every connection from them as a player's, and leaves limits per player to the
+service until players sign in. Signed-in players are counted per account as everywhere (see
+[Connections from one address](#connections-from-one-address)).
 
 What more players cost the server is measured under [Population](#population).
 

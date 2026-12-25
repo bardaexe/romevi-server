@@ -12,6 +12,7 @@ use std::{
 use quinn_proto::{ConnectionHandle, Incoming};
 
 use crate::{
+    Limits,
     connection::{Connection, Handle},
     trust::Seen,
 };
@@ -73,16 +74,18 @@ impl Endpoint {
 
 impl State {
     pub(super) fn incoming(&mut self, now: Instant, incoming: Incoming) {
-        let limits = self.config.limits.clone();
-        let ip = incoming.remote_address().ip().to_canonical();
-        let loopback = ip.is_loopback();
-        let ip = address::counted(ip);
-        if !self.server || self.closing || self.entries.len() >= limits.max_connections {
+        let limits = &self.config.limits;
+        let (max_connections, retry_loopback) = (limits.max_connections, limits.retry_loopback);
+        let exempt_loopback = limits.exempt_loopback;
+        let source = incoming.remote_address().ip().to_canonical();
+        let loopback = source.is_loopback();
+        let ip = address::counted(source);
+        if !self.server || self.closing || self.entries.len() >= max_connections {
             return self.refuse(incoming);
         }
         if !incoming.remote_address_validated()
             && incoming.may_retry()
-            && (!loopback || limits.retry_loopback)
+            && (!loopback || retry_loopback)
         {
             let mut buffer = std::mem::take(&mut self.transmit);
             buffer.clear();
@@ -98,9 +101,9 @@ impl State {
             }
             return;
         }
-        let counted_ip = if loopback && limits.exempt_loopback {
+        let counted_ip = if loopback && exempt_loopback {
             None
-        } else if self.admit(ip, now) {
+        } else if self.admit(source, ip, now) {
             Some(ip)
         } else {
             self.refused_per_ip += 1;
@@ -128,15 +131,10 @@ impl State {
         }
     }
 
-    /// Whether `ip` (as [`address::counted`] has it) may start one more connection at `now`
-    /// under the limits per address; if so it is counted.
-    fn admit(&mut self, ip: IpAddr, now: Instant) -> bool {
-        let limits = &self.config.limits;
-        let allowance = Allowance {
-            connections: limits.connections_per_ip,
-            handshakes: limits.handshakes_per_ip,
-            window: limits.handshake_window,
-        };
+    /// Whether `source` may start one more connection at `now` under the limits per address,
+    /// counted under `ip` (as [`address::counted`] has it); if so it is counted.
+    fn admit(&mut self, source: IpAddr, ip: IpAddr, now: Instant) -> bool {
+        let allowance = allowance(&self.config.limits, source);
         self.per_ip.entry(ip).or_default().admit(allowance, now)
     }
 
@@ -169,5 +167,43 @@ impl State {
                 self.mark(handle);
             }
         }
+    }
+}
+
+/// The limits `source` is held to: a shared address's ([`crate::Limits::shared`]) or the
+/// limits per IP.
+fn allowance(limits: &Limits, source: IpAddr) -> Allowance {
+    let shared = limits.shared.iter().any(|network| network.contains(source));
+    let (connections, handshakes) = if shared {
+        (limits.shared_connections, limits.shared_handshakes)
+    } else {
+        (limits.connections_per_ip, limits.handshakes_per_ip)
+    };
+    Allowance {
+        connections,
+        handshakes,
+        window: limits.handshake_window,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Network;
+
+    #[test]
+    fn a_listed_address_is_held_to_the_shared_limits() {
+        let limits = Limits {
+            shared: vec![Network::new("2001:db8:5::".parse().unwrap(), 48).unwrap()],
+            shared_connections: 4160,
+            shared_handshakes: 4100,
+            ..Limits::default()
+        };
+        let listed = allowance(&limits, "2001:db8:5:1::7".parse().unwrap());
+        assert_eq!((listed.connections, listed.handshakes), (4160, 4100));
+        assert_eq!(listed.window, limits.handshake_window);
+        let other = allowance(&limits, "2001:db8:6::7".parse().unwrap());
+        let defaults = (limits.connections_per_ip, limits.handshakes_per_ip);
+        assert_eq!((other.connections, other.handshakes), defaults);
     }
 }
