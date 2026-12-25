@@ -10,7 +10,8 @@
 //! faulted (`crate::game::natives::native_fault`): the native may hold the game's native lock, and
 //! the game would freeze. Either way it says why in `framework.log`, tells the server which
 //! resource and native it was running (if the connection allows), leaves the server and gives
-//! the launcher its lease back, tells the launcher why in words for the player, and closes.
+//! the launcher its lease back, tells the launcher why in words for the player, and closes. The
+//! same when the framework's frame keeps failing (`attach::tick::stopped`).
 
 use std::time::{Duration, Instant};
 
@@ -33,7 +34,9 @@ pub(crate) struct Ending {
     pub reason: String,
     /// For the player, shown by the launcher: short, and what to do.
     pub shown: String,
+    /// Empty when no resource was running.
     pub resource: String,
+    /// Empty when no native was running.
     pub native: String,
 }
 
@@ -46,8 +49,8 @@ pub(crate) fn end(ending: Ending) -> ! {
     if let Some(session) = crate::platform::session::current() {
         session.end(ToServer::Ended {
             reason: ending.reason.clone(),
-            resource: Some(ending.resource.clone()),
-            native: Some(ending.native.clone()),
+            resource: Some(ending.resource.clone()).filter(|name| !name.is_empty()),
+            native: Some(ending.native.clone()).filter(|name| !name.is_empty()),
         });
         let deadline = Instant::now() + GOODBYE;
         while Instant::now() < deadline && !matches!(session.status(), Status::Offline(_)) {
