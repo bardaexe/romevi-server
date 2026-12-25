@@ -355,7 +355,9 @@ game to simulate it, whatever its kind** (`world/entities/silence.rs`):
    million; one that stands still for a second is no silence.
 2. It goes to the game near it that would have it, with the speed it had. The silent one is passed
    over for 4 s, twice as long each time in a row, at most a minute; its late reports carry an old
-   generation and are dropped. So nothing goes back and forth.
+   generation and are dropped. So nothing goes back and forth. Until it speaks again it is given
+   nothing else either while another game is near, but for one thing now and then as a trial:
+   holding nothing, it would be the first the streets are spread to.
 3. With no such game it **waits**: nobody simulates it, the server keeps all of it, and its speed and
    its driver's controls are set aside. A view that names no simulator for something a game would
    simulate says so to the games; they hold their copies where they are, in the air and on the

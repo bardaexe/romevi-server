@@ -109,6 +109,7 @@ impl Registry {
         }
         entity.reported = Some(sequence);
         entity.watch.heard(player, receipt.now);
+        self.quiet.heard(player);
         // Its game took this generation up: what it reports from now on has every change in it.
         entity.take = Take::NONE;
         let mut reported = entity.judge_place(&report.body, receipt);
@@ -348,6 +349,13 @@ impl<'a> Choice<'a> {
                     .maintained
                     .is_some_and(|now| entity.watch.passes_over(*id, now))
         });
+        // One that was silent and has not spoken since only where there is no other.
+        if let Some(now) = self.registry.maintained {
+            let speaks = |id: PlayerId| self.registry.quiet.may_have(id, self.load(id).all, now);
+            if near.iter().any(|(id, _)| speaks(*id)) {
+                near.retain(|(id, _)| speaks(*id));
+            }
+        }
         near
     }
 
