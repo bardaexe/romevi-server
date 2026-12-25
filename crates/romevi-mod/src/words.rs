@@ -54,6 +54,14 @@ pub fn done(first: bool) -> Words {
     }
 }
 
+/// Between two tries.
+pub fn waiting() -> Words {
+    words(
+        "ROME VI is not installed yet",
+        "No connection to romevi.net. It tries again by itself.",
+    )
+}
+
 pub fn none_yet() -> Words {
     words(
         "ROME VI was not installed",

@@ -118,6 +118,10 @@ fn bring(home: &Path, shown: bool) -> Result<Brought, Why> {
             return Err(why);
         };
         log::line(&format!("{why}: trying again"));
+        if shown {
+            told.set(None);
+            notice::show(words::waiting(), None);
+        }
         std::thread::sleep(*wait);
         failed += 1;
     }
