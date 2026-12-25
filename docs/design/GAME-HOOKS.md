@@ -213,6 +213,22 @@ unpacked. `+0x4C1DAD0` is the worker; that handler is its only caller. The frame
 natives by handler, so `natives.tsv`'s `+0x4C15360` is correct and stays; GAME-NETWORK.md's
 `+0x4C1DAD0` names the worker behind it.
 
+## 5.1 The hit marker
+
+A hit that is held back never reaches the game's `Consequences`, where it marks a hit at the crosshair, so
+`hit_marker.rs` marks it instead. Read in the image's code (2026-12-25), **not yet seen in the game**:
+
+| Address | What | Confidence |
+| --- | --- | --- |
+| `+0x74F8AA8` | pointer to the crosshair's state (the HUD's object `+0x888D8`), read by `+0x353470` | high |
+| `+0x5EBC4D0` | `(crosshair, flags)`: `or byte ptr [rcx+0x1C9], dl`; 13 calls, one from `Consequences`' side (`+0x161D140`) with `1` when health was lost, `2` when the victim went down | high |
+| `+0xBBB140` | the crosshair's update, each frame: takes `+0x1C9` to `+0x1C8`, empties it, and gives the marker's kind to the crosshair's movie (`sfShowHitmarker`) | high |
+| `+0x27F3800` | the marker's kind from the flags. 0 when the player's setting is off (byte `+0x398` of the HUD settings) or the crosshair is in a state that shows none. With `0x01` it asks the ped under the crosshair, and some are not marked; with `0x08` it does not. `0x08`: 1, a hit. `0x08 | 0x02`: 4, a kill | high for the code, medium for what 1 and 4 look like |
+
+The kinds 2 (armour or no harm), 3 (a weak spot) and 6 are not used. No sound is played from there; whether the
+movie plays one has to be heard. Bullets on vehicles are marked before `Compute` (`+0x5757260`), which the
+hooks leave alone.
+
 ## 6. The hook interface
 
 `romevi_game::hooks`:

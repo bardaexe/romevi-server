@@ -531,7 +531,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 688, unsafe fn 417, unsafe impl 0
+romevi-game: blocks 689, unsafe fn 417, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -567,6 +567,7 @@ romevi-game: SAFETY: `writes` gets a live u64.
 romevi-game: SAFETY: `writes` gets a live, aligned u64.
 romevi-game: SAFETY: a buffer of the static above, which always ends.
 romevi-game: SAFETY: a byte of ours.
+romevi-game: SAFETY: a byte of the crosshair's state, just read; the state lasts as long as the game, whose own function changes the byte the same way from any of its threads.
 romevi-game: SAFETY: a byte of the hook's page, which stays; the hook only reads it.
 romevi-game: SAFETY: a byte of the hooks' page, which stays; they only read it.
 romevi-game: SAFETY: a byte of the title's writable data, checked writable and read just above; the game's main thread is the one that tests it.
