@@ -132,7 +132,8 @@ fn a_script_s_numbers_are_32_bits_and_model_keys_64() {
     ];
     let call = marshal(health, &forged, &mut scratch).unwrap();
     assert_eq!(call.cells()[2], 0x1234_5678);
-    assert_eq!(call.numbers().collect::<Vec<_>>(), [(1, 0x1234_5678)]);
+    // The handler reads the health as a dword: a plain number, not checked against memory.
+    assert_eq!(call.numbers().count(), 0);
     drop(call);
     // A negative number keeps its 32 bits: -1 is 0xFFFFFFFF, not 64 bits of ones.
     assert_eq!(
@@ -518,8 +519,9 @@ fn an_outfit_item_reaches_the_game_with_all_64_bits() {
             };
             let call = marshal(native, &args, &mut scratch).unwrap();
             assert_eq!(call.cells(), [3, item], "{name}");
-            // Data, not an address: not among the numbers checked against memory.
-            assert_eq!(call.numbers().collect::<Vec<_>>(), [(0, 3)]);
+            // Data, not an address, and the collection a dword the handler reads: neither is
+            // among the numbers checked against memory.
+            assert_eq!(call.numbers().count(), 0);
         }
         for (name, outfit_at, cells) in [
             ("_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED", 1, 5),

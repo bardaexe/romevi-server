@@ -371,9 +371,13 @@ errors you may see:
   [`_RELEASE_OUTFIT_REQUEST`](ref:native/_RELEASE_OUTFIT_REQUEST), unchanged:
   `local request, part = Native.Misc._GET_APPEARANCE_OF_OUTFIT_COLLECTION(collection)`, then
   `Native.Misc._HAS_OUTFIT_REQUEST_LOADED(request, part)`.
-- **A number that points into memory in use is refused**, with an error naming the native, the
-  parameter and your resource. The game keeps the memory a 32-bit number could reach empty, so a
-  number cannot be aimed at memory.
+- **A number that might be an address is checked.** For an `Any`, a handle, and an `int` of a
+  native whose cells have not been read in the game's code yet, the player's game refuses a
+  number that points into memory in use, with an error naming the native, the parameter and your
+  resource. What is in use depends on the game's memory at that moment, so the same number can
+  pass on one game start and be refused on another. Hashes, model keys and an `int` of a native
+  whose cells were read (it takes the number as a plain 32-bit value) are never refused this
+  way.
 - **Pointers.** Where a native takes a pointer, give `Native.Out(kind)`, a `Native.Struct` or,
   for a GUID, its handle. Never a number. A field of a struct that holds an address stays
   empty: a struct cannot carry an address either, and what comes back never shows one.

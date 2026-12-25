@@ -644,6 +644,12 @@ points into memory in use, so that a script cannot hand the game an address. A h
 32-bit value and can fall there: `IS_META_PED_USING_COMPONENT` refused the piece hash
 `0x244DC378` that way. Such parameters are `Hash`, which the check leaves alone.
 
+The check also leaves alone every `int` of a `traced` or `traced-descriptive` row
+(`Native::reads_number`): the cell is read as a dword, so its value cannot be an address, and
+a hash typed `int` there is no longer refused. `int`s in rows of other groups, `Any` cells and
+handles are still checked. Marking a row `traced` therefore also lifts the check for its
+`int`s: do it only when every cell was read.
+
 - `IS_META_PED_USING_COMPONENT` `0xB9548C32BD16DC09` (`+0x3E8BF70` -> `+0x3EA03D0`): the ped
   (cells 0-1), then cell 2's dword is the key of four lookups in the ped's model data
   (`+0x3E479A0`, `+0x65FB0`, `+0x3997FC0`, `+0x8746B0`): a component's hash.

@@ -16,8 +16,9 @@
 //! (`romevi_natives`), not refused there, its handler must identify itself in the
 //! running game, and every argument must be of the kind its parameter takes. No argument is
 //! ever an address the server chose: a pointer parameter gets a string or a buffer made here,
-//! in the call's own memory, and a number for a one-cell `int`, `Any` or handle is 32 bits
-//! that may not point into memory in use (`romevi_game::memory`).
+//! in the call's own memory, and a number for a one-cell `Any` or handle, or for an `int`
+//! where the native's handler was not read, is 32 bits that may not point into memory in use
+//! (`romevi_game::memory`).
 //!
 //! Every call, the server's, the Lua scripts' and the framework's own, is laid out in one
 //! fixed arena for the game (`Scratch` over a `romevi_game::memory::Arena`, the `MEMORY` of
