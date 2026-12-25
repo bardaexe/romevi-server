@@ -10,8 +10,11 @@
 //! places over the time between them) within [`VELOCITY_SLACK`] plus [`VELOCITY_SLACK_SHARE`] of
 //! the chord's speed; otherwise the chord's velocity is used there, so a stale or wrong velocity
 //! (a stop, a teleport, a ragdoll) cannot swing the curve past the samples. A segment longer than
-//! [`LONGEST_CURVE`] is a straight line. Past the newest sample a player is carried on at its
-//! velocity for at most [`MAX_EXTRAPOLATION`].
+//! [`LONGEST_CURVE`] is a straight line. Two samples farther apart than their speed explains (a
+//! teleport, a respawn, a vehicle put somewhere else) are a jump: the copy is not drawn on the
+//! line between them, but stays at the first until the second's time and is then at the second.
+//! Past the newest sample a player is carried on at its velocity for at most
+//! [`MAX_EXTRAPOLATION`].
 
 use std::collections::VecDeque;
 
@@ -28,6 +31,12 @@ pub(super) const VELOCITY_SLACK_SHARE: f32 = 0.5;
 /// A segment longer than this, in seconds, is a straight line: velocities that far apart say
 /// nothing of the path between.
 pub(super) const LONGEST_CURVE: f32 = 1.0;
+/// How many times the distance the faster of two samples' speeds covers over the time between
+/// them a segment may be, besides [`JUMP_MARGIN`], before it is a jump rather than a move.
+pub(super) const JUMP_SPEED_SHARE: f32 = 2.0;
+/// Metres two samples may be apart besides [`JUMP_SPEED_SHARE`] of what their speed explains
+/// before it is a jump: a stumble, a ragdoll or a shove from a standstill is not one.
+pub(super) const JUMP_MARGIN: f32 = 10.0;
 
 /// Two samples' places and velocities, `seconds` apart.
 #[derive(Clone, Copy, Debug)]
@@ -40,6 +49,14 @@ pub(super) struct Segment {
 }
 
 impl Segment {
+    /// Whether the two places are farther apart than the samples' speeds explain: a jump, not
+    /// drawn as a move along the way.
+    pub(super) fn jumped(&self) -> bool {
+        let speed = length(self.from_velocity).max(length(self.to_velocity));
+        let distance = length(std::array::from_fn(|i| self.to[i] - self.from[i]));
+        distance > JUMP_SPEED_SHARE * speed * self.seconds.max(0.0) + JUMP_MARGIN
+    }
+
     /// The place `t` (0 to 1) of the way along: on the cubic Hermite curve, each end's velocity
     /// believed only when it agrees with the chord.
     pub(super) fn at(&self, t: f32) -> [f32; 3] {
@@ -65,11 +82,15 @@ impl Segment {
 
 /// `velocity` when it agrees with `chord`, else `chord`.
 fn believed(velocity: [f32; 3], chord: [f32; 3]) -> [f32; 3] {
-    let length = |v: [f32; 3]| (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
     let off = length(std::array::from_fn(|i| velocity[i] - chord[i]));
     let agrees = velocity.iter().all(|v| v.is_finite())
         && off <= VELOCITY_SLACK + VELOCITY_SLACK_SHARE * length(chord);
     if agrees { velocity } else { chord }
+}
+
+/// The length of a vector; NaN when any part is not finite.
+fn length(vector: [f32; 3]) -> f32 {
+    (vector[0] * vector[0] + vector[1] * vector[1] + vector[2] * vector[2]).sqrt()
 }
 
 /// The seconds between two samples' times, in milliseconds.
@@ -102,6 +123,9 @@ pub(super) fn body_at(bodies: &VecDeque<(f64, Body)>, time: f64) -> Option<Body>
         to_velocity: b.velocity,
         seconds: seconds(a_at, b_at),
     };
+    if segment.jumped() {
+        return Some(a);
+    }
     Some(Body {
         position: segment.at(t),
         rotation: std::array::from_fn(|i| lerp_degrees(a.rotation[i], b.rotation[i], t)),
@@ -163,6 +187,9 @@ pub(super) fn pose_at(samples: &VecDeque<(f64, Transform)>, time: f64) -> Option
         to_velocity: b.action().velocity,
         seconds: gap,
     };
+    if segment.jumped() {
+        return Some(a);
+    }
     moved(
         a,
         b,
@@ -181,19 +208,9 @@ fn moved(
     (t, seconds): (f32, f32),
 ) -> Option<Transform> {
     let ride = match (a.ride(), b.ride()) {
-        (Some(ra), Some(rb)) if ra.model == rb.model && ra.seat == rb.seat => Some(Ride {
-            position: Segment {
-                from: ra.position,
-                from_velocity: ra.velocity,
-                to: rb.position,
-                to_velocity: rb.velocity,
-                seconds,
-            }
-            .at(t),
-            rotation: std::array::from_fn(|i| lerp_degrees(ra.rotation[i], rb.rotation[i], t)),
-            velocity: lerp3(ra.velocity, rb.velocity, t),
-            ..ra
-        }),
+        (Some(ra), Some(rb)) if ra.model == rb.model && ra.seat == rb.seat => {
+            Some(ride_between(ra, rb, (t, seconds)))
+        }
         (ride, _) => ride,
     };
     Transform::new(position, heading)
@@ -208,6 +225,27 @@ fn moved(
         .ok()?
         .with_combat(a.combat())
         .ok()
+}
+
+/// The ride `t` of the way from `ra` to `rb` over a segment of `seconds`, on the same curve as a
+/// player's; `ra` held when the two are a jump apart.
+fn ride_between(ra: Ride, rb: Ride, (t, seconds): (f32, f32)) -> Ride {
+    let segment = Segment {
+        from: ra.position,
+        from_velocity: ra.velocity,
+        to: rb.position,
+        to_velocity: rb.velocity,
+        seconds,
+    };
+    if segment.jumped() {
+        return ra;
+    }
+    Ride {
+        position: segment.at(t),
+        rotation: std::array::from_fn(|i| lerp_degrees(ra.rotation[i], rb.rotation[i], t)),
+        velocity: lerp3(ra.velocity, rb.velocity, t),
+        ..ra
+    }
 }
 
 #[cfg(test)]
@@ -283,5 +321,77 @@ mod tests {
     fn a_long_segment_is_a_straight_line() {
         let long = segment([0.0, 9.0, 0.0], [0.0, -9.0, 0.0], LONGEST_CURVE + 0.5);
         assert_eq!(long.at(0.5), [0.5, 0.0, 0.0]);
+    }
+
+    fn body(x: f32, vx: f32) -> Body {
+        Body {
+            velocity: [vx, 0.0, 0.0],
+            ..Body::at([x, 0.0, 0.0], 0.0)
+        }
+    }
+
+    fn pose(x: f32, vx: f32) -> Transform {
+        Transform::new([x, 0.0, 0.0], 0.0)
+            .unwrap()
+            .with_action(Action {
+                velocity: [vx, 0.0, 0.0],
+                ..Action::default()
+            })
+            .unwrap()
+    }
+
+    #[test]
+    fn a_jump_is_farther_than_twice_what_the_speed_explains_and_ten_metres() {
+        // At 20 m/s over half a second: 10 m explained, so up to 2 × 10 + 10 = 30 m is a move.
+        let move_or_jump = |distance: f32| Segment {
+            from: [0.0; 3],
+            from_velocity: [20.0, 0.0, 0.0],
+            to: [distance, 0.0, 0.0],
+            to_velocity: [0.0; 3],
+            seconds: 0.5,
+        };
+        assert!(!move_or_jump(29.9).jumped());
+        assert!(move_or_jump(30.1).jumped());
+        // Standing still, a few metres (a shove, a ragdoll) is still a move.
+        assert!(!segment([0.0; 3], [0.0; 3], 0.05).jumped());
+    }
+
+    #[test]
+    fn an_entity_that_jumps_stays_until_the_new_sample_then_is_there() {
+        // 500 m in 100 ms at 10 m/s: a teleport.
+        let bodies = VecDeque::from([(1000.0, body(0.0, 10.0)), (1100.0, body(500.0, 10.0))]);
+        for time in [1001.0, 1050.0, 1099.0] {
+            assert_eq!(body_at(&bodies, time).unwrap().position, [0.0; 3], "{time}");
+        }
+        assert_eq!(body_at(&bodies, 1100.0).unwrap().position[0], 500.0);
+        // A drive that its speed explains is still drawn between.
+        let drive = VecDeque::from([(1000.0, body(0.0, 10.0)), (1100.0, body(1.0, 10.0))]);
+        let middle = body_at(&drive, 1050.0).unwrap().position[0];
+        assert!((middle - 0.5).abs() < 1e-3, "{middle}");
+    }
+
+    #[test]
+    fn a_player_who_jumps_stays_until_the_new_sample_then_is_there() {
+        let samples = VecDeque::from([(2000.0, pose(0.0, 5.0)), (2050.0, pose(-80.0, 0.0))]);
+        assert_eq!(pose_at(&samples, 2025.0).unwrap().position(), [0.0; 3]);
+        assert_eq!(pose_at(&samples, 2050.0).unwrap().position()[0], -80.0);
+        let run = VecDeque::from([(2000.0, pose(0.0, 5.0)), (2050.0, pose(0.25, 5.0))]);
+        let middle = pose_at(&run, 2025.0).unwrap().position()[0];
+        assert!((middle - 0.125).abs() < 1e-3, "{middle}");
+    }
+
+    #[test]
+    fn a_ride_that_jumps_stays_until_the_new_sample() {
+        let ride = |x: f32| Ride {
+            position: [x, 0.0, 0.0],
+            rotation: [0.0; 3],
+            velocity: [0.0; 3],
+            model: 1,
+            seat: crate::DRIVER,
+        };
+        let (from, to) = (ride(0.0), ride(300.0));
+        assert_eq!(ride_between(from, to, (0.5, 0.1)), from);
+        let near = ride_between(from, ride(2.0), (0.5, 0.1));
+        assert!((near.position[0] - 1.0).abs() < 1e-3, "{near:?}");
     }
 }
