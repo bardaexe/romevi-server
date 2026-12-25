@@ -10,13 +10,17 @@
 //! places over the time between them) within [`VELOCITY_SLACK`] plus [`VELOCITY_SLACK_SHARE`] of
 //! the chord's speed; otherwise the chord's velocity is used there, so a stale or wrong velocity
 //! (a stop, a teleport, a ragdoll) cannot swing the curve past the samples. A segment longer than
-//! [`LONGEST_CURVE`] is a straight line. Past the newest sample a player is carried on at its
-//! velocity for at most [`MAX_EXTRAPOLATION`].
+//! [`LONGEST_CURVE`] is a straight line. Past the newest sample a player is carried on along
+//! its velocity, slowing evenly until it stands after [`MAX_EXTRAPOLATION`] (someone who stopped
+//! is not run on past where they stand); an entity at its velocity for as long.
+//!
+//! Rotations are radians, as the game's natives give them (a player's vehicle and the shared
+//! entities carry them as they are).
 
 use std::collections::VecDeque;
 
 use super::{MAX_EXTRAPOLATION, MS_PER_SECOND};
-use crate::entity::{Body, FULL_TURN_DEGREES, HALF_TURN_DEGREES};
+use crate::entity::Body;
 use crate::{Action, Ride, Transform};
 
 /// How far (metres a second) a sample's velocity may be from its segment's chord velocity and
@@ -104,7 +108,7 @@ pub(super) fn body_at(bodies: &VecDeque<(f64, Body)>, time: f64) -> Option<Body>
     };
     Some(Body {
         position: segment.at(t),
-        rotation: std::array::from_fn(|i| lerp_degrees(a.rotation[i], b.rotation[i], t)),
+        rotation: std::array::from_fn(|i| lerp_angle(a.rotation[i], b.rotation[i], t)),
         velocity: lerp3(a.velocity, b.velocity, t),
         engine: lerp(a.engine, b.engine, t),
         body: lerp(a.body, b.body, t),
@@ -132,12 +136,6 @@ fn lerp_angle(a: f32, b: f32, t: f32) -> f32 {
     (angle + PI).rem_euclid(TAU) - PI
 }
 
-/// The shorter way round, in degrees.
-fn lerp_degrees(a: f32, b: f32, t: f32) -> f32 {
-    let delta = (b - a + HALF_TURN_DEGREES).rem_euclid(FULL_TURN_DEGREES) - HALF_TURN_DEGREES;
-    a + delta * t
-}
-
 /// Where the samples put a player at `time`.
 pub(super) fn pose_at(samples: &VecDeque<(f64, Transform)>, time: f64) -> Option<Transform> {
     let (first_at, first) = *samples.front()?;
@@ -147,10 +145,19 @@ pub(super) fn pose_at(samples: &VecDeque<(f64, Transform)>, time: f64) -> Option
     let after = samples.partition_point(|(at, _)| *at <= time);
     if after == samples.len() {
         let (at, last) = *samples.back()?;
-        let ahead = ((time - at).min(MAX_EXTRAPOLATION) / MS_PER_SECOND) as f32;
-        let velocity = last.action().velocity;
-        let position = std::array::from_fn(|i| last.position()[i] + velocity[i] * ahead);
-        return moved(last, last, (position, last.heading()), (0.0, 0.0));
+        let gone = (time - at).min(MAX_EXTRAPOLATION);
+        let slowed = 1.0 - gone / MAX_EXTRAPOLATION;
+        let ahead = (gone * (1.0 + slowed) / 2.0 / MS_PER_SECOND) as f32;
+        let action = last.action();
+        let position = std::array::from_fn(|i| last.position()[i] + action.velocity[i] * ahead);
+        return last
+            .moved_to(position, last.heading())
+            .ok()?
+            .with_action(Action {
+                velocity: action.velocity.map(|part| part * slowed as f32),
+                ..action
+            })
+            .ok();
     }
     let (a_at, a) = samples[after - 1];
     let (b_at, b) = samples[after];
@@ -190,7 +197,7 @@ fn moved(
                 seconds,
             }
             .at(t),
-            rotation: std::array::from_fn(|i| lerp_degrees(ra.rotation[i], rb.rotation[i], t)),
+            rotation: std::array::from_fn(|i| lerp_angle(ra.rotation[i], rb.rotation[i], t)),
             velocity: lerp3(ra.velocity, rb.velocity, t),
             ..ra
         }),

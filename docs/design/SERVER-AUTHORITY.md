@@ -122,14 +122,29 @@ gait, aim, weapon and seat. The server relays; the motion checks in `world/motio
 are.
 
 **Playback** (`romevi-session/src/remote/`): each other player is drawn at their own delay
-behind the server's newest view, 100 ms on a good line and up to 250 ms for a player whose
+behind the server's newest view, 60 ms on a good line and up to 250 ms for a player whose
 samples come late or seldom, measured from the changed samples as they arrive (the send
 interval, the 90th percentile of lateness counted over time, and 10 ms); it grows at most
-0.15 ms a millisecond and shrinks at most 0.03. Between two samples the place follows a cubic
-Hermite curve whose end velocities are believed only when they agree with the chord. A shot
-names the moment its target was drawn at. In the game (`game/motion.rs`) a standing stand-in
-turns smoothly towards its heading every frame, and a moving one is put in place only when
-farther than 3 m plus half a second of its speed (at most 6 m). **Still players** are put into
+0.15 ms a millisecond and shrinks at most 0.05. A sample is put at the time it was taken, not at
+the time the server had it: how far a moving player came at the speed they say tells how long it
+took (`remote/timing.rs`), so a line's jitter does not make an even run uneven. Between two
+samples the place follows a cubic Hermite curve whose end velocities are believed only when they
+agree with the chord. Past the newest sample a player is carried on, slowing to a stand over
+250 ms, and the sample that comes then is gone over to in about 0.1 s (`remote/catch_up.rs`); one
+who was put elsewhere (over 5 m, faster than 90 m/s) is drawn there at once. A shot names the
+moment its target was drawn at. Body poses are shown by their own game's clock, at the same delay.
+
+In the game (`game/motion/steer.rs`) a stand-in is held to that place every frame: its walking
+task only moves its legs, because a ped left to the task starts from standing and never catches
+up. A gap one frame cannot close is caught up at 4 m/s more than its player's speed; only past
+6 m is it put there. A standing one is told once to stand, and turned only when 3 degrees off.
+The bench in `romevi-client/src/world/others/bench/` measures all of it without the game, over
+connections with delay, jitter, loss and stalls.
+
+**The pace of syncs** (`romevi-session/src/datagram/pace.rs`): one every 50 ms whatever the round
+trip is, 500 ms apart only while the server is not heard. The server takes one every 50 ms on
+average and up to 150 ms before it is due, because a line bunches together what was sent evenly;
+"not sooner than 50 ms after the last" would refuse every other one. **Still players** are put into
 views at most every 250 ms while their pose only wobbles (`world/motion/idle.rs`); the first
 real change goes at once.
 

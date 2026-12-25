@@ -205,6 +205,16 @@ impl Transform {
         })
     }
 
+    /// The same pose at `position`, turned `heading` (within ±2π).
+    pub fn moved_to(self, position: [f32; 3], heading: f32) -> Result<Self, Error> {
+        let moved = Self::new(position, heading)?;
+        Ok(Self {
+            position: moved.position,
+            heading: moved.heading,
+            ..self
+        })
+    }
+
     /// The same pose moving as `action` says. Unknown flags are kept; [`crate::state`] drops
     /// them when it packs the sample.
     pub fn with_action(self, action: Action) -> Result<Self, Error> {

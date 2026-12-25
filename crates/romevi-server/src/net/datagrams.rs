@@ -12,7 +12,7 @@ use crate::app::{Arrival, Hub, Requester};
 use crate::net::traffic::Lane;
 use romevi_session::{
     Error,
-    datagram::{self, Answer, voice},
+    datagram::{self, Answer, Pace, SPACING, TAKEN_EARLY, voice},
 };
 use std::{
     sync::Arc,
@@ -23,35 +23,34 @@ use std::{
 const MAX_SYNC: usize = 64
     + romevi_session::state::MAX_ENTRY
     + romevi_session::state::MAX_REPORTS * romevi_session::state::MAX_REPORT_BYTES;
-/// The least time between two syncs of one seat.
-const GAP: Duration = Duration::from_millis(50);
 /// How long the state thread waits for a datagram before it looks whether the server is gone.
 const POLL: Duration = Duration::from_secs(1);
 
-/// A seat's syncs: the newest sequence taken, and when the next may be taken.
+/// A seat's syncs: the newest sequence taken, and the pace they are taken at.
 pub(crate) struct Peer {
     last: Option<u32>,
-    next: Instant,
+    pace: Pace,
 }
 
 impl Default for Peer {
     fn default() -> Self {
         Self {
             last: None,
-            next: Instant::now(),
+            pace: Pace::new(Instant::now()),
         }
     }
 }
 
 impl Peer {
-    /// Take a sync numbered `sequence` at `now`: only a newer one, and not sooner than [`GAP`]
-    /// after the last.
+    /// Take a sync numbered `sequence` at `now`: only a newer one, and one every [`SPACING`] on
+    /// average. A line bunches together what a game sent evenly, so one may come up to
+    /// [`TAKEN_EARLY`] before it is due.
     pub(crate) fn take(&mut self, sequence: u32, now: Instant) -> Result<(), Error> {
-        if self.last.is_some_and(|last| sequence <= last) || now < self.next {
+        if self.last.is_some_and(|last| sequence <= last) || !self.pace.allows(now, TAKEN_EARLY) {
             return Err(Error::Rate);
         }
         self.last = Some(sequence);
-        self.next = now + GAP;
+        self.pace.went(now, SPACING);
         Ok(())
     }
 }
