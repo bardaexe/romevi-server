@@ -266,6 +266,19 @@ fn an_exemption_ends_with_its_time_and_with_its_player() {
 }
 
 #[test]
+fn an_exemption_longer_than_the_clock_counts_lasts_until_it_ends() {
+    let (server, id, _) = playing();
+    let hub = &server.shared;
+    let me = id.get();
+    // `anticheat exempt <player> <what> 18446744073709551615`: no end the clock can name.
+    let endless = Some(Duration::from_secs(u64::MAX));
+    let one = hub.exempt((me, What::Speed), None, endless).unwrap();
+    let mut known = BTreeSet::new();
+    hub.guard_upkeep(&mut known, Instant::now() + Duration::from_secs(6));
+    assert!(hub.exemption_active(one));
+}
+
+#[test]
 fn a_test_session_is_one_only_on_the_server_its_ticket_names() {
     let (server, ..) = playing();
     let hub = &server.shared;
