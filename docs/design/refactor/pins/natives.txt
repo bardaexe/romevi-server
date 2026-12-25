@@ -289,6 +289,7 @@ src/world/systems/world_loot.rs::carry_out_step: IS_ENTITY_ATTACHED
 src/world/systems/world_loot.rs::show: SET_ENTITY_VISIBLE/2 SET_PICKUP_NOT_LOOTABLE/2
 src/world/systems/world_loot.rs::safe_state: _SET_ROBBERY_SAFE_STATE/2
 src/world/systems/world_loot.rs::set_money: _SET_ENTITY_ROBBERY_INFO
+src/world/vehicles/board.rs::place: SET_PED_INTO_VEHICLE/3
 src/world/vehicles/board.rs::instead: CLEAR_PED_TASKS/3 GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS/1
 src/world/vehicles/board.rs::answered: SET_PED_INTO_VEHICLE/3
 src/world/vehicles/body.rs::state: GET_ENTITY_COORDS/2 GET_ENTITY_ROTATION/2 GET_ENTITY_SPEED_VECTOR/2 GET_VEHICLE_ENGINE_HEALTH GET_VEHICLE_BODY_HEALTH GET_IS_VEHICLE_ENGINE_RUNNING IS_VEHICLE_SIREN_ON
@@ -347,4 +348,4 @@ src/world/vehicles/state_game.rs::wash: WASH_DECALS_FROM_VEHICLE/2
 src/world/vehicles/tick.rs::simulate_or_follow: SET_ENTITY_AS_MISSION_ENTITY/3 SET_ENTITY_INVINCIBLE/2
 src/world/vehicles/tick.rs::seat_riders: SET_PED_INTO_VEHICLE/3
 src/world/vehicles/tick.rs::seat_answered: TASK_LEAVE_VEHICLE/7 CLEAR_PED_TASKS/3
-src/world/vehicles/tick.rs::put_in_seat: SET_PED_INTO_VEHICLE/3 TASK_LEAVE_VEHICLE/7
+src/world/vehicles/tick.rs::put_in_seat: TASK_LEAVE_VEHICLE/7

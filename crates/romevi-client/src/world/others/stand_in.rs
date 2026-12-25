@@ -27,7 +27,7 @@ pub(super) const REMAKE_FRAMES: u32 = 30;
 /// starts in, a stand-in may be one the player's own group likes, and the game fires at no friend:
 /// the sight shows the "no shooting" sign, and the trigger does nothing (seen on 2026-12-25 with
 /// the story's own player as model).
-const OTHER_PLAYERS: &str = "ROMEVI_OTHER_PLAYERS";
+const OTHER_PLAYERS: &str = "romevi_other_players";
 /// The game's own group of the local player, kept by `frame::player_group`.
 const LOCAL_PLAYER: &str = "PLAYER";
 /// How they and the local player's group stand to each other: neither friends nor enemies, the
