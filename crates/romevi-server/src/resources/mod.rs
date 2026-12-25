@@ -24,6 +24,7 @@ mod host;
 pub(crate) mod listing;
 mod marks;
 mod models;
+mod particles;
 #[cfg(test)]
 mod player_list_tests;
 pub(crate) use host::Outgoing;

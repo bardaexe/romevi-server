@@ -26,6 +26,7 @@ pub(crate) mod money;
 pub(crate) mod objects;
 pub(crate) mod occlusion_bake;
 pub(crate) mod others;
+pub(crate) mod particles;
 pub(crate) mod peds;
 pub(crate) mod phone;
 pub(crate) mod places;
@@ -64,6 +65,7 @@ pub(crate) unsafe fn tick(
     let game = unsafe { crate::game::Game::new(image) };
     look::tick(&game, in_world);
     marks::tick(&game, view.me, in_world, reading.map(|r| r.position));
+    particles::tick(&game, in_world);
     others::pass_through::tick(&game, in_world, reading.map(|r| r.position));
     others::carry::tick(&game, in_world, view.me);
     vehicles::look::tick(&game, in_world);
@@ -94,6 +96,7 @@ pub(crate) fn orders(received: &[Order]) {
     vehicles::orders(received);
     vehicles::look::orders(received);
     marks::orders(received);
+    particles::orders(received);
     peds::orders(received);
     objects::orders(received);
     streets::orders(received);
@@ -125,6 +128,7 @@ pub(crate) fn clear() {
     vehicles::clear();
     vehicles::look::clear();
     marks::clear();
+    particles::clear();
     peds::clear();
     objects::clear();
     streets::clear();

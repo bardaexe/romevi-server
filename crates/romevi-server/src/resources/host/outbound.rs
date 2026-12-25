@@ -21,6 +21,7 @@ impl Host {
         for _ in 0..MAX_PASSES {
             self.ui_outgoing();
             self.marks_outgoing();
+            self.particles_outgoing();
             self.runtime.drain_into(&mut drained);
             let orders = player::orders(&self.book);
             let changes = self.money_changes();

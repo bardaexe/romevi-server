@@ -57,6 +57,11 @@ pub(crate) const PARTS: &[Part] = &[
         holds: world::marks::holds,
     },
     Part {
+        name: "particle effects",
+        leave: world::particles::leave,
+        holds: world::particles::holds,
+    },
+    Part {
         name: "peds",
         leave: world::peds::leave,
         holds: world::peds::holds,

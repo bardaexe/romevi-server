@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "40",
+  "protocol": "41",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -23,18 +23,18 @@
   },
   "counts": {
     "aces": 39,
-    "classes": 69,
+    "classes": 70,
     "commands": 42,
     "convars": 173,
     "globals": 2,
     "manifest": 14,
-    "members": 862,
+    "members": 877,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 27,
     "settings": 223,
-    "shapes": 89
+    "shapes": 91
   },
   "classes": [
     {
@@ -12125,6 +12125,534 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+    },
+    {
+      "id": "ref:class/ParticleEffect",
+      "name": "ParticleEffect",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "One of the game's particle effects: played once at a place, or looped at a place or on an entity.",
+      "description": "Effects come from the server alone, and every game near one shows it. `Play` plays an effect once\nin the games whose player is within 150 metres of it. `Create` starts a looped effect that runs\nuntil it is stopped: the server keeps it, gives it to each game as its player comes within 150\nmetres (a player who arrives later sees it too), and takes it out of a game once its player is\n175 metres away. A loop on a vehicle, a ped or an object moves with it, is seen in its bucket and\ngoes when it does.\n\nAn effect is named by its asset (the dictionary it is in) and its own name, as the game has\nthem, or by their hashes. Each game loads the asset before it plays the effect, which can take a\nfew seconds the first time; a one-shot whose asset does not load within ten seconds is not played\nthere. Some of the game's effects start a real fire. `scale`, `alpha` and `tint` change how it is\ndrawn; a tint shows on some effects and not on others.\n\nA loop belongs to the resource that started it: another resource's are not in `Get` or `All`. It\nfades out when its resource stops. A server runs at most 256 loops and a resource 64.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/ParticleEffect.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "server"
+          ],
+          "summary": "The server's id for it.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print a looped effect's id (placeholder asset and effect names)",
+              "lua": "Command.Register('effect-id', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))\n    print(effect.Id)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/ParticleEffect.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is a `ParticleEffect`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check whether a value is a particle effect (placeholder asset and effect names)",
+              "lua": "Command.Register('effect-is', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))\n    print(ParticleEffect.Is(effect), ParticleEffect.Is('effect'))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
+        },
+        {
+          "id": "ref:function/ParticleEffect.Play",
+          "name": "Play",
+          "sides": [
+            "server"
+          ],
+          "summary": "Plays an effect once at a place, in every game near it.",
+          "description": "Raises for a name that is empty or longer than 64 bytes, or an option that is not what it should be.",
+          "params": [
+            {
+              "name": "asset",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The asset the effect is in: its name or its hash."
+            },
+            {
+              "name": "name",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The effect's name in the asset, or its hash."
+            },
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "options",
+              "type": "ParticleOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": "`offset` is not taken."
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": "How many games it was sent to."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Play a red burst once where a player spawns (placeholder asset and effect names)",
+              "lua": "Player.OnSpawned(function(player)\n    local games = ParticleEffect.Play('your_asset', 'your_effect', player:GetPosition(), {\n        scale = 2.0, tint = { r = 255, g = 0, b = 0 },\n    })\n    print('Played in', games, 'games')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
+        },
+        {
+          "id": "ref:function/ParticleEffect.Create",
+          "name": "Create",
+          "sides": [
+            "server"
+          ],
+          "summary": "Starts a looped effect at a place or on an entity, in every game near it now and later.",
+          "description": "Raises when the server or the resource is at its limit, when the entity is gone, or when an\nargument is not what it should be.",
+          "params": [
+            {
+              "name": "asset",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The asset the effect is in: its name or its hash."
+            },
+            {
+              "name": "name",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The effect's name in the asset, or its hash."
+            },
+            {
+              "name": "target",
+              "type": "Vector3|Vector4|Vehicle|Ped|Object|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "A place, or the entity it runs on."
+            },
+            {
+              "name": "options",
+              "type": "ParticleOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "ParticleEffect",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hang a looped effect on a new vehicle (placeholder asset and effect names)",
+              "lua": "Command.Register('effect-car', function(player)\n    if not player then return end\n    local car = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))\n    ParticleEffect.Create('your_asset', 'your_effect', car, { offset = Vector3(0.0, 0.0, 1.0) })\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
+        },
+        {
+          "id": "ref:function/ParticleEffect.Get",
+          "name": "Get",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource's looped effect with this id.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "ParticleEffect?",
+              "doc": "Nil when there is none, or it stopped."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Find a looped effect by its id from a command (placeholder asset and effect names)",
+              "lua": "Command.Register('effect-get', function(player, args)\n    local effect = ParticleEffect.Get(tonumber(args[1]) or 0)\n    print(effect and tostring(effect) or 'no such effect')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
+        },
+        {
+          "id": "ref:function/ParticleEffect.All",
+          "name": "All",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every looped effect of this resource that runs, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "ParticleEffect[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Stop every looped effect of this resource (placeholder asset and effect names)",
+              "lua": "Command.Register('effect-all', function()\n    for _, effect in ipairs(ParticleEffect.All()) do\n        effect:Stop()\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/ParticleEffect:Exists",
+          "name": "Exists",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it still runs.",
+          "description": "A loop ends when it is stopped, when its entity goes, and when its resource stops.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print whether a looped effect still runs after it is stopped (placeholder asset and effect names)",
+              "lua": "Command.Register('effect-exists', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))\n    effect:Stop()\n    print(effect:Exists())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
+        },
+        {
+          "id": "ref:method/ParticleEffect:GetScale",
+          "name": "GetScale",
+          "sides": [
+            "server"
+          ],
+          "summary": "How big it is drawn.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": "Nil when it stopped."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how big a looped effect is drawn (placeholder asset and effect names)",
+              "lua": "Command.Register('effect-get-scale', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0), { scale = 3.0 })\n    print(effect:GetScale())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
+        },
+        {
+          "id": "ref:method/ParticleEffect:SetScale",
+          "name": "SetScale",
+          "sides": [
+            "server"
+          ],
+          "summary": "Changes how big it is drawn, in every game that shows it.",
+          "description": "",
+          "params": [
+            {
+              "name": "scale",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "0.01 to 10; 1 is the game's own size."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it stopped."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make a looped effect grow for five seconds (placeholder asset and effect names)",
+              "lua": "Command.Register('effect-grow', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))\n    for step = 1, 5 do\n        effect:SetScale(step)\n        Thread.Wait(1000)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
+        },
+        {
+          "id": "ref:method/ParticleEffect:GetAlpha",
+          "name": "GetAlpha",
+          "sides": [
+            "server"
+          ],
+          "summary": "How opaque it is drawn.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": "0 to 1; nil when it stopped."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how opaque a looped effect is (placeholder asset and effect names)",
+              "lua": "Command.Register('effect-get-alpha', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0), { alpha = 0.5 })\n    print(effect:GetAlpha())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
+        },
+        {
+          "id": "ref:method/ParticleEffect:SetAlpha",
+          "name": "SetAlpha",
+          "sides": [
+            "server"
+          ],
+          "summary": "Changes how opaque it is drawn, in every game that shows it.",
+          "description": "",
+          "params": [
+            {
+              "name": "alpha",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "0 (unseen) to 1."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it stopped."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Fade a looped effect to half (placeholder asset and effect names)",
+              "lua": "Command.Register('effect-fade', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))\n    effect:SetAlpha(0.5)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
+        },
+        {
+          "id": "ref:method/ParticleEffect:GetTint",
+          "name": "GetTint",
+          "sides": [
+            "server"
+          ],
+          "summary": "The colour laid over it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Tint?",
+              "doc": "Nil when it has none (its own colours), or when it stopped."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the colour laid over a looped effect (placeholder asset and effect names)",
+              "lua": "Command.Register('effect-get-tint', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0), {\n        tint = { r = 0, g = 128, b = 255 },\n    })\n    local tint = effect:GetTint()\n    print(tint.r, tint.g, tint.b)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
+        },
+        {
+          "id": "ref:method/ParticleEffect:SetTint",
+          "name": "SetTint",
+          "sides": [
+            "server"
+          ],
+          "summary": "Lays a colour over it, or gives it its own colours again.",
+          "description": "",
+          "params": [
+            {
+              "name": "tint",
+              "type": "Tint",
+              "optional": true,
+              "variadic": false,
+              "doc": "Nil: its own colours."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it stopped."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Turn a looped effect green, then back to its own colours (placeholder asset and effect names)",
+              "lua": "Command.Register('effect-tint', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))\n    effect:SetTint({ r = 0, g = 255, b = 0 })\n    Thread.Wait(5000)\n    effect:SetTint(nil)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
+        },
+        {
+          "id": "ref:method/ParticleEffect:Stop",
+          "name": "Stop",
+          "sides": [
+            "server"
+          ],
+          "summary": "Ends it in every game: what it gave off fades out.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it had stopped already."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Run a looped effect for ten seconds, then let it fade out (placeholder asset and effect names)",
+              "lua": "Command.Register('effect-stop', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))\n    Thread.Wait(10000)\n    effect:Stop()\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
+        },
+        {
+          "id": "ref:method/ParticleEffect:Remove",
+          "name": "Remove",
+          "sides": [
+            "server"
+          ],
+          "summary": "Ends it in every game at once: what it gave off goes too.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it had stopped already."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take a looped effect away at once (placeholder asset and effect names)",
+              "lua": "Command.Register('effect-remove', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))\n    Thread.Wait(10000)\n    print(effect:Remove())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [
+        "ref:shape/ParticleOptions",
+        "ref:shape/Tint"
+      ],
+      "examples": [
+        {
+          "title": "Light a looped effect at the garage for everyone near it (placeholder asset and effect names)",
+          "lua": "Command.Register('effect-class', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))\n    print('Started effect', effect.Id)\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
     },
     {
       "id": "ref:class/PauseEntry",
@@ -33917,6 +34445,53 @@
       "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
     },
     {
+      "id": "ref:shape/ParticleOptions",
+      "name": "ParticleOptions",
+      "summary": "What `ParticleEffect.Play` and `ParticleEffect.Create` take about an effect.",
+      "description": "",
+      "fields": [
+        {
+          "name": "rotation",
+          "type": "Vector3|table",
+          "optional": true,
+          "doc": "Turned about x, y and z, in degrees. Not turned if left out."
+        },
+        {
+          "name": "offset",
+          "type": "Vector3|table",
+          "optional": true,
+          "doc": "On an entity: where on it, in metres from its middle (up to 50). Its middle if left out."
+        },
+        {
+          "name": "scale",
+          "type": "number",
+          "optional": true,
+          "doc": "How big it is drawn: 0.01 to 10. 1 if left out."
+        },
+        {
+          "name": "alpha",
+          "type": "number",
+          "optional": true,
+          "doc": "How opaque: 0 to 1. 1 if left out."
+        },
+        {
+          "name": "tint",
+          "type": "Tint",
+          "optional": true,
+          "doc": "A colour laid over it. Its own colours if left out."
+        },
+        {
+          "name": "bucket",
+          "type": "Bucket|integer",
+          "optional": true,
+          "doc": "At a place: only players in this routing bucket see it. Every bucket if left out. On an entity, its bucket rules."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
+    },
+    {
       "id": "ref:shape/PauseChange",
       "name": "PauseChange",
       "summary": "What `PausePage.OnChanged` gets.",
@@ -35129,6 +35704,35 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/streets.api.toml"
+    },
+    {
+      "id": "ref:shape/Tint",
+      "name": "Tint",
+      "summary": "A colour laid over a particle effect.",
+      "description": "",
+      "fields": [
+        {
+          "name": "r",
+          "type": "integer",
+          "optional": false,
+          "doc": "Red, 0 to 255."
+        },
+        {
+          "name": "g",
+          "type": "integer",
+          "optional": false,
+          "doc": "Green, 0 to 255."
+        },
+        {
+          "name": "b",
+          "type": "integer",
+          "optional": false,
+          "doc": "Blue, 0 to 255."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
     },
     {
       "id": "ref:shape/VehicleCondition",

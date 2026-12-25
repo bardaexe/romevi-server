@@ -24,6 +24,7 @@ mod models;
 mod outbound;
 mod packets;
 mod pages;
+mod particles;
 mod phone;
 mod photos;
 mod players;
@@ -95,6 +96,8 @@ pub(super) struct Host {
     /// The blips and markers (`resources::marks`).
     pub(super) marks: super::marks::Shared,
     marks_maintained: Option<Instant>,
+    /// The particle effects (`resources::particles`).
+    pub(super) particles: super::particles::Shared,
     /// What the server knows of models (`resources::models`).
     pub(super) models: super::models::Shared,
     /// The game's own phone for the resources.
