@@ -120,7 +120,7 @@ Your game is then as it was before. Your ROME VI account stays:
 
 | It says | What to do |
 | --- | --- |
-| No connection to romevi.net | Check your internet connection, and that a firewall does not block the game. Then start the game again |
+| No connection to romevi.net | It tries again a few times by itself. If it stays, check your internet connection, and that a firewall does not block the game, then start the game again |
 | The connection was lost | Start the game again: the download goes on where it stopped |
 | The disk is full | Free some space on the drive Windows is on. ROME VI asks for about four times the size of the download |
 | The download was not right | Something on the way changed the download, so nothing of it was used. Start the game again |
