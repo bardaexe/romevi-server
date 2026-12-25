@@ -301,7 +301,7 @@ fn account_of(claims: &Value) -> Result<(Account, &str), &'static str> {
         .ok_or("ticket")?;
     let account = Account {
         id: id.to_owned(),
-        name: name.to_owned(),
+        name: super::names::unmarked(name),
         proved: super::names::proved(claims),
         test_on: (claims["project_test"] == Value::Bool(true))
             .then(|| claims["server"].as_str().map(str::to_owned))
@@ -433,6 +433,15 @@ mod tests {
             }
         );
         assert_eq!(keys.verify(&ticket, AUD, None, 1011), Err("replayed"));
+    }
+
+    #[test]
+    fn the_name_a_player_joins_with_brings_no_marks_of_the_game() {
+        let keys = keys();
+        let mut claims = claims(AUD, 1000, "one");
+        claims["nickname"] = "~b~Leaf".into();
+        let account = keys.verify(&ticket(&claims), AUD, None, 1010).unwrap();
+        assert_eq!(account.name, "-b-Leaf");
     }
 
     #[test]

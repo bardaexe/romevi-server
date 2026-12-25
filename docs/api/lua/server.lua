@@ -315,9 +315,9 @@
 
 ---What `player:Notify` takes.
 ---@class NoticeOptions
----@field kind? 'toast'|'tip'|'card'|'big'|'banner' `'toast'` if left out.
----@field title? string At most 60 bytes: for `'card'`, `'big'` and `'banner'`.
----@field duration? integer 1000 to 30000 milliseconds. The kind's own if left out.
+---@field kind? 'toast'|'tip'|'card'|'big'|'banner' `'tip'` if left out.
+---@field title? string At most 60 bytes. `'toast'` shows none.
+---@field duration? integer 1000 to 30000 milliseconds. The kind's own if left out, longer for a long text.
 
 ---What `Occluder.CreateBox` takes about a box.
 ---@class OccluderBoxOptions
@@ -11051,20 +11051,20 @@ function Player_methods:AskBone(bone) end
 
 ---Shows the player a notice of the game's own.
 ---
----The kinds are the game's: `'toast'` (a small message at the side, the default), `'tip'` (a help
----tip), `'card'` (a card with a title and a line), `'big'` (a big headline in the middle, with a
----line under it) and `'banner'` (a wide band across the screen). `'card'` and `'big'` show the
----title and the text; `'toast'` and `'tip'` show the text; `'banner'` shows the title, or the text
----without one. At most ten a second per player: more are not shown, and the answer is
----`false, 'limit'`.
+---The kinds are the game's: `'tip'` (its help box at the top left, the default), `'toast'` (a line of
+---its feed at the right), `'card'` (a box at the top right with a title and two short lines), `'big'`
+---(a headline in the middle, with a line under it) and `'banner'` (the words it shows for a place).
+---`'tip'` and `'toast'` wrap a text over as many lines as it takes. A text the other kinds have no
+---room for is shown as a `'tip'`, whole. At most ten a second per player: more are not shown, and the
+---answer is `false, 'limit'`.
 ---
----**Welcome every player who spawns with a card**
+---**Tell every player who spawns what to do, over several lines**
 ---```lua
 ---Player.OnSpawned(function(player)
----    player:Notify('Have a look around.', { kind = 'card', title = 'Welcome' })
+---    player:Notify('Find the coffee shop at the beach.\nTalk to the owner there to get your first job, and come back before night.')
 ---end)
 ---```
----@param text string At most 200 bytes.
+---@param text string At most 200 letters. A line break is one on the screen too.
 ---@param options? NoticeOptions
 ---@return boolean
 ---@return reason?

@@ -22730,14 +22730,14 @@
             "server"
           ],
           "summary": "Shows the player a notice of the game's own.",
-          "description": "The kinds are the game's: `'toast'` (a small message at the side, the default), `'tip'` (a help\ntip), `'card'` (a card with a title and a line), `'big'` (a big headline in the middle, with a\nline under it) and `'banner'` (a wide band across the screen). `'card'` and `'big'` show the\ntitle and the text; `'toast'` and `'tip'` show the text; `'banner'` shows the title, or the text\nwithout one. At most ten a second per player: more are not shown, and the answer is\n`false, 'limit'`.",
+          "description": "The kinds are the game's: `'tip'` (its help box at the top left, the default), `'toast'` (a line of\nits feed at the right), `'card'` (a box at the top right with a title and two short lines), `'big'`\n(a headline in the middle, with a line under it) and `'banner'` (the words it shows for a place).\n`'tip'` and `'toast'` wrap a text over as many lines as it takes. A text the other kinds have no\nroom for is shown as a `'tip'`, whole. At most ten a second per player: more are not shown, and the\nanswer is `false, 'limit'`.",
           "params": [
             {
               "name": "text",
               "type": "string",
               "optional": false,
               "variadic": false,
-              "doc": "At most 200 bytes."
+              "doc": "At most 200 letters. A line break is one on the screen too."
             },
             {
               "name": "options",
@@ -22767,8 +22767,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Welcome every player who spawns with a card",
-              "lua": "Player.OnSpawned(function(player)\n    player:Notify('Have a look around.', { kind = 'card', title = 'Welcome' })\nend)\n"
+              "title": "Tell every player who spawns what to do, over several lines",
+              "lua": "Player.OnSpawned(function(player)\n    player:Notify('Find the coffee shop at the beach.\\nTalk to the owner there to get your first job, and come back before night.')\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/notice.api.toml"
@@ -34623,19 +34623,19 @@
           "name": "kind",
           "type": "'toast'|'tip'|'card'|'big'|'banner'",
           "optional": true,
-          "doc": "`'toast'` if left out."
+          "doc": "`'tip'` if left out."
         },
         {
           "name": "title",
           "type": "string",
           "optional": true,
-          "doc": "At most 60 bytes: for `'card'`, `'big'` and `'banner'`."
+          "doc": "At most 60 bytes. `'toast'` shows none."
         },
         {
           "name": "duration",
           "type": "integer",
           "optional": true,
-          "doc": "1000 to 30000 milliseconds. The kind's own if left out."
+          "doc": "1000 to 30000 milliseconds. The kind's own if left out, longer for a long text."
         }
       ],
       "since": null,

@@ -19,8 +19,10 @@ use serde::{Deserialize, Serialize};
 pub const MAX_LABEL: usize = 60;
 /// Bytes of a menu row's words and second line.
 pub const MAX_ROW: usize = 120;
-/// Bytes of a notice's or a dialog's text.
+/// Bytes of a dialog's text or an objective.
 pub const MAX_TEXT: usize = 200;
+/// Bytes of a notice's text: 200 letters of any language, each line break as the game's mark.
+pub const MAX_NOTICE_TEXT: usize = 1000;
 /// Bytes of a menu's currency sign.
 pub const MAX_CURRENCY: usize = 8;
 /// The most rows one menu has.
@@ -59,6 +61,12 @@ pub fn clean(text: &str, most: usize) -> String {
         clean.truncate(end);
     }
     clean
+}
+
+/// A notice's text as the game can show it: [`clean`], with its line breaks as the game's own mark.
+pub fn notice_text(text: &str) -> String {
+    let marked = text.replace("\r\n", "\n").replace('\n', "~n~");
+    clean(&marked, MAX_NOTICE_TEXT)
 }
 
 /// What an interaction is on: a place, a shared entity (a vehicle, ped or object, by its id), a
@@ -199,6 +207,14 @@ mod tests {
         assert!(cut.len() <= MAX_LABEL);
         assert_eq!(cut.len() % 2, 0);
         assert_eq!(clean("plain", 3), "pla");
+    }
+
+    #[test]
+    fn a_notice_keeps_its_line_breaks_and_200_letters_of_any_language() {
+        assert_eq!(notice_text("One\r\nTwo\nThree\0"), "One~n~Two~n~Three");
+        let long = "語".repeat(200);
+        assert_eq!(notice_text(&long), long);
+        assert!(notice_text(&"語".repeat(2000)).len() <= MAX_NOTICE_TEXT);
     }
 
     #[test]

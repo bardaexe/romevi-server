@@ -48,7 +48,7 @@ impl Registry {
             ToClient::UiNotice {
                 kind: kind.to_owned(),
                 title: wire::clean(title, wire::MAX_LABEL),
-                text: wire::clean(text, wire::MAX_TEXT),
+                text: wire::notice_text(text),
                 ms: ms.map(|ms| ms.clamp(wire::MIN_NOTICE_MS, wire::MAX_NOTICE_MS)),
             },
         );

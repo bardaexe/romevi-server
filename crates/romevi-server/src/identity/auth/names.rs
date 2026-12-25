@@ -41,6 +41,12 @@ fn plain(text: &str, max: usize) -> bool {
     !text.is_empty() && text.chars().count() <= max && !text.chars().any(char::is_control)
 }
 
+/// A name of the portal's as this server uses it: the game reads its own marks between two `~`
+/// (`~b~`, a key's picture), so each is a `-`, as in a notice, and scripts can put the name in a text.
+pub(crate) fn unmarked(name: &str) -> String {
+    name.replace('~', "-")
+}
+
 /// What a ticket's `claims` prove; none without a username.
 pub(crate) fn proved(claims: &Value) -> Option<Proved> {
     let username = ["preferred_username", "name"]
@@ -55,8 +61,8 @@ pub(crate) fn proved(claims: &Value) -> Option<Proved> {
         .filter(|s| s.starts_with("https://") && s.len() <= MAX_AVATAR && plain(s, MAX_AVATAR))
         .map(str::to_owned);
     Some(Proved {
-        username: username.to_owned(),
-        nickname: nickname.to_owned(),
+        username: unmarked(username),
+        nickname: unmarked(nickname),
         avatar,
     })
 }
@@ -144,6 +150,15 @@ mod tests {
         );
         assert_eq!(second.avatar, None);
         assert!(proved(&json!({ "nickname": "x" })).is_none());
+    }
+
+    #[test]
+    fn a_name_brings_no_marks_of_the_game() {
+        let claims = json!({ "name": "leaf", "nickname": "~b~Leaf ~INPUT_SPRINT~ ~" });
+        assert_eq!(
+            proved(&claims).unwrap().nickname,
+            "-b-Leaf -INPUT_SPRINT- -"
+        );
     }
 
     #[test]
