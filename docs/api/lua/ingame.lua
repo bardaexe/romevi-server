@@ -550,6 +550,18 @@
 ---@field shared table<string, string> Each field the player shares, with its value: `{ username = 'ana' }`.
 ---@field refused string[] Every other field asked for: `{ 'avatar' }`.
 
+---How `ScreenText.Set` shows a text.
+---@class ScreenTextOptions
+---@field x? number Across, 0 to 1 from the left: where the first line starts (its middle with `align = 'centre'`, its end with `'right'`). 0.5 when left out.
+---@field y? number Down, 0 to 1 from the top: where the first line's top is. 0.5 when left out.
+---@field size? number The em in pixels of a 1080 high screen, 4 to 256; 32 when left out.
+---@field font? 'regular'|'bold'|'condensed'|'heavy'|'mono'|'round'|'title'|'script' The face; `'regular'` when left out.
+---@field colour? integer[] `{ r, g, b }` or `{ r, g, b, a }`, each 0 to 255; white when left out.
+---@field align? 'left'|'centre'|'right' Where each line is from `x`; `'left'` when left out.
+---@field wrap? number The width a line wraps at, between words, 0 to 1 of the screen; 0 or left out: lines break only at `\n`.
+---@field outline? boolean A dark edge around each letter.
+---@field shadow? boolean A dark shadow below and right of each letter (not with `outline`).
+
 ---A person: a model, the pieces of its own wardrobe put on it, some in another colour than their normal one, and how tall they stand.
 ---@class Skin
 ---@field model string|integer A ped model's name or its 64-bit key (`Hash.Model(name)`).
@@ -1322,6 +1334,136 @@ function Nui.OnCallback(name, fn) end
 ---@class Resource
 ---@field Name string This resource's name.
 Resource = {}
+
+---The resource's texts on this player's screen, in the game's own fonts.
+---
+---A text is kept under a name until `ScreenText.Remove` or `ScreenText.RemoveAll` takes it away,
+---the resource stops, or the player leaves the server: it does not end with the run that set it,
+---and the game draws it every frame. The same name again replaces it. A resource keeps at most 64
+---texts in a game, each of 1 to 512 characters; `\n` starts a new line.
+---
+---The screen is taken as 1920 by 1080 (16:9): `x` and `y` are 0 to 1 from its top left, a text's
+---`size` is its em in pixels of that screen. The faces are the game's own: `regular`, `bold`,
+---`condensed` and `heavy` (its art deco faces), `mono` (digits and signs of its own; its letters are
+---`regular`'s), `round` (its rounded face), `title` and `script`. A character a face lacks shows as
+---`?`. The game reads its fonts while it starts and keeps them in memory only: nothing is saved.
+---
+---Each letter is one of the game's script sprites, and the game draws some 400 of those a frame for
+---every script together, so all texts of all resources draw at most 300 letters a frame. An outline
+---draws each letter five times, a shadow twice. A text that does not fit in what is left of a frame
+---is left out whole, never cut off; the player's log says how many letters were left out.
+---
+---The fonts are read only on the game build ROME VI supports, and only when every function they are
+---read with is as expected; otherwise `ScreenText.Set` answers `false, 'unsupported'` and the log
+---says why. Drawing the text needs checking in the game.
+---
+---**Show each player their speed in the bottom right corner**
+---```lua
+---local speedometer = InGameFunction(function()
+---    while true do
+---        local ped = Native.Player.PLAYER_PED_ID()
+---        local speed = Native.Entity.GET_ENTITY_SPEED(ped) * 3.6
+---        ScreenText.Set('speed', string.format('%d km/h', math.floor(speed)), {
+---            x = 0.95, y = 0.9, size = 40, font = 'condensed', align = 'right', outline = true,
+---        })
+---        Thread.Wait(100)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    speedometer:Run(player)
+---end)
+---```
+---
+---See: ref:class/InGameFunction
+---@class ScreenText
+ScreenText = {}
+
+---Keeps a text on the screen under `name`, in place of one of that name.
+---
+---Raises for a name of more than 64 bytes, a text of more than 512 characters, an option out of its
+---bounds or unknown, or the resource's 65th text. False with `'unsupported'` when this game cannot
+---draw text; nothing is kept then. True while the fonts are still being read: the text shows once
+---they are.
+---
+---**Greet a player who spawns at the top of their screen, in yellow**
+---```lua
+---local greet = InGameFunction(function(name)
+---    local shown, why = ScreenText.Set('welcome', 'Welcome, ' .. name, {
+---        x = 0.5, y = 0.08, size = 48, font = 'title', align = 'centre',
+---        colour = { 255, 210, 0 }, shadow = true,
+---    })
+---    if not shown then print('no text on this screen: ' .. why) end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    greet:Run(player, player.Name)
+---end)
+---```
+---@param name string The text's name, 1 to 64 bytes.
+---@param text string What it says, 1 to 512 characters; `\n` starts a new line.
+---@param options? ScreenTextOptions Where, how large and how it looks.
+---@return boolean # True, or false when this game cannot draw text.
+---@return string? reason # `'unsupported'`.
+function ScreenText.Set(name, text, options) end
+
+---Takes the resource's text `name` off the screen.
+---
+---**Show a hint for five seconds**
+---```lua
+---local hint = InGameFunction(function(words)
+---    ScreenText.Set('hint', words, { y = 0.8, align = 'centre', x = 0.5 })
+---    Thread.Wait(5000)
+---    ScreenText.Remove('hint')
+---end)
+---
+---Player.OnSpawned(function(player)
+---    hint:Run(player, 'Press E at the counter to buy')
+---end)
+---```
+---@param name string The text's name.
+---@return boolean # False when there was no such text.
+function ScreenText.Remove(name) end
+
+---Takes every text of the resource off the screen; another resource's stay.
+---
+---**Clear every text of the resource from a player's screen with a command**
+---```lua
+---local clear = InGameFunction(function()
+---    print(ScreenText.RemoveAll() and 'texts cleared' or 'there were none')
+---end)
+---
+---Command.Register('cleartext', function(player)
+---    if not player then return end
+---    clear:Run(player)
+---end)
+---```
+---@return boolean # False when it had none.
+function ScreenText.RemoveAll() end
+
+---How wide a text would be with these options: its longest line, 0 to 1 of the screen's width.
+---
+---Nil until the game's fonts are read, and in a game that cannot draw text.
+---
+---**Put a red tag right after a place's name**
+---```lua
+---local label = InGameFunction(function(place)
+---    local options = { x = 0.05, y = 0.1, size = 32 }
+---    ScreenText.Set('place', place, options)
+---    local width = ScreenText.GetWidth(place, options)
+---    if width then
+---        ScreenText.Set('tag', 'NEW', { x = 0.06 + width, y = 0.1, size = 32, colour = { 230, 40, 40 } })
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    label:Run(player, 'Downtown')
+---end)
+---```
+---@param text string What it says, 1 to 512 characters.
+---@param options? ScreenTextOptions As `ScreenText.Set` takes them; `size`, `font` and `wrap` count.
+---@return number?
+function ScreenText.GetWidth(text, options) end
 
 ---The server's settings, codes nobody can guess and its tick; in an in-game function, the way to and from the server.
 ---

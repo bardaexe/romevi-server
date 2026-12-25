@@ -550,6 +550,18 @@
 ---@field shared table<string, string> Each field the player shares, with its value: `{ username = 'ana' }`.
 ---@field refused string[] Every other field asked for: `{ 'avatar' }`.
 
+---How `ScreenText.Set` shows a text.
+---@class ScreenTextOptions
+---@field x? number Across, 0 to 1 from the left: where the first line starts (its middle with `align = 'centre'`, its end with `'right'`). 0.5 when left out.
+---@field y? number Down, 0 to 1 from the top: where the first line's top is. 0.5 when left out.
+---@field size? number The em in pixels of a 1080 high screen, 4 to 256; 32 when left out.
+---@field font? 'regular'|'bold'|'condensed'|'heavy'|'mono'|'round'|'title'|'script' The face; `'regular'` when left out.
+---@field colour? integer[] `{ r, g, b }` or `{ r, g, b, a }`, each 0 to 255; white when left out.
+---@field align? 'left'|'centre'|'right' Where each line is from `x`; `'left'` when left out.
+---@field wrap? number The width a line wraps at, between words, 0 to 1 of the screen; 0 or left out: lines break only at `\n`.
+---@field outline? boolean A dark edge around each letter.
+---@field shadow? boolean A dark shadow below and right of each letter (not with `outline`).
+
 ---A person: a model, the pieces of its own wardrobe put on it, some in another colour than their normal one, and how tall they stand.
 ---@class Skin
 ---@field model string|integer A ped model's name or its 64-bit key (`Hash.Model(name)`).
