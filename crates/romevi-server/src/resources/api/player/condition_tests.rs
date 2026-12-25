@@ -21,7 +21,7 @@ fn server() -> crate::Server {
 }
 
 /// The `condition` orders that reached the player's push stream, by their flags.
-fn conditions(orders: &std::sync::mpsc::Receiver<crate::resources::Outgoing>) -> Vec<u64> {
+fn conditions(orders: &crate::resources::push_queue::PushReceiver) -> Vec<u64> {
     let ordered: Vec<Event> = orders
         .try_iter()
         .flat_map(|outgoing| match outgoing {
@@ -45,7 +45,7 @@ fn the_condition_is_one_value_every_resource_reads_and_their_game_is_ordered_it(
         .join(&format!("JOIN {} guest p1 -", romevi_session::VERSION))
         .unwrap();
     let id = member.id;
-    let (stream, orders) = std::sync::mpsc::channel();
+    let (stream, orders) = crate::resources::push_queue::channel();
     shared
         .streams
         .lock()

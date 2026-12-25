@@ -4,15 +4,15 @@
 //! The push streams: a player's stream opened, and what waits for each game handed to it.
 
 use super::Host;
+use crate::resources::push_queue::PushSender;
 use crate::world::decisions::Outgoing;
 use romevi_session::Order;
 use romevi_session::packet::{self, ToClient};
-use std::sync::mpsc;
 
 impl Host {
     /// `source`'s push stream, opened on `connection`: what waits for that player goes to `to`
     /// now, and everything after as soon as it is ready. A newer stream replaces it.
-    pub fn listen(&mut self, source: u64, connection: u64, to: mpsc::Sender<Outgoing>) {
+    pub fn listen(&mut self, source: u64, connection: u64, to: PushSender) {
         self.listeners.insert(source, (connection, to));
         // Its game is told the players' looks as its views show them.
         self.scope_forget(source);
@@ -24,7 +24,7 @@ impl Host {
     /// connection than the one that holds the seat now, or one that is gone, is dropped.
     pub fn flush(&mut self) {
         self.scope_queues();
-        let open: Vec<(u64, u64, mpsc::Sender<Outgoing>)> = self
+        let open: Vec<(u64, u64, PushSender)> = self
             .listeners
             .iter()
             .map(|(id, (connection, to))| (*id, *connection, to.clone()))
@@ -42,7 +42,7 @@ impl Host {
 
     /// Sends what waits for player `id` to its stream `to`: the orders, then the packets.
     /// False when the stream is gone.
-    pub(super) fn flush_to(&mut self, id: u64, to: &mpsc::Sender<Outgoing>) -> bool {
+    pub(super) fn flush_to(&mut self, id: u64, to: &PushSender) -> bool {
         let waiting: Vec<Order> = self
             .queues
             .get_mut(&id)

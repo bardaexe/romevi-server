@@ -21,7 +21,7 @@ fn server() -> crate::Server {
 }
 
 /// The `fastened` orders that reached a push stream.
-fn fastened(orders: &std::sync::mpsc::Receiver<crate::resources::Outgoing>) -> Vec<Value> {
+fn fastened(orders: &crate::resources::push_queue::PushReceiver) -> Vec<Value> {
     orders
         .try_iter()
         .flat_map(|outgoing| match outgoing {
@@ -46,7 +46,7 @@ fn a_player_attached_reads_back_every_game_is_told_and_detach_lets_go_once() {
         let (member, _) = shared
             .join(&format!("JOIN {} guest {name} -", romevi_session::VERSION))
             .unwrap();
-        let (stream, orders) = std::sync::mpsc::channel();
+        let (stream, orders) = crate::resources::push_queue::channel();
         shared
             .streams
             .lock()

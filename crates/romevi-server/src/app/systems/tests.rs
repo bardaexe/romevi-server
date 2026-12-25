@@ -9,7 +9,6 @@ use crate::resources::Outgoing;
 use crate::world::features::rules::Scope;
 use crate::world::rules::systems::Refused;
 use romevi_session::{PlayerId, Wire};
-use std::sync::mpsc;
 use std::time::Instant;
 
 fn server() -> crate::Server {
@@ -22,7 +21,10 @@ fn server() -> crate::Server {
 }
 
 /// A seat for player `number`, and the push stream's channel the server sends it on.
-fn seat(server: &crate::Server, number: u64) -> (PlayerId, mpsc::Receiver<Outgoing>) {
+fn seat(
+    server: &crate::Server,
+    number: u64,
+) -> (PlayerId, crate::resources::push_queue::PushReceiver) {
     let id = PlayerId::new(number);
     let hub = &server.shared;
     hub.world(|lobby| {
@@ -32,7 +34,7 @@ fn seat(server: &crate::Server, number: u64) -> (PlayerId, mpsc::Receiver<Outgoi
             .seats
             .insert(id, Seat::new(link, connection, Instant::now()));
     });
-    let (send, pushed) = mpsc::channel();
+    let (send, pushed) = crate::resources::push_queue::channel();
     hub.streams.lock().unwrap().insert(id, (number, send));
     (id, pushed)
 }

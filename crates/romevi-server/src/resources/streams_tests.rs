@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use std::{
     io::{Read, Write},
     net::TcpListener,
-    sync::{Arc, mpsc},
+    sync::Arc,
     thread,
     time::{Duration, Instant},
 };
@@ -211,7 +211,7 @@ fn one_resource_uses_players_entities_buckets_storage_and_the_web_together() {
     assert_eq!(folder.kept("arena", "kills").as_deref(), Some("1"));
 
     // Natives and an in-game function in the player's game, through the host's packets.
-    let (to, packets) = mpsc::channel();
+    let (to, packets) = crate::resources::push_queue::channel();
     host.connection(player, 1);
     host.listen(player, 1, to);
     host.runtime.fire("event arena:game", &[json!(car)]);

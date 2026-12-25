@@ -5,6 +5,7 @@
 use crate::{
     app::Hub,
     net::connection::Link,
+    resources::service::{Behind, PushReceiver, push_channel},
     world::{self, decisions},
 };
 use romevi_session::{Duplex, Error, Order, PlayerId, VERSION, Wire, packet::ToClient, push};
@@ -57,7 +58,7 @@ impl Hub {
             return wire.write("ERROR key");
         };
         // The stream's own channel: the server's orders and the resources' frames both go in.
-        let (send, pushed) = std::sync::mpsc::channel();
+        let (send, pushed) = push_channel();
         if let Ok(mut streams) = self.streams.lock() {
             streams.insert(id, (connection, send.clone()));
         }
@@ -82,14 +83,15 @@ impl Hub {
     /// The push stream of the seat `(id, connection)`: `LISTENING`, the relationship groups, the
     /// texture replacements, the voice effects, the peds' looks, the player's money, ammunition
     /// and condition, then the world's order whenever it is due and everything that comes on `pushed`, until the seat is
-    /// no longer this connection's or the channel closes. What belongs to a player or a vehicle
+    /// no longer this connection's, the channel closes, or the stream fell behind (too much
+    /// waits for it: [`fell_behind`]). What belongs to a player or a vehicle
     /// the game may not see (looks, sits, carries, fastenings) comes with its view instead.
     pub(crate) fn serve_pushes<S: Duplex>(
         &self,
         wire: &mut Wire<S>,
         id: PlayerId,
         connection: u64,
-        pushed: &std::sync::mpsc::Receiver<decisions::Outgoing>,
+        pushed: &PushReceiver,
     ) -> Result<(), Error> {
         use decisions::Outgoing;
         use std::sync::mpsc::RecvTimeoutError;
@@ -119,6 +121,9 @@ impl Hub {
         }
         let mut world = WorldSent::default();
         loop {
+            if let Some(behind) = pushed.fell_behind() {
+                return Err(fell_behind(id, behind));
+            }
             self.push_world(wire, id, &mut world)?;
             match pushed.recv_timeout(push::SEAT_CHECK_EVERY) {
                 Ok(Outgoing::Packets(bytes)) => {
@@ -177,6 +182,24 @@ impl Hub {
         Ok(())
     }
 }
+
+/// The end of `id`'s push stream when its game fell behind reading it: logged, and an error the
+/// stream ends with. Its game opens the stream again and is sent its state anew.
+pub(crate) fn fell_behind(id: PlayerId, behind: Behind) -> Error {
+    let kib = behind.bytes / KIB;
+    warn!(
+        "player",
+        "player {id}'s game fell too far behind in reading its push stream ({} messages, {kib} KiB waiting); the stream was ended",
+        behind.messages
+    );
+    Error::Io(std::io::Error::new(
+        std::io::ErrorKind::TimedOut,
+        "the game fell too far behind in reading its push stream",
+    ))
+}
+
+/// Bytes in a KiB, for the log.
+const KIB: usize = 1024;
 
 /// `orders` as one `DATA` frame of the push stream: one packet a line.
 fn write_orders<S: Duplex>(

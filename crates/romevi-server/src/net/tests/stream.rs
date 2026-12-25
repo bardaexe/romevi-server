@@ -295,3 +295,28 @@ fn an_oversized_push_or_line_ends_the_stream_and_requests_keep_their_gap() {
     let _ = std::io::Write::write_all(&mut raw, line.as_bytes());
     assert!(side.join().unwrap().is_err());
 }
+
+#[test]
+fn a_push_stream_too_far_behind_ends_and_its_queue_takes_no_more() {
+    use crate::{resources::service::push_channel, world::decisions::Outgoing};
+    let server = server();
+    let (sender, pushed) = push_channel();
+    let mut taken = 0;
+    while sender.send(Outgoing::World).is_ok() {
+        taken += 1;
+    }
+    assert!(taken > 0);
+    let (ours, theirs) = memory::pipe();
+    let mut wire = Wire::over(theirs).unwrap();
+    let ended = server
+        .shared
+        .serve_pushes(&mut wire, PlayerId::new(1), 1, &pushed);
+    assert!(matches!(
+        ended,
+        Err(Error::Io(error)) if error.kind() == io::ErrorKind::TimedOut
+    ));
+    // It ended at its first look at what waits, right after the stream opened.
+    drop(wire);
+    let mut game = Wire::over(ours).unwrap();
+    assert_eq!(game.read().unwrap(), "LISTENING");
+}

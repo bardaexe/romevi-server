@@ -9,11 +9,10 @@ use crate::resources::tests::{Fixture, player, seen_named};
 use romevi_session::Order;
 use romevi_session::packet::{self, ToClient};
 use serde_json::json;
-use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 /// A host running `server` as resource `map`, with player 1 joined, spawned and listening.
-fn map(fixture: &Fixture, server: &str) -> (Host, mpsc::Receiver<Outgoing>) {
+fn map(fixture: &Fixture, server: &str) -> (Host, crate::resources::push_queue::PushReceiver) {
     fixture.resource("map", "script 'server.lua'", server);
     let mut host = fixture.host(&["map"]);
     assert!(host.failed.is_empty(), "{:?}", host.failed);
@@ -21,14 +20,14 @@ fn map(fixture: &Fixture, server: &str) -> (Host, mpsc::Receiver<Outgoing>) {
     host.players(vec![player(1)]);
     crate::resources::api::player::spawned(&host.book, 1);
     host.outgoing();
-    let (to, packets) = mpsc::channel();
+    let (to, packets) = crate::resources::push_queue::channel();
     host.connection(1, 1);
     host.listen(1, 1, to);
     (host, packets)
 }
 
 /// The orders player 1's game was handed since the last call.
-fn orders(host: &mut Host, packets: &mpsc::Receiver<Outgoing>) -> Vec<Order> {
+fn orders(host: &mut Host, packets: &crate::resources::push_queue::PushReceiver) -> Vec<Order> {
     host.outgoing();
     host.flush();
     let mut found = Vec::new();

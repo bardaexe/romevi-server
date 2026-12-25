@@ -377,6 +377,22 @@ hides too much). `never shown` means a resource said so (`SetShownTo`). "Not jud
 are out of range or in another routing bucket. `set visibility off` sends everything in range
 again while you look.
 
+## A player's game fell behind
+
+Everything the server sends a player on its own (orders, what resources send, what other
+players look like) waits in a queue until the player's game takes it. When a game takes much
+less than the server has for it, for example on a very slow line or while a resource sends that
+player a flood of messages, the queue fills up. The server then stops filling it and starts that
+part of the connection again, and the log says so:
+
+```text
+21:04:12  player    warning: player 7's game fell too far behind in reading its push stream (16384 messages, 912 KiB waiting); the stream was ended
+```
+
+The player stays on the server: their game opens it again within a second and is sent anew
+what the server keeps for them. If you see this often for one resource's players, look at what
+that resource sends.
+
 ## A resource cannot run a command
 
 A resource that runs a server command without being allowed it gets a warning under the
