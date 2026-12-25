@@ -3158,6 +3158,14 @@ called: `+0x5803780` checks the timeout (`-1`, or above 0), keeps `seat + 1` in 
 vehicle without seats was not read. Nothing in the table changed for these: the plan's
 framework check is the fix.
 
+### The kind of the entity given first
+
+The game's typed lookups are `+0x526E340` (a person), `+0xD35050` (a vehicle) and `+0x133BBD0` (an
+object). A resource may give nine natives only an entity of their kind that is in the player's game
+(`romevi_natives::check_entity_kind`, `entity_kinds.rs`, `HELD`), and
+`IS_PED_GETTING_INTO_A_VEHICLE` only the player's own person (`own_ped.rs`). Test:
+`entity_kinds_tests.rs`.
+
 ## Pool handles
 
 Static reading of build 1.0.2.1 (the pool scan of 2026-12-20). Not yet confirmed in the game:

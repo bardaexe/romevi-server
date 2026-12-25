@@ -6,12 +6,14 @@
 //! natives the framework names itself, each found once ([`native!`], [`NamedNative`]), the
 //! screen fades resources left asked for ([`fades`]), the pool handles a call carries, held
 //! to the game's pools before it runs (`pool_handles`), the vehicle a seat native is given,
-//! held to having seats (`seat_checks`), and the vehicle a window native is given, held to its
-//! model's bones being loaded (`window_checks`).
+//! held to having seats (`seat_checks`), the vehicle a window native is given, held to its
+//! model's bones being loaded (`window_checks`), and the entity a few natives are given first,
+//! held to their kind (`kind_checks`).
 
 mod execute;
 pub(crate) mod fades;
 mod fault;
+mod kind_checks;
 mod memory;
 mod named;
 #[cfg(test)]

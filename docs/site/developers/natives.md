@@ -439,6 +439,12 @@ errors you may see:
   when asked about anyone else (another player or a person of the street), and the game would
   stand still soon after. A call with someone else is refused, with an error naming the native and
   your resource. Ask them about `PLAYER_PED_ID()` only.
+- **Nine natives take only an entity of their kind that is there.** It must be what they are for,
+  and in that player's game: `FORCE_PED_TO_OPEN_PARACHUTE`,
+  `IS_USING_SLIPSTREAM`, `KNOCK_PED_OFF_VEHICLE`, `REPORT_POLICE_SPOTTED_PLAYER` and
+  `_SET_PED_MELEE_ONLY` a person, `SET_TAXI_LIGHTS`, `SET_VEHICLE_TURRET_SPEED_THIS_FRAME` and
+  `_TRIGGER_VEHICLE_ITEM_EVENT` a vehicle, `SET_OBJECT_FORCE_VEHICLES_TO_AVOID` an object. A call
+  with anything else is refused, with an error naming the native and your resource.
 
 ## Trust
 
