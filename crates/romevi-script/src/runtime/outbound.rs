@@ -199,6 +199,19 @@ pub trait Game: Send + Sync {
         let _ = (resource, which, args);
         Err("this game has no voice".to_owned())
     }
+
+    /// The game's text on the screen (`ScreenText` in an in-game function of `resource`): call
+    /// `which` of the game's screen text with `args`, its results or why not. A game that draws
+    /// no text refuses.
+    fn screen_text(
+        &self,
+        resource: &str,
+        which: u64,
+        args: Vec<serde_json::Value>,
+    ) -> Result<Vec<serde_json::Value>, String> {
+        let _ = (resource, which, args);
+        Err("this game draws no text on the screen".to_owned())
+    }
 }
 
 impl Runtime {

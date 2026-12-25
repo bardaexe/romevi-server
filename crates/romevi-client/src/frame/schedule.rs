@@ -103,10 +103,13 @@ fn close_when_lost(view: &crate::platform::session::FrameView) {
     }
 }
 
-/// The camera the pages in the world are drawn from, then the game's movies (Scaleform), whose
-/// draws the game's update gathers after the scripts.
+/// The camera the pages in the world are drawn from, resources' texts on the screen, then the
+/// game's movies (Scaleform), whose draws the game's update gathers after the scripts.
 fn drawn_over(game: &Game, in_world: bool) {
     crate::pages::dui::tick(game);
+    // Resources' texts on the screen, over the world and under the game's movies.
+    let texts_shown = in_world && !crate::platform::join::hides_ui();
+    crate::ingame::screen_text::tick(game, texts_shown);
     // SAFETY: called from `tick`, inside the owner's scope on the game's main thread, after the
     // in-game functions ran.
     unsafe { crate::gfx::tick(in_world) };

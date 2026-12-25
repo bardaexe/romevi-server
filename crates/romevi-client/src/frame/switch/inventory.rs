@@ -208,6 +208,12 @@ pub(crate) const PARTS: &[Part] = &[
         leave: |_| crate::pages::site_consent::clear(),
         holds: crate::pages::site_consent::holds,
     },
+    // Resources' texts on the screen: forgotten, the next frame draws none.
+    Part {
+        name: "screen text",
+        leave: |_| crate::ingame::screen_text::clear(),
+        holds: crate::ingame::screen_text::holds,
+    },
     Part {
         name: "resources",
         leave: |_| {},

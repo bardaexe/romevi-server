@@ -1,6 +1,9 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // Copyright (c) 2026 the FasterMP (formerly SixM) contributors: RoxiiCz.
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Changed by the ROME VI contributors, 2026: `put_picture` and `picture_store_built`, for the
+// screen text's pages (`crate::ui::screen_text`).
 
 //! The game's own phone for server resources: tiles of their own on its home screen (a name, an
 //! icon, a dot), stock tiles hidden or taken, the stock screen a tile borrows (Settings with its
@@ -196,6 +199,26 @@ pub fn picture_key(name: &str) -> u64 {
 /// Whether the picture `key` is in the game's store.
 pub fn picture_ready(key: u64) -> bool {
     picture::ready(key)
+}
+
+/// A picture of the framework's own into the game's picture store at once, under `name`, as RGBA
+/// pixels of `width` by `height` (each side at most [`MOST_SIDE`]): its key and its texture's
+/// hash, as a sprite takes them. It needs none of the phone's hooks; a key there already (from
+/// before a reload) is used again. On the framework's script thread, inside its scope.
+pub fn put_picture(
+    image: &Image,
+    name: &str,
+    width: u32,
+    height: u32,
+    pixels: &[u8],
+) -> Result<(u64, u32), String> {
+    picture::put(image, name, width, height, pixels)
+}
+
+/// Whether the game's picture store is built, so a picture put in now is not refused as too
+/// early.
+pub fn picture_store_built(image: &Image) -> bool {
+    picture::store_built(image)
 }
 
 /// Each frame, on the framework's script thread: the next picture into the store, and words a

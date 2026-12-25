@@ -50,6 +50,19 @@ impl Game for FakeGame {
             _ => vec![],
         })
     }
+
+    /// Notes the call as `screen_text <call>`; sets keep, a width is a quarter of the screen.
+    fn screen_text(
+        &self,
+        _: &str,
+        call: u64,
+        args: Vec<serde_json::Value>,
+    ) -> Result<Vec<serde_json::Value>, String> {
+        if let Ok(mut calls) = self.calls.lock() {
+            calls.push((format!("screen_text {call}"), args));
+        }
+        Ok(vec![if call == 4 { json!(0.25) } else { json!(true) }])
+    }
 }
 
 /// The weapon GUID `_GET_PED_EQUIPPED_WEAPON_GUID` writes.
@@ -879,5 +892,7 @@ fn an_outfit_item_above_2_53_reaches_the_game_unchanged_from_an_in_game_function
 
 #[path = "dui_tests.rs"]
 mod dui_tests;
+#[path = "screen_text_tests.rs"]
+mod screen_text_tests;
 #[path = "struct_tests.rs"]
 mod struct_tests;
