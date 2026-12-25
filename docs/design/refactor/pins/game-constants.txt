@@ -6973,6 +6973,7 @@ src/ui/mod.rs: 0x237E6E0
 src/ui/mod.rs: 0x237EA50
 src/ui/mod.rs: 0x5A7A130
 src/ui/mod.rs: 0x237F0E0
+src/ui/mod.rs: 0x5CA0B10
 src/ui/mod.rs: 0x29E8D30
 src/ui/mod.rs: 0x508D30
 src/ui/mod.rs: 0x20F48D0
@@ -6988,6 +6989,7 @@ src/ui/mod.rs: const NOTICE_BIG: Code = Code { name: "the big message's construc
 src/ui/mod.rs: const NOTICE_TIP: Code = Code { name: "the tip message's constructor", rva: 0x237_EA50, bytes: "56 48 83 EC 20 BA 04 00 00 00 48 89 CE E8", }
 src/ui/mod.rs: const NOTICE_TOAST: Code = Code { name: "the toast message's constructor", rva: 0x5A7_A130, bytes: "56 48 83 EC 20 BA 0B 00 00 00 48 89 CE E8", }
 src/ui/mod.rs: const NOTICE_CARD: Code = Code { name: "the card message's constructor", rva: 0x237_F0E0, bytes: "56 48 83 EC 20 BA 0C 00 00 00 48 89 CE E8", }
+src/ui/mod.rs: const TEXT_SIZE: Code = Code { name: "the text size setting", rva: 0x5CA_0B10, bytes: "48 83 EC 28 48 8B 05 ?? ?? ?? ?? 48 8B 48 08 48 8B 01 FF 50 48 8B 80 E4 02 00 00 48 83 C4 28 C3", }
 src/ui/mod.rs: const PROMPT_LOOKUP: Code = Code { name: "the prompt lookup", rva: 0x29E_8D30, bytes: "56 48 83 EC 20 E8", }
 src/ui/mod.rs: const PROMPT_SET_TEXT: Code = Code { name: "the prompt's text setter", rva: 0x50_8D30, bytes: "48 85 C9 74 12 4D 85 C0 75 05 E9", }
 src/ui/mod.rs: const INTERACTION_SET_TEXT: Code = Code { name: "the interaction's text setter", rva: 0x20F_48D0, bytes: "41 56 56 57 53 48 83 EC 38 48 89 D3 E8", }
@@ -7029,16 +7031,16 @@ src/ui/notice.rs: const MOST_TEXT: usize = 1000
 src/ui/notice_fit.rs: 0xFDECCF42
 src/ui/notice_fit.rs: b"_|=,"
 src/ui/notice_fit.rs: const SKINNY_TOAST: u32 = 0xFDEC_CF42
-src/ui/notice_fit.rs: const CARD_TITLE: usize = 20
-src/ui/notice_fit.rs: const CARD_TEXT: usize = 44
-src/ui/notice_fit.rs: const HEADLINE: usize = 24
-src/ui/notice_fit.rs: const BANNER: usize = 40
-src/ui/notice_fit.rs: const SKINNY: usize = 90
+src/ui/notice_fit.rs: const NORMAL: Rooms = Rooms { card_title: 20, card_text: 44, headline: 24, banner: 40, skinny: 90, tip: usize::MAX, toast: usize::MAX, }
+src/ui/notice_fit.rs: const EXTRA_LARGE: Rooms = Rooms { card_title: 20, card_text: 10, headline: 24, banner: 40, skinny: 40, tip: 150, toast: 90, }
+src/ui/notice_fit.rs: const LARGER: Rooms = Rooms { tip: 220, ..EXTRA_LARGE }
+src/ui/notice_fit.rs: const NORMAL_SIZE: u32 = 1
 src/ui/notice_fit.rs: const LETTERS_A_SECOND: f32 = 15.0
 src/ui/notice_fit.rs: const NOTICED_AFTER: f32 = 2.0
+src/ui/notice_fit.rs: const BOLD: &str = "~b~"
 src/ui/notice_fit.rs: const WIDE: std::ops::Range<char> = '\u{1100}'..'\u{1200}'
 src/ui/notice_fit.rs: const WIDE_FROM: char = '\u{2E80}'
-src/ui/notice_fit.rs: const A_LINE: usize = CARD_TEXT / 2
+src/ui/notice_fit.rs: const A_LINE: usize = NORMAL.card_text / 2
 src/ui/open_screens.rs: 0x9848C01
 src/ui/open_screens.rs: 0xABBE2E0
 src/ui/open_screens.rs: 0xABBE2E1

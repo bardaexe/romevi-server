@@ -40,6 +40,7 @@ match**.
 | Post a message record `fn(manager, type, record) -> id` | `+0x1CA1CD0` | `56 57 55 53 48 83 EC 38 4C 89 C6 45 8B 40 34` | Notices |
 | The allocator `fn(size) -> block` | `+0x4F97130` | `BA 10 00 00 00 E9` | Notices |
 | A message string field's setter `fn(field, const char*)` | `+0xC1B970` | `56 57 48 83 EC 28 48 89 CE 48 89 D1 BA FF FF FF FF` | Notices |
+| The text size setting `fn() -> u32` | `+0x5CA0B10` | `48 83 EC 28 48 8B 05 ...`, to its end | Notices |
 | Banner, big, tip, toast, card constructors `fn(record) -> record` | `+0x587B1A0`, `+0x237E6E0`, `+0x237EA50`, `+0x5A7A130`, `+0x237F0E0` | `56 48 83 EC 20 ...` (each with its type) | Notices |
 | A prompt by handle `fn(handle) -> prompt` | `+0x29E8D30` | `56 48 83 EC 20 E8` | Button prompts' words |
 | A prompt's plain-text setter `fn(prompt, 0, const char*)` | `+0x508D30` | `48 85 C9 74 12 4D 85 C0 75 05 E9` | Button prompts' words |
@@ -178,6 +179,14 @@ Until 2026-12-25 a long text on a card was cut after two lines. Now `ui/notice_f
 kind without room for the words gives way to the help box, which the game itself uses for its long
 instructions (up to 433 letters). The default kind is the help box for the same reason. The rooms
 are counted in letters, on the safe side.
+
+The player's text size (`+0x5CA0B10`, `fn() -> 1..=4`: small, which is the normal one, medium, large,
+extra large) is read before each notice. Seen in the game on 2026-12-26 at extra large, 1920x1080: a
+help box of 200 letters just whole on twelve lines, under a title cut; a toast cut after about 117
+letters; a card's text cut after its first line; a skinny toast after two lines (47 letters);
+a banner of 40 whole. At large the help
+box of 200 under a title was whole. Medium was not seen; it has large's rooms. A tip or toast over
+its room is posted in parts.
 
 The game's own scripts give these fields words with its marks in them (`~b~`, `~n~`,
 `~INPUT_...~`), so ours may have them; any other `~` becomes a dash. Conditions in the game's files

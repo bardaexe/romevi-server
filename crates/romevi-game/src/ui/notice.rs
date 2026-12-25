@@ -19,10 +19,10 @@ use std::ffi::CString;
 use std::sync::OnceLock;
 
 use super::code::{self, Code};
-use super::notice_fit::{self, Shown};
+use super::notice_fit::{self, Rooms, Shown};
 use super::{
     ALLOCATE, NOTICE_BANNER, NOTICE_BIG, NOTICE_CARD, NOTICE_MANAGER, NOTICE_POST,
-    NOTICE_SET_STRING, NOTICE_TIP, NOTICE_TOAST,
+    NOTICE_SET_STRING, NOTICE_TIP, NOTICE_TOAST, TEXT_SIZE,
 };
 use crate::image::Image;
 
@@ -136,8 +136,30 @@ fn seconds(shown: &Shown, seconds: Option<f32>) -> f32 {
         .min(MOST_SECONDS)
 }
 
-/// Show `title` and `line` as `kind`, or as the kind that shows them whole: the type and id of each
-/// notice posted, none when the game took none.
+/// What the notices have room for at the text size this player set; the normal size's when the
+/// setting cannot be read.
+///
+/// # Safety
+/// As [`show`].
+unsafe fn rooms(image: &Image) -> &'static Rooms {
+    let mut size = Rooms::NORMAL_SIZE;
+    if code::holds(image, &TEXT_SIZE) {
+        let read = image.at(TEXT_SIZE.rva) as usize;
+        let mut body = || {
+            // SAFETY: the function was checked against its bytes; it takes nothing and only reads.
+            size = unsafe {
+                let read: unsafe extern "C" fn() -> u32 = std::mem::transmute(read);
+                read()
+            };
+        };
+        // SAFETY: the caller's promise. A read that faulted left the normal size.
+        unsafe { super::under_native_lock(image, "reading the text size", &mut body) };
+    }
+    Rooms::at(size)
+}
+
+/// Show `title` and `line` as `kind`, or as the kind that shows them whole, a long one in parts:
+/// the type and id of each notice posted, none when the game took none.
 ///
 /// # Safety
 /// On the framework's script thread, inside its scope (the features' tick).
@@ -148,24 +170,27 @@ pub unsafe fn show(
     line: &str,
     seconds: Option<f32>,
 ) -> Vec<(u32, u32)> {
-    let Some(shown) = notice_fit::shown(kind, title, line) else {
-        return Vec::new();
-    };
     if !supported(image) {
         return Vec::new();
     }
     // SAFETY: the caller's promise.
-    let post = |shown: &Shown| unsafe { post(image, shown, self::seconds(shown, seconds)) };
-    if let Some(id) = post(&shown) {
-        return vec![(shown.kind.ty, id)];
-    }
-    if shown.kind.name != "tip" {
+    let rooms = unsafe { rooms(image) };
+    let Some(shown) = notice_fit::shown(kind, title, line, rooms) else {
         return Vec::new();
+    };
+    let post_all = |notices: Vec<Shown>| -> Vec<(u32, u32)> {
+        let post = |notice: &Shown| {
+            // SAFETY: the caller's promise.
+            let id = unsafe { post(image, notice, self::seconds(notice, seconds)) };
+            Some((notice.kind.ty, id?))
+        };
+        notices.iter().filter_map(post).collect()
+    };
+    let posted = post_all(notice_fit::parts(&shown, rooms));
+    if posted.is_empty() && shown.kind.name == "tip" {
+        return post_all(notice_fit::without_tips(&shown, rooms));
     }
-    notice_fit::without_tips(&shown)
-        .iter()
-        .filter_map(|toast| Some((toast.kind.ty, post(toast)?)))
-        .collect()
+    posted
 }
 
 /// `text` as a record's field takes it.
@@ -256,13 +281,14 @@ mod tests {
 
     #[test]
     fn a_notice_stays_its_own_time_or_what_was_asked_up_to_thirty_seconds() {
-        let tip = notice_fit::shown(kind("tip").unwrap(), "", "Hi").unwrap();
+        let tip = notice_fit::shown(kind("tip").unwrap(), "", "Hi", Rooms::at(1)).unwrap();
         assert_eq!(seconds(&tip, None), 7.5);
         assert_eq!(seconds(&tip, Some(2.0)), 2.0);
         assert_eq!(seconds(&tip, Some(90.0)), MOST_SECONDS);
         assert_eq!(seconds(&tip, Some(f32::NAN)), 7.5);
         assert_eq!(seconds(&tip, Some(-1.0)), 7.5);
-        let long = notice_fit::shown(kind("tip").unwrap(), "", &"word ".repeat(200)).unwrap();
+        let words = "word ".repeat(200);
+        let long = notice_fit::shown(kind("tip").unwrap(), "", &words, Rooms::at(1)).unwrap();
         assert_eq!(seconds(&long, None), MOST_SECONDS);
     }
 
