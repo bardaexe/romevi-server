@@ -58,12 +58,21 @@ pub(super) fn conditions(
                 protected: !simulating || detail.invincible,
                 driven: inside == Some(guid),
                 wrecked: copy.wrecked || shared.body.flags & status::DESTROYED != 0,
+                bones: bones(game, guid),
             })
         })
         .collect();
     let mut shop = GameShop { game };
     let told = vehicles.conditions.step(&mut shop, &cars, now);
     vehicles.outgoing.extend(told);
+}
+
+/// Whether the copy `car` may have its parts read and broken: not when its model's bone table
+/// reads as missing (what cannot be read is left to the game, as before).
+fn bones(game: &Game, car: u128) -> bool {
+    // SAFETY: the conditions step runs from the features' tick, inside the framework's script
+    // scope on the game's main thread.
+    (unsafe { crate::game::natives::vehicle_bones(game.image(), car) }) != Some(false)
 }
 
 struct GameShop<'g, 'a> {

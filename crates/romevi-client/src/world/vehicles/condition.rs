@@ -19,6 +19,9 @@
 //!   part broken here that the views lack is said (`vehicle.condition`), under the views' repair
 //!   count, so the server lets go of one that crossed a repair.
 //!
+//! A car whose model's bones are not loaded yet is left alone (read, broken and kept) until they
+//! are: the game ends when its windows are read or broken then.
+//!
 //! Only parts are touched: a copy is never placed, turned or given a speed here, so a change
 //! never sets a moving car back.
 //!
@@ -84,6 +87,10 @@ pub(super) struct Car {
     pub(super) driven: bool,
     /// A wreck, whose parts nobody looks at.
     pub(super) wrecked: bool,
+    /// Its model's bones are not known to be missing: its parts may be read and broken. The game
+    /// ends when a window is read or broken on a car whose model has no bone table yet (right
+    /// after a long teleport); such a car is left as it is until it has.
+    pub(super) bones: bool,
 }
 
 /// What this game did with one copy.
@@ -151,7 +158,7 @@ impl Conditions {
     ) -> Vec<ToServer> {
         self.cars
             .retain(|id, _| cars.iter().any(|car| car.id == *id));
-        for car in cars.iter().filter(|car| !car.wrecked) {
+        for car in cars.iter().filter(|car| !car.wrecked && car.bones) {
             let kept = self.cars.entry(car.id).or_default();
             if kept.guid != car.guid {
                 *kept = Kept {
@@ -177,7 +184,7 @@ impl Conditions {
     fn read_some(&mut self, shop: &mut impl BodyShop, cars: &[Car], now: Instant) -> Vec<ToServer> {
         let mut due: Vec<&Car> = cars
             .iter()
-            .filter(|car| car.simulating && !car.wrecked)
+            .filter(|car| car.simulating && !car.wrecked && car.bones)
             .filter(|car| {
                 let every = if car.driven {
                     READ_DRIVEN_EVERY

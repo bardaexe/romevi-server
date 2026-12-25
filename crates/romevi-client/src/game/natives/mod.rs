@@ -5,8 +5,9 @@
 //! the memory its pointers use, a native that faulted ([`faulted`], [`native_fault`]), the
 //! natives the framework names itself, each found once ([`native!`], [`NamedNative`]), the
 //! screen fades resources left asked for ([`fades`]), the pool handles a call carries, held
-//! to the game's pools before it runs (`pool_handles`), and the vehicle a seat native is given,
-//! held to having seats (`seat_checks`).
+//! to the game's pools before it runs (`pool_handles`), the vehicle a seat native is given,
+//! held to having seats (`seat_checks`), and the vehicle a window native is given, held to its
+//! model's bones being loaded (`window_checks`).
 
 mod execute;
 pub(crate) mod fades;
@@ -17,7 +18,9 @@ mod named;
 mod named_tests;
 mod pool_handles;
 mod seat_checks;
+mod window_checks;
 
 pub(crate) use execute::{check_lock, execute, run};
 pub(crate) use fault::{described, faulted, native_fault};
 pub(crate) use named::{NamedNative, NativeName, native};
+pub(crate) use window_checks::vehicle_bones;

@@ -105,7 +105,10 @@ pub(crate) unsafe fn execute(
             super::pool_handles::check(image, image.base, resource, native, call)?;
             // SAFETY: the caller's promise for the thread and scope.
             let seats = |value| unsafe { super::seat_checks::seats(image, value) };
-            super::seat_checks::check(resource, native, call, seats)
+            super::seat_checks::check(resource, native, call, seats)?;
+            // SAFETY: as above.
+            let bones = |value| unsafe { super::window_checks::vehicle_bones(image, value) };
+            super::window_checks::check(resource, native, call, bones)
         };
         execute_in(&mut memory.scratch, resource, native, args, check, |call| {
             let (cells, count, results) = call.buffers();
