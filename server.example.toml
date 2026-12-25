@@ -57,6 +57,10 @@ listen = "127.0.0.1:46060"
 # of their account), 0 to 2048; 0 lets nobody wait.
 # connecting_max = 128
 
+# The most connections open at once from one address, 0 to 32; 0 leaves only the server's own
+# limit of 32. Each player's PC holds two, and a third for a moment while it reconnects.
+# connections_per_address = 0
+
 # Words no player's name may contain, besides the server's short default list.
 # blocked_names = ["admin", "moderator"]
 

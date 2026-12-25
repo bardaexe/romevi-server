@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the server asks of models (`romevi_session::model`): each is loaded, its size and bones
-//! read from the game's memory (`romevi_game::entities::model`), told, and let go again.
+//! read from the game's memory (`romevi_game::entities::model`), told, and let go again (held
+//! while it loads, [`ModelHold`], so a model another part of the framework still waits for is
+//! not let go).
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -12,9 +14,9 @@ use romevi_game::entities::model;
 use romevi_session::Order;
 use romevi_session::model::{Bone, Facts};
 use romevi_session::packet::ToServer;
-use serde_json::json;
 
-use crate::game::{Game, native};
+use crate::game::Game;
+use crate::game::model_hold::ModelHold;
 
 /// How long a model gets to load; then it is told without bones.
 const LOADS_WITHIN: Duration = Duration::from_secs(10);
@@ -28,12 +30,15 @@ const PERSON_ROOT: &str = "SKEL_ROOT";
 struct Asked {
     models: VecDeque<u64>,
     since: Option<Instant>,
+    /// The first model's hold while it loads.
+    hold: Option<ModelHold>,
     answers: Vec<ToServer>,
 }
 
 static ASKED_MODELS: Mutex<Asked> = Mutex::new(Asked {
     models: VecDeque::new(),
     since: None,
+    hold: None,
     answers: Vec::new(),
 });
 
@@ -66,6 +71,7 @@ pub(crate) fn clear() {
     with(|asked| {
         asked.models.clear();
         asked.since = None;
+        asked.hold = None;
         asked.answers.clear();
     });
 }
@@ -90,14 +96,17 @@ pub(crate) fn tick(game: &Game) {
         .flatten();
     let mut bones = Vec::new();
     if size.is_some() {
-        let argument = json!(key as i64);
-        game.run(native!("REQUEST_MODEL"), &[argument.clone(), json!(false)]);
-        let argument = [argument];
-        if !game.bool(native!("HAS_MODEL_LOADED"), &argument) && !late {
+        let mut hold = with(|asked| asked.hold.take())
+            .filter(|hold| hold.model() == key)
+            .unwrap_or_else(|| ModelHold::new(key));
+        if !hold.request(game) && !late {
+            with(|asked| asked.hold = Some(hold));
             return;
         }
         bones = model::bones(image, image.base, key);
-        game.run(native!("SET_MODEL_AS_NO_LONGER_NEEDED"), &argument);
+        // Read: the hold goes, and the model is let go at the frame's end unless another
+        // part of the framework holds it.
+        drop(hold);
     }
     with(|asked| {
         // The session may have ended meanwhile.

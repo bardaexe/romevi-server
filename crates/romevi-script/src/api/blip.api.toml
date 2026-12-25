@@ -12,7 +12,7 @@ leaves or is deleted.
 
 The plain blip is the game's own objective mark. `sprite` draws one of the game's blip icons
 instead (`blip_` names, or their hash), `radius` makes it an area, `flashing` makes it go off and
-on. `label` names it on the map with words of your own, and `colour` draws it in one of the
+on, and `everyZoom` keeps its icon on the big map however far out the player zooms. `label` names it on the map with words of your own, and `colour` draws it in one of the
 game's own colours (`red`, `green`, `blue`, `yellow` or `white`, the words a marker takes).
 Nothing about a blip travels from a game to the server.
 
@@ -131,6 +131,22 @@ params = [{ name = "flashing", type = "boolean" }]
 returns = [{ type = "boolean", doc = "False when it is gone." }]
 
 [[class.method]]
+name = "IsSeenAtEveryZoom"
+summary = "Whether its icon stays on the big map at every zoom."
+returns = [{ type = "boolean", doc = "False when it does not, or when it is gone." }]
+
+[[class.method]]
+name = "SetSeenAtEveryZoom"
+summary = "Keeps its icon on the big map at every zoom, all the way out, or gives it the plain style again."
+description = """
+Seen at every zoom, a blip is drawn in the game's mission style, whose icon the big map never
+hides, and the radar shows it only while it is inside, not held at its edge. Without a `sprite`
+it shows that style's own mark. A change makes the blip again in each game.
+"""
+params = [{ name = "everyZoom", type = "boolean" }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
 name = "GetLabel"
 summary = "Its name on the map."
 returns = [{ type = "string?", doc = "Nil when it has none (the game names it), or when it is gone." }]
@@ -193,6 +209,7 @@ fields = [
   { name = "scale", type = "number", optional = true, doc = "How big it is drawn: 0.1 to 10. 1 if left out." },
   { name = "radius", type = "number", optional = true, doc = "An area of this many metres around its place: 1 to 10000. A point if left out." },
   { name = "flashing", type = "boolean", optional = true, doc = "It goes off and on. False if left out." },
+  { name = "everyZoom", type = "boolean", optional = true, doc = "Its icon stays on the big map at every zoom, all the way out, and the radar shows it only while it is inside. False if left out: the plain style, which the map may hide zoomed out." },
   { name = "label", type = "string", optional = true, doc = "Its name on the map: 1 to 64 bytes of your own words. The game's own name if left out." },
   { name = "colour", type = "string", optional = true, doc = "One of the game's colours: `red`, `green`, `blue`, `yellow` or `white`. Its own colour if left out." },
   { name = "visibleTo", type = "Player|Player[]", optional = true, doc = "Only these players see it. Everyone if left out." },

@@ -627,8 +627,16 @@ fn every_native_can_be_laid_out_with_plain_values() {
         let given: Vec<Value> = native
             .parameters
             .iter()
-            .map(|p| match p.kind {
-                Kind::Int | Kind::Int32 | Kind::Hash | Kind::Hash64 => json!(1),
+            .enumerate()
+            .map(|(index, p)| match p.kind {
+                Kind::Int | Kind::Int32 | Kind::Hash | Kind::Hash64 => {
+                    // 1, or the most the native takes when that is less.
+                    let most = native
+                        .limits()
+                        .filter(|limit| limit.parameter == index)
+                        .filter_map(|limit| limit.maximum);
+                    json!(most.fold(1.0, f64::min) as i64)
+                }
                 Kind::Bool => json!(true),
                 // 1.0: a time scale below normal speed is refused, and a dirt level above 1.0
                 // (`LIMITS`).

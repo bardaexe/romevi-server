@@ -57,6 +57,7 @@
         - developers/natives.md
         - developers/pages.md
         - developers/world-pages.md
+        - developers/screen-text.md
         - developers/custom-assets.md
     - title: The shared world
       pages:
@@ -79,6 +80,7 @@
         - developers/pause-menu.md
         - developers/phone.md
         - developers/explosions-and-fire.md
+        - developers/particle-effects.md
         - developers/streets.md
         - developers/routing-buckets.md
         - developers/blips-and-markers.md

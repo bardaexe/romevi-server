@@ -22,7 +22,15 @@ use keys::{open_accounts, server_identity};
 use serve::serve;
 
 fn main() -> Result<()> {
-    match Cli::parse().command {
+    let outcome = run(Cli::parse().command);
+    // The log's last lines before the error, if any, is printed and the process ends.
+    romevi_server::log::flush();
+    outcome
+}
+
+/// Runs the command given (none: serve).
+fn run(command: Option<Command>) -> Result<()> {
+    match command {
         None => serve(ServeOptions::default()),
         Some(Command::Serve(options)) => serve(options),
         Some(Command::Check(options)) => check::check(options),

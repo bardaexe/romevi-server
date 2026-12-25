@@ -2479,8 +2479,15 @@ where the game takes -1 as "none" before its check (`limits/signed.rs`, tested i
 Checked and not limited: `_ITEMDATABASE_GET_COMPONENT_ITEM.index` (`or r9d, edx; js` tests the
 sign first), `NETWORK_HAS_ROS_PRIVILEGE.index` (`lea eax, [rsi-1]; cmp eax, 0x24; ja` before the
 signed one), the two event group natives (`jae` after the same compare), and
-`VI_GET_ENTITY_BONE_POSITION_PACKED.boneIndex` (one path takes -1 as none and compares signed,
+`GET_ENTITY_VELOCITY.boneIndex` (`+0x3C0AAB0`; one path takes -1 as none and compares signed,
 another reads with no bound at all: a read, left as batch 42's read-only groups).
+
+`0x27306B56B7FA2D4E` was listed as `VI_GET_ENTITY_BONE_POSITION_PACKED`, with
+`GET_ENTITY_VELOCITY` as its second name. It is `GET_ENTITY_VELOCITY`: its worker `+0xA9D5A0`
+takes the entity's place (`+0x70`), or the bone's when `boneIndex` is not -1, and hands that
+place with the entity's physics handle to `+0xE21D0`, whose result it returns. That one
+(`+0x26E850`) adds up the velocities of the moving body and its joints at the place given, and
+answers 0 for a body that does not move. A bone's position would be the place itself.
 
 **The scan's blind spot: conditional jumps out of a function.** `_MARK_CONTENT_LOCATION_GROUP_FLAG`
 was in no scan: its worker `+0x2F6D1C0` (a leaf with no unwind entry past its loop) finds the
@@ -2663,12 +2670,13 @@ one to be named only as the first argument of `.raw(`, so the framework never se
 path that refuses it. The reference gives such a native `refused: "framework"`; the natives
 pages say "Refused to resources: only the framework calls it".
 
-`_ADD_WEAPON_OBJECT_COMPONENTS` is the only one: it reads a script array object through
+`_ADD_WEAPON_OBJECT_COMPONENTS` was the first: it reads a script array object through
 `components` (count `+0x08`, item size `+0x10`, items `+0x28`, batch 46), which a resource's
 buffer would choose, and the framework builds that array itself to put components on weapon
 objects (`world/attachments/game.rs`). Test:
 `a_framework_only_native_is_refused_to_resources_but_not_to_the_framework`
-(`array_limit_tests.rs`: refused by `callable`, `prepare` and `marshal`; no other row flagged).
+(`array_limit_tests.rs`: refused by `callable`, `prepare` and `marshal`; the test lists every row
+flagged, the natives of the script threads among them).
 
 ### Batch 48: natives that read the script array already in their cell (safety)
 
@@ -3149,6 +3157,14 @@ called: `+0x5803780` checks the timeout (`-1`, or above 0), keeps `seat + 1` in 
 (`+0x148` of the task block) and queues it (`+0x1A5F680`); what the task does later with a
 vehicle without seats was not read. Nothing in the table changed for these: the plan's
 framework check is the fix.
+
+### The kind of the entity given first
+
+The game's typed lookups are `+0x526E340` (a person), `+0xD35050` (a vehicle) and `+0x133BBD0` (an
+object). A resource may give nine natives only an entity of their kind that is in the player's game
+(`romevi_natives::check_entity_kind`, `entity_kinds.rs`, `HELD`), and
+`IS_PED_GETTING_INTO_A_VEHICLE` only the player's own person (`own_ped.rs`). Test:
+`entity_kinds_tests.rs`.
 
 ## Pool handles
 

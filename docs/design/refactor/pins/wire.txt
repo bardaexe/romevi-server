@@ -36,6 +36,9 @@ packet.to_client.order.mapPart	{"t":"order","order":"mapPart","part":15180641337
 packet.to_client.order.sceneryHide	{"t":"order","order":"sceneryHide","model":3013873767313607485,"at":[-990.25,-2700.0,20.5],"hidden":true}
 packet.to_client.order.photo	{"t":"order","order":"photo","id":7,"width":640}
 packet.to_client.order.model	{"t":"order","order":"model","model":81985529216486895}
+packet.to_client.order.particlePlay	{"t":"order","order":"particlePlay","asset":1511787822,"name":195939070,"position":[1.0,-2.5,30.25],"rotation":[0.0,0.0,90.0],"look":{"scale":2.0,"alpha":0.5,"tint":[1.0,0.0,0.0]}}
+packet.to_client.order.particlesPut	{"t":"order","order":"particlesPut","effects":[{"id":3,"asset":1511787822,"name":195939070,"position":[0.0,0.0,1.0],"rotation":[0.0,0.0,0.0],"entity":1048576,"look":{"scale":1.0,"alpha":1.0}}]}
+packet.to_client.order.particlesStop	{"t":"order","order":"particlesStop","ids":[3,4],"at_once":true}
 packet.to_client.order.textureReplacements	{"t":"order","order":"textureReplacements","entries":[{"original":14379553479707958937,"texture":"ad_summer"}]}
 packet.to_client.order.mapObjects	{"t":"order","order":"mapObjects","objects":[{"model":17297481743799992047,"position":[12.5,-40.25,30.0],"state":1}]}
 packet.to_client.order.teleport	{"t":"order","order":"teleport","position":[4.0,5.5,6.0]}
@@ -45,6 +48,7 @@ packet.to_client.order.armour	{"t":"order","order":"armour","amount":100}
 packet.to_client.order.attributeRanks	{"t":"order","order":"attributeRanks","ranks":[[30,80],[31,0]]}
 packet.to_client.order.damage	{"t":"order","order":"damage","target":2,"attacker":1,"weapon":453432689,"damage":25.5,"health":150.0,"dead":false,"bone":31086,"cause":"fire","armour":30.0}
 packet.to_client.order.refused	{"t":"order","order":"refused","target":2,"code":4}
+packet.to_client.order.spared	{"t":"order","order":"spared","targets":[2,1000004]}
 packet.to_client.order.explosion	{"t":"order","order":"explosion","kind":4,"at":[1.0,2.0,3.0],"scale":1.0,"owner":2,"weapon":7,"projectile":9,"vehicle":0}
 packet.to_client.order.projectile	{"t":"order","order":"projectile","id":3,"owner":2,"weapon":7,"at":[0.0,0.0,1.0],"velocity":[40.0,0.0,0.0]}
 packet.to_client.order.fire	{"t":"order","order":"fire","at":[5.0,5.0,5.0],"owner":0,"player":2,"vehicle":0,"weapon":0}
@@ -63,7 +67,7 @@ packet.to_client.order.phonePicture	{"t":"order","order":"phonePicture","name":"
 packet.to_client.order.look	{"t":"order","order":"look","model":17768638858977015841,"pieces":[3909846758,2522272380],"variants":[[2522272380,1437209140]],"height":187,"token":7}
 packet.to_client.order.lookPreview	{"t":"order","order":"lookPreview","model":17837545762289141643,"pieces":[2612171444],"position":[1.0,-2.5,30.25],"heading":1.5,"token":8}
 packet.to_client.order.looks	{"t":"order","order":"looks","looks":[[1,17768638858977015841,[3909846758]],[2,0,[]]],"variants":[[1,[[3909846758,1437209140]]]],"heights":[[1,187]]}
-packet.to_client.order.blipPut	{"t":"order","order":"blipPut","resource":"shops","blips":[{"id":12,"position":[1.0,-2.5,30.25],"sprite":3014205037,"scale":1.5,"radius":40.0,"player":null,"entity":1048576,"flashing":false,"label":"Safe zone: South side","colour":816283494}]}
+packet.to_client.order.blipPut	{"t":"order","order":"blipPut","resource":"shops","blips":[{"id":12,"position":[1.0,-2.5,30.25],"sprite":3014205037,"scale":1.5,"radius":40.0,"player":null,"entity":1048576,"flashing":false,"label":"Safe zone: South side","colour":816283494,"every_zoom":true}]}
 packet.to_client.order.blipMove	{"t":"order","order":"blipMove","blips":[[12,[3.0,4.0,5.0]]]}
 packet.to_client.order.blipDrop	{"t":"order","order":"blipDrop","ids":[12,13]}
 packet.to_client.order.markerPut	{"t":"order","order":"markerPut","resource":"shops","markers":[{"id":4,"shape":1,"position":[1.0,-2.5,30.25],"rotation":[0.0,0.0,45.0],"radius":1.5,"height":2.0,"colour":859817522,"alpha":1.0}]}
@@ -162,7 +166,7 @@ datagram.voice	0200090000000001010203
 datagram.voice_near	02010900000000010300000000000000000000f041000020410000a0c10000a0406400010203
 datagram.voice_channel	0201090000000001030000000000000001000000000000000000000000000000006400010203
 datagram.voice_effect	0201090000000001030000000000000001000000000000000000000000000000006403010203
-protocol.version	41
+protocol.version	42
 limit.frame	8192
 limit.roster	98382
 limit.resources	per answer 62
@@ -211,6 +215,6 @@ control.held.bar	HELD 250 Position 3 of 12 in the queue
 control.held.bar.read	Held(Held { message: "Position 3 of 12 in the queue", progress: Some(0.25) })
 control.held.plain	HELD - 
 control.held.plain.read	Held(Held { message: "", progress: None })
-discovery.info	eyJuYW1lIjoiTXkgUk9NRSBWSSBzZXJ2ZXIiLCJwcm90b2NvbCI6IjQxIiwibW9kZSI6ImZyZWUtcm9hbSIsInBsYXllcnMiOjMsImNhcGFjaXR5Ijo4LCJwYXNzd29yZCI6ZmFsc2UsInNpZ25faW4iOnRydWUsImxhdW5jaGVyIjp0cnVlLCJwdWJsaWNfa2V5IjoiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYiIsImlkIjoiMGY4ZTFhMmItM2M0ZC00ZTVmLThhOWItMGMxZDJlM2Y0YTViIn0
+discovery.info	eyJuYW1lIjoiTXkgUk9NRSBWSSBzZXJ2ZXIiLCJwcm90b2NvbCI6IjQyIiwibW9kZSI6ImZyZWUtcm9hbSIsInBsYXllcnMiOjMsImNhcGFjaXR5Ijo4LCJwYXNzd29yZCI6ZmFsc2UsInNpZ25faW4iOnRydWUsImxhdW5jaGVyIjp0cnVlLCJwdWJsaWNfa2V5IjoiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYiIsImlkIjoiMGY4ZTFhMmItM2M0ZC00ZTVmLThhOWItMGMxZDJlM2Y0YTViIn0
 ui.index	{"page":"index.html","files":[{"path":"app.js","size":14,"hash":"816edff2ac6d11a48333e2e39f7cb4107cc0239902bdb4dd725c3107d53523ac"},{"path":"index.html","size":13,"hash":"251331e108bcec8fc4573bea4c01c467a8ac0dfe9381f6219061d6d18d87ab95"}]}
 ui.index.hash	2739e4327f86a0806767368740d70ce757f171ba7388e2d06cc104728a64c6a0

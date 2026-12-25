@@ -111,6 +111,7 @@ impl Hub {
         };
         // The looks of what came into the view, after the viewer's lock is let go.
         self.scope_view(id, listed);
+        self.tell_spared(id, parts.spared);
         self.observe_sample(id, sample, &sync.reports, &nearby);
         self.dispatch(synced.decisions);
         if let Some(death) = synced.death {

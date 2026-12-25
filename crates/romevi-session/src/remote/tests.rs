@@ -283,3 +283,20 @@ fn a_driver_whose_updates_stopped_has_a_car_without_a_speed() {
     assert_eq!(still.ride().unwrap().velocity, [0.0; 3]);
     assert_eq!(still.action().velocity, [0.0; 3]);
 }
+
+#[test]
+fn the_server_s_clock_now_is_the_newest_view_s_carried_on() {
+    let mut remotes = Remotes::default();
+    assert_eq!(remotes.server_now(0.0), None, "no view yet");
+    // A view made at the server's 1000 ms arrives at this game's 30 ms.
+    remotes.receive(1000, 30.0, &[], &[]);
+    assert_eq!(remotes.server_now(30.0), Some(1000));
+    assert_eq!(remotes.server_now(530.0), Some(1500));
+    // A later, slower view does not move the clock back.
+    remotes.receive(1100, 160.0, &[], &[]);
+    assert_eq!(remotes.server_now(530.0), Some(1500));
+    // The server's clock wraps, and so does this.
+    let mut wrapping = Remotes::default();
+    wrapping.receive(u32::MAX - 9, 0.0, &[], &[]);
+    assert_eq!(wrapping.server_now(20.0), Some(10));
+}

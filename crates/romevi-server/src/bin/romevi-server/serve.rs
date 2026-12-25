@@ -82,6 +82,7 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
         "{hostname} on UDP {} · {capacity} slots",
         server.local_addr()?
     );
+    server.report_socket_buffers();
     server.start_relays(&relays)?;
     server.keep_lease(Arc::clone(&license), report, lease)?;
     server.start_reach(reach, router.clone(), Arc::clone(&license))?;
@@ -247,6 +248,8 @@ pub(crate) fn configure(
     server.set_permissions(std::mem::take(&mut settings.permissions));
     server.set_owner(lease.and_then(|lease| lease.owner.clone()));
     server.set_portal_id(lease.and_then(|lease| lease.server_id.clone()));
+    // As soon as server.toml is read, before the resources start and the server is listed.
+    server.limit_connections_per_address(&settings.convars);
     server.hide_variables(&settings.secret_variables);
     server.set_convars(std::mem::take(&mut settings.convars));
     server.set_occluders(&settings.occluders);

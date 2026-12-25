@@ -1,6 +1,9 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // Copyright (c) 2026 the FasterMP (formerly SixM) contributors: RoxiiCz.
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Changed by the ROME VI contributors, 2026: `STORE_PUTS`, the picture store's functions a
+// picture of the framework's own needs (for the screen text's pages, `put_picture`).
 
 //! The title's functions the phone uses or hooks, and the bytes each must start with. Nothing is
 //! hooked or called before every one of a group matched ([`APPS`], [`PICTURES`]).
@@ -244,6 +247,18 @@ pub const SIZE: Detour = Detour {
     },
     moved: 5,
 };
+
+/// The store's functions a picture of the framework's own needs, put in at once and drawn as a
+/// sprite (`put_picture`): none of the UI's detours.
+pub const STORE_PUTS: [&Code; 7] = [
+    &CREATE_TEXTURE,
+    &MAKE_DICTIONARY,
+    &ADD_TEXTURE,
+    &REGISTER_DICTIONARY,
+    &KEY_EXISTS,
+    &RELEASE_TEXTURE,
+    &ALLOCATE,
+];
 
 /// Every function the pictures need.
 pub const PICTURES: [&Code; 12] = [

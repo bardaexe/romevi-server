@@ -316,6 +316,13 @@ const HELD: &[(&str, &str, Option<f64>, Option<f64>)] = &[
         Some(5.0),
     ),
     ("SET_PED_INTO_VEHICLE", "seatIndex", Some(-2.0), Some(14.0)),
+    ("RESET_PLAYER_INPUT_GAIT", "player", Some(0.0), Some(0.0)),
+    (
+        "_RESET_PLAYER_HEALTH_RECHARGE",
+        "player",
+        Some(0.0),
+        Some(0.0),
+    ),
 ];
 
 /// Natives that change a ped's flag sets from a script array whose every element is used as an

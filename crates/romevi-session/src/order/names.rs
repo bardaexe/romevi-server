@@ -73,6 +73,12 @@ pub const MARKER_PUT: &str = "markerPut";
 pub const MARKER_DROP: &str = "markerDrop";
 /// [`Order::MarksClear`]'s name.
 pub const MARKS_CLEAR: &str = "marksClear";
+/// [`Order::ParticlePlay`]'s name.
+pub const PARTICLE_PLAY: &str = "particlePlay";
+/// [`Order::ParticlesPut`]'s name.
+pub const PARTICLES_PUT: &str = "particlesPut";
+/// [`Order::ParticlesStop`]'s name.
+pub const PARTICLES_STOP: &str = "particlesStop";
 /// [`Order::VehicleLooks`]'s name.
 pub const VEHICLE_LOOKS: &str = "vehicleLooks";
 
@@ -107,6 +113,9 @@ pub const PHONE_MODELS: &str = "phoneModels";
 /// [`Order::MapPart`]'s name.
 pub const MAP_PART: &str = "mapPart";
 
+/// [`Order::Spared`]'s name.
+pub const SPARED: &str = "spared";
+
 /// [`Order::PedLooks`]'s name.
 pub const PED_LOOKS: &str = "pedLooks";
 /// [`Order::SceneryHide`]'s name.
@@ -136,7 +145,7 @@ pub const AMMO: &str = "ammo";
 pub const MODEL: &str = "model";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 58] = [
+pub const NAMES: [&str; 61] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -195,6 +204,9 @@ pub const NAMES: [&str; 58] = [
     FASTENED,
     AMMO,
     MODEL,
+    PARTICLE_PLAY,
+    PARTICLES_PUT,
+    PARTICLES_STOP,
 ];
 
 impl Order {
@@ -259,6 +271,10 @@ impl Order {
             Self::VoiceEffects(_) => VOICE_EFFECTS,
             Self::Fastened(_) => FASTENED,
             Self::Ammo(_) => AMMO,
+            Self::Spared(_) => SPARED,
+            Self::ParticlePlay(_) => PARTICLE_PLAY,
+            Self::ParticlesPut(_) => PARTICLES_PUT,
+            Self::ParticlesStop(_) => PARTICLES_STOP,
         }
     }
 }

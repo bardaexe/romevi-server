@@ -71,6 +71,13 @@ fn bring(game: &Game, ped: &Value, at: [f32; 3]) {
     );
 }
 
+/// Whether the game has `ped` limp (ragdolling): such a ped is never moved, seated, put or has
+/// its ragdoll switched off, because the game crashes when a limp ped's ragdoll is ended from
+/// a script while the game's own workers still use it; it gets up by itself.
+pub(crate) fn limp(game: &Game, ped: &Value) -> bool {
+    game.bool(native!("IS_PED_RAGDOLL"), std::slice::from_ref(ped))
+}
+
 /// Hold a ped this game does not simulate to `pose` for this frame ([`steer::follow`]), with what
 /// is `kept` of it between frames (none: something else had it). With `acting` an act of its
 /// player's moves its body, and it is only brought along. Player stand-ins and copies of shared

@@ -182,6 +182,24 @@ Thread.Wait(5000)
 alarm:SetFlashing(false)
 '''
 
+[["ref:method/Blip:IsSeenAtEveryZoom"]]
+title = "Print whether a blip stays on the map at every zoom"
+lua = '''
+Command.Register('blip-every-zoom', function()
+    local bank = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { sprite = 'blip_ambient_atm', everyZoom = true })
+    print(bank:IsSeenAtEveryZoom())
+end)
+'''
+
+[["ref:method/Blip:SetSeenAtEveryZoom"]]
+title = "Keep a job's destination on the map however far out the player zooms"
+lua = '''
+Command.Register('job-start', function()
+    local destination = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { sprite = 'blip_ambient_atm', label = 'Drop-off' })
+    destination:SetSeenAtEveryZoom(true)
+end)
+'''
+
 [["ref:method/Blip:GetVisibleTo"]]
 title = "Print who sees a blip"
 lua = '''

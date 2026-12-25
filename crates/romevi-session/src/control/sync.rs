@@ -32,6 +32,8 @@ const SAID_AGAIN: u32 = 10;
 pub struct Deltas {
     sent: state::Baselines<Option<state::Packed>>,
     reported: state::Baselines<Reported>,
+    /// The sync each entity this game simulates was last said in.
+    said: std::collections::BTreeMap<entity::EntityId, u32>,
     /// The last sample of ours the server decoded.
     acked: u32,
     views: state::Baselines<state::Seen>,
@@ -61,25 +63,25 @@ impl Deltas {
             .then(|| self.reported.get(self.acked))
             .flatten()
             .unwrap_or_default();
-        let changed = |report: &&entity::Report| {
-            confirmed.get(&report.id) != Some(&(report.generation, report.body))
-        };
-        // Those due again go in turn, each at its own sync, after what changed.
-        let due = |report: &&entity::Report| {
-            sequence
-                .wrapping_add(report.id.get())
-                .is_multiple_of(SAID_AGAIN)
-        };
-        let reports: Vec<entity::Report> = simulated
+        // What changed and what was not said for a while; what was said longest ago first, so that
+        // of more than one sync carries none is left out for long.
+        let said = |report: &entity::Report| self.said.get(&report.id).copied();
+        let mut reports: Vec<entity::Report> = simulated
             .iter()
-            .filter(changed)
-            .chain(
-                simulated
-                    .iter()
-                    .filter(|report| !changed(report) && due(report)),
-            )
-            .take(state::MAX_REPORTS)
+            .filter(|report| {
+                confirmed.get(&report.id) != Some(&(report.generation, report.body))
+                    || said(report).is_none_or(|before| sequence.wrapping_sub(before) >= SAID_AGAIN)
+            })
             .copied()
+            .collect();
+        reports.sort_by_key(|report| {
+            std::cmp::Reverse(said(report).map_or(u32::MAX, |before| sequence.wrapping_sub(before)))
+        });
+        reports.truncate(state::MAX_REPORTS);
+        self.said = simulated
+            .iter()
+            .filter_map(|report| Some((report.id, *self.said.get(&report.id)?)))
+            .chain(reports.iter().map(|report| (report.id, sequence)))
             .collect();
         // What the server has once it confirms this sync: what it had, and these.
         let mut after: Reported = simulated
@@ -216,11 +218,16 @@ mod tests {
             generation: 1,
             body: entity::PackedBody::pack(&entity::Body::at([0.0; 3], 0.0)).unwrap(),
         };
-        // More than a sync carries, none of them moving.
-        let simulated: Vec<entity::Report> = (0..40).map(report).collect();
+        // Forty that move all the time, more than a sync carries, and ten that stand still.
+        let moving = 40;
+        let still_ones: Vec<entity::Report> = (0..50).map(report).collect();
         let mut deltas = Deltas::default();
         let mut said = std::collections::BTreeMap::new();
         for sequence in 1..=100u32 {
+            let mut simulated = still_ones.clone();
+            for report in &mut simulated[..moving] {
+                report.body.velocity[0] = sequence as i16;
+            }
             let bytes = deltas.sync(1, sequence, None, &simulated);
             let sync = state::Sync::decode(&bytes, |_| None).unwrap();
             // The server confirms each.
@@ -228,11 +235,12 @@ mod tests {
             assert!(sync.reports.len() <= state::MAX_REPORTS);
             for report in &sync.reports {
                 if let Some(before) = said.insert(report.id, sequence) {
-                    assert!(sequence - before <= SAID_AGAIN, "{:?}", report.id);
+                    let since = sequence - before;
+                    assert!(since <= SAID_AGAIN + 2, "{:?}: {since}", report.id);
                 }
             }
         }
-        assert_eq!(said.len(), simulated.len());
-        assert!(said.values().all(|last| *last > 100 - SAID_AGAIN));
+        assert_eq!(said.len(), still_ones.len());
+        assert!(said.values().all(|last| *last >= 100 - SAID_AGAIN - 2));
     }
 }

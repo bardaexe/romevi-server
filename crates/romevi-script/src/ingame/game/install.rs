@@ -23,6 +23,7 @@ impl Runner {
     ) -> mlua::Result<()> {
         self.natives_and_keys(primitives, resource, name)?;
         self.voice(primitives, resource, name)?;
+        self.screen_text(primitives, resource, name)?;
         self.reports_and_messages(primitives, shared, resource)
     }
 
@@ -42,6 +43,40 @@ impl Runner {
                     args.push(crate::from_lua(lua, value)?);
                 }
                 match game.voice(&owner, call, args) {
+                    Ok(results) => {
+                        let answer = match results.first() {
+                            Some(first) => crate::to_lua(lua, first)?,
+                            None => Value::Nil,
+                        };
+                        Ok((answer, None))
+                    }
+                    Err(why) => Ok((Value::Nil, Some(why))),
+                }
+            })?,
+        )
+    }
+
+    /// `screenText(call, ...)`: one of the game's calls of its text on the screen (the in-game
+    /// `ScreenText`), with the arguments as JSON: its answer, or nil and why not.
+    fn screen_text(
+        &self,
+        primitives: &mlua::Table,
+        resource: &Resource,
+        name: &str,
+    ) -> mlua::Result<()> {
+        let lua = &resource.vm.lua;
+        let (game, owner) = (self.game.clone(), name.to_owned());
+        primitives.set(
+            "screenText",
+            lua.create_function(move |lua, (call, args): (u64, MultiValue)| {
+                let Some(game) = &game else {
+                    return Ok((Value::Nil, Some("text is not drawn here".to_owned())));
+                };
+                let args = args
+                    .into_iter()
+                    .map(|value| crate::from_lua(lua, value))
+                    .collect::<mlua::Result<Vec<serde_json::Value>>>()?;
+                match game.screen_text(&owner, call, args) {
                     Ok(results) => {
                         let answer = match results.first() {
                             Some(first) => crate::to_lua(lua, first)?,

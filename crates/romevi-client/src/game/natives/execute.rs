@@ -105,6 +105,11 @@ pub(crate) unsafe fn execute(
     let outcome = with_memory(&MEMORY, native, resource, |memory| {
         let check = |call: &Call| {
             super::pool_handles::check(image, image.base, resource, native, call)?;
+            if resource != FRAMEWORK {
+                // SAFETY: the caller's promise for the thread and scope.
+                let kind = |value| unsafe { super::kind_checks::kind(image, value) };
+                romevi_natives::check_entity_kind(resource, native, call, kind)?;
+            }
             // SAFETY: the caller's promise for the thread and scope.
             let seats = |value| unsafe { super::seat_checks::seats(image, value) };
             super::seat_checks::check(resource, native, call, seats)?;
@@ -138,9 +143,13 @@ pub(crate) unsafe fn execute(
     RUNNING.with(|running| *running.borrow_mut() = previous);
     match outcome {
         Ok(results) => {
-            // A resource's screen fade is kept, to take back if the resource leaves it.
+            // A resource's screen fade, its models and what it changed of the player's own person
+            // are kept, to take back what it leaves.
             if resource != FRAMEWORK {
                 super::fades::note(resource, native, args);
+                crate::game::model_hold::note(resource, native, args);
+                // SAFETY: the caller's promise.
+                unsafe { super::own_ped::note(image, resource, native, args) };
             }
             Ok(results)
         }

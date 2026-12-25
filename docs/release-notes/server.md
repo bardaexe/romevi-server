@@ -1,6 +1,6 @@
 **Before you update**
 - The configuration is TOML now: `server.toml`, `permissions.toml` and `secrets.toml` instead of `.cfg` files. The new server does not read a `.cfg` file and does not start without the new ones: `romevi-server init` writes them, and https://docs.romevi.net/owners/server-toml lists every setting.
-- This build speaks protocol 41. A game of an older version cannot join it, and a newer game cannot join an older server.
+- This build speaks protocol 42. A game of an older version cannot join it, and a newer game cannot join an older server.
 - Keep a copy of your server's folder before the first start.
 - On Windows the server needs the Visual C++ runtime: https://docs.romevi.net/owners/install
 
@@ -8,6 +8,7 @@
 - Dead players come back by themselves after 8 seconds. A game mode with deaths of its own turns that off under `[death]`.
 - The server holds every player's ammunition and keeps it between visits.
 - A weapon a resource takes from a player leaves their weapon wheel too.
+- Some of the game's native functions are no longer available to resources. The reference marks them.
 - Names are no longer drawn over players' heads by the game; a resource can draw its own.
 - Telemetry has no setting any more. Every player reads what is recorded and accepts it before the first server.
 
@@ -16,12 +17,18 @@
 - Resources are written in Pluto, a superset of Lua 5.5. Nearly every resource runs as it is; `compatible_mode 'on'` in its manifest helps one that doesn't.
 - Resources can find the parts of cars and people by name, tune one vehicle's power, top speed and grip, open garage doors, gates and vaults for everyone, attach players to things, choose how voices sound, and add pages to the pause menu.
 - Broken and looted objects of the map, torn doors, burst tyres and missing windows are the same in every player's game.
+- Every player sees the same traffic light at a junction at the same moment.
 - You decide whether the items the game lays out can be taken, and whether shops, registers and safes can be robbed.
 - Bots for testing, a relay for servers that cannot open a port, and a container image.
+- A resource can keep a blip's icon on the big map however far out a player zooms.
+- Resources can draw text on each player's screen in the game's own fonts: https://docs.romevi.net/developers/screen-text
+- Resources can play the game's particle effects, once or lasting, for every player near them: https://docs.romevi.net/developers/particle-effects
+- You can limit how many connections one address may open at once: `connections_per_address` under `[players]`.
 
 **Improved**
 - A resource that does not start is listed by `resources` on the console, with its reason.
 - The server window says when a message from a player's game could not be understood.
+- The server says at start how much network buffer the system gives it, and on Linux how to raise it when it is too small for a busy server.
 - Moving pages are drawn with the game's own frames.
 - Pages and radio reach a site on the web only with the player's own yes.
 
@@ -32,5 +39,7 @@
 - Players can shoot at each other whatever character they play.
 - A script that makes a car and puts the player in it at once seats them every time.
 - A resource can read its own PNG pictures, for the phone's icons and albums.
+- A resource that stops gives the player back what it changed: they are no longer left invisible, frozen, invincible or with a faded screen.
+- A player whose game takes the server's messages too slowly no longer makes the server use more and more memory.
 
 Everything in detail: https://docs.romevi.net/owners/updating and, for script developers, https://docs.romevi.net/developers/migrating

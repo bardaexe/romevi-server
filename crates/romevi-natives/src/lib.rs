@@ -45,6 +45,9 @@ mod call;
 #[cfg(test)]
 mod call_tests;
 pub mod effects;
+mod entity_kinds;
+#[cfg(test)]
+mod entity_kinds_tests;
 mod fill;
 mod hash;
 #[cfg(test)]
@@ -74,6 +77,7 @@ mod table_tests;
 pub mod unlocks;
 
 pub use call::{CALL_CELLS, Call, Failure, RESULT_CELLS, marshal};
+pub use entity_kinds::{EntityKind, check_entity_kind};
 pub use fill::{GUID, HANDLE, STRUCT};
 pub use hash::{joaat, model_key, texture_key};
 pub use kinds::{Kind, Native, Parameter, Pointee};
@@ -83,7 +87,7 @@ pub use layout::{
 pub use limits::{
     ARRAY_LIMITS, INDEX_LIMITS, LIMITS, Limit, NORMAL_SPEED, SIGNED_LIMITS, all_limits,
 };
-pub use own_ped::{OWN_PED_ONLY, check_own_ped};
+pub use own_ped::{OWN_PED_ONLY, check_own_ped, is_own_ped};
 pub use pools::{NotAHandle, Pool, PoolHandle, admit};
 pub use prepare::{MAX_TEXT, model, prepare, prepare_exact};
 pub use structs::{FIELDS, Field, GUID_BYTES, get as struct_get};

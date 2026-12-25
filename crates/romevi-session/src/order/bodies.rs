@@ -250,6 +250,15 @@ pub struct Refused {
     pub code: u32,
 }
 
+/// Of the players and shared peds this game is shown, the ones its player cannot hurt whatever the
+/// shot is like: teammates while friendly fire is off, and whoever is invincible. All of them: it
+/// replaces what was told before. For the game's hit marker alone; the server decides each hit.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Spared {
+    /// Players' ids and shared peds' entity ids, as [`Damage::target`].
+    pub targets: Vec<u64>,
+}
+
 /// Show this explosion: `kind` the explosion type, at `at`, of `scale`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Explosion {

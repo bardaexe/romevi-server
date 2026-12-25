@@ -3,10 +3,11 @@
 
 //! Every variant of [`Order`] by its number, for the samples of `tests.rs`.
 
-use super::{AttributeRanks, Order};
+use super::{AttributeRanks, Cause, Order};
+use serde_json::json;
 
 /// How many variants [`Order`] has.
-pub(super) const VARIANTS: usize = 58;
+pub(super) const VARIANTS: usize = 62;
 
 /// Every variant once: a new one does not compile until it has a sample (`tests.rs`).
 pub(super) fn covered(order: &Order) -> usize {
@@ -69,6 +70,10 @@ pub(super) fn covered(order: &Order) -> usize {
         Order::TakeWeapon(_) => 55,
         Order::Ammo(_) => 56,
         Order::Model(_) => 57,
+        Order::Spared(_) => 58,
+        Order::ParticlePlay(_) => 59,
+        Order::ParticlesPut(_) => 60,
+        Order::ParticlesStop(_) => 61,
     }
 }
 
@@ -78,4 +83,11 @@ fn attribute_ranks_out_of_range_are_left_out() {
         ranks: vec![(0, 0), (40, 100), (41, 50), (12, 101)],
     };
     assert_eq!(told.checked(), vec![(0, 0), (40, 100)]);
+}
+
+#[test]
+fn a_damage_s_cause_is_its_word() {
+    for cause in [Cause::Explosion, Cause::Fire] {
+        assert_eq!(json!(cause), json!(cause.as_str()));
+    }
 }

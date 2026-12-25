@@ -31,8 +31,9 @@ cosine without a conversion. "Seen" means it was also seen in play.
 | `TASK_ACHIEVE_HEADING` (`+0x5E53090`) | radians | read | given `ped:TurnTo`'s degrees | converted |
 | `TASK_GO_STRAIGHT_TO_COORD`, the heading to end with | radians | read | right for degrees, given radians: about north | radians |
 | `TASK_START_SCENARIO_AT_POSITION` (`+0x44DDB80`) | radians | read | the scenario point's own number: right in value, called degrees | converted both ways |
-| `_GET_SCENARIO_POINT_HEADING` (`+0x5456FD0`) | radians | read | called degrees, so within 0 to 360 it was a few degrees | converted |
+| `_GET_SCENARIO_POINT_HEADING` (`+0x5456FD0`) | radians | read | called degrees, so it was a few degrees | converted |
 | `_GET_HEADING_OF_ENTITY_BONE` (`+0x5EFB3E0`) | radians | read | `entity:AskBone` handed it on as degrees | converted (`model.lua`) |
+| `_START_PTFX_LOOPED_AT_COORD`, `_START_PTFX_LOOPED_ON_ENTITY`, `_TRIGGER_PARTICLE_FX_NON_LOOPED_AT_COORD` | radians | read for the one played once (`+0x29849E0` takes its sine and cosine); not found within four calls for the looped two, taken to be alike | new in protocol 42 | converted (`world/particles/game.rs`) |
 | `TASK_WANDER_STANDARD`'s heading | not known | no wrap or sine found within four calls | 10.0 | unchanged: only where a wander sets off to |
 | `GET_VEHICLE_DOOR_ANGLE_RATIO`, `_GET_DOOR_OPEN_RATIO`, `_SET_DOOR_OPEN_RATIO` | no angle: 0 to 1 | their use | ratios | unchanged |
 

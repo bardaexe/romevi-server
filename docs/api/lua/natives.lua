@@ -1889,6 +1889,8 @@ function Native_Audio._STOP_SCRIPTED_PED_AMBIENT_SPEECH(scriptedSpeech) end
 function Native_Audio._TRIGGER_MUSIC_EVENT_WITH_HASH(eventName) end
 
 ---_TRIGGER_VEHICLE_ITEM_EVENT `0x2A4BE507A09EF9BE`. Name known: traced. [Reference](docs/natives/AUDIO.md)
+---
+---A resource may give `vehicle` only a vehicle that is in the player's game.
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param i1 integer int
 function Native_Audio._TRIGGER_VEHICLE_ITEM_EVENT(vehicle, i1) end
@@ -14852,16 +14854,6 @@ function Native_Misc.IS_STUNT_JUMP_IN_PROGRESS() end
 ---@return number # float
 function Native_Misc.LOG10(value) end
 
----NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME `0x7A229EFFC2F1539C`. Name known: traced. [Reference](docs/natives/MISC.md)
----
----**Mark the script as safe for a network game**
----```lua
----Player.OnSpawned(function(player)
----    player.Native.Misc.NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME()
----end)
----```
-function Native_Misc.NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME() end
-
 ---REMOVE_DISPATCH_SPAWN_BLOCKING_AREA `0x797223A4B608AE09`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param blockingArea integer int
 function Native_Misc.REMOVE_DISPATCH_SPAWN_BLOCKING_AREA(blockingArea) end
@@ -14928,17 +14920,6 @@ function Native_Misc.SET_SNOW(level) end
 ---SET_STUNT_JUMPS_CAN_TRIGGER `0x58B086DFD377A745`. Name known: inferred-medium. [Reference](docs/natives/MISC.md)
 ---@param toggle boolean BOOL
 function Native_Misc.SET_STUNT_JUMPS_CAN_TRIGGER(toggle) end
-
----SET_THIS_SCRIPT_CAN_BE_PAUSED `0x860915E7CDEAC891`. Name known: traced. [Reference](docs/natives/MISC.md)
----
----**Let the script be paused**
----```lua
----Player.OnSpawned(function(player)
----    player.Native.Misc.SET_THIS_SCRIPT_CAN_BE_PAUSED(true)
----end)
----```
----@param toggle boolean BOOL
-function Native_Misc.SET_THIS_SCRIPT_CAN_BE_PAUSED(toggle) end
 
 ---SET_TIME_SCALE `0xAF7AB7A9697D509F`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---
@@ -18483,7 +18464,6 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field IS_PROSPERO_VERSION fun()
 ---@field IS_STUNT_JUMP_IN_PROGRESS fun()
 ---@field LOG10 fun(value: number)
----@field NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME fun()
 ---@field REMOVE_DISPATCH_SPAWN_BLOCKING_AREA fun(blockingArea: integer)
 ---@field REMOVE_POP_MULTIPLIER_SPHERE fun(sphere: integer, b1: boolean)
 ---@field SET_CURR_WEATHER_STATE fun(weatherType1: integer|string, weatherType2: integer|string, percentWeather2: number, enabled: boolean)
@@ -18494,7 +18474,6 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field SET_RANDOM_WEATHER_TYPE fun(p0: boolean, unused1: boolean)
 ---@field SET_SNOW fun(level: number)
 ---@field SET_STUNT_JUMPS_CAN_TRIGGER fun(toggle: boolean)
----@field SET_THIS_SCRIPT_CAN_BE_PAUSED fun(toggle: boolean)
 ---@field SET_TIME_SCALE fun(timeScale: number)
 ---@field SET_WEATHER_TYPE fun(weatherType: integer|string, p1: boolean, p2: boolean, transition: boolean, transitionTime: number, b5: boolean, p5: boolean)
 ---@field SET_WIND_DIRECTION fun(direction: number)
@@ -20351,6 +20330,8 @@ function Native_Object.SET_FORCE_OBJECT_THIS_FRAME(coords, radius) end
 function Native_Object.SET_OBJECT_ALLOW_LOW_LOD_BUOYANCY(object, toggle) end
 
 ---SET_OBJECT_FORCE_VEHICLES_TO_AVOID `0x309B4C55880CC0D3`. Name known: traced. [Reference](docs/natives/OBJECT.md)
+---
+---A resource may give `object` only an object that is in the player's game.
 ---
 ---**Make vehicles drive around an object**
 ---```lua
@@ -22635,6 +22616,8 @@ function Native_Ped.FORCE_PED_MOTION_STATE(ped, motionStateHash, shouldReset, up
 
 ---FORCE_PED_TO_OPEN_PARACHUTE `0xF4B8DDDEE91BD17F`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
+---A resource may give `ped` only a person that is in the player's game.
+---
 ---**Open the parachute of the player's ped**
 ---```lua
 ---Command.Register('force_ped_to_open_parachute', function(player, args)
@@ -23885,6 +23868,8 @@ function Native_Ped.IS_PED_VAULTING(ped) end
 function Native_Ped.IS_TRACKED_PED_VISIBILITY_PERCENTAGE_NOT_LESS_THAN(entity, percentage) end
 
 ---IS_USING_SLIPSTREAM `0x03F6C255F1B3A65F`. Name known: vise:named. [Reference](docs/natives/PED.md)
+---
+---A resource may give `ped` only a person that is in the player's game.
 ---@param ped romevi.native.Entity Ped
 ---@return boolean # BOOL
 function Native_Ped.IS_USING_SLIPSTREAM(ped) end
@@ -23898,6 +23883,8 @@ function Native_Ped.IS_USING_SLIPSTREAM(ped) end
 function Native_Ped.KNOCK_OFF_PED_PROP(ped, unused2, p2, p3, p4) end
 
 ---KNOCK_PED_OFF_VEHICLE `0x83D657BEBA443458`. Name known: traced. [Reference](docs/natives/PED.md)
+---
+---A resource may give `ped` only a person that is in the player's game.
 ---
 ---**Knock the player's ped off its vehicle**
 ---```lua
@@ -27920,6 +27907,8 @@ function Native_Ped._SET_PED_MELEE_ATTACK_TIMER(ped, timer, hash2) end
 function Native_Ped._SET_PED_MELEE_MOVESET(ped, moveset, i2) end
 
 ---_SET_PED_MELEE_ONLY `0x00B9ADCF9CDA1D8F`. Name known: traced. [Reference](docs/natives/PED.md)
+---
+---A resource may give `ped` only a person that is in the player's game.
 ---@param ped romevi.native.Entity Ped
 ---@param toggle boolean BOOL
 function Native_Ped._SET_PED_MELEE_ONLY(ped, toggle) end
@@ -30202,6 +30191,8 @@ function Native_Player.REMOVE_SCRIPT_FIRE_POSITION() end
 function Native_Player.REPORT_CRIME(ref0) end
 
 ---REPORT_POLICE_SPOTTED_PLAYER `0x05963394343308C0`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---A resource may give `player` only a person that is in the player's game.
 ---@param player romevi.native.Entity Ped
 ---@param i1 integer int
 function Native_Player.REPORT_POLICE_SPOTTED_PLAYER(player, i1) end
@@ -30219,6 +30210,8 @@ function Native_Player.REPORT_POLICE_SPOTTED_PLAYER(player, i1) end
 function Native_Player.RESET_PLAYER_ARREST_STATE(player) end
 
 ---RESET_PLAYER_INPUT_GAIT `0x4D8B7D649E5D1135`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---A resource may not give `player` less than 0 or more than 0: a game has one player of its own, whose index is 0.
 ---@param player integer int
 function Native_Player.RESET_PLAYER_INPUT_GAIT(player) end
 
@@ -32033,6 +32026,8 @@ function Native_Player._RESET_PLAYER_AUTO_DEPLOY_HEIGHT(player) end
 function Native_Player._RESET_PLAYER_BEHAVIOUR_OVERRIDE_FLAGS() end
 
 ---_RESET_PLAYER_HEALTH_RECHARGE `0xB7B70316C9EB9659`. Name known: traced. [Reference](docs/natives/PLAYER.md)
+---
+---A resource may not give `player` less than 0 or more than 0: a game has one player of its own, whose index is 0.
 ---@param player integer int
 function Native_Player._RESET_PLAYER_HEALTH_RECHARGE(player) end
 
@@ -34331,10 +34326,6 @@ function Native_Script.SET_SCRIPT_WITH_NAME_HASH_AS_NO_LONGER_NEEDED(scriptHash)
 ---```
 function Native_Script.SHUTDOWN_LOADING_SCREEN() end
 
----TERMINATE_THREAD `0xBF15E5AD7812AD51`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
----@param threadId integer int
-function Native_Script.TERMINATE_THREAD(threadId) end
-
 ---VI_GET_AREA_COORDS `0xF77F6F37AB9B41BA`. Name known: verified-descriptive. [Reference](docs/natives/SCRIPT.md)
 ---@param area integer int
 ---@return Vector3 # Vector3
@@ -34640,10 +34631,6 @@ function Native_Script._REFRESH_SCRIPT_INSTANCE_TIMER(instance, b1) end
 ---@param taskTypeToken integer int
 ---@return number # Any
 function Native_Script._REQUEST_SCRIPT_WITH_NAME_HASH_ASYNC(nameHash, cancelToken, taskTypeToken) end
-
----_REQUEST_THREAD_EXIT `0xA8529B93821B9BCE`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
----@param threadId integer int
-function Native_Script._REQUEST_THREAD_EXIT(threadId) end
 
 ---_RESET_GLOBAL_SAVE_DATA_REGISTRATIONS `0x27700F1680C9B2A3`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
 function Native_Script._RESET_GLOBAL_SAVE_DATA_REGISTRATIONS() end
@@ -35573,7 +35560,6 @@ function Native_Script._WORLD_STATE_SET_ACTIVE(worldState, active) end
 ---@field SET_NO_LOADING_SCREEN fun(toggle: boolean)
 ---@field SET_SCRIPT_WITH_NAME_HASH_AS_NO_LONGER_NEEDED fun(scriptHash: integer|string)
 ---@field SHUTDOWN_LOADING_SCREEN fun()
----@field TERMINATE_THREAD fun(threadId: integer)
 ---@field VI_GET_AREA_COORDS fun(area: integer)
 ---@field VI_GET_SCRIPT_AREA_BY_NAME fun(nameHash: integer|string)
 ---@field VI_GET_SCRIPT_ARRAY_BY_NAME fun(nameHash: integer|string)
@@ -35631,7 +35617,6 @@ function Native_Script._WORLD_STATE_SET_ACTIVE(worldState, active) end
 ---@field _RECORD_SCRIPT_INSTANCE_OUTCOME fun(instance: integer, outcome: integer)
 ---@field _REFRESH_SCRIPT_INSTANCE_TIMER fun(instance: integer, b1: boolean)
 ---@field _REQUEST_SCRIPT_WITH_NAME_HASH_ASYNC fun(nameHash: integer, cancelToken: number|boolean|romevi.native.Handle, taskTypeToken: integer)
----@field _REQUEST_THREAD_EXIT fun(threadId: integer)
 ---@field _RESET_GLOBAL_SAVE_DATA_REGISTRATIONS fun()
 ---@field _RESET_SAVE_DATA_REGISTRATIONS fun()
 ---@field _RESTART_SCRIPT_TIMER fun(timer: integer)
@@ -37375,18 +37360,6 @@ function Native_Streaming._UPDATE_SCRIPTED_STREAMING_FRUSTUM(b0, b1, vec2, vec3,
 ---@field _UNLOAD_GAMEMODE_CONTENT fun(i0: integer, i1: integer, i2: integer)
 ---@field _UNLOAD_IPL_HASH fun(iplKey: number|boolean|romevi.native.Handle)
 ---@field _UPDATE_SCRIPTED_STREAMING_FRUSTUM fun(b0: boolean, b1: boolean, vec2: Vector3, vec3: Vector3, vec4: Vector3, f5: number)
-
----The game's natives of its SYSTEM namespace.
----@class romevi.native.domain.System
-local Native_System = {}
-
----SET_THIS_THREAD_PRIORITY `0x0D120D5EBD49A211`. Name known: traced. [Reference](docs/natives/SYSTEM.md)
----@param priority integer int
-function Native_System.SET_THIS_THREAD_PRIORITY(priority) end
-
----SYSTEM natives sent to a player's game: nothing comes back.
----@class romevi.native.send.System
----@field SET_THIS_THREAD_PRIORITY fun(priority: integer)
 
 ---The game's natives of its TASK namespace.
 ---@class romevi.native.domain.Task
@@ -43871,6 +43844,8 @@ function Native_Vehicle.SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(multipl
 function Native_Vehicle.SET_SPECIAL_FLIGHT_MODE_RATIO(vehicle, ratio) end
 
 ---SET_TAXI_LIGHTS `0x79C3A6DD968D5E7B`. Name known: vise:named. [Reference](docs/natives/VEHICLE.md)
+---
+---A resource may give `vehicle` only a vehicle that is in the player's game.
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
 function Native_Vehicle.SET_TAXI_LIGHTS(vehicle, toggle) end
@@ -44677,6 +44652,8 @@ function Native_Vehicle.SET_VEHICLE_TOW_TRUCK_ARM_POSITION(vehicle, position) en
 function Native_Vehicle.SET_VEHICLE_TURNS_TO_FACE_COORD(vehicle, unused2, unused3) end
 
 ---SET_VEHICLE_TURRET_SPEED_THIS_FRAME `0x9D56A17DE82BD0C7`. Name known: vise:named. [Reference](docs/natives/VEHICLE.md)
+---
+---A resource may give `vehicle` only a vehicle that is in the player's game.
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param speed number float
 function Native_Vehicle.SET_VEHICLE_TURRET_SPEED_THIS_FRAME(vehicle, speed) end
@@ -49693,7 +49670,6 @@ function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped, guid) end
 ---@field Shapetest romevi.native.domain.Shapetest
 ---@field Stats romevi.native.domain.Stats
 ---@field Streaming romevi.native.domain.Streaming
----@field System romevi.native.domain.System
 ---@field Task romevi.native.domain.Task
 ---@field Txd romevi.native.domain.Txd
 ---@field Uiapps romevi.native.domain.Uiapps
@@ -49754,7 +49730,6 @@ function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped, guid) end
 ---@field Shapetest romevi.native.send.Shapetest
 ---@field Stats romevi.native.send.Stats
 ---@field Streaming romevi.native.send.Streaming
----@field System romevi.native.send.System
 ---@field Task romevi.native.send.Task
 ---@field Txd romevi.native.send.Txd
 ---@field Uiapps romevi.native.send.Uiapps
@@ -49814,7 +49789,6 @@ function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped, guid) end
 ---@field Shapetest romevi.native.domain.Shapetest
 ---@field Stats romevi.native.domain.Stats
 ---@field Streaming romevi.native.domain.Streaming
----@field System romevi.native.domain.System
 ---@field Task romevi.native.domain.Task
 ---@field Txd romevi.native.domain.Txd
 ---@field Uiapps romevi.native.domain.Uiapps

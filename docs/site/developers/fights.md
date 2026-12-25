@@ -29,6 +29,21 @@ amount.**
   ([`player:SetInvincible`](ref:method/Player:SetInvincible)) or on an invincible shared ped is
   refused; explosions and fires leave an invincible player alone too.
 
+## Hit markers
+
+The shooter's game shows its own hit marker at the crosshair, if the player has hit markers on in the
+game's settings. There is nothing to script:
+
+- A hit on a player or a shared ped is marked **at once**, before the server has judged it: the
+  answer takes a round trip, which would feel late on every shot.
+- A **kill** is marked only when the server says they died.
+- Whom the shooter **cannot hurt** gets no marker: a teammate while friendly fire is off, and whoever
+  your resource made invincible. The server tells the game beforehand, for those it shows it.
+- What your resource forbids case by case ([`Player.OnDamaged`](ref:hook/Player.OnDamaged) returns
+  `false`) nobody can know beforehand: the first hit still shows a marker. The next ones on that target do
+  not, until the server counts one or ten seconds pass without a hit.
+- A fire marks nothing but the death. An explosion is marked when the server deals its damage.
+
 ## Armour
 
 The server keeps each player's armour as it keeps their health: a resource sets it with

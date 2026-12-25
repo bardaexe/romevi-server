@@ -124,6 +124,18 @@ pub const CRASHES: &[Crash] = &[
         state: State::Guarded,
     },
     Crash {
+        id: "new-object-component-copy",
+        offsets: &[0x507_05D0],
+        what: "A queued job copies a component to an object it just made, which has no component \
+               list yet.",
+        cause: "The component lookup reads the new object's list without checking it, and the \
+                copy does not check its target.",
+        reproduce: "many shared cars made and removed quickly (a crash report)",
+        guard: Some("new-object-component-copy"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
+    Crash {
         id: "vehicle-gears-no-gearbox",
         offsets: &[0x4AA_EC44],
         what: "`_GET_NUM_AVAILABLE_VEHICLE_GEARS` on a vehicle without a gearbox.",

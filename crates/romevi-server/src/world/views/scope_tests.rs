@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use romevi_session::entity::{ENTITY_BASE, EntityId};
 use romevi_session::order::{
-    Carries, Fastened, Fastening, Looks, MarksClear, Sits, VehicleLooks, WeaponAttachments,
+    Carries, Fastened, Fastening, Looks, MarksClear, Sits, Spared, VehicleLooks, WeaponAttachments,
 };
 use romevi_session::sit::Sit;
 use romevi_session::{Order, PlayerId};
@@ -207,6 +207,32 @@ fn a_carry_is_told_while_the_game_shows_both_players() {
     let left = scope.shows(VIEWER, players(&[2, 3]), BTreeSet::new());
     assert!(left.players_left && !left.is_empty());
     assert_eq!(scope.carries(VIEWER, &all), Some(carries(&[(1, 2)])));
+}
+
+#[test]
+fn whom_a_player_cannot_hurt_is_told_of_those_their_game_shows_alone() {
+    let ped = vehicle(4).get();
+    let all = || vec![2, 3, u64::from(ped)];
+    let told = |targets: &[u64]| {
+        Some(Order::Spared(Spared {
+            targets: targets.to_vec(),
+        }))
+    };
+    let mut scope = Scope::default();
+    assert_eq!(scope.spared(VIEWER, all()), None, "before its first view");
+    scope.shows(VIEWER, players(&[2]), BTreeSet::new());
+    assert_eq!(scope.spared(VIEWER, all()), told(&[2]));
+    assert_eq!(scope.spared(VIEWER, all()), None, "told already");
+    scope.shows(VIEWER, players(&[2]), BTreeSet::from([vehicle(4)]));
+    assert_eq!(scope.spared(VIEWER, all()), told(&[2, u64::from(ped)]));
+    assert_eq!(scope.spared(VIEWER, Vec::new()), told(&[]));
+    assert_eq!(scope.spared(VIEWER, all()), told(&[2, u64::from(ped)]));
+    // The push stream opens again, and the protection ended meanwhile: the game, which keeps the
+    // list it had, is told that it is nobody now. Once.
+    scope.forget(VIEWER);
+    scope.shows(VIEWER, players(&[2]), BTreeSet::new());
+    assert_eq!(scope.spared(VIEWER, Vec::new()), told(&[]));
+    assert_eq!(scope.spared(VIEWER, Vec::new()), None);
 }
 
 #[test]
