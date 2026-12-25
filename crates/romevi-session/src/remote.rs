@@ -27,6 +27,7 @@ use crate::{PlayerId, Transform};
 
 mod curve;
 mod delay;
+mod rotation;
 #[cfg(test)]
 mod tests;
 
