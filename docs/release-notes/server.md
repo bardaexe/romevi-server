@@ -11,6 +11,7 @@
 - Some of the game's native functions are no longer available to resources. The reference marks them.
 - Names are no longer drawn over players' heads by the game; a resource can draw its own.
 - `player:Notify` without a `kind` shows the game's help box at the top left. For the line it was before, pass `kind = 'toast'`.
+- Pages of your resources reach only sites on the internet. A site whose name leads to a player's own PC or home network is refused.
 - Telemetry has no setting any more. Every player reads what is recorded and accepts it before the first server.
 
 **New**
@@ -24,6 +25,7 @@
 - A resource can keep a blip's icon on the big map however far out a player zooms.
 - Resources can draw text on each player's screen in the game's own fonts: https://docs.romevi.net/developers/screen-text
 - Resources can play the game's particle effects, once or lasting, for every player near them: https://docs.romevi.net/developers/particle-effects
+- Resources can open, shut, read and take off every door of a vehicle, numbers 0 to 31, not only the first six.
 - You can limit how many connections one address may open at once: `connections_per_address` under `[players]`.
 
 **Improved**
@@ -42,6 +44,7 @@
 - A script that makes a car and puts the player in it at once seats them every time.
 - A resource can read its own PNG pictures, for the phone's icons and albums.
 - A resource that stops gives the player back what it changed: they are no longer left invisible, frozen, invincible or with a faded screen.
+- Every door of a vehicle opens, shuts and comes off the same for everyone.
 - A player whose game takes the server's messages too slowly no longer makes the server use more and more memory.
 
 Everything in detail: https://docs.romevi.net/owners/updating and, for script developers, https://docs.romevi.net/developers/migrating
