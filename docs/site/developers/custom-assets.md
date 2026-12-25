@@ -216,6 +216,22 @@ Wrote data/handling_fast.zmt
 | Every running resource together | 8192 MiB | [`assets_max_total_mb`](ref:setting/assets_max_total_mb) |
 | Files of every running resource | 4096 | [`assets_max_files`](ref:setting/assets_max_files) |
 | `replace` entries | 1024 | |
+| New archetype files (`.ztyp`) in a player's game | About 17,500 | |
+
+ROME VI gives the game 16,384 more places for archetype files than it has by itself (7,500, of
+which its own files take about 6,300): as many as one server may stream files. Each new archetype
+file takes a place until the game is closed, also after the player went on to another server; one
+that replaces a file of the game's own takes none. When no place is free the file is refused
+(`Assets.OnFailed` hears `limit`): its models do not appear, and the resource's other files still
+go. The server prints how many archetype files a resource has when it starts, and `asset check`
+does too.
+
+The added places are there in a game that was started into a server. One that was started for the
+story has only its own, about 1,200 free: the player is told to start the game again into your
+server when that is not enough.
+
+The game also has room for 55,000 models in all, its own included; about 23,000 were free when we
+looked. That limit is the game's as it is, so a map of many thousand models may still be too much.
 
 A resource that breaks one does not start, and the console names the file and the rule:
 
@@ -235,7 +251,7 @@ romevi-server asset check resources/garage-props
 model          0.1 MiB  stream/garage_shelf.zdr
 archetypes     0.0 MiB  stream/garage_shelf.ztyp
 texture        0.5 MiB  stream/garage_shelf.ztd
-3 files, 0.6 MiB
+3 files, 0.6 MiB; archetype files: 1
 ```
 
 `romevi-server asset survey <folder>` counts, for a folder of files you extracted from your own
@@ -411,6 +427,7 @@ again for each.
 | `is refused: ...` | The file is not one the game's tools wrote, or it was cut short. |
 | `the same game asset` | Two files stream one name with other content: rename one. |
 | A player's state stays `downloading` | Their download is slow, or the server's download rates are low. |
+| `Assets.OnFailed` with `limit`, and some streamed models do not appear | The player's game has no room for another archetype file, perhaps after other servers with many: they start the game again, and you put the archetypes in fewer `.ztyp` files. |
 | `Assets.OnFailed` with `build` | Their game is not the build ROME VI knows: nothing is given to it, to keep it safe. It is also what a game says when it would not load a texture store. |
 | `is refused: it is not a DDS file` | The `.dds` is another kind of file renamed, or was cut short. |
 | `is refused: ... save it without mip levels` (or another advice) | The texture fits none of the shapes of [Textures](#textures): do what the line says. |

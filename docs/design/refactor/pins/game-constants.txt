@@ -3819,6 +3819,228 @@ src/guards/title.rs: const COMPONENT_COMPARE_LEN: usize = 5
 src/guards/title.rs: const COMPONENT_TAKE_FROM: usize = 11
 src/guards/title.rs: const COMPONENT_NONE: usize = 0xF9_771F
 src/guards/title.rs: const COMPONENT_RETURN_BEFORE: usize = 0x26
+src/guards/type_files.rs: 0x5B78F40
+src/guards/type_files.rs: 0x50CEF40
+src/guards/type_files.rs: 0x5B78F97
+src/guards/type_files.rs: 0x7C21B70
+src/guards/type_files.rs: 0x56
+src/guards/type_files.rs: 0x57
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x83
+src/guards/type_files.rs: 0xEC
+src/guards/type_files.rs: 0x28
+src/guards/type_files.rs: 0x80
+src/guards/type_files.rs: 0x3D
+src/guards/type_files.rs: 0x23
+src/guards/type_files.rs: 0x8C
+src/guards/type_files.rs: 0x0A
+src/guards/type_files.rs: 0x02
+src/guards/type_files.rs: 0x00
+src/guards/type_files.rs: 0x75
+src/guards/type_files.rs: 0x7E
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x05
+src/guards/type_files.rs: 0x8A
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x0A
+src/guards/type_files.rs: 0x02
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x8D
+src/guards/type_files.rs: 0x15
+src/guards/type_files.rs: 0x5E
+src/guards/type_files.rs: 0x42
+src/guards/type_files.rs: 0xC1
+src/guards/type_files.rs: 0x00
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x3D
+src/guards/type_files.rs: 0x8C
+src/guards/type_files.rs: 0x5F
+src/guards/type_files.rs: 0x04
+src/guards/type_files.rs: 0x05
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x35
+src/guards/type_files.rs: 0x6E
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x0A
+src/guards/type_files.rs: 0x02
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x8D
+src/guards/type_files.rs: 0x0D
+src/guards/type_files.rs: 0x6F
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x0A
+src/guards/type_files.rs: 0x02
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x85
+src/guards/type_files.rs: 0xC0
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x0F
+src/guards/type_files.rs: 0x45
+src/guards/type_files.rs: 0xD0
+src/guards/type_files.rs: 0x80
+src/guards/type_files.rs: 0x3D
+src/guards/type_files.rs: 0x70
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x0A
+src/guards/type_files.rs: 0x02
+src/guards/type_files.rs: 0x00
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x0F
+src/guards/type_files.rs: 0x49
+src/guards/type_files.rs: 0xCA
+src/guards/type_files.rs: 0x31
+src/guards/type_files.rs: 0xD2
+src/guards/type_files.rs: 0xE8
+src/guards/type_files.rs: 0x46
+src/guards/type_files.rs: 0x92
+src/guards/type_files.rs: 0x44
+src/guards/type_files.rs: 0xFF
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x4F
+src/guards/type_files.rs: 0x08
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x57
+src/guards/type_files.rs: 0x10
+src/guards/type_files.rs: 0x41
+src/guards/type_files.rs: 0x89
+src/guards/type_files.rs: 0xC0
+src/guards/type_files.rs: 0x41
+src/guards/type_files.rs: 0x89
+src/guards/type_files.rs: 0xF1
+src/guards/type_files.rs: 0xE8
+src/guards/type_files.rs: 0xA4
+src/guards/type_files.rs: 0x5F
+src/guards/type_files.rs: 0x55
+src/guards/type_files.rs: 0xFF
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x8D
+src/guards/type_files.rs: 0x0D
+src/guards/type_files.rs: 0x5D
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x0A
+src/guards/type_files.rs: 0x02
+src/guards/type_files.rs: 0x89
+src/guards/type_files.rs: 0xC2
+src/guards/type_files.rs: 0x41
+src/guards/type_files.rs: 0xB8
+src/guards/type_files.rs: 0x10
+src/guards/type_files.rs: 0x00
+src/guards/type_files.rs: 0x00
+src/guards/type_files.rs: 0x00
+src/guards/type_files.rs: 0x89
+src/guards/type_files.rs: 0xC6
+src/guards/type_files.rs: 0xE8
+src/guards/type_files.rs: 0x3E
+src/guards/type_files.rs: 0x7F
+src/guards/type_files.rs: 0x9C
+src/guards/type_files.rs: 0xFF
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x8D
+src/guards/type_files.rs: 0x0D
+src/guards/type_files.rs: 0x8F
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x0A
+src/guards/type_files.rs: 0x02
+src/guards/type_files.rs: 0x89
+src/guards/type_files.rs: 0xF2
+src/guards/type_files.rs: 0xE8
+src/guards/type_files.rs: 0xA0
+src/guards/type_files.rs: 0xFC
+src/guards/type_files.rs: 0x04
+src/guards/type_files.rs: 0xFC
+src/guards/type_files.rs: 0x89
+src/guards/type_files.rs: 0x35
+src/guards/type_files.rs: 0x12
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x0A
+src/guards/type_files.rs: 0x02
+src/guards/type_files.rs: 0xC6
+src/guards/type_files.rs: 0x05
+src/guards/type_files.rs: 0xA3
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x0A
+src/guards/type_files.rs: 0x02
+src/guards/type_files.rs: 0x01
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x83
+src/guards/type_files.rs: 0xC4
+src/guards/type_files.rs: 0x28
+src/guards/type_files.rs: 0x5F
+src/guards/type_files.rs: 0x5E
+src/guards/type_files.rs: 0xC3
+src/guards/type_files.rs: 0x85
+src/guards/type_files.rs: 0xD2
+src/guards/type_files.rs: 0x74
+src/guards/type_files.rs: 0x2A
+src/guards/type_files.rs: 0x41
+src/guards/type_files.rs: 0x89
+src/guards/type_files.rs: 0xD2
+src/guards/type_files.rs: 0x44
+src/guards/type_files.rs: 0x89
+src/guards/type_files.rs: 0xC0
+src/guards/type_files.rs: 0x31
+src/guards/type_files.rs: 0xD2
+src/guards/type_files.rs: 0x41
+src/guards/type_files.rs: 0xF7
+src/guards/type_files.rs: 0xF2
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x04
+src/guards/type_files.rs: 0xD1
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x85
+src/guards/type_files.rs: 0xC0
+src/guards/type_files.rs: 0x74
+src/guards/type_files.rs: 0x16
+src/guards/type_files.rs: 0x44
+src/guards/type_files.rs: 0x39
+src/guards/type_files.rs: 0x00
+src/guards/type_files.rs: 0x74
+src/guards/type_files.rs: 0x06
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x40
+src/guards/type_files.rs: 0x08
+src/guards/type_files.rs: 0xEB
+src/guards/type_files.rs: 0xF0
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x40
+src/guards/type_files.rs: 0x04
+src/guards/type_files.rs: 0x83
+src/guards/type_files.rs: 0xF8
+src/guards/type_files.rs: 0xFF
+src/guards/type_files.rs: 0x74
+src/guards/type_files.rs: 0x03
+src/guards/type_files.rs: 0x41
+src/guards/type_files.rs: 0x89
+src/guards/type_files.rs: 0xC1
+src/guards/type_files.rs: 0x44
+src/guards/type_files.rs: 0x89
+src/guards/type_files.rs: 0xC8
+src/guards/type_files.rs: 0xC3
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x83
+src/guards/type_files.rs: 0xEC
+src/guards/type_files.rs: 0x28
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0xB8
+src/guards/type_files.rs: 0xFF
+src/guards/type_files.rs: 0xD0
+src/guards/type_files.rs: 0x05
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x83
+src/guards/type_files.rs: 0xC4
+src/guards/type_files.rs: 0x28
+src/guards/type_files.rs: 0xC3
+src/guards/type_files.rs: const NAME: &str = "places for archetype files"
+src/guards/type_files.rs: const MORE_PLACES: u32 = 16_384
+src/guards/type_files.rs: const SET_UP: usize = 0x5B7_8F40
+src/guards/type_files.rs: const LOOKUP: usize = 0x50C_EF40
+src/guards/type_files.rs: const CALL_AT: usize = 0x5B7_8F97
+src/guards/type_files.rs: const IS_SET_UP: usize = 0x7C2_1B70
 src/guards/update.rs: 0x1537542
 src/guards/update.rs: 0xC5
 src/guards/update.rs: 0xFA
@@ -6887,6 +7109,8 @@ src/stream/code.rs: 0x0631CDD0
 src/stream/code.rs: 0x0764B240
 src/stream/code.rs: 0x07C21AC8
 src/stream/code.rs: 0x4A
+src/stream/code.rs: 0x44
+src/stream/code.rs: 0x60
 src/stream/code.rs: 0x0ABCC598
 src/stream/code.rs: 0x0ABCC5B0
 src/stream/code.rs: 0x2A8
@@ -6912,6 +7136,8 @@ src/stream/code.rs: const RAW_VTABLE: u64 = 0x0631_CDD0
 src/stream/code.rs: const STREAMING_MANAGER: u64 = 0x0764_B240
 src/stream/code.rs: const MAP_TYPES_STORE: u64 = 0x07C2_1AC8
 src/stream/code.rs: const MAP_TYPES_TYPE: u32 = 0x4A
+src/stream/code.rs: const STORE_SLOT_COUNT: u64 = 0x44
+src/stream/code.rs: const STORE_USED_BITMAP: u64 = 0x60
 src/stream/code.rs: const HANDLES: u64 = 0x0ABC_C598
 src/stream/code.rs: const RESOURCE_BITS: u64 = 0x0ABC_C5B0
 src/stream/code.rs: const SLOT_ENTRY: u64 = 0x2A8
@@ -6963,6 +7189,9 @@ src/stream/live.rs: const SLOT_PERMANENT_BIT: u8 = 1
 src/stream/live.rs: const REQUEST_FLAGS: u16 = 2
 src/stream/live.rs: const REQUEST_TAKEN: u8 = 1
 src/stream/live.rs: const TEXT: std::ops::Range<u64> = 0x1000..0x5F4_0966
+src/stream/routes.rs: const NO_ROOM: Refusal = "the game has no room for another archetype file"
+src/stream/slots.rs: const MOST_SLOTS: u32 = 1 << 22
+src/stream/slots.rs: const BITS: u32 = u8::BITS
 src/texture_store/class.rs: const PAGE: u64 = 4096
 src/texture_store/class.rs: const BLOCK: u64 = 64 * 1024
 src/texture_store/class.rs: const SMALL_MAX: u64 = 64 * 1024

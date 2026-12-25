@@ -476,3 +476,27 @@ story script waits for no load), that no story save is written (the run's save f
 the world work after it (in-game tests F1 to F4). If the story script waits for a load, the
 follow-up answers its wait natives (`_SAVEGAME_HAS_PERSCHAR_LOADED`, `_SAVEGAME_IS_RESTORE_PENDING`,
 `_GET_STATUS_OF_SAVEGAME_OPERATION`) as "loaded".
+
+## 12. The table of archetype files
+
+Read in the image file and a memory dump of this build (December 2026).
+
+| What | Where (offset from the image base) | Notes |
+|---|---|---|
+| The table (`MapTypesStore`) | `+0x7C21AC8` | First streaming index at `+0x08`, places at `+0x10` and `+0x44` (7,500), in use at `+0x48` (6,308 in the dump), items of 16 bytes at `+0x38`, the bits of places in use at `+0x60`, the name index at `+0x80` |
+| Its set-up | `+0x5B78F40`, called once by `+0x5B78F20`, from the list of all tables `+0x227B160` | Hashes the table's name (`0xB4419501`), asks for its size at **`+0x5B78F97`** (`E8 A4 5F 55 FF`), gives the answer to the items, the name index and the count. The byte `+0x7C21B70` says it ran |
+| A table's size | `+0x50CEF40` (list, length, hash, answer without an entry) | From the game's own configuration, loaded before (`[+0xABBEEF0]`). The archetype files' entry is 7,500; the answer without one is 1 |
+| The table's streaming indexes | `+0x19C2430` | Begin where the table before ends |
+| The arrays for all indexes | `+0x258DF70`, called by `+0x227B160` after the last table | Sized by the sum of all tables: 1,371,604 |
+
+A place's number and a streaming index are kept in 22 bits by all users of the table (`& 3FFFFFh`,
+the table's number in the 6 bits over them; the models' list of the file they came from is a u32
+too, `+0x4ED80B0`), and the list of permanent requests (`+0x1A24810`) grows. So the size may be
+raised at the one call, before the set-up runs: `guards/type_files.rs` adds 16,384 places, in a game
+started into a server only (a game started for the story is not patched). Cost: 16
+bytes an item, 13 for the name index, a bit in use, 4 bytes and 2 bits an index, 34 bytes a place or
+about 0.5 MB in all.
+
+Limits next to it that stay: the models' pool (`CBaseModelInfo`, `[+0x98F14D0]`: 55,000 of 192
+bytes, 31,145 in use in the dump) and their name index (`fwArchetypePooledMap`, `+0x76D5C98`: 60,000,
+35,053 in use), both from the same configuration.

@@ -33,6 +33,15 @@ pub(crate) struct ScannedFile {
     pub modified: SystemTime,
 }
 
+/// How many of `files` are archetype files (`.ztyp`): each takes one of the game's limited
+/// places for archetype files in every player's game.
+pub(crate) fn archetype_files(files: &[ScannedFile]) -> usize {
+    files
+        .iter()
+        .filter(|scanned| scanned.file.kind == romevi_session::assets::Kind::Archetypes)
+        .count()
+}
+
 /// What a scan is given: the server's rules and the kept hashes.
 pub(crate) struct Scan<'a> {
     pub rules: Rules,
