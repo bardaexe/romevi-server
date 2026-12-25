@@ -4,7 +4,7 @@
 //! The game hooks (`romevi_game::hooks`) put to work for fights: which peds are stand-ins, what
 //! the local player hit, and the server's damage orders let through.
 //!
-//! Installed only when `ROMEVI_GAME_HOOKS` is `1` ([`install`], at attach). Then, each frame:
+//! Installed at attach ([`install`]) unless `ROMEVI_GAME_HOOKS` is `0`. Then, each frame:
 //!
 //! - the stand-ins' addresses become the policy's stand-ins: they take no damage in this game and
 //!   deal none (their shots are for show). The copies of shared vehicles this game does not

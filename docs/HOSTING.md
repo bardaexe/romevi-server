@@ -167,8 +167,7 @@ ray must pass near it and leave near the shooter, a blow must land within reach,
 may shoot more than 30 times a second. Walls are not checked.
 
 **Game hooks.** A game reports its player's hits, and the explosions, launches and fires that
-start in it, only with its engine hooks on (the launcher sets `ROMEVI_GAME_HOOKS=1`; they are
-off by default while they are tried in the game). Each game tells the server whether its hooks
+start in it, only with its engine hooks on (they are, unless `ROMEVI_GAME_HOOKS=0`). Each game tells the server whether its hooks
 are on.
 
 - **Hooks on:** the game reports what its player hit and what went off there; a stand-in cannot

@@ -190,8 +190,7 @@ fn install_phone(image: &'static Image) {
     tracing::info!("phone: the player's phone model can be kept by the server: {pinned}");
 }
 
-/// The game hooks only when the switch says so (without them the game runs unpatched), and the
-/// body pose hooks unless their switch says no: they pass through until a server shares poses.
+/// The game hooks and the body pose hooks unless their switch says no: they pass through until a server shares poses.
 /// The population is refused at the source only when its developer switch names a mode.
 fn install_hooks(image: &Image) {
     if settings::switch(settings::GAME_HOOKS) {
