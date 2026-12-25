@@ -1,0 +1,168 @@
+<!doctype html>
+<!-- Copyright (c) 2026 ROME VI and the ROME VI contributors. -->
+<!-- SPDX-License-Identifier: LicenseRef-ROMEVI-1.0 -->
+
+<html>
+<head>
+<meta charset="utf-8">
+<title>ROME VI server files</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent;
+               font-family: "Segoe UI", system-ui, sans-serif; color: #f2f0f7; }
+  #veil { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: none;
+          align-items: center; justify-content: center; background: rgba(6, 5, 10, 0.55); }
+  #veil.open { display: flex; }
+  #card { position: relative; width: 520px; max-width: calc(100% - 48px); box-sizing: border-box;
+          padding: 24px; border-radius: 16px; background: rgba(24, 21, 32, 0.96);
+          border: 1px solid rgba(255, 255, 255, 0.10); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5); }
+  h1 { margin: 0 0 6px; font-size: 20px; font-weight: 600; }
+  p { margin: 0; font-size: 14px; line-height: 1.45; color: #c9c5d4; }
+  #asks b { color: #f2f0f7; font-weight: 600; }
+  .rows { margin: 14px 0; }
+  .row { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; font-size: 14px;
+         border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+  .row span:last-child { color: #f2f0f7; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .small { margin-top: 10px; font-size: 12px; color: #8d879b; }
+  .buttons { display: flex; flex-direction: row-reverse; gap: 8px; margin-top: 20px; }
+  button.act { height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.14);
+               background: rgba(255, 255, 255, 0.06); color: #f2f0f7; font-size: 14px; font-weight: 600; cursor: pointer; }
+  button.act:hover { background: rgba(255, 255, 255, 0.12); }
+  button.primary { background: #b9a2ff; border-color: #b9a2ff; color: #16131f; }
+  button.primary:hover { background: #c9b7ff; }
+  button.act:disabled { opacity: 0.45; cursor: default; }
+</style>
+</head>
+<body>
+<div id="veil">
+  <div id="card" role="dialog" aria-modal="true" aria-labelledby="title">
+    <h1 id="title"></h1>
+    <p id="asks"></p>
+    <div class="rows">
+      <div class="row"><span id="download-label"></span><span id="download"></span></div>
+      <div class="row"><span id="total-label"></span><span id="total"></span></div>
+    </div>
+    <p id="what"></p>
+    <p id="later" class="small"></p>
+    <div class="buttons">
+      <button id="once" class="act primary"></button>
+      <button id="remember" class="act"></button>
+      <button id="not-now" class="act"></button>
+    </div>
+  </div>
+</div>
+<script>
+// The framework's own page (romevi-client pages/assets_consent.rs): the server sends files while
+// the game plays, and the player decides whether they are downloaded. The launcher's window asks
+// the same question; the first answer settles both.
+(function () {
+  var resource = window.GetParentResourceName ? GetParentResourceName() : '__romevi-assets';
+  var current = null, armed = false, arming = null;
+  // The buttons take no click for this long after the question comes up: a click meant for what
+  // was there before is not an answer.
+  var ARMED_AFTER_MS = 800;
+  var BYTES_PER_KIB = 1024;
+  var UNITS = ['KB', 'MB', 'GB', 'TB'];
+  // The words when the launcher gives none (an answer always carries them; English is the base).
+  var ENGLISH = {
+    title: "Download this server's files?",
+    asks: '{server} streams its own files to your game.',
+    download: 'To download',
+    files: '{size} ({files} files)',
+    total: "This server's files in all",
+    what: 'They are textures, models and map files. Every file is checked before the game uses it, and no server can send programs.',
+    once: 'Allow once',
+    remember: 'Allow for this server',
+    not_now: 'Not now',
+    later: "Not now: you see the game's own things where the server uses its own. You can forget an answer in the launcher's Settings, General, Privacy."
+  };
+  var $ = function (id) { return document.getElementById(id); };
+
+  function call(name, body) {
+    return fetch('https://' + resource + '/' + name, { method: 'POST', body: JSON.stringify(body || {}) })
+      .then(function (response) { return response.json(); })
+      .catch(function () { return null; });
+  }
+
+  function words(prompt, key, values) {
+    var given = prompt.text && typeof prompt.text[key] === 'string' ? prompt.text[key] : ENGLISH[key];
+    var text = String(given);
+    for (var name in values || {}) text = text.split('{' + name + '}').join(values[name]);
+    return text;
+  }
+
+  // "1.8 GB", "412 MB".
+  function size(bytes) {
+    var value = Number(bytes) || 0, unit = -1;
+    do { value /= BYTES_PER_KIB; unit++; } while (value >= BYTES_PER_KIB && unit < UNITS.length - 1);
+    return (unit >= 2 ? value.toFixed(1) : Math.max(1, Math.round(value))) + ' ' + UNITS[unit];
+  }
+
+  // "<server> streams its own files to your game." with the name in bold, as text.
+  function asks(prompt) {
+    var line = $('asks'), parts = words(prompt, 'asks').split('{server}');
+    line.textContent = '';
+    parts.forEach(function (part, index) {
+      if (index > 0) {
+        var name = document.createElement('b');
+        name.textContent = String(prompt.server || '');
+        line.appendChild(name);
+      }
+      line.appendChild(document.createTextNode(part));
+    });
+  }
+
+  function show(prompt) {
+    if (!prompt || typeof prompt.id !== 'string') return;
+    current = prompt;
+    document.documentElement.dir = prompt.text && prompt.text.rtl ? 'rtl' : 'ltr';
+    $('title').textContent = words(prompt, 'title');
+    asks(prompt);
+    $('download-label').textContent = words(prompt, 'download');
+    $('download').textContent = words(prompt, 'files', { size: size(prompt.missing), files: String(prompt.files) });
+    $('total-label').textContent = words(prompt, 'total');
+    $('total').textContent = size(prompt.total);
+    $('what').textContent = words(prompt, 'what');
+    $('later').textContent = words(prompt, 'later');
+    $('once').textContent = words(prompt, 'once');
+    $('remember').textContent = words(prompt, 'remember');
+    $('not-now').textContent = words(prompt, 'not_now');
+    armed = false;
+    clearTimeout(arming);
+    arming = setTimeout(function () { armed = true; ready(); }, ARMED_AFTER_MS);
+    ready();
+    $('veil').classList.add('open');
+  }
+
+  function ready() {
+    ['once', 'remember', 'not-now'].forEach(function (id) { $(id).disabled = !armed; });
+  }
+
+  function hide() {
+    current = null;
+    $('veil').classList.remove('open');
+  }
+
+  function answer(choice) {
+    if (!current || !armed) return;
+    var body = { id: current.id, choice: choice };
+    hide();
+    call('answer', body);
+  }
+
+  $('once').addEventListener('click', function () { answer('once'); });
+  $('remember').addEventListener('click', function () { answer('remember'); });
+  $('not-now').addEventListener('click', function () { answer('not_now'); });
+  window.addEventListener('message', function (event) {
+    // Only the frame holder speaks to this page: another page's message is not the game's.
+    if (event.source !== window.parent) return;
+    var data = event.data;
+    if (!data || data.__nui) return;
+    if (data.type === 'show') show(data.prompt);
+    else if (data.type === 'hide') hide();
+  });
+  // The question shown before this page was ready, if any.
+  call('ready').then(function (reply) { if (reply && reply.prompt) show(reply.prompt); });
+})();
+</script>
+</body>
+</html>
