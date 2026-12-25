@@ -141,8 +141,9 @@ end)
   them at the spawn until the ground around them is loaded, then takes its loading screen down
   and confirms. So `Player.OnSpawned` and whatever your resource does then (a notice, a weapon)
   happen in view. A first spawn after a held spawn, or after the game
-  reconnected, arrives under a short black fade the same way. Later spawns (respawns) are
-  placed and confirmed at once.
+  reconnected, arrives under a short black fade the same way. A later spawn (a respawn) far
+  from where the player is holds them there until the ground is loaded, a few seconds at most,
+  then confirms; a later spawn near them is placed and confirmed at once.
 - The game confirms the spawn with the spawn's one-time token. Only then is the player shown to
   everyone, and resources hear [`Player.OnSpawned`](ref:hook/Player.OnSpawned). A wrong, old or
   reused token is refused.
