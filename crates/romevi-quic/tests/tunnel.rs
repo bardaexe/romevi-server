@@ -205,6 +205,97 @@ fn the_limits_count_the_players_own_address() {
 }
 
 #[test]
+fn the_limit_per_address_can_be_lowered_while_the_server_runs() {
+    let network = MemoryNetwork::new(11);
+    let server = Endpoint::server_on(
+        network.link(address(SERVER)),
+        &identity(1),
+        Config::server(),
+    )
+    .unwrap();
+    serve_echo_reporting(&server);
+    let trust = Trust::Key(identity(1).fingerprint());
+    let first = player(&network, "203.0.113.7:51000");
+    let _kept = first.connect(address(SERVER), trust).unwrap();
+    let second = player(&network, "203.0.113.7:51001");
+    let _also_kept = second.connect(address(SERVER), trust).unwrap();
+    server.limit_connections_per_ip(2);
+    let third = player(&network, "203.0.113.7:51002");
+    assert_eq!(
+        third.connect(address(SERVER), trust).err(),
+        Some(Reason::Refused)
+    );
+    assert!(server.refused_per_address() > 0);
+    let other = player(&network, "203.0.113.8:51000");
+    other.connect(address(SERVER), trust).unwrap();
+}
+
+#[test]
+fn the_limit_per_address_can_be_raised_past_the_default() {
+    let network = MemoryNetwork::new(12);
+    let server = Endpoint::server_on(
+        network.link(address(SERVER)),
+        &identity(1),
+        Config::server(),
+    )
+    .unwrap();
+    serve_echo_reporting(&server);
+    let raised = romevi_quic::CONNECTIONS_PER_IP + 8;
+    server.limit_connections_per_ip(raised);
+    let trust = Trust::Key(identity(1).fingerprint());
+    // Each player endpoint is kept: its connection stays open while it lives.
+    let mut kept = Vec::new();
+    for port in 0..raised {
+        let at = format!("203.0.113.9:{}", 51000 + port);
+        let one = player(&network, &at);
+        kept.push((one.connect(address(SERVER), trust).unwrap(), one));
+    }
+    assert_eq!(server.refused_per_address(), 0);
+    let past = player(&network, "203.0.113.9:52000");
+    assert_eq!(
+        past.connect(address(SERVER), trust).err(),
+        Some(Reason::Refused)
+    );
+    // One attempt or more: a client may send its first packet again before the refusal.
+    let refused = server.refused_per_address();
+    assert!(refused > 0);
+    let other = player(&network, "203.0.113.10:51000");
+    other.connect(address(SERVER), trust).unwrap();
+    assert_eq!(server.refused_per_address(), refused);
+}
+
+#[test]
+fn a_vouched_connection_stops_counting_toward_its_address() {
+    let network = MemoryNetwork::new(13);
+    let mut config = Config::server();
+    config.limits.connections_per_ip = 2;
+    let server = Endpoint::server_on(network.link(address(SERVER)), &identity(1), config).unwrap();
+    let accepted = serve_echo_reporting(&server);
+    let trust = Trust::Key(identity(1).fingerprint());
+    let first = player(&network, "203.0.113.11:51000");
+    let first_connection = first.connect(address(SERVER), trust).unwrap();
+    let second = player(&network, "203.0.113.11:51001");
+    let _second = second.connect(address(SERVER), trust).unwrap();
+    let third = player(&network, "203.0.113.11:51002");
+    assert_eq!(
+        third.connect(address(SERVER), trust).err(),
+        Some(Reason::Refused)
+    );
+    let at_server = accepted.recv_timeout(WITHIN).unwrap();
+    at_server.vouch();
+    at_server.vouch();
+    let _third = third.connect(address(SERVER), trust).unwrap();
+    // The vouched one ends: the address still holds two counted connections.
+    first_connection.close(0, "");
+    at_server.wait_closed(Some(Instant::now() + WITHIN));
+    let fourth = player(&network, "203.0.113.11:51003");
+    assert_eq!(
+        fourth.connect(address(SERVER), trust).err(),
+        Some(Reason::Refused)
+    );
+}
+
+#[test]
 fn a_local_only_server_answers_no_stranger() {
     let network = MemoryNetwork::new(9);
     let mut config = Config::server();

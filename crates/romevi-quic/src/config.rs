@@ -52,6 +52,15 @@ pub struct Config {
     pub limits: Limits,
 }
 
+/// The most connections open at once from one IP address (an IPv6 /64 network) by default.
+/// [`crate::Endpoint::limit_connections_per_ip`] sets another, up to
+/// [`Limits::max_connections`].
+pub const CONNECTIONS_PER_IP: usize = 32;
+
+/// The handshakes one IP address (an IPv6 /64 network) may start within
+/// [`Limits::handshake_window`] by default: two a second.
+pub const HANDSHAKES_PER_IP: usize = 20;
+
 /// What a server accepts.
 #[derive(Clone, Debug)]
 pub struct Limits {
@@ -89,8 +98,8 @@ impl Default for Limits {
     fn default() -> Self {
         Self {
             max_connections: 320,
-            connections_per_ip: 32,
-            handshakes_per_ip: 20,
+            connections_per_ip: CONNECTIONS_PER_IP,
+            handshakes_per_ip: HANDSHAKES_PER_IP,
             handshake_window: Duration::from_secs(10),
             exempt_loopback: true,
             retry_loopback: false,

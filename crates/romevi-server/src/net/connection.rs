@@ -8,6 +8,8 @@ use crate::{
     identity::token::key_matches,
     net::control::unspelled,
     net::traffic::{Lane, Metered},
+    net::unused::{Activity, admits_stream},
+    net::vouched::{Vouch, Vouched},
 };
 use romevi_link::Stream;
 use romevi_quic::Close;
@@ -17,7 +19,7 @@ use std::{
     io,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     thread,
     time::{Duration, Instant},
@@ -27,6 +29,16 @@ use std::{
 /// and its launcher's lease, at the most players the protocol carries, and room for those
 /// joining or looking. (Connections are capped by the transport: `romevi_quic::Limits`.)
 pub(crate) const MAX_STREAM_WORKERS: usize = 5 * romevi_session::PLAYER_CEILING + 64;
+
+/// Connections open at once beyond two for each player (its game's and its launcher's): games
+/// joining, launchers asking for leases, listings and lookups.
+pub(crate) const SPARE_CONNECTIONS: usize = 64;
+
+/// Every connection the server takes at once: room for every player the protocol carries
+/// ([`romevi_session::PLAYER_CEILING`]), each with a game and a launcher connected, and
+/// [`SPARE_CONNECTIONS`]. The slots `sv_maxclients` sets can be raised while the server runs,
+/// so the room is the most slots there may be, not the slots of now.
+pub(crate) const MOST_CONNECTIONS: usize = 2 * romevi_session::PLAYER_CEILING + SPARE_CONNECTIONS;
 
 /// The shortest time between two requests the server takes on one control stream or one files
 /// stream. A request that comes sooner is not refused: it waits until the gap has passed.
@@ -45,6 +57,35 @@ pub(crate) struct Link {
     pub(crate) files: AtomicBool,
     /// Whether its asset files stream (`FILES <version> assets`) is open.
     pub(crate) asset_files: AtomicBool,
+    /// Its count toward its player's profile, once it showed a valid ticket and the transport
+    /// stopped counting it toward its address ([`Link::vouch_for`]).
+    pub(crate) vouch: Mutex<Option<Vouch>>,
+    /// A launcher's lease is open on it.
+    pub(crate) leased: AtomicBool,
+    /// Streams being served on it now ([`InFlight`]).
+    pub(crate) streams: AtomicUsize,
+    /// Since when no stream was served on it: it connected, or its last stream ended.
+    pub(crate) idle_since: Mutex<Instant>,
+}
+
+/// One stream served on a [`Link`], counted in [`Link::streams`] for as long as this lives;
+/// the last one to end marks the link idle from then.
+pub(crate) struct InFlight(Arc<Link>);
+
+impl InFlight {
+    pub(crate) fn start(link: &Arc<Link>) -> Self {
+        link.streams.fetch_add(1, Ordering::AcqRel);
+        Self(Arc::clone(link))
+    }
+}
+
+impl Drop for InFlight {
+    fn drop(&mut self) {
+        let mut idle_since = self.0.idle_since.lock().unwrap_or_else(|e| e.into_inner());
+        if self.0.streams.fetch_sub(1, Ordering::AcqRel) == 1 {
+            *idle_since = Instant::now();
+        }
+    }
 }
 
 impl Link {
@@ -55,7 +96,51 @@ impl Link {
             control: AtomicBool::new(false),
             files: AtomicBool::new(false),
             asset_files: AtomicBool::new(false),
+            vouch: Mutex::new(None),
+            leased: AtomicBool::new(false),
+            streams: AtomicUsize::new(0),
+            idle_since: Mutex::new(Instant::now()),
         }
+    }
+
+    /// Whether the server knows who is on it: it holds a seat, a launcher's lease, or showed a
+    /// sign-in ticket.
+    pub(crate) fn known(&self) -> bool {
+        self.seat().is_some() || self.leased.load(Ordering::Acquire) || self.vouched()
+    }
+
+    /// What the accept loop looks at to find unused connections.
+    pub(crate) fn activity(&self, id: u64) -> Activity {
+        Activity {
+            id,
+            streams: self.streams.load(Ordering::Acquire),
+            idle_since: *self.idle_since.lock().unwrap_or_else(|e| e.into_inner()),
+        }
+    }
+
+    /// The connection showed a valid ticket for `profile`: it is counted toward that profile
+    /// from now on, not toward its address, unless the profile holds as many connections as
+    /// [`crate::net::vouched::PROFILE_CONNECTIONS`] already (then it stays counted by its
+    /// address). Once is enough; later calls do nothing.
+    pub(crate) fn vouch_for(&self, vouched: &Vouched, profile: u64) {
+        let mut vouch = self.vouch.lock().unwrap_or_else(|e| e.into_inner());
+        if vouch.is_some() {
+            return;
+        }
+        *vouch = vouched.take(profile);
+        if vouch.is_some()
+            && let Some(quic) = &self.quic
+        {
+            quic.vouch();
+        }
+    }
+
+    /// Whether the connection is counted toward a profile ([`Link::vouch_for`]).
+    pub(crate) fn vouched(&self) -> bool {
+        self.vouch
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_some()
     }
 
     pub(crate) fn seat(&self) -> Option<(PlayerId, u64)> {
@@ -106,39 +191,41 @@ impl Drop for StreamSlot {
     }
 }
 
-/// One QUIC connection: its streams until it ends, each on a thread of its own, all sharing
-/// one [`Link`].
-pub(crate) fn serve_connection(shared: &Arc<Hub>, quic: romevi_quic::Connection) {
-    let link = Arc::new(Link::new(Some(quic.clone())));
-    while let Ok(stream) = quic.accept_bi(None) {
-        // Over the limit: the stream is dropped, which ends it; the connection stays.
-        let Some(slot) = StreamSlot::take(shared) else {
-            continue;
-        };
-        let link = Arc::clone(&link);
-        let started = thread::Builder::new()
-            .name("romevi-stream".into())
-            .spawn(move || {
-                // Its bytes are counted on the lane its first line names.
-                let metered = Metered::new(Stream::from(stream), Arc::clone(&slot.0.traffic));
-                let lane = metered.lane();
-                let served = Wire::over(metered)
-                    .map_err(Error::from)
-                    .and_then(|mut wire| {
-                        let hello = wire.read()?;
-                        lane.set(Lane::of_hello(&hello));
-                        slot.0.serve_stream(wire, &hello, &link)
-                    });
-                if let Err(error) = served
-                    && !ordinary_end(&error)
-                {
-                    debug!("player", "a stream ended: {error}");
-                }
-                drop(slot);
-            });
-        if let Err(error) = started {
-            error!("server", "could not start a stream's thread: {error}");
-        }
+/// One stream `link`'s peer opened, served on a thread of its own. Dropped (which ends it; the
+/// connection stays) when the link is not known yet and serves as many streams as
+/// [`admits_stream`] allows, or when [`MAX_STREAM_WORKERS`] streams are served already.
+pub(crate) fn serve_stream_on(shared: &Arc<Hub>, link: &Arc<Link>, stream: romevi_quic::Stream) {
+    if !admits_stream(link.known(), link.streams.load(Ordering::Acquire)) {
+        return;
+    }
+    let Some(slot) = StreamSlot::take(shared) else {
+        return;
+    };
+    let in_flight = InFlight::start(link);
+    let link = Arc::clone(link);
+    let started = thread::Builder::new()
+        .name("romevi-stream".into())
+        .spawn(move || {
+            // Its bytes are counted on the lane its first line names.
+            let metered = Metered::new(Stream::from(stream), Arc::clone(&slot.0.traffic));
+            let lane = metered.lane();
+            let served = Wire::over(metered)
+                .map_err(Error::from)
+                .and_then(|mut wire| {
+                    let hello = wire.read()?;
+                    lane.set(Lane::of_hello(&hello));
+                    slot.0.serve_stream(wire, &hello, &link)
+                });
+            if let Err(error) = served
+                && !ordinary_end(&error)
+            {
+                debug!("player", "a stream ended: {error}");
+            }
+            drop(in_flight);
+            drop(slot);
+        });
+    if let Err(error) = started {
+        error!("server", "could not start a stream's thread: {error}");
     }
 }
 
@@ -174,6 +261,15 @@ impl Hub {
             let mut links = self.links.lock().unwrap_or_else(|e| e.into_inner());
             links.seats.insert(quic.id(), (id, connection));
             links.by_number.insert(connection, quic.clone());
+        }
+    }
+
+    /// `id`'s seat was just bound to `link`: when a sign-in ticket proved its profile, the
+    /// connection is counted toward that profile from now on, not toward its address.
+    pub(crate) fn vouch_seat(&self, link: &Link, id: PlayerId) {
+        let profile = self.world(|lobby| lobby.seats.get(&id).and_then(|seat| seat.profile));
+        if let Some(profile) = profile {
+            link.vouch_for(&self.vouched, profile);
         }
     }
 
@@ -244,7 +340,7 @@ impl Hub {
     }
 
     /// A stream: its first line, then the conversation it names (the tests' way in; a QUIC
-    /// stream reads its first line in [`serve_connection`], to count its bytes on its lane).
+    /// stream reads its first line in [`serve_stream_on`], to count its bytes on its lane).
     #[cfg(test)]
     pub(crate) fn serve_wire<S: Duplex>(
         &self,
@@ -267,7 +363,7 @@ impl Hub {
             return wire.write(&format!("SERVER 1 {facts}"));
         }
         match hello.split_whitespace().next() {
-            Some("LAUNCHER") => self.serve_launcher(wire, hello),
+            Some("LAUNCHER") => self.serve_launcher(wire, hello, link),
             Some("LISTEN") => self.serve_listen(wire, hello, link),
             Some("FILES") => self.serve_files(wire, hello, link),
             Some("ASSETFILES") => self.serve_asset_files(wire, hello),

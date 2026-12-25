@@ -82,12 +82,6 @@ pub(crate) struct Entry {
     pub(super) queued_datagrams: bool,
 }
 
-#[derive(Default)]
-pub(super) struct PerIp {
-    pub(super) connections: usize,
-    pub(super) handshakes: VecDeque<Instant>,
-}
-
 pub(super) struct Blocked {
     pub(super) data: Vec<u8>,
     pub(super) destination: SocketAddr,
@@ -107,8 +101,12 @@ pub(crate) struct State {
     pub(super) dirty: Vec<usize>,
     pub(super) starved: Vec<usize>,
     pub(super) accepted: VecDeque<usize>,
+    /// What the connections brought, for [`super::Endpoint::arrival`].
+    pub(super) arrivals: VecDeque<super::arrivals::Arrived>,
+    /// Connections and streams are queued as arrivals, not for `accept` and `accept_bi`.
+    pub(super) by_arrival: bool,
     pub(super) datagrams: VecDeque<usize>,
-    pub(super) per_ip: HashMap<IpAddr, PerIp>,
+    pub(super) per_ip: HashMap<IpAddr, super::per_ip::PerIp>,
     pub(super) blocked: Option<Blocked>,
     /// The last pass stopped reading before the socket was empty (or failed): read again after
     /// this long.
@@ -132,6 +130,9 @@ pub(crate) struct State {
     pub(super) direct_peers: HashSet<SocketAddr>,
     /// Datagrams from the internet dropped because only local players connect directly.
     pub(super) strangers_dropped: u64,
+    /// Connection attempts refused for the limits per address ([`crate::Limits::connections_per_ip`]
+    /// and [`crate::Limits::handshakes_per_ip`]), since the endpoint started.
+    pub(super) refused_per_ip: u64,
     /// Relays' tunnels (either side).
     #[cfg(feature = "server")]
     pub(super) tunnels: super::tunnel::Tunnels,
@@ -171,6 +172,14 @@ impl Entry {
             dirty: false,
             queued_datagrams: false,
         }
+    }
+}
+
+impl Entry {
+    /// Whether the connection came in (a peer dialled this server), not dialled out from it
+    /// (a game server's link to its relay): only one that came in is an arrival.
+    pub(super) fn came_in(&self) -> bool {
+        self.seen.is_none()
     }
 }
 
@@ -223,6 +232,10 @@ impl State {
         }
         if let Some(ip) = entry.counted_ip {
             self.forget_ip(ip);
+        }
+        if self.by_arrival && entry.connected && entry.came_in() {
+            self.arrivals
+                .push_back(super::arrivals::Arrived::Closed(entry.slot.id));
         }
         let _ = entry
             .slot

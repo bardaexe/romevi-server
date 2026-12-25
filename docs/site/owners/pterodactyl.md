@@ -146,6 +146,11 @@ what a build changes and how players' games and servers must match.
   https.
 - **A server.cfg error on start**: the console names the file and line; the setting's name and
   values are in [server.cfg explained](server-cfg.md).
+- **Players past about a hundred cannot join, and the console says `could not start a stream's
+  thread`**: the node limits the processes and threads of each container, 512 by default
+  (`container_pid_limit` in the node's Wings configuration). The server uses up to about five
+  threads for each player and a few of its own: raise the limit on the node to at least five
+  for each slot and some room (about 12000 for 2048 slots), and restart Wings.
 
 ## The egg file
 

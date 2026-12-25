@@ -16,8 +16,9 @@ use crate::{
     trust::Seen,
 };
 
+use super::per_ip::Allowance;
 use super::state::{Entry, Slot, State};
-use super::{Endpoint, address};
+use super::{Endpoint, address, lock};
 
 impl Endpoint {
     pub(super) fn insert(
@@ -38,6 +39,21 @@ impl Endpoint {
             .insert(handle.0, Entry::new(conn, slot, seen, counted_ip));
         state.entries.get_mut(&handle.0).expect("inserted").handle = Arc::downgrade(&owner);
         Connection(owner)
+    }
+
+    /// The connection of `slot` stops counting toward its address's limit of connections open
+    /// at once: the application knows who it is now. Its handshake stays counted in its window.
+    /// Once is enough; nothing for a connection that is not counted (a client's, loopback's)
+    /// or that ended.
+    pub(crate) fn vouch(&self, slot: &Arc<Slot>) {
+        let mut state = lock(&self.shared().state);
+        let counted = state
+            .entry(slot)
+            .ok()
+            .and_then(|entry| entry.counted_ip.take());
+        if let Some(ip) = counted {
+            state.forget_ip(ip);
+        }
     }
 
     /// Gives an accepted connection its first handle.
@@ -84,23 +100,11 @@ impl State {
         }
         let counted_ip = if loopback && limits.exempt_loopback {
             None
-        } else {
-            let per_ip = self.per_ip.entry(ip).or_default();
-            while per_ip
-                .handshakes
-                .front()
-                .is_some_and(|at| now.saturating_duration_since(*at) >= limits.handshake_window)
-            {
-                per_ip.handshakes.pop_front();
-            }
-            if per_ip.connections >= limits.connections_per_ip
-                || per_ip.handshakes.len() >= limits.handshakes_per_ip
-            {
-                return self.refuse(incoming);
-            }
-            per_ip.connections += 1;
-            per_ip.handshakes.push_back(now);
+        } else if self.admit(ip, now) {
             Some(ip)
+        } else {
+            self.refused_per_ip += 1;
+            return self.refuse(incoming);
         };
         let mut buffer = std::mem::take(&mut self.transmit);
         buffer.clear();
@@ -122,6 +126,18 @@ impl State {
                 }
             }
         }
+    }
+
+    /// Whether `ip` (as [`address::counted`] has it) may start one more connection at `now`
+    /// under the limits per address; if so it is counted.
+    fn admit(&mut self, ip: IpAddr, now: Instant) -> bool {
+        let limits = &self.config.limits;
+        let allowance = Allowance {
+            connections: limits.connections_per_ip,
+            handshakes: limits.handshakes_per_ip,
+            window: limits.handshake_window,
+        };
+        self.per_ip.entry(ip).or_default().admit(allowance, now)
     }
 
     pub(super) fn refuse(&mut self, incoming: Incoming) {

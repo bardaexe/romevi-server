@@ -20,6 +20,7 @@ use crate::{
     trust::{Seen, Trust, client_tls},
 };
 
+use super::per_ip::handshakes_for;
 use super::state::{Command, Entry, Slot, State};
 use super::{Endpoint, deadline_passed, lock};
 
@@ -27,6 +28,26 @@ impl Endpoint {
     /// The local address of the socket.
     pub fn local_addr(&self) -> io::Result<SocketAddr> {
         lock(&self.shared().state).link.local_addr()
+    }
+
+    /// From now on, at most `limit` connections open at once from one IP address (an IPv6
+    /// address counts as its /64 network), at least one and at most every connection the
+    /// endpoint takes ([`crate::Limits::max_connections`]); connections open now stay. The
+    /// handshakes an address may start in a window follow: enough to open all `limit` in one,
+    /// never fewer than the default [`crate::HANDSHAKES_PER_IP`]. Loopback sources stay exempt
+    /// when the limits say so.
+    pub fn limit_connections_per_ip(&self, limit: usize) {
+        let limits = &mut lock(&self.shared().state).config.limits;
+        limits.connections_per_ip = limit.clamp(1, limits.max_connections.max(1));
+        limits.handshakes_per_ip = handshakes_for(limits.connections_per_ip);
+    }
+
+    /// Connection attempts refused since the endpoint started because their address held as
+    /// many connections as the limits per address allow, or started as many handshakes lately;
+    /// not those refused because the endpoint was full or closing. A client that sends its first
+    /// packet again before the refusal reaches it counts again.
+    pub fn refused_per_address(&self) -> u64 {
+        lock(&self.shared().state).refused_per_ip
     }
 
     /// Connections open now, handshakes included.

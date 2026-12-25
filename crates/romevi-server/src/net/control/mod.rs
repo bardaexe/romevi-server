@@ -108,6 +108,7 @@ impl Hub {
         };
         // Bound before the answer: the game may open its other streams as soon as it reads it.
         self.bind(link, member.id, member.connection);
+        self.vouch_seat(link, member.id);
         self.observe_seat(member.id, stage);
         if let Some(quic) = &link.quic
             && let Some(relay) = quic.via()

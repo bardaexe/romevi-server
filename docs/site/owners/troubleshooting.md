@@ -238,11 +238,19 @@ the story, the look, the spawn (none was ordered or it could not be placed) or t
 resource that shows its own screen before the spawn holds the spawn (`player:SetSpawnHold`): the
 loading screen then comes down for that screen and does not wait.
 
+**Players past a certain number cannot join, and the log says `could not start a stream's
+thread`.** The system or the container does not let the server start more threads. The server
+uses up to about five threads for each player (one for each of their game's conversations and
+their launcher's lease) and a few of its own; a connection costs none until it opens one. Raise
+the process limit of the container or the user the server runs as to at least five for each
+slot and some room (see [Many players](docker.md#many-players) for Docker, and the Pterodactyl
+page's [If it does not start](pterodactyl.md#if-it-does-not-start)).
+
 **Players are refused when they join.** What the player sees tells you why:
 
 | The player sees | Why |
 | --- | --- |
-| `the server is full` | Every slot is taken: raise `sv_maxclients` (up to 128). Also shown when one address opens too many connections at once (an IPv6 address counts as its whole /64 network) |
+| `the server is full` | Every slot is taken: raise `sv_maxclients` (up to 2048). Also shown when one address opens too many connections at once (an IPv6 address counts as its whole /64 network): when players behind the same address (a household, a café, a campus, a mobile network, a proxy) cannot join past about ten of them, and the log says `refused ... connection attempts over the limit per address`, raise [`sv_connections_per_address`](server-cfg.md#connections-from-one-address), three for each player behind that address |
 | `This server's identity does not match what the ROME VI portal lists. You were not connected. ...` | The server that answered does not have the server key the portal lists. Right after you moved the server, or lost its `db` folder, the portal lists the new key at its next start: players try again a minute later. If it stays, another machine answers on your address and port |
 | `Update the ROME VI launcher to join this server.` | Their launcher is too old to give the game your server's key. They update the launcher |
 | `incompatible session protocol` | Their game build and your server speak different protocols. This server build speaks protocol 40: a protocol 39 game cannot join it, and a protocol 40 game cannot join an older server. Update the server to the newest build, and the players their game build in the launcher; see [Updating](updating.md#which-games-can-join-which-servers) |
