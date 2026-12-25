@@ -74,6 +74,7 @@ src/gameui/mod.rs::pressed: IS_CONTROL_JUST_PRESSED/2
 src/gameui/mod.rs::hold_controls: DISABLE_CONTROL_ACTION/3
 src/gameui/pause/mod.rs::events: IS_CONTROL_JUST_PRESSED/2
 src/gameui/pause/settings.rs::close: _CLOSE_ALL_UIAPPS/0
+src/ingame/screen_text/draw.rs::draw: _DRAW_SCRIPT_SPRITE_WITH_UV
 src/ingame/scripts.rs::take_back_fades: _REVOKE_SCREEN_FADE_OUT
 src/ingame/scripts.rs::give_back_own_ped: PLAYER_PED_ID
 src/net/telemetry/write.rs::batch: RVTM

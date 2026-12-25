@@ -24,6 +24,7 @@ pub mod notice;
 pub mod open_screens;
 pub mod pause;
 pub mod prompt;
+pub mod screen_text;
 pub mod settings_rows;
 
 use std::sync::Mutex;
