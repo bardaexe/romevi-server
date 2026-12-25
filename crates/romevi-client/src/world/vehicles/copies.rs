@@ -101,6 +101,8 @@ pub(super) struct Vehicles {
     pub(super) states: super::state::States,
     /// What this game broke and repaired on each copy (`super::condition`).
     pub(super) conditions: super::condition::Conditions,
+    /// What this game knows of each copy's alarm (`super::alarm`).
+    pub(super) alarms: super::alarm::Alarms,
 }
 
 pub(super) static VEHICLES: LazyLock<Mutex<Vehicles>> = LazyLock::new(Mutex::default);

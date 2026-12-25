@@ -235,6 +235,10 @@ fn packets_round_trip_in_both_directions() {
             windows: 0x801,
             repairs: 3,
         },
+        ToServer::Alarm {
+            entity: 1 << 20,
+            on: true,
+        },
         ToServer::TaskEnded {
             entity: 1 << 20,
             number: 3,

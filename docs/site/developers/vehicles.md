@@ -476,6 +476,44 @@ The server holds both: it does not take a new place of a frozen vehicle, nor dam
 one, from any game. A resource's own calls (`SetBodyHealth`, `SetCondition`, `Destroy`) still count.
 Not yet tried in the game.
 
+## Alarm
+
+A car's alarm sounds for every player near it, at the same car. The server keeps whether it
+sounds: a player who comes near later hears it too.
+
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| [`vehicle:IsAlarmOn()`](ref:method/Vehicle:IsAlarmOn) | `boolean` | Whether its alarm sounds, as the server has it. |
+| [`vehicle:SetAlarm(on)`](ref:method/Vehicle:SetAlarm) | `boolean, reason?` | Starts it in every game, or ends it. A wreck's does not start (`'destroyed'`). |
+
+An alarm starts when a resource starts it, or when a player's game says one went off on its car:
+the game that simulates the car, the game of a player who sits in it, or of one who stands within
+30 metres of it. It ends in one of these ways, whichever comes first:
+
+- the game's own alarm runs out in the game that simulates the car;
+- a resource ends it;
+- the car is wrecked or leaves the world;
+- it has sounded for a minute and a half.
+
+Each start and end is told to [`Vehicle.OnAlarmChanged`](ref:hook/Vehicle.OnAlarmChanged) with
+its reason: `'game'` (the player's game that said it is the fourth argument: they were at or near
+the car, which is no proof they set it off), `'resource'`, `'timeout'` or `'destroyed'`. A car
+whose model has no alarm may take `SetAlarm(true)` and end at once with `'game'`.
+
+```lua
+Vehicle.OnAlarmChanged(function(vehicle, on, reason, player)
+    if not on or reason ~= 'game' then return end
+    local owner = vehicle:GetCreator()
+    if Player.Is(owner) then
+        owner:Notify('The alarm of your car went off')
+    end
+end)
+```
+
+A car that is not shared yet, such as a parked car of the streets nobody has driven, sounds only in
+the game that has it. Once it is shared (a player drives off in it), it arrives sounding and every
+game near hears it. The alarm is built and unit-tested, and not yet tried in the game.
+
 ## Locking the engine
 
 A resource can lock a car's engine: it is turned off, and it stays off for everyone, in every
@@ -611,6 +649,7 @@ end)
 | [`Vehicle.OnLeft(fn)`](ref:hook/Vehicle.OnLeft) | `fn(vehicle, player, seat)` | A player left a seat. |
 | [`Vehicle.OnPedLeft(fn)`](ref:hook/Vehicle.OnPedLeft) | `fn(vehicle, ped, seat)` | A ped left a seat. |
 | [`Vehicle.OnConditionChanged(fn)`](ref:hook/Vehicle.OnConditionChanged) | `fn(vehicle, condition, previous)` | A door, tyre or window broke, or a resource changed them. |
+| [`Vehicle.OnAlarmChanged(fn)`](ref:hook/Vehicle.OnAlarmChanged) | `fn(vehicle, on, reason, player)` | Its alarm started or ended ([Alarm](#alarm)). |
 | [`Vehicle.OnDestroyed(fn)`](ref:hook/Vehicle.OnDestroyed) | `fn(vehicle)` | It was wrecked: in its simulating game, or by `vehicle:Destroy()`. |
 | [`Entity.OnCreated(fn)`](ref:hook/Entity.OnCreated) | `fn(entity, creator)` | An entity came into the world. `creator` is a `Player`, a resource's name, or nil. |
 | [`Entity.OnRemoved(fn)`](ref:hook/Entity.OnRemoved) | `fn(entity, reason)` | An entity left the world. Its properties still read. |

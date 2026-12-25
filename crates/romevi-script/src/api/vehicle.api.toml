@@ -199,6 +199,24 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
 [[class.method]]
+name = "IsAlarmOn"
+summary = "Whether its alarm sounds, as the server has it."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "SetAlarm"
+summary = "Starts its alarm in every game that shows it, or ends it."
+description = """
+Every player near hears it at the same car, a player who comes near later too. It ends when the
+game's own alarm runs out in the game that simulates the car, when a resource ends it, when the car
+is wrecked or gone, or after a minute and a half at the latest. A wreck's alarm does not start
+(`'destroyed'`). A car whose model has no alarm may answer `true` and end at once: `OnAlarmChanged`
+says so."""
+params = [{ name = "on", type = "boolean" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "destroyed"]
+
+[[class.method]]
 name = "GetHandling"
 summary = "How a resource changed the way it drives."
 returns = [{ type = "VehicleHandling?", doc = "All 0 when it drives as its model does; nil when it is gone." }]
@@ -507,6 +525,22 @@ args = [
   { name = "vehicle", type = "Vehicle" },
   { name = "condition", type = "VehicleCondition" },
   { name = "previous", type = "VehicleCondition" },
+]
+
+[[class.hook]]
+name = "OnAlarmChanged"
+summary = "A vehicle's alarm started or ended."
+description = """
+`reason` says why: `'game'` (a player's game said it went off, or, simulating the car, that it ran
+out: `player` is that player, who sits in the car or stands near it; that is no proof they set it
+off), `'resource'` (`SetAlarm`), `'timeout'` (it sounded for a minute and a half) or `'destroyed'`
+(the car is a wreck)."""
+asks = false
+args = [
+  { name = "vehicle", type = "Vehicle" },
+  { name = "on", type = "boolean" },
+  { name = "reason", type = "string" },
+  { name = "player", type = "Player?", doc = "The player whose game said it; nil for a resource's or the server's own." },
 ]
 
 [[shape]]

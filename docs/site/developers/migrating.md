@@ -1,19 +1,30 @@
 ---
-title: Moving to protocol 40
-description: What changed for resource authors in protocols 39 and 40 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
+title: Moving to protocol 45
+description: What changed for resource authors in protocols 39 to 45 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 40
+# Moving to protocol 45
 
-This build of ROME VI speaks protocol 40. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
+This build of ROME VI speaks protocol 45. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
 
-## What protocol 40 adds
+## What protocol 45 adds
 
-Players need a game build of protocol 40.
+Players need a game build of protocol 45.
+
+### Car alarms
+
+Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`vehicle:SetAlarm`](ref:method/Vehicle:SetAlarm), [`vehicle:IsAlarmOn`](ref:method/Vehicle:IsAlarmOn) | New: a car's alarm sounds for every player near it, started and ended by the server | Use them instead of starting an alarm in each player's game ([Alarm](vehicles.md#alarm)) |
+| [`Vehicle.OnAlarmChanged`](ref:hook/Vehicle.OnAlarmChanged) | New: told when a car's alarm goes off or ends, and why | Nothing, unless you want to react to a break-in |
+
+## What protocol 40 adds
 
 ### Bones and sizes
 

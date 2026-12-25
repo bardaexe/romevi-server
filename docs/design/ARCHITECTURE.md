@@ -361,6 +361,24 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   `BodyShop` the tests fake) and `condition_game.rs`, run after the state step. No change raises
   the vehicle's generation: the simulating game changes the parts of its live car and never takes
   a body up for it.
+- **Vehicle alarms (protocol 45).** Whether a car's alarm sounds is `VehicleDetail::alarm` (a bit of
+  the detail's second byte); since when is `World::alarms` (`world/vehicles/alarms.rs`). The
+  rules are `world/rules/vehicles/alarm.rs`: `set_alarm` (`vehicle:SetAlarm`), `said_alarm`
+  (`vehicle.alarm`: on from the simulating game, a rider's or a player's within
+  `ALARM_CLAIM_RANGE` in the same bucket, never of a wreck; off from the simulating game only) and
+  `end_stale_alarms` (wrecks, vehicles gone, `ALARM_LONGEST`), run with the entities' upkeep; each
+  change is the event `romevi:vehicleAlarmChanged`. A sounding alarm is heard as far as a horn
+  (`world/sight/loud.rs`). The game's step is `world/vehicles/alarm.rs` (over a `Siren` the tests
+  fake) and `alarm_game.rs`, run after the state step; `alarm::MEANS` picks the game's own alarm
+  (`START_VEHICLE_ALARM`, `SET_VEHICLE_ALARM(car, false)`, `IS_VEHICLE_ALARM_ACTIVATED`, named from
+  their hashes) or a pulse of horn and hazards that uses none of them. The in-game checks that
+  decide it: the read is true exactly while an alarm sounds; the start sounds a copy nobody armed,
+  on the simulating game and on another's copy (else try `SET_VEHICLE_ALARM(car, true)` first); the
+  stop silences it (else try `0x2D3301DFFC5A2B99`, named `SUPPRESS_NEONS_ON_VEHICLE` in the table);
+  no copy starts an alarm nobody caused in ten minutes of driving, parking, shooting and crashing.
+  If any fails without that remedy, `MEANS` is `HornAndHazards`. Also to see in the game: how long
+  the game's alarm lasts (`ALARM_LONGEST` is about twice that), whether the game sets alarms off by
+  itself on the streets' cars, and a model with no alarm ending at once.
 
 - **Vehicle looks.** `romevi_session::VehicleLook` (a preset hash and up to 256 part hashes,
   `check` the one rule). The server keeps them in `World::vehicle_looks`

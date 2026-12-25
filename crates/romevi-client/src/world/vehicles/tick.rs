@@ -93,6 +93,7 @@ fn advance(
     super::radio::radios(game, vehicles, me, entities, reading, Instant::now());
     super::emergency::keep(game, vehicles, entities);
     super::state_game::states(game, vehicles, me, entities, Instant::now());
+    super::alarm_game::alarms(game, vehicles, me, entities, Instant::now());
     super::condition_game::conditions(game, vehicles, me, entities, reading, Instant::now());
 }
 

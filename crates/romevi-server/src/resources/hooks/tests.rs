@@ -44,6 +44,11 @@ fn each_entity_event_is_read_into_the_notice_of_its_hook() {
             json!({}),
             "Vehicle.OnConditionChanged",
         ),
+        (
+            "romevi:vehicleAlarmChanged",
+            json!({}),
+            "Vehicle.OnAlarmChanged",
+        ),
         ("romevi:pedDamaged", json!({}), "Ped.OnDamaged"),
         ("romevi:pedDied", json!({}), "Ped.OnDied"),
         ("romevi:pedTaskEnded", json!({}), "Ped.OnTaskEnded"),
@@ -130,4 +135,34 @@ fn a_door_has_no_hook_and_the_player_comes_from_the_source() {
         .translate(None, Notice::read(&picking).expect("a notice"), 2)
         .expect("a hook");
     assert_eq!(arguments, vec![json!({"id": 5}), json!(2)]);
+}
+
+/// An alarm's change gives the vehicle, whether it sounds, why, and the player whose game said
+/// it last (nil for a resource's or the server's own).
+#[test]
+fn an_alarm_s_change_names_the_vehicle_the_reason_and_the_player_last() {
+    let mut hooks = EntityHooks::default();
+    let went_off = event(
+        "romevi:vehicleAlarmChanged",
+        json!({"vehicle": 9, "on": true, "reason": "game"}),
+    );
+    let (hook, arguments) = hooks
+        .translate(None, Notice::read(&went_off).expect("a notice"), 4)
+        .expect("a hook");
+    assert_eq!(hook, "Vehicle.OnAlarmChanged");
+    assert_eq!(
+        arguments,
+        vec![json!({"id": 9}), json!(true), json!("game"), json!(4)]
+    );
+    let timed_out = event(
+        "romevi:vehicleAlarmChanged",
+        json!({"vehicle": 9, "on": false, "reason": "timeout"}),
+    );
+    let (_, arguments) = hooks
+        .translate(None, Notice::read(&timed_out).expect("a notice"), 0)
+        .expect("a hook");
+    assert_eq!(
+        arguments,
+        vec![json!({"id": 9}), json!(false), json!("timeout"), Json::Null]
+    );
 }

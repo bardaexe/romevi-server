@@ -85,6 +85,10 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             windows: 0x801,
             repairs: 3,
         },
+        ToServer::Alarm {
+            entity: 1_048_577,
+            on: true,
+        },
         ToServer::TaskEnded {
             entity: 1_048_578,
             number: 3,

@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use crate::game::Game;
 use crate::game::native;
 
+use super::alarm::{self, MEANS};
 use super::shown::{Changes, HORN_SLICE_MS, Shown, describe};
 use super::track::Track;
 
@@ -27,7 +28,7 @@ const BRAKE_LIGHTS: u32 = 0x6D5B_C0DC;
 const INDICATOR_LEFT: u32 = 0xE91D_4563;
 const INDICATOR_RIGHT: u32 = 0xF9C8_D7FC;
 /// Both indicators at once; the game keeps it apart from the two.
-const HAZARD: u32 = 0x4549_7C0D;
+pub(super) const HAZARD: u32 = 0x4549_7C0D;
 
 /// `SET_VEHICLE_LIGHTS`' states: always on, always off.
 const LIGHTS_ON: i32 = 2;
@@ -48,7 +49,7 @@ fn channel(game: &Game, vehicle: &Value, hash: u32) -> bool {
     )
 }
 
-fn set_channel(game: &Game, vehicle: &Value, hash: u32, on: bool) {
+pub(super) fn set_channel(game: &Game, vehicle: &Value, hash: u32, on: bool) {
     game.run(
         native!("_SET_LIGHTS_STATE"),
         &[
@@ -121,7 +122,8 @@ pub(super) fn note_sent(shown: &mut Shown, id: EntityId, body: &Body, now: Insta
 /// Show on the copy `vehicle` of shared vehicle `id` what its driver's game shows (`wanted`):
 /// what changed, everything again now and then, the horn while it is held. A copy whose engine
 /// is locked (`detail`) never shows it running, and a door that is off is neither opened nor
-/// shut: it shows as shut, and is opened when it is back.
+/// shut: it shows as shut, and is opened when it is back. An alarm sounded with the horn and the
+/// hazards pulses them over the driver's (`super::alarm::shown_flags`).
 pub(super) fn show(
     game: &Game,
     vehicle: &Value,
@@ -130,7 +132,8 @@ pub(super) fn show(
     wanted: &Body,
     now: Instant,
 ) {
-    let mut flags = wanted.flags;
+    let pulse = alarm::pulse_now(MEANS, detail.alarm, &mut shown.alarm_since, now);
+    let mut flags = alarm::shown_flags(MEANS, wanted.flags, detail.alarm, pulse);
     let speed = wanted.velocity.iter().map(|v| v * v).sum::<f32>().sqrt();
     if speed > RUNNING_ABOVE && !detail.engine_locked {
         flags |= status::ENGINE;

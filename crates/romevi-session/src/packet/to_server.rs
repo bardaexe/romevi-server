@@ -144,6 +144,14 @@ pub enum ToServer {
         windows: u16,
         repairs: u8,
     },
+    /// Shared vehicle `entity`'s alarm began to sound in this game (`on`), or, in the game that
+    /// simulates it, stopped (protocol 45). An alarm that goes off is taken from the game that
+    /// simulates the vehicle, whose player sits in it or stands near it; one that stopped only
+    /// from the game that simulates it. The server keeps it in the vehicle's detail
+    /// ([`crate::entity::VehicleDetail::alarm`]), every game sounds its copy, and the server ends
+    /// it at the latest after a while of its own.
+    #[serde(rename = "vehicle.alarm")]
+    Alarm { entity: u32, on: bool },
     /// The task numbered `number` of shared ped `entity`, which this game simulates, ended
     /// (reached its point, finished its animation, lost its target).
     #[serde(rename = "ped.task")]

@@ -622,6 +622,7 @@ is an argument, or a field (`reporter`) where there may be none.
 | `romevi:vehicleDestroyed` | resources | `Vehicle.OnDestroyed(fn(vehicle))` |  |
 | `romevi:vehiclePlateChanged` | resources | `Vehicle.OnPlateChanged(fn(vehicle, plate, previous))` |  |
 | `romevi:vehicleConditionChanged` | resources | `Vehicle.OnConditionChanged(fn(vehicle, condition, previous))` |  |
+| `romevi:vehicleAlarmChanged` | resources | `Vehicle.OnAlarmChanged(fn(vehicle, on, reason, player))` | `reason` `game`, `resource`, `timeout` or `destroyed`; `player` the one whose game said it. |
 | `romevi:vehicleProposed` | resources | `Vehicle.OnProposed(fn(player, proposal))` | Asks. `proposal = { model, position, heading }`. |
 | `routingBucketClosed` | resources | `Bucket.OnClosed(fn(bucket))` |  |
 | `romevi:teleport` | game | internal: not part of the API | As above. |
@@ -966,6 +967,8 @@ here works on all four. Players are not entities. Server scripts only.
 | `object:AttachTo(target, options?)`, `vehicle:AttachTo(...)`, `:Detach()`, `:GetAttachedTo()`, `entity:GetAttachedEntities()`, `Entity.OnDetached` | as `player:AttachTo` | Fastens an object or a vehicle to a player or an entity; nobody simulates it meanwhile and views show it exactly with its target. **New.** |
 | `object:SetCollision(on)`, `object:HasCollision()` | `boolean, reason?`, `boolean` | Whether anything collides with it. **New.** |
 | `vehicle:SetFrozen(on)`, `vehicle:IsFrozen()`, `vehicle:SetInvincible(on)`, `vehicle:IsInvincible()` | `boolean, reason?`, `boolean` | Held in place, or taking no damage, in every game and in what the server takes from them. **New.** |
+| `vehicle:SetAlarm(on)` | `boolean, reason?` | Starts or ends the car's alarm in every game; the server ends it at the latest after `ALARM_LONGEST`. `gone`, `destroyed`. **New (protocol 45).** |
+| `vehicle:IsAlarmOn()` | `boolean` | Whether its alarm sounds, as the server has it. **New (protocol 45).** |
 | `entity:SetShownTo(viewer, true\|false\|nil)`, `entity:GetShownTo(viewer)` | nothing, `boolean?` | As `player:SetShownTo`: always, never or by sight, for one player. **New.** |
 | `entity:GetSize()`, `entity:GetBones()`, `entity:GetBonePosition(bone, offset?)` | `Vector3, Vector3`, `string[]`, `Vector3, Vector3`; nil while the model is not known | The model's box and bones (group `Model`), the bone's place turned with the entity. **New.** |
 | `entity:AskBone(bone)`, `player:AskBone(bone)` | `Promise` of `{ position, rotation }` | Where a bone is now, from the simulating game. **New.** |
@@ -1048,6 +1051,7 @@ it.
 | `Vehicle.OnPedLeft(fn)` | `fn(vehicle, ped, seat)` | A ped left a seat. |
 | `Vehicle.OnDestroyed(fn)` | `fn(vehicle)` | It was wrecked. |
 | `Vehicle.OnConditionChanged(fn)` | `fn(vehicle, condition, previous)` | A part broke in the simulating game, or a resource changed them. **New.** |
+| `Vehicle.OnAlarmChanged(fn)` | `fn(vehicle, on, reason, player)` | Its alarm started or ended, and why. **New (protocol 45).** |
 | `Vehicle.OnPlateChanged(fn)` | `fn(vehicle, plate, previous)` | Its plate became known or changed; `previous` is nil the first time. Not for a car of the streets, which arrives with its plate. **New.** |
 
 ### 3.4 `Ped`

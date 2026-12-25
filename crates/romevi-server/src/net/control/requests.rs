@@ -248,6 +248,7 @@ impl Hub {
             | ToServer::Radio { .. }
             | ToServer::Plate { .. }
             | ToServer::Condition { .. }
+            | ToServer::Alarm { .. }
             | ToServer::Dirt { .. }) => self.vehicle_packet(member, packet),
             ToServer::Leave { entity } => self.decide(|world| world.left_vehicle(member, entity)),
             packet @ (ToServer::Sit { .. } | ToServer::Aim { .. }) => {
@@ -423,6 +424,10 @@ impl Hub {
             ToServer::Dirt { entity, dirt } => {
                 let now = self.moment().now;
                 self.decide(|world| world.read_dirt(member, (entity, dirt), now))
+            }
+            ToServer::Alarm { entity, on } => {
+                let now = self.moment().now;
+                self.decide(|world| world.said_alarm(member, (entity, on), now))
             }
             _ => Ok(()),
         }
