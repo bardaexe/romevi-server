@@ -695,6 +695,14 @@ native faults at one of its offsets, the framework's log names the crash.
 | `deferred-command-queue-full` | the command queue's entry (`+0x2425D0`) | drops a command the full ring has no room for, counted |
 | `ped-array-first`, `-second` | the ped array's two loops (`+0x6F9AD6`, `+0x6F9C4C`) | passes a ped that is not plausible or whose vtable is outside the image |
 | `pending-creation-set-full` | the creation sets' insert (`+0x20A34A0`) | drops a new id when its set is full, counted |
+| `new-object-component-copy` | the two calls of the queued job that makes an object from an entity (`+0x389746D` to the component lookup `+0x4F56F90`, `+0x3897478` to the copy `+0xF7F7D0`) | a new object without a component list finds no component, and no copy is made without a target |
+
+`new-object-component-copy` is put in another way (`guards/near_calls.rs`): instead of a jump
+over the game's code, the two five-byte calls are made to call stubs of our own, placed within a
+gigabyte below the image so the calls reach them. Nothing after the calls changes, so a thread
+inside the lookup or the copy while the guard goes in returns to the code it left. Each call must
+go where this build's goes, and the instructions around them (`mov rcx,[rdi+0x28]` and the
+moves into `rcx` and `rdx` before the copy) must be this build's, or it is left out.
 
 The two counting guards count in memory of their own that lives as long as the process (the
 environment variable `ROMEVI_GUARD_COUNTERS` holds its address, so a reload of the framework

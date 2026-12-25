@@ -7,7 +7,9 @@
 // the ROME VI contributors, 2026: the guards are put in from the game image ROME VI attached,
 // and what came of each is returned for the framework's log; the engine's guards (`engine.rs`),
 // the gearbox natives' guards (`gearbox.rs`) and the continued start's (`forced_save.rs`, with the
-// probe's word only), written by the ROME VI contributors, are put in after them.
+// probe's word only), written by the ROME VI contributors, are put in after them; the new
+// object's component copy (`new_object.rs`, written by the ROME VI contributors) goes in last, by
+// changing where two calls go (`near_calls.rs`).
 
 //! Guards for faults in the game itself: about forty places where the game reads through a
 //! pointer without looking, each found in crash reports with other players' people and cars
@@ -41,6 +43,8 @@ mod instances;
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub(crate) mod kernel;
 mod listeners;
+mod near_calls;
+mod new_object;
 mod owners;
 mod parts;
 pub mod patch;
@@ -112,6 +116,7 @@ pub fn install(image: &Image) -> Vec<(&'static str, Outcome)> {
         },
     ));
     done.push(("target-scan list", scan_list::install(base, &read)));
+    done.push((engine::NEW_OBJECT, new_object::install(base, &read)));
     done
 }
 

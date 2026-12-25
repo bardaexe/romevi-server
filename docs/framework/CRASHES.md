@@ -15,6 +15,7 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 | `ped-array-first` | `+0x613B56` | A ped array's first loop: a ped that is gone. | `ped-array-first` | stub test | guarded |
 | `ped-array-second` | `+0x613B56` | A ped array's second loop: a ped that is gone. | `ped-array-second` | stub test | guarded |
 | `pending-creation-set-full` | `+0x20A34A0` | A pending-creation set is full (100 of a kind). | `pending-creation-set-full` | stub test | guarded |
+| `new-object-component-copy` | `+0x50705D0` | A queued job copies a component to an object it just made, which has no component list yet. | `new-object-component-copy` | stub test | guarded |
 | `vehicle-gears-no-gearbox` | `+0x4AAEC44` | `_GET_NUM_AVAILABLE_VEHICLE_GEARS` on a vehicle without a gearbox. | `vehicle-gears-count-no-gearbox` | stub test | guarded |
 | `vehicle-gears-set-no-gearbox` | not known | `_SET_VEHICLE_MAXIMUM_AND_MINIMUM_GEAR` on a vehicle without a gearbox. | `vehicle-gears-set-no-gearbox` | stub test | guarded |
 | `seat-component-missing` | `+0x4C030B9`, `+0x2145F93` | `SET_PED_INTO_VEHICLE` or `TASK_WARP_PED_INTO_VEHICLE` on a vehicle without seats. | none | framework test | refused |
@@ -107,6 +108,8 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 **`ped-array-second`.** The loop gives each entry to a type check without checking the entry. Reached: the player's model changed while peds are near.
 
 **`pending-creation-set-full`.** The insert writes past the set's end once it holds its capacity. Reached: 150 vehicles made in one tick.
+
+**`new-object-component-copy`.** The component lookup reads the new object's list without checking it, and the copy does not check its target. Reached: many shared cars made and removed quickly (a crash report).
 
 **`vehicle-gears-no-gearbox`.** The worker reads the gear count through the gearbox lookup's answer unchecked. Reached: the native on a vehicle without a gearbox.
 
