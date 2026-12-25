@@ -189,3 +189,20 @@ pub(crate) fn clear() {
     HOOKS_TOLD.store(false, Ordering::Release);
     BURNING.store(false, Ordering::Release);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_next_session_hears_again_of_the_hooks_and_of_a_player_on_fire() {
+        clear();
+        assert!(hooks_status().is_some());
+        assert!(hooks_status().is_none(), "once a session");
+        BURNING.store(true, Ordering::Release);
+        clear();
+        assert!(hooks_status().is_some());
+        assert!(!BURNING.load(Ordering::Acquire), "burning is news again");
+        clear();
+    }
+}

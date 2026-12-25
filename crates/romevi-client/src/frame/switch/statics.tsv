@@ -43,7 +43,7 @@ run	game knowledge	romevi-client: static FAILED: Mutex<Vec<&'static str>> = Mute
 server	world settings	romevi-client: static FEATURES: Mutex<Option<Features>> = Mutex::new(None)
 server	spawn	romevi-client: static FIRST_DONE: AtomicBool = AtomicBool::new(false)
 run	the drawing device and the page host	romevi-client: static FRAMES: AtomicU64 = AtomicU64::new(0)
-run	free roam begins once; the next session is told at once	romevi-client: static FREE_ROAM: Mutex<FreeRoam> = Mutex::new(FreeRoam { isolation: Isolation::new(), isolated: false, failed: false, })
+run	free roam begins once; the next session is told at once	romevi-client: static FREE_ROAM: Mutex<FreeRoam> = Mutex::new(FreeRoam { isolation: Isolation::new(), isolated: false, failed: false, told: Told(None), })
 server	resources	romevi-client: static FUNCTIONS: Mutex<Functions> = Mutex::new(Functions::new())
 run	the session holder: a switch swaps what it holds	romevi-client: static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0)
 server	spawn	romevi-client: static GIVING: Mutex<Option<(Creation, u32, Value)>> = Mutex::new(None)
@@ -485,3 +485,4 @@ run	the drawing device and the page host	romevi-client: static OVERLAY: Mutex<Ta
 run	the drawing device and the page host	romevi-client: static PAGES: Mutex<Tally> = Mutex::new(Tally::new())
 run	the drawing device and the page host	romevi-client: static WORDS: Mutex<Option<Arc<Words>>> = Mutex::new(None)
 run	the game's own respawn, held on every server	romevi-client: static DONE: Mutex<Done> = Mutex::new(Done { checked: None, found: None, })
+server	weapons	romevi-client: static TAKING: Mutex<Option<Weapons>> = Mutex::new(None)

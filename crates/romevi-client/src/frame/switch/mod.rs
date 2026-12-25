@@ -3,8 +3,7 @@
 
 //! Switching servers in place: the game leaves its server, puts itself back as it was before any
 //! server, and joins the next one without restarting, under a cover. The launcher
-//! allows it for every online start; whenever anything of the old server cannot be taken back, it
-//! restarts the game into the next server instead.
+//! allows it for every online start, and restarts the game when the old server cannot be undone.
 //!
 //! The launcher queues the switch ([`poll`]); [`tick`] runs first in every frame and walks the
 //! stages ([`machine`]): the cover up ([`cover`]), the old session's teardown, the resources'
@@ -24,6 +23,7 @@ mod machine;
 mod player;
 mod poll;
 mod stages;
+mod weapons;
 
 #[cfg(test)]
 mod machine_tests;
@@ -39,7 +39,7 @@ use crate::game::Game;
 use crate::platform::launcher::{SwitchTo, SwitchWay};
 use crate::platform::session::{self, Session};
 
-use leaving::{Leaving, Step};
+use leaving::Leaving;
 use machine::{Progress, Stage, Under};
 use poll::Order;
 use stages::Live;
@@ -103,7 +103,7 @@ pub(crate) fn tick(game: &Game, owner: u32) -> bool {
         Some(Way::Leave(leaving)) => {
             let step = leaving.step(cover::faded(game), poll::launcher_gone(), now);
             drop(guard);
-            leave(step);
+            step.carry_out();
             return false;
         }
         Some(Way::Dropped(dropped)) => {
@@ -140,6 +140,14 @@ pub(crate) fn tick(game: &Game, owner: u32) -> bool {
             switch.failed = Some((now, reason));
             false
         }
+        Progress::Refused(reason) => {
+            *guard = None;
+            drop(guard);
+            if let Some(session) = session::current() {
+                drop_from_server(game, &session, &reason);
+            }
+            false
+        }
     }
 }
 
@@ -166,21 +174,6 @@ fn taken(game: &Game, order: Order, now: Instant) -> Option<Way> {
                 None
             }
         },
-    }
-}
-
-/// Carry out this frame's step of a way back to single player.
-fn leave(step: Step) {
-    match step {
-        Step::Wait => {}
-        Step::TellCovered(id) => {
-            if let Some(told) = Stage::Cover.told() {
-                poll::tell(id, told, None);
-            }
-        }
-        Step::Close => crate::platform::fatal::offline(
-            "The game could not be restarted into single player. Start it again from ROME VI.",
-        ),
     }
 }
 

@@ -67,7 +67,7 @@ impl Steps for Live<'_> {
             Stage::Census => census(),
             Stage::Join => joined(),
             Stage::Arrive => match offline() {
-                Some(reason) => Fact::Failed(reason),
+                Some(reason) => Fact::Refused(reason),
                 None => done_if(crate::frame::join_hold::released()),
             },
         }
@@ -112,7 +112,7 @@ fn census() -> Fact {
 /// The new session's status: on the server, refused, or held by a resource of the server.
 fn joined() -> Fact {
     match offline() {
-        Some(reason) => Fact::Failed(reason),
+        Some(reason) => Fact::Refused(reason),
         None if crate::pages::notice::holding() => Fact::Held,
         None => done_if(
             session::current()

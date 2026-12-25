@@ -184,6 +184,12 @@ pub(crate) const PARTS: &[Part] = &[
         leave: super::player::leave,
         holds: nothing_kept,
     },
+    // Given back over frames ([`give_back`]).
+    Part {
+        name: "weapons",
+        leave: super::weapons::leave,
+        holds: super::weapons::holds,
+    },
     Part {
         name: "screen",
         leave: super::player::screen,
@@ -234,6 +240,7 @@ pub(crate) fn give_back(game: &Game) {
     world::scenery::tick(game, None);
     world::look::give_back(game);
     world::systems::give_back(game);
+    super::weapons::tick(game);
 }
 
 /// Whether [`give_back`] has more to do.
@@ -243,6 +250,7 @@ pub(crate) fn giving_back() -> bool {
         || world::scenery::holds()
         || world::look::giving_back()
         || world::systems::giving_back()
+        || super::weapons::holds()
 }
 
 /// The parts that still hold something of a server, by name.

@@ -11,7 +11,7 @@ use romevi_game::natives::Verified;
 use romevi_game::story::{self, Isolation};
 
 use crate::game::Game;
-use crate::platform::session::Session;
+use crate::platform::session::{self, Session};
 
 use super::player_group::keep_player_group;
 use super::probe::probe_log;
@@ -21,12 +21,26 @@ struct FreeRoam {
     isolation: Isolation,
     isolated: bool,
     failed: bool,
+    told: Told,
+}
+
+/// What the session was last told: its number and whether the story is ended. A switch to another
+/// server puts a new session in place while the story stays ended, so a change of the story alone
+/// would never tell that one, and its server would never let the player in.
+struct Told(Option<(u64, bool)>);
+
+impl Told {
+    /// Whether session `generation` must be told `isolated` now.
+    fn due(&mut self, generation: u64, isolated: bool) -> bool {
+        self.0.replace((generation, isolated)) != Some((generation, isolated))
+    }
 }
 
 static FREE_ROAM: Mutex<FreeRoam> = Mutex::new(FreeRoam {
     isolation: Isolation::new(),
     isolated: false,
     failed: false,
+    told: Told(None),
 });
 
 /// End the game's story and keep it ended, telling the session when it is; in free roam, keep
@@ -95,6 +109,8 @@ fn end_story(image: &Image, verified: Verified, owner: u32, session: &Session) -
                 } else {
                     tracing::info!("free roam: a game script came back; ending it");
                 }
+            }
+            if state.told.due(session::generation(), pass.isolated) {
                 session.free_roam(pass.isolated);
             }
             state.isolated
@@ -108,5 +124,27 @@ fn end_story(image: &Image, verified: Verified, owner: u32, session: &Session) -
             );
             false
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_session_is_told_once_and_the_next_one_again() {
+        let mut told = Told(None);
+        assert!(
+            told.due(1, false),
+            "the first session, before the story ended"
+        );
+        assert!(!told.due(1, false));
+        assert!(told.due(1, true), "the story ended");
+        assert!(!told.due(1, true));
+        assert!(
+            told.due(2, true),
+            "a switch's session, the story ended before it"
+        );
+        assert!(!told.due(2, true));
     }
 }

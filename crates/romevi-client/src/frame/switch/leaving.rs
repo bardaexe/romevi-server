@@ -9,6 +9,9 @@ use std::time::{Duration, Instant};
 
 use crate::platform::launcher::{LeaveTo, SwitchWay};
 
+use super::machine::Stage;
+use super::poll;
+
 /// How long the screen may take to go black before the launcher is told all the same.
 const COVER_LIMIT: Duration = Duration::from_secs(5);
 
@@ -31,6 +34,23 @@ pub(super) enum Step {
     TellCovered(u64),
     /// The launcher did not end the game: it closes on its own.
     Close,
+}
+
+impl Step {
+    /// Carry it out.
+    pub(super) fn carry_out(self) {
+        match self {
+            Step::Wait => {}
+            Step::TellCovered(id) => {
+                if let Some(told) = Stage::Cover.told() {
+                    poll::tell(id, told, None);
+                }
+            }
+            Step::Close => crate::platform::fatal::offline(
+                "The game could not be restarted into single player. Start it again from ROME VI.",
+            ),
+        }
+    }
 }
 
 /// The order taken at `now`, or what the launcher and the player are told instead.

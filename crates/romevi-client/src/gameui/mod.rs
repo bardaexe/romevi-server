@@ -585,6 +585,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_next_session_hears_again_what_this_game_can_show() {
+        with(|state| state.support_told = Some(Support::ALL));
+        clear();
+        assert!(with(|state| state.support_told.is_none()));
+    }
+
+    #[test]
     fn only_the_ui_packets_are_taken() {
         assert!(ours(&ToClient::UiObjective { text: None }));
         assert!(ours(&ToClient::UiMenuClose { serial: 1 }));

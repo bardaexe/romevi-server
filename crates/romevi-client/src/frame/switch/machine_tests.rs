@@ -136,3 +136,34 @@ fn a_stage_that_waits_past_its_limit_fails() {
     let before = Stage::ALL.iter().position(|&s| s == Stage::Pages).unwrap() as u32;
     assert_eq!(frames, before + Stage::Pages.limit().as_secs() as u32 + 1);
 }
+
+#[test]
+fn a_server_that_refuses_the_player_is_not_joined_again_by_a_restart() {
+    struct Refusing(Fake);
+    impl Steps for Refusing {
+        fn begin(&mut self, stage: Stage, to: &SwitchTo) {
+            self.0.begin(stage, to);
+        }
+        fn fact(&mut self, stage: Stage, to: &SwitchTo) -> Fact {
+            match stage {
+                Stage::Join => Fact::Refused("the server is full".into()),
+                _ => self.0.fact(stage, to),
+            }
+        }
+        fn tell(&mut self, id: u64, stage: &'static str, reason: Option<String>) {
+            self.0.tell(id, stage, reason);
+        }
+        fn failed(&mut self, to: &SwitchTo) {
+            self.0.failed(to);
+        }
+    }
+    let mut steps = Refusing(Fake::default());
+    let mut under = Under::accept(to());
+    let ended = (0..100)
+        .map(|_| under.step(&mut steps, Instant::now()))
+        .find(|progress| *progress != Progress::Going);
+    assert_eq!(ended, Some(Progress::Refused("the server is full".into())));
+    // The launcher restarts the game only when it hears that the switch failed.
+    assert!(steps.0.told.iter().all(|(_, stage, _)| *stage != FAILED));
+    assert_eq!(steps.0.failed, 0);
+}
