@@ -28,6 +28,11 @@ pub(super) const CALM: Duration = Duration::from_millis(500);
 /// server has it.
 const SAME_SHOT: Duration = Duration::from_millis(250);
 
+/// A lower count is told a second time this long after the first: a server that just changed the
+/// rounds takes no word on them for 5 seconds, as its order may still be on its way. The game holds
+/// only so many of a type (100 for a pistol), so an order for more ends lower at once.
+pub(super) const TOLD_AGAIN: Duration = Duration::from_secs(7);
+
 /// The game's ammunition.
 pub(super) trait Quiver {
     /// The weapon in the player's hand.
@@ -51,6 +56,8 @@ struct Kind {
     /// The game had fewer when they were last read: a shot this side has not heard of yet, or a
     /// loss, which the next reading tells.
     fewer: bool,
+    /// When a lower count is told a second time.
+    again: Option<Instant>,
 }
 
 #[derive(Debug, Default)]
@@ -242,6 +249,13 @@ impl Keeper {
             } else if fewer && stood {
                 kind.fewer = false;
                 kind.total = held;
+                kind.again = Some(now + TOLD_AGAIN);
+                said.push(ToServer::AmmoReport { ammo, rounds: held });
+            } else if held == kind.total
+                && kind.recent.is_empty()
+                && kind.again.is_some_and(|at| now >= at)
+            {
+                kind.again = None;
                 said.push(ToServer::AmmoReport { ammo, rounds: held });
             }
         }

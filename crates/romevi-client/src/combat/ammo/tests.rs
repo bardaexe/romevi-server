@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use romevi_session::order::Ammo;
 use romevi_session::packet::ToServer;
 
-use super::keep::{CALM, Keeper, POLL_EVERY, Quiver};
+use super::keep::{CALM, Keeper, POLL_EVERY, Quiver, TOLD_AGAIN};
 
 const PISTOL: u32 = 1;
 const NINE: u32 = 9;
@@ -100,6 +100,35 @@ fn a_shot_the_game_counted_before_it_was_heard_of_is_no_loss() {
         now += POLL_EVERY;
         assert!(keeper.frame(&mut game, true, now).is_empty());
     }
+}
+
+#[test]
+fn an_order_for_more_than_the_game_holds_is_told_again_once_the_server_listens() {
+    let start = Instant::now();
+    let (mut keeper, mut game) = started(30, start);
+    keeper.told(Ammo {
+        types: vec![(NINE, 170)],
+        ..Ammo::default()
+    });
+    assert!(keeper.frame(&mut game, true, start).is_empty());
+    // The most the game has of them.
+    *game.nine() = 100;
+    let full = ToServer::AmmoReport {
+        ammo: NINE,
+        rounds: 100,
+    };
+    let mut told = Vec::new();
+    let mut now = start;
+    while now < start + 3 * TOLD_AGAIN {
+        now += POLL_EVERY;
+        let said = keeper.frame(&mut game, true, now);
+        told.extend(said.into_iter().map(|said| (said, now)));
+    }
+    let [(first, at), (second, later)] = &told[..] else {
+        panic!("told {told:?}");
+    };
+    assert_eq!((first, second), (&full, &full));
+    assert!(*later - *at >= TOLD_AGAIN);
 }
 
 #[test]

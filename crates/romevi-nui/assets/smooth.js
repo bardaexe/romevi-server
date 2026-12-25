@@ -3,15 +3,19 @@
 
 // What the player does shows with the game's next frames. The engine draws a page that changes in its
 // animation frames with every frame the game presents, and any other 50 times a second at most, 20 ms
-// or more after the change. So for a moment after the pointer moves, a button or a key is pressed or
-// the wheel turns, a clear pixel over the page changes its colour, which nobody sees and no layout
-// waits for.
+// or more after the change. So for a moment after the pointer moves or a button or a key is pressed, a
+// clear pixel over the page changes its colour, which nobody sees and no layout waits for. Not while the
+// wheel scrolls: each step of that comes with the game's frames as it is and only moves what is laid
+// out, while a change of colour has the whole page put together anew, which for a long list costs much.
 (function () {
+  // The wheel's scrolling is on its way (below).
+  var scrolls = false;
+
   // How long it goes on after the last move and any other input, in milliseconds.
   var MOVED = 80, MOMENT = 250;
   var until = 0, runs = false, odd = false, pixel = null;
   function step(now) {
-    runs = now < until && !!document.documentElement;
+    runs = now < until && !scrolls && !!document.documentElement;
     if (!runs) {
       if (pixel) pixel.remove();
       return;
@@ -25,23 +29,22 @@
     pixel.style.backgroundColor = odd ? 'rgba(1, 1, 1, 0)' : 'rgba(2, 2, 2, 0)';
     requestAnimationFrame(step);
   }
-  ['mousemove', 'mousedown', 'mouseup', 'keydown', 'keyup', 'wheel'].forEach(function (type) {
+  ['mousemove', 'mousedown', 'mouseup', 'keydown', 'keyup'].forEach(function (type) {
     EventTarget.prototype.addEventListener.call(window, type, function () {
       until = Math.max(until, performance.now() + (type === 'mousemove' ? MOVED : MOMENT));
-      if (runs) return;
+      if (runs || scrolls) return;
       runs = true;
       requestAnimationFrame(step);
     }, { capture: true, passive: true });
   });
-})();
-// The wheel scrolls smoothly, as in every browser: the engine moves a page a whole notch in one
-// step. The page hears its wheel events as they are and may take them (`preventDefault`); what it
-// leaves is scrolled here, over a few frames.
-(function () {
+
+  // The wheel scrolls smoothly, as in every browser: the engine moves a page a whole notch in one
+  // step. The page hears its wheel events as they are and may take them (`preventDefault`); what it
+  // leaves is scrolled here, over a few frames.
   // The part of the way left after each millisecond, and the way under which it is done, in pixels.
   var KEPT = Math.exp(-1 / 45), DONE = 0.5;
   // What scrolls now: the element, how far it is still to go, and where it was last put.
-  var goes = null, way = 0, at = 0, before = 0, runs = false;
+  var goes = null, way = 0, at = 0, before = 0;
 
   function rolls(element, delta) {
     var root = element === (document.scrollingElement || document.documentElement);
@@ -59,13 +62,13 @@
     return null;
   }
 
-  function step(now) {
+  function scroll(now) {
     var gone = Math.min(Math.max(now - before, 0), 50);
     before = now;
     // Something else moved it, or it left the page: it is theirs.
     if (!goes || !goes.isConnected || Math.abs(goes.scrollTop - at) > 1.5) {
       goes = null;
-      runs = false;
+      scrolls = false;
       return;
     }
     var left = way * Math.pow(KEPT, gone);
@@ -79,10 +82,10 @@
     at = got;
     if (left === 0 || stuck) {
       goes = null;
-      runs = false;
+      scrolls = false;
       return;
     }
-    requestAnimationFrame(step);
+    requestAnimationFrame(scroll);
   }
 
   // The last to hear it: the page's own listeners come first.
@@ -98,9 +101,9 @@
       at = element.scrollTop;
     }
     way += event.deltaY;
-    if (runs) return;
-    runs = true;
+    if (scrolls) return;
+    scrolls = true;
     before = performance.now();
-    requestAnimationFrame(step);
+    requestAnimationFrame(scroll);
   }, { passive: false });
 })();
