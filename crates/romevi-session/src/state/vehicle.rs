@@ -9,7 +9,7 @@ use crate::Error;
 /// What the server decided of a vehicle, after its seats: the radio's station, a byte of
 /// [`vehicle_part`] bits and one of [`vehicle_more`]'s, then the dirt and the plate when known (protocol 29) and the condition
 /// when it is not whole and never repaired (protocol 34), and how it drives when a resource changed
-/// it (protocol 40).
+/// it (protocol 40); the second byte also says whether its alarm sounds (protocol 45).
 pub(super) fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDetail) {
     out.u32(vehicle.radio);
     let mut parts = vehicle_part::EMERGENCY * u8::from(vehicle.emergency);
@@ -28,7 +28,9 @@ pub(super) fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDe
     }
     out.u8(parts);
     let changed = vehicle.handling != Default::default();
-    out.u8(vehicle_more::HANDLING * u8::from(changed));
+    let mut more = vehicle_more::HANDLING * u8::from(changed);
+    more |= vehicle_more::ALARM * u8::from(vehicle.alarm);
+    out.u8(more);
     if let Some(dirt) = vehicle.dirt {
         out.u8(dirt.min(crate::entity::DIRT_STEPS));
     }
@@ -92,6 +94,7 @@ pub(super) fn read_vehicle(input: &mut Reader<'_>) -> Result<crate::entity::Vehi
         fireproof: parts & vehicle_part::FIREPROOF != 0,
         frozen: parts & vehicle_part::FROZEN != 0,
         invincible: parts & vehicle_part::INVINCIBLE != 0,
+        alarm: more & vehicle_more::ALARM != 0,
         handling,
         dirt,
         plate,
@@ -120,7 +123,9 @@ fn read_handling(input: &mut Reader<'_>, there: bool) -> Result<crate::handling:
 mod vehicle_more {
     /// How it drives follows, last of all.
     pub const HANDLING: u8 = 1 << 0;
-    pub const KNOWN: u8 = HANDLING;
+    /// Its alarm sounds (protocol 45).
+    pub const ALARM: u8 = 1 << 1;
+    pub const KNOWN: u8 = HANDLING | ALARM;
 }
 
 /// The bits of a vehicle's detail byte (protocol 29): what follows the radio's station.

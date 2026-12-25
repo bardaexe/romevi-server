@@ -159,6 +159,7 @@ impl<L> World<L> {
         told(happenings, &mut decisions);
         if let Some(lifetimes) = read {
             decisions.extend(self.maintain_map_objects(lifetimes.map_objects, moment));
+            decisions.extend(self.end_stale_alarms(moment.now));
         }
         if !self.carries.is_empty() {
             decisions.extend(self.check_carries(moment.requires_spawn));

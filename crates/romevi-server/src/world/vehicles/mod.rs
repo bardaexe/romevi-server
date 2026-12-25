@@ -27,11 +27,14 @@
 //! generation}`, `romevi:vehicleDestroyed` `{vehicle}`, `romevi:vehiclePlateChanged`
 //! `{vehicle, plate, previous}` (`previous` null the first time) and
 //! `romevi:vehicleConditionChanged` `{vehicle, condition, previous}` (each `{doorsOff,
-//! tyresBurst, windowsGone}`, lists of part numbers).
+//! tyresBurst, windowsGone}`, lists of part numbers) and `romevi:vehicleAlarmChanged` `{vehicle,
+//! on, reason}` (`reason` `game`, `resource`, `timeout` or `destroyed`; `source` the player whose
+//! game said it, protocol 45).
 //!
 //! Here: what a game asks that the resources are asked about first ([`Pending`]) and the events
 //! named above (`events`); the `World` methods are `world::rules::vehicles`, and what the registry did
 //! is told by `world::rules::told`.
+pub(crate) mod alarms;
 mod events;
 pub(crate) mod looks;
 mod pending;
@@ -49,3 +52,4 @@ pub(crate) const SIMULATOR: &str = "romevi:entitySimulatorChanged";
 pub(crate) const DESTROYED: &str = "romevi:vehicleDestroyed";
 pub(crate) const PLATE_CHANGED: &str = "romevi:vehiclePlateChanged";
 pub(crate) const CONDITION_CHANGED: &str = "romevi:vehicleConditionChanged";
+pub(crate) const ALARM_CHANGED: &str = "romevi:vehicleAlarmChanged";

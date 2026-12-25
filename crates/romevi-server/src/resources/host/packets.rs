@@ -154,6 +154,7 @@ impl Host {
             | ToServer::Seat { .. }
             | ToServer::Leave { .. }
             | ToServer::Radio { .. }
+            | ToServer::Alarm { .. }
             | ToServer::Dirt { .. }
             | ToServer::Condition { .. }
             | ToServer::Plate { .. }

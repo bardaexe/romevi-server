@@ -301,8 +301,11 @@ pub mod state;
 /// ([`handling::Handling`]), behind a second byte of what it has.
 /// Protocol 40: a door says how far the server holds it open, and how it gets there
 /// ([`held_door`]).
-/// Only a game and a server that are both 40 talk.
-pub const VERSION: &str = "40";
+/// Protocol 45: a vehicle's detail says whether its alarm sounds ([`entity::VehicleDetail`]'s
+/// `alarm`, a bit of its second byte), and a game says when one went off or, simulating it,
+/// stopped (`vehicle.alarm`, [`packet::ToServer::Alarm`]).
+/// Only a game and a server that are both 45 talk.
+pub const VERSION: &str = "45";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;

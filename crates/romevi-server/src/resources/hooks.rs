@@ -84,6 +84,11 @@ enum Notice {
         condition: Json,
         previous: Json,
     },
+    AlarmChanged {
+        vehicle: Option<u64>,
+        on: Json,
+        reason: Json,
+    },
     Detached {
         entity: Option<u64>,
         target: Option<u64>,
@@ -218,6 +223,11 @@ impl Notice {
                 condition: body.field("condition"),
                 previous: body.field("previous"),
             },
+            vehicles::ALARM_CHANGED => Self::AlarmChanged {
+                vehicle,
+                on: body.field("on"),
+                reason: body.field("reason"),
+            },
             _ => return None,
         })
     }
@@ -277,6 +287,7 @@ impl Notice {
             Self::VehicleDestroyed { .. } => "Vehicle.OnDestroyed",
             Self::PlateChanged { .. } => "Vehicle.OnPlateChanged",
             Self::ConditionChanged { .. } => "Vehicle.OnConditionChanged",
+            Self::AlarmChanged { .. } => "Vehicle.OnAlarmChanged",
             Self::PedDamaged { .. } => "Ped.OnDamaged",
             Self::PedDied { .. } => "Ped.OnDied",
             Self::PedTaskEnded { .. } => "Ped.OnTaskEnded",
@@ -366,7 +377,8 @@ impl EntityHooks {
             | Notice::PedLeftVehicle { .. }
             | Notice::VehicleDestroyed { .. }
             | Notice::PlateChanged { .. }
-            | Notice::ConditionChanged { .. } => self.vehicle(shared, notice, player)?,
+            | Notice::ConditionChanged { .. }
+            | Notice::AlarmChanged { .. } => self.vehicle(shared, notice, player)?,
             Notice::PedDamaged { .. } | Notice::PedDied { .. } | Notice::PedTaskEnded { .. } => {
                 self.ped(shared, notice)?
             }
@@ -428,6 +440,11 @@ impl EntityHooks {
                 condition,
                 previous,
             } => vec![self.reference(shared, vehicle)?, condition, previous],
+            Notice::AlarmChanged {
+                vehicle,
+                on,
+                reason,
+            } => vec![self.reference(shared, vehicle)?, on, reason, player],
             _ => return None,
         })
     }

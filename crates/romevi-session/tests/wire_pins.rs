@@ -113,6 +113,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::Dirt { .. } => "dirt",
         ToServer::Plate { .. } => "plate",
         ToServer::Condition { .. } => "condition",
+        ToServer::Alarm { .. } => "alarm",
         ToServer::TaskEnded { .. } => "task_ended",
         ToServer::RideSeat { .. } => "ride_seat",
         ToServer::Take { .. } => "take",
@@ -538,7 +539,7 @@ fn street_car() -> PackedEntity {
         seats: vec![],
         // Its radio: a station's hash (protocol 20); an emergency vehicle (protocol 27); its engine
         // locked, its dirt and its plate (protocol 29); fireproof (protocol 36); held and
-        // invincible (protocol 39).
+        // invincible (protocol 39); its alarm sounding (protocol 45).
         detail: Detail::vehicle(VehicleDetail {
             radio: 0x1234_5678,
             emergency: true,
@@ -546,6 +547,7 @@ fn street_car() -> PackedEntity {
             fireproof: true,
             frozen: true,
             invincible: true,
+            alarm: true,
             // How it drives (protocol 40).
             handling: romevi_session::handling::Handling {
                 power: 50,

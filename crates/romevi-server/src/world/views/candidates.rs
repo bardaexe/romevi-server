@@ -23,7 +23,7 @@ pub(crate) struct Candidate {
     /// Where it is and how it moves (metres a second): what sight takes.
     pub(super) at: [f32; 3],
     pub(super) velocity: [f32; 3],
-    /// How far it is heard now (a vehicle's engine, horn or siren), in metres.
+    /// How far it is heard now (a vehicle's engine, horn, siren or alarm), in metres.
     pub(super) loud: Option<f32>,
     /// The viewer's game simulates it or the viewer sits in it: in the view wherever it is.
     pub(super) mine: bool,
@@ -73,7 +73,10 @@ pub(crate) fn candidates(
                 id: entity.id,
                 velocity,
                 loud: (entity.kind == Kind::Vehicle)
-                    .then(|| loud::vehicle(state.body.flags, velocity))
+                    .then(|| {
+                        let alarm = state.detail.vehicle_detail().alarm;
+                        loud::vehicle(state.body.flags, alarm, velocity)
+                    })
                     .flatten(),
                 state,
                 kind: entity.kind,

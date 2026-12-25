@@ -39,12 +39,17 @@
 //!   game; the game that simulates the car says how dirty it got and the plate the game made.
 //!   A fireproof vehicle's copies have no engine fire and no petrol tank damage (protocol 36).
 //!   See `state` and `state_plate`.
+//! - **Alarms.** A car's alarm sounds on every copy while the server has it on (protocol 45); a
+//!   game says when one went off on its copy, and the simulating game when it ran out. See
+//!   `alarm`.
 //! - **Broken parts.** Doors off, tyres burst and windows gone are the server's (protocol 34):
 //!   broken or repaired on every copy, the simulated car too, where it is; the game that
 //!   simulates the car says what broke. See `condition`.
 //! - **Natives.** A resource's native call naming a shared vehicle reaches this game's copy
 //!   (`crate::world::registry::vehicle`), so `_SET_ENTITY_GHOSTED` and the like work on it.
 
+mod alarm;
+mod alarm_game;
 mod board;
 mod body;
 mod condition;
@@ -72,6 +77,8 @@ mod track;
 mod turn;
 mod wake;
 
+#[cfg(test)]
+mod alarm_tests;
 #[cfg(test)]
 mod condition_tests;
 #[cfg(test)]

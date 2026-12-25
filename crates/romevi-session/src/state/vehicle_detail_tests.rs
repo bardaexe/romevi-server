@@ -53,6 +53,8 @@ fn a_vehicle_s_detail_round_trips_in_every_combination() {
                         // Held and invincible (protocol 39), each alone and together.
                         frozen: engine_locked,
                         invincible: emergency,
+                        // The alarm (protocol 45), in the second byte with how it drives.
+                        alarm: dirt.is_some() != engine_locked,
                         // How it drives (protocol 40), with the engine lock.
                         handling: crate::handling::Handling {
                             power: 50 * u8::from(engine_locked),
@@ -154,7 +156,8 @@ fn how_a_vehicle_drives_is_read_back_and_kept_in_its_limits() {
     };
     assert_eq!(read(&[0, 1, 200, -90i8 as u8, 100]).unwrap(), slower);
     for bad in [
-        &[0, 2][..],
+        &[0, 4][..],
+        &[0, 0x80],
         &[0, 1, 50, 0],
         &[0, 1, 201, 0, 0],
         &[0, 1, 0, -91i8 as u8, 0],
@@ -162,4 +165,36 @@ fn how_a_vehicle_drives_is_read_back_and_kept_in_its_limits() {
     ] {
         assert!(read(bad).is_err(), "{bad:?}");
     }
+}
+
+/// A sounding alarm is one bit of the second byte (protocol 45), alone or with how it drives;
+/// the bits after it are still a bad frame.
+#[test]
+fn a_vehicle_s_alarm_is_a_bit_of_its_second_byte() {
+    let read = |tail: &[u8]| {
+        let mut bytes = vec![0u8];
+        bytes.extend_from_slice(&crate::radio::OFF.to_le_bytes());
+        bytes.extend_from_slice(tail);
+        let mut entity = car(1.0);
+        super::entities::read_detail(&mut Reader::new(&bytes), &mut entity)
+            .map(|()| entity.detail.vehicle_detail())
+    };
+    let alone = read(&[0, 2]).unwrap();
+    assert!(alone.alarm);
+    assert_eq!(alone.handling, crate::handling::Handling::default());
+    let with_handling = read(&[0, 3, 200, 0, 0]).unwrap();
+    assert!(with_handling.alarm && with_handling.handling.power == 200);
+    assert!(!read(&[0, 0]).unwrap().alarm);
+    for unknown in [4u8, 8, 0x40, 0x80] {
+        assert!(read(&[0, 2 | unknown]).is_err(), "{unknown:#x}");
+    }
+    // An alarm alone is something decided: the vehicle has a detail.
+    let sounding = crate::entity::VehicleDetail {
+        alarm: true,
+        ..Default::default()
+    };
+    assert_ne!(
+        crate::entity::Detail::vehicle(sounding),
+        crate::entity::Detail::None
+    );
 }

@@ -100,6 +100,8 @@ pub(crate) struct World<L> {
     pub(crate) player_grid: views::PlayerGrid,
     /// The looks resources gave shared vehicles.
     pub(crate) vehicle_looks: vehicles::looks::Looks,
+    /// The car alarms that sound, and since when.
+    pub(crate) alarms: vehicles::alarms::Alarms,
     /// The looks resources gave shared peds.
     pub(crate) ped_looks: peds::looks::Looks,
     /// The place types and game systems resources set for routing buckets and players.
@@ -155,6 +157,7 @@ impl<L> World<L> {
             sight: sight::Book::default(),
             player_grid: views::PlayerGrid::default(),
             vehicle_looks: vehicles::looks::Looks::default(),
+            alarms: vehicles::alarms::Alarms::default(),
             ped_looks: peds::looks::Looks::default(),
             system_rules: features::rules::Rules::default(),
             carries: carries::Carries::default(),

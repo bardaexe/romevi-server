@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "40",
+  "protocol": "45",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,7 +28,7 @@
     "convars": 173,
     "globals": 2,
     "manifest": 14,
-    "members": 862,
+    "members": 865,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -28144,6 +28144,75 @@
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         },
         {
+          "id": "ref:method/Vehicle:IsAlarmOn",
+          "name": "IsAlarmOn",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether its alarm sounds, as the server has it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether the alarm of the car you sit in sounds",
+              "lua": "Command.Register('isalarm', function(player)\n    local vehicle = player and player:GetVehicle()\n    if not vehicle then return end\n    return vehicle:IsAlarmOn() and 'Its alarm sounds' or 'Its alarm is quiet'\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetAlarm",
+          "name": "SetAlarm",
+          "sides": [
+            "server"
+          ],
+          "summary": "Starts its alarm in every game that shows it, or ends it.",
+          "description": "Every player near hears it at the same car, a player who comes near later too. It ends when the\ngame's own alarm runs out in the game that simulates the car, when a resource ends it, when the car\nis wrecked or gone, or after a minute and a half at the latest. A wreck's alarm does not start\n(`'destroyed'`). A car whose model has no alarm may answer `true` and end at once: `OnAlarmChanged`\nsays so.",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "destroyed"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Sound or silence the alarm of the car you sit in",
+              "lua": "Command.Register('alarm', function(player)\n    local vehicle = player and player:GetVehicle()\n    if vehicle then vehicle:SetAlarm(not vehicle:IsAlarmOn()) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
           "id": "ref:method/Vehicle:GetHandling",
           "name": "GetHandling",
           "sides": [
@@ -29403,6 +29472,56 @@
             {
               "title": "Log every door that comes off",
               "lua": "Vehicle.OnConditionChanged(function(vehicle, condition, previous)\n    if #condition.doorsOff > #previous.doorsOff then\n        print(('Vehicle %d lost a door'):format(vehicle.Id))\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:hook/Vehicle.OnAlarmChanged",
+          "name": "OnAlarmChanged",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "vehicle",
+              "type": "Vehicle",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "reason",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player?",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player whose game said it; nil for a resource's or the server's own."
+            }
+          ],
+          "asks": false,
+          "summary": "A vehicle's alarm started or ended.",
+          "description": "`reason` says why: `'game'` (a player's game said it went off, or, simulating the car, that it ran\nout: `player` is that player, who sits in the car or stands near it; that is no proof they set it\noff), `'resource'` (`SetAlarm`), `'timeout'` (it sounded for a minute and a half) or `'destroyed'`\n(the car is a wreck).",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a car's owner when its alarm goes off",
+              "lua": "Vehicle.OnAlarmChanged(function(vehicle, on, reason, player)\n    if not on or reason ~= 'game' then return end\n    local owner = vehicle:GetCreator()\n    if Player.Is(owner) then\n        owner:Notify('The alarm of your car went off')\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"

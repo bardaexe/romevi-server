@@ -35,6 +35,8 @@ pub(crate) struct Shown {
     pub(super) written_at: Option<Instant>,
     /// When the horn was last sounded.
     pub(super) horn_at: Option<Instant>,
+    /// Since when it pulses its alarm with the horn and the hazards (`super::alarm`).
+    pub(super) alarm_since: Option<Instant>,
 }
 
 /// What to write this frame.

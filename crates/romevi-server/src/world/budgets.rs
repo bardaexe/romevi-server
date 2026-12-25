@@ -78,6 +78,9 @@ pub(crate) fn of(packet: &ToServer) -> Option<Budget> {
         ToServer::Aim { .. } => budget("fight.aim", 40.0, 200.0),
         // Tuning through every station.
         ToServer::Radio { .. } => budget("vehicle.radio", 5.0, 40.0),
+        // An alarm that went off near the player, said a few times until the views have it, and
+        // the end of one: a few a minute.
+        ToServer::Alarm { .. } => budget("vehicle.alarm", 1.0, 10.0),
         // What changes on the vehicles a game simulates: a whole street's when it takes them over.
         ToServer::Plate { .. } | ToServer::Condition { .. } | ToServer::Dirt { .. } => {
             budget("vehicle.state", 40.0, 400.0)
