@@ -16,10 +16,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use romevi_session::entity::EntityId;
 use romevi_session::order::{
-    Carries, Fastened, Fastening, Looks, Sits, VehicleLooks, WeaponAttachments,
+    Carries, Fastened, Fastening, Looks, Sits, Spared, VehicleLooks, WeaponAttachments,
 };
 use romevi_session::sit::Sit;
 use romevi_session::{Order, PlayerId};
+
+/// The most a game is told its player cannot hurt: more are never near one player, and it bounds the
+/// order.
+const MOST_SPARED: usize = 512;
 
 /// What each game was shown at its last view, and the vehicles it was told a look of.
 #[derive(Debug, Default)]
@@ -43,6 +47,8 @@ pub(crate) struct Given {
     carries: Vec<(u64, u64)>,
     /// The fastenings this game was told last.
     fastened: Vec<Fastening>,
+    /// Whom its player cannot hurt, as this game was told last.
+    spared: Vec<u64>,
 }
 
 /// What came into a game's view.
@@ -188,10 +194,7 @@ impl Scope {
     /// and target it shows (or is); none when it was told the same last.
     pub(crate) fn fastened(&mut self, viewer: PlayerId, all: &[Fastening]) -> Option<Order> {
         let given = self.games.get_mut(&viewer)?;
-        let shows = |id: u64| match EntityId::new(id) {
-            Some(entity) => given.entities.contains(&entity),
-            None => id == viewer.get() || given.players.contains(&PlayerId::new(id)),
-        };
+        let shows = |id: u64| id == viewer.get() || given.shows(id);
         let all: Vec<Fastening> = all
             .iter()
             .copied()
@@ -202,6 +205,20 @@ impl Scope {
         }
         given.fastened.clone_from(&all);
         Some(Order::Fastened(Fastened { all }))
+    }
+
+    /// What `viewer`'s game is told when its player cannot hurt `all`: those of them it shows, and
+    /// nothing of anyone else; none when it was told the same last.
+    pub(crate) fn spared(&mut self, viewer: PlayerId, all: Vec<u64>) -> Option<Order> {
+        let given = self.games.get_mut(&viewer)?;
+        let mut targets = all;
+        targets.retain(|id| given.shows(*id));
+        targets.truncate(MOST_SPARED);
+        if targets == given.spared {
+            return None;
+        }
+        given.spared.clone_from(&targets);
+        Some(Order::Spared(Spared { targets }))
     }
 
     /// `order` as `viewer`'s game is told it: of the looks it carries, those of what the game
@@ -264,6 +281,14 @@ pub(crate) fn cut_players(
 }
 
 impl Given {
+    /// Whether the game shows `id`: a player, or a shared entity by its id.
+    fn shows(&self, id: u64) -> bool {
+        match EntityId::new(id) {
+            Some(entity) => self.entities.contains(&entity),
+            None => self.players.contains(&PlayerId::new(id)),
+        }
+    }
+
     /// The game was told these vehicle looks: those with parts or a preset it keeps, a bare one
     /// it forgets.
     fn told(&mut self, looks: &[(u32, u32, Vec<u32>)]) {

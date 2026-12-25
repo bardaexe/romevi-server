@@ -47,7 +47,7 @@ run	free roam begins once; the next session is told at once	romevi-client: stati
 server	resources	romevi-client: static FUNCTIONS: Mutex<Functions> = Mutex::new(Functions::new())
 run	the session holder: a switch swaps what it holds	romevi-client: static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0)
 server	spawn	romevi-client: static GIVING: Mutex<Option<(Creation, u32, Value)>> = Mutex::new(None)
-server	combat	romevi-client: static MARKERS: Mutex<Book> = Mutex::new(Book(BTreeMap::new()))
+server	combat	romevi-client: static MARKERS: Mutex<Book> = Mutex::new(Book { targets: BTreeMap::new(), spared: BTreeSet::new(), })
 run	the player's own overlay, the same on every server	romevi-client: static SOCIAL: Social = Social::new()
 server	spawn	romevi-client: static TAKING: Mutex<Vec<Taking>> = Mutex::new(Vec::new())
 server	spawn	romevi-client: static GOING: Mutex<Option<Going>> = Mutex::new(None)

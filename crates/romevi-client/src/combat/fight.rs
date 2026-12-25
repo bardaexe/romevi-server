@@ -104,6 +104,7 @@ pub(crate) fn read(order: &romevi_session::Order) -> Option<Order> {
 /// From the session thread: the server's orders of one turn, the player's ammunition among them.
 pub(crate) fn orders(received: &[romevi_session::Order]) {
     crate::combat::ammo::orders(received);
+    markers::orders(received);
     let Ok(mut orders) = ORDERS.lock() else {
         return;
     };

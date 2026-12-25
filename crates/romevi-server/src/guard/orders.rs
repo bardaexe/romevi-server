@@ -109,7 +109,8 @@ fn kind(order: &Order) -> Kind {
         | Order::Model(_)
         | Order::PedLooks(_)
         | Order::TextureReplacements(_)
-        | Order::VoiceEffects(_) => Kind::Nothing,
+        | Order::VoiceEffects(_)
+        | Order::Spared(_) => Kind::Nothing,
     }
 }
 

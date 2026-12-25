@@ -31,7 +31,7 @@ pub use bodies::{
     Carries, Cause, Claim, Condition, Damage, Explosion, Fastened, Fastening, Fire, FlightRecord,
     GiveWeapon, InteriorSet, LookPreview, Looks, MAX_ATTRIBUTE_RANK, MapObjects, MapPart, Money,
     PassThrough, PedLooks, PhoneModels, Pickup, Projectile, Proposal, Refused, Relationships,
-    SceneryHide, Seat, SeatOrder, Sits, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate,
+    SceneryHide, Seat, SeatOrder, Sits, Spared, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate,
     StreetAnswer, Streets, TakeWeapon, Teleport, TextureReplacement, TextureReplacements,
     VehicleLooks, WeaponAttachments,
 };
@@ -184,4 +184,6 @@ pub enum Order {
     Ammo(Ammo),
     /// Say what a model is: its size and its bones (protocol 40, [`crate::model`]).
     Model(crate::model::Ask),
+    /// Whom of those it is shown this game's player cannot hurt (protocol 42): when that changes.
+    Spared(Spared),
 }

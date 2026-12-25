@@ -147,6 +147,9 @@ pub(crate) fn orders() -> Vec<Order> {
             armour: Some(30.0),
         }),
         Order::Refused(order::Refused { target: 2, code: 4 }),
+        Order::Spared(order::Spared {
+            targets: vec![2, 1_000_004],
+        }),
         Order::Explosion(order::Explosion {
             kind: 4,
             at: [1.0, 2.0, 3.0],

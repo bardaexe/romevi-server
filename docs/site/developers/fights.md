@@ -37,10 +37,11 @@ game's settings. There is nothing to script:
 - A hit on a player or a shared ped is marked **at once**, before the server has judged it: the
   answer takes a round trip, which would feel late on every shot.
 - A **kill** is marked only when the server says they died.
-- When a hit is refused because friendly fire is off, or the target is invincible or dead, or when
-  your resource forbids it ([`Player.OnDamaged`](ref:hook/Player.OnDamaged) returns `false`), the first
-  hit may still show a marker. The next ones on that target do not, until the server counts one or
-  ten seconds pass without a hit.
+- Whom the shooter **cannot hurt** gets no marker: a teammate while friendly fire is off, and whoever
+  your resource made invincible. The server tells the game beforehand, for those it shows it.
+- What your resource forbids case by case ([`Player.OnDamaged`](ref:hook/Player.OnDamaged) returns
+  `false`) nobody can know beforehand: the first hit still shows a marker. The next ones on that target do
+  not, until the server counts one or ten seconds pass without a hit.
 - A fire marks nothing but the death. An explosion is marked when the server deals its damage.
 
 ## Armour

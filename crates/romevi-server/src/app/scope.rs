@@ -72,6 +72,15 @@ impl Hub {
         });
     }
 
+    /// `viewer` cannot hurt `spared`: their game is told of those its last view showed, when that is
+    /// not what it was told before.
+    pub(crate) fn tell_spared(&self, viewer: PlayerId, spared: Vec<u64>) {
+        let told = self.scope().spared(viewer, spared);
+        if let Some(order) = told {
+            self.send_order(viewer, order);
+        }
+    }
+
     /// `viewer`'s push stream opened or closed: its game is given nothing until its next view.
     pub(crate) fn scope_forget(&self, viewer: PlayerId) {
         self.scope().forget(viewer);

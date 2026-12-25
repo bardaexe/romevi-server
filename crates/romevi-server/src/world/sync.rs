@@ -76,6 +76,8 @@ pub(crate) struct ViewParts {
     pub(crate) marks: Arc<Marks>,
     /// Who of them fired lately, heard how far.
     pub(crate) shots: BTreeMap<Subject, f32>,
+    /// Whom of them the viewer cannot hurt, for their hit marker.
+    pub(crate) spared: Vec<u64>,
     pub(crate) now: Instant,
 }
 
@@ -413,6 +415,7 @@ impl<L> World<L> {
             .collect();
         let candidates = views::candidates(id, at, &self.entities);
         let shots = self.heard(&others, &candidates, moment.now);
+        let spared = self.spared(id, &others, &candidates);
         ViewParts {
             at,
             others,
@@ -431,6 +434,7 @@ impl<L> World<L> {
             scene: self.sight.scene(),
             marks: self.sight.marks(),
             shots,
+            spared,
             now: moment.now,
         }
     }
