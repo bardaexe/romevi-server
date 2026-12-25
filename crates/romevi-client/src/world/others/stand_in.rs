@@ -16,7 +16,7 @@ use crate::game::arming::Armed;
 use crate::game::making::Body;
 use crate::game::native;
 use crate::game::settling::Settling;
-use crate::game::{Game, entity};
+use crate::game::{Game, entity, limp};
 use crate::world::registry;
 
 /// Frames a stand-in whose ped (or car) left the game rests before it is made again: a ped the
@@ -222,6 +222,7 @@ pub(super) fn own(game: &Game, ped: &Value) {
     );
     game.run(native!("SET_PED_KEEP_TASK"), &[ped.clone(), json!(true)]);
     game.run(native!("SET_PED_CAN_RAGDOLL"), &[ped.clone(), json!(false)]);
+    limp::hold_on(game, ped, true);
     game.run(
         native!("SET_ENTITY_INVINCIBLE"),
         &[ped.clone(), json!(true)],

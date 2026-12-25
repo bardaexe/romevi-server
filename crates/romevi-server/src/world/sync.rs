@@ -293,6 +293,18 @@ impl<L> World<L> {
             && self.found(decisions, id, (motion::SILENT_TRAVEL, check), detail, now)
     }
 
+    /// A ped is out of its seat in the game that simulates it: what the resources are told (nothing
+    /// of the streets' own, of which there are many).
+    fn fallen(&mut self, ped: EntityId, now: Instant) -> Option<Happening> {
+        let (entity, seat) = self.entities.unseat_ped(ped, now)?;
+        let ambient = self.entities.get(ped).is_some_and(|ped| ped.ambient());
+        (!ambient).then_some(Happening::Left {
+            player: entities::holder(ped),
+            entity,
+            seat,
+        })
+    }
+
     /// The game's reports of the entities it simulates, under the owner's rules: what died or was
     /// destroyed by them, and what goes to another game.
     fn take_reports(
@@ -321,6 +333,9 @@ impl<L> World<L> {
             }
             if !reported.taken {
                 continue;
+            }
+            if reported.unseated {
+                happenings.extend(self.fallen(report.id, moment.now));
             }
             self.entities.remember(report.id, moment.clock);
             if was || !self.entities.destroyed(report.id) {

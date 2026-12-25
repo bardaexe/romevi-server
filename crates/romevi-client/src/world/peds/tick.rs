@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use crate::game::arming::{Armed, arm};
 use crate::game::native;
 use crate::game::settling::Settling;
-use crate::game::{Game, entity as handle, making, motion, take_up};
+use crate::game::{Game, entity as handle, limp, making, motion, take_up};
 use crate::platform::telemetry::decision;
 use crate::world::registry;
 
@@ -230,6 +230,7 @@ fn rest(game: &Game, copy: &mut Copy, guid: u128) {
     game.delete(guid);
     copy.body = making::Body::Resting(making::RETRY_FRAMES);
     copy.seen = Default::default();
+    copy.falls = Default::default();
     copy.simulating = None;
     copy.generation = 0;
     copy.applied = None;
@@ -310,6 +311,7 @@ fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared
         armed: Armed::Unarmed,
         riding: Default::default(),
         worn: None,
+        falls: Default::default(),
         seen: Default::default(),
     });
     copy.place = shared.body.position;
@@ -349,6 +351,8 @@ fn hand_over(game: &Game, copy: &mut Copy, this: &Shown) {
             native!("SET_PED_CAN_RAGDOLL"),
             &[ped.clone(), json!(simulating)],
         );
+        limp::hold_on(game, ped, !simulating);
+        copy.falls = Default::default();
         if !simulating && copy.simulating.is_some() {
             // Its task was this game's: the walk takes over.
             game.run(
@@ -389,6 +393,9 @@ fn seat(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown)
                 native!("SET_PED_INTO_VEHICLE"),
                 &[ped.clone(), handle(car), json!(seat)],
             );
+        } else if !simulating && !motion::limp(game, ped) {
+            super::falls::out(game, ped);
+            copy.tasked = None;
         }
         copy.seated = seat;
     }
@@ -441,6 +448,9 @@ fn simulate(
     {
         // Not healed yet: the health the game shows is not the server's.
         read.engine = shared.body.engine;
+    }
+    if let Some(read) = state.as_mut() {
+        read.flags |= super::falls::told(game, &mut copy.falls, ped, copy.seated);
     }
     follow_task(game, outgoing, copy, me, this, state.as_ref());
     if let Some(state) = state
@@ -529,7 +539,9 @@ fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
         );
     }
     copy.generation = shared.generation;
-    if copy.seated.is_none() && !lies(game, this) {
+    let down = copy.seated.is_none()
+        && super::falls::follow(game, &mut copy.falls, ped, shared.body.flags);
+    if copy.seated.is_none() && !down && !lies(game, this) {
         let frozen = this.detail.flags & ped_flag::FROZEN != 0;
         let pose = motion::pose_of(
             shared.body.position,

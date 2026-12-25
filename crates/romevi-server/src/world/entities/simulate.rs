@@ -138,6 +138,7 @@ impl Registry {
                 reported.repair = entity.judge_repair(&mut body, receipt.rules.repair);
             }
             Kind::Ped => {
+                reported.unseated = body.flags & ped::UNSEATED != 0;
                 let invincible = entity
                     .ped()
                     .is_some_and(|p| p.flags & ped_flag::INVINCIBLE != 0);
@@ -432,17 +433,19 @@ impl<'a> Choice<'a> {
 }
 
 /// What a game's report `body` of a ped keeps of what the server had (`kept`): health and armour
-/// only fall, not at all for a dead or an `invincible` one, and the server's flags stay.
+/// only fall, not at all for a dead or an `invincible` one, and the server's flags stay but
+/// whether it lies limp.
 fn keep_ped(body: &mut PackedBody, kept: &PackedBody, invincible: bool) {
     if invincible || kept.flags & ped::DEAD != 0 {
         (body.engine, body.body) = (kept.engine, kept.body);
-        body.flags = kept.flags;
+        body.flags = kept.flags & !ped::LIMP | body.flags & ped::LIMP;
         return;
     }
     body.engine = body.engine.clamp(0, kept.engine.max(0));
     body.body = body.body.min(kept.body);
     let died = body.flags & ped::DEAD != 0 || body.engine <= 0;
-    body.flags = kept.flags | if died { ped::DEAD } else { 0 };
+    let limp = body.flags & ped::LIMP;
+    body.flags = kept.flags & !ped::LIMP | limp | if died { ped::DEAD } else { 0 };
     if died {
         // A death takes the armour, as a player's.
         (body.engine, body.body) = (0, 0);
