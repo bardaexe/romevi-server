@@ -4,6 +4,7 @@
 //! The roster: seats taken, placed in the world, taken back and freed.
 use crate::world::World;
 use crate::world::decisions::Decisions;
+use crate::world::respawns::Place;
 use crate::world::roster::{GRACE, Handover};
 use romevi_session::entity::player_flag;
 use romevi_session::order::{Condition, Order};
@@ -80,6 +81,11 @@ impl<L> World<L> {
         }
         seat.spawned = true;
         seat.standing.respawn();
+        let place = Place {
+            position: spawn.position(),
+            heading: spawn.heading(),
+        };
+        seat.trail.placed(place, now);
         let first = spawn.with_model(seat.model);
         if let Some(player) = self.players.get_mut(&id) {
             player.motion = Some(Motion {

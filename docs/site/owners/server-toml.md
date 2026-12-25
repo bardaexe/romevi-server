@@ -654,7 +654,8 @@ it off there.
 **Deaths and doors.** With `death.enabled = true` (the default) a dead player sees the game's own death
 screen and comes back by themselves after `death.respawn_ms`, with full health; weapons and money
 stay. They come back at the nearest of your `death.respawn_points`, or without any where they last
-stood safely on foot, 25 to 300 metres from where they died. `death.filter = false` and
+walked on foot, 25 to 300 metres from where they died. A player who walked nowhere near, or who dies
+again within 10 seconds of coming back, comes back at the last spawn a resource gave them. `death.filter = false` and
 `death.wasted_screen = false` take single parts off that screen; which of the game's screen effects make up
 the grey look is still being confirmed, so a player may see part of it for a moment. A resource
 that spawns the player first always wins, and a game mode with deaths of its own turns the system

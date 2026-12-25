@@ -43,6 +43,7 @@ impl<L> World<L> {
             if dead && !here && seat.fallen != Fallen::Up {
                 continue;
             }
+            let when = seat.fallen.since(now);
             if !seat.fallen.due((dead, on), rule.after, now) {
                 continue;
             }
@@ -53,7 +54,10 @@ impl<L> World<L> {
                 })
             });
             if let Some(died) = died {
-                due.push((id, respawns::place(&rule.points, &seat.trail, died)));
+                due.push((
+                    id,
+                    respawns::place(&rule.points, &mut seat.trail, died, when),
+                ));
             }
         }
         due
