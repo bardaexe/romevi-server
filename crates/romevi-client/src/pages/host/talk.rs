@@ -32,6 +32,7 @@ pub fn page(page: &Page) {
     if let Ok(mut pages) = nui.pages.lock() {
         pages.insert(page.resource.clone(), shown);
     }
+    nui.refocus();
     // The supervisor shows it, or starts the host again with the network it lists sites for:
     // once for all the pages that arrive in a row.
     nui.out(Out::Page(page.resource.clone()));
@@ -134,6 +135,7 @@ pub fn deliver(packet: ToClient) -> bool {
         } => {
             if let Ok(mut focused) = nui.focus.lock() {
                 if focus {
+                    nui.pressed.store(0, Ordering::Release);
                     focused.insert(resource.clone(), cursor);
                 } else {
                     focused.remove(&resource);

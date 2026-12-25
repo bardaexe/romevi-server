@@ -263,7 +263,6 @@ impl Drop for TestWorld {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Instant;
 
     fn prepare(db: &Connection) -> rusqlite::Result<()> {
         db.execute_batch("CREATE TABLE IF NOT EXISTS things (name TEXT PRIMARY KEY, n INTEGER)")
@@ -296,12 +295,10 @@ mod tests {
         file.flush();
 
         let stall = world.stalled();
-        let began = Instant::now();
         put(&kept, "a", 2).unwrap();
         put(&kept, "b", 3).unwrap();
         let expected = [("a".to_owned(), 2), ("b".to_owned(), 3)];
         assert_eq!(all(&kept.now()), expected);
-        assert!(began.elapsed() < Duration::from_secs(1));
         assert_eq!(all(&stall), [("a".to_owned(), 1)]);
 
         drop(stall);

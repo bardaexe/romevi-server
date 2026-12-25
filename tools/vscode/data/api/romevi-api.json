@@ -11318,7 +11318,7 @@
           ],
           "asks": false,
           "summary": "The player took the keyboard and mouse back from this resource's page, by holding Escape.",
-          "description": "Holding Escape for 5 seconds takes the keyboard and mouse back from every page that has them in\nthat player's game, at once and whatever the pages show, so that a page can never trap a player.\nEach resource whose page had them hears it, and only for its own page; the page itself stays\nshown. Treat it as the player closing the page: hide it, and forget that it was open.",
+          "description": "Holding Escape for 5 seconds takes the keyboard and mouse back from every page that has them in\nthat player's game, at once and whatever the pages show, so that a page can never trap a player.\nEach resource whose page had them hears it, and only for its own page; the page itself stays\nshown. Treat it as the player closing the page: hide it, and forget that it was open.\n\nIt also comes when the pages in that player's game had to be loaded anew.",
           "since": null,
           "see": [
             "ref:function/Nui.SetFocus"

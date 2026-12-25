@@ -10,7 +10,7 @@ use std::{
     path::PathBuf,
     sync::{
         Arc, Mutex, OnceLock,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc,
     },
     time::{Duration, Instant},
@@ -28,7 +28,7 @@ use super::builtin::Builtin;
 use super::input::Polled;
 use super::talk::Waiting;
 use super::turn::{Carried, WAIT_FOR_WORDS, WAIT_WHILE_ARRIVING, Watch};
-use super::watchdog::{Ended, Failure, Heard, supervise};
+use super::watchdog::{Ended, Failure, Heard, answers, supervise};
 use super::{HOST, HOST_FOLDER};
 
 /// What the supervisor ([`supervise`]) does with the host.
@@ -102,6 +102,11 @@ pub(super) struct Nui {
     pub(super) focus: Mutex<BTreeMap<String, bool>>,
     pub(super) keys: AtomicBool,
     pub(super) cursor: AtomicBool,
+    /// The host runs and its loop turns: what the pages are given reaches them. While it does not
+    /// (starting, hung, gone), no page holds the keyboard or the mouse.
+    pub(super) answers: AtomicBool,
+    /// Key presses sent to the pages since one was last given the keyboard: how many, for the log.
+    pub(super) pressed: AtomicU64,
     pub(super) polled: Mutex<Polled>,
     /// Pages shown, by resource.
     pub(super) pages: Mutex<BTreeMap<String, Shown>>,
@@ -228,6 +233,8 @@ impl Nui {
             focus: Mutex::default(),
             keys: AtomicBool::new(false),
             cursor: AtomicBool::new(false),
+            answers: AtomicBool::new(false),
+            pressed: AtomicU64::new(0),
             polled: Mutex::default(),
             pages: Mutex::default(),
             builtins: Mutex::default(),
@@ -305,6 +312,8 @@ impl Nui {
             if let Some(ended) = watch.judged(&host, &now, started) {
                 return ended;
             }
+            self.answers
+                .store(answers(&now, started.elapsed()), Ordering::Release);
             crate::pages::stats::host(host.processor_time(), options.limits.processors);
             if let Some(ended) =
                 self.restart_for_pages(&host, &mut output, &mut watch, &now, started)
@@ -351,6 +360,9 @@ impl Nui {
         }
         for message in shown {
             ipc::write(output, &message)?;
+        }
+        for holder in self.holders() {
+            ipc::write(output, &holder)?;
         }
         for id in crate::pages::dui::live() {
             if let Some(view) = view_for(host, id) {
@@ -574,15 +586,5 @@ impl Nui {
 
     pub(super) fn send(&self, message: ToHost) {
         self.out(Out::Say(message));
-    }
-
-    pub(super) fn refocus(&self) {
-        let (keys, cursor) = self
-            .focus
-            .lock()
-            .map(|focus| (!focus.is_empty(), focus.values().any(|cursor| *cursor)))
-            .unwrap_or_default();
-        self.keys.store(keys, Ordering::Release);
-        self.cursor.store(cursor, Ordering::Release);
     }
 }

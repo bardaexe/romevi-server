@@ -392,6 +392,46 @@ fn after_a_refresh_a_connected_player_s_game_has_the_in_game_functions_before_th
     );
 }
 
+/// A resource that stops gives the keyboard and mouse its page had back to the players at once, even
+/// if it gave them to its page in its last moment; started again, it may give them anew.
+#[test]
+fn a_resource_that_stops_gives_the_keyboard_back() {
+    use romevi_session::packet::ToClient;
+    let fixture = Fixture::new();
+    fixture.resource(
+        "menu",
+        "script 'server.lua'\nui_page 'ui.html'\nfiles { 'ui.html' }",
+        "Resource.OnStopping(function(name)
+            if name ~= 'menu' then return end
+            for _, player in ipairs(Player.All()) do Nui.SetFocus(player, true) end
+        end)
+        Command.Register('open', function(player) Nui.SetFocus(player, true) end)",
+    );
+    std::fs::write(fixture.0.join("menu/ui.html"), "<!doctype html>").unwrap();
+    fixture.resource("tools", "script 'server.lua'", "");
+    let mut host = fixture.host(&["menu", "tools"]);
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    host.players(vec![player(1)]);
+    let told = |host: &mut Host| {
+        host.outgoing();
+        romevi_session::packet::lines(&host.pull(1))
+            .filter_map(|line| match ToClient::decode(line).unwrap() {
+                ToClient::NuiFocus {
+                    resource, focus, ..
+                } => Some((resource, focus)),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    told(&mut host);
+    host.stop_one("tools").unwrap();
+    assert!(told(&mut host).is_empty(), "it has no page");
+    host.stop_one("menu").unwrap();
+    assert_eq!(told(&mut host), [("menu".to_owned(), false)]);
+    host.start_one("menu").unwrap();
+    assert!(told(&mut host).is_empty());
+}
+
 #[test]
 fn a_run_a_game_lacks_the_function_of_is_sent_again_once() {
     let fixture = Fixture::new();

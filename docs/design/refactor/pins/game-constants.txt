@@ -2800,6 +2800,9 @@ src/guards/patch.rs: const CONTEXT_CONTROL: u32 = 0x10_0001
 src/guards/patch.rs: const CONTEXT_SIZE: usize = 0x4D0
 src/guards/patch.rs: const CONTEXT_FLAGS_AT: usize = 0x30
 src/guards/patch.rs: const CONTEXT_RIP_AT: usize = 0xF8
+src/guards/patch.rs: const CONTEXT_UNREAD: Refused = "peer context could not be read"
+src/guards/patch.rs: const TRIES: u32 = 20
+src/guards/patch.rs: const TRY_AGAIN: std::time::Duration = std::time::Duration::from_millis(1)
 src/guards/ped_arrays.rs: 0x613B56
 src/guards/ped_arrays.rs: 0x6F9AD6
 src/guards/ped_arrays.rs: 0x48
@@ -7089,6 +7092,8 @@ src/ui/pause/code.rs: 0x23A7A20
 src/ui/pause/code.rs: 0x78AEF40
 src/ui/pause/code.rs: 0x1B6C
 src/ui/pause/code.rs: 0xEF8
+src/ui/pause/code.rs: 0x1B70
+src/ui/pause/code.rs: 0x1008
 src/ui/pause/code.rs: 0x30
 src/ui/pause/code.rs: 0x21C
 src/ui/pause/code.rs: 0x220
@@ -7098,6 +7103,7 @@ src/ui/pause/code.rs: 0x00
 src/ui/pause/code.rs: 0x04
 src/ui/pause/code.rs: 0x08
 src/ui/pause/code.rs: 0x10
+src/ui/pause/code.rs: 0x18
 src/ui/pause/code.rs: 0x239E120
 src/ui/pause/code.rs: 0x239E610
 src/ui/pause/code.rs: 0x239F9C0
@@ -7165,6 +7171,8 @@ src/ui/pause/code.rs: const VALUE_CHANGED: Detour = Detour { code: Code { name: 
 src/ui/pause/code.rs: const SETTINGS_PAGE: u64 = 0x78A_EF40
 src/ui/pause/code.rs: const PAGE_OPEN_TAB: u64 = 0x1B6C
 src/ui/pause/code.rs: const PAGE_TAB_ARRAY: u64 = 0xEF8
+src/ui/pause/code.rs: const PAGE_FOCUSED_ROW: u64 = 0x1B70
+src/ui/pause/code.rs: const PAGE_MODEL: u64 = 0x1008
 src/ui/pause/code.rs: const TAB_ID: u64 = 0x30
 src/ui/pause/code.rs: const MODEL_SECTIONS: u64 = 0x21C
 src/ui/pause/code.rs: const MODEL_SECTION_ARRAY: u64 = 0x220
@@ -7174,6 +7182,7 @@ src/ui/pause/code.rs: const SECTION_ROOM: u64 = 0x00
 src/ui/pause/code.rs: const SECTION_ROWS: u64 = 0x04
 src/ui/pause/code.rs: const SECTION_ROW_ARRAY: u64 = 0x08
 src/ui/pause/code.rs: const SECTION_HEADING: u64 = 0x10
+src/ui/pause/code.rs: const SECTION_SHOWN: u64 = 0x18
 src/ui/pause/code.rs: const FIND_SECTION: Code = Code { name: "a Settings section found or made", rva: 0x239_E120, bytes: "56 57 53 48 83 EC 20 48 85 D2 74 0B 48 89 D0", }
 src/ui/pause/code.rs: const ADD_ROW: Code = Code { name: "a Settings row added", rva: 0x239_E610, bytes: "56 57 55 53 48 83 EC 28 48 89 CE 48 8B 0D ?? ?? ?? ?? 49 BA 00 00 00 00 FF FF FF FF", }
 src/ui/pause/code.rs: const BUTTON_ROW: Code = Code { name: "the Settings button row's constructor", rva: 0x239_F9C0, bytes: "56 48 83 EC 20 48 89 CE E8 33 00 00 00", }
@@ -7191,6 +7200,7 @@ src/ui/pause/code.rs: const ROW_LABEL: u64 = 0x1C
 src/ui/pause/code.rs: const ROW_HELP: u64 = 0x20
 src/ui/pause/code.rs: const ROW_STATE: u64 = 0x38
 src/ui/pause/code.rs: const ROW_GREYED: u64 = 0x54
+src/ui/pause/code.rs: const HIDDEN_ROW: u8 = 2
 src/ui/pause/code.rs: const ROW_REFERENCE: u64 = 0x40
 src/ui/pause/code.rs: const REFERENCE_BYTES: usize = 0x18
 src/ui/pause/code.rs: const READ_VALUES: u64 = 7
@@ -7209,6 +7219,8 @@ src/ui/pause/entries.rs: 0x2226FB22
 src/ui/pause/entries.rs: const SETTINGS_LABEL: u32 = 0x2226_FB22
 src/ui/pause/entries.rs: const SETTINGS_PLACE: u32 = 5
 src/ui/pause/entries.rs: const STORE_PLACE: u32 = 2
+src/ui/pause/focus.rs: const MOST_SECTIONS: u32 = 64
+src/ui/pause/focus.rs: const MOST_SECTION_ROWS: u32 = 512
 src/ui/pause/game_entry.rs: 0xB844A0
 src/ui/pause/game_entry.rs: 0x0EFA3D24
 src/ui/pause/game_entry.rs: 0x2482E34C
@@ -7280,16 +7292,14 @@ src/ui/pause/model.rs: const GREYED: u32 = 1 << 16
 src/ui/pause/model.rs: const HAS_HELP: u32 = 1 << 17
 src/ui/pause/model.rs: const PART: u32 = 0xFF
 src/ui/pause/model.rs: const TRIES: usize = 1000
-src/ui/pause/pages.rs: 0xFFFF
 src/ui/pause/pages.rs: const KEPT: usize = 64
 src/ui/pause/pages.rs: const PRESSED: u64 = 1
 src/ui/pause/pages.rs: const SET: u64 = 2
+src/ui/pause/pages.rs: const NO_BUTTON: u64 = 3
+src/ui/pause/pages.rs: const INPUT: u64 = 4
+src/ui/pause/pages.rs: const KNOWN_INPUTS: usize = 12
 src/ui/pause/pages.rs: const MOST_LOST: u32 = 16
-src/ui/pause/pages.rs: const TAB_SHIFT: u32 = 16
-src/ui/pause/pages.rs: const ROW_BITS: u32 = 0xFFFF
 src/ui/pause/pages.rs: const MOST_TABS: u32 = 64
-src/ui/pause/pages.rs: const _: () = assert!(TABS <= ROW_BITS as usize)
-src/ui/pause/pages.rs: const _: () = assert!(ROWS <= ROW_BITS as usize)
 src/ui/pause/probe/hooks.rs: 0x2226FB22
 src/ui/pause/probe/hooks.rs: 0x1B0
 src/ui/pause/probe/hooks.rs: const KEPT: usize = 4096

@@ -114,6 +114,16 @@ impl Watch {
 }
 
 impl Nui {
+    /// `resource`'s page as the host is told of it, and whether it lists sites; none when it was
+    /// unloaded or is left out.
+    fn told(&self, resource: &str) -> Option<(ToHost, bool)> {
+        let page = self.pages.lock().ok().and_then(|pages| {
+            let shown = pages.get(resource).filter(|shown| !shown.held)?;
+            Some((shown.message(), !shown.sites().is_empty()))
+        });
+        page.or_else(|| self.builtin_shown(resource))
+    }
+
     /// One thing for host `run` (or the outbox's silence): said to it, or what it means for it.
     pub(super) fn carry(
         &self,
@@ -130,23 +140,20 @@ impl Nui {
                 }
             }
             Ok(Out::Page(resource)) => {
-                let page = self.pages.lock().ok().and_then(|pages| {
-                    pages
-                        .get(&resource)
-                        .filter(|shown| !shown.held)
-                        .map(|shown| (shown.message(), !shown.sites().is_empty()))
-                });
-                let page = page.or_else(|| self.builtin_shown(&resource));
-                match page {
+                match self.told(&resource) {
                     // It needs the network this host was started without: the next host
                     // shows it, started once the pages stop arriving.
                     Some((_, true)) if !watch.network => watch.arrivals.arrived(Instant::now()),
-                    Some((message, _)) if ipc::write(output, &message).is_err() => {
-                        return Carried::Broken;
+                    // Loaded anew, it is given again what it holds.
+                    Some((message, _)) => {
+                        let mut words = [Some(message), self.focus_again(&resource)]
+                            .into_iter()
+                            .flatten();
+                        if words.any(|word| ipc::write(output, &word).is_err()) {
+                            return Carried::Broken;
+                        }
                     }
-                    Some(_) => {}
-                    // Unloaded since, or left out.
-                    None => {}
+                    None => {} // Unloaded since, or left out.
                 }
             }
             Ok(Out::File {

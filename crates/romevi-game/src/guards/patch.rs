@@ -238,7 +238,7 @@ mod os {
                 if exited(thread.handle) {
                     continue;
                 }
-                return Err("peer context could not be read");
+                return Err(CONTEXT_UNREAD);
             }
             let rip = &context.0[CONTEXT_RIP_AT..CONTEXT_RIP_AT + 8];
             let rip = u64::from_le_bytes(rip.try_into().expect("eight bytes")) as usize;
@@ -249,11 +249,40 @@ mod os {
         Ok(())
     }
 
+    /// A stopped peer whose registers Windows does not give. One that is just ending is such: it
+    /// still counts as running, runs no code of the process any more, and is gone a moment later.
+    const CONTEXT_UNREAD: Refused = "peer context could not be read";
+    /// How often the patch is tried while a peer is ending.
+    const TRIES: u32 = 20;
+    /// Between two tries, with every peer running.
+    const TRY_AGAIN: std::time::Duration = std::time::Duration::from_millis(1);
+
     /// See [`super::replace`].
     ///
     /// # Safety
     /// As [`super::replace`].
     pub(super) unsafe fn replace(
+        at: *mut u8,
+        expected: &[u8],
+        bytes: &[u8],
+        read: Read<'_>,
+    ) -> Result<(), Refused> {
+        for _ in 1..TRIES {
+            // SAFETY: the caller's contract; a try that says this has changed nothing.
+            match unsafe { replace_once(at, expected, bytes, read) } {
+                Err(CONTEXT_UNREAD) => std::thread::sleep(TRY_AGAIN),
+                done => return done,
+            }
+        }
+        // SAFETY: as above.
+        unsafe { replace_once(at, expected, bytes, read) }
+    }
+
+    /// One try at [`replace`].
+    ///
+    /// # Safety
+    /// As [`super::replace`].
+    unsafe fn replace_once(
         at: *mut u8,
         expected: &[u8],
         bytes: &[u8],
@@ -402,6 +431,39 @@ pub(crate) mod tests {
             "a thread that returned has ended"
         );
         peer.join().unwrap();
+    }
+
+    #[test]
+    fn threads_that_end_meanwhile_do_not_refuse_a_patch() {
+        const ROUNDS: usize = 50;
+        const FIRST: [u8; 6] = [0xB8, 1, 0, 0, 0, 0xC3];
+        const SECOND: [u8; 6] = [0xB8, 2, 0, 0, 0, 0xC3];
+        let patched = std::sync::atomic::AtomicBool::new(false);
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                while !patched.load(std::sync::atomic::Ordering::Acquire) {
+                    let _ = std::thread::spawn(|| {}).join();
+                }
+            });
+            // SAFETY: memory of the test's own, executable, that nothing runs.
+            let results: Vec<_> = unsafe {
+                let page = kernel::allocate(PAGE, EXECUTE_READWRITE);
+                assert!(!page.is_null());
+                std::ptr::copy_nonoverlapping(FIRST.as_ptr(), page, FIRST.len());
+                let results = (0..ROUNDS)
+                    .flat_map(|_| {
+                        [
+                            replace(page, &FIRST, &SECOND, &read_own),
+                            replace(page, &SECOND, &FIRST, &read_own),
+                        ]
+                    })
+                    .collect();
+                kernel::free(page);
+                results
+            };
+            patched.store(true, std::sync::atomic::Ordering::Release);
+            assert!(results.iter().all(Result::is_ok), "{results:?}");
+        });
     }
 
     #[test]

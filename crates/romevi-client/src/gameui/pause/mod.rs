@@ -4,19 +4,21 @@
 //! The game's own pause menu: the resources' pages as tabs of its Settings screen.
 //!
 //! `tabs` is which page is where and what the server is told, `view` how a page looks, `presses`
-//! one press heard two ways, `probe` a developer's probe. Here: the game behind them
-//! (`romevi_game::ui::pause`), once a frame.
+//! one press heard two ways, `trail` what the log says of it, `settings` the game's screen they are
+//! in, `probe` a developer's probe. Here: the game behind them (`romevi_game::ui::pause`), once a
+//! frame.
 
 mod presses;
 pub(crate) mod probe;
+mod settings;
 mod tabs;
+mod trail;
 mod view;
 
 use std::time::Instant;
 
 use romevi_game::image::Image;
 use romevi_game::ui::pause::entries;
-use romevi_game::ui::pause::model::View;
 use romevi_game::ui::pause::pages::{self, Event, Screen};
 use romevi_session::gameui::pause::{GAME_ENTRIES, GameEntry, Support};
 use romevi_session::packet::{ToClient, ToServer};
@@ -24,7 +26,9 @@ use serde_json::json;
 
 use crate::game::{Game, native};
 use presses::{Presses, Way};
-use tabs::{Menu, Tabs};
+use settings::Settings;
+use tabs::Tabs;
+use trail::Trail;
 use view::Forms;
 
 /// How often free hashes for our texts are looked for before the pages are given up.
@@ -35,6 +39,7 @@ const LOOKS: u32 = 3;
 pub(crate) struct Pause {
     tabs: Tabs,
     presses: Presses,
+    trail: Trail,
     inbox: Vec<ToClient>,
     /// How often free hashes were looked for in vain.
     looks: u32,
@@ -71,29 +76,6 @@ pub(crate) fn install(image: &Image) {
     crate::platform::parts_off::add("servers' pages in the pause menu");
 }
 
-/// The game's Settings screen.
-struct Settings<'g, 'a> {
-    game: &'g Game<'a>,
-}
-
-impl Menu for Settings<'_, '_> {
-    fn write(&mut self, tab: usize, view: &View) -> u32 {
-        pages::write(tab, view)
-    }
-
-    fn show(&mut self, tabs: &[usize]) {
-        pages::show(tabs);
-    }
-
-    fn rebuild(&mut self) {
-        pages::rebuild();
-    }
-
-    fn close(&mut self) {
-        self.game.run(native!("_CLOSE_ALL_UIAPPS"), &[]);
-    }
-}
-
 impl Pause {
     /// What this game can do with its pause menu.
     pub(crate) fn support(&self) -> Support {
@@ -127,6 +109,7 @@ impl Pause {
             return;
         }
         let mut menu = Settings { game };
+        let before = out.len();
         for packet in std::mem::take(&mut self.inbox) {
             if let ToClient::UiPauseEntries { game, .. } = &packet {
                 entries::rename_store(store_words(game));
@@ -138,6 +121,7 @@ impl Pause {
         for event in self.events(game, screen, accept, now) {
             self.tabs.event(event, out);
         }
+        self.trail.told(&out[before..]);
         let (switch, gauge) = pages::forms();
         self.tabs.flush(Forms { switch, gauge }, now, &mut menu);
         if pages::given_up() {
@@ -173,20 +157,28 @@ impl Pause {
     /// What the player did in our tabs since the last frame.
     fn events(&mut self, game: &Game, screen: Screen, accept: u32, now: Instant) -> Vec<Event> {
         let mut events = pages::events();
+        for event in &events {
+            self.trail.event(event, Way::Menu);
+        }
         events.retain(|event| match event {
             Event::Pressed { .. } => self.presses.counts(Way::Menu, now),
-            Event::Set { .. } => true,
+            Event::Set { .. } | Event::NoButton { .. } | Event::Input { .. } => true,
         });
         let asked = matches!(screen, Screen::Ours(_))
             && game.bool(
                 native!("IS_CONTROL_JUST_PRESSED"),
                 &[json!(0), json!(accept)],
             );
-        if asked
-            && let Some(press) = pages::focused(game.image())
-            && self.presses.counts(Way::Control, now)
-        {
-            events.push(press);
+        if asked {
+            match pages::focused(game.image()) {
+                Some(press) => {
+                    self.trail.event(&press, Way::Control);
+                    if self.presses.counts(Way::Control, now) {
+                        events.push(press);
+                    }
+                }
+                None => self.trail.no_button(),
+            }
         }
         events
     }

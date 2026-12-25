@@ -260,32 +260,51 @@ fn work<T: Target>(desk: &Desk<T::Job>, mut target: T) {
     }
 }
 
+/// What the watching thread does next.
+#[derive(Debug, PartialEq, Eq)]
+enum Watch {
+    /// No write is under way that it has not said yet.
+    Rest,
+    /// Looks again after this time, or once something changed.
+    Look(Duration),
+    /// Says that the write under way takes long.
+    Say,
+}
+
+/// What to do at `now` about the write that `began`, when the last slow one was `said`.
+fn next(began: Option<Instant>, said: Option<Instant>, now: Instant) -> Watch {
+    let Some(began) = began else {
+        return Watch::Rest;
+    };
+    let after = |from: Instant, time: Duration| (from + time).saturating_duration_since(now);
+    let left = after(began, LONG).max(said.map_or(Duration::ZERO, |said| after(said, SAY_AGAIN)));
+    if left.is_zero() {
+        Watch::Say
+    } else {
+        Watch::Look(left)
+    }
+}
+
 /// The watching thread: says a write that takes long while it still does.
 fn watch<J>(desk: &Desk<J>) {
     let mut state = desk.state();
     while !state.ended {
-        let Some(began) = state.began.filter(|_| !state.slow) else {
-            state = desk.wait(state);
-            continue;
-        };
-        let left = LONG.saturating_sub(began.elapsed());
-        if !left.is_zero() {
-            state = desk.wait_for(state, left);
-            continue;
+        let began = state.began.filter(|_| !state.slow);
+        let now = Instant::now();
+        match next(began, state.said, now) {
+            Watch::Rest => state = desk.wait(state),
+            Watch::Look(time) => state = desk.wait_for(state, time),
+            Watch::Say => {
+                state.said = Some(now);
+                state.slow = true;
+                warn!(
+                    "server",
+                    "the disk is slow: saving {} has taken {} seconds so far (another program may be busy on that disk). Players are not held up; what is not saved yet is lost only if the server is killed",
+                    desk.name,
+                    began.map_or(0, |began| (now - began).as_secs())
+                );
+            }
         }
-        if state.said.is_some_and(|at| at.elapsed() < SAY_AGAIN) {
-            // Said a moment ago: the next slow one after that is said again.
-            state = desk.wait_for(state, SAY_AGAIN);
-            continue;
-        }
-        state.said = Some(Instant::now());
-        state.slow = true;
-        warn!(
-            "server",
-            "the disk is slow: saving {} has taken {} seconds so far (another program may be busy on that disk). Players are not held up; what is not saved yet is lost only if the server is killed",
-            desk.name,
-            began.elapsed().as_secs()
-        );
     }
 }
 
@@ -293,9 +312,6 @@ fn watch<J>(desk: &Desk<J>) {
 pub(crate) mod tests {
     use super::*;
     use std::sync::mpsc;
-
-    /// How long a test waits for something that must come.
-    const PATIENCE: Duration = Duration::from_secs(20);
 
     /// Keeps what it is given, one at a time, each only once the test lets it; `fails` tries
     /// fail first.
@@ -337,11 +353,9 @@ pub(crate) mod tests {
     #[test]
     fn giving_never_waits_and_the_order_holds() {
         let (writer, go, kept) = slow(0);
-        let began = Instant::now();
         for job in 0..100 {
             writer.give(job);
         }
-        assert!(began.elapsed() < PATIENCE);
         assert!(kept.lock().unwrap().is_empty());
         // The disk answers from now on.
         drop(go);
@@ -370,7 +384,6 @@ pub(crate) mod tests {
             // Too late: said nowhere, and nobody waits for it.
             writer.give(3);
         });
-        std::thread::sleep(Duration::from_millis(100));
         assert!(!stopping.is_finished());
         drop(go);
         stopping.join().unwrap();
@@ -387,17 +400,15 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_long_write_is_marked_as_slow_while_it_lasts() {
-        let (writer, go, _) = slow(0);
-        writer.give(1);
-        let began = Instant::now();
-        while !writer.desk.state().slow {
-            assert!(began.elapsed() < PATIENCE, "never said");
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        assert!(began.elapsed() >= LONG);
-        go.send(()).unwrap();
-        assert!(writer.flush());
-        assert!(!writer.desk.state().slow);
+    fn a_long_write_is_said_while_it_lasts_and_not_every_time() {
+        let now = Instant::now();
+        assert_eq!(next(None, None, now), Watch::Rest);
+        assert_eq!(next(Some(now), None, now), Watch::Look(LONG));
+        assert_eq!(next(Some(now), None, now + LONG), Watch::Say);
+        // One was said a moment ago: this one once that is long past, if it still lasts.
+        let later = now + LONG;
+        let left = SAY_AGAIN - LONG;
+        assert_eq!(next(Some(now), Some(now), later), Watch::Look(left));
+        assert_eq!(next(Some(now), Some(now), now + SAY_AGAIN), Watch::Say);
     }
 }

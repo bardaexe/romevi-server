@@ -292,8 +292,9 @@ impl Nui {
             self.let_go();
         }
         // Pages that are not being drawn over the game (none to show, or the runtime cannot draw
-        // them) hold nothing, whatever their focus.
-        let focus = if drawn {
+        // them) hold nothing, whatever their focus; nor do pages whose host does not take the input
+        // (it starts, hangs or is gone).
+        let focus = if drawn && self.answers.load(Ordering::Acquire) {
             (
                 self.keys.load(Ordering::Acquire),
                 self.cursor.load(Ordering::Acquire),
@@ -302,6 +303,9 @@ impl Nui {
             (false, false)
         };
         for message in changes(&mut polled, input, keys, focus) {
+            if matches!(message, ToHost::Key { down: true, .. }) {
+                self.pressed.fetch_add(1, Ordering::AcqRel);
+            }
             self.send(message);
         }
         let kept = kept_from_game(&mut polled, focus.0, keys) && input.flags == 0;
