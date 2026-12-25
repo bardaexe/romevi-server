@@ -90,7 +90,7 @@ pub(super) struct Texture {
 }
 
 pub(super) struct Compose {
-    /// The device these were made on: another device, and they are made again.
+    /// The device these were made on. They keep it alive, so no other comes to its address.
     pub(super) device: usize,
     pub(super) pipelines: Pipelines,
     /// What draws the player's own overlay and its opening (`super::shapes`).
@@ -130,7 +130,8 @@ pub(super) struct Compose {
 // SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 unsafe impl Send for Compose {}
 
-pub(super) static COMPOSE: Mutex<Option<Compose>> = Mutex::new(None);
+/// One for each device drawn on: in a game run one, as a rule.
+pub(super) static COMPOSE: Mutex<Vec<Compose>> = Mutex::new(Vec::new());
 
 /// Set once making the drawing objects failed: not tried again.
 pub(super) static BROKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);

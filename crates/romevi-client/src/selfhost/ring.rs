@@ -11,6 +11,11 @@
 //! game's frames is two or more of ours, and DXGI itself lets several wait to be shown, so as many
 //! lists are made as are on their way; only at [`MOST_SLOTS`] is the oldest waited for.
 //!
+//! **Nothing is let go while the graphics card may still use it.** A list and what it reads stay
+//! until the fence behind it has passed. Another swap chain, queue or device is another line of
+//! work, whose fence says nothing of the one before: that one's lists are waited for first. What a
+//! card that does not answer still holds is kept for good.
+//!
 //! On an HDR10 output the pages are drawn at the paper white: `ROMEVI_PAPER_WHITE`, else the
 //! runtime's variable, else its settings file's, else the runtime's own default.
 
@@ -56,10 +61,38 @@ struct Chain {
     device: usize,
 }
 
+/// The swap chains seen, by address.
+struct Chains {
+    all: BTreeMap<usize, Chain>,
+    /// The one drawn on last. What is drawn (`compose`'s pictures) is one for all of them.
+    last: usize,
+}
+
+impl Chains {
+    fn of(&mut self, chain: usize) -> &mut Chain {
+        self.all.entry(chain).or_default()
+    }
+
+    /// `chain`, to draw on now. Another than the last time: that one's lists have run then, so no
+    /// queue reads a picture that another writes.
+    fn to_draw(&mut self, chain: usize) -> &mut Chain {
+        let before = std::mem::replace(&mut self.last, chain);
+        if before != chain
+            && let Some(before) = self.all.get_mut(&before)
+        {
+            before.finished();
+        }
+        self.of(chain)
+    }
+}
+
 // SAFETY: Direct3D 12 objects are free-threaded; the rest is plain data behind the mutex.
 unsafe impl Send for Chain {}
 
-static CHAINS: Mutex<BTreeMap<usize, Chain>> = Mutex::new(BTreeMap::new());
+static CHAINS: Mutex<Chains> = Mutex::new(Chains {
+    all: BTreeMap::new(),
+    last: 0,
+});
 
 /// The paper white ROME VI's own setting says, before the runtime's.
 const OWN_PAPER_WHITE: &str = "ROMEVI_PAPER_WHITE";
@@ -124,13 +157,13 @@ unsafe extern "C" fn keep(context: *mut c_void, object: *mut c_void) {
 /// The queue a new swap chain presents on, when it is a Direct3D 12 one.
 pub(super) fn queue(chain: usize, queue: Option<ID3D12CommandQueue>) {
     let mut chains = CHAINS.lock().unwrap_or_else(|e| e.into_inner());
-    chains.entry(chain).or_default().queue = queue;
+    chains.of(chain).present_on(queue);
 }
 
 /// Whether the swap chain presents in HDR10 now.
 pub(super) fn hdr(chain: usize, hdr: bool) {
     let mut chains = CHAINS.lock().unwrap_or_else(|e| e.into_inner());
-    chains.entry(chain).or_default().hdr = hdr;
+    chains.of(chain).hdr = hdr;
 }
 
 /// One frame of `chain` (a borrowed swap chain), before it is presented.
@@ -158,7 +191,7 @@ fn draw(raw: *mut c_void) -> windows::core::Result<()> {
         return Ok(());
     }
     let mut chains = CHAINS.lock().unwrap_or_else(|e| e.into_inner());
-    let state = chains.entry(raw as usize).or_default();
+    let state = chains.to_draw(raw as usize);
     let Some((queue, device)) = state.device(&chain)? else {
         crate::pages::compose::missed();
         return Ok(());
@@ -188,6 +221,16 @@ impl Frame {
 }
 
 impl Chain {
+    /// It presents on `queue` from now on: a new swap chain, maybe at the address of one that is
+    /// gone. The lists on the queue before have run first: `queue`'s own signals would pass the
+    /// fence before them.
+    fn present_on(&mut self, queue: Option<ID3D12CommandQueue>) {
+        if self.queue != queue {
+            self.finished();
+        }
+        self.queue = queue;
+    }
+
     /// The queue the chain presents on and its device; none for a chain that is not Direct3D 12's.
     fn device(
         &mut self,
@@ -230,7 +273,11 @@ impl Chain {
         }
         // SAFETY: a plain call on a live device.
         let fence: ID3D12Fence = unsafe { device.CreateFence(0, D3D12_FENCE_FLAG_NONE) }?;
-        self.ring.clear();
+        let done = self.finished();
+        for slot in self.ring.drain(..).filter(|slot| slot.value > done) {
+            // The card may still run it: never let go.
+            std::mem::forget(slot);
+        }
         self.fence = Some(fence.clone());
         self.fenced = 0;
         self.device = made_on;
@@ -313,6 +360,7 @@ impl Chain {
                 )]);
             slot.list.Close()?;
             queue.ExecuteCommandLists(&[Some(slot.list.cast::<ID3D12CommandList>()?)]);
+            // Before the signal: a list whose signal fails counts as one that still runs.
             self.fenced += 1;
             slot.value = self.fenced;
             queue.Signal(fence, slot.value)
@@ -342,23 +390,28 @@ impl Slot {
 /// Wait until the graphics card has run every list of ours on `chain` (before its buffers change).
 pub(super) fn settle(chain: usize) {
     let mut chains = CHAINS.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(state) = chains.get_mut(&chain) {
+    if let Some(state) = chains.all.get_mut(&chain) {
         state.finished();
     }
 }
 
 impl Chain {
-    /// Wait for every list of ours, at most [`SETTLE_MS`], and let go of what they read.
-    fn finished(&mut self) {
-        if let Some(fence) = &self.fence {
-            // SAFETY: a plain query on our fence.
-            if unsafe { fence.GetCompletedValue() } < self.fenced {
-                wait(fence, self.fenced);
-            }
+    /// Wait for every list of ours, at most [`SETTLE_MS`], and let go of what those that have run
+    /// read. The fence's value then.
+    fn finished(&mut self) -> u64 {
+        let Some(fence) = &self.fence else {
+            return 0;
+        };
+        // SAFETY: a plain query on our fence.
+        let value = || unsafe { fence.GetCompletedValue() };
+        if value() < self.fenced && !wait(fence, self.fenced) {
+            tracing::warn!("pages: the graphics card did not finish their frames in time");
         }
-        for slot in &mut self.ring {
+        let done = value();
+        for slot in self.ring.iter_mut().filter(|slot| slot.value <= done) {
             slot.kept.clear();
         }
+        done
     }
 }
 
@@ -476,3 +529,7 @@ mod tests {
 #[cfg(test)]
 #[path = "ring_tests.rs"]
 mod behind_tests;
+
+#[cfg(test)]
+#[path = "ring_card_tests.rs"]
+mod card_tests;
