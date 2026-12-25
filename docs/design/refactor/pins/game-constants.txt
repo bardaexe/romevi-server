@@ -4807,6 +4807,23 @@ src/guards/world.rs: const FLIP_AT: usize = 0x9B_2AF4
 src/guards/world.rs: const FLIP_CALL_AT: usize = FLIP_AT + FLIP_BYTES.len()
 src/guards/world.rs: const STOP_AT: usize = 0x21B_9C40
 src/guards/world.rs: const FLIP_LOAD_LEN: usize = 12
+src/hit_marker.rs: 0x74F8AA8
+src/hit_marker.rs: 0x5EBC4D0
+src/hit_marker.rs: 0x08
+src/hit_marker.rs: 0x91
+src/hit_marker.rs: 0xC9
+src/hit_marker.rs: 0x01
+src/hit_marker.rs: 0x00
+src/hit_marker.rs: 0x00
+src/hit_marker.rs: 0xC3
+src/hit_marker.rs: 0x1C9
+src/hit_marker.rs: 0x08
+src/hit_marker.rs: 0x02
+src/hit_marker.rs: const CROSSHAIR: u64 = 0x74F_8AA8
+src/hit_marker.rs: const ADD: u64 = 0x5EB_C4D0
+src/hit_marker.rs: const ADDED: u64 = 0x1C9
+src/hit_marker.rs: const HIT: u8 = 0x08
+src/hit_marker.rs: const DOWN: u8 = 0x02
 src/hooks/decode.rs: const NONE: Entity = Entity { address: 0, kind: None, }
 src/hooks/handlers.rs: 0x28
 src/hooks/handlers.rs: const T: usize>(params: u64) -> u64 { let Some(image) = Image::get() else { return 0 }

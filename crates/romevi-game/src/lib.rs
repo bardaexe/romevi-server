@@ -22,6 +22,7 @@ pub mod fuel;
 pub mod gas_probe;
 pub mod gfx;
 pub mod guards;
+pub mod hit_marker;
 pub mod hooks;
 pub mod hud;
 pub mod image;

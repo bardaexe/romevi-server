@@ -41,6 +41,7 @@ use romevi_session::packet::Hit;
 
 use crate::combat::ammo;
 use crate::combat::fight::{self, Report};
+use crate::combat::markers;
 use crate::game::local::Reading;
 
 /// Frames a pass for an order's damage waits.
@@ -182,8 +183,16 @@ pub(crate) unsafe fn tick(image: &Image, reading: Option<&Reading>, me: Option<P
     if let Ok(mut stand_ins) = STAND_INS.lock() {
         *stand_ins = known;
     }
-    let pull = pull_of(&shots, reading);
-    for mut report in reports(&shots, &struck, reading) {
+    claim(image, &shots, &struck, reading);
+}
+
+/// This frame's shots and hits go to the server, and the local player's hits are marked.
+fn claim(image: &Image, shots: &[Shot], struck: &[Struck], reading: Option<&Reading>) {
+    for hit in struck.iter().filter(|hit| hit.shooter.is_none()) {
+        markers::struck(image, PlayerId::new(hit.target));
+    }
+    let pull = pull_of(shots, reading);
+    for mut report in reports(shots, struck, reading) {
         if report.shooter.is_none() {
             report.pull = pull;
         }
