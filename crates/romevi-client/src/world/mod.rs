@@ -18,6 +18,7 @@ pub(crate) mod condition;
 pub(crate) mod indoors;
 pub(crate) mod interiors;
 pub(crate) mod look;
+pub(crate) mod map_bounds;
 pub(crate) mod map_objects;
 pub(crate) mod map_parts;
 pub(crate) mod marks;
@@ -108,6 +109,7 @@ pub(crate) fn orders(received: &[Order]) {
     others::sit::orders(received);
     money::orders(received);
     map_parts::orders(received);
+    map_bounds::orders(received);
     scenery::orders(received);
     condition::orders(received);
     models::orders(received);
@@ -147,6 +149,7 @@ pub(crate) fn clear() {
     sitting::clear();
     money::clear();
     map_parts::clear();
+    map_bounds::clear();
     scenery::clear();
     condition::clear();
     models::clear();

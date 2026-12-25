@@ -124,3 +124,40 @@ local barrier = Vector3(-990.0, -2700.0, 20.0)
 Map.HideObject('prop_am_barrier_rope_01c', barrier)
 print(Map.IsObjectHidden('prop_am_barrier_rope_01c', barrier))
 '''
+
+[["ref:function/Map.SetBounds"]]
+title = "Say which box this resource's map fills"
+lua = '''
+local ok, why = Map.SetBounds(Vector3(-1005.0, -2715.0, 10.0), Vector3(-975.0, -2685.0, 30.0))
+if not ok then
+    print('The map could not be declared: ' .. why)
+end
+'''
+
+[["ref:function/Map.ClearBounds"]]
+title = "Take the map's box back with a command"
+lua = '''
+Command.Register('map_box_off', function()
+    if Map.ClearBounds() then
+        return 'The map is no longer declared'
+    end
+    return 'The map was not declared'
+end, { restricted = true })
+'''
+
+[["ref:function/Map.GetBounds"]]
+title = "Print how large this resource's map is"
+lua = '''
+local low, high = Map.GetBounds()
+if low then
+    print(('The map is %.0f m by %.0f m'):format(high.x - low.x, high.y - low.y))
+end
+'''
+
+[["ref:function/Map.GetAllBounds"]]
+title = "List the maps every resource declared"
+lua = '''
+for _, entry in ipairs(Map.GetAllBounds()) do
+    print(entry.resource .. ': from ' .. tostring(entry.low) .. ' to ' .. tostring(entry.high))
+end
+'''

@@ -1,15 +1,27 @@
 ---
-title: Moving to protocol 40
-description: What changed for resource authors in protocols 39 and 40 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
+title: Moving to protocol 43
+description: What changed for resource authors in protocols 39 to 43 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 40
+# Moving to protocol 43
 
-This build of ROME VI speaks protocol 40. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
+This build of ROME VI speaks protocol 43. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
+
+## What protocol 43 adds
+
+Players need a game build of protocol 43.
+
+### Maps far from the game's own world
+
+Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Map.SetBounds`](ref:function/Map.SetBounds), [`Map.ClearBounds`](ref:function/Map.ClearBounds), [`Map.GetBounds`](ref:function/Map.GetBounds), [`Map.GetAllBounds`](ref:function/Map.GetAllBounds) | New: a resource says which box its map fills, for every player's game, given back when it stops | Call it from a resource whose map lies outside the game's own world ([Maps far from the game's own world](custom-assets.md#maps-far-from-the-games-own-world)) |
 
 ## What protocol 40 adds
 

@@ -693,8 +693,7 @@ fn samples() -> Vec<(Order, Event)> {
             Order::Condition(Condition { flags: 3 }),
             old(CONDITION, vec![json!({"flags": 3u8})]),
         ),
-        // New in protocol 29: no event carried it before; the sample's event is its fields. The
-        // key above 2^53 keeps all 64 bits.
+        // New in protocol 29, its event its fields; the key above 2^53 keeps all 64 bits.
         (
             Order::TextureReplacements(TextureReplacements {
                 entries: vec![TextureReplacement {
@@ -763,6 +762,7 @@ fn samples() -> Vec<(Order, Event)> {
             ),
         ),
         super::fastened_tests::sample(),
+        super::map_bounds_tests::sample(),
     ]
 }
 

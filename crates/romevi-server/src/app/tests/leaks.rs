@@ -69,6 +69,7 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         | Order::Model(_)
         // The game's own map, as a resource set it.
         | Order::MapPart(_)
+        | Order::MapBounds(_)
         | Order::SceneryHide(_)
         | Order::Look(_)
         | Order::BlipDrop(_)

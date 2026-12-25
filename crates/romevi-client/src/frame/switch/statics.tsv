@@ -70,6 +70,7 @@ server	resources	romevi-client: static INPUT: Mutex<Option<Input>> = Mutex::new(
 server	interiors	romevi-client: static INTERIORS: Mutex<Option<Interiors>> = Mutex::new(None)
 server	scenery	romevi-client: static KEPT: Mutex<Kept<Original>> = Mutex::new(Kept::new())
 server	map parts	romevi-client: static KEPT: Mutex<Kept> = Mutex::new(Kept { parts: BTreeMap::new(), next: 0, })
+server	map bounds	romevi-client: static DECLARED: Mutex<Vec<MapBox>> = Mutex::new(Vec::new())
 server	attachments	romevi-client: static KEPT: Mutex<Option<keep::Attachments>> = Mutex::new(None)
 server	condition	romevi-client: static KEPT: Mutex<Option<keep::Kept>> = Mutex::new(None)
 server	others	romevi-client: static KEPT: Mutex<Option<keep::Kept>> = Mutex::new(None)

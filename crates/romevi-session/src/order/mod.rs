@@ -15,6 +15,9 @@
 mod bodies;
 #[cfg(test)]
 mod fastened_tests;
+mod map_bounds;
+#[cfg(test)]
+mod map_bounds_tests;
 pub mod marks;
 mod names;
 #[cfg(test)]
@@ -36,6 +39,7 @@ pub use bodies::{
     VehicleLooks, WeaponAttachments,
 };
 pub use bodies::{MAX_TEXTURE_NAME, MAX_TEXTURE_REPLACEMENTS};
+pub use map_bounds::{MAX_MAP_BOUNDS, MapBounds, MapBox, is_box};
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
 
@@ -184,4 +188,7 @@ pub enum Order {
     Ammo(Ammo),
     /// Say what a model is: its size and its bones (protocol 40, [`crate::model`]).
     Model(crate::model::Ask),
+    /// Every box resources' maps fill (protocol 43, [`MapBounds`]): to every game when one is
+    /// set, cleared or given back, and to a game when its player spawns while any is kept.
+    MapBounds(MapBounds),
 }

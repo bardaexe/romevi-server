@@ -350,6 +350,41 @@ Map.HideObject('prop_am_barrier_rope_01c', Vector3(-990.0, -2700.0, 20.0))
   that the call returns `false, 'limit'`.
 - Map parts and hidden objects are the same in every routing bucket.
 
+## Maps far from the game's own world
+
+A map does not have to stand on the game's own land. Every place the server takes (a spawn, a
+teleport, a placement, a hidden object, what players' games report of where they and their
+vehicles are) may be up to 30,000 m from the map's centre on each axis, east, north or both. The
+game itself ends at 32,768 m, and the space between is kept so that the camera's view never
+reaches past the game's edge.
+
+A resource whose map is out there says which box it fills, once, when it starts:
+
+```lua
+-- An island far out at sea: from its low corner to its high corner, in metres.
+Map.SetBounds(Vector3(27000, -29000, -50), Vector3(29500, -26000, 800))
+```
+
+| Function | What it does |
+| --- | --- |
+| [`Map.SetBounds(low, high)`](ref:function/Map.SetBounds) | Says which box this resource's map fills, for every player's game; set again, it replaces it. |
+| [`Map.ClearBounds()`](ref:function/Map.ClearBounds) | Takes it back. |
+| [`Map.GetBounds()`](ref:function/Map.GetBounds) | This resource's box, as its low and high corners. |
+| [`Map.GetAllBounds()`](ref:function/Map.GetAllBounds) | Every running resource's box. |
+
+- One box per resource, at most 32 for all resources together; past that `Map.SetBounds` returns
+  `false, 'limit'`. Each corner is on the map, and `low` is at or under `high` on every axis.
+- The server tells every player's game the boxes, a player who joins later too, and a box goes
+  when its resource stops. They are the same in every routing bucket.
+- A box changes nothing the server allows or refuses: places outside it are taken as before. It is
+  for players' games: the game has rules of its own that end at the edge of its world, and the
+  boxes say where a server's map reaches past it.
+
+What a far map is made of today: [placements](#map-placements) of the game's models and of the
+models a resource streams. The game's own map files (`.zmap`) and their collision (`.zbn`) can be
+streamed, but the game is not given them yet, so they do not appear. The game's own land and sea
+stay where they are.
+
 ## Interiors
 
 New interiors cannot be added in this version of the game: an interior is built by the game from
