@@ -119,8 +119,11 @@ fn main() {
         starter::start(&values);
     }
     if mode.is_some() {
+        // The player's overlay is ROME VI's own page: it has no part in what servers' pages may reach.
         without_media();
     } else {
+        // Before any other thread, and before the libraries that connect.
+        romevi_nui::guard::start();
         #[cfg(feature = "media")]
         prepare_media();
     }

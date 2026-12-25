@@ -5,7 +5,7 @@
 //! the pages (scripts, requests and their answers, files, sound).
 
 use romevi_nui::{
-    audio,
+    audio, guard,
     ipc::FromHost,
     keys,
     web::{self, Answer, Pages, Route},
@@ -470,6 +470,7 @@ impl Host {
         }
         let hung = self.views.tick();
         self.outbox.extend(hung);
+        self.watch_connections();
         let keyed = self.delegate.keyed.take();
         for said in keyed.iter().filter_map(|line| self.presses.said(line)) {
             self.delegate.note(said);
@@ -568,6 +569,8 @@ fn route_of(request: &WebResourceRequest, pages: &Pages) -> Route {
     let referrer = request.referrer_url.as_ref().map(|from| from.as_str());
     match route {
         Route::Web if request.is_redirect && !pages.may_be_sent_on(referrer) => Route::Blocked,
+        // Without the connection guard nothing would keep a site off this PC's network.
+        Route::Web if !guard::live() => Route::Blocked,
         route => route,
     }
 }

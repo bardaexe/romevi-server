@@ -30,10 +30,14 @@
 //! AppContainer of its own (`ROMEVI.Social`), started for the launcher and not by the game
 //! ([`social`]): neither host can open anything of the other's.
 //!
-//! Under Wine or Proton none of that is enforced: Wine runs every program as the Linux user
+//! Inside, the servers' pages' host checks every connection itself ([`crate::guard`]): only
+//! addresses on the internet, and none at all while no page lists an allowed site.
+//!
+//! Under Wine or Proton none of the above is enforced: Wine runs every program as the Linux user
 //! with all of its rights, and has no AppContainer, token or job limits to speak of. There the
 //! host runs as a plain process; what the engine itself refuses ([`crate::web`]: other sites,
-//! files, devices, popups, the clipboard) is all that holds. [`Host::isolation`] says which.
+//! files, devices, popups, the clipboard) and the connection guard (nothing on the player's PC
+//! or network) are what holds. [`Host::isolation`] says which.
 use std::os::windows::io::{FromRawHandle, OwnedHandle, RawHandle};
 use windows::Win32::{
     Foundation::HANDLE,

@@ -23,7 +23,9 @@ const CRATES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
 /// Shipped files that bind every address, and how many times each names one. Every one of them
 /// binds there only for the real server, launcher or router, and on the loopback when its
 /// caller or its peer is on this PC.
-const SHIPPED: [(&str, usize); 3] = [
+const SHIPPED: [(&str, usize); 4] = [
+    // Binds nothing: the first address of a block no page may reach.
+    ("romevi-nui/src/guard/public.rs", 1),
     // A client toward a server elsewhere (the loopback for one on this PC).
     ("romevi-quic/src/endpoint/address.rs", 2),
     // The home network's answers, the tests' on the loopback.
