@@ -260,8 +260,9 @@ game, the header versions and sizes of each kind: what the server's header check
    One run of the game loads up to 16 new stores; after that its state is `restart` until the
    player restarts it.
 
-Players can say no to streamed assets, or ask before downloads over a size, in the launcher's
-settings. A player whose game took none reports `declined`; your resource decides what that
+Players are asked before a server's files are downloaded, with their size, and can join without
+them; they can also refuse every server's in the launcher's settings. A player whose game took
+none reports `declined`; your resource decides what that
 means, for example by keeping them out of a place that needs the assets.
 
 The game does not spawn an entity whose model it does not have yet: other players see it, and
