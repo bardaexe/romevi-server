@@ -9,6 +9,7 @@ mod lifecycle_tests;
 mod outbound;
 #[cfg(test)]
 mod outbound_tests;
+mod permitted;
 mod players;
 pub(crate) mod rate;
 mod resource;

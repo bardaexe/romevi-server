@@ -134,7 +134,7 @@ fn stop_for(server: &Weak<Hub>, portal: &Portal, error: &PortalError) -> ! {
 }
 
 impl Server {
-    /// Scripts' `GetPlayerProfile` calls go to `portal` from now on (this module), on a worker
+    /// Scripts' `player:GetProfile` calls go to `portal` from now on (this module), on a worker
     /// of their own until this server is dropped.
     pub(crate) fn ask_profiles_of(&self, portal: Arc<Portal>) -> std::io::Result<()> {
         self.shared.profiles.go_online();
@@ -145,7 +145,7 @@ impl Server {
                 loop {
                     thread::sleep(PROFILES_STEP_EVERY);
                     let Some(shared) = weak.upgrade() else { break };
-                    shared.profiles.step(&*portal, Instant::now());
+                    shared.profiles.step(&*portal);
                 }
             })?;
         Ok(())

@@ -1078,9 +1078,10 @@ station_url = "https://radio.example.com/live.ogg"
 station_name = "Night Drive"
 ```
 
-The stream is a site on the web, so each player is asked once, for your server, whether it may be
-played, with the same prompt as for your pages' sites. Until a player allows it, the station is
-silent for them; their answer is kept on their PC, and they can take it back in the launcher.
+The stream is a site on the web, so each player's launcher asks them before they join whether it may be
+played, with your station's name. For a player who does not allow it, the station is silent; their answer
+is kept on their PC, and they can change it in the launcher. After you set another address, players hear it
+from their next join on.
 
 Each player's game fetches the stream itself, so it must be reachable from the internet and in
 a format the game's pages play: an Ogg or MP3 stream over HTTPS is the safe choice. A change on the console

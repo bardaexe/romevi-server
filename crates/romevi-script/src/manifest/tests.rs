@@ -89,13 +89,48 @@ fn a_page_reaches_the_sites_it_lists_and_only_https_ones() {
         .unwrap_err()
         .to_string();
     assert!(error.contains("digits"), "{error}");
+    // The server's radio needs none of its pages.
     let manifest = Manifest::parse(b"ui_sites 'https://cdn.example.com'").unwrap();
-    assert!(manifest.ui_sites.is_empty());
-    assert!(
-        manifest.notes[0].contains("without `ui_page`"),
-        "{:?}",
-        manifest.notes
+    assert_eq!(manifest.ui_sites, ["https://cdn.example.com"]);
+    assert!(manifest.notes.is_empty(), "{:?}", manifest.notes);
+}
+
+#[test]
+fn permissions_name_what_is_wanted_and_why() {
+    let manifest = Manifest::parse(
+        b"permissions { email = 'We send your receipts there' }\n\
+          permissions { late_files = ' New cars ', sites = 'The map' }",
+    )
+    .unwrap();
+    let named = |name: &str, reason: &str| (name.to_owned(), reason.to_owned());
+    assert_eq!(
+        manifest.permissions,
+        [
+            named("email", "We send your receipts there"),
+            named("late_files", "New cars"),
+            named("sites", "The map")
+        ]
     );
+    assert!(manifest.wants("email") && !manifest.wants("about"));
+    let error = |source: &str| Manifest::parse(source.as_bytes()).unwrap_err().to_string();
+    for (source, wrong) in [
+        ("permissions { emial = 'x' }", "did you mean `email`?"),
+        (
+            "permissions { camera = 'x' }",
+            "`permissions` has no `camera`",
+        ),
+        ("permissions { 'email' }", "gives each name its reason"),
+        ("permissions { email = '' }", "`email` needs its reason"),
+        ("permissions { email = true }", "`email` needs its reason"),
+        ("permissions { email = 'a\\nb' }", "one line of 1 to 120"),
+        ("permissions 'email'", "takes a table"),
+        (
+            "permissions { email = 'a' }\npermissions { email = 'b' }",
+            "manifest.lua:2: `permissions` names `email` twice",
+        ),
+    ] {
+        assert!(error(source).contains(wrong), "{source}: {}", error(source));
+    }
 }
 
 #[test]

@@ -126,9 +126,7 @@ run	the switch itself	romevi-client: static OUTBOX: Mutex<VecDeque<(u64, &'stati
 server	body poses	romevi-client: static OUTGOING: Mutex<Option<Vec<u8>>> = Mutex::new(None)
 server	look	romevi-client: static OWN: Mutex<Own> = Mutex::new(Own { stage: Stage::Idle, made: None, story: None, last_change: None, kept: None, settling: None, body_changes: 0, })
 server	resources	romevi-client: static PAGE: AtomicBool = AtomicBool::new(false)
-run	set once for the game run	romevi-client: static PAGE: Builtin = Builtin { resource: RESOURCE, files: &[( "index.html", include_bytes!("../../assets/profile-prompt.html"), )], sites: Vec::new, }
 run	set once for the game run	romevi-client: static PAGE: Builtin = Builtin { resource: RESOURCE, files: &[( "index.html", include_bytes!("../../assets/server-radio.html"), )], sites, }
-run	set once for the game run	romevi-client: static PAGE: Builtin = Builtin { resource: RESOURCE, files: &[( "index.html", include_bytes!("../../assets/site-consent.html"), )], sites: Vec::new, }
 server	session	romevi-client: static PAUSED: AtomicBool = AtomicBool::new(false)
 server	peds	romevi-client: static PEDS: LazyLock<Mutex<Peds>> = LazyLock::new(Mutex::default)
 run	the switch itself	romevi-client: static PENDING: Mutex<Option<Order>> = Mutex::new(None)
@@ -506,4 +504,3 @@ server	spawn	romevi-client: static OWN: Mutex<Option<(u32, u32)>> = Mutex::new(N
 server	files question	romevi-client: static ASKING: Mutex<Option<Asking>> = Mutex::new(None)
 server	files question	romevi-client: static LOADED: AtomicU64 = AtomicU64::new(0)
 server	files question	romevi-client: static SHOWN: Mutex<Option<String>> = Mutex::new(None)
-run	set once for the game run	romevi-client: static PAGE: Builtin = Builtin { resource: RESOURCE, files: &[( "index.html", include_bytes!("../../assets/assets-consent.html"), )], sites: Vec::new, }

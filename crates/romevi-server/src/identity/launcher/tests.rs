@@ -133,25 +133,8 @@ impl LeaseClient {
     }
 }
 #[test]
-fn a_launcher_that_shows_prompts_hears_its_players_profile_asks() {
-    use crate::portal::PortalError;
-    use crate::portal::profiles::{Call, POLL_EVERY, Source};
-    /// The portal: every call opens request `aa-<account>`, and every poll says it is done.
-    struct Portal;
-    impl Source for Portal {
-        fn ask(&self, account: &str, _: &[String], prompt: bool) -> Result<Value, PortalError> {
-            assert!(prompt);
-            Ok(serde_json::json!({ "profile": {}, "request":
-                { "id": format!("aa-{account}"), "fields": ["nickname"], "expires_in": 120 } }))
-        }
-        fn poll(&self, ids: &[String]) -> Result<Value, PortalError> {
-            let done: Vec<Value> = ids
-                .iter()
-                .map(|id| serde_json::json!({ "id": id, "status": "done", "profile": {} }))
-                .collect();
-            Ok(serde_json::json!({ "requests": done }))
-        }
-    }
+fn a_launcher_reads_what_the_server_wants_in_pages_and_keeps_its_lease() {
+    use romevi_session::permission::{MAX_REASON, Reason, Wish};
     let store = crate::store::accounts::Store::in_memory();
     let profile = store.sign_in("player-account", "player_one", 1).unwrap();
     let expiry = std::time::SystemTime::now()
@@ -166,56 +149,46 @@ fn a_launcher_that_shows_prompts_hears_its_players_profile_asks() {
     let key = server.shared.accounts.get().unwrap().public_key();
     server.serve_in_background();
     let address = server.local_addr().unwrap();
+    // A few pages of the longest wishes there are: each answer must fit its frame.
+    let reason = Reason {
+        resource: "r".repeat(64),
+        reason: "\u{1F600}".repeat(MAX_REASON),
+    };
+    let wishes: Vec<Wish> = (0..5)
+        .map(|n| Wish {
+            kind: "site".into(),
+            what: Some(format!("https://{n:0200}.example.com")),
+            reasons: vec![reason.clone(); romevi_session::permission::MAX_REASONS],
+            more: 9,
+        })
+        .collect();
+    *server.shared.wishes.write().unwrap() = std::sync::Arc::new(crate::world::wishes::Told {
+        wishes: wishes.clone(),
+        mark: "0123456789abcdef".into(),
+        left_out: 0,
+    });
 
-    // A new launcher says it shows prompts; an older one says nothing of it.
-    let mut new = LeaseClient::connect(address, &key, 1);
-    let opened = new.call(serde_json::json!({ "op": "open", "role": "guest",
-        "ticket": ticket, "features": [PROFILE_ASK] }));
-    let new_token = opened["lease"].as_str().unwrap().to_owned();
-    let mut old = LeaseClient::connect(address, &key, 2);
-    let opened = old.call(serde_json::json!({ "op": "open", "role": "guest", "ticket": ticket }));
-    let old_token = opened["lease"].as_str().unwrap().to_owned();
-    assert!(server.shared.launchers.prompts(&new_token));
-    assert!(!server.shared.launchers.prompts(&old_token));
-    server
-        .shared
-        .launchers
-        .bind(&new_token, PlayerId::new(4))
-        .unwrap();
-    server
-        .shared
-        .launchers
-        .bind(&old_token, PlayerId::new(5))
-        .unwrap();
-
-    // Players 4 and 5 are each being asked.
-    let profiles = &server.shared.profiles;
-    profiles.go_online();
-    for player in [4, 5] {
-        profiles.ask(Call {
-            player,
-            id: player,
-            fields: vec!["nickname".into()],
-            account: Some(format!("{player}")),
-            prompt: true,
-            known: Default::default(),
-        });
+    let mut launcher = LeaseClient::connect(address, &key, 1);
+    let opened =
+        launcher.call(serde_json::json!({ "op": "open", "role": "guest", "ticket": ticket }));
+    let announced = serde_json::json!({ "count": 5, "mark": "0123456789abcdef" });
+    assert_eq!(opened["wishes"], announced);
+    let (mut at, mut told, mut pages) = (serde_json::json!(0), Vec::<Wish>::new(), 0);
+    while !at.is_null() {
+        let page = launcher.call(serde_json::json!({ "op": "wishes", "at": at }));
+        assert_eq!(page["mark"], "0123456789abcdef");
+        told.extend(serde_json::from_value::<Vec<Wish>>(page["wishes"].clone()).unwrap());
+        at = page["next"].clone();
+        pages += 1;
     }
-    let start = Instant::now();
-    profiles.step(&Portal, start);
-    // Each launcher hears its own player's request, and only one that shows prompts.
-    let ping = new.call(serde_json::json!({ "op": "ping", "sequence": 1 }));
-    assert_eq!(ping["profile_asks"], serde_json::json!(["aa-4"]), "{ping}");
-    let ping = old.call(serde_json::json!({ "op": "ping", "sequence": 1 }));
-    assert!(ping.get("profile_asks").is_none(), "{ping}");
-    // Settled: no longer listed.
-    profiles.step(&Portal, start + POLL_EVERY);
-    assert_eq!(profiles.take_done().len(), 2);
-    let ping = new.call(serde_json::json!({ "op": "ping", "sequence": 2 }));
-    assert!(ping.get("profile_asks").is_none(), "{ping}");
-    assert_eq!(ping["sequence"], 2);
-    new.call(serde_json::json!({ "op": "close" }));
-    old.call(serde_json::json!({ "op": "close" }));
+    assert_eq!(told, wishes);
+    assert!(pages > 1);
+    let past = launcher.call(serde_json::json!({ "op": "wishes", "at": 99 }));
+    assert_eq!(past["wishes"], serde_json::json!([]));
+    // The lease goes on.
+    let ping = launcher.call(serde_json::json!({ "op": "ping", "sequence": 1 }));
+    assert_eq!(ping["sequence"], 1, "{ping}");
+    launcher.call(serde_json::json!({ "op": "close" }));
 }
 
 impl LeaseClient {

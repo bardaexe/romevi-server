@@ -15,8 +15,5 @@ pub(crate) mod seal;
 
 pub(crate) use leases::Registry;
 
-/// What a launcher that shows profile prompts says it has, opening its lease.
-pub(crate) const PROFILE_ASK: &str = "profile-ask";
-
 #[cfg(test)]
 mod tests;

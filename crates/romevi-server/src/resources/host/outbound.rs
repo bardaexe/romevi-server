@@ -68,6 +68,7 @@ impl Host {
         self.publish_presence();
         self.publish_pages();
         self.publish_assets();
+        self.publish_wishes();
         std::mem::take(&mut self.actions)
     }
 

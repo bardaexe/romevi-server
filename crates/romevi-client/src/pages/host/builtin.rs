@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The framework's own pages, whose files are in this DLL (the profile prompt, the server's radio
+//! The framework's own pages, whose files are in this DLL (the server's radio
 //! station).
 
 use romevi_nui::ipc::ToHost;
@@ -74,25 +74,8 @@ impl Builtin {
     }
 }
 
-/// Show one of the framework's own pages (starting the host when it is not running). `false`
-/// when pages cannot be shown in this game.
-pub fn show_builtin(page: &'static Builtin) -> bool {
-    if !start() {
-        return false;
-    }
-    let Some(nui) = nui() else { return false };
-    let new = nui
-        .builtins
-        .lock()
-        .is_ok_and(|mut builtins| builtins.insert(page.resource, page).is_none());
-    if new {
-        nui.send(page.message());
-    }
-    true
-}
-
-/// Show one of the framework's own pages again, its sites read anew: as a resource's page that
-/// changed, the host running shows it, or one started with the network when it lists sites and
+/// Show one of the framework's own pages, its sites read anew: as a resource's page that changed,
+/// the host running shows it, or one started with the network when it lists sites and
 /// the host running was started without. `false` when pages cannot be shown in this game.
 pub fn reshow_builtin(page: &'static Builtin) -> bool {
     if !start() {

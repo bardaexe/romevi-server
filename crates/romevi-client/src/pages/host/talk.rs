@@ -40,7 +40,6 @@ pub fn page(page: &Page) {
 
 /// The resource stopped, or the game left the server: its page goes, with its focus.
 pub fn unload(resource: &str) {
-    crate::pages::site_consent::forget(resource);
     let Some(nui) = nui() else { return };
     if let Ok(mut pages) = nui.pages.lock() {
         pages.remove(resource);

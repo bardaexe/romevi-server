@@ -158,9 +158,8 @@ impl Session {
         let telemetry = crate::net::telemetry::start(link.clone(), counter.clone());
         // Voice, as the player set it in the launcher and while the server hands it on.
         let voice = crate::voice::start(link.clone(), counter.clone());
-        // Profile prompts as the launcher shows them; the sites the player lets pages reach.
-        let prompts = crate::pages::profile_prompt::start(link.clone(), counter.clone());
-        let sites = crate::pages::site_consent::start(link.clone(), counter.clone());
+        // What the player allows this server, as the launcher asked them before the join.
+        let permissions = crate::pages::permissions::start(link.clone(), counter.clone());
         let mut pages =
             crate::pages::files::Pages::new(settings::home().as_deref(), &address.to_string());
         crate::platform::log::register_logger();
@@ -172,8 +171,7 @@ impl Session {
         pages.close();
         self.stop.store(true, Ordering::Relaxed);
         telemetry.finish();
-        prompts.finish();
-        sites.finish();
+        permissions.finish();
         crate::voice::left();
         voice.finish();
         let lease = seat.lease.take();

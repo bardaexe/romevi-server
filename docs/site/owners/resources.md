@@ -63,6 +63,7 @@ The manifest takes fourteen keys, and no others:
 | [`dependencies`](ref:manifest/dependencies) (`dependency`) | Resources that must start before it |
 | [`ui_page`](ref:manifest/ui_page) | Its page, drawn over each player's game |
 | [`ui_sites`](ref:manifest/ui_sites) (`ui_site`) | The sites on the web its page may reach; none by default |
+| [`permissions`](ref:manifest/permissions) | What it wants of players, with the reasons they read before they join |
 | [`replace`](ref:manifest/replace) | Files of its `stream/` folder that stand in for the game's own |
 | [`data_files`](ref:manifest/data_files) (`data_file`) | Data files that stand in for the game's own |
 | [`maps`](ref:manifest/maps) (`map`) | Its map placements |

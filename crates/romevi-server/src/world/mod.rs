@@ -48,6 +48,7 @@ pub(crate) mod textures;
 pub(crate) mod vehicles;
 pub(crate) mod views;
 pub(crate) mod voice;
+pub(crate) mod wishes;
 pub(crate) use service::{Service, Settings};
 #[cfg(test)]
 pub(crate) use settings::setting;

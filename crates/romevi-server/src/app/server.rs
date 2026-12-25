@@ -169,6 +169,7 @@ impl Server {
             body_poses: Default::default(),
             profiles: Default::default(),
             blobs: Default::default(),
+            wishes: Default::default(),
             streamed: Default::default(),
             asset_states: Default::default(),
             asset_pace: Default::default(),

@@ -31,6 +31,9 @@ radians ([Natives](natives.md)). A plain `player:Notify` shows the game's help b
 
 | Where | What changed | What you do |
 | --- | --- | --- |
+| The manifest key [`permissions`](ref:manifest/permissions) | New: a resource names what it wants of players, with a reason. Players are asked once, in their launcher, before they join; nothing is asked while they play | Name `email` and `about` there if your scripts ask for them ([Permissions](manifest.md#permissions)) |
+| [`player:GetProfile`](ref:method/Player:GetProfile) of `email` or `about` | An error in the script when the manifest does not name the field; a player who was not asked is answered at once, as refused | The same |
+| [`ui_sites`](ref:manifest/ui_sites) | Counts without a page too; each site is asked about before the join | Give the reason with `permissions { sites = '...' }` |
 | [`Blip.Create`](ref:function/Blip.Create), [`blip:SetSeenAtEveryZoom`](ref:method/Blip:SetSeenAtEveryZoom) | New: the option `everyZoom` keeps a blip's icon on the big map however far out the player zooms | Use it for the few places players must always find ([Blips and markers](blips-and-markers.md)) |
 | [`Fight.SetFriendlyFire`](ref:function/Fight.SetFriendlyFire), [`player:SetInvincible`](ref:method/Player:SetInvincible) | The shooter's game shows no hit marker on whoever they cannot hurt | Nothing ([Hit markers](fights.md#hit-markers)) |
 | [`vehicle:IsDoorOpen`](ref:method/Vehicle:IsDoorOpen), [`vehicle:SetDoorOpen`](ref:method/Vehicle:SetDoorOpen), [`vehicle:GetOpenDoors`](ref:method/Vehicle:GetOpenDoors), `doorsOff` of [`VehicleCondition`](ref:shape/VehicleCondition) | Door numbers go to 31, not 5: every door of a vehicle is the same for everyone. 6 and up no longer raise, and both lists can name them | Nothing, unless you count on the six doors ([Doors](vehicles.md#doors)) |

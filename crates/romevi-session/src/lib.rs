@@ -339,6 +339,7 @@ pub mod order;
 pub mod weapon_attachments;
 pub use order::Order;
 pub mod packet;
+pub mod permission;
 pub mod phone;
 pub mod photo;
 pub mod plate;

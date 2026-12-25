@@ -67,9 +67,9 @@ pub(super) struct Shown {
 
 impl Shown {
     /// The sites its page may reach: those of its list the player allowed for this server
-    /// (`crate::pages::site_consent`).
+    /// (`crate::pages::permissions`).
     pub(super) fn sites(&self) -> Vec<String> {
-        crate::pages::site_consent::allowed(&self.page.resource, &self.page.index.sites)
+        crate::pages::permissions::sites(&self.page.index.sites)
     }
 
     /// What the host is told of it: its index with only the sites it may reach. Its version

@@ -207,22 +207,17 @@ pub(crate) const PARTS: &[Part] = &[
         leave: |_| {},
         holds: || crate::platform::session::current().is_some(),
     },
-    // The old session unloads its pages and ends the consent's thread before it says it ended;
-    // this part makes sure of both, before the next server's pages can ask.
+    // The old session unloads its pages and ends the permissions' thread before it says it ended;
+    // this part makes sure of both, before the next server's pages show.
     Part {
         name: "pages",
         leave: |_| {},
         holds: || !crate::pages::host::pages().is_empty(),
     },
     Part {
-        name: "site consent",
-        leave: |_| crate::pages::site_consent::clear(),
-        holds: crate::pages::site_consent::holds,
-    },
-    Part {
-        name: "files question",
-        leave: |_| crate::pages::assets_consent::clear(),
-        holds: crate::pages::assets_consent::holds,
+        name: "permissions",
+        leave: |_| crate::pages::permissions::clear(),
+        holds: crate::pages::permissions::holds,
     },
     // Resources' texts on the screen: forgotten, the next frame draws none.
     Part {

@@ -213,7 +213,7 @@ src/
                 rays, `bake.rs` and `store.rs` plain code, `probe.rs` the game's rays)
   combat/       fight, hits, aim (what the local player aims at, for the server), blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
-  pages/        host/, compose/, files, notice, profile_prompt, voice_badge (the voice's sign),
+  pages/        host/, compose/, files, notice, permissions (what the launcher says the player allows), voice_badge (the voice's sign),
                 social/ (the player's own overlay: rule.rs, hands.rs and pad.rs plain code,
                 link.rs the launcher and the host's links; see "The player's own overlay")
   voice/        proximity voice in this game: run (the settings thread and the engine's life),

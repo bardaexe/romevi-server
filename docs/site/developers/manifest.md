@@ -1,6 +1,6 @@
 ---
 title: The manifest
-description: The fourteen keys of manifest.pluto, what each takes, their limits, and what happens when one is wrong.
+description: The fifteen keys of manifest.pluto, what each takes, their limits, and what happens when one is wrong.
 audience: developers
 order: 4
 section: Scripting
@@ -13,7 +13,7 @@ scripts, its files, the resources it needs, its page and the game assets it stre
 `manifest.pluto`; `manifest.lua` is read too. A folder with neither is not a resource, and a folder
 with both does not start.
 
-The manifest is Pluto, and it only lists. It has fourteen keys, and nothing else:
+The manifest is Pluto, and it only lists. It has fifteen keys, and nothing else:
 
 ```lua
 description 'Shops for every district'
@@ -26,6 +26,7 @@ dependency 'bank'
 ui_page 'ui/index.html'
 files { 'ui/index.html', 'ui/app.js', 'ui/style.css', 'ui/images/*.png' }
 ui_sites { 'https://example.com' }
+permissions { sites = 'Pictures for the shop' }
 ```
 
 A one-line manifest is enough for most resources:
@@ -45,6 +46,7 @@ script 'server.pluto'
 | [`dui_pages`](ref:manifest/dui_pages) / `dui_page` | A list of paths | HTML pages an in-game function may draw into the world, on a sign or a screen. See [Pages in the world](world-pages.md). |
 | [`gfx_movies`](ref:manifest/gfx_movies) / `gfx_movie` | A list of `.gfx` or `.swf` paths | Game movies: Scaleform files without script, drawn by the game's own UI player. Checked when the resource starts. |
 | [`ui_sites`](ref:manifest/ui_sites) / `ui_site` | A list of `https://` sites | The sites on the web the pages may reach. None by default. |
+| [`permissions`](ref:manifest/permissions) | A table of names and reasons | What the resource wants of players, each with the reason they read before they join. See [Permissions](#permissions). |
 | [`replace`](ref:manifest/replace) | A list of file names | Files of `stream/` that stand in for the game's own assets of the same name, `.dds` textures among them. See [Custom assets](custom-assets.md). |
 | [`data_files`](ref:manifest/data_files) / `data_file` | A list of `{ file = ..., as = ... }` | Data files (`.meta`, `.xml`, `.zmt`) and the game file each stands in for. |
 | [`maps`](ref:manifest/maps) / `map` | A list of `.pluto` or `.lua` paths | Map placements: objects the server places in the shared world when the resource starts. |
@@ -113,12 +115,47 @@ shows through.
 `ui_sites` lists the sites on the web the page may reach. Each entry is `https://` and a host
 name, with a port if it is not 443; `https://*.example.com` is example.com and every name under
 it. No path, no `http://`, no address in digits, nothing on the player's own network. A request
-anywhere else fails as if the site were down. A page reaches at most 32 sites. Without
-`ui_page` or `dui_pages`, `ui_sites` does nothing and the console says so.
+anywhere else fails as if the site were down. A page reaches at most 32 sites. Each
+player decides about every site before they join (see [Permissions](#permissions)).
 
 `dui_pages` names the HTML files of the resource an in-game function may draw into the world
 with `Dui.Create`, up to 32; like `ui_page`, they cannot be web addresses and need not be listed
 in `files` again. See [Pages in the world](world-pages.md).
+
+## Permissions
+
+Some things a player decides for themselves. Your resource names them in `permissions`, each with
+the reason the player reads:
+
+```lua
+permissions {
+    email      = 'We send your receipts there',
+    late_files = 'New cars arrive while you play',
+    sites      = 'Pictures for the shop',
+}
+ui_sites { 'https://example.com' }
+```
+
+| Name | What the player allows |
+| --- | --- |
+| `email`, `about` | These fields of their ROME VI profile, for [`player:GetProfile`](player-profiles.md) |
+| `late_files` | Files your server adds while they play are downloaded at once; otherwise they wait for their next join |
+| `sites` | Nothing by itself: it gives the reason for the sites of `ui_sites`, and may be left out |
+
+- **The player is asked once, before they join**, by their launcher, in one window with everything
+  your server's resources want. Each thing can be allowed or not on its own, and nobody is kept out for
+  a no. Nothing is ever asked while they play.
+- A reason is required for every name you list: one line of 1 to 120 characters. It is shown as your
+  server's own words. A missing or longer one, or a name that is not in the table, keeps the resource
+  from starting, and the console says which.
+- **A resource gets only what its own manifest names.** Asking for something it does not name is an
+  error in the script.
+- A resource that starts, or names something new, while players are on gets it from each of them only
+  after their next join. Until then it is refused.
+- Answers are kept on the player's PC, and they can take one back at any time in their launcher; it
+  counts within two seconds. Your game mode must work for a player who allows nothing.
+- All resources together may want 64 things. What is past that is never asked about or allowed, and
+  the console says so.
 
 `gfx_movies` names the resource's game movies: Scaleform files (`.gfx` or `.swf`) for the game's
 own UI player, which draws them crisply in the game's style and costs far less than a page. A

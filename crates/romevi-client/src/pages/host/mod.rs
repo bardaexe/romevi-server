@@ -23,8 +23,8 @@
 //! the network a page's sites need is started again once for all of them (`watchdog::Arrivals`). One
 //! host runs at a time.
 //!
-//! The framework has pages of its own too ([`Builtin`]: the profile prompt,
-//! `crate::pages::profile_prompt`), shown the same way, whose files are in this DLL.
+//! The framework has pages of its own too ([`Builtin`]: the server's radio,
+//! `crate::pages::radio`), shown the same way, whose files are in this DLL.
 
 /// The host program, in `nui\` beside the DLL with the libraries and plugins it loads (an older
 /// package has it beside the DLL).
@@ -42,7 +42,7 @@ mod tests;
 mod turn;
 mod watchdog;
 
-pub use builtin::{Builtin, is_framework_page, remove_builtin, reshow_builtin, show_builtin};
+pub use builtin::{Builtin, is_framework_page, remove_builtin, reshow_builtin};
 pub use focus::{focused, picture, release_focus, released};
 pub use input::{
     ESCAPE_HOLD, Held, Input, KEY_CODE, KEYBOARD, POINTER, Pad, input, keys_for_functions,

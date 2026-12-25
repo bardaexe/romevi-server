@@ -11,10 +11,17 @@ section: The shared world
 Every ROME VI player has a profile on the portal: a picture, a username, a nickname, an email
 address and a few words about themselves. Your server can ask for some of it with
 [`player:GetProfile(fields)`](ref:method/Player:GetProfile). Every server gets the player's
-picture, username and nickname; for everything else **the player decides**, field by field and
-server by server. The values always come from the portal, never from the player's PC.
+picture, username and nickname; for everything else **the player decides** before they join, field by
+field and server by server. The values always come from the portal, never from the player's PC.
 
 ## Asking
+
+For `email` and `about`, your manifest names the field with the reason the player reads (see
+[Permissions](manifest.md#permissions)); without it, asking for one is an error in the script:
+
+```lua
+permissions { email = 'We send your receipts there' }
+```
 
 `player:GetProfile` takes a list of fields, or one field as a string, and returns a
 [`Promise`](ref:class/Promise) of a [`Profile`](ref:shape/Profile):
@@ -24,7 +31,7 @@ server by server. The values always come from the portal, never from the player'
 | `shared` | Each field the player shares, with its value: `{ nickname = 'Ana' }`. |
 | `refused` | Every other field you asked for, as a list: `{ 'avatar' }`. |
 
-The answer can take a while (the player may be asked), so the usual way is to wait for it in a
+The answer comes from the portal, which takes a moment, so the usual way is to wait for it in a
 handler. Every handler runs as its own thread, so [`promise:Await()`](ref:method/Promise:Await)
 works there:
 
@@ -79,42 +86,20 @@ reason is the server's text, `the portal is unreachable: ...`. Then `promise:Awa
 the waiting handler, and `pcall` catches it as any error; `promise:Then`'s second function gets it.
 A rejection that nothing handles is logged as an error of your resource.
 
-Everything else is an answer, never a rejection: a field the player refuses, or does not answer,
+Everything else is an answer, never a rejection: a field the player refused, or was not asked about,
 is in `refused`.
 
 ## What the player sees
 
-The first time your server asks for a field the player decides, they see the same question in
-two places at once, and answering either settles both:
+Before they join, their launcher shows one window with everything your server's resources want. For
+`email` and `about` it names the field and shows your reason as your server's own words. The email
+address carries a warning: with it, your server's owner can reach the player outside the game. Nothing is
+allowed unless the player chooses it, and a no keeps nobody out. Your server's name comes from the portal,
+so a server cannot pose as another.
 
-- **In the game**, over the picture: your server's name as the portal lists it, a box for each
-  field you asked for, **Share** and **Don't share**, and **Don't ask again for this server**.
-  A field every server gets is listed as **Always shared**, without a box.
-  The email address carries a warning: with it, your server's owner can reach the player outside
-  the game. Screenshots carry one too: with them, your server sees what is on the player's
-  screen. Both start unticked.
-- **In the launcher**, which comes to the front with the same question.
-
-The words are in the player's language in the launcher. Your server names nothing in the prompt
-itself: the server's name comes from the portal, so a server cannot pose as another.
-
-A player who closes the prompt, or does not answer within **two minutes**, refuses the fields they
-had not decided; you may ask again in a later play session. The promise settles within about two
-and a half minutes in every case.
-
-## What is asked, and when
-
-- A decision is kept per player, per server, per field. Once the player shared a field, every
-  later call gets it at once, without asking. The always shared fields need no decision: a
-  refusal a player made before they were always shared no longer counts.
-- A field the player refused can be asked again **at most once per play session** (each time
-  their launcher joins your server). Asking twice in a session answers from the decision, at once.
-- After **Don't ask again for this server**, the fields they did not share are refused at once
-  until the player changes it on the portal.
-- One request per player is with the portal at a time; the next one waits for it, so it sees what
-  the player just decided.
-- The player can change every decision later on the portal, under Privacy. Turning a field off
-  stops future answers; what your server already got cannot be taken back.
+Nothing is asked while they play. A decision is kept per player, per server, per field. The player can
+change it at any time in their launcher or on the portal. Turning a field off stops future answers; what
+your server already got cannot be taken back.
 
 ## When everything is refused at once
 
@@ -126,8 +111,7 @@ already made) when:
 - the portal does not see the player on your server. The portal knows where a player is from the
   server they joined in the launcher's server list. A server players join "On this PC", without
   its portal listing, gets no profile;
-- the portal refuses the request;
-- the player's launcher is too old to show the prompt: then only decisions already made count.
+- the portal refuses the request.
 
 ## Photos of the player's game
 

@@ -299,45 +299,20 @@ pub enum Request {
     /// The game's last request. An older launcher does not know it and refuses; the game closes all
     /// the same.
     Offline { reason: String },
-    /// The profile prompt the player is being asked now (`GetPlayerProfile`, the server's
-    /// `romevi-server` `profiles.rs`), with the words to show it in, in the launcher's language:
-    /// answered `{prompt: null}` or `{prompt: {...}}` (`crate::pages::profile_prompt`). An older
-    /// launcher does not know it and refuses.
-    ProfilePrompt,
-    /// The player's answer to prompt `id`, given in the game: the fields shared, "Don't ask
-    /// again for this server", or closed without an answer (`dismiss`). The launcher sends it
-    /// to the portal and closes its own prompt.
-    ProfileAnswer {
-        id: String,
-        share: Vec<String>,
-        never_ask: bool,
-        dismiss: bool,
-    },
-    /// The player's answers about this server's pages reaching sites on the web (the
-    /// launcher's Settings › Privacy keeps them): answered `{server, allowed, refused}`, the
-    /// server's name and the sites (`https://host`) the player allowed and refused for it
-    /// (`crate::pages::site_consent`). An older launcher does not know it and refuses.
-    SiteConsent,
-    /// The player's answer about one site, given in the game: whether this server's pages may
-    /// reach it.
-    SiteAnswer { site: String, allow: bool },
+    /// What the player allows this server now, as the launcher asked them before the join: answered
+    /// `{server, allowed, answered, late_files_left}`, `allowed` and `answered` lists of a `kind` and,
+    /// for a site, `what` (`crate::pages::permissions`). An older launcher does not know it and
+    /// refuses: nothing is allowed then.
+    Permissions,
     /// Whether the game may take the server's files as they are now: `total` bytes in all, `missing`
     /// of them still to come in `files` files, after `loaded` bytes since it came to this server.
-    /// Answered `{decision, name}`: "allow" or "refuse" from the player's choice and answers, or
-    /// "ask" with the words for the framework's own page (`text`), while the launcher's window asks
-    /// too (`crate::assets::consent`). An older launcher does not know it and refuses.
+    /// Answered `{decision}`: "allow" or "refuse", from what the player allowed before the join
+    /// (`crate::assets::consent`). An older launcher does not know it and refuses.
     AssetsConsent {
         total: u64,
         missing: u64,
         files: usize,
         loaded: u64,
-    },
-    /// The player's answer about the server's files, given in the game: kept by the launcher
-    /// for the server with `remember`.
-    AssetsAnswer {
-        allow: bool,
-        remember: bool,
-        total: u64,
     },
     /// The server is reached through its router ([`Joined::punch`]): this is where the game's
     /// new socket is seen from outside (`ip:port`), for the launcher to give the portal, which
@@ -726,19 +701,8 @@ mod tests {
             serde_json::json!({"op": "voice-settings"})
         );
         assert_eq!(
-            serde_json::to_value(Request::ProfilePrompt).unwrap(),
-            serde_json::json!({"op": "profile-prompt"})
-        );
-        assert_eq!(
-            serde_json::to_value(Request::ProfileAnswer {
-                id: "0193b7d2-aaaa-7000-8000-000000000001".into(),
-                share: vec!["nickname".into()],
-                never_ask: false,
-                dismiss: false,
-            })
-            .unwrap(),
-            serde_json::json!({"op": "profile-answer", "id": "0193b7d2-aaaa-7000-8000-000000000001",
-                "share": ["nickname"], "never_ask": false, "dismiss": false})
+            serde_json::to_value(Request::Permissions).unwrap(),
+            serde_json::json!({"op": "permissions"})
         );
         assert_eq!(
             serde_json::to_value(Request::Switch {

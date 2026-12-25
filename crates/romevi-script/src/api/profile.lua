@@ -11,6 +11,8 @@ local insert, concat = table.insert, table.concat
 
 local Player = api.Extend('Player')
 local FIELDS = P.profileFields
+-- Those the player decides on before joining; the others every server gets.
+local ASKED = { email = true, about = true }
 
 Player:Method('GetProfile', function(self, fields)
     local where = 'player:GetProfile'
@@ -27,6 +29,7 @@ Player:Method('GetProfile', function(self, fields)
         local known = false
         for _, field in ipairs(FIELDS) do known = known or field == name end
         if not known then api.Unknown('A profile', name, FIELDS) end
+        if ASKED[name] then P.permitted(where, name) end
         insert(names, name)
     end
     if #names == 0 then

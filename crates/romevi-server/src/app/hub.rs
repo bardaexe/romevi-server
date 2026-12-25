@@ -120,6 +120,8 @@ pub(crate) struct Hub {
     pub(crate) profiles: profiles::Broker,
     /// The running pages' files by hash: what `BLOB` serves.
     pub(crate) blobs: std::sync::RwLock<Arc<BTreeMap<String, Arc<Vec<u8>>>>>,
+    /// What the server wants of players, for their launchers to ask before a join.
+    pub(crate) wishes: std::sync::RwLock<Arc<crate::world::wishes::Told>>,
     /// The running resources' streamed assets: what `ASSETS` and `ASSET` serve.
     pub(crate) streamed: std::sync::RwLock<Arc<resources::assets::Published>>,
     /// What each player's game last said about the assets.
@@ -267,16 +269,10 @@ impl Hub {
             .member(&self.principals(id, seat), romevi_script::ace::ADMINS)
     }
 
-    /// A script's `GetPlayerProfile` call for `player`: their portal account, and whether their
-    /// launcher shows prompts, go with it to the portal (profiles.rs).
+    /// A script's `player:GetProfile` call for `player`: their portal account goes with it to the
+    /// portal (profiles.rs).
     pub(crate) fn profile_call(&self, player: u64, id: u64, fields: Vec<String>) {
-        let (account, lease) = self
-            .world(|lobby| {
-                let seat = lobby.seats.get(&PlayerId::new(player))?;
-                Some((seat.account.clone(), seat.link.launcher.clone()))
-            })
-            .unwrap_or_default();
-        let prompt = lease.is_some_and(|token| self.launchers.prompts(&token));
+        let account = self.world(|lobby| lobby.seats.get(&PlayerId::new(player))?.account.clone());
         // The names every server gets, from the player's join ticket.
         let known = account
             .as_deref()
@@ -288,7 +284,6 @@ impl Hub {
             id,
             fields,
             account,
-            prompt,
             known,
         });
     }
