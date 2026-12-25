@@ -95,16 +95,83 @@ const AFTER: &str = r#"
 })().catch((error) => { console.error(error); process.exit(1); });
 "#;
 
+/// An engine that, as the one we ship, may empty what a page has focused when its window is
+/// focused, and tells the page of keys and of focus lost.
+const FOCUS_BEFORE: &str = r#"
+const assert = require('node:assert');
+globalThis.window = globalThis;
+const parent = { posted: [], postMessage(data) { this.posted.push(data); } };
+window.parent = parent;
+const fns = { message: [], keydown: [], blur: [], load: [] };
+window.addEventListener = (type, fn) => (fns[type] || (fns[type] = [])).push(fn);
+const fire = (type, event) => fns[type].forEach((fn) => fn(event));
+const body = { nodeName: 'BODY' };
+let has = false;
+globalThis.document = { readyState: 'complete', body, activeElement: body, hasFocus: () => has };
+window.focus = () => { has = true; document.activeElement = body; };
+const line = { nodeName: 'INPUT', focus() { has = true; document.activeElement = line; } };
+const holder = (data) => fire('message', { source: parent, data, stopImmediatePropagation() {} });
+const lose = () => {
+  const at = document.activeElement;
+  document.activeElement = body;
+  if (at !== body) fire('blur', { target: at });
+  has = false;
+  fire('blur', { target: window });
+};
+const key = () => fire('keydown', { isTrusted: true, target: document.activeElement });
+const turn = () => new Promise((resolve) => setTimeout(resolve, 5));
+"#;
+
+const FOCUS_AFTER: &str = r#"
+(async () => {
+  // Told to open its line, then given the keys: the line keeps them.
+  line.focus();
+  holder({ __nui: 'focus' });
+  assert.strictEqual(document.activeElement, line);
+  key();
+  // What was given back a moment ago arrives only now: the page takes the keys again.
+  lose();
+  await turn();
+  assert.ok(has);
+  assert.strictEqual(document.activeElement, line);
+  key();
+  document.activeElement = body;
+  key();
+  // Given back: how many came is told, and the page does not take them again.
+  holder({ __nui: 'unfocus' });
+  assert.deepStrictEqual(parent.posted, [{ __nui: 'keys', keys: 3, field: 2 }]);
+  lose();
+  await turn();
+  assert.ok(!has);
+  // Given with a field still the page's own: its window has the keys, and that field.
+  document.activeElement = line;
+  holder({ __nui: 'focus' });
+  assert.ok(has);
+  assert.strictEqual(document.activeElement, line);
+  console.log('page ok');
+})().catch((error) => { console.error(error); process.exit(1); });
+"#;
+
 #[test]
 fn the_page_object_calls_the_server_and_hears_its_messages() {
+    run("nui-bridge-page.js", BEFORE, AFTER);
+}
+
+#[test]
+fn a_page_given_the_keyboard_keeps_the_field_it_opened() {
+    run("nui-bridge-focus.js", FOCUS_BEFORE, FOCUS_AFTER);
+}
+
+/// The bridge between `before` and `after`, in Node.
+fn run(name: &str, before: &str, after: &str) {
     let quote = |text: &str| serde_json::to_string(text).unwrap();
     let bridge = BRIDGE
         .replace("__RESOURCE__", &quote("hud"))
         .replace("__TOKEN__", &quote("secret"))
         .replace("__DUI__", "4");
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
-    let script = dir.join("nui-bridge-page.js");
-    std::fs::write(&script, format!("{BEFORE}\n{bridge}\n{AFTER}")).unwrap();
+    let script = dir.join(name);
+    std::fs::write(&script, format!("{before}\n{bridge}\n{after}")).unwrap();
     let output = match Command::new("node").arg(&script).output() {
         Ok(output) => output,
         Err(error) => {

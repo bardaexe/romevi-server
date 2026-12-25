@@ -101,6 +101,8 @@ Holding Escape for 5 seconds takes the keyboard and mouse back from every page t
 that player's game, at once and whatever the pages show, so that a page can never trap a player.
 Each resource whose page had them hears it, and only for its own page; the page itself stays
 shown. Treat it as the player closing the page: hide it, and forget that it was open.
+
+It also comes when the pages in that player's game had to be loaded anew.
 """
 args = [
   { name = "player", type = "Player", doc = "The player who took the focus back." },

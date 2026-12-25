@@ -186,6 +186,15 @@ Nui.OnFocusLost(function(player)
 end)
 ```
 
+`Nui.Send` and `Nui.SetFocus` may come in either order: a field the page focuses when it hears
+your message keeps the keys. When two pages were given the keyboard, the last one has it, and once
+that one gives it back the one before has it again.
+
+**The player gets the keyboard and mouse back at once** when your resource stops, restarts or fails,
+and when its page is not there (still loading, or left out because its script never returned).
+Should the program that shows the pages hang, the player has them until it goes on; should it end,
+the pages are loaded anew without them, and your resource hears `Nui.OnFocusLost`.
+
 When a page lets go of the keyboard while a key is still down (it closed on Escape or Enter), the
 game gets the keyboard back once that key is let go, so the key is not taken again by the game
 (Escape would open its pause menu). Keys pressed meanwhile reach the game then.

@@ -4,6 +4,7 @@
 //! The servers' pages' host: set up, and its main loop.
 
 use romevi_nui::{
+    keys,
     shm::{self, Shared},
     web::{self, Pages},
 };
@@ -62,6 +63,7 @@ fn pages_host(picture: Shared, context: Rc<dyn RenderingContext>) -> Host {
         refused: BTreeSet::new(),
         scripts: VecDeque::new(),
         hands: Hands::new(),
+        presses: keys::Presses::default(),
         sound: sound(),
         stats: stats.then(Stats::default),
     }

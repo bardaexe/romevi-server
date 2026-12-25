@@ -5918,6 +5918,8 @@ function Nui.SetCallbackSize(name, bytes) end
 ---Each resource whose page had them hears it, and only for its own page; the page itself stays
 ---shown. Treat it as the player closing the page: hide it, and forget that it was open.
 ---
+---It also comes when the pages in that player's game had to be loaded anew.
+---
 ---**Close the menu when the player takes the focus back**
 ---```lua
 ---Command.Register('menu', function(player)

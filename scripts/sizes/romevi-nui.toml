@@ -14,12 +14,6 @@ size = 83
 reason = "builds only with the `engine` feature (Servo), not built in this sweep"
 
 [[exception]]
-path = "crates/romevi-nui/src/bin/romevi-nui/turn.rs"
-what = "fn handle"
-size = 74
-reason = "builds only with the `engine` feature (Servo), not built in this sweep"
-
-[[exception]]
 path = "crates/romevi-nui/src/media/h264.rs"
 what = "file"
 size = 764

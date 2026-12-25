@@ -5,12 +5,14 @@
 //! a refresh, and the states the console shows.
 
 use super::Host;
+use super::packets::EVERYONE;
 use crate::resources::api::{entity, files, player, storage};
 use crate::resources::{
     catalog::{self, Bundle},
     entry,
 };
 use romevi_script::{Runtime, ScriptPlayer, manifest};
+use romevi_session::packet::ToClient;
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 
 /// A new script runtime, with the settings and the permissions of the server when there is one.
@@ -411,8 +413,24 @@ impl Host {
     /// Resource `name` stopped, or did not start after its scripts ran: what it took is given
     /// back as at a stop (its interiors' sets, map parts, phone screens, pages, marks), the
     /// peds and objects it made leave the world (`World::resource_stopped`), and it lets go of
-    /// the players it held while they connected.
-    pub(super) fn stopped(&self, name: &str) {
+    /// the players it held while they connected. The keyboard and mouse its page had go back to
+    /// the players at once: a game keeps the page of a resource that starts again with the same
+    /// files, and would keep its hold on them.
+    pub(super) fn stopped(&mut self, name: &str) {
+        self.runtime.drop_focus(name);
+        let paged = |bundle: &Bundle| {
+            bundle.info.name == name && bundle.ui.as_ref().is_some_and(|ui| ui.index.page.is_some())
+        };
+        if self.bundles.iter().any(paged) {
+            self.send(
+                EVERYONE,
+                &ToClient::NuiFocus {
+                    resource: name.to_owned(),
+                    focus: false,
+                    cursor: false,
+                },
+            );
+        }
         crate::resources::api::phone::lock(&self.phones).stopped(name);
         player::stopped(&self.book, name);
         crate::resources::gameui::lock(&self.ui)

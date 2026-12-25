@@ -13,6 +13,8 @@ use romevi_session::{
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
+/// The target of what every player's game is sent.
+pub(super) const EVERYONE: i64 = -1;
 /// How far back the rates of a game's callbacks and reports count.
 const RATE_WINDOW: Duration = Duration::from_secs(1);
 /// The most characters of a resource's or a native's name a game's last words are logged with.
@@ -351,7 +353,7 @@ impl Host {
             .players
             .keys()
             .copied()
-            .filter(|id| target == -1 || u64::try_from(target).ok() == Some(*id))
+            .filter(|id| target == EVERYONE || u64::try_from(target).ok() == Some(*id))
             .collect();
         let mut lost = Vec::new();
         for id in ids {

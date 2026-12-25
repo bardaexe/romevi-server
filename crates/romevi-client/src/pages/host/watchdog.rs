@@ -6,14 +6,13 @@
 
 use std::{
     collections::VecDeque,
-    sync::mpsc,
+    sync::{atomic::Ordering, mpsc},
     time::{Duration, Instant},
 };
 
 use romevi_nui::ipc::ToHost;
 use romevi_session::packet::ToServer;
 
-use super::focus::release_focus;
 use super::process::{Out, nui};
 
 /// Failures in [`RESTART_WINDOW`] after which the next start waits ([`Backoff`]).
@@ -41,6 +40,9 @@ const STALLED: Duration = Duration::from_secs(20);
 /// A loop that has not turned for this long is slow: a line in the log every [`SLOW_EVERY`],
 /// with its step, so a starved host can be told from a stuck one.
 pub(super) const SLOW: Duration = Duration::from_secs(3);
+
+/// How often a host says that it runs.
+const SPEAKS_EVERY: Duration = Duration::from_secs(1);
 
 pub(super) const SLOW_EVERY: Duration = Duration::from_secs(10);
 
@@ -254,6 +256,17 @@ pub(super) fn judge(heard: &Heard, running: Duration) -> Health {
     Health::Running { age: heard.turned }
 }
 
+/// Whether a host that has `running` since its start takes input, by what was `heard`: its loop
+/// has turned, and nothing kept it for longer than [`SLOW`].
+pub(super) fn answers(heard: &Heard, running: Duration) -> bool {
+    let silent = heard.word.map(|word| running.saturating_sub(word));
+    heard.up.is_some()
+        && heard.broken.is_none()
+        && heard.turned <= SLOW
+        // It speaks once a second.
+        && silent.is_some_and(|silent| silent <= SLOW + SPEAKS_EVERY)
+}
+
 /// Why a host failed: counted for the [`Backoff`]. Exits are told apart by when they came, as a
 /// driver that cannot start the engine in the sandbox ends it while it starts, again and again.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -447,8 +460,10 @@ pub(super) fn supervise(
         backoff.ended(started.elapsed());
         // Whatever the pages showed and held goes with the host (ended by now: see
         // `launch::Host`'s Drop).
+        nui.answers.store(false, Ordering::Release);
         nui.picture.write(1, 1, false, &[0; 4]);
-        release_focus();
+        // Their resources hear it: the pages of the next host start afresh.
+        nui.take_back("their host ended");
         if let Ok(mut polled) = nui.polled.lock() {
             polled.size = (0, 0);
         }

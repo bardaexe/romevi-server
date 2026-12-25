@@ -164,6 +164,7 @@ impl Host {
             ToHost::File { .. } => {}
             ToHost::Unload { resource } => {
                 self.views.unload(&resource);
+                self.presses.focus(&resource, false);
                 if self.versions.remove(&resource).is_some() {
                     self.pages.borrow_mut().remove(&resource);
                     self.run(format!("__nui.remove({})", quote(&resource)));
@@ -190,12 +191,7 @@ impl Host {
                 resource,
                 focus,
                 cursor,
-            } => {
-                self.run(format!(
-                    "__nui.focus({}, {focus}, {cursor})",
-                    quote(&resource)
-                ));
-            }
+            } => self.focus(&resource, focus, cursor),
             ToHost::Reply { id, status, body } => {
                 if let Some((load, _)) = self.calls.remove(&id) {
                     Self::respond(load, Answer::json(status, &body));
@@ -217,13 +213,26 @@ impl Host {
                 self.hands.button(&self.canvas.webview, button, down);
             }
             ToHost::Wheel { delta } => self.hands.wheel(&self.canvas.webview, delta),
-            ToHost::Key { key, down, text } => {
-                self.hands
-                    .key(&self.canvas.webview, key, (down, false), text.as_deref());
-            }
+            ToHost::Key { key, down, text } => self.key(key, down, text.as_deref()),
             ToHost::Quit => return false,
         }
         true
+    }
+
+    /// `resource`'s page is given the keyboard (and with `cursor` the mouse), or gives them back.
+    fn focus(&mut self, resource: &str, focus: bool, cursor: bool) {
+        self.presses.focus(resource, focus);
+        let name = serde_json::to_string(resource).unwrap_or_else(|_| "\"\"".into());
+        self.run(format!("__nui.focus({name}, {focus}, {cursor})"));
+    }
+
+    /// A key went down or up over the screen's pages.
+    fn key(&mut self, key: u32, down: bool, text: Option<&str>) {
+        if down {
+            self.presses.pressed();
+        }
+        self.hands
+            .key(&self.canvas.webview, key, (down, false), text);
     }
 
     /// Hand the engine's new picture of the screen's pages to the game.

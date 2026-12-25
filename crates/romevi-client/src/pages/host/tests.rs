@@ -4,10 +4,11 @@
 use std::{
     cell::Cell,
     collections::VecDeque,
-    sync::mpsc,
+    sync::{atomic::Ordering, mpsc},
     time::{Duration, Instant},
 };
 
+use romevi_link::nui_cache::Page;
 use romevi_nui::ipc::ToHost;
 use romevi_session::nui::UiIndex;
 use romevi_session::resource::hash;
@@ -15,11 +16,11 @@ use romevi_session::resource::hash;
 use super::builtin::{Builtin, remove_builtin};
 use super::focus::{focused, picture, release_focus, released};
 use super::input::{ESCAPE, EscapeHold, Input, Polled, changes, kept_from_game};
-use super::process::{Nui, Out};
+use super::process::{Nui, Out, Shown};
 use super::talk::{Waiting, callbacks, callbacks_waiting, pages, unload};
 use super::watchdog::{
-    ARRIVAL_WAIT, Arrivals, Backoff, Failure, Health, Heard, SETTLE, SETTLE_MOST, STARTING, judge,
-    rest, restart_for_network, settle, settle_on,
+    ARRIVAL_WAIT, Arrivals, Backoff, Failure, Health, Heard, SETTLE, SETTLE_MOST, STARTING,
+    answers, judge, rest, restart_for_network, settle, settle_on,
 };
 
 fn input(keys: &[u32], x: i32, y: i32, wheel: i32, flags: u32) -> Input {
@@ -557,6 +558,106 @@ fn a_builtin_page_lists_its_files_as_a_resource_page_would() {
     assert_eq!(index.sites, ["https://radio.example.com"]);
 }
 
+/// A [`Nui`] without a program, as if its host ran, and the words for it.
+fn stand_in() -> (Nui, mpsc::Receiver<Out>) {
+    let (to_host, words) = mpsc::channel();
+    let (_called, callbacks) = mpsc::channel();
+    let picture = romevi_nui::shm::Shared::create_sized(1, 1).unwrap();
+    let nui = Nui::new(picture, to_host, callbacks);
+    nui.answers.store(true, Ordering::Release);
+    (nui, words)
+}
+
+/// `resource`'s page is there.
+fn arrived(nui: &Nui, resource: &str) {
+    let index = serde_json::json!({ "page": "a.html", "files": [
+        { "path": "a.html", "size": 1, "hash": hash(b"a") }
+    ] });
+    let index = UiIndex::parse(index.to_string().as_bytes()).unwrap();
+    let shown = Shown {
+        page: Page::open(std::path::Path::new("pages"), resource, "1", index),
+        server: "s1".into(),
+        held: false,
+    };
+    nui.pages.lock().unwrap().insert(resource.into(), shown);
+    nui.refocus();
+}
+
+/// `resource`'s page is given the keyboard and the mouse.
+fn given(nui: &Nui, resource: &str) {
+    nui.focus.lock().unwrap().insert(resource.into(), true);
+    nui.refocus();
+}
+
+/// Who has the input at a poll in which nothing is held.
+fn holder(nui: &Nui) -> u32 {
+    nui.poll(&input(&[], 1, 1, 0, 0), &[], true, Instant::now())
+}
+
+const BOTH: u32 = super::KEYBOARD | super::POINTER;
+
+#[test]
+fn a_page_that_is_not_there_or_is_left_out_holds_nothing() {
+    let (nui, _words) = stand_in();
+    given(&nui, "chat");
+    assert_eq!(
+        holder(&nui),
+        0,
+        "still on its way: the keys would go nowhere"
+    );
+    arrived(&nui, "chat");
+    assert_eq!(holder(&nui), BOTH);
+    assert!(matches!(
+        nui.focus_again("chat"),
+        Some(ToHost::Focus {
+            focus: true,
+            cursor: true,
+            ..
+        })
+    ));
+    // Its script never returned: it is left out.
+    let held = |held| nui.pages.lock().unwrap().get_mut("chat").unwrap().held = held;
+    held(true);
+    nui.refocus();
+    assert_eq!(holder(&nui), 0);
+    assert!(nui.focus_again("menu").is_none());
+}
+
+#[test]
+fn a_host_that_hangs_or_ends_gives_the_player_the_input_back_and_the_server_hears_of_its_end() {
+    let (nui, words) = stand_in();
+    arrived(&nui, "chat");
+    given(&nui, "chat");
+    assert_eq!(holder(&nui), BOTH);
+    nui.answers.store(false, Ordering::Release);
+    assert_eq!(holder(&nui), 0, "hung: the player has the game meanwhile");
+    nui.answers.store(true, Ordering::Release);
+    assert_eq!(holder(&nui), BOTH, "it turns again");
+    words.try_iter().count();
+    nui.take_back("its host ended");
+    assert_eq!(holder(&nui), 0);
+    assert_eq!(*nui.released.lock().unwrap(), ["chat"]);
+    let word = words.try_iter().next();
+    assert!(matches!(
+        word,
+        Some(Out::Say(ToHost::Focus { focus: false, .. }))
+    ));
+}
+
+#[test]
+fn a_host_takes_input_only_while_its_loop_turns() {
+    let up = heard(&[(5, 0, "rest")]);
+    assert!(answers(&up, secs(6)));
+    assert!(!answers(&up, secs(10)), "silent");
+    assert!(!answers(&heard(&[]), secs(1)), "not a word yet");
+    assert!(
+        !answers(&heard(&[(1, 1, "start")]), secs(1)),
+        "still starting"
+    );
+    let stuck = heard(&[(5, 0, "rest"), (9, 4, "paint")]);
+    assert!(!answers(&stuck, secs(9)));
+}
+
 /// While the player's own overlay is open, the pages get polls as of a window that is not in front
 /// (`crate::attach`): this is all a page and its server can notice of it.
 #[test]
@@ -564,12 +665,9 @@ fn a_page_keeps_its_focus_while_the_player_s_own_overlay_is_open_and_the_server_
     const NOT_IN_FRONT: u32 = 2;
     let start = Instant::now();
     let at = |ms: u64| start + Duration::from_millis(ms);
-    let (to_host, words) = mpsc::channel();
-    let (_called, callbacks) = mpsc::channel();
-    let picture = romevi_nui::shm::Shared::create_sized(1, 1).unwrap();
-    let nui = Nui::new(picture, to_host, callbacks);
-    nui.focus.lock().unwrap().insert("shop".into(), true);
-    nui.refocus();
+    let (nui, words) = stand_in();
+    arrived(&nui, "shop");
+    given(&nui, "shop");
     let has_both = super::KEYBOARD | super::POINTER;
     let typed = [u32::from(b'A') | (u32::from('a') << 8), ESCAPE];
     assert_eq!(
