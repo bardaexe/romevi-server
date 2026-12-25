@@ -76,6 +76,22 @@ server. **Settings › General › Privacy › Sites servers' pages may reach** 
 **Forget** takes one back; a server's pages and radio then lose that site at once, and you are asked again
 the next time.
 
+## Screenshots servers take
+
+A server may ask for a screenshot of your game. The first time it asks, the game asks you: the
+prompt names the server, the resource that asks and the reason the server gives (marked as the
+server's own words). **Allow for this server** lets it take screenshots from then on, **Only this
+time** allows this one, and **Don't allow** refuses it; tick **Don't ask again for this server** to
+refuse it for good. Closing the prompt, or not answering within a minute, refuses it for this
+play session.
+
+Only your click on that prompt answers it: nothing a server sends can answer for you, and the
+server is never told what you chose, only whether it got a screenshot. Each screenshot taken
+shows a notice in the top-left corner for a few seconds, and is sent only once that notice was
+shown. Your answers are kept on your PC by the launcher, for each server. **Settings › General ›
+Privacy › Screenshots and recordings servers may take** lists them, and **Forget** takes one back;
+the game hears it within a couple of seconds and asks you again the next time.
+
 ## The community benchmark
 
 When you finish playing a ROME VI build, the launcher sends that session's numbers to ROME VI's

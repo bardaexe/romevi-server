@@ -685,8 +685,8 @@ fn samples() -> Vec<(Order, Event)> {
         ),
         // New in protocol 27: no event carried it before; the sample's event is its fields.
         (
-            Order::Photo(crate::photo::Ask { id: 7, width: 640 }),
-            old(PHOTO, vec![json!({"id": 7u64, "width": 640u32})]),
+            Order::Photo(crate::photo::Ask::sample()),
+            old(PHOTO, vec![json!(crate::photo::Ask::sample())]),
         ),
         // New in protocol 28: no event carried it before; the sample's event is its fields.
         (

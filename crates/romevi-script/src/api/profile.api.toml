@@ -6,8 +6,8 @@ name = "GetProfile"
 summary = "Asks the portal for some fields of the player's ROME VI profile; the player decides what this server gets."
 description = """
 The fields are `avatar` (an `https://` address of their picture), `username`, `nickname`, `email`
-and `about`, and the permission `screenshots` (shared, it is `''`: `player:TakePhoto` may take
-photos of the player's game). The values come from the ROME VI portal, never from the player's
+and `about`, and the portal's permission `screenshots` (shared, it is `''`). That permission no
+longer decides anything: the player allows `player:TakePhoto` in their own game. The values come from the ROME VI portal, never from the player's
 PC.
 
 Every server gets a player's `avatar`, `username` and `nickname`: the player cannot refuse them,

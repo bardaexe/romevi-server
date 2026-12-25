@@ -3,27 +3,33 @@ class = "Player"
 
 [[extend.method]]
 name = "TakePhoto"
-summary = "A photo of the player's game, as a PNG; only while the player shares screenshots with this server."
+summary = "A screenshot of the player's game, as a PNG; only when the player allows it in their game."
 description = """
-`screenshots` is a permission of the player's ROME VI profile, decided like the profile's other
-fields: every call asks the player's decision first, as `player:GetProfile('screenshots')` does.
-A player who has not decided yet is asked in their launcher and in their game (two minutes to
-answer); a player who refuses, or has no ROME VI account, gets no photo taken.
+The player's own game decides: the first time this server asks, it shows the player a prompt of
+its own with the server's name, this resource's name and `reason`, and the player answers
+**Allow for this server**, **Only this time** or **Don't allow** (with **Don't ask again for this
+server**). Their launcher keeps the answer on their PC; this server never learns it, only whether
+the screenshot came. Closing the prompt or not answering within a minute refuses it for the play
+session, and a kind refused is not asked about again in the same session. No server or page can
+answer the prompt.
 
-Once it is shared, the player's game takes the frame as the game drew it, before any page or menu
-of the server's or of ROME VI's is drawn on it, scaled down to at most `width` pixels wide. The
-promise resolves with a `Photo`. It rejects with why: `the player does not share screenshots with
-this server`, the portal could not be reached, the game could not read its frame (an HDR
-picture), or the game did not send the photo within 30 seconds.
+Once allowed, the player's game takes the frame as the game drew it, before any page or menu of
+the server's or of ROME VI's is drawn on it, scaled down to at most `width` pixels wide, shows the
+player a notice that it was taken and sends it once that notice was drawn. The promise resolves
+with a `Photo`. It rejects with why: `the player did not allow screenshots`, `the player's
+launcher keeps no answers about screenshots` (a launcher too old to keep them), the game could not
+read its frame (an HDR picture), the notice could not be shown, or the game did not send the
+screenshot within 90 seconds.
 
-The photo is personal data: what is on the player's screen. Keep it only as long as your server
-needs it.
+The screenshot is personal data: what is on the player's screen. Keep it only as long as your
+server needs it.
 """
 params = [
-  { name = "width", type = "integer?", doc = "The widest the photo is, 64 to 1280 pixels; 640 when left out. A wider frame is scaled down to fit." },
+  { name = "width", type = "integer?", doc = "The widest the screenshot is, 64 to 1280 pixels; 640 when left out. A wider frame is scaled down to fit." },
+  { name = "reason", type = "string?", doc = "Why your server wants it, at most 120 characters: shown on the player's prompt as the server's own words. Control characters are dropped." },
 ]
 returns = [{ type = "Promise", doc = "Resolves with a `Photo`." }]
-see = ["ref:method/Player:GetProfile", "ref:shape/Photo"]
+see = ["ref:shape/Photo"]
 
 [[shape]]
 name = "Photo"

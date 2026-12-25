@@ -1,0 +1,158 @@
+<!doctype html>
+<!-- Copyright (c) 2026 ROME VI and the ROME VI contributors. -->
+<!-- SPDX-License-Identifier: LicenseRef-ROMEVI-1.0 -->
+
+<html>
+<head>
+<meta charset="utf-8">
+<title>ROME VI captures</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent;
+               font-family: "Segoe UI", system-ui, sans-serif; color: #f2f0f7; }
+  #veil { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: none;
+          align-items: center; justify-content: center; background: rgba(6, 5, 10, 0.55); }
+  #veil.open { display: flex; }
+  #card { position: relative; width: 480px; max-width: calc(100% - 48px); box-sizing: border-box;
+          padding: 24px; border-radius: 16px; background: rgba(24, 21, 32, 0.96);
+          border: 1px solid rgba(255, 255, 255, 0.10); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5); }
+  h1 { margin: 0 32px 6px 0; font-size: 20px; font-weight: 600; }
+  p { margin: 0; font-size: 14px; line-height: 1.45; color: #c9c5d4; }
+  #asks b { color: #f2f0f7; font-weight: 600; }
+  #close { position: absolute; top: 16px; right: 16px; width: 32px; height: 32px; border: 0;
+           border-radius: 8px; background: transparent; color: #a19cae; font-size: 20px; cursor: pointer; }
+  #close:hover { background: rgba(255, 255, 255, 0.08); color: #f2f0f7; }
+  #reason { display: none; margin: 12px 0 0; padding: 8px 10px; border-radius: 8px;
+            background: rgba(255, 255, 255, 0.05); font-size: 13px; word-break: break-word; }
+  #reason.given { display: block; }
+  #reason span { display: block; margin-bottom: 2px; font-size: 11px; color: #8d879b; }
+  #never { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; color: #c9c5d4; cursor: pointer; }
+  #never input { width: 16px; height: 16px; margin: 0; }
+  .small { margin-top: 10px; font-size: 12px; color: #8d879b; }
+  .buttons { display: flex; flex-direction: row-reverse; gap: 8px; margin-top: 20px; }
+  button.act { height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.14);
+               background: rgba(255, 255, 255, 0.06); color: #f2f0f7; font-size: 14px; font-weight: 600; cursor: pointer; }
+  button.act:hover { background: rgba(255, 255, 255, 0.12); }
+  button.primary { background: #b9a2ff; border-color: #b9a2ff; color: #16131f; }
+  button.primary:hover { background: #c9b7ff; }
+  button.act:disabled { opacity: 0.45; cursor: default; }
+</style>
+</head>
+<body>
+<div id="veil">
+  <div id="card" role="dialog" aria-modal="true" aria-labelledby="title">
+    <button id="close" aria-label="Close">&#215;</button>
+    <h1 id="title"></h1>
+    <p id="asks"></p>
+    <p id="reason"><span>The server's own words</span><b id="said"></b></p>
+    <p class="small" id="what"></p>
+    <label id="never"><input type="checkbox" id="never-box">Don't ask again for this server</label>
+    <p class="small">Only your click here answers this: a server cannot answer it for you. You can
+      take it back in the launcher, in Settings, General, Privacy.</p>
+    <div class="buttons">
+      <button id="allow" class="act primary">Allow for this server</button>
+      <button id="once" class="act">Only this time</button>
+      <button id="refuse" class="act">Don't allow</button>
+    </div>
+  </div>
+</div>
+<script>
+// The framework's own page (romevi-client pages/capture/prompt.rs): a server's resource wants a
+// screenshot or a recording of the player, and the player decides. The launcher keeps the answer.
+(function () {
+  var resource = window.GetParentResourceName ? GetParentResourceName() : '__romevi-capture';
+  var current = null, armed = false, arming = null;
+  // The buttons take no click for this long after the question comes up (the game also refuses
+  // an answer that comes sooner): a click meant for what was there before is not an answer.
+  var ARMED_AFTER_MS = 800;
+  var WORDS = {
+    screenshots: { title: 'Let this server take screenshots?', thing: 'a screenshot of your game',
+      what: 'A screenshot shows your game as you see it, without any page over it. You are told each time one is taken.' },
+    microphone: { title: 'Let this server record your microphone?', thing: 'to record your microphone',
+      what: 'The server keeps the recording. A REC sign shows while it records; hold the stop key it names to end it.' },
+    screen: { title: 'Let this server record your screen?', thing: 'to record your game\'s picture',
+      what: 'The server keeps the recording. A REC sign shows while it records; hold the stop key it names to end it.' }
+  };
+  var $ = function (id) { return document.getElementById(id); };
+
+  function call(name, body) {
+    return fetch('https://' + resource + '/' + name, { method: 'POST', body: JSON.stringify(body || {}) })
+      .then(function (response) { return response.json(); })
+      .catch(function () { return null; });
+  }
+
+  // "<server>'s resource <resource> wants <thing>." with the names in bold, as text.
+  function show(prompt) {
+    if (!prompt || typeof prompt.id !== 'string' || !WORDS[prompt.kind]) return;
+    current = prompt;
+    var words = WORDS[prompt.kind];
+    $('title').textContent = words.title;
+    var line = $('asks');
+    line.textContent = '';
+    var server = document.createElement('b');
+    server.textContent = String(prompt.server || 'This server');
+    var name = document.createElement('b');
+    name.textContent = String(prompt.resource || '');
+    line.appendChild(server);
+    line.appendChild(document.createTextNode('\u2019s resource '));
+    line.appendChild(name);
+    line.appendChild(document.createTextNode(' wants ' + words.thing + '.'));
+    $('said').textContent = String(prompt.reason || '');
+    $('reason').classList.toggle('given', !!prompt.reason);
+    $('what').textContent = words.what;
+    $('never-box').checked = false;
+    armed = false;
+    clearTimeout(arming);
+    arming = setTimeout(function () { armed = true; ready(); },
+      Math.max(ARMED_AFTER_MS, Number(prompt.armAfterMs) || 0));
+    ready();
+    $('veil').classList.add('open');
+  }
+
+  // Which buttons can be clicked now: "Don't ask again" leaves only "Don't allow".
+  function ready() {
+    var never = $('never-box').checked;
+    $('allow').disabled = !armed || never;
+    $('once').disabled = !armed || never;
+    $('refuse').disabled = !armed;
+  }
+
+  function hide() {
+    current = null;
+    $('veil').classList.remove('open');
+  }
+
+  function answer(word) {
+    if (!current) return;
+    var body = { id: current.id, answer: word };
+    hide();
+    call('answer', body);
+  }
+
+  // A click of the mouse only: a key that presses a button (event.detail 0) is not an answer.
+  function clicked(word) {
+    return function (event) { if (armed && event.detail > 0) answer(word); };
+  }
+  $('allow').addEventListener('click', clicked('allow'));
+  $('once').addEventListener('click', clicked('once'));
+  $('refuse').addEventListener('click', function (event) {
+    if (armed && event.detail > 0) answer($('never-box').checked ? 'never' : 'refuse');
+  });
+  $('never-box').addEventListener('change', ready);
+  $('close').addEventListener('click', function () { answer(null); });
+  document.addEventListener('keydown', function (event) {
+    if (current && event.key === 'Escape') answer(null);
+  });
+  window.addEventListener('message', function (event) {
+    // Only the frame holder speaks to this page: another page's message is not the game's.
+    if (event.source !== window.parent) return;
+    var data = event.data;
+    if (!data || data.__nui) return;
+    if (data.type === 'show') show(data.prompt);
+    else if (data.type === 'hide') hide();
+  });
+  // The prompt shown before this page was ready, if any.
+  call('ready').then(function (reply) { if (reply && reply.prompt) show(reply.prompt); });
+})();
+</script>
+</body>
+</html>
