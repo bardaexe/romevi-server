@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 27,
-    "settings": 204,
+    "settings": 205,
     "shapes": 89
   },
   "classes": [
@@ -11857,7 +11857,7 @@
       "extends": null,
       "global": true,
       "summary": "A resource's own box that blocks sight: what it hides from a player is not sent to their game.",
-      "description": "The server leaves out of each player's view the players and entities that such boxes hide from\nthem, from wherever their camera could be within a moment, and shows them again before they\ncome round the corner. Boxes are for walls the server does not know of: a building of a\nresource, a level's walls, the sides of an arena. With the server setting `hit_cover`, a hit\nwhose shot no ray from round the shooter could have made through the boxes is logged or\nrefused, and an explosion does not hurt a player behind one.\n\nA box belongs to the resource that made it: another resource's are not in `Get` or `All`. It goes\nwhen `occluder:Delete()` is called or its resource stops. A resource has at most 4,096. Nothing of\nit reaches the players' games. Only what is in a box blocks sight: on doubt, the server shows.",
+      "description": "The server leaves out of each player's view the players and entities that such boxes hide from\nthem, from wherever their camera could be within a moment, and shows them again before they\ncome round the corner. Boxes are for walls the server does not know of: a building of a\nresource, a level's walls, the sides of an arena. With the server setting `hit_cover`, a hit\nwhose shot no ray from round the shooter could have made through the boxes is logged or\nrefused, and an explosion does not hurt a player behind one.\n\nA box belongs to the resource that made it: another resource's are not in `Get` or `All`. It goes\nwhen `occluder:Delete()` is called or its resource stops. A resource has at most 4,096, and all\nresources together at most 16,384: every player's view is tested against the boxes each tick, so\ntheir number stays bounded however many resources run. Boxes already made are never taken back\nfor another resource; one deleted, or a resource that stops, makes room again. Nothing of it\nreaches the players' games. Only what is in a box blocks sight: on doubt, the server shows.",
       "call": null,
       "operators": [],
       "properties": [
@@ -11924,7 +11924,7 @@
             "server"
           ],
           "summary": "A new box that blocks sight, turned by a heading.",
-          "description": "`size` is the box's full sides: `x` across, `y` along and `z` up, each above 0 and at most 2,000\nmetres. With a heading the box turns about the vertical as an entity does. Without a bucket it\nblocks sight in every routing bucket. Raises when the resource has 4,096 boxes already.",
+          "description": "`size` is the box's full sides: `x` across, `y` along and `z` up, each above 0 and at most 2,000\nmetres. With a heading the box turns about the vertical as an entity does. Without a bucket it\nblocks sight in every routing bucket. Raises when the resource has 4,096 boxes already, or when\nall resources together have 16,384.",
           "params": [
             {
               "name": "center",
@@ -40614,6 +40614,32 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/sv_connections_per_address",
+      "name": "sv_connections_per_address",
+      "table": "players",
+      "key": "connections_per_address",
+      "summary": "The most connections open at once from one IP address (an IPv6 address counts as its /64 network), 1 to 32; 0, the default, leaves only the server's own limit of 32.",
+      "description": "Each player's PC holds two connections, the game's and the launcher's, and one more for a moment\nwhile the game reconnects: allow three for each player you expect behind one address. One more\nis refused in the handshake, before it costs the server a thread, and the player's game says the\nserver is full. This PC is never counted; players who come through the owner's relays count by\ntheir own address. Leave it off behind a proxy or a DDoS protection service that forwards\nplayers from its own addresses: every player would look like the same address. Read at start.",
+      "type": "whole",
+      "file_type": "integer",
+      "takes": "a whole number from 0 to 32",
+      "range": {
+        "min": 0.0,
+        "max": 32.0,
+        "unit": null
+      },
+      "default": "0",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[players]\nconnections_per_address = 6",
+      "console_example": null,
+      "see": [
+        "ref:setting/sv_connecting_max"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/sv_hostname",
       "name": "sv_hostname",
       "table": "server",
@@ -43715,9 +43741,9 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6480,
+    "callable": 6475,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4060,
+    "fully_documented": 4055,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -51588,6 +51614,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may give `vehicle` only a vehicle that is in the player's game.",
         "fully_documented": false,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
@@ -61384,6 +61411,30 @@
         ]
       },
       {
+        "id": "ref:native/GET_ENTITY_VELOCITY",
+        "name": "GET_ENTITY_VELOCITY",
+        "namespace": "ENTITY",
+        "domain": "Entity",
+        "hash": "0x27306B56B7FA2D4E",
+        "params": [
+          {
+            "name": "entity",
+            "type": "Entity"
+          },
+          {
+            "name": "boneIndex",
+            "type": "int"
+          }
+        ],
+        "returns": "Vector3",
+        "confidence": "traced",
+        "aliases": [],
+        "refused": "crash",
+        "fully_documented": false,
+        "docs_page": "docs/natives/ENTITY.md",
+        "examples": []
+      },
+      {
         "id": "ref:native/GET_IS_ANIMAL",
         "name": "GET_IS_ANIMAL",
         "namespace": "ENTITY",
@@ -64080,32 +64131,6 @@
         "aliases": [],
         "refused": null,
         "fully_documented": true,
-        "docs_page": "docs/natives/ENTITY.md",
-        "examples": []
-      },
-      {
-        "id": "ref:native/VI_GET_ENTITY_BONE_POSITION_PACKED",
-        "name": "VI_GET_ENTITY_BONE_POSITION_PACKED",
-        "namespace": "ENTITY",
-        "domain": "Entity",
-        "hash": "0x27306B56B7FA2D4E",
-        "params": [
-          {
-            "name": "entity",
-            "type": "Entity"
-          },
-          {
-            "name": "boneIndex",
-            "type": "int"
-          }
-        ],
-        "returns": "Vector3",
-        "confidence": "verified-descriptive",
-        "aliases": [
-          "GET_ENTITY_VELOCITY"
-        ],
-        "refused": "crash",
-        "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -94875,15 +94900,10 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "framework",
+        "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
-        "examples": [
-          {
-            "title": "Mark the script as safe for a network game",
-            "lua": "Player.OnSpawned(function(player)\n    player.Native.Misc.NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME()\nend)\n"
-          }
-        ]
+        "examples": []
       },
       {
         "id": "ref:native/REMOVE_DISPATCH_SPAWN_BLOCKING_AREA",
@@ -95139,15 +95159,10 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "framework",
+        "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
-        "examples": [
-          {
-            "title": "Let the script be paused",
-            "lua": "Player.OnSpawned(function(player)\n    player.Native.Misc.SET_THIS_SCRIPT_CAN_BE_PAUSED(true)\nend)\n"
-          }
-        ]
+        "examples": []
       },
       {
         "id": "ref:native/SET_TIME_SCALE",
@@ -114657,6 +114672,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may give `object` only an object that is in the player's game.",
         "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": [
@@ -122214,6 +122230,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may give `ped` only a person that is in the player's game.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": [
@@ -125369,6 +125386,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may give `ped` only a person that is in the player's game.",
         "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -125425,6 +125443,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may give `ped` only a person that is in the player's game.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": [
@@ -141797,6 +141816,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may give `ped` only a person that is in the player's game.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -147255,6 +147275,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may give `player` only a person that is in the player's game.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -147300,6 +147321,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `player` less than 0 or more than 0: a game has one player of its own, whose index is 0.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -155370,6 +155392,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may not give `player` less than 0 or more than 0: a game has one player of its own, whose index is 0.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -162778,8 +162801,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "framework",
+        "fully_documented": false,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
       },
@@ -164729,8 +164752,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "framework",
+        "fully_documented": false,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
       },
@@ -174478,8 +174501,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "framework",
+        "fully_documented": false,
         "docs_page": "docs/natives/SYSTEM.md",
         "examples": []
       },
@@ -197036,6 +197059,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may give `vehicle` only a vehicle that is in the player's game.",
         "fully_documented": false,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -199633,6 +199657,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
+        "limit": "A resource may give `vehicle` only a vehicle that is in the player's game.",
         "fully_documented": false,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
