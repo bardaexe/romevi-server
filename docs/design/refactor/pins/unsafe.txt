@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 268, unsafe fn 75, unsafe impl 7
+romevi-client: blocks 271, unsafe fn 76, unsafe impl 7
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the shot is only touched under its lock.
@@ -44,6 +44,7 @@ romevi-client: SAFETY: an open list; our texture rests readable by pixel shaders
 romevi-client: SAFETY: an open list; the back buffer goes back to the render-target state it came in.
 romevi-client: SAFETY: as above, and `pipeline` is one of ours for the target's format.
 romevi-client: SAFETY: as above, outside the owner's scope.
+romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
@@ -215,6 +216,7 @@ romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
+romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise: the movie is held by this thread.
 romevi-client: SAFETY: the caller's promise: the movie is new, ours, and on this thread.
 romevi-client: SAFETY: the caller's promise; `game` lives for this call only.
@@ -223,6 +225,7 @@ romevi-client: SAFETY: the caller's promise; the bytes are kept as long as the r
 romevi-client: SAFETY: the caller's promise; the font is made and deleted here.
 romevi-client: SAFETY: the caller's promise; the movie is ours and live.
 romevi-client: SAFETY: the caller's resource, borrowed for the call.
+romevi-client: SAFETY: the conditions step runs from the features' tick, inside the framework's script scope on the game's main thread.
 romevi-client: SAFETY: the current process's pseudo handle; the counters are ours and their size is given.
 romevi-client: SAFETY: the description points at live data through the call.
 romevi-client: SAFETY: the description points at live data; the blob's bytes are used before it goes; plain object creation.

@@ -956,6 +956,9 @@ src/entities/tyre_grip.rs: const SLOT: u32 = 0x1_FFFF
 src/entities/tyre_grip.rs: const NO_INDEX: u16 = 0xFFFF
 src/entities/tyre_grip.rs: const SCRIPTED: u64 = 0xB8
 src/entities/tyre_grip.rs: const FIFTH: u64 = 0x10
+src/entities/vehicle_bones.rs: 0xF8
+src/entities/vehicle_bones.rs: const ENTITY_ARCHETYPE: u64 = super::map_objects::field::ARCHETYPE
+src/entities/vehicle_bones.rs: const BONE_TABLE: u64 = 0xF8
 src/entities/weapons/attachments.rs: 0x08
 src/entities/weapons/attachments.rs: 0x10
 src/entities/weapons/attachments.rs: 0x28

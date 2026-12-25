@@ -155,6 +155,19 @@ pub const CRASHES: &[Crash] = &[
         state: State::Refused,
     },
     Crash {
+        id: "vehicle-window-bones-missing",
+        offsets: &[],
+        what: "A window of a vehicle read or broken while its model's bone table is not loaded \
+               (right after a long teleport).",
+        cause: "`IS_VEHICLE_WINDOW_INTACT` looks the window's bone up in the model's table \
+                without checking it is there; where the table is still needs confirming in the \
+                game.",
+        reproduce: "the shared cars' windows read right after a long teleport (a crash report)",
+        guard: None,
+        check: Check::InGame,
+        state: State::Refused,
+    },
+    Crash {
         id: "seat-index",
         offsets: &[],
         what: "A seat number past the vehicle's seats.",

@@ -33,6 +33,8 @@ struct Fake {
     /// The parts the model lacks that read broken on every car, beside [`LACKING`], and which
     /// the game counts among its windows (so it never says all are whole).
     lacks: VehicleCondition,
+    /// The cars whose windows were asked about as a whole.
+    looked: Vec<u128>,
 }
 
 impl Fake {
@@ -56,6 +58,7 @@ impl BodyShop for Fake {
         Some(self.of(car).tyres_burst & (1 << wheel) != 0)
     }
     fn every_window_whole(&mut self, car: u128) -> Option<bool> {
+        self.looked.push(car);
         Some(self.of(car).windows_gone & !LACKING == 0)
     }
     fn window_intact(&mut self, car: u128, window: u8) -> Option<bool> {
@@ -105,6 +108,7 @@ fn copy(view: VehicleCondition) -> Car {
         protected: true,
         driven: false,
         wrecked: false,
+        bones: true,
     }
 }
 
@@ -159,6 +163,26 @@ fn first_sight_breaks_and_only_more_parts_follow() {
     conditions.step(&mut shop, &[again], now);
     conditions.step(&mut shop, &[wreck], now);
     assert_eq!(shop.calls, ["break 2 1/0/0 protected"]);
+}
+
+#[test]
+fn a_car_whose_model_has_no_bones_yet_is_left_until_it_has() {
+    let now = Instant::now();
+    let (mut conditions, mut shop) = (Conditions::default(), Fake::default());
+    let loaded = driven(parts(0b1, 0, 0b10, 0));
+    let waiting = Car {
+        bones: false,
+        ..loaded
+    };
+    conditions.step(&mut shop, &[waiting], now);
+    conditions.step(&mut shop, &[waiting], now + KEEP_EVERY * 2);
+    assert!(shop.calls.is_empty(), "nothing broken: {:?}", shop.calls);
+    assert!(
+        shop.read.is_empty() && shop.looked.is_empty(),
+        "nothing read"
+    );
+    conditions.step(&mut shop, &[loaded], now + KEEP_EVERY * 3);
+    assert_eq!(shop.calls, ["break 1 1/0/10"]);
 }
 
 /// The owner's rule: the car this game drives gets a server's change on it as it is, part by
