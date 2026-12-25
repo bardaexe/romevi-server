@@ -1,0 +1,121 @@
+---
+title: ROME VI in your game runtime
+description: Install ROME VI as a mod with one file, which game runtimes it works in, what it downloads, and how to join, update and remove it.
+audience: players
+order: 3
+section: Getting started
+---
+
+# ROME VI in your game runtime
+
+If you already play GTA VI on your PC through a game runtime such as VODKA, ROME VI is a mod for
+it. You put **one file**, `romevi.dll`, in the runtime's `mods` folder. It downloads the rest of
+ROME VI, keeps it up to date and is there the next time you start the game. Your own launcher,
+your story and your other mods stay as they are.
+
+## Which runtimes
+
+| Runtime | Where `romevi.dll` goes | Tried in the game |
+| --- | --- | --- |
+| **VODKA** 0.7.3 and 0.9.2 | `mods` beside `vodka.exe` | Yes |
+| **VIctory Bogdy** 2.7.0 | `mods` beside `victory-amd.exe` | Not fully |
+| **larp-more-better** 0.8.1 | `mods` in its main folder, beside the `bin` folder | Not fully |
+| **LarpCity** 1.3.1 | `mods` in its main folder, beside the `bin` folder | Not fully |
+
+ROME VI was made for all four from how each of them works, but **only VODKA has really been
+played** so far. In the other three something may not work yet:
+[tell us what you find](troubleshooting.md#send-a-problem-report). Other versions of these runtimes
+may work too. A runtime that loads no mods from a folder, such as the original CNF larp, cannot run
+ROME VI.
+
+You also need:
+
+- Windows 10 or 11, 64-bit. This way of playing has not been tried on Linux;
+- your own copy of GTA VI, already working in that runtime. ROME VI ships no game files and
+  downloads none, and it does not install a runtime for you;
+- a ROME VI account, made on the portal at [portal.romevi.net](https://portal.romevi.net);
+- an internet connection.
+
+## Install
+
+1. Close the game.
+2. Download `romevi.dll` from [Downloads](https://portal.romevi.net/downloads) on the portal.
+3. Copy it into your runtime's `mods` folder, as in the table above. If there is no `mods` folder
+   there, make one. Put it in one place only.
+4. Start the game as you always do. A small sign in the corner shows the download. You can play
+   meanwhile.
+5. When it says **ROME VI is installed**, restart the game once.
+6. Press **Home**: ROME VI opens over the game. Sign in, and pick a server.
+
+If the download stops, because you lost the connection or closed the game, the next start goes on
+with it.
+
+## What it downloads, and from where
+
+`romevi.dll` is only the first part. It asks ROME VI's own address, `api.romevi.net`, for the
+newest version, and downloads it from ROME VI's storage at Cloudflare. You need no
+account for that, and it sends nothing about you or your PC. As any site you reach, both see your IP
+address.
+
+- **Every version is signed by ROME VI.** The file has our public key in it. A version that is not
+  signed with our key, or a file in it that was changed, is not used.
+- **Everything goes into one folder**, `%LOCALAPPDATA%\ROME VI\mod`. Only `romevi.dll` itself lies in
+  the `mods` folder.
+- **A program of ours runs beside the game.** It has your account, your friends and the server
+  list, and shows an icon near the clock. It ends shortly after the game. If the ROME VI launcher is
+  open already, that one does it.
+
+## In single player
+
+ROME VI changes nothing in your story. Only what you open with **Home** is there: your friends,
+messages, the server list, settings and support.
+
+## Joining a server, and coming back
+
+1. Press **Home**, choose **Servers** and press **Join**. Before your first server you read
+   [what is recorded while you play on servers](privacy.md#gameplay-telemetry), and accept it or not.
+2. The game restarts into the server. ROME VI asks before it does: **save your story first**, as
+   what is not saved is lost.
+3. **Leave the server** in the same place brings you back: the game starts again as you started it,
+   with your story and your mods.
+
+On a server a save folder of its own is used. Your story's saves are not touched.
+
+**Other mods.** On a server ROME VI is the only mod, so that everyone plays the same game. In VODKA
+0.9.2 it can restart the game without your other mods and bring them back afterwards. In the other
+runtimes, and in VODKA 0.7.3, it tells you which files to move away before you join. It never
+changes, moves or deletes another mod's files.
+
+## Updates
+
+New versions come by themselves while you play and are used the next time the game starts.
+`romevi.dll` in your `mods` folder is renewed after the game has closed, when there is a newer one.
+
+A server and your game need the same version of ROME VI. If a server is older or newer, you read
+which of the two is behind: see [When joining fails](joining.md#when-joining-fails).
+
+## What is recorded
+
+In single player ROME VI records nothing of what you do in the game. While you play **on a server**,
+the game records what your player does and sends it to ROME VI, to detect and prevent cheating. You accept it before your first server, and
+there is no setting that turns it off: without accepting you cannot play on servers. It is kept 90
+days. [Privacy and telemetry](privacy.md) says exactly what is recorded.
+
+## Remove it
+
+1. Close the game and wait until ROME VI's icon near the clock is gone.
+2. Delete `romevi.dll` from the `mods` folder.
+3. Delete the folder `%LOCALAPPDATA%\ROME VI\mod`.
+
+Your game is then as it was before. Your ROME VI account stays:
+[Deleting your data](privacy.md#deleting-your-data) says how to delete it.
+
+## When it does not work
+
+- **Home does nothing.** Restart the game once more. If it still does nothing, look at
+  `%LOCALAPPDATA%\ROME VI\mod\mod.log`: its last lines say why ROME VI was not started.
+- **"ROME VI was not installed".** The line below it says why, such as no connection or a full disk.
+  The next start of the game tries again.
+- **"On servers ROME VI is the only mod".** Move the files it names out of the `mods` folder, then
+  start the game again. Put them back when you play your story.
+- **Something else.** Press **Home** and open **Support**.

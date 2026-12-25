@@ -2,7 +2,7 @@
 title: Builds and channels
 description: What a build is, the two channels, installing and updating, and which build can join which server.
 audience: players
-order: 3
+order: 4
 section: Getting started
 ---
 

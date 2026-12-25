@@ -43,6 +43,8 @@ PACKAGE = "romevi-mod-windows.zip"
 FIRST_DLL_PACKAGE = "romevi-dll.zip"
 SUMS = "SHA256SUMS"
 FIRST_DLL = "romevi.dll"
+# The licenses of the libraries in the first DLL, as the workflow lists them.
+FIRST_DLL_LICENSES = "THIRD-PARTY-LICENSES-romevi-mod.txt"
 KNOWN = "known.sha256"
 # Beside the first DLL in the package: the hash of what it was built from, and the commit.
 BUILT_FROM = "built-from.txt"
@@ -65,15 +67,17 @@ README = """ROME VI: the first file
 romevi.dll belongs in the mods folder of your game runtime (for VODKA: the folder "mods" beside
 vodka.exe). Close the game, copy it there, start the game as always.
 
-It is the only file you install by hand. At the first start it fetches the rest of ROME VI from
-https://api.romevi.net, checks its signature and puts it in %LOCALAPPDATA%\\ROME VI\\mod.
-Press Home in the game to open ROME VI.
+It is the only file you install by hand. At the first start it downloads the rest of ROME VI from
+https://api.romevi.net, checks its signature and puts it in %LOCALAPPDATA%\\ROME VI\\mod. A small
+sign shows how far it is; you can play meanwhile. When it is done, restart the game once. From then
+on, press Home in the game to open ROME VI.
 
 To remove it: close the game, delete romevi.dll and the folder above.
 
 Help:          https://docs.romevi.net/players/other-launchers
 Source code:   https://github.com/bardaexe/romevi-server (crates/romevi-mod), GPL-3.0-or-later,
-               the licence is in LICENSE.txt
+               the licence is in LICENSE.txt and ADDITIONAL-TERMS.md. The libraries in it and
+               their licences: licenses\\THIRD-PARTY-LICENSES-romevi-mod.txt
 """
 
 
@@ -238,6 +242,8 @@ def content(source):
 
 def check(files, keys):
     """Refuses a package that players' PCs would refuse, or that none could ever take."""
+    if f"licenses/{FIRST_DLL_LICENSES}" not in files:
+        raise Refused(f"licenses/{FIRST_DLL_LICENSES} is not there")
     missing = [name for name, source in files.items() if not isinstance(source, bytes) and not Path(source).is_file()]
     if missing:
         raise Refused(f"not there: {', '.join(missing)}")
@@ -298,6 +304,8 @@ def pack(version, folder, out, built, nui, licenses, commit, built_from=None, ke
             f"mods/{FIRST_DLL}": files[f"mods/{FIRST_DLL}"],
             "README.txt": README.replace("\n", "\r\n").encode(),
             "LICENSE.txt": ROOT / "LICENSES" / "GPL-3.0-or-later.txt",
+            "ADDITIONAL-TERMS.md": ROOT / "ADDITIONAL-TERMS.md",
+            f"licenses/{FIRST_DLL_LICENSES}": files[f"licenses/{FIRST_DLL_LICENSES}"],
         },
     )
     first = digest(files[f"mods/{FIRST_DLL}"])

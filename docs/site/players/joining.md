@@ -2,7 +2,7 @@
 title: Joining a server
 description: Find a server, join it, open server links from the web, and what each refusal message means.
 audience: players
-order: 4
+order: 5
 section: Playing
 ---
 

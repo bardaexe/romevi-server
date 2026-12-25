@@ -33,6 +33,7 @@ class Package(unittest.TestCase):
         self.put("built/romevi.dll", b"first " + KEY.encode())
         self.put("nui/plugins/gst.dll", b"plugin")
         self.put("licenses/THIRD-PARTY-LICENSES-romevi-client.txt", b"theirs")
+        self.put("licenses/THIRD-PARTY-LICENSES-romevi-mod.txt", b"the first file's")
         self.put("fetched/launcher/romevi.exe", b"launcher " + KEY.encode())
 
     def put(self, name, content):
@@ -98,7 +99,7 @@ class Package(unittest.TestCase):
     def test_the_first_dll_has_an_archive_of_its_own(self):
         self.pack().close()
         with zipfile.ZipFile(self.root / "out" / mod.FIRST_DLL_PACKAGE) as archive:
-            self.assertEqual(sorted(archive.namelist()), ["LICENSE.txt", "README.txt", "mods/romevi.dll"])
+            self.assertEqual(sorted(archive.namelist()), ["ADDITIONAL-TERMS.md", "LICENSE.txt", "README.txt", "licenses/THIRD-PARTY-LICENSES-romevi-mod.txt", "mods/romevi.dll"])
             self.assertEqual(archive.read("mods/romevi.dll"), (self.built / "romevi.dll").read_bytes())
 
 

@@ -2,7 +2,7 @@
 title: Licenses
 description: What each part of ROME VI is licensed under, what you may do with your own resources and with the code examples, and where the source of each build is.
 audience: players
-order: 10
+order: 11
 section: About ROME VI
 ---
 

@@ -2,7 +2,7 @@
 title: Troubleshooting
 description: What to do when the game will not start, crashes, or will not join, on Windows and on Linux, and how to send a problem report.
 audience: players
-order: 9
+order: 10
 section: Help
 ---
 

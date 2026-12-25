@@ -29,6 +29,9 @@ roam, roleplay, racing, game modes. Each server decides what its world is like.
 6. Play: you can sprint indoors on every server:
    [In the game](in-the-game.md).
 
+**You already play in a game runtime such as VODKA?** Then you don't need a build of ours:
+[ROME VI in your game runtime](other-launchers.md) is one file in its `mods` folder.
+
 ## Online only
 
 ROME VI plays online. There is no story mode in ROME VI: when you join a server, the game's own

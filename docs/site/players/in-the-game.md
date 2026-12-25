@@ -2,7 +2,7 @@
 title: In the game
 description: Running and sprinting indoors, how other players are shown, the keys the game shows, the map, and a world that never pauses, on every server.
 audience: players
-order: 5
+order: 6
 section: Playing
 ---
 

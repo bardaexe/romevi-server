@@ -2,7 +2,7 @@
 title: Credits
 description: Every project and person whose code, data or research is in ROME VI, what of theirs ROME VI uses, and under which license.
 audience: players
-order: 11
+order: 12
 section: About ROME VI
 ---
 
