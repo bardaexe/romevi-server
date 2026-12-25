@@ -455,6 +455,11 @@ pub(super) fn describe(bundle: &Bundle) -> String {
         1 => " · 1 script".to_owned(),
         n => format!(" · {n} scripts"),
     };
+    let scripts = match crate::resources::assets::scan::archetype_files(&bundle.streamed) {
+        0 => scripts,
+        1 => format!("{scripts} · 1 archetype file"),
+        n => format!("{scripts} · {n} archetype files"),
+    };
     let Some(ui) = &bundle.ui else {
         return scripts;
     };

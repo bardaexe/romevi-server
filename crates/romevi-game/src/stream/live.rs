@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The game's own side of [`Game`]: its raw streamer, its streaming modules and the archetype
-//! store, called on the framework's script thread under the native lock. Every function was
+//! store (with how full it is, [`super::slots`]), called on the framework's script thread under the native lock. Every function was
 //! compared with its bytes ([`code::supported`]) and the raw streamer's vtable with the
 //! functions it must name before the first call ([`Live::open`]).
 
@@ -222,6 +222,17 @@ impl Game for Live<'_> {
                 std::mem::transmute(self.function(&code::IS_LOADED));
             loaded(slot) != 0
         }
+    }
+
+    fn room(&mut self, raw: &Raw) -> Result<u32, Refusal> {
+        if raw.type_id != MAP_TYPES_TYPE {
+            return Ok(u32::MAX);
+        }
+        let (module, _, _) = self.module(MAP_TYPES_TYPE)?;
+        if module != self.image.at(MAP_TYPES_STORE) {
+            return Err("the archetype store is not where it is expected");
+        }
+        Ok(super::slots::free(self.image, module))
     }
 
     fn add(&mut self, raw: &Raw) -> Result<Slot, Refusal> {

@@ -5,7 +5,8 @@
 //! choice is tested against a fake game:
 //!
 //! - the game has no asset of that name and type: the file is **added** (registered with its
-//!   module; an archetype file is then requested, so its models can be spawned);
+//!   module; an archetype file is then requested, so its models can be spawned), when its module
+//!   has room for one more ([`Game::room`]; the game stops when a registration finds none);
 //! - it has one, the resource lists the file in `replace`, and it is not loaded now: the game's
 //!   slot is pointed at the file (**replaced**);
 //! - it has one and it is loaded: nothing now, it applies after a **restart** of the game;
@@ -33,6 +34,9 @@ pub type Slot = u32;
 /// Why the game did not take a file: words for the log.
 pub type Refusal = &'static str;
 
+/// Why a new file of a module with no free slot is refused: it is never registered.
+pub const NO_ROOM: Refusal = "the game has no room for another archetype file";
+
 /// The game, as the routes need it.
 pub trait Game {
     /// Make the raw streamer know the loose file at `path`.
@@ -41,6 +45,9 @@ pub trait Game {
     fn find(&mut self, raw: &Raw) -> Result<Option<Slot>, Refusal>;
     /// Whether the asset is loaded now (true when the game cannot tell).
     fn loaded(&mut self, slot: Slot) -> bool;
+    /// How many more files the module of the file's type can register; `u32::MAX` for a module
+    /// that is not counted.
+    fn room(&mut self, raw: &Raw) -> Result<u32, Refusal>;
     /// Register the file with its module (route 2): its new slot.
     fn add(&mut self, raw: &Raw) -> Result<Slot, Refusal>;
     /// Point a slot at the file (route 3).
@@ -131,7 +138,7 @@ impl Routes {
         };
         let (slot, outcome) = match game.find(&raw) {
             Err(why) => return Outcome::Refused(why),
-            Ok(None) => match game.add(&raw) {
+            Ok(None) => match game.room(&raw).and_then(|room| added(game, &raw, room)) {
                 Ok(slot) => (slot, Outcome::Added),
                 Err(why) => return Outcome::Refused(why),
             },
@@ -157,4 +164,12 @@ impl Routes {
     pub fn given(&self) -> usize {
         self.given.len()
     }
+}
+
+/// Registers `raw` when its module has `room`; never when it has none.
+fn added(game: &mut dyn Game, raw: &Raw, room: u32) -> Result<Slot, Refusal> {
+    if room == 0 {
+        return Err(NO_ROOM);
+    }
+    game.add(raw)
 }

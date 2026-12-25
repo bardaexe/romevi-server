@@ -4,7 +4,8 @@
 //! The routes against a fake game: its assets by 64-bit name, which are loaded, and what was
 //! called.
 
-use super::routes::{Game, Offer, Outcome, Raw, Refusal, Routes, Slot};
+use super::code::MAP_TYPES_TYPE;
+use super::routes::{Game, NO_ROOM, Offer, Outcome, Raw, Refusal, Routes, Slot};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Default)]
@@ -15,6 +16,8 @@ struct Fake {
     /// Paths the raw streamer refuses.
     unreadable: BTreeSet<String>,
     refuse_archetypes: bool,
+    /// Free slots of the archetype store; none: not counted.
+    archetype_room: Option<u32>,
     calls: Vec<String>,
     next_slot: Slot,
 }
@@ -32,9 +35,14 @@ impl Game for Fake {
         if self.unreadable.contains(path) {
             return Err("the game would not take the file");
         }
+        let type_id = if path.ends_with(".ztyp") {
+            MAP_TYPES_TYPE
+        } else {
+            1
+        };
         Ok(Raw {
             index: 7,
-            type_id: 1,
+            type_id,
             hash32: 0,
             hash64: name_of(path),
             resource: true,
@@ -49,7 +57,21 @@ impl Game for Fake {
         self.loaded.contains(&slot)
     }
 
+    fn room(&mut self, raw: &Raw) -> Result<u32, Refusal> {
+        match self.archetype_room {
+            Some(room) if raw.type_id == MAP_TYPES_TYPE => Ok(room),
+            _ => Ok(u32::MAX),
+        }
+    }
+
     fn add(&mut self, raw: &Raw) -> Result<Slot, Refusal> {
+        if raw.type_id == MAP_TYPES_TYPE
+            && let Some(room) = self.archetype_room.as_mut()
+        {
+            *room = room
+                .checked_sub(1)
+                .expect("registered with no room: the game stops");
+        }
         self.next_slot += 1;
         self.calls.push(format!("add {}", raw.hash64));
         Ok(1000 + self.next_slot)
@@ -159,4 +181,42 @@ fn refusals_are_reported_and_leave_nothing_given() {
         Outcome::Refused(_)
     ));
     assert_eq!(routes.given(), 1);
+}
+
+#[test]
+fn a_full_archetype_table_refuses_without_registering_and_other_files_still_go() {
+    let mut game = Fake {
+        archetype_room: Some(1),
+        ..Fake::default()
+    };
+    let mut routes = Routes::default();
+    let first = offer("ztyp:first", "a", "m/first.ztyp", false);
+    assert_eq!(routes.offer(&mut game, &first), Outcome::Added);
+    let second = offer("ztyp:second", "b", "m/second.ztyp", false);
+    assert_eq!(routes.offer(&mut game, &second), Outcome::Refused(NO_ROOM));
+    assert_eq!(
+        game.calls
+            .iter()
+            .filter(|call| call.starts_with("add"))
+            .count(),
+        1,
+        "the second was never registered"
+    );
+    assert_eq!(routes.given(), 1);
+    // A file of another type still goes; the one given before stays given.
+    let model = offer("zdr:second", "c", "m/second.zdr", false);
+    assert_eq!(routes.offer(&mut game, &model), Outcome::Added);
+    assert_eq!(routes.offer(&mut game, &first), Outcome::Already);
+}
+
+#[test]
+fn a_stock_archetype_file_replaced_needs_no_room() {
+    let mut game = Fake {
+        archetype_room: Some(0),
+        ..Fake::default()
+    };
+    game.stock.insert(name_of("bench"), 40);
+    let mut routes = Routes::default();
+    let bench = offer("ztyp:bench", "a", "m/bench.ztyp", true);
+    assert_eq!(routes.offer(&mut game, &bench), Outcome::Replaced);
 }

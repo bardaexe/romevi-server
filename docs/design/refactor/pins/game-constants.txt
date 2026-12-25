@@ -6444,6 +6444,8 @@ src/stream/code.rs: 0x0631CDD0
 src/stream/code.rs: 0x0764B240
 src/stream/code.rs: 0x07C21AC8
 src/stream/code.rs: 0x4A
+src/stream/code.rs: 0x44
+src/stream/code.rs: 0x60
 src/stream/code.rs: 0x2A8
 src/stream/code.rs: 0x2B0
 src/stream/code.rs: 0x2B8
@@ -6467,6 +6469,8 @@ src/stream/code.rs: const RAW_VTABLE: u64 = 0x0631_CDD0
 src/stream/code.rs: const STREAMING_MANAGER: u64 = 0x0764_B240
 src/stream/code.rs: const MAP_TYPES_STORE: u64 = 0x07C2_1AC8
 src/stream/code.rs: const MAP_TYPES_TYPE: u32 = 0x4A
+src/stream/code.rs: const STORE_SLOT_COUNT: u64 = 0x44
+src/stream/code.rs: const STORE_USED_BITMAP: u64 = 0x60
 src/stream/code.rs: const SLOT_ENTRY: u64 = 0x2A8
 src/stream/code.rs: const SLOT_HASH32: u64 = 0x2B0
 src/stream/code.rs: const SLOT_HASH64: u64 = 0x2B8
@@ -6516,6 +6520,9 @@ src/stream/live.rs: const SLOT_PERMANENT_BIT: u8 = 1
 src/stream/live.rs: const REQUEST_FLAGS: u16 = 2
 src/stream/live.rs: const REQUEST_TAKEN: u8 = 1
 src/stream/live.rs: const TEXT: std::ops::Range<u64> = 0x1000..0x5F4_0966
+src/stream/routes.rs: const NO_ROOM: Refusal = "the game has no room for another archetype file"
+src/stream/slots.rs: const MOST_SLOTS: u32 = 1 << 22
+src/stream/slots.rs: const BITS: u32 = u8::BITS
 src/texture_store/class.rs: const PAGE: u64 = 4096
 src/texture_store/class.rs: const BLOCK: u64 = 64 * 1024
 src/texture_store/class.rs: const SMALL_MAX: u64 = 64 * 1024

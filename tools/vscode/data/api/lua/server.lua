@@ -1489,7 +1489,7 @@ function Assets.OnReady(fn) end
 ---A player's game refused the assets or could not finish them.
 ---
 ---Reasons: `declined` (the player's setting said no), `limit` (over a limit of theirs or of the
----format), `hash` (a file did not match what the server listed), `disk` (their disk is full or not
+---format, or their game has no room for another archetype file), `hash` (a file did not match what the server listed), `disk` (their disk is full or not
 ---writable), `build` (their game build is not the one the loader knows; nothing is given to it).
 ---
 ---**Log why a player's game did not take the assets**
