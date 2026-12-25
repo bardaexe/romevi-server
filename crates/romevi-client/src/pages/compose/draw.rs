@@ -141,11 +141,8 @@ pub unsafe fn present(present: *const Present) -> bool {
     let Some((device, list, target)) = (unsafe { lent(present) }) else {
         return false;
     };
-    let mut slot = COMPOSE.lock().unwrap_or_else(|e| e.into_inner());
-    if !made_for(&mut slot, device) {
-        return false;
-    }
-    let Some(compose) = slot.as_mut() else {
+    let mut all = COMPOSE.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(compose) = made_for(&mut all, device) else {
         return false;
     };
     // SAFETY: an open list on `device`, live objects, the back buffer in the render-target state
@@ -562,26 +559,26 @@ fn unusable(present: &Present) -> bool {
         || present.keep.is_none()
 }
 
-/// The drawing objects for `device` in `slot`: made again for another device; false when
-/// they cannot be made (and never are tried again).
-fn made_for(slot: &mut Option<Compose>, device: &ID3D12Device) -> bool {
-    if slot
-        .as_ref()
-        .is_some_and(|c| c.device != device.as_raw() as usize)
-    {
-        *slot = None;
-    }
-    if slot.is_none() {
-        match Compose::new(device) {
-            Ok(made) => *slot = Some(made),
+/// The drawing objects for `device`, made the first time; none when they cannot be made (and never
+/// are tried again). Those of another device stay: lists the graphics card has not run yet read
+/// them, and nobody here knows when it has.
+fn made_for<'a>(all: &'a mut Vec<Compose>, device: &ID3D12Device) -> Option<&'a mut Compose> {
+    let raw = device.as_raw() as usize;
+    let at = match all.iter().position(|compose| compose.device == raw) {
+        Some(at) => at,
+        None => match Compose::new(device) {
+            Ok(made) => {
+                all.push(made);
+                all.len() - 1
+            }
             Err(error) => {
                 tracing::warn!("pages (NUI) cannot be drawn: {error}");
                 BROKEN.store(true, Ordering::Release);
-                return false;
+                return None;
             }
-        }
-    }
-    true
+        },
+    };
+    all.get_mut(at)
 }
 
 /// A view of a picture: one level, BGRA.

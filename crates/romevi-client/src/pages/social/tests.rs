@@ -561,6 +561,7 @@ fn nothing_a_server_reaches_names_the_overlay() {
             "pages/opening/paint.rs",
             "pages/opening/words.rs",
             "selfhost/companion/mod.rs",
+            "selfhost/ring_card_tests.rs",
             "selfhost/ring_tests.rs",
         ]
     );
