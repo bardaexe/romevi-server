@@ -19,6 +19,7 @@ romevi-client: static CALLING: Cell<Option<(*const romevi_natives::Native, *cons
 romevi-client: static CAMERA: Mutex<Option<Camera>> = Mutex::new(None)
 romevi-client: static CARRIER: carrier::Carrier = carrier::Carrier::new()
 romevi-client: static CHAINS: Mutex<Chains> = Mutex::new(Chains { all: BTreeMap::new(), last: 0, })
+romevi-client: static CHANGED: Mutex<BTreeMap<String, BTreeSet<Setting>>> = Mutex::new(BTreeMap::new())
 romevi-client: static CHANGED: Mutex<Option<Changed>> = Mutex::new(None)
 romevi-client: static CHECK: Mutex<Check> = Mutex::new(Check { settled: None, tries: 0, })
 romevi-client: static CHECKED: Mutex<Checked> = Mutex::new(Checked { at: None, outcomes: [None; Element::ALL.len()], })

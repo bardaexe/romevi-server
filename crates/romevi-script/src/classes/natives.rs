@@ -150,6 +150,8 @@ pub(crate) fn primitives(
                     }
                     None => 0,
                 };
+                // When the resource stops, the games take back what its natives left.
+                state.functions.used = true;
                 state.outgoing.push_back(Outbound::Native {
                     target: i64::try_from(player).map_err(mlua::Error::external)?,
                     id,
@@ -505,6 +507,30 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn the_games_are_told_when_a_resource_that_only_ran_natives_stops() {
+        let forgets = |runtime: &mut Runtime| {
+            runtime.stop("game").unwrap();
+            let out = runtime.drain();
+            out.iter()
+                .any(|out| matches!(out, Outbound::Forget { resource } if resource == "game"))
+        };
+        let mut quiet = started("print('nothing in any game')");
+        joined(&mut quiet);
+        assert!(!forgets(&mut quiet));
+        let mut runtime = started(
+            r#"
+            Command.Register('go', function()
+                local player = Player.Get(3)
+                player.Native.Entity.SET_ENTITY_VISIBLE(player, false)
+            end)
+            "#,
+        );
+        joined(&mut runtime);
+        runtime.command(0, "go", true).unwrap();
+        assert!(forgets(&mut runtime));
     }
 
     #[test]
