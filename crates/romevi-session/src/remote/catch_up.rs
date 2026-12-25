@@ -11,7 +11,7 @@
 use std::f32::consts::{PI, TAU};
 
 use super::MS_PER_SECOND;
-use crate::Transform;
+use crate::{Ride, Transform};
 
 /// How long two thirds of a difference take to go, in milliseconds.
 const CATCH_UP: f64 = 100.0;
@@ -37,14 +37,29 @@ fn apart(a: [f32; 3], b: [f32; 3]) -> f32 {
     (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f32>().sqrt()
 }
 
-/// Whether a player in the first sample was put where the second has them.
+/// A vehicle whose two places are farther apart than this many times what the faster of the two
+/// speeds covers in between...
+const RIDE_SPEED_SHARE: f32 = 2.0;
+/// ...and this many metres more was put there: a crash or a drop from a height is a move.
+const RIDE_MARGIN: f32 = 10.0;
+
+/// Whether the vehicle a player rides was put where the second sample has it.
+fn ride_put(from: &Ride, to: &Ride, seconds: f32) -> bool {
+    let speed = |ride: &Ride| apart(ride.velocity, [0.0; 3]);
+    let explained = speed(from).max(speed(to)) * seconds;
+    apart(from.position, to.position) > RIDE_SPEED_SHARE * explained + RIDE_MARGIN
+}
+
+/// Whether a player in the first sample was put where the second has them, on foot or with the
+/// vehicle they ride.
 pub(super) fn teleported((from_at, from): (f64, Transform), (to_at, to): (f64, Transform)) -> bool {
     let went = apart(from.position(), to.position());
     let seconds = ((to_at - from_at) / MS_PER_SECOND) as f32;
-    from.ride().is_none()
-        && to.ride().is_none()
-        && went > TELEPORT_LEAST
-        && went > TELEPORT_SPEED * seconds
+    match (from.ride(), to.ride()) {
+        (None, None) => went > TELEPORT_LEAST && went > TELEPORT_SPEED * seconds,
+        (Some(from), Some(to)) => from.model == to.model && ride_put(&from, &to, seconds),
+        _ => false,
+    }
 }
 
 impl CatchUp {
