@@ -191,7 +191,10 @@ fn one(
                 writeln!(file, "{line}").context("writing the streets down")?;
             }
         }
-        if let Some((taken, refused)) = bot.streets().filter(|_| steps % STREETS_TOLD_EVERY == 0) {
+        if let Some((taken, refused)) = bot
+            .streets()
+            .filter(|_| steps.is_multiple_of(STREETS_TOLD_EVERY))
+        {
             println!("{name}: streets: {taken} taken, {refused} refused so far");
         }
         steps = steps.saturating_add(1);
