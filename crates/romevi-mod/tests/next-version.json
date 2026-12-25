@@ -1,5 +1,6 @@
 {
-  "about": "Which version of ROME VI a game loads next. romevi-server (crates/romevi-mod) and romevi-client (src-tauri/src/online/mod_home.rs) test their rule against this same table: change it in both.",
+  "about": "Which version of ROME VI a game loads next. romevi-server (crates/romevi-mod) and romevi-client (src-tauri/src/online/mod_home.rs) test their rule against this same table: change it in both. release_keys: the public halves both carry.",
+  "release_keys": ["JN8AqBaXHiR_CPeZnBYaC2bX3rnZYTe5GblD6pqcIfk"],
   "oldest_first": [
     "0.0.20261224101500",
     "0.1",

@@ -56,6 +56,10 @@ tracing = "0.1.44"
 # Win32 bindings for the client, the page overlay and voice.
 windows = "0.62.2"
 
+# romevi.dll is handed out by itself: small, and the same bytes for the same source.
+[profile.release.package.romevi-mod]
+codegen-units = 1
+
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
 unused_must_use = "deny"

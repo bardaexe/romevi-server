@@ -47,8 +47,59 @@ argument, where 0 says nothing.
 Which version is the next one is a rule the launcher has too: both test it against the same table
 (`crates/romevi-mod/tests/next-version.json`; a change goes into both repositories). When versions are
 there and none may be loaded, `romevi.dll` starts `launcher\romevi.exe social --repair` of the newest
-version where that program is as signed and nothing unsigned lies beside it; this game goes on without
-ROME VI.
+version where that program is as signed and nothing unsigned lies beside it, and waits for its exit code;
+this game goes on without ROME VI.
+
+## The first install
+
+With no version there, or none that the program above puts right, `romevi.dll` brings one itself
+(`update.rs`), on its own thread, at a priority below normal, after the title was let go:
+
+1. **The feed.** `GET https://api.romevi.net/api/v1/downloads/mod` answers `{manifest, url}` of the newest
+   version on the Release channel (`feed.rs`); 404 while there is none. Only the manifest is believed: signed
+   with a built-in key, of product `mod`, `windows`, `release`, with the package's name, size (at most
+   4 GiB) and SHA-256, and the files the game loads among its files.
+2. **The way.** WinHTTP out of Windows' own folder, loaded only then (`http.rs`): HTTPS with Windows'
+   certificates and proxy settings, no cookies, no account. A redirect is followed by hand and only to
+   `api.romevi.net`, `*.romevi.net` or `*.r2.cloudflarestorage.com` over HTTPS (`address.rs`).
+3. **The package** goes into `versions\downloading\package.part`, beside the manifest it belongs to
+   (`fetch.rs`), never a byte more than the manifest says. A lost connection is tried again after 5, 15, 30
+   and 60 seconds, begun anew when something came. A game closed in the middle leaves the part; the next
+   start goes on with it when the portal still offers that very manifest, and else begins clean.
+4. **Its files** are unpacked there, each checked against the manifest (`unpack.rs`). One that is missing,
+   changed or not named refuses the whole package.
+5. **The move** to `versions\<version>` is one rename (`install.rs`). A broken folder of the same version is
+   moved away first; where the game runs from it, only its wrong files are replaced.
+
+`update.lock` in the home is held meanwhile, as the launcher does: one program brings a version at a time.
+Anything that fails leaves the home as it was, a line in `mod.log` and a short word to the player.
+
+**An older version is never taken:** none below the newest version there whose manifest is signed, whether
+its files are whole or not. A version made on this PC (channel `local`) follows no feed.
+
+**It is used at the next start.** The framework's detour has to be on the title's entry point before the
+title's thread runs it (`selfhost/family/larp/trigger.rs` refuses a title that is running), and the runtime
+starts the title seconds after its mods, long before a download is over. Holding the title that long would
+hold up the game. So the player reads "Restart the game once".
+
+**Later versions** are brought by ROME VI's program beside the game. `romevi.dll` does it only when the
+loaded version lacks that program or it is not as signed; then it brings the newer version, or puts the
+same one right, for the next start.
+
+**What the player sees** (`notice.rs`, `words.rs`): a small window in the upper right corner of the game's
+screen that takes no focus, no key and no click, with the progress, then what to do. Windows' notifications
+are not used, because Windows holds them back while a game fills the screen.
+
+**The file itself.** `build.rs` gives it its version details without a resource compiler, and links it so that
+the same source gives the same bytes on the same machine. Its version (`Cargo.toml`) is its own and rises
+only when it changes. The portal hands it out by itself at
+`https://api.romevi.net/api/v1/downloads/romevi.dll`, out of the newest package.
+
+**Trying it without the portal.** A build with `ROMEVI_MOD_KEY` (this PC's public key) also takes that key,
+and only such a build reads `ROMEVI_MOD_FEED`, another feed's address: in a released DLL neither the name nor
+the code is there. `examples/sign.rs` packs and signs a folder as the portal gives a version out,
+`examples/stand_in.rs` is the portal (slow, breaking off or leading elsewhere on request) and a program the
+DLL takes for a game runtime. Use a home of its own (`ROMEVI_MOD_HOME`).
 
 **Holding the title** (`hold.rs`). Most runtimes load mods before they map the title. larp-more-better loads
 them once the title is mapped and patched and starts it right after, long before the framework could be
@@ -58,9 +109,9 @@ seconds, and then the title's own bytes go back. The mapped copy is known by the
 link time; nothing is hashed under the loader's lock.
 
 Without a home, a key or a complete version the game runs as if no mod were there, and `mod.log`
-says why. A released `romevi.dll` carries the launcher's release keys (none is made yet, so it stays
-idle). `package-local.ps1 -Mod` in the runtime's repository makes a package for this PC: a key of its
-own, a `romevi.dll` that takes that key alone, and a version signed with it.
+says why. A released `romevi.dll` carries the launcher's release keys: both repositories test theirs
+against one list (`release_keys` in `next-version.json`). `package-local.ps1 -Mod` in the runtime's repository makes a package for this PC: a key of its
+own, a `romevi.dll` that takes that key too, and a version signed with it.
 
 ## The runtimes
 

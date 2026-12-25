@@ -11,11 +11,13 @@ use ed25519_dalek::{Signature, VerifyingKey};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
-/// The keys a release's manifest may be signed with, public halves only: the launcher's
-/// `RELEASE_KEYS`. While there is none, a released `romevi.dll` stays idle.
-const RELEASE_KEYS: &[&str] = &[];
-/// The key of a package made on this PC (`examples/sign.rs`), when this DLL was built for one.
-const LOCAL_KEY: Option<&str> = option_env!("ROMEVI_MOD_KEY");
+/// The keys a release's manifest may be signed with, public halves only, each the `x` of
+/// `https://api.romevi.net/api/v1/downloads/keys`: the launcher's `RELEASE_KEYS`. Both are tested
+/// against the same list (`tests/next-version.json`).
+const RELEASE_KEYS: &[&str] = &["JN8AqBaXHiR_CPeZnBYaC2bX3rnZYTe5GblD6pqcIfk"];
+/// The key of a package made on this PC (`examples/sign.rs`), when this DLL was built for one. A
+/// released `romevi.dll` has none, and with it no feed but the portal's (`http.rs`).
+pub const LOCAL_KEY: Option<&str> = option_env!("ROMEVI_MOD_KEY");
 
 const MANIFEST_TYPE: &str = "romevi-release-manifest+jws";
 const MANIFEST_FORMAT: u32 = 1;
@@ -38,6 +40,25 @@ pub struct File {
     pub sha256: String,
 }
 
+/// The file a version is downloaded as.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+pub struct Download {
+    pub name: String,
+    pub size: u64,
+    /// 64 hex digits.
+    pub sha256: String,
+}
+
+/// What a signed manifest of the mod says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Release {
+    pub channel: String,
+    pub version: String,
+    /// Empty in one made on this PC, which names no download.
+    pub package: Download,
+    pub files: Vec<File>,
+}
+
 #[derive(Deserialize)]
 struct Header {
     alg: String,
@@ -49,8 +70,12 @@ struct Header {
 struct Payload {
     format: u32,
     product: String,
+    #[serde(default)]
+    channel: String,
     platform: String,
     version: String,
+    #[serde(default)]
+    package: Download,
     files: Vec<File>,
 }
 
@@ -85,9 +110,8 @@ fn key_with_id(keys: &[&str], id: &str) -> Option<VerifyingKey> {
         .and_then(|key| VerifyingKey::from_bytes(key.as_slice().try_into().ok()?).ok())
 }
 
-/// The files of `version`, when `manifest` is signed with one of `keys` and is of that version of
-/// the mod.
-pub fn open(manifest: &str, keys: &[&str], version: &str) -> Result<Vec<File>, Error> {
+/// What `manifest` says, when it is signed with one of `keys` and is of the mod.
+pub fn read(manifest: &str, keys: &[&str]) -> Result<Release, Error> {
     if keys.is_empty() {
         return Err(Error::NoKey);
     }
@@ -111,10 +135,24 @@ pub fn open(manifest: &str, keys: &[&str], version: &str) -> Result<Vec<File>, E
             payload.format == MANIFEST_FORMAT
                 && payload.product == PRODUCT
                 && payload.platform == PLATFORM
-                && payload.version == version
         })
-        .map(|payload| payload.files)
+        .map(|payload| Release {
+            channel: payload.channel,
+            version: payload.version,
+            package: payload.package,
+            files: payload.files,
+        })
         .ok_or(Error::Another)
+}
+
+/// As [`read`], and of that `version`.
+pub fn open(manifest: &str, keys: &[&str], version: &str) -> Result<Release, Error> {
+    let release = read(manifest, keys)?;
+    if release.version == version {
+        Ok(release)
+    } else {
+        Err(Error::Another)
+    }
 }
 
 /// A key made for a test, and what it signs.
@@ -165,7 +203,7 @@ mod tests {
         let (key, other) = (TestKey::new(1), TestKey::new(2));
         let public = key.public();
         let signed = key.sign(&payload());
-        let files = open(&signed, &[&public], "0.2.0").unwrap();
+        let files = open(&signed, &[&public], "0.2.0").unwrap().files;
         assert_eq!(files[0].path, "framework/romevi-client.dll");
         assert_eq!(open(&signed, &[], "0.2.0"), Err(Error::NoKey));
         assert_eq!(
@@ -179,6 +217,17 @@ mod tests {
             open(&key.sign(&client), &[&public], "0.2.0"),
             Err(Error::Another)
         );
+    }
+
+    #[test]
+    fn the_release_keys_are_the_launchers() {
+        let table: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/next-version.json")).unwrap();
+        assert_eq!(json!(RELEASE_KEYS), table["release_keys"]);
+        for key in RELEASE_KEYS {
+            let key = decode(key).unwrap();
+            VerifyingKey::from_bytes(key.as_slice().try_into().unwrap()).unwrap();
+        }
     }
 
     #[test]

@@ -11,12 +11,12 @@ const FILE: &str = "mod.log";
 
 static LOG: Mutex<Option<std::fs::File>> = Mutex::new(None);
 
-/// Start this run's log in `home`, when the folder is there. It is never made: without an
-/// installed ROME VI nothing is written to the disk.
+/// Start this run's log in `home`, when the folder is there. It is not made here: in a program that is
+/// no game runtime nothing is written to the disk.
 pub fn start(home: &Path) {
-    if home.is_dir() {
-        *LOG.lock().unwrap_or_else(|e| e.into_inner()) =
-            std::fs::File::create(home.join(FILE)).ok();
+    let mut log = LOG.lock().unwrap_or_else(|e| e.into_inner());
+    if log.is_none() && home.is_dir() {
+        *log = std::fs::File::create(home.join(FILE)).ok();
     }
 }
 

@@ -4,8 +4,8 @@
 //! The few Windows calls the first DLL makes.
 
 use std::ffi::{CStr, OsStr, OsString, c_void};
-use std::os::windows::ffi::OsStrExt;
-use std::path::Path;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::path::{Path, PathBuf};
 
 /// STARTUPINFOW, with nothing asked for but its size.
 #[repr(C)]
@@ -43,6 +43,18 @@ unsafe extern "system" {
     ) -> i32;
     fn CloseHandle(handle: *mut c_void) -> i32;
     fn DisableThreadLibraryCalls(module: *mut c_void) -> i32;
+    fn GetModuleHandleExW(flags: u32, name: *const c_void, module: *mut *mut c_void) -> i32;
+    fn WaitForSingleObject(handle: *mut c_void, milliseconds: u32) -> u32;
+    fn GetExitCodeProcess(process: *mut c_void, code: *mut u32) -> i32;
+    fn GetSystemDirectoryW(folder: *mut u16, size: u32) -> u32;
+    fn GetDiskFreeSpaceExW(
+        folder: *const u16,
+        mine: *mut u64,
+        whole: *mut u64,
+        free: *mut u64,
+    ) -> i32;
+    fn GetCurrentThread() -> *mut c_void;
+    fn SetThreadPriority(thread: *mut c_void, priority: i32) -> i32;
 }
 
 /// LOAD_WITH_ALTERED_SEARCH_PATH: the DLL's own folder is searched for what it needs, not the
@@ -61,6 +73,44 @@ pub unsafe fn no_thread_calls(module: *mut c_void) {
     unsafe { DisableThreadLibraryCalls(module) };
 }
 
+/// This DLL stays loaded until the game ends, whatever its loader does: its thread may run for minutes.
+pub fn stay_loaded() {
+    /// GET_MODULE_HANDLE_EX_FLAG_PIN and _FROM_ADDRESS.
+    const PINNED_BY_ADDRESS: u32 = 1 | 4;
+    let here = stay_loaded as *const () as *const c_void;
+    let mut module = std::ptr::null_mut();
+    // SAFETY: an address in this DLL.
+    unsafe { GetModuleHandleExW(PINNED_BY_ADDRESS, here, &mut module) };
+}
+
+/// The calling thread gives way to the game's. Not Windows' background mode: its reads and writes come
+/// last too, and beside a game that loads all the time they hardly came at all.
+pub fn let_the_game_first() {
+    /// THREAD_PRIORITY_BELOW_NORMAL.
+    const BELOW_NORMAL: i32 = -1;
+    // SAFETY: the calling thread's own handle.
+    unsafe { SetThreadPriority(GetCurrentThread(), BELOW_NORMAL) };
+}
+
+/// Windows' folder of its own DLLs.
+pub fn windows_folder() -> Option<PathBuf> {
+    const LONGEST: usize = 512;
+    let mut folder = [0u16; LONGEST];
+    // SAFETY: a buffer of the size said.
+    let length = unsafe { GetSystemDirectoryW(folder.as_mut_ptr(), LONGEST as u32) } as usize;
+    let folder = folder.get(..length).filter(|folder| !folder.is_empty())?;
+    Some(OsString::from_wide(folder).into())
+}
+
+/// What this Windows user may still write on the disk of `folder`, in bytes.
+pub fn free_bytes(folder: &Path) -> Option<u64> {
+    let folder: Vec<u16> = folder.as_os_str().encode_wide().chain([0]).collect();
+    let (mut mine, none) = (0, std::ptr::null_mut());
+    // SAFETY: a NUL-terminated path and a number to write to.
+    let told = unsafe { GetDiskFreeSpaceExW(folder.as_ptr(), &mut mine, none, none) };
+    (told != 0).then_some(mine)
+}
+
 /// The program this DLL was loaded into, as Windows mapped it.
 pub fn program() -> &'static [u8] {
     // SAFETY: the program's own image: its headers are valid, every page of it stays mapped and
@@ -76,10 +126,12 @@ pub fn program() -> &'static [u8] {
     }
 }
 
-/// Start `program` in its folder with `arguments` (plain words, no quotes in them), without a window
+/// Run `program` in its folder with `arguments` (plain words, no quotes in them), without a window
 /// and with none of this process's open files and pipes: whoever reads the game's output would take a
-/// program that holds it for the game.
-pub fn start(program: &Path, arguments: &str) -> std::io::Result<()> {
+/// program that holds it for the game. Waits for its end; its exit code.
+pub fn run(program: &Path, arguments: &str) -> std::io::Result<u32> {
+    /// INFINITE.
+    const AS_LONG_AS_IT_TAKES: u32 = u32::MAX;
     /// CREATE_NO_WINDOW.
     const ALWAYS: u32 = 0x0800_0000;
     let wide = |text: &OsStr| text.encode_wide().chain([0]).collect::<Vec<u16>>();
@@ -117,10 +169,13 @@ pub fn start(program: &Path, arguments: &str) -> std::io::Result<()> {
         if made == 0 {
             return Err(std::io::Error::last_os_error());
         }
+        let mut code = u32::MAX;
+        WaitForSingleObject(started.process, AS_LONG_AS_IT_TAKES);
+        GetExitCodeProcess(started.process, &mut code);
         CloseHandle(started.process);
         CloseHandle(started.thread);
+        Ok(code)
     }
-    Ok(())
 }
 
 /// A loaded DLL.

@@ -105,6 +105,7 @@
       pages:
         - players/index.md
         - players/launcher.md
+        - players/other-launchers.md
         - players/builds-and-channels.md
     - title: Playing
       pages:

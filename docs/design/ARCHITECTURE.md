@@ -21,7 +21,7 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | Crate | One job | May use (workspace crates) |
 |---|---|---|
 | `romevi-abi` | The runtime's contract with the client DLL, and the table of the other game runtimes ROME VI can be a mod in (`runtimes`) | none |
-| `romevi-mod` | `romevi.dll` (GPL): the one file in another runtime's mods folder, which finds, checks and loads the framework | `romevi-abi` |
+| `romevi-mod` | `romevi.dll` (GPL): the one file in another runtime's mods folder, which installs ROME VI from the portal, and finds, checks and loads the framework | `romevi-abi` |
 | `romevi-guard-api` | The interface to the separate anti-cheat: the facts it is told, its replies, the messages with its process and with a player's PC, its C functions, and the stub in its place | none |
 | `romevi-quic` | QUIC transport, and (with its `server` feature) the sealed tunnel of an owner's relay | none |
 | `romevi-relay` | The relay an owner hosts (`romevi-relay` program): the players' port, the link to its game server, the flow table; the link's server side and the secret, which the server uses | `romevi-quic` |
