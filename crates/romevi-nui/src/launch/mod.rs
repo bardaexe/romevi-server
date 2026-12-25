@@ -24,10 +24,15 @@
 //! Its only links to the game are two pipes and the picture's memory, handed to it at start
 //! and nothing else (the handle list): no socket, no name another program could open.
 //!
-//! Under Wine or Proton none of that is enforced: Wine runs every program as the Linux user
+//! Inside, the program checks every connection itself ([`crate::guard`]): only addresses on the
+//! internet, and none at all while no page lists an allowed site. That also covers what the
+//! container's `internetClient` lets through on a network Windows calls "Public".
+//!
+//! Under Wine or Proton none of the above is enforced: Wine runs every program as the Linux user
 //! with all of its rights, and has no AppContainer, token or job limits to speak of. There the
 //! host runs as a plain process; what the engine itself refuses ([`crate::web`]: other sites,
-//! files, devices, popups, the clipboard) is all that holds. [`Host::isolation`] says which.
+//! files, devices, popups, the clipboard) and the connection guard (nothing on the player's PC
+//! or network) are what holds. [`Host::isolation`] says which.
 use std::os::windows::io::{FromRawHandle, OwnedHandle, RawHandle};
 use windows::Win32::{
     Foundation::HANDLE,

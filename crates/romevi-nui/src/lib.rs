@@ -11,13 +11,16 @@
 //! engine asks about every request before it makes it ([`web`]), a page's files come from the
 //! player's cache through the game, its callbacks (`fetch('https://<resource>/<name>')`) go
 //! to the game, and every other address is refused but for the sites its manifest lists.
-//! The game starts the program locked down ([`launch`]).
+//! The game starts the program locked down ([`launch`]), and the program connects only to
+//! addresses on the internet, never to this PC or its network, on Windows and under Wine alike
+//! ([`guard`]).
 //!
 //! The engine is Servo, behind the `engine` feature; nothing else here depends on it. Its sound
 //! and video (feature `media`) play in the host's process, at the level the game sets ([`audio`]);
 //! H.264 video is decoded by Windows' own decoder (`h264`), and Ogg goes through a fix for
 //! GStreamer's Ogg demuxer ([`ogg`]).
 pub mod consent;
+pub mod guard;
 #[cfg(windows)]
 pub mod launch;
 mod media;

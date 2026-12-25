@@ -5,7 +5,7 @@
 //! the pages (scripts, requests and their answers, files, sound).
 
 use romevi_nui::{
-    audio,
+    audio, guard,
     ipc::FromHost,
     web::{self, Answer, Pages, Route},
 };
@@ -415,6 +415,11 @@ impl Host {
         }
         let hung = self.views.tick();
         self.outbox.extend(hung);
+        // GStreamer loads its plugins late: their imports are redirected too.
+        guard::refresh();
+        for note in guard::notes(Instant::now()) {
+            self.delegate.note(note);
+        }
         if self.delegate.ready.get() {
             let delegate = Rc::clone(&self.delegate);
             self.canvas
@@ -427,6 +432,24 @@ impl Host {
                             .extend(names.lines().map(str::to_owned));
                     }
                 });
+        }
+    }
+}
+
+impl Host {
+    /// Where the program may connect: the internet while a page shown (over the screen or in
+    /// a view) lists a site the player allowed, nowhere otherwise.
+    pub(super) fn reach(&self) {
+        let web = self.pages.borrow().reach_the_web() || self.views.reach_the_web();
+        let policy = if web {
+            guard::Policy::Public
+        } else {
+            guard::Policy::Nothing
+        };
+        if policy != guard::policy() {
+            // Libraries loaded since the last look are covered before anything connects.
+            guard::refresh();
+            guard::set_policy(policy);
         }
     }
 }
@@ -491,6 +514,8 @@ fn route_of(request: &WebResourceRequest, pages: &Pages) -> Route {
     let referrer = request.referrer_url.as_ref().map(|from| from.as_str());
     match route {
         Route::Web if request.is_redirect && !pages.may_be_sent_on(referrer) => Route::Blocked,
+        // Without the connection guard nothing would keep a site off this PC's network.
+        Route::Web if !guard::live() => Route::Blocked,
         route => route,
     }
 }
@@ -515,6 +540,11 @@ pub(super) fn preferences() -> Preferences {
         devtools_server_enabled: false,
         network_local_directory_listing_enabled: false,
         network_http_disk_cache: String::new(),
+        // No proxy, not even one from the player's environment: a proxy would look the sites'
+        // names up and connect to them itself, out of the connection guard's sight.
+        network_http_proxy_uri: String::new(),
+        network_https_proxy_uri: String::new(),
+        network_http_no_proxy: String::new(),
         // Each page runs on a script thread of its own (each is its own site): this much
         // JavaScript memory each, in MiB.
         js_mem_max: 256,

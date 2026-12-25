@@ -367,6 +367,13 @@ impl Views {
         self.open.get(&number).map(|view| Rc::clone(&view.pages))
     }
 
+    /// Whether the page of an open view lists a site (the program then needs the network).
+    pub(super) fn reach_the_web(&self) -> bool {
+        self.open
+            .values()
+            .any(|view| view.pages.borrow().reach_the_web())
+    }
+
     /// Once a second: the views whose page stopped answering, and each page asked again.
     pub(super) fn tick(&mut self) -> Vec<FromHost> {
         let mut hung = Vec::new();

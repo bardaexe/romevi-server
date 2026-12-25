@@ -33,6 +33,13 @@ pub(super) const CALLBACK_TIMEOUT: Duration = Duration::from_secs(30);
 pub(super) static OUTPUT: OnceLock<Mutex<File>> = OnceLock::new();
 /// When this program started: what [`TURNED`] counts from.
 pub(super) static BORN: OnceLock<Instant> = OnceLock::new();
+
+/// The first things the program does, before any thread: the connection guard (the program
+/// connects only where pages may: [`romevi_nui::guard`]), then the time the heartbeat counts from.
+pub(super) fn begin() {
+    romevi_nui::guard::start();
+    BORN.get_or_init(Instant::now);
+}
 /// When the main loop last finished a turn, in milliseconds since [`BORN`]; 0: not yet.
 pub(super) static TURNED: AtomicU64 = AtomicU64::new(0);
 /// The step of a turn the main loop is in ([`Phase`]).
@@ -358,6 +365,7 @@ pub(super) fn take(host: &mut Host, messages: &mpsc::Receiver<Words>) -> bool {
             }
             Ok(None) | Err(mpsc::TryRecvError::Disconnected) => return false,
             Err(mpsc::TryRecvError::Empty) => {
+                host.reach();
                 if let Some(stats) = host.stats.as_mut().filter(|_| input) {
                     stats.input(Instant::now());
                 }

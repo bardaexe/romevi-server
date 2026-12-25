@@ -240,6 +240,11 @@ ui_sites {
   example.com and every name under it. No path, no `http://`, no address in digits, nothing on
   the player's own network.
 - WebSockets (`wss://`) to a listed site work too.
+- A listed site is reached only at addresses on the internet. If its name leads to the player's
+  PC, their home network or a reserved address, the connection is refused when it is made (the
+  page sees a network error, and the player's debug log counts the refused connections), on
+  Windows and on Linux and the Steam Deck alike. Pages never use the player's proxy settings.
+- While no page shown lists a site the player allowed, the page program connects nowhere at all.
 - A request anywhere else fails as if the site were down, and the player's debug log says
   `a page may not reach https://...`.
 - **Each player decides.** The first time your pages list a site, the player's game asks them
@@ -360,7 +365,8 @@ A page's storage (`localStorage`, cookies, IndexedDB) is its own, one per server
 kept while the game runs and never written to the player's disk.
 
 On Linux and the Steam Deck (Wine or Proton) Windows' locks around the program are not there; the
-engine's own rules above still hold. See [Security](security.md).
+engine's own rules above still hold, and so does the program's check of every connection: pages
+reach the internet only, never the player's PC or home network. See [Security](security.md).
 
 ## Trust
 
