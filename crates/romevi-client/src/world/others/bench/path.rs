@@ -44,7 +44,16 @@ impl Place {
 }
 
 /// The whole movement, a place every [`STEP`].
-pub(super) struct Path(Vec<Place>);
+pub(super) struct Path {
+    places: Vec<Place>,
+    /// How much the ground rises, in metres a metre east and north.
+    slope: [f32; 2],
+    jumps: bool,
+}
+
+/// How much higher this game finds the ground than the player's game had them stand (seen in the
+/// game: 2 cm).
+const GROUND_OFF: f32 = 0.02;
 
 impl Path {
     /// Made of `stretches`, starting at the middle of the map facing `heading`.
@@ -63,12 +72,17 @@ impl Path {
                 places.push(now);
             }
         }
-        Self(places)
+        Self {
+            places,
+            slope: [0.0; 2],
+            jumps: false,
+        }
     }
 
     /// The same movement lifted by jumps: one of `seconds` rising `height` every `every` seconds.
     pub(super) fn jumping(mut self, every: f32, seconds: f32, height: f32) -> Self {
-        for (n, place) in self.0.iter_mut().enumerate() {
+        self.jumps = true;
+        for (n, place) in self.places.iter_mut().enumerate() {
             let t = (n as f32 * STEP).rem_euclid(every) / seconds;
             if t < 1.0 {
                 place.at[2] = 4.0 * height * t * (1.0 - t);
@@ -76,6 +90,21 @@ impl Path {
             }
         }
         self
+    }
+
+    /// The same movement over ground that rises `slope` metres a metre east and north.
+    pub(super) fn over(mut self, slope: [f32; 2]) -> Self {
+        self.slope = slope;
+        for place in &mut self.places {
+            place.at[2] += place.at[0] * slope[0] + place.at[1] * slope[1];
+            place.velocity[2] += place.velocity[0] * slope[0] + place.velocity[1] * slope[1];
+        }
+        self
+    }
+
+    /// The height this game finds the ground at under `at`.
+    pub(super) fn ground(&self, at: [f32; 3]) -> f32 {
+        at[0] * self.slope[0] + at[1] * self.slope[1] + GROUND_OFF
     }
 
     /// What a flight recorder's file wanted of player `id`, placements far off left out.
@@ -106,16 +135,25 @@ impl Path {
                 });
             }
         }
-        Self(places)
+        Self {
+            places,
+            slope: [0.0; 2],
+            jumps: false,
+        }
+    }
+
+    /// Whether the player leaves the ground.
+    pub(super) fn jumps(&self) -> bool {
+        self.jumps
     }
 
     pub(super) fn seconds(&self) -> f32 {
-        self.0.len() as f32 * STEP
+        self.places.len() as f32 * STEP
     }
 
     /// Where the player is at `ms`; the last place after the end.
     pub(super) fn at(&self, ms: f64) -> Place {
-        let index = (ms.max(0.0) as usize).min(self.0.len() - 1);
-        self.0[index]
+        let index = (ms.max(0.0) as usize).min(self.places.len() - 1);
+        self.places[index]
     }
 }

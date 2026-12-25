@@ -106,10 +106,8 @@ impl Pilot {
         match order {
             Order::Spawn(spawn) => {
                 let at = [spawn.x as f32, spawn.y as f32, spawn.z as f32];
-                self.put(
-                    Place::standing(at, (spawn.heading as f32).to_radians()),
-                    now,
-                );
+                // The order counts radians, as a place does.
+                self.put(Place::standing(at, spawn.heading as f32), now);
                 self.notes.push(format!("spawned at {}", shown(at)));
                 return vec![ToServer::Spawned(Spawned {
                     token: spawn.token.clone(),

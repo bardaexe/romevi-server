@@ -88,7 +88,15 @@ pub(super) fn body_at(bodies: &VecDeque<(f64, Body)>, time: f64) -> Option<Body>
     if after == bodies.len() {
         let (at, last) = *bodies.back()?;
         let ahead = ((time - at).min(MAX_EXTRAPOLATION) / MS_PER_SECOND) as f32;
+        // Held still past that: a copy is not to walk or be pushed on the spot by a speed that
+        // nobody has any more.
+        let velocity = if time - at > MAX_EXTRAPOLATION {
+            [0.0; 3]
+        } else {
+            last.velocity
+        };
         return Some(Body {
+            velocity,
             position: std::array::from_fn(|i| last.position[i] + last.velocity[i] * ahead),
             ..last
         });
@@ -160,6 +168,11 @@ pub(super) fn pose_at(samples: &VecDeque<(f64, Transform)>, time: f64) -> Option
                 velocity: action.velocity.map(|part| part * slowed as f32),
                 ..action
             })
+            .ok()?
+            .with_ride(last.ride().map(|ride| Ride {
+                velocity: ride.velocity.map(|part| part * slowed as f32),
+                ..ride
+            }))
             .ok();
     }
     let (a_at, a) = samples[after - 1];

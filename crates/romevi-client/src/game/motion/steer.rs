@@ -11,6 +11,15 @@
 //! ped, or its player acted) is caught up at a bounded speed; only one past [`PUT_DISTANCE`] is
 //! a jump.
 //!
+//! A ped has a stride of its own: told to stand after a sprint it runs on for a second, up to 2 m
+//! (seen in the game, 25 December 2026). So each step is made from where the ped was held last,
+//! not from where its stride took it since: what it strays is one frame's worth and never adds up.
+//!
+//! **Height.** On the ground only the level place is held: the game puts the feet on the ground
+//! itself, a few centimetres from where its player's game had them, and setting the height too
+//! made a walking ped go up and down between the two. Its height is taken from the pose when it is
+//! more than a step off ([`STEP`]), and whenever its player is not on their feet ([`AFLOAT`]).
+//!
 //! Standing, the ped is told once to stand. It is not walked the last steps and turned at the
 //! same time: the task and the turn work against each other, and the ped circles its place. A
 //! turn begins past [`TURN_BEGINS`] and goes on to [`TURN_ENDS`], so a heading that wobbles
@@ -25,6 +34,11 @@ use romevi_session::{Gait, Transform, action};
 pub(crate) const PUT_DISTANCE: f32 = 6.0;
 /// Nearer than this, in metres, it is not moved.
 const NEAR_ENOUGH: f32 = 0.02;
+/// A ped on the ground this much (metres) higher or lower than its player is on another ground.
+const STEP: f32 = 0.35;
+/// What a player does off their feet: the ground says nothing of their height.
+const AFLOAT: u16 =
+    action::JUMPING | action::IN_AIR | action::SWIMMING | action::CLIMBING | action::RAGDOLL;
 /// Slower than this over the ground, in metres a second, its player stands.
 const STANDS: f32 = 0.2;
 /// A gap up to what its player goes in this many frames, and this many metres, is closed at
@@ -90,6 +104,9 @@ pub(crate) struct Step {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Kept {
     frame: Instant,
+    /// Where it was held then, and the way it was turned if a turn is under way.
+    place: [f32; 3],
+    heading: Option<f32>,
     /// The task it was given last, and when; none when something else moved it since.
     task: Option<(Task, Instant)>,
     turning: bool,
@@ -111,24 +128,59 @@ fn stands(pose: &Transform) -> bool {
     motion.velocity[0].hypot(motion.velocity[1]) < STANDS
 }
 
-/// Where a ped at `at` is brought in a frame of `dt` seconds, following `pose`; none when it is
-/// there.
-fn brought(at: [f32; 3], pose: &Transform, dt: f32) -> Option<[f32; 3]> {
-    let wanted = pose.position();
-    let gap = super::distance(at, wanted);
-    if gap <= NEAR_ENOUGH {
-        return None;
-    }
+/// Whether the height of a ped at `at` is the game's to find: it walks on the ground its player
+/// walks on. `acting`: an act of its player's moves its body.
+fn grounded(at: [f32; 3], pose: &Transform, acting: bool) -> bool {
+    !acting && !pose.action().has(AFLOAT) && (at[2] - pose.position()[2]).abs() <= STEP
+}
+
+/// What share of a `gap` (metres) a ped following `pose` closes in a frame of `dt` seconds.
+fn closing(gap: f32, pose: &Transform, dt: f32) -> f32 {
     let [x, y, z] = pose.action().velocity;
     let speed = x.hypot(y).hypot(z);
-    let part = if stands(pose) && speed < STANDS {
+    if speed < STANDS {
         share(dt, SETTLES)
     } else if gap <= speed * dt * OWN_STEPS + OWN_STEP {
         1.0
     } else {
         ((speed + CATCH_UP) * dt / gap).min(1.0)
+    }
+}
+
+/// Where a ped at `at`, last held at `held`, is brought in a frame of `dt` seconds, following
+/// `pose`; none when it is there. On its feet (`grounded`) its height stays its own, with what
+/// the ground its player goes over rises on the way it is brought.
+fn brought(
+    at: [f32; 3],
+    held: [f32; 3],
+    pose: &Transform,
+    grounded: bool,
+    dt: f32,
+) -> Option<[f32; 3]> {
+    let wanted = pose.position();
+    if !grounded {
+        if super::distance(at, wanted) <= NEAR_ENOUGH {
+            return None;
+        }
+        let part = closing(super::distance(held, wanted), pose, dt);
+        return Some(std::array::from_fn(|k| {
+            held[k] + (wanted[k] - held[k]) * part
+        }));
+    }
+    let level = |from: [f32; 3], to: [f32; 3]| (to[0] - from[0]).hypot(to[1] - from[1]);
+    if level(at, wanted) <= NEAR_ENOUGH {
+        return None;
+    }
+    let part = closing(level(held, wanted), pose, dt);
+    let [x, y] = [0, 1].map(|k| held[k] + (wanted[k] - held[k]) * part);
+    let [vx, vy, vz] = pose.action().velocity;
+    let over_ground = vx * vx + vy * vy;
+    let rise = if stands(pose) {
+        0.0
+    } else {
+        ((x - at[0]) * vx + (y - at[1]) * vy) / over_ground * vz
     };
-    Some(std::array::from_fn(|k| at[k] + (wanted[k] - at[k]) * part))
+    Some([x, y, at[2] + rise.clamp(-STEP, STEP)])
 }
 
 /// The task for following `pose`, when it is time to give one.
@@ -202,12 +254,15 @@ pub(crate) fn follow(
             put: true,
         };
     }
+    let held = before.map_or(at, |kept| kept.place);
     let mut step = Step {
-        place: brought(at, pose, dt).filter(|_| dt > 0.0),
+        place: brought(at, held, pose, grounded(at, pose, acting), dt).filter(|_| dt > 0.0),
         ..Step::default()
     };
     let mut keeps = Kept {
         frame: now,
+        place: step.place.unwrap_or(at),
+        heading: None,
         task: None,
         turning: false,
     };
@@ -220,8 +275,12 @@ pub(crate) fn follow(
         };
         keeps.turning = off.is_none_or(|off| off.abs() > ends);
         if keeps.turning {
-            let by = off.unwrap_or(0.0) * (share(dt, TURNS) - 1.0);
+            // From where it was turned to last, as its place.
+            let from = before.and_then(|kept| kept.heading).or(facing);
+            let off = from.map_or(0.0, |from| turn(from, pose.heading()));
+            let by = off * (share(dt, TURNS) - 1.0);
             step.heading = Some((pose.heading() + by).rem_euclid(TAU));
+            keeps.heading = step.heading;
         }
         let given = before.and_then(|kept| kept.task);
         step.task = task(pose, given, now);

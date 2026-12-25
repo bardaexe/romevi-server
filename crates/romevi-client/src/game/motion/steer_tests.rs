@@ -166,3 +166,74 @@ fn a_task_leads_far_ahead_and_an_aiming_player_walks_while_aiming() {
         );
     }
 }
+
+#[test]
+fn a_stride_that_runs_on_after_a_stop_does_not_carry_the_ped_off() {
+    // Its player stood still at once out of a sprint; the ped's own legs go on for a second.
+    let start = Instant::now();
+    let (mut kept, mut x) = (None, 0.0f32);
+    for n in 0..40u32 {
+        let at = ([x, 0.0, 0.0], Some(EAST));
+        let step = follow(at, &pose(0.0, 0.0, 0), &mut kept, false, start + FRAME * n);
+        x = step.place.map_or(x, |place| place[0]);
+        // One frame of its stride, which slows from 7 m/s.
+        let stride = (7.0 - n as f32 * 0.35).max(0.0) * FRAME.as_secs_f32();
+        x += stride;
+        assert!(x <= stride * 2.0 + 0.03, "{x} in frame {n}");
+    }
+    assert!(x <= 0.03, "{x}");
+}
+
+#[test]
+fn a_ped_on_its_feet_keeps_the_height_the_game_gives_it() {
+    // The ground is 2 cm above where its player's game had it.
+    let start = Instant::now();
+    let mut kept = None;
+    for n in 0..20u32 {
+        let at = ([n as f32 * 0.35 - 0.1, 0.0, 0.02], Some(EAST));
+        let wanted = pose(n as f32 * 0.35, 7.0, 0);
+        let step = follow(at, &wanted, &mut kept, false, start + FRAME * n);
+        assert!(step.place.is_none_or(|place| place[2] == 0.02), "{step:?}");
+    }
+    // A step off, in the air, or in an act: its player's height.
+    for (height, flags, acting) in [
+        (0.5, 0, false),
+        (0.1, action::IN_AIR, false),
+        (0.1, 0, true),
+    ] {
+        let at = ([7.0, 0.0, height], Some(EAST));
+        kept = None;
+        follow(at, &pose(7.0, 7.0, flags), &mut kept, acting, start);
+        let next = pose(7.35, 7.0, flags);
+        let step = follow(at, &next, &mut kept, acting, start + FRAME);
+        assert!(step.place.unwrap()[2] < height, "{height} {flags} {acting}");
+    }
+}
+
+#[test]
+fn a_ped_brought_up_a_hill_rises_with_it() {
+    let start = Instant::now();
+    let climbing = |x: f32| {
+        let velocity = [4.0, 0.0, 1.0];
+        Transform::new([x, 0.0, x / 4.0], EAST)
+            .unwrap()
+            .with_action(Action {
+                velocity,
+                gait: Gait::of_velocity(velocity),
+                flags: 0,
+            })
+            .unwrap()
+    };
+    let mut kept = None;
+    follow(
+        ([0.0; 3], Some(EAST)),
+        &climbing(0.0),
+        &mut kept,
+        false,
+        start,
+    );
+    let at = ([0.0; 3], Some(EAST));
+    let step = follow(at, &climbing(0.2), &mut kept, false, start + FRAME);
+    let [x, _, z] = step.place.unwrap();
+    assert!((x - 0.2).abs() < 1e-5 && (z - 0.05).abs() < 1e-5);
+}

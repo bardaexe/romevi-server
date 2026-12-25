@@ -35,6 +35,8 @@ pub(super) struct Setup<'a> {
     pub ours: f64,
     /// Whether the stand-in walks after what is drawn; a car's copy is judged by what is drawn.
     pub on_foot: bool,
+    /// Whether the game puts the stand-in's feet on the ground (not while it jumps).
+    pub settles: bool,
 }
 
 /// One frame of this game.
@@ -236,6 +238,9 @@ pub(super) fn run(setup: &Setup) -> Ran {
             drawn_at = now;
             if let Some((_, pose)) = remotes.poses(now).first() {
                 let put = setup.on_foot && stand_in.frame(pose, clock(now), dt);
+                if setup.settles {
+                    stand_in.ped.settle(setup.path.ground(stand_in.ped.at), dt);
+                }
                 frames.push(Frame {
                     ms: now,
                     ped: if setup.on_foot {

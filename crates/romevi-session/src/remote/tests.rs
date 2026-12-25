@@ -251,3 +251,35 @@ fn a_car_that_turns_across_south_turns_the_short_way() {
     let heading = remotes.entities(150.0)[0].body.heading();
     assert!((heading.abs() - 180.0).abs() < 0.01, "{heading}");
 }
+
+#[test]
+fn an_entity_whose_updates_stopped_stands_without_a_speed() {
+    let bodies = VecDeque::from([(
+        0.0,
+        Body {
+            velocity: [1.4, 0.0, 0.0],
+            ..Body::at([0.0; 3], 0.0)
+        },
+    )]);
+    let carried = body_at(&bodies, 200.0).unwrap();
+    assert_eq!(carried.velocity, [1.4, 0.0, 0.0]);
+    let still = body_at(&bodies, 600.0).unwrap();
+    assert_eq!(still.velocity, [0.0; 3]);
+    assert!((still.position[0] - 0.35).abs() < 1e-6);
+}
+
+#[test]
+fn a_driver_whose_updates_stopped_has_a_car_without_a_speed() {
+    let ride = crate::Ride {
+        model: 7,
+        seat: crate::DRIVER,
+        position: [0.0; 3],
+        rotation: [0.0; 3],
+        velocity: [20.0, 0.0, 0.0],
+    };
+    let driving = at(0.0, 0.0, 20.0).unwrap().with_ride(Some(ride)).unwrap();
+    let samples = VecDeque::from([(0.0, driving)]);
+    let still = pose_at(&samples, 600.0).unwrap();
+    assert_eq!(still.ride().unwrap().velocity, [0.0; 3]);
+    assert_eq!(still.action().velocity, [0.0; 3]);
+}

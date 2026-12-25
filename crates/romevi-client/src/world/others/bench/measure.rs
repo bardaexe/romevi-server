@@ -16,6 +16,8 @@ const BEHIND_STEP: usize = 10;
 const JUMP: f32 = 0.35;
 /// The player stood for this long, in milliseconds, before the stand-in's rest is judged.
 const RESTED: f64 = 1200.0;
+/// Millimetres a metre.
+const MILLIMETRES: f32 = 1000.0;
 /// Slower than this, in metres a second, the player stands.
 const STANDS: f32 = 0.05;
 
@@ -39,6 +41,9 @@ pub(super) struct Measured {
     pub sways: f32,
     /// At the end: degrees it faces away from its player.
     pub faces_off: f32,
+    /// How much the stand-in goes up and down against the ground from frame to frame: 95 % of
+    /// the frames, in millimetres.
+    pub bobs: f32,
     pub samples: f64,
     pub delay: f64,
 }
@@ -102,6 +107,12 @@ pub(super) fn measure(path: &Path, ran: &Ran) -> Measured {
         delay: ran.delay,
         ..Measured::default()
     };
+    let above = |frame: &Frame| frame.ped[2] - path.ground(frame.ped);
+    let mut bobs: Vec<f32> = frames
+        .windows(2)
+        .map(|pair| (above(&pair[1]) - above(&pair[0])).abs() * MILLIMETRES)
+        .collect();
+    measured.bobs = percentile(&mut bobs, 95);
     let (mut changes, mut last_speed) = (Vec::new(), None::<f32>);
     for pair in frames.windows(2) {
         let dt = ((pair[1].ms - pair[0].ms) / 1000.0) as f32;

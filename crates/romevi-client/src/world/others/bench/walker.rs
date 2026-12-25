@@ -4,7 +4,8 @@
 //! A ped as the game was recorded to walk one (the owner's flight recorder, 25 December 2026):
 //! told to walk from standing it stays a quarter of a second, then gains about 6.5 m/s every
 //! second up to its gait's speed; put somewhere it stands again. Near its goal it slows, and it
-//! goes where it faces, so a ped turned by something else while it walks circles its goal.
+//! goes where it faces, so a ped turned by something else while it walks circles its goal. Told
+//! to stand it runs on while it slows (seen in the game the same day: up to 1.8 m).
 
 use std::f32::consts::{PI, TAU};
 
@@ -12,6 +13,8 @@ use std::f32::consts::{PI, TAU};
 const FIRST_STEP: f32 = 0.25;
 /// Metres a second gained every second.
 const GAINS: f32 = 6.5;
+/// Metres a second lost every second once it is told to stand.
+const LOSES: f32 = 9.0;
 /// The top speed at a walk, a run and a sprint.
 const TOP: [f32; 3] = [1.5, 4.3, 7.2];
 /// Radians a second it turns while walking and while it ends a task.
@@ -19,6 +22,11 @@ const TURNS: f32 = 5.0;
 /// Within this of its goal it creeps, at this speed.
 const CREEP_WITHIN: f32 = 1.0;
 const CREEP: f32 = 0.7;
+
+/// The share of the way to the ground the game puts the feet in a sixtieth of a second, and how
+/// far off the ground it still does.
+const SETTLES: f32 = 0.4;
+const SETTLES_WITHIN: f32 = 0.5;
 
 /// A walking task.
 #[derive(Clone, Copy, Debug)]
@@ -70,10 +78,20 @@ impl Ped {
         self.task = None;
     }
 
+    /// The game puts the feet on the `ground`.
+    pub(super) fn settle(&mut self, ground: f32, dt: f32) {
+        let off = ground - self.at[2];
+        if off.abs() < SETTLES_WITHIN {
+            self.at[2] += off * (1.0 - (1.0 - SETTLES).powf(dt * 60.0));
+        }
+    }
+
     /// One frame of the game, `dt` seconds.
     pub(super) fn frame(&mut self, dt: f32) {
         let Some(task) = self.task else {
-            (self.speed, self.standing) = (0.0, 0.0);
+            self.standing = 0.0;
+            self.speed = (self.speed - LOSES * dt).max(0.0);
+            self.stride(dt);
             return;
         };
         let way = [task.to[0] - self.at[0], task.to[1] - self.at[1]];
@@ -95,6 +113,11 @@ impl Ped {
             let top = if left < CREEP_WITHIN { CREEP } else { top };
             self.speed = (self.speed + GAINS * dt).min(top);
         }
+        self.stride(dt);
+    }
+
+    /// The way its legs take it in a frame.
+    fn stride(&mut self, dt: f32) {
         self.at[0] -= self.facing.sin() * self.speed * dt;
         self.at[1] += self.facing.cos() * self.speed * dt;
     }

@@ -38,6 +38,11 @@ fn movements() -> Vec<(&'static str, Path, bool)> {
         ("walk", Path::made(0.8, &[(15.0, WALK, 0.0)]), true),
         ("run", Path::made(0.8, &[(15.0, RUN, 0.0)]), true),
         ("sprint", Path::made(0.8, &[(15.0, SPRINT, 0.0)]), true),
+        (
+            "hill",
+            Path::made(0.8, &[(15.0, RUN, 0.2)]).over([0.15, 0.25]),
+            true,
+        ),
         ("turns", Path::made(0.8, &turns), true),
         ("stop and go", Path::made(0.8, &stops), true),
         (
@@ -60,13 +65,14 @@ fn measured((path, on_foot): (&Path, bool), line: Line, theirs: f64, ours: f64) 
         theirs,
         ours,
         on_foot,
+        settles: on_foot && !path.jumps(),
     };
     measure(path, &run(&setup))
 }
 
 fn row(name: &str, line: &Line, ours: f64, m: &Measured) {
     println!(
-        "{name:<12} {:<15} {ours:>4.0} | {:>5.1} {:>5.0} {:>6.0} | {:>5.2} {:>5.2} | {:>5} {:>6.2} {:>4} | {:>6.2} | {:>6.2} {:>6.0} {:>5.0}",
+        "{name:<12} {:<15} {ours:>4.0} | {:>5.1} {:>5.0} {:>6.0} | {:>5.2} {:>5.2} | {:>5} {:>6.2} {:>4} | {:>6.2} | {:>6.2} {:>6.0} {:>5.0} | {:>4.1}",
         line.name,
         m.samples,
         m.delay,
@@ -80,6 +86,7 @@ fn row(name: &str, line: &Line, ours: f64, m: &Measured) {
         m.strays,
         m.sways,
         m.faces_off,
+        m.bobs,
     );
 }
 
@@ -88,7 +95,7 @@ fn row(name: &str, line: &Line, ours: f64, m: &Measured) {
 #[ignore = "prints a table; run by hand"]
 fn bench_report() {
     println!(
-        "movement     connection       fps |  smp/s delay behind |   off worst | jumps longest puts | jitter | strays  sways faces"
+        "movement     connection       fps |  smp/s delay behind |   off worst | jumps longest puts | jitter | strays  sways faces | bobs"
     );
     for (name, path, on_foot) in movements() {
         for line in [GOOD, FRIEND, BAD] {
@@ -125,6 +132,9 @@ fn no_connection_makes_a_player_jump_or_twitch() {
                 let which = format!("{name}, {}, {ours} fps: {m:?}", line.name);
                 assert_eq!(m.puts, 0, "{which}");
                 assert!(m.strays < 0.1 && m.sways < 10.0, "{which}");
+                if on_foot && name != "jumps" {
+                    assert!(m.bobs < 3.0, "{which}");
+                }
                 if on_foot {
                     assert_eq!(m.jumps, 0, "{which}");
                     assert!(m.worst < 1.2, "{which}");
