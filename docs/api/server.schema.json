@@ -1435,6 +1435,18 @@
               "key": "https://docs.romevi.net/reference/setting/sv_connecting_max"
             }
           }
+        },
+        "connections_per_address": {
+          "default": 0,
+          "description": "The most connections open at once from one IP address (an IPv6 address counts as its /64 network), 1 to 32; 0, the default, leaves only the server's own limit of 32.\n\nRead when the server starts.",
+          "maximum": 32,
+          "minimum": 0,
+          "type": "integer",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/sv_connections_per_address"
+            }
+          }
         }
       },
       "type": "object"

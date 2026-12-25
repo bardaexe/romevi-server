@@ -12,9 +12,10 @@
 //!
 //! Every order a game can be sent is classified by [`reveals`], one exhaustive `match`: a new
 //! order does not compile until someone decides what it reveals.
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use romevi_link::{Connection, Listener};
+use romevi_script::FightRule;
 use romevi_session::body_pose::{BodyPose, Place, REQUIRED_PLACES, Rig, Turn};
 use romevi_session::packet::ToClient;
 use romevi_session::push::Pushed;
@@ -81,7 +82,8 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         // The game's own textures, the same for everyone.
         | Order::TextureReplacements(_)
         // How the effects resources defined sound: numbers, nobody's.
-        | Order::VoiceEffects(_) => Nothing,
+        | Order::VoiceEffects(_)
+        | Order::ParticlesStop(_) => Nothing,
         // The viewer's own cells of the streets: where the viewer is, not anyone else.
         Order::Streets(_) => Nothing,
         Order::Spawn(spawn) => place(
@@ -93,6 +95,7 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         Order::InteriorSet(set) => place(Vec::new(), vec![set.at]),
         Order::Damage(damage) => Ids(vec![damage.target, damage.attacker]),
         Order::Refused(refused) => Ids(vec![refused.target]),
+        Order::Spared(spared) => Ids(spared.targets.clone()),
         Order::Animation(animation) => Ids(vec![animation.player]),
         Order::BlastRefused(refused) => Ids(vec![refused.id]),
         Order::Proposal(proposal) => Ids(vec![u64::from(proposal.entity)]),
@@ -177,6 +180,19 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         Order::MapObjects(put) => place(
             Vec::new(),
             put.objects.iter().map(|object| object.position).collect(),
+        ),
+        Order::ParticlePlay(play) => place(Vec::new(), vec![play.position]),
+        // A loop on an entity names it; one at a place, where it runs.
+        Order::ParticlesPut(put) => place(
+            put.effects
+                .iter()
+                .filter_map(|effect| effect.entity.map(u64::from))
+                .collect(),
+            put.effects
+                .iter()
+                .filter(|effect| effect.entity.is_none())
+                .map(|effect| effect.position)
+                .collect(),
         ),
         Order::MarkerPut(put) => place(
             Vec::new(),
@@ -339,6 +355,82 @@ fn a_player_out_of_view_leaves_no_trace_in_what_a_game_receives() {
     assert!(found.is_empty(), "{found:#?}");
 }
 
+/// A resource makes `player` invincible, or no longer.
+fn protect(server: &Server, player: PlayerId, on: bool) {
+    use romevi_session::entity::player_flag::INVINCIBLE;
+    server.shared.world(|world| {
+        world.set_player_condition(player, INVINCIBLE, on).unwrap();
+    });
+}
+
+/// Several views of the watcher's, from number `sequence` on, and whom its game was told meanwhile that
+/// its player cannot hurt, each time it was. `awaited`: it is told something, however slow the PC is.
+fn spared(
+    (watcher, listener): (&mut Connection, &Listener),
+    sequence: &mut u32,
+    awaited: bool,
+) -> Vec<Vec<u64>> {
+    const VIEWS: usize = 5;
+    let until = Instant::now() + WAIT;
+    let mut told = Vec::new();
+    while told.is_empty() {
+        for _ in 0..VIEWS {
+            *sequence += 1;
+            watcher
+                .synchronize_waiting(0, *sequence, Some(place(0.0)), &[], WAIT)
+                .unwrap();
+        }
+        while let Some(pushed) = listener.wait(SETTLE) {
+            let Pushed::Packets(packets) = pushed else {
+                continue;
+            };
+            told.extend(packets.into_iter().filter_map(|packet| match packet {
+                ToClient::Order(Order::Spared(spared)) => Some(spared.targets),
+                _ => None,
+            }));
+        }
+        if !awaited || Instant::now() > until {
+            break;
+        }
+    }
+    told
+}
+
+#[test]
+fn whom_a_player_cannot_hurt_is_told_once_and_only_while_they_are_shown() {
+    let (server, mut watcher, listener, other) = two_games(IN_VIEW);
+    let (friend, mut sequence) = (other.player_id, 1);
+    let mut told = |awaited| spared((&mut watcher, &listener), &mut sequence, awaited);
+    let nobody: [Vec<u64>; 1] = [Vec::new()];
+    assert_eq!(told(true), nobody, "the first word on a stream");
+    assert!(told(false).is_empty(), "nothing new to say");
+    protect(&server, friend, true);
+    assert_eq!(told(true), [vec![friend.get()]], "once, for many views");
+    protect(&server, friend, false);
+    assert_eq!(told(true), nobody);
+    // Teammates, only while friendly fire is off.
+    let rule = |rule| {
+        server
+            .shared
+            .world(|world| world.fight_rules.change("arena", rule));
+    };
+    for player in [1, 2] {
+        rule(FightRule::Team {
+            player,
+            team: Some("red".to_owned()),
+        });
+    }
+    assert!(told(false).is_empty());
+    rule(FightRule::FriendlyFire { enabled: false });
+    assert_eq!(told(true), [vec![friend.get()]]);
+    // Hidden from this game, they are off its list as they are off its view.
+    server
+        .shared
+        .set_hidden("arena", friend.get(), true)
+        .unwrap();
+    assert_eq!(told(true), nobody);
+}
+
 /// In range, but behind the [`wall`].
 const BEHIND: f32 = 40.0;
 
@@ -356,6 +448,8 @@ fn wall() -> crate::config::occluder::OccluderLine {
 fn a_player_in_range_behind_a_box_leaves_no_trace_in_what_a_game_receives() {
     let (server, mut watcher, listener, mut other) = two_games(BEHIND);
     server.shared.name_occluder(&wall()).unwrap();
+    // Nor that the watcher could not hurt them.
+    protect(&server, other.player_id, true);
     let received = watch((&mut watcher, &listener, &mut other), BEHIND);
     assert_eq!(received.views.len(), ROUNDS);
     let walked = BEHIND + STEP * ROUNDS as f32;
@@ -378,6 +472,7 @@ fn a_hidden_player_and_vehicle_leave_no_trace_until_they_are_shown_again() {
         }
     };
     hide(true);
+    protect(&server, unseen, true);
     let received = watch((&mut watcher, &listener, &mut other), BEHIND);
     assert_eq!(received.views.len(), ROUNDS);
     let walked = BEHIND + STEP * ROUNDS as f32;

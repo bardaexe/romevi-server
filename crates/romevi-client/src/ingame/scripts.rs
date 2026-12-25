@@ -6,7 +6,8 @@
 //! The Lua runtime (`romevi-lua.dll`) is loaded when the server first sends an in-game
 //! function. The framework's tick runs it once per frame (`tick`), and its natives run at
 //! once in this game through `bridge`, checked like the ones the server sends; so do its calls
-//! of the game's voice (`crate::voice::local`).
+//! of the game's voice (`crate::voice::local`) and of its text on the screen
+//! (`crate::ingame::screen_text`).
 //!
 //! The game ticks its scripts, and so the framework, on whichever of its worker threads is free:
 //! one frame's tick may run on another OS thread than the last. There is one runtime for the
@@ -38,6 +39,9 @@ pub unsafe fn tick(image: &Image) {
     let mut frame = crate::ingame::mailbox::frame();
     // SAFETY: the caller's promise for the thread and scope.
     unsafe { take_back_fades(image, &frame) };
+    // SAFETY: as above.
+    unsafe { give_back_own_ped(image, &frame) };
+    drop_texts(&frame);
     // The API objects a run is given are this game's handles for them.
     for packet in &mut frame.packets {
         if let romevi_session::packet::ToClient::Run { args, .. } = packet {
@@ -65,6 +69,19 @@ pub(crate) fn running() -> bool {
         .is_open()
 }
 
+/// The texts on the screen of a resource that stopped (`fn.forget`) go, and every resource's
+/// when the session was taken back.
+fn drop_texts(frame: &crate::ingame::mailbox::Frame) {
+    if frame.reset {
+        crate::ingame::screen_text::clear();
+    }
+    for packet in &frame.packets {
+        if let romevi_session::packet::ToClient::Forget { resource } = packet {
+            crate::ingame::screen_text::forget(resource);
+        }
+    }
+}
+
 /// How long the screen takes to come back from a fade a stopped resource left, in
 /// milliseconds: quick, but not a flash.
 const FADE_BACK_MS: u32 = 500;
@@ -78,10 +95,12 @@ unsafe fn take_back_fades(image: &Image, frame: &crate::ingame::mailbox::Frame) 
     let mut left = Vec::new();
     if frame.reset {
         left.extend(crate::game::natives::fades::taken_back(None));
+        crate::game::model_hold::forget(None);
     }
     for packet in &frame.packets {
         if let romevi_session::packet::ToClient::Forget { resource } = packet {
             left.extend(crate::game::natives::fades::taken_back(Some(resource)));
+            crate::game::model_hold::forget(Some(resource));
         }
     }
     for (owner, kind) in left {
@@ -101,6 +120,43 @@ unsafe fn take_back_fades(image: &Image, frame: &crate::ingame::mailbox::Frame) 
         match outcome {
             Ok(_) => tracing::info!("in-game function: a screen fade left asked for taken back"),
             Err(why) => tracing::warn!("in-game function: a fade could not be taken back: {why}"),
+        }
+    }
+}
+
+/// What a resource that stopped (`fn.forget`) left changed of the player's own person, or every
+/// resource's when the session was taken back, given back (`crate::game::natives::own_ped`).
+///
+/// # Safety
+/// As [`tick`].
+unsafe fn give_back_own_ped(image: &Image, frame: &crate::ingame::mailbox::Frame) {
+    use crate::game::natives::own_ped;
+    let mut left = Vec::new();
+    if frame.reset {
+        left.extend(own_ped::taken_back(None));
+    }
+    for packet in &frame.packets {
+        if let romevi_session::packet::ToClient::Forget { resource } = packet {
+            left.extend(own_ped::taken_back(Some(resource)));
+        }
+    }
+    if left.is_empty() {
+        return;
+    }
+    // SAFETY: the caller's promise for the thread and scope.
+    let own =
+        unsafe { crate::game::natives::run(image, crate::game::native!("PLAYER_PED_ID"), &[]) };
+    let Some(ped) = own.ok().and_then(|results| results.into_iter().next()) else {
+        return;
+    };
+    for setting in left {
+        let (native, args) = own_ped::back(setting, &ped);
+        // SAFETY: as above.
+        match unsafe { crate::game::natives::run(image, native, &args) } {
+            Ok(_) => tracing::info!("in-game function: the player's own {setting:?} given back"),
+            Err(why) => tracing::warn!(
+                "in-game function: the player's own {setting:?} could not be given back: {why}"
+            ),
         }
     }
 }
@@ -128,9 +184,10 @@ fn turn(
 /// Who asked, when the name the runtime gives is no resource's.
 const SCRIPT: &str = "an in-game function";
 
-/// The bridge's operations: run a native, and call the game's voice.
+/// The bridge's operations: run a native, call the game's voice, and its text on the screen.
 const NATIVE: u32 = 1;
 const VOICE: u32 = 2;
+const SCREEN_TEXT: u32 = 3;
 
 /// What a script's native call comes to: checked against the table, laid out, run.
 fn run(resource: &str, hash: u64, args: &[Value]) -> Result<Vec<Value>, String> {
@@ -154,8 +211,8 @@ fn run(resource: &str, hash: u64, args: &[Value]) -> Result<Vec<Value>, String> 
 /// The Lua runtime's way into the game (`romevi_script_plugin::native::NativeBridge`):
 /// operation 1 runs the native `value` names for a resource, with `{"resource": …, "args":
 /// […]}` as `input`, and writes its results to `output` as a JSON array, or `{"error": …}`
-/// with the game's reason. Operation 2 is the game's voice call `value`, the same way. Nothing
-/// else is offered.
+/// with the game's reason. Operation 2 is the game's voice call `value`, the same way, and
+/// operation 3 the call `value` of its text on the screen. Nothing else is offered.
 unsafe extern "C" fn bridge(
     operation: u32,
     value: u64,
@@ -182,6 +239,7 @@ unsafe extern "C" fn bridge(
         output,
         |resource, value, args| match operation {
             VOICE => crate::voice::local(value, args),
+            SCREEN_TEXT => crate::ingame::screen_text::call(resource, value, args),
             _ => run(resource, value, args),
         },
     )
@@ -201,7 +259,7 @@ fn answer(
         args: Vec<Value>,
     }
     let (resource, args) = match operation {
-        NATIVE | VOICE => match serde_json::from_slice::<Named>(input) {
+        NATIVE | VOICE | SCREEN_TEXT => match serde_json::from_slice::<Named>(input) {
             // The name is only a label for errors and the log; one that is not a resource's
             // name is not used.
             Ok(named) => match romevi_session::resource::check_name(&named.resource) {
@@ -329,7 +387,12 @@ mod tests {
             reply(written, &output),
             json!([0, {"x": 1.0, "y": 2.0, "z": 3.0}])
         );
-        assert_eq!(answer(3, 7, b"[]", &mut output, game), -1);
+        assert_eq!(
+            answer(3, 7, b"[]", &mut output, game),
+            -1,
+            "not JSON of a call"
+        );
+        assert_eq!(answer(5, 7, b"[]", &mut output, game), -1);
         assert_eq!(answer(4, 0, b"[\"res\"]", &mut output, game), -1);
     }
 }

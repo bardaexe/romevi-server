@@ -282,6 +282,13 @@ starts one only when the player presses the key.
   when the version's signed manifest lists it. `romevi.dll` tells the framework what is signed
   (`romevi_selfhost_signed_v1`); the file is hashed right before the start and held until it runs, and
   an unsigned file beside it stops the start. No setting, variable or registry key names a place for it.
+- **It outlives the game** (`companion/job.rs`), as it closes the game to start it again on a server. A
+  launcher may hold the game in a Windows job that ends everything in it once the game closed (the job's
+  own setting, `KILL_ON_JOB_CLOSE`) and lets nothing out. Then the program is started as a child of the
+  nearest process above the game that is outside the job, the player's launcher, if that runs as the same
+  user with the same rights. A job without that setting is stayed in: its launcher may follow the game by
+  it. When the way out fails the program starts inside, sees that itself, and refuses a join with the
+  reason, before anything is closed.
 - **Discord.** The game says nothing to Discord; the launcher that answers it does, on a server alone. A
   runtime that shows a presence of its own (VIctory Bogdy) has its switch for that in the line
   (`presence_off`), which the launcher sets for a start into a server. When the player presses a friend's Join

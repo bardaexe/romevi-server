@@ -4,7 +4,7 @@
 //! The blips the server gave this game, and the game's blips for them.
 //!
 //! - A blip the server put is made at most [`PER_FRAME`] a frame, with the game's plain
-//!   objective style ([`PLAIN`]), then given its icon, its scale, its flashing, its colour and,
+//!   objective style ([`PLAIN`]) or, seen at every zoom, its mission style, then given its icon, its scale, its flashing, its colour and,
 //!   last, its label. A put again with the same state changes nothing.
 //! - A blip that follows a player or a shared entity is moved from this game's copy of its target
 //!   while there is one (once it is [`STEP`] away), and otherwise put where the server last said
@@ -30,8 +30,9 @@ pub(crate) const PLAIN: u32 = 0x1857_A152;
 
 /// The game's blip natives, as the frame calls them; the tests give a fake.
 pub(crate) trait Map {
-    /// A new blip at `position` (over `radius` metres when given); none when the game made none.
-    fn add(&mut self, position: [f32; 3], radius: Option<f32>) -> Option<i64>;
+    /// A new blip at `position` (over `radius` metres when given), its icon on the big map at
+    /// every zoom when `every_zoom`; none when the game made none.
+    fn add(&mut self, position: [f32; 3], radius: Option<f32>, every_zoom: bool) -> Option<i64>;
     fn sprite(&mut self, blip: i64, sprite: u32);
     fn scale(&mut self, blip: i64, scale: f32);
     fn flashing(&mut self, blip: i64, flashing: bool);
@@ -90,9 +91,11 @@ impl Blips {
     pub(crate) fn put(&mut self, resource: &str, state: Blip) {
         match self.blips.get_mut(&state.id) {
             Some(shown) => {
-                // A blip over an area and one at a point are different blips of the game, and an
-                // icon or a name cannot be taken off: such a change makes the blip again.
+                // A blip over an area and one at a point are different blips of the game, its
+                // style is given as it is made, and an icon or a name cannot be taken off: such a
+                // change makes the blip again.
                 let remake = shown.state.radius != state.radius
+                    || shown.state.every_zoom != state.every_zoom
                     || (shown.state.sprite.is_some() && state.sprite.is_none())
                     || (shown.state.label.is_some() && state.label.is_none());
                 if remake && let Some(handle) = shown.handle.take() {
@@ -181,7 +184,7 @@ impl Blips {
                     continue;
                 }
                 made += 1;
-                blip.handle = map.add(position, blip.state.radius);
+                blip.handle = map.add(position, blip.state.radius, blip.state.every_zoom);
                 blip.applied = None;
             }
             if let Some(handle) = blip.handle {

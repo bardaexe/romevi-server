@@ -54,7 +54,7 @@ A resource's script sees three kinds of names, and nothing else that ROME VI add
 
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
-| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `PausePage`, `PauseEntry`, `Area`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
+| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `PausePage`, `PauseEntry`, `Area`, `ParticleEffect`, `InGameFunction`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
 | Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `PauseMenu`, `Voice`, `Wardrobe`, `Textures` |
 | Natives | The game's own functions, by domain. | `Native.Ped.NAME(...)`, `player.Native.Ped.NAME(...)` | `Native` |
 
@@ -66,7 +66,7 @@ Resources are written in Pluto, a superset of Lua 5.5 (SCRIPT-RUNTIME.md). Lua's
 Lua has them: `print`, `require`, `pairs`, `string`, `table`, `math` and the rest of what the
 sandbox allows today. Those are the only lower-case globals.
 
-That is 44 global names for the whole API. A name that is not on this list and not Lua's own does
+That is 45 global names for the whole API. A name that is not on this list and not Lua's own does
 not exist: using it is an ordinary Lua error (`attempt to call a nil value (global 'GetPlayers')`).
 
 ### 1.2 Casing
@@ -1789,12 +1789,13 @@ Methods of `Player`. **New.**
 
 Marks kept by the server and given to each game that should see them. **New.**
 
-- `Blip.Create(target, { sprite, scale, radius, flashing, label, colour, visibleTo, bucket })`: a
-  mark on the map and radar at a place, or following a player or an entity. `label` is its name
-  on the map in the resource's own words (1 to 64 bytes); `colour` one of the marker's colour
-  words (protocol 21). `Blip.Get`, `Blip.All`; methods `Get`/`Set` for `Target`, `Position`,
-  `Sprite`, `Scale`, `Radius`, `Flashing` (`IsFlashing`), `Label`, `Colour`, `VisibleTo`,
-  `Bucket`; `Exists`, `Delete`.
+- `Blip.Create(target, { sprite, scale, radius, flashing, everyZoom, label, colour, visibleTo,
+  bucket })`: a mark on the map and radar at a place, or following a player or an entity.
+  `label` is its name on the map in the resource's own words (1 to 64 bytes); `colour` one of the
+  marker's colour words (protocol 21); `everyZoom` keeps its icon on the big map at every zoom
+  (the game's mission style; protocol 42). `Blip.Get`, `Blip.All`; methods `Get`/`Set` for
+  `Target`, `Position`, `Sprite`, `Scale`, `Radius`, `Flashing` (`IsFlashing`), `SeenAtEveryZoom`
+  (`IsSeenAtEveryZoom`), `Label`, `Colour`, `VisibleTo`, `Bucket`; `Exists`, `Delete`.
 - `Marker.Create(position, { shape, radius, height, rotation, colour, alpha, trigger, visibleTo,
   bucket })`: one of the game's markers (`cylinder`, `chevron`, `pink_cylinder`; colours `red`,
   `green`, `blue`, `yellow`, `white`). Methods as the blip's, plus `GetPlayers`.
@@ -2057,6 +2058,46 @@ and their rules are the server's (`guard/`); a script sees a flag's category and
   in-game function it runs is told to the anti-cheat by what it does (`guard/orders.rs`,
   `romevi_natives::effects`). A new order does not compile until it is given its kind there.
 
+### 3.47 `ParticleEffect`
+
+The game's particle effects, from the server alone (protocol 42). **New.** A game never shares
+one of its own: some of the game's effects start a real fire.
+
+- `ParticleEffect.Play(asset, name, position, { rotation, scale, alpha, tint, bucket })`: once,
+  in the games whose player is within 150 m; returns how many. `asset` and `name` are names (up
+  to 64 bytes) or hashes; `tint = { r, g, b }` of 0 to 255.
+- `ParticleEffect.Create(asset, name, target, { rotation, offset, scale, alpha, tint, bucket })`:
+  a loop at a place or on a vehicle, ped or object. The server keeps it (`world/particles/`) and
+  gives it to each game whose player comes within 150 m (`particlesPut`), late arrivals included,
+  and takes it out at 175 m (`particlesStop`). One on an entity is seen in its bucket and ends
+  with it. At most 256 on the server and 64 a resource; a resource's fade out when it stops.
+  `ParticleEffect.Get`, `ParticleEffect.All`; methods `Get`/`Set` for `Scale`, `Alpha`, `Tint`;
+  `Exists`, `Stop` (fades out), `Remove` (at once).
+- The game loads the asset without blocking its frame (`REQUEST_NAMED_PTFX_ASSET`,
+  `HAS_NAMED_PTFX_ASSET_LOADED`) and plays with `USE_PARTICLE_FX_ASSET` and the starters; a
+  one-shot waits at most ten seconds for its asset.
+
+### 3.48 `ScreenText`
+
+The resource's texts on a player's screen, in the game's own fonts. **New.** In-game only
+(`sides = ["ingame"]`): a group of four functions, `Set(name, text, options?)` (`true`, or
+`false, 'unsupported'` on a game that cannot draw text), `Remove(name)`, `RemoveAll()` and
+`GetWidth(text, options?)` (0 to 1 of the screen, nil until the fonts are read). Options are one
+table: `x`, `y`, `size` (the em in pixels of a 1080 high screen), `font` (`regular`, `bold`,
+`condensed`, `heavy`, `mono`, `round`, `title`, `script`), `colour` (`{ r, g, b, a? }`), `align`
+(`'left'`, `'centre'`, `'right'`), `wrap`, `outline`, `shadow`.
+
+- It is no wrapper of a native: the game has none that draws text at a point of the screen. The
+  framework reads the game's font library while the game starts (a hook on the factory of its
+  archive objects, every address checked byte for byte), draws the glyphs into pages in the
+  game's picture store, keeps the texts and draws each letter as a sprite every frame.
+- Texts are kept per resource by name (at most 64, 512 characters each) until removed, the
+  resource stops or the player leaves the server. All texts together draw at most 300 sprites a
+  frame (the game draws some 400 script sprites a frame in all); a text that does not fit is left
+  out whole.
+- The calls reach the framework through the runtime's bridge (operation 3), as `Voice`'s local
+  calls do (operation 2). Nothing goes over the network.
+
 ## 4. Natives
 
 The game's own script functions. ROME VI's classes cover what the server keeps and decides; natives
@@ -2241,6 +2282,7 @@ Inside an in-game function the globals are these, and nothing else:
 | `Key.IsDown(key)`, `Key.WasPressed(key)`, `Key.WasReleased(key)` | The keyboard and mouse (3.28). |
 | `Nui.Send(data)`, `Nui.SetFocus(focus, cursor?)`, `Nui.OnCallback(name, fn)` | The resource's page in this game (3.26). |
 | `Server.Report(data)`, `Server.OnMessage(fn)` | The way to and from the server (5.3). |
+| `ScreenText.Set(name, text, options?)`, `ScreenText.Remove(name)`, `ScreenText.RemoveAll()`, `ScreenText.GetWidth(text, options?)` | The resource's texts on this screen, in the game's own fonts (3.47). |
 | `Json`, `Hash`, `Vector2`, `Vector3`, `Vector4` | As on the server. |
 | `Resource.Name` | The resource's name. |
 | `print`, and Lua's own library | `print` writes to the player's debug log. |

@@ -5,6 +5,7 @@
 //! one ROME VI's own program is started beside the game and asked
 //! (`crate::platform::companion`). In single player alone, and nothing of the game waits for it.
 
+mod job;
 mod older;
 mod process;
 mod program;

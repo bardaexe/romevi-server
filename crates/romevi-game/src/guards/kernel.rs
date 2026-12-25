@@ -49,6 +49,32 @@ pub(crate) fn allocate(size: usize, protect: u32) -> *mut u8 {
     unsafe { VirtualAlloc(std::ptr::null_mut(), size, COMMIT_RESERVE, protect).cast() }
 }
 
+/// New memory of our own at `at` (the system rounds it down to its step), `size` bytes with
+/// `protect`; null when that place is taken or there is none.
+pub(crate) fn allocate_at(at: usize, size: usize, protect: u32) -> *mut u8 {
+    // SAFETY: asks for new memory at a free place; the system refuses a place that is taken.
+    unsafe { VirtualAlloc(at as *mut c_void, size, COMMIT_RESERVE, protect).cast() }
+}
+
+/// Where new memory may start: the system's allocation granularity (64 KiB on x86-64 Windows).
+pub(crate) const GRANULARITY: usize = 0x1_0000;
+
+/// New memory of our own like [`allocate`], at most `reach` bytes below `near` (for code a
+/// `call rel32` near `near` reaches): each granule below it is tried in turn. Null when none is
+/// free.
+pub(crate) fn allocate_below(near: usize, reach: usize, size: usize, protect: u32) -> *mut u8 {
+    let lowest = near.saturating_sub(reach).max(GRANULARITY);
+    let mut at = (near & !(GRANULARITY - 1)).saturating_sub(GRANULARITY);
+    while at >= lowest {
+        let got = allocate_at(at, size, protect);
+        if !got.is_null() {
+            return got;
+        }
+        at -= GRANULARITY;
+    }
+    std::ptr::null_mut()
+}
+
 /// Gives back memory [`allocate`] gave.
 ///
 /// # Safety

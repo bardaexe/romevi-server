@@ -142,6 +142,10 @@ const FIRST_SEAT: f64 = -2.0;
 const LAST_SEAT: f64 = 14.0;
 const SEAT: &str = "the game has seats -2 to 14";
 
+/// The players of a game (`+0x4B0330`).
+const PLAYERS: f64 = 1.0;
+const PLAYER: &str = "a game has one player of its own, whose index is 0";
+
 /// Every index limit.
 pub const INDEX_LIMITS: &[Limit] = &[
     index("IS_SPECIAL_ABILITY_ACTIVE", 1, ABILITY_SLOTS, ABILITY),
@@ -356,4 +360,6 @@ pub const INDEX_LIMITS: &[Limit] = &[
         maximum: Some(LAST_SEAT),
         why: SEAT,
     },
+    index("RESET_PLAYER_INPUT_GAIT", 0, PLAYERS, PLAYER),
+    index("_RESET_PLAYER_HEALTH_RECHARGE", 0, PLAYERS, PLAYER),
 ];

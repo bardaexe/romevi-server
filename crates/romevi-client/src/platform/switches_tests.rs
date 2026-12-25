@@ -86,11 +86,13 @@ const UNREAD: [&str; 5] = [
 ];
 
 /// Only tests name them.
-const TESTS: [&str; 4] = [
+const TESTS: [&str; 6] = [
     "ROMEVI_GAME_IMAGE",
     "ROMEVI_LAUNCHER_TEST_SECRET",
     "ROMEVI_LIVE_SERVER",
     "ROMEVI_NUI_TEST_SETTING",
+    "ROMEVI_TEST_FOLDER",
+    "ROMEVI_TEST_STAND_IN",
 ];
 
 /// The crates that run in or beside the game.

@@ -32,12 +32,13 @@ impl Fake {
 }
 
 impl Map for Fake {
-    fn add(&mut self, position: [f32; 3], radius: Option<f32>) -> Option<i64> {
+    fn add(&mut self, position: [f32; 3], radius: Option<f32>, every_zoom: bool) -> Option<i64> {
         self.next += 1;
         self.live.insert(self.next, position);
+        let zoom = if every_zoom { " every zoom" } else { "" };
         self.calls.push(match radius {
-            Some(radius) => format!("area {} at {} r{radius}", self.next, position[0]),
-            None => format!("add {} at {}", self.next, position[0]),
+            Some(radius) => format!("area {} at {} r{radius}{zoom}", self.next, position[0]),
+            None => format!("add {} at {}{zoom}", self.next, position[0]),
         });
         Some(self.next)
     }
@@ -103,6 +104,7 @@ fn blip(id: u32, x: f32) -> Blip {
         flashing: false,
         label: None,
         colour: None,
+        every_zoom: false,
     }
 }
 
@@ -354,4 +356,31 @@ fn a_lost_blip_made_again_gets_its_colour_and_label_again() {
     game.live.clear();
     marks.blips.frame(&mut game, true);
     assert_eq!(game.calls(), ["add 2 at 10", "colour 2 7", "label 2 Bank"]);
+}
+
+#[test]
+fn a_blip_seen_at_every_zoom_is_made_so_and_made_again_when_that_changes() {
+    let (mut marks, mut game) = (Marks::default(), Fake::default());
+    let mut far = blip(1, 10.0);
+    far.sprite = Some(77);
+    far.every_zoom = true;
+    marks.take(&put("shops", vec![far.clone()]));
+    marks.blips.frame(&mut game, true);
+    assert_eq!(game.calls(), ["add 1 at 10 every zoom", "sprite 1 77"]);
+    marks.take(&put("shops", vec![far.clone()]));
+    marks.blips.frame(&mut game, true);
+    assert!(game.calls().is_empty());
+    // The game's style is given as a blip is made: a change makes it again, both ways.
+    far.every_zoom = false;
+    marks.take(&put("shops", vec![far.clone()]));
+    marks.blips.frame(&mut game, true);
+    assert_eq!(game.calls(), ["remove 1", "add 2 at 10", "sprite 2 77"]);
+    far.every_zoom = true;
+    far.radius = Some(50.0);
+    marks.take(&put("shops", vec![far]));
+    marks.blips.frame(&mut game, true);
+    assert_eq!(
+        game.calls(),
+        ["remove 2", "area 3 at 10 r50 every zoom", "sprite 3 77"]
+    );
 }

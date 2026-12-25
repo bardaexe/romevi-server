@@ -61,6 +61,10 @@ Occluder:Function('CreateBox', function(center, size, options)
         if why == 'limit' then
             api.Fail('%s: this resource has its most occluders already (4096); delete some first', where)
         end
+        if why == 'full' then
+            api.Fail('%s: the resources together have the most occluders the server keeps (16384); '
+                .. 'one must be deleted or its resource stopped first', where)
+        end
         api.Fail('%s: the box is not one the server takes', where)
     end
     return Occluder:Cached(id, function() return Occluder:New({ id = id }) end)

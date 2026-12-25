@@ -25,6 +25,7 @@
 //! - [`MemoryNetwork`] replaces the socket in tests with one that drops, reorders, duplicates and
 //!   delays; a [`MemorySocket`] on it sends and receives plain datagrams.
 
+mod buffers;
 pub mod config;
 mod connection;
 mod endpoint;
@@ -38,8 +39,9 @@ mod trust;
 #[cfg(feature = "server")]
 pub mod tunnel;
 
+pub use buffers::{ASKED_BUFFER, SocketBuffers};
 pub use bytes::Bytes;
-pub use config::{ALPN, Config, Direct, Limits};
+pub use config::{ALPN, CONNECTIONS_PER_IP, Config, Direct, Limits};
 pub use connection::{Close, Connection, Reason};
 pub use endpoint::Endpoint;
 pub use identity::{Identity, IdentityError};

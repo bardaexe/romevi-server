@@ -154,7 +154,8 @@ pub(crate) struct Trail {
 
 impl Trail {
     /// The player was put into the world at `place`: by this system when it ordered that, else by
-    /// a resource. What they walk on from now counts, nothing across the spawn.
+    /// a resource. What they walk on from now counts, nothing across the spawn; and where they walked
+    /// before a resource put them elsewhere is no place to come back to any more.
     pub(crate) fn placed(&mut self, place: Place, now: Instant) {
         self.from = None;
         if std::mem::take(&mut self.ordered) {
@@ -162,6 +163,7 @@ impl Trail {
         } else {
             self.given = Some(place);
             self.back = None;
+            self.kept.clear();
         }
     }
 
@@ -441,6 +443,21 @@ mod tests {
         trail.walked(pose(1_200.0, action::IN_VEHICLE));
         trail.walked(pose(1_250.0, action::SWIMMING));
         assert_eq!(place(&[], &mut trail, at(1_250.0), start), spawn);
+    }
+
+    #[test]
+    fn nobody_comes_back_to_where_they_walked_before_a_resource_moved_them() {
+        let start = Instant::now();
+        let mut trail = Trail::default();
+        for x in [0.0, 20.0, 40.0] {
+            trail.walked(pose(x, 0));
+        }
+        // A script puts them 200 m on; they die a few steps from there.
+        let given = at(240.0);
+        trail.placed(given, start);
+        trail.walked(pose(240.0, 0));
+        trail.walked(pose(244.0, 0));
+        assert_eq!(place(&[], &mut trail, at(244.0), start), given);
     }
 
     #[test]

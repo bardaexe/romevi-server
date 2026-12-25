@@ -228,7 +228,7 @@ loading screen then comes down for that screen and does not wait.
 | `the server is full` | Every slot is taken: raise `sv_maxclients` (up to 128). Also shown when one address opens too many connections at once (an IPv6 address counts as its whole /64 network) |
 | `This server's identity does not match what the ROME VI portal lists. You were not connected. ...` | The server that answered does not have the server key the portal lists. Right after you moved the server, or lost its `db` folder, the portal lists the new key at its next start: players try again a minute later. If it stays, another machine answers on your address and port |
 | `Update the ROME VI launcher to join this server.` | Their launcher is too old to give the game your server's key. They update the launcher |
-| `incompatible session protocol` | Their game build and your server speak different protocols. This server build speaks protocol 40: a protocol 39 game cannot join it, and a protocol 40 game cannot join an older server. Update the server to the newest build, and the players their game build in the launcher; see [Updating](updating.md#which-games-can-join-which-servers) |
+| `incompatible session protocol` | Their game build and your server speak different protocols. This server build speaks protocol 42: a protocol 41 game cannot join it, and a protocol 42 game cannot join an older server. Update the server to the newest build, and the players their game build in the launcher; see [Updating](updating.md#which-games-can-join-which-servers) |
 | `This account is banned from this server.` | You banned them |
 | `the sign-in ticket is not valid or has expired` | Their join ticket did not check out. Usually the PC's clock is far off, or they took too long: try again |
 | `Keep launcher open to play online.` | They closed the launcher. It must stay open while they play |
@@ -367,6 +367,22 @@ romevi › visibility why 3 7
 hides too much). `never shown` means a resource said so (`SetShownTo`). "Not judged" means they
 are out of range or in another routing bucket. `set visibility off` sends everything in range
 again while you look.
+
+## A player's game fell behind
+
+Everything the server sends a player on its own (orders, what resources send, what other
+players look like) waits in a queue until the player's game takes it. When a game takes much
+less than the server has for it, for example on a very slow line or while a resource sends that
+player a flood of messages, the queue fills up. The server then stops filling it and starts that
+part of the connection again, and the log says so:
+
+```text
+21:04:12  player    warning: player 7's game fell too far behind in reading its push stream (16384 messages, 912 KiB waiting); the stream was ended
+```
+
+The player stays on the server: their game opens it again within a second and is sent anew
+what the server keeps for them. If you see this often for one resource's players, look at what
+that resource sends.
 
 ## A resource cannot run a command
 

@@ -109,6 +109,32 @@ pub(crate) fn orders() -> Vec<Order> {
         Order::Model(romevi_session::model::Ask {
             model: 0x0123_4567_89AB_CDEF,
         }),
+        Order::ParticlePlay(order::ParticlePlay {
+            asset: 0x5A1C_0D2E,
+            name: 0x0BAD_CAFE,
+            position: [1.0, -2.5, 30.25],
+            rotation: [0.0, 0.0, 90.0],
+            look: order::particles::Look {
+                scale: 2.0,
+                alpha: 0.5,
+                tint: Some([1.0, 0.0, 0.0]),
+            },
+        }),
+        Order::ParticlesPut(order::ParticlesPut {
+            effects: vec![order::particles::Looped {
+                id: 3,
+                asset: 0x5A1C_0D2E,
+                name: 0x0BAD_CAFE,
+                position: [0.0, 0.0, 1.0],
+                rotation: [0.0; 3],
+                entity: Some(1_048_576),
+                look: order::particles::Look::default(),
+            }],
+        }),
+        Order::ParticlesStop(order::ParticlesStop {
+            ids: vec![3, 4],
+            at_once: true,
+        }),
         Order::TextureReplacements(order::TextureReplacements {
             entries: vec![order::TextureReplacement {
                 original: 0xC78E_6FB4_22B9_9E99,
@@ -147,6 +173,9 @@ pub(crate) fn orders() -> Vec<Order> {
             armour: Some(30.0),
         }),
         Order::Refused(order::Refused { target: 2, code: 4 }),
+        Order::Spared(order::Spared {
+            targets: vec![2, 1_000_004],
+        }),
         Order::Explosion(order::Explosion {
             kind: 4,
             at: [1.0, 2.0, 3.0],
@@ -259,6 +288,7 @@ pub(crate) fn orders() -> Vec<Order> {
                 flashing: false,
                 label: Some("Safe zone: South side".to_owned()),
                 colour: Some(0x30A7_7F66),
+                every_zoom: true,
             }],
         }),
         Order::BlipMove(order::BlipMove {

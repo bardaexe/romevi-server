@@ -13,11 +13,12 @@ use std::ffi::OsString;
 use std::fs::File;
 use std::io::Read;
 use std::os::windows::fs::OpenOptionsExt;
+use std::os::windows::io::AsHandle;
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
-use super::process;
+use super::{job, process};
 use crate::platform::companion::OWN_VARIABLES;
 use crate::platform::host;
 use crate::selfhost::os;
@@ -99,10 +100,39 @@ pub(super) fn start() -> Result<(), String> {
             .any(|own| name.eq_ignore_ascii_case(own))
     };
     let environment: Vec<_> = std::env::vars_os().filter(|(name, _)| !own(name)).collect();
-    // A job that lets nothing out refuses the first.
-    process::start(&program, &arguments, BREAKAWAY | SOON, &environment)
-        .or_else(|_| process::start(&program, &arguments, SOON, &environment))
-        .map_err(|error| error.to_string())
+    outliving(&program, &arguments, &environment).map_err(|error| error.to_string())
+}
+
+/// Start `program` so that it outlives this game wherever it can. A job that lets nothing out refuses
+/// the first way; one that ends all that is in it is left by way of the player's launcher ([`job`]).
+/// Should that fail too, it starts inside, sees that itself and offers no restart
+/// (romevi-client `platform::ends_with`).
+pub(super) fn outliving(
+    program: &Path,
+    arguments: &str,
+    environment: &[(OsString, OsString)],
+) -> std::io::Result<()> {
+    if process::start(program, arguments, BREAKAWAY | SOON, environment, None).is_ok() {
+        return Ok(());
+    }
+    if job::ends_all() {
+        let started = job::parent_outside()
+            .ok_or_else(|| std::io::Error::other("no launcher outside it may start one"))
+            .and_then(|parent| {
+                let parent = Some(parent.as_handle());
+                process::start(program, arguments, SOON, environment, parent)
+            });
+        match started {
+            Ok(()) => {
+                tracing::info!(
+                    "launcher: started outside the game's job, which ends with the game"
+                );
+                return Ok(());
+            }
+            Err(why) => tracing::warn!("launcher: it ends with the game's job: {why}"),
+        }
+    }
+    process::start(program, arguments, SOON, environment, None)
 }
 
 #[cfg(test)]

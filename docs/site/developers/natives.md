@@ -389,7 +389,8 @@ errors you may see:
   `timeoutIndex` 0 to 3 and `windowIndex` 0 to 11; an event tracker `slot` 0 to 3 and its
   `eventType` 0 to 700; `_PED_SET_RECEIVED_EVENT`'s `event` 0 to 291; the ped, vehicle,
   scenario, transport and object flag natives' `flag` to the size of their flag set (31, 63,
-  96, 127 or 255); a weapon `attachPoint` at most 63; a Bink movie at least -1.
+  96, 127 or 255); a weapon `attachPoint` at most 63; a Bink movie at least -1; the
+  `player` of `RESET_PLAYER_INPUT_GAIT` and `_RESET_PLAYER_HEALTH_RECHARGE` 0, the game's own.
   `_CLEAR_PED_MELEE_ACTION_DISABLE_FLAGS`, `_CLEAR_PED_TARGET_ACTION_DISABLE_MULTIPLE_FLAGS` and
   `_SET_PED_TARGET_ACTION_DISABLE_MASK` are refused outright: they take every flag of an array
   unchecked. Use the one-flag natives instead.
@@ -406,14 +407,14 @@ errors you may see:
   others. Natives that only hand back a new list in that form (`GET_PED_NEARBY_VEHICLES`,
   `GET_PED_NEARBY_PEDS`) still run, but what they leave is the game's own list, which a resource
   cannot read.
-- **Some natives only ROME VI calls.** A native ROME VI itself needs, but which takes something
-  a resource cannot give safely, is refused to resources only: a call from a server script or
-  an in-game function fails with an error saying only ROME VI's framework calls it, while ROME
-  VI's own calls, which build the argument themselves, still run. Today those are
-  `_ADD_WEAPON_OBJECT_COMPONENTS` (it takes a list in the game's own form; ROME VI uses it to
-  put components on weapons in the world), `_CREATE_MARKER`, `_SET_ENTITY_ROBBERY_INFO` and
-  `VI_CREATE_PED_ASYNC` (create peds with `Ped.Create` instead). Their reference entries
-  say "Refused to resources".
+- **Some natives only ROME VI calls.** A few natives are not available to resources, while ROME VI's
+  own calls of them still run: a call from a server script or an in-game function fails with an
+  error saying only ROME VI's framework calls it. Today those are
+  `_ADD_WEAPON_OBJECT_COMPONENTS`, `_CREATE_MARKER`, `_SET_ENTITY_ROBBERY_INFO`,
+  `VI_CREATE_PED_ASYNC` (create peds with `Ped.Create` instead), `TERMINATE_THREAD`,
+  `_REQUEST_THREAD_EXIT`, `SET_THIS_THREAD_PRIORITY`, `SET_THIS_SCRIPT_CAN_BE_PAUSED` and
+  `NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME`. Their reference entries say "Refused to
+  resources".
 - **A handle must be one the game gave.** Volumes, item sets, prompts, interactions, cover
   points, scenario blocking areas, looped particle effects, shape tests, interiors, script
   instances, localized texts and the other numbered handles are found by the game in its own
@@ -438,6 +439,12 @@ errors you may see:
   when asked about anyone else (another player or a person of the street), and the game would
   stand still soon after. A call with someone else is refused, with an error naming the native and
   your resource. Ask them about `PLAYER_PED_ID()` only.
+- **Nine natives take only an entity of their kind that is there.** It must be what they are for,
+  and in that player's game: `FORCE_PED_TO_OPEN_PARACHUTE`,
+  `IS_USING_SLIPSTREAM`, `KNOCK_PED_OFF_VEHICLE`, `REPORT_POLICE_SPOTTED_PLAYER` and
+  `_SET_PED_MELEE_ONLY` a person, `SET_TAXI_LIGHTS`, `SET_VEHICLE_TURRET_SPEED_THIS_FRAME` and
+  `_TRIGGER_VEHICLE_ITEM_EVENT` a vehicle, `SET_OBJECT_FORCE_VEHICLES_TO_AVOID` an object. A call
+  with anything else is refused, with an error naming the native and your resource.
 
 ## Trust
 
@@ -491,10 +498,31 @@ open, and comes back once each is revoked.
   in an in-game function before you move the player.
 
 Always revoke what you asked for. A resource that stops with a fade still open has it taken back
-by ROME VI when the resource's in-game functions are forgotten in each game, and every fade goes
-when the player's session ends; a fade asked for only with `player.Native` from a resource that
-never used in-game functions stays until the session ends. The middle arguments are not known
+by ROME VI in each game, and every fade goes when the player's session ends. The middle arguments are not known
 yet (the examples pass 0 and false), and none of this is **tried in the game yet**.
+
+## The player's own person
+
+What a resource changes of the player's own person with these natives, ROME VI gives back when
+the resource stops, as it does a fade:
+
+| Native | Changed when | Given back with |
+| --- | --- | --- |
+| [`SET_ENTITY_VISIBLE`](ref:native/SET_ENTITY_VISIBLE) | `false` | `SET_ENTITY_VISIBLE(ped, true)` |
+| [`FREEZE_ENTITY_POSITION`](ref:native/FREEZE_ENTITY_POSITION) | `true` | `FREEZE_ENTITY_POSITION(ped, false)` |
+| [`SET_ENTITY_INVINCIBLE`](ref:native/SET_ENTITY_INVINCIBLE) | `true` | `SET_ENTITY_INVINCIBLE(ped, false)` |
+| [`SET_ENTITY_COLLISION`](ref:native/SET_ENTITY_COLLISION) | either switch `false` | `SET_ENTITY_COLLISION(ped, true, true, true)` |
+| [`SET_ENTITY_ALPHA`](ref:native/SET_ENTITY_ALPHA) | below 255 | `RESET_ENTITY_ALPHA(ped)` |
+| [`SET_ENTITY_CAN_BE_DAMAGED`](ref:native/SET_ENTITY_CAN_BE_DAMAGED) | `false` | `SET_ENTITY_CAN_BE_DAMAGED(ped, true)` |
+| [`SET_ENTITY_PROOFS`](ref:native/SET_ENTITY_PROOFS) | any proof | `SET_ENTITY_PROOFS(ped, 0, false)` |
+
+Only calls given the player's own person as the game's handle (from `PLAYER_PED_ID`) count, and
+a call that puts the setting back yourself (`SET_ENTITY_VISIBLE(ped, true)`, `RESET_ENTITY_ALPHA`)
+forgets it. While another running resource still holds the same setting, it is left as that
+resource has it. Everything is given back when the player's session ends. None of it is **tried in the
+game yet**. What the server keeps on the
+player itself ([`Player:SetInvincible`](ref:method/Player:SetInvincible),
+[`Player:SetFrozen`](ref:method/Player:SetFrozen)) is applied again by ROME VI a moment later.
 
 ## Drawing on screen
 

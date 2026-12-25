@@ -56,6 +56,7 @@ pub(crate) fn serve_development(mut settings: Settings) -> Result<()> {
         "{hostname} on UDP {} · {capacity} slots",
         server.local_addr()?
     );
+    server.report_socket_buffers();
     server.start_relays(&relays)?;
     run_until_stopped(server, None, &db, None, None)
 }

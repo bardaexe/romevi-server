@@ -293,10 +293,7 @@ fn remake(game: &Game, peds: &mut Peds, id: EntityId, guid: u128) {
 fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared) -> &'a mut Copy {
     let copy = copies.entry(shared.id).or_insert_with(|| Copy {
         model: shared.model,
-        body: making::Body::Loading {
-            model: shared.model,
-            frames: 0,
-        },
+        body: making::Body::loading(shared.model),
         place: shared.body.position,
         simulating: None,
         generation: 0,
@@ -316,10 +313,7 @@ fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared
     });
     copy.place = shared.body.position;
     if matches!(copy.body, making::Body::Resting(0)) {
-        copy.body = making::Body::Loading {
-            model: copy.model,
-            frames: 0,
-        };
+        copy.body = making::Body::loading(copy.model);
     }
     copy
 }
@@ -510,7 +504,9 @@ fn follow_task(
                 }
             }
             _ => {
-                if start(game, me, this.guid, &detail.task) {
+                if keeps_riding(shared.street, copy.seated.is_some(), &detail.task)
+                    || start(game, me, this.guid, &detail.task)
+                {
                     copy.task = Some((number, Instant::now(), false));
                     record(
                         decision::PED_TASK,
@@ -564,6 +560,12 @@ fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
     }
 }
 
+/// Whether someone of the streets in a vehicle is left to what they do there: the server has them
+/// standing, and told to stand a driver would stop the car the streets have just sent on its way.
+fn keeps_riding(street: bool, seated: bool, task: &Task) -> bool {
+    street && seated && matches!(task, Task::Stand)
+}
+
 /// Whether a new generation is not taken up yet: one that `moves` a living ped the game has
 /// limp. A dead one never gets up, so it is not waited for.
 fn waits(moves: bool, dead: bool, limp: impl FnOnce() -> bool) -> bool {
@@ -589,7 +591,16 @@ fn far(game: &Game, this: &Shown) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::waits;
+    use super::{keeps_riding, waits};
+    use romevi_session::entity::Task;
+
+    #[test]
+    fn a_street_driver_taken_over_is_not_told_to_stand() {
+        assert!(keeps_riding(true, true, &Task::Stand));
+        assert!(!keeps_riding(true, false, &Task::Stand), "on foot");
+        assert!(!keeps_riding(false, true, &Task::Stand), "a resource's");
+        assert!(!keeps_riding(true, true, &Task::Wander));
+    }
 
     #[test]
     fn only_a_living_limp_ped_that_would_be_moved_waits() {

@@ -321,12 +321,17 @@ fn the_script_array_object_readers_are_refused() {
 /// In table order. `_CREATE_MARKER` (batch 53): the game reads the type of the object in its
 /// buffer, so a zeroed one faults; the framework lays the object out itself. `VI_CREATE_PED_ASYNC`
 /// is how the framework creates peds; resources have `Ped.Create`.
-/// `_SET_ENTITY_ROBBERY_INFO` reads the type of its script object: the framework empties cash
-/// registers with one it lays out.
+/// `_SET_ENTITY_ROBBERY_INFO` is how it empties cash registers. The five of the script threads are
+/// the framework's.
 const FRAMEWORK_ONLY: &[&str] = &[
     "_CREATE_MARKER",
+    "NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME",
+    "SET_THIS_SCRIPT_CAN_BE_PAUSED",
     "VI_CREATE_PED_ASYNC",
+    "TERMINATE_THREAD",
+    "_REQUEST_THREAD_EXIT",
     "_SET_ENTITY_ROBBERY_INFO",
+    "SET_THIS_THREAD_PRIORITY",
     "_ADD_WEAPON_OBJECT_COMPONENTS",
 ];
 

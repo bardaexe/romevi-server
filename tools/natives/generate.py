@@ -393,6 +393,8 @@ def apply_traced(natives):
             if not NAME.match(row["name"]):
                 sys.exit(f"traced.tsv: {row['name']}: not a native's name")
             native["name"] = row["name"]
+            # A source may know the name already, as a second one.
+            native["aliases"] = [a for a in native["aliases"] if squash(a) != squash(row["name"])]
         if row["confidence"]:
             native["confidence"] = row["confidence"]
         if row["returns"]:

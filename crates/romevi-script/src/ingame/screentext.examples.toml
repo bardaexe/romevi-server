@@ -1,0 +1,83 @@
+# Examples of the entries screentext.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`. Each is one table of a `title` and the
+# `lua` of a server script, written as the examples brief says (section 10 of the scripting
+# API's spec). `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/ScreenText"]]
+title = "Show each player their speed in the bottom right corner"
+lua = '''
+local speedometer = InGameFunction(function()
+    while true do
+        local ped = Native.Player.PLAYER_PED_ID()
+        local speed = Native.Entity.GET_ENTITY_SPEED(ped) * 3.6
+        ScreenText.Set('speed', string.format('%d km/h', math.floor(speed)), {
+            x = 0.95, y = 0.9, size = 40, font = 'condensed', align = 'right', outline = true,
+        })
+        Thread.Wait(100)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    speedometer:Run(player)
+end)
+'''
+
+[["ref:function/ScreenText.Set"]]
+title = "Greet a player who spawns at the top of their screen, in yellow"
+lua = '''
+local greet = InGameFunction(function(name)
+    local shown, why = ScreenText.Set('welcome', 'Welcome, ' .. name, {
+        x = 0.5, y = 0.08, size = 48, font = 'title', align = 'centre',
+        colour = { 255, 210, 0 }, shadow = true,
+    })
+    if not shown then print('no text on this screen: ' .. why) end
+end)
+
+Player.OnSpawned(function(player)
+    greet:Run(player, player.Name)
+end)
+'''
+
+[["ref:function/ScreenText.Remove"]]
+title = "Show a hint for five seconds"
+lua = '''
+local hint = InGameFunction(function(words)
+    ScreenText.Set('hint', words, { y = 0.8, align = 'centre', x = 0.5 })
+    Thread.Wait(5000)
+    ScreenText.Remove('hint')
+end)
+
+Player.OnSpawned(function(player)
+    hint:Run(player, 'Press E at the counter to buy')
+end)
+'''
+
+[["ref:function/ScreenText.RemoveAll"]]
+title = "Clear every text of the resource from a player's screen with a command"
+lua = '''
+local clear = InGameFunction(function()
+    print(ScreenText.RemoveAll() and 'texts cleared' or 'there were none')
+end)
+
+Command.Register('cleartext', function(player)
+    if not player then return end
+    clear:Run(player)
+end)
+'''
+
+[["ref:function/ScreenText.GetWidth"]]
+title = "Put a red tag right after a place's name"
+lua = '''
+local label = InGameFunction(function(place)
+    local options = { x = 0.05, y = 0.1, size = 32 }
+    ScreenText.Set('place', place, options)
+    local width = ScreenText.GetWidth(place, options)
+    if width then
+        ScreenText.Set('tag', 'NEW', { x = 0.06 + width, y = 0.1, size = 32, colour = { 230, 40, 40 } })
+    end
+end)
+
+Player.OnSpawned(function(player)
+    label:Run(player, 'Downtown')
+end)
+'''

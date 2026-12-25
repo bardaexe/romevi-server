@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 use super::{scene, wall};
-use crate::world::sight::boxes::{MAX_NAME, MAX_PER_RESOURCE, Occluder, Occluders, Refused};
+use crate::world::sight::boxes::{
+    MAX_MADE, MAX_NAME, MAX_PER_RESOURCE, Occluder, Occluders, Refused,
+};
 use crate::world::sight::scene::TILE;
 
 /// A 2 m cube at the origin, turned by `heading` degrees.
@@ -131,4 +133,33 @@ fn boxes_are_named_and_made_within_their_limits_and_go_with_their_resource() {
     assert_eq!(occluders.counts(), (1, 1));
     assert!(occluders.unname("gate"));
     assert!(!occluders.unname("gate"));
+}
+
+#[test]
+fn all_resources_together_make_at_most_the_total_and_a_stopped_one_gives_its_room_back() {
+    let mut occluders = Occluders::default();
+    let box_ = cube(0.0);
+    occluders.name("gate", box_).unwrap();
+    let full = MAX_MADE / MAX_PER_RESOURCE;
+    for resource in 0..full {
+        for _ in 0..MAX_PER_RESOURCE {
+            occluders.make(&resource.to_string(), box_).unwrap();
+        }
+    }
+    assert_eq!(occluders.counts(), (1, MAX_MADE));
+    // A resource with none of its own finds no room; the named boxes count apart.
+    assert_eq!(occluders.make("late", box_), Err(Refused::Full));
+    occluders.name("door", box_).unwrap();
+    // A box taken away, or a resource stopped, makes room; boxes kept are never taken back.
+    let first = occluders.ids("0")[0];
+    assert!(occluders.remove("0", first));
+    assert!(occluders.make("late", box_).is_ok());
+    assert_eq!(occluders.make("late", box_), Err(Refused::Full));
+    assert!(occluders.stopped("1"));
+    assert_eq!(occluders.counts(), (2, MAX_MADE - MAX_PER_RESOURCE));
+    for _ in 1..MAX_PER_RESOURCE {
+        occluders.make("late", box_).unwrap();
+    }
+    assert_eq!(occluders.make("late", box_), Err(Refused::Limit));
+    assert_eq!(occluders.ids("2").len(), MAX_PER_RESOURCE);
 }

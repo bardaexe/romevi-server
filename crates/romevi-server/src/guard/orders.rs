@@ -71,6 +71,8 @@ fn kind(order: &Order) -> Kind {
         | Order::MapPart(_)
         | Order::SceneryHide(_)
         | Order::MapObjects(_)
+        | Order::ParticlePlay(_)
+        | Order::ParticlesPut(_)
         | Order::Damage(_) => Kind::Does,
         Order::Condition(_) | Order::Spectate(_) => Kind::Goes,
         Order::Refused(_)
@@ -109,7 +111,9 @@ fn kind(order: &Order) -> Kind {
         | Order::Model(_)
         | Order::PedLooks(_)
         | Order::TextureReplacements(_)
-        | Order::VoiceEffects(_) => Kind::Nothing,
+        | Order::VoiceEffects(_)
+        | Order::ParticlesStop(_)
+        | Order::Spared(_) => Kind::Nothing,
     }
 }
 
@@ -168,6 +172,9 @@ fn does(player: u64, order: &Order) -> Option<Fact> {
             }
             (effect::HEALTH, None)
         }
+        // Some of the game's effects are a fire.
+        Order::ParticlePlay(play) => (effect::HEALTH, Some(play.position)),
+        Order::ParticlesPut(_) => (effect::HEALTH, None),
         Order::Fire(_) | Order::Animation(_) | Order::Damage(_) => return None,
         // What stood in their way may be gone.
         _ => (effect::COLLISION, None),

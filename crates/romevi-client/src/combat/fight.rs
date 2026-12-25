@@ -23,6 +23,7 @@ use romevi_session::entity::EntityId;
 use romevi_session::packet::{Hit, ToServer};
 use serde_json::Value;
 
+use crate::combat::markers;
 use crate::combat::shown::{self, Settle};
 use crate::game::Game;
 use crate::platform::telemetry::{self, Entity, Record};
@@ -43,6 +44,8 @@ pub(crate) enum Order {
         bone: u32,
         /// The target's armour, the server's (a player's or a shared ped's).
         armour: Option<f32>,
+        /// A fire's damage.
+        burnt: bool,
     },
     Refused {
         target: PlayerId,
@@ -88,6 +91,7 @@ pub(crate) fn read(order: &romevi_session::Order) -> Option<Order> {
                 Some(armour) => Some(number(armour)?.max(0.0)),
                 None => None,
             },
+            burnt: damage.cause == Some(romevi_session::order::Cause::Fire),
         }),
         romevi_session::Order::Refused(refused) => Some(Order::Refused {
             target: id(refused.target)?,
@@ -100,6 +104,7 @@ pub(crate) fn read(order: &romevi_session::Order) -> Option<Order> {
 /// From the session thread: the server's orders of one turn, the player's ammunition among them.
 pub(crate) fn orders(received: &[romevi_session::Order]) {
     crate::combat::ammo::orders(received);
+    markers::orders(received);
     let Ok(mut orders) = ORDERS.lock() else {
         return;
     };
@@ -178,6 +183,7 @@ pub(crate) fn clear() {
     if let Ok(mut reports) = REPORTS.lock() {
         reports.clear();
     }
+    markers::clear();
     if let Ok(mut settle) = SETTLE.lock() {
         *settle = None;
     }
@@ -206,6 +212,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>) {
         Err(_) => return,
     };
     settle(game);
+    markers::step();
     for order in batch {
         match order {
             Order::Refused { target, code } => refused(target, code),
@@ -218,6 +225,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>) {
                 dead,
                 bone,
                 armour,
+                burnt,
             } => damaged(
                 game,
                 me,
@@ -230,6 +238,7 @@ pub(crate) fn tick(game: &Game, me: Option<PlayerId>) {
                     dead,
                     bone,
                     armour,
+                    burnt,
                 },
             ),
         }
@@ -247,10 +256,12 @@ struct Dealt {
     dead: bool,
     bone: u32,
     armour: Option<f32>,
+    burnt: bool,
 }
 
 /// The order `refused`: recorded.
 fn refused(target: PlayerId, code: u32) {
+    markers::refused(target, code);
     telemetry::record(Record::Decision {
         decision: telemetry::decision::HIT_REFUSED,
         entity: target_entity(target.get()),
@@ -269,16 +280,23 @@ fn damaged(game: &Game, me: Option<PlayerId>, dealt: &Dealt) {
         weapon,
         damage,
         dead,
+        burnt,
         ..
     } = *dealt;
     crate::combat::hits::expect(game.image(), target, me);
     let killer = killer(attacker);
     if let Some(ped) = EntityId::new(target.get()) {
-        shared_ped_damaged(game, me, ped, dealt, &killer);
+        // The game may mark a hit it is told this player dealt: once is enough, and that is below.
+        romevi_game::hit_marker::unmarked(game.image(), || {
+            shared_ped_damaged(game, me, ped, dealt, &killer);
+        });
     } else if Some(target) == me {
         local_player_damaged(game, dealt, killer);
     } else {
         stand_in_damaged(game, me, dealt, &killer);
+    }
+    if attacker.is_some() && attacker == me && Some(target) != me && damage > 0.0 {
+        markers::counted(game.image(), target, (dead, burnt));
     }
     telemetry::record(Record::Decision {
         decision: if dead {
@@ -321,6 +339,7 @@ fn shared_ped_damaged(
         dead,
         bone,
         armour,
+        ..
     } = *dealt;
     crate::world::peds::damaged(game, ped, (health, armour), dead, killer);
     if attacker == me && damage > 0.0 {
@@ -514,6 +533,7 @@ mod tests {
                 dead: false,
                 bone: 0x34C5_3E77,
                 armour: Some(20.0),
+                burnt: false,
             })
         );
         // A death the player's own world caused names no attacker.

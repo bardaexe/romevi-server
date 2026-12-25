@@ -277,7 +277,7 @@ fn begin_making(previews: &mut Previews, shown: Shown, now: Instant) {
     let model = shown.look.model;
     previews.making = Some(Person {
         shown,
-        body: Body::Loading { model, frames: 0 },
+        body: Body::loading(model),
         dressing: false,
         stale: false,
     });
