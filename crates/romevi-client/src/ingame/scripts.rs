@@ -78,10 +78,12 @@ unsafe fn take_back_fades(image: &Image, frame: &crate::ingame::mailbox::Frame) 
     let mut left = Vec::new();
     if frame.reset {
         left.extend(crate::game::natives::fades::taken_back(None));
+        crate::game::model_hold::forget(None);
     }
     for packet in &frame.packets {
         if let romevi_session::packet::ToClient::Forget { resource } = packet {
             left.extend(crate::game::natives::fades::taken_back(Some(resource)));
+            crate::game::model_hold::forget(Some(resource));
         }
     }
     for (owner, kind) in left {

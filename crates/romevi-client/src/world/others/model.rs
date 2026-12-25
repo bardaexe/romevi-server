@@ -3,11 +3,10 @@
 
 //! A stand-in's model: its player's, once a sample names it, and followed when it changes.
 
-use serde_json::json;
-
 use super::stand_in::StandIn;
+use crate::game::Game;
 use crate::game::making::{FALLBACK_MODEL, LOAD_FRAMES, RETRY_FRAMES, Told, first};
-use crate::game::{Game, native};
+use crate::game::model_hold::ModelHold;
 
 /// Frames a new stand-in waits for a sample that names its player's model (the first pose is
 /// usually the server's spawn pose, which has none) before the story player's is used.
@@ -50,8 +49,8 @@ pub(crate) fn model_step(current: u64, wanted: u64, loaded: bool, waited: u32) -
 }
 
 /// A live stand-in whose player has model `wanted`: whether it is to be made again with it now
-/// (`stand_in.model` is then the new one). The model is asked for each frame until it loads;
-/// one that does not load in [`LOAD_FRAMES`] is not asked for again for [`RETRY_FRAMES`] (said
+/// (`stand_in.model` is then the new one). The model is asked for (and held) each frame until it
+/// loads, and let go once the stand-in is made again with it or keeps its ped; one that does not load in [`LOAD_FRAMES`] is not asked for again for [`RETRY_FRAMES`] (said
 /// once), and the stand-in keeps its ped.
 pub(super) fn follow_model(game: &Game, stand_in: &mut StandIn, wanted: u64, name: &str) -> bool {
     if let Some((model, left)) = &mut stand_in.refused {
@@ -66,22 +65,18 @@ pub(super) fn follow_model(game: &Game, stand_in: &mut StandIn, wanted: u64, nam
     if crate::assets::waiting(wanted) {
         return false;
     }
-    let waited = match stand_in.asking {
-        Some((model, waited)) if model == wanted => waited,
-        _ => 0,
+    let (mut hold, waited) = match stand_in.asking.take() {
+        Some((hold, waited)) if hold.model() == wanted => (hold, waited),
+        _ => (ModelHold::new(wanted), 0),
     };
-    let loaded = wanted != 0 && wanted != stand_in.model && {
-        let key = json!(wanted as i64);
-        game.run(native!("REQUEST_MODEL"), &[key.clone(), json!(false)]);
-        game.bool(native!("HAS_MODEL_LOADED"), &[key])
-    };
+    let loaded = wanted != 0 && wanted != stand_in.model && hold.request(game);
     match model_step(stand_in.model, wanted, loaded, waited) {
         ModelStep::Keep => {
             stand_in.asking = None;
             false
         }
         ModelStep::Wait => {
-            stand_in.asking = Some((wanted, waited.saturating_add(1)));
+            stand_in.asking = Some((hold, waited.saturating_add(1)));
             false
         }
         ModelStep::Swap => {

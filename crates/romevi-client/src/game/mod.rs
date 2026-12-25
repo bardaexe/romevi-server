@@ -13,6 +13,7 @@ pub(crate) mod every_style;
 pub(crate) mod height;
 pub(crate) mod local;
 pub(crate) mod making;
+pub(crate) mod model_hold;
 pub(crate) mod motion;
 pub(crate) mod natives;
 pub(crate) mod ped_flags;
