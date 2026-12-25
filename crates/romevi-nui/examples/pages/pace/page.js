@@ -6,6 +6,8 @@
 // pressed, and a list to scroll.
 
 const ANIMATE = 65;
+const LONG = 76;
+const SERVERS = 200;
 const ROWS = 400;
 const SLIDE_PIXELS = 600;
 const SLIDE_MILLISECONDS = 2000;
@@ -22,7 +24,25 @@ for (let row = 0; row < ROWS; row += 1) {
     line.textContent = `Row ${row}: a friend, a server or a message`;
     list.append(line);
 }
-list.addEventListener('scroll', () => show('scrolled', list.scrollTop));
+let long = false;
+list.addEventListener('scroll', () => {
+    if (!long) show('scrolled', list.scrollTop);
+});
+
+// The list as a page of servers has it: many parts in each row, and nothing else on the page changes
+// while it scrolls.
+const servers = () => {
+    long = true;
+    list.replaceChildren();
+    list.classList.add('long');
+    for (let row = 0; row < SERVERS; row += 1) {
+        const server = document.createElement('article');
+        const tags = ['Roleplay', 'English', 'Voice', 'Cars'].map((tag) => `<i>${tag}</i>`).join('');
+        server.innerHTML = `<b></b><div><h2>Server ${row}</h2><p>What this server says of itself, in a line
+            or two of words.</p><p>${tags}</p></div><em>${row * 3} / 512</em><button>Join</button>`;
+        list.append(server);
+    }
+};
 
 let animates = false;
 const frame = () => {
@@ -34,6 +54,7 @@ const frame = () => {
     requestAnimationFrame(frame);
 };
 addEventListener('keydown', (event) => {
+    if (event.keyCode === LONG || event.key === 'l') servers();
     if (event.keyCode !== ANIMATE && event.key !== 'a') return;
     animates = !animates;
     if (animates) requestAnimationFrame(frame);

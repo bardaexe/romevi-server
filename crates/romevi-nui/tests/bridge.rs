@@ -217,7 +217,8 @@ const root = element('visible', 100, 100, null);
 const list = element('auto', 50, 1000, root);
 const row = element('visible', 20, 20, list);
 let over = 0;
-root.appendChild = (pixel) => { over += 1; pixel.isConnected = true; };
+let shown = 0;
+root.appendChild = (pixel) => { over += 1; shown += 1; pixel.isConnected = true; };
 const pixel = () => ({ style: {}, isConnected: false, remove() { over -= 1; this.isConnected = false; } });
 globalThis.document = { documentElement: root, scrollingElement: root, createElement: pixel };
 globalThis.getComputedStyle = (of) => ({ overflowY: of.overflowY });
@@ -226,7 +227,7 @@ const wheel = (deltaY, taken = false, target = row) => {
     deltaY, deltaMode: 0, ctrlKey: false, defaultPrevented: taken, target,
     preventDefault() { this.defaultPrevented = true; },
   };
-  for (const fn of [...heard.early.wheel, ...heard.late.wheel]) fn(event);
+  for (const fn of heard.late.wheel) fn(event);
   return event.defaultPrevented;
 };
 const frame = () => {
@@ -246,7 +247,7 @@ steps = steps.filter((step) => step > 0);
 assert(Math.abs(list.scrollTop - 100) < 0.01, String(list.scrollTop));
 assert(steps.length > 8 && steps[0] < 20, String(steps));
 assert(steps.slice(0, -1).every((step, at) => at === 0 || step < steps[at - 1]), String(steps));
-assert.strictEqual(over, 0, 'nothing is left over the page');
+assert.strictEqual(shown, 0, 'scrolling has nothing drawn anew');
 // Three at once go three times as far; the other way ends the way before.
 wheel(100); wheel(100); wheel(100);
 settle();
@@ -266,6 +267,16 @@ assert.strictEqual(list.scrollTop, 0);
 wheel(100); frame(); list.scrollTop = 700;
 settle();
 assert.strictEqual(list.scrollTop, 700);
+// A move of the pointer is drawn with the next frames for a moment, but not while the wheel scrolls.
+heard.early.mousemove.forEach((fn) => fn({}));
+frame();
+assert.strictEqual(over, 1);
+settle();
+assert.deepStrictEqual([over, shown], [0, 1], 'nothing is left over the page');
+wheel(-100);
+heard.early.mousemove.forEach((fn) => fn({}));
+settle();
+assert.strictEqual(shown, 1);
 console.log('page ok');
 "#;
 

@@ -67,7 +67,8 @@ pub(crate) struct Said {
     pub(crate) behind: usize,
     /// Pictures shown for the first time.
     pub(crate) pictures: u64,
-    /// Frames while something moved: how many, how old their pictures were in all, and the oldest.
+    /// Of those, the ones that came while something moved: how many, how old they were in all when
+    /// they were first shown, and the oldest.
     moving: u32,
     ages: Duration,
     oldest: Duration,
@@ -102,8 +103,8 @@ impl Said {
         if *moving > 0 {
             let milliseconds = |time: Duration| time.as_secs_f64() * 1000.0;
             words += &format!(
-                "; in the {moving} frames while something moved the picture was {:.1} ms old on \
-                 average, {:.1} at most",
+                "; the {moving} that came while something moved were {:.1} ms old on average when \
+                 first shown, {:.1} at most",
                 milliseconds(self.ages / *moving),
                 milliseconds(self.oldest)
             );
@@ -163,9 +164,12 @@ impl Tally {
         }
         count.behind = count.behind.max(frame.behind);
         let Some(seen) = frame.seen else { return };
-        if std::mem::replace(&mut self.sequence, seen.sequence) != seen.sequence {
-            count.pictures += 1;
+        // Only a picture's first frame counts: one that stays because nothing changes is not late,
+        // though its page may still ask for frames.
+        if std::mem::replace(&mut self.sequence, seen.sequence) == seen.sequence {
+            return;
         }
+        count.pictures += 1;
         if let Some(age) = seen.age.filter(|_| seen.moves) {
             count.moving += 1;
             count.ages += age;
@@ -287,7 +291,12 @@ mod tests {
     fn new_pictures_are_counted_and_their_age_only_while_something_moves() {
         let start = Instant::now();
         let mut tally = Tally::new();
-        let shown = [(2, 10, true), (2, 20, true), (4, 12, true), (4, 900, false)];
+        let shown = [
+            (2, 10, true),
+            (2, 41_000, true),
+            (4, 12, true),
+            (6, 900, false),
+        ];
         for (sequence, age, moves) in shown {
             assert_eq!(tally.next(start), None);
             tally.frame = Frame {
@@ -303,13 +312,13 @@ mod tests {
         }
         assert_eq!(tally.next(start), None);
         let said = tally.next(start).unwrap();
-        assert_eq!((said.with, said.pictures, said.moving), (4, 2, 3));
-        assert_eq!(said.oldest, Duration::from_millis(20));
+        assert_eq!((said.with, said.pictures, said.moving), (4, 3, 2));
+        assert_eq!(said.oldest, Duration::from_millis(12));
         let words = said.words("overlay");
         assert!(
             words.ends_with(
-                "2 new pictures; in the 3 frames while something moved the picture was 14.0 ms \
-                 old on average, 20.0 at most"
+                "3 new pictures; the 2 that came while something moved were 11.0 ms old on average \
+                 when first shown, 12.0 at most"
             ),
             "{words}"
         );

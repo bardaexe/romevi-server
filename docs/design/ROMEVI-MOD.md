@@ -149,7 +149,8 @@ limit (144, or a little more, for the overlay and a page with the focus; 60 for 
 looked at; 30 while nothing shows), else every second or third. The game goes first: when it leaves no
 processor idle, or the host's loop or the graphics card is behind, the host makes a picture with every
 second frame, then every third, and more again after a quiet while with room to spare. It does not go
-under 60 a second only because the processor is full, nor under 30 at all. The steps are whole frames
+under 60 a second only because the processor is full, unless the page costs most of a processor by
+itself (a long list scrolled in Home does), nor under 30 at all. The steps are whole frames
 (120, 60, 40), as anything between would be uneven. What moves is about two presented frames old. A page
 on which nothing moves asks for nothing, and its host's loop sleeps. The graphics card sends the picture
 by itself while the loop goes on, and the framework copies only the part of a picture that changed

@@ -33,9 +33,11 @@ const JITTER: f64 = 1.02;
 pub const ALONE: u32 = 60;
 /// However far the host is behind, no fewer pictures a second are begun because of it.
 pub const FEWEST: u32 = 30;
-/// Nor fewer than about this many only because the game leaves no processor idle: they cost less than
-/// half of one, and an even movement needs them.
+/// Nor fewer than about this many only because the game leaves no processor idle, as an even movement
+/// needs them; but for a page whose pictures cost more than [`MUCH`].
 pub const FEWEST_BESIDE_A_GAME: u32 = 60;
+/// More processors than this are too many to take from a game that leaves none idle.
+const MUCH: f64 = 0.8;
 
 /// How long is looked at before it is judged, and how many times in a row it must be bad.
 const WINDOW: Duration = Duration::from_secs(1);
@@ -204,7 +206,12 @@ impl Pace {
         let behind = late > LATE || busy > BUSY;
         let none_idle = |load: Load| load.idle < IDLE && load.used > USED;
         let short = behind || load.is_some_and(none_idle);
-        let most = self.most(if behind { FEWEST } else { FEWEST_BESIDE_A_GAME });
+        let much = load.is_some_and(|load| load.used > MUCH);
+        let most = self.most(if behind || much {
+            FEWEST
+        } else {
+            FEWEST_BESIDE_A_GAME
+        });
         self.bad = if short { self.bad + 1 } else { 0 };
         let changed = self.changed;
         let long =
@@ -365,6 +372,28 @@ mod tests {
             run.go(30);
             assert_eq!(run.go(10).0, behind * 10, "{rate}");
         }
+    }
+
+    /// As seen in the game: 76 presented frames a second, and a long list scrolled in Home.
+    #[test]
+    fn a_page_that_costs_much_beside_a_game_that_fills_the_processor_gets_half() {
+        let mut run = Run::new(144, 76);
+        run.load = Load {
+            used: 1.6,
+            idle: 0.1,
+        };
+        run.go(4);
+        // It costs half as much then, and stays there.
+        run.load = Load {
+            used: 0.8,
+            idle: 0.5,
+        };
+        assert_eq!(run.go(60), (38 * 60, 2, 2));
+        // One that costs little keeps every frame.
+        let mut run = Run::new(144, 76);
+        run.load = SHORT;
+        run.go(4);
+        assert_eq!(run.go(10), (760, 1, 1));
     }
 
     #[test]

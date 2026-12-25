@@ -10,7 +10,8 @@
 //! ```
 //!
 //! For each rate, with `examples/pages/pace`: a panel sliding, the pointer moved over a page that
-//! stands still, the list scrolled by notches of the wheel, and nothing at all. `--free` does not
+//! stands still, the list scrolled by notches of the wheel, nothing at all,
+//! and a long page of servers scrolled all the time. `--free` does not
 //! tell the host of the frames presented, as a game from before that did not. `--card` keeps the
 //! graphics card busy all the time meanwhile, as a game does that it holds back; `--busy` that many threads the processor, above normal
 //! priority, as the game's. What it prints:
@@ -48,6 +49,8 @@ const SETTLES: Duration = Duration::from_millis(1200);
 const RATES: [u32; 3] = [60, 120, 165];
 /// The page's key that starts and stops its panel.
 const ANIMATE: u32 = 0x41;
+/// The one that makes the list a long page of servers.
+const LONG: u32 = 0x4c;
 /// Where the page's squares are, in the middle of each.
 const TIME_AT: usize = 8;
 const POINTER_AT: usize = 40;
@@ -69,7 +72,7 @@ enum Host {
 enum Word {
     Move(f32, f32),
     Wheel(f32),
-    Key(bool),
+    Key(u32, bool),
     Frame,
 }
 
@@ -176,6 +179,11 @@ fn pages(program: &str) -> Host {
     Host::Pages { host, picture }
 }
 
+/// What a letter's `key` types.
+fn letter(key: u32) -> Option<String> {
+    char::from_u32(key).map(|key| key.to_ascii_lowercase().to_string())
+}
+
 impl Host {
     fn picture(&self) -> &Shared {
         match self {
@@ -190,10 +198,10 @@ impl Host {
                 &match *word {
                     Word::Move(x, y) => Input::MouseMove { x, y },
                     Word::Wheel(delta) => Input::Wheel { delta },
-                    Word::Key(down) => Input::Key {
-                        key: ANIMATE,
+                    Word::Key(key, down) => Input::Key {
+                        key,
                         down,
-                        text: Some("a".into()),
+                        text: letter(key),
                         paste: None,
                     },
                     Word::Frame => Input::Frame {
@@ -206,10 +214,10 @@ impl Host {
                 &match *word {
                     Word::Move(x, y) => ToHost::MouseMove { x, y },
                     Word::Wheel(delta) => ToHost::Wheel { delta },
-                    Word::Key(down) => ToHost::Key {
-                        key: ANIMATE,
+                    Word::Key(key, down) => ToHost::Key {
+                        key,
                         down,
-                        text: Some("a".into()),
+                        text: letter(key),
                     },
                     Word::Frame => ToHost::Frame {
                         at: clock_of_frames(),
@@ -385,7 +393,18 @@ enum Doing {
     Points,
     Scrolls,
     Nothing,
+    /// A long list scrolled all the time.
+    Browses,
 }
+
+/// In this order: the long list stays once it is made, so a program measures one rate with it.
+const DOINGS: [Doing; 5] = [
+    Doing::Slides,
+    Doing::Points,
+    Doing::Scrolls,
+    Doing::Nothing,
+    Doing::Browses,
+];
 
 /// The game's side: when it presents, and the picture it holds.
 struct Game {
@@ -460,6 +479,11 @@ impl Game {
                     words.push(Word::Move(x as f32, 700.0));
                     said.get_or_insert((self.next, x));
                 }
+                Doing::Browses if notched.elapsed() >= NOTCH_EVERY / 4 => {
+                    notched = Instant::now();
+                    let down = frames / 500 % 2 == 0;
+                    words.push(Word::Wheel(if down { -NOTCH_PIXELS } else { NOTCH_PIXELS }));
+                }
                 Doing::Scrolls if notched.elapsed() >= NOTCH_EVERY => {
                     notched = Instant::now();
                     let down = frames / 1000 % 2 == 0;
@@ -499,7 +523,7 @@ impl Game {
                     }
                     before = now;
                 }
-                Doing::Nothing => {}
+                Doing::Nothing | Doing::Browses => {}
             }
         }
         [age, uneven, input]
@@ -558,12 +582,15 @@ fn main() {
     // Its page loads, and the pointer goes to the list.
     std::thread::sleep(Duration::from_secs(5));
     for rate in rates {
-        for doing in [Doing::Slides, Doing::Points, Doing::Scrolls, Doing::Nothing] {
+        for doing in DOINGS {
             game.every = Duration::from_secs(1) / rate;
             game.next = Instant::now();
             game.present(&[Word::Move(ON_LIST.0, ON_LIST.1)]);
             if doing == Doing::Slides {
-                game.present(&[Word::Key(true), Word::Key(false)]);
+                game.present(&[Word::Key(ANIMATE, true), Word::Key(ANIMATE, false)]);
+            }
+            if doing == Doing::Browses {
+                game.present(&[Word::Key(LONG, true), Word::Key(LONG, false)]);
             }
             game.run(doing, SETTLES);
             let used = processor(program);
@@ -590,7 +617,7 @@ fn main() {
             let _ = std::io::stdout().flush();
             if doing == Doing::Slides {
                 game.next = Instant::now();
-                game.present(&[Word::Key(true), Word::Key(false)]);
+                game.present(&[Word::Key(ANIMATE, true), Word::Key(ANIMATE, false)]);
             }
         }
     }
