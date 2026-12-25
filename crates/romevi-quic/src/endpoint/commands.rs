@@ -16,7 +16,7 @@ use quinn_proto::{NoneTokenStore, VarInt, crypto::rustls::QuicClientConfig};
 
 use crate::{
     buffers::SocketBuffers,
-    config::SERVER_NAME,
+    config::{CONNECTIONS_PER_IP, SERVER_NAME},
     connection::{Connection, Reason},
     trust::{Seen, Trust, client_tls},
 };
@@ -33,6 +33,13 @@ impl Endpoint {
     /// The buffers the system gave the UDP socket (none on an in-memory network).
     pub fn socket_buffers(&self) -> Option<SocketBuffers> {
         lock(&self.shared().state).link.buffers()
+    }
+
+    /// From now on, at most `limit` connections open at once from one IP address (an IPv6
+    /// address counts as its /64 network), up to [`CONNECTIONS_PER_IP`]; connections open now
+    /// stay. Loopback sources stay exempt when the limits say so.
+    pub fn limit_connections_per_ip(&self, limit: usize) {
+        lock(&self.shared().state).config.limits.connections_per_ip = limit.min(CONNECTIONS_PER_IP);
     }
 
     /// Connections open now, handshakes included.

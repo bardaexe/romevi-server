@@ -41,7 +41,7 @@ pub mod tunnel;
 
 pub use buffers::{ASKED_BUFFER, SocketBuffers};
 pub use bytes::Bytes;
-pub use config::{ALPN, Config, Direct, Limits};
+pub use config::{ALPN, CONNECTIONS_PER_IP, Config, Direct, Limits};
 pub use connection::{Close, Connection, Reason};
 pub use endpoint::Endpoint;
 pub use identity::{Identity, IdentityError};

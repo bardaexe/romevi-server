@@ -265,6 +265,7 @@ connect, the round trip, the players through it and what it refused.
 | [`server.max_players = n`](ref:setting/sv_maxclients) | Player slots, 1 to 2048. 8 when not set | `sv_maxclients` |
 | [`voice.radius = m`](ref:setting/voice_radius) | How far proximity voice carries, 1 to 100 metres. Off when not set. Resources may give players other ranges and voice channels | `set voice_radius` |
 | [`players.connecting_max = n`](ref:setting/sv_connecting_max) | The most players resources may hold while they connect (a check, a queue), 0 to 2048. 128 when not set; 0 turns holding off. One more is not held | `set sv_connecting_max` |
+| [`players.connections_per_address = n`](ref:setting/sv_connections_per_address) | The most connections open at once from one IP address, 0 to 32. 0 (off) when not set: then the server's own limit of 32 holds. Each player's PC holds two (the game's and the launcher's) | restart |
 
 ```toml
 [server]
@@ -279,6 +280,30 @@ radius = 30
 
 A player that a resource holds while they connect takes no slot of `server.max_players`: a queue
 can hold more players than the server has slots. `status` counts them (`· 3 connecting`).
+
+### Connections from one address
+
+Every player's PC opens two connections to the server, the game's and the launcher's, and one
+more for a moment while the game reconnects. However it is set, the server never takes more
+than 32 at once from one address, and it checks that an address is real before a connection
+counts. `players.connections_per_address` lowers that limit, so that one machine cannot fill the
+server with connections that never join:
+
+```toml
+[players]
+# Two players' PCs behind one home router, with room to reconnect.
+connections_per_address = 6
+```
+
+One connection more is refused before it costs the server anything, and that player's game says
+the server is full. This PC is never counted, and players who come through
+[your own relays](relay.md) count by their own address.
+
+Leave it off when the server sits behind a proxy or a DDoS protection service that forwards
+players' packets from its own addresses: every player then looks like the same few addresses,
+and a low limit keeps almost everyone out. Players in one household, a dormitory, an internet
+café or behind a mobile network's shared address also share one address: set it high enough for
+them.
 
 What more players cost the server is measured under [Population](#population).
 

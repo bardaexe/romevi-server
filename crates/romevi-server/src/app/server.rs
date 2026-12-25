@@ -260,6 +260,15 @@ impl Server {
         crate::net::socket_buffers::report(self.shared.endpoint.socket_buffers());
     }
 
+    /// Applies `players.connections_per_address` of server.toml: from now on at most
+    /// that many connections from one address, refused in the handshake. Nothing when it is off.
+    pub fn limit_connections_per_address(&self, variables: &[(String, String)]) {
+        if let Some(limit) = crate::net::address_limit::read(variables) {
+            self.shared.endpoint.limit_connections_per_ip(limit);
+            info!("server", "at most {limit} connections from one address");
+        }
+    }
+
     /// The server's key: what the portal lists and games pin.
     pub fn server_key(&self) -> Fingerprint {
         self.shared.server_key
