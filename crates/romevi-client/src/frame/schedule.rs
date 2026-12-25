@@ -84,7 +84,18 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         crate::combat::fight::tick(&game, me);
         crate::combat::blasts::tick(&game, me);
     });
-    crate::frame::telemetry::frame(session, reading.as_ref());
+    after_the_features(&game, session, reading.as_ref());
+}
+
+/// The frame's telemetry, then, last, the models nobody holds any more after this frame's
+/// makings are let go.
+fn after_the_features(
+    game: &Game,
+    session: &Session,
+    reading: Option<&crate::game::local::Reading>,
+) {
+    crate::frame::telemetry::frame(session, reading);
+    crate::game::model_hold::let_go(game);
 }
 
 /// Not on the server (the join failed, or the server or the launcher was lost): the game closes

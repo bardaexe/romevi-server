@@ -56,8 +56,8 @@ pub(super) struct StandIn {
     /// Where its player is (the pose's place), for the streets: nothing near what is being made
     /// is swept ([`making`]).
     pub(super) place: [f32; 3],
-    /// Another model its player has, asked for, and the frames it has been asked for.
-    pub(super) asking: Option<(u64, u32)>,
+    /// Another model its player has, asked for (and held), and the frames it has been asked for.
+    pub(super) asking: Option<(crate::game::model_hold::ModelHold, u32)>,
     /// A model that did not load in time, and the frames before it is asked for again.
     pub(super) refused: Option<(u64, u32)>,
     /// When its ped was made, and when its check line was last written.

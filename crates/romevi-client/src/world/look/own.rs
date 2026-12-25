@@ -114,7 +114,7 @@ pub(crate) fn making_failed(body: &Body, model: u64) -> bool {
     match body {
         Body::Resting(_) => true,
         Body::Loading { model: loading, .. } => *loading != model,
-        Body::Creating(_) | Body::Live(_) => false,
+        Body::Creating(..) | Body::Live(_) => false,
     }
 }
 
@@ -158,7 +158,7 @@ pub(super) fn tick(game: &Game, in_world: bool, now: Instant) {
                 wanted.token
             );
             let model = wanted.model;
-            Stage::Making(wanted, Body::Loading { model, frames: 0 })
+            Stage::Making(wanted, Body::loading(model))
         }
         Stage::Making(wanted, body) => making(game, wanted, body, now),
         Stage::Dressing(wanted, ped) => dressing(game, &mut own, wanted, ped, now),

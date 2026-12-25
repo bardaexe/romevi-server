@@ -66,7 +66,7 @@ pub(crate) fn going(there: bool, tries: u32, due: bool) -> Going {
 pub(super) fn abandon(game: &Game, body: Body, now: Instant) {
     if let Some(ped) = body.live() {
         retire(game, ped, now);
-    } else if matches!(body, Body::Creating(_)) {
+    } else if matches!(body, Body::Creating(..)) {
         follow(Leftover::Coming(body));
     }
 }

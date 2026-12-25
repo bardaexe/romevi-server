@@ -229,10 +229,7 @@ fn remake(game: &Game, peds: &mut Peds, id: EntityId, guid: u128) {
 fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared) -> &'a mut Copy {
     let copy = copies.entry(shared.id).or_insert_with(|| Copy {
         model: shared.model,
-        body: making::Body::Loading {
-            model: shared.model,
-            frames: 0,
-        },
+        body: making::Body::loading(shared.model),
         place: shared.body.position,
         simulating: None,
         generation: 0,
@@ -249,10 +246,7 @@ fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared
     });
     copy.place = shared.body.position;
     if matches!(copy.body, making::Body::Resting(0)) {
-        copy.body = making::Body::Loading {
-            model: copy.model,
-            frames: 0,
-        };
+        copy.body = making::Body::loading(copy.model);
     }
     copy
 }
@@ -479,10 +473,7 @@ fn revive(game: &Game, copy: &mut Copy, this: &Shown) {
     if !this.dead && copy.dead {
         copy.dead = false;
         game.delete(this.guid);
-        copy.body = making::Body::Loading {
-            model: copy.model,
-            frames: 0,
-        };
+        copy.body = making::Body::loading(copy.model);
         copy.applied = None;
         copy.task = None;
         copy.seated = None;

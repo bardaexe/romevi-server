@@ -44,22 +44,15 @@ pub(super) fn follow(
 /// A stand-in whose player drives: its car's copy kept, made and driven.
 fn drive(game: &Game, stand_in: &mut StandIn, ped: &Value, ride: Ride, starts: &mut usize) {
     let heading = ride.rotation[2];
-    let (model, car) = stand_in.car.get_or_insert((
-        ride.model,
-        Body::Loading {
-            model: ride.model,
-            frames: 0,
-        },
-    ));
+    let (model, car) = stand_in
+        .car
+        .get_or_insert((ride.model, Body::loading(ride.model)));
     if *model != ride.model {
         if let Some(guid) = car.live() {
             game.delete(guid);
         }
         *model = ride.model;
-        *car = Body::Loading {
-            model: ride.model,
-            frames: 0,
-        };
+        *car = Body::loading(ride.model);
         stand_in.seated = None;
         stand_in.car_valid = false;
     }
@@ -79,10 +72,7 @@ fn drive(game: &Game, stand_in: &mut StandIn, ped: &Value, ride: Ride, starts: &
         }
     }
     if matches!(car, Body::Resting(0)) {
-        *car = Body::Loading {
-            model: *model,
-            frames: 0,
-        };
+        *car = Body::loading(*model);
     }
     step(game, car, ride.position, heading, true, starts, &|| {
         format!("car of a stand-in (model {:016X})", ride.model)
