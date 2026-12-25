@@ -47,8 +47,8 @@ pub(crate) struct Given {
     carries: Vec<(u64, u64)>,
     /// The fastenings this game was told last.
     fastened: Vec<Fastening>,
-    /// Whom its player cannot hurt, as this game was told last.
-    spared: Vec<u64>,
+    /// Whom its player cannot hurt, as this game was told last; none before the first word.
+    spared: Option<Vec<u64>>,
 }
 
 /// What came into a game's view.
@@ -208,16 +208,17 @@ impl Scope {
     }
 
     /// What `viewer`'s game is told when its player cannot hurt `all`: those of them it shows, and
-    /// nothing of anyone else; none when it was told the same last.
+    /// nothing of anyone else; none when it was told the same last. The first word since its push
+    /// stream opened is always told, nobody too: the game may keep what an earlier stream said.
     pub(crate) fn spared(&mut self, viewer: PlayerId, all: Vec<u64>) -> Option<Order> {
         let given = self.games.get_mut(&viewer)?;
         let mut targets = all;
         targets.retain(|id| given.shows(*id));
         targets.truncate(MOST_SPARED);
-        if targets == given.spared {
+        if given.spared.as_ref() == Some(&targets) {
             return None;
         }
-        given.spared.clone_from(&targets);
+        given.spared = Some(targets.clone());
         Some(Order::Spared(Spared { targets }))
     }
 

@@ -388,7 +388,8 @@ fn whom_a_player_cannot_hurt_is_told_once_and_only_while_they_are_shown() {
     let (friend, mut sequence) = (other.player_id, 1);
     let mut told = |awaited| spared((&mut watcher, &listener), &mut sequence, awaited);
     let nobody: [Vec<u64>; 1] = [Vec::new()];
-    assert!(told(false).is_empty(), "nothing to say");
+    assert_eq!(told(true), nobody, "the first word on a stream");
+    assert!(told(false).is_empty(), "nothing new to say");
     protect(&server, friend, true);
     assert_eq!(told(true), [vec![friend.get()]], "once, for many views");
     protect(&server, friend, false);
