@@ -5,12 +5,14 @@
 //! the memory its pointers use, a native that faulted ([`faulted`], [`native_fault`]), the
 //! natives the framework names itself, each found once ([`native!`], [`NamedNative`]), the
 //! screen fades resources left asked for ([`fades`]), the pool handles a call carries, held
-//! to the game's pools before it runs (`pool_handles`), and the vehicle a seat native is given,
-//! held to having seats (`seat_checks`).
+//! to the game's pools before it runs (`pool_handles`), the vehicle a seat native is given,
+//! held to having seats (`seat_checks`), and the entity a resource gives a native first, held
+//! to the kind the native takes (`kind_checks`).
 
 mod execute;
 pub(crate) mod fades;
 mod fault;
+mod kind_checks;
 mod memory;
 mod named;
 #[cfg(test)]

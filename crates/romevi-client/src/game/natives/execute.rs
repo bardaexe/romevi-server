@@ -103,6 +103,11 @@ pub(crate) unsafe fn execute(
     let outcome = with_memory(&MEMORY, native, resource, |memory| {
         let check = |call: &Call| {
             super::pool_handles::check(image, image.base, resource, native, call)?;
+            if resource != FRAMEWORK {
+                // SAFETY: the caller's promise for the thread and scope.
+                let kind = |value| unsafe { super::kind_checks::kind(image, value) };
+                romevi_natives::check_entity_kind(resource, native, call, kind)?;
+            }
             // SAFETY: the caller's promise for the thread and scope.
             let seats = |value| unsafe { super::seat_checks::seats(image, value) };
             super::seat_checks::check(resource, native, call, seats)

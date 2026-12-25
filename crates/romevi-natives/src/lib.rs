@@ -45,6 +45,9 @@ mod call;
 #[cfg(test)]
 mod call_tests;
 pub mod effects;
+mod entity_kinds;
+#[cfg(test)]
+mod entity_kinds_tests;
 mod fill;
 mod hash;
 #[cfg(test)]
@@ -72,6 +75,7 @@ mod table_tests;
 pub mod unlocks;
 
 pub use call::{CALL_CELLS, Call, Failure, RESULT_CELLS, marshal};
+pub use entity_kinds::{EntityKind, check_entity_kind};
 pub use fill::{GUID, HANDLE, STRUCT};
 pub use hash::{joaat, model_key, texture_key};
 pub use kinds::{Kind, Native, Parameter, Pointee};
