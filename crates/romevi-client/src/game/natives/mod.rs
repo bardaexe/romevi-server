@@ -18,6 +18,6 @@ mod named_tests;
 mod pool_handles;
 mod seat_checks;
 
-pub(crate) use execute::{check_lock, execute, run};
+pub(crate) use execute::{FRAMEWORK, check_lock, execute, run};
 pub(crate) use fault::{described, faulted, native_fault};
 pub(crate) use named::{NamedNative, NativeName, native};

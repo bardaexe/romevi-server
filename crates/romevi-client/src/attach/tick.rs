@@ -3,7 +3,7 @@
 
 //! The frame driver's tick: starts the framework's script thread, then runs the frame inside it.
 
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 use romevi_game::image::Image;
 use romevi_game::natives::Verified;
@@ -62,7 +62,10 @@ pub(super) fn tick() {
     let Some(image) = Image::get() else { return };
     // The key prompts' situation: the game's menus and map.
     crate::prompts::ui(image.native_ui());
-    let Ok(mut guard) = TICK.lock() else { return };
+    // A tick that panicked holding the lock left it poisoned: the state is still the frame's,
+    // and the next tick goes on with it (the frame driver ends the session if ticks keep
+    // failing).
+    let mut guard = TICK.lock().unwrap_or_else(PoisonError::into_inner);
     let Some(state) = guard.as_mut() else { return };
     if state.failed {
         return;
@@ -138,4 +141,25 @@ unsafe fn recycle(image: &Image, state: &mut Tick, owner: Owner) {
         ),
     }
     state.owner = None;
+}
+
+/// The frame driver gave up on the tick: it panicked too often in a short while
+/// (`romevi_game::script::tick_failures`). The player would stand in a world that no longer
+/// moves while the server still counts them in, so the session ends: the server is told why, the
+/// launcher shows the player, and the game closes.
+pub(super) fn stopped() {
+    crate::platform::fatal::end(crate::platform::fatal::Ending {
+        reason: format!(
+            "the framework's frame failed {} times within {:?}; without it the game no longer \
+             takes part in the server's world, so the game ends instead",
+            romevi_game::script::tick_failures::FAILURE_LIMIT,
+            romevi_game::script::tick_failures::FAILURE_WINDOW,
+        ),
+        shown: "The game closed: ROME VI's part of the game kept failing, so you could no \
+                longer play on the server. Please send a problem report; framework.log has the \
+                details."
+            .to_owned(),
+        resource: crate::game::natives::FRAMEWORK.to_owned(),
+        native: String::new(),
+    })
 }

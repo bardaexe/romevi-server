@@ -13,7 +13,7 @@ use romevi_game::natives::Verified;
 
 use crate::platform::settings;
 
-use super::tick::{TICK, Tick, tick};
+use super::tick::{TICK, Tick, stopped, tick};
 
 pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     let home = settings::home();
@@ -40,6 +40,8 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
         frames: 0,
     });
     frame::install(image, tick).map_err(|e| e.to_string())?;
+    // A tick that keeps panicking ends the session, naming why.
+    frame::on_stop(stopped);
     // A native that faults may hold the game's native lock: the game ends, naming it.
     romevi_game::natives::on_fault(crate::game::natives::native_fault);
     repair_closest_vehicle(image);

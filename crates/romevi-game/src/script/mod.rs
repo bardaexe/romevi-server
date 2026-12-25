@@ -11,5 +11,6 @@ pub mod holds;
 mod script;
 pub mod shop_type;
 pub mod story;
+pub mod tick_failures;
 
 pub use self::script::*;

@@ -7,11 +7,14 @@
 //!
 //! The runtime replaces the scheduler's call to its post-step at [`SITE`] with [`driver`], which
 //! calls the original first, so the game's own scripts always run exactly as before. A tick that
-//! panics turns the driver off for the rest of the session; the game carries on without it.
+//! panics is run again next frame; one that keeps panicking ([`super::tick_failures`]) turns the
+//! driver off and calls the handler set by [`on_stop`], which ends the session.
 
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock, PoisonError};
+use std::time::Instant;
 
+use super::tick_failures::{FAILURE_LIMIT, FAILURE_WINDOW, TickFailures, Verdict};
 use crate::image::Image;
 
 /// The call in the scheduler, and what it calls.
@@ -33,6 +36,8 @@ struct Driver {
 
 static DRIVER: OnceLock<Driver> = OnceLock::new();
 static STOPPED: AtomicBool = AtomicBool::new(false);
+static FAILURES: Mutex<TickFailures> = Mutex::new(TickFailures::new());
+static ON_STOP: OnceLock<fn()> = OnceLock::new();
 
 /// Install the driver. Only possible while the runtime is attaching the framework.
 pub fn install(image: &Image, tick: fn()) -> Result<(), Error> {
@@ -53,7 +58,12 @@ pub fn install(image: &Image, tick: fn()) -> Result<(), Error> {
     }
 }
 
-/// Whether a tick panicked and the driver stopped.
+/// Set what runs when the tick has panicked too often and the driver stops. Once.
+pub fn on_stop(handler: fn()) {
+    let _ = ON_STOP.set(handler);
+}
+
+/// Whether the tick kept panicking and the driver stopped.
 pub fn stopped() -> bool {
     STOPPED.load(Ordering::Relaxed)
 }
@@ -66,7 +76,31 @@ extern "C" fn driver(argument: u32) {
         return;
     }
     if std::panic::catch_unwind(driver.tick).is_err() {
-        STOPPED.store(true, Ordering::Relaxed);
-        tracing::error!("the framework's frame tick panicked; it stays off for this session");
+        failed(Instant::now());
+    }
+}
+
+/// The tick panicked at `now`: run it again next frame, or, when it keeps failing, stop and
+/// call the stop handler.
+fn failed(now: Instant) {
+    let verdict = FAILURES
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .failed(now);
+    match verdict {
+        Verdict::Retry { recent } => tracing::error!(
+            "the framework's frame tick panicked ({recent} of {FAILURE_LIMIT} allowed within \
+             {FAILURE_WINDOW:?}); the next frame runs it again"
+        ),
+        Verdict::GiveUp => {
+            STOPPED.store(true, Ordering::Relaxed);
+            tracing::error!(
+                "the framework's frame tick panicked {FAILURE_LIMIT} times within \
+                 {FAILURE_WINDOW:?}; it stays off and the session ends"
+            );
+            if let Some(handler) = ON_STOP.get() {
+                handler();
+            }
+        }
     }
 }
