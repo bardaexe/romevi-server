@@ -20,7 +20,8 @@ One row a native, tab separated:
 - name: the best name known, `_0x<hash>` when nobody has named it. A leading `_` marks a name
   somebody proposed without proof.
 - confidence: how the name is known (the source's own word), prefixed with the source when it
-  is not the primary table: `vise:named`, `vise:proposed`.
+  is not the primary table: `vise:named`, `vise:proposed`. `traced` and `traced-descriptive`
+  rows had their handler read; their `int` arguments are not checked against memory.
 - return: `Type` or `Type/cells` when it fills more result cells than its type usually does.
 - parameters: `name:Type` separated by commas.
 - aliases: other names for the same native, separated by commas.

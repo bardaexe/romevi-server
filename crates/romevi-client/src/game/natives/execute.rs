@@ -59,15 +59,17 @@ pub(crate) fn execute_in(
         Err(Failure::Refused(why)) => return Err(Failed::Refused(why)),
         Err(Failure::Exhausted(exhausted)) => return Err(ending(resource, native, exhausted)),
     };
-    // A script's number is never an address: below 4 GiB nothing is mapped that the
-    // framework did not hold empty, and a number pointing into what was there before is
-    // refused here.
+    // A script's number is never an address. The numbers listed are those for `Any`,
+    // handles and the `int`s of natives whose handler was not read (an `int` a read handler
+    // takes as 4 bytes is not among them): cut to 32 bits, one pointing into memory in use
+    // below 4 GiB is refused here.
     for (index, number) in call.numbers() {
         if let Err(in_use) = romevi_game::memory::check(number) {
             let parameter = &native.parameters[index];
             return Err(Failed::Refused(format!(
-                "{}: argument {} (`{} {}`) from {resource} is refused: {in_use}, and a number \
-                 given to a native may not be an address",
+                "{}: argument {} (`{} {}`) from {resource} is refused: {in_use}, and this \
+                 parameter is not proven to be read as a plain number, so it may not be an \
+                 address",
                 native.name,
                 index + 1,
                 parameter.written,
@@ -266,26 +268,33 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn a_number_pointing_into_memory_in_use_is_refused_naming_the_resource_and_native() {
+    fn a_number_pointing_into_memory_in_use_is_refused_unless_the_handler_reads_a_plain_number() {
         let mut scratch = Scratch::heap(SCRATCH_BYTES);
         // Windows maps its shared user data at 0x7FFE0000; the bits above 32 are cut first.
         let shared = 0x7FFE_0010u64;
+        // `SET_ENTITY_HEALTH` was read: its health is a dword, a plain number that goes through.
+        let asked = request(
+            "SET_ENTITY_HEALTH",
+            vec![
+                json!(null),
+                json!(shared),
+                json!(null),
+                json!(false),
+                json!(false),
+            ],
+        );
+        assert!(laid_out(&mut scratch, &asked).is_ok());
+        // `_SET_UIAPP_EVENT_HANDLER` was not read: its `int` is checked, and so is its `Any`.
+        let any = romevi_natives::table()
+            .find("_SET_UIAPP_EVENT_HANDLER")
+            .unwrap();
         for number in [shared, shared | 0x7FF6_0000_0000_0000] {
-            let asked = request(
-                "SET_ENTITY_HEALTH",
-                vec![
-                    json!(null),
-                    json!(number),
-                    json!(null),
-                    json!(false),
-                    json!(false),
-                ],
-            );
+            let asked = request(any.name, vec![json!(number), json!(0), json!(250)]);
             match laid_out(&mut scratch, &asked) {
                 Err(Failed::Refused(error)) => {
                     assert!(
                         error.starts_with(
-                            "SET_ENTITY_HEALTH: argument 2 (`int healthAmount`) from hud"
+                            "_SET_UIAPP_EVENT_HANDLER: argument 1 (`int app`) from hud"
                         ) && error.contains("0x7ffe0010 points into memory in use"),
                         "{error}"
                     );
@@ -293,10 +302,7 @@ mod tests {
                 other => panic!("{other:?}"),
             }
         }
-        // `Any` too; a string there is ROME VI's own pointer and goes through.
-        let any = romevi_natives::table()
-            .find("_SET_UIAPP_EVENT_HANDLER")
-            .unwrap();
+        // The `Any` is checked in either native; a small number there goes through.
         let asked = request(any.name, vec![json!(7), json!(0), json!(shared)]);
         assert!(matches!(
             laid_out(&mut scratch, &asked),

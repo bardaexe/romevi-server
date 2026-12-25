@@ -29,9 +29,9 @@
 //! makes itself, in the call's own memory ([`Scratch`]), placed as its layout says;
 //! pointer fields inside a buffer are always zero, and a class header the native reads is a
 //! block the game makes, its address wiped from what goes back. A number a script gives for
-//! a one-cell `int`, `Any` or handle is cut to 32 bits, and the game keeps the memory below
-//! 4 GiB empty and refuses a number that points into what is there anyway
-//! ([`Call::numbers`]). Only model keys (`Hash64`) and entity references keep all their bits.
+//! a one-cell `int`, `Any` or handle is cut to 32 bits, and the game refuses one that points
+//! into memory in use below 4 GiB, except an `int` the native's handler is known to read as a
+//! plain number ([`Call::numbers`], [`Native::reads_number`]). Only model keys (`Hash64`) and entity references keep all their bits.
 mod scratch;
 
 pub use scratch::{ALIGN, Exhausted, SCRATCH_BYTES, Scratch};
@@ -52,6 +52,8 @@ mod index_limit_tests;
 mod kinds;
 mod layout;
 mod limits;
+#[cfg(test)]
+mod number_check_tests;
 mod own_ped;
 pub mod pools;
 #[cfg(test)]

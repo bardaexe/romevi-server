@@ -455,3 +455,19 @@ fn after_the_attach_step_the_first_frame_only_reads_the_table() {
     load();
     assert_eq!(parsed(), 1);
 }
+
+#[test]
+fn every_traced_confidence_word_is_judged_for_the_memory_check() {
+    // A row whose handler was read takes its `int`s as plain numbers, not checked against
+    // memory: a new `traced…` word must be added to that list on purpose, or not.
+    for native in table().all() {
+        if native.confidence.starts_with("traced") {
+            assert!(
+                super::kinds::CELLS_READ.contains(&native.confidence),
+                "{}: {}",
+                native.name,
+                native.confidence
+            );
+        }
+    }
+}

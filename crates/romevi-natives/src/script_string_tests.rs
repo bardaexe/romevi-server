@@ -125,7 +125,11 @@ fn what_is_not_a_short_enough_string_is_refused_on_both_ends() {
 
 #[test]
 fn the_object_is_aligned_in_the_scratch_and_no_script_number() {
-    let native = synthetic(&[("ScriptString", "text"), ("int", "count")]);
+    // Not read yet, so its `int` is a script number checked against memory.
+    let native = Native {
+        confidence: "vise:proposed",
+        ..synthetic(&[("ScriptString", "text"), ("int", "count")])
+    };
     let mut scratch = Scratch::heap(SCRATCH_BYTES);
     let call = marshal(&native, &[json!("hello"), json!(3)], &mut scratch).unwrap();
     let cell = call.cells()[0];

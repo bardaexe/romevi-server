@@ -98,6 +98,11 @@ impl Parameter {
     }
 }
 
+/// The confidence words of rows whose handler was read cell by cell in the supported build
+/// (`docs/design/NATIVES-TRACED.md`, "Reading every handler"): every cell agrees with its type,
+/// and an `int` among them is a dword read.
+pub(crate) const CELLS_READ: [&str; 2] = ["traced", "traced-descriptive"];
+
 /// One native of the supported game build.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Native {
@@ -167,6 +172,20 @@ impl Native {
         self.pools
             .iter()
             .any(|entry| entry.parameter == index && entry.offset.is_none())
+    }
+
+    /// Whether the native's handler was read cell by cell ([`CELLS_READ`]).
+    pub fn cells_read(&self) -> bool {
+        CELLS_READ.contains(&self.confidence)
+    }
+
+    /// Whether parameter `index` is an `int` the handler reads as 4 bytes or fewer (or not at
+    /// all): its value cannot be followed as an address, so it is not checked against memory
+    /// ([`Call::numbers`](crate::Call::numbers)). An `Any` or a handle in the same native is a
+    /// whole cell not proven a value and stays checked, and so does an `int` of a native whose
+    /// handler was not read.
+    pub fn reads_number(&self, index: usize) -> bool {
+        self.cells_read() && self.parameters[index].kind == Kind::Int32
     }
 
     /// The argument cells a call fills.

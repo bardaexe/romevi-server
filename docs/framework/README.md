@@ -745,7 +745,8 @@ table refuses it (a native with no name there, one known to crash, or one that t
 array), its arguments laid out
 as the script VM lays them out (an entity and a vector two cells each; a pointer parameter only
 ever a string or a buffer made here, never a number the server sent; a number for a one-cell
-`int`, `Any` or handle cut to 32 bits, and refused if it points into memory in use), its
+`int`, `Any` or handle cut to 32 bits, and refused if it points into memory in use, unless it is
+an `int` the native's handler is known to read as a plain number), its
 handler checked to identify itself, and called under a guard (`romevi-game/src/image/guard.rs`). A
 native that faults may hold the game's native lock (`romevi-game/src/image/lock.rs`), and then no native
 could run again and the game would freeze, so after any fault the game ends at once
@@ -758,7 +759,8 @@ vehicle without a seat component is repaired in the game (`romevi-game/src/image
 it failed, goes back with the next `PUSH` when the server asked for an answer.
 
 The memory involved is fixed. A 32-bit number can only point below 4 GiB, and before each call
-the game asks Windows whether it points into memory in use there, and refuses it if so
+the game asks Windows whether it points into memory in use there, and refuses it if so (an
+`int` of a `traced` native is a plain number and is not asked about)
 (`romevi-game/src/image/memory.rs`). The low 4 GiB are not reserved up front: the game allocates
 there itself. Each call, the server's, the in-game functions' and the framework's own, is laid
 out in one arena of 128 KiB that ends at a page nothing may touch and is emptied after the call

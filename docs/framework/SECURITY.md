@@ -36,7 +36,7 @@ always possible and that nothing outlasts the session or leaves the game's proce
 | --- | --- |
 | Run code of its own in the game's process | Natives are called by table lookup; scripts run in the sandbox below; pages run in another process |
 | Call a native that is not registered under a name | `romevi_natives`: the server's request is looked up in the build's table, refused if the native has no name there or is refused there (`deny`: the two known to crash, and one that takes a script array), and its handler must identify itself in the running game (`romevi-client/src/game/natives/execute.rs`, `romevi-game/src/natives.rs`) |
-| Hand the game an address | Arguments are laid out by the game from typed values. A pointer parameter gets a string or a buffer the game makes, in the call's own memory; a number for a one-cell `int`, `Any` or handle is cut to 32 bits, and the game refuses one that points into memory in use below 4 GiB (see [below](#what-a-number-given-to-a-native-can-be)) |
+| Hand the game an address | Arguments are laid out by the game from typed values. A pointer parameter gets a string or a buffer the game makes, in the call's own memory; a number for a one-cell `int`, `Any` or handle is cut to 32 bits, and the game refuses one that points into memory in use below 4 GiB, except an `int` the native's handler is known to read as a plain number (see [below](#what-a-number-given-to-a-native-can-be)) |
 | Crash the game without a word, or freeze it, with a bad argument, in the common case | Every native call is guarded (`romevi-game/src/image/guard.rs`): a hardware fault inside the native is caught, and the game ends with the resource, the native and its arguments named rather than freeze on the native lock. See the limits below |
 | Wear the game down with natives until calls are dropped | Every call is laid out in one fixed arena that is emptied after it (`romevi_natives::Scratch`); nothing natives are given grows over a session. Were it ever to run out, the game ends rather than drop a call |
 | Read or write the player's files, start programs, open sockets from a script | The sandbox has no `io`, `os`, `debug`, `package`, `require`, `load`, `loadfile`, `dofile`, `collectgarbage` or `string.dump`, and loads source text only, never bytecode. The libraries that reach the machine are not compiled into the program |
@@ -83,8 +83,13 @@ references (`Entity`, `Ped`, `Vehicle`, `Object`, `Pickup`) 128 bits in two cell
 sides (`joaat`, `model_key`): it never reaches the native as a pointer. Strings and the buffers natives write into are ROME VI's own pointers,
 made for the call; they are not script numbers.
 
-**Below 4 GiB, what is in use is refused.** In the game each number is checked just before
-the call (`romevi-game/src/image/memory.rs`): Windows is asked what is at that address, and one that
+**Below 4 GiB, what is in use is refused.** The numbers checked are those for `Any`, handles,
+and the `int`s of natives whose handler has not been read. A row the table marks `traced` or
+`traced-descriptive` had its handler read cell by cell, and an `int` there is a dword read: the
+number itself, which cannot be followed as an address, so it is not checked, as a `Hash` is
+not (`Native::reads_number`). Without that, a hash, a bone or any large `int` was refused at
+random, depending on what the game had committed at that address on that start. In the game
+each checked number is tested just before the call (`romevi-game/src/image/memory.rs`): Windows is asked what is at that address, and one that
 points into committed memory is refused, with an error naming the native, the parameter and
 the resource that asked. A number that passed points at free or reserved-but-empty memory, so
 a native that reads or writes through it faults, and the guard ends the call
@@ -118,6 +123,9 @@ What this does not cover:
   32 bits, and refusing one that happens to match mapped memory would refuse real model
   names at random. A native that read a `Hash` as an address, against its type, could reach
   memory in use below 4 GiB.
+- **An `int` of a native whose handler was read is not checked** either, for the same reason.
+  The reading was static (docs/design/NATIVES-TRACED.md); a native that, against it, read such
+  an `int` as an address could reach memory in use below 4 GiB.
 - **Model keys and entity references** go through whole. Their types were checked; a native
   that nonetheless read one as an address would read where it points.
 - **Within the arena** a native that writes past its own buffer into the next string or

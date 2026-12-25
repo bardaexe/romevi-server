@@ -84,7 +84,8 @@ pub struct Call<'a> {
     pub(super) results: NonNull<u64>,
     /// The argument cells filled.
     pub(super) count: usize,
-    /// A bit per argument cell that holds a number a script gave.
+    /// A bit per argument cell that holds a number a script gave that may be read as an
+    /// address ([`Call::numbers`]).
     pub(super) numbers: u64,
     /// The buffers the native writes into, and what was asked of each, in parameter order.
     pub(super) outs: [Option<Buffer>; MAX_OUTS],
@@ -112,7 +113,8 @@ impl Call<'_> {
         self.count += 1;
     }
 
-    /// A number a script gave: 32 bits of it, marked for [`Call::numbers`].
+    /// A number a script gave that the handler may read as an address: 32 bits of it, marked
+    /// for [`Call::numbers`].
     fn push_number(&mut self, number: u32) {
         self.numbers |= 1 << self.count;
         self.push(u64::from(number));
@@ -147,9 +149,11 @@ impl Call<'_> {
         unsafe { std::slice::from_raw_parts(self.args.as_ptr(), self.count) }
     }
 
-    /// The numbers a script gave for one-cell `int`, `Any` and handle parameters, as the
-    /// native gets them: the parameter's index (from 0) and its 32 bits. Strings and buffers
-    /// ROME VI made are not among them; nor are hashes, model keys and entities.
+    /// The numbers a script gave for `Any` and handle parameters, and for `int` parameters of
+    /// a native whose handler was not read ([`Native::reads_number`]), as the native gets
+    /// them: the parameter's index (from 0) and its 32 bits. Strings and buffers ROME VI made
+    /// are not among them; nor are hashes, model keys, entities, and the `int`s a read handler
+    /// takes as 4 bytes.
     pub fn numbers(&self) -> impl Iterator<Item = (usize, u32)> + '_ {
         let cells = self.cells();
         let mut cell = 0;
@@ -181,7 +185,8 @@ impl Call<'_> {
 
 /// Lay out wire arguments (see [`prepare`](crate::prepare)) for `native`'s handler, in `scratch`. Nothing is
 /// taken on trust: a value of the wrong kind is refused, a number a script gave is cut to the
-/// 32 bits of its cell, and no cell is ever an address the server chose.
+/// 32 bits of its cell (and listed in [`Call::numbers`] where the handler may read it as an
+/// address), and no cell is ever an address the server chose.
 pub fn marshal<'a>(
     native: &'a Native,
     args: &[Value],
@@ -233,25 +238,7 @@ fn push_argument(
 ) -> Result<(), Failure> {
     let wrong = || Failure::Refused(mistake(native, index, "another kind of value"));
     match parameter.kind {
-        Kind::Int | Kind::Int32 => match value {
-            // A pool handle is a whole number only.
-            Value::String(text)
-                if parameter.written == "Any" && !native.takes_pool_handle(index) =>
-            {
-                let address = text_address(call, wrong, text, Kind::Text)?;
-                call.push(address);
-            }
-            Value::Number(number)
-                if parameter.written == "Any"
-                    && whole(value).is_none()
-                    && !native.takes_pool_handle(index) =>
-            {
-                let number = number.as_f64().ok_or_else(wrong)?;
-                call.push_number((number as f32).to_bits());
-            }
-            Value::Number(_) => call.push_number(whole(value).ok_or_else(wrong)? as u32),
-            _ => return Err(wrong()),
-        },
+        Kind::Int | Kind::Int32 => push_one_cell_number(call, native, index, parameter, value)?,
         Kind::Hash64 => call.push(
             match value {
                 Value::String(_) if parameter.takes_model() => model(value),
@@ -291,6 +278,45 @@ fn push_argument(
             let address = pointer_address(call, native, index, declared, value)?;
             call.push(address);
         }
+    }
+    Ok(())
+}
+
+/// Lays out argument `index`, an `int`, `Any` or handle: one cell. A number the handler may read
+/// as an address is marked for [`Call::numbers`]; an `int` it reads as a plain number
+/// ([`Native::reads_number`]) is not.
+fn push_one_cell_number(
+    call: &mut Call<'_>,
+    native: &Native,
+    index: usize,
+    parameter: &Parameter,
+    value: &Value,
+) -> Result<(), Failure> {
+    let wrong = || Failure::Refused(mistake(native, index, "another kind of value"));
+    match value {
+        // A pool handle is a whole number only.
+        Value::String(text) if parameter.written == "Any" && !native.takes_pool_handle(index) => {
+            let address = text_address(call, wrong, text, Kind::Text)?;
+            call.push(address);
+        }
+        Value::Number(number)
+            if parameter.written == "Any"
+                && whole(value).is_none()
+                && !native.takes_pool_handle(index) =>
+        {
+            let number = number.as_f64().ok_or_else(wrong)?;
+            call.push_number((number as f32).to_bits());
+        }
+        Value::Number(_) => {
+            let number = whole(value).ok_or_else(wrong)? as u32;
+            if native.reads_number(index) {
+                // A plain number to the handler: the same 32 bits, not checked against memory.
+                call.push(u64::from(number));
+            } else {
+                call.push_number(number);
+            }
+        }
+        _ => return Err(wrong()),
     }
     Ok(())
 }

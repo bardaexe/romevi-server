@@ -3,8 +3,9 @@
 
 //! The game's memory, as ROME VI arranges it for the natives servers run.
 //!
-//! - **The low 4 GiB.** A number a script gives a native for a one-cell `int`, `Any` or handle
-//!   is cut to 32 bits (`romevi_natives`), so read as an address it can only point
+//! - **The low 4 GiB.** A number a script gives a native for a one-cell `Any` or handle, or
+//!   for an `int` where the native's handler was not read (`romevi_natives`'s
+//!   `Native::reads_number`), is cut to 32 bits, so read as an address it can only point
 //!   below 4 GiB. [`check`] asks Windows, at each call, whether the number points into memory
 //!   in use there, and refuses it if so. Anything else (free, or reserved with nothing
 //!   committed) faults when a native reads or writes through it, and the call's guard
