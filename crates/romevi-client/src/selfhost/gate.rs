@@ -232,11 +232,13 @@ impl Typing {
             return;
         }
         self.waiting = text_follows.then_some(vk);
-        let let_go = self.released.contains(&vk);
+        // Let go, and no poll has shown it so: the last one still gave it held.
+        let unseen = self.released.contains(&vk)
+            || (self.shown.contains(&vk) && !self.held.contains_key(&vk));
         match self.last_again(vk).map(|press| press.up) {
             // Held down: the same press goes on.
             Some(false) => {}
-            None if !let_go => {
+            None if !unseen => {
                 self.held.entry(vk).or_insert(None);
             }
             _ => self.again.push(Press {
@@ -568,6 +570,10 @@ mod tests {
         let polls: Vec<Vec<u32>> = (0..4).map(|_| typing.poll().0).collect();
         assert_eq!(polls, [vec![l], vec![], vec![l], vec![l]]);
         typing.key_up(0x4C);
+        assert_eq!(typing.poll().0, [l]);
+        // That poll gave it once more: a press right after it is a new one too.
+        press(&mut typing);
+        assert!(typing.poll().0.is_empty());
         assert_eq!(typing.poll().0, [l]);
         assert!(typing.poll().0.is_empty());
     }
