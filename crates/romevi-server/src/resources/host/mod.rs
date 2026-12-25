@@ -11,6 +11,7 @@ use super::{
     entry,
 };
 use crate::identity::moderation;
+use crate::resources::push_queue::PushSender;
 mod assets;
 mod commands;
 mod flush;
@@ -35,7 +36,6 @@ use romevi_session::Order;
 use std::{
     collections::{BTreeMap, VecDeque},
     path::PathBuf,
-    sync::mpsc,
     time::Instant,
 };
 
@@ -82,7 +82,7 @@ pub(super) struct Host {
     /// The streamed textures and the `replace` listings the world was last told of.
     textures_told: (std::collections::BTreeSet<String>, Vec<(String, String)>),
     /// Per player: the connection its push stream was opened on, and the stream.
-    pub listeners: BTreeMap<u64, (u64, mpsc::Sender<Outgoing>)>,
+    pub listeners: BTreeMap<u64, (u64, PushSender)>,
     in_world: std::collections::BTreeSet<u64>,
     /// Per game: the players whose looks it was told as they came into its view
     /// (`host::scope`).

@@ -37,4 +37,5 @@ mod expiry;
 mod lobby;
 mod quic;
 mod slow_disk;
+mod slow_games;
 mod stream;
