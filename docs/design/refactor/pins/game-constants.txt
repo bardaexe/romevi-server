@@ -7008,6 +7008,109 @@ src/ui/pause/tree.rs: const WIDEST: u32 = 256
 src/ui/pause/tree.rs: const MOST_WIDGETS: usize = 1024
 src/ui/pause/tree.rs: const TABLES: std::ops::Range<u64> = 0x5F4_1000..0x67E_2000
 src/ui/prompt.rs: const MOST_WORDS: usize = 60
+src/ui/screen_text/archive.rs: const MOST_PATH: u64 = 512
+src/ui/screen_text/archive.rs: const SIGNATURE: usize = 3
+src/ui/screen_text/atlas.rs: 0x20
+src/ui/screen_text/atlas.rs: 0x7E
+src/ui/screen_text/atlas.rs: 0xA0
+src/ui/screen_text/atlas.rs: 0xFF
+src/ui/screen_text/atlas.rs: 0x2013
+src/ui/screen_text/atlas.rs: 0x2014
+src/ui/screen_text/atlas.rs: 0x2018
+src/ui/screen_text/atlas.rs: 0x2019
+src/ui/screen_text/atlas.rs: 0x201A
+src/ui/screen_text/atlas.rs: 0x201C
+src/ui/screen_text/atlas.rs: 0x201D
+src/ui/screen_text/atlas.rs: 0x201E
+src/ui/screen_text/atlas.rs: 0x2022
+src/ui/screen_text/atlas.rs: 0x2026
+src/ui/screen_text/atlas.rs: 0x20AC
+src/ui/screen_text/atlas.rs: const PAGE_SIDE: usize = 512
+src/ui/screen_text/atlas.rs: const MOST_PAGES: usize = 8
+src/ui/screen_text/atlas.rs: const PADDING: usize = 2
+src/ui/screen_text/atlas.rs: const RGBA: usize = 4
+src/ui/screen_text/atlas.rs: const ALPHA: usize = 3
+src/ui/screen_text/atlas.rs: const ASCII: std::ops::RangeInclusive<u32> = 0x20..=0x7E
+src/ui/screen_text/atlas.rs: const LATIN_1: std::ops::RangeInclusive<u32> = 0xA0..=0xFF
+src/ui/screen_text/bits.rs: const BYTE: usize = 8
+src/ui/screen_text/bits.rs: const HIGHEST: usize = 7
+src/ui/screen_text/bits.rs: const WIDTH_BITS: usize = 5
+src/ui/screen_text/bits.rs: const ABOVE_WIDTH: u8 = 3
+src/ui/screen_text/bits.rs: const NUMBERS: usize = 4
+src/ui/screen_text/code.rs: 0xFC2490
+src/ui/screen_text/code.rs: 0x62FD480
+src/ui/screen_text/code.rs: 0x15DBD90
+src/ui/screen_text/code.rs: 0x1F0
+src/ui/screen_text/code.rs: 0x55B2740
+src/ui/screen_text/code.rs: 0x50
+src/ui/screen_text/code.rs: 0x314330
+src/ui/screen_text/code.rs: 0x88
+src/ui/screen_text/code.rs: 0x9DF730
+src/ui/screen_text/code.rs: 0x98
+src/ui/screen_text/code.rs: 0x49180
+src/ui/screen_text/code.rs: 0x30
+src/ui/screen_text/code.rs: 0x24
+src/ui/screen_text/code.rs: const FACTORY: Code = Code { name: "the archive factory", rva: 0xFC_2490, bytes: "41 56 56 57 55 53 48 83 EC 30 48 89 D6 48 89 CB", }
+src/ui/screen_text/code.rs: const FACTORY_MOVED: usize = 5
+src/ui/screen_text/code.rs: const ARCHIVE_VTABLE: u64 = 0x62F_D480
+src/ui/screen_text/code.rs: const OPEN_BY_INDEX: Code = Code { name: "the archive's open by index", rva: 0x15D_BD90, bytes: "56 57 48 83 EC 28 48 89 CF E8 42 00 00 00 48 85 C0", }
+src/ui/screen_text/code.rs: const NAME: Slot = Slot { offset: 0x1F0, code: Code { name: "the archive's name", rva: 0x55B_2740, bytes: "48 8B 41 08 0F B6 50 47 48 8B 48 38", }, }
+src/ui/screen_text/code.rs: const READ: Slot = Slot { offset: 0x50, code: Code { name: "the archive's read", rva: 0x31_4330, bytes: "41 56 56 57 55 53 48 83 EC 30 44 89 CE 4C 89 C7", }, }
+src/ui/screen_text/code.rs: const CLOSE: Slot = Slot { offset: 0x88, code: Code { name: "the archive's close", rva: 0x9D_F730, bytes: "48 83 EC 28 48 89 D1 E8", }, }
+src/ui/screen_text/code.rs: const SIZE: Slot = Slot { offset: 0x98, code: Code { name: "the archive's file size", rva: 0x4_9180, bytes: "E9 0B 00 00 00", }, }
+src/ui/screen_text/code.rs: const FILE_LIST: u64 = 0x30
+src/ui/screen_text/code.rs: const FILE_COUNT: u64 = 0x24
+src/ui/screen_text/code.rs: const MOST_FILES: u32 = 4096
+src/ui/screen_text/code.rs: const MOST_MOVIE_BYTES: i64 = 16 << 20
+src/ui/screen_text/code.rs: const FONT_ARCHIVE: &str = "scaleform_fontlib.rpf"
+src/ui/screen_text/font3.rs: 0x80
+src/ui/screen_text/font3.rs: 0x08
+src/ui/screen_text/font3.rs: 0x04
+src/ui/screen_text/font3.rs: const EM: f32 = 20480.0
+src/ui/screen_text/font3.rs: const FLAGS_AT: usize = 2
+src/ui/screen_text/font3.rs: const NAME_LENGTH_AT: usize = 4
+src/ui/screen_text/font3.rs: const HAS_LAYOUT: u8 = 0x80
+src/ui/screen_text/font3.rs: const WIDE_OFFSETS: u8 = 0x08
+src/ui/screen_text/font3.rs: const WIDE_CODES: u8 = 0x04
+src/ui/screen_text/font3.rs: const LAYOUT_HEAD: usize = 6
+src/ui/screen_text/font3.rs: const ADVANCE_BYTES: usize = 2
+src/ui/screen_text/layout.rs: const SCREEN_WIDTH: f32 = 1920.0
+src/ui/screen_text/layout.rs: const SCREEN_HEIGHT: f32 = 1080.0
+src/ui/screen_text/layout.rs: const MIN_SIZE: f32 = 4.0
+src/ui/screen_text/layout.rs: const MAX_SIZE: f32 = 256.0
+src/ui/screen_text/layout.rs: const DEFAULT_SIZE: f32 = 32.0
+src/ui/screen_text/layout.rs: const DEFAULT_PLACE: f32 = 0.5
+src/ui/screen_text/layout.rs: const MISSING: char = '?'
+src/ui/screen_text/movie.rs: 0x3F
+src/ui/screen_text/movie.rs: 0x3F
+src/ui/screen_text/movie.rs: b"GFX"
+src/ui/screen_text/movie.rs: b"FWS"
+src/ui/screen_text/movie.rs: const RECTANGLE_AT: usize = 8
+src/ui/screen_text/movie.rs: const FRAME_NUMBERS: usize = 4
+src/ui/screen_text/movie.rs: const CODE_SHIFT: u16 = 6
+src/ui/screen_text/movie.rs: const SHORT_LENGTH: u16 = 0x3F
+src/ui/screen_text/movie.rs: const LONG_LENGTH: usize = 0x3F
+src/ui/screen_text/movie.rs: const END: u16 = 0
+src/ui/screen_text/movie.rs: const DEFINE_FONT_3: u16 = 75
+src/ui/screen_text/raster.rs: const SAMPLES: usize = 4
+src/ui/screen_text/shape.rs: const STYLE_COUNT_BITS: u32 = 4
+src/ui/screen_text/shape.rs: const FLAG_BITS: u32 = 5
+src/ui/screen_text/shape.rs: const MOVE_TO: u32 = 1
+src/ui/screen_text/shape.rs: const FILL_0: u32 = 2
+src/ui/screen_text/shape.rs: const FILL_1: u32 = 4
+src/ui/screen_text/shape.rs: const LINE: u32 = 8
+src/ui/screen_text/shape.rs: const NEW_STYLES: u32 = 16
+src/ui/screen_text/shape.rs: const MOVE_BITS: u32 = 5
+src/ui/screen_text/shape.rs: const EDGE_BITS: u32 = 4
+src/ui/screen_text/shape.rs: const EDGE_BITS_ADDED: u32 = 2
+src/ui/screen_text/sprites.rs: const MOST_SPRITES: usize = 300
+src/ui/screen_text/sprites.rs: const OFFSET_PER_SIZE: f32 = 24.0
+src/ui/screen_text/sprites.rs: const SHADOW_ALPHA_TIMES: u16 = 3
+src/ui/screen_text/sprites.rs: const SHADOW_ALPHA_OVER: u16 = 4
+src/ui/screen_text/store.rs: const PICTURE: &str = "romevi_screen_text"
+src/ui/screen_text/texts.rs: const MOST_TEXTS: usize = 64
+src/ui/screen_text/texts.rs: const MOST_CHARACTERS: usize = 512
+src/ui/screen_text/texts.rs: const MOST_NAME: usize = 64
 src/ui/settings_rows.rs: 0x23A1050
 src/ui/settings_rows.rs: 0x239DFFF
 src/ui/settings_rows.rs: 0x336B85D4

@@ -65,6 +65,8 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     crate::prompts::install(image);
     // The game's own phone for server resources, unless the switch is off.
     install_phone(image);
+    // The game's fonts read as it starts, for resources' text on the screen.
+    install_screen_text(image);
     // Resources' pages in the pause menu, then its development probe (never on for players).
     crate::gameui::pause::install(image);
     crate::gameui::pause::probe::install(image);
@@ -156,6 +158,17 @@ fn install_phone(image: &'static Image) {
     romevi_game::phone::install(image);
     let pinned = romevi_game::phone_model::install(image);
     tracing::info!("phone: the player's phone model can be kept by the server: {pinned}");
+}
+
+/// The hook that sees the game open its font library, before the game first opens it: one line
+/// in the log, whether it went in or why text stays off.
+fn install_screen_text(image: &Image) {
+    match romevi_game::ui::screen_text::install(image) {
+        Ok(()) => tracing::info!("screen text: watching for the game's fonts"),
+        Err(why) => tracing::warn!(
+            "screen text: the game's fonts cannot be read ({why}); resources' text on the screen is off"
+        ),
+    }
 }
 
 /// The game hooks only when the switch says so (without them the game runs unpatched), and the

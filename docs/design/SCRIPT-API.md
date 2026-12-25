@@ -2057,6 +2057,27 @@ and their rules are the server's (`guard/`); a script sees a flag's category and
   in-game function it runs is told to the anti-cheat by what it does (`guard/orders.rs`,
   `romevi_natives::effects`). A new order does not compile until it is given its kind there.
 
+### 3.47 `ScreenText`
+
+The resource's texts on a player's screen, in the game's own fonts. **New.** In-game only
+(`sides = ["ingame"]`): a group of four functions, `Set(name, text, options?)` (`true`, or
+`false, 'unsupported'` on a game that cannot draw text), `Remove(name)`, `RemoveAll()` and
+`GetWidth(text, options?)` (0 to 1 of the screen, nil until the fonts are read). Options are one
+table: `x`, `y`, `size` (the em in pixels of a 1080 high screen), `font` (`regular`, `bold`,
+`condensed`, `heavy`, `mono`, `round`, `title`, `script`), `colour` (`{ r, g, b, a? }`), `align`
+(`'left'`, `'centre'`, `'right'`), `wrap`, `outline`, `shadow`.
+
+- It is no wrapper of a native: the game has none that draws text at a point of the screen. The
+  framework reads the game's font library while the game starts (a hook on the factory of its
+  archive objects, every address checked byte for byte), draws the glyphs into pages in the
+  game's picture store, keeps the texts and draws each letter as a sprite every frame.
+- Texts are kept per resource by name (at most 64, 512 characters each) until removed, the
+  resource stops or the player leaves the server. All texts together draw at most 300 sprites a
+  frame (the game draws some 400 script sprites a frame in all); a text that does not fit is left
+  out whole.
+- The calls reach the framework through the runtime's bridge (operation 3), as `Voice`'s local
+  calls do (operation 2). Nothing goes over the network.
+
 ## 4. Natives
 
 The game's own script functions. ROME VI's classes cover what the server keeps and decides; natives
@@ -2241,6 +2262,7 @@ Inside an in-game function the globals are these, and nothing else:
 | `Key.IsDown(key)`, `Key.WasPressed(key)`, `Key.WasReleased(key)` | The keyboard and mouse (3.28). |
 | `Nui.Send(data)`, `Nui.SetFocus(focus, cursor?)`, `Nui.OnCallback(name, fn)` | The resource's page in this game (3.26). |
 | `Server.Report(data)`, `Server.OnMessage(fn)` | The way to and from the server (5.3). |
+| `ScreenText.Set(name, text, options?)`, `ScreenText.Remove(name)`, `ScreenText.RemoveAll()`, `ScreenText.GetWidth(text, options?)` | The resource's texts on this screen, in the game's own fonts (3.47). |
 | `Json`, `Hash`, `Vector2`, `Vector3`, `Vector4` | As on the server. |
 | `Resource.Name` | The resource's name. |
 | `print`, and Lua's own library | `print` writes to the player's debug log. |

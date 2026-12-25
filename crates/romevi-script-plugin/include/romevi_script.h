@@ -24,7 +24,9 @@ extern "C" {
  * allocation crosses this boundary. A bridge must never call back into the
  * DLL. A NULL bridge disables natives.
  * operation: 1=invoke the native `hash` for a resource ({"resource": name,
- * "args": [...]} -> result array, or {"error": reason}). There is no other.
+ * "args": [...]} -> result array, or {"error": reason}); 2=the game's voice
+ * and 3=its text on the screen, the same way, `hash` naming the call. A host
+ * without one refuses it. There is no other.
  * Hosts run natives in their verified game script context; the Lua VMs are
  * only used under the DLL's lock, whichever thread the call comes from.
  * The bridge returns the number of bytes it wrote, or a negative number on

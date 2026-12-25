@@ -1,7 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Natives and the game's voice through the host: the game runs them, never this library.
+//! Natives, the game's voice and its text on the screen through the host: the game runs them, never
+//! this library.
 use romevi_script::Game;
 
 /// The host's callback for natives. Operation 1 runs a game native for a resource's script:
@@ -9,7 +10,8 @@ use romevi_script::Game;
 /// arguments as JSON in the wire form of `romevi_natives`), and the output is its
 /// results as a JSON array, or `{"error": <reason>}` when the game refused or the native
 /// failed. Operation 2 calls the game's voice the same way, `hash` saying which call
-/// (`Game::voice`); a host without it refuses. It returns the length of the JSON it wrote, or a
+/// (`Game::voice`), and operation 3 the game's text on the screen (`Game::screen_text`); a host
+/// without one refuses. It returns the length of the JSON it wrote, or a
 /// negative number on failure; the output buffer has 64 KiB. It is called synchronously, and
 /// must not call back into this library.
 pub type NativeBridge = unsafe extern "C" fn(u32, u64, *const u8, usize, *mut u8, usize) -> isize;
@@ -18,6 +20,8 @@ pub type NativeBridge = unsafe extern "C" fn(u32, u64, *const u8, usize, *mut u8
 const INVOKE: u32 = 1;
 /// Call the game's voice.
 const VOICE: u32 = 2;
+/// Call the game's text on the screen.
+const SCREEN_TEXT: u32 = 3;
 /// The room for a native's answer: the 64 KiB the bridge's contract promises the host.
 const REPLY: usize = 64 * 1024;
 
@@ -91,6 +95,15 @@ impl Game for Bridge {
         args: Vec<serde_json::Value>,
     ) -> Result<Vec<serde_json::Value>, String> {
         self.results(VOICE, resource, which, args)
+    }
+
+    fn screen_text(
+        &self,
+        resource: &str,
+        which: u64,
+        args: Vec<serde_json::Value>,
+    ) -> Result<Vec<serde_json::Value>, String> {
+        self.results(SCREEN_TEXT, resource, which, args)
     }
 }
 

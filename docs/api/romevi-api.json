@@ -23,18 +23,18 @@
   },
   "counts": {
     "aces": 39,
-    "classes": 69,
+    "classes": 70,
     "commands": 42,
     "convars": 173,
     "globals": 2,
     "manifest": 14,
-    "members": 862,
+    "members": 866,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 27,
     "settings": 223,
-    "shapes": 89
+    "shapes": 90
   },
   "classes": [
     {
@@ -24818,6 +24818,194 @@
       "defined_in": "crates/romevi-script/src/api/resource.api.toml"
     },
     {
+      "id": "ref:class/ScreenText",
+      "name": "ScreenText",
+      "kind": "group",
+      "sides": [
+        "ingame"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "The resource's texts on this player's screen, in the game's own fonts.",
+      "description": "A text is kept under a name until `ScreenText.Remove` or `ScreenText.RemoveAll` takes it away,\nthe resource stops, or the player leaves the server: it does not end with the run that set it,\nand the game draws it every frame. The same name again replaces it. A resource keeps at most 64\ntexts in a game, each of 1 to 512 characters; `\\n` starts a new line.\n\nThe screen is taken as 1920 by 1080 (16:9): `x` and `y` are 0 to 1 from its top left, a text's\n`size` is its em in pixels of that screen. The faces are the game's own: `regular`, `bold`,\n`condensed` and `heavy` (its art deco faces), `mono` (digits and signs of its own; its letters are\n`regular`'s), `round` (its rounded face), `title` and `script`. A character a face lacks shows as\n`?`. The game reads its fonts while it starts and keeps them in memory only: nothing is saved.\n\nEach letter is one of the game's script sprites, and the game draws some 400 of those a frame for\nevery script together, so all texts of all resources draw at most 300 letters a frame. An outline\ndraws each letter five times, a shadow twice. A text that does not fit in what is left of a frame\nis left out whole, never cut off; the player's log says how many letters were left out.\n\nThe fonts are read only on the game build ROME VI supports, and only when every function they are\nread with is as expected; otherwise `ScreenText.Set` answers `false, 'unsupported'` and the log\nsays why. Drawing the text needs checking in the game.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/ScreenText.Set",
+          "name": "Set",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Keeps a text on the screen under `name`, in place of one of that name.",
+          "description": "Raises for a name of more than 64 bytes, a text of more than 512 characters, an option out of its\nbounds or unknown, or the resource's 65th text. False with `'unsupported'` when this game cannot\ndraw text; nothing is kept then. True while the fonts are still being read: the text shows once\nthey are.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The text's name, 1 to 64 bytes."
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "What it says, 1 to 512 characters; `\\n` starts a new line."
+            },
+            {
+              "name": "options",
+              "type": "ScreenTextOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": "Where, how large and how it looks."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True, or false when this game cannot draw text."
+            },
+            {
+              "type": "string?",
+              "name": "reason",
+              "doc": "`'unsupported'`."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Greet a player who spawns at the top of their screen, in yellow",
+              "lua": "local greet = InGameFunction(function(name)\n    local shown, why = ScreenText.Set('welcome', 'Welcome, ' .. name, {\n        x = 0.5, y = 0.08, size = 48, font = 'title', align = 'centre',\n        colour = { 255, 210, 0 }, shadow = true,\n    })\n    if not shown then print('no text on this screen: ' .. why) end\nend)\n\nPlayer.OnSpawned(function(player)\n    greet:Run(player, player.Name)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/screentext.api.toml"
+        },
+        {
+          "id": "ref:function/ScreenText.Remove",
+          "name": "Remove",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Takes the resource's text `name` off the screen.",
+          "description": "",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The text's name."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when there was no such text."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a hint for five seconds",
+              "lua": "local hint = InGameFunction(function(words)\n    ScreenText.Set('hint', words, { y = 0.8, align = 'centre', x = 0.5 })\n    Thread.Wait(5000)\n    ScreenText.Remove('hint')\nend)\n\nPlayer.OnSpawned(function(player)\n    hint:Run(player, 'Press E at the counter to buy')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/screentext.api.toml"
+        },
+        {
+          "id": "ref:function/ScreenText.RemoveAll",
+          "name": "RemoveAll",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Takes every text of the resource off the screen; another resource's stay.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it had none."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Clear every text of the resource from a player's screen with a command",
+              "lua": "local clear = InGameFunction(function()\n    print(ScreenText.RemoveAll() and 'texts cleared' or 'there were none')\nend)\n\nCommand.Register('cleartext', function(player)\n    if not player then return end\n    clear:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/screentext.api.toml"
+        },
+        {
+          "id": "ref:function/ScreenText.GetWidth",
+          "name": "GetWidth",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "How wide a text would be with these options: its longest line, 0 to 1 of the screen's width.",
+          "description": "Nil until the game's fonts are read, and in a game that cannot draw text.",
+          "params": [
+            {
+              "name": "text",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "What it says, 1 to 512 characters."
+            },
+            {
+              "name": "options",
+              "type": "ScreenTextOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": "As `ScreenText.Set` takes them; `size`, `font` and `wrap` count."
+            }
+          ],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put a red tag right after a place's name",
+              "lua": "local label = InGameFunction(function(place)\n    local options = { x = 0.05, y = 0.1, size = 32 }\n    ScreenText.Set('place', place, options)\n    local width = ScreenText.GetWidth(place, options)\n    if width then\n        ScreenText.Set('tag', 'NEW', { x = 0.06 + width, y = 0.1, size = 32, colour = { 230, 40, 40 } })\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    label:Run(player, 'Downtown')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/screentext.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [
+        "ref:class/InGameFunction"
+      ],
+      "examples": [
+        {
+          "title": "Show each player their speed in the bottom right corner",
+          "lua": "local speedometer = InGameFunction(function()\n    while true do\n        local ped = Native.Player.PLAYER_PED_ID()\n        local speed = Native.Entity.GET_ENTITY_SPEED(ped) * 3.6\n        ScreenText.Set('speed', string.format('%d km/h', math.floor(speed)), {\n            x = 0.95, y = 0.9, size = 40, font = 'condensed', align = 'right', outline = true,\n        })\n        Thread.Wait(100)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    speedometer:Run(player)\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/ingame/screentext.api.toml"
+    },
+    {
       "id": "ref:class/Server",
       "name": "Server",
       "kind": "group",
@@ -35018,6 +35206,71 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/profile.api.toml"
+    },
+    {
+      "id": "ref:shape/ScreenTextOptions",
+      "name": "ScreenTextOptions",
+      "summary": "How `ScreenText.Set` shows a text.",
+      "description": "",
+      "fields": [
+        {
+          "name": "x",
+          "type": "number",
+          "optional": true,
+          "doc": "Across, 0 to 1 from the left: where the first line starts (its middle with `align = 'centre'`, its end with `'right'`). 0.5 when left out."
+        },
+        {
+          "name": "y",
+          "type": "number",
+          "optional": true,
+          "doc": "Down, 0 to 1 from the top: where the first line's top is. 0.5 when left out."
+        },
+        {
+          "name": "size",
+          "type": "number",
+          "optional": true,
+          "doc": "The em in pixels of a 1080 high screen, 4 to 256; 32 when left out."
+        },
+        {
+          "name": "font",
+          "type": "'regular'|'bold'|'condensed'|'heavy'|'mono'|'round'|'title'|'script'",
+          "optional": true,
+          "doc": "The face; `'regular'` when left out."
+        },
+        {
+          "name": "colour",
+          "type": "integer[]",
+          "optional": true,
+          "doc": "`{ r, g, b }` or `{ r, g, b, a }`, each 0 to 255; white when left out."
+        },
+        {
+          "name": "align",
+          "type": "'left'|'centre'|'right'",
+          "optional": true,
+          "doc": "Where each line is from `x`; `'left'` when left out."
+        },
+        {
+          "name": "wrap",
+          "type": "number",
+          "optional": true,
+          "doc": "The width a line wraps at, between words, 0 to 1 of the screen; 0 or left out: lines break only at `\\n`."
+        },
+        {
+          "name": "outline",
+          "type": "boolean",
+          "optional": true,
+          "doc": "A dark edge around each letter."
+        },
+        {
+          "name": "shadow",
+          "type": "boolean",
+          "optional": true,
+          "doc": "A dark shadow below and right of each letter (not with `outline`)."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/ingame/screentext.api.toml"
     },
     {
       "id": "ref:shape/Skin",
