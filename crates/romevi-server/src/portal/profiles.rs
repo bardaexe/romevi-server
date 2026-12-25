@@ -87,14 +87,10 @@ pub(crate) struct Broker {
     online: AtomicBool,
 }
 
-/// The permission among the fields: shared, its value is `''` (the portal may answer `true`).
-const SCREENSHOTS: &str = "screenshots";
-
 /// The names among the fields.
 const NAMES: [&str; 2] = ["username", "nickname"];
 
-/// The shared fields of a portal answer: strings only (a permission granted as `true` is `''`),
-/// nothing else; the names as a join ticket's are taken ([`unmarked`]).
+/// The shared fields of a portal answer: strings only, nothing else; the names as a join ticket's are taken ([`unmarked`]).
 fn shared(value: &Value) -> Map<String, Value> {
     value
         .as_object()
@@ -103,7 +99,6 @@ fn shared(value: &Value) -> Map<String, Value> {
                 .iter()
                 .filter_map(|(field, value)| {
                     let value = match value {
-                        Value::Bool(true) if field == SCREENSHOTS => Value::String(String::new()),
                         Value::String(name) if NAMES.contains(&field.as_str()) => {
                             Value::String(unmarked(name))
                         }

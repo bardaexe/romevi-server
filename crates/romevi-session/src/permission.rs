@@ -12,12 +12,14 @@ use serde::{Deserialize, Serialize};
 /// The fields of a player's ROME VI profile a manifest may name: they go to the launcher as
 /// [`PROFILE`] with the field. The fields every server gets are not asked for.
 pub const FIELDS: [&str; 2] = ["email", "about"];
+/// A manifest's name for pictures of the player's game (`player:TakePhoto`).
+pub const SCREENSHOTS: &str = "screenshots";
 /// A manifest's name for files the server adds while the player plays.
 pub const LATE_FILES: &str = "late_files";
 /// A manifest's name for the reason of its sites, which `ui_sites` lists.
 pub const SITES: &str = "sites";
 /// Every name a manifest's `permissions` takes, in the order the player is asked.
-pub const NAMES: [&str; 4] = ["email", "about", LATE_FILES, SITES];
+pub const NAMES: [&str; 5] = [SCREENSHOTS, "email", "about", LATE_FILES, SITES];
 /// The kind of a profile field.
 pub const PROFILE: &str = "profile";
 /// The kind of a site on the web that pages or the server's radio reach.
@@ -169,6 +171,13 @@ impl Refusal {
             Refusal::CannotAsk => format!("the player's launcher cannot be asked about {what}"),
         }
     }
+
+    /// Whether `why`, from a game, is one of these about `what`: a script hears it as it is.
+    pub fn is(why: &str, what: &str) -> bool {
+        [Self::NotAllowed, Self::NotAsked, Self::CannotAsk]
+            .iter()
+            .any(|refusal| refusal.words(what) == why)
+    }
 }
 
 #[cfg(test)]
@@ -272,5 +281,16 @@ mod tests {
             Some(MAX_REASON)
         );
         assert_eq!(checked_reason(&"a".repeat(MAX_REASON + 1)), None);
+    }
+
+    #[test]
+    fn a_games_refusal_is_known_by_its_words() {
+        let words = Refusal::NotAsked.words(SCREENSHOTS);
+        assert!(
+            words.len() <= crate::photo::MAX_WHY,
+            "it reaches the server whole"
+        );
+        assert!(Refusal::is(&words, SCREENSHOTS));
+        assert!(!Refusal::is(&words, "sites") && !Refusal::is("HDR", SCREENSHOTS));
     }
 }

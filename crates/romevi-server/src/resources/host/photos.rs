@@ -1,14 +1,15 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Photos of players' games (`player:TakePhoto`, `romevi_session::photo`): the script asked
-//! once the player shares `screenshots`; the host orders the photo from the game, puts its parts
-//! together and hands the photo to the script. Only a photo the server asked for is taken, from
-//! the game it asked; parts out of turn drop it.
+//! Photos of players' games (`player:TakePhoto`, `romevi_session::photo`): the host orders the photo
+//! from the game, which takes it only while the player allows it, puts its parts together and hands the
+//! photo to the script. Only a photo the server asked for is taken, from the game it asked; parts out of
+//! turn drop it.
 
 use super::Host;
 use romevi_session::{
     Order,
+    permission::{Refusal, SCREENSHOTS},
     photo::{Assembly, Failed, MAX_WHY, Part},
 };
 
@@ -65,18 +66,23 @@ impl Host {
             return;
         };
         waiting.remove(at);
-        let why: String = failed
-            .why
-            .chars()
-            .filter(|c| !c.is_control())
-            .take(MAX_WHY)
-            .collect();
-        self.runtime.photo_result(
-            source,
-            failed.id,
-            Err(format!("the player's game could not take the photo: {why}")),
-        );
+        self.runtime
+            .photo_result(source, failed.id, Err(refusal(&failed.why)));
     }
+}
+
+/// What a script hears of a game's refusal: the player's in its own words, anything else as the game
+/// said it.
+fn refusal(why: &str) -> String {
+    if Refusal::is(why, SCREENSHOTS) {
+        return why.to_owned();
+    }
+    let why: String = why
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(MAX_WHY)
+        .collect();
+    format!("the player's game could not take the photo: {why}")
 }
 
 #[cfg(test)]
@@ -89,6 +95,15 @@ mod tests {
         let mut bytes = vec![0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1A, b'\n'];
         bytes.extend_from_slice(&[1; 100]);
         bytes
+    }
+
+    #[test]
+    fn the_players_refusal_is_told_in_plain_words() {
+        assert_eq!(
+            super::refusal("the player did not allow screenshots"),
+            "the player did not allow screenshots"
+        );
+        assert!(super::refusal("HDR\n").ends_with("photo: HDR"));
     }
 
     #[test]

@@ -304,6 +304,9 @@ pub enum Request {
     /// for a site, `what` (`crate::pages::permissions`). An older launcher does not know it and
     /// refuses: nothing is allowed then.
     Permissions,
+    /// This server took a screenshot of the player's game just now: the launcher's Settings ›
+    /// Privacy says when the last one was.
+    CaptureTaken,
     /// Whether the game may take the server's files as they are now: `total` bytes in all, `missing`
     /// of them still to come in `files` files, after `loaded` bytes since it came to this server.
     /// Answered `{decision}`: "allow" or "refuse", from what the player allowed before the join

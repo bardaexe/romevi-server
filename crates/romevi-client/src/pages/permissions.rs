@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use romevi_session::permission::SITE;
+use romevi_session::permission::{Refusal, SCREENSHOTS, SITE};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -33,18 +33,67 @@ struct Wish {
     what: Option<String>,
 }
 
-/// What the player allows now.
-static ALLOWED: Mutex<BTreeSet<Wish>> = Mutex::new(BTreeSet::new());
+/// What the launcher last said.
+#[derive(Debug, Default)]
+struct State {
+    /// What the player allows now.
+    allowed: BTreeSet<Wish>,
+    /// What they answered at all, a no too.
+    answered: BTreeSet<Wish>,
+    /// The launcher answers these questions, or said that it does not; none before it said either.
+    answers: Option<bool>,
+    /// A screenshot was taken that the launcher was not told of yet.
+    took_screenshot: bool,
+}
 
-fn allowed() -> std::sync::MutexGuard<'static, BTreeSet<Wish>> {
-    ALLOWED.lock().unwrap_or_else(PoisonError::into_inner)
+static STATE: Mutex<State> = Mutex::new(State {
+    allowed: BTreeSet::new(),
+    answered: BTreeSet::new(),
+    answers: None,
+    took_screenshot: false,
+});
+
+fn state() -> std::sync::MutexGuard<'static, State> {
+    STATE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Whether a server may do something now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Standing {
+    Allowed,
+    Refused(Refusal),
+    /// The launcher has not said yet: the game just came to the server.
+    Unknown,
+}
+
+/// Whether the player allows this server `kind`.
+pub(crate) fn standing(kind: &str) -> Standing {
+    let state = state();
+    let wish = Wish {
+        kind: kind.to_owned(),
+        what: None,
+    };
+    if state.allowed.contains(&wish) {
+        return Standing::Allowed;
+    }
+    match state.answers {
+        None => Standing::Unknown,
+        Some(false) => Standing::Refused(Refusal::CannotAsk),
+        Some(true) if state.answered.contains(&wish) => Standing::Refused(Refusal::NotAllowed),
+        Some(true) => Standing::Refused(Refusal::NotAsked),
+    }
+}
+
+/// A screenshot was taken for this server: the launcher is told, and says when the last one was.
+pub(crate) fn took_screenshot() {
+    state().took_screenshot = true;
 }
 
 /// Of `sites`, those the player allowed for this server.
 pub(crate) fn sites(sites: &[String]) -> Vec<String> {
-    let allowed = allowed();
+    let state = state();
     let site_allowed = |site: &String| {
-        allowed.contains(&Wish {
+        state.allowed.contains(&Wish {
             kind: SITE.to_owned(),
             what: Some(site.clone()),
         })
@@ -58,12 +107,13 @@ pub(crate) fn sites(sites: &[String]) -> Vec<String> {
 
 /// The game left the server: nothing the player allowed it counts for the next one.
 pub(crate) fn clear() {
-    allowed().clear();
+    *state() = State::default();
 }
 
 /// Whether anything a server was allowed is held.
 pub(crate) fn holds() -> bool {
-    !allowed().is_empty()
+    let state = state();
+    state.answers.is_some() || state.took_screenshot
 }
 
 /// What the launcher said to `permissions`.
@@ -71,20 +121,18 @@ pub(crate) fn holds() -> bool {
 struct Heard {
     #[serde(default)]
     allowed: BTreeSet<Wish>,
+    #[serde(default)]
+    answered: BTreeSet<Wish>,
 }
 
 /// Take the launcher's answer; one it did not give this time changes nothing. The sites a server's
-/// pages reach follow at once.
+/// pages reach follow at once, and photos not sent yet are dropped when they are allowed no more.
 fn hear(heard: Result<Value, launcher::Error>) {
-    let now = match heard {
-        Ok(value) => {
-            serde_json::from_value::<Heard>(value)
-                .unwrap_or_default()
-                .allowed
-        }
+    let (now, answers) = match heard {
+        Ok(value) => (serde_json::from_value(value).unwrap_or_default(), true),
         Err(launcher::Error::Refused(why)) => {
             tracing::debug!("permissions: this launcher allows a server nothing ({why})");
-            BTreeSet::new()
+            (Heard::default(), false)
         }
         Err(_) => return,
     };
@@ -94,14 +142,30 @@ fn hear(heard: Result<Value, launcher::Error>) {
             .cloned()
             .collect()
     };
-    let changed = {
-        let mut held = allowed();
-        let changed = sites(&held) != sites(&now);
-        *held = now;
+    let sites_changed = {
+        let mut state = state();
+        let changed = sites(&state.allowed) != sites(&now.allowed);
+        state.allowed = now.allowed;
+        state.answered = now.answered;
+        state.answers = Some(answers);
         changed
     };
-    if changed {
+    if sites_changed {
         crate::pages::host::reshow_with_sites();
+    }
+    if let Standing::Refused(why) = standing(SCREENSHOTS) {
+        crate::pages::photo::taken_back(why);
+    }
+}
+
+/// Tell the launcher that a screenshot was taken since it was last told.
+fn send_taken(link: &Link, counter: &AtomicU64) {
+    if !std::mem::take(&mut state().took_screenshot) {
+        return;
+    }
+    let n = counter.fetch_add(1, Ordering::AcqRel) + 1;
+    if let Err(error) = link.request(n, &Request::CaptureTaken) {
+        tracing::warn!("permissions: the launcher was not told of a screenshot ({error})");
     }
 }
 
@@ -120,6 +184,7 @@ fn run(link: &Link, counter: &AtomicU64, stop: &AtomicBool) {
     while !stop.load(Ordering::Relaxed) {
         let n = counter.fetch_add(1, Ordering::AcqRel) + 1;
         hear(link.request(n, &Request::Permissions));
+        send_taken(link, counter);
         for _ in 0..WAIT_STEPS {
             if stop.load(Ordering::Relaxed) {
                 break;
@@ -127,6 +192,7 @@ fn run(link: &Link, counter: &AtomicU64, stop: &AtomicBool) {
             std::thread::sleep(ASK_EVERY / WAIT_STEPS);
         }
     }
+    send_taken(link, counter);
     clear();
 }
 
@@ -159,6 +225,16 @@ pub(crate) mod tests {
     /// Held by each test that uses what is allowed: it is the game run's.
     pub(crate) static ALONE: Mutex<()> = Mutex::new(());
 
+    /// As if the launcher said that the player allows `allowed`, and answered `answered`.
+    pub(crate) fn heard(allowed: &[&str], answered: &[&str]) {
+        let list = |kinds: &[&str]| -> Vec<Value> {
+            kinds.iter().map(|kind| json!({ "kind": kind })).collect()
+        };
+        hear(Ok(
+            json!({ "allowed": list(allowed), "answered": list(answered) }),
+        ));
+    }
+
     #[test]
     fn a_page_reaches_what_the_launcher_allows_and_nothing_on_the_next_server() {
         const MAP: &str = "https://map.example.com";
@@ -187,5 +263,24 @@ pub(crate) mod tests {
         hear(map_only());
         clear();
         assert!(!holds() && sites(&listed).is_empty());
+    }
+
+    #[test]
+    fn a_refusal_says_whether_the_player_was_asked() {
+        let _alone = ALONE.lock().unwrap_or_else(PoisonError::into_inner);
+        clear();
+        assert_eq!(standing(SCREENSHOTS), Standing::Unknown);
+        heard(&[SCREENSHOTS], &[SCREENSHOTS]);
+        assert_eq!(standing(SCREENSHOTS), Standing::Allowed);
+        heard(&[], &[SCREENSHOTS]);
+        assert_eq!(
+            standing(SCREENSHOTS),
+            Standing::Refused(Refusal::NotAllowed)
+        );
+        heard(&[], &[]);
+        assert_eq!(standing(SCREENSHOTS), Standing::Refused(Refusal::NotAsked));
+        hear(Err(launcher::Error::Refused("unknown request".into())));
+        assert_eq!(standing(SCREENSHOTS), Standing::Refused(Refusal::CannotAsk));
+        clear();
     }
 }

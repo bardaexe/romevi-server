@@ -129,6 +129,7 @@ the reason the player reads:
 
 ```lua
 permissions {
+    screenshots = 'Staff look at your screen when you are reported',
     email      = 'We send your receipts there',
     late_files = 'New cars arrive while you play',
     sites      = 'Pictures for the shop',
@@ -138,6 +139,7 @@ ui_sites { 'https://example.com' }
 
 | Name | What the player allows |
 | --- | --- |
+| `screenshots` | Pictures of their game, for [`player:TakePhoto`](captures.md) |
 | `email`, `about` | These fields of their ROME VI profile, for [`player:GetProfile`](player-profiles.md) |
 | `late_files` | Files your server adds while they play are downloaded at once; otherwise they wait for their next join |
 | `sites` | Nothing by itself: it gives the reason for the sites of `ui_sites`, and may be left out |

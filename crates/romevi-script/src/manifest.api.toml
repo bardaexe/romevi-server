@@ -95,7 +95,7 @@ name = "permissions"
 takes = "table"
 summary = "What the resource wants of players, each name with the reason they read before they join."
 description = """
-The names are `email` and `about` (fields of their profile, for `player:GetProfile`), `late_files`
+The names are `screenshots` (`player:TakePhoto`), `email` and `about` (fields of their profile, for `player:GetProfile`), `late_files`
 (files the server adds while they play are downloaded at once) and `sites` (only the reason for the
 sites of `ui_sites`). A reason is one line of 1 to 120 characters.
 

@@ -1,13 +1,13 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Photos of a player's game: `player:TakePhoto(options)` (`api/photo.lua`), a promise of the
-//! game's frame as a PNG, only of a player who shares `screenshots` with this server.
+//! Photos of a player's game: `player:TakePhoto(width)` (`api/photo.lua`), a promise of the game's
+//! frame as a PNG, for a resource whose manifest names `screenshots` in `permissions`.
 //!
-//! `api/photo.lua` asks the player's decision first, as `player:GetProfile('screenshots')`
-//! does, every time; only once it is shared does it ask the game here ([`primitives`]). The
-//! server orders the photo (`romevi_session::photo`), puts its parts together and hands it to
-//! [`Runtime::photo_result`]. A photo the game does not send within [`PATIENCE`] fails.
+//! The game is asked here ([`primitives`]): the server orders the photo (`romevi_session::photo`), the
+//! player's game refuses what they did not allow before they joined, and the server puts the parts
+//! together and hands them to [`Runtime::photo_result`]. A photo the game does not send within
+//! [`PATIENCE`] fails.
 
 use crate::runtime::{Outbound, Resource, Runtime};
 use mlua::{Function, Value};
@@ -167,12 +167,17 @@ mod tests {
     use super::Taken;
     use crate::{Outbound, Runtime};
     use romevi_session::resource::{ResourceInfo, cache::CachedResource, cache::version_hash};
-    use serde_json::json;
     use std::{collections::BTreeMap, time::Duration};
 
+    const MANIFEST: &[u8] = b"script 'main.lua'\npermissions { screenshots = 'For the gallery' }";
+
     fn started(script: &str) -> Runtime {
+        started_with(MANIFEST, script)
+    }
+
+    fn started_with(manifest: &[u8], script: &str) -> Runtime {
         let files = BTreeMap::from([
-            ("manifest.lua".to_owned(), b"script 'main.lua'".to_vec()),
+            ("manifest.lua".to_owned(), manifest.to_vec()),
             ("main.lua".to_owned(), script.as_bytes().to_vec()),
         ]);
         let bundle = CachedResource {
@@ -208,20 +213,18 @@ mod tests {
         end)
     "#;
 
-    /// The profile calls (id, fields) and photo calls (id, width) the runtime sent, and what
-    /// the scripts printed.
-    #[allow(clippy::type_complexity)]
-    fn drained(runtime: &mut Runtime) -> (Vec<(u64, Vec<String>)>, Vec<(u64, u32)>, Vec<String>) {
-        let (mut asked, mut photos, mut printed) = (Vec::new(), Vec::new(), Vec::new());
+    /// The photo calls (id, width) the runtime sent, and what the scripts printed.
+    fn drained(runtime: &mut Runtime) -> (Vec<(u64, u32)>, Vec<String>) {
+        let (mut photos, mut printed) = (Vec::new(), Vec::new());
         for out in runtime.drain() {
             match out {
-                Outbound::Profile { id, fields, .. } => asked.push((id, fields)),
+                Outbound::Profile { .. } => panic!("a photo asks no profile"),
                 Outbound::Photo { id, width, .. } => photos.push((id, width)),
                 Outbound::Log { message, .. } => printed.push(message),
                 _ => {}
             }
         }
-        (asked, photos, printed)
+        (photos, printed)
     }
 
     fn tick(runtime: &mut Runtime, at: Duration) {
@@ -229,16 +232,10 @@ mod tests {
     }
 
     #[test]
-    fn a_photo_is_asked_of_the_game_only_once_the_player_shares_screenshots() {
+    fn a_photo_is_asked_of_the_game_and_comes_back_once() {
         let mut runtime = started(SCRIPT);
         runtime.command(0, "go", true).unwrap();
-        let (asked, photos, _) = drained(&mut runtime);
-        assert_eq!(asked[0].1, ["screenshots"]);
-        assert!(photos.is_empty(), "not before the player's decision");
-        let shared = json!({ "screenshots": "" });
-        assert!(runtime.profile_result(3, asked[0].0, shared.as_object().unwrap()));
-        tick(&mut runtime, Duration::from_millis(10));
-        let (_, photos, _) = drained(&mut runtime);
+        let (photos, _) = drained(&mut runtime);
         assert_eq!(photos.len(), 1);
         let (id, width) = photos[0];
         assert_eq!(width, 320);
@@ -253,7 +250,7 @@ mod tests {
         );
         assert!(runtime.photo_result(3, id, Ok(taken.clone())));
         tick(&mut runtime, Duration::from_millis(20));
-        assert_eq!(drained(&mut runtime).2, ["320|180|PNG"]);
+        assert_eq!(drained(&mut runtime).1, ["320|180|PNG"]);
         assert!(!runtime.photo_result(3, id, Ok(taken)), "taken once");
     }
 
@@ -261,26 +258,32 @@ mod tests {
     fn a_refusal_or_a_game_that_never_sends_rejects() {
         let mut runtime = started(SCRIPT);
         runtime.command(0, "go", true).unwrap();
-        let (asked, _, _) = drained(&mut runtime);
-        assert!(runtime.profile_result(3, asked[0].0, &serde_json::Map::new()));
+        let (photos, _) = drained(&mut runtime);
+        let refused = "the player did not allow screenshots".to_owned();
+        assert!(runtime.photo_result(3, photos[0].0, Err(refused)));
         tick(&mut runtime, Duration::from_millis(10));
-        let (_, photos, printed) = drained(&mut runtime);
-        assert!(photos.is_empty());
         assert_eq!(
-            printed,
-            ["no: the player does not share screenshots with this server"]
+            drained(&mut runtime).1,
+            ["no: the player did not allow screenshots"]
         );
         runtime.command(0, "go", true).unwrap();
-        let (asked, _, _) = drained(&mut runtime);
-        let shared = json!({ "screenshots": "" });
-        runtime.profile_result(3, asked[0].0, shared.as_object().unwrap());
-        tick(&mut runtime, Duration::from_millis(20));
         drained(&mut runtime);
         tick(&mut runtime, super::PATIENCE + Duration::from_secs(1));
         tick(&mut runtime, super::PATIENCE + Duration::from_secs(2));
         assert_eq!(
-            drained(&mut runtime).2,
+            drained(&mut runtime).1,
             [format!("no: {}", super::TOO_LATE)]
         );
+    }
+
+    #[test]
+    fn a_resource_whose_manifest_does_not_name_screenshots_gets_an_error() {
+        let mut runtime = started_with(b"script 'main.lua'", SCRIPT);
+        runtime.command(0, "go", true).unwrap();
+        let (photos, printed) = drained(&mut runtime);
+        assert!(photos.is_empty(), "nothing goes to the game");
+        let why =
+            "player:TakePhoto: photos does not name `screenshots` in its manifest's `permissions`";
+        assert!(printed[0].contains(why), "{printed:?}");
     }
 }
