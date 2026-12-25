@@ -11,7 +11,8 @@
 //!   its own world did: more is told as gained, less as a new total.
 //! - **While the player fires** the game's count and the shots do not change in one moment, so a
 //!   difference of the shots just fired says nothing: less is told once they stopped for
-//!   [`CALM`], and more only beyond them.
+//!   [`CALM`], and more only beyond them. The game's count may also have a shot before this side
+//!   hears of it, so less is told only when it is read twice.
 //! - **What a weapon takes** is said once for each weapon in hand, before its shots are told.
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::{Duration, Instant};
@@ -36,8 +37,6 @@ pub(super) trait Quiver {
     /// The rounds of type `ammo` the player has, the clip's with the reserve's.
     fn rounds(&mut self, ammo: u32) -> Option<u32>;
     fn set(&mut self, ammo: u32, rounds: u32);
-    /// All ammunition goes.
-    fn empty(&mut self);
     /// Whatever keeps rounds from being spent is switched off.
     fn no_endless(&mut self);
 }
@@ -49,6 +48,9 @@ struct Kind {
     total: u32,
     /// When the latest shots were, that the game's count may not have yet.
     recent: VecDeque<Instant>,
+    /// The game had fewer when they were last read: a shot this side has not heard of yet, or a
+    /// loss, which the next reading tells.
+    fewer: bool,
 }
 
 #[derive(Debug, Default)]
@@ -175,7 +177,6 @@ impl Keeper {
 
     /// The player's rounds into the game.
     fn put_all(&mut self, quiver: &mut impl Quiver) {
-        quiver.empty();
         for (ammo, kind) in &mut self.kinds {
             kind.recent.clear();
             quiver.set(*ammo, kind.total);
@@ -186,10 +187,11 @@ impl Keeper {
     fn carry_out(&mut self, quiver: &mut impl Quiver, order: &Ammo, said: &mut Vec<ToServer>) {
         if order.fresh {
             self.open = true;
-            for kind in self.kinds.values_mut() {
+            // What the game has of a type not known yet shows as a gain once a weapon takes it.
+            for (ammo, kind) in &mut self.kinds {
                 kind.total = 0;
+                quiver.set(*ammo, 0);
             }
-            quiver.empty();
         }
         let mut changes: BTreeMap<u32, i64> = BTreeMap::new();
         for (weapon, by) in &order.weapons {
@@ -231,11 +233,14 @@ impl Keeper {
             }
             let unsure = u32::try_from(kind.recent.len()).unwrap_or(u32::MAX);
             let most = kind.total.saturating_add(unsure);
+            let fewer = held < kind.total && kind.recent.is_empty();
+            let stood = std::mem::replace(&mut kind.fewer, fewer);
             if held > most {
                 let rounds = held - most;
                 kind.total += rounds;
                 said.push(ToServer::AmmoGained { ammo, rounds });
-            } else if held < kind.total && kind.recent.is_empty() {
+            } else if fewer && stood {
+                kind.fewer = false;
                 kind.total = held;
                 said.push(ToServer::AmmoReport { ammo, rounds: held });
             }
