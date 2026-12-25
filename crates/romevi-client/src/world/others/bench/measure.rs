@@ -44,6 +44,8 @@ pub(super) struct Measured {
     /// How much the stand-in goes up and down against the ground from frame to frame: 95 % of
     /// the frames, in millimetres.
     pub bobs: f32,
+    /// How far off the ground its feet are: 95 % of the frames, in metres.
+    pub floats: f32,
     pub samples: f64,
     pub delay: f64,
 }
@@ -113,6 +115,8 @@ pub(super) fn measure(path: &Path, ran: &Ran) -> Measured {
         .map(|pair| (above(&pair[1]) - above(&pair[0])).abs() * MILLIMETRES)
         .collect();
     measured.bobs = percentile(&mut bobs, 95);
+    let mut floats: Vec<f32> = frames.iter().map(|frame| above(frame).abs()).collect();
+    measured.floats = percentile(&mut floats, 95);
     let (mut changes, mut last_speed) = (Vec::new(), None::<f32>);
     for pair in frames.windows(2) {
         let dt = ((pair[1].ms - pair[0].ms) / 1000.0) as f32;

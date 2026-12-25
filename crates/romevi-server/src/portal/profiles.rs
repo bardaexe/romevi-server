@@ -23,6 +23,7 @@
 //! Profile values are never logged.
 
 use super::client::{Portal, PortalError};
+use crate::identity::auth::names::unmarked;
 use serde_json::{Map, Value, json};
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -125,8 +126,11 @@ pub(crate) struct Broker {
 /// The permission among the fields: shared, its value is `''` (the portal may answer `true`).
 const SCREENSHOTS: &str = "screenshots";
 
+/// The names among the fields.
+const NAMES: [&str; 2] = ["username", "nickname"];
+
 /// The shared fields of a portal answer: strings only (a permission granted as `true` is `''`),
-/// nothing else.
+/// nothing else; the names as a join ticket's are taken ([`unmarked`]).
 fn shared(value: &Value) -> Map<String, Value> {
     value
         .as_object()
@@ -136,6 +140,9 @@ fn shared(value: &Value) -> Map<String, Value> {
                 .filter_map(|(field, value)| {
                     let value = match value {
                         Value::Bool(true) if field == SCREENSHOTS => Value::String(String::new()),
+                        Value::String(name) if NAMES.contains(&field.as_str()) => {
+                            Value::String(unmarked(name))
+                        }
                         Value::String(_) => value.clone(),
                         _ => return None,
                     };
@@ -559,6 +566,13 @@ mod tests {
             )
         );
         assert!(portal.polled.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_name_from_the_portal_brings_no_marks_of_the_game() {
+        let profile = json!({ "nickname": "~b~Leaf", "username": "leaf", "about": "3~5" });
+        let taken = json!({ "nickname": "-b-Leaf", "username": "leaf", "about": "3~5" });
+        assert_eq!(Value::Object(shared(&profile)), taken);
     }
 
     #[test]

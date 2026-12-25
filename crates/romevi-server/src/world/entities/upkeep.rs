@@ -53,7 +53,7 @@ impl Registry {
         // Who populates which cell of the streets: games whose cells changed are told.
         let mut happenings = self.streets.assign(players, &self.routing, streets);
         self.unseat_gone(players, &mut happenings);
-        let silent = self.take_from_silent(now);
+        let silent = self.take_from_silent(now, players);
         let nearby = Nearby::new(players, &self.routing);
         let chosen = self.choose(&nearby, streets);
         let round = Round {

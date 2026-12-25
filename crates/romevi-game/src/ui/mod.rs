@@ -21,6 +21,7 @@ pub mod code;
 pub mod interaction;
 pub mod list_menu;
 pub mod notice;
+mod notice_fit;
 pub mod open_screens;
 pub mod pause;
 pub mod prompt;
@@ -126,6 +127,15 @@ pub fn words(text: &str, most: usize) -> std::ffi::CString {
     }
     // No NUL is left: the conversion cannot fail.
     std::ffi::CString::new(clean).unwrap_or_default()
+}
+
+/// [`words`] for a text that is not known to be read as HTML, as a notice's is: `<` and `>` become
+/// the signs that look like them, so no text brings marks of its own.
+pub fn plain_words(text: &str, most: usize) -> std::ffi::CString {
+    words(
+        &text.replace('<', "\u{2039}").replace('>', "\u{203A}"),
+        most,
+    )
 }
 
 // --- Notices (`notice`) ------------------------------------------------------------------------

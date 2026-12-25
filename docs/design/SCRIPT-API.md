@@ -1781,7 +1781,7 @@ Methods of `Player`. **New.**
 
 | Method | Returns | Meaning |
 | --- | --- | --- |
-| `player:Notify(text, { kind, title, duration })` | `true`, or `false, why` | A notice of the game's own: `'toast'` (the default), `'tip'`, `'card'`, `'big'` or `'banner'`; `duration` 1000 to 30000 ms. At most ten a second a player (`'limit'`). |
+| `player:Notify(text, { kind, title, duration })` | `true`, or `false, why` | A notice of the game's own: `'tip'` (the default), `'toast'`, `'card'`, `'big'` or `'banner'`, always whole (a kind without room gives way to `'tip'`); `text` up to 200 letters; `duration` 1000 to 30000 ms. At most ten a second a player (`'limit'`). |
 | `player:ClearNotices(kind?)` | `true`, or `false, why` | Takes down the notices shown, of one kind or all. |
 | `player:SetObjective(text?)` | `true`, or `false, why` | The game's objective line; nil clears it. |
 

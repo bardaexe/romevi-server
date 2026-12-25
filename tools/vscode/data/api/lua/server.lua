@@ -315,9 +315,9 @@
 
 ---What `player:Notify` takes.
 ---@class NoticeOptions
----@field kind? 'toast'|'tip'|'card'|'big'|'banner' `'toast'` if left out.
----@field title? string At most 60 bytes: for `'card'`, `'big'` and `'banner'`.
----@field duration? integer 1000 to 30000 milliseconds. The kind's own if left out.
+---@field kind? 'toast'|'tip'|'card'|'big'|'banner' `'tip'` if left out.
+---@field title? string At most 60 bytes. `'toast'` shows none.
+---@field duration? integer 1000 to 30000 milliseconds. The kind's own if left out, longer for a long text.
 
 ---What `Occluder.CreateBox` takes about a box.
 ---@class OccluderBoxOptions
@@ -602,7 +602,7 @@
 
 ---A vehicle's broken parts, by the game's numbers. Read, all three lists are there.
 ---@class VehicleCondition
----@field doorsOff? integer[] The doors that are off: 0 to 5.
+---@field doorsOff? integer[] The doors that are off: 0 to 31 (see `Vehicle:IsDoorOpen`).
 ---@field tyresBurst? integer[] The wheels whose tyre is burst: 0 to 5.
 ---@field windowsGone? integer[] The windows that are gone: 0 to 11.
 
@@ -6416,7 +6416,7 @@ function ParticleEffect_methods:SetScale(scale) end
 ---**Print how opaque a looped effect is**
 ---```lua
 ---Command.Register('effect-get-alpha', function()
----    local effect = ParticleEffect.Create('anm_liquid', 'anm_liquid_water_shower', Vector3(-990.0, -2700.0, 20.0), { alpha = 0.5 })
+---    local effect = ParticleEffect.Create('scr_ie', 'scr_ie_bdc_engine_smoke', Vector3(-990.0, -2700.0, 20.0), { alpha = 0.5 })
 ---    print(effect:GetAlpha())
 ---end)
 ---```
@@ -11051,20 +11051,20 @@ function Player_methods:AskBone(bone) end
 
 ---Shows the player a notice of the game's own.
 ---
----The kinds are the game's: `'toast'` (a small message at the side, the default), `'tip'` (a help
----tip), `'card'` (a card with a title and a line), `'big'` (a big headline in the middle, with a
----line under it) and `'banner'` (a wide band across the screen). `'card'` and `'big'` show the
----title and the text; `'toast'` and `'tip'` show the text; `'banner'` shows the title, or the text
----without one. At most ten a second per player: more are not shown, and the answer is
----`false, 'limit'`.
+---The kinds are the game's: `'tip'` (its help box at the top left, the default), `'toast'` (a line of
+---its feed at the right), `'card'` (a box at the top right with a title and two short lines), `'big'`
+---(a headline in the middle, with a line under it) and `'banner'` (the words it shows for a place).
+---`'tip'` and `'toast'` wrap a text over as many lines as it takes. A text the other kinds have no
+---room for is shown as a `'tip'`, whole. At most ten a second per player: more are not shown, and the
+---answer is `false, 'limit'`.
 ---
----**Welcome every player who spawns with a card**
+---**Tell every player who spawns what to do, over several lines**
 ---```lua
 ---Player.OnSpawned(function(player)
----    player:Notify('Have a look around.', { kind = 'card', title = 'Welcome' })
+---    player:Notify('Find the coffee shop at the beach.\nTalk to the owner there to get your first job, and come back before night.')
 ---end)
 ---```
----@param text string At most 200 bytes.
+---@param text string At most 200 letters. A line break is one on the screen too.
 ---@param options? NoticeOptions
 ---@return boolean
 ---@return reason?
@@ -13982,7 +13982,7 @@ function Vehicle_methods:IsDestroyed() end
 ---Whether the server has one of its doors open.
 ---
 ---A player who opens or shuts a door by hand changes it too: the game that drives the car tells the
----server. A door the model lacks, or one torn off, reads as the server last had it.
+---server. A door the model lacks, or one torn off, reads as shut once a game simulates the vehicle.
 ---
 ---**Tell the player whether the boot of their car is open**
 ---```lua
@@ -13995,7 +13995,7 @@ function Vehicle_methods:IsDestroyed() end
 ---    return vehicle:IsDoorOpen(BOOT) and 'The boot is open' or 'The boot is shut'
 ---end)
 ---```
----@param door integer The game's door number, 0 to 5: front left 0, rear left 1, front right 2, rear right 3, the hood 4, the boot 5 (as read on one car).
+---@param door integer The game's door number, 0 to 31: front left 0, rear left 1, front right 2, rear right 3, the hood 4, the boot 5 (as read on one car); the numbers from 6 on are a vehicle's further doors, as the game numbers them (its own missions open 17 most often).
 ---@return boolean # False when the vehicle is gone.
 function Vehicle_methods:IsDoorOpen(door) end
 
@@ -14012,7 +14012,7 @@ function Vehicle_methods:IsDoorOpen(door) end
 ---    return 'Open doors: ' .. table.concat(open, ', ')
 ---end)
 ---```
----@return integer[] # The open doors' numbers (0 to 5), rising; empty when none is open or the vehicle is gone.
+---@return integer[] # The open doors' numbers (0 to 31), rising; empty when none is open or the vehicle is gone.
 function Vehicle_methods:GetOpenDoors() end
 
 ---Opens or shuts one of its doors in every game.
@@ -14032,7 +14032,7 @@ function Vehicle_methods:GetOpenDoors() end
 ---    if not ok then return 'Could not open it: ' .. why end
 ---end)
 ---```
----@param door integer The game's door number, 0 to 5 (see `IsDoorOpen`).
+---@param door integer The game's door number, 0 to 31 (see `IsDoorOpen`).
 ---@param open boolean True opens it, false shuts it.
 ---@return boolean
 ---@return reason?
@@ -14108,7 +14108,7 @@ function Vehicle_methods:ClearParts() end
 ---    print(vehicle:GetOccupant(-1))
 ---end)
 ---```
----@param seat integer -1 for the driver's, 0 to 15 for the passengers'.
+---@param seat integer -1 for the driver's, 0 to 31 for the passengers'.
 ---@return Player|Ped|nil # Nil for an empty seat.
 function Vehicle_methods:GetOccupant(seat) end
 

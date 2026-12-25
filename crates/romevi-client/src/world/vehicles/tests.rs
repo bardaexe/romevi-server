@@ -101,6 +101,7 @@ fn a_bucket_change_leaves_the_player_s_cars_in_the_old_bucket() {
         generation: 1,
         wrecked: false,
         held: Default::default(),
+        doors: Default::default(),
         following: Following::default(),
     };
     let then = Instant::now();

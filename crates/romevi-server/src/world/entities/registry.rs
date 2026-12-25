@@ -32,6 +32,8 @@ pub(crate) struct Registry {
     pub(super) maintained: Option<Instant>,
     /// When the last round of upkeep was, whatever hurried the next.
     pub(super) last_round: Option<Instant>,
+    /// The games that were silent and have not spoken since (`silence`).
+    pub(super) quiet: super::silence::Quiet,
     /// How many entities each player's game lost in the current minute (`lost`).
     pub(super) losses: super::lost::Losses,
 }

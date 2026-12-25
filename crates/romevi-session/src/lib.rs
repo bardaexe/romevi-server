@@ -312,6 +312,8 @@ pub mod state;
 /// divided by 57.3) and the rotation of bodies, rides, fastenings, markers and seats degrees (games
 /// sent and showed radians); an aim point is where the camera looks. A game says how what it
 /// simulates is every half second even when it did not change ([`control::Deltas`]).
+/// Protocol 42: a vehicle's doors are thirty-two bits, not six, in its body, in what a simulating
+/// game takes up and in its broken parts ([`entity::door`], [`condition::DOORS`]).
 /// Only a game and a server that are both 42 talk.
 pub const VERSION: &str = "42";
 pub mod condition;

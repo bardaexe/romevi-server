@@ -161,8 +161,38 @@ the reports, `interactions.rs` making and taking away, `mod.rs` the game's side)
 
 ### 5.3 Notices
 
-The five kinds as SixM posts them: `banner` (type 0), `big` (1), `tip` (4), `toast` (11), `card`
-(12); words up to 200 bytes, at most 30 s.
+The five kinds as SixM posts them, at most 30 s. What each is and has room for was read in the
+game's own layout and style files (2160 lines high; the letter sizes are those of the normal text
+size, and go up to 84 with the player's setting):
+
+| Kind | Type, the game's feed | Place | Its text |
+| --- | --- | --- | --- |
+| `tip` | 4, help (`help_feedcat_general`) | Top left, under the first 519 lines | 816 wide, letters of 48, wraps, no limit of height and no "…" |
+| `toast` | 11, ticker (`ticker_feedcat_general`) | Right, half way up; a list | Up to 1200 wide, letters of 52, wraps, no limit and no "…" |
+| `card` | 12, toast (`toast_feedcat_general`) | Top right | Title: one line of 692, then "…". Text: 692 by 160, which is two lines, then "…". The picture's place at its side stays |
+| the same, `toast_feedcat_skinny` | 12 | Top right, no title | Up to 1088 by 280, about four lines, then "…" |
+| `big` | 1, central (`+0x60` the headline, `+0x58` the line under it, `+0x68` one over it) | Middle | Headline: one line in capitals of 160. The line under it wraps at 2000 |
+| `banner` | 0, area name (`areaname_feedcat_general`) | Top middle | One line, then "…" |
+
+Until 2026-12-25 a long text on a card was cut after two lines. Now `ui/notice_fit.rs` chooses: a
+kind without room for the words gives way to the help box, which the game itself uses for its long
+instructions (up to 433 letters). The default kind is the help box for the same reason. The rooms
+are counted in letters, on the safe side.
+
+The game's own scripts give these fields words with its marks in them (`~b~`, `~n~`,
+`~INPUT_...~`), so ours may have them; any other `~` becomes a dash. Conditions in the game's files
+refuse a post (id 0): help and ticker when the player turned them off in the settings, help also
+while the death camera runs. A refused tip is posted as skinny toasts, a long one in parts.
+
+The text fields read HTML too: a `<b>` in a resource's words was gone and made the rest bold (seen in
+the game, 2026-12-25). The reader of that (`+0x458D9B0`) knows `&lt;`, `&gt;`, `&amp;`, `&quot;`,
+`&apos;`, `&nbsp;` and `&#...;`, so `notice.rs` posts `<`, `>` and `&` as the first three. Whether the
+labels of menus, interactions, prompts and blips are read the same way was not seen: there `<` and
+`>` become the look-alikes U+2039 and U+203A (`ui::plain_words`).
+
+The game draws text with one font library for its language (`gfxfontlib_efigs`, and one each for
+Japanese, Korean and the two Chinese). None has a Hebrew, Arabic or Thai letter, and Japanese ones
+are only in the Japanese library: letters a library lacks show as empty boxes.
 
 ## 6. Probes (for the owner)
 

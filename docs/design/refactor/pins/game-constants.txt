@@ -1768,6 +1768,41 @@ src/guards/engine.rs: const PED_FIRST: &str = "ped-array-first"
 src/guards/engine.rs: const PED_SECOND: &str = "ped-array-second"
 src/guards/engine.rs: const PENDING_SET: &str = "pending-creation-set-full"
 src/guards/engine.rs: const NEW_OBJECT: &str = "new-object-component-copy"
+src/guards/far_grid.rs: 0x45DA40
+src/guards/far_grid.rs: 0x81
+src/guards/far_grid.rs: 0xF9
+src/guards/far_grid.rs: 0xFF
+src/guards/far_grid.rs: 0xFF
+src/guards/far_grid.rs: 0x03
+src/guards/far_grid.rs: 0x00
+src/guards/far_grid.rs: 0x77
+src/guards/far_grid.rs: 0x0F
+src/guards/far_grid.rs: 0x89
+src/guards/far_grid.rs: 0xC8
+src/guards/far_grid.rs: 0xC1
+src/guards/far_grid.rs: 0xE9
+src/guards/far_grid.rs: 0x09
+src/guards/far_grid.rs: 0x25
+src/guards/far_grid.rs: 0xFF
+src/guards/far_grid.rs: 0x01
+src/guards/far_grid.rs: 0x00
+src/guards/far_grid.rs: 0x00
+src/guards/far_grid.rs: 0x89
+src/guards/far_grid.rs: 0x02
+src/guards/far_grid.rs: 0x41
+src/guards/far_grid.rs: 0x89
+src/guards/far_grid.rs: 0x08
+src/guards/far_grid.rs: 0xC3
+src/guards/far_grid.rs: 0x81
+src/guards/far_grid.rs: 0xE1
+src/guards/far_grid.rs: 0xFF
+src/guards/far_grid.rs: 0xFF
+src/guards/far_grid.rs: 0x03
+src/guards/far_grid.rs: 0x00
+src/guards/far_grid.rs: 0x90
+src/guards/far_grid.rs: 0x90
+src/guards/far_grid.rs: const SPLIT: usize = 0x45_DA40
+src/guards/far_grid.rs: const NOT_THIS_BUILD: Refused = "the code is not this build's"
 src/guards/forced_save.rs: 0x1B6B6FB
 src/guards/forced_save.rs: 0x83
 src/guards/forced_save.rs: 0xF8
@@ -7099,6 +7134,7 @@ src/ui/notice.rs: 0x68
 src/ui/notice.rs: 0xEDE11BCF
 src/ui/notice.rs: 0x60
 src/ui/notice.rs: 0x68
+src/ui/notice.rs: 0xBC0DEBB4
 src/ui/notice.rs: 0x60
 src/ui/notice.rs: 0xC8
 src/ui/notice.rs: 0x33104E7C
@@ -7111,7 +7147,20 @@ src/ui/notice.rs: const SOUND_B: usize = 0x40
 src/ui/notice.rs: const TYPE: usize = 0x48
 src/ui/notice.rs: const SECONDS: usize = 0x4C
 src/ui/notice.rs: const MOST_SECONDS: f32 = 30.0
-src/ui/notice.rs: const MOST_TEXT: usize = 200
+src/ui/notice.rs: const MOST_TEXT: usize = 1000
+src/ui/notice_fit.rs: 0xFDECCF42
+src/ui/notice_fit.rs: b"_|=,"
+src/ui/notice_fit.rs: const SKINNY_TOAST: u32 = 0xFDEC_CF42
+src/ui/notice_fit.rs: const CARD_TITLE: usize = 20
+src/ui/notice_fit.rs: const CARD_TEXT: usize = 44
+src/ui/notice_fit.rs: const HEADLINE: usize = 24
+src/ui/notice_fit.rs: const BANNER: usize = 40
+src/ui/notice_fit.rs: const SKINNY: usize = 90
+src/ui/notice_fit.rs: const LETTERS_A_SECOND: f32 = 15.0
+src/ui/notice_fit.rs: const NOTICED_AFTER: f32 = 2.0
+src/ui/notice_fit.rs: const WIDE: std::ops::Range<char> = '\u{1100}'..'\u{1200}'
+src/ui/notice_fit.rs: const WIDE_FROM: char = '\u{2E80}'
+src/ui/notice_fit.rs: const A_LINE: usize = CARD_TEXT / 2
 src/ui/open_screens.rs: 0x9848C01
 src/ui/open_screens.rs: 0xABBE2E0
 src/ui/open_screens.rs: 0xABBE2E1

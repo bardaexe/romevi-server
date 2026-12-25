@@ -115,7 +115,7 @@ end)
 title = "Print how opaque a looped effect is"
 lua = '''
 Command.Register('effect-get-alpha', function()
-    local effect = ParticleEffect.Create('anm_liquid', 'anm_liquid_water_shower', Vector3(-990.0, -2700.0, 20.0), { alpha = 0.5 })
+    local effect = ParticleEffect.Create('scr_ie', 'scr_ie_bdc_engine_smoke', Vector3(-990.0, -2700.0, 20.0), { alpha = 0.5 })
     print(effect:GetAlpha())
 end)
 '''

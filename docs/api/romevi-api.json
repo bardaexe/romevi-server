@@ -12545,7 +12545,7 @@
           "examples": [
             {
               "title": "Print how opaque a looped effect is",
-              "lua": "Command.Register('effect-get-alpha', function()\n    local effect = ParticleEffect.Create('anm_liquid', 'anm_liquid_water_shower', Vector3(-990.0, -2700.0, 20.0), { alpha = 0.5 })\n    print(effect:GetAlpha())\nend)\n"
+              "lua": "Command.Register('effect-get-alpha', function()\n    local effect = ParticleEffect.Create('scr_ie', 'scr_ie_bdc_engine_smoke', Vector3(-990.0, -2700.0, 20.0), { alpha = 0.5 })\n    print(effect:GetAlpha())\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
@@ -22730,14 +22730,14 @@
             "server"
           ],
           "summary": "Shows the player a notice of the game's own.",
-          "description": "The kinds are the game's: `'toast'` (a small message at the side, the default), `'tip'` (a help\ntip), `'card'` (a card with a title and a line), `'big'` (a big headline in the middle, with a\nline under it) and `'banner'` (a wide band across the screen). `'card'` and `'big'` show the\ntitle and the text; `'toast'` and `'tip'` show the text; `'banner'` shows the title, or the text\nwithout one. At most ten a second per player: more are not shown, and the answer is\n`false, 'limit'`.",
+          "description": "The kinds are the game's: `'tip'` (its help box at the top left, the default), `'toast'` (a line of\nits feed at the right), `'card'` (a box at the top right with a title and two short lines), `'big'`\n(a headline in the middle, with a line under it) and `'banner'` (the words it shows for a place).\n`'tip'` and `'toast'` wrap a text over as many lines as it takes. A text the other kinds have no\nroom for is shown as a `'tip'`, whole. At most ten a second per player: more are not shown, and the\nanswer is `false, 'limit'`.",
           "params": [
             {
               "name": "text",
               "type": "string",
               "optional": false,
               "variadic": false,
-              "doc": "At most 200 bytes."
+              "doc": "At most 200 letters. A line break is one on the screen too."
             },
             {
               "name": "options",
@@ -22767,8 +22767,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Welcome every player who spawns with a card",
-              "lua": "Player.OnSpawned(function(player)\n    player:Notify('Have a look around.', { kind = 'card', title = 'Welcome' })\nend)\n"
+              "title": "Tell every player who spawns what to do, over several lines",
+              "lua": "Player.OnSpawned(function(player)\n    player:Notify('Find the coffee shop at the beach.\\nTalk to the owner there to get your first job, and come back before night.')\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/notice.api.toml"
@@ -29499,14 +29499,14 @@
             "server"
           ],
           "summary": "Whether the server has one of its doors open.",
-          "description": "A player who opens or shuts a door by hand changes it too: the game that drives the car tells the\nserver. A door the model lacks, or one torn off, reads as the server last had it.",
+          "description": "A player who opens or shuts a door by hand changes it too: the game that drives the car tells the\nserver. A door the model lacks, or one torn off, reads as shut once a game simulates the vehicle.",
           "params": [
             {
               "name": "door",
               "type": "integer",
               "optional": false,
               "variadic": false,
-              "doc": "The game's door number, 0 to 5: front left 0, rear left 1, front right 2, rear right 3, the hood 4, the boot 5 (as read on one car)."
+              "doc": "The game's door number, 0 to 31: front left 0, rear left 1, front right 2, rear right 3, the hood 4, the boot 5 (as read on one car); the numbers from 6 on are a vehicle's further doors, as the game numbers them (its own missions open 17 most often)."
             }
           ],
           "returns": [
@@ -29539,7 +29539,7 @@
           "returns": [
             {
               "type": "integer[]",
-              "doc": "The open doors' numbers (0 to 5), rising; empty when none is open or the vehicle is gone."
+              "doc": "The open doors' numbers (0 to 31), rising; empty when none is open or the vehicle is gone."
             }
           ],
           "reasons": [],
@@ -29568,7 +29568,7 @@
               "type": "integer",
               "optional": false,
               "variadic": false,
-              "doc": "The game's door number, 0 to 5 (see `IsDoorOpen`)."
+              "doc": "The game's door number, 0 to 31 (see `IsDoorOpen`)."
             },
             {
               "name": "open",
@@ -29718,7 +29718,7 @@
               "type": "integer",
               "optional": false,
               "variadic": false,
-              "doc": "-1 for the driver's, 0 to 15 for the passengers'."
+              "doc": "-1 for the driver's, 0 to 31 for the passengers'."
             }
           ],
           "returns": [
@@ -34623,19 +34623,19 @@
           "name": "kind",
           "type": "'toast'|'tip'|'card'|'big'|'banner'",
           "optional": true,
-          "doc": "`'toast'` if left out."
+          "doc": "`'tip'` if left out."
         },
         {
           "name": "title",
           "type": "string",
           "optional": true,
-          "doc": "At most 60 bytes: for `'card'`, `'big'` and `'banner'`."
+          "doc": "At most 60 bytes. `'toast'` shows none."
         },
         {
           "name": "duration",
           "type": "integer",
           "optional": true,
-          "doc": "1000 to 30000 milliseconds. The kind's own if left out."
+          "doc": "1000 to 30000 milliseconds. The kind's own if left out, longer for a long text."
         }
       ],
       "since": null,
@@ -36065,7 +36065,7 @@
           "name": "doorsOff",
           "type": "integer[]",
           "optional": true,
-          "doc": "The doors that are off: 0 to 5."
+          "doc": "The doors that are off: 0 to 31 (see `Vehicle:IsDoorOpen`)."
         },
         {
           "name": "tyresBurst",

@@ -13,7 +13,8 @@
 //!    leaves it out, though its player is still there.
 //! 2. **Taken away.** The unit goes to the game near it that would have it, as always. The silent
 //!    game is passed over ([`PASSED_OVER`], twice as long each time in a row), so nothing goes back
-//!    and forth; its late reports carry an old generation and count for nothing.
+//!    and forth; its late reports carry an old generation and count for nothing. While another is
+//!    near it is given nothing else either, but for one thing now and then ([`Quiet`]).
 //! 3. **Waiting.** When no game can have it, nobody simulates it and it waits: the server keeps
 //!    all of it (place, rotation, seats, health, damage, doors, task, look) and sets its speed
 //!    and its driver's controls aside ([`Pause`]). A view that names no simulator tells the games
@@ -62,6 +63,64 @@ struct Passed {
     times: u32,
 }
 
+/// `player`'s game was silent at `now`: noted in `passed`, to be passed over twice as long as the
+/// time before.
+fn pass_over(passed: &mut Vec<Passed>, player: PlayerId, now: Instant) {
+    let times = passed
+        .iter()
+        .find(|passed| passed.by == player)
+        .map_or(0, |passed| passed.times);
+    let wait = PASSED_OVER
+        .saturating_mul(1 << times.min(4))
+        .min(PASSED_OVER_MOST);
+    passed.retain(|passed| passed.by != player);
+    passed.push(Passed {
+        by: player,
+        until: now + wait,
+        times: times + 1,
+    });
+}
+
+/// The games that were silent about something and have said nothing of anything since. Such a
+/// game simulates nothing any more, which would make it the first the streets are spread to; so
+/// while another is near it is given nothing, but for one thing now and then to see whether it
+/// speaks.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Quiet(Vec<Passed>);
+
+impl Quiet {
+    /// Whether `player`'s game, simulating `load` things, may be given one more at `now` where
+    /// another game could have it.
+    pub(super) fn may_have(&self, player: PlayerId, load: usize, now: Instant) -> bool {
+        self.0
+            .iter()
+            .find(|passed| passed.by == player)
+            .is_none_or(|passed| now >= passed.until && load == 0)
+    }
+
+    /// Its game said something.
+    pub(super) fn heard(&mut self, player: PlayerId) {
+        self.0.retain(|passed| passed.by != player);
+    }
+
+    /// Its game was silent about something at `now`: once for all it was silent about then.
+    fn silent(&mut self, player: PlayerId, now: Instant) {
+        if self
+            .0
+            .iter()
+            .all(|passed| passed.by != player || now >= passed.until)
+        {
+            pass_over(&mut self.0, player, now);
+        }
+    }
+
+    /// Those whose player is gone are forgotten.
+    fn keep(&mut self, players: &[Presence]) {
+        self.0
+            .retain(|passed| players.iter().any(|player| player.id == passed.by));
+    }
+}
+
 /// How an entity's simulating game is heard, and what waits meanwhile.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Watch {
@@ -101,24 +160,6 @@ impl Watch {
         let limit = if self.reported { UNREPORTED } else { TAKING_UP };
         self.heard
             .is_some_and(|heard| now.saturating_duration_since(heard) > limit)
-    }
-
-    /// `player`'s game was silent: it is passed over for a while.
-    fn pass_over(&mut self, player: PlayerId, now: Instant) {
-        let times = self
-            .passed
-            .iter()
-            .find(|passed| passed.by == player)
-            .map_or(0, |passed| passed.times);
-        let wait = PASSED_OVER
-            .saturating_mul(1 << times.min(4))
-            .min(PASSED_OVER_MOST);
-        self.passed.retain(|passed| passed.by != player);
-        self.passed.push(Passed {
-            by: player,
-            until: now + wait,
-            times: times + 1,
-        });
     }
 
     /// Whether `player`'s game is passed over at `now`.
@@ -170,7 +211,12 @@ impl Registry {
     /// Take what a game is silent about away from it, whole units at a time: the round of
     /// [`Registry::maintain`] that calls this then gives them to other games, or they wait. The
     /// hand-overs it made.
-    pub(super) fn take_from_silent(&mut self, now: Instant) -> Vec<Happening> {
+    pub(super) fn take_from_silent(
+        &mut self,
+        now: Instant,
+        players: &[Presence],
+    ) -> Vec<Happening> {
+        self.quiet.keep(players);
         let held_up = self.held_up(now);
         self.last_round = Some(now);
         let mut silent = Vec::new();
@@ -221,9 +267,12 @@ impl Registry {
                 continue;
             }
             if let Some(entity) = self.entities.get_mut(&member) {
-                entity.watch.pass_over(player, now);
+                pass_over(&mut entity.watch.passed, player, now);
             }
             happenings.extend(self.hand(member, None));
+        }
+        if !driven {
+            self.quiet.silent(player, now);
         }
         happenings
     }

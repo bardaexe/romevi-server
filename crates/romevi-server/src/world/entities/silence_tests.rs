@@ -345,3 +345,49 @@ fn a_server_that_stood_still_takes_no_game_for_silent() {
         assert_eq!(world.holder(id), Some(B), "{kind:?}");
     }
 }
+
+#[test]
+fn the_streets_are_not_spread_to_a_game_that_was_silent() {
+    let mut world = World::new(&[there(A, 5.0), there(B, 20.0)]);
+    let walkers: Vec<EntityId> = (0..8)
+        .map(|_| {
+            let body = Body::at([10.0, 0.0, 0.0], 0.0);
+            world
+                .registry
+                .create(Kind::Ped, 7, &body, Origin::Street(A))
+                .unwrap()
+        })
+        .collect();
+    world.round();
+    let held = |world: &World, by| {
+        let holds = |id: &&EntityId| world.holder(**id) == Some(by);
+        walkers.iter().filter(holds).count()
+    };
+    assert!(held(&world, A) >= 2 && held(&world, B) >= 2, "spread");
+    // B's game never speaks. A's has all of them soon, and from then on B holds one at most.
+    let mut most = 0;
+    for step in 0..240u32 {
+        world.now += EVERY;
+        for id in &walkers {
+            if world.holder(*id) == Some(A) {
+                world.says(A, *id, 10.0);
+            }
+        }
+        world.round();
+        if step > 20 {
+            most = most.max(held(&world, B));
+        }
+    }
+    assert_eq!(most, 1, "one now and then, to see whether it speaks");
+    // It speaks: it has its share again.
+    for _ in 0..200u32 {
+        world.now += EVERY;
+        for id in &walkers {
+            if let Some(player) = world.holder(*id) {
+                world.says(player, *id, 10.0);
+            }
+        }
+        world.round();
+    }
+    assert!(held(&world, B) >= 2, "{}", held(&world, B));
+}
