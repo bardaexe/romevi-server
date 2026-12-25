@@ -237,3 +237,21 @@ fn nothing_is_told_before_the_server_opened() {
     assert!(keeper.frame(&mut game, true, now + POLL_EVERY).is_empty());
     assert_eq!(*game.nine(), 40);
 }
+
+#[test]
+fn the_next_session_hears_again_which_rounds_a_weapon_takes() {
+    let told = || {
+        super::with(|state| {
+            let mut quiver = Fake::default();
+            let said = state.keeper.frame(&mut quiver, true, Instant::now());
+            said.iter()
+                .any(|packet| matches!(packet, ToServer::AmmoType { .. }))
+        })
+    };
+    super::clear();
+    assert!(told());
+    assert!(!told(), "once a session");
+    super::clear();
+    assert!(told());
+    super::clear();
+}

@@ -109,3 +109,19 @@ pub(crate) fn clear() {
         outbox.clear();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_next_session_hears_again_what_the_player_aims_at() {
+        let sent = Aim {
+            sent: Some(7),
+            sent_at: Some(Instant::now()),
+        };
+        *AIM.lock().unwrap() = Some(sent);
+        clear();
+        assert!(AIM.lock().unwrap().is_none());
+    }
+}

@@ -151,12 +151,8 @@ impl Session {
         crate::pages::notice::hide_hold();
         let mut connection = entered.map_err(|entry| not_entered(address, entry))?;
         tracing::info!("joined {server} as player {}", connection.player_id);
-        super::other_runtime::tell(&mut connection);
-        crate::voice::seated(connection.voice_lane());
         self.watch.heard(Instant::now());
-        self.set_status(Status::Online {
-            player: connection.player_id.get(),
-        });
+        self.seated(&mut connection);
 
         // Telemetry, straight to the portal, while the server and the player allow it.
         let telemetry = crate::net::telemetry::start(link.clone(), counter.clone());
@@ -183,6 +179,16 @@ impl Session {
         let lease = seat.lease.take();
         seat.give_back(lease);
         result
+    }
+
+    /// On the server, after a join, a switch or a lost connection alike: the server may be a new
+    /// one that knows nothing of this game, so it hears again what is said once.
+    pub(super) fn seated(&self, connection: &mut Connection) {
+        super::other_runtime::tell(connection);
+        crate::voice::seated(connection.voice_lane());
+        self.set_status(Status::Online {
+            player: connection.player_id.get(),
+        });
     }
 
     /// The server is silent before the first join: the player is told that the game is still

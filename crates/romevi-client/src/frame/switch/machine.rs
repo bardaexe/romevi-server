@@ -119,6 +119,8 @@ pub(crate) enum Fact {
     Done,
     /// The stage cannot be done, and why.
     Failed(String),
+    /// The new server does not take the player, and why: a restart into it would end the same.
+    Refused(String),
 }
 
 /// What the stages do and see: the game, the session, the pages' host and the launcher.
@@ -152,6 +154,8 @@ pub(crate) enum Progress {
         stage: Stage,
         reason: String,
     },
+    /// The new server does not take the player, for this reason: on no server now.
+    Refused(String),
 }
 
 impl Under {
@@ -173,6 +177,7 @@ impl Under {
         match steps.fact(self.stage, &self.to) {
             Fact::Done => self.advance(steps),
             Fact::Failed(reason) => self.fail(steps, reason),
+            Fact::Refused(reason) => Progress::Refused(reason),
             Fact::Held => {
                 self.began = Some(now);
                 Progress::Going

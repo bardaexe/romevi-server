@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The player's own ped and the screen, put back as a fresh game has them before the next
-//! server's spawn: what resources may have changed through natives. The weapons are not taken
-//! away: the table's only way (`_REMOVE_ALL_PED_WEAPONS_OF_CATEGORY`) takes a category whose
-//! values still need finding in the game; the ammunition is taken.
+//! server's spawn: what resources may have changed through natives. The weapons go one by one
+//! over the next frames ([`super::weapons`]).
 
 use serde_json::{Value, json};
 

@@ -155,3 +155,12 @@ fn the_phone_under_a_page_opens_none_of_its_apps() {
     assert_eq!(kept.taken.len(), wire::STOCK_APPS.len() - 2);
     assert!(!kept.taken.contains(&"camera".to_owned()));
 }
+
+#[test]
+fn the_next_session_hears_again_of_the_phone() {
+    super::with(|state| (state.support_sent, state.told) = (true, Some(1)));
+    super::clear();
+    assert!(super::with(
+        |state| !state.support_sent && state.told.is_none()
+    ));
+}

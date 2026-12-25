@@ -42,6 +42,16 @@ const LINES: [(f32, f32, f32, FONT_WEIGHT); 2] = [
     (0.56, 0.90, 0.20, FW_NORMAL),
 ];
 
+/// The same on the cover, which is the whole frame.
+const COVER_LINES: [(f32, f32, f32, FONT_WEIGHT); 2] = [
+    (0.42, 0.50, 0.042, FW_SEMIBOLD),
+    (0.51, 0.57, 0.026, FW_NORMAL),
+];
+/// A letter is about this share of its height wide, and a line may fill this share of the picture:
+/// longer words get smaller letters.
+const LETTER_WIDTH: f32 = 0.55;
+const LINE_WIDTH: f32 = 0.92;
+
 /// The smallest letters drawn, in pixels.
 const MIN_LETTER_HEIGHT: i32 = 8;
 
@@ -72,19 +82,32 @@ pub(crate) fn panel(width: u32, height: u32) -> Panel {
 
 /// The panel's picture, `width` x `height`, with `lines` centred on it (the first larger), white
 /// on a black background this opaque (`dim`). None when the system cannot draw text.
-fn paint_with(lines: &[String; 2], width: u32, height: u32, dim: f32) -> Option<Vec<u8>> {
+fn paint_with(
+    lines: &[String; 2],
+    bands: [(f32, f32, f32, FONT_WEIGHT); 2],
+    (width, height): (u32, u32),
+    dim: f32,
+) -> Option<Vec<u8>> {
     let lines: Vec<Line> = lines
         .iter()
-        .zip(LINES)
+        .zip(bands)
         .map(|(text, (top, bottom, size, weight))| Line {
             text,
             top,
             bottom,
-            size,
+            size: fitting(text, size, width, height),
             weight,
         })
         .collect();
     paint_lines(&lines, width, height, dim)
+}
+
+/// The letters' height for `text` on a `width` x `height` picture: `size`, or as much as lets the
+/// whole line fit.
+fn fitting(text: &str, size: f32, width: u32, height: u32) -> f32 {
+    let letters = text.chars().count().max(1) as f32;
+    let most = width as f32 * LINE_WIDTH / (letters * LETTER_WIDTH * height.max(1) as f32);
+    size.min(most)
 }
 
 /// A line of text on a picture: its band (the top and bottom, as shares of the picture's
@@ -394,8 +417,8 @@ fn corner(width: u32, height: u32) -> Panel {
 /// `shown`'s picture, `width` x `height`: the cover opaque, the notice dimmed.
 pub(crate) fn paint_shown(shown: &Shown, width: u32, height: u32) -> Option<Vec<u8>> {
     match shown.place {
-        Place::Whole => paint_with(&shown.lines, width, height, COVER_DIM),
-        Place::Middle => paint_with(&shown.lines, width, height, DIM),
+        Place::Whole => paint_with(&shown.lines, COVER_LINES, (width, height), COVER_DIM),
+        Place::Middle => paint_with(&shown.lines, LINES, (width, height), DIM),
         Place::Corner => {
             let line = Line {
                 text: &shown.lines[0],
@@ -447,6 +470,17 @@ mod tests {
     }
 
     #[test]
+    fn a_long_reason_gets_smaller_letters_and_a_short_one_keeps_its_size() {
+        let size = COVER_LINES[0].2;
+        assert_eq!(fitting("Joining Vice", size, 1920, 1080), size);
+        let reason = "The server refused to let you in: ".repeat(4);
+        let small = fitting(&reason, size, 1920, 1080);
+        assert!(small < size);
+        let wide = reason.chars().count() as f32 * LETTER_WIDTH * small * 1080.0;
+        assert!(wide <= 1920.0 * LINE_WIDTH + 1.0);
+    }
+
+    #[test]
     fn the_corner_s_strip_stays_within_the_frame_and_has_one_line() {
         let strip = corner(1920, 1080);
         assert_eq!((strip.width, strip.height), (450, 45));
@@ -486,7 +520,7 @@ mod tests {
     #[test]
     fn a_notice_with_one_line_is_drawn() {
         let lines = hold_lines("Waiting for a slot", None);
-        let pixels = paint_with(&lines, 900, 180, DIM).expect("the system draws text");
+        let pixels = paint_with(&lines, LINES, (900, 180), DIM).expect("the system draws text");
         assert!(pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[1] > 200));
     }
 
@@ -502,7 +536,8 @@ mod tests {
     fn the_text_is_white_over_a_dimmed_panel() {
         let lines = crate::pages::notice::lines(42);
         let (width, height) = (900, 180);
-        let pixels = paint_with(&lines, width, height, DIM).expect("the system draws text");
+        let pixels =
+            paint_with(&lines, LINES, (width, height), DIM).expect("the system draws text");
         assert_eq!(pixels.len(), (width * height * 4) as usize);
         // A corner is the background alone: black, partly see-through.
         let dim = (DIM * 255.0).round() as u8;

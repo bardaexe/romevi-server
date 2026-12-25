@@ -12,6 +12,7 @@ mod tests;
 use std::sync::Mutex;
 use std::time::Instant;
 
+use keep::Quiver;
 use romevi_session::Order;
 use romevi_session::packet::ToServer;
 
@@ -68,6 +69,17 @@ pub(crate) fn requests() -> Vec<ToServer> {
 /// The session ended: the next server starts from its own count.
 pub(crate) fn clear() {
     with(|state| *state = State::default());
+}
+
+/// None of the rounds `weapon` takes are left to the player: they were the last server's. Whether it
+/// takes any.
+pub(crate) fn empty(game: &crate::game::Game, weapon: u32) -> bool {
+    let mut quiver = game::GameQuiver::new(game);
+    let ammo = quiver.type_of(weapon).unwrap_or(0);
+    if ammo != 0 {
+        quiver.set(ammo, 0);
+    }
+    ammo != 0
 }
 
 /// Once a frame. `watching`: the player is in the server's world, landed and alive.

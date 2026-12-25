@@ -119,6 +119,7 @@ pub fn orders(received: &[romevi_session::Order]) {
             Order::Teleport { .. } => tracing::info!("the server orders a teleport"),
             Order::Weapon { weapon } => {
                 tracing::info!("the server gives this player weapon {weapon:08X}");
+                crate::game::disarm::given(*weapon);
             }
             Order::TakeWeapon { weapon } => {
                 tracing::info!("the server takes weapon {weapon:08X} from this player");

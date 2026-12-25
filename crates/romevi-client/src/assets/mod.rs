@@ -201,4 +201,12 @@ mod tests {
         assert!(assets.fetcher.is_none());
         assets.collect();
     }
+
+    #[test]
+    fn a_server_that_came_back_hears_the_state_again() {
+        let mut assets = Assets::new(None);
+        assets.sent = Some((Report::default(), Instant::now()));
+        assets.reconnected();
+        assert!(assets.sent.is_none());
+    }
 }
