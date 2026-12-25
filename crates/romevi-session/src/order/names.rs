@@ -107,6 +107,9 @@ pub const PHONE_MODELS: &str = "phoneModels";
 /// [`Order::MapPart`]'s name.
 pub const MAP_PART: &str = "mapPart";
 
+/// [`Order::Spared`]'s name.
+pub const SPARED: &str = "spared";
+
 /// [`Order::PedLooks`]'s name.
 pub const PED_LOOKS: &str = "pedLooks";
 /// [`Order::SceneryHide`]'s name.
@@ -259,6 +262,7 @@ impl Order {
             Self::VoiceEffects(_) => VOICE_EFFECTS,
             Self::Fastened(_) => FASTENED,
             Self::Ammo(_) => AMMO,
+            Self::Spared(_) => SPARED,
         }
     }
 }

@@ -41,6 +41,7 @@ mod shots;
 mod shots_tests;
 pub(crate) mod sight;
 mod sits;
+mod spared;
 mod spectators;
 #[cfg(test)]
 mod spectators_tests;

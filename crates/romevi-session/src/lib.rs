@@ -304,7 +304,8 @@ pub mod state;
 /// Protocol 41: a game that runs in another game runtime says so once after its join (`game.check`,
 /// [`packet::ToServer::Check`]).
 /// Protocol 42: a blip says whether its icon stays on the big map at every zoom
-/// ([`order::marks::Blip::every_zoom`]).
+/// ([`order::marks::Blip::every_zoom`]), and a game is told whom of those it is shown its player cannot
+/// hurt ([`order::Order::Spared`]).
 /// Only a game and a server that are both 42 talk.
 pub const VERSION: &str = "42";
 pub mod condition;

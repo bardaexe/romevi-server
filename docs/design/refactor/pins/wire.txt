@@ -45,6 +45,7 @@ packet.to_client.order.armour	{"t":"order","order":"armour","amount":100}
 packet.to_client.order.attributeRanks	{"t":"order","order":"attributeRanks","ranks":[[30,80],[31,0]]}
 packet.to_client.order.damage	{"t":"order","order":"damage","target":2,"attacker":1,"weapon":453432689,"damage":25.5,"health":150.0,"dead":false,"bone":31086,"cause":"fire","armour":30.0}
 packet.to_client.order.refused	{"t":"order","order":"refused","target":2,"code":4}
+packet.to_client.order.spared	{"t":"order","order":"spared","targets":[2,1000004]}
 packet.to_client.order.explosion	{"t":"order","order":"explosion","kind":4,"at":[1.0,2.0,3.0],"scale":1.0,"owner":2,"weapon":7,"projectile":9,"vehicle":0}
 packet.to_client.order.projectile	{"t":"order","order":"projectile","id":3,"owner":2,"weapon":7,"at":[0.0,0.0,1.0],"velocity":[40.0,0.0,0.0]}
 packet.to_client.order.fire	{"t":"order","order":"fire","at":[5.0,5.0,5.0],"owner":0,"player":2,"vehicle":0,"weapon":0}

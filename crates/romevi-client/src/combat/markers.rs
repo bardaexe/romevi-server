@@ -9,12 +9,13 @@
 //!   later, which would feel wrong on every shot.
 //! - **A kill is marked only at the server's word**, and so is a hit this game did not see itself (an
 //!   explosion the server dealt).
+//! - **Whom the player cannot hurt is not marked.** The server says beforehand who that is, of those
+//!   this game shows (`Order::Spared`: friendly fire is off, the target is invincible).
 //! - **A target that takes nothing is not marked again.** When the server refuses a hit as a matter of
-//!   course (friendly fire is off, the target is invincible or dead), or never answers it (a
-//!   resource forbade it), the target is in [doubt](Target::doubted): its next hits are marked when
-//!   the server counts them. The first one was marked, as nothing told this game before.
+//!   course, or never answers it (a resource forbade it, which nobody can say beforehand), the target
+//!   is in [doubt](Target::doubted): its next hits are marked when the server counts them.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -51,13 +52,18 @@ struct Target {
 }
 
 #[derive(Default)]
-struct Book(BTreeMap<PlayerId, Target>);
+struct Book {
+    targets: BTreeMap<PlayerId, Target>,
+    /// Whom the server says this player cannot hurt.
+    spared: BTreeSet<PlayerId>,
+}
 
 impl Book {
     /// This game saw a hit on `target`.
     fn struck(&mut self, target: PlayerId, now: Instant) -> Option<Marker> {
-        let target = self.0.entry(target).or_default();
-        let marked = target.doubted.is_none();
+        let spared = self.spared.contains(&target);
+        let target = self.targets.entry(target).or_default();
+        let marked = !spared && target.doubted.is_none();
         if target.asked.len() == MOST_ASKED {
             target.asked.pop_front();
         }
@@ -73,7 +79,7 @@ impl Book {
         (dead, burnt): (bool, bool),
         now: Instant,
     ) -> Option<Marker> {
-        let known = self.0.entry(target).or_default();
+        let known = self.targets.entry(target).or_default();
         let answers = if burnt { None } else { known.asked.pop_front() };
         // Whoever is dead takes nothing more until they are back.
         known.doubted = dead.then_some(now);
@@ -88,7 +94,7 @@ impl Book {
 
     /// The server did not take a hit on `target`, for `code`.
     fn refused(&mut self, target: PlayerId, code: u32, now: Instant) {
-        let known = self.0.entry(target).or_default();
+        let known = self.targets.entry(target).or_default();
         known.asked.pop_front();
         if [refusal::DEAD, refusal::FRIENDLY_FIRE, refusal::INVINCIBLE].contains(&code) {
             known.doubted = Some(now);
@@ -97,7 +103,7 @@ impl Book {
 
     /// Hits that got no answer put their target in doubt, and old doubts end.
     fn step(&mut self, now: Instant) {
-        self.0.retain(|_, target| {
+        self.targets.retain(|_, target| {
             while (target.asked.front())
                 .is_some_and(|asked| now.saturating_duration_since(asked.at) >= ANSWERED_WITHIN)
             {
@@ -114,7 +120,10 @@ impl Book {
     }
 }
 
-static MARKERS: Mutex<Book> = Mutex::new(Book(BTreeMap::new()));
+static MARKERS: Mutex<Book> = Mutex::new(Book {
+    targets: BTreeMap::new(),
+    spared: BTreeSet::new(),
+});
 
 fn with(note: impl FnOnce(&mut Book) -> Option<Marker>, image: &romevi_game::image::Image) {
     let marker = note(&mut MARKERS.lock().unwrap_or_else(PoisonError::into_inner));
@@ -150,7 +159,17 @@ pub(super) fn step() {
 /// The session ended: what that server owed an answer to is void.
 pub(super) fn clear() {
     let mut book = MARKERS.lock().unwrap_or_else(PoisonError::into_inner);
-    book.0.clear();
+    *book = Book::default();
+}
+
+/// From the session thread: whom the server says this player cannot hurt, when it does.
+pub(super) fn orders(received: &[romevi_session::Order]) {
+    for order in received {
+        if let romevi_session::Order::Spared(told) = order {
+            let mut book = MARKERS.lock().unwrap_or_else(PoisonError::into_inner);
+            book.spared = told.targets.iter().map(|id| PlayerId::new(*id)).collect();
+        }
+    }
 }
 
 #[cfg(test)]
@@ -203,6 +222,18 @@ mod tests {
     }
 
     #[test]
+    fn whom_the_player_cannot_hurt_is_never_marked_while_the_server_says_so() {
+        let (mut book, now) = (Book::default(), Instant::now());
+        book.spared.insert(FRIEND);
+        assert_eq!(book.struck(FRIEND, now), None, "not even the first time");
+        assert_eq!(book.struck(PlayerId::new(3), now), Some(Marker::Hit));
+        // The word is for the marker alone: a hit the server counts all the same is marked.
+        assert_eq!(book.counted(FRIEND, LIVES, now), Some(Marker::Hit));
+        book.spared.clear();
+        assert_eq!(book.struck(FRIEND, now), Some(Marker::Hit));
+    }
+
+    #[test]
     fn a_shot_that_missed_by_the_servers_count_says_nothing_of_the_target() {
         let (mut book, now) = (Book::default(), Instant::now());
         book.struck(FRIEND, now);
@@ -223,9 +254,9 @@ mod tests {
         let later = late + ANSWERED_WITHIN;
         book.step(later);
         assert_eq!(book.struck(FRIEND, later), None);
-        book.0.get_mut(&FRIEND).unwrap().asked.clear();
+        book.targets.get_mut(&FRIEND).unwrap().asked.clear();
         book.step(later + DOUBTED_FOR);
-        assert!(book.0.is_empty(), "nothing is kept of it");
+        assert!(book.targets.is_empty(), "nothing is kept of it");
         assert_eq!(book.struck(FRIEND, later + DOUBTED_FOR), Some(Marker::Hit));
     }
 

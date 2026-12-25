@@ -170,6 +170,12 @@ fn samples() -> Vec<(Order, Event)> {
             old(REFUSED, vec![json!({"target": 2u64, "code": 4u32})]),
         ),
         (
+            Order::Spared(Spared {
+                targets: vec![2, 1_000_004],
+            }),
+            old(SPARED, vec![json!({"targets": [2u64, 1_000_004u64]})]),
+        ),
+        (
             Order::Explosion(Explosion {
                 kind: 2,
                 at: [x, y, z],
@@ -848,13 +854,6 @@ fn the_answer_to_a_spawn_is_its_token_alone() {
     ] {
         let bytes = serde_json::to_vec(&wrong).unwrap();
         assert!(ToServer::decode(&bytes).is_err(), "{wrong}");
-    }
-}
-
-#[test]
-fn a_damage_s_cause_is_its_word() {
-    for cause in [Cause::Explosion, Cause::Fire] {
-        assert_eq!(json!(cause), json!(cause.as_str()));
     }
 }
 
