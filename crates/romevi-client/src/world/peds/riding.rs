@@ -14,7 +14,7 @@ use romevi_session::{MAX_SEAT, PlayerId};
 use serde_json::{Value, json};
 
 use crate::game::native;
-use crate::game::{Game, entity as handle};
+use crate::game::{Game, entity as handle, motion};
 use crate::world::registry;
 
 use super::tasks::{ENTER_TIMEOUT, enter};
@@ -68,7 +68,8 @@ pub(super) fn step(
 }
 
 /// Into the seat the server gave: sent once a seat, and put there when it has not got in by
-/// [`ENTER_TIMEOUT`] (every other game shows it seated already).
+/// [`ENTER_TIMEOUT`] (every other game shows it seated already), or once it is up when the game
+/// has it limp then.
 fn board(game: &Game, riding: &mut Riding, ped: &Value, (vehicle, seat): (EntityId, i8)) {
     riding.leaving = false;
     let now = Instant::now();
@@ -82,6 +83,10 @@ fn board(game: &Game, riding: &mut Riding, ped: &Value, (vehicle, seat): (Entity
     let Some(car) = registry::vehicle(vehicle) else {
         return;
     };
+    // Limp in the game: put in its seat once it is up.
+    if late && motion::limp(game, ped) {
+        return;
+    }
     riding.boarding = Some((vehicle, seat, now));
     if late {
         game.run(
