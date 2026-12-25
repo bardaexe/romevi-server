@@ -11,9 +11,8 @@ use crate::game::{Game, NamedNative, native};
 
 use super::{arrival, police, travel};
 
-/// The world settings given back: the clock runs on its own again, and the weather the server
-/// set is let go. Whether the game then returns to its own weather needs checking in the game
-/// (the switch's probe P6).
+/// The world settings given back: the clock runs on its own again, and what resources set of the weather
+/// is let go. The server's own weather is [`super::weather`]'s.
 pub(super) fn settings_back() -> Vec<(&'static NamedNative, Vec<Value>)> {
     vec![
         (native!("PAUSE_CLOCK"), vec![json!(false), json!(false)]),
@@ -31,6 +30,7 @@ pub(crate) fn leave(game: &Game) {
     for (native, args) in settings_back() {
         game.run(native, &args);
     }
+    super::weather::give_back(game);
     arrival::fade_in(game);
     super::orders::clear();
     arrival::reset();

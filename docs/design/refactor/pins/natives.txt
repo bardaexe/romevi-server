@@ -229,7 +229,6 @@ src/world/sitting.rs::point_of: _GET_SCENARIO_POINT_TYPE_PED_IS_USING _GET_SCENA
 src/world/spawn/arrival.rs::fade_out: _INITIATE_SCREEN_FADE_OUT
 src/world/spawn/arrival.rs::fade_in: _REVOKE_SCREEN_FADE_OUT
 src/world/spawn/environment.rs::environment: SET_PED_DENSITY_MULTIPLIER_THIS_FRAME SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME PAUSE_CLOCK/2 SET_CLOCK_TIME/5
-src/world/spawn/environment.rs::weather_and_wanted: SET_CURR_WEATHER_STATE/4
 src/world/spawn/leave.rs::settings_back: PAUSE_CLOCK CLEAR_OVERRIDE_WEATHER CLEAR_WEATHER_TYPE_PERSIST
 src/world/spawn/police.rs::wanted: GET_MAX_WANTED_LEVEL/0 SET_MAX_WANTED_LEVEL/1
 src/world/spawn/police.rs::force: SET_MAX_WANTED_LEVEL/1 CLEAR_PLAYER_WANTED_LEVEL/1
@@ -243,6 +242,9 @@ src/world/spawn/travel.rs::body: GET_VEHICLE_PED_IS_USING/2 GET_PED_IN_VEHICLE_S
 src/world/spawn/travel.rs::start: GET_ENTITY_COORDS/2
 src/world/spawn/travel.rs::reading: HAS_COLLISION_LOADED_AROUND_POSITION/1 HAS_COLLISION_LOADED_AROUND_ENTITY
 src/world/spawn/travel.rs::tick: CLEAR_FOCUS/0
+src/world/spawn/weather.rs::show: SET_CURR_WEATHER_STATE
+src/world/spawn/weather.rs::give_back: SET_CURR_WEATHER_STATE
+src/world/spawn/weather.rs::now: GET_PREV_WEATHER_TYPE_HASH_NAME/0 GET_NEXT_WEATHER_TYPE_HASH_NAME/0
 src/world/spectate.rs::park: SET_ENTITY_VISIBLE/2 FREEZE_ENTITY_POSITION/2 SET_ENTITY_INVINCIBLE/2
 src/world/spectate.rs::show: GET_ENTITY_COORDS/2 SET_CAM_FOV/2 SET_CAM_ACTIVE/2 SET_FOCUS_POS_AND_VEL/2
 src/world/spectate.rs::made: DOES_CAM_EXIST/1 CREATE_CAMERA/2

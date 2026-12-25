@@ -55,7 +55,7 @@ pub(super) const SET_EVERY: std::time::Duration = std::time::Duration::from_secs
 /// mix moves smoothly.
 const BLEND_EVERY: std::time::Duration = std::time::Duration::from_millis(100);
 /// The share of the new weather when the weather holds: none, it is the only one.
-const HOLDING: f32 = 0.0;
+pub(super) const HOLDING: f32 = 0.0;
 
 /// Seconds in a day, an hour and a minute.
 const SECONDS_PER_DAY: f64 = 86_400.0;
@@ -207,12 +207,7 @@ fn received(now: &Reading) -> Option<(std::time::Duration, bool)> {
 /// `police` switch says ([`super::police`]), set again every [`SET_EVERY`], or every
 /// [`BLEND_EVERY`] while the weather changes.
 fn weather_and_wanted(game: &crate::game::Game, weather: Option<(u32, u32, f32)>) {
-    if let Some((from, to, share)) = weather {
-        game.run(
-            native!("SET_CURR_WEATHER_STATE"),
-            &[json!(from), json!(to), json!(share), json!(true)],
-        );
-    }
+    super::weather::show(game, weather);
     // The server's `police` switch: off (also before the features arrive) holds the wanted
     // level at 0.
     let police =

@@ -27,6 +27,7 @@ mod police;
 mod tick;
 mod travel;
 mod trip;
+mod weather;
 
 #[cfg(test)]
 mod tests;

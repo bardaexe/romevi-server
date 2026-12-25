@@ -486,3 +486,5 @@ run	the drawing device and the page host	romevi-client: static PAGES: Mutex<Tall
 run	the drawing device and the page host	romevi-client: static WORDS: Mutex<Option<Arc<Words>>> = Mutex::new(None)
 run	the game's own respawn, held on every server	romevi-client: static DONE: Mutex<Done> = Mutex::new(Done { checked: None, found: None, })
 server	weapons	romevi-client: static TAKING: Mutex<Option<Weapons>> = Mutex::new(None)
+server	weapons	romevi-client: static GIVEN: Mutex<BTreeSet<u32>> = Mutex::new(BTreeSet::new())
+server	spawn	romevi-client: static OWN: Mutex<Option<(u32, u32)>> = Mutex::new(None)

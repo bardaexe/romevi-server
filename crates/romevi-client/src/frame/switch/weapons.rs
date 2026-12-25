@@ -4,7 +4,8 @@
 //! The weapons a server gave stay with it: the next one starts from what it gives itself, and would be
 //! told of the rounds in them as found.
 //!
-//! What the ped carries is read at the points a weapon can be at ([`POINTS`]). Each that takes ammunition
+//! What the server gave is asked of the inventory, melee weapons too: in a car the ped shows none of it.
+//! What the player found is read at the points a weapon can be at ([`POINTS`]). Each that takes ammunition
 //! has its rounds set to none and is taken out of the inventory. One that takes none is left: it may be
 //! no weapon at all, such as the bare hands.
 
@@ -14,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::game::disarm::{Step, Taking};
+use crate::game::disarm::{self, Step, Taking};
 use crate::game::{Game, native};
 
 /// The attach points `GET_CURRENT_PED_WEAPON` answers for: the bits of the mask 0x60F it tests
@@ -34,7 +35,10 @@ fn taking() -> MutexGuard<'static, Option<Weapons>> {
 
 /// The player leaves the server: what they carry is taken over the next frames.
 pub(super) fn leave(_game: &Game) {
-    *taking() = Some(Weapons::default());
+    *taking() = Some(Weapons {
+        given: disarm::take_given(),
+        ..Weapons::default()
+    });
 }
 
 /// Once a frame while the world is put back.
@@ -57,6 +61,8 @@ pub(super) fn holds() -> bool {
 #[derive(Default)]
 struct Weapons {
     began: Option<Instant>,
+    /// What the server gave, not asked for yet.
+    given: BTreeSet<u32>,
     seen: BTreeSet<u32>,
     taking: Vec<Taking>,
     clean: u8,
@@ -69,12 +75,21 @@ impl Weapons {
         let Some(handle) = game.ped().as_ref().and_then(guid) else {
             return self.done(began, now);
         };
-        let new: Vec<u32> = POINTS
-            .iter()
-            .filter_map(|point| weapon_at(game, *point))
+        let given = std::mem::take(&mut self.given);
+        for weapon in &given {
+            crate::combat::ammo::empty(game, *weapon);
+        }
+        let mut new: Vec<u32> = given
+            .into_iter()
             .filter(|weapon| self.seen.insert(*weapon))
-            .filter(|weapon| crate::combat::ammo::empty(game, *weapon))
             .collect();
+        new.extend(
+            POINTS
+                .iter()
+                .filter_map(|point| weapon_at(game, *point))
+                .filter(|weapon| self.seen.insert(*weapon))
+                .filter(|weapon| crate::combat::ammo::empty(game, *weapon)),
+        );
         for weapon in &new {
             tracing::info!("switch: the server's weapon {weapon:08X} is taken");
         }

@@ -5,6 +5,8 @@
 //! game carries each removal out a moment after it is asked, a ped may have the same weapon more
 //! than once (given again after a spawn), and the game may refuse for a while.
 
+use std::collections::BTreeSet;
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use romevi_game::entities::weapons::take::{self, Taken};
@@ -16,6 +18,20 @@ use crate::game::{Game, entity as handle, native};
 const ASK_EVERY: Duration = Duration::from_millis(250);
 /// How often it is asked before the weapon is left where it is.
 const MOST_ASKS: u32 = 20;
+
+/// The weapons this server gave the player: in a car the game names none that they carry.
+static GIVEN: Mutex<BTreeSet<u32>> = Mutex::new(BTreeSet::new());
+
+/// The server gives the player `weapon`.
+pub(crate) fn given(weapon: u32) {
+    let mut given = GIVEN.lock().unwrap_or_else(PoisonError::into_inner);
+    given.insert(weapon);
+}
+
+/// What the server gave, once: the player leaves it.
+pub(crate) fn take_given() -> BTreeSet<u32> {
+    std::mem::take(&mut *GIVEN.lock().unwrap_or_else(PoisonError::into_inner))
+}
 
 /// One weapon being taken from one ped.
 #[derive(Clone, Debug)]
@@ -111,6 +127,14 @@ mod tests {
 
     const RIFLE: u32 = 0x1B06_D571;
     const PED: u128 = 0xA1;
+
+    #[test]
+    fn what_a_server_gave_is_known_once_when_the_player_leaves_it() {
+        given(RIFLE);
+        given(RIFLE);
+        assert!(take_given().contains(&RIFLE));
+        assert!(!take_given().contains(&RIFLE));
+    }
 
     #[test]
     fn a_weapon_is_asked_for_until_the_ped_has_none_left() {
