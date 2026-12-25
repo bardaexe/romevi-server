@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 268, unsafe fn 75, unsafe impl 7
+romevi-client: blocks 272, unsafe fn 77, unsafe impl 7
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the shot is only touched under its lock.
@@ -156,6 +156,10 @@ romevi-client: SAFETY: the buffer is ours, its length given with it.
 romevi-client: SAFETY: the buffer is ours, its length given with it.
 romevi-client: SAFETY: the buffer starts with the header, aligned.
 romevi-client: SAFETY: the caller's contract, passed on.
+romevi-client: SAFETY: the caller's contract.
+romevi-client: SAFETY: the caller's contract.
+romevi-client: SAFETY: the caller's contract.
+romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.

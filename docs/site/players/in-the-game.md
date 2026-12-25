@@ -67,6 +67,12 @@ voices sound: thin as on a radio, dull from inside a closed car, with an echo.
   once you let it go and press it again.
 - There is no key to mute someone: a server may give you a command or a menu for it.
 
+## Screenshots
+
+A server may ask for a screenshot of your game. The game asks you first, on a prompt of its own
+that no page of the server's can answer; see [Privacy](privacy.md#screenshots-servers-take). Each
+screenshot taken shows a notice in the top-left corner for a few seconds.
+
 ## Keys the game shows
 
 The game was made for controllers: wherever it tells you which button to press ("Jump",

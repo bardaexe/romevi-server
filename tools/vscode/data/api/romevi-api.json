@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "40",
+  "protocol": "42",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -22563,15 +22563,22 @@
           "sides": [
             "server"
           ],
-          "summary": "A photo of the player's game, as a PNG; only while the player shares screenshots with this server.",
-          "description": "`screenshots` is a permission of the player's ROME VI profile, decided like the profile's other\nfields: every call asks the player's decision first, as `player:GetProfile('screenshots')` does.\nA player who has not decided yet is asked in their launcher and in their game (two minutes to\nanswer); a player who refuses, or has no ROME VI account, gets no photo taken.\n\nOnce it is shared, the player's game takes the frame as the game drew it, before any page or menu\nof the server's or of ROME VI's is drawn on it, scaled down to at most `width` pixels wide. The\npromise resolves with a `Photo`. It rejects with why: `the player does not share screenshots with\nthis server`, the portal could not be reached, the game could not read its frame (an HDR\npicture), or the game did not send the photo within 30 seconds.\n\nThe photo is personal data: what is on the player's screen. Keep it only as long as your server\nneeds it.",
+          "summary": "A screenshot of the player's game, as a PNG; only when the player allows it in their game.",
+          "description": "The player's own game decides: the first time this server asks, it shows the player a prompt of\nits own with the server's name, this resource's name and `reason`, and the player answers\n**Allow for this server**, **Only this time** or **Don't allow** (with **Don't ask again for this\nserver**). Their launcher keeps the answer on their PC; this server never learns it, only whether\nthe screenshot came. Closing the prompt or not answering within a minute refuses it for the play\nsession, and a kind refused is not asked about again in the same session. No server or page can\nanswer the prompt.\n\nOnce allowed, the player's game takes the frame as the game drew it, before any page or menu of\nthe server's or of ROME VI's is drawn on it, scaled down to at most `width` pixels wide, shows the\nplayer a notice that it was taken and sends it once that notice was drawn. The promise resolves\nwith a `Photo`. It rejects with why: `the player did not allow screenshots`, `the player's\nlauncher keeps no answers about screenshots` (a launcher too old to keep them), the game could not\nread its frame (an HDR picture), the notice could not be shown, or the game did not send the\nscreenshot within 90 seconds.\n\nThe screenshot is personal data: what is on the player's screen. Keep it only as long as your\nserver needs it.",
           "params": [
             {
               "name": "width",
               "type": "integer?",
               "optional": false,
               "variadic": false,
-              "doc": "The widest the photo is, 64 to 1280 pixels; 640 when left out. A wider frame is scaled down to fit."
+              "doc": "The widest the screenshot is, 64 to 1280 pixels; 640 when left out. A wider frame is scaled down to fit."
+            },
+            {
+              "name": "reason",
+              "type": "string?",
+              "optional": false,
+              "variadic": false,
+              "doc": "Why your server wants it, at most 120 characters: shown on the player's prompt as the server's own words. Control characters are dropped."
             }
           ],
           "returns": [
@@ -22584,13 +22591,12 @@
           "waits": false,
           "since": null,
           "see": [
-            "ref:method/Player:GetProfile",
             "ref:shape/Photo"
           ],
           "examples": [
             {
-              "title": "Take a small photo of a player's game for a report",
-              "lua": "Command.Register('photo', function(_, args)\n    local player = Player.Get(args[1])\n    if not player then return 'No such player' end\n    local ok, photo = pcall(function() return player:TakePhoto(320):Await() end)\n    if not ok then return 'No photo of ' .. player.Name .. ': ' .. tostring(photo) end\n    return ('A photo of %s: %d by %d, %d bytes'):format(player.Name, photo.width, photo.height, #photo.png)\nend, { restricted = true, params = { { name = 'id', type = 'integer' } } })\n"
+              "title": "Take a small screenshot of a player's game for a report",
+              "lua": "Command.Register('photo', function(_, args)\n    local player = Player.Get(args[1])\n    if not player then return 'No such player' end\n    local ok, photo = pcall(function()\n        return player:TakePhoto(320, 'A staff member checks a report about you'):Await()\n    end)\n    if not ok then return 'No photo of ' .. player.Name .. ': ' .. tostring(photo) end\n    return ('A photo of %s: %d by %d, %d bytes'):format(player.Name, photo.width, photo.height, #photo.png)\nend, { restricted = true, params = { { name = 'id', type = 'integer' } } })\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/photo.api.toml"
@@ -22602,7 +22608,7 @@
             "server"
           ],
           "summary": "Asks the portal for some fields of the player's ROME VI profile; the player decides what this server gets.",
-          "description": "The fields are `avatar` (an `https://` address of their picture), `username`, `nickname`, `email`\nand `about`, and the permission `screenshots` (shared, it is `''`: `player:TakePhoto` may take\nphotos of the player's game). The values come from the ROME VI portal, never from the player's\nPC.\n\nEvery server gets a player's `avatar`, `username` and `nickname`: the player cannot refuse them,\nand they are answered at once. A player who chose no nickname, or has no picture, has `''`.\n\nThe player decides the other fields for this server: a field they have not decided yet is asked\nin their launcher and in their game, at most once per field in a play session, and they have two\nminutes to answer; a field they do not answer is refused. A shared field they left empty is `''`,\nand `email` is shared only while it is verified on the portal.\n\nThe promise resolves with a `Profile`. A player without a ROME VI account, or a server without a\nlicense, gets every field refused at once. The promise rejects only when the portal cannot be\nreached. A name that is not a field is an error in the script.",
+          "description": "The fields are `avatar` (an `https://` address of their picture), `username`, `nickname`, `email`\nand `about`, and the portal's permission `screenshots` (shared, it is `''`). That permission no\nlonger decides anything: the player allows `player:TakePhoto` in their own game. The values come from the ROME VI portal, never from the player's\nPC.\n\nEvery server gets a player's `avatar`, `username` and `nickname`: the player cannot refuse them,\nand they are answered at once. A player who chose no nickname, or has no picture, has `''`.\n\nThe player decides the other fields for this server: a field they have not decided yet is asked\nin their launcher and in their game, at most once per field in a play session, and they have two\nminutes to answer; a field they do not answer is refused. A shared field they left empty is `''`,\nand `email` is shared only while it is verified on the portal.\n\nThe promise resolves with a `Profile`. A player without a ROME VI account, or a server without a\nlicense, gets every field refused at once. The promise rejects only when the portal cannot be\nreached. A name that is not a field is an error in the script.",
           "params": [
             {
               "name": "fields",
