@@ -11,12 +11,14 @@
 //! the chord's speed; otherwise the chord's velocity is used there, so a stale or wrong velocity
 //! (a stop, a teleport, a ragdoll) cannot swing the curve past the samples. A segment longer than
 //! [`LONGEST_CURVE`] is a straight line. Past the newest sample a player is carried on at its
-//! velocity for at most [`MAX_EXTRAPOLATION`].
+//! velocity for at most [`MAX_EXTRAPOLATION`]. An entity's or a ride's rotation is blended as one
+//! whole rotation the shortest way (`rotation`), so a loop or a hard bank is not drawn swinging.
 
 use std::collections::VecDeque;
 
+use super::rotation::blend_rotation;
 use super::{MAX_EXTRAPOLATION, MS_PER_SECOND};
-use crate::entity::{Body, FULL_TURN_DEGREES, HALF_TURN_DEGREES};
+use crate::entity::Body;
 use crate::{Action, Ride, Transform};
 
 /// How far (metres a second) a sample's velocity may be from its segment's chord velocity and
@@ -104,7 +106,7 @@ pub(super) fn body_at(bodies: &VecDeque<(f64, Body)>, time: f64) -> Option<Body>
     };
     Some(Body {
         position: segment.at(t),
-        rotation: std::array::from_fn(|i| lerp_degrees(a.rotation[i], b.rotation[i], t)),
+        rotation: blend_rotation(a.rotation, b.rotation, t),
         velocity: lerp3(a.velocity, b.velocity, t),
         engine: lerp(a.engine, b.engine, t),
         body: lerp(a.body, b.body, t),
@@ -130,12 +132,6 @@ fn lerp_angle(a: f32, b: f32, t: f32) -> f32 {
     let delta = (b - a + PI).rem_euclid(TAU) - PI;
     let angle = a + delta * t;
     (angle + PI).rem_euclid(TAU) - PI
-}
-
-/// The shorter way round, in degrees.
-fn lerp_degrees(a: f32, b: f32, t: f32) -> f32 {
-    let delta = (b - a + HALF_TURN_DEGREES).rem_euclid(FULL_TURN_DEGREES) - HALF_TURN_DEGREES;
-    a + delta * t
 }
 
 /// Where the samples put a player at `time`.
@@ -190,7 +186,7 @@ fn moved(
                 seconds,
             }
             .at(t),
-            rotation: std::array::from_fn(|i| lerp_degrees(ra.rotation[i], rb.rotation[i], t)),
+            rotation: blend_rotation(ra.rotation, rb.rotation, t),
             velocity: lerp3(ra.velocity, rb.velocity, t),
             ..ra
         }),
