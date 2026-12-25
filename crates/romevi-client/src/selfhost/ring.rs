@@ -75,7 +75,7 @@ impl Chains {
 
     /// `chain`, to draw on now. Another than the last time: that one's lists have run then, so no
     /// queue reads a picture that another writes.
-    fn chain_to_draw(&mut self, chain: usize) -> &mut Chain {
+    fn drawn_on(&mut self, chain: usize) -> &mut Chain {
         let before = std::mem::replace(&mut self.last, chain);
         if before != chain
             && let Some(before) = self.all.get_mut(&before)
@@ -191,7 +191,7 @@ fn draw(raw: *mut c_void) -> windows::core::Result<()> {
         return Ok(());
     }
     let mut chains = CHAINS.lock().unwrap_or_else(|e| e.into_inner());
-    let state = chains.chain_to_draw(raw as usize);
+    let state = chains.drawn_on(raw as usize);
     let Some((queue, device)) = state.device(&chain)? else {
         crate::pages::compose::missed();
         return Ok(());
