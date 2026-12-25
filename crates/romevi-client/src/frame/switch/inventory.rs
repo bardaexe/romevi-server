@@ -163,8 +163,8 @@ pub(crate) const PARTS: &[Part] = &[
     },
     Part {
         name: "map bounds",
-        leave: |_| world::map_bounds::clear(),
-        holds: nothing_kept,
+        leave: world::map_bounds::leave,
+        holds: world::map_bounds::holds,
     },
     Part {
         name: "scenery",

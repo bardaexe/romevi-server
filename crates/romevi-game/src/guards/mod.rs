@@ -7,7 +7,9 @@
 // the ROME VI contributors, 2026: the guards are put in from the game image ROME VI attached,
 // and what came of each is returned for the framework's log; the engine's guards (`engine.rs`),
 // the gearbox natives' guards (`gearbox.rs`) and the continued start's (`forced_save.rs`, with the
-// probe's word only), written by the ROME VI contributors, are put in after them.
+// probe's word only), written by the ROME VI contributors, are put in after them. The far world's
+// rules (`far_world.rs`, from FasterMP's `mods/sixm/src/stock_world.rs`) are not put in here: the
+// framework asks for them once a frame while a server declares a far map.
 
 //! Guards for faults in the game itself: about forty places where the game reads through a
 //! pointer without looking, each found in crash reports with other players' people and cars
@@ -35,6 +37,7 @@ mod commands;
 mod creation;
 mod dependencies;
 pub mod engine;
+pub mod far_world;
 mod forced_save;
 mod gearbox;
 mod instances;

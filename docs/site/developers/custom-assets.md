@@ -380,10 +380,23 @@ Map.SetBounds(Vector3(27000, -29000, -50), Vector3(29500, -26000, 800))
   for players' games: the game has rules of its own that end at the edge of its world, and the
   boxes say where a server's map reaches past it.
 
+While a box reaches outside the game's own world (seen from above), every player's game holds two
+of those rules off:
+
+- **Thrown and fired things live there.** The game takes away a grenade, a rocket or a thrown item
+  that leaves its own world. It lets them live in the declared maps too, with 1,000 m around each.
+- **No out-of-bounds death.** The game kills a player who stays out of its world for a minute,
+  and changes the car they sit in. It no longer counts the player out.
+
+Both go back to the game's own when no such box is declared, when the resource stops and when the
+player leaves the server. A box within the game's own world changes nothing in the game. Each
+player's game checks first that it is the build these rules were read from; on another build it
+leaves them as the game has them and says so in its log.
+
 What a far map is made of today: [placements](#map-placements) of the game's models and of the
 models a resource streams. The game's own map files (`.zmap`) and their collision (`.zbn`) can be
 streamed, but the game is not given them yet, so they do not appear. The game's own land and sea
-stay where they are.
+stay where they are: a box neither hides the game's own map nor moves the sea's height.
 
 ## Interiors
 
