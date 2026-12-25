@@ -335,15 +335,11 @@ pub struct Shot {
 
 impl Shot {
     pub fn read(memory: &impl Memory, weapon: u64, params: u64) -> Option<Shot> {
-        let point = |at: u64| match memory.u64(params + at) {
-            Some(0) | None => None,
-            Some(p) => memory.vec3(p),
-        };
         Some(Shot {
             weapon,
             shooter: memory.u64(params + field::shot::SHOOTER)?,
-            muzzle: point(field::shot::MUZZLE),
-            end: point(field::shot::END),
+            muzzle: memory.vec3(params + field::shot::MUZZLE),
+            end: memory.vec3(params + field::shot::END),
         })
     }
 }
@@ -581,7 +577,7 @@ pub(crate) mod tests {
         assert_eq!(e.projectile, 0x77);
 
         let params = 0x40_0000;
-        m.block(params, 0x100);
+        m.block(params, 0x130);
         m.put(params + 0x40, &ped(2).to_le_bytes());
         let f = Fire::read(&m, FireTarget::Ped, params).unwrap();
         assert_eq!((f.entity, f.position), (ped(2), None));
@@ -593,11 +589,16 @@ pub(crate) mod tests {
         assert_eq!((p.entity, p.owner, p.weapon), (ped(1), ped(0), 0xA284_510B));
 
         m.put(params + 0x50, &ped(0).to_le_bytes());
-        m.put(params + 0x70, &(args + 0x10).to_le_bytes());
+        // Pointers of whoever asked for the shot, long gone.
+        m.put(params + 0x70, &0x66_0000u64.to_le_bytes());
+        m.put(params + 0x78, &0x66_0010u64.to_le_bytes());
+        for (i, v) in [1.0f32, 2.0, 3.0, 1.0, 4.0, 5.0, 6.0].iter().enumerate() {
+            m.put(params + 0x110 + 4 * i as u64, &v.to_le_bytes());
+        }
         let s = Shot::read(&m, 0x1234, params).unwrap();
         assert_eq!(
             (s.shooter, s.muzzle, s.end),
-            (ped(0), Some([1.0, 2.0, 3.0]), None)
+            (ped(0), Some([1.0, 2.0, 3.0]), Some([4.0, 5.0, 6.0]))
         );
     }
 }

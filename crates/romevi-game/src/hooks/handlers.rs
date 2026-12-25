@@ -172,7 +172,7 @@ pub(super) unsafe extern "C" fn projectile(regs: *mut Regs) {
     });
 }
 
-/// Before `CWeapon::Fire(weapon: rcx, params: rdx, ...)`.
+/// Before a weapon fires (`sites::SHOT`): `(weapon: rcx, prepared: rdx, ...)`.
 pub(super) unsafe extern "C" fn shot(regs: *mut Regs) {
     let Some(image) = active() else { return };
     // SAFETY: the thunk's saved registers.
