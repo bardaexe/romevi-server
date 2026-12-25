@@ -248,6 +248,7 @@ impl Tabs {
                 version,
                 value,
             } => (tab, row, version, Some(value)),
+            Event::NoButton { .. } | Event::Input { .. } => return,
         };
         let Some(seen) = self.tabs.get(number).and_then(|tab| {
             let version = tab.versions.iter().find(|seen| seen.version == version)?;

@@ -5,10 +5,10 @@
 // Ported from FasterMP, https://github.com/traidy2222/FasterMP, pull request 1535, commit
 // cccd15af: `mods/sixm/src/online/native_settings.rs` and `mods/sixm/src/online/pause_tab.rs`
 // (tabs added after the game's, rows made as a tab is filled, the open tab built again, the
-// focused row and the accept event, a changed value known by its address). Changed by the ROME VI
-// contributors, 2026: what a tab shows is read from a model of numbers the framework's tick
-// writes, the hooks only leave events in a fixed ring, the page is the one the game itself names,
-// and the rows' pool is watched for rows that do not come back.
+// accept event, a changed value known by its address). Changed by the ROME VI contributors, 2026:
+// the focused row is the one the game's own page keeps, what a tab shows is read from a model of
+// numbers the framework's tick writes, the hooks only leave events in a fixed ring, the page is
+// the one the game itself names, and the rows' pool is watched for rows that do not come back.
 
 //! Our tabs in the game's Settings screen.
 //!
@@ -19,19 +19,18 @@
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 
 use super::code::{
-    self, ACCEPT_EVENT, ADD_TAB, ATTACH, COUNT_ROWS, Detour, FIND_TEXT, FOCUS_GAINED, FOCUS_LOST,
-    MODEL_TAB, PAGE_OPEN_TAB, PAGE_TAB_ARRAY, POPULATE_TABS, REFRESH_TAB, ROUTE, SEND,
-    SETTINGS_PAGE, TAB_ID, TAB_TEMPLATE, VALUE_CHANGED,
+    self, ACCEPT_EVENT, ADD_TAB, ATTACH, COUNT_ROWS, Detour, FIND_TEXT, MODEL_TAB, PAGE_OPEN_TAB,
+    PAGE_TAB_ARRAY, POPULATE_TABS, REFRESH_TAB, ROUTE, SEND, SETTINGS_PAGE, TAB_ID, TAB_TEMPLATE,
+    VALUE_CHANGED,
 };
 use super::detour::{self, Next};
 use super::memory::Memory;
-use super::model::{self, Form, Named, ROWS, SECTIONS, TABS};
+use super::model::{self, Form, Named, ROWS, SECTIONS};
 use super::references;
 use super::ring::{Ring, WORDS};
 use super::rows::{self, Fill, Pool, Words};
 use super::texts::{FindText, answer_tables};
-use super::tree;
-use super::{apps, entries, game_entry};
+use super::{apps, entries, focus, game_entry};
 use crate::image::Image;
 
 pub use super::model::show;
@@ -52,6 +51,11 @@ pub enum Event {
         version: u32,
         value: u8,
     },
+    /// The accept button reached the menu in one of our tabs, but not on a button: for the log.
+    NoButton { tab: usize },
+    /// The menu heard an input of this class (its virtual table, from the image base) in one of our
+    /// tabs, the first time: for the log.
+    Input { class: u64 },
 }
 
 /// The events kept until the tick reads them.
@@ -59,16 +63,16 @@ const KEPT: usize = 64;
 /// The kinds of an event in the ring.
 const PRESSED: u64 = 1;
 const SET: u64 = 2;
+const NO_BUTTON: u64 = 3;
+const INPUT: u64 = 4;
 
 static EVENTS: Ring<KEPT> = Ring::new();
 /// The hooks are in: until then they pass everything on.
 static IN: AtomicBool = AtomicBool::new(false);
-/// The focused row of ours: its tab and row plus one, 0 when none is.
-static FOCUSED: AtomicU32 = AtomicU32::new(0);
-/// The widget that has that focus.
-static FOCUSED_WIDGET: AtomicU64 = AtomicU64::new(0);
-/// The game is filling a tab: the texts it looks up now are not the focused row's.
-static FILLING: AtomicBool = AtomicBool::new(false);
+/// The classes of the inputs already noted ([`Event::Input`]), 0 for a free place.
+static INPUTS: [AtomicU64; KNOWN_INPUTS] = [const { AtomicU64::new(0) }; KNOWN_INPUTS];
+/// How many classes of inputs are noted at most.
+const KNOWN_INPUTS: usize = 12;
 /// The open tab is to be built again, when it is ours and changed.
 static REBUILD: AtomicBool = AtomicBool::new(false);
 /// Rows of ours did not come back to the pool: none is made any more.
@@ -77,10 +81,6 @@ static LEAKING: AtomicBool = AtomicBool::new(false);
 static OTHERS: AtomicU32 = AtomicU32::new(0);
 /// How many more of them mean that rows are lost.
 const MOST_LOST: u32 = 16;
-
-/// How a tab and a row are one number in [`FOCUSED`].
-const TAB_SHIFT: u32 = 16;
-const ROW_BITS: u32 = 0xFFFF;
 
 static NEXT_ATTACH: Next = Next::new();
 static NEXT_TABS: Next = Next::new();
@@ -184,6 +184,9 @@ pub fn events() -> Vec<Event> {
                 version,
                 value: value as u8,
             }),
+            NO_BUTTON => events.push(Event::NoButton { tab }),
+            // Its class is where the others' tab is.
+            INPUT => events.push(Event::Input { class: tab as u64 }),
             _ => {}
         }
     });
@@ -215,12 +218,21 @@ pub fn screen(image: &Image) -> Screen {
     }
 }
 
-/// The focused button of ours in the open tab, for a press that reached the framework another way
-/// than the menu's own.
+/// The button of ours the player is on, for a press that reached the framework another way than the
+/// menu's own.
 pub fn focused(image: &Image) -> Option<Event> {
-    let (tab, row) = focused_row()?;
-    (screen(image) == Screen::Ours(tab)).then_some(())?;
-    pressed(tab, row)
+    let Screen::Ours(tab) = screen(image) else {
+        return None;
+    };
+    pressed(tab, focused_row(image, page(image)?, tab)?)
+}
+
+/// The row of our `tab` the player is on, in the Settings page at `page`.
+fn focused_row(memory: &impl Memory, page: u64, tab: usize) -> Option<usize> {
+    match model::named(focus::label(memory, page)?) {
+        Some(Named::RowLabel(of, row)) if of == tab => Some(row),
+        _ => None,
+    }
 }
 
 /// The press of a row, when it is a button that can be pressed.
@@ -253,20 +265,6 @@ fn open_tab(memory: &impl Memory, page: u64) -> Option<usize> {
     model::tab(memory.u32(tab + TAB_ID)?)
 }
 
-fn focused_row() -> Option<(usize, usize)> {
-    let focused = FOCUSED.load(Ordering::Acquire).checked_sub(1)?;
-    Some((
-        (focused >> TAB_SHIFT) as usize,
-        (focused & ROW_BITS) as usize,
-    ))
-}
-
-fn focus(row: Option<(usize, usize)>, widget: u64) {
-    let focused = row.map_or(0, |(tab, row)| ((tab as u32) << TAB_SHIFT | row as u32) + 1);
-    FOCUSED.store(focused, Ordering::Release);
-    FOCUSED_WIDGET.store(widget, Ordering::Release);
-}
-
 fn note(event: Event) {
     let mut record = [0; WORDS];
     match event {
@@ -285,6 +283,8 @@ fn note(event: Event) {
             version.into(),
             value.into(),
         ]),
+        Event::NoButton { tab } => record[..2].copy_from_slice(&[NO_BUTTON, tab as u64]),
+        Event::Input { class } => record[..2].copy_from_slice(&[INPUT, class]),
     }
     EVENTS.push(record);
 }
@@ -306,7 +306,6 @@ unsafe extern "C" fn tabs(page: u64) -> u64 {
         let next: unsafe extern "C" fn(u64) -> u64 = std::mem::transmute(NEXT_TABS.address());
         next(page)
     };
-    focus(None, 0);
     let Some(image) = game().filter(|_| !LEAKING.load(Ordering::Relaxed)) else {
         return answer;
     };
@@ -330,11 +329,9 @@ unsafe extern "C" fn count_rows(model: u64, count: u64) -> i32 {
         .and_then(|image| image.read_u32(model + MODEL_TAB))
         .and_then(model::tab);
     if let (Some(image), Some(tab)) = (image, ours) {
-        FILLING.store(true, Ordering::Release);
         // SAFETY: inside the game's own count of this tab's rows, on its thread; the build was
         // checked and the button's table made at the install.
         unsafe { fill(image, model, tab) };
-        FILLING.store(false, Ordering::Release);
     }
     // SAFETY: as in `tabs`.
     let answer = unsafe {
@@ -415,18 +412,8 @@ pub fn given_up() -> bool {
     LEAKING.load(Ordering::Relaxed)
 }
 
-/// A message for a widget: the ones about the focus say which row of ours has it.
+/// A message for a widget: the game's own, after which a tab that waits for it is built again.
 unsafe extern "C" fn send(widget: u64, message: u64) -> u64 {
-    if let Some(image) = game().filter(|image| page(image).is_some()) {
-        let class = image
-            .read_u64(message)
-            .and_then(|table| table.checked_sub(image.at(0)));
-        match class {
-            Some(FOCUS_GAINED) => focus(row_in(image, widget), widget),
-            Some(FOCUS_LOST) if FOCUSED_WIDGET.load(Ordering::Acquire) == widget => focus(None, 0),
-            _ => {}
-        }
-    }
     // SAFETY: as in `tabs`.
     let answer = unsafe {
         let next: unsafe extern "C" fn(u64, u64) -> u64 = std::mem::transmute(NEXT_SEND.address());
@@ -434,15 +421,6 @@ unsafe extern "C" fn send(widget: u64, message: u64) -> u64 {
     };
     build_again();
     answer
-}
-
-/// The row of ours whose label is in `widget`.
-fn row_in(image: &Image, widget: u64) -> Option<(usize, usize)> {
-    let row = |label: u32| match model::named(label) {
-        Some(Named::RowLabel(tab, row)) => Some((tab, row)),
-        _ => None,
-    };
-    tree::label(image, image.at(0), widget, |label| row(label).is_some()).and_then(row)
 }
 
 /// Build the open tab again when that was asked for: here, on the game's UI thread, after what it
@@ -472,10 +450,9 @@ fn build_again() {
 /// An input event for the menu: accept on a button of ours is ours.
 unsafe extern "C" fn route(router: u64, event: u64) -> u32 {
     if let Some(image) = game()
-        && image.read_u64(event) == Some(image.at(ACCEPT_EVENT))
-        && let Some(press) = focused(image)
+        && page(image).is_some()
+        && heard(image, event)
     {
-        note(press);
         return 1;
     }
     // SAFETY: as in `tabs`.
@@ -485,6 +462,51 @@ unsafe extern "C" fn route(router: u64, event: u64) -> u32 {
     };
     build_again();
     answer
+}
+
+/// Note an input of the menu that is for one of our tabs. True when it is ours alone: accept on a
+/// button.
+fn heard(image: &Image, event: u64) -> bool {
+    let class = image
+        .read_u64(event)
+        .and_then(|table| table.checked_sub(image.at(0)));
+    let Some(class) = class else { return false };
+    let accept = class == ACCEPT_EVENT;
+    if !accept && known_input(&INPUTS, class) {
+        return false;
+    }
+    let Screen::Ours(tab) = screen(image) else {
+        return false;
+    };
+    if accept {
+        let press = focused(image);
+        note(press.unwrap_or(Event::NoButton { tab }));
+        return press.is_some();
+    }
+    if keep_input(&INPUTS, class) {
+        note(Event::Input { class });
+    }
+    false
+}
+
+/// Whether an input of this class needs no note: it has one, or there is no place for another.
+fn known_input(kept: &[AtomicU64], class: u64) -> bool {
+    kept.iter()
+        .map(|place| place.load(Ordering::Relaxed))
+        .take_while(|&held| held != 0)
+        .any(|held| held == class)
+        || kept
+            .last()
+            .is_none_or(|place| place.load(Ordering::Relaxed) != 0)
+}
+
+/// Keep `class` in the first free place: whether it found one.
+fn keep_input(kept: &[AtomicU64], class: u64) -> bool {
+    kept.iter().any(|place| {
+        place
+            .compare_exchange(0, class, Ordering::Relaxed, Ordering::Relaxed)
+            .is_ok()
+    })
 }
 
 /// The player changed a setting: one of ours is known by where its value is, and the game is not
@@ -532,12 +554,6 @@ unsafe extern "C" fn attach(node: u64, root: u64, first: u64) -> u64 {
 /// A text looked up by its hash: ours are answered, every other is the game's.
 unsafe extern "C" fn find(table: *mut u64, hash: u32, exact: u8, found: *mut u64) -> usize {
     if let Some(entry) = model::TEXTS.entry(hash) {
-        // The help line of a row is looked up as the row gets the focus.
-        if !FILLING.load(Ordering::Acquire)
-            && let Some(Named::RowHelp(tab, row)) = model::named(hash)
-        {
-            focus(Some((tab, row)), FOCUSED_WIDGET.load(Ordering::Acquire));
-        }
         // SAFETY: what the game handed its lookup.
         unsafe { answer_tables(table, found) };
         return entry;
@@ -553,10 +569,6 @@ unsafe extern "C" fn find(table: *mut u64, hash: u32, exact: u8, found: *mut u64
         next(table, hash, exact, found)
     }
 }
-
-// A tab and a row fit their halves of that number.
-const _: () = assert!(TABS <= ROW_BITS as usize);
-const _: () = assert!(ROWS <= ROW_BITS as usize);
 
 #[cfg(test)]
 mod tests {
@@ -576,9 +588,16 @@ mod tests {
             version: 4,
             value: 10,
         };
+        let others = [
+            Event::NoButton { tab: 3 },
+            Event::Input { class: 0x631_8160 },
+        ];
         note(pressed);
         note(set);
-        assert_eq!(events(), [pressed, set]);
+        for event in others {
+            note(event);
+        }
+        assert_eq!(events(), [pressed, set, others[0], others[1]]);
         assert!(events().is_empty());
     }
 
@@ -596,13 +615,71 @@ mod tests {
         assert_eq!(open_tab(&memory, PAGE), None, "a tab of the game's");
     }
 
+    /// The owner's test of 2026-12-25: a page with one button that has no help line. The player was
+    /// on it without ever moving to it.
     #[test]
-    fn the_focus_is_a_row_of_a_tab_or_none() {
-        for row in [(0, 0), (TABS - 1, ROWS - 1)] {
-            focus(Some(row), 5);
-            assert_eq!(focused_row(), Some(row));
+    fn the_only_button_of_a_page_is_the_one_that_is_pressed() {
+        const PAGE: u64 = 0x10_0000;
+        const SECTION: u64 = 0x20_0000;
+        const ROW_ARRAY: u64 = 0x30_0000;
+        const ROW: u64 = 0x40_0000;
+        /// The tab of this test's own, and another.
+        const TAB: usize = 9;
+        const ANOTHER: usize = 8;
+        model::TEXTS.start(0x5000_0000, 0x1_4000_0000);
+        let button = |greyed| model::Row {
+            form: Form::Button,
+            label: "Press me".into(),
+            greyed,
+            ..model::Row::default()
+        };
+        let show = |greyed| {
+            let view = model::View {
+                sections: vec![model::Section {
+                    heading: "Test".into(),
+                    rows: vec![button(greyed)],
+                }],
+                ..model::View::default()
+            };
+            let version = write(TAB, &view);
+            model::filled(TAB, version);
+            version
+        };
+        let mut memory = Made::default();
+        let rows = PAGE + code::PAGE_MODEL;
+        memory.put_u32(PAGE + code::PAGE_FOCUSED_ROW, 0);
+        memory.put_u32(rows + code::MODEL_SECTIONS, 1);
+        memory.put_u64(rows + code::MODEL_SECTION_ARRAY, SECTION);
+        memory.put(SECTION + code::SECTION_SHOWN, &[1]);
+        memory.put_u32(SECTION + code::SECTION_ROWS, 1);
+        memory.put_u64(SECTION + code::SECTION_ROW_ARRAY, ROW_ARRAY);
+        memory.put_u64(ROW_ARRAY, ROW);
+        memory.put(ROW + code::ROW_STATE, &[0]);
+        memory.put_u32(ROW + code::ROW_LABEL, model::words(TAB, 0).0);
+        let version = show(false);
+        assert_eq!(focused_row(&memory, PAGE, TAB), Some(0));
+        let press = Event::Pressed {
+            tab: TAB,
+            row: 0,
+            version,
+        };
+        assert_eq!(pressed(TAB, 0), Some(press));
+        assert_eq!(focused_row(&memory, PAGE, ANOTHER), None);
+        show(true);
+        assert_eq!(pressed(TAB, 0), None, "a greyed one");
+        memory.put_u32(ROW + code::ROW_LABEL, 0x2226_FB22);
+        assert_eq!(focused_row(&memory, PAGE, TAB), None, "a row of the game's");
+    }
+
+    #[test]
+    fn an_input_is_noted_once_and_only_while_there_is_room() {
+        let kept = [const { AtomicU64::new(0) }; 2];
+        for class in [5, 6] {
+            assert!(!known_input(&kept, class));
+            assert!(keep_input(&kept, class));
+            assert!(known_input(&kept, class));
         }
-        focus(None, 0);
-        assert_eq!(focused_row(), None);
+        assert!(known_input(&kept, 7), "no place for it");
+        assert!(!keep_input(&kept, 7));
     }
 }
