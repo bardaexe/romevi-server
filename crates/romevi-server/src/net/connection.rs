@@ -8,6 +8,7 @@ use crate::{
     identity::token::key_matches,
     net::control::unspelled,
     net::traffic::{Lane, Metered},
+    net::unused::{Activity, admits_stream},
     net::vouched::{Vouch, Vouched},
 };
 use romevi_link::Stream;
@@ -18,7 +19,7 @@ use std::{
     io,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     thread,
     time::{Duration, Instant},
@@ -59,6 +60,32 @@ pub(crate) struct Link {
     /// Its count toward its player's profile, once it showed a valid ticket and the transport
     /// stopped counting it toward its address ([`Link::vouch_for`]).
     pub(crate) vouch: Mutex<Option<Vouch>>,
+    /// A launcher's lease is open on it.
+    pub(crate) leased: AtomicBool,
+    /// Streams being served on it now ([`InFlight`]).
+    pub(crate) streams: AtomicUsize,
+    /// Since when no stream was served on it: it connected, or its last stream ended.
+    pub(crate) idle_since: Mutex<Instant>,
+}
+
+/// One stream served on a [`Link`], counted in [`Link::streams`] for as long as this lives;
+/// the last one to end marks the link idle from then.
+pub(crate) struct InFlight(Arc<Link>);
+
+impl InFlight {
+    pub(crate) fn start(link: &Arc<Link>) -> Self {
+        link.streams.fetch_add(1, Ordering::AcqRel);
+        Self(Arc::clone(link))
+    }
+}
+
+impl Drop for InFlight {
+    fn drop(&mut self) {
+        let mut idle_since = self.0.idle_since.lock().unwrap_or_else(|e| e.into_inner());
+        if self.0.streams.fetch_sub(1, Ordering::AcqRel) == 1 {
+            *idle_since = Instant::now();
+        }
+    }
 }
 
 impl Link {
@@ -70,6 +97,24 @@ impl Link {
             files: AtomicBool::new(false),
             asset_files: AtomicBool::new(false),
             vouch: Mutex::new(None),
+            leased: AtomicBool::new(false),
+            streams: AtomicUsize::new(0),
+            idle_since: Mutex::new(Instant::now()),
+        }
+    }
+
+    /// Whether the server knows who is on it: it holds a seat, a launcher's lease, or showed a
+    /// sign-in ticket.
+    pub(crate) fn known(&self) -> bool {
+        self.seat().is_some() || self.leased.load(Ordering::Acquire) || self.vouched()
+    }
+
+    /// What the accept loop looks at to find unused connections.
+    pub(crate) fn activity(&self, id: u64) -> Activity {
+        Activity {
+            id,
+            streams: self.streams.load(Ordering::Acquire),
+            idle_since: *self.idle_since.lock().unwrap_or_else(|e| e.into_inner()),
         }
     }
 
@@ -91,7 +136,6 @@ impl Link {
     }
 
     /// Whether the connection is counted toward a profile ([`Link::vouch_for`]).
-    #[cfg(test)]
     pub(crate) fn vouched(&self) -> bool {
         self.vouch
             .lock()
@@ -147,39 +191,41 @@ impl Drop for StreamSlot {
     }
 }
 
-/// One QUIC connection: its streams until it ends, each on a thread of its own, all sharing
-/// one [`Link`].
-pub(crate) fn serve_connection(shared: &Arc<Hub>, quic: romevi_quic::Connection) {
-    let link = Arc::new(Link::new(Some(quic.clone())));
-    while let Ok(stream) = quic.accept_bi(None) {
-        // Over the limit: the stream is dropped, which ends it; the connection stays.
-        let Some(slot) = StreamSlot::take(shared) else {
-            continue;
-        };
-        let link = Arc::clone(&link);
-        let started = thread::Builder::new()
-            .name("romevi-stream".into())
-            .spawn(move || {
-                // Its bytes are counted on the lane its first line names.
-                let metered = Metered::new(Stream::from(stream), Arc::clone(&slot.0.traffic));
-                let lane = metered.lane();
-                let served = Wire::over(metered)
-                    .map_err(Error::from)
-                    .and_then(|mut wire| {
-                        let hello = wire.read()?;
-                        lane.set(Lane::of_hello(&hello));
-                        slot.0.serve_stream(wire, &hello, &link)
-                    });
-                if let Err(error) = served
-                    && !ordinary_end(&error)
-                {
-                    debug!("player", "a stream ended: {error}");
-                }
-                drop(slot);
-            });
-        if let Err(error) = started {
-            error!("server", "could not start a stream's thread: {error}");
-        }
+/// One stream `link`'s peer opened, served on a thread of its own. Dropped (which ends it; the
+/// connection stays) when the link is not known yet and serves as many streams as
+/// [`admits_stream`] allows, or when [`MAX_STREAM_WORKERS`] streams are served already.
+pub(crate) fn serve_stream_on(shared: &Arc<Hub>, link: &Arc<Link>, stream: romevi_quic::Stream) {
+    if !admits_stream(link.known(), link.streams.load(Ordering::Acquire)) {
+        return;
+    }
+    let Some(slot) = StreamSlot::take(shared) else {
+        return;
+    };
+    let in_flight = InFlight::start(link);
+    let link = Arc::clone(link);
+    let started = thread::Builder::new()
+        .name("romevi-stream".into())
+        .spawn(move || {
+            // Its bytes are counted on the lane its first line names.
+            let metered = Metered::new(Stream::from(stream), Arc::clone(&slot.0.traffic));
+            let lane = metered.lane();
+            let served = Wire::over(metered)
+                .map_err(Error::from)
+                .and_then(|mut wire| {
+                    let hello = wire.read()?;
+                    lane.set(Lane::of_hello(&hello));
+                    slot.0.serve_stream(wire, &hello, &link)
+                });
+            if let Err(error) = served
+                && !ordinary_end(&error)
+            {
+                debug!("player", "a stream ended: {error}");
+            }
+            drop(in_flight);
+            drop(slot);
+        });
+    if let Err(error) = started {
+        error!("server", "could not start a stream's thread: {error}");
     }
 }
 
@@ -294,7 +340,7 @@ impl Hub {
     }
 
     /// A stream: its first line, then the conversation it names (the tests' way in; a QUIC
-    /// stream reads its first line in [`serve_connection`], to count its bytes on its lane).
+    /// stream reads its first line in [`serve_stream_on`], to count its bytes on its lane).
     #[cfg(test)]
     pub(crate) fn serve_wire<S: Duplex>(
         &self,

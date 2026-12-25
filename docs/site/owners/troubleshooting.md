@@ -238,6 +238,14 @@ the story, the look, the spawn (none was ordered or it could not be placed) or t
 resource that shows its own screen before the spawn holds the spawn (`player:SetSpawnHold`): the
 loading screen then comes down for that screen and does not wait.
 
+**Players past a certain number cannot join, and the log says `could not start a stream's
+thread`.** The system or the container does not let the server start more threads. The server
+uses up to about five threads for each player (one for each of their game's conversations and
+their launcher's lease) and a few of its own; a connection costs none until it opens one. Raise
+the process limit of the container or the user the server runs as to at least five for each
+slot and some room (see [Many players](docker.md#many-players) for Docker, and the Pterodactyl
+page's [If it does not start](pterodactyl.md#if-it-does-not-start)).
+
 **Players are refused when they join.** What the player sees tells you why:
 
 | The player sees | Why |

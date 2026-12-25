@@ -72,6 +72,7 @@ impl Hub {
     ) -> Result<(), Error> {
         let mut opened = None;
         let result = self.lease_stream(wire, first, &mut opened, link);
+        link.leased.store(false, Ordering::Release);
         if let Some(opened) = opened {
             self.lease_ended(&opened.token);
         }
@@ -122,6 +123,7 @@ impl Hub {
             {
                 link.vouch_for(&self.vouched, *profile);
             }
+            link.leased.store(stream.lease.is_some(), Ordering::Release);
             wire.write(&answer)?;
             if stream.lease.is_none() {
                 return Ok(());

@@ -104,6 +104,21 @@ server connects out to the relay, and players come in through it.
 `server.cfg` holds your license key: keep it on the server's machine only, never in an image,
 a repository or a shared folder.
 
+### Many players
+
+The server serves each conversation with a player on a thread of its own: up to about five
+threads for each player (the game's streams and its launcher's lease), and a few for the server
+itself. A connection costs no thread until it opens a conversation. A container whose process
+limit is lower than that turns players away: the log says `could not start a stream's thread`.
+Docker sets no limit unless you do; if your host sets one (`pids_limit`), allow at least five
+for each slot and some room:
+
+```yaml
+services:
+  server:
+    pids_limit: 12000   # 2048 slots
+```
+
 ## The console
 
 `stdin_open` and `tty` keep the server's console open. Attach to it to type commands:
