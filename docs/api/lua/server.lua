@@ -6355,10 +6355,10 @@ function Occluder.All() end
 ---A loop belongs to the resource that started it: another resource's are not in `Get` or `All`. It
 ---fades out when its resource stops. A server runs at most 256 loops and a resource 64.
 ---
----**Light a looped effect at the garage for everyone near it (placeholder asset and effect names)**
+---**Light a bonfire by the garage for everyone near it**
 ---```lua
 ---Command.Register('effect-class', function()
----    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))
+---    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0))
 ---    print('Started effect', effect.Id)
 ---end)
 ---```
@@ -6372,10 +6372,10 @@ local ParticleEffect_methods = {}
 ---
 ---A loop ends when it is stopped, when its entity goes, and when its resource stops.
 ---
----**Print whether a looped effect still runs after it is stopped (placeholder asset and effect names)**
+---**Print whether a looped effect still runs after it is stopped**
 ---```lua
 ---Command.Register('effect-exists', function()
----    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))
+---    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0))
 ---    effect:Stop()
 ---    print(effect:Exists())
 ---end)
@@ -6385,10 +6385,10 @@ function ParticleEffect_methods:Exists() end
 
 ---How big it is drawn.
 ---
----**Print how big a looped effect is drawn (placeholder asset and effect names)**
+---**Print how big a looped effect is drawn**
 ---```lua
 ---Command.Register('effect-get-scale', function()
----    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0), { scale = 3.0 })
+---    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0), { scale = 3.0 })
 ---    print(effect:GetScale())
 ---end)
 ---```
@@ -6397,10 +6397,10 @@ function ParticleEffect_methods:GetScale() end
 
 ---Changes how big it is drawn, in every game that shows it.
 ---
----**Make a looped effect grow for five seconds (placeholder asset and effect names)**
+---**Make a looped effect grow for five seconds**
 ---```lua
 ---Command.Register('effect-grow', function()
----    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))
+---    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0))
 ---    for step = 1, 5 do
 ---        effect:SetScale(step)
 ---        Thread.Wait(1000)
@@ -6413,10 +6413,10 @@ function ParticleEffect_methods:SetScale(scale) end
 
 ---How opaque it is drawn.
 ---
----**Print how opaque a looped effect is (placeholder asset and effect names)**
+---**Print how opaque a looped effect is**
 ---```lua
 ---Command.Register('effect-get-alpha', function()
----    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0), { alpha = 0.5 })
+---    local effect = ParticleEffect.Create('anm_liquid', 'anm_liquid_water_shower', Vector3(-990.0, -2700.0, 20.0), { alpha = 0.5 })
 ---    print(effect:GetAlpha())
 ---end)
 ---```
@@ -6425,10 +6425,10 @@ function ParticleEffect_methods:GetAlpha() end
 
 ---Changes how opaque it is drawn, in every game that shows it.
 ---
----**Fade a looped effect to half (placeholder asset and effect names)**
+---**Fade a looped effect to half**
 ---```lua
 ---Command.Register('effect-fade', function()
----    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))
+---    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0))
 ---    effect:SetAlpha(0.5)
 ---end)
 ---```
@@ -6438,10 +6438,10 @@ function ParticleEffect_methods:SetAlpha(alpha) end
 
 ---The colour laid over it.
 ---
----**Print the colour laid over a looped effect (placeholder asset and effect names)**
+---**Print the colour laid over a looped effect**
 ---```lua
 ---Command.Register('effect-get-tint', function()
----    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0), {
+---    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0), {
 ---        tint = { r = 0, g = 128, b = 255 },
 ---    })
 ---    local tint = effect:GetTint()
@@ -6453,10 +6453,10 @@ function ParticleEffect_methods:GetTint() end
 
 ---Lays a colour over it, or gives it its own colours again.
 ---
----**Turn a looped effect green, then back to its own colours (placeholder asset and effect names)**
+---**Turn a looped effect green, then back to its own colours**
 ---```lua
 ---Command.Register('effect-tint', function()
----    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))
+---    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0))
 ---    effect:SetTint({ r = 0, g = 255, b = 0 })
 ---    Thread.Wait(5000)
 ---    effect:SetTint(nil)
@@ -6468,10 +6468,10 @@ function ParticleEffect_methods:SetTint(tint) end
 
 ---Ends it in every game: what it gave off fades out.
 ---
----**Run a looped effect for ten seconds, then let it fade out (placeholder asset and effect names)**
+---**Run a looped effect for ten seconds, then let it fade out**
 ---```lua
 ---Command.Register('effect-stop', function()
----    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))
+---    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0))
 ---    Thread.Wait(10000)
 ---    effect:Stop()
 ---end)
@@ -6481,10 +6481,10 @@ function ParticleEffect_methods:Stop() end
 
 ---Ends it in every game at once: what it gave off goes too.
 ---
----**Take a looped effect away at once (placeholder asset and effect names)**
+---**Take a looped effect away at once**
 ---```lua
 ---Command.Register('effect-remove', function()
----    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))
+---    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0))
 ---    Thread.Wait(10000)
 ---    print(effect:Remove())
 ---end)
@@ -6498,10 +6498,10 @@ ParticleEffect = {}
 
 ---Whether a value is a `ParticleEffect`.
 ---
----**Check whether a value is a particle effect (placeholder asset and effect names)**
+---**Check whether a value is a particle effect**
 ---```lua
 ---Command.Register('effect-is', function()
----    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))
+---    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0))
 ---    print(ParticleEffect.Is(effect), ParticleEffect.Is('effect'))
 ---end)
 ---```
@@ -6513,10 +6513,10 @@ function ParticleEffect.Is(value) end
 ---
 ---Raises for a name that is empty or longer than 64 bytes, or an option that is not what it should be.
 ---
----**Play a red burst once where a player spawns (placeholder asset and effect names)**
+---**Play red sparks once where a player spawns**
 ---```lua
 ---Player.OnSpawned(function(player)
----    local games = ParticleEffect.Play('your_asset', 'your_effect', player:GetPosition(), {
+---    local games = ParticleEffect.Play('ent_core', 'ent_brk_electric_spark', player:GetPosition(), {
 ---        scale = 2.0, tint = { r = 255, g = 0, b = 0 },
 ---    })
 ---    print('Played in', games, 'games')
@@ -6534,12 +6534,12 @@ function ParticleEffect.Play(asset, name, position, options) end
 ---Raises when the server or the resource is at its limit, when the entity is gone, or when an
 ---argument is not what it should be.
 ---
----**Hang a looped effect on a new vehicle (placeholder asset and effect names)**
+---**Hang smoke on a new vehicle**
 ---```lua
 ---Command.Register('effect-car', function(player)
 ---    if not player then return end
 ---    local car = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
----    ParticleEffect.Create('your_asset', 'your_effect', car, { offset = Vector3(0.0, 0.0, 1.0) })
+---    ParticleEffect.Create('scr_ie', 'scr_ie_bdc_engine_smoke', car, { offset = Vector3(0.0, 0.0, 1.0) })
 ---end)
 ---```
 ---@param asset string|integer The asset the effect is in: its name or its hash.
@@ -6551,7 +6551,7 @@ function ParticleEffect.Create(asset, name, target, options) end
 
 ---This resource's looped effect with this id.
 ---
----**Find a looped effect by its id from a command (placeholder asset and effect names)**
+---**Find a looped effect by its id from a command**
 ---```lua
 ---Command.Register('effect-get', function(player, args)
 ---    local effect = ParticleEffect.Get(tonumber(args[1]) or 0)
@@ -6564,7 +6564,7 @@ function ParticleEffect.Get(id) end
 
 ---Every looped effect of this resource that runs, by id.
 ---
----**Stop every looped effect of this resource (placeholder asset and effect names)**
+---**Stop every looped effect of this resource**
 ---```lua
 ---Command.Register('effect-all', function()
 ---    for _, effect in ipairs(ParticleEffect.All()) do
