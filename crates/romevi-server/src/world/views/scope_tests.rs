@@ -226,11 +226,13 @@ fn whom_a_player_cannot_hurt_is_told_of_those_their_game_shows_alone() {
     scope.shows(VIEWER, players(&[2]), BTreeSet::from([vehicle(4)]));
     assert_eq!(scope.spared(VIEWER, all()), told(&[2, u64::from(ped)]));
     assert_eq!(scope.spared(VIEWER, Vec::new()), told(&[]));
-    // A push stream that opens again starts with nobody: only somebody is worth telling.
+    assert_eq!(scope.spared(VIEWER, all()), told(&[2, u64::from(ped)]));
+    // The push stream opens again, and the protection ended meanwhile: the game, which keeps the
+    // list it had, is told that it is nobody now. Once.
     scope.forget(VIEWER);
     scope.shows(VIEWER, players(&[2]), BTreeSet::new());
+    assert_eq!(scope.spared(VIEWER, Vec::new()), told(&[]));
     assert_eq!(scope.spared(VIEWER, Vec::new()), None);
-    assert_eq!(scope.spared(VIEWER, all()), told(&[2]));
 }
 
 #[test]
