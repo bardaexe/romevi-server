@@ -197,7 +197,8 @@ No port forwarding is needed. On the server's PC:
   ports.
 - Keep the virtual network connected while players join. The launcher finds servers by a
   broadcast on each network; networks that carry no broadcasts (Tailscale, for one) do not show
-  the server in the list.
+  the server in the list. Friends then join with
+  [Direct connect](../players/joining.md#direct-connect), at your PC's address in that network.
 
 **UPnP.** With `network.upnp = true` the server asks your router to forward its UDP port, for an hour at a
 time, renewed while it runs and taken back when it stops. When another PC already has that port,

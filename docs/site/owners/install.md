@@ -143,12 +143,30 @@ The port is yours to choose.
 **No access to your router?** Three things help without port forwarding
 ([Reach](server-toml.md#reach) has the details):
 
-- Players on your own PC or home network always find the server in their launcher, under
+- Players on your own PC or home network find the server in their launcher, under
   **On this network**. So do friends in the same virtual network as your PC (Radmin VPN,
-  Hamachi, ZeroTier).
+  Hamachi, ZeroTier), or they join by address (see below).
 - `upnp = true` under `[network]` asks your router to forward the port by itself (UPnP), if the router allows it.
 - Even with no port forwarded, most home routers let players in from the server list: the
   portal introduces their game and your server, and your server sends first (hole punching).
+
+**When no port can be opened at all.** Some providers put many homes behind one shared address
+(carrier-grade NAT). You can tell by your router's page: its address on the internet starts with
+`100.64.` to `100.127.`, or is another than the one a "what is my IP" website shows you. Then
+neither forwarding a port nor UPnP helps, and hole punching often fails too. A friend can still join:
+
+1. You and your friend install the same virtual network (Radmin VPN, Hamachi, ZeroTier or
+   Tailscale) and join the same network in it.
+2. Your server listens on every address: `listen = "0.0.0.0:46060"` under `[network]`.
+3. Let the server through your PC's firewall on public networks too, as Windows often counts a
+   virtual network as one. The rule above does that.
+4. Tell your friend your PC's address **in the virtual network**, which its app shows (such as
+   `26.x.x.x` in Radmin VPN or `100.x.x.x` in Tailscale). In the launcher they press
+   **Direct connect** beside the server list's search and type it. They need no firewall rule.
+5. If your server has no page on the portal, their launcher asks whether they trust it. Send them
+   what `romevi-server server-key` shows: it must begin with the fingerprint the launcher shows.
+
+For players you do not know, use a relay instead.
 
 **Hosting at home without an open port, and without showing your address?** Run a relay on a
 small machine with a public address: players connect to the relay, your server connects out
