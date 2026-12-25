@@ -12,6 +12,9 @@
 //!   driver leaves, their game keeps it until they are farther than [`HANDOVER_DISTANCE`] or
 //!   gone; then the nearest player within [`SIMULATE_RADIUS`] takes it, or nobody and it rests
 //!   where it is. A player whose game is silent for [`SILENT`] loses what it simulated.
+//! - **Silent.** A game that says nothing of an entity it simulates for a few seconds loses it, with
+//!   what is simulated with it, to another game near it; with none it waits, held where it is
+//!   ([`silence`]). One rule for every kind.
 //! - **Lost.** A game whose copy of an entity it simulates is gone (the game removed it, or
 //!   could not make it) says so (`entity.lost`): the entity, with what is simulated with it,
 //!   goes to another game near it, never back to one that lost it within [`LOST_BLOCK`](lost::LOST_BLOCK); one of
@@ -112,6 +115,7 @@ pub(crate) mod limits;
 pub(crate) mod lost;
 mod registry;
 mod seats;
+pub(crate) mod silence;
 mod simulate;
 mod upkeep;
 
@@ -167,6 +171,8 @@ mod bounds_tests;
 mod lock_tests;
 #[cfg(test)]
 mod lost_tests;
+#[cfg(test)]
+mod silence_tests;
 #[cfg(test)]
 mod take_tests;
 #[cfg(test)]

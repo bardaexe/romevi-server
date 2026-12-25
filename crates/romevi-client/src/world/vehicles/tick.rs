@@ -18,7 +18,7 @@ use crate::game::{Game, entity as handle, making};
 use crate::platform::telemetry::{self, Entity, Record, decision};
 use crate::world::registry;
 
-use super::body::{record, state, take_up, wreck};
+use super::body::{let_go, record, state, take_up, wreck};
 use super::copies::{Copy, Following, VEHICLES, Vehicles, guid, publish};
 use super::follow::follow;
 use super::lights;
@@ -320,6 +320,9 @@ fn simulate(
     // A door that is off is neither opened, shut nor said to be open.
     let doors_there = !shared.detail.vehicle_detail().condition.doors_off;
     if copy.generation != shared.generation {
+        if !shared.detail.vehicle_detail().frozen {
+            let_go(game, vehicle);
+        }
         if copy.generation != 0 || !copy.adopted {
             // A copy new to this game starts from the whole of the server's state.
             let mut take = if copy.generation == 0 {

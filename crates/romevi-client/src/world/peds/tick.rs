@@ -187,16 +187,7 @@ fn show(
     if super::skins::dress_copy(shared.id.get(), guid, copy.model, &mut copy.worn) {
         return remake(game, peds, shared.id, guid);
     }
-    if copy.applied.as_ref() != Some(detail) {
-        apply(
-            game,
-            &this.ped,
-            detail,
-            copy.applied.as_ref(),
-            this.simulating,
-        );
-        copy.applied = Some(detail.clone());
-    }
+    decided(game, copy, &this);
     arm(game, guid, detail.weapon, &mut copy.armed, &mut round.gives);
     seat(game, copy, entities, &this);
     if this.simulating {
@@ -207,6 +198,26 @@ fn show(
         walk_copy(game, copy, &this);
     }
     revive(game, copy, &this);
+}
+
+/// What the server decided of a copy's ped, applied when it changed ([`held`]).
+fn decided(game: &Game, copy: &mut Copy, this: &Shown) {
+    let shown = held(copy, this);
+    if copy.applied.as_ref() != Some(&shown) {
+        let before = copy.applied.as_ref();
+        apply(game, &this.ped, &shown, before, this.simulating);
+        copy.applied = Some(shown);
+    }
+}
+
+/// What the server decided of a copy's ped, held in place too while it waits for a game to simulate
+/// it: not in a seat, where its vehicle holds it, nor dead.
+fn held(copy: &Copy, this: &Shown) -> PedDetail {
+    let mut detail = this.detail.clone();
+    if crate::world::registry::waits(this.shared) && copy.seated.is_none() && !this.dead {
+        detail.flags |= ped_flag::FROZEN;
+    }
+    detail
 }
 
 /// Whether the copy's ped can be written to (`super::records`); said once when it cannot.

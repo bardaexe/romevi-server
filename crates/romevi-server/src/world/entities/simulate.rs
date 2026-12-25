@@ -108,6 +108,7 @@ impl Registry {
             return Reported::default();
         }
         entity.reported = Some(sequence);
+        entity.watch.heard(player, receipt.now);
         // Its game took this generation up: what it reports from now on has every change in it.
         entity.take = Take::NONE;
         let mut reported = entity.judge_place(&report.body, receipt);
@@ -335,10 +336,18 @@ impl<'a> Choice<'a> {
     }
 
     /// The players of `entity`'s bucket within `radius` of it, with how far each is: not those
-    /// whose game lost it lately (`Registry::lost`) or is never shown it.
+    /// whose game lost it lately (`Registry::lost`), was silent about it ([`super::silence`]) or is
+    /// never shown it.
     fn near(&self, entity: &Entity, radius: f32) -> Vec<(PlayerId, f32)> {
         let mut near = self.nearby.within(entity.bucket, entity.position(), radius);
-        near.retain(|(id, _)| !entity.lost_by(*id) && !self.registry.withheld_from(entity.id, *id));
+        near.retain(|(id, _)| {
+            !entity.lost_by(*id)
+                && !self.registry.withheld_from(entity.id, *id)
+                && !self
+                    .registry
+                    .maintained
+                    .is_some_and(|now| entity.watch.passes_over(*id, now))
+        });
         near
     }
 

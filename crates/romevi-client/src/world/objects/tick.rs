@@ -77,8 +77,13 @@ fn advance(
         };
         let copy = copy_of(&mut objects.copies, shared, detail);
         make(game, copy, shared, &mut starts);
-        if copy.applied.as_ref() != Some(detail) && apply(game, copy, detail) {
-            copy.applied = Some(*detail);
+        // Held in place too while it waits for a game to simulate it.
+        let mut shown = *detail;
+        if crate::world::registry::waits(shared) {
+            shown.flags |= object_flag::FROZEN;
+        }
+        if copy.applied.as_ref() != Some(&shown) && apply(game, copy, &shown) {
+            copy.applied = Some(shown);
         }
         match copy.body {
             Body::Live(guid) => {

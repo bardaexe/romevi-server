@@ -122,6 +122,14 @@ pub(super) fn place(game: &Game, vehicle: &Value, state: &State) {
     );
 }
 
+/// Let go of a copy that waited for this game, held in place: a held car takes no speed up.
+pub(super) fn let_go(game: &Game, vehicle: &Value) {
+    game.run(
+        native!("FREEZE_ENTITY_POSITION"),
+        &[vehicle.clone(), json!(false)],
+    );
+}
+
 /// Take up the parts of the server's state `take` names, and only those: the rest of the car
 /// goes on as this game drives it. The doors it opened or shut, which are still swinging.
 pub(super) fn take_up(game: &Game, vehicle: &Value, state: &State, take: Take) -> u8 {

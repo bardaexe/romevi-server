@@ -22,6 +22,10 @@ pub struct Update {
 /// generation and body.
 type Reported = std::collections::BTreeMap<entity::EntityId, (u32, entity::PackedBody)>;
 
+/// Every this many syncs (half a second) a game says how an entity it simulates is even when it did
+/// not change: a server that hears nothing of it takes it for a game that hangs.
+const SAID_AGAIN: u32 = 10;
+
 /// What a connection keeps to send and read deltas: its own samples and reports by number, and
 /// what it knew after each view it decoded.
 #[derive(Default)]
@@ -37,7 +41,8 @@ pub struct Deltas {
 
 impl Deltas {
     /// The bytes of a sync: the sample against the last one the server decoded, when it is
-    /// still kept, and the reports of the entities `simulated` that changed since then.
+    /// still kept, and the reports of the entities `simulated` that changed since then or were
+    /// not said for a while ([`SAID_AGAIN`]).
     pub fn sync(
         &mut self,
         epoch: u64,
@@ -56,9 +61,23 @@ impl Deltas {
             .then(|| self.reported.get(self.acked))
             .flatten()
             .unwrap_or_default();
+        let changed = |report: &&entity::Report| {
+            confirmed.get(&report.id) != Some(&(report.generation, report.body))
+        };
+        // Those due again go in turn, each at its own sync, after what changed.
+        let due = |report: &&entity::Report| {
+            sequence
+                .wrapping_add(report.id.get())
+                .is_multiple_of(SAID_AGAIN)
+        };
         let reports: Vec<entity::Report> = simulated
             .iter()
-            .filter(|report| confirmed.get(&report.id) != Some(&(report.generation, report.body)))
+            .filter(changed)
+            .chain(
+                simulated
+                    .iter()
+                    .filter(|report| !changed(report) && due(report)),
+            )
             .take(state::MAX_REPORTS)
             .copied()
             .collect();
@@ -189,5 +208,31 @@ mod tests {
         assert_eq!(read.len(), 1);
         assert_eq!(unread, 3);
         assert_eq!(deltas.newest, 7);
+    }
+    #[test]
+    fn what_does_not_change_is_still_said_every_half_second() {
+        let report = |n: u64| entity::Report {
+            id: entity::EntityId::new(u64::from(entity::ENTITY_BASE) + n).unwrap(),
+            generation: 1,
+            body: entity::PackedBody::pack(&entity::Body::at([0.0; 3], 0.0)).unwrap(),
+        };
+        // More than a sync carries, none of them moving.
+        let simulated: Vec<entity::Report> = (0..40).map(report).collect();
+        let mut deltas = Deltas::default();
+        let mut said = std::collections::BTreeMap::new();
+        for sequence in 1..=100u32 {
+            let bytes = deltas.sync(1, sequence, None, &simulated);
+            let sync = state::Sync::decode(&bytes, |_| None).unwrap();
+            // The server confirms each.
+            deltas.acked = sequence;
+            assert!(sync.reports.len() <= state::MAX_REPORTS);
+            for report in &sync.reports {
+                if let Some(before) = said.insert(report.id, sequence) {
+                    assert!(sequence - before <= SAID_AGAIN, "{:?}", report.id);
+                }
+            }
+        }
+        assert_eq!(said.len(), simulated.len());
+        assert!(said.values().all(|last| *last > 100 - SAID_AGAIN));
     }
 }

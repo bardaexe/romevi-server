@@ -135,6 +135,7 @@ impl Registry {
                 lost: Vec::new(),
                 weapon_ammo: BTreeMap::new(),
                 track: Default::default(),
+                watch: Default::default(),
                 fastened: false,
             },
         );
@@ -315,6 +316,8 @@ impl Registry {
             return Vec::new();
         };
         entity.fastened = fastened;
+        // What carries it moves it: no speed of its own is kept for later.
+        entity.decided(Take::ALL);
         if fastened {
             self.hand(id, None).into_iter().collect()
         } else {
@@ -362,6 +365,7 @@ impl Registry {
             entity.take = entity.take.with(take);
             entity.reported = None;
             entity.track.restart();
+            entity.decided(take);
         }
         Ok(())
     }

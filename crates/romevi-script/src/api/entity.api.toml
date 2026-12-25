@@ -142,7 +142,7 @@ returns = [{ type = "Player|string|nil", doc = "A player, a resource's name, or 
 [[class.method]]
 name = "GetSimulator"
 summary = "The player whose game simulates it now."
-returns = [{ type = "Player?", doc = "Nil when no game does." }]
+returns = [{ type = "Player?", doc = "Nil when no game does: none is near, or the entity waits for one that answers." }]
 
 [[class.method]]
 name = "IsFromStreets"

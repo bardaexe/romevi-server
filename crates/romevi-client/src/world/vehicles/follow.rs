@@ -113,13 +113,14 @@ pub(super) fn follow(game: &Game, vehicle: &Value, copy: &mut Copy, shared: &Sha
 }
 
 /// Whether the copy does not follow the views by speed. Fastened here, what it is attached to
-/// moves it. Held in place (`vehicle:SetFrozen`), no speed moves it: it is put where the server
+/// moves it. Held in place (`vehicle:SetFrozen`, or while it
+/// waits for a game to simulate it), no speed moves it: it is put where the server
 /// has it when it is off by more than [`HELD_OFF`] or the server placed it anew.
 fn fastened_or_held(game: &Game, vehicle: &Value, copy: &Copy, shared: &Shared) -> bool {
     if crate::world::registry::entity_fastened(shared.id) {
         return true;
     }
-    if !shared.detail.vehicle_detail().frozen {
+    if !shared.detail.vehicle_detail().frozen && !shared.waits() {
         return false;
     }
     let (wanted, placed) = (&shared.body, copy.generation != shared.generation);

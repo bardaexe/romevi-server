@@ -343,6 +343,55 @@ The same holds for what resources keep on an entity (`entity:SetData`, SCRIPT-AP
 ends with the entity and is never saved by the server; a resource that wants it after a restart
 saves it under its own key (`Storage`) and sets it again on the entity it creates.
 
+### 3.11 A game that goes silent
+
+A game simulates what is near its player. It may hang, load, be minimised, or lose one thing while it
+still reports the rest. **The server manages that, by one rule for every shared entity that needs a
+game to simulate it, whatever its kind** (`world/entities/silence.rs`):
+
+1. A game says how each entity it simulates is at least every half second, moved or not. No word of
+   an entity for 3 s (8 s after it was given, while its model may load) and it is taken away.
+   A line that loses one datagram in twenty loses five such words in a row once in three
+   million; one that stands still for a second is no silence.
+2. It goes to the game near it that would have it, with the speed it had. The silent one is passed
+   over for 4 s, twice as long each time in a row, at most a minute; its late reports carry an old
+   generation and are dropped. So nothing goes back and forth.
+3. With no such game it **waits**: nobody simulates it, the server keeps all of it, and its speed and
+   its driver's controls are set aside. A view that names no simulator for something a game would
+   simulate says so to the games; they hold their copies where they are, in the air and on the
+   water too. Nothing is thrown away: the lifetimes of an abandoned entity and of the streets run
+   as they always do, by who is near and not by who simulates.
+4. The next game that can has the whole of it and goes on, as fast as it was.
+
+The drawing's own rule (`romevi-session/src/remote/curve.rs`: a body whose updates stopped has no
+speed after 250 ms) covers the seconds until the server has spoken.
+
+What is simulated together goes and waits together: a vehicle with the peds in it. A word about any
+of them counts for all.
+
+| What | Who simulates it | Its game goes silent, leaves or is too far | Kept while it waits |
+|---|---|---|---|
+| A car, bike, boat, aircraft or trailer nobody drives | The last driver's game within 200 m, else the nearest within 150 m | Another game near, else it waits | Place, all three rotations, speed and controls (set aside), health, damage, doors, lights, look, seats |
+| One a ped drives | The ped's game, driver, passengers and vehicle as one | The same, all of them together | The same, and each ped's |
+| One a player drives | The driver's game, always | The driver's player is there: it stands still, stays theirs and drives on with the next report. Nothing at all from the player for 2 s: the seat is given up and it is one nobody drives | The same |
+| A person or an animal | The nearest game within 150 m, kept to 80 m | Another game near, else it waits, held in the air too | Place, rotation, health, armour, weapon, task and its number, look, group, limp or not |
+| A loose object (pushed, thrown, falling, floating) | As a car nobody drives | Another game near, else it waits | Place, all three rotations, speed (set aside), what a resource decided |
+| Something fastened to a player or an entity | Nobody: it is where its target is | Goes where the target goes, waits where it waits | What it hangs on, where and how turned |
+| A frozen object, a door, a pickup | Nobody: the server's word is all there is | Nothing | Everything, as always |
+| A resource's frozen or held vehicle or ped | A game, as any | The same rule; held before, during and after | The same |
+| Blips, markers, areas, world pages, sounds | Nobody: they have no body | Nothing | - |
+| A player's own person | Their own game, never another's | Others see them carried on, slowing, for 250 ms, then standing. Nothing from their game for 2 s: what it simulated and their seat are given up. The body stays where it was until the connection ends or is taken back | Place, health, armour, weapon, look (the server's) |
+| A bullet, a rocket, a grenade in flight, an explosion | The thrower's game; the others draw their own copy of the throw | Nothing is handed over: it lives a few seconds, each copy flies on by itself, and with nobody to report the detonation there is none | Nothing |
+
+A new kind needs nothing here: whether a game simulates an entity is `Detail::is_simulated`, and the
+rule asks only that. `silence_tests.rs` runs it for every code a kind can have, so one added later is
+tested by itself.
+
+**Not known to the server: what is hitched to what.** No game reports that a trailer hangs on a car
+or a car on a tow truck, and nothing hitches a copy. Each is a vehicle of its own here: near each
+other they are nearly always with the same game, but nothing makes sure of it, and a new game does
+not hitch them again.
+
 ## 4. The game's own network layer
 
 The game is never updated: the build is frozen, and the framework refuses any other
