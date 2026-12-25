@@ -8,6 +8,10 @@ use std::collections::BTreeMap;
 /// The most boxes server.cfg and the console may name, and the most one resource may make.
 pub(crate) const MAX_NAMED: usize = 4096;
 pub(crate) const MAX_PER_RESOURCE: usize = 4096;
+/// The most boxes all resources together may make. Every view's rays are tested against the
+/// boxes each tick, so their number has a bound that does not grow with the resources running:
+/// four resources at [`MAX_PER_RESOURCE`] use it up.
+pub(crate) const MAX_MADE: usize = 4 * MAX_PER_RESOURCE;
 /// The largest side a box may have, in metres: a box is a wall or a building, not the map.
 pub(crate) const MAX_SIDE: f32 = 2000.0;
 /// The longest name a box of server.cfg may have, in bytes.
@@ -32,8 +36,10 @@ pub(crate) enum Refused {
     Shape,
     /// A name empty or longer than [`MAX_NAME`].
     Name,
-    /// The limit of boxes is reached.
+    /// The limit of boxes is reached: server.cfg's and the console's, or the resource's own.
     Limit,
+    /// All resources together have made [`MAX_MADE`] boxes: one goes before another comes.
+    Full,
 }
 
 impl Occluder {
@@ -139,7 +145,8 @@ impl Occluders {
         self.named.remove(name).is_some()
     }
 
-    /// A box of `resource`'s: its id.
+    /// A box of `resource`'s: its id. Refused past [`MAX_PER_RESOURCE`] of its own or past
+    /// [`MAX_MADE`] of all resources'; the boxes already made are never taken back for it.
     pub(crate) fn make(&mut self, resource: &str, occluder: Occluder) -> Result<u32, Refused> {
         if !occluder.valid() {
             return Err(Refused::Shape);
@@ -147,6 +154,9 @@ impl Occluders {
         let owned = self.made.values().filter(|(by, _)| by == resource).count();
         if owned >= MAX_PER_RESOURCE {
             return Err(Refused::Limit);
+        }
+        if self.made.len() >= MAX_MADE {
+            return Err(Refused::Full);
         }
         self.next = self.next.wrapping_add(1).max(1);
         while self.made.contains_key(&self.next) {

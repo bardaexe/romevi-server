@@ -12,8 +12,11 @@ whose shot no ray from round the shooter could have made through the boxes is lo
 refused, and an explosion does not hurt a player behind one.
 
 A box belongs to the resource that made it: another resource's are not in `Get` or `All`. It goes
-when `occluder:Delete()` is called or its resource stops. A resource has at most 4,096. Nothing of
-it reaches the players' games. Only what is in a box blocks sight: on doubt, the server shows.
+when `occluder:Delete()` is called or its resource stops. A resource has at most 4,096, and all
+resources together at most 16,384: every player's view is tested against the boxes each tick, so
+their number stays bounded however many resources run. Boxes already made are never taken back
+for another resource; one deleted, or a resource that stops, makes room again. Nothing of it
+reaches the players' games. Only what is in a box blocks sight: on doubt, the server shows.
 """
 see = ["ref:method/Player:CanSee", "ref:method/Entity:SetAlwaysShown"]
 
@@ -29,7 +32,8 @@ summary = "A new box that blocks sight, turned by a heading."
 description = """
 `size` is the box's full sides: `x` across, `y` along and `z` up, each above 0 and at most 2,000
 metres. With a heading the box turns about the vertical as an entity does. Without a bucket it
-blocks sight in every routing bucket. Raises when the resource has 4,096 boxes already.
+blocks sight in every routing bucket. Raises when the resource has 4,096 boxes already, or when
+all resources together have 16,384.
 """
 params = [
   { name = "center", type = "Vector3|table", doc = "Its middle." },

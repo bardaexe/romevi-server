@@ -19,6 +19,7 @@ pub(crate) fn refused_word(refused: Refused) -> &'static str {
         Refused::Shape => "shape",
         Refused::Name => "name",
         Refused::Limit => "limit",
+        Refused::Full => "full",
     }
 }
 
@@ -42,7 +43,7 @@ impl Hub {
                     "an occluder's name is 1 to {} bytes",
                     crate::world::sight::boxes::MAX_NAME
                 ),
-                Refused::Limit => format!(
+                Refused::Limit | Refused::Full => format!(
                     "at most {} occluders in server.cfg and on the console",
                     crate::world::sight::boxes::MAX_NAMED
                 ),
