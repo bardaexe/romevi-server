@@ -1,0 +1,26 @@
+**Before you update**
+- The configuration is TOML now: `server.toml`, `permissions.toml` and `secrets.toml` instead of `.cfg` files. The new server does not read a `.cfg` file and does not start without the new ones: `romevi-server init` writes them, and https://docs.romevi.net/owners/server-toml lists every setting.
+- This build speaks protocol 41. A game of an older version cannot join it, and a newer game cannot join an older server.
+- Keep a copy of your server's folder before the first start.
+- On Windows the server needs the Visual C++ runtime: https://docs.romevi.net/owners/install
+
+**What works differently**
+- Dead players come back by themselves after 8 seconds. A game mode with deaths of its own turns that off under `[death]`.
+- The server holds every player's ammunition and keeps it between visits.
+- A weapon a resource takes from a player leaves their weapon wheel too.
+- Names are no longer drawn over players' heads by the game; a resource can draw its own.
+- Telemetry has no setting any more. Every player reads what is recorded and accepts it before the first server.
+
+**New**
+- Players can join with ROME VI as a mod in their own game runtime.
+- Resources are written in Pluto, a superset of Lua 5.5. Nearly every resource runs as it is; `compatible_mode 'on'` in its manifest helps one that doesn't.
+- Resources can find the parts of cars and people by name, tune one vehicle's power, top speed and grip, open garage doors, gates and vaults for everyone, attach players to things, choose how voices sound, and add pages to the pause menu.
+- Broken and looted objects of the map, torn doors, burst tyres and missing windows are the same in every player's game.
+- You decide whether the items the game lays out can be taken, and whether shops, registers and safes can be robbed.
+- Bots for testing, a relay for servers that cannot open a port, and a container image.
+
+**Improved**
+- A resource that does not start is listed by `resources` on the console, with its reason.
+- Pages and radio reach a site on the web only with the player's own yes.
+
+Everything in detail: https://docs.romevi.net/owners/updating and, for script developers, https://docs.romevi.net/developers/migrating
