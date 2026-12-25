@@ -908,7 +908,10 @@ server ── files stream: UI / BLOB (files by hash) ▶ romevi-client.dll ─�
    keys, mouse and wheel; the DLL forwards them to the host while a page has the focus and
    answers who has them: `Nui.SetFocus(player, true)` gives the keyboard,
    `Nui.SetFocus(player, true, true)` the mouse as well. Pages that were not drawn in the last few frames hold neither, whatever their
-   focus. A runtime without the hooks shows no pages, and the game is otherwise unchanged.
+   focus; nor does a page that is not there yet, nor any page while the host's loop does not turn
+   (it starts, hangs or is gone). Once a page gives the keyboard back, the log says how many key
+   presses were sent to it, how many reached it and how many of them a text field: counts, never
+   which keys. A runtime without the hooks shows no pages, and the game is otherwise unchanged.
 
 **Strict handle checks.** The host's AppContainer has strict handle checks on: any use of a
 closed handle ends it (`0xc0000008`). They stay on unless the player turns them off: the switch

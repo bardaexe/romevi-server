@@ -16,6 +16,48 @@
       window.parent.postMessage({ __nui: 'pong' }, '*');
     }
   });
+  // The page is given the keyboard, or gives it back. What it has focused stays focused: a page is
+  // often told to open its line before it is given the keys. How many keys came, and how many of
+  // them in a text field, is counted from one to the other and told: never which.
+  var keys = 0, field = 0, given = 0, lost = null;
+  // How long after it was given them the page takes the keyboard again if it loses it, in
+  // milliseconds: what was given back a moment before may only arrive now.
+  var SETTLES = 1000;
+  // `at`: what is to have the keys, if the page has nothing focused.
+  function take(at) {
+    if (!document.hasFocus()) window.focus();
+    if (at && at !== document.body && at !== document.activeElement) at.focus();
+  }
+  window.addEventListener('blur', function (event) {
+    if (!given || Date.now() - given > SETTLES) return;
+    if (event.target !== window) {
+      lost = event.target;
+      setTimeout(function () { lost = null; });
+      return;
+    }
+    var at = lost, active = document.activeElement;
+    if (active && active.nodeName === 'IFRAME') return;
+    setTimeout(function () { if (given && !document.hasFocus()) take(at); });
+  }, true);
+  window.addEventListener('keydown', function (event) {
+    if (!event.isTrusted) return;
+    var at = event.target, name = at && at.nodeName;
+    keys += 1;
+    if (name === 'INPUT' || name === 'TEXTAREA' || (at && at.isContentEditable)) field += 1;
+  }, true);
+  window.addEventListener('message', function (event) {
+    var said = event.source === window.parent && event.data && event.data.__nui;
+    if (said === 'focus') {
+      event.stopImmediatePropagation();
+      keys = field = 0;
+      given = Date.now();
+      take(document.activeElement);
+    } else if (said === 'unfocus') {
+      event.stopImmediatePropagation();
+      given = 0;
+      window.parent.postMessage({ __nui: 'keys', keys: keys, field: field }, '*');
+    }
+  });
   // The page's object `Nui`: its resource's name, its DUI's number (null over the screen), calls
   // to the resource's server callbacks (`Nui.OnCallback` in Lua) and the messages the resource
   // sends (`Nui.Send`, `dui:Send`).

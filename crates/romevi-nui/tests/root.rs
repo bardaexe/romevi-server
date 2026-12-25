@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The frame holder (`assets/root.html`'s `__nui`), run in Node with a stand-in for the browser:
-//! a page given the keys before it has loaded gets them again once it is in, and a page without
-//! the keys is not given them by loading. Skipped, with a note, where `node` is not installed.
+//! a page given the keys before it has loaded gets them again once it is in, a page without the
+//! keys is not given them by loading, and the page before has them again when the last gives them
+//! back. Skipped, with a note, where `node` is not installed.
 use std::{path::PathBuf, process::Command};
 
 const ROOT: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/root.html"));
@@ -12,23 +13,31 @@ const ROOT: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/roo
 const BEFORE: &str = r#"
 const assert = require('node:assert');
 globalThis.window = globalThis;
-window.addEventListener = () => {};
+const heard = [];
+window.addEventListener = (type, fn) => { if (type === 'message') heard.push(fn); };
 const made = [];
 globalThis.document = {
   body: { appendChild() {} },
   createElement() {
     const frame = {
-      style: {}, loads: [], focused: 0,
+      style: {}, loads: [], focused: 0, given: 0, taken: 0,
       setAttribute() {},
       addEventListener(type, fn) { if (type === 'load') this.loads.push(fn); },
       blur() {}, remove() {},
-      contentWindow: { focus() { frame.focused += 1; }, postMessage() {} },
+      contentWindow: {
+        focus() { frame.focused += 1; },
+        postMessage(data) {
+          if (data.__nui === 'focus') frame.given += 1;
+          if (data.__nui === 'unfocus') frame.taken += 1;
+        },
+      },
     };
     made.push(frame);
     return frame;
   },
 };
 function load(frame) { frame.loads.forEach((fn) => fn()); }
+function say(frame, data) { heard.forEach((fn) => fn({ source: frame.contentWindow, data })); }
 "#;
 
 /// The checks, on the frame holder the root page defines.
@@ -38,14 +47,27 @@ nui.add('hud', 'https://hud.server.romevi/');
 nui.add('menu', 'https://menu.server.romevi/');
 const [hud, menu] = made;
 nui.focus('hud', true, true);
-assert.strictEqual(hud.focused, 1, 'given the keys at once');
+assert.strictEqual(hud.given, 1, 'given the keys at once');
 load(hud);
-assert.strictEqual(hud.focused, 2, 'the page that came in is given the keys again');
+assert.strictEqual(hud.given, 2, 'the page that came in is given the keys again');
 load(menu);
-assert.strictEqual(menu.focused, 0, 'a page without the keys is not given them by loading');
+assert.strictEqual(menu.given, 0, 'a page without the keys is not given them by loading');
+// The page's own bridge takes them: the engine empties what a page has focused when its window is
+// focused from here.
+say(hud, { __nui: 'pong' });
+nui.tick();
+assert.strictEqual(hud.focused, 0, 'its window is not focused over what the page focused');
+nui.focus('menu', true, false);
+assert.deepStrictEqual([hud.taken, menu.given], [1, 1], 'the last given the keys has them');
+nui.focus('menu', false, false);
+assert.deepStrictEqual([menu.taken, hud.given], [1, 3], 'the page before has them again');
+say(menu, { __nui: 'keys', keys: 4, field: 3 });
+say(menu, { __nui: 'keys', keys: 9, field: 9 });
+assert.strictEqual(nui.keys(), 'menu 4 3', 'how many came is said once');
+assert.strictEqual(nui.keys(), '');
 nui.focus('hud', false, false);
 load(hud);
-assert.strictEqual(hud.focused, 2, 'a page that gave the keys back is not given them again');
+assert.strictEqual(hud.given, 3, 'a page that gave the keys back is not given them again');
 nui.add('__romevi-sites', 'https://__romevi-sites.romevi/');
 const question = made[2];
 nui.focus('__romevi-sites', true, true);

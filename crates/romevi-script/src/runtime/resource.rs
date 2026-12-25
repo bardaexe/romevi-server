@@ -176,6 +176,13 @@ impl Runtime {
         moved.and(removed)
     }
 
+    /// Resource `name` stopped: what still waits to go out gives its page the keyboard no more.
+    pub fn drop_focus(&mut self, name: &str) {
+        self.outgoing.retain(|out| {
+            !matches!(out, Outbound::NuiFocus { resource, focus: true, .. } if resource == name)
+        });
+    }
+
     /// The running resources' names, in name order.
     pub fn names(&self) -> Vec<String> {
         self.resources.keys().cloned().collect()

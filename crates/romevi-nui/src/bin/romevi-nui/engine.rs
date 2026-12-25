@@ -7,6 +7,7 @@
 use romevi_nui::{
     audio,
     ipc::FromHost,
+    keys,
     web::{self, Answer, Pages, Route},
 };
 use servo::{
@@ -49,6 +50,8 @@ pub(super) struct Delegate {
     pub(super) pages: Rc<RefCell<Pages>>,
     /// Pages that stopped answering, by resource.
     pub(super) hung: RefCell<Vec<String>>,
+    /// What pages said of the keys they had, a line each ([`keys::Presses::said`]).
+    pub(super) keyed: RefCell<Vec<String>>,
 }
 
 /// The pages' clipboard: theirs alone. They copy and paste among themselves; the player's own
@@ -151,6 +154,8 @@ pub(super) struct Host {
     /// What to tell the frame holder once it has loaded.
     pub(super) scripts: VecDeque<String>,
     pub(super) hands: Hands,
+    /// The key presses sent to each page.
+    pub(super) presses: keys::Presses,
     /// The pages' sound level, for the thread that sets it ([`sound`]).
     pub(super) sound: mpsc::Sender<audio::Level>,
     /// How long making the pictures took (`ROMEVI_NUI_STATS=1`: said every 5 seconds).
@@ -431,7 +436,20 @@ impl Host {
         }
         let hung = self.views.tick();
         self.outbox.extend(hung);
+        let keyed = self.delegate.keyed.take();
+        for said in keyed.iter().filter_map(|line| self.presses.said(line)) {
+            self.delegate.note(said);
+        }
         if self.delegate.ready.get() {
+            let delegate = Rc::clone(&self.delegate);
+            self.canvas
+                .webview
+                .evaluate_javascript("__nui.keys()", move |result| {
+                    if let Ok(JSValue::String(lines)) = result {
+                        let lines = lines.lines().map(str::to_owned);
+                        delegate.keyed.borrow_mut().extend(lines);
+                    }
+                });
             let delegate = Rc::clone(&self.delegate);
             self.canvas
                 .webview

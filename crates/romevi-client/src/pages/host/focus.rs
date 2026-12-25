@@ -29,6 +29,64 @@ pub fn release_focus() {
 }
 
 impl Nui {
+    /// Who has the keyboard and the mouse, worked out again: a page given them that is not shown
+    /// (still on its way, left out) holds nothing until it is.
+    pub(super) fn refocus(&self) {
+        let shown = self.shown();
+        let (keys, cursor) = self
+            .focus
+            .lock()
+            .map(|focus| {
+                let mut held = focus.iter().filter(|(name, _)| shown.contains(*name));
+                let keys = held.clone().next().is_some();
+                (keys, held.any(|(_, cursor)| *cursor))
+            })
+            .unwrap_or_default();
+        self.keys.store(keys, Ordering::Release);
+        self.cursor.store(cursor, Ordering::Release);
+    }
+
+    /// The pages the host shows or is told to show: the resources' that are not left out, and the
+    /// framework's own.
+    fn shown(&self) -> BTreeSet<String> {
+        let mut shown: BTreeSet<String> = self
+            .pages
+            .lock()
+            .map(|pages| {
+                let shown = pages.iter().filter(|(_, page)| !page.held);
+                shown.map(|(name, _)| name.clone()).collect()
+            })
+            .unwrap_or_default();
+        if let Ok(builtins) = self.builtins.lock() {
+            shown.extend(builtins.keys().map(|name| (*name).to_owned()));
+        }
+        shown
+    }
+
+    /// `resource`'s page was just told to the host, as a new one: the keyboard and mouse it was
+    /// given, given again. None when it has none.
+    pub(super) fn focus_again(&self, resource: &str) -> Option<ToHost> {
+        let cursor = *self.focus.lock().ok()?.get(resource)?;
+        Some(ToHost::Focus {
+            resource: resource.to_owned(),
+            focus: true,
+            cursor,
+        })
+    }
+
+    /// The pages that were given the keyboard, as a host just started is told.
+    pub(super) fn holders(&self) -> Vec<ToHost> {
+        let holders: Vec<String> = self
+            .focus
+            .lock()
+            .map(|focus| focus.keys().cloned().collect())
+            .unwrap_or_default();
+        holders
+            .iter()
+            .filter_map(|page| self.focus_again(page))
+            .collect()
+    }
+
     /// Whether a page has the keyboard or the mouse.
     pub(super) fn focused(&self) -> bool {
         self.keys.load(Ordering::Acquire) || self.cursor.load(Ordering::Acquire)
@@ -37,6 +95,11 @@ impl Nui {
     /// The player held Escape: the server's pages let go of the keyboard and mouse now, and
     /// the server is told which ([`released`]). The framework's own pages keep theirs.
     pub(super) fn let_go(&self) {
+        self.take_back(&format!("Escape held {} s", ESCAPE_HOLD.as_secs()));
+    }
+
+    /// For `why`, the server's pages let go of the keyboard and mouse, and the server is told.
+    pub(super) fn take_back(&self, why: &str) {
         let builtins: BTreeSet<&str> = self
             .builtins
             .lock()
@@ -62,9 +125,10 @@ impl Nui {
         }
         self.refocus();
         tracing::info!(
-            "Escape held {} s: the keyboard and mouse were taken back from the page of {}",
-            ESCAPE_HOLD.as_secs(),
-            resources.join(", ")
+            "{why}: the keyboard and mouse were taken back from the page of {} ({} key presses \
+             were sent to it)",
+            resources.join(", "),
+            self.pressed.load(Ordering::Acquire)
         );
         for resource in &resources {
             self.send(ToHost::Focus {

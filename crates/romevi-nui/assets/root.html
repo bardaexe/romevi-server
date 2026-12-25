@@ -24,7 +24,14 @@
 window.__nui = (function () {
   // The frame that has the keys, by name: a page that loads after it was given them is a new
   // window, and is given them again once it is in.
-  var frames = {}, top = 1, heard = {}, focused = null;
+  // `holders`: the pages given the keys that have not given them back, the last of them having
+  // them; when it gives them back, the one before has them again.
+  var frames = {}, top = 1, heard = {}, focused = null, holders = [];
+  // What pages said of the keys they had ('<name> <keys> <keys in a text field>', '?' for a page
+  // that did not say), for the host's next look: counts, never which keys.
+  var reports = [];
+  // How long a page has to say so, in milliseconds.
+  var SAYS_WITHIN = 2000;
   // The framework's own pages (its questions to the player) lie above every resource's, whichever
   // was given the keys last: a page over one could have the player click what they do not see.
   var OURS = '__romevi-', ABOVE = 1000000000;
@@ -38,13 +45,43 @@ window.__nui = (function () {
     state.waiting = [];
     for (var i = 0; i < waiting.length; i++) frame.contentWindow.postMessage(waiting[i], '*');
   }
+  // The bridge in the page takes the keys itself. Focusing its window from here empties what the
+  // page has focused in this engine: a page told to open its line first, and given the keys then,
+  // would have them go past the line.
+  function give(name) {
+    if (!frames[name]) return;
+    heard[name].forced = false;
+    try { frames[name].contentWindow.postMessage({ __nui: 'focus' }, '*'); } catch (error) {}
+  }
+  // The keys go to the last of the holders. The page that had them says what became of them.
+  function turn() {
+    var next = holders.length ? holders[holders.length - 1] : null, before = focused;
+    focused = next;
+    if (before !== next && before !== null && frames[before]) {
+      heard[before].asked = Date.now();
+      try { frames[before].contentWindow.postMessage({ __nui: 'unfocus' }, '*'); } catch (error) {}
+      try { frames[before].blur(); } catch (error) {}
+    }
+    if (next !== null) give(next);
+  }
+  function without(name) {
+    holders = holders.filter(function (holder) { return holder !== name; });
+  }
+  function report(name, keys) {
+    var state = heard[name];
+    if (!state || !state.asked) return;
+    state.asked = 0;
+    reports.push(name + ' ' + keys);
+  }
   window.addEventListener('message', function (event) {
     var data = event.data;
-    if (!data || (data.__nui !== 'pong' && data.__nui !== 'ready')) return;
+    if (!data || ['pong', 'ready', 'keys'].indexOf(data.__nui) < 0) return;
     for (var name in frames) {
       if (frames[name].contentWindow !== event.source) continue;
       if (data.__nui === 'pong') {
         heard[name].pong = Date.now();
+      } else if (data.__nui === 'keys') {
+        report(name, (data.keys >>> 0) + ' ' + (data.field >>> 0));
       } else if (!heard[name].ready) {
         deliver(name);
       }
@@ -58,14 +95,14 @@ window.__nui = (function () {
       frame.setAttribute('allowtransparency', 'true');
       frame.setAttribute('allow', 'autoplay');
       frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-pointer-lock');
-      var state = { added: Date.now(), loaded: false, pong: 0, ready: false, waiting: [] };
+      var state = {
+        added: Date.now(), loaded: false, pong: 0, ready: false, waiting: [], asked: 0, forced: false,
+      };
       frame.addEventListener('load', function () {
         // The page loaded again (it reloaded itself): what comes waits for it to listen again.
         if (state.loaded) state.ready = false;
         state.loaded = true;
-        if (focused === name && frames[name] === frame) {
-          try { frame.contentWindow.focus(); } catch (error) {}
-        }
+        if (focused === name && frames[name] === frame) give(name);
       });
       frame.src = url;
       document.body.appendChild(frame);
@@ -79,6 +116,12 @@ window.__nui = (function () {
       var now = Date.now(), hung = [];
       for (var name in frames) {
         var state = heard[name];
+        // A page without the bridge takes no keys itself.
+        if (focused === name && state.loaded && !state.pong && now - state.added > SAYS_WITHIN && !state.forced) {
+          state.forced = true;
+          try { frames[name].contentWindow.focus(); } catch (error) {}
+        }
+        if (state.asked && now - state.asked > SAYS_WITHIN) report(name, '? ?');
         try { frames[name].contentWindow.postMessage({ __nui: 'ping' }, '*'); } catch (error) {}
         if (state.pong ? now - state.pong > 10000 : !state.loaded && now - state.added > 30000) {
           hung.push(name);
@@ -93,7 +136,9 @@ window.__nui = (function () {
       if (!frame) return;
       delete frames[name];
       delete heard[name];
-      if (focused === name) focused = null;
+      var had = focused === name;
+      without(name);
+      if (had) turn();
       try { frame.contentWindow.postMessage({ __nui: 'stop' }, '*'); } catch (error) {}
       setTimeout(function () {
         frame.src = 'about:blank';
@@ -115,15 +160,18 @@ window.__nui = (function () {
       if (!frame) return;
       frame.style.pointerEvents = focus && cursor ? 'auto' : 'none';
       if (focus) {
-        focused = name;
+        without(name);
+        holders.push(name);
         frame.style.zIndex = String(++top + (name.indexOf(OURS) === 0 ? ABOVE : 0));
-        try { frame.contentWindow.focus(); } catch (error) {}
+        turn();
       } else {
-        if (focused === name) focused = null;
-        try { frame.blur(); } catch (error) {}
+        without(name);
+        if (focused === name) turn();
       }
     },
     names: function () { return Object.keys(frames); },
+    // What pages said of the keys they had since the last call, a line each.
+    keys: function () { return reports.splice(0).join('\n'); },
     // A page drawn into the world that is not transparent: black behind it, as a screen.
     opaque: function () {
       document.documentElement.style.background = '#000';
