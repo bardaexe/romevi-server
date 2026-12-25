@@ -37,9 +37,8 @@ Nothing you have stops working, but a plain `player:Notify` looks different: see
 
 ### Notices are always whole
 
-[`player:Notify(text)`](ref:method/Player:Notify) without a `kind` is now the game's help box
-(`'tip'`), which shows the whole text. Before it was a line of the feed: pass `kind = 'toast'` where
-you want that. A text that a card, a headline or a banner has no room for is shown in the help box
+[`player:Notify(text)`](ref:method/Player:Notify) without a `kind` is the game's help box
+(`'tip'`), which shows the whole text; `kind = 'toast'` is a line of the feed. A text that a card, a headline or a banner has no room for is shown in the help box
 instead of being cut, and a text may have 200 letters, with line breaks. `<`, `>` and `&` are shown as
 they are, not taken as markup.
 

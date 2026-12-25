@@ -10,7 +10,7 @@
 - A weapon a resource takes from a player leaves their weapon wheel too.
 - Some of the game's native functions are no longer available to resources. The reference marks them.
 - Names are no longer drawn over players' heads by the game; a resource can draw its own.
-- `player:Notify` without a `kind` shows the game's help box at the top left. For the line it was before, pass `kind = 'toast'`.
+- `player:Notify` without a `kind` shows the game's help box at the top left. `kind = 'toast'` shows a line at the right.
 - Pages of your resources reach only sites on the internet. A site whose name leads to a player's own PC or home network is refused.
 - Telemetry has no setting any more. Every player reads what is recorded and accepts it before the first server.
 
