@@ -61,7 +61,7 @@ pub(super) struct Asked {
 }
 
 pub(super) struct Social {
-    /// The launcher has a overlay.
+    /// The launcher has the overlay.
     on: AtomicBool,
     /// A launcher answers this game.
     launcher: AtomicBool,

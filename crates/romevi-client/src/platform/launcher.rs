@@ -357,7 +357,7 @@ pub enum Request {
     /// (`crate::frame::switch::drop_from_server`). An older launcher does not know it and refuses;
     /// the game closes then.
     ServerLost { reason: String },
-    /// The player's own overlay, the overlay (`crate::pages::social`), asked about once a
+    /// The player's own overlay (`crate::pages::social`), asked about once a
     /// second for the game's whole run and at once when the player opens it: answered at once with
     /// its key, how many messages wait, and the names of the running host's links (null while
     /// none runs). `start`: the host is to run now; the launcher starts it when it does not.

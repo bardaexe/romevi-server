@@ -13,7 +13,7 @@
 //! to the game, and every other address is refused but for the sites its manifest lists.
 //! The game starts the program locked down ([`launch`]).
 //!
-//! The same program with `--social` shows the player's own overlay, the overlay, to the game:
+//! The same program with `--social` shows the player's own overlay to the game:
 //! another process, held apart from the pages' ([`social`]).
 //!
 //! The engine is Servo, behind the `engine` feature; nothing else here depends on it. Its sound
