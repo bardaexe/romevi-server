@@ -186,10 +186,7 @@ fn show(
         return;
     }
     if matches!(copy.body, making::Body::Resting(0)) {
-        copy.body = making::Body::Loading {
-            model: copy.model,
-            frames: 0,
-        };
+        copy.body = making::Body::loading(copy.model);
     }
     making::step(
         game,
@@ -212,10 +209,7 @@ fn show(
 fn new_copy(shared: &entity::Shared) -> Copy {
     Copy {
         model: shared.model,
-        body: making::Body::Loading {
-            model: shared.model,
-            frames: 0,
-        },
+        body: making::Body::loading(shared.model),
         place: shared.body.position,
         adopted: false,
         simulating: None,

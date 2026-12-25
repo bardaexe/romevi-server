@@ -286,7 +286,7 @@ fn redressed(
     game.delete(guid);
     let making = next_making(made, id);
     let model = stand_in.model;
-    if let Some(car) = restart(stand_in, Body::Loading { model, frames: 0 }, making) {
+    if let Some(car) = restart(stand_in, Body::loading(model), making) {
         game.delete(car);
     }
     true
@@ -324,7 +324,7 @@ fn make(
         match first_model(pose.model(), stand_in.waited) {
             Some(model) => {
                 stand_in.model = model;
-                stand_in.ped = Body::Loading { model, frames: 0 };
+                stand_in.ped = Body::loading(model);
             }
             None => {
                 stand_in.waited += 1;
@@ -334,10 +334,7 @@ fn make(
     }
     let heading = pose.heading().to_degrees();
     if matches!(stand_in.ped, Body::Resting(0)) {
-        stand_in.ped = Body::Loading {
-            model: stand_in.model,
-            frames: 0,
-        };
+        stand_in.ped = Body::loading(stand_in.model);
     }
     let name = stand_in.name(id);
     step(
@@ -422,7 +419,7 @@ fn renewed(
         game.delete(guid);
         let making = next_making(made, id);
         let model = stand_in.model;
-        if let Some(car) = restart(stand_in, Body::Loading { model, frames: 0 }, making) {
+        if let Some(car) = restart(stand_in, Body::loading(model), making) {
             game.delete(car);
         }
         return true;
@@ -431,7 +428,7 @@ fn renewed(
         game.delete(guid);
         let making = next_making(made, id);
         let model = stand_in.model;
-        if let Some(car) = restart(stand_in, Body::Loading { model, frames: 0 }, making) {
+        if let Some(car) = restart(stand_in, Body::loading(model), making) {
             game.delete(car);
         }
         return true;

@@ -16,6 +16,7 @@ use romevi_session::packet::ToServer;
 use serde_json::json;
 
 use crate::game::local::{ROTATION_ORDER, Reading};
+use crate::game::model_hold::ModelHold;
 use crate::game::native;
 use crate::game::{Game, entity as handle, motion, take_up};
 use crate::platform::telemetry::{self, Entity, Record, act, decision};
@@ -88,7 +89,7 @@ fn advance(
                 move_door(game, copy, shared, detail, now);
                 watch_door(game, copy, shared, detail, reading);
             }
-            Body::Loading(_) | Body::Creating(_) | Body::Failed => {}
+            Body::Loading(..) | Body::Creating(..) | Body::Failed => {}
         }
         claim(objects, shared, detail, reading, now);
     }
@@ -158,7 +159,7 @@ fn copy_of<'a>(
         body: if detail.role == Role::Door {
             Body::Door
         } else {
-            Body::Loading(0)
+            Body::Loading(0, ModelHold::new(shared.model))
         },
         simulating: None,
         generation: 0,
@@ -171,17 +172,17 @@ fn copy_of<'a>(
 /// A prop's copy on its way: its model loaded, its creation started (a few a frame) and polled.
 fn make(game: &Game, copy: &mut Copy, shared: &entity::Shared, starts: &mut usize) {
     match &mut copy.body {
-        Body::Loading(frames) => {
+        Body::Loading(frames, hold) => {
             // A streamed model whose files are not live yet is not asked of the game.
             if crate::assets::waiting(shared.model) {
                 return;
             }
-            let key = json!(shared.model as i64);
-            game.run(native!("REQUEST_MODEL"), &[key.clone(), json!(false)]);
-            if game.bool(native!("HAS_MODEL_LOADED"), std::slice::from_ref(&key)) {
+            if hold.request(game) {
                 if *starts < STARTS_PER_FRAME {
                     *starts += 1;
-                    copy.body = create(game, shared.model, shared.body.position);
+                    // The hold goes on into the creation; the model is let go once it is done.
+                    let hold = hold.take();
+                    copy.body = create(game, shared.model, shared.body.position, hold);
                 }
             } else {
                 *frames += 1;
@@ -191,7 +192,7 @@ fn make(game: &Game, copy: &mut Copy, shared: &entity::Shared, starts: &mut usiz
                 }
             }
         }
-        Body::Creating(creation) => {
+        Body::Creating(creation, _) => {
             // SAFETY: as in `create`.
             match unsafe { creation.poll(game.image()) } {
                 Progress::Waiting => {}
@@ -302,7 +303,7 @@ fn give_up(game: &Game, copy: Copy) {
             model: 0,
             position: [0.0; 3],
         }),
-        Body::Loading(_) | Body::Creating(_) | Body::Failed => {}
+        Body::Loading(..) | Body::Creating(..) | Body::Failed => {}
     }
 }
 
