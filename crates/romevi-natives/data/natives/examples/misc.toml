@@ -198,14 +198,6 @@ Command.Register('projectile', function(player, args)
 end)
 '''
 
-[["ref:native/NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME"]]
-title = "Mark the script as safe for a network game"
-lua = '''
-Player.OnSpawned(function(player)
-    player.Native.Misc.NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME()
-end)
-'''
-
 [["ref:native/SET_CURR_WEATHER_STATE"]]
 title = "Set the weather state from two weather hashes"
 lua = '''
@@ -228,14 +220,6 @@ title = "Make it rain"
 lua = '''
 Player.OnSpawned(function(player)
     player.Native.Misc.SET_RAIN(0.8)
-end)
-'''
-
-[["ref:native/SET_THIS_SCRIPT_CAN_BE_PAUSED"]]
-title = "Let the script be paused"
-lua = '''
-Player.OnSpawned(function(player)
-    player.Native.Misc.SET_THIS_SCRIPT_CAN_BE_PAUSED(true)
 end)
 '''
 

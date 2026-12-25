@@ -2663,12 +2663,13 @@ one to be named only as the first argument of `.raw(`, so the framework never se
 path that refuses it. The reference gives such a native `refused: "framework"`; the natives
 pages say "Refused to resources: only the framework calls it".
 
-`_ADD_WEAPON_OBJECT_COMPONENTS` is the only one: it reads a script array object through
+`_ADD_WEAPON_OBJECT_COMPONENTS` was the first: it reads a script array object through
 `components` (count `+0x08`, item size `+0x10`, items `+0x28`, batch 46), which a resource's
 buffer would choose, and the framework builds that array itself to put components on weapon
 objects (`world/attachments/game.rs`). Test:
 `a_framework_only_native_is_refused_to_resources_but_not_to_the_framework`
-(`array_limit_tests.rs`: refused by `callable`, `prepare` and `marshal`; no other row flagged).
+(`array_limit_tests.rs`: refused by `callable`, `prepare` and `marshal`; the test lists every row
+flagged, the natives of the script threads among them).
 
 ### Batch 48: natives that read the script array already in their cell (safety)
 

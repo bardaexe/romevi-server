@@ -703,13 +703,13 @@ BC7CEFEA7DA35C12		traced
 020376BEFA4FF9E1		traced		minCoords:Vector3,maxCoords:Vector3,ownedByPlayer:BOOL	
 1EBDCA38FB69A046		traced		minCoords:Vector3,maxCoords:Vector3,weaponType:Hash,isPlayer:BOOL	
 26129B3B0AE36455		traced			
-7A229EFFC2F1539C		traced			
+7A229EFFC2F1539C		traced			framework-only
 797223A4B608AE09		traced		blockingArea:int	
 5E2192A205C1C357		traced			
 D74E21B50513F772		traced			
 D97CF029E6C203FA		traced			
 1354C38D91A58041		traced		p0:BOOL,unused1:BOOL	
-860915E7CDEAC891		traced			
+860915E7CDEAC891		traced			framework-only
 AF7AB7A9697D509F		traced			
 23FB56602FF3D27D		traced			
 F485D0741C588BD1		traced		startCoords:Vector3,endCoords:Vector3,damage:int,p7:BOOL,weaponHash:Hash,ownerPed:Ped,isAudible:BOOL,f7:float,isInvisible:BOOL,entity:Entity,p14:Entity	
@@ -1260,9 +1260,9 @@ A3D9B69F43D36D80		traced
 55FC706AA347CEA9		traced			
 9837C9E1AF8DC5EA		traced			
 7779252003E86281		traced			
-BF15E5AD7812AD51		traced			
+BF15E5AD7812AD51		traced			framework-only
 CA4D7C2F8DB34762		traced			
-A8529B93821B9BCE		traced			
+A8529B93821B9BCE		traced			framework-only
 3BBFE2E701B99E9D		traced			
 C22B06F181160A27		traced		startCoords:Vector3,endCoords:Vector3,flags:int,entity:Entity,options:int	
 F608CDCF55A4837C		traced		startCoords:Vector3,endCoords:Vector3,radius:float,flags:int,entity:Entity,options:int	
@@ -1291,7 +1291,7 @@ AF2E76B07C5728E9		traced
 05CA34B247746FA5		traced			
 D1BF6B5B6BD836B2		traced		scenarioType:Hash,unused1:BOOL	
 35A5067AB1222616		traced			
-0D120D5EBD49A211		traced			
+0D120D5EBD49A211		traced			framework-only
 5ACCC56D14E3983C				programNameHash:Hash32,boxedArguments:Any*,entryNameHash:Hash32,unused3:int	deny
 48E9D1E42AFFD287		traced			
 09D93418D2E643B2		traced			

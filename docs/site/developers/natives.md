@@ -406,14 +406,14 @@ errors you may see:
   others. Natives that only hand back a new list in that form (`GET_PED_NEARBY_VEHICLES`,
   `GET_PED_NEARBY_PEDS`) still run, but what they leave is the game's own list, which a resource
   cannot read.
-- **Some natives only ROME VI calls.** A native ROME VI itself needs, but which takes something
-  a resource cannot give safely, is refused to resources only: a call from a server script or
-  an in-game function fails with an error saying only ROME VI's framework calls it, while ROME
-  VI's own calls, which build the argument themselves, still run. Today those are
-  `_ADD_WEAPON_OBJECT_COMPONENTS` (it takes a list in the game's own form; ROME VI uses it to
-  put components on weapons in the world), `_CREATE_MARKER`, `_SET_ENTITY_ROBBERY_INFO` and
-  `VI_CREATE_PED_ASYNC` (create peds with `Ped.Create` instead). Their reference entries
-  say "Refused to resources".
+- **Some natives only ROME VI calls.** A few natives are not available to resources, while ROME VI's
+  own calls of them still run: a call from a server script or an in-game function fails with an
+  error saying only ROME VI's framework calls it. Today those are
+  `_ADD_WEAPON_OBJECT_COMPONENTS`, `_CREATE_MARKER`, `_SET_ENTITY_ROBBERY_INFO`,
+  `VI_CREATE_PED_ASYNC` (create peds with `Ped.Create` instead), `TERMINATE_THREAD`,
+  `_REQUEST_THREAD_EXIT`, `SET_THIS_THREAD_PRIORITY`, `SET_THIS_SCRIPT_CAN_BE_PAUSED` and
+  `NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME`. Their reference entries say "Refused to
+  resources".
 - **A handle must be one the game gave.** Volumes, item sets, prompts, interactions, cover
   points, scenario blocking areas, looped particle effects, shape tests, interiors, script
   instances, localized texts and the other numbered handles are found by the game in its own
