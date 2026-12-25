@@ -43577,9 +43577,9 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6587,
+    "callable": 6582,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4100,
+    "fully_documented": 4095,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -94758,15 +94758,10 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "framework",
+        "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
-        "examples": [
-          {
-            "title": "Mark the script as safe for a network game",
-            "lua": "Player.OnSpawned(function(player)\n    player.Native.Misc.NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME()\nend)\n"
-          }
-        ]
+        "examples": []
       },
       {
         "id": "ref:native/REMOVE_DISPATCH_SPAWN_BLOCKING_AREA",
@@ -95022,15 +95017,10 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "framework",
+        "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
-        "examples": [
-          {
-            "title": "Let the script be paused",
-            "lua": "Player.OnSpawned(function(player)\n    player.Native.Misc.SET_THIS_SCRIPT_CAN_BE_PAUSED(true)\nend)\n"
-          }
-        ]
+        "examples": []
       },
       {
         "id": "ref:native/SET_TIME_SCALE",
@@ -162661,8 +162651,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "framework",
+        "fully_documented": false,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
       },
@@ -164612,8 +164602,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "framework",
+        "fully_documented": false,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
       },
@@ -174359,8 +174349,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": null,
-        "fully_documented": true,
+        "refused": "framework",
+        "fully_documented": false,
         "docs_page": "docs/natives/SYSTEM.md",
         "examples": []
       },

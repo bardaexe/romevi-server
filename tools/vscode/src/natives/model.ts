@@ -10,7 +10,7 @@ const STRONG = new Set(['traced', 'corroborated', 'verified-high', 'verified-med
 /** Why a resource's call of a refused native never runs, by `refused`. */
 const REFUSED: Record<NonNullable<Native['refused']>, string> = {
   crash: 'Never runs: calling it crashes the game, so the server refuses it.',
-  framework: 'Never runs from a resource: only ROME VI\'s framework calls it, because a resource cannot give it a safe argument.',
+  framework: 'Never runs from a resource: only ROME VI\'s framework may call it, because a resource cannot call it safely.',
   unnamed: 'Never runs: it has no name yet.',
 };
 

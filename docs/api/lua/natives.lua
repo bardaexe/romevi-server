@@ -15188,16 +15188,6 @@ function Native_Misc.IS_STUNT_JUMP_IN_PROGRESS() end
 ---@return number # float
 function Native_Misc.LOG10(value) end
 
----NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME `0x7A229EFFC2F1539C`. Name known: traced. [Reference](docs/natives/MISC.md)
----
----**Mark the script as safe for a network game**
----```lua
----Player.OnSpawned(function(player)
----    player.Native.Misc.NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME()
----end)
----```
-function Native_Misc.NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME() end
-
 ---REMOVE_DISPATCH_SPAWN_BLOCKING_AREA `0x797223A4B608AE09`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---@param blockingArea integer int
 function Native_Misc.REMOVE_DISPATCH_SPAWN_BLOCKING_AREA(blockingArea) end
@@ -15264,17 +15254,6 @@ function Native_Misc.SET_SNOW(level) end
 ---SET_STUNT_JUMPS_CAN_TRIGGER `0x58B086DFD377A745`. Name known: inferred-medium. [Reference](docs/natives/MISC.md)
 ---@param toggle boolean BOOL
 function Native_Misc.SET_STUNT_JUMPS_CAN_TRIGGER(toggle) end
-
----SET_THIS_SCRIPT_CAN_BE_PAUSED `0x860915E7CDEAC891`. Name known: traced. [Reference](docs/natives/MISC.md)
----
----**Let the script be paused**
----```lua
----Player.OnSpawned(function(player)
----    player.Native.Misc.SET_THIS_SCRIPT_CAN_BE_PAUSED(true)
----end)
----```
----@param toggle boolean BOOL
-function Native_Misc.SET_THIS_SCRIPT_CAN_BE_PAUSED(toggle) end
 
 ---SET_TIME_SCALE `0xAF7AB7A9697D509F`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---
@@ -18962,7 +18941,6 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field IS_PROSPERO_VERSION fun()
 ---@field IS_STUNT_JUMP_IN_PROGRESS fun()
 ---@field LOG10 fun(value: number)
----@field NETWORK_SET_SCRIPT_IS_SAFE_FOR_NETWORK_GAME fun()
 ---@field REMOVE_DISPATCH_SPAWN_BLOCKING_AREA fun(blockingArea: integer)
 ---@field REMOVE_POP_MULTIPLIER_SPHERE fun(sphere: integer, b1: boolean)
 ---@field SET_CURR_WEATHER_STATE fun(weatherType1: integer|string, weatherType2: integer|string, percentWeather2: number, enabled: boolean)
@@ -18973,7 +18951,6 @@ function Native_Misc._ZERO_CONTENT_COLLECTION_ITEM_FLAGS(collection) end
 ---@field SET_RANDOM_WEATHER_TYPE fun(p0: boolean, unused1: boolean)
 ---@field SET_SNOW fun(level: number)
 ---@field SET_STUNT_JUMPS_CAN_TRIGGER fun(toggle: boolean)
----@field SET_THIS_SCRIPT_CAN_BE_PAUSED fun(toggle: boolean)
 ---@field SET_TIME_SCALE fun(timeScale: number)
 ---@field SET_WEATHER_TYPE fun(weatherType: integer|string, p1: boolean, p2: boolean, transition: boolean, transitionTime: number, b5: boolean, p5: boolean)
 ---@field SET_WIND_DIRECTION fun(direction: number)
@@ -34992,10 +34969,6 @@ function Native_Script.SET_SCRIPT_WITH_NAME_HASH_AS_NO_LONGER_NEEDED(scriptHash)
 ---```
 function Native_Script.SHUTDOWN_LOADING_SCREEN() end
 
----TERMINATE_THREAD `0xBF15E5AD7812AD51`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
----@param threadId integer int
-function Native_Script.TERMINATE_THREAD(threadId) end
-
 ---VI_GET_AREA_COORDS `0xF77F6F37AB9B41BA`. Name known: verified-descriptive. [Reference](docs/natives/SCRIPT.md)
 ---@param area integer int
 ---@return Vector3 # Vector3
@@ -35373,10 +35346,6 @@ function Native_Script._REGISTER_SAVE_DATA_CALLBACK(callback, i1) end
 ---@param taskTypeToken integer int
 ---@return number # Any
 function Native_Script._REQUEST_SCRIPT_WITH_NAME_HASH_ASYNC(nameHash, cancelToken, taskTypeToken) end
-
----_REQUEST_THREAD_EXIT `0xA8529B93821B9BCE`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
----@param threadId integer int
-function Native_Script._REQUEST_THREAD_EXIT(threadId) end
 
 ---_RESET_GLOBAL_SAVE_DATA_REGISTRATIONS `0x27700F1680C9B2A3`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
 function Native_Script._RESET_GLOBAL_SAVE_DATA_REGISTRATIONS() end
@@ -36333,7 +36302,6 @@ function Native_Script._WORLD_STATE_SET_ACTIVE(worldState, active) end
 ---@field SET_NO_LOADING_SCREEN fun(toggle: boolean)
 ---@field SET_SCRIPT_WITH_NAME_HASH_AS_NO_LONGER_NEEDED fun(scriptHash: integer|string)
 ---@field SHUTDOWN_LOADING_SCREEN fun()
----@field TERMINATE_THREAD fun(threadId: integer)
 ---@field VI_GET_AREA_COORDS fun(area: integer)
 ---@field VI_GET_SCRIPT_AREA_BY_NAME fun(nameHash: integer|string)
 ---@field VI_GET_SCRIPT_ARRAY_BY_NAME fun(nameHash: integer|string)
@@ -36402,7 +36370,6 @@ function Native_Script._WORLD_STATE_SET_ACTIVE(worldState, active) end
 ---@field _REGISTER_HASH_CALLBACK fun(hash: integer, callback: number|boolean|romevi.native.Handle)
 ---@field _REGISTER_SAVE_DATA_CALLBACK fun(callback: romevi.native.Out|romevi.native.Struct?, i1: integer)
 ---@field _REQUEST_SCRIPT_WITH_NAME_HASH_ASYNC fun(nameHash: integer, cancelToken: number|boolean|romevi.native.Handle, taskTypeToken: integer)
----@field _REQUEST_THREAD_EXIT fun(threadId: integer)
 ---@field _RESET_GLOBAL_SAVE_DATA_REGISTRATIONS fun()
 ---@field _RESET_SAVE_DATA_REGISTRATIONS fun()
 ---@field _RESTART_SCRIPT_TIMER fun(timer: integer)
@@ -38158,10 +38125,6 @@ function Native_Streaming._UPDATE_SCRIPTED_STREAMING_FRUSTUM(b0, b1, vec2, vec3,
 ---@class romevi.native.domain.System
 local Native_System = {}
 
----SET_THIS_THREAD_PRIORITY `0x0D120D5EBD49A211`. Name known: traced. [Reference](docs/natives/SYSTEM.md)
----@param priority integer int
-function Native_System.SET_THIS_THREAD_PRIORITY(priority) end
-
 ---_START_NEW_SCRIPT_WITH_DELEGATE `0x5B66B36A0DF963D0`. Name known: vise:proposed. [Reference](docs/natives/SYSTEM.md)
 ---@param any0 romevi.native.Out|romevi.native.Struct? Any*
 ---@param argument number|boolean|romevi.native.Handle Any
@@ -38170,7 +38133,6 @@ function Native_System._START_NEW_SCRIPT_WITH_DELEGATE(any0, argument) end
 
 ---SYSTEM natives sent to a player's game: nothing comes back.
 ---@class romevi.native.send.System
----@field SET_THIS_THREAD_PRIORITY fun(priority: integer)
 ---@field _START_NEW_SCRIPT_WITH_DELEGATE fun(any0: romevi.native.Out|romevi.native.Struct?, argument: number|boolean|romevi.native.Handle)
 
 ---The game's natives of its TASK namespace.
