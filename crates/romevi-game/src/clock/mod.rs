@@ -3,9 +3,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Ported from FasterMP, https://github.com/traidy2222/FasterMP, commit 8bb87d7:
-// `mods/sixm/src/live_pause.rs` and `mods/sixm/src/slow_time.rs` (`start`, `stop`, `tick`).
-// Changed by the ROME VI contributors, 2026: both are put in from the game image ROME VI
-// attached, and one switch (`share`) says whether the world's clock is shared.
+// `mods/sixm/src/live_pause.rs` and `mods/sixm/src/slow_time.rs` (`start`, `stop`, `tick`),
+// and from its pull request 1 (commit bb9f933): `mods/sixm/src/traffic_lights.rs` (`tick`,
+// `unload`). Changed by the ROME VI contributors, 2026: both are put in from the game image
+// ROME VI attached, and one switch (`share`) says whether the world's clock is shared; the
+// lights' read is pointed at the shared clock the first time the framework has one (`lights`).
 
 //! The game's clock while a session with a server is up: one world, so one clock.
 //!
@@ -19,14 +21,20 @@
 //!   `SET_TIME_SCALE` below 1.0, the focus ability and the camera's slow motion (as at death)
 //!   are kept at full speed ([`slow_time`]).
 //!
+//! - the traffic lights take their phase from the server's clock, so every game shows the same
+//!   light at a junction at the same time ([`lights`]).
+//!
 //! The hooks are put in once, at attach, over this build's exact bytes; they do nothing until
 //! [`share`] turns them on, and the game pauses and slows as usual again when it turns them off.
 
+pub mod lights;
 pub mod pause;
 pub mod slow_time;
 
 #[cfg(test)]
 mod tests;
+
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::image::Image;
 
@@ -72,6 +80,23 @@ pub fn share(shared: bool) {
     slow_time::keep_full_speed(shared);
 }
 
+/// The traffic lights' clock this frame: the server's (`Some`, its milliseconds, while the
+/// clock is shared) or the game timer's own. The first time a server's is given, the lights'
+/// read is pointed at a cell of ours: what came of that, then and only then.
+pub fn lights(image: &Image, server: Option<u32>) -> Option<Hooked> {
+    let base = image.base as usize;
+    let read = |at: usize, out: &mut [u8]| image.read_into(at as u64, out);
+    let mut started = None;
+    if server.is_some() && !LIGHTS_TRIED.swap(true, Ordering::AcqRel) {
+        started = Some(lights::start(&read, base, image.size as usize).into());
+    }
+    lights::keep(&read, base, server);
+    started
+}
+
+/// Whether the lights' read was tried once already: a build without it is told once.
+static LIGHTS_TRIED: AtomicBool = AtomicBool::new(false);
+
 /// Whether the pause hook, and any slow-motion hook, is in.
 pub fn active() -> (bool, bool) {
     (pause::active(), slow_time::active())
@@ -88,10 +113,13 @@ pub fn slowing_kept_off() -> bool {
     slow_time::kept_off_since()
 }
 
-/// On unload: the game pauses and slows as usual again, unless a new copy says otherwise.
-pub fn stop() {
+/// On unload: the game pauses and slows as usual again, unless a new copy says otherwise, and
+/// the traffic lights read the game timer again.
+pub fn stop(image: &Image) {
     pause::stop();
     slow_time::stop();
+    let read = |at: usize, out: &mut [u8]| image.read_into(at as u64, out);
+    lights::stop(&read, image.base as usize);
 }
 
 #[cfg(all(windows, target_arch = "x86_64"))]
@@ -106,11 +134,21 @@ mod os {
     pub(super) fn page() -> usize {
         kernel::allocate(PAGE, READWRITE) as usize
     }
+
+    /// A new zeroed page of our own at `at` (rounded down to the system's step), for the
+    /// traffic lights' clock, never freed; 0 when that place is taken or there is no memory.
+    pub(super) fn cell_at(at: usize) -> usize {
+        kernel::allocate_at(at, PAGE, READWRITE) as usize
+    }
 }
 
 #[cfg(not(all(windows, target_arch = "x86_64")))]
 mod os {
     pub(super) fn page() -> usize {
+        0
+    }
+
+    pub(super) fn cell_at(_at: usize) -> usize {
         0
     }
 }

@@ -49,6 +49,13 @@ pub(crate) fn allocate(size: usize, protect: u32) -> *mut u8 {
     unsafe { VirtualAlloc(std::ptr::null_mut(), size, COMMIT_RESERVE, protect).cast() }
 }
 
+/// New memory of our own at `at` (the system rounds it down to its step), `size` bytes with
+/// `protect`; null when that place is taken or there is none.
+pub(crate) fn allocate_at(at: usize, size: usize, protect: u32) -> *mut u8 {
+    // SAFETY: asks for new memory at a free place; the system refuses a place that is taken.
+    unsafe { VirtualAlloc(at as *mut c_void, size, COMMIT_RESERVE, protect).cast() }
+}
+
 /// Gives back memory [`allocate`] gave.
 ///
 /// # Safety
