@@ -12215,8 +12215,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Print a looped effect's id (placeholder asset and effect names)",
-              "lua": "Command.Register('effect-id', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))\n    print(effect.Id)\nend)\n"
+              "title": "Print a looped effect's id",
+              "lua": "Command.Register('effect-id', function()\n    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0))\n    print(effect.Id)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
@@ -12252,8 +12252,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Check whether a value is a particle effect (placeholder asset and effect names)",
-              "lua": "Command.Register('effect-is', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))\n    print(ParticleEffect.Is(effect), ParticleEffect.Is('effect'))\nend)\n"
+              "title": "Check whether a value is a particle effect",
+              "lua": "Command.Register('effect-is', function()\n    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0))\n    print(ParticleEffect.Is(effect), ParticleEffect.Is('effect'))\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
@@ -12308,8 +12308,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Play a red burst once where a player spawns (placeholder asset and effect names)",
-              "lua": "Player.OnSpawned(function(player)\n    local games = ParticleEffect.Play('your_asset', 'your_effect', player:GetPosition(), {\n        scale = 2.0, tint = { r = 255, g = 0, b = 0 },\n    })\n    print('Played in', games, 'games')\nend)\n"
+              "title": "Play red sparks once where a player spawns",
+              "lua": "Player.OnSpawned(function(player)\n    local games = ParticleEffect.Play('ent_core', 'ent_brk_electric_spark', player:GetPosition(), {\n        scale = 2.0, tint = { r = 255, g = 0, b = 0 },\n    })\n    print('Played in', games, 'games')\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
@@ -12364,8 +12364,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Hang a looped effect on a new vehicle (placeholder asset and effect names)",
-              "lua": "Command.Register('effect-car', function(player)\n    if not player then return end\n    local car = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))\n    ParticleEffect.Create('your_asset', 'your_effect', car, { offset = Vector3(0.0, 0.0, 1.0) })\nend)\n"
+              "title": "Hang smoke on a new vehicle",
+              "lua": "Command.Register('effect-car', function(player)\n    if not player then return end\n    local car = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))\n    ParticleEffect.Create('scr_ie', 'scr_ie_bdc_engine_smoke', car, { offset = Vector3(0.0, 0.0, 1.0) })\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
@@ -12399,7 +12399,7 @@
           "see": [],
           "examples": [
             {
-              "title": "Find a looped effect by its id from a command (placeholder asset and effect names)",
+              "title": "Find a looped effect by its id from a command",
               "lua": "Command.Register('effect-get', function(player, args)\n    local effect = ParticleEffect.Get(tonumber(args[1]) or 0)\n    print(effect and tostring(effect) or 'no such effect')\nend)\n"
             }
           ],
@@ -12426,7 +12426,7 @@
           "see": [],
           "examples": [
             {
-              "title": "Stop every looped effect of this resource (placeholder asset and effect names)",
+              "title": "Stop every looped effect of this resource",
               "lua": "Command.Register('effect-all', function()\n    for _, effect in ipairs(ParticleEffect.All()) do\n        effect:Stop()\n    end\nend)\n"
             }
           ],
@@ -12455,8 +12455,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Print whether a looped effect still runs after it is stopped (placeholder asset and effect names)",
-              "lua": "Command.Register('effect-exists', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))\n    effect:Stop()\n    print(effect:Exists())\nend)\n"
+              "title": "Print whether a looped effect still runs after it is stopped",
+              "lua": "Command.Register('effect-exists', function()\n    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0))\n    effect:Stop()\n    print(effect:Exists())\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
@@ -12482,8 +12482,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Print how big a looped effect is drawn (placeholder asset and effect names)",
-              "lua": "Command.Register('effect-get-scale', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0), { scale = 3.0 })\n    print(effect:GetScale())\nend)\n"
+              "title": "Print how big a looped effect is drawn",
+              "lua": "Command.Register('effect-get-scale', function()\n    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0), { scale = 3.0 })\n    print(effect:GetScale())\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
@@ -12517,8 +12517,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Make a looped effect grow for five seconds (placeholder asset and effect names)",
-              "lua": "Command.Register('effect-grow', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))\n    for step = 1, 5 do\n        effect:SetScale(step)\n        Thread.Wait(1000)\n    end\nend)\n"
+              "title": "Make a looped effect grow for five seconds",
+              "lua": "Command.Register('effect-grow', function()\n    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0))\n    for step = 1, 5 do\n        effect:SetScale(step)\n        Thread.Wait(1000)\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
@@ -12544,8 +12544,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Print how opaque a looped effect is (placeholder asset and effect names)",
-              "lua": "Command.Register('effect-get-alpha', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0), { alpha = 0.5 })\n    print(effect:GetAlpha())\nend)\n"
+              "title": "Print how opaque a looped effect is",
+              "lua": "Command.Register('effect-get-alpha', function()\n    local effect = ParticleEffect.Create('anm_liquid', 'anm_liquid_water_shower', Vector3(-990.0, -2700.0, 20.0), { alpha = 0.5 })\n    print(effect:GetAlpha())\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
@@ -12579,8 +12579,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Fade a looped effect to half (placeholder asset and effect names)",
-              "lua": "Command.Register('effect-fade', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))\n    effect:SetAlpha(0.5)\nend)\n"
+              "title": "Fade a looped effect to half",
+              "lua": "Command.Register('effect-fade', function()\n    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0))\n    effect:SetAlpha(0.5)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
@@ -12606,8 +12606,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Print the colour laid over a looped effect (placeholder asset and effect names)",
-              "lua": "Command.Register('effect-get-tint', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0), {\n        tint = { r = 0, g = 128, b = 255 },\n    })\n    local tint = effect:GetTint()\n    print(tint.r, tint.g, tint.b)\nend)\n"
+              "title": "Print the colour laid over a looped effect",
+              "lua": "Command.Register('effect-get-tint', function()\n    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0), {\n        tint = { r = 0, g = 128, b = 255 },\n    })\n    local tint = effect:GetTint()\n    print(tint.r, tint.g, tint.b)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
@@ -12641,8 +12641,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Turn a looped effect green, then back to its own colours (placeholder asset and effect names)",
-              "lua": "Command.Register('effect-tint', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))\n    effect:SetTint({ r = 0, g = 255, b = 0 })\n    Thread.Wait(5000)\n    effect:SetTint(nil)\nend)\n"
+              "title": "Turn a looped effect green, then back to its own colours",
+              "lua": "Command.Register('effect-tint', function()\n    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0))\n    effect:SetTint({ r = 0, g = 255, b = 0 })\n    Thread.Wait(5000)\n    effect:SetTint(nil)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
@@ -12668,8 +12668,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Run a looped effect for ten seconds, then let it fade out (placeholder asset and effect names)",
-              "lua": "Command.Register('effect-stop', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))\n    Thread.Wait(10000)\n    effect:Stop()\nend)\n"
+              "title": "Run a looped effect for ten seconds, then let it fade out",
+              "lua": "Command.Register('effect-stop', function()\n    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0))\n    Thread.Wait(10000)\n    effect:Stop()\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
@@ -12695,8 +12695,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Take a looped effect away at once (placeholder asset and effect names)",
-              "lua": "Command.Register('effect-remove', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))\n    Thread.Wait(10000)\n    print(effect:Remove())\nend)\n"
+              "title": "Take a looped effect away at once",
+              "lua": "Command.Register('effect-remove', function()\n    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0))\n    Thread.Wait(10000)\n    print(effect:Remove())\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
@@ -12710,8 +12710,8 @@
       ],
       "examples": [
         {
-          "title": "Light a looped effect at the garage for everyone near it (placeholder asset and effect names)",
-          "lua": "Command.Register('effect-class', function()\n    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))\n    print('Started effect', effect.Id)\nend)\n"
+          "title": "Light a bonfire by the garage for everyone near it",
+          "lua": "Command.Register('effect-class', function()\n    local effect = ParticleEffect.Create('ent_core_amb', 'ent_amb_fire_bonfire', Vector3(-990.0, -2700.0, 20.0))\n    print('Started effect', effect.Id)\nend)\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/api/particleeffect.api.toml"
