@@ -15,6 +15,7 @@ use std::{
 use bytes::BytesMut;
 use mio::{Interest, Registry, Token, Waker};
 
+use crate::buffers::{ASKED_BUFFER, SocketBuffers};
 use crate::config::MAX_UDP_PAYLOAD;
 
 /// One outgoing UDP datagram, or several of `segment_size` each (segmentation offload).
@@ -59,6 +60,11 @@ pub(crate) trait Link: Send {
     }
     /// Takes a new local address (a new socket); the old one is dropped.
     fn rebind(&mut self, registry: &Registry, token: Token) -> io::Result<()>;
+
+    /// The buffers the system gave the socket; none for a link without one.
+    fn buffers(&self) -> Option<SocketBuffers> {
+        None
+    }
     /// Whether the I/O thread wants to hear that the socket became writable: only while a
     /// send waits for room. A link with no readiness of its own has nothing to do.
     fn watch_writable(&mut self, _registry: &Registry, _token: Token, _on: bool) -> io::Result<()> {
@@ -72,6 +78,8 @@ pub(crate) struct UdpLink {
     state: quinn_udp::UdpSocketState,
     buffers: Vec<u8>,
     slot: usize,
+    /// The room the system gave the socket, read back after asking for [`ASKED_BUFFER`].
+    given: SocketBuffers,
     /// Registered for writability as well as reads. Only while a send is blocked: a UDP socket
     /// is almost always writable, and on Windows mio reports it so on every poll, which would
     /// keep the I/O thread from ever sleeping.
@@ -87,7 +95,6 @@ fn interest(writable: bool) -> Interest {
     }
 }
 
-const SOCKET_BUFFER: usize = 2 * 1024 * 1024;
 /// The smallest receive slot: room for the largest datagram UDP can carry (64 KiB).
 const MIN_RECEIVE_SLOT: usize = 64 * 1024;
 /// The port after which a memory network hands out fresh ports.
@@ -110,9 +117,11 @@ impl UdpLink {
     pub(crate) fn bind(address: SocketAddr) -> io::Result<Self> {
         let socket = std::net::UdpSocket::bind(address)?;
         let state = quinn_udp::UdpSocketState::new((&socket).into())?;
-        // Best effort: a busy server and a fast download both want room in the kernel.
-        let _ = state.set_recv_buffer_size((&socket).into(), SOCKET_BUFFER);
-        let _ = state.set_send_buffer_size((&socket).into(), SOCKET_BUFFER);
+        // Best effort: a busy server and a fast download both want room in the kernel. What
+        // the system gave is read back, for the server to report.
+        let _ = state.set_recv_buffer_size((&socket).into(), ASKED_BUFFER);
+        let _ = state.set_send_buffer_size((&socket).into(), ASKED_BUFFER);
+        let given = SocketBuffers::read(&state, &socket);
         let slot = usize::from(MAX_UDP_PAYLOAD) * state.gro_segments().max(1);
         let slot = slot.max(MIN_RECEIVE_SLOT);
         Ok(Self {
@@ -120,6 +129,7 @@ impl UdpLink {
             buffers: vec![0; slot * quinn_udp::BATCH_SIZE],
             state,
             slot,
+            given,
             writable: false,
         })
     }
@@ -196,6 +206,10 @@ impl Link for UdpLink {
 
     fn may_fragment(&self) -> bool {
         self.state.may_fragment()
+    }
+
+    fn buffers(&self) -> Option<SocketBuffers> {
+        Some(self.given)
     }
 
     fn rebind(&mut self, registry: &Registry, token: Token) -> io::Result<()> {

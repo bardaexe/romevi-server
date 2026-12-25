@@ -15,6 +15,7 @@ use bytes::Bytes;
 use quinn_proto::{NoneTokenStore, VarInt, crypto::rustls::QuicClientConfig};
 
 use crate::{
+    buffers::SocketBuffers,
     config::SERVER_NAME,
     connection::{Connection, Reason},
     trust::{Seen, Trust, client_tls},
@@ -27,6 +28,11 @@ impl Endpoint {
     /// The local address of the socket.
     pub fn local_addr(&self) -> io::Result<SocketAddr> {
         lock(&self.shared().state).link.local_addr()
+    }
+
+    /// The buffers the system gave the UDP socket (none on an in-memory network).
+    pub fn socket_buffers(&self) -> Option<SocketBuffers> {
+        lock(&self.shared().state).link.buffers()
     }
 
     /// Connections open now, handshakes included.
