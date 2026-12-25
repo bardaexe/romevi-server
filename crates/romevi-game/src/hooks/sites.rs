@@ -87,16 +87,15 @@ pub const PROJECTILE: Target = Target {
     sites: &[0x252_402D, 0x252_69A8, 0x2C3_743E],
 };
 
-/// `CWeapon::Fire(weapon, params, _, _)`: a weapon firing once (guns, and the script natives that
-/// shoot). Observed only.
+/// A weapon firing once (guns, and the script natives that shoot), by the prepared parameters
+/// (`+0xE0A370` makes them): `(weapon, prepared, _, kind)`. Its two callers are `CWeapon::Fire`
+/// (`+0xE0A0A0`, itself called from 18 places), and the work queued for a shot prepared earlier
+/// (`+0x25261C0`), which never goes through `CWeapon::Fire`; a pistol on foot was only seen to take
+/// the first. Observed only.
 pub const SHOT: Target = Target {
     name: "weapon fire",
-    offset: 0x0E0_A0A0,
-    sites: &[
-        0x0C0_77B8, 0x0C0_788B, 0x0E0_9D05, 0x0E0_9DFD, 0x0E0_A041, 0x14F_BBA5, 0x250_DD6B,
-        0x254_B856, 0x255_8AA9, 0x2C2_C65B, 0x2C2_C7D1, 0x2C3_46D8, 0x2C3_916B, 0x2C4_C064,
-        0x3C6_DF14, 0x3EB_3FA0, 0x4BD_EFD2, 0x4C7_9687,
-    ],
+    offset: 0x0E0_A130,
+    sites: &[0x0E0_A0D1, 0x252_62F5],
 };
 
 /// Every call-site target, for checks.
@@ -201,11 +200,12 @@ pub mod field {
         pub const VEHICLE_ENTITY: u64 = 0x50;
         pub const OBJECT_ENTITY: u64 = 0x50;
     }
-    /// `CWeapon::Fire`'s parameter block.
+    /// The prepared parameters of a shot. The muzzle and the end are in them; the pointers at
+    /// `+0x70` and `+0x78` are left from who asked for the shot, and may point nowhere by now.
     pub mod shot {
         pub const SHOOTER: u64 = 0x50;
-        pub const MUZZLE: u64 = 0x70;
-        pub const END: u64 = 0x78;
+        pub const MUZZLE: u64 = 0x110;
+        pub const END: u64 = 0x120;
     }
     /// A component reference (8 bytes, written by `+0x4E25B10`): the physics instance's level
     /// handle in the low 32 bits (slot in bits 0-15, generation in bits 16-31), the component
@@ -326,7 +326,7 @@ mod tests {
     #[test]
     fn site_counts_match_the_study() {
         let counts: Vec<usize> = ALL.iter().map(|t| t.sites.len()).collect();
-        assert_eq!(counts, [21, 4, 6, 9, 5, 6, 3, 18]);
+        assert_eq!(counts, [21, 4, 6, 9, 5, 6, 3, 2]);
         assert_eq!(FIRES.iter().map(|t| t.sites.len()).sum::<usize>(), 26);
     }
 

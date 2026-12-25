@@ -961,6 +961,9 @@ src/entities/tyre_grip.rs: const SLOT: u32 = 0x1_FFFF
 src/entities/tyre_grip.rs: const NO_INDEX: u16 = 0xFFFF
 src/entities/tyre_grip.rs: const SCRIPTED: u64 = 0xB8
 src/entities/tyre_grip.rs: const FIFTH: u64 = 0x10
+src/entities/vehicle_bones.rs: 0xF8
+src/entities/vehicle_bones.rs: const ENTITY_ARCHETYPE: u64 = super::map_objects::field::ARCHETYPE
+src/entities/vehicle_bones.rs: const BONE_TABLE: u64 = 0xF8
 src/entities/weapons/attachments.rs: 0x08
 src/entities/weapons/attachments.rs: 0x10
 src/entities/weapons/attachments.rs: 0x28
@@ -4948,25 +4951,9 @@ src/hooks/sites.rs: 0x3B01160
 src/hooks/sites.rs: 0x252402D
 src/hooks/sites.rs: 0x25269A8
 src/hooks/sites.rs: 0x2C3743E
-src/hooks/sites.rs: 0x0E0A0A0
-src/hooks/sites.rs: 0x0C077B8
-src/hooks/sites.rs: 0x0C0788B
-src/hooks/sites.rs: 0x0E09D05
-src/hooks/sites.rs: 0x0E09DFD
-src/hooks/sites.rs: 0x0E0A041
-src/hooks/sites.rs: 0x14FBBA5
-src/hooks/sites.rs: 0x250DD6B
-src/hooks/sites.rs: 0x254B856
-src/hooks/sites.rs: 0x2558AA9
-src/hooks/sites.rs: 0x2C2C65B
-src/hooks/sites.rs: 0x2C2C7D1
-src/hooks/sites.rs: 0x2C346D8
-src/hooks/sites.rs: 0x2C3916B
-src/hooks/sites.rs: 0x2C4C064
-src/hooks/sites.rs: 0x3C6DF14
-src/hooks/sites.rs: 0x3EB3FA0
-src/hooks/sites.rs: 0x4BDEFD2
-src/hooks/sites.rs: 0x4C79687
+src/hooks/sites.rs: 0x0E0A130
+src/hooks/sites.rs: 0x0E0A0D1
+src/hooks/sites.rs: 0x25262F5
 src/hooks/sites.rs: 0x7BA630
 src/hooks/sites.rs: 0x1FBBAC0
 src/hooks/sites.rs: 0x2A6520
@@ -5004,8 +4991,8 @@ src/hooks/sites.rs: 0x40
 src/hooks/sites.rs: 0x50
 src/hooks/sites.rs: 0x50
 src/hooks/sites.rs: 0x50
-src/hooks/sites.rs: 0x70
-src/hooks/sites.rs: 0x78
+src/hooks/sites.rs: 0x110
+src/hooks/sites.rs: 0x120
 src/hooks/sites.rs: 0x28
 src/hooks/sites.rs: 0x10
 src/hooks/sites.rs: 0x08
@@ -5033,7 +5020,7 @@ src/hooks/sites.rs: const FIRE_PED: Target = Target { name: "fire (ped)", offset
 src/hooks/sites.rs: const FIRE_VEHICLE: Target = Target { name: "fire (vehicle)", offset: 0x0B6_F7E0, sites: &[0x0B6_D201, 0x176_42B0, 0x197_D7A4, 0x252_1045, 0x3A1_20F3], }
 src/hooks/sites.rs: const FIRE_OBJECT: Target = Target { name: "fire (object)", offset: 0x176_7760, sites: &[ 0x176_5A73, 0x197_DE88, 0x250_4A75, 0x251_DC4E, 0x2FC_CB1D, 0x3A1_1EFD, ], }
 src/hooks/sites.rs: const PROJECTILE: Target = Target { name: "projectile set-up", offset: 0x3B0_1160, sites: &[0x252_402D, 0x252_69A8, 0x2C3_743E], }
-src/hooks/sites.rs: const SHOT: Target = Target { name: "weapon fire", offset: 0x0E0_A0A0, sites: &[ 0x0C0_77B8, 0x0C0_788B, 0x0E0_9D05, 0x0E0_9DFD, 0x0E0_A041, 0x14F_BBA5, 0x250_DD6B, 0x254_B856, 0x255_8AA9, 0x2C2_C65B, 0x2C2_C7D1, 0x2C3_46D8, 0x2C3_916B, 0x2C4_C064, 0x3C6_DF14, 0x3EB_3FA0, 0x4BD_EFD2, 0x4C7_9687, ], }
+src/hooks/sites.rs: const SHOT: Target = Target { name: "weapon fire", offset: 0x0E0_A130, sites: &[0x0E0_A0D1, 0x252_62F5], }
 src/hooks/sites.rs: const ENTITY_FROM_VALUE: u64 = 0x7B_A630
 src/hooks/sites.rs: const VEHICLE_VALUE: u64 = 0x1FB_BAC0
 src/hooks/sites.rs: const PED_VALUE: u64 = 0x2A_6520
@@ -5071,8 +5058,8 @@ src/hooks/sites.rs: const PED_ENTITY: u64 = 0x40
 src/hooks/sites.rs: const VEHICLE_ENTITY: u64 = 0x50
 src/hooks/sites.rs: const OBJECT_ENTITY: u64 = 0x50
 src/hooks/sites.rs: const SHOOTER: u64 = 0x50
-src/hooks/sites.rs: const MUZZLE: u64 = 0x70
-src/hooks/sites.rs: const END: u64 = 0x78
+src/hooks/sites.rs: const MUZZLE: u64 = 0x110
+src/hooks/sites.rs: const END: u64 = 0x120
 src/hooks/sites.rs: const LEVEL_INSTANCES: u64 = 0x28
 src/hooks/sites.rs: const ENTRY_STRIDE: u64 = 0x10
 src/hooks/sites.rs: const ENTRY_GENERATION: u64 = 0x08
@@ -6748,6 +6735,8 @@ src/script/story.rs: const PLAYER_ACTIVE: usize = 78
 src/script/story.rs: const PLAYER_HELD: usize = 79
 src/script/story.rs: const SCREEN_TAKEN: usize = 90
 src/script/story.rs: const PLAYER_POSITION: usize = 91
+src/script/tick_failures.rs: const FAILURE_LIMIT: usize = 5
+src/script/tick_failures.rs: const FAILURE_WINDOW: Duration = Duration::from_secs(30)
 src/shot_cameras.rs: 0xC76710
 src/shot_cameras.rs: 0xC7590A
 src/shot_cameras.rs: 0xC76FF0

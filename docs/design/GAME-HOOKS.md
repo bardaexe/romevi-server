@@ -94,20 +94,25 @@ The entity type byte is at `+0x30` (2 vehicle, 3 ped, 4 object). The local playe
 | `+0x4BE85F0` | `EXPLODE_PED_HEAD` (amount 1000) | high |
 | `+0x191D9B0` | Ped health setter (stored encrypted, `+0x186A850`) | high |
 | `+0x0E0A0A0` | `CWeapon::Fire(weapon, params, _, _)`, 18 direct calls, including `SHOOT_SINGLE_BULLET` (`+0x3E844A0` → `+0x3EB4010` → `+0x3EB3A90`) | high |
+| `+0x0E0A370` | Prepares a shot: `(weapon, out prepared, params)`. Called by `CWeapon::Fire`, and at `+0x254DBCD` and `+0x254E2FF` for shots the game fires later | high |
+| `+0x0E0A130` | Fires a prepared shot: `(weapon, prepared, _, kind)`. Called by `CWeapon::Fire` (`+0x0E0A0D1`) and by the queued work of a shot prepared earlier (`+0x25262F5`). **Hooked at both calls**, so that no shot goes past the hook. In the game (2026-12-25) a pistol on foot took only the first; what takes the second is not known | high |
 
 Bullets and blows: the function that resolves a bullet's ray into a hit was **not** pinned down.
 It does not need to be. A hit becomes damage only through `Compute`, and the info there holds
 the inflictor, the victim, the weapon, the body part and the amount. So the hit claim is made
-there: the local player is the inflictor and the victim is a stand-in. `CWeapon::Fire` gives the
-shot itself:
+there: the local player is the inflictor and the victim is a stand-in. The hook on the prepared
+shot gives the shot itself:
 
-| Field of its parameter block | Meaning |
+| Field of `CWeapon::Fire`'s parameter block | Meaning |
 | --- | --- |
 | `+0x50` | the shooter, checked as a ped (`[+0x30] == 3`) |
 | `+0x68` | pointer to a matrix |
 | `+0x70` | pointer to the muzzle |
 | `+0x78` | pointer to the end point |
 | `+0xE8` | range |
+
+The prepared block starts as a copy of these (the shooter at `+0x50` as well), with the muzzle
+itself at `+0x110` and the end point at `+0x120`. The copied pointers may be stale by then.
 
 ## 2. Explosions
 
@@ -243,7 +248,7 @@ Where things happen:
   while holding it.
 - A panic in a hook is caught, and the call goes ahead.
 
-**In the client** (`combat/hits.rs`), with `ROMEVI_GAME_HOOKS=1` (default `0`: nothing is patched):
+**In the client** (`combat/hits.rs`), unless `ROMEVI_GAME_HOOKS=0` (default `1`):
 
 - the policy observes damage, shots, explosions, fires and projectiles, and withholds the local
   player's explosion and fire damage (`withhold_blasts`);
@@ -270,8 +275,8 @@ Where things happen:
 3. That damage to an invincible stand-in still reaches `Compute`. If the game drops it earlier,
    the hit claim needs the shot's ray alone, or the stand-ins must not be invincible and rely on
    the hook instead.
-4. That `CWeapon::Fire`'s `+0x50` is the shooter for the local player's shots, and that `+0x70`
-   and `+0x78` are the muzzle and the end of the ray.
+4. ~~The shooter, the muzzle and the end of a shot.~~ Seen on 2026-12-25: right for the local
+   player's shots.
 5. The `ExplosionArgs` fields at `+0x20` to `+0x55`, and that a blocked `CreateExplosion` (false) and a
    blocked fire (0) leave their callers in order. That includes the queued-job path, which still
    runs requests the hooks allowed.

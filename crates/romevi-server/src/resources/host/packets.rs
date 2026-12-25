@@ -61,19 +61,24 @@ fn pause_report(pause: &mut Pause, now: Instant, source: u64, packet: &ToServer)
 }
 
 impl Host {
-    /// Packets from `source`'s game, one a line (`PUSH`).
+    /// Packets from `source`'s game, one a line (`PUSH`). One that is refused takes none of the
+    /// others along; the answer is the first refusal.
     pub fn push(&mut self, source: u64, bytes: &[u8]) -> Result<(), Error> {
         if !self.players.contains_key(&source) {
             return Err(Error::BadFrame);
         }
+        let mut answer = Ok(());
         for line in packet::lines(bytes) {
-            let packet = ToServer::decode(line)?;
-            if for_resources(&packet) && !self.within_budget(source, &packet) {
-                continue;
-            }
-            self.take(source, packet)?;
+            let taken = match ToServer::decode(line) {
+                Ok(packet) if for_resources(&packet) && !self.within_budget(source, &packet) => {
+                    continue;
+                }
+                Ok(packet) => self.take(source, packet),
+                Err(error) => Err(error),
+            };
+            answer = answer.and(taken);
         }
-        Ok(())
+        answer
     }
 
     /// Whether the server takes one more packet of this kind from `source`'s game.

@@ -288,7 +288,7 @@ fn with_the_overlay_open(test: impl FnOnce(&mut Generator, &Shared) + Send) {
     let _photos = photo::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     photo::clear();
     let _one = one_software_device();
-    let memory = Arc::new(Memory(Shared::create_sized(1, 1).unwrap()));
+    let memory = Arc::new(Memory(Shared::create_sized(SIDE, SIDE).unwrap()));
     memory.0.set_state(PICTURE_OPEN);
     *SHOWN_IN_TESTS.lock().unwrap() = Some(Shown {
         picture: Arc::clone(&memory),
@@ -326,7 +326,10 @@ fn every_frame_carries_the_overlay_and_its_own_picture_while_the_card_is_behind(
             with,
             without,
             behind,
+            pictures,
+            ..
         } = taken();
+        assert_eq!(pictures, MOST_SLOTS as u64);
         assert_eq!((with, without), (MOST_SLOTS as u64, 0));
         assert_eq!(behind, MOST_SLOTS - 1);
         // Caught up: the lists are used again, none is made.
@@ -385,5 +388,40 @@ fn a_host_that_is_late_or_draws_nothing_leaves_its_last_picture() {
         let (last, before) = shown.split_last().unwrap();
         assert_eq!((*last, before), (colour(2), &[colour(1); 9][..]));
         assert_eq!(taken().without, 0);
+    });
+}
+
+#[test]
+fn a_picture_of_which_only_a_part_is_sent_is_whole_on_the_screen() {
+    with_the_overlay_open(|generator, host| {
+        const PIXELS: usize = (SIDE * SIDE) as usize;
+        let middle = (SIDE / 2 * SIDE + SIDE / 2) as usize;
+        let mut page = [colour(1); PIXELS];
+        let mut show = |generator: &mut Generator, at: usize, number: u8| {
+            page[at] = colour(number);
+            assert!(host.write(SIDE, SIDE, true, page.as_flattened()));
+            generator.present();
+        };
+        // The pixel looked at changes, then others around it, then it again.
+        let steps = [
+            (middle, 2),
+            (0, 3),
+            (PIXELS - 1, 4),
+            (middle, 5),
+            (1, 6),
+            (1, 7),
+        ];
+        for (at, number) in steps {
+            show(generator, at, number);
+        }
+        // Pictures that no frame took, and one of which nothing changed.
+        page[middle] = colour(8);
+        for number in [9, 10, 10] {
+            page[3] = colour(number);
+            assert!(host.write(SIDE, SIDE, true, page.as_flattened()));
+        }
+        generator.present();
+        let numbers = [2, 2, 2, 5, 5, 5, 8];
+        assert_eq!(generator.shown(), numbers.map(colour));
     });
 }

@@ -42,8 +42,10 @@ use std::{
 mod arguments;
 mod canvas;
 mod engine;
+mod frames;
 mod input;
 mod pages;
+mod reading;
 mod social;
 mod turn;
 mod views;
@@ -51,13 +53,16 @@ mod views;
 use arguments::*;
 use canvas::*;
 use engine::*;
+use frames::*;
 use input::*;
 use pages::*;
+use reading::*;
 use turn::*;
 use views::*;
 
-/// How long the main loop rests between two turns.
-const TURN_REST: Duration = Duration::from_millis(2);
+/// How long the main loop rests between two turns at most: what the engine, the game or the launcher
+/// has for it wakes it at once.
+const TURN_REST: Duration = Duration::from_millis(25);
 /// The exit code of a command line that says nothing to do.
 const NOT_STARTED_RIGHT: i32 = 2;
 
@@ -67,9 +72,15 @@ fn fail(what: &str, error: &dyn std::fmt::Display) -> ! {
     std::process::exit(1);
 }
 
-/// A picture of `width` x `height` for the engine to draw into, current.
-fn drawing(width: u32, height: u32) -> Result<Rc<dyn RenderingContext>, String> {
-    let context = SoftwareRenderingContext::new(dpi::PhysicalSize::new(width, height))
+/// A picture of `width` x `height` for the engine to draw into, current, whose frames start with
+/// `frames`.
+fn drawing(
+    width: u32,
+    height: u32,
+    frames: &Rc<Frames>,
+) -> Result<Rc<dyn RenderingContext>, String> {
+    let size = dpi::PhysicalSize::new(width, height);
+    let context = SoftwareRenderingContext::new_with_refresh_driver(size, Rc::clone(frames) as _)
         .map_err(|error| format!("{error:?}"))?;
     context
         .make_current()

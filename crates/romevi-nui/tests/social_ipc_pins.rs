@@ -126,6 +126,7 @@ fn the_overlay_s_lines_are_as_pinned() {
                 text: None,
                 paste: Some("pasted".into()),
             },
+            Input::Frame { at: 1_234_567 },
         ],
     );
     if std::env::var("ROMEVI_PIN_WRITE").as_deref() == Ok("1") {

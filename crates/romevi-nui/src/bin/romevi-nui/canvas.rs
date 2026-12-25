@@ -5,8 +5,9 @@
 //! into and the memory it is handed over in. The screen's pages have one ([`Host`]), and so has
 //! every page drawn into the world ([`super::views`]).
 
+use romevi_nui::shm::{self, shows};
 use servo::{DeviceIntRect, WebView};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use super::*;
 
@@ -15,6 +16,8 @@ pub(super) struct Canvas {
     pub(super) context: Rc<dyn RenderingContext>,
     /// The memory the picture is handed over in.
     pub(super) picture: Shared,
+    /// The pictures on their way from the graphics card.
+    readings: Readings,
     /// The picture as the engine's own way reads it, converted for the game.
     pub(super) pixels: Vec<u8>,
     /// How the picture is read ([`Canvas::read_direct`]); `None` until the engine's graphics
@@ -33,15 +36,28 @@ impl Canvas {
             webview,
             context,
             picture,
+            readings: Readings::default(),
             pixels: Vec::new(),
             direct: None,
         }
     }
 
-    /// Paint the engine's new picture and hand it to the game; what it took goes in `stats`,
-    /// what went wrong in `notes`.
-    pub(super) fn publish(&mut self, notes: &Notes, stats: Option<&mut Stats>) {
+    /// Whether another picture may be made: not while as many as may be are on their way.
+    pub(super) fn room(&self) -> bool {
+        self.readings.room()
+    }
+
+    /// Whether a picture is on its way from the graphics card.
+    pub(super) fn awaits(&self) -> bool {
+        self.readings.any()
+    }
+
+    /// Paint the engine's new picture, of `state`, and hand it to the game, now or when it has come
+    /// from the graphics card ([`Self::collect`]); what it took goes in `stats`, what went wrong in
+    /// `notes`.
+    pub(super) fn publish(&mut self, state: u32, notes: &Notes, stats: Option<&mut Stats>) {
         let started = Instant::now();
+        let begun = shm::clock();
         // Each canvas has its own context: the one painted is the one current.
         if let Err(error) = self.context.make_current() {
             notes.note(format!("a picture could not be drawn: {error:?}"));
@@ -51,6 +67,14 @@ impl Canvas {
         self.webview.paint();
         let painted = Instant::now();
         phase(Phase::Read);
+        if self.ask(state, begun, notes) {
+            if let Some(stats) = stats {
+                stats.paint += painted - started;
+            }
+            return;
+        }
+        self.picture.set_state(state);
+        self.picture.set_begun(begun);
         if let Some((drawn, written)) = self.read_direct(notes) {
             if let Some(stats) = stats {
                 stats.pictures += 1;
@@ -85,6 +109,55 @@ impl Canvas {
             stats.write += converted.elapsed();
             stats.pictured(Instant::now());
         }
+    }
+
+    /// Have the graphics card send the picture painted. `false` when this graphics cannot: then it is
+    /// read at once.
+    fn ask(&mut self, state: u32, begun: u64, notes: &Notes) -> bool {
+        let gl = self.context.gleam_gl_api();
+        if self.way(&*gl, notes) != Read::Later {
+            return false;
+        }
+        let size = self.context.size2d();
+        clear_errors(&*gl);
+        self.context.prepare_for_rendering();
+        // As the engine does before reading (a driver's bug it works around).
+        gl.bind_vertex_array(0);
+        gl.pixel_store_i(gleam::gl::PACK_ROW_LENGTH, 0);
+        let asked = self
+            .readings
+            .ask(&*gl, (size.width, size.height), (state, begun));
+        if !asked {
+            self.direct = Some(Read::Turned);
+            notes.note("the graphics card sends no pictures by itself: each is waited for".into());
+        }
+        asked
+    }
+
+    /// Hand the game the oldest picture on its way if it has come: how long handing it over took.
+    pub(super) fn collect(&mut self, stats: Option<&mut Stats>) -> Option<Duration> {
+        if !self.awaits() || self.context.make_current().is_err() {
+            return None;
+        }
+        let gl = self.context.gleam_gl_api();
+        let picture = &self.picture;
+        let mut handed = None;
+        self.readings.collect(&*gl, |come| {
+            let began = Instant::now();
+            picture.set_state(come.state);
+            picture.set_begun(come.begun);
+            let (width, height) = come.size;
+            turn_over(picture, width, height, come.rows);
+            let took = began.elapsed();
+            handed = Some(took);
+            if let Some(stats) = stats {
+                stats.pictures += 1;
+                stats.read += come.took;
+                stats.write += took;
+                stats.pictured(Instant::now());
+            }
+        });
+        handed
     }
 
     /// Read the picture as the game wants it (BGRA, top row first) with as few copies as the
@@ -137,7 +210,10 @@ impl Canvas {
         } else {
             self.pixels.resize(width as usize * height as usize * 4, 0);
             let done = read(&mut self.pixels);
-            (Instant::now(), self.turn_over(width, height, done))
+            (
+                Instant::now(),
+                done && turn_over(&self.picture, width, height, &self.pixels),
+            )
         };
         if !written {
             self.direct = Some(Read::Engine);
@@ -167,25 +243,16 @@ impl Canvas {
         self.direct = Some(way);
         way
     }
+}
 
-    /// Hand over the picture read into `pixels` (when `done`), its rows turned over: OpenGL's
-    /// go bottom to top. Whether it was handed over.
-    fn turn_over(&mut self, width: u32, height: u32, done: bool) -> bool {
-        let visible = done && shows(&self.pixels);
-        let row = width as usize * 4;
-        let pixels = &self.pixels;
-        self.picture.write_with(width, height, |into| {
-            done.then(|| {
-                for (to, from) in into
-                    .chunks_exact_mut(row)
-                    .zip(pixels.chunks_exact(row).rev())
-                {
-                    to.copy_from_slice(from);
-                }
-                visible
-            })
-        })
-    }
+/// Hand `rows` over in `picture`, turned over: OpenGL's go bottom to top. Whether they were.
+fn turn_over(picture: &Shared, width: u32, height: u32, rows: &[u8]) -> bool {
+    let row = width as usize * 4;
+    let last = (height as usize).saturating_sub(1);
+    picture.write_rows(width, height, |y| {
+        let at = (last - y) * row;
+        &rows[at..at + row]
+    })
 }
 
 /// How many errors a driver may have left in OpenGL's error flag, cleared before a read.
@@ -205,7 +272,10 @@ fn clear_errors(gl: &dyn gleam::gl::Gl) {
 pub(super) enum Read {
     /// As BGRA, top row first, straight into the shared memory (ANGLE).
     Straight,
-    /// As BGRA, the rows turned over as they are handed over (desktop OpenGL).
+    /// As BGRA, sent by the graphics card while the loop goes on, the rows turned over as they are
+    /// handed over (desktop OpenGL).
+    Later,
+    /// The same, waited for.
     Turned,
     /// The engine's own way.
     Engine,
@@ -234,8 +304,8 @@ impl Read {
         clear_errors(gl);
         let has = |name: &str| names.iter().any(|n| n == name);
         if !version.starts_with("OpenGL ES") {
-            // BGRA is desktop OpenGL's own (1.2 on).
-            Read::Turned
+            // BGRA is desktop OpenGL's own (1.2 on), and so are the fences of 3.2.
+            Read::Later
         } else if !has("GL_EXT_read_format_bgra") {
             Read::Engine
         } else if has("GL_ANGLE_pack_reverse_row_order") {
@@ -244,15 +314,4 @@ impl Read {
             Read::Turned
         }
     }
-}
-
-/// Whether anything in `bgra` (premultiplied BGRA) shows: a pixel not fully transparent. Stops
-/// at the first.
-pub(super) fn shows(bgra: &[u8]) -> bool {
-    let (words, rest) = bgra.as_chunks::<8>();
-    // The alpha of two pixels in each eight bytes.
-    words
-        .iter()
-        .any(|word| u64::from_le_bytes(*word) & 0xff00_0000_ff00_0000 != 0)
-        || rest.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 0)
 }

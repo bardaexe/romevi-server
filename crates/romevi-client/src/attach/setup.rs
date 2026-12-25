@@ -14,7 +14,7 @@ use romevi_game::natives::Verified;
 use crate::platform::host::Role;
 use crate::platform::{parts_off, settings};
 
-use super::tick::{TICK, Tick, tick};
+use super::tick::{TICK, Tick, stopped, tick};
 
 pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     let home = settings::home();
@@ -44,6 +44,8 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
         frames: 0,
     });
     frame::install(image, tick).map_err(|e| e.to_string())?;
+    // A tick that keeps panicking ends the session, naming why.
+    frame::on_stop(stopped);
     // A native that faults may hold the game's native lock: the game ends, naming it.
     romevi_game::natives::on_fault(crate::game::natives::native_fault);
     repair_closest_vehicle(image);
@@ -188,8 +190,7 @@ fn install_phone(image: &'static Image) {
     tracing::info!("phone: the player's phone model can be kept by the server: {pinned}");
 }
 
-/// The game hooks only when the switch says so (without them the game runs unpatched), and the
-/// body pose hooks unless their switch says no: they pass through until a server shares poses.
+/// The game hooks and the body pose hooks unless their switch says no: they pass through until a server shares poses.
 /// The population is refused at the source only when its developer switch names a mode.
 fn install_hooks(image: &Image) {
     if settings::switch(settings::GAME_HOOKS) {

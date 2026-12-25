@@ -268,7 +268,9 @@ fn a_real_card_finds_no_fault_in_what_a_present_makes_and_lets_go() {
                 let (width, height, of) = PICTURES[(number / 60 % 2) as usize];
                 memory.0.set_state(of);
                 memory.0.write_with(width, height, |pixels| {
-                    pixels.fill(number as u8 | 1);
+                    // A part of it, as a page changes; now and then all.
+                    let part = pixels.len() / (number % 5 + 1) as usize;
+                    pixels[..part].fill(number as u8 | 1);
                     Some(true)
                 });
                 *SHOWN_IN_TESTS.lock().unwrap() = Some(Shown {

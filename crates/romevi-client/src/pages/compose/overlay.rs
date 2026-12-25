@@ -17,7 +17,8 @@ use windows::Win32::Graphics::Direct3D12::*;
 
 use super::Present;
 use super::device::{Compose, Texture};
-use super::upload::{Uploads, upload};
+use super::tally::Seen;
+use super::upload::{Uploads, take};
 use crate::pages::dui::Memory;
 use crate::pages::opening::{PAGE, PANEL_RADIUS, Scale, Shape, WHITE, rounded};
 use crate::pages::social::Shown;
@@ -162,6 +163,16 @@ impl Compose {
 }
 
 impl Overlay {
+    pub(super) fn forget(&mut self) {
+        self.texture.iter_mut().for_each(Texture::forget);
+    }
+
+    /// The picture held, for the count of the frames that show it.
+    pub(super) fn seen(&self) -> Option<Seen> {
+        let moves = self.from.upgrade()?.0.frames_wanted();
+        Some(Seen::of(self.texture.as_ref()?, moves))
+    }
+
     /// What the overlay covers at `now`.
     fn outline(&self, size: (u32, u32), now: Instant) -> Outline {
         let own = Outline::of(self.of, size);
@@ -210,23 +221,18 @@ impl Overlay {
         if held && same && self.of == shown.of {
             return Ok(());
         }
-        let mut taken = false;
         // SAFETY: the caller's contract; the overlay is uploaded at most once a frame.
-        unsafe {
-            upload(
+        let taken = unsafe {
+            take(
                 device,
                 list,
                 &mut self.texture,
                 &mut self.uploads,
-                &mut |memory, pitch| {
-                    // Nothing when the host wrote meanwhile: the next frame tries again.
-                    taken = picture.read_rows(peek, memory, pitch).is_some();
-                    taken
-                },
-                (peek.width, peek.height, peek.sequence),
+                picture,
+                (peek, same),
                 keep,
-            )?;
-        }
+            )
+        }?;
         if taken {
             self.of = shown.of;
             self.from = Arc::downgrade(&shown.picture);

@@ -10,7 +10,7 @@
 //! | explosion | 21 request calls, 4 direct create calls | call replaced | observe, block, change the damage scale |
 //! | fire | 26 calls to the four fire creators | call replaced | observe, block |
 //! | projectile | 3 calls to projectile set-up | call-site before-hook | observe |
-//! | shot | 18 calls to `CWeapon::Fire` | call-site before-hook | observe |
+//! | shot | the 2 calls to what fires a prepared shot | call-site before-hook | observe |
 //! | script start | the one call to the start-by-name worker ([`starts::SITE`]) | call replaced | refuse starts once free roam has begun |
 //! | weapon drop | the three calls to the question before a ped's weapons fall, and the one that takes a weapon out of a hand ([`weapon_drops`]) | call replaced | keep the weapons |
 //! | loading screen | the two calls that take it down ([`loading::NATIVE_SITE`], [`loading::FADE_SITE`]) | call replaced | hold it until the join is done |

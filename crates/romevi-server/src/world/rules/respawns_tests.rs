@@ -46,6 +46,22 @@ fn only_the_dead_come_back_and_once() {
 }
 
 #[test]
+fn one_who_dies_right_after_coming_back_comes_back_again() {
+    let now = Instant::now();
+    let mut world = dead(now);
+    let over = now + Duration::from_secs(8);
+    assert_eq!(world.respawns_due(&rule(true), over), [(ONE, POINT)]);
+    // Spawned and dead again before anyone looked.
+    world.despawned(ONE);
+    let spawn = romevi_session::Transform::new(POINT.position, POINT.heading).unwrap();
+    assert!(world.placed(ONE, spawn, over));
+    world.set_player_health(ONE, 0.0, over).unwrap();
+    assert!(world.respawns_due(&rule(true), over).is_empty());
+    let again = over + Duration::from_secs(8);
+    assert_eq!(world.respawns_due(&rule(true), again), [(ONE, POINT)]);
+}
+
+#[test]
 fn a_resource_s_spawn_ends_the_wait() {
     let now = Instant::now();
     let mut world = dead(now);

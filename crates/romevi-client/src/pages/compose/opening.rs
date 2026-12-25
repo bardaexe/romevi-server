@@ -15,7 +15,7 @@ use windows::core::Interface;
 
 use super::Present;
 use super::device::{Compose, Texture};
-use super::upload::{Uploads, copy_rows, upload};
+use super::upload::{Fill, Uploads, copy_rows, upload};
 use crate::pages::opening::{Look, Shape, Sheet, SheetKey, lay_out};
 use crate::pages::social::{self, State};
 
@@ -154,7 +154,7 @@ impl Opening {
                 &mut texture,
                 &mut self.uploads,
                 &mut |memory, pitch| copy_rows(&pixels, sheet.width, memory, pitch),
-                (sheet.width, sheet.height, 0),
+                Fill::whole(sheet.width, sheet.height),
                 keep,
             )
         };

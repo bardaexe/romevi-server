@@ -66,7 +66,7 @@ pub(super) fn check(
 }
 
 /// The two cells of entity parameter `parameter`, low half first.
-fn entity_value(native: &Native, cells: &[u64], parameter: usize) -> Option<u128> {
+pub(super) fn entity_value(native: &Native, cells: &[u64], parameter: usize) -> Option<u128> {
     let at: usize = native.parameters[..parameter]
         .iter()
         .map(|parameter| parameter.kind.cells())

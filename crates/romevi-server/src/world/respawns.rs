@@ -6,8 +6,9 @@
 //! `world/systems/`) and comes back to life by themselves `death_respawn_ms` later.
 //!
 //! Where: the nearest of the owner's `death_respawn_points`; without any, a place the player
-//! stood safely on foot shortly before, a little away from where they died ([`Trail`]); and
-//! where they died when there is none.
+//! walked on foot shortly before, a little away from where they died ([`Trail`]); and the last
+//! spawn a resource gave them when there is none. One who dies again within [`SOON`] of coming back
+//! did not come back to a good place: they get that last spawn, not a place of their trail.
 //!
 //! A resource always wins: any spawn it orders for a dead player ends the wait ([`Fallen`]).
 //! The rules are `crate::world::rules::respawns`; the spawn itself is a resource's
@@ -125,36 +126,91 @@ const UNSAFE: u16 = action::JUMPING
     | action::IN_VEHICLE
     | action::CLIMBING;
 
-/// Where a player lately stood safely on foot, the oldest first.
+/// How far a player walks on from a place, in metres, before it counts as ground: a game does not
+/// say that its player falls, or hangs in the air until the ground is loaded.
+const WALKED: f32 = 2.0;
+/// The steepest that walk may be: metres up or down for each metre on. A fall is steeper.
+const STEEPEST: f32 = 1.0;
+/// The height a player may gain or lose on the spot, in metres.
+const ON_THE_SPOT: f32 = 0.5;
+
+/// A player who dies this soon after they came back by themselves came back to a bad place.
+const SOON: Duration = Duration::from_secs(10);
+
+/// Where a player may come back to: where they lately walked on foot, and where they were spawned.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Trail(VecDeque<Place>);
+pub(crate) struct Trail {
+    /// The oldest first.
+    kept: VecDeque<Place>,
+    /// Where the player stands now, kept once they walked on from it.
+    from: Option<Place>,
+    /// The last spawn a resource gave them.
+    given: Option<Place>,
+    /// This system ordered the spawn that is on its way.
+    ordered: bool,
+    /// When the player came back by this system, unless a resource spawned them since.
+    back: Option<Instant>,
+}
 
 impl Trail {
-    /// The player's accepted `pose`: kept when they stand safely and moved on by [`STEP`].
+    /// The player was put into the world at `place`: by this system when it ordered that, else by
+    /// a resource. What they walk on from now counts, nothing across the spawn.
+    pub(crate) fn placed(&mut self, place: Place, now: Instant) {
+        self.from = None;
+        if std::mem::take(&mut self.ordered) {
+            self.back = Some(now);
+        } else {
+            self.given = Some(place);
+            self.back = None;
+        }
+    }
+
+    /// Whether one who died at `when` had only just come back by this system.
+    fn died_again(&self, when: Instant) -> bool {
+        self.back
+            .is_some_and(|back| when.saturating_duration_since(back) < SOON)
+    }
+
+    /// The player's accepted `pose`: where they stood safely is kept once they walked on from it,
+    /// and moved on by [`STEP`] from the one before.
     pub(crate) fn walked(&mut self, pose: Transform) {
         if pose.action().has(UNSAFE) || pose.ride().is_some() {
+            self.from = None;
             return;
         }
-        let position = pose.position();
+        let now = Place {
+            position: pose.position(),
+            heading: pose.heading(),
+        };
+        let from = *self.from.get_or_insert(now);
+        let ([x, y, z], [from_x, from_y, from_z]) = (now.position, from.position);
+        let (on, height) = ((x - from_x).hypot(y - from_y), (z - from_z).abs());
+        if height > ON_THE_SPOT.max(on * STEEPEST) {
+            self.from = Some(now);
+        } else if on >= WALKED {
+            self.from = Some(now);
+            self.keep(from);
+        }
+    }
+
+    fn keep(&mut self, place: Place) {
+        let position = place.position;
         if self
-            .0
+            .kept
             .back()
             .is_some_and(|last| distance(last.position, position) < STEP)
         {
             return;
         }
-        if self.0.len() == KEPT {
-            self.0.pop_front();
+        if self.kept.len() == KEPT {
+            self.kept.pop_front();
         }
-        self.0.push_back(Place {
-            position,
-            heading: pose.heading(),
-        });
+        self.kept.push_back(place);
     }
 
     /// The last place far enough from `died`, and not too far; none when there is none.
     fn away_from(&self, died: [f32; 3]) -> Option<Place> {
-        self.0
+        self.kept
             .iter()
             .rev()
             .copied()
@@ -170,9 +226,18 @@ fn distance(from: [f32; 3], to: [f32; 3]) -> f32 {
         .sqrt()
 }
 
-/// Where a player who died at `died` comes back: the nearest of the owner's `points`, else a
-/// safe place on their `trail`, else where they died.
-pub(crate) fn place(points: &[Place], trail: &Trail, died: Place) -> Place {
+/// Where a player who died at `died`, at the moment `when`, comes back: the nearest of the owner's
+/// `points`, else a place they walked, else the last spawn a resource gave them, else where they
+/// died. The spawn is on its way from now on.
+pub(crate) fn place(points: &[Place], trail: &mut Trail, died: Place, when: Instant) -> Place {
+    trail.ordered = true;
+    let walked = if trail.died_again(when) {
+        // Not the same bad place once more.
+        trail.kept.clear();
+        None
+    } else {
+        trail.away_from(died.position)
+    };
     points
         .iter()
         .min_by(|one, other| {
@@ -180,7 +245,8 @@ pub(crate) fn place(points: &[Place], trail: &Trail, died: Place) -> Place {
                 .total_cmp(&distance(other.position, died.position))
         })
         .copied()
-        .or_else(|| trail.away_from(died.position))
+        .or(walked)
+        .or(trail.given)
         .unwrap_or(died)
 }
 
@@ -197,6 +263,14 @@ pub(crate) enum Fallen {
 }
 
 impl Fallen {
+    /// When the player was first seen dead; `now` for one whose wait has not begun.
+    pub(crate) fn since(&self, now: Instant) -> Instant {
+        match self {
+            Self::Since(since) => *since,
+            Self::Up | Self::Handled => now,
+        }
+    }
+
     /// A spawn was ordered, or the player was taken out of the world: a dead player's wait ends.
     pub(crate) fn handled(&mut self) {
         if matches!(self, Self::Since(_)) {
@@ -292,6 +366,7 @@ mod tests {
 
     #[test]
     fn a_player_comes_back_at_the_nearest_point_else_where_they_stood() {
+        let now = Instant::now();
         let mut trail = Trail::default();
         for x in [0.0, 4.0, 40.0, 60.0, 90.0] {
             trail.walked(pose(x, 0));
@@ -299,17 +374,24 @@ mod tests {
         trail.walked(pose(200.0, action::SWIMMING));
         trail.walked(pose(210.0, action::IN_VEHICLE));
         assert_eq!(
-            trail.0.len(),
-            4,
-            "4 m on is the same place; water and a car are none"
+            trail.kept.len(),
+            3,
+            "4 m on is the same place; the last one, water and a car are none"
         );
         assert_eq!(
-            place(&[], &trail, at(100.0)),
+            place(&[], &mut trail, at(100.0), now),
             at(60.0),
             "the last one 25 m away"
         );
-        assert_eq!(place(&[], &trail, at(5_000.0)), at(5_000.0), "none is near");
-        assert_eq!(place(&[at(900.0), at(-50.0)], &trail, at(100.0)), at(-50.0));
+        assert_eq!(
+            place(&[], &mut trail, at(5_000.0), now),
+            at(5_000.0),
+            "none is near"
+        );
+        assert_eq!(
+            place(&[at(900.0), at(-50.0)], &mut trail, at(100.0), now),
+            at(-50.0)
+        );
     }
 
     #[test]
@@ -318,8 +400,71 @@ mod tests {
         for step in 0..KEPT + 5 {
             trail.walked(pose(step as f32 * STEP, 0));
         }
-        assert_eq!(trail.0.len(), KEPT);
-        assert_eq!(trail.0[0], at(5.0 * STEP));
+        assert_eq!(trail.kept.len(), KEPT);
+        assert_eq!(trail.kept[0], at(4.0 * STEP));
+    }
+
+    #[test]
+    fn a_fall_the_game_does_not_tell_of_is_no_place_to_come_back_to() {
+        let high = |x: f32, height: f32| Transform::new([x, 0.0, height], 0.0).unwrap();
+        let mut trail = Trail::default();
+        // Moved into the air, held there, then down 60 m, drifting a little.
+        for _ in 0..40 {
+            trail.walked(high(0.0, 63.0));
+        }
+        for step in 0..60 {
+            let step = step as f32;
+            trail.walked(high(step * 0.1, 63.0 - step));
+        }
+        assert!(trail.kept.is_empty(), "{trail:?}");
+        let died = Place {
+            position: [6.0, 0.0, 3.0],
+            heading: 0.0,
+        };
+        assert_eq!(place(&[], &mut trail, died, Instant::now()), died);
+        // Up a stair is ground.
+        for step in 0..60 {
+            let step = step as f32 * 0.25;
+            trail.walked(high(step, 3.0 + step * 0.6));
+        }
+        assert!(!trail.kept.is_empty());
+    }
+
+    #[test]
+    fn without_a_place_they_walked_it_is_the_spawn_they_were_given() {
+        let start = Instant::now();
+        let spawn = at(1_000.0);
+        let mut trail = Trail::default();
+        trail.placed(spawn, start);
+        // Right after joining, in a car, in water: nowhere they walked.
+        trail.walked(pose(1_000.0, 0));
+        trail.walked(pose(1_200.0, action::IN_VEHICLE));
+        trail.walked(pose(1_250.0, action::SWIMMING));
+        assert_eq!(place(&[], &mut trail, at(1_250.0), start), spawn);
+    }
+
+    #[test]
+    fn one_who_dies_again_at_once_gets_the_spawn_they_were_given() {
+        let start = Instant::now();
+        let later = |seconds| start + Duration::from_secs(seconds);
+        let mut trail = Trail::default();
+        trail.placed(at(1_000.0), start);
+        for x in [0.0, 20.0, 40.0] {
+            trail.walked(pose(x, 0));
+        }
+        let back = place(&[], &mut trail, at(60.0), later(60));
+        assert_eq!(back, at(20.0), "where they walked");
+        trail.placed(back, later(68));
+        // Dead again two seconds on.
+        let again = place(&[], &mut trail, at(20.0), later(70));
+        assert_eq!(again, at(1_000.0));
+        trail.placed(again, later(78));
+        // Much later it is where they walked once more, and the given spawn is still known.
+        for x in [1_000.0, 1_020.0, 1_040.0] {
+            trail.walked(pose(x, 0));
+        }
+        assert_eq!(place(&[], &mut trail, at(1_060.0), later(300)), at(1_020.0));
+        assert_eq!(trail.given, Some(at(1_000.0)));
     }
 
     #[test]

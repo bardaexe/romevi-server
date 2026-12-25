@@ -17,13 +17,52 @@ use serde_json::{Value, json};
 
 use crate::game::native;
 use crate::game::{Game, entity as handle};
+use crate::platform::telemetry::decision;
 
+use super::body::record;
 use super::copies::Vehicles;
 use super::seat::ASK_AGAIN;
 
 /// A passenger seat asked for in place of another player's is put in only when the server
 /// grants it within this; later the player may have walked on.
 pub(super) const BOARD_WITHIN: Duration = Duration::from_secs(3);
+
+/// A seat a resource puts the player in waits this long for its vehicle to be in this game: as
+/// long as the server holds the seat for a player its game does not show in it yet.
+pub(super) const PLACE_WITHIN: Duration = Duration::from_secs(5);
+
+/// The seat waiting in `placing` whose vehicle is in this game now (`live`: its copy), to be
+/// taken; one that waited too long is given up.
+pub(super) fn place_due(
+    placing: &mut Option<(EntityId, i8, Instant)>,
+    live: impl Fn(EntityId) -> Option<u128>,
+    now: Instant,
+) -> Option<(EntityId, u128, i8)> {
+    let (id, seat, since) = (*placing)?;
+    let copy = live(id);
+    if copy.is_some() || now.saturating_duration_since(since) >= PLACE_WITHIN {
+        *placing = None;
+    }
+    copy.map(|copy| (id, copy, seat))
+}
+
+/// Put the player (`ped`) in the seat a resource chose, once its vehicle is there: the order for a
+/// car just made comes before the car.
+pub(super) fn place(game: &Game, vehicles: &mut Vehicles, ped: &Value, now: Instant) {
+    let copies = &vehicles.copies;
+    let live = |id| {
+        copies
+            .get(&id)
+            .and_then(|copy: &super::copies::Copy| copy.body.live())
+    };
+    if let Some((id, copy, seat)) = place_due(&mut vehicles.placing, live, now) {
+        game.run(
+            native!("SET_PED_INTO_VEHICLE"),
+            &[ped.clone(), handle(copy), json!(seat)],
+        );
+        record(decision::SEAT_ORDERED, id, f32::from(seat), 0);
+    }
+}
 
 /// Whether `seat`, of a vehicle seated as `seats`, is held by a player other than `me`. A ped
 /// holds a seat by its entity id (from [`ENTITY_BASE`]): it is not a player.

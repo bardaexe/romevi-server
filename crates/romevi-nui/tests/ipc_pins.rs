@@ -61,6 +61,7 @@ fn to_host_name(message: &ToHost) -> &'static str {
         ToHost::MouseButton { .. } => "mouse_button",
         ToHost::Wheel { .. } => "wheel",
         ToHost::Key { .. } => "key",
+        ToHost::Frame { .. } => "frame",
         ToHost::Quit => "quit",
     }
 }
@@ -149,6 +150,7 @@ fn the_game_and_the_host_s_lines_are_as_pinned() {
             down: true,
             text: Some("a".into()),
         },
+        ToHost::Frame { at: 1_234_567 },
         ToHost::Quit,
     ];
     let from_host = [

@@ -1,0 +1,48 @@
+/* Copyright (c) 2026 ROME VI and the ROME VI contributors. */
+/* SPDX-License-Identifier: LicenseRef-ROMEVI-1.0 */
+body {
+    margin: 0;
+    background: rgba(10, 12, 20, 0.7);
+    color: white;
+    font: 16px sans-serif;
+}
+#time,
+#pointer,
+#scrolled {
+    position: absolute;
+    top: 0;
+    width: 16px;
+    height: 16px;
+    background: black;
+}
+#pointer {
+    left: 32px;
+}
+#scrolled {
+    left: 64px;
+}
+#moving {
+    position: absolute;
+    top: 80px;
+    left: 40px;
+    width: 420px;
+    height: 260px;
+    padding: 20px;
+    border-radius: 12px;
+    background: linear-gradient(#2b3350, #161a2b);
+}
+#list {
+    position: absolute;
+    top: 80px;
+    right: 40px;
+    width: 700px;
+    height: 900px;
+    overflow-y: scroll;
+    background: #12141f;
+}
+#list div {
+    height: 48px;
+    line-height: 48px;
+    padding: 0 16px;
+    border-bottom: 1px solid #2a2f45;
+}

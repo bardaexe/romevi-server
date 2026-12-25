@@ -246,3 +246,28 @@ fn the_passenger_seat_asked_for_is_the_first_free_one() {
     assert_eq!(free_passenger_seat(&seats, 0), None, "no passenger seats");
     assert_eq!(free_passenger_seat(&[], -1), None);
 }
+
+/// A resource makes a car and puts the player in it at once: the order comes before the car.
+#[test]
+fn a_seat_in_a_car_not_made_yet_waits_for_it() {
+    use super::board::{PLACE_WITHIN, place_due};
+    use romevi_session::DRIVER;
+    const CAR: u128 = 77;
+    let start = Instant::now();
+    let car = EntityId::new(u64::from(ENTITY_BASE) + 1).unwrap();
+    let mut placing = Some((car, DRIVER, start));
+    let soon = start + Duration::from_millis(200);
+    assert_eq!(place_due(&mut placing, |_| None, start), None);
+    assert!(placing.is_some(), "still waiting");
+    let there = |id| (id == car).then_some(CAR);
+    let due = place_due(&mut placing, there, soon);
+    assert_eq!(due, Some((car, CAR, DRIVER)));
+    assert_eq!(place_due(&mut placing, there, soon), None, "once");
+    // A car that never comes is given up.
+    placing = Some((car, DRIVER, start));
+    assert_eq!(
+        place_due(&mut placing, |_| None, start + PLACE_WITHIN),
+        None
+    );
+    assert!(placing.is_none());
+}

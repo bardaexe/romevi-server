@@ -88,6 +88,7 @@ fn advance(
     vehicles.reports = reports;
     vehicles.riders = riders;
     if let (Some(me), Some(reading)) = (me, reading) {
+        super::board::place(game, vehicles, &reading.ped, Instant::now());
         seat(game, vehicles, me, entities, reading);
     }
     super::radio::radios(game, vehicles, me, entities, reading, Instant::now());
@@ -120,6 +121,7 @@ pub(super) fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
     vehicles.reports.clear();
     vehicles.lost.clear();
     (vehicles.proposal, vehicles.asked, vehicles.out) = (None, None, None);
+    vehicles.placing = None;
     vehicles.reset = false;
     vehicles.released.clear();
     // No car near plays the server's station any more.
@@ -531,11 +533,16 @@ fn seat_answered(
 /// A resource puts the player in `seat` of `entity` (none: out, at once with `jump`).
 fn put_in_seat(
     game: &Game,
-    vehicles: &Vehicles,
+    vehicles: &mut Vehicles,
     ped: Option<&Value>,
     entity: EntityId,
     (seat, jump): (Option<i8>, bool),
 ) {
+    // The vehicle may not be in this game yet: the seat waits for it (`board::place`).
+    vehicles.placing = seat.map(|seat| (entity, seat, Instant::now()));
+    if seat.is_some() {
+        return;
+    }
     let Some(ped) = ped else { return };
     let Some(copy) = vehicles
         .copies
@@ -544,27 +551,16 @@ fn put_in_seat(
     else {
         return;
     };
-    match seat {
-        Some(seat) => {
-            game.run(
-                native!("SET_PED_INTO_VEHICLE"),
-                &[ped.clone(), handle(copy), json!(seat)],
-            );
-            record(decision::SEAT_ORDERED, entity, f32::from(seat), 0);
-        }
-        None => {
-            game.run(
-                native!("TASK_LEAVE_VEHICLE"),
-                &[
-                    ped.clone(),
-                    handle(copy),
-                    json!(leave_flags(jump)),
-                    json!(0),
-                    json!(0),
-                    json!(0),
-                ],
-            );
-            record(decision::SEAT_ORDERED, entity, decision::SEAT_LEFT, 0);
-        }
-    }
+    game.run(
+        native!("TASK_LEAVE_VEHICLE"),
+        &[
+            ped.clone(),
+            handle(copy),
+            json!(leave_flags(jump)),
+            json!(0),
+            json!(0),
+            json!(0),
+        ],
+    );
+    record(decision::SEAT_ORDERED, entity, decision::SEAT_LEFT, 0);
 }

@@ -23,6 +23,17 @@ use crate::world::registry;
 /// game keeps removing is not made every frame.
 pub(super) const REMAKE_FRAMES: u32 = 30;
 
+/// The relationship group of the other players' stand-ins (the name's hash). In the group its model
+/// starts in, a stand-in may be one the player's own group likes, and the game fires at no friend:
+/// the sight shows the "no shooting" sign, and the trigger does nothing (seen on 2026-12-25 with
+/// the story's own player as model).
+const OTHER_PLAYERS: &str = "romevi_other_players";
+/// The game's own group of the local player, kept by `frame::player_group`.
+const LOCAL_PLAYER: &str = "PLAYER";
+/// How they and the local player's group stand to each other: neither friends nor enemies, the
+/// game's number for neutral.
+const NEUTRAL: i32 = 3;
+
 pub(super) struct StandIn {
     /// The model it is made with: its player's, or the story player's; 0 while it waits for a
     /// sample that names one ([`first_model`]).
@@ -215,10 +226,32 @@ pub(super) fn own(game: &Game, ped: &Value) {
         native!("SET_ENTITY_INVINCIBLE"),
         &[ped.clone(), json!(true)],
     );
+    stranger(game, ped);
     // Shown, whatever the creation left it as (harmless when it was).
     game.run(native!("SET_ENTITY_VISIBLE"), &[ped.clone(), json!(true)]);
     game.run(native!("RESET_ENTITY_ALPHA"), std::slice::from_ref(ped));
     crate::game::ped_flags::free(game, ped);
+}
+
+/// A stand-in the player can shoot at, and that its game holds for nobody's friend.
+fn stranger(game: &Game, ped: &Value) {
+    let group = json!(romevi_natives::joaat(OTHER_PLAYERS));
+    let player = json!(romevi_natives::joaat(LOCAL_PLAYER));
+    // It adds or finds: a group already there is kept.
+    game.run(
+        native!("ADD_RELATIONSHIP_GROUP"),
+        std::slice::from_ref(&group),
+    );
+    for (from, to) in [(&group, &player), (&player, &group)] {
+        game.run(
+            native!("SET_RELATIONSHIP_BETWEEN_GROUPS"),
+            &[json!(NEUTRAL), from.clone(), to.clone()],
+        );
+    }
+    game.run(
+        native!("SET_PED_RELATIONSHIP_GROUP_HASH"),
+        &[ped.clone(), group],
+    );
 }
 
 /// The number of `player`'s next making.

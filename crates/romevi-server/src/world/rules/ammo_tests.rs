@@ -317,3 +317,28 @@ fn a_vehicle_s_weapon_has_no_end_of_rounds_until_a_resource_sets_a_number() {
     world.set_vehicle_ammo(tank, 77, None).unwrap();
     assert!(fire(&mut world, 4));
 }
+
+#[test]
+fn a_loss_the_game_told_once_is_read_when_it_stood_and_filled_up_from_there() {
+    let start = Instant::now();
+    let mut world = world(start);
+    say(&mut world, &PISTOL_TAKES, start);
+    world.give_ammo(ME, PISTOL, 30, start).unwrap();
+    let told = start + Duration::from_secs(60);
+    let lost = ToServer::AmmoReport {
+        ammo: NINE,
+        rounds: 4,
+    };
+    say(&mut world, &lost, told);
+    world.settle_ammo(ME, told);
+    assert_eq!(world.ammo(ME, PISTOL), Some(30), "it may be a shot's");
+    // Nothing else comes from that game.
+    let later = told + Duration::from_secs(10);
+    let filled = world.set_ammo(ME, PISTOL, 30, later).unwrap();
+    assert_eq!(world.ammo(ME, PISTOL), Some(30));
+    let ordered = filled.orders.iter().flat_map(|(_, order)| match order {
+        Order::Ammo(ammo) => ammo.types.clone(),
+        _ => Vec::new(),
+    });
+    assert_eq!(ordered.collect::<Vec<_>>(), [(NINE, 26)]);
+}

@@ -18,7 +18,7 @@ use romevi_nui::{
     web::{self, Pages},
 };
 use romevi_session::nui::UiIndex;
-use servo::{JSValue, SoftwareRenderingContext, WebResourceLoad};
+use servo::{JSValue, WebResourceLoad};
 use std::{
     cell::RefCell,
     collections::{BTreeMap, VecDeque},
@@ -114,10 +114,8 @@ pub(super) struct View {
     pub(super) pages: Rc<RefCell<Pages>>,
     /// What to tell its holder once it has loaded.
     scripts: VecDeque<String>,
-    /// The time between two of its pictures, at most `fps` a second.
-    every: Duration,
-    /// When it may be painted again.
-    due: Instant,
+    /// When its frames start: at most `fps` a second.
+    frames: Rc<Frames>,
     stats: Option<Stats>,
 }
 
@@ -137,13 +135,9 @@ impl View {
                 order.page, order.resource
             ));
         }
-        let context: Rc<dyn RenderingContext> = Rc::new(
-            SoftwareRenderingContext::new(dpi::PhysicalSize::new(order.width, order.height))
-                .map_err(|error| format!("view {number}: no picture to draw into: {error:?}"))?,
-        );
-        context
-            .make_current()
-            .map_err(|error| format!("view {number}: no picture to draw into: {error:?}"))?;
+        let frames = Rc::new(Frames::new(order.fps));
+        let context = drawing(order.width, order.height, &frames)
+            .map_err(|error| format!("view {number}: no picture to draw into: {error}"))?;
         let pages = Rc::new(RefCell::new(Pages::for_view(number)));
         let (base, _) = pages
             .borrow_mut()
@@ -183,8 +177,7 @@ impl View {
             delegate,
             pages,
             scripts,
-            every: Duration::from_secs(1) / order.fps,
-            due: Instant::now(),
+            frames,
             stats,
         };
         Ok((number, view))
@@ -412,14 +405,48 @@ impl Views {
                 continue;
             };
             let now = Instant::now();
-            if now < view.due || !view.delegate.dirty.get() {
+            if !view.delegate.dirty.get() || !view.frames.may(now) || !view.canvas.room() {
                 continue;
             }
             view.delegate.dirty.set(false);
-            view.due = now + view.every;
-            view.canvas.publish(&view.delegate.log, view.stats.as_mut());
+            view.canvas
+                .publish(0, &view.delegate.log, view.stats.as_mut());
+            view.frames.made(now);
             self.next = number.wrapping_add(1);
         }
+    }
+
+    /// The game presented a frame at `at`.
+    pub(super) fn presented(&self, at: Instant) {
+        for view in self.open.values() {
+            view.frames.presented(at, view.canvas.room());
+        }
+    }
+
+    /// Whether a view wants to hear of the frames the game presents.
+    pub(super) fn keep_pace(&self, now: Instant) -> bool {
+        self.open.values().fold(false, |wanted, view| {
+            if let Some(said) = view.frames.turn(now) {
+                view.delegate.note(said);
+            }
+            wanted | view.frames.wanted(now)
+        })
+    }
+
+    /// Hand over the views' pictures that have come from the graphics card. Whether others are on
+    /// their way.
+    pub(super) fn collect(&mut self) -> bool {
+        self.open.values_mut().fold(false, |awaited, view| {
+            if let Some(took) = view.canvas.collect(view.stats.as_mut()) {
+                view.frames.handed(took);
+            }
+            awaited | view.canvas.awaits()
+        })
+    }
+
+    /// Whether a view has a picture to make.
+    pub(super) fn dirty(&self) -> bool {
+        self.open.values().any(|view| view.delegate.dirty.get())
     }
 
     /// What the views have to say for the game's log.

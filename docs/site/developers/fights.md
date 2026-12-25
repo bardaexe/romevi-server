@@ -397,7 +397,8 @@ longer than the server finds its players already back.**
 
 | When a player dies | What the server's respawn does |
 | --- | --- |
-| In a vehicle, in the water or falling | They come back on foot where they last stood safely, 25 to 300 metres away |
+| In a vehicle, in the water or falling | They come back on foot where they last walked, 25 to 300 metres away; without such a place at the last spawn a resource gave them |
+| Again, within 10 seconds of coming back | They come back at the last spawn a resource gave them |
 | While carried or fastened | The spawn lets them go, as every spawn does |
 | And loses the connection | The wait goes on, and they come back once their game is in the world again |
 | And leaves | Nothing: the wait ends with the seat |

@@ -7,7 +7,8 @@
 //! `limit_height`, for a view's memory) came without one: every field before it is where it
 //! was, and memory made without it reads 0 there, the full size. So did what the overlay's host
 //! asks (`cursor`, `closes`, and a slot's `state`, which was spare): only the overlay's memory
-//! says anything there.
+//! says anything there. And so did what a picture says of itself beyond that (`frames_wanted`,
+//! `begun`, `changed`): 0 there says nothing, and is read so.
 
 use super::{CAPACITY, HEADER, Header, MAGIC, MAX_HEIGHT, MAX_WIDTH, SIZE, SLOTS, Slot};
 use std::mem::{align_of, offset_of, size_of};
@@ -30,7 +31,7 @@ fn the_header_and_its_slots_keep_their_layout() {
     assert_eq!(offset_of!(Slot, state), 12);
     assert_eq!(offset_of!(Slot, sequence), 16);
 
-    assert_eq!(size_of::<Header>(), 96);
+    assert_eq!(size_of::<Header>(), 152);
     assert_eq!(align_of::<Header>(), 8);
     assert_eq!(offset_of!(Header, magic), 0);
     assert_eq!(offset_of!(Header, latest), 4);
@@ -39,4 +40,7 @@ fn the_header_and_its_slots_keep_their_layout() {
     assert_eq!(offset_of!(Header, limit_height), 84);
     assert_eq!(offset_of!(Header, cursor), 88);
     assert_eq!(offset_of!(Header, closes), 92);
+    assert_eq!(offset_of!(Header, frames_wanted), 96);
+    assert_eq!(offset_of!(Header, begun), 104);
+    assert_eq!(offset_of!(Header, changed), 128);
 }

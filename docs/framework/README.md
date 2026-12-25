@@ -494,7 +494,7 @@ The server is the referee (`romevi-server/src/world/fights/`, with its `World` m
 - **Hits.** `fight::report` queues a shot of the local player's (weapon, ray, and the player and
   point it hit, as the game saw it); the session thread sends it (`PUSH`, `fight.shot`) with the
   server's time of what the game was showing (`Session::shown_at`, from the views). The game
-  hooks feed it (`romevi-client/src/combat/hits.rs`, below) when `ROMEVI_GAME_HOOKS` is `1`. The game
+  hooks feed it (`romevi-client/src/combat/hits.rs`, below) unless `ROMEVI_GAME_HOOKS` is `0`. The game
   never names an amount.
 - **Orders.** The order `damage` `{target, attacker, weapon, damage, health, dead, bone}` comes on
   the push stream to the target's game, the attacker's and every game that has the target in
@@ -508,15 +508,16 @@ The server is the referee (`romevi-server/src/world/fights/`, with its `World` m
 ### Game hooks
 
 `romevi-game/src/hooks/` patches the game where it damages, explodes, burns and shoots; the
-addresses and the evidence are in [GAME-HOOKS.md](../design/GAME-HOOKS.md). Nothing is patched
-unless the launcher sets `ROMEVI_GAME_HOOKS=1` (default `0`).
+addresses and the evidence are in [GAME-HOOKS.md](../design/GAME-HOOKS.md). They are in
+unless `ROMEVI_GAME_HOOKS` is `0` (default `1` since 2026-12-25; before that no launcher set it, so no
+shot reached a server).
 
 | Hook | Where | Can |
 | --- | --- | --- |
 | Damage | the entry of `DamageInfo::Compute` (`+0x172B5C0`), which every damage passes | observe, block, change the amount |
 | Explosions | the 21 calls to `AddExplosion`, 4 direct calls to `CreateExplosion` | observe, block, change the damage scale |
 | Fires | the 26 calls to the four fire creators | observe, block |
-| Projectiles, shots | projectile set-up (3 calls), `CWeapon::Fire` (18 calls) | observe |
+| Projectiles, shots | projectile set-up (3 calls), what fires a prepared shot (2 calls) | observe |
 
 What a hook does follows the framework's `Policy` (`hooks::with_policy`). The default allows
 everything and records nothing. Stand-ins take no damage in this game, and deal none, unless
@@ -543,7 +544,7 @@ deaths, and the server's decisions (damage, death, refused hits).
 
 The server decides them (`romevi-server/src/world/blasts/`, with the hub's side in
 `world/rules/blasts/`); the DLL's side is `romevi-client/src/combat/blasts/`, fed by the game hooks (so
-only with `ROMEVI_GAME_HOOKS=1`):
+not with `ROMEVI_GAME_HOOKS=0`):
 
 - **Claims.** An explosion the hooks see that was not a server order and not a stand-in's is
   claimed (`PUSH`, `blast.explosion`, with the server's time of what the game was showing),

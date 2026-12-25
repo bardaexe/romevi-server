@@ -14,9 +14,10 @@ use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::core::Interface;
 
-use super::device::{BROKEN, COMPOSE, Compose, VIEWS};
+use super::device::{BROKEN, COMPOSE, Compose, Texture, VIEWS};
 use super::quads::Quads;
-use super::upload::{copy_rows, upload};
+use super::tally::{self, Seen, What};
+use super::upload::{Fill, copy_rows, take, upload};
 use super::{Present, VERSION};
 use crate::pages::notice::Place;
 
@@ -81,7 +82,12 @@ pub fn missed() {
             || crate::pages::social::opening(Instant::now()).is_some()
     };
     if next_frame().is_some() && overlay() {
-        super::tally::wanted();
+        tally::wanted(What::Overlay);
+    }
+    // Its list may not have run: what the textures hold is not known.
+    for compose in COMPOSE.lock().unwrap_or_else(|e| e.into_inner()).iter_mut() {
+        compose.texture.iter_mut().for_each(Texture::forget);
+        compose.overlay.forget();
     }
 }
 
@@ -92,7 +98,10 @@ fn next_frame() -> Option<u64> {
         return None;
     }
     crate::pages::stats::presented();
-    super::tally::next(Instant::now());
+    tally::next(Instant::now());
+    // The hosts begin their next pictures with it.
+    crate::pages::host::presented();
+    crate::pages::social::presented();
     Some(FRAMES.fetch_add(1, Ordering::AcqRel) + 1)
 }
 
@@ -129,7 +138,7 @@ pub unsafe fn present(present: *const Present) -> bool {
     };
     let opening = content.opening.as_ref().is_some_and(|it| it.share > 0.0);
     if opening || content.overlay.as_ref().is_some_and(|it| it.share > 0.0) {
-        super::tally::wanted();
+        tally::wanted(What::Overlay);
     }
     if content.servers.is_none() {
         super::phone_screen::off();
@@ -203,7 +212,7 @@ impl Compose {
                 .unwrap_or_else(told);
         }
         if own {
-            super::tally::drawn();
+            tally::drawn(What::Overlay, self.overlay.seen());
         }
         drawn | own
     }
@@ -372,27 +381,25 @@ impl Compose {
         {
             // Straight from the shared memory into the upload memory; nothing when the host
             // wrote meanwhile (next frame tries again).
-            let (began, mut taken) = (std::time::Instant::now(), false);
+            let began = std::time::Instant::now();
             // SAFETY: the caller's contract.
-            unsafe {
-                upload(
+            let taken = unsafe {
+                take(
                     device,
                     list,
                     &mut self.texture,
                     &mut self.uploads,
-                    &mut |memory, pitch| {
-                        taken = picture.read_rows(peek, memory, pitch).is_some();
-                        taken
-                    },
-                    (peek.width, peek.height, peek.sequence),
+                    picture,
+                    (peek, true),
                     keep,
-                )?
-            };
+                )
+            }?;
             crate::pages::stats::uploaded(began.elapsed(), taken);
         }
         let Some(resource) = self.texture.as_ref().map(|t| t.resource.clone()) else {
             return Ok(false);
         };
+        tally::wanted(What::Pages);
         let whole = crate::pages::notice::Panel {
             x: 0,
             y: 0,
@@ -400,7 +407,13 @@ impl Compose {
             height: present.height,
         };
         // SAFETY: the caller's contract.
-        unsafe { self.blit(device, list, target, present, &resource, whole, keep) }
+        let drawn = unsafe { self.blit(device, list, target, present, &resource, whole, keep) }?;
+        if drawn {
+            let moves = picture.frames_wanted();
+            let seen = self.texture.as_ref().map(|held| Seen::of(held, moves));
+            tally::drawn(What::Pages, seen);
+        }
+        Ok(drawn)
     }
 
     /// Record the notice's draw into `list`: its picture drawn again if its words or the frame's
@@ -444,7 +457,7 @@ impl Compose {
                     &mut texture,
                     &mut self.notice_uploads,
                     &mut |memory, pitch| copy_rows(&pixels, panel.width, memory, pitch),
-                    (panel.width, panel.height, 0),
+                    Fill::whole(panel.width, panel.height),
                     keep,
                 )
             };

@@ -187,3 +187,101 @@ fn run(name: &str, before: &str, after: &str) {
     );
     assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "page ok");
 }
+
+const SMOOTH: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/smooth.js"));
+
+/// A page 100 pixels high with a list in it, its frames 8 ms apart, and what the wheel does to it.
+const SCROLLED: &str = r#"
+const assert = require('assert');
+let clock = 0;
+let asked = [];
+const heard = { early: {}, late: {} };
+globalThis.requestAnimationFrame = (fn) => { asked.push(fn); };
+Object.defineProperty(globalThis, 'performance', { value: { now: () => clock } });
+globalThis.EventTarget = function () {};
+EventTarget.prototype.addEventListener = (type, fn, how) => {
+  const when = how.capture ? heard.early : heard.late;
+  (when[type] ||= []).push(fn);
+};
+globalThis.window = globalThis;
+const element = (style, height, inside, parentNode) => {
+  let top = 0;
+  return {
+    nodeType: 1, style: {}, overflowY: style, clientHeight: height, scrollHeight: inside,
+    parentNode, isConnected: true,
+    get scrollTop() { return top; },
+    set scrollTop(value) { top = Math.min(Math.max(value, 0), inside - height); },
+  };
+};
+const root = element('visible', 100, 100, null);
+const list = element('auto', 50, 1000, root);
+const row = element('visible', 20, 20, list);
+let over = 0;
+root.appendChild = (pixel) => { over += 1; pixel.isConnected = true; };
+const pixel = () => ({ style: {}, isConnected: false, remove() { over -= 1; this.isConnected = false; } });
+globalThis.document = { documentElement: root, scrollingElement: root, createElement: pixel };
+globalThis.getComputedStyle = (of) => ({ overflowY: of.overflowY });
+const wheel = (deltaY, taken = false, target = row) => {
+  const event = {
+    deltaY, deltaMode: 0, ctrlKey: false, defaultPrevented: taken, target,
+    preventDefault() { this.defaultPrevented = true; },
+  };
+  for (const fn of [...heard.early.wheel, ...heard.late.wheel]) fn(event);
+  return event.defaultPrevented;
+};
+const frame = () => {
+  clock += 8;
+  const now = asked;
+  asked = [];
+  now.forEach((fn) => fn(clock));
+};
+const settle = () => { let frames = 0; while (asked.length) { frame(); frames += 1; assert(frames < 200); } };
+"#;
+const THEN: &str = r#"
+// One notch: its whole way, in many steps that only get smaller, and nothing asked for after.
+assert(wheel(100), 'the engine does not jump there itself');
+let steps = [], last = 0;
+while (asked.length) { frame(); steps.push(list.scrollTop - last); last = list.scrollTop; }
+steps = steps.filter((step) => step > 0);
+assert(Math.abs(list.scrollTop - 100) < 0.01, String(list.scrollTop));
+assert(steps.length > 8 && steps[0] < 20, String(steps));
+assert(steps.slice(0, -1).every((step, at) => at === 0 || step < steps[at - 1]), String(steps));
+assert.strictEqual(over, 0, 'nothing is left over the page');
+// Three at once go three times as far; the other way ends the way before.
+wheel(100); wheel(100); wheel(100);
+settle();
+assert(Math.abs(list.scrollTop - 400) < 0.01, String(list.scrollTop));
+wheel(100); frame(); wheel(-100);
+settle();
+assert(list.scrollTop < 330, String(list.scrollTop));
+// At its end nothing scrolls, and the engine may do what it does.
+list.scrollTop = 5000;
+assert(!wheel(100));
+settle();
+// A page that takes the wheel itself, and one that moves its list meanwhile, have their way.
+list.scrollTop = 0;
+assert(wheel(100, true));
+settle();
+assert.strictEqual(list.scrollTop, 0);
+wheel(100); frame(); list.scrollTop = 700;
+settle();
+assert.strictEqual(list.scrollTop, 700);
+console.log('page ok');
+"#;
+
+#[test]
+fn a_notch_of_the_wheel_scrolls_over_several_frames_and_the_page_may_take_it() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
+    let script = dir.join("nui-smooth-page.js");
+    std::fs::write(&script, format!("{SCROLLED}\n{SMOOTH}\n{THEN}")).unwrap();
+    let output = match Command::new("node").arg(&script).output() {
+        Ok(output) => output,
+        Err(error) => {
+            eprintln!("skipped: node is not installed ({error})");
+            return;
+        }
+    };
+    let words = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim().to_owned();
+    assert!(output.status.success(), "{}", words(&output.stderr));
+    assert_eq!(words(&output.stdout), "page ok");
+}

@@ -12,7 +12,7 @@ use windows::core::Interface;
 
 use super::Present;
 use super::device::Compose;
-use super::upload::{copy_rows, upload};
+use super::upload::{Fill, copy_rows, upload};
 use crate::pages::voice_badge::{self, Badge};
 
 impl Compose {
@@ -93,7 +93,7 @@ impl Compose {
                     &mut texture,
                     &mut self.badge_uploads,
                     &mut |memory, pitch| copy_rows(&pixels, panel.width, memory, pitch),
-                    (panel.width, panel.height, 0),
+                    Fill::whole(panel.width, panel.height),
                     keep,
                 )
             };

@@ -14,7 +14,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Feature switches and their defaults.
-pub const SWITCHES: [(&str, &str); 16] = [
+pub const SWITCHES: [(&str, &str); 15] = [
     ("ROMEVI_COOP_GUEST_ACTORS", "1"),
     ("ROMEVI_COOP_FULL_PED", "1"),
     ("ROMEVI_COOP_SCRIPT_THREAD", "1"),
@@ -22,9 +22,10 @@ pub const SWITCHES: [(&str, &str); 16] = [
     ("ROMEVI_COMPANION_INTERACTION", "1"),
     (PROXIMITY_VOICE, "1"),
     ("ROMEVI_COMPANION_VOICE", "1"),
-    ("ROMEVI_SHARED_WORLD_PEDS", "0"),
-    // The hooks on damage, explosions, fires, projectiles and shots (`romevi_game::hooks`).
-    (GAME_HOOKS, "0"),
+    // The hooks on damage, explosions, fires, projectiles and shots (`romevi_game::hooks`): without
+    // them no shot, hit or explosion of the player reaches the server. `0` leaves the game
+    // unpatched there, for comparing.
+    (GAME_HOOKS, "1"),
     // The hooks that show other players' bodies as their games drew them
     // (`romevi_game::pose`); `0` leaves the game unpatched there, and stand-ins animate
     // themselves.
@@ -59,7 +60,7 @@ pub const GAME_PHONE: &str = "ROMEVI_GAME_PHONE";
 /// The developer switch of the Contacts diagnostic: off unless the launcher turns it on.
 pub const PHONE_CONTACTS_DIAGNOSTIC: &str = "ROMEVI_PHONE_CONTACTS_DIAGNOSTIC";
 
-/// The switch that installs the game hooks. Off unless the launcher turns it on.
+/// The switch that installs the game hooks. On unless the launcher turns it off.
 pub const GAME_HOOKS: &str = "ROMEVI_GAME_HOOKS";
 
 /// The switch that places the body pose hooks at attach. On unless the launcher turns it off.
@@ -351,6 +352,10 @@ pub fn set_drawing_layer(on: bool) {
 }
 
 #[cfg(test)]
+#[path = "switches_tests.rs"]
+mod switches_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -372,10 +377,9 @@ mod tests {
         let out = resolve(env, &BTreeMap::new(), Some(Path::new("C:/fw")));
         assert!(!out.contains_key("ROMEVI_COOP_WALK"));
         assert_eq!(out["ROMEVI_PROXIMITY_VOICE"], "1");
-        assert_eq!(out["ROMEVI_SHARED_WORLD_PEDS"], "0");
         assert_eq!(
-            out[GAME_HOOKS], "0",
-            "the game hooks are off unless turned on"
+            out[GAME_HOOKS], "1",
+            "the game hooks are on: without them nobody can hurt anybody"
         );
         assert_eq!(out[BODY_POSE_HOOKS], "1", "the body pose hooks are on");
         assert_eq!(out[JOIN_HOLD], "1", "the join hold is on");

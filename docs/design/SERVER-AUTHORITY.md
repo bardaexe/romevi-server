@@ -457,7 +457,7 @@ rules (`SetWeaponDamage`, `SetFriendlyFire`, `SetPlayerTeam`, `AddSafeZone`, `Re
 damage and death as orders on the push streams, and the events `romevi:playerDamaged` and
 `romevi:playerDied` (`world/fights/`, `world/rules/fights.rs`). In the game: the orders are carried out and
 the respawn resurrects (`romevi-client/src/combat/fight.rs`). The game's hit reports come from the
-engine hooks (`romevi-client/src/combat/hits.rs`, with `ROMEVI_GAME_HOOKS=1`); a game without them
+engine hooks (`romevi-client/src/combat/hits.rs`, unless `ROMEVI_GAME_HOOKS=0`); a game without them
 reports none.
 
 Phase 2, as protocol 15: the registry (`romevi-server/src/world/entities/`: ids from `1 << 20`,

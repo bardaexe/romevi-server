@@ -34,4 +34,4 @@ pub use media::h264;
 pub use media::ogg;
 #[cfg(windows)]
 pub use shared::shm;
-pub use shared::{audio, ipc};
+pub use shared::{audio, ipc, pace};

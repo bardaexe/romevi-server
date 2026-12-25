@@ -63,6 +63,8 @@ pub(super) struct Polled {
     pointer: (i32, i32),
     /// The keys and mouse buttons held, with what each key types.
     pub(super) held: BTreeMap<u32, Option<char>>,
+    /// Keys that were down before a page had the keyboard ([`kept_from_page`]).
+    before: BTreeSet<u32>,
     /// Keys held while a page had the keyboard ([`kept_from_game`]).
     kept: BTreeSet<u32>,
     /// The keys log said they are kept from the game.
@@ -144,6 +146,23 @@ pub(super) fn kept_from_game(polled: &mut Polled, keyboard: bool, keys: &[u32]) 
     !polled.kept.is_empty()
 }
 
+/// The keys that stay away from the pages until they are let go: a page that is given the keyboard
+/// on a key press (a chat on T) gets it while that key is still down, and would type it. The keys
+/// held while no page has the keyboard are noted; after, those of them that are still held.
+fn kept_from_page<'a>(
+    before: &'a mut BTreeSet<u32>,
+    keyboard: bool,
+    keys: &[u32],
+) -> &'a BTreeSet<u32> {
+    let held: BTreeSet<u32> = keys.iter().map(|key| key & KEY_CODE).collect();
+    if keyboard {
+        before.retain(|code| held.contains(code));
+    } else {
+        *before = held;
+    }
+    before
+}
+
 /// What changed between two polls, as words for the host. Keys are Windows virtual keys with
 /// the character they type above bit 8; 1, 2 and 4 are the mouse buttons.
 pub(super) fn changes(
@@ -176,12 +195,13 @@ pub(super) fn changes(
             delta: scrolled(input.wheel),
         });
     }
+    let before = kept_from_page(&mut polled.before, keyboard, keys);
     let mut held = BTreeMap::new();
     if !blocked {
         for key in keys {
             let code = key & KEY_CODE;
             let button = matches!(code, LEFT_BUTTON | RIGHT_BUTTON | MIDDLE_BUTTON);
-            if (button && cursor) || (!button && keyboard && code != 0) {
+            if (button && cursor) || (!button && keyboard && code != 0 && !before.contains(&code)) {
                 held.insert(code, typed(*key));
             }
         }

@@ -77,6 +77,24 @@ impl Hub {
         self.decide(|world| world.give_ammo(id, weapon, by, now))
     }
 
+    /// `player:GetAmmo`: what `id` has for `weapon` now.
+    pub(crate) fn ammo_now(&self, id: PlayerId, weapon: u32) -> Option<u32> {
+        let now = self.moment().now;
+        self.world(|world| {
+            world.settle_ammo(id, now);
+            world.ammo(id, weapon)
+        })
+    }
+
+    /// `player:GetAllAmmo`: every type `id` has rounds of now.
+    pub(crate) fn all_ammo_now(&self, id: PlayerId) -> Vec<(u32, u32)> {
+        let now = self.moment().now;
+        self.world(|world| {
+            world.settle_ammo(id, now);
+            world.all_ammo(id)
+        })
+    }
+
     /// `player:SetAmmo`.
     pub(crate) fn set_ammo(
         &self,

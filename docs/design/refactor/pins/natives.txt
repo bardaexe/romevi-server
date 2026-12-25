@@ -1,9 +1,8 @@
 src/combat/aim.rs::aimed_at: PLAYER_ID/0 GET_ENTITY_PLAYER_IS_FREE_AIMING_AT/2
 src/combat/ammo/game.rs::in_hand: GET_CURRENT_PED_WEAPON/4
-src/combat/ammo/game.rs::type_of: GET_PED_AMMO_TYPE_FROM_WEAPON/2
+src/combat/ammo/game.rs::type_of: GET_PED_AMMO_TYPE_FROM_WEAPON/2 _GET_AMMO_RECOMMENDED_TYPE_FOR_WEAPON
 src/combat/ammo/game.rs::rounds: GET_PED_AMMO_BY_TYPE/2
 src/combat/ammo/game.rs::set: SET_PED_AMMO_BY_TYPE/4
-src/combat/ammo/game.rs::empty: _REMOVE_ALL_PED_AMMO/1
 src/combat/ammo/game.rs::no_endless: VI_GET_PED_INFINITE_AMMO_CLIP SET_PED_INFINITE_AMMO_CLIP/2 VI_GET_PED_INFINITE_RESERVE_AMMO VI_SET_PED_INFINITE_RESERVE_AMMO/2
 src/combat/blasts/leave.rs::put_out: STOP_FIRE_IN_RANGE
 src/combat/blasts/tick.rs::burning: IS_ENTITY_ON_FIRE/1
@@ -176,6 +175,7 @@ src/world/others/sit.rs::start: TASK_START_SCENARIO_AT_POSITION/11 TASK_USE_NEAR
 src/world/others/sit.rs::has_point: FIND_SCENARIO_OF_TYPE_HASH/6
 src/world/others/stand_in.rs::die: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_HEALTH/5
 src/world/others/stand_in.rs::own: SET_ENTITY_AS_MISSION_ENTITY/3 SET_BLOCKING_OF_NON_TEMPORARY_EVENTS/2 SET_PED_KEEP_TASK/2 SET_PED_CAN_RAGDOLL/2 SET_ENTITY_INVINCIBLE/2 SET_ENTITY_VISIBLE/2 RESET_ENTITY_ALPHA
+src/world/others/stand_in.rs::stranger: ADD_RELATIONSHIP_GROUP SET_RELATIONSHIP_BETWEEN_GROUPS/3 SET_PED_RELATIONSHIP_GROUP_HASH/2
 src/world/others/tick.rs::act_and_follow: IS_PED_RAGDOLL
 src/world/peds/copies.rs::damaged: SET_ENTITY_HEALTH/6 SET_PED_ARMOUR/2
 src/world/peds/copies.rs::kill: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_HEALTH/6
@@ -289,6 +289,7 @@ src/world/systems/world_loot.rs::carry_out_step: IS_ENTITY_ATTACHED
 src/world/systems/world_loot.rs::show: SET_ENTITY_VISIBLE/2 SET_PICKUP_NOT_LOOTABLE/2
 src/world/systems/world_loot.rs::safe_state: _SET_ROBBERY_SAFE_STATE/2
 src/world/systems/world_loot.rs::set_money: _SET_ENTITY_ROBBERY_INFO
+src/world/vehicles/board.rs::place: SET_PED_INTO_VEHICLE/3
 src/world/vehicles/board.rs::instead: CLEAR_PED_TASKS/3 GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS/1
 src/world/vehicles/board.rs::answered: SET_PED_INTO_VEHICLE/3
 src/world/vehicles/body.rs::state: GET_ENTITY_COORDS/2 GET_ENTITY_ROTATION/2 GET_ENTITY_SPEED_VECTOR/2 GET_VEHICLE_ENGINE_HEALTH GET_VEHICLE_BODY_HEALTH GET_IS_VEHICLE_ENGINE_RUNNING IS_VEHICLE_SIREN_ON
@@ -347,4 +348,4 @@ src/world/vehicles/state_game.rs::wash: WASH_DECALS_FROM_VEHICLE/2
 src/world/vehicles/tick.rs::simulate_or_follow: SET_ENTITY_AS_MISSION_ENTITY/3 SET_ENTITY_INVINCIBLE/2
 src/world/vehicles/tick.rs::seat_riders: SET_PED_INTO_VEHICLE/3
 src/world/vehicles/tick.rs::seat_answered: TASK_LEAVE_VEHICLE/7 CLEAR_PED_TASKS/3
-src/world/vehicles/tick.rs::put_in_seat: SET_PED_INTO_VEHICLE/3 TASK_LEAVE_VEHICLE/7
+src/world/vehicles/tick.rs::put_in_seat: TASK_LEAVE_VEHICLE/7

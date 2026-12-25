@@ -295,6 +295,12 @@ pub const INDEX_LIMITS: &[Limit] = &[
     index("IS_VEHICLE_TYRE_BURST", 1, WHEELS, WHEEL),
     index("SET_VEHICLE_TYRE_BURST", 1, WHEELS, WHEEL),
     index("SET_VEHICLE_TYRE_FIXED", 1, WHEELS, WHEEL),
+    index(
+        "_SET_VEHICLE_TYRE_BULLETPROOF",
+        1,
+        WHEELS,
+        "a vehicle has eight wheels",
+    ),
     Limit {
         native: "GET_CURRENT_PED_WEAPON",
         parameter: 2,

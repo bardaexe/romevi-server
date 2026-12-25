@@ -176,6 +176,16 @@ pub const CRASHES: &[Crash] = &[
         state: State::Refused,
     },
     Crash {
+        id: "vehicle-window-bones-missing",
+        offsets: &[],
+        what: "A window of a vehicle whose model is not loaded yet.",
+        cause: "The model is not loaded yet.",
+        reproduce: "a crash report",
+        guard: None,
+        check: Check::InGame,
+        state: State::Refused,
+    },
+    Crash {
         id: "seat-index",
         offsets: &[],
         what: "A seat number past the vehicle's seats.",

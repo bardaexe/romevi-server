@@ -365,6 +365,11 @@ fn local_player_damaged(game: &Game, dealt: &Dealt, killer: Value) {
             plan.health,
             if dead { ", dead" } else { "" }
         );
+        if dead && !shown::dying(game, &ped) {
+            tracing::warn!(
+                "the game does not show this player dying, and the server says they did"
+            );
+        }
         if !dead && shown::dying(game, &ped) {
             tracing::warn!(
                 "the game shows this player dying after a hit the server says they survive"

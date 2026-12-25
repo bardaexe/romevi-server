@@ -113,6 +113,11 @@ impl Repeat {
         }
     }
 
+    /// Whether a key is held that repeats.
+    pub fn holds(&self) -> bool {
+        self.held.is_some()
+    }
+
     /// No key is held any more.
     pub fn stop(&mut self) {
         self.held = None;

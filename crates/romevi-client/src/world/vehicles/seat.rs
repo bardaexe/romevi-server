@@ -120,9 +120,9 @@ fn beside(
 }
 
 /// The player out of every vehicle: the server is told, once and after [`OUT_FOR`], if it still
-/// seats them in `given`.
+/// seats them in `given`. Not while the vehicle it put them in is still being made here.
 fn out_of_every_vehicle(vehicles: &mut Vehicles, given: Option<EntityId>, now: Instant) {
-    match given {
+    match given.filter(|_| vehicles.placing.is_none()) {
         Some(id) => {
             let (since, told) = vehicles.out.get_or_insert((now, false));
             if !*told && now.saturating_duration_since(*since) >= OUT_FOR {

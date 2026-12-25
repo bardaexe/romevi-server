@@ -27,10 +27,15 @@ pub(super) fn clamp(width: u32, height: u32) -> (u32, u32) {
 }
 
 /// The host with its engine, showing the frame holder and no page yet.
-fn pages_host(picture: Shared, context: Rc<dyn RenderingContext>) -> Host {
+fn pages_host(
+    picture: Shared,
+    context: Rc<dyn RenderingContext>,
+    frames: Rc<Frames>,
+    waker: Waker,
+) -> Host {
     let servo = ServoBuilder::default()
         .preferences(preferences())
-        .event_loop_waker(Box::new(Waker))
+        .event_loop_waker(Box::new(waker.clone()))
         .build();
     let pages = Rc::new(RefCell::new(Pages::default()));
     let delegate = Rc::new(Delegate {
@@ -52,6 +57,9 @@ fn pages_host(picture: Shared, context: Rc<dyn RenderingContext>) -> Host {
     Host {
         servo,
         canvas: Canvas::new(webview, context, picture),
+        frames,
+        focused: BTreeSet::new(),
+        waker,
         delegate,
         pages,
         views: Views::new(stats),
@@ -73,11 +81,12 @@ fn pages_host(picture: Shared, context: Rc<dyn RenderingContext>) -> Host {
 pub(super) fn run_pages(arguments: &Arguments) -> ! {
     let picture =
         Shared::from_handle(arguments.frame).unwrap_or_else(|e| fail("the picture's memory", &e));
-    let messages = listen(connect(arguments));
+    let (messages, waker) = listen(connect(arguments));
+    let frames = Rc::new(Frames::new(LOOKED_AT));
     let (width, height) = clamp(arguments.width, arguments.height);
-    let context =
-        drawing(width, height).unwrap_or_else(|e| fail("making a picture to draw into", &e));
-    let mut host = pages_host(picture, context);
+    let context = drawing(width, height, &frames)
+        .unwrap_or_else(|e| fail("making a picture to draw into", &e));
+    let mut host = pages_host(picture, context, frames, waker);
     let mut ticked = Instant::now();
     'run: loop {
         let turn_began = Instant::now();
@@ -109,12 +118,15 @@ pub(super) fn run_pages(arguments: &Arguments) -> ! {
         }
         phase(Phase::Spin);
         host.servo.spin_event_loop();
+        host.keep_pace();
         TURNED.store(since_born().max(1), Ordering::Release);
         if let Some(stats) = host.stats.as_mut() {
             stats.turned(turn_began.elapsed());
         }
         phase(Phase::Rest);
-        std::thread::sleep(TURN_REST);
+        if !host.rest(&messages) {
+            break 'run;
+        }
     }
     // The engine's threads do not all end by themselves; the game is gone, so is this.
     std::process::exit(0);

@@ -17,7 +17,6 @@ const NINE: u32 = 9;
 #[derive(Default)]
 struct Fake {
     rounds: BTreeMap<u32, u32>,
-    emptied: usize,
 }
 
 impl Quiver for Fake {
@@ -35,11 +34,6 @@ impl Quiver for Fake {
 
     fn set(&mut self, ammo: u32, rounds: u32) {
         self.rounds.insert(ammo, rounds);
-    }
-
-    fn empty(&mut self) {
-        self.rounds.clear();
-        self.emptied += 1;
     }
 
     fn no_endless(&mut self) {}
@@ -94,6 +88,21 @@ fn shots_the_server_hears_of_are_neither_gains_nor_losses() {
 }
 
 #[test]
+fn a_shot_the_game_counted_before_it_was_heard_of_is_no_loss() {
+    let start = Instant::now();
+    let (mut keeper, mut game) = started(30, start);
+    let mut now = start + POLL_EVERY;
+    // The count is read in the very frame of the shot, and the shot is heard of after it.
+    *game.nine() = 29;
+    assert!(keeper.frame(&mut game, true, now).is_empty());
+    keeper.pulled(PISTOL, now);
+    for _ in 0..8 {
+        now += POLL_EVERY;
+        assert!(keeper.frame(&mut game, true, now).is_empty());
+    }
+}
+
+#[test]
 fn what_the_game_s_world_gives_and_takes_is_told_once() {
     let start = Instant::now();
     let (mut keeper, mut game) = started(30, start);
@@ -111,6 +120,11 @@ fn what_the_game_s_world_gives_and_takes_is_told_once() {
         ammo: NINE,
         rounds: 5,
     };
+    let now = now + POLL_EVERY;
+    assert!(
+        keeper.frame(&mut game, true, now).is_empty(),
+        "it may be a shot's"
+    );
     let now = now + POLL_EVERY;
     assert_eq!(keeper.frame(&mut game, true, now), [lost]);
     let now = now + POLL_EVERY;
@@ -166,7 +180,6 @@ fn a_spawn_puts_back_what_the_player_had() {
     });
     assert!(keeper.frame(&mut game, true, now).is_empty());
     assert_eq!(*game.nine(), 35);
-    assert_eq!(game.emptied, 2);
 }
 
 #[test]

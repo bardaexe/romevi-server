@@ -3,6 +3,7 @@
 
 //! What the launcher and the game say, each heard on a thread of its own.
 
+use super::super::Waker;
 use romevi_nui::{
     ipc,
     launch::social::{await_game, let_go_of_game},
@@ -20,21 +21,28 @@ pub(super) enum Said {
     /// The launcher's word, with a file's bytes.
     Launcher(ToSocial, Option<Vec<u8>>),
     Game(Input),
+    /// The engine has something to do.
+    Woken,
     /// The launcher is gone.
     Gone,
 }
 
 pub(super) type Words = Receiver<Said>;
 
-/// Hear the launcher on `launcher` and the game on the pipe `input`.
-pub(super) fn listen(launcher: File, input: usize) -> Words {
+/// Hear the launcher on `launcher` and the game on the pipe `input`; and what wakes the loop that
+/// waits for their words.
+pub(super) fn listen(launcher: File, input: usize) -> (Words, Waker) {
     let (said, words) = channel();
+    let woken = said.clone();
+    let waker = Waker::new(move || {
+        let _ = woken.send(Said::Woken);
+    });
     let from_game = said.clone();
     std::thread::spawn(move || hear_launcher(launcher, &said));
     // SAFETY: the starting process handed this one the input pipe's handle, for it alone.
     let pipe = unsafe { File::from_raw_handle(input as RawHandle) };
     std::thread::spawn(move || hear_games(&pipe, &from_game));
-    words
+    (words, waker)
 }
 
 fn hear_launcher(launcher: File, said: &Sender<Said>) {

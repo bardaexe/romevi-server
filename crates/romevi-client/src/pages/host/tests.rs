@@ -43,12 +43,12 @@ fn input(keys: &[u32], x: i32, y: i32, wheel: i32, flags: u32) -> Input {
 fn pages_get_the_input_only_while_they_have_the_focus() {
     let mut polled = Polled::default();
     let keys = [u32::from(b'A') | (u32::from('a') << 8), 1];
-    // No focus: the size only.
+    // No focus: the size only. The key goes down later, while the page has the keyboard.
     assert_eq!(
         changes(
             &mut polled,
-            &input(&keys, 10, 20, 120, 0),
-            &keys,
+            &input(&keys[1..], 10, 20, 120, 0),
+            &keys[1..],
             (false, false)
         ),
         [ToHost::Resize {
@@ -159,6 +159,35 @@ fn escape_held_five_seconds_lets_go_and_a_shorter_hold_starts_over() {
     assert!(!hold.poll(true, false, at(6_000)));
     assert!(!hold.poll(true, true, at(6_008)));
     assert!(hold.poll(true, true, at(11_008)));
+}
+
+#[test]
+fn the_key_that_opened_a_page_is_not_typed_into_it() {
+    let mut polled = Polled::default();
+    let t = 'T' as u32 | ('t' as u32) << 8;
+    let h = 'H' as u32 | ('h' as u32) << 8;
+    let mut poll = |keys: &[u32], keyboard: bool| {
+        let words = changes(
+            &mut polled,
+            &input(keys, 1, 1, 0, 0),
+            keys,
+            (keyboard, false),
+        );
+        words
+            .into_iter()
+            .filter_map(|word| match word {
+                ToHost::Key { key, down, .. } => Some((key, down)),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(poll(&[t], false).is_empty());
+    // The page has the keyboard now, the key is still down.
+    assert!(poll(&[t], true).is_empty());
+    assert_eq!(poll(&[t, h], true), [('H' as u32, true)]);
+    assert_eq!(poll(&[], true), [('H' as u32, false)]);
+    // Pressed again it is a letter like any other.
+    assert_eq!(poll(&[t], true), [('T' as u32, true)]);
 }
 
 #[test]

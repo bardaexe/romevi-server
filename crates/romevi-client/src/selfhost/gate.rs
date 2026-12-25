@@ -14,7 +14,7 @@
 //!
 //! Always: closing the window and Alt+F4 pass.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use crate::pages::host::{KEYBOARD, POINTER};
@@ -184,12 +184,17 @@ pub fn async_key_hidden(vk: i32, held: Held) -> bool {
 /// The keys for the pages, from the window's messages, as the poll gives them: each key held,
 /// with its character above bit 8 (`crate::pages::host::input`). Text comes from `WM_CHAR`: a key
 /// whose character is still in the queue waits for it before the poll sees it. A key pressed
-/// and let go between two polls is seen held by one of them.
+/// and let go between two polls is seen held by one of them, and one pressed again before its
+/// release was seen is seen let go, then held again: two equal letters typed fast are two.
 #[derive(Debug, Default)]
 pub struct Typing {
     held: BTreeMap<u32, Option<char>>,
     /// Let go since the last poll, still shown once.
     released: Vec<u32>,
+    /// Pressed again before that release was shown, in the order they came.
+    again: Vec<Press>,
+    /// The keys the last poll gave.
+    shown: BTreeSet<u32>,
     /// Pressed, its character not yet arrived.
     waiting: Option<u32>,
     /// Characters with no key (`VK_PACKET`), shown for one poll each.
@@ -200,10 +205,21 @@ pub struct Typing {
     legacy_wheel: bool,
 }
 
+/// A press that waits until the poll has shown the key let go.
+#[derive(Debug)]
+struct Press {
+    vk: u32,
+    text: Option<char>,
+    /// Let go meanwhile.
+    up: bool,
+}
+
 impl Typing {
     pub const EMPTY: Typing = Typing {
         held: BTreeMap::new(),
         released: Vec::new(),
+        again: Vec::new(),
+        shown: BTreeSet::new(),
         waiting: None,
         loose: Vec::new(),
         wheel: 0,
@@ -215,12 +231,36 @@ impl Typing {
         if vk == 0 || vk > 0xFE {
             return;
         }
-        self.held.entry(vk).or_insert(None);
         self.waiting = text_follows.then_some(vk);
+        // Let go, and no poll has shown it so: the last one still gave it held.
+        let unseen = self.released.contains(&vk)
+            || (self.shown.contains(&vk) && !self.held.contains_key(&vk));
+        match self.last_again(vk).map(|press| press.up) {
+            // Held down: the same press goes on.
+            Some(false) => {}
+            None if !unseen => {
+                self.held.entry(vk).or_insert(None);
+            }
+            _ => self.again.push(Press {
+                vk,
+                text: None,
+                up: false,
+            }),
+        }
+    }
+
+    /// The last press of `vk` that waits to be shown.
+    fn last_again(&mut self, vk: u32) -> Option<&mut Press> {
+        self.again.iter_mut().rev().find(|press| press.vk == vk)
     }
 
     pub fn text(&mut self, ch: char) {
-        match self.waiting.take() {
+        let waiting = self.waiting.take();
+        if let Some(press) = waiting.and_then(|vk| self.last_again(vk)) {
+            press.text = Some(ch);
+            return;
+        }
+        match waiting {
             Some(vk) if self.held.contains_key(&vk) || self.released.contains(&vk) => {
                 self.held.insert(vk, Some(ch));
             }
@@ -229,6 +269,10 @@ impl Typing {
     }
 
     pub fn key_up(&mut self, vk: u32) {
+        if let Some(press) = self.last_again(vk) {
+            press.up = true;
+            return;
+        }
         if self.held.contains_key(&vk) && self.waiting != Some(vk) {
             self.released.push(vk);
         } else {
@@ -252,8 +296,30 @@ impl Typing {
         self.legacy_wheel = legacy;
     }
 
+    /// The presses whose key the last poll showed let go are held now, one of each key.
+    fn press_again(&mut self) {
+        let mut at = 0;
+        while let Some(press) = self.again.get(at) {
+            let vk = press.vk;
+            let last = self.again.iter().rposition(|press| press.vk == vk) == Some(at);
+            if self.shown.contains(&vk)
+                || self.held.contains_key(&vk)
+                || (last && self.waiting == Some(vk))
+            {
+                at += 1;
+                continue;
+            }
+            let press = self.again.remove(at);
+            self.held.insert(vk, press.text);
+            if press.up {
+                self.released.push(vk);
+            }
+        }
+    }
+
     /// One poll: the keys to show, and the wheel since the last one.
     pub fn poll(&mut self) -> (Vec<u32>, i32) {
+        self.press_again();
         let mut keys: Vec<u32> = self
             .held
             .iter()
@@ -263,10 +329,12 @@ impl Typing {
         for vk in self.released.drain(..) {
             self.held.remove(&vk);
         }
-        // Loose text, one character a poll: a key that is down then up again.
-        if let Some(ch) = (!self.loose.is_empty()).then(|| self.loose.remove(0)) {
+        // Loose text, one character every other poll: a key that is down, then up again.
+        if !self.loose.is_empty() && !self.shown.contains(&VK_PACKET) {
+            let ch = self.loose.remove(0);
             keys.push(VK_PACKET | (u32::from(ch) << 8));
         }
+        self.shown = keys.iter().map(|key| key & 0xFF).collect();
         (keys, std::mem::take(&mut self.wheel))
     }
 }
@@ -467,6 +535,50 @@ mod tests {
     }
 
     #[test]
+    fn two_equal_letters_typed_between_two_polls_are_two() {
+        let l = 0x4C | ('l' as u32) << 8;
+        let mut typing = Typing::default();
+        let press = |typing: &mut Typing| {
+            typing.key_down(0x4C, true);
+            typing.text('l');
+            typing.key_up(0x4C);
+        };
+        press(&mut typing);
+        press(&mut typing);
+        press(&mut typing);
+        let polls: Vec<Vec<u32>> = (0..7).map(|_| typing.poll().0).collect();
+        let none = Vec::new();
+        assert_eq!(
+            polls,
+            [
+                vec![l],
+                none.clone(),
+                vec![l],
+                none.clone(),
+                vec![l],
+                none.clone(),
+                none
+            ]
+        );
+        // Seen held, let go and pressed again before the next poll, and held on.
+        typing.key_down(0x4C, true);
+        typing.text('l');
+        assert_eq!(typing.poll().0, [l]);
+        typing.key_up(0x4C);
+        typing.key_down(0x4C, true);
+        typing.text('l');
+        let polls: Vec<Vec<u32>> = (0..4).map(|_| typing.poll().0).collect();
+        assert_eq!(polls, [vec![l], vec![], vec![l], vec![l]]);
+        typing.key_up(0x4C);
+        assert_eq!(typing.poll().0, [l]);
+        // That poll gave it once more: a press right after it is a new one too.
+        press(&mut typing);
+        assert!(typing.poll().0.is_empty());
+        assert_eq!(typing.poll().0, [l]);
+        assert!(typing.poll().0.is_empty());
+    }
+
+    #[test]
     fn typing_carries_text_from_wm_char_and_keeps_quick_taps() {
         let mut typing = Typing::default();
         // 'a' with its WM_CHAR queued: the poll waits for the text.
@@ -484,6 +596,8 @@ mod tests {
         typing.text('é');
         typing.text('ü');
         assert_eq!(typing.poll().0, vec![VK_PACKET | ('é' as u32) << 8]);
+        // Let go in between, or the second would be the first held on.
+        assert_eq!(typing.poll().0, Vec::<u32>::new());
         assert_eq!(typing.poll().0, vec![VK_PACKET | ('ü' as u32) << 8]);
         // The wheel adds up until polled; raw input's is not counted again once the window
         // gave one.
