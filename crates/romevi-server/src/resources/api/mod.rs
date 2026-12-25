@@ -24,6 +24,7 @@ pub(super) mod menu;
 pub(super) mod notice;
 pub(super) mod object;
 mod occluder;
+pub(super) mod particleeffect;
 pub(super) mod pauseentry;
 pub(super) mod pausemenu;
 pub(super) mod pausepage;

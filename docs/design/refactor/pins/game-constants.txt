@@ -109,6 +109,26 @@ src/camera/mod.rs: 0x3D
 src/camera/mod.rs: const READY: u64 = 0xAB7_F998
 src/camera/mod.rs: const TEST_LENGTH: usize = 7
 src/camera/mod.rs: const READY_VALUE: u8 = 1
+src/clock/lights.rs: 0x220CBB0
+src/clock/lights.rs: 0x8B
+src/clock/lights.rs: 0x05
+src/clock/lights.rs: 0x8A
+src/clock/lights.rs: 0x23
+src/clock/lights.rs: 0x9B
+src/clock/lights.rs: 0x08
+src/clock/lights.rs: 0x89
+src/clock/lights.rs: 0x05
+src/clock/lights.rs: 0xB8
+src/clock/lights.rs: 0x85
+src/clock/lights.rs: 0x74
+src/clock/lights.rs: 0x08
+src/clock/lights.rs: 0xC3
+src/clock/lights.rs: 0x10000
+src/clock/lights.rs: const SET_CLOCK_AT: usize = 0x220_CBB0
+src/clock/lights.rs: const DISPLACEMENT_AT: usize = 2
+src/clock/lights.rs: const READ_END: usize = 6
+src/clock/lights.rs: const NEAR_TRIES: usize = 1024
+src/clock/lights.rs: const ALLOCATION_STEP: usize = 0x1_0000
 src/clock/mod.rs: const PAGE: usize = 4096
 src/clock/pause.rs: 0x22269B0
 src/clock/pause.rs: 0x56
@@ -456,6 +476,7 @@ src/crashes/catalogue.rs: 0x2426C2
 src/crashes/catalogue.rs: 0x613B56
 src/crashes/catalogue.rs: 0x613B56
 src/crashes/catalogue.rs: 0x20A34A0
+src/crashes/catalogue.rs: 0x50705D0
 src/crashes/catalogue.rs: 0x4AAEC44
 src/crashes/catalogue.rs: 0x24E58A0
 src/crashes/catalogue.rs: 0x1A44954
@@ -490,7 +511,7 @@ src/crashes/catalogue.rs: 0x388B7C5
 src/crashes/catalogue.rs: 0x4FE1A18
 src/crashes/catalogue.rs: 0x4AAD563
 src/crashes/catalogue.rs: const REPORTS: &str = "playing with other players near (crash reports)"
-src/crashes/catalogue.rs: const CRASHES: &[Crash] = &[ Crash { id: "listener-list-first", offsets: &[0x4E9_8E10], what: "The game's listener list, first loop: a listener that is gone.", cause: "The loop reads each listener and its vtable without checking either.", reproduce: REPORTS, guard: Some("listener-list-first"), check: Check::Stub, state: State::Guarded, }, Crash { id: "listener-list-second", offsets: &[0x4E9_8E60], what: "The game's listener list, second loop: a listener that is gone.", cause: "The loop reads each listener and its vtable without checking either.", reproduce: REPORTS, guard: Some("listener-list-second"), check: Check::Stub, state: State::Guarded, }, Crash { id: "dependency-walk-empty-slot", offsets: &[0x395_D5B2], what: "The dependency walk lowers the count of a slot that is still empty.", cause: "The adder (`+0x4ECE180`) raises the slot count before it stores the dependant, so \ a walk on another thread can read a counted slot that is empty.", reproduce: "many vehicles made and deleted at once", guard: Some("dependency-walk-empty-slot"), check: Check::Stub, state: State::Guarded, }, Crash { id: "instance-reference-missing", offsets: &[0x33_8229], what: "An instance reference whose instance is missing.", cause: "The fast path raises the reference of the instance its lookup found, found or not.", reproduce: "the player's model changed quickly, near traffic", guard: Some("instance-reference-missing"), check: Check::Stub, state: State::Guarded, }, Crash { id: "instance-reference-callers", offsets: &[0x51F_3713], what: "A caller of the instance reference given no instance.", cause: "The caller reads the instance its global holds without checking it is there.", reproduce: "the player's model changed quickly, near traffic", guard: Some("instance-reference-callers"), check: Check::Stub, state: State::Guarded, }, Crash { id: "instance-release-null", offsets: &[0x51F_3820], what: "An instance release given no instance.", cause: "The release lowers the count of what it was given without checking it.", reproduce: "the player's model changed quickly, near traffic", guard: Some("instance-release-null"), check: Check::Stub, state: State::Guarded, }, Crash { id: "stream-reference-dead-handle", offsets: &[0x4E7_F1A9], what: "A stream reference released through a dead handle.", cause: "The release reads the handle's entry after its liveness test said it is dead.", reproduce: "the player's model changed quickly, near traffic", guard: Some("stream-reference-dead-handle"), check: Check::Stub, state: State::Guarded, }, Crash { id: "deferred-command-queue-full", offsets: &[0x24_26C2], what: "The game's deferred command queue is full.", cause: "The queue ends the game (`int3`) when its ring has no room for one more command.", reproduce: "a resource calling `DISABLE_AMBIENT_ROAD_POPULATION` every frame", guard: Some("deferred-command-queue-full"), check: Check::Stub, state: State::Guarded, }, Crash { id: "ped-array-first", offsets: &[0x61_3B56], what: "A ped array's first loop: a ped that is gone.", cause: "The loop gives each entry to a type check without checking the entry.", reproduce: "the player's model changed while peds are near", guard: Some("ped-array-first"), check: Check::Stub, state: State::Guarded, }, Crash { id: "ped-array-second", offsets: &[0x61_3B56], what: "A ped array's second loop: a ped that is gone.", cause: "The loop gives each entry to a type check without checking the entry.", reproduce: "the player's model changed while peds are near", guard: Some("ped-array-second"), check: Check::Stub, state: State::Guarded, }, Crash { id: "pending-creation-set-full", offsets: &[0x20A_34A0], what: "A pending-creation set is full (100 of a kind).", cause: "The insert writes past the set's end once it holds its capacity.", reproduce: "150 vehicles made in one tick", guard: Some("pending-creation-set-full"), check: Check::Stub, state: State::Guarded, }, Crash { id: "vehicle-gears-no-gearbox", offsets: &[0x4AA_EC44], what: "`_GET_NUM_AVAILABLE_VEHICLE_GEARS` on a vehicle without a gearbox.", cause: "The worker reads the gear count through the gearbox lookup's answer unchecked.", reproduce: "the native on a vehicle without a gearbox", guard: Some("vehicle-gears-count-no-gearbox"), check: Check::Stub, state: State::Guarded, }, Crash { id: "vehicle-gears-set-no-gearbox", offsets: &[], what: "`_SET_VEHICLE_MAXIMUM_AND_MINIMUM_GEAR` on a vehicle without a gearbox.", cause: "The worker gives the gearbox lookup's answer to the setter (`+0x24E58A0`) \ unchecked
+src/crashes/catalogue.rs: const CRASHES: &[Crash] = &[ Crash { id: "listener-list-first", offsets: &[0x4E9_8E10], what: "The game's listener list, first loop: a listener that is gone.", cause: "The loop reads each listener and its vtable without checking either.", reproduce: REPORTS, guard: Some("listener-list-first"), check: Check::Stub, state: State::Guarded, }, Crash { id: "listener-list-second", offsets: &[0x4E9_8E60], what: "The game's listener list, second loop: a listener that is gone.", cause: "The loop reads each listener and its vtable without checking either.", reproduce: REPORTS, guard: Some("listener-list-second"), check: Check::Stub, state: State::Guarded, }, Crash { id: "dependency-walk-empty-slot", offsets: &[0x395_D5B2], what: "The dependency walk lowers the count of a slot that is still empty.", cause: "The adder (`+0x4ECE180`) raises the slot count before it stores the dependant, so \ a walk on another thread can read a counted slot that is empty.", reproduce: "many vehicles made and deleted at once", guard: Some("dependency-walk-empty-slot"), check: Check::Stub, state: State::Guarded, }, Crash { id: "instance-reference-missing", offsets: &[0x33_8229], what: "An instance reference whose instance is missing.", cause: "The fast path raises the reference of the instance its lookup found, found or not.", reproduce: "the player's model changed quickly, near traffic", guard: Some("instance-reference-missing"), check: Check::Stub, state: State::Guarded, }, Crash { id: "instance-reference-callers", offsets: &[0x51F_3713], what: "A caller of the instance reference given no instance.", cause: "The caller reads the instance its global holds without checking it is there.", reproduce: "the player's model changed quickly, near traffic", guard: Some("instance-reference-callers"), check: Check::Stub, state: State::Guarded, }, Crash { id: "instance-release-null", offsets: &[0x51F_3820], what: "An instance release given no instance.", cause: "The release lowers the count of what it was given without checking it.", reproduce: "the player's model changed quickly, near traffic", guard: Some("instance-release-null"), check: Check::Stub, state: State::Guarded, }, Crash { id: "stream-reference-dead-handle", offsets: &[0x4E7_F1A9], what: "A stream reference released through a dead handle.", cause: "The release reads the handle's entry after its liveness test said it is dead.", reproduce: "the player's model changed quickly, near traffic", guard: Some("stream-reference-dead-handle"), check: Check::Stub, state: State::Guarded, }, Crash { id: "deferred-command-queue-full", offsets: &[0x24_26C2], what: "The game's deferred command queue is full.", cause: "The queue ends the game (`int3`) when its ring has no room for one more command.", reproduce: "a resource calling `DISABLE_AMBIENT_ROAD_POPULATION` every frame", guard: Some("deferred-command-queue-full"), check: Check::Stub, state: State::Guarded, }, Crash { id: "ped-array-first", offsets: &[0x61_3B56], what: "A ped array's first loop: a ped that is gone.", cause: "The loop gives each entry to a type check without checking the entry.", reproduce: "the player's model changed while peds are near", guard: Some("ped-array-first"), check: Check::Stub, state: State::Guarded, }, Crash { id: "ped-array-second", offsets: &[0x61_3B56], what: "A ped array's second loop: a ped that is gone.", cause: "The loop gives each entry to a type check without checking the entry.", reproduce: "the player's model changed while peds are near", guard: Some("ped-array-second"), check: Check::Stub, state: State::Guarded, }, Crash { id: "pending-creation-set-full", offsets: &[0x20A_34A0], what: "A pending-creation set is full (100 of a kind).", cause: "The insert writes past the set's end once it holds its capacity.", reproduce: "150 vehicles made in one tick", guard: Some("pending-creation-set-full"), check: Check::Stub, state: State::Guarded, }, Crash { id: "new-object-component-copy", offsets: &[0x507_05D0], what: "A queued job copies a component to an object it just made, which has no component \ list yet.", cause: "The component lookup reads the new object's list without checking it, and the \ copy does not check its target.", reproduce: "many shared cars made and removed quickly (a crash report)", guard: Some("new-object-component-copy"), check: Check::Stub, state: State::Guarded, }, Crash { id: "vehicle-gears-no-gearbox", offsets: &[0x4AA_EC44], what: "`_GET_NUM_AVAILABLE_VEHICLE_GEARS` on a vehicle without a gearbox.", cause: "The worker reads the gear count through the gearbox lookup's answer unchecked.", reproduce: "the native on a vehicle without a gearbox", guard: Some("vehicle-gears-count-no-gearbox"), check: Check::Stub, state: State::Guarded, }, Crash { id: "vehicle-gears-set-no-gearbox", offsets: &[], what: "`_SET_VEHICLE_MAXIMUM_AND_MINIMUM_GEAR` on a vehicle without a gearbox.", cause: "The worker gives the gearbox lookup's answer to the setter (`+0x24E58A0`) \ unchecked
 src/crashes/guarded.rs: 0x1EC8C2F
 src/crashes/guarded.rs: 0x506E0A0
 src/crashes/guarded.rs: 0x4E3FA80
@@ -1746,6 +1767,7 @@ src/guards/engine.rs: const COMMAND_QUEUE: &str = "deferred-command-queue-full"
 src/guards/engine.rs: const PED_FIRST: &str = "ped-array-first"
 src/guards/engine.rs: const PED_SECOND: &str = "ped-array-second"
 src/guards/engine.rs: const PENDING_SET: &str = "pending-creation-set-full"
+src/guards/engine.rs: const NEW_OBJECT: &str = "new-object-component-copy"
 src/guards/forced_save.rs: 0x1B6B6FB
 src/guards/forced_save.rs: 0x83
 src/guards/forced_save.rs: 0xF8
@@ -2181,10 +2203,12 @@ src/guards/kernel.rs: 0x3000
 src/guards/kernel.rs: 0x8000
 src/guards/kernel.rs: 0x04
 src/guards/kernel.rs: 0x20
+src/guards/kernel.rs: 0x10000
 src/guards/kernel.rs: const COMMIT_RESERVE: u32 = 0x3000
 src/guards/kernel.rs: const RELEASE: u32 = 0x8000
 src/guards/kernel.rs: const READWRITE: u32 = 0x04
 src/guards/kernel.rs: const EXECUTE_READ: u32 = 0x20
+src/guards/kernel.rs: const GRANULARITY: usize = 0x1_0000
 src/guards/listeners.rs: 0x4E98E10
 src/guards/listeners.rs: 0x48
 src/guards/listeners.rs: 0x8B
@@ -2243,6 +2267,52 @@ src/guards/listeners.rs: const VTABLE_LOAD: std::ops::Range<usize> = 7..10
 src/guards/listeners.rs: const SLOT_LOAD: std::ops::Range<usize> = 10..14
 src/guards/mod.rs: const NO_LOCKS: &str = "no memory for its locks"
 src/guards/mod.rs: const PROBE_ONLY: &str = "only with the development probe's word forced-save"
+src/guards/near_calls.rs: 0xE8
+src/guards/near_calls.rs: 0x40000000
+src/guards/near_calls.rs: const CALL_NEAR: u8 = 0xE8
+src/guards/near_calls.rs: const CALL_LEN: usize = 5
+src/guards/near_calls.rs: const STUB_REACH: usize = 0x4000_0000
+src/guards/new_object.rs: 0x50705D0
+src/guards/new_object.rs: 0x4F56F90
+src/guards/new_object.rs: 0xF7F7D0
+src/guards/new_object.rs: 0x389746D
+src/guards/new_object.rs: 0x3897478
+src/guards/new_object.rs: 0x3897459
+src/guards/new_object.rs: 0x48
+src/guards/new_object.rs: 0x89
+src/guards/new_object.rs: 0xC1
+src/guards/new_object.rs: 0x48
+src/guards/new_object.rs: 0x89
+src/guards/new_object.rs: 0xF2
+src/guards/new_object.rs: 0x48
+src/guards/new_object.rs: 0x8B
+src/guards/new_object.rs: 0x46
+src/guards/new_object.rs: 0x60
+src/guards/new_object.rs: 0x48
+src/guards/new_object.rs: 0x8B
+src/guards/new_object.rs: 0x48
+src/guards/new_object.rs: 0x28
+src/guards/new_object.rs: 0x48
+src/guards/new_object.rs: 0x8B
+src/guards/new_object.rs: 0x4F
+src/guards/new_object.rs: 0x28
+src/guards/new_object.rs: 0x48
+src/guards/new_object.rs: 0x89
+src/guards/new_object.rs: 0xC6
+src/guards/new_object.rs: 0x48
+src/guards/new_object.rs: 0x85
+src/guards/new_object.rs: 0xC9
+src/guards/new_object.rs: 0x74
+src/guards/new_object.rs: 0x31
+src/guards/new_object.rs: 0xC0
+src/guards/new_object.rs: 0xC3
+src/guards/new_object.rs: const FAULT: usize = 0x507_05D0
+src/guards/new_object.rs: const LOOKUP: usize = 0x4F5_6F90
+src/guards/new_object.rs: const COPY: usize = 0xF7_F7D0
+src/guards/new_object.rs: const LOOKUP_CALL_AT: usize = 0x389_746D
+src/guards/new_object.rs: const COPY_CALL_AT: usize = 0x389_7478
+src/guards/new_object.rs: const BEFORE_AT: usize = 0x389_7459
+src/guards/new_object.rs: const ZERO: u8 = 0x74
 src/guards/owners.rs: 0x4718CC0
 src/guards/owners.rs: 0x41
 src/guards/owners.rs: 0x57
@@ -7399,6 +7469,109 @@ src/ui/pause/tree.rs: const WIDEST: u32 = 256
 src/ui/pause/tree.rs: const MOST_WIDGETS: usize = 1024
 src/ui/pause/tree.rs: const TABLES: std::ops::Range<u64> = 0x5F4_1000..0x67E_2000
 src/ui/prompt.rs: const MOST_WORDS: usize = 60
+src/ui/screen_text/archive.rs: const MOST_PATH: u64 = 512
+src/ui/screen_text/archive.rs: const SIGNATURE: usize = 3
+src/ui/screen_text/atlas.rs: 0x20
+src/ui/screen_text/atlas.rs: 0x7E
+src/ui/screen_text/atlas.rs: 0xA0
+src/ui/screen_text/atlas.rs: 0xFF
+src/ui/screen_text/atlas.rs: 0x2013
+src/ui/screen_text/atlas.rs: 0x2014
+src/ui/screen_text/atlas.rs: 0x2018
+src/ui/screen_text/atlas.rs: 0x2019
+src/ui/screen_text/atlas.rs: 0x201A
+src/ui/screen_text/atlas.rs: 0x201C
+src/ui/screen_text/atlas.rs: 0x201D
+src/ui/screen_text/atlas.rs: 0x201E
+src/ui/screen_text/atlas.rs: 0x2022
+src/ui/screen_text/atlas.rs: 0x2026
+src/ui/screen_text/atlas.rs: 0x20AC
+src/ui/screen_text/atlas.rs: const PAGE_SIDE: usize = 512
+src/ui/screen_text/atlas.rs: const MOST_PAGES: usize = 8
+src/ui/screen_text/atlas.rs: const PADDING: usize = 2
+src/ui/screen_text/atlas.rs: const RGBA: usize = 4
+src/ui/screen_text/atlas.rs: const ALPHA: usize = 3
+src/ui/screen_text/atlas.rs: const ASCII: std::ops::RangeInclusive<u32> = 0x20..=0x7E
+src/ui/screen_text/atlas.rs: const LATIN_1: std::ops::RangeInclusive<u32> = 0xA0..=0xFF
+src/ui/screen_text/bits.rs: const BYTE: usize = 8
+src/ui/screen_text/bits.rs: const HIGHEST: usize = 7
+src/ui/screen_text/bits.rs: const WIDTH_BITS: usize = 5
+src/ui/screen_text/bits.rs: const ABOVE_WIDTH: u8 = 3
+src/ui/screen_text/bits.rs: const NUMBERS: usize = 4
+src/ui/screen_text/code.rs: 0xFC2490
+src/ui/screen_text/code.rs: 0x62FD480
+src/ui/screen_text/code.rs: 0x15DBD90
+src/ui/screen_text/code.rs: 0x1F0
+src/ui/screen_text/code.rs: 0x55B2740
+src/ui/screen_text/code.rs: 0x50
+src/ui/screen_text/code.rs: 0x314330
+src/ui/screen_text/code.rs: 0x88
+src/ui/screen_text/code.rs: 0x9DF730
+src/ui/screen_text/code.rs: 0x98
+src/ui/screen_text/code.rs: 0x49180
+src/ui/screen_text/code.rs: 0x30
+src/ui/screen_text/code.rs: 0x24
+src/ui/screen_text/code.rs: const FACTORY: Code = Code { name: "the archive factory", rva: 0xFC_2490, bytes: "41 56 56 57 55 53 48 83 EC 30 48 89 D6 48 89 CB", }
+src/ui/screen_text/code.rs: const FACTORY_MOVED: usize = 5
+src/ui/screen_text/code.rs: const ARCHIVE_VTABLE: u64 = 0x62F_D480
+src/ui/screen_text/code.rs: const OPEN_BY_INDEX: Code = Code { name: "the archive's open by index", rva: 0x15D_BD90, bytes: "56 57 48 83 EC 28 48 89 CF E8 42 00 00 00 48 85 C0", }
+src/ui/screen_text/code.rs: const NAME: Slot = Slot { offset: 0x1F0, code: Code { name: "the archive's name", rva: 0x55B_2740, bytes: "48 8B 41 08 0F B6 50 47 48 8B 48 38", }, }
+src/ui/screen_text/code.rs: const READ: Slot = Slot { offset: 0x50, code: Code { name: "the archive's read", rva: 0x31_4330, bytes: "41 56 56 57 55 53 48 83 EC 30 44 89 CE 4C 89 C7", }, }
+src/ui/screen_text/code.rs: const CLOSE: Slot = Slot { offset: 0x88, code: Code { name: "the archive's close", rva: 0x9D_F730, bytes: "48 83 EC 28 48 89 D1 E8", }, }
+src/ui/screen_text/code.rs: const SIZE: Slot = Slot { offset: 0x98, code: Code { name: "the archive's file size", rva: 0x4_9180, bytes: "E9 0B 00 00 00", }, }
+src/ui/screen_text/code.rs: const FILE_LIST: u64 = 0x30
+src/ui/screen_text/code.rs: const FILE_COUNT: u64 = 0x24
+src/ui/screen_text/code.rs: const MOST_FILES: u32 = 4096
+src/ui/screen_text/code.rs: const MOST_MOVIE_BYTES: i64 = 16 << 20
+src/ui/screen_text/code.rs: const FONT_ARCHIVE: &str = "scaleform_fontlib.rpf"
+src/ui/screen_text/font3.rs: 0x80
+src/ui/screen_text/font3.rs: 0x08
+src/ui/screen_text/font3.rs: 0x04
+src/ui/screen_text/font3.rs: const EM: f32 = 20480.0
+src/ui/screen_text/font3.rs: const FLAGS_AT: usize = 2
+src/ui/screen_text/font3.rs: const NAME_LENGTH_AT: usize = 4
+src/ui/screen_text/font3.rs: const HAS_LAYOUT: u8 = 0x80
+src/ui/screen_text/font3.rs: const WIDE_OFFSETS: u8 = 0x08
+src/ui/screen_text/font3.rs: const WIDE_CODES: u8 = 0x04
+src/ui/screen_text/font3.rs: const LAYOUT_HEAD: usize = 6
+src/ui/screen_text/font3.rs: const ADVANCE_BYTES: usize = 2
+src/ui/screen_text/layout.rs: const SCREEN_WIDTH: f32 = 1920.0
+src/ui/screen_text/layout.rs: const SCREEN_HEIGHT: f32 = 1080.0
+src/ui/screen_text/layout.rs: const MIN_SIZE: f32 = 4.0
+src/ui/screen_text/layout.rs: const MAX_SIZE: f32 = 256.0
+src/ui/screen_text/layout.rs: const DEFAULT_SIZE: f32 = 32.0
+src/ui/screen_text/layout.rs: const DEFAULT_PLACE: f32 = 0.5
+src/ui/screen_text/layout.rs: const MISSING: char = '?'
+src/ui/screen_text/movie.rs: 0x3F
+src/ui/screen_text/movie.rs: 0x3F
+src/ui/screen_text/movie.rs: b"GFX"
+src/ui/screen_text/movie.rs: b"FWS"
+src/ui/screen_text/movie.rs: const RECTANGLE_AT: usize = 8
+src/ui/screen_text/movie.rs: const FRAME_NUMBERS: usize = 4
+src/ui/screen_text/movie.rs: const CODE_SHIFT: u16 = 6
+src/ui/screen_text/movie.rs: const SHORT_LENGTH: u16 = 0x3F
+src/ui/screen_text/movie.rs: const LONG_LENGTH: usize = 0x3F
+src/ui/screen_text/movie.rs: const END: u16 = 0
+src/ui/screen_text/movie.rs: const DEFINE_FONT_3: u16 = 75
+src/ui/screen_text/raster.rs: const SAMPLES: usize = 4
+src/ui/screen_text/shape.rs: const STYLE_COUNT_BITS: u32 = 4
+src/ui/screen_text/shape.rs: const FLAG_BITS: u32 = 5
+src/ui/screen_text/shape.rs: const MOVE_TO: u32 = 1
+src/ui/screen_text/shape.rs: const FILL_0: u32 = 2
+src/ui/screen_text/shape.rs: const FILL_1: u32 = 4
+src/ui/screen_text/shape.rs: const LINE: u32 = 8
+src/ui/screen_text/shape.rs: const NEW_STYLES: u32 = 16
+src/ui/screen_text/shape.rs: const MOVE_BITS: u32 = 5
+src/ui/screen_text/shape.rs: const EDGE_BITS: u32 = 4
+src/ui/screen_text/shape.rs: const EDGE_BITS_ADDED: u32 = 2
+src/ui/screen_text/sprites.rs: const MOST_SPRITES: usize = 300
+src/ui/screen_text/sprites.rs: const OFFSET_PER_SIZE: f32 = 24.0
+src/ui/screen_text/sprites.rs: const SHADOW_ALPHA_TIMES: u16 = 3
+src/ui/screen_text/sprites.rs: const SHADOW_ALPHA_OVER: u16 = 4
+src/ui/screen_text/store.rs: const PICTURE: &str = "romevi_screen_text"
+src/ui/screen_text/texts.rs: const MOST_TEXTS: usize = 64
+src/ui/screen_text/texts.rs: const MOST_CHARACTERS: usize = 512
+src/ui/screen_text/texts.rs: const MOST_NAME: usize = 64
 src/ui/settings_rows.rs: 0x23A1050
 src/ui/settings_rows.rs: 0x239DFFF
 src/ui/settings_rows.rs: 0x336B85D4

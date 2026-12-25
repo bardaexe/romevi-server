@@ -10,8 +10,8 @@ use std::sync::Mutex;
 use romevi_game::spawn::{Creation, Progress};
 use romevi_session::entity::EntityId;
 use romevi_session::packet::ToServer;
-use serde_json::json;
 
+use crate::game::model_hold::ModelHold;
 use crate::game::{Game, native};
 
 /// The story player's model: the stand-in of a player whose model did not load.
@@ -30,19 +30,37 @@ const STARTS_PER_FRAME: usize = 1;
 /// creations of that kind are held: they stay queued here until the game has made more.
 pub(crate) const PENDING_SET_HEADROOM: u32 = 80;
 
-/// An entity being made, or made.
+/// An entity being made, or made. Its model is held while it loads and while it is created
+/// ([`ModelHold`]), and let go once it is made or its making is given up.
 pub(crate) enum Body {
     Loading {
         model: u64,
         frames: u32,
+        hold: ModelHold,
     },
-    Creating(Creation),
+    Creating(
+        Creation,
+        #[allow(
+            dead_code,
+            reason = "kept for its drop: the model stays held until the creation is done"
+        )]
+        ModelHold,
+    ),
     Live(u128),
     /// Failed; tried again after these frames.
     Resting(u32),
 }
 
 impl Body {
+    /// Loading `model`, from its first frame.
+    pub(crate) fn loading(model: u64) -> Self {
+        Self::Loading {
+            model,
+            frames: 0,
+            hold: ModelHold::new(model),
+        }
+    }
+
     pub(crate) fn live(&self) -> Option<u128> {
         match self {
             Self::Live(guid) => Some(*guid),
@@ -53,7 +71,7 @@ impl Body {
     /// Whether the entity is being made: its model loading or its creation running. The game
     /// may already have an entity for it that is not the framework's yet.
     pub(crate) fn making(&self) -> bool {
-        matches!(self, Self::Loading { .. } | Self::Creating(_))
+        matches!(self, Self::Loading { .. } | Self::Creating(..))
     }
 
     /// Whether its making failed, and it waits to be tried again.
@@ -152,20 +170,24 @@ pub(crate) fn step(
         first(&what, told).then_some(what)
     };
     match body {
-        Body::Loading { model, frames } => {
+        Body::Loading {
+            model,
+            frames,
+            hold,
+        } => {
             // A streamed model whose files are not live yet is not asked of the game.
             if crate::assets::waiting(*model) {
                 return;
             }
-            let key = json!(*model as i64);
-            game.run(native!("REQUEST_MODEL"), &[key.clone(), json!(false)]);
-            if game.bool(native!("HAS_MODEL_LOADED"), &[key]) {
+            if hold.request(game) {
                 let sets = || romevi_game::entities::pending::pending(game.image());
                 if !may_start(*starts, vehicle, sets) {
                     return;
                 }
                 *starts += 1;
-                *body = start(game, *model, (at, heading), vehicle, &tell);
+                // The hold goes on into the creation: the model stays loaded until it is done.
+                let hold = hold.take();
+                *body = start(game, *model, (at, heading), vehicle, hold, &tell);
             } else {
                 *frames += 1;
                 if let Some(next) = not_loaded(*model, *frames, vehicle, &tell) {
@@ -173,7 +195,8 @@ pub(crate) fn step(
                 }
             }
         }
-        Body::Creating(creation) => {
+        Body::Creating(creation, _) => {
+            // Made or failed: the hold goes with the creation, and the model is let go.
             if let Some(next) = poll(game, creation, &tell) {
                 *body = next;
             }
@@ -213,6 +236,7 @@ fn start(
     model: u64,
     (at, heading): ([f32; 3], f32),
     vehicle: bool,
+    hold: ModelHold,
     tell: &dyn Fn(Told) -> Option<String>,
 ) -> Body {
     if let Some(what) = tell(Told::Started) {
@@ -232,7 +256,7 @@ fn start(
         }
     };
     match started {
-        Ok(creation) => Body::Creating(creation),
+        Ok(creation) => Body::Creating(creation, hold),
         Err(error) => {
             failed(tell, &error);
             Body::Resting(RETRY_FRAMES)
@@ -255,10 +279,7 @@ fn not_loaded(
                  the story player's is used instead"
             );
         }
-        Some(Body::Loading {
-            model: FALLBACK_MODEL,
-            frames: 0,
-        })
+        Some(Body::loading(FALLBACK_MODEL))
     } else if frames > LOAD_FRAMES {
         if let Some(what) = tell(Told::Unloaded) {
             tracing::info!(

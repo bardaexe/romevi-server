@@ -1,0 +1,173 @@
+# Examples of the entries particleeffect.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+
+[["ref:class/ParticleEffect"]]
+title = "Light a looped effect at the garage for everyone near it (placeholder asset and effect names)"
+lua = '''
+Command.Register('effect-class', function()
+    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))
+    print('Started effect', effect.Id)
+end)
+'''
+
+[["ref:function/ParticleEffect.Is"]]
+title = "Check whether a value is a particle effect (placeholder asset and effect names)"
+lua = '''
+Command.Register('effect-is', function()
+    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))
+    print(ParticleEffect.Is(effect), ParticleEffect.Is('effect'))
+end)
+'''
+
+[["ref:function/ParticleEffect.Play"]]
+title = "Play a red burst once where a player spawns (placeholder asset and effect names)"
+lua = '''
+Player.OnSpawned(function(player)
+    local games = ParticleEffect.Play('your_asset', 'your_effect', player:GetPosition(), {
+        scale = 2.0, tint = { r = 255, g = 0, b = 0 },
+    })
+    print('Played in', games, 'games')
+end)
+'''
+
+[["ref:function/ParticleEffect.Create"]]
+title = "Hang a looped effect on a new vehicle (placeholder asset and effect names)"
+lua = '''
+Command.Register('effect-car', function(player)
+    if not player then return end
+    local car = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0))
+    ParticleEffect.Create('your_asset', 'your_effect', car, { offset = Vector3(0.0, 0.0, 1.0) })
+end)
+'''
+
+[["ref:function/ParticleEffect.Get"]]
+title = "Find a looped effect by its id from a command (placeholder asset and effect names)"
+lua = '''
+Command.Register('effect-get', function(player, args)
+    local effect = ParticleEffect.Get(tonumber(args[1]) or 0)
+    print(effect and tostring(effect) or 'no such effect')
+end)
+'''
+
+[["ref:function/ParticleEffect.All"]]
+title = "Stop every looped effect of this resource (placeholder asset and effect names)"
+lua = '''
+Command.Register('effect-all', function()
+    for _, effect in ipairs(ParticleEffect.All()) do
+        effect:Stop()
+    end
+end)
+'''
+
+[["ref:property/ParticleEffect.Id"]]
+title = "Print a looped effect's id (placeholder asset and effect names)"
+lua = '''
+Command.Register('effect-id', function()
+    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))
+    print(effect.Id)
+end)
+'''
+
+[["ref:method/ParticleEffect:Exists"]]
+title = "Print whether a looped effect still runs after it is stopped (placeholder asset and effect names)"
+lua = '''
+Command.Register('effect-exists', function()
+    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))
+    effect:Stop()
+    print(effect:Exists())
+end)
+'''
+
+[["ref:method/ParticleEffect:GetScale"]]
+title = "Print how big a looped effect is drawn (placeholder asset and effect names)"
+lua = '''
+Command.Register('effect-get-scale', function()
+    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0), { scale = 3.0 })
+    print(effect:GetScale())
+end)
+'''
+
+[["ref:method/ParticleEffect:SetScale"]]
+title = "Make a looped effect grow for five seconds (placeholder asset and effect names)"
+lua = '''
+Command.Register('effect-grow', function()
+    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))
+    for step = 1, 5 do
+        effect:SetScale(step)
+        Thread.Wait(1000)
+    end
+end)
+'''
+
+[["ref:method/ParticleEffect:GetAlpha"]]
+title = "Print how opaque a looped effect is (placeholder asset and effect names)"
+lua = '''
+Command.Register('effect-get-alpha', function()
+    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0), { alpha = 0.5 })
+    print(effect:GetAlpha())
+end)
+'''
+
+[["ref:method/ParticleEffect:SetAlpha"]]
+title = "Fade a looped effect to half (placeholder asset and effect names)"
+lua = '''
+Command.Register('effect-fade', function()
+    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))
+    effect:SetAlpha(0.5)
+end)
+'''
+
+[["ref:method/ParticleEffect:GetTint"]]
+title = "Print the colour laid over a looped effect (placeholder asset and effect names)"
+lua = '''
+Command.Register('effect-get-tint', function()
+    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0), {
+        tint = { r = 0, g = 128, b = 255 },
+    })
+    local tint = effect:GetTint()
+    print(tint.r, tint.g, tint.b)
+end)
+'''
+
+[["ref:method/ParticleEffect:SetTint"]]
+title = "Turn a looped effect green, then back to its own colours (placeholder asset and effect names)"
+lua = '''
+Command.Register('effect-tint', function()
+    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))
+    effect:SetTint({ r = 0, g = 255, b = 0 })
+    Thread.Wait(5000)
+    effect:SetTint(nil)
+end)
+'''
+
+[["ref:method/ParticleEffect:Stop"]]
+title = "Run a looped effect for ten seconds, then let it fade out (placeholder asset and effect names)"
+lua = '''
+Command.Register('effect-stop', function()
+    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))
+    Thread.Wait(10000)
+    effect:Stop()
+end)
+'''
+
+[["ref:method/ParticleEffect:Remove"]]
+title = "Take a looped effect away at once (placeholder asset and effect names)"
+lua = '''
+Command.Register('effect-remove', function()
+    local effect = ParticleEffect.Create('your_asset', 'your_effect', Vector3(-990.0, -2700.0, 20.0))
+    Thread.Wait(10000)
+    print(effect:Remove())
+end)
+'''

@@ -17,6 +17,7 @@ impl Host {
         // Its game is told the players' looks as its views show them.
         self.scope_forget(source);
         self.marks_for_new_stream(source);
+        self.particles_for_new_stream(source);
         self.flush();
     }
 

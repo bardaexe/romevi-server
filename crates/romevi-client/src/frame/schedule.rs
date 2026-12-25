@@ -84,7 +84,18 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
         crate::combat::fight::tick(&game, me);
         crate::combat::blasts::tick(&game, me);
     });
-    crate::frame::telemetry::frame(session, reading.as_ref());
+    after_the_features(&game, session, reading.as_ref());
+}
+
+/// The frame's telemetry, then, last, the models nobody holds any more after this frame's
+/// makings are let go.
+fn after_the_features(
+    game: &Game,
+    session: &Session,
+    reading: Option<&crate::game::local::Reading>,
+) {
+    crate::frame::telemetry::frame(session, reading);
+    crate::game::model_hold::let_go(game);
 }
 
 /// The notice of a lost connection kept, whatever the session thread does. Not on the server for
@@ -105,10 +116,13 @@ fn close_when_lost(game: &Game, session: &Session, view: &crate::platform::sessi
     }
 }
 
-/// The camera the pages in the world are drawn from, then the game's movies (Scaleform), whose
-/// draws the game's update gathers after the scripts.
+/// The camera the pages in the world are drawn from, resources' texts on the screen, then the
+/// game's movies (Scaleform), whose draws the game's update gathers after the scripts.
 fn drawn_over(game: &Game, in_world: bool) {
     crate::pages::dui::tick(game);
+    // Resources' texts on the screen, over the world and under the game's movies.
+    let texts_shown = in_world && !crate::platform::join::hides_ui();
+    crate::ingame::screen_text::tick(game, texts_shown);
     // SAFETY: called from `tick`, inside the owner's scope on the game's main thread, after the
     // in-game functions ran.
     unsafe { crate::gfx::tick(in_world) };

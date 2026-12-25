@@ -31,6 +31,7 @@ Nothing you have stops working.
 | --- | --- | --- |
 | [`Blip.Create`](ref:function/Blip.Create), [`blip:SetSeenAtEveryZoom`](ref:method/Blip:SetSeenAtEveryZoom) | New: the option `everyZoom` keeps a blip's icon on the big map however far out the player zooms | Use it for the few places players must always find ([Blips and markers](blips-and-markers.md)) |
 | [`Fight.SetFriendlyFire`](ref:function/Fight.SetFriendlyFire), [`player:SetInvincible`](ref:method/Player:SetInvincible) | The shooter's game shows no hit marker on whoever they cannot hurt | Nothing ([Hit markers](fights.md#hit-markers)) |
+| [`ParticleEffect`](ref:class/ParticleEffect) | New: the game's particle effects, once or looped, for every player near them | Use it instead of starting effects in each player's game ([Particle effects](particle-effects.md)) |
 
 ## What protocol 41 adds
 

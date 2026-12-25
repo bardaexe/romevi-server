@@ -69,9 +69,7 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     install_join_hold(image);
     // The key prompts show the player's own keys, unless the switch is off.
     crate::prompts::install(image);
-    // The game's own phone for server resources, unless the switch is off.
-    install_phone(image);
-    install_pause_menu(image);
+    install_resources_ui(image);
     // The game hooks and the body pose hooks, each only when its switch says so.
     install_hooks(image);
     // Started last, after every patch is placed and before the game's first frame.
@@ -188,6 +186,25 @@ fn install_phone(image: &'static Image) {
     }
     let pinned = romevi_game::phone_model::install(image);
     tracing::info!("phone: the player's phone model can be kept by the server: {pinned}");
+}
+
+/// What server resources show in the game's own UI: its phone (unless the switch is off), text in
+/// its fonts, read as it starts, and pages in its pause menu.
+fn install_resources_ui(image: &'static Image) {
+    install_phone(image);
+    install_screen_text(image);
+    install_pause_menu(image);
+}
+
+/// The hook that sees the game open its font library, before the game first opens it: one line
+/// in the log, whether it went in or why text stays off.
+fn install_screen_text(image: &Image) {
+    match romevi_game::ui::screen_text::install(image) {
+        Ok(()) => tracing::info!("screen text: watching for the game's fonts"),
+        Err(why) => tracing::warn!(
+            "screen text: the game's fonts cannot be read ({why}); resources' text on the screen is off"
+        ),
+    }
 }
 
 /// The game hooks and the body pose hooks unless their switch says no: they pass through until a server shares poses.

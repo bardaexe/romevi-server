@@ -19,7 +19,7 @@ use std::{
         atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering},
         mpsc::{Receiver, SyncSender, TrySendError},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -187,6 +187,8 @@ static LEFT_OUT: AtomicU64 = AtomicU64::new(0);
 const MOST_WAITING: usize = 4096;
 /// How long [`flush`] waits for a console that stands still.
 const FLUSH_WITHIN: Duration = Duration::from_secs(1);
+/// How often [`flush`] looks for room in a full queue.
+const ROOM_LOOK_EVERY: Duration = Duration::from_millis(5);
 
 /// What the log's thread is passed.
 enum Passed {
@@ -396,11 +398,27 @@ fn print_all(lines: &Receiver<Passed>) {
 
 /// Waits until the lines so far are printed, a second at most: before the process exits.
 pub fn flush() {
-    let Some(lines) = LINES.get() else { return };
-    let (answer, printed) = std::sync::mpsc::sync_channel(1);
-    if lines.try_send(Passed::Flush(answer)).is_ok() {
-        let _ = printed.recv_timeout(FLUSH_WITHIN);
+    if let Some(lines) = LINES.get() {
+        flushed(lines, FLUSH_WITHIN);
     }
+}
+
+/// Whether everything in `lines` so far was printed `within` that time, waiting for room when
+/// the queue is full.
+fn flushed(lines: &SyncSender<Passed>, within: Duration) -> bool {
+    let until = Instant::now() + within;
+    let (answer, printed) = std::sync::mpsc::sync_channel(1);
+    let mut asked = Passed::Flush(answer);
+    loop {
+        match lines.try_send(asked) {
+            Ok(()) => break,
+            Err(TrySendError::Full(back)) if Instant::now() < until => asked = back,
+            Err(_) => return false,
+        }
+        std::thread::sleep(ROOM_LOOK_EVERY);
+    }
+    let left = until.saturating_duration_since(Instant::now());
+    printed.recv_timeout(left).is_ok()
 }
 
 /// Prints one line now, on this thread.
@@ -493,6 +511,27 @@ mod tests {
                 && coloured.contains("core failed")
                 && coloured.ends_with(RESET)
         );
+    }
+
+    #[test]
+    fn a_flush_waits_for_room_and_gives_up_on_a_console_that_stands_still() {
+        let (lines, waiting) = std::sync::mpsc::sync_channel(1);
+        lines.try_send(Passed::Line(String::new())).unwrap();
+        // Nobody prints, and the queue is full.
+        assert!(!flushed(&lines, Duration::ZERO));
+        let printer = std::thread::spawn(move || {
+            let mut printed = 0;
+            for passed in &waiting {
+                match passed {
+                    Passed::Line(_) => printed += 1,
+                    Passed::Flush(answer) => answer.send(()).unwrap(),
+                }
+            }
+            printed
+        });
+        assert!(flushed(&lines, Duration::from_secs(600)));
+        drop(lines);
+        assert_eq!(printer.join().unwrap(), 1);
     }
 
     #[test]

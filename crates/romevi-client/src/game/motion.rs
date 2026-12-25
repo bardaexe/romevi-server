@@ -159,6 +159,13 @@ pub(crate) fn put(game: &Game, entity: &Value, at: [f32; 3], heading: f32) {
     );
 }
 
+/// Whether the game has `ped` limp (ragdolling): such a ped is never moved, seated, put or has
+/// its ragdoll switched off, because the game crashes when a limp ped's ragdoll is ended from
+/// a script while the game's own workers still use it; it gets up by itself.
+pub(crate) fn limp(game: &Game, ped: &Value) -> bool {
+    game.bool(native!("IS_PED_RAGDOLL"), std::slice::from_ref(ped))
+}
+
 /// Move a ped this game does not simulate toward `pose` the way a stand-in on foot is moved:
 /// put there when far ([`snap_distance`]), otherwise walked (run, sprint) there with the gait
 /// `pose` has, given a new task at most every [`TASK_EVERY`] (`tasked`: when it last had one),

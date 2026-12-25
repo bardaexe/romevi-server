@@ -143,9 +143,13 @@ pub(crate) unsafe fn execute(
     RUNNING.with(|running| *running.borrow_mut() = previous);
     match outcome {
         Ok(results) => {
-            // A resource's screen fade is kept, to take back if the resource leaves it.
+            // A resource's screen fade, its models and what it changed of the player's own person
+            // are kept, to take back what it leaves.
             if resource != FRAMEWORK {
                 super::fades::note(resource, native, args);
+                crate::game::model_hold::note(resource, native, args);
+                // SAFETY: the caller's promise.
+                unsafe { super::own_ped::note(image, resource, native, args) };
             }
             Ok(results)
         }

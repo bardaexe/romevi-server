@@ -1,6 +1,10 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // Copyright (c) 2026 the FasterMP (formerly SixM) contributors: RoxiiCz.
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Changed by the ROME VI contributors, 2026: `put`, a picture of the framework's own into the
+// store at once, for a sprite, ported from FasterMP's `game_picture.rs` (`put`, pull request
+// 132, commit 8b98c837), for the screen text's pages.
 
 //! Pictures of the server's in the game's picture store, for the phone's tiles and Galleries.
 //!
@@ -343,8 +347,42 @@ fn insert(base: usize, picture: &Picture, pixels: &[u8]) -> Result<bool, String>
     Ok(true)
 }
 
+/// A picture of the framework's own (not the server's) into the store now, under `name`: its key
+/// and its texture's hash, as a sprite names them. It needs none of the UI's detours below. On
+/// the framework's script thread.
+pub(super) fn put(
+    image: &Image,
+    name: &str,
+    width: u32,
+    height: u32,
+    pixels: &[u8],
+) -> Result<(u64, u32), String> {
+    let sized = width > 0 && height > 0 && width <= MOST_SIDE && height <= MOST_SIDE;
+    if !sized || pixels.len() != (width * height) as usize * RGBA {
+        return Err("a picture's pixels and size do not agree".into());
+    }
+    if !code::all_hold(image, &code::STORE_PUTS) {
+        return Err("the picture store's functions are not as expected".into());
+    }
+    if !store_built(image) {
+        return Err("the picture store is not built yet".into());
+    }
+    let picture = Picture {
+        name: name.to_owned(),
+        key: key_for(name),
+        width,
+        height,
+        pixels: None,
+        done: None,
+    };
+    match ui_locked(|base| insert(base, &picture, pixels)) {
+        Some(made) => made.map(|_| (picture.key, hash_of(name))),
+        None => Err("the UI lock faulted".into()),
+    }
+}
+
 /// Whether the store is built: it holds its final vtable.
-fn store_built(image: &Image) -> bool {
+pub(super) fn store_built(image: &Image) -> bool {
     image.read_u64(image.at(STORE as u64)) == Some(image.at(STORE_VTABLE as u64))
 }
 

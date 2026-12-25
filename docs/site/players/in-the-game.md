@@ -145,6 +145,10 @@ you are in a server's world:
   D-pad), the other menus that slow the game, the focus ability, slow motion when you die, and a
   server's own scripts all keep the game at normal speed. A server's resources may speed time up,
   but never slow it below normal.
+- **Traffic lights are the same for everyone.** The lights at a junction follow the server's
+  clock, so you and the drivers next to you see the same light at the same moment. When you
+  arrive in a server's world the lights may change at once, as they move from your game's own
+  timing to the server's.
 
 In the story, and while you join, the game pauses and slows as it always does. Neither you nor a
 server can turn this off.

@@ -123,15 +123,13 @@ fn a_making_fails_when_it_rests_or_falls_back_to_another_model() {
     assert!(!making_failed(
         &Body::Loading {
             model: BODY,
-            frames: 3
+            frames: 3,
+            hold: crate::game::model_hold::ModelHold::new(BODY),
         },
         BODY
     ));
     assert!(making_failed(
-        &Body::Loading {
-            model: crate::game::making::FALLBACK_MODEL,
-            frames: 0
-        },
+        &Body::loading(crate::game::making::FALLBACK_MODEL),
         BODY
     ));
     assert!(making_failed(&Body::Resting(10), BODY));

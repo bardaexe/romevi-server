@@ -14,6 +14,7 @@ use romevi_session::packet::ToServer;
 use serde_json::{Value, json};
 
 use crate::game::local::ROTATION_ORDER;
+use crate::game::model_hold::ModelHold;
 use crate::game::motion;
 use crate::game::native;
 use crate::game::{Game, entity as handle};
@@ -30,9 +31,17 @@ pub(super) const STARTS_PER_FRAME: usize = 1;
 
 /// This game's copy of a shared object.
 pub(super) enum Body {
-    Loading(u32),
-    /// The game's creation task, polled each frame.
-    Creating(Creation),
+    /// Its model loading, for these frames; held until the prop is made or given up.
+    Loading(u32, ModelHold),
+    /// The game's creation task, polled each frame; the model held until it is done.
+    Creating(
+        Creation,
+        #[allow(
+            dead_code,
+            reason = "kept for its drop: the model stays held until the creation is done"
+        )]
+        ModelHold,
+    ),
     Live(u128),
     /// A door: the game's own, found by its hash.
     Door,
@@ -126,11 +135,11 @@ pub(super) fn state(game: &Game, object: &Value) -> Option<State> {
 /// Start a prop's copy of `model` (its 64-bit key) at `position`: `VI_CREATE_OBJECT_ASYNC`
 /// with the calling program's token for the object task type, as `romevi_game::spawn` makes
 /// peds and vehicles (docs/design/NATIVES-TRACED.md). The object is in the task some frames
-/// later ([`made`]).
-pub(super) fn create(game: &Game, model: u64, position: [f32; 3]) -> Body {
+/// later ([`made`]). `hold` keeps the model loaded until the creation is done.
+pub(super) fn create(game: &Game, model: u64, position: [f32; 3], hold: ModelHold) -> Body {
     // SAFETY: `Game` is only made inside the script scope on the main thread.
     match unsafe { Creation::object(game.image(), model, position) } {
-        Ok(creation) => Body::Creating(creation),
+        Ok(creation) => Body::Creating(creation, hold),
         Err(error) => {
             tracing::warn!("a shared object could not be made: {error}");
             Body::Failed
@@ -179,7 +188,7 @@ pub(super) fn apply(game: &Game, copy: &mut Copy, detail: &ObjectDetail) -> bool
                 );
             }
         }
-        Body::Loading(_) | Body::Creating(_) | Body::Failed => return false,
+        Body::Loading(..) | Body::Creating(..) | Body::Failed => return false,
     }
     true
 }

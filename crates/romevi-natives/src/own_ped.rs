@@ -54,6 +54,14 @@ pub fn check_own_ped(native: &Native, args: &[Value], own: Option<&Value>) -> Re
     ))
 }
 
+/// Whether the first of `args` is `own`, the player's own person in this game as natives answer
+/// it: for a native that changes something of whoever it is given, to know when that is the
+/// player's own person. Nil, no person and an argument that is no entity are not.
+pub fn is_own_ped(args: &[Value], own: Option<&Value>) -> bool {
+    let given = args.first().and_then(super::prepare::guid);
+    given.is_some_and(|given| given != 0) && own.and_then(super::prepare::guid) == given
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -97,6 +105,19 @@ mod tests {
                 "no person of its own"
             );
         }
+    }
+
+    #[test]
+    fn the_own_person_is_told_from_anyone_else() {
+        assert!(is_own_ped(&[entity(OWN), json!(true)], Some(&entity(OWN))));
+        assert!(!is_own_ped(&[entity(OTHER)], Some(&entity(OWN))));
+        assert!(!is_own_ped(&[entity(OWN)], None), "no person of its own");
+        assert!(
+            !is_own_ped(&[json!(null)], Some(&json!(null))),
+            "nil is nobody"
+        );
+        assert!(!is_own_ped(&[json!({"player": 1})], Some(&entity(OWN))));
+        assert!(!is_own_ped(&[], Some(&entity(OWN))));
     }
 
     #[test]
