@@ -25,10 +25,6 @@ class Notes(unittest.TestCase):
         self.assertEqual(notes.notes_of("Subject\n\nPatch notes: none" + TRAILERS), [])
         self.assertEqual(notes.notes_of("Subject [skip ci]" + TRAILERS), [("Under the hood", "Subject")])
 
-    def test_names_that_are_not_ours_do_not_reach_players(self):
-        told = notes.written(["S\n\nPatch notes:\n- New: Home opens the overlay."])
-        self.assertEqual(told, "**New**\n- Home opens the overlay.")
-
 
 if __name__ == "__main__":
     unittest.main()

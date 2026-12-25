@@ -37,9 +37,6 @@ from pathlib import Path
 
 # Never named in anything players read: taken out of a line, never the line itself.
 HIDDEN = re.compile(r"\b(darner|cnf|victory)\b", re.IGNORECASE)
-# Another company's mark, once our working title of the overlay in the game.
-MARK = re.compile(r"\boverlay\b", re.IGNORECASE)
-OVERLAY = "overlay"
 # The portal keeps notes of at most this many characters (releases.notes) and refuses longer ones.
 NOTES_MOST = 20000
 # The groups, in the order players read them.
@@ -108,7 +105,7 @@ def written(log):
     grouped = {name: [] for name in GROUPS}
     for message in log:
         for group, line in notes_of(message):
-            line = re.sub(r"  +", " ", HIDDEN.sub("", MARK.sub(OVERLAY, line))).strip()
+            line = re.sub(r"  +", " ", HIDDEN.sub("", line)).strip()
             if line and line not in grouped[group]:
                 grouped[group].append(line)
     parts = [f"**{name}**\n" + "\n".join(f"- {line}" for line in lines) for name, lines in grouped.items() if lines]
