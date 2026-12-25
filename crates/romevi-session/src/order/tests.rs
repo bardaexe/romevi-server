@@ -450,12 +450,11 @@ fn samples() -> Vec<(Order, Event)> {
                     position: [x, y, z],
                     sprite: Some(ATM_ICON),
                     scale: 1.5,
-                    radius: None,
                     player: Some(3),
-                    entity: None,
                     flashing: true,
                     label: Some("Cash machine".into()),
                     colour: Some(RED),
+                    ..marks::Blip::default()
                 }],
             }),
             old(

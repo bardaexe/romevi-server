@@ -1,6 +1,6 @@
 **Before you update**
 - The configuration is TOML now: `server.toml`, `permissions.toml` and `secrets.toml` instead of `.cfg` files. The new server does not read a `.cfg` file and does not start without the new ones: `romevi-server init` writes them, and https://docs.romevi.net/owners/server-toml lists every setting.
-- This build speaks protocol 41. A game of an older version cannot join it, and a newer game cannot join an older server.
+- This build speaks protocol 42. A game of an older version cannot join it, and a newer game cannot join an older server.
 - Keep a copy of your server's folder before the first start.
 - On Windows the server needs the Visual C++ runtime: https://docs.romevi.net/owners/install
 
@@ -19,6 +19,7 @@
 - Broken and looted objects of the map, torn doors, burst tyres and missing windows are the same in every player's game.
 - You decide whether the items the game lays out can be taken, and whether shops, registers and safes can be robbed.
 - Bots for testing, a relay for servers that cannot open a port, and a container image.
+- A resource can keep a blip's icon on the big map however far out a player zooms.
 - You can limit how many connections one address may open at once: `connections_per_address` under `[players]`.
 
 **Improved**

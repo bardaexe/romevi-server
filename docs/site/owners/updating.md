@@ -170,7 +170,7 @@ checks off, and `enabled = false` sends everything in range again. See [Visibili
 
 ## What changed in this build
 
-This build speaks **protocol 41**. Players need ROME VI of protocol 41 to join; those who play with
+This build speaks **protocol 42**. Players need ROME VI of protocol 42 to join; those who play with
 [ROME VI in their own game runtime](../players/other-launchers.md) get it by themselves. The
 configuration is TOML now: **write your `server.toml` before you update**
 ([The settings](server-toml.md)); a `.cfg` file is not read any more.
@@ -413,9 +413,9 @@ when it goes from Dev to Release.
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 41, so it needs a game of
-protocol 41 as well: protocol 40 games cannot join it, nor can this build's games join a protocol
-40 server. A game of another protocol, older or newer, is refused when it joins, and the player
+conversation between them. This server build speaks protocol 42, so it needs a game of
+protocol 42 as well: protocol 41 games cannot join it, nor can this build's games join a protocol
+41 server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 
 In practice:
