@@ -113,7 +113,9 @@ its spawn. Some switches still restart the game:
 
 ## Leaving
 
-Quit the game. You can join another server from the list.
+Open ROME VI over the game and press **Leave the server**, or quit the game. A game you started from
+ROME VI's launcher closes, and the launcher with its server list is in front of you again. A game you
+start with another launcher goes [back to your story](other-launchers.md#joining-a-server-and-coming-back).
 
 ## When joining fails
 

@@ -13,6 +13,9 @@ it. You put **one file**, `romevi.dll`, in the runtime's `mods` folder. It downl
 ROME VI, keeps it up to date and is there the next time you start the game. Your own launcher,
 your story and your other mods stay as they are.
 
+**No such runtime?** Then use [ROME VI's launcher](launcher.md): it installs ROME VI's own game build,
+which is made for playing on servers. Both ways join the same servers with the same account.
+
 ## Which runtimes
 
 | Runtime | Where `romevi.dll` goes | Tried in the game |
