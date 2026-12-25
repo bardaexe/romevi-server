@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 use romevi_session::PlayerId;
-use romevi_session::entity::{self, EntityId, PackedBody, Report, Take, status};
+use romevi_session::entity::{self, EntityId, Report, status};
 use serde_json::{Value, json};
 
 use crate::game::local::Reading;
@@ -18,13 +18,14 @@ use crate::game::{Game, entity as handle, making};
 use crate::platform::telemetry::{self, Entity, Record, decision};
 use crate::world::registry;
 
-use super::body::{record, state, take_up, wreck};
+use super::body::{record, wreck};
 use super::copies::{Copy, Following, VEHICLES, Vehicles, guid, publish};
 use super::follow::follow;
 use super::lights;
 use super::orders::Order;
 use super::orders::{KEPT, LEAVE_AT_ONCE, leave_flags};
 use super::seat::seat;
+use super::simulated::simulate;
 
 /// A car of the player's own let go of this shortly before the player changed routing bucket
 /// left their view because of the change: it goes.
@@ -301,47 +302,6 @@ fn show_or_wreck(
             &shared.body,
             now,
         );
-    }
-}
-
-/// A copy this game simulates: a new generation (a hand-over, or a resource's change) taken up
-/// once, as far as the server names it, and its state read back for the report. The car this
-/// game brought in is where it is.
-fn simulate(
-    game: &Game,
-    copy: &mut Copy,
-    vehicle: &Value,
-    shared: &entity::Shared,
-    reports: &mut Vec<Report>,
-) {
-    let now = Instant::now();
-    // A door that is off is neither opened, shut nor said to be open.
-    let doors_there = !shared.detail.vehicle_detail().condition.doors_off;
-    if copy.generation != shared.generation {
-        if copy.generation != 0 || !copy.adopted {
-            // A copy new to this game starts from the whole of the server's state.
-            let mut take = if copy.generation == 0 {
-                Take::ALL
-            } else {
-                shared.take
-            };
-            take.doors &= doors_there;
-            let swinging = take_up(game, vehicle, &shared.body, take);
-            copy.held.hold(swinging, shared.body.doors, now);
-        }
-        copy.generation = shared.generation;
-    }
-    let Some(mut state) = state(game, vehicle, shared.body.flags) else {
-        return;
-    };
-    state.doors = copy.held.report(state.doors, now) & doors_there;
-    if let Ok(body) = PackedBody::pack(&state) {
-        lights::note_sent(&mut copy.following.shown, shared.id, &state, now);
-        reports.push(Report {
-            id: shared.id,
-            generation: shared.generation,
-            body,
-        });
     }
 }
 

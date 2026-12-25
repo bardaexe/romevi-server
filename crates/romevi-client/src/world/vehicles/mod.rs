@@ -64,6 +64,7 @@ mod push;
 mod radio;
 mod seat;
 mod shown;
+mod simulated;
 mod state;
 mod state_game;
 mod state_plate;
