@@ -48,7 +48,7 @@ unsafe impl Send for Shot {}
 static SHOT: Mutex<Option<Shot>> = Mutex::new(None);
 
 /// How a back buffer's pixels are laid out, when they can be read.
-fn layout_of(format: DXGI_FORMAT) -> Option<Layout> {
+pub(super) fn layout_of(format: DXGI_FORMAT) -> Option<Layout> {
     match format {
         DXGI_FORMAT_R8G8B8A8_UNORM
         | DXGI_FORMAT_R8G8B8A8_UNORM_SRGB
@@ -102,7 +102,7 @@ pub(super) unsafe fn frame(present: &Present, keep: &dyn Fn(*mut c_void)) {
 ///
 /// # Safety
 /// `buffer` is a live COM object.
-unsafe fn only_ours(buffer: &ID3D12Resource) -> bool {
+pub(super) unsafe fn only_ours(buffer: &ID3D12Resource) -> bool {
     let Ok(counted) = buffer.cast::<IUnknown>() else {
         return false;
     };
@@ -125,35 +125,81 @@ unsafe fn copy(
     ask: &Ask,
     keep: &dyn Fn(*mut c_void),
 ) -> Result<Shot, String> {
+    let lent = Lent {
+        device,
+        list,
+        target,
+        present,
+        keep,
+    };
+    // SAFETY: the caller's contract.
+    let copied = unsafe { copy_frame(&lent, None) }?;
+    Ok(Shot {
+        ask: ask.clone(),
+        buffer: copied.buffer,
+        width: copied.width,
+        height: copied.height,
+        pitch: copied.pitch,
+        layout: copied.layout,
+        waited: 0,
+    })
+}
+
+/// What a present lends to copy its back buffer with.
+pub(super) struct Lent<'a> {
+    pub device: &'a ID3D12Device,
+    pub list: &'a ID3D12GraphicsCommandList,
+    pub target: &'a ID3D12Resource,
+    pub present: &'a Present,
+    pub keep: &'a dyn Fn(*mut c_void),
+}
+
+/// The back buffer copied, or to be read once its list has run.
+pub(super) struct Copied {
+    pub buffer: ID3D12Resource,
+    pub width: u32,
+    pub height: u32,
+    pub pitch: u32,
+    pub layout: Layout,
+}
+
+/// The bytes a row of the back buffer takes in a copy, and the bytes of the whole copy.
+pub(super) fn copy_size(present: &Present) -> (u32, u64) {
+    let pitch = (present.width * PIXEL_BYTES).next_multiple_of(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT);
+    (pitch, u64::from(pitch) * u64::from(present.height))
+}
+
+/// The back buffer copied into `into` (a read-back buffer of at least [`copy_size`]'s bytes), or
+/// into a new buffer, on the lent list. Refused in HDR and for a format that cannot be read.
+///
+/// # Safety
+/// As [`frame`]: an open list on the lent device, before anything is drawn into the back buffer.
+pub(super) unsafe fn copy_frame(
+    lent: &Lent<'_>,
+    into: Option<ID3D12Resource>,
+) -> Result<Copied, String> {
+    let Lent {
+        device,
+        list,
+        target,
+        present,
+        keep,
+    } = *lent;
     if present.color != 0 {
-        return Err("the game draws in HDR, which a photo cannot be taken of".to_owned());
+        return Err("the game draws in HDR, which cannot be captured".to_owned());
     }
     // SAFETY: a live resource.
     let format = unsafe { target.GetDesc() }.Format;
     let layout = layout_of(format)
         .ok_or_else(|| format!("the game's frame ({}) cannot be read", format.0))?;
     let (width, height) = (present.width, present.height);
-    let pitch = (width * PIXEL_BYTES).next_multiple_of(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT);
-    let size = u64::from(pitch) * u64::from(height);
-    // SAFETY: plain creation of a buffer.
-    let buffer = unsafe { readback(device, size) }.map_err(|e| e.to_string())?;
-    let to = D3D12_TEXTURE_COPY_LOCATION {
-        // SAFETY: a borrowed pointer the location never releases.
-        pResource: unsafe { std::mem::transmute_copy(&buffer) },
-        Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
-        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
-            PlacedFootprint: D3D12_PLACED_SUBRESOURCE_FOOTPRINT {
-                Offset: 0,
-                Footprint: D3D12_SUBRESOURCE_FOOTPRINT {
-                    Format: format,
-                    Width: width,
-                    Height: height,
-                    Depth: 1,
-                    RowPitch: pitch,
-                },
-            },
-        },
+    let (pitch, size) = copy_size(present);
+    let buffer = match into {
+        Some(buffer) => buffer,
+        // SAFETY: plain creation of a buffer.
+        None => unsafe { readback(device, size) }.map_err(|e| e.to_string())?,
     };
+    let to = footprint(&buffer, format, (width, height), pitch);
     let from = D3D12_TEXTURE_COPY_LOCATION {
         // SAFETY: as above.
         pResource: unsafe { std::mem::transmute_copy(target) },
@@ -177,22 +223,49 @@ unsafe fn copy(
         )]);
     }
     keep(buffer.as_raw());
-    Ok(Shot {
-        ask: ask.clone(),
+    Ok(Copied {
         buffer,
         width,
         height,
         pitch,
         layout,
-        waited: 0,
     })
+}
+
+/// Where a copy of a `format` picture of `size` goes in `buffer`, rows `pitch` bytes apart.
+fn footprint(
+    buffer: &ID3D12Resource,
+    format: DXGI_FORMAT,
+    (width, height): (u32, u32),
+    pitch: u32,
+) -> D3D12_TEXTURE_COPY_LOCATION {
+    D3D12_TEXTURE_COPY_LOCATION {
+        // SAFETY: a borrowed pointer the location never releases.
+        pResource: unsafe { std::mem::transmute_copy(buffer) },
+        Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
+        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+            PlacedFootprint: D3D12_PLACED_SUBRESOURCE_FOOTPRINT {
+                Offset: 0,
+                Footprint: D3D12_SUBRESOURCE_FOOTPRINT {
+                    Format: format,
+                    Width: width,
+                    Height: height,
+                    Depth: 1,
+                    RowPitch: pitch,
+                },
+            },
+        },
+    }
 }
 
 /// A buffer of `size` bytes the processor reads, a copy destination.
 ///
 /// # Safety
 /// `device` is live.
-unsafe fn readback(device: &ID3D12Device, size: u64) -> windows::core::Result<ID3D12Resource> {
+pub(super) unsafe fn readback(
+    device: &ID3D12Device,
+    size: u64,
+) -> windows::core::Result<ID3D12Resource> {
     let mut made: Option<ID3D12Resource> = None;
     // SAFETY: plain creation of a buffer.
     unsafe {

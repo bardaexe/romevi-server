@@ -251,7 +251,8 @@ pub(crate) fn scaled(frame: &Frame, most_width: u32) -> (u32, u32, Vec<u8>) {
     (width, height, rgba)
 }
 
-fn rgba_of(layout: Layout, pixel: &[u8]) -> [u8; PIXEL_BYTES] {
+/// One pixel of the back buffer, laid out as `layout`, as RGBA.
+pub(crate) fn rgba_of(layout: Layout, pixel: &[u8]) -> [u8; PIXEL_BYTES] {
     match layout {
         Layout::Rgba8 => [pixel[0], pixel[1], pixel[2], OPAQUE],
         Layout::Bgra8 => [pixel[2], pixel[1], pixel[0], OPAQUE],

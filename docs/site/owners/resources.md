@@ -302,15 +302,18 @@ already kept stay as they were.
 
 ## Recordings of players
 
-A resource may record a player's microphone ([Recordings of players](../developers/recordings.md)),
-once that player allowed it in their own game. The recordings are kept in `db/recordings/`, one
-folder per resource, apart from its files. Voice takes about 14 MB an hour. These limits hold:
+A resource may record a player's microphone or screen ([Recordings of
+players](../developers/recordings.md)), once that player allowed it in their own game. The
+recordings are kept in `db/recordings/`, one folder per resource, apart from its files. Voice
+takes about 14 MB an hour; the screen about 360 MB an hour at 800 kbit/s and 680 MB at 1500.
+These limits hold:
 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | [`recordings_max_resource_mb`](ref:setting/recordings_max_resource_mb) | `1024` | The most one resource keeps, every recording together, in MiB; `0` turns recordings off. |
 | [`recordings_max_total_mb`](ref:setting/recordings_max_total_mb) | `8192` | The most every resource keeps together, in MiB. |
 | [`recordings_max_at_once`](ref:setting/recordings_max_at_once) | `32` | The most recordings under way on the whole server. |
+| [`recordings_max_screen_kbps`](ref:setting/recordings_max_screen_kbps) | `1500` | The most kbit/s a screen recording is encoded at, 200 to 4000; a script that asks for more gets this. |
 
 ```cfg
 set recordings_max_resource_mb 0

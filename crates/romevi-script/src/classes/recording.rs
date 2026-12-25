@@ -1,7 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Recordings of players: `player:RecordVoice(options)` and `recording:Stop()`
+//! Recordings of players: `player:RecordVoice(options)`, `player:RecordScreen(options)` and
+//! `recording:Stop()`
 //! (`api/recording.lua`). The script asks here ([`primitives`]); the server begins the file,
 //! orders the recording from the player's game, which asks the player when it must, and tells
 //! the resource how it went through the internal hooks `romevi:recordStarted`,
@@ -10,6 +11,7 @@
 
 use crate::runtime::{Outbound, Resource};
 use mlua::Function;
+use romevi_session::screen::Video;
 use std::sync::{
     Arc,
     atomic::{AtomicU64, Ordering},
@@ -17,22 +19,56 @@ use std::sync::{
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
-/// The kinds a script may record, as `api/recording.lua` names them.
-const KINDS: [&str; 1] = ["microphone"];
+/// What `record` is called with: the player, the kind, the name, the reason, and a screen
+/// recording's width, frames a second and bitrate (none for a voice recording).
+type RecordArgs = (
+    u64,
+    String,
+    String,
+    String,
+    Option<u32>,
+    Option<u32>,
+    Option<u32>,
+);
 
-/// The primitives of recordings: `record(player, kind, name, reason)` asks for recording `kind`
-/// of player `player` named `name` (empty: the server names it) with `reason` shown to the
-/// player; it gives the recording's number, or nil and why it cannot ask. `recordStop(id)` asks
-/// the server to end it.
+/// The kinds a script may record, as `api/recording.lua` names them.
+const KINDS: [&str; 2] = ["microphone", "screen"];
+
+/// A screen recording's picture from the script's `width`, `fps` and `kbps`: none for another
+/// kind; why not when one is outside its limits.
+fn video_of(kind: &str, numbers: [Option<u32>; 3]) -> Result<Option<Video>, String> {
+    if kind != "screen" {
+        return Ok(None);
+    }
+    let defaults = Video::default();
+    let video = Video {
+        width: numbers[0].unwrap_or(defaults.width),
+        fps: numbers[1].unwrap_or(defaults.fps),
+        kbps: numbers[2].unwrap_or(defaults.kbps),
+    };
+    if !video.fits() {
+        return Err("the picture's width, frames a second or bitrate is out of its limits".into());
+    }
+    Ok(Some(video))
+}
+
+/// The primitives of recordings: `record(player, kind, name, reason, width, fps, kbps)` asks for
+/// recording `kind` of player `player` named `name` (empty: the server names it) with `reason`
+/// shown to the player (a screen recording's picture as the last three); it gives the
+/// recording's number, or nil and why it cannot ask. `recordStop(id)` asks the server to end it.
 pub(crate) fn primitives(resource: &Resource, primitives: &mlua::Table) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let owner: String = primitives.get("name")?;
     let state = Arc::clone(&resource.state);
     let record = lua.create_function(
-        move |_, (player, kind, name, reason): (u64, String, String, String)| {
+        move |_, (player, kind, name, reason, width, fps, kbps): RecordArgs| {
             if !KINDS.contains(&kind.as_str()) {
                 return Ok((None, Some(format!("`{kind}` is not a kind of recording"))));
             }
+            let video = match video_of(&kind, [width, fps, kbps]) {
+                Ok(video) => video,
+                Err(why) => return Ok((None, Some(why))),
+            };
             let Some(reason) = romevi_session::capture::check_reason(&reason) else {
                 return Ok((None, Some("the reason is too long".to_owned())));
             };
@@ -52,6 +88,7 @@ pub(crate) fn primitives(resource: &Resource, primitives: &mlua::Table) -> mlua:
                 resource: owner.clone(),
                 name,
                 reason,
+                video,
             });
             Ok((Some(id), None))
         },

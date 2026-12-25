@@ -5,6 +5,9 @@
 //! recording may start or a part be kept. The sizes and counts are given; nothing here reads a
 //! disk or a clock.
 
+use romevi_session::record::VOICE_BYTES_PER_SECOND;
+use romevi_session::screen::Video;
+
 /// What the owner allows (`recordings_*`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Limits {
@@ -14,6 +17,8 @@ pub(crate) struct Limits {
     pub total: u64,
     /// The recordings under way on the whole server.
     pub at_once: usize,
+    /// The most kbit/s a screen recording is encoded at.
+    pub screen_kbps: u32,
 }
 
 /// What is under way and kept now, as a rule weighs it.
@@ -62,6 +67,27 @@ pub(crate) fn may_keep(limits: &Limits, used: &Use, bytes: u64) -> bool {
         && used.total.saturating_add(bytes) <= limits.total
 }
 
+/// A screen recording's picture as the server orders it: the bitrate the script asked for,
+/// lowered to what the owner allows.
+pub(crate) fn screen_video(limits: &Limits, asked: Video) -> Video {
+    Video {
+        kbps: asked.kbps.min(limits.screen_kbps),
+        ..asked
+    }
+    .clamped()
+}
+
+/// The most bytes a second a player's capture stream is read at, for their recordings under
+/// way (`Some` picture for a screen recording, none for a voice one): what they may come at
+/// together, and never less than a voice recording's, for the last parts of one that ended.
+pub(crate) fn read_rate(recordings: impl IntoIterator<Item = Option<Video>>) -> u64 {
+    let together: u64 = recordings
+        .into_iter()
+        .map(|video| video.map_or(VOICE_BYTES_PER_SECOND, |video| video.bytes_per_second()))
+        .sum();
+    together.max(VOICE_BYTES_PER_SECOND)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -70,6 +96,7 @@ mod tests {
         resource: 100,
         total: 150,
         at_once: 2,
+        screen_kbps: 1500,
     };
 
     #[test]
@@ -117,5 +144,36 @@ mod tests {
             ..Use::default()
         };
         assert!(!may_keep(&LIMITS, &others, 10), "everyone's room");
+    }
+
+    #[test]
+    fn a_screen_recordings_bitrate_is_the_owners_at_most() {
+        let asked = Video {
+            kbps: 3000,
+            ..Video::default()
+        };
+        assert_eq!(screen_video(&LIMITS, asked).kbps, 1500);
+        assert_eq!(screen_video(&LIMITS, Video::default()).kbps, 800);
+        let low = Limits {
+            screen_kbps: 50,
+            ..LIMITS
+        };
+        assert_eq!(
+            screen_video(&low, Video::default()).kbps,
+            200,
+            "never below the least"
+        );
+    }
+
+    #[test]
+    fn a_stream_is_read_as_fast_as_its_recordings_may_come_together() {
+        assert_eq!(read_rate([]), VOICE_BYTES_PER_SECOND);
+        assert_eq!(read_rate([None]), VOICE_BYTES_PER_SECOND);
+        let screen = Video::default();
+        assert_eq!(read_rate([Some(screen)]), 150_000);
+        assert_eq!(
+            read_rate([Some(screen), None]),
+            150_000 + VOICE_BYTES_PER_SECOND
+        );
     }
 }

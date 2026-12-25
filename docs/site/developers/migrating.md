@@ -8,8 +8,17 @@ section: Moving over
 
 # Moving to protocol 43
 
-This build of ROME VI speaks protocol 43. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
+This build of ROME VI speaks protocol 44. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
+
+## What protocol 44 adds
+
+Players need a game build of protocol 44. Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:RecordScreen`](ref:method/Player:RecordScreen) | New: a recording of a player's screen into an MP4 file of your resource's, once the player allows it in their game | Use it for replays and reports ([Recordings of players](recordings.md#recording-the-screen)) |
+| [`recordings_max_screen_kbps`](ref:setting/recordings_max_screen_kbps) | New setting: the most bitrate a screen recording is encoded at (1500 kbit/s unless set) | Nothing, unless you want another |
 
 ## What protocol 43 adds
 

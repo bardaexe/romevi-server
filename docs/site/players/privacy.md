@@ -94,12 +94,14 @@ the game hears it within a couple of seconds and asks you again the next time.
 
 ## Recordings servers make
 
-A server may ask to record your microphone. The game asks you first, the same way as for
-screenshots, and the prompt says it is a recording. While it records, **REC MIC** shows in the
+A server may ask to record your microphone or your screen. The game asks you first, the same way
+as for screenshots, and the prompt says it is a recording; you answer for your microphone and your
+screen apart. While it records, **REC MIC**, **REC SCREEN** or **REC MIC + SCREEN** shows in the
 top-left corner of the game with the key that stops it: hold **F10** for a second to end every
-recording at once. Your microphone opens for it without the talk key, and nothing of it is sent
+recording at once. A screen recording holds only the game's picture (no pages, no sound) and
+only while that sign shows. Your microphone opens for it without the talk key, and nothing of it is sent
 to other players. A recording also ends when you take your answer back in the launcher (within a
-couple of seconds), when you turn voice off, when you leave the server, and when the game cannot
+couple of seconds), when you turn voice off (for your microphone), when you leave the server, and when the game cannot
 show its sign for ten seconds (minimised). The server keeps the recording as a file.
 
 ## The community benchmark

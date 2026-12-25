@@ -4,9 +4,8 @@
 //! The capture stream over in-memory streams: only a seat's, only parts of the recordings the
 //! server ordered from it, and only what a recording of its kind writes.
 use super::*;
-use crate::resources::recordings::{Table, lock};
+use crate::resources::recordings::{Of, Table, lock};
 use romevi_link::memory::{self, Pipe};
-use romevi_session::capture::Kind;
 
 fn server() -> Server {
     Server::bind(ServerOptions {
@@ -79,7 +78,7 @@ fn a_capture_stream_keeps_only_the_seats_ordered_recordings() {
     assert!(server.shared.recordings.set(Arc::clone(&shared)).is_ok());
     let now = Instant::now();
     lock(&shared)
-        .begin((5, id, Kind::Microphone), "voicemail", "hi", now)
+        .begin((5, id, Of::Voice), "voicemail", "hi", now)
         .unwrap();
     lock(&shared).started(id, 5);
 

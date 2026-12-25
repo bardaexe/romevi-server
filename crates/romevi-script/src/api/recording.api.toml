@@ -2,13 +2,14 @@
 name = "Recording"
 kind = "class"
 sides = ["server"]
-summary = "A recording of a player's microphone, kept by the server as a file of this resource's."
+summary = "A recording of a player's microphone or screen, kept by the server as a file of this resource's."
 description = """
-`player:RecordVoice` makes one, once the player allowed it in their own game: their game asks
-them, their launcher keeps the answer on their PC, and a `REC MIC` sign shows over their game
-for as long as it records, naming the key that stops it (F10, held for a second). It records for
-as long as the script, the player and the server's limits allow, into an Ogg Opus file in this
-resource's recordings on the server (`Recording.List`). Each part written is a whole file, so a
+`player:RecordVoice` or `player:RecordScreen` makes one, once the player allowed it in their own
+game: their game asks them, their launcher keeps the answer on their PC, and a `REC MIC` or
+`REC SCREEN` sign shows over their game for as long as it records, naming the key that stops it
+(F10, held for a second). It records for as long as the script, the player and the server's
+limits allow, into an Ogg Opus file (voice) or an MP4 file (screen) in this resource's recordings
+on the server (`Recording.List`). Each part written is a whole file, so a
 recording cut off (the player left, the server stopped) still plays.
 
 A recording ends when the script stops it, the player holds the stop key, takes their yes back
@@ -69,8 +70,8 @@ summary = "The player it records; nil once they left."
 
 [[class.property]]
 name = "Kind"
-type = "'voice'"
-summary = "What it records: `'voice'`, the player's microphone."
+type = "'voice'|'screen'"
+summary = "What it records: `'voice'`, the player's microphone, or `'screen'`, the game's picture."
 
 [[class.property]]
 name = "Name"
@@ -149,12 +150,45 @@ fields = [
   { name = "reason", type = "string?", doc = "Why your server records them, at most 120 characters: shown on the player's prompt as the server's own words." },
 ]
 
+[[extend.method]]
+name = "RecordScreen"
+summary = "Records the player's screen into an MP4 file of this resource's, once they allow it in their game."
+description = """
+Asked of the player as `RecordVoice` is, as its own kind (`screen`): the player answers for their
+screen apart from their microphone. It records the game's picture as they see it, without any
+page of the server's or the framework's and without sound, while a `REC SCREEN` sign shows over
+their game; a frame is kept only while that sign was drawn. The player's own Windows encodes it
+as H.264 (about 360 MB an hour at 800 kbit/s); every part written ends a whole fragment, so a
+recording cut off still plays.
+
+The promise resolves with the `Recording` once their game started it. It rejects as
+`RecordVoice` does (with `the player did not allow recording their screen`), and with
+`this PC has no video encoder` (a Windows without one, some Wine or Proton setups) or when the
+game draws in HDR. The bitrate is lowered to the owner's `recordings_max_screen_kbps`.
+
+What was on the player's screen is personal data: keep it only as long as your server needs it.
+"""
+params = [{ name = "options", type = "RecordScreenOptions?" }]
+returns = [{ type = "Promise", doc = "Resolves with a `Recording`." }]
+see = ["ref:class/Recording", "ref:setting/recordings_max_screen_kbps"]
+
+[[shape]]
+name = "RecordScreenOptions"
+summary = "What `player:RecordScreen` takes."
+fields = [
+  { name = "name", type = "string?", doc = "Its file's name without its extension: 1 to 64 of A-Z a-z 0-9 _ -. `screen-<player id>-<unix seconds>` when left out." },
+  { name = "reason", type = "string?", doc = "Why your server records them, at most 120 characters: shown on the player's prompt as the server's own words." },
+  { name = "width", type = "integer?", doc = "The most pixels wide, 320 to 1280; 640 when left out. The picture is scaled down by a whole step to fit, keeping its shape." },
+  { name = "fps", type = "integer?", doc = "Frames a second, 5 to 30; 15 when left out." },
+  { name = "kbps", type = "integer?", doc = "The bitrate in kbit/s, 200 to 4000; 800 when left out. Lowered to `recordings_max_screen_kbps`." },
+]
+
 [[shape]]
 name = "RecordingFile"
 summary = "A recording on the server."
 fields = [
   { name = "name", type = "string", doc = "Its whole name, with its extension." },
-  { name = "kind", type = "'voice'", doc = "What it is of." },
+  { name = "kind", type = "'voice'|'screen'", doc = "What it is of." },
   { name = "bytes", type = "integer", doc = "Its size." },
   { name = "seconds", type = "number", doc = "How long it is." },
 ]

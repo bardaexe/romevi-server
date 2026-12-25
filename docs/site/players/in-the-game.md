@@ -75,8 +75,9 @@ screenshot taken shows a notice in the top-left corner for a few seconds.
 
 ## Recordings
 
-A server may ask to record your microphone; the game asks you first. While it records,
-**REC MIC** shows in the top-left corner: hold **F10** for a second to stop it. See
+A server may ask to record your microphone or your screen; the game asks you first. While it
+records, **REC MIC** or **REC SCREEN** shows in the top-left corner: hold **F10** for a second to
+stop it. See
 [Privacy](privacy.md#recordings-servers-make).
 
 ## Keys the game shows

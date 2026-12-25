@@ -15,6 +15,7 @@ use romevi_session::packet::ToServer;
 use romevi_session::record::{Ask, End, MAX_WHY};
 
 use super::life::{Life, Now};
+use super::screen::Recorder;
 use super::upload::{self, Upload};
 use super::voice;
 use crate::pages::capture::{consent::Decision, sign};
@@ -27,10 +28,44 @@ const STOP_KEY_NAME: &str = "F10";
 /// The most orders kept waiting for the player's answer; past it, the newest is refused.
 const MOST_ASKING: usize = 8;
 
+/// What a recording under way records.
+enum Source {
+    Voice(Arc<voice::Clip>),
+    Screen(Recorder),
+}
+
+impl Source {
+    fn kind(&self) -> Kind {
+        match self {
+            Source::Voice(_) => Kind::Microphone,
+            Source::Screen(_) => Kind::Screen,
+        }
+    }
+
+    /// How it went wrong, if it did.
+    fn broken(&self) -> Option<End> {
+        match self {
+            Source::Voice(clip) => clip.failed().then_some(End::Slow),
+            Source::Screen(recorder) => recorder.broken(),
+        }
+    }
+
+    /// It ends: its last parts are queued.
+    fn finish(self) {
+        match self {
+            Source::Voice(clip) => {
+                crate::voice::record_to(None);
+                clip.finish();
+            }
+            Source::Screen(recorder) => recorder.finish(),
+        }
+    }
+}
+
 /// One recording under way.
 struct Running {
     life: Life,
-    clip: Arc<voice::Clip>,
+    source: Source,
 }
 
 #[derive(Default)]
@@ -77,7 +112,7 @@ fn asked(ask: &Ask) {
     if !ask.fits() {
         return with(|state| refuse(state, ask.id, "the order's words are too long"));
     }
-    if ask.kind != Kind::Microphone {
+    if !RECORDED.contains(&ask.kind) {
         return with(|state| refuse(state, ask.id, "this game does not record that"));
     }
     let decision = crate::pages::capture::want(ask.kind, ask.id, &ask.resource, &ask.reason);
@@ -89,9 +124,15 @@ fn asked(ask: &Ask) {
     });
 }
 
+/// The kinds this game records.
+const RECORDED: [Kind; 2] = [Kind::Microphone, Kind::Screen];
+
 /// The player's answers for the orders that waited for them.
 fn answered(state: &mut State) {
-    for (want, decision) in crate::pages::capture::decided(Kind::Microphone) {
+    let decided = RECORDED
+        .into_iter()
+        .flat_map(crate::pages::capture::decided);
+    for (want, decision) in decided.collect::<Vec<_>>() {
         let Some(at) = state.asking.iter().position(|ask| ask.id == want.id) else {
             continue;
         };
@@ -106,31 +147,50 @@ fn answered(state: &mut State) {
 
 /// Start recording `ask`, allowed as `grant`.
 fn begin(state: &mut State, ask: &Ask, grant: crate::pages::capture::consent::Grant) {
-    if !crate::voice::running() {
-        return refuse(state, ask.id, "the player's voice is off");
+    if state
+        .running
+        .values()
+        .any(|running| running.source.kind() == ask.kind)
+    {
+        return refuse(state, ask.id, "the player is being recorded so already");
     }
-    if !state.running.is_empty() {
-        return refuse(state, ask.id, "the microphone is being recorded already");
-    }
-    let upload = session_upload(state);
-    let Some(clip) = voice::Clip::start(ask.id, upload) else {
-        return refuse(state, ask.id, "the recording could not be made");
+    let source = match made(state, ask) {
+        Ok(source) => source,
+        Err(why) => return refuse(state, ask.id, &why),
     };
-    crate::voice::record_to(Some(clip.clone()));
     let life = Life {
         started: Instant::now(),
         kept: grant == crate::pages::capture::consent::Grant::Kept,
     };
-    state.running.insert(ask.id, Running { life, clip });
+    state.running.insert(ask.id, Running { life, source });
     tracing::info!(
-        "capture: recording {} of the microphone for {}",
+        "capture: recording {} of the {} for {}",
         ask.id,
+        ask.kind.name(),
         ask.resource
     );
     state
         .outbox
         .push_back(ToServer::RecordStarted { id: ask.id });
     show(state);
+}
+
+/// What records `ask`: the microphone (voice must be on) or the screen; or why it cannot.
+fn made(state: &mut State, ask: &Ask) -> Result<Source, String> {
+    let upload = session_upload(state);
+    match (ask.kind, ask.video) {
+        (Kind::Screen, Some(video)) => Recorder::start(ask.id, video, upload).map(Source::Screen),
+        (Kind::Microphone, None) => {
+            if !crate::voice::running() {
+                return Err("the player's voice is off".to_owned());
+            }
+            let clip = voice::Clip::start(ask.id, upload)
+                .ok_or_else(|| "the recording could not be made".to_owned())?;
+            crate::voice::record_to(Some(clip.clone()));
+            Ok(Source::Voice(clip))
+        }
+        _ => Err("this game does not record that".to_owned()),
+    }
 }
 
 /// The session's upload, its thread started on first use.
@@ -148,8 +208,7 @@ fn end(state: &mut State, id: u64, why: End) {
     let Some(running) = state.running.remove(&id) else {
         return;
     };
-    crate::voice::record_to(None);
-    running.clip.finish();
+    running.source.finish();
     if let Some((upload, _)) = &state.upload {
         upload.forget(id);
     }
@@ -162,9 +221,15 @@ fn end(state: &mut State, id: u64, why: End) {
 
 /// What the sign shows of the recordings under way.
 fn show(state: &State) {
+    let recording = |kind: Kind| {
+        state
+            .running
+            .values()
+            .any(|running| running.source.kind() == kind)
+    };
     sign::set_recording(sign::Recording {
-        microphone: !state.running.is_empty(),
-        screen: false,
+        microphone: recording(Kind::Microphone),
+        screen: recording(Kind::Screen),
         stop_key: STOP_KEY_NAME,
     });
 }
@@ -186,22 +251,22 @@ pub(crate) fn frame(now: Instant) {
     with(|state| {
         answered(state);
         let upload = state.upload.as_ref().map(|(upload, _)| Arc::clone(upload));
-        let moment = |id: u64, clip: &voice::Clip| Now {
+        let moment = |id: u64, source: &Source| Now {
             at: now,
             sign_drawn: sign::last_drawn(),
             stop_held: state.stop_held,
-            still_allowed: crate::pages::capture::allows(Kind::Microphone),
-            voice_on: crate::voice::running(),
+            still_allowed: crate::pages::capture::allows(source.kind()),
+            voice_on: source.kind() != Kind::Microphone || crate::voice::running(),
             upload: upload
                 .as_ref()
                 .and_then(|upload| upload.broken(id))
-                .or(clip.failed().then_some(End::Slow)),
+                .or(source.broken()),
         };
         let ending: Vec<(u64, End)> = state
             .running
             .iter()
             .filter_map(|(id, running)| {
-                Some((*id, running.life.ends(&moment(*id, &running.clip))?))
+                Some((*id, running.life.ends(&moment(*id, &running.source))?))
             })
             .collect();
         for (id, why) in ending {
@@ -231,8 +296,8 @@ pub(crate) fn clear() {
     let Some(state) = state else {
         return;
     };
-    if !state.running.is_empty() {
-        crate::voice::record_to(None);
+    for running in state.running.into_values() {
+        running.source.finish();
     }
     sign::set_recording(sign::Recording::default());
     if let Some((upload, thread)) = state.upload {

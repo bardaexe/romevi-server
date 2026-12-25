@@ -139,3 +139,35 @@ fn unknown_options_and_a_long_reason_are_errors_of_the_script() {
     assert!(printed[0].contains("title"), "{printed:?}");
     assert!(printed[1].contains("reason is at most"), "{printed:?}");
 }
+
+#[test]
+fn a_screen_recording_asks_with_its_picture_and_checks_its_numbers() {
+    let script = "Command.Register('go', function()
+            Player.Get(3):RecordScreen({ name = 'race', width = 1280, fps = 30 })
+            Player.Get(3):RecordVoice()
+            print(pcall(function() Player.Get(3):RecordScreen({ fps = 60 }) end))
+            print(pcall(function() Player.Get(3):RecordVoice({ fps = 30 }) end))
+        end)";
+    let mut runtime = started(script);
+    runtime.command(0, "go", true).unwrap();
+    let mut videos = Vec::new();
+    let mut printed = Vec::new();
+    for out in runtime.drain() {
+        match out {
+            Outbound::Record { video, name, .. } => videos.push((name, video)),
+            Outbound::Log { message, .. } => printed.push(message),
+            _ => {}
+        }
+    }
+    let picture = romevi_session::screen::Video {
+        width: 1280,
+        fps: 30,
+        kbps: romevi_session::screen::DEFAULT_BITRATE,
+    };
+    assert_eq!(
+        videos,
+        [("race".to_owned(), Some(picture)), (String::new(), None)]
+    );
+    assert!(printed[0].contains("fps is 5 to 30"), "{printed:?}");
+    assert!(printed[1].contains("fps"), "{printed:?}");
+}

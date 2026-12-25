@@ -2059,15 +2059,18 @@ and their rules are the server's (`guard/`); a script sees a flag's category and
 
 ### 3.47 `Recording`
 
-A recording of a player's microphone, kept by the server as a file of its resource's. **New.**
-`player:RecordVoice({ name, reason })` asks the player's game, which asks the player on a prompt
+A recording of a player's microphone or screen, kept by the server as a file of its resource's.
+**New.** `player:RecordVoice({ name, reason })` or `player:RecordScreen({ name, reason, width, fps,
+kbps })` asks the player's game, which asks the player on a prompt
 of its own (the answer kept by their launcher, never told the server) and refuses what they did
-not allow; it resolves with the `Recording` once their game started it. A `REC MIC` sign shows
-over their game while it records, naming the stop key (F10, held a second). Files are Ogg Opus in
+not allow; it resolves with the `Recording` once their game started it. A `REC MIC` or `REC SCREEN`
+sign shows over their game while it records, naming the stop key (F10, held a second). Files are
+Ogg Opus (voice) or H.264 in fragmented MP4 (screen, encoded by the player's Windows, no sound) in
 `db/recordings/<resource>/`, valid at every part written, within `recordings_max_resource_mb`,
-`recordings_max_total_mb` and `recordings_max_at_once`.
+`recordings_max_total_mb`, `recordings_max_at_once` and, for the screen's bitrate,
+`recordings_max_screen_kbps`.
 
-- `recording.Id`, `.Player`, `.Kind` (`'voice'`), `.Name` (`hello.ogg`), `.Active`;
+- `recording.Id`, `.Player`, `.Kind` (`'voice'` or `'screen'`), `.Name` (`hello.ogg`), `.Active`;
   `recording:Stop()` (a promise of its `RecordingFile`), `recording:GetBytes()`,
   `recording:GetSeconds()`.
 - `Recording.List()`, `Recording.GetInfo(name)`, `Recording.Read(name, offset, length)` (at most

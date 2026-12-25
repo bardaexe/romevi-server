@@ -3,8 +3,9 @@
 
 //! A seat's capture stream (`CAPTURE <version>`, `romevi_session::record`): the parts of the
 //! recordings the server ordered from that game, one after another, written to their files
-//! (`resources::recordings`). A part is read only as fast as a recording's kind may come (QUIC
-//! holds the game back meanwhile); a part of a recording the server did not order from this
+//! (`resources::recordings`). A part is read only as fast as the seat's recordings under way may
+//! come together (a voice recording's fixed rate, a screen recording's bitrate with room,
+//! `world::recordings::read_rate`; QUIC holds the game back meanwhile); a part of a recording the server did not order from this
 //! seat is dropped, and one that is not what the kind writes ends its recording.
 
 use crate::{
@@ -15,7 +16,7 @@ use crate::{
     },
     resources::service::{AssetPace, RecordingKept, lock_recordings},
 };
-use romevi_session::record::{OPENED, VOICE_BYTES_PER_SECOND, is_hello, parse_part};
+use romevi_session::record::{OPENED, is_hello, parse_part};
 use romevi_session::{Duplex, Error, Wire};
 use std::{sync::atomic::Ordering, time::Instant};
 
@@ -50,15 +51,19 @@ impl Hub {
         wire.set_priority(romevi_session::record::PRIORITY);
         wire.write(OPENED)?;
         let mut pace = AssetPace::default();
-        pace.set_rate(VOICE_BYTES_PER_SECOND);
         let player = id.get();
         loop {
             let (recording, length) = parse_part(&wire.read_next()?)?;
             let bytes = wire.read_bytes(length)?;
-            let kept = lock_recordings(recordings).part(player, recording, &bytes, Instant::now());
+            let (kept, rate) = {
+                let mut table = lock_recordings(recordings);
+                let kept = table.part(player, recording, &bytes, Instant::now());
+                (kept, table.rate_of(player))
+            };
             if kept == RecordingKept::Ended {
                 log_ended(player, recording);
             }
+            pace.set_rate(rate);
             // Read the next part only once this one's share of the rate has passed.
             let wait = pace.take(length as u64, Instant::now());
             if !wait.is_zero() {

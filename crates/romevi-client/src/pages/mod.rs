@@ -17,6 +17,7 @@ pub(crate) mod notice;
 pub(crate) mod photo;
 pub(crate) mod profile_prompt;
 pub(crate) mod radio;
+pub(crate) mod screen_grab;
 pub(crate) mod site_consent;
 pub(crate) mod stats;
 pub(crate) mod voice_badge;

@@ -190,7 +190,8 @@ impl Host {
                 resource,
                 name,
                 reason,
-            } => self.record((player, id), resource, (name, reason)),
+                video,
+            } => self.record((player, id), resource, (name, reason), video),
             Outbound::RecordStop { id, resource } => self.record_stop(&resource, id),
         }
     }

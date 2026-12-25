@@ -75,6 +75,9 @@ pub unsafe fn present(present: *const Present) -> bool {
     // A photo for the server first, of the frame as the game drew it.
     // SAFETY: the caller's contract; nothing is drawn into the back buffer yet.
     unsafe { super::photo::frame(present, &keep) };
+    // A screen recording's frame, of the frame as the game drew it too.
+    // SAFETY: as above.
+    unsafe { super::grab::frame(present, &keep) };
     let Some(content) = shown(present) else {
         super::phone_screen::off();
         return false;

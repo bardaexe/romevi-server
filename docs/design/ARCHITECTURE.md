@@ -204,9 +204,11 @@ src/
   combat/       fight, hits, aim (what the local player aims at, for the server), blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
   pages/        host/, compose/, files, notice, profile_prompt, voice_badge (the voice's sign),
-                capture/ (the player's consent to captures, its prompt, the captures' sign)
+                capture/ (the player's consent to captures, its prompt, the captures' sign),
+                screen_grab (a screen recording's frames, copied at the present by compose/grab)
   capture/      recordings of the player for the server: the orders, each recording's life,
-                the microphone's clip, the capture stream's upload
+                the microphone's clip, screen/ (the screen's frames made NV12, Windows' H.264
+                encoder, the recording's thread), the capture stream's upload
   voice/        proximity voice in this game: run (the settings thread and the engine's life),
                 carrier (the seat's voice lane), talk (the key), scene, settings, report,
                 effects (the server's table of voice effects, for the engine),

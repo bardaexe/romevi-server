@@ -1,18 +1,21 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Recordings of players (`player:RecordVoice`, `romevi_session::record`): the host begins a
+//! Recordings of players (`player:RecordVoice`, `player:RecordScreen`, `romevi_session::record`):
+//! the host begins a
 //! script's recording on the shelf, orders it from the player's game, hears the game's answers
 //! and tells the resource how it went (`romevi:recordStarted`, `romevi:recordRefused`,
 //! `romevi:recordEnded`, then `Recording.OnEnded`). The parts themselves come on the capture
 //! streams (`net::capture`), into the same table.
 
 use super::Host;
-use crate::resources::recordings::{self as recordings, Done, Shared, Table, lock};
+use crate::resources::recordings::{self as recordings, Done, Of, Shared, Table, lock};
+use crate::world::recordings::screen_video;
 use romevi_script::Runtime;
 use romevi_session::Order;
 use romevi_session::capture::{Kind, NOT_ALLOWED, NOT_ASKABLE};
 use romevi_session::record::{Ask, End, MAX_WHY, Stop};
+use romevi_session::screen::Video;
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -37,42 +40,47 @@ pub(super) fn shared(
 }
 
 /// The name a recording of `player` is given when the script names none: `voice-<player>-<unix
-/// seconds>`, and a number after it on a later try.
-fn default_name(player: u64, attempt: u32) -> String {
+/// seconds>` (or `screen-...`), and a number after it on a later try.
+fn default_name(of: Of, player: u64, attempt: u32) -> String {
     let seconds = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
+    let word = of.format().word();
     match attempt {
-        0 => format!("voice-{player}-{seconds}"),
-        _ => format!("voice-{player}-{seconds}-{attempt}"),
+        0 => format!("{word}-{player}-{seconds}"),
+        _ => format!("{word}-{player}-{seconds}-{attempt}"),
     }
 }
 
 impl Host {
-    /// A script's recording `id` of `player`'s microphone for `resource`, named `name` (empty:
-    /// named here), with `reason` for the player's prompt: begun and ordered, or refused.
+    /// A script's recording `id` of `player`'s microphone (no `video`) or screen (its picture)
+    /// for `resource`, named `name` (empty: named here), with `reason` for the player's prompt:
+    /// begun and ordered, or refused. A screen recording's bitrate is lowered to the owner's
+    /// most.
     pub(super) fn record(
         &mut self,
         (player, id): (u64, u64),
         resource: String,
         words: (String, String),
+        video: Option<Video>,
     ) {
         let (name, reason) = words;
         let now = Instant::now();
-        let begun = {
+        let (begun, of) = {
             let mut table = lock(&self.recordings);
-            if name.is_empty() {
+            let of = match video {
+                None => Of::Voice,
+                Some(video) => Of::Screen(screen_video(&table.limits(), video)),
+            };
+            let begun = if name.is_empty() {
                 (0..NAME_TRIES)
-                    .map(|attempt| default_name(player, attempt))
-                    .find_map(|name| {
-                        table
-                            .begin((id, player, Kind::Microphone), &resource, &name, now)
-                            .ok()
-                    })
+                    .map(|attempt| default_name(of, player, attempt))
+                    .find_map(|name| table.begin((id, player, of), &resource, &name, now).ok())
                     .ok_or_else(|| "no name was free for the recording".to_owned())
             } else {
-                table.begin((id, player, Kind::Microphone), &resource, &name, now)
-            }
+                table.begin((id, player, of), &resource, &name, now)
+            };
+            (begun, of)
         };
         if let Err(why) = begun {
             self.runtime
@@ -81,9 +89,10 @@ impl Host {
         }
         let ask = Ask {
             id,
-            kind: Kind::Microphone,
+            kind: of.kind(),
             resource,
             reason,
+            video: of.video(),
         };
         if !self.enqueue(player, Order::Record(ask)) {
             lock(&self.recordings).not_ordered(id);
@@ -121,11 +130,18 @@ impl Host {
 
     /// `source`'s game refused recording `id`, for `why`.
     pub(super) fn record_refused(&mut self, source: u64, id: u64, why: &str) {
-        if lock(&self.recordings).refused(source, id).is_none() {
+        let refused = {
+            let mut table = lock(&self.recordings);
+            let of = table.of(id);
+            table.refused(source, id).and(of)
+        };
+        let Some(of) = refused else {
             return;
-        }
-        self.runtime
-            .fire("romevi:recordRefused", &[json!(id), json!(refusal(why))]);
+        };
+        self.runtime.fire(
+            "romevi:recordRefused",
+            &[json!(id), json!(refusal(of, why))],
+        );
     }
 
     /// `source`'s game ended recording `id`.
@@ -180,11 +196,15 @@ impl Host {
     }
 }
 
-/// What a script hears of a game's refusal: the player's consent in its own words, anything
-/// else as the game said it.
-fn refusal(why: &str) -> String {
+/// What a script hears of a game's refusal of a recording of `of`: the player's consent in its
+/// own words, anything else as the game said it.
+fn refusal(of: Of, why: &str) -> String {
+    let what = match of.kind() {
+        Kind::Screen => "screen",
+        _ => "microphone",
+    };
     match why {
-        NOT_ALLOWED => "the player did not allow recording their microphone".to_owned(),
+        NOT_ALLOWED => format!("the player did not allow recording their {what}"),
         NOT_ASKABLE => "the player's launcher keeps no answers about recordings".to_owned(),
         why => {
             let why: String = why

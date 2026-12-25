@@ -620,6 +620,10 @@ Settings {
             "32",
         ),
         (
+            "recordings_max_screen_kbps",
+            "1500",
+        ),
+        (
             "sv_autoupdate",
             "off",
         ),

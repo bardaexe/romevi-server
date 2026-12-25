@@ -77,5 +77,6 @@ that. Your game mode must work for a player who allows nothing.
 
 ## See also
 
-- [Recordings of players](recordings.md): `player:RecordVoice`, asked and shown the same way.
+- [Recordings of players](recordings.md): `player:RecordVoice` and `player:RecordScreen`, asked
+  and shown the same way.
 - [Player profiles](player-profiles.md): what else a player may share with your server.

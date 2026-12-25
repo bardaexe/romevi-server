@@ -50,7 +50,7 @@ fn page(samples: u64) -> Vec<u8> {
     bytes
 }
 
-const VOICE: Kind = Kind::Microphone;
+const VOICE: Of = Of::Voice;
 
 #[test]
 fn a_recording_keeps_its_parts_once_started_and_ends_after_its_grace() {
@@ -191,4 +191,67 @@ fn a_stop_a_game_does_not_answer_and_a_resource_that_stops_end_it() {
     table.started(8, 2);
     table.resource_stopped("voicemail", start);
     assert_eq!(table.due(start).0, [(8, 2)]);
+}
+
+/// A screen recording's parts: its header, then a fragment of a second.
+fn screen_parts() -> Vec<Vec<u8>> {
+    use romevi_session::mp4::{Sample, Writer};
+    let mut writer = Writer::new(320, 180);
+    let key = vec![
+        0, 0, 1, 0x67, 66, 0, 30, 1, 0, 0, 1, 0x68, 0xCE, 0, 0, 1, 0x65, 9,
+    ];
+    writer.push(Sample { stream: key, at: 0 }).unwrap();
+    writer.finish(romevi_session::screen::TIMESCALE)
+}
+
+#[test]
+fn a_screen_recording_keeps_whole_boxes_and_its_header_first() {
+    let mut base = Base::new(&[]);
+    let table = &mut base.1;
+    let start = Instant::now();
+    let screen = Of::Screen(romevi_session::screen::Video::default());
+    assert_eq!(
+        table.begin((1, 7, screen), "replays", "race", start),
+        Ok("race.mp4".into())
+    );
+    table
+        .begin((2, 7, VOICE), "replays", "talk", start)
+        .unwrap();
+    table.started(7, 1);
+    assert_eq!(
+        table.rate_of(7),
+        150_000 + romevi_session::record::VOICE_BYTES_PER_SECOND
+    );
+    let parts = screen_parts();
+    assert_eq!(
+        table.part(7, 1, &parts[1], start),
+        Kept::Ended,
+        "not its header first"
+    );
+    let mut base = Base::new(&[]);
+    let table = &mut base.1;
+    table
+        .begin((1, 7, screen), "replays", "race", start)
+        .unwrap();
+    table.started(7, 1);
+    assert_eq!(table.part(7, 1, &parts[0], start), Kept::Yes);
+    assert_eq!(table.part(7, 1, &parts[1], start), Kept::Yes);
+    let bytes = (parts[0].len() + parts[1].len()) as u64;
+    assert_eq!(table.progress("replays", 1), Some((bytes, 1.0)));
+    assert_eq!(table.part(7, 1, &page(10), start), Kept::Ended, "not MP4");
+    let (stops, _) = table.due(start);
+    assert_eq!(stops, [(7, 1)]);
+    let (_, done) = table.due(start + ENDING_GRACE);
+    let [
+        Done::Ended {
+            reason,
+            file: Some(file),
+            ..
+        },
+    ] = done.as_slice()
+    else {
+        panic!("{done:?}");
+    };
+    assert_eq!((*reason, file.name.as_str()), ("failed", "race.mp4"));
+    assert_eq!((file.format.word(), file.seconds), ("screen", 1.0));
 }

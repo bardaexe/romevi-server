@@ -307,8 +307,12 @@ pub mod state;
 /// Protocol 43: a resource records the player's microphone once they allow it ([`record`]): the
 /// orders `record` and `recordStop`, the game's `record.started`, `record.refused` and
 /// `record.ended`, and the capture stream (`CAPTURE <version>`) that carries the recordings.
-/// Only a game and a server that are both 43 talk.
-pub const VERSION: &str = "43";
+/// Protocol 44: a resource records the player's screen once they allow it: the order `record`
+/// carries the picture's width, frames a second and bitrate ([`screen::Video`]), the recording
+/// is a fragmented MP4 file ([`mp4`]), and a part of a recording may be as large as a frame's
+/// raw bytes ([`record::PART_MAX`]).
+/// Only a game and a server that are both 44 talk.
+pub const VERSION: &str = "44";
 pub mod capture;
 pub mod condition;
 pub mod datagram;
@@ -323,6 +327,7 @@ pub mod held_door;
 pub mod look;
 pub mod map_object;
 pub mod model;
+pub mod mp4;
 pub mod native_args;
 pub use look::{LOOK_HEIGHTS, Look};
 pub mod vehicle_look;
@@ -339,6 +344,7 @@ pub mod plate;
 pub mod push;
 pub mod radio;
 pub mod record;
+pub mod screen;
 pub mod sit;
 pub mod voice_effect;
 pub use push::Pushed;

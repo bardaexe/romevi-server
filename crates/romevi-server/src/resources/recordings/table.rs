@@ -3,10 +3,9 @@
 
 //! The table of recordings under way, from each one's order to its end.
 
-use super::{Done, ENDING_GRACE, Kept, START_PATIENCE, STOP_PATIENCE, format_of, settings};
+use super::{Done, ENDING_GRACE, Kept, Of, START_PATIENCE, STOP_PATIENCE, parts, settings};
 use crate::store::recordings::{Shelf, Writer};
 use crate::world::recordings::{self as rules, Limits, Use};
-use romevi_session::capture::Kind;
 use std::collections::BTreeMap;
 use std::time::Instant;
 
@@ -18,12 +17,13 @@ pub(super) const NOT_ANSWERED: &str = "the player's game did not answer";
 struct Live {
     resource: String,
     player: u64,
-    kind: Kind,
+    of: Of,
     writer: Writer,
     asked: Instant,
     started: bool,
-    /// The samples recorded, as its last part said (a voice recording's Ogg granule).
-    granule: u64,
+    /// How far it reaches, as its last part said (a voice recording's Ogg granule, a screen
+    /// recording's ticks).
+    reached: u64,
     /// It is ending: why, and since when.
     ending: Option<(&'static str, Instant)>,
     /// The server asked the game to stop it, at this time; the game's end is waited for.
@@ -81,21 +81,21 @@ impl Table {
         }
     }
 
-    /// Recording `id` of `player`'s `kind` for `resource`, named `name`, at `now`: its file is
+    /// Recording `id` of `player`'s voice or screen (`of`) for `resource`, named `name`, at `now`: its file is
     /// begun, and the game may be ordered. Its whole name, or why not.
     pub(crate) fn begin(
         &mut self,
-        (id, player, kind): (u64, u64, Kind),
+        (id, player, of): (u64, u64, Of),
         resource: &str,
         name: &str,
         now: Instant,
     ) -> Result<String, String> {
-        let format = format_of(kind).ok_or("this kind of recording is not known")?;
+        let format = of.format();
         let mut used = self.used(resource);
         used.player_busy = self
             .live
             .values()
-            .any(|live| live.player == player && live.kind == kind);
+            .any(|live| live.player == player && live.of.kind() == of.kind());
         rules::may_start(&self.limits(), &used)?;
         if self.live.contains_key(&id) {
             return Err("a recording of this number is under way".to_owned());
@@ -110,11 +110,11 @@ impl Table {
             Live {
                 resource: resource.to_owned(),
                 player,
-                kind,
+                of,
                 writer,
                 asked: now,
                 started: false,
-                granule: 0,
+                reached: 0,
                 ending: None,
                 stop_asked: None,
                 tell_stop: false,
@@ -209,19 +209,17 @@ impl Table {
             return Kept::Unknown;
         }
         let used = self.used(&live.resource.clone());
-        let fine = romevi_session::record::ogg_pages(bytes);
-        let (reason, granule) = if !fine {
-            ("failed", None)
-        } else if !rules::may_keep(&limits, &used, bytes.len() as u64) {
-            ("full", None)
-        } else {
-            ("", romevi_session::record::ogg_last_granule(bytes))
+        let checked = parts::check(live.of, bytes, live.writer.bytes() == 0);
+        let (reason, reached) = match checked {
+            None => ("failed", None),
+            Some(_) if !rules::may_keep(&limits, &used, bytes.len() as u64) => ("full", None),
+            Some(reached) => ("", reached),
         };
         let Some(live) = self.live.get_mut(&id) else {
             return Kept::Unknown;
         };
         if reason.is_empty() && live.writer.append(bytes).is_ok() {
-            live.granule = granule.unwrap_or(live.granule);
+            live.reached = reached.unwrap_or(live.reached);
             return Kept::Yes;
         }
         let reason = if reason.is_empty() { "failed" } else { reason };
@@ -238,7 +236,23 @@ impl Table {
             .live
             .get(&id)
             .filter(|live| live.resource == resource)?;
-        Some((live.writer.bytes(), seconds(live.granule)))
+        Some((live.writer.bytes(), parts::seconds(live.of, live.reached)))
+    }
+
+    /// The most bytes a second `player`'s capture stream is read at: what their recordings under
+    /// way may come at together.
+    pub(crate) fn rate_of(&self, player: u64) -> u64 {
+        let videos = self
+            .live
+            .values()
+            .filter(|live| live.player == player)
+            .map(|live| live.of.video());
+        rules::read_rate(videos)
+    }
+
+    /// What recording `id` is of, if it is under way.
+    pub(crate) fn of(&self, id: u64) -> Option<Of> {
+        self.live.get(&id).map(|live| live.of)
     }
 
     /// The whole name recording `id` is written as, if it is under way.
@@ -316,11 +330,4 @@ fn is_done(live: &Live, now: Instant) -> bool {
         Some((_, at)) => !live.started || now.saturating_duration_since(at) >= ENDING_GRACE,
         None => !live.started && now.saturating_duration_since(live.asked) >= START_PATIENCE,
     }
-}
-
-/// The seconds `granule` samples of Opus are.
-fn seconds(granule: u64) -> f64 {
-    /// Samples a second of a voice recording.
-    const OPUS_RATE: f64 = 48_000.0;
-    granule as f64 / OPUS_RATE
 }

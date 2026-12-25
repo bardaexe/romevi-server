@@ -35,6 +35,20 @@ Command.Register('record', function(_, args)
 end, { restricted = true, params = { { name = 'id', type = 'integer' } } })
 '''
 
+[["ref:method/Player:RecordScreen"]]
+title = "Record a minute of a player's race"
+lua = '''
+Command.Register('replay', function(player)
+    local ok, recording = pcall(function()
+        return player:RecordScreen({ reason = 'A replay of your race', fps = 30 }):Await()
+    end)
+    if not ok then return 'No replay: ' .. tostring(recording) end
+    Thread.Wait(60000)
+    local file = recording:Stop():Await()
+    return ('Saved %s: %.0f seconds, %d bytes'):format(file.name, file.seconds, file.bytes)
+end)
+'''
+
 [["ref:hook/Recording.OnEnded"]]
 title = "Say why a recording ended"
 lua = '''

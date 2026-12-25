@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "43",
+  "protocol": "44",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -25,16 +25,16 @@
     "aces": 39,
     "classes": 70,
     "commands": 42,
-    "convars": 176,
+    "convars": 177,
     "globals": 2,
     "manifest": 14,
-    "members": 878,
+    "members": 879,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 27,
-    "settings": 226,
-    "shapes": 92
+    "settings": 227,
+    "shapes": 93
   },
   "classes": [
     {
@@ -22674,6 +22674,44 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        },
+        {
+          "id": "ref:method/Player:RecordScreen",
+          "name": "RecordScreen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Records the player's screen into an MP4 file of this resource's, once they allow it in their game.",
+          "description": "Asked of the player as `RecordVoice` is, as its own kind (`screen`): the player answers for their\nscreen apart from their microphone. It records the game's picture as they see it, without any\npage of the server's or the framework's and without sound, while a `REC SCREEN` sign shows over\ntheir game; a frame is kept only while that sign was drawn. The player's own Windows encodes it\nas H.264 (about 360 MB an hour at 800 kbit/s); every part written ends a whole fragment, so a\nrecording cut off still plays.\n\nThe promise resolves with the `Recording` once their game started it. It rejects as\n`RecordVoice` does (with `the player did not allow recording their screen`), and with\n`this PC has no video encoder` (a Windows without one, some Wine or Proton setups) or when the\ngame draws in HDR. The bitrate is lowered to the owner's `recordings_max_screen_kbps`.\n\nWhat was on the player's screen is personal data: keep it only as long as your server needs it.",
+          "params": [
+            {
+              "name": "options",
+              "type": "RecordScreenOptions?",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": "Resolves with a `Recording`."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:class/Recording",
+            "ref:setting/recordings_max_screen_kbps"
+          ],
+          "examples": [
+            {
+              "title": "Record a minute of a player's race",
+              "lua": "Command.Register('replay', function(player)\n    local ok, recording = pcall(function()\n        return player:RecordScreen({ reason = 'A replay of your race', fps = 30 }):Await()\n    end)\n    if not ok then return 'No replay: ' .. tostring(recording) end\n    Thread.Wait(60000)\n    local file = recording:Stop():Await()\n    return ('Saved %s: %.0f seconds, %d bytes'):format(file.name, file.seconds, file.bytes)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
         }
       ],
       "hooks": [
@@ -24303,8 +24341,8 @@
       ],
       "extends": null,
       "global": true,
-      "summary": "A recording of a player's microphone, kept by the server as a file of this resource's.",
-      "description": "`player:RecordVoice` makes one, once the player allowed it in their own game: their game asks\nthem, their launcher keeps the answer on their PC, and a `REC MIC` sign shows over their game\nfor as long as it records, naming the key that stops it (F10, held for a second). It records for\nas long as the script, the player and the server's limits allow, into an Ogg Opus file in this\nresource's recordings on the server (`Recording.List`). Each part written is a whole file, so a\nrecording cut off (the player left, the server stopped) still plays.\n\nA recording ends when the script stops it, the player holds the stop key, takes their yes back\nin the launcher, or minimises the game for long; when the player's game cannot send it fast\nenough; when the player leaves; when the resource stops; or when the server's room for\nrecordings is full. `Recording.OnEnded` says how.",
+      "summary": "A recording of a player's microphone or screen, kept by the server as a file of this resource's.",
+      "description": "`player:RecordVoice` or `player:RecordScreen` makes one, once the player allowed it in their own\ngame: their game asks them, their launcher keeps the answer on their PC, and a `REC MIC` or\n`REC SCREEN` sign shows over their game for as long as it records, naming the key that stops it\n(F10, held for a second). It records for as long as the script, the player and the server's\nlimits allow, into an Ogg Opus file (voice) or an MP4 file (screen) in this resource's recordings\non the server (`Recording.List`). Each part written is a whole file, so a\nrecording cut off (the player left, the server stopped) still plays.\n\nA recording ends when the script stops it, the player holds the stop key, takes their yes back\nin the launcher, or minimises the game for long; when the player's game cannot send it fast\nenough; when the player leaves; when the resource stops; or when the server's room for\nrecordings is full. `Recording.OnEnded` says how.",
       "call": null,
       "operators": [],
       "properties": [
@@ -24339,11 +24377,11 @@
         {
           "id": "ref:property/Recording.Kind",
           "name": "Kind",
-          "type": "'voice'",
+          "type": "'voice'|'screen'",
           "sides": [
             "server"
           ],
-          "summary": "What it records: `'voice'`, the player's microphone.",
+          "summary": "What it records: `'voice'`, the player's microphone, or `'screen'`, the game's picture.",
           "description": "",
           "since": null,
           "see": [],
@@ -35496,6 +35534,47 @@
       "defined_in": "crates/romevi-script/src/api/profile.api.toml"
     },
     {
+      "id": "ref:shape/RecordScreenOptions",
+      "name": "RecordScreenOptions",
+      "summary": "What `player:RecordScreen` takes.",
+      "description": "",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string?",
+          "optional": false,
+          "doc": "Its file's name without its extension: 1 to 64 of A-Z a-z 0-9 _ -. `screen-<player id>-<unix seconds>` when left out."
+        },
+        {
+          "name": "reason",
+          "type": "string?",
+          "optional": false,
+          "doc": "Why your server records them, at most 120 characters: shown on the player's prompt as the server's own words."
+        },
+        {
+          "name": "width",
+          "type": "integer?",
+          "optional": false,
+          "doc": "The most pixels wide, 320 to 1280; 640 when left out. The picture is scaled down by a whole step to fit, keeping its shape."
+        },
+        {
+          "name": "fps",
+          "type": "integer?",
+          "optional": false,
+          "doc": "Frames a second, 5 to 30; 15 when left out."
+        },
+        {
+          "name": "kbps",
+          "type": "integer?",
+          "optional": false,
+          "doc": "The bitrate in kbit/s, 200 to 4000; 800 when left out. Lowered to `recordings_max_screen_kbps`."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+    },
+    {
       "id": "ref:shape/RecordVoiceOptions",
       "name": "RecordVoiceOptions",
       "summary": "What `player:RecordVoice` takes.",
@@ -35532,7 +35611,7 @@
         },
         {
           "name": "kind",
-          "type": "'voice'",
+          "type": "'voice'|'screen'",
           "optional": false,
           "doc": "What it is of."
         },
@@ -40621,8 +40700,8 @@
     {
       "id": "ref:setting/recordings_max_resource_mb",
       "name": "recordings_max_resource_mb",
-      "summary": "The most one resource may keep of recordings of players (`player:RecordVoice`), every recording together, in MiB; 0 turns recordings off.",
-      "description": "A recording that would go over it ends (`full`) and keeps what it had; a new one is refused. Voice\ntakes about 14 MB an hour. Recordings are kept in the data folder's `recordings` folder, apart\nfrom the resources' files.",
+      "summary": "The most one resource may keep of recordings of players (`player:RecordVoice`, `player:RecordScreen`), every recording together, in MiB; 0 turns recordings off.",
+      "description": "A recording that would go over it ends (`full`) and keeps what it had; a new one is refused. Voice\ntakes about 14 MB an hour; the screen about 360 MB an hour at 800 kbit/s. Recordings are kept in the data folder's `recordings` folder, apart\nfrom the resources' files.",
       "type": "whole",
       "takes": "a whole number from 0 to 1048576 MiB",
       "range": {
@@ -40640,6 +40719,30 @@
         "ref:class/Recording",
         "ref:setting/recordings_max_total_mb",
         "ref:setting/recordings_max_at_once"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/recordings_max_screen_kbps",
+      "name": "recordings_max_screen_kbps",
+      "summary": "The most kbit/s a screen recording of a player (`player:RecordScreen`) is encoded at, 200 to 4000.",
+      "description": "A script that asks for more gets this. The server reads a screen recording from the player's\nconnection at most half as fast again as its bitrate, so it also bounds what a recording costs the\nplayer's upload. About 680 MB an hour at the default.",
+      "type": "whole",
+      "takes": "a whole number from 200 to 4000 kbit/s",
+      "range": {
+        "min": 200.0,
+        "max": 4000.0,
+        "unit": "kbit/s"
+      },
+      "default": "1500",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set recordings_max_screen_kbps \"1500\"",
+      "see": [
+        "ref:class/Recording",
+        "ref:setting/recordings_max_resource_mb"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -43195,10 +43298,18 @@
     {
       "id": "ref:convar/recordings_max_resource_mb",
       "name": "recordings_max_resource_mb",
-      "summary": "The most one resource may keep of recordings of players (`player:RecordVoice`), every recording together, in MiB; 0 turns recordings off.",
+      "summary": "The most one resource may keep of recordings of players (`player:RecordVoice`, `player:RecordScreen`), every recording together, in MiB; 0 turns recordings off.",
       "type": "whole",
       "default": "1024",
       "setting": "ref:setting/recordings_max_resource_mb"
+    },
+    {
+      "id": "ref:convar/recordings_max_screen_kbps",
+      "name": "recordings_max_screen_kbps",
+      "summary": "The most kbit/s a screen recording of a player (`player:RecordScreen`) is encoded at, 200 to 4000.",
+      "type": "whole",
+      "default": "1500",
+      "setting": "ref:setting/recordings_max_screen_kbps"
     },
     {
       "id": "ref:convar/recordings_max_total_mb",

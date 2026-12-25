@@ -18,7 +18,8 @@
 //! (`crate::pages::voice_badge`), over everything in its corner, and the captures' sign
 //! (`crate::pages::capture::sign`) in the top-left corner. A DUI on the game phone's own
 //! screen is copied into the texture the phone shows ([`phone_screen`]). A photo of the frame for the
-//! server is copied before anything is drawn ([`photo`]).
+//! server is copied before anything is drawn ([`photo`]), and so are a screen recording's frames
+//! ([`grab`]).
 
 use std::ffi::c_void;
 
@@ -55,6 +56,7 @@ const _: () = assert!(std::mem::size_of::<Present>() == 72);
 mod badge;
 mod device;
 mod draw;
+mod grab;
 mod phone_screen;
 mod photo;
 mod quads;

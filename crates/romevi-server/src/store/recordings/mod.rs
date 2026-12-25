@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Resources' recordings of players (`player:RecordVoice`): one folder per resource under the
+//! Resources' recordings of players (`player:RecordVoice`, `player:RecordScreen`): one folder per resource under the
 //! server's data folder (`db/recordings/<resource>/`), apart from the resources' files, with
 //! limits of their own.
 //!
@@ -10,6 +10,7 @@
 //! that plays: [`Shelf::recover`] renames such files in at the next start. A name already taken,
 //! by a recording or one under way, is never written over.
 
+mod length;
 mod shelf;
 mod writer;
 
@@ -26,6 +27,8 @@ pub(crate) const MAX_NAME: usize = 64;
 pub(crate) enum Format {
     /// Ogg Opus: the player's voice.
     Voice,
+    /// H.264 in fragmented MP4: the player's screen.
+    Screen,
 }
 
 impl Format {
@@ -33,6 +36,7 @@ impl Format {
     pub(crate) fn extension(self) -> &'static str {
         match self {
             Format::Voice => "ogg",
+            Format::Screen => "mp4",
         }
     }
 
@@ -40,11 +44,15 @@ impl Format {
     pub(crate) fn word(self) -> &'static str {
         match self {
             Format::Voice => "voice",
+            Format::Screen => "screen",
         }
     }
 
     pub(super) fn of(name: &str) -> Option<Format> {
-        name.strip_suffix(".ogg").map(|_| Format::Voice)
+        [Format::Voice, Format::Screen].into_iter().find(|format| {
+            name.strip_suffix(format.extension())
+                .is_some_and(|stem| stem.ends_with('.'))
+        })
     }
 }
 

@@ -91,3 +91,40 @@ fn an_order_and_its_end_go_by_their_words() {
         assert_eq!(word, end.word());
     }
 }
+
+#[test]
+fn a_screen_recording_says_its_picture_and_only_it_does() {
+    let screen = Ask {
+        kind: Kind::Screen,
+        video: Some(Video::default()),
+        ..Ask::sample()
+    };
+    let wire = serde_json::to_value(&screen).unwrap();
+    assert_eq!(wire["video"]["fps"], 15);
+    assert_eq!(serde_json::from_value::<Ask>(wire).unwrap(), screen);
+    assert!(screen.fits());
+    let without = Ask {
+        video: None,
+        ..screen.clone()
+    };
+    assert!(!without.fits(), "a screen recording needs its picture");
+    let too_wide = Ask {
+        video: Some(Video {
+            width: 4000,
+            ..Video::default()
+        }),
+        ..screen.clone()
+    };
+    assert!(!too_wide.fits());
+    let voice_with_picture = Ask {
+        video: Some(Video::default()),
+        ..Ask::sample()
+    };
+    assert!(!voice_with_picture.fits());
+    assert!(
+        serde_json::to_value(Ask::sample())
+            .unwrap()
+            .get("video")
+            .is_none()
+    );
+}

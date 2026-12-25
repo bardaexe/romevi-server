@@ -11,6 +11,7 @@
 //! way on the capture stream: they are kept for [`ENDING_GRACE`], then the file takes its name and
 //! the scripts hear how it ended ([`Table::due`]).
 
+mod parts;
 mod settings;
 mod table;
 
@@ -19,6 +20,7 @@ pub(crate) use table::Table;
 
 use crate::store::recordings::{Format, Info};
 use romevi_session::capture::Kind;
+use romevi_session::screen::Video;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -68,11 +70,36 @@ pub(crate) fn lock(shared: &Shared) -> MutexGuard<'_, Table> {
     shared.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The file format a kind of recording is written as.
-pub(crate) fn format_of(kind: Kind) -> Option<Format> {
-    match kind {
-        Kind::Microphone => Some(Format::Voice),
-        Kind::Screenshots | Kind::Screen => None,
+/// What a recording is of: the player's voice, or their screen with its picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Of {
+    Voice,
+    Screen(Video),
+}
+
+impl Of {
+    /// The kind of capture the player allows it as.
+    pub(crate) fn kind(self) -> Kind {
+        match self {
+            Of::Voice => Kind::Microphone,
+            Of::Screen(_) => Kind::Screen,
+        }
+    }
+
+    /// The file format it is written as.
+    pub(crate) fn format(self) -> Format {
+        match self {
+            Of::Voice => Format::Voice,
+            Of::Screen(_) => Format::Screen,
+        }
+    }
+
+    /// The picture, for a recording of the screen.
+    pub(crate) fn video(self) -> Option<Video> {
+        match self {
+            Of::Voice => None,
+            Of::Screen(video) => Some(video),
+        }
     }
 }
 

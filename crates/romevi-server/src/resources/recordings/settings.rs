@@ -15,6 +15,9 @@ pub(crate) const MAX_RESOURCE_MB: &str = "recordings_max_resource_mb";
 pub(crate) const MAX_TOTAL_MB: &str = "recordings_max_total_mb";
 /// `recordings_max_at_once`: the most recordings under way on the whole server.
 pub(crate) const MAX_AT_ONCE: &str = "recordings_max_at_once";
+/// `recordings_max_screen_kbps`: the most kbit/s a screen recording is encoded at; a script that
+/// asks for more gets this.
+pub(crate) const MAX_SCREEN_KBPS: &str = "recordings_max_screen_kbps";
 
 /// The default most one resource keeps, in MiB (about 70 hours of voice).
 const DEFAULT_RESOURCE_MB: u64 = 1024;
@@ -27,6 +30,11 @@ const DEFAULT_AT_ONCE: u64 = 32;
 /// The most recordings under way that may be allowed: one of each kind for every seat.
 const CEILING_AT_ONCE: u64 =
     (romevi_session::record::MOST_AT_ONCE_PER_PLAYER * romevi_session::PLAYER_CEILING) as u64;
+/// The default most kbit/s of a screen recording (about 680 MB an hour).
+const DEFAULT_SCREEN_KBPS: u64 = 1500;
+/// The least and the most it may be set to: what a game encodes at.
+const LEAST_SCREEN_KBPS: u64 = *romevi_session::screen::BITRATES.start() as u64;
+const CEILING_SCREEN_KBPS: u64 = *romevi_session::screen::BITRATES.end() as u64;
 /// Bytes in a MiB.
 const MIB: u64 = 1024 * 1024;
 
@@ -50,6 +58,12 @@ pub(crate) const SETTINGS: &[Setting] = &[
         Value::Whole(DEFAULT_AT_ONCE),
         module_path!(),
     ),
+    Setting::live(
+        MAX_SCREEN_KBPS,
+        Takes::Whole(LEAST_SCREEN_KBPS, CEILING_SCREEN_KBPS, " kbit/s"),
+        Value::Whole(DEFAULT_SCREEN_KBPS),
+        module_path!(),
+    ),
 ];
 
 /// The limits the server variables `convars` set, each within its ceiling.
@@ -67,6 +81,13 @@ pub(crate) fn limits(convars: &BTreeMap<String, String>) -> Limits {
         total: whole(MAX_TOTAL_MB, 1, DEFAULT_TOTAL_MB, CEILING_MB) * MIB,
         at_once: usize::try_from(whole(MAX_AT_ONCE, 1, DEFAULT_AT_ONCE, CEILING_AT_ONCE))
             .unwrap_or(usize::MAX),
+        screen_kbps: u32::try_from(whole(
+            MAX_SCREEN_KBPS,
+            LEAST_SCREEN_KBPS,
+            DEFAULT_SCREEN_KBPS,
+            CEILING_SCREEN_KBPS,
+        ))
+        .unwrap_or(u32::MAX),
     }
 }
 
@@ -88,6 +109,13 @@ mod tests {
         assert_eq!(
             (defaults.resource, defaults.total, defaults.at_once),
             (1024 * MIB, 8192 * MIB, 32)
+        );
+        assert_eq!(defaults.screen_kbps, 1500);
+        assert_eq!(limits_of(&[(MAX_SCREEN_KBPS, "9000")]).screen_kbps, 4000);
+        assert_eq!(
+            limits_of(&[(MAX_SCREEN_KBPS, "100")]).screen_kbps,
+            1500,
+            "below the least"
         );
         let set = limits_of(&[
             (MAX_RESOURCE_MB, "0"),

@@ -1,8 +1,9 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Recordings of a player (protocol 43): a resource records the player's microphone
-//! (`player:RecordVoice`), once the player allowed it on their PC ([`crate::capture`]).
+//! Recordings of a player (protocols 43 and 44): a resource records the player's microphone
+//! (`player:RecordVoice`) or their screen (`player:RecordScreen`), once the player allowed it on
+//! their PC ([`crate::capture`]).
 //!
 //! The server orders a recording ([`Ask`], the order `record`) and its end ([`Stop`],
 //! `recordStop`). The game answers on the control stream: it started ([`ToServer::RecordStarted`]),
@@ -10,8 +11,9 @@
 //! ([`ToServer::RecordEnded`], with an [`End`]). The recording's bytes travel on a stream of their
 //! own ([`Capture`], `CAPTURE <version>`), sent after every other stream of the connection: the
 //! game writes `PART <id> <length>` and that many bytes, at most [`PART_MAX`] a part. A voice
-//! recording is an Ogg Opus file, and each part is whole Ogg pages ([`ogg_pages`]): what the
-//! server has written is a valid file at every part.
+//! recording is an Ogg Opus file, and each part is whole Ogg pages ([`ogg_pages`]); a screen
+//! recording is a fragmented MP4 file, and each part is whole boxes ([`crate::mp4::part_facts`]):
+//! what the server has written is a valid file at every part.
 //!
 //! [`ToServer::RecordStarted`]: crate::packet::ToServer::RecordStarted
 //! [`ToServer::RecordRefused`]: crate::packet::ToServer::RecordRefused
@@ -19,13 +21,14 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Duplex, Error, VERSION, Wire, capture::Kind, parse_field};
+use crate::{Duplex, Error, VERSION, Wire, capture::Kind, parse_field, screen::Video};
 
 /// The send priority of a capture stream, on both ends: below the files stream's, so pages,
 /// requests and the players' state always go first.
 pub const PRIORITY: i32 = crate::files::PRIORITY - 1;
-/// The most bytes one part carries.
-pub const PART_MAX: usize = 64 * 1024;
+/// The most bytes one part carries: as much as a frame may be followed by, so that a fragment of
+/// a screen recording with a key frame in it fits one part.
+pub const PART_MAX: usize = crate::MAX_DATA;
 /// The most bytes a second of a voice recording takes, with room: Opus at 32 kbit/s is 4 KiB a
 /// second, and Ogg's pages add a little.
 pub const VOICE_BYTES_PER_SECOND: u64 = 8 * 1024;
@@ -39,19 +42,28 @@ const WORD: &str = "CAPTURE";
 const PART: &str = "PART";
 
 /// The order `record`: record `kind` of the player as recording `id`, for `resource`, which
-/// gives `reason` (shown on the prompt if the player is asked; may be empty).
+/// gives `reason` (shown on the prompt if the player is asked; may be empty). A recording of the
+/// screen says what its picture is (`video`); one of the microphone has none.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ask {
     pub id: u64,
     pub kind: Kind,
     pub resource: String,
     pub reason: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub video: Option<Video>,
 }
 
 impl Ask {
-    /// Whether the order's words are within the limits; the game refuses one that is not.
+    /// Whether the order's words are within the limits, and a screen recording's picture is
+    /// (and only a screen recording has one); the game refuses one that is not.
     pub fn fits(&self) -> bool {
-        crate::capture::fits(&self.resource, &self.reason)
+        let video = match (self.kind, self.video) {
+            (Kind::Screen, Some(video)) => video.fits(),
+            (Kind::Screen, None) => false,
+            (_, video) => video.is_none(),
+        };
+        video && crate::capture::fits(&self.resource, &self.reason)
     }
 
     /// The order the tests take as their sample.
@@ -62,6 +74,7 @@ impl Ask {
             kind: Kind::Microphone,
             resource: "voicemail".into(),
             reason: "a message for your friend".into(),
+            video: None,
         }
     }
 }

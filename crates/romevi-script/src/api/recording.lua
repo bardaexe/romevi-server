@@ -1,23 +1,26 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
 -- SPDX-License-Identifier: MIT
 
--- Recording: a recording of a player's microphone (player:RecordVoice), kept by the server as a
--- file of this resource's. The player's own game decides whether it may be made: it asks them,
+-- Recording: a recording of a player's microphone (player:RecordVoice) or screen
+-- (player:RecordScreen), kept by the server as a file of this resource's. The player's own game decides whether it may be made: it asks them,
 -- keeps their answer on their PC and shows them while it records. The script asks with
--- P.record(player, kind, name, reason) and P.recordStop(id) (classes/recording.rs); the server
+-- P.record(player, kind, name, reason[, width, fps, kbps]) and P.recordStop(id) (classes/recording.rs); the server
 -- answers through the internal hooks romevi:recordStarted (id, name), romevi:recordRefused (id,
 -- why) and romevi:recordEnded (id, reason, file), then fires Recording.OnEnded. The files are
 -- the server's: P.recordingsList(), P.recordingsInfo(name), P.recordingsRead(name, offset,
 -- length), P.recordingsDelete(name), P.recordingsUsage() and P.recordingProgress(id), each
 -- giving true and the result, or false and why (crates/romevi-server/src/resources/api/recording.rs).
 local api, P = ...
-local type, pairs = type, pairs
+local type, pairs, ipairs = type, pairs, ipairs
 
 local Player = api.Extend('Player')
 local Recording = api.Class('Recording', { var = 'recording' })
 -- The longest reason, in characters (romevi_session::capture), and the most bytes one Read
 -- gives.
 local MAX_REASON, MOST_READ = 120, 1024 * 1024
+-- A screen recording's picture: its most width in pixels, frames a second and bitrate in kbit/s,
+-- each least and most (romevi_session::screen).
+local WIDTHS, FRAME_RATES, BITRATES = { 320, 1280 }, { 5, 30 }, { 200, 4000 }
 local waiting = {}   -- id -> { promise of RecordVoice, the recording's state }, until it started
 local live = {}      -- id -> Recording, until it ended
 local stops = {}     -- id -> the promise of its Stop
@@ -71,14 +74,17 @@ local function run(where, primitive, ...)
     return result
 end
 
--- The options of RecordVoice, checked.
-local function options(where, given)
+local VOICE_OPTIONS = { 'name', 'reason' }
+local SCREEN_OPTIONS = { 'name', 'reason', 'width', 'fps', 'kbps' }
+
+-- The options of RecordVoice or RecordScreen (the names `known`), checked: the name and the reason.
+local function options(where, given, known)
     api.Arg(where, 1, given, 'table?', 'options')
     given = given or {}
     for key in pairs(given) do
-        if key ~= 'name' and key ~= 'reason' then
-            api.Unknown('A recording option', key, { 'name', 'reason' })
-        end
+        local found = false
+        for _, name in ipairs(known) do found = found or key == name end
+        if not found then api.Unknown('A recording option', key, known) end
     end
     local name = api.Arg(where, 1, given.name, 'string?', 'name')
     local reason = api.Arg(where, 1, given.reason, 'string?', 'reason')
@@ -88,16 +94,40 @@ local function options(where, given)
     return name or '', reason or ''
 end
 
-Player:Method('RecordVoice', function(self, given)
-    local where = 'player:RecordVoice'
-    local name, reason = options(where, given)
+-- A whole number option of RecordScreen, checked against its least and most.
+local function within(where, given, key, limits)
+    local value = api.Arg(where, 1, given[key], 'integer?', key)
+    if value and (value < limits[1] or value > limits[2]) then
+        api.Fail('%s: %s is %d to %d, not %d', where, key, limits[1], limits[2], value)
+    end
+    return value
+end
+
+-- Asks the server for a recording of `kind` of player `self`; its promise.
+local function record(self, where, kind, word, name, reason, ...)
     if not P.record then api.Fail('%s: recordings need the server', where) end
-    local id, why = P.record(self.Id, 'microphone', name, reason)
+    local id, why = P.record(self.Id, kind, name, reason, ...)
     if not id then api.Fail('%s: %s', where, why) end
     listen(where)
     local promise = api.NewPromise()
-    waiting[id] = { promise = promise, state = { id = id, player = self.Id, kind = 'voice' } }
+    waiting[id] = { promise = promise, state = { id = id, player = self.Id, kind = word } }
     return promise
+end
+
+Player:Method('RecordVoice', function(self, given)
+    local where = 'player:RecordVoice'
+    local name, reason = options(where, given, VOICE_OPTIONS)
+    return record(self, where, 'microphone', 'voice', name, reason)
+end)
+
+Player:Method('RecordScreen', function(self, given)
+    local where = 'player:RecordScreen'
+    local name, reason = options(where, given, SCREEN_OPTIONS)
+    given = given or {}
+    local width = within(where, given, 'width', WIDTHS)
+    local fps = within(where, given, 'fps', FRAME_RATES)
+    local kbps = within(where, given, 'kbps', BITRATES)
+    return record(self, where, 'screen', 'screen', name, reason, width, fps, kbps)
 end)
 
 Recording:Property('Id', function(self) return api.Data(self).id end)

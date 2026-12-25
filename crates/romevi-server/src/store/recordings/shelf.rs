@@ -132,7 +132,10 @@ impl Shelf {
             name: whole.to_owned(),
             format,
             bytes: meta.len(),
-            seconds: seconds_of(&path, meta.len()),
+            seconds: match format {
+                Format::Voice => seconds_of(&path, meta.len()),
+                Format::Screen => super::length::screen_seconds(&path),
+            },
         }))
     }
 

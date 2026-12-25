@@ -1,7 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Recordings of the player for the server (`romevi_session::record`, `player:RecordVoice`).
+//! Recordings of the player for the server (`romevi_session::record`, `player:RecordVoice`,
+//! `player:RecordScreen`): of the microphone ([`voice`]) and of the game's picture ([`screen`]).
 //!
 //! The server orders one (`record`); the game asks the player's consent first
 //! (`crate::pages::capture`: kept by the launcher, or asked on the framework's prompt) and
@@ -19,6 +20,7 @@
 
 mod life;
 mod running;
+mod screen;
 mod upload;
 mod voice;
 
