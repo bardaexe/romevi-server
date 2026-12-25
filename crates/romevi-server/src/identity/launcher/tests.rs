@@ -1,6 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
+mod shared_address;
+
 use super::leases::*;
 use super::seal::*;
 use super::*;
