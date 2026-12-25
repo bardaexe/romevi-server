@@ -10,7 +10,7 @@ use super::shown::{
 };
 
 /// At a new generation only the doors the server names are written, and of those only the ones
-/// the game shows otherwise: nothing past the doors the protocol knows.
+/// the game shows otherwise, a truck's door 15 as any other.
 #[test]
 fn only_the_doors_the_server_names_and_the_game_shows_otherwise_are_written() {
     let (front_left, front_right, boot) = (1 << 0, 1 << 2, 1 << 5);
@@ -19,7 +19,9 @@ fn only_the_doors_the_server_names_and_the_game_shows_otherwise_are_written() {
     // The player opened the front left by hand: a change of the boot leaves it be.
     assert_eq!(doors_to_write(front_left, boot, boot), boot);
     assert_eq!(doors_to_write(front_left, 0, door::KNOWN), front_left);
-    assert_eq!(doors_to_write(0, 0xFF, 0xFF), door::KNOWN);
+    assert_eq!(doors_to_write(0, door::KNOWN, door::KNOWN), door::KNOWN);
+    let last = 1 << 15;
+    assert_eq!(doors_to_write(front_left, last, last), last);
 }
 
 /// A door told to open is reported open while it swings, so no game sees it shut again; it is
@@ -123,7 +125,10 @@ fn what_a_car_shows_is_said_in_words() {
         "engine, lights, high beams, right indicator; doors shut"
     );
     assert_eq!(
-        describe(status::SIREN | status::HORN | status::HAZARD, 0b10_0001),
-        "siren, horn, hazard lights; doors 0, 5 open"
+        describe(
+            status::SIREN | status::HORN | status::HAZARD,
+            0b10_0001 | 1 << 7
+        ),
+        "siren, horn, hazard lights; doors 0, 5, 7 open"
     );
 }

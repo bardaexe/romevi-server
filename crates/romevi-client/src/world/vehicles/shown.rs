@@ -30,7 +30,7 @@ const WORTH_A_LINE: u16 = status::SHOWN & !status::BRAKE_LIGHTS;
 pub(crate) struct Shown {
     /// The [`status`] flags and the doors as last written (or read); none before the first.
     pub(super) flags: Option<u16>,
-    pub(super) doors: u8,
+    pub(super) doors: u16,
     /// When everything was last written.
     pub(super) written_at: Option<Instant>,
     /// When the horn was last sounded.
@@ -44,7 +44,7 @@ pub(super) struct Changes {
     /// [`REWRITE_EVERY`] those the game puts back.
     pub(super) flags: u16,
     /// The doors to open or shut.
-    pub(super) doors: u8,
+    pub(super) doors: u16,
     /// Sound the horn (again).
     pub(super) horn: bool,
     /// Stop the horn.
@@ -57,7 +57,7 @@ pub(super) struct Changes {
 
 impl Shown {
     /// What to write to show `flags` and `doors` at `now`, and remember it as written.
-    pub(super) fn update(&mut self, flags: u16, doors: u8, now: Instant) -> Changes {
+    pub(super) fn update(&mut self, flags: u16, doors: u16, now: Instant) -> Changes {
         let due = self
             .written_at
             .is_none_or(|at| now.saturating_duration_since(at) >= REWRITE_EVERY);
@@ -97,8 +97,8 @@ impl Shown {
 
 /// The doors to open or shut where the server's `wanted` doors are taken up (`taken`, the doors
 /// its generation names): those the game shows otherwise (`has`), and no others.
-pub(super) fn doors_to_write(has: u8, wanted: u8, taken: u8) -> u8 {
-    (has ^ wanted) & taken & door::KNOWN
+pub(super) fn doors_to_write(has: u16, wanted: u16, taken: u16) -> u16 {
+    (has ^ wanted) & taken
 }
 
 /// The longest a door this game was told to open or shut is reported as told before it reads
@@ -111,15 +111,15 @@ pub(super) const DOOR_SWING: Duration = Duration::from_secs(2);
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct HeldDoors {
     /// The doors held, as [`door`] bits, and what each was told (open or shut).
-    pub(super) doors: u8,
-    pub(super) told: u8,
+    pub(super) doors: u16,
+    pub(super) told: u16,
     /// When the latest was told.
     pub(super) since: Option<Instant>,
 }
 
 impl HeldDoors {
     /// Hold `doors`, told to be as `told` has them, from `now`.
-    pub(super) fn hold(&mut self, doors: u8, told: u8, now: Instant) {
+    pub(super) fn hold(&mut self, doors: u16, told: u16, now: Instant) {
         if doors == 0 {
             return;
         }
@@ -130,7 +130,7 @@ impl HeldDoors {
 
     /// The doors to report when the game shows `read` at `now`: a held door as told; a door that
     /// reads as told, or every door once the swing is over, is let go.
-    pub(super) fn report(&mut self, read: u8, now: Instant) -> u8 {
+    pub(super) fn report(&mut self, read: u16, now: Instant) -> u16 {
         let over = self
             .since
             .is_none_or(|since| now.saturating_duration_since(since) >= DOOR_SWING);
@@ -147,7 +147,7 @@ impl HeldDoors {
 }
 
 /// `flags` and `doors` in words, for the log.
-pub(crate) fn describe(flags: u16, doors: u8) -> String {
+pub(crate) fn describe(flags: u16, doors: u16) -> String {
     let mut words: Vec<&str> = [
         (status::ENGINE, "engine"),
         (status::LIGHTS, "lights"),

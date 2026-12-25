@@ -52,6 +52,7 @@ mod condition_game;
 mod controls;
 mod copies;
 mod craft;
+mod doors_there;
 mod emergency;
 mod flight;
 mod follow;
@@ -64,6 +65,7 @@ mod push;
 mod radio;
 mod seat;
 mod shown;
+mod simulated;
 mod state;
 mod state_game;
 mod state_plate;
@@ -74,6 +76,8 @@ mod wake;
 
 #[cfg(test)]
 mod condition_tests;
+#[cfg(test)]
+mod doors_there_tests;
 #[cfg(test)]
 mod emergency_tests;
 #[cfg(test)]

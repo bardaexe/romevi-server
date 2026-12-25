@@ -19,6 +19,7 @@ use crate::world::registry;
 
 use super::controls::Written;
 use super::craft::{Craft, Kept};
+use super::doors_there::DoorsThere;
 use super::orders::Order;
 use super::shown::{HeldDoors, Shown};
 use super::track::Track;
@@ -40,6 +41,8 @@ pub(super) struct Copy {
     pub(super) wrecked: bool,
     /// The doors it opened or shut for the server, still swinging, while this game simulates it.
     pub(super) held: HeldDoors,
+    /// The doors it has (protocol 42), as last read.
+    pub(super) doors: DoorsThere,
     /// How it follows its driver's car, and what it shows of it.
     pub(super) following: Following,
 }
@@ -160,6 +163,7 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         generation: 0,
         wrecked: false,
         held: HeldDoors::default(),
+        doors: DoorsThere::default(),
         following: Following::default(),
     });
     let adopted = match copy.body {

@@ -34,7 +34,7 @@ fn indexes(mask: u16, count: u8) -> Vec<u8> {
 /// `condition`'s parts as resources hear them: each list the game's indexes, rising.
 fn parts(condition: &VehicleCondition) -> Value {
     json!({
-        "doorsOff": indexes(u16::from(condition.doors_off), DOORS),
+        "doorsOff": indexes(condition.doors_off, DOORS),
         "tyresBurst": indexes(u16::from(condition.tyres_burst), WHEELS),
         "windowsGone": indexes(condition.windows_gone, WINDOWS),
     })

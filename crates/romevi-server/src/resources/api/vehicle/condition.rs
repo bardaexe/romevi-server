@@ -32,7 +32,7 @@ pub(super) fn condition(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Re
         table,
         "setCondition",
         lua.create_function(
-            move |_, (id, doors_off, tyres_burst, windows_gone): (i64, u8, u8, u16)| {
+            move |_, (id, doors_off, tyres_burst, windows_gone): (i64, u16, u8, u16)| {
                 let Some(id) = id_of(id) else { return Ok(GONE) };
                 let broken = VehicleCondition {
                     doors_off,

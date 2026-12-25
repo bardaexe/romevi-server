@@ -17,10 +17,11 @@ const ROTATION_BYTES: usize = 6;
 /// The bytes of a velocity: three `i16`s, then a driver's controls, four bytes
 /// ([`crate::inputs::PackedInputs`]).
 const VELOCITY_BYTES: usize = 6 + 4;
-/// The bytes of a status: engine, body and flags, two each, and the doors, one.
-const STATUS_BYTES: usize = 7;
-/// The bytes of what a simulating game takes up (protocol 31): its parts and its doors, one each.
-const TAKE_BYTES: usize = 2;
+/// The bytes of a status: engine, body, flags and the doors (protocol 42), two each.
+const STATUS_BYTES: usize = 8;
+/// The bytes of what a simulating game takes up (protocol 31): its parts, one, and its doors, two
+/// (protocol 42).
+const TAKE_BYTES: usize = 3;
 use crate::entity::{EntityId, PackedBody, PackedEntity};
 use crate::inputs::PackedInputs;
 
@@ -32,7 +33,7 @@ pub(super) fn write_body(out: &mut Writer, body: &PackedBody) {
     out.i16(body.engine);
     out.u16(body.body);
     out.u16(body.flags);
-    out.u8(body.doors);
+    out.u16(body.doors);
 }
 
 pub(super) fn read_body(input: &mut Reader<'_>) -> Result<PackedBody, Error> {
@@ -44,7 +45,7 @@ pub(super) fn read_body(input: &mut Reader<'_>) -> Result<PackedBody, Error> {
         engine: input.i16()?,
         body: input.u16()?,
         flags: input.u16()?,
-        doors: input.u8()?,
+        doors: input.u16()?,
     };
     // Every body must stand for a real state.
     body.unpack()?;
@@ -136,13 +137,13 @@ pub(super) fn write_entity(
         out.i16(entity.body.engine);
         out.u16(entity.body.body);
         out.u16(entity.body.flags);
-        out.u8(entity.body.doors);
+        out.u16(entity.body.doors);
     }
     if mask & entity_part::CONTROL != 0 {
         out.varint(entity.simulator);
         out.varint(u64::from(entity.generation));
         out.u8(entity.take.parts);
-        out.u8(entity.take.doors);
+        out.u16(entity.take.doors);
     }
     if mask & entity_part::DETAIL != 0 {
         write_detail(out, entity);
@@ -444,14 +445,14 @@ pub(super) fn read_entity(
         entity.body.engine = input.i16()?;
         entity.body.body = input.u16()?;
         entity.body.flags = input.u16()?;
-        entity.body.doors = input.u8()?;
+        entity.body.doors = input.u16()?;
     }
     if mask & entity_part::CONTROL != 0 {
         entity.simulator = input.varint()?;
         entity.generation = u32::try_from(input.varint()?).map_err(|_| Error::BadFrame)?;
         entity.take = crate::entity::Take {
             parts: input.u8()?,
-            doors: input.u8()?,
+            doors: input.u16()?,
         };
     }
     if mask & entity_part::DETAIL != 0 {

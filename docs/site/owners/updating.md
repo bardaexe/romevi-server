@@ -146,8 +146,9 @@ Without boxes nothing changes. `set hit_cover off` turns the hit and explosion c
 
 ## What changed in this build
 
-This build speaks **protocol 40**. Players need a game build of protocol 40 to join; the launcher
-brings it. Resources can now find the parts of cars and people by name, tune one vehicle's power,
+This build speaks **protocol 42**. Players need a game build of protocol 42 to join; the launcher
+brings it. Every door of a vehicle, a van's or a truck's rear doors too, now opens, shuts and
+comes off the same for everyone. Resources can now find the parts of cars and people by name, tune one vehicle's power,
 top speed and grip for everyone who drives it, and open garage doors, gates and vault doors for
 everyone, slowly or at once. Four things work differently without a change of yours:
 
@@ -394,9 +395,9 @@ when it goes from Dev to Release.
 ## Which games can join which servers
 
 A game and a server talk only when both speak the same **protocol**: the version of the
-conversation between them. This server build speaks protocol 40, so it needs a game build of
-protocol 40 as well: protocol 39 games cannot join it, nor can this build's games join a protocol
-39 server. A game of another protocol, older or newer, is refused when it joins, and the player
+conversation between them. This server build speaks protocol 42, so it needs a game build of
+protocol 42 as well: older games cannot join it, nor can this build's games join an older
+server. A game of another protocol, older or newer, is refused when it joins, and the player
 is told the protocol does not match.
 
 In practice:

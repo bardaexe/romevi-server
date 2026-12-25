@@ -19,7 +19,7 @@ use super::state_tests::{car, member, world};
 const DRIVER_ID: u64 = 1;
 const OTHER_ID: u64 = 2;
 
-fn broken(doors_off: u8, tyres_burst: u8, windows_gone: u16) -> VehicleCondition {
+fn broken(doors_off: u16, tyres_burst: u8, windows_gone: u16) -> VehicleCondition {
     VehicleCondition {
         doors_off,
         tyres_burst,
@@ -91,7 +91,7 @@ fn the_simulator_s_readings_add_parts_and_others_are_let_go() {
     // Not from a game that does not simulate it, nor a part there is not, nor another count.
     for (from, reading) in [
         (OTHER_ID, broken(0b100, 0, 0)),
-        (DRIVER_ID, broken(0x40, 0, 0)),
+        (DRIVER_ID, broken(0, 0x40, 0)),
         (DRIVER_ID, under(1, broken(0b100, 0, 0))),
     ] {
         assert!(read(&mut world, from, car, reading).resources.is_empty());

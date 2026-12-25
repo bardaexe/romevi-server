@@ -95,9 +95,11 @@ pub(super) fn read(game: &Game, vehicle: &Value, driver: &Value) -> u16 {
     flags
 }
 
-/// The doors a car shows here, as [`door`] bits: each open wider than [`DOOR_OPEN_ABOVE`].
-pub(super) fn doors(game: &Game, vehicle: &Value) -> u8 {
+/// The doors a car shows here, as [`door`] bits: each of the doors it has (`there`,
+/// [`super::doors_there`]) open wider than [`DOOR_OPEN_ABOVE`].
+pub(super) fn doors(game: &Game, vehicle: &Value, there: u16) -> u16 {
     (0..door::COUNT)
+        .filter(|n| there & 1 << n != 0)
         .filter(|n| {
             game.float(
                 native!("GET_VEHICLE_DOOR_ANGLE_RATIO"),
@@ -120,13 +122,14 @@ pub(super) fn note_sent(shown: &mut Shown, id: EntityId, body: &Body, now: Insta
 
 /// Show on the copy `vehicle` of shared vehicle `id` what its driver's game shows (`wanted`):
 /// what changed, everything again now and then, the horn while it is held. A copy whose engine
-/// is locked (`detail`) never shows it running, and a door that is off is neither opened nor
-/// shut: it shows as shut, and is opened when it is back.
+/// is locked (`detail`) never shows it running, and a door that is off, or that the copy does not
+/// have (`there`, [`super::doors_there`]), is neither opened nor shut: it shows as shut, and is
+/// opened when it is back.
 pub(super) fn show(
     game: &Game,
     vehicle: &Value,
     (shown, track): (&mut Shown, &mut Track),
-    (id, detail): (EntityId, &VehicleDetail),
+    (id, detail, there): (EntityId, &VehicleDetail, u16),
     wanted: &Body,
     now: Instant,
 ) {
@@ -135,9 +138,10 @@ pub(super) fn show(
     if speed > RUNNING_ABOVE && !detail.engine_locked {
         flags |= status::ENGINE;
     }
-    let doors = wanted.doors & !detail.condition.doors_off;
+    let doors_there = there & !detail.condition.doors_off;
+    let doors = wanted.doors & doors_there;
     let mut changes = shown.update(flags, doors, now);
-    changes.doors &= !detail.condition.doors_off;
+    changes.doors &= doors_there;
     write(game, vehicle, flags, doors, &changes);
     if changes.braked {
         track.braked();
@@ -155,7 +159,7 @@ pub(super) fn silence(game: &Game, vehicle: &Value, shown: &mut Shown) {
     *shown = Shown::default();
 }
 
-fn write(game: &Game, vehicle: &Value, flags: u16, doors: u8, changes: &Changes) {
+fn write(game: &Game, vehicle: &Value, flags: u16, doors: u16, changes: &Changes) {
     let on = |bit: u16| flags & bit != 0;
     let changed = |bits: u16| changes.flags & bits != 0;
     if changed(status::ENGINE) {
@@ -228,7 +232,7 @@ fn sound(game: &Game, vehicle: &Value, changes: &Changes) {
 }
 
 /// Open or shut each door among `changed` as `doors` has it.
-pub(super) fn open_doors(game: &Game, vehicle: &Value, doors: u8, changed: u8) {
+pub(super) fn open_doors(game: &Game, vehicle: &Value, doors: u16, changed: u16) {
     for n in (0..door::COUNT).filter(|n| changed & 1 << n != 0) {
         if doors & 1 << n != 0 {
             game.run(

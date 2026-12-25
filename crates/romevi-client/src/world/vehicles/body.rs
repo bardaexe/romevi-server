@@ -13,12 +13,20 @@ use crate::game::native;
 use crate::game::{Game, motion, take_up};
 use crate::platform::telemetry::{self, Entity, Record};
 
+use super::doors_there::SIX_DOORS;
 use super::shown::doors_to_write;
 use super::{controls, lights};
 
 /// A vehicle's state as the game has it. `known` is what the server has: a wreck stays one, and
-/// a parked car stays parked while nobody drives it, its engine is off and it is at rest.
+/// a parked car stays parked while nobody drives it, its engine is off and it is at rest. Its
+/// doors are read among the six every car has ([`SIX_DOORS`]): a car with no copy.
 pub(crate) fn state(game: &Game, vehicle: &Value, known: u16) -> Option<State> {
+    copy_state(game, vehicle, known, SIX_DOORS)
+}
+
+/// [`state`] of a copy, whose doors are read among those it has (`there`,
+/// [`super::doors_there`]).
+pub(super) fn copy_state(game: &Game, vehicle: &Value, known: u16, there: u16) -> Option<State> {
     let position = game.vector(
         native!("GET_ENTITY_COORDS"),
         &[vehicle.clone(), json!(true)],
@@ -68,7 +76,7 @@ pub(crate) fn state(game: &Game, vehicle: &Value, known: u16) -> Option<State> {
     let (shown, inputs) = driven(game, vehicle);
     flags |= shown;
     // Its doors, driven or not: a player opens one of a parked car, and a resource does.
-    let doors = lights::doors(game, vehicle);
+    let doors = lights::doors(game, vehicle, there);
     if known & status::PARKED != 0 && parked(game, vehicle, flags, velocity) {
         flags |= status::PARKED;
     }
@@ -129,8 +137,14 @@ pub(super) fn place(game: &Game, vehicle: &Value, state: &State) {
 }
 
 /// Take up the parts of the server's state `take` names, and only those: the rest of the car
-/// goes on as this game drives it. The doors it opened or shut, which are still swinging.
-pub(super) fn take_up(game: &Game, vehicle: &Value, state: &State, take: Take) -> u8 {
+/// goes on as this game drives it, and of its doors only those it has (`there`). The doors it
+/// opened or shut, which are still swinging.
+pub(super) fn take_up(
+    game: &Game,
+    vehicle: &Value,
+    (state, take): (&State, Take),
+    there: u16,
+) -> u16 {
     take_up::place(game, vehicle, state, take);
     if take.has(take::ENGINE_HEALTH) {
         game.run(
@@ -151,7 +165,11 @@ pub(super) fn take_up(game: &Game, vehicle: &Value, state: &State, take: Take) -
             &[vehicle.clone(), json!(on), json!(true), json!(!on)],
         );
     }
-    let doors = doors_to_write(lights::doors(game, vehicle), state.doors, take.doors);
+    let doors = doors_to_write(
+        lights::doors(game, vehicle, there),
+        state.doors,
+        take.doors & there,
+    );
     lights::open_doors(game, vehicle, state.doors, doors);
     doors
 }

@@ -6,7 +6,7 @@
 
 use std::time::Instant;
 
-use romevi_session::entity::{Body, EntityId, Kind, PackedBody, Report, Take, door, status, take};
+use romevi_session::entity::{Body, EntityId, Kind, PackedBody, Report, Take, status, take};
 use romevi_session::{DRIVER, PlayerId};
 
 use super::*;
@@ -43,7 +43,7 @@ fn driven(registry: &mut Registry, x: f32, now: Instant) -> EntityId {
 }
 
 /// Its simulator's report at its current generation: at `x`, moving, with `doors` open.
-fn moving(id: EntityId, registry: &Registry, x: f32, doors: u8) -> Report {
+fn moving(id: EntityId, registry: &Registry, x: f32, doors: u16) -> Report {
     let mut body = Body::at([x, 0.0, 0.0], 0.0);
     body.velocity = [SPEED, 0.0, 0.0];
     body.flags = status::ENGINE;
@@ -132,7 +132,7 @@ fn changes_before_a_report_add_up_and_a_hand_over_takes_everything() {
         .unwrap();
     let both = Take::parts(take::HEADING | take::TILT).with(Take::doors(1 << 2));
     assert_eq!(registry.get(id).unwrap().take, both);
-    assert!(both.valid() && both.doors & !door::KNOWN == 0);
+    assert!(both.valid());
     // Another game takes it over: it starts from the whole of the server's state.
     let other = PlayerId::new(DRIVER_ID + 1);
     registry.hand(id, Some(other));

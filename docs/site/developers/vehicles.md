@@ -190,7 +190,9 @@ end)
 
 ## Doors
 
-The server keeps each of a vehicle's six doors open or shut, and every game shows them so.
+The server keeps every door of a vehicle open or shut, and every game shows them so: the four
+side doors, the hood, the boot and any further door the model has, such as a van's or a truck's
+rear doors.
 
 | Method | Returns | Meaning |
 | --- | --- | --- |
@@ -198,7 +200,7 @@ The server keeps each of a vehicle's six doors open or shut, and every game show
 | [`vehicle:GetOpenDoors()`](ref:method/Vehicle:GetOpenDoors) | `integer[]` | The open doors' numbers, rising. Empty when none is open or the vehicle is gone. |
 | [`vehicle:SetDoorOpen(door, open)`](ref:method/Vehicle:SetDoorOpen) | `boolean, reason?` | Opens or shuts it in every game. `gone`, or `destroyed` for a wreck. |
 
-A door is the game's number, 0 to 5; any other number raises:
+A door is the game's number, 0 to 15; any other number raises:
 
 | Door | Number |
 | --- | --- |
@@ -208,9 +210,11 @@ A door is the game's number, 0 to 5; any other number raises:
 | Rear right | 3 |
 | Hood | 4 |
 | Boot | 5 |
+| A vehicle's further doors (a van's or a truck's rear doors, for example) | 6 to 15 |
 
 These numbers were read on one car; whether a two-door car, a van or a motorbike uses them the
-same way is not known yet.
+same way, and which number each further door has, is not known yet: open the door in the game and
+look at `GetOpenDoors`.
 
 - The game that drives the car opens or shuts that door alone and drives on: a door opened at
   speed does not set the car back. While the door swings, the server keeps it as the resource
@@ -218,7 +222,8 @@ same way is not known yet.
 - A player who opens or shuts a door by hand changes it too: the game that simulates the car tells
   the server, parked or driven. There is no hook for it; a resource that needs to know reads
   `IsDoorOpen`.
-- A door the model lacks, or one torn off, takes the value and shows nothing.
+- A door the model lacks, or one torn off, takes the value and shows nothing. Each game asks its
+  copy which doors it has and touches only those.
 - A car nobody is near keeps its doors: a player who comes to it finds them as the server has
   them.
 - One door is open or shut: there is no angle, no "keep open" and no "held shut". Those stay the
@@ -521,7 +526,7 @@ The numbers are the game's:
 
 | List | Numbers | Which |
 | --- | --- | --- |
-| `doorsOff` | 0 to 5 | The six doors, the bonnet and the boot among them. |
+| `doorsOff` | 0 to 15 | The doors, the bonnet and the boot among them, by the numbers of [Doors](#doors). |
 | `tyresBurst` | 0 to 5 | The wheels. |
 | `windowsGone` | 0 to 11 | The windows and the windscreens. A model has some of them. |
 

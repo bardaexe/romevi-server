@@ -357,13 +357,13 @@ summary = "Whether the server has one of its doors open."
 description = """
 A player who opens or shuts a door by hand changes it too: the game that drives the car tells the
 server. A door the model lacks, or one torn off, reads as the server last had it."""
-params = [{ name = "door", type = "integer", doc = "The game's door number, 0 to 5: front left 0, rear left 1, front right 2, rear right 3, the hood 4, the boot 5 (as read on one car)." }]
+params = [{ name = "door", type = "integer", doc = "The game's door number, 0 to 15: front left 0, rear left 1, front right 2, rear right 3, the hood 4, the boot 5 (as read on one car); higher numbers are a vehicle's further doors (a van's or truck's rear doors, for example), as the game numbers them." }]
 returns = [{ type = "boolean", doc = "False when the vehicle is gone." }]
 
 [[class.method]]
 name = "GetOpenDoors"
 summary = "Its open doors, by number."
-returns = [{ type = "integer[]", doc = "The open doors' numbers (0 to 5), rising; empty when none is open or the vehicle is gone." }]
+returns = [{ type = "integer[]", doc = "The open doors' numbers (0 to 15), rising; empty when none is open or the vehicle is gone." }]
 
 [[class.method]]
 name = "SetDoorOpen"
@@ -372,7 +372,7 @@ description = """
 The game that drives the car opens or shuts only that door and drives on: a car at speed is not
 set back. A door the model lacks, or one torn off, takes the value and shows nothing."""
 params = [
-    { name = "door", type = "integer", doc = "The game's door number, 0 to 5 (see `IsDoorOpen`)." },
+    { name = "door", type = "integer", doc = "The game's door number, 0 to 15 (see `IsDoorOpen`)." },
     { name = "open", type = "boolean", doc = "True opens it, false shuts it." },
 ]
 returns = [{ type = "boolean" }, { type = "reason?" }]
@@ -513,7 +513,7 @@ args = [
 name = "VehicleCondition"
 summary = "A vehicle's broken parts, by the game's numbers. Read, all three lists are there."
 fields = [
-  { name = "doorsOff", type = "integer[]", optional = true, doc = "The doors that are off: 0 to 5." },
+  { name = "doorsOff", type = "integer[]", optional = true, doc = "The doors that are off: 0 to 15 (see `Vehicle:IsDoorOpen`)." },
   { name = "tyresBurst", type = "integer[]", optional = true, doc = "The wheels whose tyre is burst: 0 to 5." },
   { name = "windowsGone", type = "integer[]", optional = true, doc = "The windows that are gone: 0 to 11." },
 ]
