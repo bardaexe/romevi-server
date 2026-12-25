@@ -5,18 +5,22 @@
 
 use std::time::{Duration, Instant};
 
-use romevi_session::datagram::{self, Lane, MOTION, Packet};
+use romevi_session::datagram::{self, Lane, MOTION, Pace, Packet, SPACING, TAKEN_EARLY};
 use romevi_session::remote::Remotes;
 use romevi_session::{PlayerId, Transform};
 
 use super::network::{Chance, HERE, Line};
 use super::path::Path;
 use super::walker::{Ped, Task};
-use crate::game::motion::{self, Move};
+use crate::game::motion::{self, Kept, Task as Told};
 
 /// A game's synchronisation loop, in milliseconds, and how much later its timer may wake it.
 const LOOP: f64 = 50.0;
 const OVERSLEEPS: f64 = 2.0;
+/// How often this game looks for views between two synchronisations, in milliseconds.
+const LOOK: u64 = 5;
+/// The walking tasks' radius, in metres.
+const TARGET_RADIUS: f32 = 0.25;
 /// Any player.
 const PLAYER: u64 = 4;
 /// The chance's start.
@@ -37,7 +41,6 @@ pub(super) struct Setup<'a> {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Frame {
     pub ms: f64,
-    pub drawn: [f32; 3],
     pub ped: [f32; 3],
     pub facing: f32,
     pub put: bool,
@@ -52,26 +55,8 @@ pub(super) struct Ran {
     pub delay: f64,
 }
 
-/// The heading a game sends of a ped the native says faces `native`.
-pub(super) fn sent_heading(native: f32) -> f32 {
-    native.to_radians()
-}
-
-/// The server's word on whether a sync may be taken now.
-#[derive(Default)]
-struct Gate {
-    next: f64,
-}
-
-impl Gate {
-    fn take(&mut self, now: f64) -> bool {
-        let taken = now >= self.next;
-        if taken {
-            self.next = now + LOOP;
-        }
-        taken
-    }
-}
+/// A view as the bench sends it: the server's time and the player's newest sample.
+type View = (u32, Transform);
 
 /// One game's end of the connection.
 struct Game {
@@ -80,8 +65,9 @@ struct Game {
     wakes: f64,
     /// Syncs on their way up and answers on their way down: when each arrives.
     up: Vec<(f64, u32, Option<Transform>)>,
-    down: Vec<(f64, u32, Option<(u32, Transform)>)>,
-    gate: Gate,
+    down: Vec<(f64, u32, Option<View>)>,
+    /// The server's word on whether a sync may be taken now.
+    pace: Pace,
     newest: u32,
 }
 
@@ -93,7 +79,7 @@ impl Game {
             wakes,
             up: Vec::new(),
             down: Vec::new(),
-            gate: Gate::default(),
+            pace: Pace::new(start),
             newest: 0,
         }
     }
@@ -111,14 +97,15 @@ impl Game {
     }
 
     /// The syncs that reach the server by `now` and are taken.
-    fn taken(&mut self, now: f64) -> Vec<(u32, Option<Transform>)> {
+    fn taken(&mut self, now: f64, clock: Instant) -> Vec<(u32, Option<Transform>)> {
         let mut due: Vec<_> = self.up.extract_if(.., |sync| sync.0 <= now).collect();
         due.sort_by(|a, b| a.0.total_cmp(&b.0));
         due.into_iter()
             .filter(|(_, number, _)| {
-                let taken = *number > self.newest && self.gate.take(now);
+                let taken = *number > self.newest && self.pace.allows(clock, TAKEN_EARLY);
                 if taken {
                     self.newest = *number;
+                    self.pace.went(clock, SPACING);
                 }
                 taken
             })
@@ -127,20 +114,14 @@ impl Game {
     }
 
     /// The server's answer to `number` sent down.
-    fn answer(
-        &mut self,
-        now: f64,
-        number: u32,
-        view: Option<(u32, Transform)>,
-        chance: &mut Chance,
-    ) {
+    fn answer(&mut self, now: f64, number: u32, view: Option<View>, chance: &mut Chance) {
         if let Some(arrives) = self.line.carry(now, chance) {
             self.down.push((arrives, number, view));
         }
     }
 
     /// The answers that reach the game by `now`, through its lane.
-    fn heard(&mut self, now: f64, clock: Instant) -> Vec<(u32, Transform)> {
+    fn heard(&mut self, now: f64, clock: Instant) -> Vec<View> {
         let mut due: Vec<_> = self.down.extract_if(.., |answer| answer.0 <= now).collect();
         due.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut views = Vec::new();
@@ -168,43 +149,41 @@ impl Game {
 struct StandIn {
     ped: Ped,
     placed: bool,
-    tasked: Option<f64>,
+    kept: Option<Kept>,
 }
 
 impl StandIn {
     /// One frame: moved after `pose`, then the game's own step. Whether it was put by force.
-    fn frame(&mut self, pose: &Transform, now: f64, dt: f32) -> bool {
+    fn frame(&mut self, pose: &Transform, clock: Instant, dt: f32) -> bool {
         if !self.placed {
-            self.ped.put(pose.position(), pose.heading().to_degrees());
+            self.ped.put(pose.position(), pose.heading());
             self.placed = true;
         }
-        let since = self
-            .tasked
-            .map(|at| Duration::from_secs_f64((now - at) / 1000.0));
-        let told = motion::plan((self.ped.at, Some(self.ped.facing)), pose, since);
-        let put = matches!(told, Move::Snap { .. });
-        match told {
-            Move::Snap { at, heading } => {
-                self.ped.put(at, heading);
-                self.tasked = None;
+        let seen = (self.ped.at, Some(self.ped.facing));
+        let step = motion::steer::follow(seen, pose, &mut self.kept, false, clock);
+        match (step.place, step.heading) {
+            (Some(at), Some(heading)) if step.put => self.ped.put(at, heading),
+            (place, heading) => {
+                if let Some(at) = place {
+                    self.ped.bring(at);
+                }
+                if let Some(heading) = heading {
+                    self.ped.face(heading);
+                }
             }
-            Move::Walk { to, speed, heading } => {
-                self.ped.walk(Task {
-                    to,
-                    speed,
-                    heading: heading.to_radians(),
-                    radius: 0.25,
-                });
-                self.tasked = Some(now);
-            }
-            Move::Face { heading } => {
-                self.ped.face(heading);
-                self.tasked = Some(now);
-            }
-            Move::Aim { .. } | Move::Hold => {}
+        }
+        match step.task {
+            Some(Told::Walk { to, speed, heading }) => self.ped.walk(Task {
+                to,
+                speed,
+                heading,
+                radius: TARGET_RADIUS,
+            }),
+            Some(Told::Stand) => self.ped.stand(),
+            Some(Told::Aim { .. }) | None => {}
         }
         self.ped.frame(dt);
-        put
+        step.put
     }
 }
 
@@ -229,20 +208,21 @@ pub(super) fn run(setup: &Setup) -> Ran {
             let pose = setup.path.at(sampled).sample();
             theirs.turn(now, clock(now), Some(pose), &mut chance);
         }
-        for (number, pose) in theirs.taken(now) {
+        for (number, pose) in theirs.taken(now, clock(now)) {
             known = pose.or(known);
             taken += 1;
             theirs.answer(now, number, None, &mut chance);
         }
         theirs.heard(now, clock(now));
-        if now >= ours.wakes {
-            // The views that came since the last turn are read now, once a loop.
+        if ms % LOOK == 0 {
             for (time, pose) in waiting.drain(..) {
                 remotes.receive(time, now, &[(id, Some(pose))], &[]);
             }
+        }
+        if now >= ours.wakes {
             ours.turn(now, clock(now), None, &mut chance);
         }
-        for (number, _) in ours.taken(now) {
+        for (number, _) in ours.taken(now, clock(now)) {
             ours.answer(
                 now,
                 number,
@@ -255,10 +235,9 @@ pub(super) fn run(setup: &Setup) -> Ran {
             let dt = ((now - drawn_at) / 1000.0) as f32;
             drawn_at = now;
             if let Some((_, pose)) = remotes.poses(now).first() {
-                let put = setup.on_foot && stand_in.frame(pose, now, dt);
+                let put = setup.on_foot && stand_in.frame(pose, clock(now), dt);
                 frames.push(Frame {
                     ms: now,
-                    drawn: pose.position(),
                     ped: if setup.on_foot {
                         stand_in.ped.at
                     } else {

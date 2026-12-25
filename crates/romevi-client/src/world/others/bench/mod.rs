@@ -10,7 +10,7 @@
 //!
 //! Every run is the same each time: the clock and the chance are the bench's own.
 //! `cargo test -p romevi-client bench_report -- --ignored --nocapture` prints the whole table;
-//! with `ROMEVI_REPLAY=<flight recorder file>;<player id>` it replays what that file has too.
+//! with `MOVEMENT_REPLAY=<flight recorder file>;<player id>` it replays what that file has too.
 
 mod measure;
 mod network;

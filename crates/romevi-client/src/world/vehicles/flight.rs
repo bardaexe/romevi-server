@@ -135,6 +135,8 @@ pub(super) fn observe(
             wanted,
             heading: shared.body.heading(),
             actual,
+            facing: None,
+            age: None,
             told,
             snapped: snapped
                 .unwrap_or_else(|| actual.is_some_and(|at| distance(at, wanted) > SNAP_DISTANCE)),

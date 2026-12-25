@@ -53,6 +53,11 @@ impl Ped {
         self.face(heading);
     }
 
+    /// Brought somewhere as it is: it keeps its stride.
+    pub(super) fn bring(&mut self, at: [f32; 3]) {
+        self.at = at;
+    }
+
     pub(super) fn face(&mut self, heading: f32) {
         self.facing = heading.rem_euclid(TAU);
     }

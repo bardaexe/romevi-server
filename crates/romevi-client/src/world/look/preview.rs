@@ -193,12 +193,7 @@ fn start(game: &Game, previews: &mut Previews, now: Instant) {
         Plan::Move => {
             if let Some(current) = previews.current.as_mut() {
                 if let Some(ped) = current.body.live() {
-                    place(
-                        game,
-                        &entity(ped),
-                        shown.position,
-                        shown.heading.to_degrees(),
-                    );
+                    place(game, &entity(ped), shown.position, shown.heading);
                 }
                 current.shown = shown.clone();
             }
@@ -238,12 +233,7 @@ fn change_in_place(game: &Game, previews: &mut Previews, shown: Shown, now: Inst
         change.put.len(),
         shown.look.token
     );
-    place(
-        game,
-        &entity(ped),
-        shown.position,
-        shown.heading.to_degrees(),
-    );
+    place(game, &entity(ped), shown.position, shown.heading);
     every_style::change(ped, shown.look.model, &shown.look.pieces, change);
     crate::game::dress::colour(ped, &shown.look.variants);
     previews.changing = Some(shown);
@@ -295,7 +285,7 @@ fn make(game: &Game, previews: &mut Previews, now: Instant) {
         game,
         &mut person.body,
         person.shown.position,
-        person.shown.heading.to_degrees(),
+        person.shown.heading,
         false,
         &mut starts,
         &|| format!("preview person of order {token}"),
@@ -388,12 +378,7 @@ fn stand_tall(game: &Game, ped: u128, shown: &Shown) -> bool {
         return true;
     }
     let could = height::give_now(game, ped, shown.look.height);
-    place(
-        game,
-        &entity(ped),
-        shown.position,
-        shown.heading.to_degrees(),
-    );
+    place(game, &entity(ped), shown.position, shown.heading);
     could
 }
 

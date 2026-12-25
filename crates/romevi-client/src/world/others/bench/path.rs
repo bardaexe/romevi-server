@@ -31,7 +31,7 @@ impl Place {
 
     /// The sample a game sends of it.
     pub(super) fn sample(&self) -> Transform {
-        Transform::new(self.at, super::run::sent_heading(self.heading))
+        Transform::new(self.at, self.heading)
             .and_then(|pose| {
                 pose.with_action(Action {
                     velocity: self.velocity,

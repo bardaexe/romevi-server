@@ -49,6 +49,8 @@ struct Playing {
     /// The roster's revision as last read, and when.
     roster: (u64, Option<Instant>),
     views: ViewLog,
+    /// Views of another world read between two synchronisations, for the next one.
+    early: Vec<romevi_session::Update>,
 }
 
 impl Session {
@@ -76,7 +78,9 @@ impl Session {
             let simulated = simulated(pose.is_some(), playing.sequence);
             send_body_pose(connection, pose.is_some())?;
             match connection.synchronize_with(playing.epoch, playing.sequence, pose, &simulated) {
-                Ok(updates) => {
+                Ok(newer) => {
+                    let mut updates = std::mem::take(&mut playing.early);
+                    updates.extend(newer);
                     if !updates.is_empty() {
                         self.watch.heard(Instant::now());
                     }
@@ -205,12 +209,38 @@ impl Session {
                     playing.listener = None;
                 }
             }
+            self.views_now(connection, playing)?;
             if crate::pages::host::callbacks_waiting() {
                 callbacks_now(connection, pages)?;
             }
             if Instant::now() >= next {
                 return Ok(());
             }
+        }
+    }
+
+    /// The views that came since the last look, taken in now and not at the next synchronisation:
+    /// that would draw the others up to [`SYNC_EVERY`] later than they need to be.
+    fn views_now(&self, connection: &mut Connection, playing: &mut Playing) -> Result<(), String> {
+        match connection.arrived_views() {
+            Ok(updates) if updates.is_empty() => Ok(()),
+            // Another world's view waits for the synchronisation, which leaves the old one.
+            Ok(updates)
+                if updates
+                    .iter()
+                    .any(|update| update.world_epoch != playing.epoch) =>
+            {
+                playing.early.extend(updates);
+                Ok(())
+            }
+            Ok(updates) => {
+                self.watch.heard(Instant::now());
+                self.received(connection, updates, &mut playing.roster, &mut playing.views);
+                Ok(())
+            }
+            Err(error) if final_error(&error) => Err(error.to_string()),
+            // The next synchronisation finds out whether the connection is gone.
+            Err(_) => Ok(()),
         }
     }
 

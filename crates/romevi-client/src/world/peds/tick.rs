@@ -480,7 +480,7 @@ fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
         );
         match pose.filter(|_| !dead && !frozen) {
             Some(pose) => {
-                motion::walk(game, ped, &mut copy.tasked, &pose);
+                motion::walk(game, ped, &mut copy.tasked, &pose, false);
             }
             None => {
                 motion::put(game, ped, shared.body.position, shared.body.heading());

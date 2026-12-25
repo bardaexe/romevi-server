@@ -65,9 +65,11 @@ pub(crate) fn read(game: &Game) -> Option<Reading> {
     let ped = game.ped()?;
     let one = [ped.clone()];
     let position = game.vector(native!("GET_ENTITY_COORDS"), &[ped.clone(), json!(true)])?;
+    // The game gives radians.
     let heading = game
         .float(native!("GET_ENTITY_HEADING"), &one)
-        .unwrap_or(0.0);
+        .unwrap_or(0.0)
+        .to_degrees();
     let model = game.int(native!("GET_ENTITY_MODEL"), &one).unwrap_or(0) as u64;
     let velocity = game
         .vector(
@@ -222,8 +224,8 @@ fn ride(game: &Game, ped: &Value) -> Option<(Ride, Value)> {
     Some((ride, vehicle))
 }
 
-/// What the session sends of a reading. Headings travel in radians: the game's degrees, as the
-/// server's spawn orders give them back.
+/// What the session sends of a reading. Headings travel in radians, as
+/// the server's spawn orders give them back.
 pub(crate) fn transform(reading: &Reading) -> Option<Transform> {
     let aim = (reading.flags & action::AIMING != 0)
         .then_some(reading.camera)

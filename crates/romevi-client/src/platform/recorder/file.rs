@@ -20,7 +20,8 @@ pub(crate) const MAX_FILES: usize = 10;
 
 /// The file's first line: the columns.
 pub(crate) const HEADER: &str = "seconds,track,id,wanted_x,wanted_y,wanted_z,wanted_heading,\
-                                 actual_x,actual_y,actual_z,gap,told,snapped";
+                                 actual_x,actual_y,actual_z,gap,told,snapped,\
+                                 actual_heading,sample_age_ms";
 
 /// The file's text: the columns, then each sample of `rows` as a line, its time in seconds
 /// before `now` (0 the moment of writing, the oldest about -90).
@@ -39,12 +40,20 @@ pub(crate) fn text(rows: &[(Track, Sample)], now: Instant) -> String {
             None => (",,".to_owned(), String::new()),
         };
         out.push_str(&format!(
-            "{seconds:.2},{},{},{wx:.2},{wy:.2},{wz:.2},{:.1},{actual},{gap},{},{}\n",
+            "{seconds:.2},{},{},{wx:.2},{wy:.2},{wz:.2},{:.1},{actual},{gap},{},{},{},{}\n",
             track.kind(),
             track.id(),
             sample.heading,
             sample.told,
             u8::from(sample.snapped),
+            sample
+                .facing
+                .map(|facing| format!("{facing:.1}"))
+                .unwrap_or_default(),
+            sample
+                .age
+                .map(|age| format!("{age:.0}"))
+                .unwrap_or_default(),
         ));
     }
     out

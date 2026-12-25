@@ -57,6 +57,10 @@ pub(crate) struct Sample {
     pub heading: f32,
     /// Where the game had it; none when it was not read.
     pub actual: Option<[f32; 3]>,
+    /// The way the game had it facing (degrees); none when it was not read.
+    pub facing: Option<f32>,
+    /// How old the newest sample of its player was, in the server's milliseconds.
+    pub age: Option<f64>,
     /// What it was told, in a word.
     pub told: &'static str,
     /// It was moved by force, because it was too far from where it should be.

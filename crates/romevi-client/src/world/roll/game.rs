@@ -209,12 +209,11 @@ pub(super) fn put(game: &Game, ped: &Value, to: [f32; 3]) -> bool {
     )
 }
 
-/// Turn the body to `heading` (radians; the game takes degrees).
+/// Turn the body to `heading` (radians, as the game takes it).
 pub(super) fn face(game: &Game, ped: &Value, heading: f32) -> bool {
-    let degrees = heading.to_degrees().rem_euclid(360.0);
     game.run(
         native!("SET_ENTITY_HEADING"),
-        &[ped.clone(), json!(degrees)],
+        &[ped.clone(), json!(heading)],
     )
 }
 

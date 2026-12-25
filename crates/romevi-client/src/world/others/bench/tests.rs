@@ -98,7 +98,7 @@ fn bench_report() {
             }
         }
     }
-    let Ok(replay) = std::env::var("ROMEVI_REPLAY") else {
+    let Ok(replay) = std::env::var("MOVEMENT_REPLAY") else {
         return;
     };
     let (file, id) = replay.split_once(';').expect("a file and a player's id");
@@ -113,4 +113,42 @@ fn bench_report() {
             );
         }
     }
+}
+
+/// Every movement over every connection at every frame rate: no jump, no force, no restlessness.
+#[test]
+fn no_connection_makes_a_player_jump_or_twitch() {
+    for (name, path, on_foot) in movements() {
+        for line in [GOOD, FRIEND, BAD] {
+            for ours in [20.0, 60.0, 165.0] {
+                let m = measured((&path, on_foot), line, 60.0, ours);
+                let which = format!("{name}, {}, {ours} fps: {m:?}", line.name);
+                assert_eq!(m.puts, 0, "{which}");
+                assert!(m.strays < 0.1 && m.sways < 10.0, "{which}");
+                if on_foot {
+                    assert_eq!(m.jumps, 0, "{which}");
+                    assert!(m.worst < 1.2, "{which}");
+                }
+            }
+        }
+    }
+}
+
+/// The delay is what the connection needs and no more.
+#[test]
+fn a_good_connection_has_almost_no_delay_and_a_slow_one_what_it_takes() {
+    let path = Path::made(0.8, &[(15.0, SPRINT, 0.0)]);
+    for (line, most_behind) in [(GOOD, 110.0), (FRIEND, 260.0), (BAD, 400.0)] {
+        let m = measured((&path, true), line, 60.0, 60.0);
+        assert!(m.samples > 17.0, "{}: {m:?}", line.name);
+        assert!(m.behind <= most_behind, "{}: {m:?}", line.name);
+    }
+}
+
+/// A player whose own game runs at 20 frames a second is as even.
+#[test]
+fn a_slow_game_at_the_other_end_makes_no_jumps() {
+    let path = Path::made(0.8, &[(10.0, RUN, 0.4)]);
+    let m = measured((&path, true), FRIEND, 20.0, 60.0);
+    assert_eq!((m.jumps, m.puts), (0, 0), "{m:?}");
 }
