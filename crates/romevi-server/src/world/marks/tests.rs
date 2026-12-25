@@ -69,6 +69,7 @@ fn blip_at(position: [f32; 3]) -> NewBlip {
         scale: 1.0,
         radius: None,
         flashing: false,
+        every_zoom: false,
         label: None,
         colour: None,
         audience: Audience::Everyone,
@@ -596,4 +597,25 @@ fn a_blip_s_label_and_colour_reach_the_games_and_a_change_is_put_again() {
     let longest = "x".repeat(marks::MAX_LABEL);
     let change = BlipChange::Label(Some(longest));
     assert_eq!(marks.set_blip(&world, "zones", zone, change, now), Ok(()));
+}
+
+#[test]
+fn a_blip_seen_at_every_zoom_reaches_the_games_and_a_change_is_put_again() {
+    let (mut world, mut marks, now) = (World::default(), Marks::default(), Instant::now());
+    let one = world.join(1, SHOP);
+    marks.ready(&world, one);
+    let far = NewBlip {
+        every_zoom: true,
+        ..blip_at(SHOP)
+    };
+    let shop = marks.add_blip(&world, "shops", far, now).unwrap();
+    let given = marks.take_sends();
+    let [(_, Order::BlipPut(put))] = given.as_slice() else {
+        panic!("one put: {given:?}");
+    };
+    assert!(put.blips[0].every_zoom);
+    let change = BlipChange::EveryZoom(false);
+    marks.set_blip(&world, "shops", shop, change, now).unwrap();
+    assert_eq!(sent(&mut marks), [format!("put 1: {shop}")]);
+    assert!(!marks.blip(shop).unwrap().every_zoom);
 }

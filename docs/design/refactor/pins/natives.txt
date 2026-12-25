@@ -116,7 +116,7 @@ src/world/map_objects/game.rs::give: _DAMAGE_OBJECT_FRAGMENT_BY_INDEX/2 BREAK_EN
 src/world/map_objects/game.rs::restore: FIX_OBJECT_FRAGMENT _SET_ENTITY_FULLY_LOOTED/2
 src/world/map_parts.rs::shown: IS_IPL_ACTIVE_HASH/1
 src/world/map_parts.rs::set: REQUEST_IPL_HASH REMOVE_IPL_HASH
-src/world/marks/game.rs::add: BLIP_ADD_FOR_RADIUS/4 BLIP_ADD_FOR_COORDS/2
+src/world/marks/game.rs::add: BLIP_ADD_FOR_RADIUS/4 BLIP_ADD_FOR_COORDS/2 BLIP_ADD_MODIFIER/2
 src/world/marks/game.rs::sprite: SET_BLIP_SPRITE/3
 src/world/marks/game.rs::scale: SET_BLIP_SCALE/2
 src/world/marks/game.rs::flashing: BLIP_ADD_MODIFIER BLIP_REMOVE_MODIFIER

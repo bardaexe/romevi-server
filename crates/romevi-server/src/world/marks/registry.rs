@@ -141,6 +141,7 @@ impl Marks {
             scale: new.scale,
             radius: new.radius,
             flashing: new.flashing,
+            every_zoom: new.every_zoom,
             label: new.label,
             colour: new.colour,
             audience: new.audience,
@@ -200,6 +201,7 @@ impl Marks {
                 blip.radius = Some(radius);
             }
             BlipChange::Flashing(flashing) => blip.flashing = flashing,
+            BlipChange::EveryZoom(every_zoom) => blip.every_zoom = every_zoom,
             BlipChange::Label(words) => {
                 if !words.as_deref().is_none_or(label) {
                     return Err(Problem::State);

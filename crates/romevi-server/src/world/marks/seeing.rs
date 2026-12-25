@@ -43,6 +43,7 @@ impl Blip {
             flashing: self.flashing,
             label: self.label.clone(),
             colour: self.colour,
+            every_zoom: self.every_zoom,
         }
     }
 }
