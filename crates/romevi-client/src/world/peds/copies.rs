@@ -43,6 +43,8 @@ pub(super) struct Copy {
     pub(super) task: Option<(u16, Instant, bool)>,
     /// Shown dead here.
     pub(super) dead: bool,
+    /// Dead, and the server shows it alive again since when.
+    pub(super) rising: crate::game::limp::Rising,
     /// The vehicle copy and seat it was put in.
     pub(super) seated: Option<(u128, i8)>,
     /// A copy another game simulates: when it was last told where to walk.
@@ -111,6 +113,7 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         applied: None,
         task: None,
         dead: false,
+        rising: Default::default(),
         seated: None,
         tasked: None,
         armed: Armed::Unarmed,

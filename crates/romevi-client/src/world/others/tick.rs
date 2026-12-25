@@ -28,11 +28,14 @@ use crate::world::registry;
 
 /// What a frame knows besides the poses, for the stand-ins' check lines: the census taken this
 /// frame (if one was), where this player is, how old a player's newest sample is (milliseconds,
-/// as the server's clock goes), and the time now.
+/// as the server's clock goes), that clock now, the server's time of the state a player is shown in
+/// (both in its milliseconds), and the time now.
 pub(crate) struct Seen<'a> {
     pub population: Option<&'a Population>,
     pub me: Option<[f32; 3]>,
     pub age: &'a dyn Fn(PlayerId) -> Option<f64>,
+    pub clock: Option<u32>,
+    pub sampled: &'a dyn Fn(PlayerId) -> Option<u32>,
     pub now: Instant,
 }
 
@@ -410,12 +413,16 @@ fn renewed(
     let (id, pose) = (player.0, &player.1);
     let settled = stand_in.settling.due(guid, seen.now, stand_in.seen_valid);
     if pose.action().has(action::DEAD) {
+        stand_in.death.shown((seen.sampled)(id));
         if settled {
             die(game, stand_in, &Value::Null);
         }
         return true;
     }
     if stand_in.dead {
+        if !stand_in.death.over(seen.clock, (seen.sampled)(id)) {
+            return true;
+        }
         game.delete(guid);
         let making = next_making(made, id);
         let model = stand_in.model;

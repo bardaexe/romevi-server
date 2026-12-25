@@ -244,8 +244,9 @@ fn rest(game: &Game, copy: &mut Copy, guid: u128) {
 /// cannot. One the game never seated rests; one that was brought back to life is made again: a new
 /// ped takes up all the server has of it.
 fn usable(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown) -> Now {
+    let rises = copy.rising.due(copy.dead && !this.dead, Instant::now());
     if copy.dead && !this.dead {
-        return Now::Remake;
+        return if rises { Now::Remake } else { Now::Leave };
     }
     if draw(game, copy, entities, this) {
         let id = this.shared.id.get();
@@ -303,6 +304,7 @@ fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared
         applied: None,
         task: None,
         dead: false,
+        rising: Default::default(),
         seated: None,
         tasked: None,
         armed: Armed::Unarmed,

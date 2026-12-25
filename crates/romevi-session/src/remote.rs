@@ -228,6 +228,17 @@ impl Remotes {
         self.wrapped(self.render_time_of(self.tracks.get(&id)?, local)?)
     }
 
+    /// The server's time, in its milliseconds, of the sample whose actions player `id` is shown with
+    /// now (the last one their drawing reached): dead or alive, they were so then. None for a player
+    /// not in range.
+    pub fn sampled_at_of(&self, id: PlayerId, local: f64) -> Option<u32> {
+        let track = self.tracks.get(&id)?;
+        let render = self.render_time_of(track, local)?;
+        let reached = track.samples.partition_point(|(at, _)| *at <= render);
+        let (at, _) = track.samples.get(reached.saturating_sub(1))?;
+        self.wrapped(*at)
+    }
+
     /// How far behind the newest state player `id` is drawn now, in milliseconds.
     pub fn delay_of(&self, id: PlayerId, local: f64) -> Option<f64> {
         Some(self.tracks.get(&id)?.delay.at(local))

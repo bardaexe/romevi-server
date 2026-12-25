@@ -13,10 +13,11 @@ use serde_json::{Value, json};
 
 use super::acts::Acting;
 use crate::game::arming::Armed;
+use crate::game::limp::{self, Death};
 use crate::game::making::Body;
 use crate::game::native;
 use crate::game::settling::Settling;
-use crate::game::{Game, entity, limp};
+use crate::game::{Game, entity};
 use crate::world::registry;
 
 /// Frames a stand-in whose ped (or car) left the game rests before it is made again: a ped the
@@ -56,6 +57,8 @@ pub(super) struct StandIn {
     pub(super) owned: bool,
     /// Shown dead, on the server's order or its player's state.
     pub(super) dead: bool,
+    /// When its player died, as far as this game knows.
+    pub(super) death: Death,
     /// Put where its player is once made ([`put`]).
     pub(super) placed: bool,
     /// The copy of its vehicle was a live entity of the game on some frame (as `seen_valid`).
@@ -108,6 +111,7 @@ impl StandIn {
             seated: None,
             owned: false,
             dead: false,
+            death: Death::default(),
             placed: false,
             car_valid: false,
             seen_valid: false,
@@ -269,6 +273,7 @@ pub(super) fn restart(stand_in: &mut StandIn, ped: Body, making: u32) -> Option<
     stand_in.making = making;
     stand_in.owned = false;
     stand_in.dead = false;
+    stand_in.death = Death::default();
     stand_in.tasked = None;
     stand_in.seated = None;
     stand_in.acting = Acting::default();

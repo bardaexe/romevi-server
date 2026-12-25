@@ -181,6 +181,11 @@ impl Session {
         self.lock().ok()?.remotes.age(player, clock())
     }
 
+    /// The server's time of the state `player` is shown in now, in its milliseconds.
+    pub(crate) fn sampled_at(&self, player: PlayerId) -> Option<u32> {
+        self.lock().ok()?.remotes.sampled_at_of(player, clock())
+    }
+
     /// The server's times of what is shown now: of shared entities, and of each player in
     /// range at their own delay. What the reports of shots and blasts name.
     pub fn shown(&self) -> Shown {

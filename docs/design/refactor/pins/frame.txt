@@ -15,7 +15,7 @@ assets::tick
 scripts::tick
 census::tick
 shared_entities
-others::tick
+other_players
 voice
 body_poses::tick
 indoors::tick

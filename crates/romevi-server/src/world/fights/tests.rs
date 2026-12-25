@@ -246,6 +246,11 @@ fn a_death_the_server_declared_holds_until_the_respawn() {
     let shown = standing.apply(pose(200, 0));
     assert!(shown.action().has(action::DEAD));
     assert_eq!(shown.combat().unwrap().health, 0);
+    let bare = Transform::new([1.0, 2.0, 3.0], 0.5).unwrap();
+    assert!(
+        standing.apply(bare).action().has(action::DEAD),
+        "a report that says nothing of a fight too"
+    );
     standing.respawn();
     assert!(!standing.dead());
 }
