@@ -120,6 +120,9 @@ pub struct Native {
     /// Refused to resources (flag `framework-only`): only ROME VI's framework calls it, on
     /// its raw path, which reads no refusal.
     pub framework_only: bool,
+    /// The argument cells its handler reads as a whole number and nothing else, a bit each
+    /// ([`crate::plain`]).
+    pub(crate) plain_cells: u64,
     /// The parameters that are handles of the game's pools ([`crate::pools`]), in the table's
     /// order.
     pub pools: Vec<PoolHandle>,
@@ -166,6 +169,15 @@ impl Native {
         self.pools
             .iter()
             .any(|entry| entry.parameter == index && entry.offset.is_none())
+    }
+
+    /// Whether the handler is known to read parameter `index`, an `int`, as a whole number and nothing
+    /// else ([`crate::plain`]).
+    pub fn reads_plain_number(&self, index: usize) -> bool {
+        let before = &self.parameters[..index];
+        let cell: usize = before.iter().map(|p| p.kind.cells()).sum();
+        self.parameters[index].kind == Kind::Int32
+            && self.plain_cells & 1u64.checked_shl(cell as u32).unwrap_or(0) != 0
     }
 
     /// The argument cells a call fills.
