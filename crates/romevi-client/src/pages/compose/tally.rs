@@ -225,7 +225,8 @@ pub(crate) fn taken() -> Said {
     if frame.wanted {
         tally.count(&frame);
     }
-    (tally.since, tally.said) = (None, None);
+    // Another test's host counts its pictures from the beginning again.
+    (tally.since, tally.said, tally.sequence) = (None, None, 0);
     std::mem::take(&mut tally.count)
 }
 
