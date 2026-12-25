@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What the blip and marker orders carry (protocol 20; a blip's label and colour 21): the blips
+//! What the blip and marker orders carry (protocol 20; a blip's label and colour 21; a blip seen at every zoom 41): the blips
 //! and markers resources made that a game's player sees. A `put` makes or replaces; the game
 //! changes only what differs. Nothing about them travels from a game to the server.
 
@@ -24,7 +24,7 @@ pub const CHEVRON: u8 = 2;
 pub const PINK_CYLINDER: u8 = 3;
 
 /// A blip as a game is given it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Blip {
     /// The server's id, unique while it lives.
     pub id: u32,
@@ -53,6 +53,10 @@ pub struct Blip {
     /// One of the game's named colours (the hash of its `color_*` name); none: its own.
     #[serde(default)]
     pub colour: Option<u32>,
+    /// Its icon stays on the big map at every zoom, all the way out (protocol 41); false: the
+    /// game's plain objective style, which the map may hide zoomed out. Left out when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub every_zoom: bool,
 }
 
 /// Make or replace these blips of `resource`.

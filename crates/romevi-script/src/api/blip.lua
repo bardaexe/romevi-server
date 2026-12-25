@@ -120,8 +120,8 @@ local function refused(where, why)
 end
 
 local OPTIONS = {
-    sprite = true, scale = true, radius = true, flashing = true, label = true, colour = true, visibleTo = true,
-    bucket = true,
+    sprite = true, scale = true, radius = true, flashing = true, everyZoom = true, label = true, colour = true,
+    visibleTo = true, bucket = true,
 }
 
 Blip:Function('Create', function(value, options)
@@ -130,7 +130,7 @@ Blip:Function('Create', function(value, options)
     for key in pairs(options) do
         if not OPTIONS[key] then
             api.Unknown('A blip option', key,
-                { 'sprite', 'scale', 'radius', 'flashing', 'label', 'colour', 'visibleTo', 'bucket' })
+                { 'sprite', 'scale', 'radius', 'flashing', 'everyZoom', 'label', 'colour', 'visibleTo', 'bucket' })
         end
     end
     local wire, shown = target(where, 1, value)
@@ -140,6 +140,7 @@ Blip:Function('Create', function(value, options)
         scale = options.scale == nil and 1.0 or api.Number(where, 2, options.scale, MIN_SCALE, MAX_SCALE, 'scale'),
         radius = options.radius ~= nil and api.Number(where, 2, options.radius, MIN_AREA, MAX_AREA, 'radius') or nil,
         flashing = api.Arg(where, 2, options.flashing, 'boolean?', 'flashing') == true,
+        everyZoom = api.Arg(where, 2, options.everyZoom, 'boolean?', 'everyZoom') == true,
         label = label(where, 2, options.label),
         colour = colour(where, 2, options.colour),
         visibleTo = players(where, 2, options.visibleTo),
@@ -263,6 +264,15 @@ end)
 Blip:Method('SetFlashing', function(self, flashing)
     local where = 'blip:SetFlashing'
     return change(self, where, 'flashing', api.Arg(where, 1, flashing, 'boolean', 'flashing'))
+end)
+
+Blip:Method('IsSeenAtEveryZoom', function(self)
+    local state = stateOf(self)
+    return state ~= nil and state.everyZoom
+end)
+Blip:Method('SetSeenAtEveryZoom', function(self, everyZoom)
+    local where = 'blip:SetSeenAtEveryZoom'
+    return change(self, where, 'everyZoom', api.Arg(where, 1, everyZoom, 'boolean', 'everyZoom'))
 end)
 
 Blip:Method('GetLabel', function(self)

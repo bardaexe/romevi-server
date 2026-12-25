@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "40",
+  "protocol": "41",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,7 +28,7 @@
     "convars": 173,
     "globals": 2,
     "manifest": 14,
-    "members": 862,
+    "members": 864,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -1674,7 +1674,7 @@
       "extends": null,
       "global": true,
       "summary": "A mark on the players' map and radar: at a place, over an area, or following a player or an entity.",
-      "description": "The server keeps every blip and gives each game the ones its player should see: everyone, or\nthe players in `visibleTo`, in every routing bucket or one. A blip that follows a player or an\nentity is seen only in its target's bucket; it moves with its target in each game, and a game\nfar from the target is told where it is about once a second. It goes when what it follows\nleaves or is deleted.\n\nThe plain blip is the game's own objective mark. `sprite` draws one of the game's blip icons\ninstead (`blip_` names, or their hash), `radius` makes it an area, `flashing` makes it go off and\non. `label` names it on the map with words of your own, and `colour` draws it in one of the\ngame's own colours (`red`, `green`, `blue`, `yellow` or `white`, the words a marker takes).\nNothing about a blip travels from a game to the server.\n\nA blip belongs to the resource that made it: another resource's are not in `Get` or `All`. It\ngoes when its resource stops. A server has at most 1,024 blips and a resource 256.",
+      "description": "The server keeps every blip and gives each game the ones its player should see: everyone, or\nthe players in `visibleTo`, in every routing bucket or one. A blip that follows a player or an\nentity is seen only in its target's bucket; it moves with its target in each game, and a game\nfar from the target is told where it is about once a second. It goes when what it follows\nleaves or is deleted.\n\nThe plain blip is the game's own objective mark. `sprite` draws one of the game's blip icons\ninstead (`blip_` names, or their hash), `radius` makes it an area, `flashing` makes it go off and\non, and `everyZoom` keeps its icon on the big map however far out the player zooms. `label` names it on the map with words of your own, and `colour` draws it in one of the\ngame's own colours (`red`, `green`, `blue`, `yellow` or `white`, the words a marker takes).\nNothing about a blip travels from a game to the server.\n\nA blip belongs to the resource that made it: another resource's are not in `Get` or `All`. It\ngoes when its resource stops. A server has at most 1,024 blips and a resource 256.",
       "call": null,
       "operators": [],
       "properties": [
@@ -2230,6 +2230,68 @@
             {
               "title": "Flash a blip for five seconds",
               "lua": "local alarm = Blip.Create(Vector3(-990.0, -2700.0, 20.0))\nalarm:SetFlashing(true)\nThread.Wait(5000)\nalarm:SetFlashing(false)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:IsSeenAtEveryZoom",
+          "name": "IsSeenAtEveryZoom",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether its icon stays on the big map at every zoom.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it does not, or when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print whether a blip stays on the map at every zoom",
+              "lua": "Command.Register('blip-every-zoom', function()\n    local bank = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { sprite = 'blip_ambient_atm', everyZoom = true })\n    print(bank:IsSeenAtEveryZoom())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+        },
+        {
+          "id": "ref:method/Blip:SetSeenAtEveryZoom",
+          "name": "SetSeenAtEveryZoom",
+          "sides": [
+            "server"
+          ],
+          "summary": "Keeps its icon on the big map at every zoom, all the way out, or gives it the plain style again.",
+          "description": "Seen at every zoom, a blip is drawn in the game's mission style, whose icon the big map never\nhides, and the radar shows it only while it is inside, not held at its edge. Without a `sprite`\nit shows that style's own mark. A change makes the blip again in each game.",
+          "params": [
+            {
+              "name": "everyZoom",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Keep a job's destination on the map however far out the player zooms",
+              "lua": "Command.Register('job-start', function()\n    local destination = Blip.Create(Vector3(-990.0, -2700.0, 20.0), { sprite = 'blip_ambient_atm', label = 'Drop-off' })\n    destination:SetSeenAtEveryZoom(true)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/blip.api.toml"
@@ -32778,6 +32840,12 @@
           "type": "boolean",
           "optional": true,
           "doc": "It goes off and on. False if left out."
+        },
+        {
+          "name": "everyZoom",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Its icon stays on the big map at every zoom, all the way out, and the radar shows it only while it is inside. False if left out: the plain style, which the map may hide zoomed out."
         },
         {
           "name": "label",

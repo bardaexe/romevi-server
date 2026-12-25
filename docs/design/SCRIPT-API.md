@@ -1789,12 +1789,13 @@ Methods of `Player`. **New.**
 
 Marks kept by the server and given to each game that should see them. **New.**
 
-- `Blip.Create(target, { sprite, scale, radius, flashing, label, colour, visibleTo, bucket })`: a
-  mark on the map and radar at a place, or following a player or an entity. `label` is its name
-  on the map in the resource's own words (1 to 64 bytes); `colour` one of the marker's colour
-  words (protocol 21). `Blip.Get`, `Blip.All`; methods `Get`/`Set` for `Target`, `Position`,
-  `Sprite`, `Scale`, `Radius`, `Flashing` (`IsFlashing`), `Label`, `Colour`, `VisibleTo`,
-  `Bucket`; `Exists`, `Delete`.
+- `Blip.Create(target, { sprite, scale, radius, flashing, everyZoom, label, colour, visibleTo,
+  bucket })`: a mark on the map and radar at a place, or following a player or an entity.
+  `label` is its name on the map in the resource's own words (1 to 64 bytes); `colour` one of the
+  marker's colour words (protocol 21); `everyZoom` keeps its icon on the big map at every zoom
+  (the game's mission style; protocol 41). `Blip.Get`, `Blip.All`; methods `Get`/`Set` for
+  `Target`, `Position`, `Sprite`, `Scale`, `Radius`, `Flashing` (`IsFlashing`), `SeenAtEveryZoom`
+  (`IsSeenAtEveryZoom`), `Label`, `Colour`, `VisibleTo`, `Bucket`; `Exists`, `Delete`.
 - `Marker.Create(position, { shape, radius, height, rotation, colour, alpha, trigger, visibleTo,
   bucket })`: one of the game's markers (`cylinder`, `chevron`, `pink_cylinder`; colours `red`,
   `green`, `blue`, `yellow`, `white`). Methods as the blip's, plus `GetPlayers`.

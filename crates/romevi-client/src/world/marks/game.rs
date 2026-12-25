@@ -22,6 +22,16 @@ use crate::world::registry;
 /// off. Probe-proven.
 const FLASH_FOREVER: u32 = 0xC1DB_F36F;
 
+/// The style a blip seen at every zoom is made with: the hash of `blip_style_mission`. The map's
+/// styles for places say what the big map makes of their icon zoomed out (a plain square, then
+/// nothing); a mission's says neither, so its icon stays at every zoom. Still to be seen in the
+/// game on this build.
+const EVERY_ZOOM: u32 = 0x63B8_3205;
+/// The modifier that goes with [`EVERY_ZOOM`]: a style of one part, on the minimap only while
+/// the blip is inside it, so the radar does not hold every such blip at its edge as it holds the
+/// way to a mission. Its name is not known yet, only its hash; still to be seen in the game.
+const INSIDE_THE_RADAR_ONLY: u32 = 0xF629_9840;
+
 /// The type id of the plain marker (kind 0), the third word of the object's type table.
 const MARKER_TYPE: u64 = 0x5BEA_AD65_474B_79D6;
 /// The marker models the game draws: its cylinder, its chevron and its objective pink cylinder.
@@ -90,21 +100,28 @@ pub(super) struct GameMarks<'g, 'a> {
 }
 
 impl Map for GameMarks<'_, '_> {
-    fn add(&mut self, position: [f32; 3], radius: Option<f32>) -> Option<i64> {
+    fn add(&mut self, position: [f32; 3], radius: Option<f32>, every_zoom: bool) -> Option<i64> {
         let at = json!({"x": position[0], "y": position[1], "z": position[2]});
+        let style = if every_zoom { EVERY_ZOOM } else { PLAIN };
         let handle = match radius {
             Some(radius) => self.game.int(
                 native!("BLIP_ADD_FOR_RADIUS"),
-                &[json!(PLAIN), at, json!(radius), json!(false)],
+                &[json!(style), at, json!(radius), json!(false)],
             ),
             None => self
                 .game
-                .int(native!("BLIP_ADD_FOR_COORDS"), &[json!(PLAIN), at]),
+                .int(native!("BLIP_ADD_FOR_COORDS"), &[json!(style), at]),
         }?;
         if handle == 0 {
             static TOLD: std::sync::Once = std::sync::Once::new();
             TOLD.call_once(|| tracing::warn!("marks: the game made no blip for the server's"));
             return None;
+        }
+        if every_zoom {
+            self.game.run(
+                native!("BLIP_ADD_MODIFIER"),
+                &[json!(handle), json!(INSIDE_THE_RADAR_ONLY)],
+            );
         }
         Some(handle)
     }
