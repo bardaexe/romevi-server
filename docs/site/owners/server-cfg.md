@@ -575,7 +575,9 @@ doors locked, N asked to open now; N kept locked for the server, of N doors`).
 **Police.** With `police off` (the default) no player is ever wanted: your resources decide what a
 crime costs, if anything. `police on` gives each player's game the game's own wanted level and
 chases back. A car your resources make for a player is a player's own car to that police, never
-a stolen one: driving it is no crime. That police is not shared: other players do not see the officers chasing someone,
+a stolen one: driving it is no crime. A player that police arrests is let go after a few
+seconds, without stars: the game's own story would carry on after an arrest, and a server has
+none. That police is not shared: other players do not see the officers chasing someone,
 and your server does not know anyone's wanted level, so a resource cannot read or change it. Use
 it for a server where that is good enough; for police that every player sees, build it in a
 resource. `police_incidents` is a separate switch: it is about the game's own police life on the

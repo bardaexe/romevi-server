@@ -1047,7 +1047,7 @@ example = "off"
 [[setting]]
 name = "police"
 summary = "The game's wanted level and police chases. Off (the default): no player is ever wanted. On: each player's game runs its own police, which is not shared with the other players."
-description = "With police off, resources decide what a crime costs (money, a team, a respawn). On gives each game the game's own wanted level and chases; other players do not see that player's police and the server does not know their wanted level."
+description = "With police off, resources decide what a crime costs (money, a team, a respawn). On gives each game the game's own wanted level and chases; other players do not see that player's police and the server does not know their wanted level. A player that police arrests is let go after a few seconds, without stars."
 example = "on"
 
 [[setting]]
