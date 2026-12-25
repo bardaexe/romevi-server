@@ -31,5 +31,6 @@
 - The rounds a server gives a player are the rounds their weapon really has, and both stay the same while they shoot and reload.
 - Players can shoot at each other whatever character they play.
 - A script that makes a car and puts the player in it at once seats them every time.
+- A resource can read its own PNG pictures, for the phone's icons and albums.
 
 Everything in detail: https://docs.romevi.net/owners/updating and, for script developers, https://docs.romevi.net/developers/migrating
