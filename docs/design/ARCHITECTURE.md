@@ -424,7 +424,16 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   `BodyShop` the tests fake) and `condition_game.rs`, run after the state step. No change raises
   the vehicle's generation: the simulating game changes the parts of its live car and never takes
   a body up for it.
-
+- **Vehicle alarms (protocol 42).** Whether a car's alarm sounds is `VehicleDetail::alarm` (a bit of
+  the detail's second byte); since when is `World::alarms` (`world/vehicles/alarms.rs`). The
+  rules are `world/rules/vehicles/alarm.rs`: `set_alarm` (`vehicle:SetAlarm`), `said_alarm`
+  (`vehicle.alarm`: on from the simulating game, a rider's or a player's within
+  `ALARM_CLAIM_RANGE` in the same bucket, never of a wreck; off from the simulating game only) and
+  `end_stale_alarms` (wrecks, vehicles gone, `ALARM_LONGEST`), run with the entities' upkeep; each
+  change is the event `romevi:vehicleAlarmChanged`. A sounding alarm is heard as far as a horn
+  (`world/sight/loud.rs`). The game's step is `world/vehicles/alarm.rs` (over a `Siren` the tests
+  fake) and `alarm_game.rs`, run after the state step: the game's own alarm (its natives:
+  `NATIVES-TRACED.md`, "A car's alarm").
 - **Vehicle looks.** `romevi_session::VehicleLook` (a preset hash and up to 256 part hashes,
   `check` the one rule). The server keeps them in `World::vehicle_looks`
   (`world/vehicles/looks.rs`), sent to everyone as `vehicleLooks` when one changes and in full

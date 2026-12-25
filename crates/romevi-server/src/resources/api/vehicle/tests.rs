@@ -63,6 +63,11 @@ fn resources_create_read_change_seat_and_delete_vehicles() {
         assert(not pcall(car.SetHandling, car, { power = 201 }))
         assert(not pcall(car.SetHandling, car, { brakes = 5 }))
         assert(car:SetHandling() and car:GetHandling().grip == 0)
+        -- Its alarm: started and ended by the server's word; a boolean only.
+        assert(not car:IsAlarmOn())
+        assert(car:SetAlarm(true) and car:IsAlarmOn())
+        assert(not pcall(car.SetAlarm, car, 'yes'))
+        assert(car:SetAlarm(false) and not car:IsAlarmOn())
         -- An emergency vehicle, that traffic gives way to; its radio stays as it was.
         assert(not car:IsEmergency())
         assert(car:SetEmergency(true) and car:IsEmergency())

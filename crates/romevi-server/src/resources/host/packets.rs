@@ -172,6 +172,7 @@ impl Host {
             | ToServer::Leave { .. }
             | ToServer::VoiceRecordable { .. }
             | ToServer::Radio { .. }
+            | ToServer::Alarm { .. }
             | ToServer::Dirt { .. }
             | ToServer::Condition { .. }
             | ToServer::Plate { .. }

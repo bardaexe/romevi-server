@@ -43138,7 +43138,7 @@ function Native_Vehicle.IS_THIS_MODEL_A_TRAIN(modelKey) end
 ---@return boolean # BOOL
 function Native_Vehicle.IS_TURRET_SEAT(vehicle, seatIndex) end
 
----IS_VEHICLE_ALARM_ACTIVATED `0xBADBA0A62170658B`. Name known: inferred-medium. [Reference](docs/natives/VEHICLE.md)
+---IS_VEHICLE_ALARM_ACTIVATED `0xBADBA0A62170658B`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---@param vehicle romevi.native.Entity Vehicle
 ---@return boolean # BOOL
 function Native_Vehicle.IS_VEHICLE_ALARM_ACTIVATED(vehicle) end
@@ -43909,7 +43909,7 @@ function Native_Vehicle.SET_VEHICLE_ACT_AS_IF_HIGH_SPEED_FOR_FRAG_SMASHING(vehic
 ---@param toggle boolean BOOL
 function Native_Vehicle.SET_VEHICLE_AI_CAN_USE_EXCLUSIVE_SEATS(vehicle, toggle) end
 
----SET_VEHICLE_ALARM `0xAF1B44ADE11A2AB3`. Name known: inferred-medium. [Reference](docs/natives/VEHICLE.md)
+---SET_VEHICLE_ALARM `0xAF1B44ADE11A2AB3`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param state boolean BOOL
 function Native_Vehicle.SET_VEHICLE_ALARM(vehicle, state) end
@@ -44798,10 +44798,10 @@ function Native_Vehicle.STOP_BRINGING_VEHICLE_TO_HALT(vehicle) end
 ---@param vehicle romevi.native.Entity Vehicle
 function Native_Vehicle.STOP_PLAYBACK_RECORDED_VEHICLE(vehicle) end
 
----SUPPRESS_NEONS_ON_VEHICLE `0x2D3301DFFC5A2B99`. Name known: inferred-medium. [Reference](docs/natives/VEHICLE.md)
+---_STOP_VEHICLE_ALARM `0x2D3301DFFC5A2B99`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param toggle boolean BOOL
-function Native_Vehicle.SUPPRESS_NEONS_ON_VEHICLE(vehicle, toggle) end
+function Native_Vehicle._STOP_VEHICLE_ALARM(vehicle, toggle) end
 
 ---TRACK_VEHICLE_VISIBILITY `0x868063AAEC38E430`. Name known: inferred-medium. [Reference](docs/natives/VEHICLE.md)
 ---@param vehicle romevi.native.Entity Vehicle
@@ -47378,7 +47378,7 @@ function Native_Vehicle._UPDATE_KEPT_VEHICLE_STATE(vehicle, state, b2) end
 ---@field START_VEHICLE_ALARM fun(vehicle: romevi.native.Entity)
 ---@field STOP_BRINGING_VEHICLE_TO_HALT fun(vehicle: romevi.native.Entity)
 ---@field STOP_PLAYBACK_RECORDED_VEHICLE fun(vehicle: romevi.native.Entity)
----@field SUPPRESS_NEONS_ON_VEHICLE fun(vehicle: romevi.native.Entity, toggle: boolean)
+---@field _STOP_VEHICLE_ALARM fun(vehicle: romevi.native.Entity, toggle: boolean)
 ---@field TRACK_VEHICLE_VISIBILITY fun(vehicle: romevi.native.Entity)
 ---@field VI_APPLY_VEHICLE_LOOK_RECIPE fun(vehicle: romevi.native.Entity, recipeHash: integer|string)
 ---@field VI_CREATE_VEHICLE_ASYNC fun(modelKey: integer|string, populationSet: integer|string, hashList: romevi.native.Out|romevi.native.Struct?, values18And1C: integer, coords: Vector3, headingRadians: number, flags38: integer, flags40: integer, flags48: integer, f50: number, unused58: number|boolean|romevi.native.Handle, cancelToken: number|boolean|romevi.native.Handle, taskTypeToken: integer)

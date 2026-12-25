@@ -14014,6 +14014,39 @@ function Vehicle_methods:IsInvincible() end
 ---@return reason?
 function Vehicle_methods:SetInvincible(on) end
 
+---Whether its alarm sounds, as the server has it.
+---
+---**Say whether the alarm of the car you sit in sounds**
+---```lua
+---Command.Register('isalarm', function(player)
+---    local vehicle = player and player:GetVehicle()
+---    if not vehicle then return end
+---    return vehicle:IsAlarmOn() and 'Its alarm sounds' or 'Its alarm is quiet'
+---end)
+---```
+---@return boolean
+function Vehicle_methods:IsAlarmOn() end
+
+---Starts its alarm in every game that shows it, or ends it.
+---
+---Every player near hears it at the same car, a player who comes near later too. It ends when the
+---game's own alarm runs out in the game that simulates the car, when a resource ends it, when the car
+---is wrecked or gone, or after about two minutes at the latest. A wreck's alarm does not start
+---(`'destroyed'`). A car whose model has no alarm may answer `true` and end at once: `OnAlarmChanged`
+---says so.
+---
+---**Sound or silence the alarm of the car you sit in**
+---```lua
+---Command.Register('alarm', function(player)
+---    local vehicle = player and player:GetVehicle()
+---    if vehicle then vehicle:SetAlarm(not vehicle:IsAlarmOn()) end
+---end)
+---```
+---@param on boolean
+---@return boolean
+---@return reason?
+function Vehicle_methods:SetAlarm(on) end
+
 ---How a resource changed the way it drives.
 ---
 ---**Say how much stronger the car you sit in is**
@@ -14753,6 +14786,27 @@ function Vehicle.OnPlateChanged(fn) end
 ---@param fn fun(vehicle: Vehicle, condition: VehicleCondition, previous: VehicleCondition) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Vehicle.OnConditionChanged(fn) end
+
+---A vehicle's alarm started or ended.
+---
+---`reason` says why: `'game'` (a player's game said it went off, or, simulating the car, that it ran
+---out: `player` is that player, who sits in the car or stands near it; that is no proof they set it
+---off), `'resource'` (`SetAlarm`), `'timeout'` (it sounded for about two minutes) or `'destroyed'`
+---(the car is a wreck).
+---
+---**Tell a car's owner when its alarm goes off**
+---```lua
+---Vehicle.OnAlarmChanged(function(vehicle, on, reason, player)
+---    if not on or reason ~= 'game' then return end
+---    local owner = vehicle:GetCreator()
+---    if Player.Is(owner) then
+---        owner:Notify('The alarm of your car went off')
+---    end
+---end)
+---```
+---@param fn fun(vehicle: Vehicle, on: boolean, reason: string, player: Player?) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Vehicle.OnAlarmChanged(fn) end
 
 ---How far each player's voice carries, and channels whose members hear each other anywhere.
 ---

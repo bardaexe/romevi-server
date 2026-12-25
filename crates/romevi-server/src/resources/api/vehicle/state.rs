@@ -113,9 +113,10 @@ fn engine_lock(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> 
 type Read = fn(&VehicleDetail) -> bool;
 type Set = fn(&Hub, EntityId, bool) -> Result<(), Refusal>;
 
-/// `fireproof(id)`, `vehicleFrozen(id)`, `vehicleInvincible(id)` and their setters `(id, on)`.
+/// `fireproof(id)`, `vehicleFrozen(id)`, `vehicleInvincible(id)`, `vehicleAlarm(id)` and their
+/// setters `(id, on)`.
 fn switches(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
-    let each: [(&str, Read, &str, Set); 3] = [
+    let each: [(&str, Read, &str, Set); 4] = [
         (
             "fireproof",
             |vehicle| vehicle.fireproof,
@@ -133,6 +134,12 @@ fn switches(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
             |vehicle| vehicle.invincible,
             "setVehicleInvincible",
             Hub::set_vehicle_invincible,
+        ),
+        (
+            "vehicleAlarm",
+            |vehicle| vehicle.alarm,
+            "setVehicleAlarm",
+            Hub::set_vehicle_alarm,
         ),
     ];
     for (reader, is_on, setter, put) in each {

@@ -323,6 +323,9 @@ pub mod state;
 /// ([`record::PART_MAX`]).
 /// Protocol 42: the order `mapBounds` ([`order::MapBounds`]) tells every game the boxes
 /// resources' maps fill.
+/// Protocol 42: a vehicle's detail says whether its alarm sounds ([`entity::VehicleDetail`]'s
+/// `alarm`, a bit of its second byte), and a game says when one went off or, simulating it,
+/// stopped (`vehicle.alarm`, [`packet::ToServer::Alarm`]).
 /// Only a game and a server that are both 42 talk.
 /// Protocol 42: the picture of a recording of the game may be Motion JPEG in the same file (sample entry
 /// `jpeg`, [`mp4::Codec`]), made when the player's PC has no H.264 encoder that works; the server reads

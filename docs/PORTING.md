@@ -239,6 +239,7 @@ has every argument and result.
 | A target on a prop model (`addModel`, `AddTargetModel`) | `Interaction.CreateOnModel(model, options)` | Each game finds the objects; `Interaction.OnUsed` gives the place used. One for each model. |
 | `FreezeEntityPosition(vehicle, on)` | `vehicle:SetFrozen(on)` | Peds, objects and players have their own `SetFrozen`. |
 | `SetEntityInvincible(vehicle, on)` | `vehicle:SetInvincible(on)` | Once, on the server. |
+| `StartVehicleAlarm(vehicle)`, `IsVehicleAlarmActivated(vehicle)` | `vehicle:SetAlarm(true)`, `vehicle:IsAlarmOn()` | Once, on the server: every game near hears it. `Vehicle.OnAlarmChanged` says when one goes off. |
 | `GetEntityBoneIndexByName` with `GetWorldPositionOfEntityBone` | `entity:GetBonePosition(bone)`, `entity:AskBone(bone)` | On the server, by name. The names are GTA VI's own: print `entity:GetBones()`. |
 | `GetPedBoneCoords` | `player:AskBone(bone)` | A promise. |
 | `GetModelDimensions` | `Model.GetSize(model)`, `entity:GetSize()` | Nil until a game was asked once. |

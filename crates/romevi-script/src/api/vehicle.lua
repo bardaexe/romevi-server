@@ -96,6 +96,7 @@ for _, flag in ipairs({
     { 'IsFireproof', 'fireproof', 'SetFireproof', 'setFireproof' },
     { 'IsFrozen', 'vehicleFrozen', 'SetFrozen', 'setVehicleFrozen' },
     { 'IsInvincible', 'vehicleInvincible', 'SetInvincible', 'setVehicleInvincible' },
+    { 'IsAlarmOn', 'vehicleAlarm', 'SetAlarm', 'setVehicleAlarm' },
 }) do
     local where, set = 'vehicle:' .. flag[3], flag[4]
     reader(flag[1], flag[2], false)
@@ -471,4 +472,10 @@ Vehicle:Hook('OnConditionChanged', { from = function(ref, condition, previous)
     local vehicle = vehicleOf(ref)
     if vehicle == nil or type(condition) ~= 'table' then return end
     return vehicle, condition, previous
+end })
+
+Vehicle:Hook('OnAlarmChanged', { from = function(ref, on, reason, player)
+    local vehicle = vehicleOf(ref)
+    if vehicle == nil or type(on) ~= 'boolean' then return end
+    return vehicle, on, reason, api.Player(player)
 end })

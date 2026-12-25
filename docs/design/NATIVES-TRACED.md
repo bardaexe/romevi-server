@@ -3535,3 +3535,18 @@ has not been seen in the game yet.
   always give 0x2000000 too.
 - A start does nothing while a switch runs (`IS_PLAYER_SWITCH_IN_PROGRESS`); `STOP_PLAYER_SWITCH` ends
   any at once.
+
+## A car's alarm
+
+Each native finds the vehicle's alarm component by the vehicle's index (`+0x4EC34B0`): `+0x18` bit 0,
+armed; `+0x48` how long it sounds and `+0x4C`, `+0x50` and `+0x54` from when (game time in milliseconds);
+`+0x20` bit 7 keeps it silent.
+
+| Native | Worker | What it does |
+|---|---|---|
+| `IS_VEHICLE_ALARM_ACTIVATED` | `+0x4EC33C0` | True from its beginning until its length has passed, never with a length of 0 |
+| `SET_VEHICLE_ALARM(vehicle, state)` | `+0x1747230` | Sets or clears the armed bit only: it neither starts nor silences one |
+| `START_VEHICLE_ALARM(vehicle)` | `+0x4A9A930` | Arms the car, draws 60,000 to 120,000 ms and asks for an alarm of that length (`+0xCEFBE0`): nothing when it is not armed, kept silent (bit 7) or sounding already |
+| `0x2D3301DFFC5A2B99` | `+0x1A57870` | Puts the length to 0, which ends the alarm; with true it first sends the vehicle an event. It was listed as `SUPPRESS_NEONS_ON_VEHICLE`; it is `_STOP_VEHICLE_ALARM(vehicle, BOOL)` |
+
+The game asks for alarms of its own through `+0xCEFBE0` in ten other places, for armed cars only.
