@@ -11,6 +11,10 @@
 //! 14:02:12  resource  core started · 3 scripts
 //! 14:02:40  player    Ana joined · #1 @ana
 //! ```
+//!
+//! Lines are written by a thread of their own ([`queue`]): logging never waits for the output.
+mod queue;
+
 use std::{
     fmt,
     io::{IsTerminal, Write},
@@ -18,7 +22,10 @@ use std::{
         Mutex, OnceLock,
         atomic::{AtomicBool, AtomicU8, Ordering},
     },
+    time::Duration,
 };
+
+use queue::Queue;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[repr(u8)]
@@ -167,6 +174,16 @@ static COLOR: OnceLock<bool> = OnceLock::new();
 type Sink = Box<dyn Fn(String) + Send>;
 static SINK: Mutex<Option<Sink>> = Mutex::new(None);
 static QUIET: AtomicBool = AtomicBool::new(false);
+/// The lines on their way to the sink or stderr; started with the first line (none when its
+/// thread could not start: then lines are written where they are logged).
+static QUEUE: OnceLock<Option<Queue>> = OnceLock::new();
+
+/// How many lines wait for the output before more are dropped (and counted).
+const QUEUE_LINES: usize = 4096;
+
+/// How long the last lines may take to go out before the process exits, when the output is
+/// slow or stuck.
+const FLUSH_WITHIN: Duration = Duration::from_secs(2);
 
 pub fn level() -> Level {
     Level::from_u8(LEVELS.overall.load(Ordering::Relaxed))
@@ -320,8 +337,26 @@ fn clock() -> String {
     chrono::Local::now().format("%H:%M:%S").to_string()
 }
 
+/// Logs one line: queued for the log's own thread, never waiting for the output.
 pub fn write(level: Level, topic: &str, args: fmt::Arguments<'_>) {
     let line = format_line(level, topic, &args.to_string(), color(), &clock());
+    match queue() {
+        Some(queue) => {
+            queue.push(line);
+        }
+        None => output(line),
+    }
+}
+
+/// The log's queue, its thread started with the first line.
+fn queue() -> Option<&'static Queue> {
+    QUEUE
+        .get_or_init(|| Queue::start(QUEUE_LINES, Box::new(output), dropped_line))
+        .as_ref()
+}
+
+/// Writes one line out: to the console's printer while it runs, else to stderr.
+fn output(line: String) {
     if let Ok(slot) = SINK.lock()
         && let Some(sink) = slot.as_ref()
     {
@@ -329,6 +364,20 @@ pub fn write(level: Level, topic: &str, args: fmt::Arguments<'_>) {
         return;
     }
     let _ = writeln!(std::io::stderr().lock(), "{line}");
+}
+
+/// The line that says how many lines the full queue dropped.
+fn dropped_line(dropped: u64) -> String {
+    let message = format!("{dropped} log lines dropped: the output was too slow");
+    format_line(Level::Warn, "server", &message, color(), &clock())
+}
+
+/// Waits for the lines logged so far to be written, up to [`FLUSH_WITHIN`] when the output is
+/// stuck. Called before the process exits.
+pub fn flush() {
+    if let Some(Some(queue)) = QUEUE.get() {
+        queue.flush(FLUSH_WITHIN);
+    }
 }
 
 /// `romevi_server::info!("player", "{name} joined")`: a line when `topic` shows `info`.
@@ -377,8 +426,10 @@ macro_rules! trace {
     };
 }
 
-/// Puts the terminal back as it was (the editor's raw mode off) before the process exits.
+/// Writes out the lines still queued ([`flush`]) and puts the terminal back as it was (the
+/// editor's raw mode off) before the process exits.
 pub fn restore_terminal() {
+    flush();
     let _ = crossterm::terminal::disable_raw_mode();
 }
 
