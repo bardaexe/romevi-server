@@ -4,7 +4,7 @@
 //! The roster: seats taken, placed in the world, taken back and freed.
 use crate::world::World;
 use crate::world::decisions::Decisions;
-use crate::world::respawns::Place;
+use crate::world::respawns::{Fallen, Place};
 use crate::world::roster::{GRACE, Handover};
 use romevi_session::entity::player_flag;
 use romevi_session::order::{Condition, Order};
@@ -81,6 +81,8 @@ impl<L> World<L> {
         }
         seat.spawned = true;
         seat.standing.respawn();
+        // A death from now on is a new one, with a wait of its own.
+        seat.fallen = Fallen::Up;
         let place = Place {
             position: spawn.position(),
             heading: spawn.heading(),

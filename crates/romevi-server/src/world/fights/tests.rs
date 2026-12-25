@@ -82,6 +82,32 @@ fn health_rises_only_slowly_except_after_a_respawn() {
 }
 
 #[test]
+fn a_game_that_still_shows_the_old_death_after_a_spawn_reports_no_new_one() {
+    let start = Instant::now();
+    let died = |death: Option<Death>| death.is_some();
+    let mut standing = Standing::default();
+    standing.observe(pose(130, 0), (start, 0), false);
+    standing.set(0.0, start);
+    standing.respawn();
+    // On its way before the spawn, and while their player stands up.
+    let old = standing.observe(pose(0, action::DEAD), (later(start, 0.1), 100), false);
+    assert!(!died(old) && !standing.dead());
+    standing.observe(pose(130, 0), (later(start, 0.3), 300), false);
+    assert_eq!(shown(&standing), 130);
+    // Seen alive once: the next death is one, however soon.
+    let new = standing.observe(pose(0, action::DEAD), (later(start, 0.4), 400), false);
+    assert!(died(new) && standing.dead());
+
+    // Never shown alive: a dead player after a while, so that they come back again.
+    standing.respawn();
+    let first = standing.observe(pose(0, action::DEAD), (later(start, 10.0), 10_000), false);
+    let soon = standing.observe(pose(0, action::DEAD), (later(start, 12.0), 12_000), false);
+    assert!(!died(first) && !died(soon));
+    let late = standing.observe(pose(0, action::DEAD), (later(start, 13.0), 13_000), false);
+    assert!(died(late));
+}
+
+#[test]
 fn a_death_the_game_reports_credits_a_recent_attacker() {
     let start = Instant::now();
     let attacker = PlayerId::new(4);

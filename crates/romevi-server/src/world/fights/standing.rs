@@ -16,6 +16,11 @@ use std::time::{Duration, Instant};
 /// The seconds of fire a player may have saved up when a resource limits a weapon's rate.
 const PACE_SECONDS: f32 = 2.0;
 
+/// After a spawn, how long a game may still show its player dead: its last reports from before are
+/// on their way, and its player takes a moment to stand up. One that never shows them alive has a
+/// dead player after that.
+const RISE_GRACE: Duration = Duration::from_secs(3);
+
 /// A death the server declared or a game reported.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Death {
@@ -92,6 +97,10 @@ pub(crate) struct Standing {
     pace: BTreeMap<u32, (Allowance, u32)>,
     /// When a resource last set the health.
     set_at: Option<Instant>,
+    /// Spawned again, and not shown alive by their game yet.
+    rising: bool,
+    /// When their game first showed them dead since that spawn.
+    down_since: Option<Instant>,
 }
 
 impl Standing {
@@ -120,6 +129,13 @@ impl Standing {
         if self.declared {
             return None;
         }
+        if self.rising && dead {
+            let since = *self.down_since.get_or_insert(now);
+            if now.saturating_duration_since(since) < RISE_GRACE {
+                return None;
+            }
+        }
+        self.rising = false;
         let reported = if dead { 0.0 } else { f32::from(combat.health) };
         // A resource's set is held until the game has had time to take it up.
         let held = self
@@ -295,6 +311,7 @@ impl Standing {
         *self = Self {
             max_health: self.max_health,
             armour: self.armour,
+            rising: true,
             ..Self::default()
         };
     }
