@@ -310,6 +310,17 @@ pub enum ToServer {
     /// The game could not take a photo the server asked for.
     #[serde(rename = "photo.failed")]
     PhotoFailed(crate::photo::Failed),
+    /// A recording the server ordered (`record`, [`crate::record`]) started: its parts follow on
+    /// the capture stream.
+    #[serde(rename = "record.started")]
+    RecordStarted { id: u64 },
+    /// The game would not start a recording the server ordered, and why (the player did not
+    /// allow it, in [`crate::capture`]'s fixed words; their voice is off; ...).
+    #[serde(rename = "record.refused")]
+    RecordRefused { id: u64, why: String },
+    /// A recording ended in the game, and why; its last part was sent before this.
+    #[serde(rename = "record.ended")]
+    RecordEnded { id: u64, end: crate::record::End },
     /// What a model the server asked for is ([`crate::model`]).
     #[serde(rename = "model.facts")]
     Model(crate::model::Facts),

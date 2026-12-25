@@ -161,6 +161,9 @@ pub(crate) fn install(resource: &Resource, context: Context) -> mlua::Result<()>
     part(lua, "photo.rs", || {
         crate::classes::photo::primitives(resource, &primitives)
     })?;
+    part(lua, "recording.rs", || {
+        crate::classes::recording::primitives(resource, &primitives)
+    })?;
     // Players, fights, the world and streets (stream 3a).
     part(lua, "players.rs", || {
         crate::players::primitives(

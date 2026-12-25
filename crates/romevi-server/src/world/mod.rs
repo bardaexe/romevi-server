@@ -32,6 +32,7 @@ pub(crate) mod objects;
 pub(crate) mod peds;
 pub(crate) mod phone;
 pub(crate) mod radio;
+pub(crate) mod recordings;
 pub(crate) mod respawns;
 pub(crate) mod roster;
 pub(crate) mod routing;

@@ -1,10 +1,12 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Photos of a player's game (protocol 27): a resource asks for one (`player:TakePhoto`), only
-//! of a player who shares `screenshots` with the server, and gets the game's frame as a PNG.
+//! Photos of a player's game (protocol 27): a resource asks for one (`player:TakePhoto`) and
+//! gets the game's frame as a PNG, once the player allowed screenshots on their own PC
+//! (protocol 42, [`crate::capture`]).
 //!
-//! The server orders it ([`Ask`], the order `photo`); the game takes the frame as the game drew
+//! The server orders it ([`Ask`], the order `photo`, naming the resource and its reason); the
+//! game asks the player when it must, then takes the frame as the game drew
 //! it, before any page of the server's or the framework's is drawn on it, scaled down to at most
 //! the width asked for, and sends the PNG back in parts ([`Part`], `photo.part`, at most
 //! [`PART`] bytes each and [`MAX_PHOTO`] in all), or says why it could not ([`Failed`],
@@ -30,11 +32,33 @@ pub const MAX_WHY: usize = 200;
 /// What every PNG file starts with.
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1A, b'\n'];
 
-/// The order `photo`: take photo `id`, at most `width` pixels wide.
+/// The order `photo`: take photo `id`, at most `width` pixels wide, for `resource`, which gives
+/// `reason` (shown to the player when they are asked; may be empty). Since protocol 42 the
+/// resource and the reason are within [`crate::capture::fits`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ask {
     pub id: u64,
     pub width: u32,
+    pub resource: String,
+    pub reason: String,
+}
+
+impl Ask {
+    /// Whether the order's words are within the limits; the game refuses one that is not.
+    pub fn fits(&self) -> bool {
+        crate::capture::fits(&self.resource, &self.reason)
+    }
+
+    /// The order the tests take as their sample.
+    #[cfg(test)]
+    pub(crate) fn sample() -> Self {
+        Self {
+            id: 7,
+            width: 640,
+            resource: "gallery".into(),
+            reason: "for the gallery".into(),
+        }
+    }
 }
 
 /// One part of photo `id`: number `index` of `count`, the photo's size, and its PNG bytes as
@@ -193,6 +217,24 @@ mod tests {
         let mut many = parts[0].clone();
         many.count = MAX_PARTS + 1;
         assert!(Assembly::new(4).add(&many).is_err());
+    }
+
+    #[test]
+    fn an_order_names_its_resource_and_reason_and_comes_back_whole() {
+        let ask = Ask {
+            id: 3,
+            width: 640,
+            resource: "gallery".into(),
+            reason: "for the gallery".into(),
+        };
+        let wire = serde_json::to_value(&ask).unwrap();
+        assert_eq!(serde_json::from_value::<Ask>(wire).unwrap(), ask);
+        assert!(ask.fits());
+        let long = Ask {
+            reason: "a".repeat(crate::capture::MAX_REASON + 1),
+            ..ask
+        };
+        assert!(!long.fits());
     }
 
     #[test]

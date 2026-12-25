@@ -7,12 +7,14 @@
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
 
 [["ref:method/Player:TakePhoto"]]
-title = "Take a small photo of a player's game for a report"
+title = "Take a small screenshot of a player's game for a report"
 lua = '''
 Command.Register('photo', function(_, args)
     local player = Player.Get(args[1])
     if not player then return 'No such player' end
-    local ok, photo = pcall(function() return player:TakePhoto(320):Await() end)
+    local ok, photo = pcall(function()
+        return player:TakePhoto(320, 'A staff member checks a report about you'):Await()
+    end)
     if not ok then return 'No photo of ' .. player.Name .. ': ' .. tostring(photo) end
     return ('A photo of %s: %d by %d, %d bytes'):format(player.Name, photo.width, photo.height, #photo.png)
 end, { restricted = true, params = { { name = 'id', type = 'integer' } } })

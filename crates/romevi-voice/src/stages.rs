@@ -36,6 +36,14 @@ pub trait CaptureStage: Send {
     fn reset(&mut self);
 }
 
+/// Where a recording of the microphone goes (`player:RecordVoice`): every frame captured while
+/// it is set, scaled by the microphone's volume, whether or not it is also sent live. The
+/// capture worker calls it on its own thread; it must not wait long.
+pub trait RecordSink: Send + Sync {
+    /// One captured frame of `FRAME_SAMPLES` samples in −1 to 1, taken at `at`.
+    fn frame(&self, at: Instant, samples: &[f32]);
+}
+
 /// What the game does to voices between the decoder and the speakers.
 pub trait PlaybackStage: Send {
     /// One decoded frame of `speaker`, changed in place.
@@ -56,7 +64,7 @@ pub struct Plain;
 
 /// `samples` scaled by `percent` and kept within −1 to 1 (a sample that is not a number is
 /// silence).
-fn scale(samples: &mut [f32], percent: u16) {
+pub(crate) fn scale(samples: &mut [f32], percent: u16) {
     let gain = f32::from(percent) / PERCENT;
     for sample in samples {
         *sample = if sample.is_finite() {

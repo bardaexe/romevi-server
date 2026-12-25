@@ -964,6 +964,17 @@ resource` puts it back. The topics are `server`, `portal`, `update`, `player`, `
 `server.cfg` is the only start list: a server with no `ensure` lines starts with no
 resources. See [Resources](resources.md) and [Permissions](permissions.md).
 
+## Recordings
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| [`recordings_max_resource_mb`](ref:setting/recordings_max_resource_mb) | `1024` | The most one resource keeps of recordings of players, in MiB; `0` turns recordings off |
+| [`recordings_max_total_mb`](ref:setting/recordings_max_total_mb) | `8192` | The most every resource keeps together, in MiB |
+| [`recordings_max_at_once`](ref:setting/recordings_max_at_once) | `32` | The most recordings under way at once |
+
+A player is recorded only once they allowed it in their game, and sees a sign while it records.
+See [Resources](resources.md#recordings-of-players).
+
 ## Variables for your resources
 
 Any other `set` line is a **variable** your resources read with

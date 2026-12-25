@@ -165,6 +165,7 @@ impl Session {
         crate::world::clear();
         crate::pages::radio::clear();
         crate::pages::photo::clear();
+        crate::capture::clear();
         self.set_status(Status::Online {
             player: connection.player_id.get(),
         });

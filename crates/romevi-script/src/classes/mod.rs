@@ -19,6 +19,7 @@ pub(crate) mod nui;
 pub(crate) mod photo;
 pub(crate) mod player;
 pub mod profile;
+pub(crate) mod recording;
 pub(crate) mod resource;
 mod server;
 #[cfg(test)]
