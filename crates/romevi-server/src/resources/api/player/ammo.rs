@@ -60,7 +60,7 @@ pub(super) fn primitives(
         lua.create_function(move |_, (id, weapon): (i64, i64)| {
             Ok(hub
                 .upgrade()
-                .and_then(|server| server.world(|world| world.ammo(of(id), weapon as u32))))
+                .and_then(|server| server.ammo_now(of(id), weapon as u32)))
         })?,
     )?;
     let hub = world.clone();
@@ -69,7 +69,7 @@ pub(super) fn primitives(
         lua.create_function(move |lua, id: i64| {
             let all = hub
                 .upgrade()
-                .map(|server| server.world(|world| world.all_ammo(of(id))))
+                .map(|server| server.all_ammo_now(of(id)))
                 .unwrap_or_default();
             lua.create_sequence_from(all.into_iter().map(|(ammo, rounds)| [ammo, rounds]))
         })?,

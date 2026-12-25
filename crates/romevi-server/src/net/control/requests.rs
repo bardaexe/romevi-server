@@ -89,23 +89,58 @@ impl Hub {
             id: member.id,
             connection: member.connection,
         };
-        let own = self.own_packet(&asking, &packet);
-        // The resources' packets are told by what they are, never by what they say; nothing is
-        // copied while nobody listens.
-        let told = (own.is_some() && self.guard.feed.is_open()).then(|| packet.clone());
-        let handled = match own {
-            Some(handled) => handled,
-            None => match self.resources.get() {
-                Some(service) => service.push(member.id, member.connection, packet),
-                None => Err(Error::Resource),
-            },
-        };
-        self.observe_packet(member.id, told.as_deref(), (length, &handled));
-        match handled {
+        match self.take_packets(&asking, &packet) {
             Ok(()) => wire.write("OK")?,
             Err(error) => wire.write(&refusal(&error))?,
         }
         Ok(true)
+    }
+
+    /// The packets of one `PUSH`, one a line: the server's own one after the other, then the
+    /// resources' together. Each is read, counted against its rate and answered for by itself: one
+    /// that is refused or cannot be read takes none of the others along. The answer is the first
+    /// refusal.
+    pub(crate) fn take_packets(&self, asking: &Requester, bytes: &[u8]) -> Result<(), Error> {
+        let mut answer = Ok(());
+        let mut theirs: Vec<&[u8]> = Vec::new();
+        for line in romevi_session::packet::lines(bytes) {
+            let handled = match ToServer::decode(line) {
+                Ok(packet) if for_resources(&packet) => {
+                    theirs.push(line);
+                    continue;
+                }
+                Ok(packet) => self.own_packet(asking, packet).unwrap_or_else(|| {
+                    self.unread(asking.id, line);
+                    Ok(())
+                }),
+                Err(error) => {
+                    self.unread(asking.id, line);
+                    Err(error)
+                }
+            };
+            self.observe_packet(asking.id, Some(line), (line.len(), &handled));
+            answer = answer.and(handled);
+        }
+        if theirs.is_empty() {
+            return answer;
+        }
+        let theirs = theirs.join(&b'\n');
+        let length = theirs.len();
+        let handled = match self.resources.get() {
+            Some(service) => service.push(asking.id, asking.connection, theirs),
+            None => Err(Error::Resource),
+        };
+        // The resources' packets are told by what they are, never by what they say.
+        self.observe_packet(asking.id, None, (length, &handled));
+        answer.and(handled)
+    }
+
+    /// Say that a message of `player`'s game was not understood, or that nothing took it.
+    fn unread(&self, player: PlayerId, line: &[u8]) {
+        let (kind, now) = (romevi_session::packet::kind(line), self.moment().now);
+        if let Some(finding) = self.world(|world| world.unread(player, &kind, now)) {
+            warn!("player", "{finding}");
+        }
     }
 
     /// Whether the connection numbered `connection` still holds `id`'s seat.
@@ -221,15 +256,13 @@ impl Hub {
     }
 
     /// A packet that is the server's own (a shot, a vehicle's, a blast claim, the game's own
-    /// money), handled: none when it is the resources'.
+    /// money), handled: none when nothing here takes it.
     pub(crate) fn own_packet(
         &self,
         member: &Requester,
-        packet: &[u8],
+        packet: ToServer,
     ) -> Option<Result<(), Error>> {
-        let packet = ToServer::decode(packet).ok()?;
-        // The resources' own are counted where they are taken.
-        if !for_resources(&packet) && !self.within_budget(member.id, &packet) {
+        if !self.within_budget(member.id, &packet) {
             return Some(Ok(()));
         }
         Some(match packet {

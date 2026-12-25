@@ -18,7 +18,7 @@ mod tests;
 mod to_client;
 mod to_server;
 
-pub use codec::lines;
+pub use codec::{kind, lines};
 pub use page::{Function, Keys, Page};
 pub use to_client::ToClient;
 pub use to_server::{

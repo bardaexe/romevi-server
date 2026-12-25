@@ -51,6 +51,14 @@ impl<L> World<L> {
             .is_some_and(|seat| !seat.pouch.opened)
     }
 
+    /// What `player`'s game lost and nobody asked for since is taken over by `now`: before their
+    /// rounds are read.
+    pub(crate) fn settle_ammo(&mut self, player: PlayerId, now: Instant) {
+        if let Some(seat) = self.seats.get_mut(&player) {
+            seat.pouch.settle_all(now);
+        }
+    }
+
     /// The rounds `player` has for `weapon`.
     pub(crate) fn ammo(&self, player: PlayerId, weapon: u32) -> Option<u32> {
         let pouch = &self.seats.get(&player)?.pouch;
@@ -116,6 +124,7 @@ impl<L> World<L> {
         rounds: u32,
         now: Instant,
     ) -> Result<Decisions, &'static str> {
+        self.settle_ammo(player, now);
         let has = self.ammo(player, weapon).ok_or("no such player")?;
         let by = i64::from(rounds.min(MAX_ROUNDS)) - i64::from(has);
         self.give_ammo(player, weapon, by, now)

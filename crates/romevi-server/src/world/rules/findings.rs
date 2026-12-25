@@ -9,10 +9,20 @@ use romevi_session::packet::ToServer;
 
 use crate::world::World;
 use crate::world::budgets::{self, BUDGET_CHECK};
-use crate::world::checks::Check;
+use crate::world::checks::{Check, Finding};
 use crate::world::decisions::Decisions;
 
+/// The name [`World::unread`] says its lines under.
+const UNREAD: &str = "message";
+
 impl<L> World<L> {
+    /// A message of `player`'s game that could not be read, or that nothing takes: the line to
+    /// log, at most one a while for each player. No message is dropped without one.
+    pub(crate) fn unread(&mut self, player: PlayerId, kind: &str, now: Instant) -> Option<Finding> {
+        let detail = || format!("a message from their game was not understood: {kind}");
+        self.findings.note(player, UNREAD, true, detail, now)
+    }
+
     /// Whether a packet of `player`'s game goes on at `now`: within the budget of its kind, or
     /// past it while `check` does not refuse. One past it is said in `decisions`.
     pub(crate) fn within_budget(
