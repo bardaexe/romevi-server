@@ -21,8 +21,6 @@ use std::path::Path;
 use std::time::Duration;
 
 const PACKAGE: &str = "romevi-mod-windows.zip";
-/// What a runtime of the family carries (`romevi-abi`, `runtimes/vodka.toml`). It is no real build's.
-static MARK: &str = "VODKA-BUILD-ID:0123456789ab-20260101000000;larp-image-";
 /// How often a slowed answer goes on, in a second.
 const STEPS: u64 = 20;
 
@@ -159,7 +157,8 @@ fn runtime(_: &Path, _: u64) -> Result<(), Box<dyn Error>> {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    std::hint::black_box(MARK);
+    // The DLL knows a runtime by texts in its program. The descriptions hold those of all of them.
+    std::hint::black_box(romevi_abi::runtimes::all());
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
     match words[..] {
