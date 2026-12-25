@@ -65,11 +65,25 @@ fn a_ping_tells_the_launcher_the_count_and_its_players_presence() {
 struct LeaseClient {
     ours: [u8; 32],
     cipher: ChaCha20Poly1305,
-    stream: std::io::BufReader<romevi_quic::Stream>,
-    _connection: romevi_quic::Connection,
+    stream: std::io::BufReader<Box<dyn ByteStream>>,
+    _connection: Option<romevi_quic::Connection>,
 }
+/// What a lease's stream is carried on: a QUIC stream, or a test's in-memory one.
+trait ByteStream: std::io::Read + std::io::Write + Send {}
+impl<T: std::io::Read + std::io::Write + Send> ByteStream for T {}
 impl LeaseClient {
     fn connect(address: std::net::SocketAddr, server_key: &str, seed: u8) -> Self {
+        // The launcher's QUIC connection to the server, and its lease's stream.
+        let connection = romevi_link::connect(address, romevi_quic::Trust::Loopback).unwrap();
+        let stream = connection.open_bi(None).unwrap();
+        Self::over(Box::new(stream), Some(connection), server_key, seed)
+    }
+    fn over(
+        stream: Box<dyn ByteStream>,
+        connection: Option<romevi_quic::Connection>,
+        server_key: &str,
+        seed: u8,
+    ) -> Self {
         use chacha20poly1305::KeyInit;
         let secret = x25519_dalek::StaticSecret::from([seed; 32]);
         let ours = x25519_dalek::PublicKey::from(&secret).to_bytes();
@@ -81,9 +95,6 @@ impl LeaseClient {
         hkdf::Hkdf::<sha2::Sha256>::new(Some(&salt), shared.as_bytes())
             .expand(b"romevi-launcher-presence-1", &mut key)
             .unwrap();
-        // The launcher's QUIC connection to the server, and its lease's stream.
-        let connection = romevi_link::connect(address, romevi_quic::Trust::Loopback).unwrap();
-        let stream = connection.open_bi(None).unwrap();
         Self {
             ours,
             cipher: ChaCha20Poly1305::new(&key.into()),
@@ -488,4 +499,58 @@ fn a_banned_accounts_launcher_is_told_so() {
     let reply = launcher.call(json!({ "op": "open", "ticket": ticket }));
     assert_eq!(reply, json!({ "error": "banned" }));
     assert!(server.shared.launchers.0.lock().unwrap().is_empty());
+}
+
+/// A launcher's stream on `link`, in memory, served on a thread of its own.
+fn lease_on(
+    server: &crate::Server,
+    link: &std::sync::Arc<crate::net::connection::Link>,
+    seed: u8,
+) -> (LeaseClient, std::thread::JoinHandle<Result<(), Error>>) {
+    let key = server.shared.accounts.get().unwrap().public_key();
+    let (ours, theirs) = romevi_link::memory::pipe();
+    let (shared, link) = (
+        std::sync::Arc::clone(&server.shared),
+        std::sync::Arc::clone(link),
+    );
+    let side =
+        std::thread::spawn(move || shared.serve_wire(romevi_session::Wire::over(theirs)?, &link));
+    (LeaseClient::over(Box::new(ours), None, &key, seed), side)
+}
+
+#[test]
+fn a_lease_for_a_profile_counts_its_connection_toward_the_profile() {
+    let (server, players) = players_server(&["signed"]);
+    let (profile, ticket) = players[0].clone();
+    let link = std::sync::Arc::new(crate::net::connection::Link::new(None));
+    let (mut launcher, _side) = lease_on(&server, &link, 5);
+    assert!(!link.vouched());
+    let opened = launcher.call(json!({ "op": "open", "ticket": ticket }));
+    assert!(opened["lease"].is_string(), "{opened}");
+    assert!(link.vouched());
+    assert_eq!(server.shared.vouched.held(profile), 1);
+    launcher.call(json!({ "op": "ping", "sequence": 1 }));
+    assert_eq!(server.shared.vouched.held(profile), 1, "once a connection");
+}
+
+#[test]
+fn a_lease_without_a_profile_leaves_its_connection_counted_by_address() {
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 2,
+        key: "a-key-of-sixteen".into(),
+    })
+    .unwrap();
+    server.set_accounts(
+        crate::identity::auth::Auth::new(
+            crate::store::accounts::Store::in_memory(),
+            crate::identity::auth::portal::testing::keys(),
+        )
+        .unwrap(),
+    );
+    let link = std::sync::Arc::new(crate::net::connection::Link::new(None));
+    let (mut launcher, _side) = lease_on(&server, &link, 6);
+    let opened = launcher.call(json!({ "op": "open", "key": "a-key-of-sixteen" }));
+    assert!(opened["lease"].is_string(), "{opened}");
+    assert!(!link.vouched());
 }

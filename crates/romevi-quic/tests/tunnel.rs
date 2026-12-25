@@ -265,6 +265,37 @@ fn the_limit_per_address_can_be_raised_past_the_default() {
 }
 
 #[test]
+fn a_vouched_connection_stops_counting_toward_its_address() {
+    let network = MemoryNetwork::new(13);
+    let mut config = Config::server();
+    config.limits.connections_per_ip = 2;
+    let server = Endpoint::server_on(network.link(address(SERVER)), &identity(1), config).unwrap();
+    let accepted = serve_echo_reporting(&server);
+    let trust = Trust::Key(identity(1).fingerprint());
+    let first = player(&network, "203.0.113.11:51000");
+    let first_connection = first.connect(address(SERVER), trust).unwrap();
+    let second = player(&network, "203.0.113.11:51001");
+    let _second = second.connect(address(SERVER), trust).unwrap();
+    let third = player(&network, "203.0.113.11:51002");
+    assert_eq!(
+        third.connect(address(SERVER), trust).err(),
+        Some(Reason::Refused)
+    );
+    let at_server = accepted.recv_timeout(WITHIN).unwrap();
+    at_server.vouch();
+    at_server.vouch();
+    let _third = third.connect(address(SERVER), trust).unwrap();
+    // The vouched one ends: the address still holds two counted connections.
+    first_connection.close(0, "");
+    at_server.wait_closed(Some(Instant::now() + WITHIN));
+    let fourth = player(&network, "203.0.113.11:51003");
+    assert_eq!(
+        fourth.connect(address(SERVER), trust).err(),
+        Some(Reason::Refused)
+    );
+}
+
+#[test]
 fn a_local_only_server_answers_no_stranger() {
     let network = MemoryNetwork::new(9);
     let mut config = Config::server();

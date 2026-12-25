@@ -152,6 +152,7 @@ impl Server {
             endpoint,
             server_key,
             links: Default::default(),
+            vouched: Default::default(),
             stream_workers: AtomicUsize::new(0),
             arrivals: Default::default(),
             lobby: Mutex::new(lobby),

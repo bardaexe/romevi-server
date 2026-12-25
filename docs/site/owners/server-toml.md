@@ -295,8 +295,17 @@ real before a connection counts. An IPv6 address counts as its whole /64 network
 connections_per_address = 120
 ```
 
-Allow three for each player you expect behind one address: a household, a dormitory, an internet
-café, a campus, or a mobile network that gives many phones one address. How fast an address may
+Players who are signed in are counted per account, not per address: once a player's launcher or
+game has shown a valid sign-in ticket, its connection no longer counts toward its address (each
+account holds at most four that way: the game, the launcher, and one of each reconnecting). So on
+a server with accounts, any number of signed-in players can share one address with the default
+limit, and it holds only the connections that have not signed in yet. How many new connections an
+address may start in ten seconds still counts for everyone. Players without an account (a server
+with a join key) are always counted by their address.
+
+Allow three for each player without an account you expect behind one address: a household, a
+dormitory, an internet café, a campus, or a mobile network that gives many phones one address.
+How fast an address may
 open connections follows the limit: it may open all of them within ten seconds, so a full café
 gets back in quickly after a restart. The limit goes up to 4160, every connection the server
 takes (two for each of 2048 players, and room for those joining). Raise it no further than the

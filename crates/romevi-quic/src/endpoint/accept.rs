@@ -18,7 +18,7 @@ use crate::{
 
 use super::per_ip::Allowance;
 use super::state::{Entry, Slot, State};
-use super::{Endpoint, address};
+use super::{Endpoint, address, lock};
 
 impl Endpoint {
     pub(super) fn insert(
@@ -39,6 +39,21 @@ impl Endpoint {
             .insert(handle.0, Entry::new(conn, slot, seen, counted_ip));
         state.entries.get_mut(&handle.0).expect("inserted").handle = Arc::downgrade(&owner);
         Connection(owner)
+    }
+
+    /// The connection of `slot` stops counting toward its address's limit of connections open
+    /// at once: the application knows who it is now. Its handshake stays counted in its window.
+    /// Once is enough; nothing for a connection that is not counted (a client's, loopback's)
+    /// or that ended.
+    pub(crate) fn vouch(&self, slot: &Arc<Slot>) {
+        let mut state = lock(&self.shared().state);
+        let counted = state
+            .entry(slot)
+            .ok()
+            .and_then(|entry| entry.counted_ip.take());
+        if let Some(ip) = counted {
+            state.forget_ip(ip);
+        }
     }
 
     /// Gives an accepted connection its first handle.
