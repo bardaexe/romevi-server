@@ -80,7 +80,7 @@ fn clamp(width: u32, height: u32) -> (u32, u32) {
 }
 
 fn main() {
-    BORN.get_or_init(Instant::now);
+    begin();
     #[cfg(feature = "media")]
     prepare_media();
     let Some(arguments) = arguments() else {

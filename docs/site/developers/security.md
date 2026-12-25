@@ -73,7 +73,8 @@ not been reviewed one by one.
 
 On Linux and the Steam Deck (Wine or Proton), the operating system's locks around the page
 program are not there, and more memory below 4 GiB is in use. The engine's own rules and the
-checks on arguments still hold.
+checks on arguments still hold, and so does the page program's own check of every connection:
+pages reach only addresses on the internet, never the player's PC or home network.
 
 ### Streamed textures
 
@@ -272,7 +273,10 @@ report is an error. Send ids and values, and find the object on the server with
 
 A page is a site of its own, drawn over the game. It reaches only its resource's files and the
 sites its manifest names in [`ui_sites`](ref:manifest/ui_sites): none by default. List only the
-`https://` hosts the page needs. Each player is asked, once for your server, whether your pages
+`https://` hosts the page needs. A listed site is reached only at addresses on the internet: a
+name that leads to the player's PC, their home network or a reserved address is refused when the
+page connects, on Windows and on Linux and the Steam Deck alike, and the player's proxy settings
+are not used. Each player is asked, once for your server, whether your pages
 may reach those sites, and only their own click answers: a site they did not allow stays out of
 reach. Its only way to the server is `Nui.call`, answered by your `Nui.OnCallback`. See
 [Pages](pages.md).
