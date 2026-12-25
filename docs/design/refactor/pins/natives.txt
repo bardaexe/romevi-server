@@ -49,6 +49,7 @@ src/game/local.rs::ride: GET_VEHICLE_PED_IS_USING/2 GET_VEHICLE_MAX_NUMBER_OF_PA
 src/game/making.rs::lost: DOES_ENTITY_EXIST
 src/game/making.rs::step: REQUEST_MODEL/2 HAS_MODEL_LOADED/1
 src/game/motion.rs::put: SET_ENTITY_COORDS_NO_OFFSET/7 SET_ENTITY_HEADING/2
+src/game/motion.rs::limp: IS_PED_RAGDOLL
 src/game/motion.rs::walk: GET_ENTITY_COORDS/2 GET_ENTITY_HEADING SET_ENTITY_HEADING/2 TASK_GO_STRAIGHT_TO_COORD TASK_GO_TO_COORD_WHILE_AIMING_AT_COORD/10
 src/game/natives/execute.rs::execute: PLAYER_PED_ID
 src/game/ped_flags.rs::get: GET_PED_CONFIG_FLAG/2
@@ -198,6 +199,7 @@ src/world/peds/tick.rs::hand_over: SET_ENTITY_AS_MISSION_ENTITY/3 SET_BLOCKING_O
 src/world/peds/tick.rs::seat: SET_PED_INTO_VEHICLE/3
 src/world/peds/tick.rs::take_health: SET_ENTITY_HEALTH/6 SET_PED_ARMOUR/2
 src/world/peds/tick.rs::walk_copy: SET_PED_ARMOUR/2
+src/world/peds/tick.rs::far: GET_ENTITY_COORDS
 src/world/phone/diagnostic.rs::opened: PLAYER_ID/0 PLAYER_PED_ID/0 VI_GET_PLAYER_CHARACTER_HASH/1 _IS_CURRENT_GAME_MODE_USING_AVATAR/0 GET_ENTITY_MODEL/1
 src/world/phone/model.rs::probe: _GET_MOBILE_PHONE_MODEL_FOR_PED/1
 src/world/places/fog.rs::fog_of_war: IS_REVEALED/2 REVEAL/2
