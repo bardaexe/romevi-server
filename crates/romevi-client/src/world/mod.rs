@@ -117,6 +117,7 @@ pub(crate) fn orders(received: &[Order]) {
     scenery::orders(received);
     condition::orders(received);
     models::orders(received);
+    systems::orders(received);
 }
 
 /// A seat taken back starts outside the world again: everything the server ordered before is
@@ -177,7 +178,6 @@ pub(crate) fn features(received: &[Order]) {
     }
     let after = crate::platform::features::current();
     places::received(before.as_ref(), after.as_ref());
-    systems::received(after.as_ref());
 }
 
 /// The answers to the server's spawn orders this game carried out.

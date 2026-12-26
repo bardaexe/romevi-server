@@ -201,6 +201,7 @@ impl<L> World<L> {
         decisions.extend(self.textures.resource_stopped(name));
         told(happenings, &mut decisions);
         self.system_rules_stopped(name, &mut decisions);
+        decisions.unlocks.extend(self.item_rules.stopped(name));
         self.stop_carries_of(name, &mut decisions);
         decisions
     }

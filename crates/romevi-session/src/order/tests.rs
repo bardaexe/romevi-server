@@ -770,9 +770,9 @@ fn samples() -> Vec<(Order, Event)> {
         ),
         super::fastened_tests::sample(),
         super::map_bounds_tests::sample(),
+        super::unlocks_tests::sample(),
     ]
 }
-
 /// The fields of `order` as protocol 18's event `old` carried them: most as its one argument;
 /// a spawn as its place and its token, the player's own orders as their one value.
 fn fields_of(order: &Order, old: &Event) -> Value {

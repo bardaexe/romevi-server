@@ -101,6 +101,8 @@ pub const CARRIES: &str = "carries";
 /// [`Order::Spectate`]'s name.
 pub const SPECTATE: &str = "spectate";
 
+/// [`Order::Unlocks`]'s name.
+pub const UNLOCKS: &str = "unlocks";
 /// [`Order::Sits`]'s name.
 pub const SITS: &str = "sits";
 
@@ -152,7 +154,7 @@ pub const AMMO: &str = "ammo";
 pub const MODEL: &str = "model";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 64] = [
+pub const NAMES: [&str; 65] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -217,6 +219,7 @@ pub const NAMES: [&str; 64] = [
     PARTICLE_PLAY,
     PARTICLES_PUT,
     PARTICLES_STOP,
+    UNLOCKS,
 ];
 
 impl Order {
@@ -288,6 +291,7 @@ impl Order {
             Self::ParticlePlay(_) => PARTICLE_PLAY,
             Self::ParticlesPut(_) => PARTICLES_PUT,
             Self::ParticlesStop(_) => PARTICLES_STOP,
+            Self::Unlocks(_) => UNLOCKS,
         }
     }
 }

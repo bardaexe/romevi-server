@@ -86,7 +86,9 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         | Order::TextureReplacements(_)
         // How the effects resources defined sound: numbers, nobody's.
         | Order::VoiceEffects(_)
-        | Order::ParticlesStop(_) => Nothing,
+        | Order::ParticlesStop(_)
+        // The items open to the viewer: the game's own item ids.
+        | Order::Unlocks(_) => Nothing,
         // The viewer's own cells of the streets: where the viewer is, not anyone else.
         Order::Streets(_) => Nothing,
         Order::Spawn(spawn) => place(

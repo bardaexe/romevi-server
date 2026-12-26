@@ -30,6 +30,8 @@ mod tests;
 #[cfg(test)]
 mod texture_tests;
 #[cfg(test)]
+mod unlocks_tests;
+#[cfg(test)]
 mod variant_tests;
 
 pub use crate::radio::Station;
@@ -37,11 +39,11 @@ pub use crate::voice_effect::VoiceEffects;
 pub use bodies::{
     ATTRIBUTES, Ammo, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused,
     Carries, Cause, Claim, Condition, Damage, Explosion, Fastened, Fastening, Fire, FlightRecord,
-    GiveWeapon, InteriorSet, LookPreview, Looks, MAX_ATTRIBUTE_RANK, MapObjects, MapPart, Money,
-    PassThrough, PedLooks, PhoneModels, Pickup, Projectile, Proposal, Refused, Relationships,
-    SceneryHide, Seat, SeatOrder, Sits, Spared, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate,
-    StreetAnswer, Streets, TakeWeapon, Teleport, TextureReplacement, TextureReplacements,
-    VehicleLooks, WeaponAttachments,
+    GiveWeapon, InteriorSet, LookPreview, Looks, MAX_ATTRIBUTE_RANK, MAX_ITEM_UNLOCKS, MapObjects,
+    MapPart, Money, PassThrough, PedLooks, PhoneModels, Pickup, Projectile, Proposal, Refused,
+    Relationships, SceneryHide, Seat, SeatOrder, Sits, Spared, Spawn, SpawnHeld, SpawnTaken,
+    Spawned, Spectate, StreetAnswer, Streets, TakeWeapon, Teleport, TextureReplacement,
+    TextureReplacements, Unlocks, VehicleLooks, WeaponAttachments,
 };
 pub use bodies::{MAX_TEXTURE_NAME, MAX_TEXTURE_REPLACEMENTS};
 pub use map_bounds::{MAX_MAP_BOUNDS, MapBounds, MapBox, is_box};
@@ -211,4 +213,7 @@ pub enum Order {
     /// Every box resources' maps fill (protocol 42, [`MapBounds`]): to every game when one is
     /// set, cleared or given back, and to a game when its player spawns while any is kept.
     MapBounds(MapBounds),
+    /// The single items resources opened or closed for this player (protocol 42): when the
+    /// push stream opens and there are any, and when they change.
+    Unlocks(Unlocks),
 }

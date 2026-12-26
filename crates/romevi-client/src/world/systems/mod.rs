@@ -76,6 +76,7 @@ mod world_loot_tests;
 use std::sync::Mutex;
 use std::time::Instant;
 
+use romevi_session::Order;
 use romevi_session::features::Features;
 
 use crate::game::Game;
@@ -172,9 +173,16 @@ pub(crate) fn census(game: &Game, free_roam: bool, population: Option<&Populatio
     }
 }
 
-/// The server's features arrived, on the session's thread.
-pub(crate) fn received(features: Option<&Features>) {
-    unlocks::received(features);
+/// The server's orders for the systems, on the session's thread, after the features among them
+/// were kept (`crate::world::features`).
+pub(crate) fn orders(received: &[Order]) {
+    if received
+        .iter()
+        .any(|order| matches!(order, Order::Features(_)))
+    {
+        unlocks::received(crate::platform::features::current().as_ref());
+    }
+    unlocks::orders(received);
 }
 
 /// Leaving the server for another (a switch): each system switched off is put back as its

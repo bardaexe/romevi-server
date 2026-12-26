@@ -26,7 +26,7 @@ fn fastened(orders: &crate::resources::push_queue::PushReceiver) -> Vec<Value> {
         .try_iter()
         .flat_map(|outgoing| match outgoing {
             crate::resources::Outgoing::Packets(bytes) => crate::heard::orders_in(&bytes),
-            crate::resources::Outgoing::World => Vec::new(),
+            crate::resources::Outgoing::World | crate::resources::Outgoing::Unlocks => Vec::new(),
         })
         .filter(|event| event.name == FASTENED)
         .map(|event| event.args[0].clone())

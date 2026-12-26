@@ -71,7 +71,8 @@ end, { params = { { name = 'id', type = 'integer' } }, restricted = true })
 ```
 
 The developer guide's [Game systems](../developers/game-systems.md#liveries-a-player-has-to-earn)
-has complete examples.
+has complete examples, also for selling
+[single items](../developers/game-systems.md#one-item-for-one-player).
 
 ## What the settings do not do
 

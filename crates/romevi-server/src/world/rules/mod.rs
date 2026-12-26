@@ -49,6 +49,7 @@ pub(crate) mod streets;
 #[cfg(test)]
 mod sync_tests;
 pub(crate) mod systems;
+mod unlocks;
 mod vehicles;
 
 pub(crate) use happenings::told;

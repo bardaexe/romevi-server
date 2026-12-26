@@ -18,6 +18,7 @@
 //! is missing as off and a game system that is missing as its default.
 
 pub(crate) mod follows;
+pub(crate) mod item_rules;
 pub(crate) mod rules;
 
 use crate::config::registry::{after_prefix, before_suffix, same_text};

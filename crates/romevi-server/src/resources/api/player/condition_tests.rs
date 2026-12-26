@@ -26,7 +26,7 @@ fn conditions(orders: &crate::resources::push_queue::PushReceiver) -> Vec<u64> {
         .try_iter()
         .flat_map(|outgoing| match outgoing {
             crate::resources::Outgoing::Packets(bytes) => crate::heard::orders_in(&bytes),
-            crate::resources::Outgoing::World => Vec::new(),
+            crate::resources::Outgoing::World | crate::resources::Outgoing::Unlocks => Vec::new(),
         })
         .collect();
     ordered

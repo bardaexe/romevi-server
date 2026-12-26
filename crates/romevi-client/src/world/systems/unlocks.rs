@@ -5,14 +5,16 @@
 //! kind by kind ([`Kind`]), as the server says. The game's own questions are answered
 //! ([`romevi_game::unlocks`]); its table of unlocks is never written, so a kind that is off, a
 //! player who left and a session that ended leave nothing behind. Outside the server's world
-//! nothing is open.
+//! nothing is open. A resource may open or close single items (`player:SetUnlock`,
+//! [`Order::Unlocks`]): their rules count before their kind.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use romevi_game::image::Image;
-use romevi_game::unlocks::{self, UNLOCKED, asked, table};
+use romevi_game::unlocks::{self, UNLOCKED, asked, rules, table};
 use romevi_natives::unlocks::{Kind, kind_of};
+use romevi_session::Order;
 use romevi_session::features::Features;
 
 /// The kinds the server's last word opens, as a set; none before it said anything.
@@ -31,10 +33,31 @@ pub(super) fn received(features: Option<&Features>) {
     WANTED.store(features.map_or(0, kinds), Ordering::Release);
 }
 
+/// The single items the server opened or closed for this player, from the session's thread: the
+/// newest list counts.
+pub(super) fn orders(received: &[Order]) {
+    let newest = received.iter().rev().find_map(|order| match order {
+        Order::Unlocks(items) => Some(items),
+        _ => None,
+    });
+    let Some(items) = newest else {
+        return;
+    };
+    match items.checked() {
+        Some(items) => {
+            tracing::info!("unlocks: the server has rules for {} item(s)", items.len());
+            rules::replace(items);
+        }
+        None => tracing::warn!("unlocks: the server's list of items is too long; it is left out"),
+    }
+}
+
 /// The session ended: the game's own locks count from here on.
 pub(super) fn clear() {
     received(None);
     unlocks::clear();
+    rules::in_force(false);
+    rules::replace(Vec::new());
 }
 
 /// The kinds open in the server's world as it wants them, and none outside it. Whether that
@@ -45,6 +68,7 @@ pub(super) fn follow(free_roam: bool) -> bool {
     } else {
         0
     };
+    rules::in_force(free_roam);
     let changed = unlocks::open() != wanted;
     if changed {
         unlocks::set(wanted);
