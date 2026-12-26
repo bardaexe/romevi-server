@@ -24,12 +24,20 @@
 - You decide whether the items the game lays out can be taken, and whether shops, registers and safes can be robbed.
 - A resource says in its manifest what it wants of players and why: screenshots, recordings, their email address, their about text, files while they play, sites on the web. The launcher asks them once, before they join, and a no keeps nobody out: https://docs.romevi.net/developers/manifest
 - Resources can take screenshots of a player's game and record it with its sound, if the player allowed it. A PC without an H.264 encoder is recorded too, with a smaller picture, and pages can play the file: https://docs.romevi.net/developers/recordings
+- Resources can record a player's voice, if the player allowed it before joining, and play a recording to players. The launcher lists a recording for as long as it runs, and the player can end it there.
 - Players' mouths move while they talk on voice. `talking_faces = false` under `[voice]` turns it off.
 - Bots for testing, with health and armour: they take hits, die, and shoot at a player with the weapon a resource gives them.
 - A relay for servers that cannot open a port, and a container image.
 - A resource can keep a blip's icon on the big map however far out a player zooms.
 - Resources can draw text on each player's screen in the game's own fonts: https://docs.romevi.net/developers/screen-text
 - Resources can play the game's particle effects, once or lasting, for every player near them: https://docs.romevi.net/developers/particle-effects
+- Resources can draw the game's own kind of interface movies (`.gfx`): https://docs.romevi.net/developers/game-movies
+- Resources can show a page on the screen of one of the game's own props, such as a cash machine, and let a player use it there. In-game functions find such props by model.
+- A resource's fire can burn for a set time and be put out, and players who arrive later see it.
+- Resources can bring a dead ped back to life, make peds flee or cower, sound a car's alarm, and open or lock single items for one player.
+- Resources hear when a player comes into another player's view and when they leave it.
+- An arrested player can move again after 5 seconds. `arrest_release = false` under `[game]` leaves that to your own jail.
+- 16 more of the game's native functions are available to resources.
 - Resources can open, shut, read and take off every door of a vehicle, numbers 0 to 31, not only the first six.
 - A server takes up to 2048 players. How many yours carries depends on its PC, your resources and how many players are in one place. In our test 512 simulated players spread out in small groups kept the full pace; in crowds of 128 they did not.
 - Signed-in players count per account, not per address, so any number of them can share one address.
@@ -46,6 +54,8 @@
 - The server says when your internet provider shares one address among its customers, so that no port can be opened, and what works then.
 - Moving pages are drawn with the game's own frames.
 - Notices are shown whole, up to 200 letters, instead of being cut.
+- The map marker of a far player or vehicle glides across the map and no longer jumps once a second.
+- The game no longer keeps every particle effect it ever showed in memory.
 - A connection that nobody uses is closed after 90 seconds.
 - When a player's game hangs or loads, the people, vehicles and objects it moved go on in another player's game nearby, or wait where they are.
 - Pages and radio reach a site on the web only with the player's own yes.
@@ -61,6 +71,9 @@
 - A car that another player's game takes over while it drives goes on without a jump, and traffic a little farther away no longer jumps back and forth when several players are around.
 - A script that makes a car and puts the player in it at once seats them every time.
 - A resource can read its own PNG pictures, for the phone's icons and albums.
+- Animations of peds are seen by every player near, not only by one of them.
+- Respawning far away no longer drops a player through ground that is still loading.
+- `Model.Learn` and `Model.GetSize` no longer miss a model a resource asks for right after the first player joined.
 - A resource that stops gives the player back what it changed: they are no longer left invisible, frozen, invincible or with a faded screen.
 - Every door of a vehicle opens, shuts and comes off the same for everyone.
 - Natives that take a whole number, such as a bone, a count or a hash, no longer refuse it at random.
