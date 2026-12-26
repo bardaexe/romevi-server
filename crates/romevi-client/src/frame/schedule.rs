@@ -181,6 +181,7 @@ fn voice(
     }));
     crate::voice::badge_shown(crate::pages::voice_badge::seen(Instant::now()));
     // The recordings the server asked for: the player's answers, and what must end.
+    crate::pages::permissions::look(Instant::now());
     crate::capture::frame(Instant::now());
 }
 

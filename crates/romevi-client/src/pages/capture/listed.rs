@@ -23,8 +23,8 @@ use crate::platform::launcher::{Error, RunningCapture};
 
 /// How often the launcher is told while a recording runs: an end pressed there counts within this.
 const TOLD_EVERY: Duration = Duration::from_millis(500);
-/// A launcher silent this long is gone: no recording runs without it.
-const LOST_AFTER: Duration = Duration::from_secs(5);
+/// A launcher silent this long is gone: no recording runs without it, and nothing it allowed counts.
+pub(crate) const LOST_AFTER: Duration = Duration::from_secs(5);
 
 struct Entry {
     kind: Kind,
