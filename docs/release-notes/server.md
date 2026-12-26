@@ -33,6 +33,7 @@
 
 **Improved**
 - A resource that does not start is listed by `resources` on the console, with its reason.
+- Resources start faster: the server prepares its own script files once instead of for every resource.
 - The server window says when a message from a player's game could not be understood.
 - The server says at start how much network buffer the system gives it, and on Linux how to raise it when it is too small for a busy server.
 - Moving pages are drawn with the game's own frames.
