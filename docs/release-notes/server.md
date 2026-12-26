@@ -37,6 +37,8 @@
 - Behind a proxy that forwards players from its own addresses, list those: `shared_addresses` under `[players]`.
 
 **Improved**
+- The slot of a player who leaves, or whose game crashed, is free at once. The console shows each step of a join, why a join was refused, and how a player left.
+- `Player.OnLeft` gives `'left'` for a player who left on purpose; `'disconnected'` is only a lost connection.
 - A resource that does not start is listed by `resources` on the console, with its reason.
 - Resources start faster: the server prepares its own script files once instead of for every resource.
 - The server window says when a message from a player's game could not be understood.
