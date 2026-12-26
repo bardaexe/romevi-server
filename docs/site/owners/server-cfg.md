@@ -465,6 +465,7 @@ back or stops.
 | [`set death_filter on\|off`](ref:setting/death_filter) | Off, with `death_system` on: the death screen without its grey look | on | live |
 | [`set minimap_auto_hide on\|off`](ref:setting/minimap_auto_hide) | On: whether the minimap hides when a player stands still is their own choice in the game's settings. Off: your server keeps it on for everyone | on | live |
 | [`set story_door_locks on\|off`](ref:setting/story_door_locks) | On: the doors the game's story keeps locked stay locked. Off: every game opens them, except the doors a resource locks with the `Door` class | off | live |
+| [`set talking_faces on\|off`](ref:setting/talking_faces) | On: players' mouths move while they talk on voice, in every game that hears them. Off: faces stay as the game has them | on | live |
 
 The game no longer draws other players' names over their heads: a resource that wants names
 draws its own. An older `set name_plates` line is skipped with a note in the log.

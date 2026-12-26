@@ -34,6 +34,7 @@ romevi-client: static DRESSER: LazyLock<Mutex<Dresser>> = LazyLock::new(Mutex::d
 romevi-client: static DUIS: Mutex<BTreeMap<u32, Dui>> = Mutex::new(BTreeMap::new())
 romevi-client: static EMPTIED: Mutex<Option<Emptied>> = Mutex::new(None)
 romevi-client: static ENABLED: AtomicBool = AtomicBool::new(false)
+romevi-client: static FACES: Mutex<Faces> = Mutex::new(Faces { playing: BTreeMap::new(), missing: false, })
 romevi-client: static FADED: AtomicBool = AtomicBool::new(false)
 romevi-client: static FAILED: Mutex<Vec<&'static str>> = Mutex::new(Vec::new())
 romevi-client: static FEATURES: Mutex<Option<Features>> = Mutex::new(None)

@@ -57,6 +57,8 @@ world = ["platform", "game", "world", "combat", "gameui"]
 "world/spectate" = ["platform", "game", "world/registry"]
 # The local player's sit, told to the server.
 "world/sitting" = ["platform", "game"]
+# Talking faces: the stand-ins' peds come from the registry; who talks is given by the frame.
+"world/talking" = ["platform", "game", "world/registry"]
 # Exception: a fight's damage and deaths are told to the copies they hit: a stand-in's death
 # (`others::kill`) and a shared ped's damage (`peds::damaged`), in the fight's frame step.
 combat = ["platform", "game", "world/registry", "world/others", "world/peds"]

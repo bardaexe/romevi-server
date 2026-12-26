@@ -274,6 +274,8 @@ set minimap_auto_hide on
 # On: the doors the game's story keeps locked stay locked. Off opens them, but never a door a
 # resource locks.
 set story_door_locks off
+# Off: players' mouths stay still while they talk on voice.
+set talking_faces on
 # On: Jump while aiming rolls (a dodge roll the game does not have).
 set combat_roll off
 # What the game locks behind story progress is open to every player. Off: the game's own locks
