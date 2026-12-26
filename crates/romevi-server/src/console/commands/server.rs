@@ -224,6 +224,8 @@ fn list_resource_commands(shared: &Hub) {
     }
 }
 
+/// A share as a percentage: this many parts in the whole.
+const PERCENT: f64 = 100.0;
 /// Nanoseconds in a microsecond.
 const NANOS_PER_MICRO: u64 = 1000;
 /// Seconds in an hour.
@@ -268,7 +270,8 @@ pub(super) fn status(shared: &Hub) {
             String::new()
         }
     ));
-    say_syncs(shared);
+    say_syncs(shared, seats.playing);
+    say_threads(shared);
     let up = shared.started.elapsed().as_secs();
     for line in super::traffic::traffic_lines(shared, up) {
         say(&line);
@@ -321,8 +324,24 @@ fn seats(shared: &Hub) -> Seats {
     }
 }
 
-/// How long a sync takes on average and how much it carries, once there was one.
-fn say_syncs(shared: &Hub) {
+/// How busy the threads everything goes through are: each in percent of one processor core,
+/// over the last second. One near 100 % is what holds the server back.
+fn say_threads(shared: &Hub) {
+    let now = std::time::Instant::now();
+    let load = &shared.load;
+    let shares = [
+        ("transport", shared.endpoint.work()),
+        ("answers", &load.answers),
+        ("scripts", &load.scripts),
+        ("requests", &load.requests),
+    ]
+    .map(|(name, work)| format!("{name} {:.0} %", work.share(now) * PERCENT));
+    say(&format!("  threads     {} of a core", shares.join(" · ")));
+}
+
+/// How long a sync takes on average, how much it carries and how many each player gets a second
+/// now, once there was one.
+fn say_syncs(shared: &Hub, playing: usize) {
     let [syncs, nanos, held, received, sent] = shared.load.read();
     if let (Some(each), Some(locked), Some(into), Some(out)) = (
         nanos.checked_div(syncs),
@@ -331,11 +350,21 @@ fn say_syncs(shared: &Hub) {
         sent.checked_div(syncs),
     ) {
         say(&format!(
-            "  syncs       {syncs} answered · {} µs each, {} µs under the world's lock · {into} B in, {out} B out each",
+            "  syncs       {syncs} answered · {} µs each, {} µs under the world's lock · {into} B in, {out} B out each{}",
             each / NANOS_PER_MICRO,
-            locked / NANOS_PER_MICRO
+            locked / NANOS_PER_MICRO,
+            pace(shared, playing)
         ));
     }
+}
+
+/// How many syncs a second each of `playing` players is answered now; nothing without players.
+fn pace(shared: &Hub, playing: usize) -> String {
+    if playing == 0 {
+        return String::new();
+    }
+    let now = shared.load.answered.per_second(std::time::Instant::now());
+    format!(" · {:.1} a second per player", now / playing as f64)
 }
 
 /// The open buckets besides 0, the first few by name.

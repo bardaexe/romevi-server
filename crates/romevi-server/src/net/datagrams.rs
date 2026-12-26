@@ -66,9 +66,7 @@ pub(crate) fn start(shared: &Arc<Hub>) -> std::io::Result<()> {
     thread::Builder::new()
         .name("romevi-state".into())
         .spawn(move || {
-            // Every answer's datagrams are written into this one buffer.
-            let mut answer = Answer::default();
-            let mut poses = Vec::new();
+            let mut buffers = Buffers::default();
             loop {
                 let (connection, bytes) = match endpoint.recv_datagram(Some(Instant::now() + POLL))
                 {
@@ -87,50 +85,72 @@ pub(crate) fn start(shared: &Arc<Hub>) -> std::io::Result<()> {
                 let Some(shared) = server.upgrade() else {
                     return;
                 };
-                let Some((id, number)) = shared.seat_of(&connection) else {
-                    continue;
-                };
-                let member = Requester {
-                    id,
-                    connection: number,
-                };
-                if voice::is_voice(&bytes) {
-                    shared.traffic.received(Lane::Voice, bytes.len());
-                    shared.hand_on_voice(&member, &bytes, Instant::now());
-                    continue;
-                }
-                if bytes.first() == Some(&datagram::BODY_POSE) {
-                    shared.traffic.received(Lane::BodyPoses, bytes.len());
-                    let _ = shared.body_pose_arrived(&member, &bytes, Instant::now());
-                    continue;
-                }
-                shared.traffic.received(Lane::Players, bytes.len());
-                if shared
-                    .answer_datagram(&member, &bytes, Instant::now(), (&mut answer, &mut poses))
-                    .is_err()
-                {
-                    continue;
-                }
-                shared.observe_link(id, Instant::now(), || connection.rtt());
-                for part in answer.parts() {
-                    if connection.send_datagram(part).is_err() {
-                        break;
-                    }
-                    // The view's bytes are counted where it is made; here its datagram's header.
-                    shared.traffic.sent(Lane::Players, datagram::HEADER);
-                }
-                for pose in poses.drain(..) {
-                    if connection.send_datagram(&pose).is_err() {
-                        break;
-                    }
-                    shared.traffic.sent(Lane::BodyPoses, pose.len());
-                }
+                let began = Instant::now();
+                shared.take_datagram(&connection, &bytes, &mut buffers);
+                shared.load.answers.worked(began, Instant::now());
             }
         })?;
     Ok(())
 }
 
+/// What one thread writes its answers into, kept from answer to answer.
+#[derive(Default)]
+struct Buffers {
+    /// Every answer's datagrams.
+    answer: Answer,
+    poses: Vec<Vec<u8>>,
+}
+
 impl Hub {
+    /// One datagram that came on `connection`: a sync is answered, a body pose kept for the
+    /// others, a frame of speech handed on. One of a connection without a seat is dropped.
+    fn take_datagram(
+        &self,
+        connection: &romevi_quic::Connection,
+        bytes: &[u8],
+        buffers: &mut Buffers,
+    ) {
+        let Some((id, number)) = self.seat_of(connection) else {
+            return;
+        };
+        let member = Requester {
+            id,
+            connection: number,
+        };
+        if voice::is_voice(bytes) {
+            self.traffic.received(Lane::Voice, bytes.len());
+            self.hand_on_voice(&member, bytes, Instant::now());
+            return;
+        }
+        if bytes.first() == Some(&datagram::BODY_POSE) {
+            self.traffic.received(Lane::BodyPoses, bytes.len());
+            let _ = self.body_pose_arrived(&member, bytes, Instant::now());
+            return;
+        }
+        self.traffic.received(Lane::Players, bytes.len());
+        let Buffers { answer, poses } = buffers;
+        if self
+            .answer_datagram(&member, bytes, Instant::now(), (&mut *answer, &mut *poses))
+            .is_err()
+        {
+            return;
+        }
+        self.observe_link(id, Instant::now(), || connection.rtt());
+        for part in answer.parts() {
+            if connection.send_datagram(part).is_err() {
+                break;
+            }
+            // The view's bytes are counted where it is made; here its datagram's header.
+            self.traffic.sent(Lane::Players, datagram::HEADER);
+        }
+        for pose in poses.drain(..) {
+            if connection.send_datagram(&pose).is_err() {
+                break;
+            }
+            self.traffic.sent(Lane::BodyPoses, pose.len());
+        }
+    }
+
     /// A frame of speech of `member`'s connection: sent on to each connection that hears it.
     /// A frame that is refused, or a listener whose connection cannot take it, is dropped.
     fn hand_on_voice(&self, member: &Requester, bytes: &[u8], now: Instant) {

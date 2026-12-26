@@ -24,6 +24,7 @@ use crate::{
     connection::Reason,
     identity::Identity,
     link::{Link, MemoryLink, UdpLink},
+    meter::Meter,
 };
 
 use super::address::local_toward;
@@ -92,6 +93,7 @@ impl Endpoint {
             accept_ready: Condvar::new(),
             datagram_ready: Condvar::new(),
             beside_ready: Condvar::new(),
+            work: Meter::default(),
         });
         let thread = {
             let shared = shared.clone();
@@ -234,6 +236,7 @@ pub(super) fn run(shared: Arc<Shared>, mut poll: Poll) {
         if beside || stop {
             shared.beside_ready.notify_all();
         }
+        shared.work.worked(now, Instant::now());
         if stop {
             return;
         }

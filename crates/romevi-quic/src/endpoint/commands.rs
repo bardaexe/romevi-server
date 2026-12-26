@@ -19,6 +19,7 @@ use crate::{
     buffers::SocketBuffers,
     config::SERVER_NAME,
     connection::{Connection, Reason},
+    meter::Meter,
     trust::{Seen, Trust, client_tls},
 };
 
@@ -70,6 +71,11 @@ impl Endpoint {
     /// packet again before the refusal reaches it counts again.
     pub fn refused_per_address(&self) -> u64 {
         lock(&self.shared().state).refused_per_ip
+    }
+
+    /// The working time of the endpoint's I/O thread: every packet in and out is its work.
+    pub fn work(&self) -> &Meter {
+        &self.shared().work
     }
 
     /// Connections open now, handshakes included.

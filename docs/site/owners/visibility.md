@@ -224,6 +224,6 @@ land is crossed a whole tile at a time, and the checks round a pair are shared t
 by every player near the same place.
 
 These are estimates, not measurements: with the map, a few percent of one core for 64 players
-near each other, and one to two cores, spread over those the server has, for 2048 players with
-every view full and everyone moving. `visibility_rays` caps each view, so a loaded server shows a
+near each other, and the work of one to two cores for 2048 players with every view full and
+everyone moving, which is more than the one thread that does it today can give. `visibility_rays` caps each view, so a loaded server shows a
 little more instead of falling behind.

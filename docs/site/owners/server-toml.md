@@ -445,8 +445,8 @@ pedestrians and cars from memory and checks what it reads; its log (`framework.l
 game build's folder under `framework\home\`) writes a `census:` line once a minute that shows whether the reading is
 right.
 
-What it costs, measured on loopback with simulated players (one desktop CPU core counted; the
-work is spread over the CPU's cores):
+What it costs, measured on loopback with simulated players (counted in parts of one desktop CPU
+core):
 
 | Players | Spread | Of one core | Sent to each player |
 | --- | --- | --- | --- |

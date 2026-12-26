@@ -40,6 +40,7 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, (requests, heard): (&
         let Some(server) = world.upgrade() else {
             return;
         };
+        let began = Instant::now();
         if console_ran || published.is_none_or(|at| at.elapsed() >= PUBLISH_EVERY) {
             host.measure_script_time(Instant::now());
             publish(&server, &host);
@@ -71,12 +72,14 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, (requests, heard): (&
                 }
             }
         }
+        server.load.scripts.worked(began, Instant::now());
         let mut batch = Vec::new();
         match requests.next(WAIT) {
             Ok(request) => batch.push(request),
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => return,
         }
+        let began = Instant::now();
         while batch.len() < MAX_REQUESTS {
             match requests.next(Duration::ZERO) {
                 Ok(request) => batch.push(request),
@@ -89,6 +92,7 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, (requests, heard): (&
         }
         finish(&server, &mut host);
         heard.publish(&host.runtime);
+        server.load.scripts.worked(began, Instant::now());
     }
 }
 

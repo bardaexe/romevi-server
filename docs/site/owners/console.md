@@ -107,7 +107,8 @@ left out.
 ```text
 romevi › status
   ...
-  syncs       48210 answered · 41 µs each, 9 µs under the world's lock · 31 B in, 412 B out each
+  syncs       48210 answered · 41 µs each, 9 µs under the world's lock · 31 B in, 412 B out each · 19.8 a second per player
+  threads     transport 24 % · answers 15 % · scripts 6 % · requests 1 % of a core
   sent        21.3 MB, 9.8 kB/s on average · players 17.1 MB · entities 2.9 MB · pushes 1.1 MB · session 120.4 kB · files 96.0 kB
   received    1.6 MB, 740 B/s on average · players 1.5 MB · pushes 3.1 kB · session 61.2 kB · files 2.0 kB
   held back   18342 poses of players standing still, shown as they were a moment before
@@ -131,6 +132,27 @@ Such a player is sent at most four times a second; the first real move (a step, 
 a weapon, getting in or out of a vehicle) goes at once. Nothing about this is a setting: hits,
 the movement checks and resources always use the newest pose; only what other games are sent
 is thinned.
+
+## Is the server keeping up?
+
+Two lines of `status` say it, both for the last second:
+
+- **`a second per player`** at the end of `syncs`: how many of each player's updates the server
+  answered. A game sends 20 a second. While this stays near 20 the server keeps up; when it falls
+  with many players on, everyone's movement gets coarser.
+- **`threads`**: how busy the server's main threads are, each in percent of one processor core.
+
+| Thread | Its work |
+| --- | --- |
+| `transport` | Every packet of every player, in and out, with its encryption |
+| `answers` | What each player is shown of the others, and voice |
+| `scripts` | Every resource's scripts. `resources` says which one takes how much |
+| `requests` | Joining, pages' messages and the games' other requests, on many threads together |
+
+One thread can use one core and no more, so a line near 100 % is what holds the server back, even
+when the machine has other cores free. `scripts` near 100 % is a resource's doing: find it with
+`resources`. `transport` or `answers` near 100 % is the number of players, and how many of them
+stand together: a faster core helps, more cores do not.
 
 ## How much the log shows
 

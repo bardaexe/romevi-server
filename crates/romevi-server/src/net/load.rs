@@ -1,7 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What the games' syncs have cost the server.
+//! What the games' syncs have cost the server, and how busy its threads are.
+use romevi_quic::Meter;
 use std::{
     sync::atomic::{AtomicU64, Ordering},
     time::Instant,
@@ -17,11 +18,21 @@ pub(crate) struct Load {
     pub(crate) held: AtomicU64,
     pub(crate) received: AtomicU64,
     pub(crate) sent: AtomicU64,
+    /// The syncs answered, for how many a second it is now.
+    pub(crate) answered: Meter,
+    /// The working time of the thread that answers the games' datagrams.
+    pub(crate) answers: Meter,
+    /// The working time of the resources' thread.
+    pub(crate) scripts: Meter,
+    /// The time spent on the games' requests, on every stream's thread together.
+    pub(crate) requests: Meter,
 }
 
 impl Load {
     pub(crate) fn count(&self, started: Instant, received: usize, sent: usize) {
-        let nanos = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
+        let now = Instant::now();
+        let nanos = u64::try_from((now - started).as_nanos()).unwrap_or(u64::MAX);
+        self.answered.add(1, now);
         self.syncs.fetch_add(1, Ordering::Relaxed);
         self.nanos.fetch_add(nanos, Ordering::Relaxed);
         self.received.fetch_add(received as u64, Ordering::Relaxed);

@@ -32,6 +32,7 @@ impl Hub {
                 return wire.write(&refusal(&removed));
             }
             keep_gap(&mut last);
+            let began = Instant::now();
             if self.requires_launcher() {
                 let live = {
                     let lobby = self.lobby.lock().map_err(|_| Error::Launcher)?;
@@ -56,6 +57,7 @@ impl Hub {
                 continue;
             }
             let answer = self.request(member, &frame);
+            self.load.requests.worked(began, Instant::now());
             // An answer may be the roster (`POLL`), the one frame longer than `FRAME_LIMIT`.
             wire.write_within(
                 &answer.unwrap_or_else(|error| refusal(&error)),
@@ -89,7 +91,10 @@ impl Hub {
             id: member.id,
             connection: member.connection,
         };
-        match self.take_packets(&asking, &packet) {
+        let began = Instant::now();
+        let taken = self.take_packets(&asking, &packet);
+        self.load.requests.worked(began, Instant::now());
+        match taken {
             Ok(()) => wire.write("OK")?,
             Err(error) => wire.write(&refusal(&error))?,
         }

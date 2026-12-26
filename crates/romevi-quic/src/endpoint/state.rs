@@ -23,6 +23,7 @@ use crate::{
     config::Config,
     connection::{Handle, Reason},
     link::{Link, Received},
+    meter::Meter,
     trust::{Fingerprint, Seen},
 };
 
@@ -37,6 +38,8 @@ pub(crate) struct Shared {
     pub(super) datagram_ready: Condvar,
     /// A datagram beside QUIC arrived (a STUN answer).
     pub(super) beside_ready: Condvar,
+    /// The I/O thread's working time: from taking the state's lock to going to sleep.
+    pub(super) work: Meter,
 }
 
 pub(super) enum Command {
