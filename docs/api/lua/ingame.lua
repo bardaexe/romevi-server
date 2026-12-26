@@ -7,6 +7,7 @@
 
 ---What a method gives with `false` when the world says no.
 ---@alias reason
+---| 'alive' # The ped is not dead, so there is nothing to bring back.
 ---| 'bucket' # The two are in different routing buckets.
 ---| 'dead' # The player or ped is dead.
 ---| 'destroyed' # The vehicle is a wreck, and stays one.
@@ -14,7 +15,7 @@
 ---| 'full' # The server has no room: no free seat (`sv_maxclients`), or as many players held while they connect as `sv_connecting_max` allows.
 ---| 'gone' # The object no longer exists: the player left, or the entity was deleted.
 ---| 'hidden' # The player does not see it now.
----| 'in-vehicle' # The player sits in a vehicle.
+---| 'in-vehicle' # The player or ped sits in a vehicle.
 ---| 'invalid' # The amount is not one (negative, or not a whole number), a voice range of that name does not exist, an entry's label is not one it may have, or a player would be fastened to themselves or in a ring (`player:AttachTo`).
 ---| 'limit' # Too much or too many: a balance would pass its most (2,147,483,647), or a rate or a count was reached; nothing changed.
 ---| 'locked' # It is locked.
@@ -33,6 +34,7 @@
 ---| 'too-large' # The picture is more than 512 pixels on a side or more than 160 KiB.
 ---| 'unarmed' # The server gave the player no weapon (player:GiveWeapon), so there is nothing to put it on.
 ---| 'unknown' # There is no such entry.
+---| 'unknown-item' # The name or hash is no item the game locks.
 ---| 'unsupported' # The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), or the player's game cannot give a skin's height.
 
 ---What `Player.OnAmmoChanged` and `Player.OnAmmoChanging` hand over about one kind of ammunition.
@@ -953,6 +955,215 @@ function Dui.Create(page, options) end
 ---@param value any Anything.
 ---@return boolean
 function Dui.Is(value) end
+
+---One of the resource's game movies, drawn over this player's game by the game's own UI player.
+---
+---A game movie is a Scaleform file of the resource's `gfx_movies`: shapes, text fields, the game's
+---fonts and button icons, and frames, without script. The game draws it with its own UI player,
+---in its own frame, so it looks like the game's HUD, stays sharp at any resolution and costs far
+---less than a page. The in-game function drives it: `gfx:Set` sets a text or a property,
+---`gfx:Call` calls a method of a clip such as `gotoAndStop`, `gfx:Get` reads one back. It cannot
+---be clicked.
+---
+---A movie belongs to the run of the in-game function that made it, and goes when that run ends, or
+---when the resource stops. A run shows at most 2 movies at once and a game at most 4, all
+---resources together. Each movie takes at most 30 calls a frame.
+---
+---**Show a speed movie at the lower right for every player who spawns**
+---```lua
+---local showSpeed = InGameFunction(function()
+---    local speed = Gfx.Create('hud/speed.gfx', { x = 0.8, y = 0.85, width = 0.18, height = 0.12 })
+---    while true do
+---        local ped = Native.Player.PLAYER_PED_ID()
+---        speed:Set('speed.text', tostring(math.floor(Native.Entity.GET_ENTITY_SPEED(ped) * 3.6)))
+---        Thread.Wait(100)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    showSpeed:Run(player)
+---end)
+---```
+---
+---See: ref:manifest/gfx_movies
+---@class Gfx
+---@field Id integer The movie's number in this game.
+---@field File string The movie file it shows.
+---@field Shown boolean Whether it is shown (`gfx:Show`).
+local Gfx_methods = {}
+
+---Moves or resizes the movie; the options not given stay as they were.
+---
+---**Move a movie to the top left after three seconds**
+---```lua
+---local moving = InGameFunction(function()
+---    local movie = Gfx.Create('hud/speed.gfx', { x = 0.8, y = 0.85, width = 0.18, height = 0.12 })
+---    Thread.Wait(3000)
+---    movie:Place({ x = 0.02, y = 0.02 })
+---    while true do Thread.Wait(1000) end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    moving:Run(player)
+---end)
+---```
+---@param options table `x`, `y`, `width`, `height` (parts of the screen), `order`.
+---@return boolean # True.
+function Gfx_methods:Place(options) end
+
+---Shows or hides the movie; a hidden movie keeps what was set in it.
+---
+---**Hide a movie while the player is in a vehicle**
+---```lua
+---local onFoot = InGameFunction(function()
+---    local movie = Gfx.Create('hud/steps.gfx', { x = 0.8, y = 0.85, width = 0.18, height = 0.12 })
+---    while true do
+---        local ped = Native.Player.PLAYER_PED_ID()
+---        movie:Show(not Native.Ped.IS_PED_IN_ANY_VEHICLE(ped, false, false, false))
+---        Thread.Wait(250)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    onFoot:Run(player)
+---end)
+---```
+---@param shown? boolean False hides it; true or none shows it.
+---@return boolean # True.
+function Gfx_methods:Show(shown) end
+
+---Sets a variable or a property under the movie's root, such as a text field's text.
+---
+---`path` is names joined by dots, each of letters, digits and `_`: `speed.text` is the text of the
+---text field named `speed` on the movie's stage, `needle.rotation` the rotation of the clip named
+---`needle`. The value is nil, a boolean, a number or a text of up to 1024 bytes.
+---
+---**Write the player's health into a movie's text field every half second**
+---```lua
+---local health = InGameFunction(function()
+---    local movie = Gfx.Create('hud/health.gfx', { x = 0.02, y = 0.85, width = 0.15, height = 0.1 })
+---    while true do
+---        local ped = Native.Player.PLAYER_PED_ID()
+---        movie:Set('health.text', tostring(Native.Entity.GET_ENTITY_HEALTH(ped)))
+---        Thread.Wait(500)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    health:Run(player)
+---end)
+---```
+---@param path string Where under the movie's root, such as `'speed.text'`.
+---@param value any Nil, a boolean, a number or a text.
+---@return boolean # True.
+function Gfx_methods:Set(path, value) end
+
+---Reads a variable or a property under the movie's root.
+---
+---**Read back a clip's frame after moving it**
+---```lua
+---local frames = InGameFunction(function()
+---    local movie = Gfx.Create('hud/gauge.gfx')
+---    movie:Call('needle.gotoAndStop', 30)
+---    print('the needle is on frame', movie:Get('needle.currentFrame'))
+---end)
+---
+---Player.OnSpawned(function(player)
+---    frames:Run(player)
+---end)
+---```
+---@param path string Where under the movie's root, such as `'needle.currentFrame'`.
+---@return any # Nil, a boolean, a number or a text; nil when nothing is there.
+function Gfx_methods:Get(path) end
+
+---Calls a method under the movie's root, such as a clip's `gotoAndStop`, and returns what it returns.
+---
+---Up to 10 arguments, each nil, a boolean, a number or a text of up to 1024 bytes.
+---
+---**Turn a gauge's needle by sending its clip to a frame**
+---```lua
+---local gauge = InGameFunction(function()
+---    local movie = Gfx.Create('hud/gauge.gfx', { x = 0.8, y = 0.8, width = 0.18, height = 0.18 })
+---    for frame = 1, 60 do
+---        movie:Call('needle.gotoAndStop', frame)
+---        Thread.Wait(50)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    gauge:Run(player)
+---end)
+---```
+---@param path string The method, such as `'needle.gotoAndStop'`.
+---@param ___ any Its arguments.
+---@return any # What it returned, or nil.
+function Gfx_methods:Call(path, ___) end
+
+---Removes the movie from the screen.
+---
+---**Delete a movie when the player dies**
+---```lua
+---local untilDeath = InGameFunction(function()
+---    local movie = Gfx.Create('hud/speed.gfx')
+---    local ped = Native.Player.PLAYER_PED_ID()
+---    while not Native.Entity.IS_ENTITY_DEAD(ped) do Thread.Wait(250) end
+---    print('deleted', movie:Delete())
+---end)
+---
+---Player.OnSpawned(function(player)
+---    untilDeath:Run(player)
+---end)
+---```
+---@return boolean # False when it was already gone.
+function Gfx_methods:Delete() end
+
+---One of the resource's game movies, drawn over this player's game by the game's own UI player.
+---@class romevi.class.Gfx
+Gfx = {}
+
+---Shows one of the resource's `gfx_movies` over the game, at once.
+---
+---`x` and `y` are the movie's top left corner and `width` and `height` its size, as parts of the
+---screen from 0 to 1; with none given it fills the screen. The movie's stage is fitted into that
+---rectangle. `order`, 0 to 1000 (0 by default), puts movies with a higher order over those with a
+---lower one; all of them draw over the game's picture. When the resource's files are still on
+---their way to this player (right after a join), the call waits until they are there. Raises outside a
+---run, past a limit, for an option it does not know, or for a file that is not one of the
+---resource's `gfx_movies`.
+---
+---**Show a movie over the whole screen for five seconds**
+---```lua
+---local flash = InGameFunction(function()
+---    local banner = Gfx.Create('hud/banner.gfx')
+---    Thread.Wait(5000)
+---    banner:Delete()
+---end)
+---
+---Player.OnSpawned(function(player)
+---    flash:Run(player)
+---end)
+---```
+---@param file string One of the resource's `gfx_movies`, such as `'hud/speed.gfx'`.
+---@param options? table `x`, `y`, `width`, `height` (parts of the screen), `order` (integer).
+---@return Gfx
+function Gfx.Create(file, options) end
+
+---Whether a value is a `Gfx`.
+---
+---**Tell a movie from other values**
+---```lua
+---local check = InGameFunction(function()
+---    local movie = Gfx.Create('hud/speed.gfx')
+---    print(Gfx.Is(movie), Gfx.Is('hud/speed.gfx'))
+---end)
+---
+---Player.OnSpawned(function(player)
+---    check:Run(player)
+---end)
+---```
+---@param value any Anything.
+---@return boolean
+function Gfx.Is(value) end
 
 ---What registering a hook or an event handler returns.
 ---

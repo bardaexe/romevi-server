@@ -7,6 +7,7 @@
 
 ---What a method gives with `false` when the world says no.
 ---@alias reason
+---| 'alive' # The ped is not dead, so there is nothing to bring back.
 ---| 'bucket' # The two are in different routing buckets.
 ---| 'dead' # The player or ped is dead.
 ---| 'destroyed' # The vehicle is a wreck, and stays one.
@@ -14,7 +15,7 @@
 ---| 'full' # The server has no room: no free seat (`sv_maxclients`), or as many players held while they connect as `sv_connecting_max` allows.
 ---| 'gone' # The object no longer exists: the player left, or the entity was deleted.
 ---| 'hidden' # The player does not see it now.
----| 'in-vehicle' # The player sits in a vehicle.
+---| 'in-vehicle' # The player or ped sits in a vehicle.
 ---| 'invalid' # The amount is not one (negative, or not a whole number), a voice range of that name does not exist, an entry's label is not one it may have, or a player would be fastened to themselves or in a ring (`player:AttachTo`).
 ---| 'limit' # Too much or too many: a balance would pass its most (2,147,483,647), or a rate or a count was reached; nothing changed.
 ---| 'locked' # It is locked.
@@ -33,6 +34,7 @@
 ---| 'too-large' # The picture is more than 512 pixels on a side or more than 160 KiB.
 ---| 'unarmed' # The server gave the player no weapon (player:GiveWeapon), so there is nothing to put it on.
 ---| 'unknown' # There is no such entry.
+---| 'unknown-item' # The name or hash is no item the game locks.
 ---| 'unsupported' # The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), or the player's game cannot give a skin's height.
 
 ---What `Player.OnAmmoChanged` and `Player.OnAmmoChanging` hand over about one kind of ammunition.
@@ -574,6 +576,7 @@
 ---@field kind 'screen' What it is of.
 ---@field bytes integer Its size.
 ---@field seconds number How long it is.
+---@field codec 'h264'|'mjpeg'? Its codec: `h264`, or `mjpeg` (Motion JPEG) when the player's PC had no H.264 encoder. Nil for a screen recording cut off before its first part.
 
 ---What `Recording.GetUsage` gives.
 ---@class RecordingUsage
@@ -7685,7 +7688,8 @@ function PausePage.OnClosed(fn) end
 ---
 ---A ped has one task at a time: a new order replaces the one before. Each order returns `true`, or
 ---`false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone
----else's, `'bucket'` when its target is in another routing bucket.
+---else's, `'bucket'` when its target is in another routing bucket, `'in-vehicle'` when it sits in a
+---vehicle and the order is one on foot.
 ---
 ---**Create a guard ped and print its health**
 ---```lua
@@ -7711,7 +7715,7 @@ function Ped_methods:GetHealth() end
 
 ---Sets its health; 0 kills it.
 ---
----At most its maximum. A kill this way is nobody's. A dead ped stays dead.
+---At most its maximum. A kill this way is nobody's. A dead ped stays dead: bring it back with `ped:Revive`.
 ---
 ---**Halve a new ped's health**
 ---```lua
@@ -7790,6 +7794,29 @@ function Ped_methods:SetArmour(armour) end
 ---```
 ---@return boolean
 function Ped_methods:IsDead() end
+
+---Brings a dead ped back to life, in every game.
+---
+---It stands up where it lies, with the health given (its maximum when none), no armour and no
+---task: it stands still until you give it one, and `Ped.OnRevived` follows. A ped that is not dead
+---is refused with `'alive'`; its health is `ped:SetHealth`'s. Its next death is nobody's kill until
+---someone hurts it again. Every game that shows it makes its copy again, alive. Not checked in the
+---game yet.
+---
+---**Bring a fallen guard back after ten seconds**
+---```lua
+---Ped.OnDied(function(ped)
+---    Thread.Create(function()
+---        Thread.Wait(10000)
+---        local ok, why = ped:Revive(100)
+---        print('Guard', ped.Id, ok and 'is back' or why)
+---    end)
+---end)
+---```
+---@param health? number 1 to 1000; at most its maximum.
+---@return boolean
+---@return reason?
+function Ped_methods:Revive(health) end
 
 ---Whether hits leave its health alone.
 ---
@@ -8188,6 +8215,41 @@ function Ped_methods:PlayAnimation(dictionary, name, options) end
 ---@return reason?
 function Ped_methods:Attack(target) end
 
+---Orders it to run away from a player or another ped, on foot, until another order.
+---
+---Its game picks the way. The one it flees from must be in the server (a player) or the world (a
+---ped) and in the ped's routing bucket. Refused while the ped sits in a vehicle. A place given to it
+---(`SetPosition`) ends the flight: it stands there.
+---
+---**Order a new ped to run away from the player**
+---```lua
+---Command.Register('scare', function(player)
+---    if not player then return end
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    local fled, reason = ped:Flee(player)
+---    if not fled then print('the ped did not flee: ' .. reason) end
+---end)
+---```
+---@param target Player|Ped|integer A player or a ped, or its id.
+---@return boolean
+---@return reason?
+function Ped_methods:Flee(target) end
+
+---Orders it to crouch where it stands, afraid, until another order.
+---
+---Refused while the ped sits in a vehicle.
+---
+---**Order a new ped to cower where it stands**
+---```lua
+---Command.Register('cower', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:Cower()
+---end)
+---```
+---@return boolean
+---@return reason?
+function Ped_methods:Cower() end
+
 ---Orders it to stop what it does.
 ---
 ---**Order a wandering ped to stop**
@@ -8205,8 +8267,8 @@ function Ped_methods:ClearTask() end
 ---Its task: its name, its number and whether it ended.
 ---
 ---The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,
----`'animation'`, `'combat'`, `'turn'` or `'ride'`; the number counts the orders it was given. Nil
----before its first order.
+---`'animation'`, `'combat'`, `'turn'`, `'ride'`, `'flee'` or `'cower'`; the number counts the orders
+---it was given. Nil before its first order.
 ---
 ---**Print the task of a wandering ped**
 ---```lua
@@ -8324,6 +8386,20 @@ function Ped.OnDamaged(fn) end
 ---@param fn fun(ped: Ped, death: PedDeath) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Ped.OnDied(fn) end
+
+---A dead ped was brought back to life (`ped:Revive`).
+---
+---**Send a revived ped back to its post**
+---```lua
+---local post = Vector3(-990.0, -2700.0, 20.0)
+---
+---Ped.OnRevived(function(ped)
+---    ped:GoTo(post)
+---end)
+---```
+---@param fn fun(ped: Ped) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Ped.OnRevived(fn) end
 
 ---A ped's task ended.
 ---
@@ -9576,7 +9652,8 @@ function Player_methods:RunCommand(line) end
 ---dead player back, and ends the server's own respawn after a death (`death_system`). A spawn ordered before their game reached the server's world waits until then.
 ---The first spawn after joining is done when the player sees the world: their game holds them there
 ---until the ground is loaded, then takes its loading screen down (or, after a held spawn or a
----reconnect, lifts a short black fade).
+---reconnect, lifts a short black fade). A later spawn 150 metres or more from where they are is done
+---the same way, under a black fade of 5 seconds at most; a nearer one at once.
 ---
 ---**Respawn a dead player with a command**
 ---```lua
@@ -10502,7 +10579,7 @@ function Player_methods:GetAimTarget() end
 ---`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,
 ---`body_loot`, `weapon_drops`, `world_loot`,
 ---`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,
----`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, `arrest_release`, the unlocks such as
+---`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, `talking_faces`, `arrest_release`, the unlocks such as
 ---`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type
 ---(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml
 ---and over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this
@@ -10566,6 +10643,83 @@ function Player_methods:IsGameSystemEnabled(name) end
 ---```
 ---@return table<string, boolean>? # On or off by setting name; nil once they left.
 function Player_methods:GetGameSystems() end
+
+---Unlocks one item for this player, or leaves it to the game's own lock.
+---
+---For a server that sells or gives out single items: a livery, a weapon part, a tattoo. `true`
+---shows the item as unlocked in the game's own lists, whatever the setting of its kind says
+---(`unlock_vehicle_liveries` and the others); `false` leaves it to the game's own lock even while
+---its kind is on; `nil` takes this resource's rule back. Their game is told at once.
+---
+---`item` is the item's name, or its hash. A vehicle part is named by its shop item, which starts
+---with `vehiclemod_`: `vehiclemod_akane_bonnet_01`, not `akane_bonnet_01`.
+---
+---`unknown-item` when the name is no weapon, weapon part, vehicle part, garment, style, make-up or
+---tattoo the game locks. The game's features and story steps are not items, and neither is what
+---comes with a paid edition of the game. `limit` when the player already has 4,096 items with a
+---rule.
+---
+---The rule is this resource's: when another resource sets the same item for this player, the later
+---call wins, and when one takes its rule back or stops, the other's counts again. It keeps while
+---their game reconnects and goes when they leave or the resource stops, so set what a player owns
+---again when they join. It gives the player nothing, and a player with a changed game can show
+---themselves anything: check on the server what they own before you put it on.
+---
+---**Sell one livery**
+---```lua
+----- server.cfg: set unlock_vehicle_liveries off
+---local LIVERY = 'vehiclemod_akane_livery_lyr2_dualstripes1'
+---local PRICE = 5000
+---
+---Command.Register('buylivery', function(player)
+---    if not player then return end
+---    if not player:RemoveCash(PRICE) then
+---        print(player.Name .. ' cannot pay for it')
+---        return
+---    end
+---    player:SetUnlock(LIVERY, true)
+---end)
+---```
+---
+---See: ref:method/Player:SetGameSystem
+---@param item string|integer The item's name, or its 32-bit hash.
+---@param unlocked? boolean Unlocked, or the game's own lock; nil takes this resource's rule back.
+---@return boolean
+---@return reason?
+function Player_methods:SetUnlock(item, unlocked) end
+
+---Whether the server unlocks an item for this player.
+---
+---What their game is told: the latest resource's rule for the item (`player:SetUnlock`), else whether its kind is on for them. False means that the game's own lock counts, not that the item is locked: a new game leaves many open. False too for an item of no known kind, and once they left. To ask the game itself, call its native `UNLOCK_IS_UNLOCKED`.
+---
+---**Say whether a rim is unlocked for a player**
+---```lua
+---Command.Register('rim', function(player)
+---    if not player then return end
+---    print(player.Name, player:IsUnlocked('vehiclemod_rim_donk_001'))
+---end)
+---```
+---@param item string|integer The item's name, or its 32-bit hash.
+---@return boolean
+function Player_methods:IsUnlocked(item) end
+
+---The items resources unlocked or left locked for this player.
+---
+---Only single items with a rule (`player:SetUnlock`), every resource's; the kinds that are on are in `player:GetGameSystems()`.
+---
+---**Count the items opened for a player**
+---```lua
+---Command.Register('unlocks', function(player)
+---    if not player then return end
+---    local count = 0
+---    for _, unlocked in pairs(player:GetUnlocks()) do
+---        if unlocked then count = count + 1 end
+---    end
+---    print(player.Name .. ' has ' .. count .. ' items of their own')
+---end)
+---```
+---@return table<integer, boolean>? # By the item's hash; nil once they left.
+function Player_methods:GetUnlocks() end
 
 ---The cash they carry, as the server keeps it.
 ---
@@ -11421,13 +11575,18 @@ function Player_methods:GetProfile(fields) end
 ---Windows volume does not change it. When their PC cannot record sound, the picture is recorded without it
 ---`recording.Sound` is false and `recording.SilentReason` says why.
 ---
+---On a PC without a working H.264 encoder (such as a Windows N edition without its media features) the
+---game records Motion JPEG instead, in the same MP4 file and within
+---the same bitrate: a smaller picture (about 320 wide at 800 kbit/s, 640 at 1500), up to 15
+---frames a second, every frame a whole picture. `recording:GetCodec()` and the file's `codec` say
+---which it is. Desktop players (VLC, mpv), ffmpeg and your pages in the game play it; web browsers do not.
+---
 ---The promise resolves with the `Recording` once their game started it. It rejects with why:
 ---`the player did not allow recording their game`, `the player was not asked about recording their
 ---game before joining; they are asked at their next join`, `the player has no launcher to be asked
 ---about recording their game`, the name is taken or not a name, recordings are off
 ---or full on this server, as many are under way as the server allows, the player is being recorded already,
----or their game did not answer within 30 seconds; also with
----`this PC has no video encoder that works` (a Windows without one, some Wine or Proton setups) or when the
+---or their game did not answer within 30 seconds; also when the
 ---game draws in HDR. The bitrate is lowered to the owner's `recordings_max_screen_kbps`.
 ---
 ---What was on the player's screen is personal data: keep it only as long as your server needs it.
@@ -12347,6 +12506,24 @@ function Recording_methods:GetBytes() end
 ---```
 ---@return number
 function Recording_methods:GetSeconds() end
+
+---The codec it is in: `h264` or `mjpeg` for the screen.
+---
+---A screen recording is `h264` from the player's Windows encoder, or `mjpeg` (Motion JPEG) on a PC
+---without a working one. Its game's first part says which, about a second after it started: until
+---then this is nil. Once it ended, it is its file's.
+---
+---**Say when a replay is in the simpler format**
+---```lua
+---local function note(recording, player)
+---    Thread.Wait(2000)
+---    if recording:GetCodec() == 'mjpeg' then
+---        player:Notify('Your PC has no H.264 encoder: your replay is recorded in a simpler format')
+---    end
+---end
+---```
+---@return 'h264'|'mjpeg'?
+function Recording_methods:GetCodec() end
 
 ---A recording of a player's game, kept by the server as a file of this resource's.
 ---@class romevi.class.Recording

@@ -23,18 +23,18 @@
   },
   "counts": {
     "aces": 39,
-    "classes": 71,
+    "classes": 73,
     "commands": 38,
-    "convars": 180,
+    "convars": 186,
     "globals": 2,
-    "manifest": 14,
-    "members": 883,
+    "manifest": 15,
+    "members": 927,
     "natives": 6829,
     "page": 4,
     "principals": 7,
-    "reasons": 27,
-    "settings": 207,
-    "shapes": 92
+    "reasons": 29,
+    "settings": 213,
+    "shapes": 95
   },
   "classes": [
     {
@@ -1642,7 +1642,7 @@
           ],
           "asks": false,
           "summary": "A player's game refused the assets or could not finish them.",
-          "description": "Reasons: `declined` (the player's setting said no), `limit` (over a limit of theirs or of the\nformat), `hash` (a file did not match what the server listed), `disk` (their disk is full or not\nwritable), `build` (their game build is not the one the loader knows; nothing is given to it).",
+          "description": "Reasons: `declined` (the player's setting said no), `limit` (over a limit of theirs or of the\nformat, or their game has no room for another archetype file), `hash` (a file did not match what\nthe server listed), `disk` (their disk is full or not writable), `build` (their game build is not\nthe one the loader knows; nothing is given to it).",
           "since": null,
           "see": [],
           "examples": [
@@ -6916,6 +6916,388 @@
       "defined_in": "crates/romevi-script/src/api/files.api.toml"
     },
     {
+      "id": "ref:class/Gfx",
+      "name": "Gfx",
+      "kind": "class",
+      "sides": [
+        "ingame"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "One of the resource's game movies, drawn over this player's game by the game's own UI player.",
+      "description": "A game movie is a Scaleform file of the resource's `gfx_movies`: shapes, text fields, the game's\nfonts and button icons, and frames, without script. The game draws it with its own UI player,\nin its own frame, so it looks like the game's HUD, stays sharp at any resolution and costs far\nless than a page. The in-game function drives it: `gfx:Set` sets a text or a property,\n`gfx:Call` calls a method of a clip such as `gotoAndStop`, `gfx:Get` reads one back. It cannot\nbe clicked.\n\nA movie belongs to the run of the in-game function that made it, and goes when that run ends, or\nwhen the resource stops. A run shows at most 2 movies at once and a game at most 4, all\nresources together. Each movie takes at most 30 calls a frame.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Gfx.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "The movie's number in this game.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print a movie's number and file",
+              "lua": "local named = InGameFunction(function()\n    local movie = Gfx.Create('hud/speed.gfx')\n    print('movie ' .. movie.Id .. ' shows ' .. movie.File)\nend)\n\nPlayer.OnSpawned(function(player)\n    named:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:property/Gfx.File",
+          "name": "File",
+          "type": "string",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "The movie file it shows.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the file a movie shows",
+              "lua": "local named = InGameFunction(function()\n    print(Gfx.Create('hud/speed.gfx').File)\nend)\n\nPlayer.OnSpawned(function(player)\n    named:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:property/Gfx.Shown",
+          "name": "Shown",
+          "type": "boolean",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Whether it is shown (`gfx:Show`).",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hide a movie and print whether it shows",
+              "lua": "local hidden = InGameFunction(function()\n    local movie = Gfx.Create('hud/speed.gfx')\n    movie:Show(false)\n    print(movie.Shown)\nend)\n\nPlayer.OnSpawned(function(player)\n    hidden:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Gfx.Create",
+          "name": "Create",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Shows one of the resource's `gfx_movies` over the game, at once.",
+          "description": "`x` and `y` are the movie's top left corner and `width` and `height` its size, as parts of the\nscreen from 0 to 1; with none given it fills the screen. The movie's stage is fitted into that\nrectangle. `order`, 0 to 1000 (0 by default), puts movies with a higher order over those with a\nlower one; all of them draw over the game's picture. When the resource's files are still on\ntheir way to this player (right after a join), the call waits until they are there. Raises outside a\nrun, past a limit, for an option it does not know, or for a file that is not one of the\nresource's `gfx_movies`.",
+          "params": [
+            {
+              "name": "file",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "One of the resource's `gfx_movies`, such as `'hud/speed.gfx'`."
+            },
+            {
+              "name": "options",
+              "type": "table",
+              "optional": true,
+              "variadic": false,
+              "doc": "`x`, `y`, `width`, `height` (parts of the screen), `order` (integer)."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Gfx",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a movie over the whole screen for five seconds",
+              "lua": "local flash = InGameFunction(function()\n    local banner = Gfx.Create('hud/banner.gfx')\n    Thread.Wait(5000)\n    banner:Delete()\nend)\n\nPlayer.OnSpawned(function(player)\n    flash:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:function/Gfx.Is",
+          "name": "Is",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Whether a value is a `Gfx`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a movie from other values",
+              "lua": "local check = InGameFunction(function()\n    local movie = Gfx.Create('hud/speed.gfx')\n    print(Gfx.Is(movie), Gfx.Is('hud/speed.gfx'))\nend)\n\nPlayer.OnSpawned(function(player)\n    check:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Gfx:Place",
+          "name": "Place",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Moves or resizes the movie; the options not given stay as they were.",
+          "description": "",
+          "params": [
+            {
+              "name": "options",
+              "type": "table",
+              "optional": false,
+              "variadic": false,
+              "doc": "`x`, `y`, `width`, `height` (parts of the screen), `order`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Move a movie to the top left after three seconds",
+              "lua": "local moving = InGameFunction(function()\n    local movie = Gfx.Create('hud/speed.gfx', { x = 0.8, y = 0.85, width = 0.18, height = 0.12 })\n    Thread.Wait(3000)\n    movie:Place({ x = 0.02, y = 0.02 })\n    while true do Thread.Wait(1000) end\nend)\n\nPlayer.OnSpawned(function(player)\n    moving:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:method/Gfx:Show",
+          "name": "Show",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Shows or hides the movie; a hidden movie keeps what was set in it.",
+          "description": "",
+          "params": [
+            {
+              "name": "shown",
+              "type": "boolean",
+              "optional": true,
+              "variadic": false,
+              "doc": "False hides it; true or none shows it."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hide a movie while the player is in a vehicle",
+              "lua": "local onFoot = InGameFunction(function()\n    local movie = Gfx.Create('hud/steps.gfx', { x = 0.8, y = 0.85, width = 0.18, height = 0.12 })\n    while true do\n        local ped = Native.Player.PLAYER_PED_ID()\n        movie:Show(not Native.Ped.IS_PED_IN_ANY_VEHICLE(ped, false, false, false))\n        Thread.Wait(250)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    onFoot:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:method/Gfx:Set",
+          "name": "Set",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Sets a variable or a property under the movie's root, such as a text field's text.",
+          "description": "`path` is names joined by dots, each of letters, digits and `_`: `speed.text` is the text of the\ntext field named `speed` on the movie's stage, `needle.rotation` the rotation of the clip named\n`needle`. The value is nil, a boolean, a number or a text of up to 1024 bytes.",
+          "params": [
+            {
+              "name": "path",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where under the movie's root, such as `'speed.text'`."
+            },
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Nil, a boolean, a number or a text."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Write the player's health into a movie's text field every half second",
+              "lua": "local health = InGameFunction(function()\n    local movie = Gfx.Create('hud/health.gfx', { x = 0.02, y = 0.85, width = 0.15, height = 0.1 })\n    while true do\n        local ped = Native.Player.PLAYER_PED_ID()\n        movie:Set('health.text', tostring(Native.Entity.GET_ENTITY_HEALTH(ped)))\n        Thread.Wait(500)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    health:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:method/Gfx:Get",
+          "name": "Get",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Reads a variable or a property under the movie's root.",
+          "description": "",
+          "params": [
+            {
+              "name": "path",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where under the movie's root, such as `'needle.currentFrame'`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "any",
+              "doc": "Nil, a boolean, a number or a text; nil when nothing is there."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Read back a clip's frame after moving it",
+              "lua": "local frames = InGameFunction(function()\n    local movie = Gfx.Create('hud/gauge.gfx')\n    movie:Call('needle.gotoAndStop', 30)\n    print('the needle is on frame', movie:Get('needle.currentFrame'))\nend)\n\nPlayer.OnSpawned(function(player)\n    frames:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:method/Gfx:Call",
+          "name": "Call",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Calls a method under the movie's root, such as a clip's `gotoAndStop`, and returns what it returns.",
+          "description": "Up to 10 arguments, each nil, a boolean, a number or a text of up to 1024 bytes.",
+          "params": [
+            {
+              "name": "path",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The method, such as `'needle.gotoAndStop'`."
+            },
+            {
+              "name": "...",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its arguments."
+            }
+          ],
+          "returns": [
+            {
+              "type": "any",
+              "doc": "What it returned, or nil."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Turn a gauge's needle by sending its clip to a frame",
+              "lua": "local gauge = InGameFunction(function()\n    local movie = Gfx.Create('hud/gauge.gfx', { x = 0.8, y = 0.8, width = 0.18, height = 0.18 })\n    for frame = 1, 60 do\n        movie:Call('needle.gotoAndStop', frame)\n        Thread.Wait(50)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    gauge:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:method/Gfx:Delete",
+          "name": "Delete",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Removes the movie from the screen.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was already gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Delete a movie when the player dies",
+              "lua": "local untilDeath = InGameFunction(function()\n    local movie = Gfx.Create('hud/speed.gfx')\n    local ped = Native.Player.PLAYER_PED_ID()\n    while not Native.Entity.IS_ENTITY_DEAD(ped) do Thread.Wait(250) end\n    print('deleted', movie:Delete())\nend)\n\nPlayer.OnSpawned(function(player)\n    untilDeath:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [
+        "ref:manifest/gfx_movies"
+      ],
+      "examples": [
+        {
+          "title": "Show a speed movie at the lower right for every player who spawns",
+          "lua": "local showSpeed = InGameFunction(function()\n    local speed = Gfx.Create('hud/speed.gfx', { x = 0.8, y = 0.85, width = 0.18, height = 0.12 })\n    while true do\n        local ped = Native.Player.PLAYER_PED_ID()\n        speed:Set('speed.text', tostring(math.floor(Native.Entity.GET_ENTITY_SPEED(ped) * 3.6)))\n        Thread.Wait(100)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    showSpeed:Run(player)\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+    },
+    {
       "id": "ref:class/Handler",
       "name": "Handler",
       "kind": "class",
@@ -8807,7 +9189,7 @@
       "extends": null,
       "global": true,
       "summary": "Placements from the resource's map files, and the game's own map parts and scenery objects, shown or hidden for every player.",
-      "description": "A map file is a Lua file the manifest lists under `maps`. It returns a list of placements, and\nnothing else runs in it (no API, no globals):\n\n```lua\n-- maps/garage.lua\nreturn {\n    { model = 'prop_toolchest_01', position = { x = 120.0, y = -45.5, z = 30.2 }, heading = 90.0 },\n    { model = 'garage_shelf', position = { 122.0, -45.5, 30.2 }, frozen = false },\n}\n```\n\nEach placement is `model` (a name or 64-bit key, stock or streamed), `position` (a `Vector3`, or\n`{ x, y, z }`), `heading` (degrees, 0 when left out) and `frozen` (true when left out: nobody's\ngame simulates it and it stays exactly there). Every placement becomes an `Object` of this\nresource and counts toward its entity limit (`resource_entity_limit`). The maps the manifest lists\nload before the resource's scripts run; their objects go when the resource stops, or with\n`Map.Unload`. A map file has at most 1024 placements.\n\nThe game's own world can be changed too. A map part is one of the named sections the game ships\nand shows or keeps hidden (a building in its other state, a closed road, an interior's shell):\n`Map.SetPartShown` shows or hides one. A scenery object is one the game places itself (a bench,\na lamp post), named by its model and its place: `Map.HideObject` hides one. The server keeps what\neach resource holds and every game in the world applies it, a game whose player enters the world\nlater too. When several resources change the same thing, the latest is what players see. What a\nresource holds is given back when it stops, or when its start fails: a map part no running\nresource holds goes back to what each game had before the server first changed it, and a hidden\nobject shows again. They are the same in every routing bucket.",
+      "description": "A map file is a Lua file the manifest lists under `maps`. It returns a list of placements, and\nnothing else runs in it (no API, no globals):\n\n```lua\n-- maps/garage.lua\nreturn {\n    { model = 'prop_toolchest_01', position = { x = 120.0, y = -45.5, z = 30.2 }, heading = 90.0 },\n    { model = 'garage_shelf', position = { 122.0, -45.5, 30.2 }, frozen = false },\n}\n```\n\nEach placement is `model` (a name or 64-bit key, stock or streamed), `position` (a `Vector3`, or\n`{ x, y, z }`), `heading` (degrees, 0 when left out) and `frozen` (true when left out: nobody's\ngame simulates it and it stays exactly there). Every placement becomes an `Object` of this\nresource and counts toward its entity limit (`resource_entity_limit`). The maps the manifest lists\nload before the resource's scripts run; their objects go when the resource stops, or with\n`Map.Unload`. A map file has at most 1024 placements.\n\nThe game's own world can be changed too. A map part is one of the named sections the game ships\nand shows or keeps hidden (a building in its other state, a closed road, an interior's shell):\n`Map.SetPartShown` shows or hides one. A scenery object is one the game places itself (a bench,\na lamp post), named by its model and its place: `Map.HideObject` hides one. The server keeps what\neach resource holds and every game in the world applies it, a game whose player enters the world\nlater too. When several resources change the same thing, the latest is what players see. What a\nresource holds is given back when it stops, or when its start fails: a map part no running\nresource holds goes back to what each game had before the server first changed it, and a hidden\nobject shows again. They are the same in every routing bucket.\n\nA resource whose map lies outside the game's own world says which box the map fills\n(`Map.SetBounds`): the server keeps one box per resource and tells every player's game, a player\nwho joins later too, and the box goes when the resource stops. Every place the server takes\n(spawns, teleports, placements, what games report) may be up to 30,000 m from the map's centre on\neach axis, with or without a box.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -9225,6 +9607,139 @@
             {
               "title": "Say whether a rope barrier is hidden",
               "lua": "local barrier = Vector3(-990.0, -2700.0, 20.0)\nMap.HideObject('prop_am_barrier_rope_01c', barrier)\nprint(Map.IsObjectHidden('prop_am_barrier_rope_01c', barrier))\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.SetBounds",
+          "name": "SetBounds",
+          "sides": [
+            "server"
+          ],
+          "summary": "Says which box this resource's map fills, for every player's game.",
+          "description": "For a map outside the game's own world. One box per resource: set again, it replaces the one this\nresource had. Each corner is within 30,000 m of the map's centre on every axis, and `low` is at or\nunder `high` on every axis; otherwise it raises. The server keeps the boxes and tells every game in\nthe world, a game whose player enters the world later too; the box goes when the resource stops.\nAt most 32 boxes for all resources together; one more is refused with `'limit'`. The same in every\nrouting bucket.\n\nA box does not move or hide the game's own world, and places past it are not refused: the server\ntakes places anywhere within the map's limit either way. Players' games use the boxes so that the\ngame's own rules that end at the edge of its world (thrown and fired things, the out-of-bounds\ndeath) let a far map be played.",
+          "params": [
+            {
+              "name": "low",
+              "type": "Vector3",
+              "optional": false,
+              "variadic": false,
+              "doc": "The box's low corner: its least east, north and height."
+            },
+            {
+              "name": "high",
+              "type": "Vector3",
+              "optional": false,
+              "variadic": false,
+              "doc": "The box's high corner: its greatest east, north and height."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "limit"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say which box this resource's map fills",
+              "lua": "local ok, why = Map.SetBounds(Vector3(-1005.0, -2715.0, 10.0), Vector3(-975.0, -2685.0, 30.0))\nif not ok then\n    print('The map could not be declared: ' .. why)\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.ClearBounds",
+          "name": "ClearBounds",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes back this resource's map box; false when it had none.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take the map's box back with a command",
+              "lua": "Command.Register('map_box_off', function()\n    if Map.ClearBounds() then\n        return 'The map is no longer declared'\n    end\n    return 'The map was not declared'\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.GetBounds",
+          "name": "GetBounds",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource's map box, as its low and high corners; nil when it has none.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3?",
+              "doc": ""
+            },
+            {
+              "type": "Vector3?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how large this resource's map is",
+              "lua": "local low, high = Map.GetBounds()\nif low then\n    print(('The map is %.0f m by %.0f m'):format(high.x - low.x, high.y - low.y))\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.GetAllBounds",
+          "name": "GetAllBounds",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every running resource's map box, in the order of the resources' names.",
+          "description": "Each entry is `{ resource = <name>, low = <Vector3>, high = <Vector3> }`.",
+          "params": [],
+          "returns": [
+            {
+              "type": "table[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List the maps every resource declared",
+              "lua": "for _, entry in ipairs(Map.GetAllBounds()) do\n    print(entry.resource .. ': from ' .. tostring(entry.low) .. ' to ' .. tostring(entry.high))\nend\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/map.api.toml"
@@ -14662,7 +15177,7 @@
       "extends": "Entity",
       "global": true,
       "summary": "A shared ped the server keeps: its health, armour, weapon and task.",
-      "description": "An `Entity`. The server decides what happens to it; the game of the player who simulates it\nshows it and carries out its orders.\n\nA ped has one task at a time: a new order replaces the one before. Each order returns `true`, or\n`false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone\nelse's, `'bucket'` when its target is in another routing bucket.",
+      "description": "An `Entity`. The server decides what happens to it; the game of the player who simulates it\nshows it and carries out its orders.\n\nA ped has one task at a time: a new order replaces the one before. Each order returns `true`, or\n`false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone\nelse's, `'bucket'` when its target is in another routing bucket, `'in-vehicle'` when it sits in a\nvehicle and the order is one on foot.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -14898,7 +15413,7 @@
             "server"
           ],
           "summary": "Sets its health; 0 kills it.",
-          "description": "At most its maximum. A kill this way is nobody's. A dead ped stays dead.",
+          "description": "At most its maximum. A kill this way is nobody's. A dead ped stays dead: bring it back with `ped:Revive`.",
           "params": [
             {
               "name": "health",
@@ -15092,6 +15607,48 @@
             {
               "title": "Kill a ped and ask whether it is dead",
               "lua": "Command.Register('killped', function(player)\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    ped:SetHealth(0)\n    print('Dead:', ped:IsDead())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:Revive",
+          "name": "Revive",
+          "sides": [
+            "server"
+          ],
+          "summary": "Brings a dead ped back to life, in every game.",
+          "description": "It stands up where it lies, with the health given (its maximum when none), no armour and no\ntask: it stands still until you give it one, and `Ped.OnRevived` follows. A ped that is not dead\nis refused with `'alive'`; its health is `ped:SetHealth`'s. Its next death is nobody's kill until\nsomeone hurts it again. Every game that shows it makes its copy again, alive. Not checked in the\ngame yet.",
+          "params": [
+            {
+              "name": "health",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "1 to 1000; at most its maximum."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "alive"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Bring a fallen guard back after ten seconds",
+              "lua": "Ped.OnDied(function(ped)\n    Thread.Create(function()\n        Thread.Wait(10000)\n        local ok, why = ped:Revive(100)\n        print('Guard', ped.Id, ok and 'is back' or why)\n    end)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/ped.api.toml"
@@ -16107,6 +16664,85 @@
           "defined_in": "crates/romevi-script/src/api/ped.api.toml"
         },
         {
+          "id": "ref:method/Ped:Flee",
+          "name": "Flee",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it to run away from a player or another ped, on foot, until another order.",
+          "description": "Its game picks the way. The one it flees from must be in the server (a player) or the world (a\nped) and in the ped's routing bucket. Refused while the ped sits in a vehicle. A place given to it\n(`SetPosition`) ends the flight: it stands there.",
+          "params": [
+            {
+              "name": "target",
+              "type": "Player|Ped|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A player or a ped, or its id."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "bucket",
+            "in-vehicle"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Order a new ped to run away from the player",
+              "lua": "Command.Register('scare', function(player)\n    if not player then return end\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    local fled, reason = ped:Flee(player)\n    if not fled then print('the ped did not flee: ' .. reason) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:Cower",
+          "name": "Cower",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it to crouch where it stands, afraid, until another order.",
+          "description": "Refused while the ped sits in a vehicle.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "in-vehicle"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Order a new ped to cower where it stands",
+              "lua": "Command.Register('cower', function(player)\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    ped:Cower()\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
           "id": "ref:method/Ped:ClearTask",
           "name": "ClearTask",
           "sides": [
@@ -16147,7 +16783,7 @@
             "server"
           ],
           "summary": "Its task: its name, its number and whether it ended.",
-          "description": "The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,\n`'animation'`, `'combat'`, `'turn'` or `'ride'`; the number counts the orders it was given. Nil\nbefore its first order.",
+          "description": "The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,\n`'animation'`, `'combat'`, `'turn'`, `'ride'`, `'flee'` or `'cower'`; the number counts the orders\nit was given. Nil before its first order.",
           "params": [],
           "returns": [
             {
@@ -16245,6 +16881,35 @@
             {
               "title": "Print when a ped dies",
               "lua": "Ped.OnDied(function(ped, death)\n    print('Ped', ped.Id, 'died with weapon', death.weapon)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:hook/Ped.OnRevived",
+          "name": "OnRevived",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "ped",
+              "type": "Ped",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A dead ped was brought back to life (`ped:Revive`).",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Send a revived ped back to its post",
+              "lua": "local post = Vector3(-990.0, -2700.0, 20.0)\n\nPed.OnRevived(function(ped)\n    ped:GoTo(post)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/ped.api.toml"
@@ -19552,7 +20217,7 @@
             "server"
           ],
           "summary": "Orders their game to put them in the world here.",
-          "description": "`Player.OnSpawned` follows when their game has done it and others see them. It also brings a\ndead player back, and ends the server's own respawn after a death (`death_system`). A spawn ordered before their game reached the server's world waits until then.\nThe first spawn after joining is done when the player sees the world: their game holds them there\nuntil the ground is loaded, then takes its loading screen down (or, after a held spawn or a\nreconnect, lifts a short black fade).",
+          "description": "`Player.OnSpawned` follows when their game has done it and others see them. It also brings a\ndead player back, and ends the server's own respawn after a death (`death_system`). A spawn ordered before their game reached the server's world waits until then.\nThe first spawn after joining is done when the player sees the world: their game holds them there\nuntil the ground is loaded, then takes its loading screen down (or, after a held spawn or a\nreconnect, lifts a short black fade). A later spawn 150 metres or more from where they are is done\nthe same way, under a black fade of 5 seconds at most; a nearer one at once.",
           "params": [
             {
               "name": "position",
@@ -21408,7 +22073,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `world_loot`,\n`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,\n`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, `arrest_release`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `world_loot`,\n`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,\n`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, `talking_faces`, `arrest_release`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -21507,6 +22172,120 @@
             {
               "title": "Print every game system that is off for a player",
               "lua": "Command.Register('systems', function(player)\n    if not player then return end\n    for name, enabled in pairs(player:GetGameSystems()) do\n        if not enabled then print(name .. ' is off') end\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetUnlock",
+          "name": "SetUnlock",
+          "sides": [
+            "server"
+          ],
+          "summary": "Unlocks one item for this player, or leaves it to the game's own lock.",
+          "description": "For a server that sells or gives out single items: a livery, a weapon part, a tattoo. `true`\nshows the item as unlocked in the game's own lists, whatever the setting of its kind says\n(`unlock_vehicle_liveries` and the others); `false` leaves it to the game's own lock even while\nits kind is on; `nil` takes this resource's rule back. Their game is told at once.\n\n`item` is the item's name, or its hash. A vehicle part is named by its shop item, which starts\nwith `vehiclemod_`: `vehiclemod_akane_bonnet_01`, not `akane_bonnet_01`.\n\n`unknown-item` when the name is no weapon, weapon part, vehicle part, garment, style, make-up or\ntattoo the game locks. The game's features and story steps are not items, and neither is what\ncomes with a paid edition of the game. `limit` when the player already has 4,096 items with a\nrule.\n\nThe rule is this resource's: when another resource sets the same item for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops, so set what a player owns\nagain when they join. It gives the player nothing, and a player with a changed game can show\nthemselves anything: check on the server what they own before you put it on.",
+          "params": [
+            {
+              "name": "item",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The item's name, or its 32-bit hash."
+            },
+            {
+              "name": "unlocked",
+              "type": "boolean",
+              "optional": true,
+              "variadic": false,
+              "doc": "Unlocked, or the game's own lock; nil takes this resource's rule back."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "unknown-item",
+            "limit"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Player:SetGameSystem"
+          ],
+          "examples": [
+            {
+              "title": "Sell one livery",
+              "lua": "-- server.cfg: set unlock_vehicle_liveries off\nlocal LIVERY = 'vehiclemod_akane_livery_lyr2_dualstripes1'\nlocal PRICE = 5000\n\nCommand.Register('buylivery', function(player)\n    if not player then return end\n    if not player:RemoveCash(PRICE) then\n        print(player.Name .. ' cannot pay for it')\n        return\n    end\n    player:SetUnlock(LIVERY, true)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsUnlocked",
+          "name": "IsUnlocked",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether the server unlocks an item for this player.",
+          "description": "What their game is told: the latest resource's rule for the item (`player:SetUnlock`), else whether its kind is on for them. False means that the game's own lock counts, not that the item is locked: a new game leaves many open. False too for an item of no known kind, and once they left. To ask the game itself, call its native `UNLOCK_IS_UNLOCKED`.",
+          "params": [
+            {
+              "name": "item",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The item's name, or its 32-bit hash."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether a rim is unlocked for a player",
+              "lua": "Command.Register('rim', function(player)\n    if not player then return end\n    print(player.Name, player:IsUnlocked('vehiclemod_rim_donk_001'))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetUnlocks",
+          "name": "GetUnlocks",
+          "sides": [
+            "server"
+          ],
+          "summary": "The items resources unlocked or left locked for this player.",
+          "description": "Only single items with a rule (`player:SetUnlock`), every resource's; the kinds that are on are in `player:GetGameSystems()`.",
+          "params": [],
+          "returns": [
+            {
+              "type": "table<integer, boolean>?",
+              "doc": "By the item's hash; nil once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count the items opened for a player",
+              "lua": "Command.Register('unlocks', function(player)\n    if not player then return end\n    local count = 0\n    for _, unlocked in pairs(player:GetUnlocks()) do\n        if unlocked then count = count + 1 end\n    end\n    print(player.Name .. ' has ' .. count .. ' items of their own')\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
@@ -23153,15 +23932,15 @@
           "sides": [
             "server"
           ],
-          "summary": "A photo of the player's game, as a PNG; only while the player shares screenshots with this server.",
-          "description": "`screenshots` is a permission of the player's ROME VI profile, decided like the profile's other\nfields: every call asks the player's decision first, as `player:GetProfile('screenshots')` does.\nA player who has not decided yet is asked in their launcher and in their game (two minutes to\nanswer); a player who refuses, or has no ROME VI account, gets no photo taken.\n\nOnce it is shared, the player's game takes the frame as the game drew it, before any page or menu\nof the server's or of ROME VI's is drawn on it, scaled down to at most `width` pixels wide. The\npromise resolves with a `Photo`. It rejects with why: `the player does not share screenshots with\nthis server`, the portal could not be reached, the game could not read its frame (an HDR\npicture), or the game did not send the photo within 30 seconds.\n\nThe photo is personal data: what is on the player's screen. Keep it only as long as your server\nneeds it.",
+          "summary": "A screenshot of the player's game, as a PNG; only when the player allowed it before they joined.",
+          "description": "The resource's manifest names `screenshots` in `permissions`, with the reason the player reads in their\nlauncher before they join; without it the call is an error. Nobody is asked while playing, and nothing in\nthe game shows a screenshot being taken; the player's launcher tells when the last one was.\n\nIf they allow it, the player's game takes the frame as the game drew it, before any page or menu of\nthe server's or of ROME VI's is drawn on it, scaled down to at most `width` pixels wide, and\nsends it. The promise resolves with a `Photo`. It rejects with why: `the player did not allow\nscreenshots`, `the player was not asked about screenshots before joining; they are asked at their next\njoin`, `the player has no launcher to be asked about\nscreenshots`, the game could not read its frame (an HDR\npicture), or the game did not send the screenshot within 30 seconds.\n\nThe screenshot is personal data: what is on the player's screen. Keep it only as long as your\nserver needs it.",
           "params": [
             {
               "name": "width",
               "type": "integer?",
               "optional": false,
               "variadic": false,
-              "doc": "The widest the photo is, 64 to 1280 pixels; 640 when left out. A wider frame is scaled down to fit."
+              "doc": "The widest the screenshot is, 64 to 1280 pixels; 640 when left out. A wider frame is scaled down to fit."
             }
           ],
           "returns": [
@@ -23174,12 +23953,12 @@
           "waits": false,
           "since": null,
           "see": [
-            "ref:method/Player:GetProfile",
+            "ref:manifest/permissions",
             "ref:shape/Photo"
           ],
           "examples": [
             {
-              "title": "Take a small photo of a player's game for a report",
+              "title": "Take a small screenshot of a player's game for a report",
               "lua": "Command.Register('photo', function(_, args)\n    local player = Player.Get(args[1])\n    if not player then return 'No such player' end\n    local ok, photo = pcall(function() return player:TakePhoto(320):Await() end)\n    if not ok then return 'No photo of ' .. player.Name .. ': ' .. tostring(photo) end\n    return ('A photo of %s: %d by %d, %d bytes'):format(player.Name, photo.width, photo.height, #photo.png)\nend, { restricted = true, params = { { name = 'id', type = 'integer' } } })\n"
             }
           ],
@@ -23192,11 +23971,11 @@
             "server"
           ],
           "summary": "Asks the portal for some fields of the player's ROME VI profile; the player decides what this server gets.",
-          "description": "The fields are `avatar` (an `https://` address of their picture), `username`, `nickname`, `email`\nand `about`, and the permission `screenshots` (shared, it is `''`: `player:TakePhoto` may take\nphotos of the player's game). The values come from the ROME VI portal, never from the player's\nPC.\n\nEvery server gets a player's `avatar`, `username` and `nickname`: the player cannot refuse them,\nand they are answered at once. A player who chose no nickname, or has no picture, has `''`.\n\nThe player decides the other fields for this server: a field they have not decided yet is asked\nin their launcher and in their game, at most once per field in a play session, and they have two\nminutes to answer; a field they do not answer is refused. A shared field they left empty is `''`,\nand `email` is shared only while it is verified on the portal.\n\nThe promise resolves with a `Profile`. A player without a ROME VI account, or a server without a\nlicense, gets every field refused at once. The promise rejects only when the portal cannot be\nreached. A name that is not a field is an error in the script.",
+          "description": "The fields are `avatar` (an `https://` address of their picture), `username`, `nickname`, `email`\nand `about`. The values come from the ROME VI portal, never from the player's\nPC.\n\nEvery server gets a player's `avatar`, `username` and `nickname`: the player cannot refuse them,\nand they are answered at once. A player who chose no nickname, or has no picture, has `''`.\n\nThe player decides `email` and `about` before they join, in their launcher; the resource's manifest names\nthe field in `permissions` with the reason they read, and asking for one it does not name is an error in\nthe script. A field they did not allow, or were not asked about, is refused; nobody is asked while\nplaying. A shared field they left empty is `''`,\nand `email` is shared only while it is verified on the portal.\n\nThe promise resolves with a `Profile`. A player without a ROME VI account, or a server without a\nlicense, gets every field refused at once. The promise rejects only when the portal cannot be\nreached. A name that is not a field is an error in the script.",
           "params": [
             {
               "name": "fields",
-              "type": "('avatar'|'username'|'nickname'|'email'|'about'|'screenshots')[]",
+              "type": "('avatar'|'username'|'nickname'|'email'|'about')[]",
               "optional": false,
               "variadic": false,
               "doc": "The fields wanted; one name alone is taken too."
@@ -23221,6 +24000,44 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/profile.api.toml"
+        },
+        {
+          "id": "ref:method/Player:RecordScreen",
+          "name": "RecordScreen",
+          "sides": [
+            "server"
+          ],
+          "summary": "Records the player's game into an MP4 file of this resource's, if they allowed it before they joined.",
+          "description": "The resource's manifest names `screen` in `permissions`, with the reason the player reads in their\nlauncher before they join; without it the call is an error. It records the game's picture as they see it, without any\npage of the server's or the framework's. A frame is\ntaken only while they are at the game. The player's own Windows encodes it\nas H.264 and AAC (about 400 MB an hour at 800 kbit/s with sound); every part written ends a whole\nfragment, so a recording cut off still plays.\n\nIts sound is the game's, what the server's pages play, the player's own voice while they talk, if they\nallowed `microphone` here, and the voices they hear of players who allowed it. The voices of everyone\nelse are left out: the player goes on hearing them. Sounds of other programs are not in it, and their\nWindows volume does not change it. When their PC cannot record sound, the picture is recorded without it\n`recording.Sound` is false and `recording.SilentReason` says why.\n\nOn a PC without a working H.264 encoder (such as a Windows N edition without its media features) the\ngame records Motion JPEG instead, in the same MP4 file and within\nthe same bitrate: a smaller picture (about 320 wide at 800 kbit/s, 640 at 1500), up to 15\nframes a second, every frame a whole picture. `recording:GetCodec()` and the file's `codec` say\nwhich it is. Desktop players (VLC, mpv), ffmpeg and your pages in the game play it; web browsers do not.\n\nThe promise resolves with the `Recording` once their game started it. It rejects with why:\n`the player did not allow recording their game`, `the player was not asked about recording their\ngame before joining; they are asked at their next join`, `the player has no launcher to be asked\nabout recording their game`, the name is taken or not a name, recordings are off\nor full on this server, as many are under way as the server allows, the player is being recorded already,\nor their game did not answer within 30 seconds; also when the\ngame draws in HDR. The bitrate is lowered to the owner's `recordings_max_screen_kbps`.\n\nWhat was on the player's screen is personal data: keep it only as long as your server needs it.",
+          "params": [
+            {
+              "name": "options",
+              "type": "RecordScreenOptions?",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": "Resolves with a `Recording`."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:class/Recording",
+            "ref:setting/recordings_max_screen_kbps"
+          ],
+          "examples": [
+            {
+              "title": "Record a minute of a player's race",
+              "lua": "Command.Register('replay', function(player)\n    local ok, recording = pcall(function()\n        return player:RecordScreen({ fps = 30 }):Await()\n    end)\n    if not ok then return 'No replay: ' .. tostring(recording) end\n    Thread.Wait(60000)\n    local file = recording:Stop():Await()\n    return ('Saved %s: %.0f seconds, %d bytes'):format(file.name, file.seconds, file.bytes)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
         }
       ],
       "hooks": [
@@ -24840,6 +25657,494 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/api/promise.api.toml"
+    },
+    {
+      "id": "ref:class/Recording",
+      "name": "Recording",
+      "kind": "class",
+      "sides": [
+        "server"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "A recording of a player's game, kept by the server as a file of this resource's.",
+      "description": "`player:RecordScreen` makes one, if the player allowed it in their launcher\nbefore they joined. Nothing in the game shows that it records; their launcher lists it for as long as it\nruns, with a button to end it. It records for as long as the script, the player and the server's limits\nallow, into an MP4 file in this resource's recordings\non the server (`Recording.List`). Each part written is a whole file, so a\nrecording cut off (the player left, the server stopped) still plays.\n\nA recording ends when the script stops it, the player ends it in their launcher, takes their yes back\nin the launcher, or minimises the game for long; when the player's game cannot send it fast\nenough; when the player leaves; when the resource stops; or when the server's room for\nrecordings is full. `Recording.OnEnded` says how.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Recording.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its number on this server.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        },
+        {
+          "id": "ref:property/Recording.Player",
+          "name": "Player",
+          "type": "Player?",
+          "sides": [
+            "server"
+          ],
+          "summary": "The player it records; nil once they left.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        },
+        {
+          "id": "ref:property/Recording.Kind",
+          "name": "Kind",
+          "type": "'screen'",
+          "sides": [
+            "server"
+          ],
+          "summary": "What it records: `'screen'`, the game's picture and sound.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        },
+        {
+          "id": "ref:property/Recording.Name",
+          "name": "Name",
+          "type": "string",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its file's whole name, with its extension (`race.mp4`).",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        },
+        {
+          "id": "ref:property/Recording.Sound",
+          "name": "Sound",
+          "type": "boolean",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it has sound: always for a voice; for the game's picture, unless the script wanted none or their PC cannot record it (`recording.SilentReason`).",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        },
+        {
+          "id": "ref:property/Recording.SilentReason",
+          "name": "SilentReason",
+          "type": "string?",
+          "sides": [
+            "server"
+          ],
+          "summary": "Why a recording of the game has no sound though the script wanted it, in the words of the player's game; nil otherwise.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        },
+        {
+          "id": "ref:property/Recording.Active",
+          "name": "Active",
+          "type": "boolean",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether it is still recording.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Recording.Is",
+          "name": "Is",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether a value is a `Recording`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Check a value before stopping it",
+              "lua": "local recordings = {}\nlocal function stop(id)\n    local value = recordings[id]\n    if Recording.Is(value) and value.Active then value:Stop() end\n    recordings[id] = nil\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        },
+        {
+          "id": "ref:function/Recording.List",
+          "name": "List",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource's recordings on the server, by name (not those under way).",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "RecordingFile[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List this resource's recordings",
+              "lua": "Command.Register('recordings', function()\n    local lines = {}\n    for _, file in ipairs(Recording.List()) do\n        lines[#lines + 1] = ('%s %.0fs %d bytes'):format(file.name, file.seconds, file.bytes)\n    end\n    return #lines > 0 and table.concat(lines, '\\n') or 'None yet'\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        },
+        {
+          "id": "ref:function/Recording.GetInfo",
+          "name": "GetInfo",
+          "sides": [
+            "server"
+          ],
+          "summary": "One of this resource's recordings, or nil when there is none of that name.",
+          "description": "",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its whole name, with its extension (`hello.ogg`)."
+            }
+          ],
+          "returns": [
+            {
+              "type": "RecordingFile?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say how long a recording is",
+              "lua": "Command.Register('recording-info', function(_, args)\n    local file = Recording.GetInfo(args[1])\n    if not file then return 'No such recording' end\n    return ('%s: %.1f seconds, %d bytes'):format(file.name, file.seconds, file.bytes)\nend, { restricted = true, params = { { name = 'name', type = 'string' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        },
+        {
+          "id": "ref:function/Recording.Read",
+          "name": "Read",
+          "sides": [
+            "server"
+          ],
+          "summary": "A piece of one of this resource's recordings, to hand on (to a page, over HTTP).",
+          "description": "At most 1 MiB a call; an empty string past the end. Raises when there is no such recording.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its whole name, with its extension."
+            },
+            {
+              "name": "offset",
+              "type": "integer?",
+              "optional": false,
+              "variadic": false,
+              "doc": "The first byte, from 0; 0 when left out."
+            },
+            {
+              "name": "length",
+              "type": "integer?",
+              "optional": false,
+              "variadic": false,
+              "doc": "How many bytes, 1 to 1048576; 1 MiB when left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "string",
+              "doc": "The bytes."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count a recording's bytes, a piece at a time",
+              "lua": "Command.Register('recording-size', function(_, args)\n    local offset = 0\n    while true do\n        local piece = Recording.Read(args[1], offset, 65536)\n        if #piece == 0 then break end\n        offset = offset + #piece\n    end\n    return ('%d bytes'):format(offset)\nend, { restricted = true, params = { { name = 'name', type = 'string' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        },
+        {
+          "id": "ref:function/Recording.Delete",
+          "name": "Delete",
+          "sides": [
+            "server"
+          ],
+          "summary": "Deletes one of this resource's recordings: whether there was one.",
+          "description": "A recording under way cannot be deleted: stop it first.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its whole name, with its extension."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Delete a recording",
+              "lua": "Command.Register('recording-delete', function(_, args)\n    return Recording.Delete(args[1]) and 'Deleted' or 'No such recording'\nend, { restricted = true, params = { { name = 'name', type = 'string' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        },
+        {
+          "id": "ref:function/Recording.GetUsage",
+          "name": "GetUsage",
+          "sides": [
+            "server"
+          ],
+          "summary": "How much this resource's recordings take on the server, and how much they may.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "RecordingUsage",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say how much room the recordings take",
+              "lua": "Command.Register('recording-room', function()\n    local usage = Recording.GetUsage()\n    return ('%d of %d bytes'):format(usage.bytes, usage.allowed)\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Recording:Stop",
+          "name": "Stop",
+          "sides": [
+            "server"
+          ],
+          "summary": "Ends it: a promise of its file once the player's game sent the rest.",
+          "description": "Rejects with `nothing was recorded` when no frame was kept. On a recording that ended already, settles at once.",
+          "params": [],
+          "returns": [
+            {
+              "type": "Promise",
+              "doc": "Resolves with a `RecordingFile`."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Stop a recording and keep its file's name",
+              "lua": "local function finish(recording, notes)\n    local ok, file = pcall(function() return recording:Stop():Await() end)\n    if ok then notes[#notes + 1] = file.name end\n    return ok\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        },
+        {
+          "id": "ref:method/Recording:GetBytes",
+          "name": "GetBytes",
+          "sides": [
+            "server"
+          ],
+          "summary": "How many bytes it has kept so far.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Stop a recording past a size",
+              "lua": "local function watch(recording)\n    while recording.Active do\n        if recording:GetBytes() > 1024 * 1024 then recording:Stop() end\n        Thread.Wait(1000)\n    end\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        },
+        {
+          "id": "ref:method/Recording:GetSeconds",
+          "name": "GetSeconds",
+          "sides": [
+            "server"
+          ],
+          "summary": "How many seconds it has kept so far.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "number",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Stop a recording after a minute",
+              "lua": "local function limit(recording)\n    while recording.Active and recording:GetSeconds() < 60 do\n        Thread.Wait(1000)\n    end\n    if recording.Active then recording:Stop() end\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        },
+        {
+          "id": "ref:method/Recording:GetCodec",
+          "name": "GetCodec",
+          "sides": [
+            "server"
+          ],
+          "summary": "The codec it is in: `h264` or `mjpeg` for the screen.",
+          "description": "A screen recording is `h264` from the player's Windows encoder, or `mjpeg` (Motion JPEG) on a PC\nwithout a working one. Its game's first part says which, about a second after it started: until\nthen this is nil. Once it ended, it is its file's.",
+          "params": [],
+          "returns": [
+            {
+              "type": "'h264'|'mjpeg'?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say when a replay is in the simpler format",
+              "lua": "local function note(recording, player)\n    Thread.Wait(2000)\n    if recording:GetCodec() == 'mjpeg' then\n        player:Notify('Your PC has no H.264 encoder: your replay is recorded in a simpler format')\n    end\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        }
+      ],
+      "hooks": [
+        {
+          "id": "ref:hook/Recording.OnEnded",
+          "name": "OnEnded",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "recording",
+              "type": "Recording",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "reason",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "file",
+              "type": "RecordingFile?",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its file; nil when nothing was kept."
+            }
+          ],
+          "asks": false,
+          "summary": "One of this resource's recordings ended.",
+          "description": "`reason` is `stopped` (the script or the resource stopped it), `player` (they ended it in their launcher),\n`revoked` (they took their yes back in the launcher), `hidden` (another window was in\nfront for ten seconds), `length` (it ran as long as the server allows),\n`slow` (their game could not send it fast enough), `left` (they left the server), `full` (the server's room for recordings is full) or `failed`.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say why a recording ended",
+              "lua": "Recording.OnEnded(function(recording, reason, file)\n    print(('%s ended (%s), %s'):format(recording.Name, reason, file and (file.bytes .. ' bytes') or 'nothing kept'))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        }
+      ],
+      "since": null,
+      "see": [],
+      "examples": [
+        {
+          "title": "Keep ten seconds of a player's game",
+          "lua": "Command.Register('clip', function(player)\n    local ok, recording = pcall(function()\n        return player:RecordScreen():Await()\n    end)\n    if not ok then return 'No clip: ' .. tostring(recording) end\n    Thread.Wait(10000)\n    local file = recording:Stop():Await()\n    return ('Saved %s: %.0f seconds'):format(file.name, file.seconds)\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/api/recording.api.toml"
     },
     {
       "id": "ref:class/RelationshipGroup",
@@ -28922,6 +30227,75 @@
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         },
         {
+          "id": "ref:method/Vehicle:IsAlarmOn",
+          "name": "IsAlarmOn",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether its alarm sounds, as the server has it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether the alarm of the car you sit in sounds",
+              "lua": "Command.Register('isalarm', function(player)\n    local vehicle = player and player:GetVehicle()\n    if not vehicle then return end\n    return vehicle:IsAlarmOn() and 'Its alarm sounds' or 'Its alarm is quiet'\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetAlarm",
+          "name": "SetAlarm",
+          "sides": [
+            "server"
+          ],
+          "summary": "Starts its alarm in every game that shows it, or ends it.",
+          "description": "Every player near hears it at the same car, a player who comes near later too. It ends when the\ngame's own alarm runs out in the game that simulates the car, when a resource ends it, when the car\nis wrecked or gone, or after about two minutes at the latest. A wreck's alarm does not start\n(`'destroyed'`). A car whose model has no alarm may answer `true` and end at once: `OnAlarmChanged`\nsays so.",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "destroyed"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Sound or silence the alarm of the car you sit in",
+              "lua": "Command.Register('alarm', function(player)\n    local vehicle = player and player:GetVehicle()\n    if vehicle then vehicle:SetAlarm(not vehicle:IsAlarmOn()) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
           "id": "ref:method/Vehicle:GetHandling",
           "name": "GetHandling",
           "sides": [
@@ -30181,6 +31555,56 @@
             {
               "title": "Log every door that comes off",
               "lua": "Vehicle.OnConditionChanged(function(vehicle, condition, previous)\n    if #condition.doorsOff > #previous.doorsOff then\n        print(('Vehicle %d lost a door'):format(vehicle.Id))\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:hook/Vehicle.OnAlarmChanged",
+          "name": "OnAlarmChanged",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "vehicle",
+              "type": "Vehicle",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "reason",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player?",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player whose game said it; nil for a resource's or the server's own."
+            }
+          ],
+          "asks": false,
+          "summary": "A vehicle's alarm started or ended.",
+          "description": "`reason` says why: `'game'` (a player's game said it went off, or, simulating the car, that it ran\nout: `player` is that player, who sits in the car or stands near it; that is no proof they set it\noff), `'resource'` (`SetAlarm`), `'timeout'` (it sounded for about two minutes) or `'destroyed'`\n(the car is a wreck).",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a car's owner when its alarm goes off",
+              "lua": "Vehicle.OnAlarmChanged(function(vehicle, on, reason, player)\n    if not on or reason ~= 'game' then return end\n    local owner = vehicle:GetCreator()\n    if Player.Is(owner) then\n        owner:Notify('The alarm of your car went off')\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
@@ -35851,6 +37275,111 @@
       "defined_in": "crates/romevi-script/src/api/profile.api.toml"
     },
     {
+      "id": "ref:shape/RecordScreenOptions",
+      "name": "RecordScreenOptions",
+      "summary": "What `player:RecordScreen` takes.",
+      "description": "",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string?",
+          "optional": false,
+          "doc": "Its file's name without its extension: 1 to 64 of A-Z a-z 0-9 _ -. `screen-<player id>-<unix seconds>` when left out."
+        },
+        {
+          "name": "width",
+          "type": "integer?",
+          "optional": false,
+          "doc": "The most pixels wide, 320 to 1280; 640 when left out. The picture is scaled down by a whole step to fit, keeping its shape."
+        },
+        {
+          "name": "fps",
+          "type": "integer?",
+          "optional": false,
+          "doc": "Frames a second, 5 to 30; 15 when left out."
+        },
+        {
+          "name": "kbps",
+          "type": "integer?",
+          "optional": false,
+          "doc": "The bitrate in kbit/s, 200 to 4000; 800 when left out. Lowered to `recordings_max_screen_kbps`. The sound's 96 kbit/s come on top."
+        },
+        {
+          "name": "sound",
+          "type": "boolean?",
+          "optional": false,
+          "doc": "Whether it has sound; yes when left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+    },
+    {
+      "id": "ref:shape/RecordingFile",
+      "name": "RecordingFile",
+      "summary": "A recording on the server.",
+      "description": "",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "doc": "Its whole name, with its extension."
+        },
+        {
+          "name": "kind",
+          "type": "'screen'",
+          "optional": false,
+          "doc": "What it is of."
+        },
+        {
+          "name": "bytes",
+          "type": "integer",
+          "optional": false,
+          "doc": "Its size."
+        },
+        {
+          "name": "seconds",
+          "type": "number",
+          "optional": false,
+          "doc": "How long it is."
+        },
+        {
+          "name": "codec",
+          "type": "'h264'|'mjpeg'?",
+          "optional": false,
+          "doc": "Its codec: `h264`, or `mjpeg` (Motion JPEG) when the player's PC had no H.264 encoder. Nil for a screen recording cut off before its first part."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+    },
+    {
+      "id": "ref:shape/RecordingUsage",
+      "name": "RecordingUsage",
+      "summary": "What `Recording.GetUsage` gives.",
+      "description": "",
+      "fields": [
+        {
+          "name": "bytes",
+          "type": "integer",
+          "optional": false,
+          "doc": "The bytes this resource's recordings take, those under way too."
+        },
+        {
+          "name": "allowed",
+          "type": "integer",
+          "optional": false,
+          "doc": "The most they may take (`recordings_max_resource_mb`); 0 when recordings are off."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+    },
+    {
       "id": "ref:shape/ScreenTextOptions",
       "name": "ScreenTextOptions",
       "summary": "How `ScreenText.Set` shows a text.",
@@ -36507,6 +38036,12 @@
   ],
   "reasons": [
     {
+      "id": "ref:reason/alive",
+      "name": "alive",
+      "summary": "The ped is not dead, so there is nothing to bring back.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
       "id": "ref:reason/bucket",
       "name": "bucket",
       "summary": "The two are in different routing buckets.",
@@ -36551,7 +38086,7 @@
     {
       "id": "ref:reason/in-vehicle",
       "name": "in-vehicle",
-      "summary": "The player sits in a vehicle.",
+      "summary": "The player or ped sits in a vehicle.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
@@ -36661,6 +38196,12 @@
       "name": "unknown",
       "summary": "There is no such entry.",
       "defined_in": "crates/romevi-script/src/api/pausemenu.api.toml"
+    },
+    {
+      "id": "ref:reason/unknown-item",
+      "name": "unknown-item",
+      "summary": "The name or hash is no item the game locks.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
       "id": "ref:reason/unsupported",
@@ -40825,6 +42366,142 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/recordings_max_at_once",
+      "name": "recordings_max_at_once",
+      "table": "recordings",
+      "key": "max_at_once",
+      "summary": "The most recordings of players under way at once on the whole server.",
+      "description": "A player is recorded at most once in each kind at a time. Raise it knowingly on a large server:\neach recording under way takes a stream of its player's connection and a little disk bandwidth.",
+      "type": "whole",
+      "file_type": "integer",
+      "takes": "a whole number from 1 to 4096 recordings",
+      "range": {
+        "min": 1.0,
+        "max": 4096.0,
+        "unit": "recordings"
+      },
+      "default": "32",
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[recordings]\nmax_at_once = 32",
+      "console_example": "set recordings_max_at_once 32",
+      "see": [
+        "ref:class/Recording",
+        "ref:setting/recordings_max_resource_mb"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/recordings_max_minutes",
+      "name": "recordings_max_minutes",
+      "table": "recordings",
+      "key": "max_minutes",
+      "summary": "The longest one recording of a player runs, in minutes.",
+      "description": "A recording that runs as long ends (`length`) and keeps what it had. A player's game ends one after an hour, whatever a server says.",
+      "type": "whole",
+      "file_type": "integer",
+      "takes": "a whole number from 1 to 60 minutes",
+      "range": {
+        "min": 1.0,
+        "max": 60.0,
+        "unit": "minutes"
+      },
+      "default": "10",
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[recordings]\nmax_minutes = 10",
+      "console_example": "set recordings_max_minutes 10",
+      "see": [
+        "ref:class/Recording",
+        "ref:setting/recordings_max_at_once"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/recordings_max_resource_mb",
+      "name": "recordings_max_resource_mb",
+      "table": "recordings",
+      "key": "max_resource_mb",
+      "summary": "The most one resource may keep of recordings of players (`player:RecordScreen`), every recording together, in MiB; 0 turns recordings off.",
+      "description": "A recording that would go over it ends (`full`) and keeps what it had; a new one is refused. Voice\ntakes about 14 MB an hour; the screen about 360 MB an hour at 800 kbit/s. Recordings are kept in the data folder's `recordings` folder, apart\nfrom the resources' files.",
+      "type": "whole",
+      "file_type": "integer",
+      "takes": "a whole number from 0 to 1048576 MiB",
+      "range": {
+        "min": 0.0,
+        "max": 1048576.0,
+        "unit": "MiB"
+      },
+      "default": "1024",
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[recordings]\nmax_resource_mb = 1024",
+      "console_example": "set recordings_max_resource_mb 1024",
+      "see": [
+        "ref:class/Recording",
+        "ref:setting/recordings_max_total_mb",
+        "ref:setting/recordings_max_at_once"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/recordings_max_screen_kbps",
+      "name": "recordings_max_screen_kbps",
+      "table": "recordings",
+      "key": "max_screen_kbps",
+      "summary": "The most kbit/s a screen recording of a player (`player:RecordScreen`) is encoded at, 200 to 4000.",
+      "description": "A script that asks for more gets this. The server reads a screen recording from the player's\nconnection at most half as fast again as its bitrate, so it also bounds what a recording costs the\nplayer's upload; its sound comes on top. About 720 MB an hour at the default, with sound. A recording\nmade on a PC without an H.264 encoder (Motion JPEG) keeps to the same bitrate with a smaller picture,\na lower quality and fewer frames.",
+      "type": "whole",
+      "file_type": "integer",
+      "takes": "a whole number from 200 to 4000 kbit/s",
+      "range": {
+        "min": 200.0,
+        "max": 4000.0,
+        "unit": "kbit/s"
+      },
+      "default": "1500",
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[recordings]\nmax_screen_kbps = 1500",
+      "console_example": "set recordings_max_screen_kbps 1500",
+      "see": [
+        "ref:class/Recording",
+        "ref:setting/recordings_max_resource_mb"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/recordings_max_total_mb",
+      "name": "recordings_max_total_mb",
+      "table": "recordings",
+      "key": "max_total_mb",
+      "summary": "The most every resource may keep of recordings of players together, in MiB.",
+      "description": "A recording that would go over it ends (`full`) and keeps what it had; a new one is refused.",
+      "type": "whole",
+      "file_type": "integer",
+      "takes": "a whole number from 1 to 1048576 MiB",
+      "range": {
+        "min": 1.0,
+        "max": 1048576.0,
+        "unit": "MiB"
+      },
+      "default": "8192",
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[recordings]\nmax_total_mb = 8192",
+      "console_example": "set recordings_max_total_mb 8192",
+      "see": [
+        "ref:class/Recording",
+        "ref:setting/recordings_max_resource_mb"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/reduced_vehicle_damage",
       "name": "reduced_vehicle_damage",
       "table": "game",
@@ -41806,6 +43483,30 @@
       "example": "[prompts]\ntalk = false",
       "console_example": "set talk_prompt off",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/talking_faces",
+      "name": "talking_faces",
+      "table": "voice",
+      "key": "talking_faces",
+      "summary": "Players' mouths move while they talk on voice. Off: faces stay as the game has them.",
+      "description": "Each game plays the game's own talking clip on the face of every player whose voice it plays, and on its own player's while their voice goes out; nothing more goes over the network, and nobody sees a mouth move whose voice they do not hear. The clip is short and starts again while the player talks, so a mouth may move for up to a second and a half after they stopped. A held talk key without speech moves no mouth, loud noise does. The dead do not talk, and a face a resource animates with `PLAY_FACIAL_ANIM` is left alone for ten seconds. While a resource records a player's game, that game moves only the mouths of those whose voice is in the recording. A resource may turn it off for one player (`player:SetGameSystem`) or a bucket (`bucket:SetGameSystem`): that player's game then moves no face. Not checked in the game yet.",
+      "type": "switch",
+      "file_type": "boolean",
+      "takes": "`true` or `false` (on the console `on` or `off`)",
+      "range": null,
+      "default": "true",
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[voice]\ntalking_faces = false",
+      "console_example": "set talking_faces off",
+      "see": [
+        "ref:setting/voice_radius",
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -43667,6 +45368,46 @@
       "setting": "ref:setting/real_estate"
     },
     {
+      "id": "ref:convar/recordings_max_at_once",
+      "name": "recordings_max_at_once",
+      "summary": "The most recordings of players under way at once on the whole server.",
+      "type": "whole",
+      "default": "32",
+      "setting": "ref:setting/recordings_max_at_once"
+    },
+    {
+      "id": "ref:convar/recordings_max_minutes",
+      "name": "recordings_max_minutes",
+      "summary": "The longest one recording of a player runs, in minutes.",
+      "type": "whole",
+      "default": "10",
+      "setting": "ref:setting/recordings_max_minutes"
+    },
+    {
+      "id": "ref:convar/recordings_max_resource_mb",
+      "name": "recordings_max_resource_mb",
+      "summary": "The most one resource may keep of recordings of players (`player:RecordScreen`), every recording together, in MiB; 0 turns recordings off.",
+      "type": "whole",
+      "default": "1024",
+      "setting": "ref:setting/recordings_max_resource_mb"
+    },
+    {
+      "id": "ref:convar/recordings_max_screen_kbps",
+      "name": "recordings_max_screen_kbps",
+      "summary": "The most kbit/s a screen recording of a player (`player:RecordScreen`) is encoded at, 200 to 4000.",
+      "type": "whole",
+      "default": "1500",
+      "setting": "ref:setting/recordings_max_screen_kbps"
+    },
+    {
+      "id": "ref:convar/recordings_max_total_mb",
+      "name": "recordings_max_total_mb",
+      "summary": "The most every resource may keep of recordings of players together, in MiB.",
+      "type": "whole",
+      "default": "8192",
+      "setting": "ref:setting/recordings_max_total_mb"
+    },
+    {
       "id": "ref:convar/reduced_vehicle_damage",
       "name": "reduced_vehicle_damage",
       "summary": "The game's own reduced vehicle damage: the vehicle a player drives takes less damage and deforms less. Off by default: the game's normal damage. On or off, it is the same for everyone, and the player's own choice in the game's settings has no effect.",
@@ -43913,6 +45654,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/talk_prompt"
+    },
+    {
+      "id": "ref:convar/talking_faces",
+      "name": "talking_faces",
+      "summary": "Players' mouths move while they talk on voice. Off: faces stay as the game has them.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/talking_faces"
     },
     {
       "id": "ref:convar/tattoo_shops",
@@ -44299,10 +46048,11 @@
       ],
       "status": "read",
       "summary": "Game movies: Scaleform files (`.gfx`, `.swf`) drawn over the game by the game's own UI player, checked when the resource starts.",
-      "description": "A movie holds shapes, text fields, fonts and frames, and no script: a movie with ActionScript,\nbuttons or placements with actions, binary data, outside images or sounds, imports from anything\nbut the game's font library (`gfxfontlib.swf`) and icon movie (`gamepad_icons.gfx`), or a\ncompressed header keeps the resource from starting, and the console names the tag. It must be an\nuncompressed ActionScript 3 movie (`FileAttributes` first, with the ActionScript 3 flag). A\nresource lists up to 8, each at most 1 MiB and 2 MiB together. They need not be listed in\n`files`. Showing them from an in-game function comes with a later version; for now they are\nchecked only.",
+      "description": "A movie holds shapes, text fields, fonts and frames, and no script: a movie with ActionScript,\nbuttons or placements with actions, binary data, outside images or sounds, imports from anything\nbut the game's font library (`gfxfontlib.swf`) and icon movie (`gamepad_icons.gfx`), or a\ncompressed header keeps the resource from starting, and the console names the tag. It must be an\nuncompressed ActionScript 3 movie (`FileAttributes` first, with the ActionScript 3 flag). A\nresource lists up to 8, each at most 1 MiB and 2 MiB together. They need not be listed in\n`files`; they are sent to players with the pages' files, and an in-game function shows them\nwith `Gfx.Create`.",
       "takes": "list",
       "example": "gfx_movies { 'hud/speed.gfx' }",
       "see": [
+        "ref:function/Gfx.Create",
         "ref:manifest/files"
       ],
       "defined_in": "crates/romevi-script/src/manifest.api.toml"
@@ -44320,6 +46070,21 @@
       "example": "maps { 'maps/garage.pluto' }",
       "see": [
         "ref:class/Map"
+      ],
+      "defined_in": "crates/romevi-script/src/manifest.api.toml"
+    },
+    {
+      "id": "ref:manifest/permissions",
+      "name": "permissions",
+      "aliases": [],
+      "status": "read",
+      "summary": "What the resource wants of players, each name with the reason they read before they join.",
+      "description": "The names are `screenshots` (`player:TakePhoto`), `microphone` (their voice in\nrecordings of the game), `screen` (`player:RecordScreen`), `email` and `about` (fields of their profile, for `player:GetProfile`), `late_files`\n(files the server adds while they play are downloaded at once) and `sites` (only the reason for the\nsites of `ui_sites`). A reason is one line of 1 to 120 characters.\n\nEach player's launcher asks them once, before they join, and they can allow each thing or not. Nothing is\nasked while they play. The resource gets only what its own manifest names: asking for something else is an\nerror in the script. What a resource names while players are on is asked about at their next join.",
+      "takes": "table",
+      "example": "permissions { email = 'We send your receipts there' }",
+      "see": [
+        "ref:manifest/ui_sites",
+        "ref:method/Player:GetProfile"
       ],
       "defined_in": "crates/romevi-script/src/manifest.api.toml"
     },
@@ -44378,10 +46143,12 @@
       ],
       "status": "read",
       "summary": "The sites on the web the pages (`ui_page`, `dui_pages`) may reach; none by default.",
-      "description": "Each entry is `https://` and a host name, with a port if not 443; `https://*.example.com` is\nexample.com and every name under it. No path, no `http://`, no address in digits, nothing on the\nplayer's own network. A request anywhere else fails as if the site were down.\n\nEach player decides: their game asks them once whether this server's pages may reach the sites\nlisted, and a site they have not allowed (or refused) fails as if it were down. They can take a\nyes back in the launcher.",
+      "description": "Each entry is `https://` and a host name, with a port if not 443; `https://*.example.com` is\nexample.com and every name under it. No path, no `http://`, no address in digits, nothing on the\nplayer's own network. A request anywhere else fails as if the site were down.\n\nEach player decides before they join: their launcher asks them about the sites listed, and a site they\nhave not allowed fails as if it were down. They can take a yes back in the launcher.",
       "takes": "list",
       "example": "ui_sites { 'https://example.com' }",
-      "see": [],
+      "see": [
+        "ref:manifest/permissions"
+      ],
       "defined_in": "crates/romevi-script/src/manifest.api.toml"
     },
     {
@@ -44723,7 +46490,7 @@
     "count": 6829,
     "callable": 6475,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4056,
+    "fully_documented": 4059,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -57473,7 +59240,7 @@
         "examples": [
           {
             "title": "Set the game clock to 14 December 2026",
-            "lua": "Command.Register('set-clock-date', function(player)\n    if not player then return end\n    player.Native.Clock.SET_CLOCK_DATE(14, 12, 2026)\nend)\n"
+            "lua": "Command.Register('set-clock-date', function(player)\n    if not player then return end\n    -- The game counts the months from 0: 11 is December.\n    player.Native.Clock.SET_CLOCK_DATE(14, 11, 2026)\nend)\n"
           }
         ]
       },
@@ -195934,10 +197701,10 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "inferred-medium",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -198312,10 +200079,10 @@
           }
         ],
         "returns": "void",
-        "confidence": "inferred-medium",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -201019,8 +202786,8 @@
         "examples": []
       },
       {
-        "id": "ref:native/SUPPRESS_NEONS_ON_VEHICLE",
-        "name": "SUPPRESS_NEONS_ON_VEHICLE",
+        "id": "ref:native/_STOP_VEHICLE_ALARM",
+        "name": "_STOP_VEHICLE_ALARM",
         "namespace": "VEHICLE",
         "domain": "Vehicle",
         "hash": "0x2D3301DFFC5A2B99",
@@ -201035,12 +202802,10 @@
           }
         ],
         "returns": "void",
-        "confidence": "inferred-medium",
-        "aliases": [
-          "_STOP_VEHICLE_ALARM"
-        ],
+        "confidence": "traced",
+        "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },

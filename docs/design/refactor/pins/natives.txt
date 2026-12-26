@@ -251,7 +251,7 @@ src/world/scenery/game.rs::is_at: GET_ENTITY_COORDS/2 GET_ENTITY_MODEL
 src/world/scenery/game.rs::set: FREEZE_ENTITY_POSITION/2 SET_ENTITY_COLLISION/4 SET_ENTITY_VISIBLE/2
 src/world/sitting.rs::tick: IS_PED_USING_ANY_SCENARIO/2
 src/world/sitting.rs::point_of: _GET_SCENARIO_POINT_TYPE_PED_IS_USING _GET_SCENARIO_POINT_PED_IS_USING/2 _GET_SCENARIO_POINT_COORDS _GET_SCENARIO_POINT_HEADING
-src/world/spawn/arrest.rs::calls: RESET_PLAYER_ARREST_STATE UNCUFF_PED CLEAR_PLAYER_WANTED_LEVEL
+src/world/spawn/arrest.rs::calls: UNCUFF_PED RESET_PLAYER_ARREST_STATE UNCUFF_PED CLEAR_PLAYER_WANTED_LEVEL
 src/world/spawn/arrest.rs::look: IS_PLAYER_BEING_ARRESTED/2 IS_PED_CUFFED IS_ENTITY_DEAD
 src/world/spawn/arrival.rs::fade_out: _INITIATE_SCREEN_FADE_OUT
 src/world/spawn/arrival.rs::fade_in: _REVOKE_SCREEN_FADE_OUT
@@ -266,7 +266,7 @@ src/world/spawn/tick.rs::carry_out: PLAYER_PED_ID
 src/world/spawn/tick.rs::arrive: RESURRECT_PED SET_ENTITY_HEADING
 src/world/spawn/travel.rs::call: FREEZE_ENTITY_POSITION SET_FOCUS_POS_AND_VEL CLEAR_FOCUS REQUEST_COLLISION_AT_COORD
 src/world/spawn/travel.rs::body: GET_VEHICLE_PED_IS_USING/2 GET_PED_IN_VEHICLE_SEAT/2
-src/world/spawn/travel.rs::start: GET_ENTITY_COORDS/2
+src/world/spawn/travel.rs::whereabouts: GET_ENTITY_COORDS/2
 src/world/spawn/travel.rs::reading: HAS_COLLISION_LOADED_AROUND_POSITION/1 HAS_COLLISION_LOADED_AROUND_ENTITY
 src/world/spawn/travel.rs::tick: CLEAR_FOCUS/0
 src/world/spawn/weather.rs::show: SET_CURR_WEATHER_STATE
@@ -326,6 +326,8 @@ src/world/systems/world_loot.rs::carry_out_step: IS_ENTITY_ATTACHED
 src/world/systems/world_loot.rs::show: SET_ENTITY_VISIBLE/2 SET_PICKUP_NOT_LOOTABLE/2
 src/world/systems/world_loot.rs::safe_state: _SET_ROBBERY_SAFE_STATE/2
 src/world/systems/world_loot.rs::set_money: _SET_ENTITY_ROBBERY_INFO
+src/world/talking/game.rs::play: DOES_ANIM_DICT_EXIST REQUEST_ANIM_DICT HAS_ANIM_DICT_LOADED PLAY_FACIAL_ANIM/3
+src/world/talking/mod.rs::face: IS_PED_DEAD_OR_DYING/2
 src/world/vehicles/alarm_game.rs::sounding: IS_VEHICLE_ALARM_ACTIVATED/1
 src/world/vehicles/alarm_game.rs::start: START_VEHICLE_ALARM/1
 src/world/vehicles/alarm_game.rs::stop: _STOP_VEHICLE_ALARM SET_VEHICLE_ALARM

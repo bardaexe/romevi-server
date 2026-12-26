@@ -1391,7 +1391,6 @@ src/gfx/known.rs: 0x102D7C0
 src/gfx/known.rs: 0x102D8E0
 src/gfx/known.rs: 0x542F330
 src/gfx/known.rs: 0x55AAD00
-src/gfx/known.rs: 0x4E73670
 src/gfx/known.rs: 0x525FC10
 src/gfx/known.rs: 0xD07710
 src/gfx/known.rs: 0x503E5B0
