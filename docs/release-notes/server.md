@@ -30,7 +30,7 @@
 - Resources can draw text on each player's screen in the game's own fonts: https://docs.romevi.net/developers/screen-text
 - Resources can play the game's particle effects, once or lasting, for every player near them: https://docs.romevi.net/developers/particle-effects
 - Resources can open, shut, read and take off every door of a vehicle, numbers 0 to 31, not only the first six.
-- A server takes up to 2048 players. In our test with simulated players it kept its full pace with 512; how many yours carries depends on its PC and your resources.
+- A server takes up to 2048 players. How many yours carries depends on its PC, your resources and how many players are in one place. In our test 512 simulated players spread out in small groups kept the full pace; in crowds of 128 they did not.
 - Signed-in players count per account, not per address, so any number of them can share one address.
 - You can set how many connections one address may open at once, up to 4160: `connections_per_address` under `[players]`. The log says when that limit turns connections away.
 - Behind a proxy that forwards players from its own addresses, list those: `shared_addresses` under `[players]`.
