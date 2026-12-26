@@ -556,7 +556,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 714, unsafe fn 422, unsafe impl 0
+romevi-game: blocks 711, unsafe fn 421, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -616,7 +616,6 @@ romevi-game: SAFETY: a page of ours.
 romevi-game: SAFETY: a place inside the section's array, which has room for it.
 romevi-game: SAFETY: a query; `info` is ours and as large as said.
 romevi-game: SAFETY: a readable i64 field of the wallet's cash item, written on the game's thread under the native lock, as the game's own booking writes it.
-romevi-game: SAFETY: a ring of our own, as the hook writes it.
 romevi-game: SAFETY: a row the game just took from its pool for us; the fields are inside it.
 romevi-game: SAFETY: a slot of `members`, inside it.
 romevi-game: SAFETY: a slot of the pose data being built on this thread.
@@ -998,7 +997,6 @@ romevi-game: SAFETY: the caller's range; the copy is ours, since the store reuse
 romevi-game: SAFETY: the caller's record and answer string, alive for this call.
 romevi-game: SAFETY: the caller's record and its answer, owned by the caller for this call.
 romevi-game: SAFETY: the caller's ring; the hook only adds to it.
-romevi-game: SAFETY: the caller's ring; the hook only adds to it.
 romevi-game: SAFETY: the caller's slot.
 romevi-game: SAFETY: the caller's string data, `len` bytes long, alive for the call.
 romevi-game: SAFETY: the caller's; volatile because the game's other threads may write it.
@@ -1068,7 +1066,6 @@ romevi-game: SAFETY: the harness's page holds only the stub, run as the whole fu
 romevi-game: SAFETY: the harness's stub, a function of one argument.
 romevi-game: SAFETY: the hook passes NUL-terminated text.
 romevi-game: SAFETY: the hook's page, which stays.
-romevi-game: SAFETY: the hook's page, which stays; its ring starts at `RING`.
 romevi-game: SAFETY: the hook's page, which stays; its ring starts at `RING`.
 romevi-game: SAFETY: the hooks' page, which stays.
 romevi-game: SAFETY: the item was just made, with ITEM_FIELDS bytes after its class.
