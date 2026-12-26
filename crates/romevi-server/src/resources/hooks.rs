@@ -419,42 +419,6 @@ impl EntityHooks {
         }
     }
 
-    /// The vehicles' hooks: the vehicle first, then who.
-    fn vehicle(&mut self, shared: Option<&Hub>, notice: Notice, player: Json) -> Option<Vec<Json>> {
-        Some(match notice {
-            Notice::EnteringVehicle { vehicle, seat } | Notice::LeftVehicle { vehicle, seat } => {
-                vec![self.reference(shared, vehicle)?, player, seat]
-            }
-            Notice::EnteredVehicle {
-                vehicle,
-                seat,
-                from,
-            } => vec![self.reference(shared, vehicle)?, player, seat, from],
-            Notice::PedLeftVehicle { vehicle, ped, seat } => vec![
-                self.reference(shared, vehicle)?,
-                self.reference(shared, ped)?,
-                seat,
-            ],
-            Notice::VehicleDestroyed { vehicle } => vec![self.reference(shared, vehicle)?],
-            Notice::PlateChanged {
-                vehicle,
-                plate,
-                previous,
-            } => vec![self.reference(shared, vehicle)?, plate, previous],
-            Notice::ConditionChanged {
-                vehicle,
-                condition,
-                previous,
-            } => vec![self.reference(shared, vehicle)?, condition, previous],
-            Notice::AlarmChanged {
-                vehicle,
-                on,
-                reason,
-            } => vec![self.reference(shared, vehicle)?, on, reason, player],
-            _ => return None,
-        })
-    }
-
     /// The peds' hooks: the ped, then what happened to it.
     fn ped(&mut self, shared: Option<&Hub>, notice: Notice) -> Option<Vec<Json>> {
         Some(match notice {
@@ -540,5 +504,6 @@ impl EntityHooks {
     }
 }
 
+mod of_vehicles;
 #[cfg(test)]
 mod tests;
