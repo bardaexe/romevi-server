@@ -157,6 +157,7 @@ fn hand_on<T: Transport>(
     let said = |taken: Instant, samples: &[f32]| {
         if let Some(sink) = &sink {
             sink.own(taken, samples);
+            worker.voice.own_kept(at);
         }
     };
     let peak = level(&frame);

@@ -4,6 +4,7 @@
 //! The recordings under way and the orders that wait to start: what [`super`] describes, carried out.
 
 use std::collections::{BTreeMap, VecDeque};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -105,6 +106,8 @@ struct State {
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
+/// No face still shows speech that began before the game was to be recorded.
+static FACES_STILL: AtomicBool = AtomicBool::new(true);
 
 fn with<T>(work: impl FnOnce(&mut State) -> T) -> T {
     let mut state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
@@ -190,6 +193,9 @@ fn step(starting: &mut Starting, upload: &Arc<Upload>, now: Instant) -> Step {
             None if !late => return Step::Waits,
             Some(false) | None => return Step::Fails(NO_MICROPHONE.to_owned()),
         }
+    }
+    if kind == Kind::Screen && !FACES_STILL.load(Ordering::Relaxed) {
+        return Step::Waits;
     }
     if let Some(video) = video {
         let recorder = match &starting.recorder {
@@ -360,6 +366,25 @@ pub(crate) fn requests(link: impl FnOnce() -> CaptureLink) -> Vec<ToServer> {
     })
 }
 
+/// Whether the game's picture is recorded for a server, or about to be: faces then show only speech that
+/// is in the recording.
+pub(crate) fn films() -> bool {
+    let state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
+    state.as_ref().is_some_and(|state| {
+        let starting = state
+            .starting
+            .iter()
+            .any(|one| one.ask.kind == Kind::Screen);
+        let mut under_way = state.running.values();
+        starting || under_way.any(|one| one.source.kind() == Kind::Screen)
+    })
+}
+
+/// Whether every face that talked before is `still` again: a recording of the picture starts only then.
+pub(crate) fn faces_are(still: bool) {
+    FACES_STILL.store(still, Ordering::Relaxed);
+}
+
 /// Whether anything is recorded for a server, or about to be.
 pub(crate) fn holds() -> bool {
     let state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
@@ -387,5 +412,35 @@ pub(crate) fn clear() {
     // Its thread may still wait for the server to take a part: nobody waits for that.
     if let Some(upload) = state.upload {
         upload.close();
+    }
+}
+
+#[cfg(test)]
+mod faces_tests {
+    use super::*;
+    use crate::pages::permissions::tests::{ALONE, heard};
+
+    /// A mouth that still moves for speech before the recording is not in its first picture.
+    #[test]
+    fn a_recording_of_the_game_waits_until_every_face_is_still() {
+        let _alone = ALONE.lock().unwrap_or_else(PoisonError::into_inner);
+        let screen = Kind::Screen.name();
+        heard(&[screen], &[screen]);
+        let mut starting = Starting {
+            ask: Ask {
+                id: 9,
+                kind: Kind::Screen,
+                video: Some(Default::default()),
+                sound: true,
+            },
+            since: Instant::now(),
+            recorder: None,
+        };
+        let upload = Arc::new(Upload::default());
+        faces_are(false);
+        let waits = step(&mut starting, &upload, Instant::now());
+        faces_are(true);
+        assert!(matches!(waits, Step::Waits) && starting.recorder.is_none());
+        permissions::clear();
     }
 }

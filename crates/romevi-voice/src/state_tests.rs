@@ -127,15 +127,15 @@ fn a_scene_goes_stale() {
 fn speakers_are_heard_lately_for_a_while() {
     let voice = Voice::new();
     let start = Instant::now();
-    voice.heard(7, start);
-    voice.heard(3, start + Duration::from_millis(100));
+    voice.heard(7, start, false);
+    voice.heard(3, start + Duration::from_millis(100), false);
     assert_eq!(
         voice.heard_recently(start + Duration::from_millis(200)),
         [3, 7]
     );
     assert_eq!(voice.heard_recently(start + STILL_TALKING), [3]);
     for id in 0..MAX_HEARD as u64 + 10 {
-        voice.heard(100 + id, start);
+        voice.heard(100 + id, start, false);
     }
     assert_eq!(voice.lock().heard.len(), MAX_HEARD);
 }
@@ -287,4 +287,27 @@ fn a_recording_opens_the_microphone_without_sending_anything_live() {
     voice.set_recording(Some(Arc::new(Nowhere::default())));
     voice.stopped();
     assert!(voice.capturing(start).is_none());
+}
+
+#[test]
+fn who_speaks_right_now_says_whether_it_is_recorded() {
+    let voice = Voice::new();
+    voice.started("talk".into());
+    let start = Instant::now();
+    voice.heard(4, start, true);
+    voice.heard(3, start, false);
+    assert_eq!(voice.speaking(start), [(3, false), (4, true)]);
+    voice.heard(4, start + SPEAKS_NOW / 2, false);
+    let later = start + SPEAKS_NOW;
+    assert_eq!(voice.speaking(later), [(4, false)], "the last frame counts");
+    assert_eq!(
+        voice.heard_recently(later),
+        [3, 4],
+        "a little longer for others"
+    );
+    voice.set_settings(Settings {
+        volume_percent: 0,
+        ..Settings::default()
+    });
+    assert_eq!(voice.speaking(later), [], "the player hears nobody");
 }

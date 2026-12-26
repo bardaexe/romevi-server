@@ -139,7 +139,8 @@ pub(crate) struct Mixed {
     /// The same with only the speakers who let the server record them; empty while the game is not
     /// recorded ([`Mixer::recorded`]).
     pub(crate) recorded: Vec<f32>,
-    pub(crate) speakers: Vec<u64>,
+    /// Who was heard, and whether their voice is in `recorded`.
+    pub(crate) speakers: Vec<(u64, bool)>,
 }
 
 pub(crate) struct Mixer {
@@ -322,7 +323,7 @@ impl Mixer {
             {
                 stage.speaker(*id, &mut samples);
                 self.chains.speak(*id, effect, &mut samples);
-                speakers.push(*id);
+                speakers.push((*id, self.recorded && recordable));
                 add(&mut stereo, &samples, sides);
                 speaker.played_recordable = recordable;
                 if recordable {
@@ -375,8 +376,8 @@ pub(super) fn play(
             continue;
         };
         last_audible = now;
-        for speaker in &mixed.speakers {
-            worker.voice.heard(*speaker, now);
+        for (speaker, recorded) in &mixed.speakers {
+            worker.voice.heard(*speaker, now, *recorded);
         }
         let settings = worker.voice.settings().0;
         stage.output(&mut mixed.stereo, settings.volume_percent);

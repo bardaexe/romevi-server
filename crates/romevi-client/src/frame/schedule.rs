@@ -57,7 +57,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     let population = crate::game::census::tick(&game, view.in_world, reading.as_ref());
     shared_entities(&game, &view, reading.as_ref(), population.as_ref());
     other_players(&game, session, &view, reading.as_ref(), population.as_ref());
-    voice(&view, reading.as_ref());
+    voice(&game, &view, reading.as_ref());
     crate::world::body_poses::tick(&game, session, &view, reading.as_ref());
     crate::world::indoors::tick(&game, view.in_world, reading.as_ref());
     // Resources' interactions, menus and notices, then their apps in the game's own phone.
@@ -152,8 +152,10 @@ fn resources_ui(
 }
 
 /// Voice: where the listener and the other players are, for its mix, and its sign over the
-/// picture, which the open microphone needs to have been drawn lately.
+/// picture, which the open microphone needs to have been drawn lately; then the faces of who
+/// talks, on the stand-ins just published and on the player's own ped.
 fn voice(
+    game: &Game,
     view: &crate::platform::session::FrameView,
     reading: Option<&crate::game::local::Reading>,
 ) {
@@ -167,7 +169,15 @@ fn voice(
         romevi_voice::state::Sign::Talking => crate::pages::voice_badge::Badge::Talking,
         romevi_voice::state::Sign::Listening => crate::pages::voice_badge::Badge::Listening,
     }));
-    crate::voice::badge_shown(crate::pages::voice_badge::seen(Instant::now()));
+    let now = Instant::now();
+    crate::voice::badge_shown(crate::pages::voice_badge::seen(now));
+    let talkers = crate::world::talking::talkers(
+        crate::voice::speaking_self(now),
+        &crate::voice::speaking(now),
+        crate::capture::films(),
+    );
+    let still = crate::world::talking::tick(game, view.in_world, &talkers, now);
+    crate::capture::faces_are(still);
     // The recordings the server asked for: the player's answers, and what must end.
     crate::pages::permissions::look(Instant::now());
     crate::capture::frame(Instant::now());

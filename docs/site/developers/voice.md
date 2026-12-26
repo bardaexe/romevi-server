@@ -30,6 +30,22 @@ decide how far each voice carries, and who hears whom from anywhere, with the
 While the server has no voice, every change answers `false, 'unsupported'` and nothing is kept.
 [`Voice.IsEnabled()`](ref:function/Voice.IsEnabled) says which.
 
+While a player talks, their mouth moves: each game plays the game's own talking clip on the face of every
+player whose voice it plays, and on its own player's while their voice goes out. Nothing more is sent for
+it, so nobody sees a mouth move whose voice they do not hear.
+
+- The clip is short and starts again while the player talks: a mouth may move for up to a second and a
+  half after they stopped.
+- The dead do not talk, and a face your resource animates with `PLAY_FACIAL_ANIM` is left alone for ten
+  seconds.
+- While your resource [records a player's game](recordings.md#recording-the-game), that game moves only the
+  mouths of those whose voice is in the recording.
+- The owner turns it off with [`voice.talking_faces = false`](ref:setting/talking_faces); a resource turns
+  it off for one player's game, or a bucket's, as any [game system](game-systems.md)
+  (`player:SetGameSystem('talking_faces', false)`).
+
+Not checked in the game yet.
+
 ## Ranges
 
 ```lua

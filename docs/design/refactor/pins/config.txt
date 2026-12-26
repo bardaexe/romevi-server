@@ -35,6 +35,10 @@ Settings {
     },
     convars: [
         (
+            "talking_faces",
+            "on",
+        ),
+        (
             "hit_rewind_ms",
             "200",
         ),
