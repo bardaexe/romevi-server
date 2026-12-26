@@ -16,15 +16,23 @@ const TAIL: u64 = 128 * 1024;
 /// Samples a second of a voice recording (Opus, RFC 7845).
 const OPUS_RATE: f64 = 48_000.0;
 
-/// The most files whose length is remembered; past it all are forgotten and read again as asked for.
+/// The most files of which it is remembered what they say; past it all are forgotten and read again as asked for.
 const MOST_REMEMBERED: usize = 65_536;
 
 /// Every resource's recordings. A clone is the same shelf.
 #[derive(Clone, Debug)]
 pub(crate) struct Shelf {
     root: PathBuf,
-    /// The bytes and the seconds of each file whose end was read once.
-    lengths: Arc<Mutex<HashMap<PathBuf, (u64, f64)>>>,
+    /// What was read of each file once.
+    known: Arc<Mutex<HashMap<PathBuf, Known>>>,
+}
+
+/// What a recording's file of `bytes` says of itself.
+#[derive(Clone, Copy, Debug)]
+struct Known {
+    bytes: u64,
+    seconds: f64,
+    codec: Option<super::Codec>,
 }
 
 impl Shelf {
@@ -32,7 +40,7 @@ impl Shelf {
     pub(crate) fn new(root: PathBuf) -> Self {
         Self {
             root,
-            lengths: Arc::default(),
+            known: Arc::default(),
         }
     }
 
@@ -69,24 +77,32 @@ impl Shelf {
         })
     }
 
-    /// The seconds the recording at `path`, `bytes` long, lasts: read from its end once.
-    fn seconds(&self, path: &Path, bytes: u64, format: Format) -> f64 {
-        let remembered = || self.lengths.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some((of, seconds)) = remembered().get(path).copied()
-            && of == bytes
+    /// What the recording at `path`, `bytes` long, says of itself: read from its end and its head once.
+    fn read_once(&self, path: &Path, bytes: u64, format: Format) -> Known {
+        let known = || self.known.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(read) = known().get(path).copied()
+            && read.bytes == bytes
         {
-            return seconds;
+            return read;
         }
-        let seconds = match format {
-            Format::Voice => seconds_of(path, bytes),
-            Format::Screen => super::length::screen_seconds(path),
+        let (seconds, codec) = match format {
+            Format::Voice => (seconds_of(path, bytes), Some(super::Codec::Opus)),
+            Format::Screen => (
+                super::length::screen_seconds(path),
+                super::codec::screen_codec(path),
+            ),
         };
-        let mut lengths = remembered();
-        if lengths.len() >= MOST_REMEMBERED {
-            lengths.clear();
+        let read = Known {
+            bytes,
+            seconds,
+            codec,
+        };
+        let mut known = known();
+        if known.len() >= MOST_REMEMBERED {
+            known.clear();
         }
-        lengths.insert(path.to_owned(), (bytes, seconds));
-        seconds
+        known.insert(path.to_owned(), read);
+        read
     }
 
     /// Start recording `name` (checked) of `resource` as `format`: none of that name may exist
@@ -167,11 +183,13 @@ impl Shelf {
         let Some(format) = Format::of(whole) else {
             return Ok(None);
         };
+        let read = self.read_once(&path, meta.len(), format);
         Ok(Some(Info {
             name: whole.to_owned(),
             format,
             bytes: meta.len(),
-            seconds: self.seconds(&path, meta.len(), format),
+            seconds: read.seconds,
+            codec: read.codec,
         }))
     }
 
@@ -194,7 +212,7 @@ impl Shelf {
     /// Delete recording `whole` of `resource`: whether there was one.
     pub(crate) fn delete(&self, resource: &str, whole: &str) -> anyhow::Result<bool> {
         let path = self.file(resource, whole)?;
-        self.lengths
+        self.known
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&path);

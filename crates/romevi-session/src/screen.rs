@@ -5,7 +5,8 @@
 //! frames a second and at what bitrate the game records, each within limits the game and the
 //! server both keep ([`Video::clamped`]). A screen recording is H.264 in a fragmented MP4 file
 //! ([`crate::mp4`]), whose times count [`TIMESCALE`] a second; its sound, if it has any, is AAC beside
-//! it.
+//! it. On a PC without a working H.264 encoder the picture is Motion JPEG in the same file, at the
+//! same bitrate, at most [`FALLBACK_FRAME_RATE_MOST`] frames a second.
 
 use serde::{Deserialize, Serialize};
 use std::ops::RangeInclusive;
@@ -18,6 +19,9 @@ pub const DEFAULT_WIDTH: u32 = 640;
 pub const FRAME_RATES: RangeInclusive<u32> = 5..=30;
 /// The frames a second a script that names none gets.
 pub const DEFAULT_FRAME_RATE: u32 = 15;
+/// The most frames a second a Motion JPEG recording takes (made without an H.264 encoder):
+/// every frame is a whole picture, so fewer and larger ones keep to the bitrate.
+pub const FALLBACK_FRAME_RATE_MOST: u32 = 15;
 /// The bitrates a screen recording may be encoded at, in kbit/s.
 pub const BITRATES: RangeInclusive<u32> = 200..=4000;
 /// The bitrate a script that names none gets, in kbit/s.

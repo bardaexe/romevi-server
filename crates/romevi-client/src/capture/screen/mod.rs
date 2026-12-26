@@ -4,15 +4,18 @@
 //! A recording of the game's picture (`player:RecordScreen`): the frames as the game drew them,
 //! without any page of the server's or of ours (`crate::pages::screen_grab`), taken only while
 //! the player is at the game (`crate::pages::capture::sight`), made NV12
-//! ([`convert`]), encoded by Windows' H.264 encoder ([`encoder`]) and written as fragmented MP4
-//! (`romevi_session::mp4`), whose parts go to the upload as they are made; with the game's sound
-//! beside it, if the script wants it ([`sound`]).
+//! ([`convert`]), encoded by Windows' H.264 encoder or, on a PC without a working one, by the
+//! game's own Motion JPEG encoder within the same bitrate ([`encoder`], [`choice`], [`budget`]),
+//! and written as fragmented MP4 (`romevi_session::mp4`), whose parts go to the upload as they
+//! are made; with the game's sound beside it, if the script wants it ([`sound`]).
 //!
 //! All of it runs on the recording's own thread: the present only copies the frames, and the game
 //! waits for nothing here. An encoder first proves itself on pictures of its own
 //! ([`Recorder::ready`]); one that later gives nothing, or hangs, ends the recording
 //! ([`Recorder::broken`]), and its thread is left behind.
 
+mod budget;
+mod choice;
 mod convert;
 mod encoder;
 mod job;
@@ -103,16 +106,16 @@ impl Recorder {
         if shown.hdr {
             return Err("the game draws in HDR, which cannot be recorded".to_owned());
         }
-        let size = convert::recorded_size(shown.width, shown.height, video.width);
+        let shown = (shown.width, shown.height);
         let sound: Option<sound::Make> = sound.then_some(sound::start);
-        Self::with(id, video, size, upload, (encoder::windows, sound))
+        Self::with(id, video, shown, upload, (encoder::windows, sound))
     }
 
-    /// The same for a picture of `size`, with the encoder and the sound `make` and `sound` give.
+    /// The same for a game that shows `shown`, with the encoder and the sound `make` and `sound` give.
     fn with(
         id: u64,
         video: Video,
-        size: (u32, u32),
+        shown: (u32, u32),
         upload: Arc<Upload>,
         (make, sound): (Make, Option<sound::Make>),
     ) -> Result<Self, String> {
@@ -120,7 +123,7 @@ impl Recorder {
         let job = Job {
             id,
             video,
-            size,
+            shown,
             sound,
             upload,
             shared: Arc::clone(&shared),
@@ -163,3 +166,6 @@ impl Recorder {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod fallback_tests;

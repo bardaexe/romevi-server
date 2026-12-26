@@ -2106,15 +2106,17 @@ asks the player's game, which refuses what they did not allow in their launcher 
 (`permissions` in the manifest); it resolves with the `Recording` once their game started it. Nothing in the
 game shows it: their launcher lists every recording that runs, with a button to end it,
 and none starts before it is listed. Frames are taken only while the player
-is at the game. Files are H.264 and AAC in fragmented MP4 (encoded by the
-player's Windows) in
+is at the game. Files are H.264 and AAC in fragmented MP4, encoded by the player's Windows (the picture Motion
+JPEG in the same file, within the same bitrate, on a PC without an H.264 encoder that works) in
 `db/recordings/<resource>/`, valid at every part written, within `recordings_max_resource_mb`,
 `recordings_max_total_mb`, `recordings_max_at_once`, `recordings_max_minutes` and, for the screen's
 bitrate, `recordings_max_screen_kbps`.
 
 - `recording.Id`, `.Player`, `.Kind` (`'voice'` or `'screen'`), `.Name` (`hello.ogg`), `.Active`;
   `recording:Stop()` (a promise of its `RecordingFile`), `recording:GetBytes()`,
-  `recording:GetSeconds()`.
+  `recording:GetSeconds()`, `recording:GetCodec()` (`'opus'`, `'h264'` or `'mjpeg'`; nil for a
+  screen recording until its first part arrived). A `RecordingFile` has `name`, `kind`, `bytes`,
+  `seconds` and `codec`.
 - `Recording.List()`, `Recording.GetInfo(name)`, `Recording.Read(name, offset, length)` (at most
   1 MiB a call), `Recording.Delete(name)`, `Recording.GetUsage()`: the resource's own recordings.
 - `Recording.OnEnded(fn(recording, reason, file))`: `reason` is `stopped`, `player`, `revoked`,

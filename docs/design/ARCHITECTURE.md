@@ -223,10 +223,13 @@ src/
                 screen_grab (a screen recording's frames, copied at the present by compose/grab)
   capture/      recordings of the player for the server: the orders, each recording's life,
                 the microphone's clip, screen/ (the screen's frames made NV12, Windows' H.264
-                encoder, the recording's thread), the capture stream's upload; screen/sound/
-                (the recording's sound: slots and pass stand in three methods of Windows' own
-                spatial sound classes while a recording runs, the one place the framework changes a
-                table of Windows'; voices, the pages' rings, timeline, Windows' AAC encoder)
+                encoder, encoder/jpeg/ (our own baseline JPEG encoder) and encoder/fallback
+                (Motion JPEG without an H.264 encoder), budget (its bytes and frames, pure),
+                choice (which encoder), the recording's thread), the capture stream's upload;
+                screen/sound/ (the recording's sound: slots and pass stand in three methods of
+                Windows' own spatial sound classes while a recording runs, the one place the
+                framework changes a table of Windows'; voices, the pages' rings, timeline, Windows'
+                AAC encoder)
   voice/        proximity voice in this game: run (the settings thread and the engine's life),
                 carrier (the seat's voice lane), talk (the key), scene, settings, report,
                 effects (the server's table of voice effects, for the engine),

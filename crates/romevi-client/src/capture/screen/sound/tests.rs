@@ -39,7 +39,7 @@ fn a_recordings_sound_has_no_gap_and_ends_with_its_picture() {
         Ok(sound) => sound,
         Err(why) => return eprintln!("not tested: {why}"),
     };
-    let mut writer = Writer::with_sound(640, 360, AAC_LC_48000_STEREO);
+    let mut writer = Writer::h264(640, 360).with_sound(AAC_LC_48000_STEREO);
     let at = |ticks: u64| Sample {
         stream: KEY.to_vec(),
         at: ticks,

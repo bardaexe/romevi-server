@@ -108,6 +108,16 @@ name = "GetSeconds"
 summary = "How many seconds it has kept so far."
 returns = [{ type = "number" }]
 
+[[class.method]]
+name = "GetCodec"
+summary = "The codec it is in: `h264` or `mjpeg` for the screen."
+description = """
+A screen recording is `h264` from the player's Windows encoder, or `mjpeg` (Motion JPEG) on a PC
+without a working one. Its game's first part says which, about a second after it started: until
+then this is nil. Once it ended, it is its file's.
+"""
+returns = [{ type = "'h264'|'mjpeg'?" }]
+
 [[class.hook]]
 name = "OnEnded"
 summary = "One of this resource's recordings ended."
@@ -144,13 +154,18 @@ else are left out: the player goes on hearing them. Sounds of other programs are
 Windows volume does not change it. When their PC cannot record sound, the picture is recorded without it
 `recording.Sound` is false and `recording.SilentReason` says why.
 
+On a PC without a working H.264 encoder (such as a Windows N edition without its media features) the
+game records Motion JPEG instead, in the same MP4 file and within
+the same bitrate: a smaller picture (about 320 wide at 800 kbit/s, 640 at 1500), up to 15
+frames a second, every frame a whole picture. `recording:GetCodec()` and the file's `codec` say
+which it is. Desktop players (VLC, mpv), ffmpeg and your pages in the game play it; web browsers do not.
+
 The promise resolves with the `Recording` once their game started it. It rejects with why:
 `the player did not allow recording their game`, `the player was not asked about recording their
 game before joining; they are asked at their next join`, `the player has no launcher to be asked
 about recording their game`, the name is taken or not a name, recordings are off
 or full on this server, as many are under way as the server allows, the player is being recorded already,
-or their game did not answer within 30 seconds; also with
-`this PC has no video encoder that works` (a Windows without one, some Wine or Proton setups) or when the
+or their game did not answer within 30 seconds; also when the
 game draws in HDR. The bitrate is lowered to the owner's `recordings_max_screen_kbps`.
 
 What was on the player's screen is personal data: keep it only as long as your server needs it.
@@ -178,6 +193,7 @@ fields = [
   { name = "kind", type = "'screen'", doc = "What it is of." },
   { name = "bytes", type = "integer", doc = "Its size." },
   { name = "seconds", type = "number", doc = "How long it is." },
+  { name = "codec", type = "'h264'|'mjpeg'?", doc = "Its codec: `h264`, or `mjpeg` (Motion JPEG) when the player's PC had no H.264 encoder. Nil for a screen recording cut off before its first part." },
 ]
 
 [[shape]]

@@ -193,7 +193,7 @@ fn recorded(second_allows: &AtomicBool) -> (Vec<u8>, Vec<i16>) {
     sound.keep(|encoder| Box::new(Kept(encoder, Arc::clone(&kept))));
     let video = Video::default();
     let mut encoder = encoder::windows(SIZE.0, SIZE.1, video).unwrap();
-    let mut writer = Writer::with_sound(SIZE.0 as u16, SIZE.1 as u16, AAC_LC_48000_STEREO);
+    let mut writer = Writer::h264(SIZE.0 as u16, SIZE.1 as u16).with_sound(AAC_LC_48000_STEREO);
     if let Some(header) = encoder.header() {
         writer.learn(&header);
     }

@@ -116,11 +116,11 @@ end)
 - A page you show on the player's in-game phone is part of the game's picture, so it is in the
   recording. Pages over the game are not.
 - The player's own Windows encodes it (H.264) on the processor, whatever their graphics card. The
-  encoder is tried before the recording starts: a PC without one that works (such as a Windows N
-  edition without its media features) refuses with `this PC has no video encoder
-  that works`, and one that stops working later ends the recording (`failed`). The game goes on either
-  way. A game drawn in HDR is refused too, as for screenshots. Tested on Windows 11 with an NVIDIA
-  card only; recordings of the game were never tried on Linux (Wine or Proton).
+  encoder is tried before the recording starts; without one that works the game records
+  [Motion JPEG](#without-an-h264-encoder). One that stops working later ends the recording
+  (`failed`). The game goes on either way. A game drawn in HDR is refused, as for screenshots. Tested
+  on Windows 11 with an NVIDIA card only; recordings of the game were never tried on Linux (Wine or
+  Proton).
 - `recording.Kind` is `'screen'`. Its file is H.264 and AAC in fragmented MP4, about 400 MB an hour at
   800 kbit/s and 1.8 GB at 4000. A key frame comes every two seconds, and every part written
   ends a whole fragment, so a recording cut off still plays up to its last second. It plays in a
@@ -156,6 +156,35 @@ permissions {
 - While the player is not at the game, there is no sound in it either: that time is silent.
 - `recording.Sound` says whether it has sound. When the player's PC cannot record it, the picture is
   recorded without, and `recording.SilentReason` says why. `sound = false` leaves it out.
+
+### Without an H.264 encoder
+
+Some PCs have no working H.264 encoder, such as a Windows N edition without its media features. There
+the player's game records **Motion JPEG** instead: every frame a whole JPEG picture, in the same
+fragmented MP4 file with the same name, and with its sound beside it if that can be had. The server's
+log says so for each recording.
+
+- It keeps to the same bitrate, so the server's limits and the player's upload hold as for H.264.
+  Motion JPEG takes many times H.264's bytes for the same picture, so the game gives up, in order,
+  picture size (once, at the start), quality, then frames: at 800 kbit/s about 320 pixels wide,
+  at 1500 about 640, never more than 15 frames a second. A resource that wants a sharper fallback
+  asks a higher `kbps` (and the owner allows it with `recordings_max_screen_kbps`).
+- [`recording:GetCodec()`](ref:method/Recording:GetCodec) says `'h264'` or `'mjpeg'` once the
+  first part arrived (about a second in; nil before), and the file's `codec` says it afterwards.
+- Every frame is a key frame, so a player can seek to any frame.
+- It plays in [your pages](pages.md) in the game, in desktop players (VLC, mpv) and ffmpeg, but not
+  in a web browser. The server keeps the file as the player's game made it; to hand it to a browser,
+  convert it outside the server, for example `ffmpeg -i replay.mp4 -c:v libvpx-vp9 replay.webm`.
+- It was tried on Windows 11 only, with an encoder that failed on purpose: never on a Windows N
+  edition, Proton or Wine. An encoder that hangs instead of failing still refuses the recording.
+
+```lua
+Recording.OnEnded(function(recording, reason, file)
+    if file and file.codec == 'mjpeg' then
+        print(('%s was recorded without an H.264 encoder: convert it for a browser'):format(file.name))
+    end
+end)
+```
 
 ## The files
 

@@ -30,7 +30,7 @@ fn unit_of_sound() -> Vec<u8> {
 
 #[test]
 fn sound_goes_beside_the_picture_and_every_part_is_checked_good() {
-    let mut writer = Writer::with_sound(640, 360, AAC_LC_48000_STEREO);
+    let mut writer = Writer::h264(640, 360).with_sound(AAC_LC_48000_STEREO);
     // A second and a half of both, the sound a little behind the picture.
     let mut units = 0;
     for frame in 0..45u64 {
@@ -81,7 +81,7 @@ fn the_sounds_config_is_where_a_decoder_looks_for_it() {
 
 #[test]
 fn sound_goes_on_alone_while_no_picture_comes_but_never_before_the_header() {
-    let mut writer = Writer::with_sound(640, 360, AAC_LC_48000_STEREO);
+    let mut writer = Writer::h264(640, 360).with_sound(AAC_LC_48000_STEREO);
     for _ in 0..200 {
         writer.push_sound(unit_of_sound()).unwrap();
     }
@@ -103,7 +103,7 @@ fn sound_goes_on_alone_while_no_picture_comes_but_never_before_the_header() {
 
 #[test]
 fn a_recording_without_a_sound_track_takes_no_sound() {
-    let mut writer = Writer::new(640, 360);
+    let mut writer = Writer::h264(640, 360);
     writer.push(sample(true, 100, 0)).unwrap();
     writer.push_sound(unit_of_sound()).unwrap();
     let parts = writer.finish(FRAME as u32);
@@ -113,7 +113,7 @@ fn a_recording_without_a_sound_track_takes_no_sound() {
 
 #[test]
 fn sound_that_does_not_fit_beside_a_large_picture_gets_a_part_of_its_own() {
-    let mut writer = Writer::with_sound(1280, 720, AAC_LC_48000_STEREO);
+    let mut writer = Writer::h264(1280, 720).with_sound(AAC_LC_48000_STEREO);
     let large = PART_MAX - overhead(&[1]) - 100;
     writer.push(sample(true, large, 0)).unwrap();
     for _ in 0..10 {
