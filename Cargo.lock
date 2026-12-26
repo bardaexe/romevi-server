@@ -5650,6 +5650,7 @@ dependencies = [
  "servo-media",
  "servo-media-dummy",
  "windows",
+ "zune-jpeg",
 ]
 
 [[package]]
