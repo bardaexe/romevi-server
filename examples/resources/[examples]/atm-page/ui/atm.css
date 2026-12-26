@@ -1,0 +1,43 @@
+/* Copyright (c) 2026 ROME VI and the ROME VI contributors. */
+/* SPDX-License-Identifier: MIT */
+
+html, body {
+  margin: 0;
+  width: 640px;
+  height: 480px;
+  background: #0d1b2a;
+  color: #e0e6ed;
+  font-family: system-ui, sans-serif;
+}
+
+main {
+  padding: 32px 40px;
+}
+
+h1 {
+  margin: 0 0 24px;
+  font-size: 48px;
+}
+
+p {
+  margin: 12px 0;
+  font-size: 36px;
+}
+
+#note {
+  min-height: 40px;
+  color: #9fd3a8;
+  font-size: 28px;
+}
+
+footer {
+  margin-top: 32px;
+  font-size: 26px;
+  color: #a0aab4;
+}
+
+kbd {
+  padding: 2px 10px;
+  border: 2px solid #a0aab4;
+  border-radius: 6px;
+}

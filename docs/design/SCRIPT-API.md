@@ -2321,6 +2321,7 @@ Inside an in-game function the globals are these, and nothing else:
 | `Server.Report(data)`, `Server.OnMessage(fn)` | The way to and from the server (5.3). |
 | `ScreenText.Set(name, text, options?)`, `ScreenText.Remove(name)`, `ScreenText.RemoveAll()`, `ScreenText.GetWidth(text, options?)` | The resource's texts on this screen, in the game's own fonts (3.47). |
 | `Gfx.Create(file, options?)` | One of the resource's `gfx_movies` drawn over the game by the game's own UI player; driven with `Set`, `Get`, `Call` on paths under its root, never with script in the movie. |
+| `MapProp.FindNear(position, radius, models)` | The map's own props of these models near a place, nearest first, at most once a frame. |
 | `Json`, `Hash`, `Vector2`, `Vector3`, `Vector4` | As on the server. |
 | `Resource.Name` | The resource's name. |
 | `print`, and Lua's own library | `print` writes to the player's debug log. |

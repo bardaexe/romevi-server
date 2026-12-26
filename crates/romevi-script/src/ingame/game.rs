@@ -31,6 +31,7 @@ mod dui_phone;
 mod gfx;
 mod install;
 mod keyboard;
+mod map_props;
 mod space;
 
 use dui::*;

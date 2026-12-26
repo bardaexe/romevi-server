@@ -24,6 +24,7 @@ impl Runner {
         self.natives_and_keys(primitives, resource, name)?;
         self.voice(primitives, resource, name)?;
         self.screen_text(primitives, resource, name)?;
+        self.map_props(primitives, resource, name)?;
         self.reports_and_messages(primitives, shared, resource)
     }
 
