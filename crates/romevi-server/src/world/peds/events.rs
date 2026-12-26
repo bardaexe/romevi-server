@@ -28,6 +28,13 @@ pub(crate) fn created(
     .map(|event| (0, event))
 }
 
+/// Resources hear a dead ped brought back to life as `romevi:pedRevived` `{ped}`.
+pub(crate) fn revived(ped: EntityId) -> Option<(u64, Event)> {
+    Event::new(super::PED_REVIVED, vec![json!({"ped": ped.get()})])
+        .ok()
+        .map(|event| (0, event))
+}
+
 /// Resources hear a ped's seat given up as `romevi:pedLeftVehicle` `{ped, vehicle, seat}`.
 pub(crate) fn left_vehicle(ped: EntityId, vehicle: EntityId, seat: i8) -> Option<(u64, Event)> {
     Event::new(

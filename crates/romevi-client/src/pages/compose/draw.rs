@@ -52,6 +52,7 @@ pub fn wanted(width: u32, height: u32) -> bool {
         return false;
     }
     if waited_for(Instant::now())
+        || super::model_screen::wanted()
         || crate::pages::social::shown().is_some()
         || crate::pages::social::opening(Instant::now()).is_some()
     {
@@ -94,6 +95,7 @@ pub fn missed() {
         compose.texture.iter_mut().for_each(Texture::forget);
         compose.overlay.forget();
     }
+    super::model_screen::missed();
 }
 
 /// The count of the frame presented now; none in a safe start (the drawing layer is off):
@@ -148,19 +150,21 @@ pub unsafe fn present(present: *const Present) -> bool {
     if content.servers.is_none() {
         super::phone_screen::off();
     }
-    if content.servers.is_none() && content.opening.is_none() && content.overlay.is_none() {
-        return false;
-    }
+    let own = content.opening.is_some() || content.overlay.is_some();
     // SAFETY: the caller's contract.
     let Some((device, list, target)) = (unsafe { lent(present) }) else {
         return false;
     };
+    // SAFETY: an open list on `device`; what it reads is kept until it has run.
+    unsafe { super::model_screen::frame(device, list, &keep) };
+    if !own && content.servers.is_none() {
+        return false;
+    }
     let mut all = COMPOSE.lock().unwrap_or_else(|e| e.into_inner());
     let Some(compose) = made_for(&mut all, device) else {
         return false;
     };
-    // SAFETY: an open list on `device`, live objects, the back buffer in the render-target state
-    // the contract promises; what the list reads is kept until it has run.
+    // SAFETY: as above; live objects, the back buffer in the state the contract promises.
     unsafe { compose.draw_all(device, list, target, present, frame, content, &keep) }
 }
 

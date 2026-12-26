@@ -156,6 +156,7 @@ impl<L> World<L> {
         self.sight.marks_mut().left(id);
         self.system_rules
             .forget(crate::world::features::rules::Scope::Player(id));
+        self.item_rules.forget(id);
         if self.players.remove(&id).is_some() {
             self.roster_changed();
         }

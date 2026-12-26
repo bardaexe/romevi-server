@@ -28,7 +28,11 @@ mod models;
 mod models_tests;
 mod objects;
 mod ped_looks;
+#[cfg(test)]
+mod ped_tasks_tests;
 pub(crate) mod peds;
+#[cfg(test)]
+mod peds_tests;
 mod respawns;
 #[cfg(test)]
 mod respawns_tests;
@@ -49,6 +53,7 @@ pub(crate) mod streets;
 #[cfg(test)]
 mod sync_tests;
 pub(crate) mod systems;
+mod unlocks;
 mod vehicles;
 
 pub(crate) use happenings::told;

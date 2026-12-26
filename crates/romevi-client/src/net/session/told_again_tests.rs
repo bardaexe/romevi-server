@@ -21,6 +21,7 @@ fn told_again(packet: &ToServer) -> Option<&'static str> {
         ToServer::PhoneSupport(_) | ToServer::PhoneState { .. } => Some("world::phone"),
         ToServer::AssetsState(_) => Some("assets"),
         ToServer::VoiceRecordable { .. } => Some("capture"),
+        ToServer::ScreenUsed { .. } => Some("world::model_screens, every few seconds"),
         ToServer::NuiCallback { .. }
         | ToServer::NuiReleased { .. }
         | ToServer::NativeResult { .. }
@@ -36,6 +37,7 @@ fn told_again(packet: &ToServer) -> Option<&'static str> {
         | ToServer::Dirt { .. }
         | ToServer::Plate { .. }
         | ToServer::Condition { .. }
+        | ToServer::Alarm { .. }
         | ToServer::TaskEnded { .. }
         | ToServer::RideSeat { .. }
         | ToServer::Take { .. }

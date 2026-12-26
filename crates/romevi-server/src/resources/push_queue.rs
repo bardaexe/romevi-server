@@ -71,7 +71,7 @@ pub(crate) fn channel() -> (PushSender, PushReceiver) {
 fn size(message: &Outgoing) -> usize {
     match message {
         Outgoing::Packets(bytes) => bytes.len(),
-        Outgoing::World => 0,
+        Outgoing::World | Outgoing::Unlocks => 0,
     }
 }
 

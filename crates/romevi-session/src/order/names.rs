@@ -31,6 +31,8 @@ pub const EXPLOSION: &str = "explosion";
 pub const PROJECTILE: &str = "projectile";
 /// [`Order::Fire`]'s name.
 pub const FIRE: &str = "fire";
+/// [`Order::FireOut`]'s name.
+pub const FIRE_OUT: &str = "fireOut";
 /// [`Order::BlastRefused`]'s name.
 pub const BLAST_REFUSED: &str = "blastRefused";
 /// [`Order::Proposal`]'s name.
@@ -101,6 +103,8 @@ pub const CARRIES: &str = "carries";
 /// [`Order::Spectate`]'s name.
 pub const SPECTATE: &str = "spectate";
 
+/// [`Order::Unlocks`]'s name.
+pub const UNLOCKS: &str = "unlocks";
 /// [`Order::Sits`]'s name.
 pub const SITS: &str = "sits";
 
@@ -115,6 +119,9 @@ pub const MAP_PART: &str = "mapPart";
 
 /// [`Order::Spared`]'s name.
 pub const SPARED: &str = "spared";
+
+/// [`Order::MapBounds`]'s name.
+pub const MAP_BOUNDS: &str = "mapBounds";
 
 /// [`Order::PedLooks`]'s name.
 pub const PED_LOOKS: &str = "pedLooks";
@@ -149,7 +156,7 @@ pub const AMMO: &str = "ammo";
 pub const MODEL: &str = "model";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 63] = [
+pub const NAMES: [&str; 66] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -163,6 +170,7 @@ pub const NAMES: [&str; 63] = [
     EXPLOSION,
     PROJECTILE,
     FIRE,
+    FIRE_OUT,
     BLAST_REFUSED,
     PROPOSAL,
     SEAT,
@@ -198,6 +206,7 @@ pub const NAMES: [&str; 63] = [
     MONEY,
     PHONE_MODELS,
     MAP_PART,
+    MAP_BOUNDS,
     SCENERY_HIDE,
     PHOTO,
     RECORD,
@@ -213,6 +222,7 @@ pub const NAMES: [&str; 63] = [
     PARTICLE_PLAY,
     PARTICLES_PUT,
     PARTICLES_STOP,
+    UNLOCKS,
 ];
 
 impl Order {
@@ -232,6 +242,7 @@ impl Order {
             Self::Explosion(_) => EXPLOSION,
             Self::Projectile(_) => PROJECTILE,
             Self::Fire(_) => FIRE,
+            Self::FireOut(_) => FIRE_OUT,
             Self::BlastRefused(_) => BLAST_REFUSED,
             Self::Proposal(_) => PROPOSAL,
             Self::Seat(_) => SEAT,
@@ -267,6 +278,7 @@ impl Order {
             Self::Money(_) => MONEY,
             Self::PhoneModels(_) => PHONE_MODELS,
             Self::MapPart(_) => MAP_PART,
+            Self::MapBounds(_) => MAP_BOUNDS,
             Self::SceneryHide(_) => SCENERY_HIDE,
             Self::Model(_) => MODEL,
             Self::Photo(_) => PHOTO,
@@ -283,6 +295,7 @@ impl Order {
             Self::ParticlePlay(_) => PARTICLE_PLAY,
             Self::ParticlesPut(_) => PARTICLES_PUT,
             Self::ParticlesStop(_) => PARTICLES_STOP,
+            Self::Unlocks(_) => UNLOCKS,
         }
     }
 }

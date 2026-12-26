@@ -126,8 +126,15 @@ pub(super) fn done(result: Result<(), Refused>) -> (bool, Option<&'static str>) 
     }
 }
 
+/// The resources' game UI, with `P.ui` installed for each resource.
+pub(super) fn installed(runtime: &mut Runtime, world: Option<Weak<Hub>>) -> Ui {
+    let ui = Ui::default();
+    install(runtime, Arc::clone(&ui), world);
+    ui
+}
+
 /// `P.ui` for resource `name`.
-pub(super) fn install(runtime: &mut Runtime, ui: Ui, world: Option<Weak<Hub>>) {
+fn install(runtime: &mut Runtime, ui: Ui, world: Option<Weak<Hub>>) {
     runtime.also_configure(move |name, lua| {
         let Ok(p) = romevi_script::primitives(lua) else {
             return Ok(());

@@ -13,6 +13,9 @@ use std::sync::Weak;
 use super::entity::{GONE, answer, flag, id_of, living_ped, read, server, set, word};
 use super::player::look::{colours, look};
 
+/// What `revive` answers for a ped that is not dead.
+const ALIVE: &str = "alive";
+
 /// A ped's state, seat and orders.
 pub(super) fn peds(name: &str, lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     seating(name, lua, table, world)?;
@@ -128,7 +131,7 @@ fn seating(name: &str, lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Res
     Ok(())
 }
 
-/// A ped's health and the most it can have.
+/// A ped's health, the most it can have, and its life given back.
 fn health(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     let hub = world.clone();
     set(
@@ -152,6 +155,22 @@ fn health(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
                 Err(why) => return Ok((false, Some(why))),
             };
             Ok(answer(server(&hub)?.set_ped_health(ped, health)))
+        })?,
+    )?;
+    // revive(id, health?): only a dead ped; a living one answers `alive`.
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "revive",
+        lua.create_function(move |_, (id, health): (i64, Option<f32>)| {
+            let ped = match living_ped(&hub, id) {
+                Ok(_) => return Ok((false, Some(ALIVE))),
+                Err("dead") => id_of(id),
+                Err(why) => return Ok((false, Some(why))),
+            };
+            let Some(ped) = ped else { return Ok(GONE) };
+            Ok(answer(server(&hub)?.revive_ped(ped, health)))
         })?,
     )?;
     let hub = world.clone();
@@ -322,6 +341,17 @@ fn argument_text(args: &[Value], i: usize) -> String {
     }
 }
 
+/// The task named `name` that is about someone, `target` (a player's id or a ped's): fighting
+/// them, riding with them or fleeing from them.
+fn toward(name: &str, target: u64) -> Option<Task> {
+    match name {
+        "combat" => Some(Task::Combat { target }),
+        "ride" => Some(Task::Ride { player: target }),
+        "flee" => Some(Task::Flee { target }),
+        _ => None,
+    }
+}
+
 /// `task(ped, name, ...)`: an order. The ped must be alive.
 fn ordering(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     let hub = world.clone();
@@ -372,13 +402,9 @@ fn ordering(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
                         blend_in_ms: number(6) as u16,
                         blend_out_ms: number(7) as u16,
                     }),
-                    "combat" => Some(Task::Combat {
-                        target: number(0) as u64,
-                    }),
+                    "combat" | "ride" | "flee" => toward(&name, number(0) as u64),
                     "turn" => Task::turn(number(0) as f32),
-                    "ride" => Some(Task::Ride {
-                        player: number(0) as u64,
-                    }),
+                    "cower" => Some(Task::Cower),
                     _ => return Err(mlua::Error::runtime("no such task")),
                 };
                 let Some(task) = task else {

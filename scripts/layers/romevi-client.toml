@@ -35,6 +35,7 @@ world = ["platform", "game", "world", "combat", "gameui"]
 # (`map_objects::tick`), so the frame's order (pinned) does not change, and share the objects'
 # orders, requests and clearing.
 "world/models" = ["platform", "game", "assets"]
+"world/model_screens" = ["platform", "game"]
 "world/objects" = ["platform", "game", "world/registry", "assets", "world/map_objects"]
 "world/map_objects" = ["platform", "game"]
 # Exception: the street population adopts the game's own cars and peds as shared vehicles and
@@ -49,6 +50,7 @@ world = ["platform", "game", "world", "combat", "gameui"]
 "world/indoors" = ["platform", "game", "world/registry", "world/interiors"]
 "world/interiors" = ["platform", "game"]
 "world/map_parts" = ["platform", "game"]
+"world/map_props" = ["platform", "game"]
 "world/scenery" = ["platform", "game"]
 "world/animations" = ["platform", "game", "world/registry"]
 "world/attachments" = ["platform", "game", "world/registry"]
@@ -66,7 +68,10 @@ combat = ["platform", "game", "world/registry", "world/others", "world/peds"]
 # Exception: a page's callback taken by an in-game function is answered to the page by the
 # mailbox (`pages::host::deliver`, `pages::host::fail`).
 # The in-game `Voice` calls go to the game's voice (`voice::local`), through the runtime's bridge.
-ingame = ["platform", "game", "world/registry", "pages", "voice!"]
+# The in-game `Gfx` calls go to the game movies (`gfx::local`), through the runtime's bridge.
+# `MapProp.FindNear` in an in-game function asks the map's props (`world::map_props::near`)
+# through the runtime's bridge, as the voice's calls do.
+ingame = ["platform", "game", "world/registry", "pages", "voice!", "gfx", "world/map_props"]
 # Exception: gameui/mod.rs (GPL, not edited) asks the key prompts whether the game's own UI is
 # up (`prompts::native_ui`).
 gameui = ["platform", "game", "world/registry", "prompts"]
@@ -76,7 +81,8 @@ prompts = ["platform", "game", "world/registry"]
 # it also sends the natives' answers back and clears their queue after a reconnect.
 # pages/dui reads the game's camera (`game::native`) in its frame step, to place the pages drawn
 # into the world.
-pages = ["platform", "game", "ingame", "prompts", "natives", "gameui", "assets"]
+# The game movies come with a resource's page files (`gfx::arrived`, `gfx::gone`).
+pages = ["platform", "game", "ingame", "prompts", "natives", "gameui", "assets", "gfx"]
 # Proximity voice: the engine's life, its talk key and its scene. Pages and voice do not use each
 # other: the frame and the input export carry values between them.
 voice = ["platform"]

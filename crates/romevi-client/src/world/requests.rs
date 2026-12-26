@@ -5,13 +5,13 @@
 
 use romevi_session::{entity::Report, packet::ToServer};
 
-use super::{look, models, money, objects, peds, phone, sitting, streets, vehicles};
+use super::{look, model_screens, models, money, objects, peds, phone, sitting, streets, vehicles};
 
 /// What this game asks the server for: seats and vehicles, the peds' tasks that ended here,
 /// pickups, the map's objects broken or looted here, street population, what the player did with
 /// the game's UI for resources (`crate::gameui`), with the phone ([`phone`]), the answers to look orders, the player's sit
-/// ([`sitting`]), the game's own money's changes ([`money`]) and what the server asked of models
-/// ([`models`]).
+/// ([`sitting`]), the game's own money's changes ([`money`]), what the server asked of models
+/// ([`models`]) and the screens the player uses ([`model_screens`]).
 pub(crate) fn requests() -> Vec<ToServer> {
     let mut asked = vehicles::requests();
     asked.extend(peds::requests());
@@ -23,6 +23,7 @@ pub(crate) fn requests() -> Vec<ToServer> {
     asked.extend(sitting::requests());
     asked.extend(money::requests());
     asked.extend(models::requests());
+    asked.extend(model_screens::requests());
     asked
 }
 

@@ -49,6 +49,7 @@
 
 mod bodies;
 mod body;
+mod body_game;
 mod controls;
 mod doors;
 mod effects;
@@ -65,6 +66,8 @@ mod wasted;
 mod world_loot;
 
 #[cfg(test)]
+mod body_tests;
+#[cfg(test)]
 mod radio_tests;
 #[cfg(test)]
 mod screen_tests;
@@ -76,6 +79,7 @@ mod world_loot_tests;
 use std::sync::Mutex;
 use std::time::Instant;
 
+use romevi_session::Order;
 use romevi_session::features::Features;
 
 use crate::game::Game;
@@ -172,9 +176,16 @@ pub(crate) fn census(game: &Game, free_roam: bool, population: Option<&Populatio
     }
 }
 
-/// The server's features arrived, on the session's thread.
-pub(crate) fn received(features: Option<&Features>) {
-    unlocks::received(features);
+/// The server's orders for the systems, on the session's thread, after the features among them
+/// were kept (`crate::world::features`).
+pub(crate) fn orders(received: &[Order]) {
+    if received
+        .iter()
+        .any(|order| matches!(order, Order::Features(_)))
+    {
+        unlocks::received(crate::platform::features::current().as_ref());
+    }
+    unlocks::orders(received);
 }
 
 /// Leaving the server for another (a switch): each system switched off is put back as its
@@ -193,8 +204,10 @@ pub(crate) fn leave(game: &Game) {
 }
 
 /// Once a frame while the world is put back: the bodies closed to a search are opened again, the
-/// world's items are shown and its safes filled, the story's doors and the radio get their locks back, and a movie the game did not take back is tried again.
+/// world's items are shown and its safes filled, the story's doors and the radio get their locks
+/// back, and a movie, the stamina drain or focus the game did not take back is tried again.
 pub(crate) fn give_back(game: &Game) {
+    body::give_back(game);
     bodies::give_back(game);
     world_loot::give_back(game);
     doors::give_back(game);
@@ -202,10 +215,15 @@ pub(crate) fn give_back(game: &Game) {
     screens::tick(game, None, Instant::now());
 }
 
-/// Whether a body is still closed to a search, an item hidden, a safe emptied, a story door or the radio without a lock or a
-/// movie off the screen.
+/// Whether a body is still closed to a search, an item hidden, a safe emptied, a story door or the
+/// radio without a lock, a movie off the screen, or the character without its stamina drain or focus.
 pub(crate) fn giving_back() -> bool {
-    bodies::holds() || world_loot::holds() || doors::holds() || radio::holds() || screens::holds()
+    body::holds()
+        || bodies::holds()
+        || world_loot::holds()
+        || doors::holds()
+        || radio::holds()
+        || screens::holds()
 }
 
 /// Whether a system is still switched off for a server.

@@ -14,6 +14,7 @@ pub(crate) mod join;
 pub mod launcher;
 mod launcher_stream;
 pub(crate) mod log;
+pub(crate) mod model_screen;
 pub(crate) mod parts_off;
 pub(crate) mod phone_screen;
 pub(crate) mod radio;

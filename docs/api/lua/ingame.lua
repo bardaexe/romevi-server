@@ -7,6 +7,7 @@
 
 ---What a method gives with `false` when the world says no.
 ---@alias reason
+---| 'alive' # The ped is not dead, so there is nothing to bring back.
 ---| 'bucket' # The two are in different routing buckets.
 ---| 'dead' # The player or ped is dead.
 ---| 'destroyed' # The vehicle is a wreck, and stays one.
@@ -14,7 +15,7 @@
 ---| 'full' # The server has no room: no free seat (`sv_maxclients`), or as many players held while they connect as `sv_connecting_max` allows.
 ---| 'gone' # The object no longer exists: the player left, or the entity was deleted.
 ---| 'hidden' # The player does not see it now.
----| 'in-vehicle' # The player sits in a vehicle.
+---| 'in-vehicle' # The player or ped sits in a vehicle.
 ---| 'invalid' # The amount is not one (negative, or not a whole number), a voice range of that name does not exist, an entry's label is not one it may have, or a player would be fastened to themselves or in a ring (`player:AttachTo`).
 ---| 'limit' # Too much or too many: a balance would pass its most (2,147,483,647), or a rate or a count was reached; nothing changed.
 ---| 'locked' # It is locked.
@@ -33,6 +34,7 @@
 ---| 'too-large' # The picture is more than 512 pixels on a side or more than 160 KiB.
 ---| 'unarmed' # The server gave the player no weapon (player:GiveWeapon), so there is nothing to put it on.
 ---| 'unknown' # There is no such entry.
+---| 'unknown-item' # The name or hash is no item the game locks.
 ---| 'unsupported' # The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), or the player's game cannot give a skin's height.
 
 ---What `Player.OnAmmoChanged` and `Player.OnAmmoChanging` hand over about one kind of ammunition.
@@ -191,6 +193,10 @@
 ---@field name string Its whole name.
 ---@field size integer Its size in bytes.
 
+---What `World.StartFire` takes besides the place and the owner.
+---@class FireOptions
+---@field duration? number Seconds it lasts, 1 to 600. Left out, the fire is ordered once and kept 20 seconds.
+
 ---What `Http.Request` sends.
 ---@class HttpRequestOptions
 ---@field url string An `http://` or `https://` address.
@@ -221,6 +227,13 @@
 ---@field offset? Vector3|table On an entity, a player or a model's object: where on it, in metres to its right, its front and up. It turns with it.
 ---@field facing? boolean False shows it without the player turned to it. True if left out: the game's own rule.
 ---@field onFoot? boolean Hidden from players in a vehicle. True if left out.
+
+---One of a resource's lasting fires (`World.GetFires`).
+---@class LastingFire
+---@field id integer Its id, as `World.StartFire` gave it.
+---@field position Vector3 Where it burns.
+---@field owner Player? The player blamed for its damage, while they are on the server.
+---@field secondsLeft number How long until it goes out.
 
 ---An object of the map the server holds as broken or looted (`World.GetMapObjects`).
 ---@class MapObject
@@ -891,6 +904,119 @@ function Dui_methods:SetPhoneApp(app) end
 ---@return boolean # True.
 function Dui_methods:OpenPhoneApp() end
 
+---Shows the DUI on the screen the game draws on its props of these models (a cash machine's glass, say), from the next time the game puts one up, or gives the screens back.
+---
+---Many of the game's props draw a screen of their own while the game uses them: the glass of a cash
+---machine during a visit, for one. Name the models (one, or a list of up to 8; names or 64-bit
+---keys, `Hash.Model(name)`), and from the next time the game puts such a screen on a prop of one of
+---them, the screen shows this DUI instead of what the game draws there. The game's own walk-up,
+---camera, hand and way out stay as they are, so the game's cash machines need `atms` on. `index`
+---picks one of the prop's screens (the game's index of it, any by default).
+---
+---The DUI's size is the page's: the screen is stretched to it. A cash machine's screen was seen
+---square, 1024 by 1024, on a glass about 4:3, so a page of 1024 by 768 or 1280 by 960 fits it. A
+---model is one DUI's at a time: another DUI of the same resource takes it over, another
+---resource's raises; a game has at most 4 DUIs on models' screens. `nil`, deleting the DUI or the
+---end of its run gives the screens back from the next time. Raises when the DUI was deleted or is
+---on the phone's screen. Answers false where pages cannot go on models' screens in this game
+---(another game build, as the game's log says, or a game in a safe start, which draws no pages). With the developer switch `ROMEVI_SCREENS_TRACE=1`
+---the game's log names every screen the game puts on a prop, with the prop's model and place: how
+---to find which models carry one. New, Windows only, and still needs checking in the game.
+---
+---With `use = true` the screen being up means the player is using the prop: their server hears it
+---(`Player.OnModelScreenOpened`, `player:GetModelScreen`), and while it lasts refuses the transfers
+---the game's own menu under the page makes. The actions in `hold` are held from the game each
+---frame of the visit, and `dui:WasActionPressed` reads them; the keyboard still comes through
+---`Key.WasPressed`. Never hold the player's movement. Which actions a prop's menu answers to needs
+---finding in the game.
+---
+---**Put a page on the glass of a cash machine while the player uses it**
+---```lua
+----- Your machines' models: the game's log names each screen's prop (ROMEVI_SCREENS_TRACE=1).
+---local MACHINES = { 'prop_am_barrier_rope_01c' }
+---
+---local bankScreen = InGameFunction(function(models)
+---    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })
+---    if not glass:SetOnModelScreen(models) then return end
+---    while true do
+---        local screen = glass:GetModelScreen()
+---        glass:Send({ open = screen ~= nil and screen.shown })
+---        Thread.Wait(250)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    bankScreen:Run(player, MACHINES)
+---end)
+---```
+---
+---See: ref:method/Dui:GetModelScreen
+---@param models (string|integer|(string|integer)[])? The models, by name or 64-bit key; nil gives the screens back.
+---@param options? table `index`: the prop's screen, 0 or more (any when not given); `use`: the screen being up means the player uses the prop (a cash machine's visit); `hold`: with `use`, up to 16 of the game's actions (`'INPUT_...'` names or ids) that are the page's while they do.
+---@return boolean # True; false where this game cannot show pages on models' screens.
+function Dui_methods:SetOnModelScreen(models, options) end
+
+---Whether one of the game's actions this DUI holds on a used screen went down this frame.
+---
+---Only for an action in the `hold` of `dui:SetOnModelScreen(models, { use = true, hold = ... })`,
+---while the player uses the screen (`dui:GetModelScreen().used`). The press that started the visit
+---does not count. Whether the game still says a held action went down needs checking in the game;
+---the keyboard always comes through `Key.WasPressed`. Raises when the DUI was deleted.
+---
+---**Pass a held action of the game on to the page on a used screen**
+---```lua
+---local usedScreen = InGameFunction(function(models, action)
+---    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })
+---    glass:SetOnModelScreen(models, { use = true, hold = { action } })
+---    while true do
+---        if glass:WasActionPressed(action) then glass:Send({ accept = true }) end
+---        Thread.Wait(0)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    usedScreen:Run(player, { 'prop_am_barrier_rope_01c' }, 'INPUT_PHONE')
+---end)
+---```
+---
+---See: ref:method/Dui:SetOnModelScreen
+---@param action string|integer The game's action, by its name (`'INPUT_...'`) or its id.
+---@return boolean
+function Dui_methods:WasActionPressed(action) end
+
+---The screen of a prop this DUI is on now, while the game has one up.
+---
+---Read once a frame: `entity` is the prop (a handle for natives), `model` its model key as `'0x'`
+---and 16 hex digits, `position` where it stands, and `shown` whether the screen shows the page yet.
+---`shown` stays false when the game's own picture is still on the glass: the page was not put on
+---it this time (another screen of the same size was up, or the game made its view of the screen
+---in a way the framework did not follow); the game's log says which. Nil while no such screen is
+---up. `used` is true while the player uses it (a claim with `use`, shown). Raises when the DUI was
+---deleted.
+---
+---**Tell the page where the machine it is on stands**
+---```lua
+---local glassInfo = InGameFunction(function(models)
+---    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })
+---    glass:SetOnModelScreen(models)
+---    while true do
+---        local screen = glass:GetModelScreen()
+---        if screen ~= nil then
+---            glass:Send({ model = screen.model, x = screen.position.x, y = screen.position.y })
+---        end
+---        Thread.Wait(500)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    glassInfo:Run(player, { 'prop_am_barrier_rope_01c' })
+---end)
+---```
+---
+---See: ref:method/Dui:SetOnModelScreen
+---@return table? # `{ entity, model, position, shown, used }`, or nil.
+function Dui_methods:GetModelScreen() end
+
 ---Removes the DUI from the world and unloads its page.
 ---
 ---**Show a sign for ten seconds, then remove it**
@@ -953,6 +1079,215 @@ function Dui.Create(page, options) end
 ---@param value any Anything.
 ---@return boolean
 function Dui.Is(value) end
+
+---One of the resource's game movies, drawn over this player's game by the game's own UI player.
+---
+---A game movie is a Scaleform file of the resource's `gfx_movies`: shapes, text fields, the game's
+---fonts and button icons, and frames, without script. The game draws it with its own UI player,
+---in its own frame, so it looks like the game's HUD, stays sharp at any resolution and costs far
+---less than a page. The in-game function drives it: `gfx:Set` sets a text or a property,
+---`gfx:Call` calls a method of a clip such as `gotoAndStop`, `gfx:Get` reads one back. It cannot
+---be clicked.
+---
+---A movie belongs to the run of the in-game function that made it, and goes when that run ends, or
+---when the resource stops. A run shows at most 2 movies at once and a game at most 4, all
+---resources together. Each movie takes at most 30 calls a frame.
+---
+---**Show a speed movie at the lower right for every player who spawns**
+---```lua
+---local showSpeed = InGameFunction(function()
+---    local speed = Gfx.Create('hud/speed.gfx', { x = 0.8, y = 0.85, width = 0.18, height = 0.12 })
+---    while true do
+---        local ped = Native.Player.PLAYER_PED_ID()
+---        speed:Set('speed.text', tostring(math.floor(Native.Entity.GET_ENTITY_SPEED(ped) * 3.6)))
+---        Thread.Wait(100)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    showSpeed:Run(player)
+---end)
+---```
+---
+---See: ref:manifest/gfx_movies
+---@class Gfx
+---@field Id integer The movie's number in this game.
+---@field File string The movie file it shows.
+---@field Shown boolean Whether it is shown (`gfx:Show`).
+local Gfx_methods = {}
+
+---Moves or resizes the movie; the options not given stay as they were.
+---
+---**Move a movie to the top left after three seconds**
+---```lua
+---local moving = InGameFunction(function()
+---    local movie = Gfx.Create('hud/speed.gfx', { x = 0.8, y = 0.85, width = 0.18, height = 0.12 })
+---    Thread.Wait(3000)
+---    movie:Place({ x = 0.02, y = 0.02 })
+---    while true do Thread.Wait(1000) end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    moving:Run(player)
+---end)
+---```
+---@param options table `x`, `y`, `width`, `height` (parts of the screen), `order`.
+---@return boolean # True.
+function Gfx_methods:Place(options) end
+
+---Shows or hides the movie; a hidden movie keeps what was set in it.
+---
+---**Hide a movie while the player is in a vehicle**
+---```lua
+---local onFoot = InGameFunction(function()
+---    local movie = Gfx.Create('hud/steps.gfx', { x = 0.8, y = 0.85, width = 0.18, height = 0.12 })
+---    while true do
+---        local ped = Native.Player.PLAYER_PED_ID()
+---        movie:Show(not Native.Ped.IS_PED_IN_ANY_VEHICLE(ped, false, false, false))
+---        Thread.Wait(250)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    onFoot:Run(player)
+---end)
+---```
+---@param shown? boolean False hides it; true or none shows it.
+---@return boolean # True.
+function Gfx_methods:Show(shown) end
+
+---Sets a variable or a property under the movie's root, such as a text field's text.
+---
+---`path` is names joined by dots, each of letters, digits and `_`: `speed.text` is the text of the
+---text field named `speed` on the movie's stage, `needle.rotation` the rotation of the clip named
+---`needle`. The value is nil, a boolean, a number or a text of up to 1024 bytes.
+---
+---**Write the player's health into a movie's text field every half second**
+---```lua
+---local health = InGameFunction(function()
+---    local movie = Gfx.Create('hud/health.gfx', { x = 0.02, y = 0.85, width = 0.15, height = 0.1 })
+---    while true do
+---        local ped = Native.Player.PLAYER_PED_ID()
+---        movie:Set('health.text', tostring(Native.Entity.GET_ENTITY_HEALTH(ped)))
+---        Thread.Wait(500)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    health:Run(player)
+---end)
+---```
+---@param path string Where under the movie's root, such as `'speed.text'`.
+---@param value any Nil, a boolean, a number or a text.
+---@return boolean # True.
+function Gfx_methods:Set(path, value) end
+
+---Reads a variable or a property under the movie's root.
+---
+---**Read back a clip's frame after moving it**
+---```lua
+---local frames = InGameFunction(function()
+---    local movie = Gfx.Create('hud/gauge.gfx')
+---    movie:Call('needle.gotoAndStop', 30)
+---    print('the needle is on frame', movie:Get('needle.currentFrame'))
+---end)
+---
+---Player.OnSpawned(function(player)
+---    frames:Run(player)
+---end)
+---```
+---@param path string Where under the movie's root, such as `'needle.currentFrame'`.
+---@return any # Nil, a boolean, a number or a text; nil when nothing is there.
+function Gfx_methods:Get(path) end
+
+---Calls a method under the movie's root, such as a clip's `gotoAndStop`, and returns what it returns.
+---
+---Up to 10 arguments, each nil, a boolean, a number or a text of up to 1024 bytes.
+---
+---**Turn a gauge's needle by sending its clip to a frame**
+---```lua
+---local gauge = InGameFunction(function()
+---    local movie = Gfx.Create('hud/gauge.gfx', { x = 0.8, y = 0.8, width = 0.18, height = 0.18 })
+---    for frame = 1, 60 do
+---        movie:Call('needle.gotoAndStop', frame)
+---        Thread.Wait(50)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    gauge:Run(player)
+---end)
+---```
+---@param path string The method, such as `'needle.gotoAndStop'`.
+---@param ___ any Its arguments.
+---@return any # What it returned, or nil.
+function Gfx_methods:Call(path, ___) end
+
+---Removes the movie from the screen.
+---
+---**Delete a movie when the player dies**
+---```lua
+---local untilDeath = InGameFunction(function()
+---    local movie = Gfx.Create('hud/speed.gfx')
+---    local ped = Native.Player.PLAYER_PED_ID()
+---    while not Native.Entity.IS_ENTITY_DEAD(ped) do Thread.Wait(250) end
+---    print('deleted', movie:Delete())
+---end)
+---
+---Player.OnSpawned(function(player)
+---    untilDeath:Run(player)
+---end)
+---```
+---@return boolean # False when it was already gone.
+function Gfx_methods:Delete() end
+
+---One of the resource's game movies, drawn over this player's game by the game's own UI player.
+---@class romevi.class.Gfx
+Gfx = {}
+
+---Shows one of the resource's `gfx_movies` over the game, at once.
+---
+---`x` and `y` are the movie's top left corner and `width` and `height` its size, as parts of the
+---screen from 0 to 1; with none given it fills the screen. The movie's stage is fitted into that
+---rectangle. `order`, 0 to 1000 (0 by default), puts movies with a higher order over those with a
+---lower one; all of them draw over the game's picture. When the resource's files are still on
+---their way to this player (right after a join), the call waits until they are there. Raises outside a
+---run, past a limit, for an option it does not know, or for a file that is not one of the
+---resource's `gfx_movies`.
+---
+---**Show a movie over the whole screen for five seconds**
+---```lua
+---local flash = InGameFunction(function()
+---    local banner = Gfx.Create('hud/banner.gfx')
+---    Thread.Wait(5000)
+---    banner:Delete()
+---end)
+---
+---Player.OnSpawned(function(player)
+---    flash:Run(player)
+---end)
+---```
+---@param file string One of the resource's `gfx_movies`, such as `'hud/speed.gfx'`.
+---@param options? table `x`, `y`, `width`, `height` (parts of the screen), `order` (integer).
+---@return Gfx
+function Gfx.Create(file, options) end
+
+---Whether a value is a `Gfx`.
+---
+---**Tell a movie from other values**
+---```lua
+---local check = InGameFunction(function()
+---    local movie = Gfx.Create('hud/speed.gfx')
+---    print(Gfx.Is(movie), Gfx.Is('hud/speed.gfx'))
+---end)
+---
+---Player.OnSpawned(function(player)
+---    check:Run(player)
+---end)
+---```
+---@param value any Anything.
+---@return boolean
+function Gfx.Is(value) end
 
 ---What registering a hook or an event handler returns.
 ---
@@ -1174,6 +1509,75 @@ function Key.WasPressed(key) end
 ---@param key string|integer The key.
 ---@return boolean
 function Key.WasReleased(key) end
+
+---The map's own props near a place in this player's game, found by their model.
+---
+---The map's props are the game's own furniture of the world: cash machines, vending machines,
+---payphones, signs and the like. Most of them are parts of the map, not objects a native can find,
+---so `MapProp.FindNear` asks the game's own search of the map, and the game's objects too, for the
+---models a resource names.
+---
+---The map is the same in every player's game, so a resource can also find a prop once, keep its
+---position in a table, and use that on the server. This is new and still needs checking in the
+---game: on a game build whose search is not the one expected, it finds nothing.
+---
+---**Tell the server where the nearest rope barrier is**
+---```lua
+---local findMachine = InGameFunction(function()
+---    local here = Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID(), true)
+---    local props = MapProp.FindNear(here, 30.0, { 'prop_am_barrier_rope_01c', 'prop_am_gate_compound_02b_l' })
+---    if props[1] then Server.Report({ position = props[1].position }) end
+---end)
+---
+---Command.Register('barrier', function(player)
+---    if not player then return end
+---    findMachine:Run(player):OnReport(function(data)
+---        print(player.Name .. ' has a barrier at ' .. tostring(data.position))
+---    end)
+---end)
+---```
+---
+---See: ref:class/Dui, ref:function/Map.HideObject
+---@class MapProp
+MapProp = {}
+
+---The props of the given models within `radius` metres of `position`, nearest first.
+---
+---`models` is one model or a list of 1 to 16, each a model's name or its 64-bit key, as
+---`Map.HideObject` takes them. `radius` is more than 0 and at most 50 metres. At most 64 props come
+---back, each a table: `model` (its 64-bit key), `position` (its origin, a `Vector3`), `rotation`
+---(pitch, roll and heading in degrees, as `dui:AddQuad` takes it, or nil when the game's transform
+---of the prop did not read as one) and `distance` (metres from `position`).
+---
+---A function may ask once a frame; a second call in the same frame raises "call it less often".
+---Raises for a wrong argument. An empty list when nothing is near, or on a game build where the
+---search is not the expected one (the game's log says so once).
+---
+---**Show a page above the nearest rope barrier**
+---```lua
+---local showOnBarrier = InGameFunction(function()
+---    local here = Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID(), true)
+---    local barrier = MapProp.FindNear(here, 20.0, 'prop_am_barrier_rope_01c')[1]
+---    if not barrier then return false end
+---    local page = Dui.Create('ui/sign.html', { width = 640, height = 480 })
+---    page:AddQuad('barrier', {
+---        position = barrier.position + Vector3(0.0, 0.0, 1.2),
+---        rotation = barrier.rotation,
+---        width = 0.4, height = 0.3,
+---    })
+---    Thread.Wait(10000)
+---    return true
+---end)
+---
+---Command.Register('sign', function(player)
+---    if player then showOnBarrier:Run(player) end
+---end)
+---```
+---@param position Vector3 Where to look from.
+---@param radius number How far, in metres: more than 0, at most 50.
+---@param models string|integer|table A model's name or 64-bit key, or a list of 1 to 16.
+---@return table # The props found, nearest first.
+function MapProp.FindNear(position, radius, models) end
 
 ---The game's own functions, by domain: `Native.<Domain>.<NAME>(...)`.
 ---

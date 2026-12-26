@@ -64,6 +64,10 @@ pub(crate) fn orders() -> Vec<Order> {
             token: "ab".repeat(16),
         }),
         Order::SpawnHeld(order::SpawnHeld { held: true }),
+        Order::Unlocks(order::Unlocks {
+            on: vec![0xF238_661C],
+            off: vec![7],
+        }),
         Order::Carries(order::Carries {
             pairs: vec![(2, 5)],
         }),
@@ -99,6 +103,9 @@ pub(crate) fn orders() -> Vec<Order> {
         Order::MapPart(order::MapPart {
             part: 0xD2AC_78DD_CC22_801D,
             shown: Some(false),
+        }),
+        Order::MapBounds(order::MapBounds {
+            boxes: vec![[[29_000.0, -29_500.0, -50.0], [29_800.0, -28_000.0, 600.5]]],
         }),
         Order::SceneryHide(order::SceneryHide {
             model: 0x29D3_6E39_2298_8B3D,
@@ -205,6 +212,10 @@ pub(crate) fn orders() -> Vec<Order> {
             player: 2,
             vehicle: 0,
             weapon: 0,
+        }),
+        Order::FireOut(order::FireOut {
+            at: [5.0, 5.0, 5.0],
+            radius: 10.0,
         }),
         Order::BlastRefused(order::BlastRefused {
             claim: order::Claim::Projectile,

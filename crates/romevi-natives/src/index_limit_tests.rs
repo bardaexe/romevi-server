@@ -323,6 +323,71 @@ const HELD: &[(&str, &str, Option<f64>, Option<f64>)] = &[
         Some(0.0),
         Some(0.0),
     ),
+    (
+        "GET_PED_AS_GROUP_MEMBER",
+        "memberNumber",
+        Some(0.0),
+        Some(18.0),
+    ),
+    (
+        "_INVENTORY_GET_ASYNC_COLLECTION_STATE",
+        "collection",
+        Some(0.0),
+        Some(14.0),
+    ),
+    ("_GET_STORED_MESSAGE_COUNT", "i0", Some(0.0), Some(5.0)),
+    (
+        "_IS_STATE_FLAG_OF_CONTENT_LOCATION_SET",
+        "stateFlag",
+        Some(0.0),
+        Some(31.0),
+    ),
+    ("_TRY_GET_SPAWN_POINT_FOR_GUID", "i1", Some(0.0), Some(31.0)),
+    (
+        "_IS_PLAYER_TRANSIENT_FLAG_SET",
+        "flag",
+        Some(0.0),
+        Some(63.0),
+    ),
+    (
+        "_JUNCTION_GET_ENTRANCE_INFO",
+        "entrance",
+        Some(0.0),
+        Some(22.0),
+    ),
+    (
+        "_SET_MATERIAL_FILL_LEVEL_FOR_ENTITY",
+        "expressionType",
+        Some(0.0),
+        Some(5.0),
+    ),
+    (
+        "_SET_MATERIAL_VECTOR_FOR_ENTITY",
+        "i1",
+        Some(0.0),
+        Some(5.0),
+    ),
+    (
+        "_GET_NUMBER_OF_BALLS_HIT_FIRST_BY_BALL",
+        "ball",
+        Some(0.0),
+        Some(15.0),
+    ),
+    (
+        "_GET_NUMBER_OF_BALL_CUSHION_HITS",
+        "ball",
+        Some(0.0),
+        Some(15.0),
+    ),
+    (
+        "_GET_NUMBER_OF_CUSHIONS_HIT_BEFORE_BALL_CONTACT",
+        "ball",
+        Some(0.0),
+        Some(15.0),
+    ),
+    ("GET_ENTITY_VELOCITY", "boneIndex", Some(-1.0), Some(-1.0)),
+    ("_ADD_MEMBER_TO_AI_GROUP", "i1", Some(-1.0), Some(-1.0)),
+    ("_SET_TYRE_PRESET", "preset", Some(-1.0), Some(3.0)),
 ];
 
 /// Natives that change a ped's flag sets from a script array whose every element is used as an

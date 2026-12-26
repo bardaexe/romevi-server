@@ -243,6 +243,7 @@ has every argument and result.
 | A target on a prop model (`addModel`, `AddTargetModel`) | [`Interaction.CreateOnModel(model, options)`](ref:function/Interaction.CreateOnModel) | Each game finds the objects; `Interaction.OnUsed` gives the place used. One for each model. |
 | `FreezeEntityPosition(vehicle, on)` | [`vehicle:SetFrozen(on)`](ref:method/Vehicle:SetFrozen) | Peds, objects and players have their own `SetFrozen`. |
 | `SetEntityInvincible(vehicle, on)` | [`vehicle:SetInvincible(on)`](ref:method/Vehicle:SetInvincible) | Once, on the server. |
+| `StartVehicleAlarm(vehicle)`, `IsVehicleAlarmActivated(vehicle)` | [`vehicle:SetAlarm(true)`](ref:method/Vehicle:SetAlarm), [`vehicle:IsAlarmOn()`](ref:method/Vehicle:IsAlarmOn) | Once, on the server: every game near hears it. [`Vehicle.OnAlarmChanged`](ref:hook/Vehicle.OnAlarmChanged) says when one goes off. |
 | `GetEntityBoneIndexByName` with `GetWorldPositionOfEntityBone` | [`entity:GetBonePosition(bone)`](ref:method/Entity:GetBonePosition), [`entity:AskBone(bone)`](ref:method/Entity:AskBone) | On the server, by name. The names are GTA VI's own: print `entity:GetBones()`. |
 | `GetPedBoneCoords` | [`player:AskBone(bone)`](ref:method/Player:AskBone) | A promise. |
 | `GetModelDimensions` | [`Model.GetSize(model)`](ref:function/Model.GetSize), [`entity:GetSize()`](ref:method/Entity:GetSize) | Nil until a game was asked once. |

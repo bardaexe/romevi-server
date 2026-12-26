@@ -52,6 +52,13 @@ const RIDE_OFFSET: [i16; 3] = [0, -100, 0];
 const RIDE_SPEED: u16 = 200;
 /// A ped's guid in the two 64-bit cells natives take: the high half after this shift.
 const HIGH_HALF: u32 = 64;
+/// `TASK_FLEE_PED`'s `fleeType` and `fleeFlags` (the 64-bit cell): the game's plain flight.
+const FLEE_TYPE: i32 = 0;
+const FLEE_FLAGS: i64 = 0;
+/// `TASK_COWER`'s `duration`: until another task.
+const COWER_UNTIL_ANOTHER: i32 = -1;
+/// `TASK_COWER`'s `emotionalPreset`: none.
+const COWER_PRESET: u32 = 0;
 
 /// The game's entity for a task's target: a player (the local one or a stand-in), a shared ped
 /// or a shared vehicle.
@@ -129,7 +136,40 @@ pub(super) fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) 
                 &[ped, other, json!(0), flags, json!(0), json!(0)],
             )
         }
+        Task::Flee { .. } | Task::Cower => afraid(game, me, ped, task),
     }
+}
+
+/// Start fleeing from someone (false while they are not in this game: tried again) or cowering.
+fn afraid(game: &Game, me: Option<PlayerId>, ped: Value, task: &Task) -> bool {
+    match task {
+        Task::Flee { target: id } => match target(game, me, *id) {
+            Some(other) => game.run(native!("TASK_FLEE_PED"), &flee_arguments(ped, other)),
+            None => false,
+        },
+        _ => cower(game, ped),
+    }
+}
+
+/// `ped` cowers where it stands until another task.
+fn cower(game: &Game, ped: Value) -> bool {
+    game.run(native!("TASK_COWER"), &cower_arguments(ped))
+}
+
+/// `TASK_FLEE_PED`'s arguments: `ped` runs from `other` the game's plain way.
+pub(super) fn flee_arguments(ped: Value, other: Value) -> [Value; 4] {
+    [ped, other, json!(FLEE_TYPE), json!(FLEE_FLAGS)]
+}
+
+/// `TASK_COWER`'s arguments: `ped` cowers until another task, from nobody in particular (a null
+/// ped: its two cells 0), with no emotional preset.
+pub(super) fn cower_arguments(ped: Value) -> [Value; 4] {
+    [
+        ped,
+        json!(COWER_UNTIL_ANOTHER),
+        Value::Null,
+        json!(COWER_PRESET),
+    ]
 }
 
 /// `TASK_GO_TO_COORD_ANY_MEANS`: `ped` goes to `to` (f32 bits) at `speed` (cm/s).
@@ -217,19 +257,25 @@ pub(super) fn animation(task: &Task) -> Option<ScriptedAnim> {
     )
 }
 
+/// Whether the animations of `dictionary` are still loading (asked for here). One the game does not
+/// have is not waited for.
+pub(super) fn dictionary_loads(game: &Game, dictionary: &str) -> bool {
+    let hash = json!(romevi_natives::joaat(dictionary));
+    if !game.bool(native!("DOES_ANIM_DICT_EXIST"), std::slice::from_ref(&hash)) {
+        tracing::debug!("no animation dictionary {dictionary}");
+        return false;
+    }
+    game.run(native!("REQUEST_ANIM_DICT"), std::slice::from_ref(&hash));
+    !game.bool(native!("HAS_ANIM_DICT_LOADED"), &[hash])
+}
+
 /// Play `block`, an animation of `dictionary`, on `ped` (this build has no `TASK_PLAY_ANIM`: its
 /// one animation native is `PLAY_ENTITY_SCRIPTED_ANIM`, which takes a block,
 /// docs/design/NATIVES-TRACED.md). Whether it could start now: false while the dictionary
 /// loads. A dictionary the game does not have is not waited for; the task then ends as one the
 /// ped does not run.
 pub(super) fn animate(game: &Game, guid: u128, dictionary: &str, block: &ScriptedAnim) -> bool {
-    let hash = json!(romevi_natives::joaat(dictionary));
-    if !game.bool(native!("DOES_ANIM_DICT_EXIST"), std::slice::from_ref(&hash)) {
-        tracing::debug!("no animation dictionary {dictionary}");
-        return true;
-    }
-    game.run(native!("REQUEST_ANIM_DICT"), std::slice::from_ref(&hash));
-    if !game.bool(native!("HAS_ANIM_DICT_LOADED"), &[hash]) {
+    if dictionary_loads(game, dictionary) {
         return false;
     }
     // SAFETY: the entity's two cells, then the address of the framework's own block, which
@@ -248,8 +294,8 @@ pub(super) fn animate(game: &Game, guid: u128, dictionary: &str, block: &Scripte
     true
 }
 
-/// Whether `task`, started `since`, has ended on `ped`. Standing, wandering, following and
-/// fighting go on until another task.
+/// Whether `task`, started `since`, has ended on `ped`. Standing, wandering, following,
+/// fighting, fleeing and cowering go on until another task.
 pub(super) fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [f32; 3]) -> bool {
     match task {
         Task::Animation { duration, .. } => {
@@ -315,7 +361,9 @@ pub(super) fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [
         | Task::Wander
         | Task::Follow { .. }
         | Task::Combat { .. }
-        | Task::Ride { .. } => false,
+        | Task::Ride { .. }
+        | Task::Flee { .. }
+        | Task::Cower => false,
     }
 }
 

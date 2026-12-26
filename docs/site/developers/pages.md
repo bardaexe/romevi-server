@@ -15,7 +15,9 @@ server sends the page messages, and answers what the page calls.
 For a prompt in the world, a plain list of items, a yes-or-no question or a notice, the game's
 own UI may be all you need, with no page: see
 [Interactions, menus and notices](interactions-and-menus.md). To draw a page on a sign or a
-screen in the world instead, see [Pages in the world](world-pages.md).
+screen in the world instead, see [Pages in the world](world-pages.md). For a small HUD that is
+always on, such as a speedometer, a game movie costs far less than a page: see
+[Game movies](game-movies.md).
 
 ## The manifest
 

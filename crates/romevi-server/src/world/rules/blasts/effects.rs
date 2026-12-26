@@ -295,6 +295,8 @@ impl<L: Sight> World<L> {
             return decisions;
         }
         let (now, spawn) = (moment.now, moment.requires_spawn);
+        let shown = self.blast_place(player, spawn);
+        self.keep_lasting_fires(&mut decisions, player, shown, now);
         let place = self.blast_alive(player, spawn);
         let bucket = self.blast_bucket(Some(player));
         let exposure = self.blasts.exposure_in(player, bucket, place, now);

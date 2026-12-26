@@ -134,7 +134,8 @@ description = """
 dead player back, and ends the server's own respawn after a death (`death_system`). A spawn ordered before their game reached the server's world waits until then.
 The first spawn after joining is done when the player sees the world: their game holds them there
 until the ground is loaded, then takes its loading screen down (or, after a held spawn or a
-reconnect, lifts a short black fade).
+reconnect, lifts a short black fade). A later spawn 150 metres or more from where they are is done
+the same way, under a black fade of 5 seconds at most; a nearer one at once.
 """
 params = [
   { name = "position", type = "Vector3|Vector4|table", doc = "A place on the map; a `Vector4`'s `w` is the heading." },
@@ -398,6 +399,26 @@ params = [{ name = "team", type = "string", optional = true, doc = "A name of 1 
 returns = [{ type = "boolean", doc = "False once they left." }]
 
 [[class.method]]
+name = "GetModelScreen"
+summary = "The game model's screen they use now, with a resource's page on it."
+description = """
+A screen opens when their game shows the page of an in-game function's DUI on a prop's screen
+it is using (`dui:SetOnModelScreen(models, { use = true })`), and the server took it: the resource
+runs and has `dui_pages`, and the prop is within 10 metres of where the server has the living
+player. It closes when the game says so or goes silent about it for 15 seconds, when they die, go
+more than 15 metres away, reconnect or leave, and when the resource stops.
+While it is open, a transfer the game itself makes (an ATM's own menu under the page) is refused
+without asking `Player.OnMoneyChanging`: do the page's deposits with `player:Deposit` and
+`player:Withdraw`. A player has one open at a time.
+
+That a screen is open, `model` and `position` are the word of the player's game; the server knows
+only that the place is near the player. Where it matters that a machine stands there, compare
+`position` with a list of your own.
+"""
+returns = [{ type = "table?", doc = "`{ resource, model, position }` (the model as `'0x'` and 16 hex digits), or nil." }]
+see = ["ref:hook/Player.OnModelScreenOpened", "ref:method/Dui:SetOnModelScreen"]
+
+[[class.method]]
 name = "GetTeam"
 summary = "Their team."
 returns = [{ type = "string?", doc = "Nil when they have none." }]
@@ -632,7 +653,7 @@ description = """
 `police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,
 `body_loot`, `weapon_drops`, `world_loot`,
 `gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,
-`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, `talking_faces`, the unlocks such as
+`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, `talking_faces`, `arrest_release`, the unlocks such as
 `unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type
 (`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml
 and over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this
@@ -664,6 +685,50 @@ returns = [{ type = "boolean", doc = "False once they left." }]
 name = "GetGameSystems"
 summary = "Every game system and place type with what this player's game is told."
 returns = [{ type = "table<string, boolean>?", doc = "On or off by setting name; nil once they left." }]
+
+[[class.method]]
+name = "SetUnlock"
+summary = "Unlocks one item for this player, or leaves it to the game's own lock."
+description = """
+For a server that sells or gives out single items: a livery, a weapon part, a tattoo. `true`
+shows the item as unlocked in the game's own lists, whatever the setting of its kind says
+(`unlock_vehicle_liveries` and the others); `false` leaves it to the game's own lock even while
+its kind is on; `nil` takes this resource's rule back. Their game is told at once.
+
+`item` is the item's name, or its hash. A vehicle part is named by its shop item, which starts
+with `vehiclemod_`: `vehiclemod_akane_bonnet_01`, not `akane_bonnet_01`.
+
+`unknown-item` when the name is no weapon, weapon part, vehicle part, garment, style, make-up or
+tattoo the game locks. The game's features and story steps are not items, and neither is what
+comes with a paid edition of the game. `limit` when the player already has 4,096 items with a
+rule.
+
+The rule is this resource's: when another resource sets the same item for this player, the later
+call wins, and when one takes its rule back or stops, the other's counts again. It keeps while
+their game reconnects and goes when they leave or the resource stops, so set what a player owns
+again when they join. It gives the player nothing, and a player with a changed game can show
+themselves anything: check on the server what they own before you put it on.
+"""
+params = [
+  { name = "item", type = "string|integer", doc = "The item's name, or its 32-bit hash." },
+  { name = "unlocked", type = "boolean", optional = true, doc = "Unlocked, or the game's own lock; nil takes this resource's rule back." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "unknown-item", "limit"]
+see = ["ref:method/Player:SetGameSystem"]
+
+[[class.method]]
+name = "IsUnlocked"
+summary = "Whether the server unlocks an item for this player."
+description = "What their game is told: the latest resource's rule for the item (`player:SetUnlock`), else whether its kind is on for them. False means that the game's own lock counts, not that the item is locked: a new game leaves many open. False too for an item of no known kind, and once they left. To ask the game itself, call its native `UNLOCK_IS_UNLOCKED`."
+params = [{ name = "item", type = "string|integer", doc = "The item's name, or its 32-bit hash." }]
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "GetUnlocks"
+summary = "The items resources unlocked or left locked for this player."
+description = "Only single items with a rule (`player:SetUnlock`), every resource's; the kinds that are on are in `player:GetGameSystems()`."
+returns = [{ type = "table<integer, boolean>?", doc = "By the item's hash; nil once they left." }]
 
 [[class.method]]
 name = "GetCash"
@@ -1142,6 +1207,36 @@ args = [
   { name = "player", type = "Player" },
   { name = "change", type = "MoneyChange" },
 ]
+
+[[class.hook]]
+name = "OnModelScreenOpened"
+summary = "A player started using a game model's screen that shows a resource's page."
+description = """
+Heard when their game shows an in-game function's page on a prop's screen it is using
+(`dui:SetOnModelScreen` with `use`), and the server took it (`player:GetModelScreen` says when).
+`screen.resource` is the resource whose page it is, `screen.model` the prop's model, and
+`screen.position` where it stands. The game's own transfers are refused until it closes.
+"""
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "screen", type = "table", doc = "`{ resource, model, position }`." },
+]
+see = ["ref:method/Player:GetModelScreen"]
+
+[[class.hook]]
+name = "OnModelScreenClosed"
+summary = "A player stopped using a game model's screen that showed a resource's page."
+description = """
+Heard when their game says the visit ended or goes silent about it, when they die, go away,
+reconnect or leave, and when the resource stops. `screen` is the one `Player.OnModelScreenOpened` gave.
+"""
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "screen", type = "table", doc = "`{ resource, model, position }`." },
+]
+see = ["ref:method/Player:GetModelScreen"]
 
 [[class.hook]]
 name = "OnMoneyChanging"

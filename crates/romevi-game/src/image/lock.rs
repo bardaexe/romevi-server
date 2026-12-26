@@ -263,8 +263,9 @@ fn tls_array() -> Option<u64> {
     None
 }
 
+/// The calling thread's id, as Windows gives it.
 #[cfg(windows)]
-fn current_thread() -> u32 {
+pub(crate) fn current_thread() -> u32 {
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn GetCurrentThreadId() -> u32;
@@ -274,7 +275,7 @@ fn current_thread() -> u32 {
 }
 
 #[cfg(not(windows))]
-fn current_thread() -> u32 {
+pub(crate) fn current_thread() -> u32 {
     0
 }
 

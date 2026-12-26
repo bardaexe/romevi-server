@@ -1391,7 +1391,6 @@ src/gfx/known.rs: 0x102D7C0
 src/gfx/known.rs: 0x102D8E0
 src/gfx/known.rs: 0x542F330
 src/gfx/known.rs: 0x55AAD00
-src/gfx/known.rs: 0x4E73670
 src/gfx/known.rs: 0x525FC10
 src/gfx/known.rs: 0xD07710
 src/gfx/known.rs: 0x503E5B0
@@ -1444,7 +1443,6 @@ src/gfx/known.rs: const REGISTER: Code = Code { name: "the movie draw list's add
 src/gfx/known.rs: const UNREGISTER: Code = Code { name: "the movie draw list's remove", rva: 0x102_D8E0, bytes: "56 57 48 83 EC 28 48 89 CE", }
 src/gfx/known.rs: const BUILD: Code = Code { name: "the movie draw command builder", rva: 0x542_F330, bytes: "56 57 48 83 EC 28 48 8B 41 78", }
 src/gfx/known.rs: const COMMAND_SIZE: Code = Code { name: "the movie draw command size", rva: 0x55A_AD00, bytes: "B8 30 00 00 00 C3", }
-src/gfx/known.rs: const THREAD_ID: Code = Code { name: "the player's thread id", rva: 0x4E7_3670, bytes: "56 48 83 EC 20 65 48 8B 04", }
 src/gfx/known.rs: const MOVIE_RELEASE: Code = Code { name: "a movie instance's release", rva: 0x525_FC10, bytes: "56 57 48 83 EC 28 F0 FF 49 08", }
 src/gfx/known.rs: const DEFINITION_RELEASE: Code = Code { name: "a movie definition's release", rva: 0xD0_7710, bytes: "56 48 83 EC 20 F0 FF 49 08", }
 src/gfx/known.rs: const ADD_REF: Code = Code { name: "a player object's added reference", rva: 0x503_E5B0, bytes: "F0 FF 41 08 C3", }
@@ -1803,6 +1801,135 @@ src/guards/far_grid.rs: 0x90
 src/guards/far_grid.rs: 0x90
 src/guards/far_grid.rs: const SPLIT: usize = 0x45_DA40
 src/guards/far_grid.rs: const NOT_THIS_BUILD: Refused = "the code is not this build's"
+src/guards/far_world.rs: 0x9E71460
+src/guards/far_world.rs: 0x9E71470
+src/guards/far_world.rs: 0x78B0B50
+src/guards/far_world.rs: 0x40
+src/guards/far_world.rs: 0x5BB0550
+src/guards/far_world.rs: 0x56
+src/guards/far_world.rs: 0x57
+src/guards/far_world.rs: 0x48
+src/guards/far_world.rs: 0x83
+src/guards/far_world.rs: 0xEC
+src/guards/far_world.rs: 0x28
+src/guards/far_world.rs: 0x48
+src/guards/far_world.rs: 0x8B
+src/guards/far_world.rs: 0x35
+src/guards/far_world.rs: 0xF3
+src/guards/far_world.rs: 0x05
+src/guards/far_world.rs: 0xD0
+src/guards/far_world.rs: 0x01
+src/guards/far_world.rs: 0x48
+src/guards/far_world.rs: 0x85
+src/guards/far_world.rs: 0xF6
+src/guards/far_world.rs: 0x74
+src/guards/far_world.rs: 0x2E
+src/guards/far_world.rs: 0x48
+src/guards/far_world.rs: 0x83
+src/guards/far_world.rs: 0xC6
+src/guards/far_world.rs: 0x08
+src/guards/far_world.rs: 0x89
+src/guards/far_world.rs: 0xCF
+src/guards/far_world.rs: 0x2982345
+src/guards/far_world.rs: 0x298233D
+src/guards/far_world.rs: 0x5BB0577
+src/guards/far_world.rs: 0x8B
+src/guards/far_world.rs: 0x51
+src/guards/far_world.rs: 0x40
+src/guards/far_world.rs: 0x89
+src/guards/far_world.rs: 0x79
+src/guards/far_world.rs: 0x40
+src/guards/far_world.rs: 0x5BB05C5
+src/guards/far_world.rs: 0xC6
+src/guards/far_world.rs: 0x47
+src/guards/far_world.rs: 0x28
+src/guards/far_world.rs: 0x00
+src/guards/far_world.rs: 0x2853AA9
+src/guards/far_world.rs: 0x8B
+src/guards/far_world.rs: 0x0D
+src/guards/far_world.rs: 0xB9
+src/guards/far_world.rs: 0xFC
+src/guards/far_world.rs: 0x0E
+src/guards/far_world.rs: 0x08
+src/guards/far_world.rs: 0x2B
+src/guards/far_world.rs: 0x4F
+src/guards/far_world.rs: 0x44
+src/guards/far_world.rs: 0x81
+src/guards/far_world.rs: 0xF9
+src/guards/far_world.rs: 0x60
+src/guards/far_world.rs: 0xEA
+src/guards/far_world.rs: 0x00
+src/guards/far_world.rs: 0x00
+src/guards/far_world.rs: 0x7C
+src/guards/far_world.rs: 0x04
+src/guards/far_world.rs: 0xC6
+src/guards/far_world.rs: 0x47
+src/guards/far_world.rs: 0x28
+src/guards/far_world.rs: 0x01
+src/guards/far_world.rs: 0x2853A69
+src/guards/far_world.rs: 0x83
+src/guards/far_world.rs: 0x7F
+src/guards/far_world.rs: 0x40
+src/guards/far_world.rs: 0x02
+src/guards/far_world.rs: 0xC5
+src/guards/far_world.rs: 0xF8
+src/guards/far_world.rs: 0x28
+src/guards/far_world.rs: 0x0D
+src/guards/far_world.rs: 0x2B
+src/guards/far_world.rs: 0xF1
+src/guards/far_world.rs: 0x4E
+src/guards/far_world.rs: 0x07
+src/guards/far_world.rs: 0xC5
+src/guards/far_world.rs: 0xF8
+src/guards/far_world.rs: 0x28
+src/guards/far_world.rs: 0x15
+src/guards/far_world.rs: 0x13
+src/guards/far_world.rs: 0xF1
+src/guards/far_world.rs: 0x4E
+src/guards/far_world.rs: 0x07
+src/guards/far_world.rs: const LOW: usize = 0x9E7_1460
+src/guards/far_world.rs: const HIGH: usize = 0x9E7_1470
+src/guards/far_world.rs: const WATCH: usize = 0x78B_0B50
+src/guards/far_world.rs: const STATE: usize = 0x40
+src/guards/far_world.rs: const SET_WATCH: usize = 0x5BB_0550
+src/guards/far_world.rs: const SETTER_WATCH_DISPLACEMENT: usize = 9
+src/guards/far_world.rs: const SETTER_WATCH_END: usize = 13
+src/guards/far_world.rs: const READ_LOW_AT: usize = 0x298_2345
+src/guards/far_world.rs: const READ_HIGH_AT: usize = 0x298_233D
+src/guards/far_world.rs: const READ_DISPLACEMENT: usize = 4
+src/guards/far_world.rs: const READ_LEN: usize = 8
+src/guards/far_world.rs: const WORLD: Box3 = [ [-32_768.0, -32_768.0, -1_700.0], [32_768.0, 32_768.0, 2_700.0], ]
+src/guards/far_world.rs: const MARGIN: f32 = 1_000.0
+src/guards/far_world_live.rs: 0x85
+src/guards/far_world_live.rs: 0xC9
+src/guards/far_world_live.rs: 0x74
+src/guards/far_world_live.rs: 0x10
+src/guards/far_world_live.rs: 0x48
+src/guards/far_world_live.rs: 0xB8
+src/guards/far_world_live.rs: 0x83
+src/guards/far_world_live.rs: 0x38
+src/guards/far_world_live.rs: 0x00
+src/guards/far_world_live.rs: 0x74
+src/guards/far_world_live.rs: 0x01
+src/guards/far_world_live.rs: 0xC3
+src/guards/far_world_live.rs: 0x56
+src/guards/far_world_live.rs: 0x57
+src/guards/far_world_live.rs: 0x48
+src/guards/far_world_live.rs: 0x83
+src/guards/far_world_live.rs: 0xEC
+src/guards/far_world_live.rs: 0x28
+src/guards/far_world_live.rs: 0x48
+src/guards/far_world_live.rs: 0xBE
+src/guards/far_world_live.rs: 0x48
+src/guards/far_world_live.rs: 0x8B
+src/guards/far_world_live.rs: 0x36
+src/guards/far_world_live.rs: 0x48
+src/guards/far_world_live.rs: 0x85
+src/guards/far_world_live.rs: 0xF6
+src/guards/far_world_live.rs: const STOLEN: usize = 16
+src/guards/far_world_live.rs: const SWITCH_AT: usize = 6
+src/guards/far_world_live.rs: const FLOAT: usize = size_of::<f32>()
+src/guards/far_world_live.rs: const CORNER: usize = 3 * FLOAT
 src/guards/forced_save.rs: 0x1B6B6FB
 src/guards/forced_save.rs: 0x83
 src/guards/forced_save.rs: 0xF8
@@ -3819,6 +3946,228 @@ src/guards/title.rs: const COMPONENT_COMPARE_LEN: usize = 5
 src/guards/title.rs: const COMPONENT_TAKE_FROM: usize = 11
 src/guards/title.rs: const COMPONENT_NONE: usize = 0xF9_771F
 src/guards/title.rs: const COMPONENT_RETURN_BEFORE: usize = 0x26
+src/guards/type_files.rs: 0x5B78F40
+src/guards/type_files.rs: 0x50CEF40
+src/guards/type_files.rs: 0x5B78F97
+src/guards/type_files.rs: 0x7C21B70
+src/guards/type_files.rs: 0x56
+src/guards/type_files.rs: 0x57
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x83
+src/guards/type_files.rs: 0xEC
+src/guards/type_files.rs: 0x28
+src/guards/type_files.rs: 0x80
+src/guards/type_files.rs: 0x3D
+src/guards/type_files.rs: 0x23
+src/guards/type_files.rs: 0x8C
+src/guards/type_files.rs: 0x0A
+src/guards/type_files.rs: 0x02
+src/guards/type_files.rs: 0x00
+src/guards/type_files.rs: 0x75
+src/guards/type_files.rs: 0x7E
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x05
+src/guards/type_files.rs: 0x8A
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x0A
+src/guards/type_files.rs: 0x02
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x8D
+src/guards/type_files.rs: 0x15
+src/guards/type_files.rs: 0x5E
+src/guards/type_files.rs: 0x42
+src/guards/type_files.rs: 0xC1
+src/guards/type_files.rs: 0x00
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x3D
+src/guards/type_files.rs: 0x8C
+src/guards/type_files.rs: 0x5F
+src/guards/type_files.rs: 0x04
+src/guards/type_files.rs: 0x05
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x35
+src/guards/type_files.rs: 0x6E
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x0A
+src/guards/type_files.rs: 0x02
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x8D
+src/guards/type_files.rs: 0x0D
+src/guards/type_files.rs: 0x6F
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x0A
+src/guards/type_files.rs: 0x02
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x85
+src/guards/type_files.rs: 0xC0
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x0F
+src/guards/type_files.rs: 0x45
+src/guards/type_files.rs: 0xD0
+src/guards/type_files.rs: 0x80
+src/guards/type_files.rs: 0x3D
+src/guards/type_files.rs: 0x70
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x0A
+src/guards/type_files.rs: 0x02
+src/guards/type_files.rs: 0x00
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x0F
+src/guards/type_files.rs: 0x49
+src/guards/type_files.rs: 0xCA
+src/guards/type_files.rs: 0x31
+src/guards/type_files.rs: 0xD2
+src/guards/type_files.rs: 0xE8
+src/guards/type_files.rs: 0x46
+src/guards/type_files.rs: 0x92
+src/guards/type_files.rs: 0x44
+src/guards/type_files.rs: 0xFF
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x4F
+src/guards/type_files.rs: 0x08
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x57
+src/guards/type_files.rs: 0x10
+src/guards/type_files.rs: 0x41
+src/guards/type_files.rs: 0x89
+src/guards/type_files.rs: 0xC0
+src/guards/type_files.rs: 0x41
+src/guards/type_files.rs: 0x89
+src/guards/type_files.rs: 0xF1
+src/guards/type_files.rs: 0xE8
+src/guards/type_files.rs: 0xA4
+src/guards/type_files.rs: 0x5F
+src/guards/type_files.rs: 0x55
+src/guards/type_files.rs: 0xFF
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x8D
+src/guards/type_files.rs: 0x0D
+src/guards/type_files.rs: 0x5D
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x0A
+src/guards/type_files.rs: 0x02
+src/guards/type_files.rs: 0x89
+src/guards/type_files.rs: 0xC2
+src/guards/type_files.rs: 0x41
+src/guards/type_files.rs: 0xB8
+src/guards/type_files.rs: 0x10
+src/guards/type_files.rs: 0x00
+src/guards/type_files.rs: 0x00
+src/guards/type_files.rs: 0x00
+src/guards/type_files.rs: 0x89
+src/guards/type_files.rs: 0xC6
+src/guards/type_files.rs: 0xE8
+src/guards/type_files.rs: 0x3E
+src/guards/type_files.rs: 0x7F
+src/guards/type_files.rs: 0x9C
+src/guards/type_files.rs: 0xFF
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x8D
+src/guards/type_files.rs: 0x0D
+src/guards/type_files.rs: 0x8F
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x0A
+src/guards/type_files.rs: 0x02
+src/guards/type_files.rs: 0x89
+src/guards/type_files.rs: 0xF2
+src/guards/type_files.rs: 0xE8
+src/guards/type_files.rs: 0xA0
+src/guards/type_files.rs: 0xFC
+src/guards/type_files.rs: 0x04
+src/guards/type_files.rs: 0xFC
+src/guards/type_files.rs: 0x89
+src/guards/type_files.rs: 0x35
+src/guards/type_files.rs: 0x12
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x0A
+src/guards/type_files.rs: 0x02
+src/guards/type_files.rs: 0xC6
+src/guards/type_files.rs: 0x05
+src/guards/type_files.rs: 0xA3
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x0A
+src/guards/type_files.rs: 0x02
+src/guards/type_files.rs: 0x01
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x83
+src/guards/type_files.rs: 0xC4
+src/guards/type_files.rs: 0x28
+src/guards/type_files.rs: 0x5F
+src/guards/type_files.rs: 0x5E
+src/guards/type_files.rs: 0xC3
+src/guards/type_files.rs: 0x85
+src/guards/type_files.rs: 0xD2
+src/guards/type_files.rs: 0x74
+src/guards/type_files.rs: 0x2A
+src/guards/type_files.rs: 0x41
+src/guards/type_files.rs: 0x89
+src/guards/type_files.rs: 0xD2
+src/guards/type_files.rs: 0x44
+src/guards/type_files.rs: 0x89
+src/guards/type_files.rs: 0xC0
+src/guards/type_files.rs: 0x31
+src/guards/type_files.rs: 0xD2
+src/guards/type_files.rs: 0x41
+src/guards/type_files.rs: 0xF7
+src/guards/type_files.rs: 0xF2
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x04
+src/guards/type_files.rs: 0xD1
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x85
+src/guards/type_files.rs: 0xC0
+src/guards/type_files.rs: 0x74
+src/guards/type_files.rs: 0x16
+src/guards/type_files.rs: 0x44
+src/guards/type_files.rs: 0x39
+src/guards/type_files.rs: 0x00
+src/guards/type_files.rs: 0x74
+src/guards/type_files.rs: 0x06
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x40
+src/guards/type_files.rs: 0x08
+src/guards/type_files.rs: 0xEB
+src/guards/type_files.rs: 0xF0
+src/guards/type_files.rs: 0x8B
+src/guards/type_files.rs: 0x40
+src/guards/type_files.rs: 0x04
+src/guards/type_files.rs: 0x83
+src/guards/type_files.rs: 0xF8
+src/guards/type_files.rs: 0xFF
+src/guards/type_files.rs: 0x74
+src/guards/type_files.rs: 0x03
+src/guards/type_files.rs: 0x41
+src/guards/type_files.rs: 0x89
+src/guards/type_files.rs: 0xC1
+src/guards/type_files.rs: 0x44
+src/guards/type_files.rs: 0x89
+src/guards/type_files.rs: 0xC8
+src/guards/type_files.rs: 0xC3
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x83
+src/guards/type_files.rs: 0xEC
+src/guards/type_files.rs: 0x28
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0xB8
+src/guards/type_files.rs: 0xFF
+src/guards/type_files.rs: 0xD0
+src/guards/type_files.rs: 0x05
+src/guards/type_files.rs: 0x48
+src/guards/type_files.rs: 0x83
+src/guards/type_files.rs: 0xC4
+src/guards/type_files.rs: 0x28
+src/guards/type_files.rs: 0xC3
+src/guards/type_files.rs: const NAME: &str = "places for archetype files"
+src/guards/type_files.rs: const MORE_PLACES: u32 = 16_384
+src/guards/type_files.rs: const SET_UP: usize = 0x5B7_8F40
+src/guards/type_files.rs: const LOOKUP: usize = 0x50C_EF40
+src/guards/type_files.rs: const CALL_AT: usize = 0x5B7_8F97
+src/guards/type_files.rs: const IS_SET_UP: usize = 0x7C2_1B70
 src/guards/update.rs: 0x1537542
 src/guards/update.rs: 0xC5
 src/guards/update.rs: 0xFA
@@ -5515,6 +5864,9 @@ src/map.rs: const RETURN: u16 = 144
 src/map.rs: const GAME_REL: u8 = 3
 src/map.rs: const REMOVED_REL: u8 = 1
 src/map.rs: const OPERAND_AT: usize = 6
+src/map_props.rs: const AXIS_TOLERANCE: f32 = 0.01
+src/map_props.rs: const SAME_PLACE: f32 = 0.05
+src/map_props.rs: const STRAIGHT_UP: f32 = 1e-4
 src/money/sites.rs: 0x02EDE700
 src/money/sites.rs: 0x03338D40
 src/money/sites.rs: 0x02EB7360
@@ -6443,6 +6795,50 @@ src/reduced_damage.rs: const DRIVER: u64 = 0x4EB_3750
 src/reduced_damage.rs: const IS_PLAYER: u64 = 0x4E2_38F0
 src/reduced_damage.rs: const ENTITY_HANDLE: u64 = 0x9C
 src/reduced_damage.rs: const OTHER_BYTES: i32 = -1
+src/render_targets/cells.rs: const CELLS: usize = 4
+src/render_targets/handlers.rs: const ARGS_FIELD: u64 = 0
+src/render_targets/handlers.rs: const RESULTS_FIELD: u64 = 8
+src/render_targets/handlers.rs: const CELL_BYTES: u64 = 8
+src/render_targets/mod.rs: 0x1C97BB4B57671734
+src/render_targets/mod.rs: 0x3C052D0
+src/render_targets/mod.rs: 0x8322B5196D98C143
+src/render_targets/mod.rs: 0x3C17F90
+src/render_targets/mod.rs: 0xB349B42239365CDF
+src/render_targets/mod.rs: 0x3C06EF0
+src/render_targets/mod.rs: const ALLOCATE: Handler = Handler { name: "_ALLOCATE_RENDER_TARGET", id: 0x1C97_BB4B_5767_1734, offset: 0x3C0_52D0, }
+src/render_targets/mod.rs: const PUT_ON_ENTITY: Handler = Handler { name: "_UPDATE_RENDER_TARGET_ON_ENTITY", id: 0x8322_B519_6D98_C143, offset: 0x3C1_7F90, }
+src/render_targets/mod.rs: const DEALLOCATE: Handler = Handler { name: "_DEALLOCATE_RENDER_TARGET", id: 0xB349_B422_3936_5CDF, offset: 0x3C0_6EF0, }
+src/render_targets/mod.rs: const HASH_WITHIN: usize = 1024
+src/render_targets/prologue.rs: 0x50
+src/render_targets/prologue.rs: 0x57
+src/render_targets/prologue.rs: 0x41
+src/render_targets/prologue.rs: 0x48
+src/render_targets/prologue.rs: 0x49
+src/render_targets/prologue.rs: 0x4C
+src/render_targets/prologue.rs: 0x4D
+src/render_targets/prologue.rs: 0x48
+src/render_targets/prologue.rs: 0x83
+src/render_targets/prologue.rs: 0x81
+src/render_targets/prologue.rs: 0xEC
+src/render_targets/prologue.rs: 0x89
+src/render_targets/prologue.rs: 0x8B
+src/render_targets/prologue.rs: 0x8D
+src/render_targets/prologue.rs: 0x24
+src/render_targets/prologue.rs: const JUMP_BYTES: usize = 5
+src/render_targets/prologue.rs: const PUSH: std::ops::RangeInclusive<u8> = 0x50..=0x57
+src/render_targets/prologue.rs: const REX_B: u8 = 0x41
+src/render_targets/prologue.rs: const REX_W_PLAIN: u8 = 0x48
+src/render_targets/prologue.rs: const SUB_IMM8: u8 = 0x83
+src/render_targets/prologue.rs: const SUB_IMM32: u8 = 0x81
+src/render_targets/prologue.rs: const MODRM_SUB_RSP: u8 = 0xEC
+src/render_targets/prologue.rs: const MOV_TO: u8 = 0x89
+src/render_targets/prologue.rs: const MOV_FROM: u8 = 0x8B
+src/render_targets/prologue.rs: const LEA: u8 = 0x8D
+src/render_targets/prologue.rs: const MODE_REGISTER: u8 = 0b11
+src/render_targets/prologue.rs: const MODE_DISP8: u8 = 0b01
+src/render_targets/prologue.rs: const RM_SIB: u8 = 0b100
+src/render_targets/prologue.rs: const SIB_RSP: u8 = 0x24
+src/render_targets/queue.rs: const EVENTS_MOST: usize = 64
 src/respawn.rs: 0x08D17348
 src/respawn.rs: 0x9D2547
 src/respawn.rs: 0x7F9480
@@ -6887,6 +7283,8 @@ src/stream/code.rs: 0x0631CDD0
 src/stream/code.rs: 0x0764B240
 src/stream/code.rs: 0x07C21AC8
 src/stream/code.rs: 0x4A
+src/stream/code.rs: 0x44
+src/stream/code.rs: 0x60
 src/stream/code.rs: 0x0ABCC598
 src/stream/code.rs: 0x0ABCC5B0
 src/stream/code.rs: 0x2A8
@@ -6912,6 +7310,8 @@ src/stream/code.rs: const RAW_VTABLE: u64 = 0x0631_CDD0
 src/stream/code.rs: const STREAMING_MANAGER: u64 = 0x0764_B240
 src/stream/code.rs: const MAP_TYPES_STORE: u64 = 0x07C2_1AC8
 src/stream/code.rs: const MAP_TYPES_TYPE: u32 = 0x4A
+src/stream/code.rs: const STORE_SLOT_COUNT: u64 = 0x44
+src/stream/code.rs: const STORE_USED_BITMAP: u64 = 0x60
 src/stream/code.rs: const HANDLES: u64 = 0x0ABC_C598
 src/stream/code.rs: const RESOURCE_BITS: u64 = 0x0ABC_C5B0
 src/stream/code.rs: const SLOT_ENTRY: u64 = 0x2A8
@@ -6963,6 +7363,9 @@ src/stream/live.rs: const SLOT_PERMANENT_BIT: u8 = 1
 src/stream/live.rs: const REQUEST_FLAGS: u16 = 2
 src/stream/live.rs: const REQUEST_TAKEN: u8 = 1
 src/stream/live.rs: const TEXT: std::ops::Range<u64> = 0x1000..0x5F4_0966
+src/stream/routes.rs: const NO_ROOM: Refusal = "the game has no room for another archetype file"
+src/stream/slots.rs: const MOST_SLOTS: u32 = 1 << 22
+src/stream/slots.rs: const BITS: u32 = u8::BITS
 src/texture_store/class.rs: const PAGE: u64 = 4096
 src/texture_store/class.rs: const BLOCK: u64 = 64 * 1024
 src/texture_store/class.rs: const SMALL_MAX: u64 = 64 * 1024
@@ -7086,6 +7489,41 @@ src/ui/list_menu.rs: const ANY_TABLE: u64 = 0xFFFF_FFFF_0000_0000
 src/ui/list_menu.rs: const MENU_LABELS: usize = POOL.len() - 1
 src/ui/list_menu.rs: const OBJECTIVE_LABEL: usize = POOL.len() - 1
 src/ui/list_menu.rs: const MOST_WORDS: usize = 120
+src/ui/map_parts.rs: 0x637630
+src/ui/map_parts.rs: 0x637640
+src/ui/map_parts.rs: 0x2761CE0
+src/ui/map_parts.rs: 0xAAD4060
+src/ui/map_parts.rs: 0x1012
+src/ui/map_parts.rs: 0x20
+src/ui/map_parts.rs: 0x100000000
+src/ui/map_parts.rs: 0x20
+src/ui/map_parts.rs: 0x60
+src/ui/map_parts.rs: 0x38
+src/ui/map_parts.rs: 0x90
+src/ui/map_parts.rs: 0x60
+src/ui/map_parts.rs: 0x70
+src/ui/map_parts.rs: 0x80
+src/ui/map_parts.rs: 0xF0
+src/ui/map_parts.rs: const QUERY: Code = Code { name: "the map's spatial query", rva: 0x63_7630, bytes: "E9 0B 00 00 00 CC", }
+src/ui/map_parts.rs: const QUERY_BODY: Code = Code { name: "the map's spatial query's body", rva: 0x63_7640, bytes: "56 57 53 48 83 EC 50", }
+src/ui/map_parts.rs: const HIDE_CALLBACK: Code = Code { name: "the model hide's part callback", rva: 0x276_1CE0, bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 28 48 85 C9", }
+src/ui/map_parts.rs: const QUERY_TABLE: u64 = 0xAAD_4060
+src/ui/map_parts.rs: const QUERY_KINDS: u32 = 0x1012
+src/ui/map_parts.rs: const QUERY_FIRST: u32 = 3
+src/ui/map_parts.rs: const QUERY_SECOND: u32 = 3
+src/ui/map_parts.rs: const QUERY_THIRD: u32 = 2
+src/ui/map_parts.rs: const QUERY_FOURTH: u32 = 0x20
+src/ui/map_parts.rs: const SHAPE_LAST: u64 = 0x1_0000_0000
+src/ui/map_parts.rs: const SHAPE_REST: usize = 8
+src/ui/map_parts.rs: const MOST: usize = 4096
+src/ui/map_parts.rs: const MOST_RADIUS: f32 = 50.0
+src/ui/map_parts.rs: const ARCHETYPE: u64 = 0x20
+src/ui/map_parts.rs: const MODEL_KEY: u64 = 0x60
+src/ui/map_parts.rs: const TRANSFORM: u64 = 0x38
+src/ui/map_parts.rs: const PLACE_IN_TRANSFORM: u64 = 0x90
+src/ui/map_parts.rs: const PLACE_POINTER: u64 = 0xF0
+src/ui/map_parts.rs: const NEAR_ZERO: f32 = 0.01
+src/ui/map_parts.rs: const PLACE_SLACK: f32 = 300.0
 src/ui/mod.rs: 0x1390610
 src/ui/mod.rs: 0x1CA1CD0
 src/ui/mod.rs: 0x4F97130

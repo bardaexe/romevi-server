@@ -148,3 +148,57 @@ fn the_hook_hears_a_change_with_its_reporter_or_nil() {
         ]
     );
 }
+
+/// Lasting fires from a script: started with a duration (an id), listed, stopped by id and near a
+/// place, and refused past the limits or with an option that is not one.
+const CAMP: &str = r#"
+assert(World.StartFire(Vector3(1, 2, 3)) == true, 'without options, as before')
+local done, id = World.StartFire(Vector3(10, 0, 0), nil, { duration = 30 })
+assert(done == true and math.type(id) == 'integer', 'an id')
+local fires = World.GetFires()
+assert(#fires == 1 and fires[1].id == id and fires[1].position.x == 10 and fires[1].owner == nil)
+assert(fires[1].secondsLeft > 29 and fires[1].secondsLeft <= 30, fires[1].secondsLeft)
+assert(World.StopFire(id) == true and World.StopFire(id) == false)
+assert(#World.GetFires() == 0)
+World.StartFire(Vector3(20, 0, 0), nil, { duration = 600 })
+World.StartFire(Vector3(21, 0, 0), nil, { duration = 1 })
+assert(World.StopFiresNear(Vector3(20, 0, 0), 5) == 2)
+assert(World.StopFiresNear(Vector3(20, 0, 0), 5, { bucket = 3 }) == 0)
+for _, call in ipairs({
+    function() World.StartFire(Vector3(0, 0, 0), nil, { duration = 0 }) end,
+    function() World.StartFire(Vector3(0, 0, 0), nil, { duration = 601 }) end,
+    function() World.StartFire(Vector3(0, 0, 0), nil, { lasting = true }) end,
+    function() World.StopFiresNear(Vector3(0, 0, 0), 101) end,
+    function() World.StopFiresNear(Vector3(0, 0, 0), 0.1) end,
+    function() World.StopFire('one') end,
+}) do
+    assert(not pcall(call))
+end
+for _ = 1, 16 do World.StartFire(Vector3(0, 0, 0), nil, { duration = 60 }) end
+local ok, why = pcall(World.StartFire, Vector3(0, 0, 0), nil, { duration = 60 })
+assert(not ok and tostring(why):find('16'), why)
+"#;
+
+#[test]
+fn resources_start_list_and_put_out_lasting_fires() {
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    fixture.resource("camp", "script 'server.lua'", CAMP);
+    let host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["camp".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    assert_eq!(server.shared.lasting_fires("camp").len(), 16);
+    // The resource stops: its fires go out.
+    server.shared.resource_stopped("camp");
+    assert!(server.shared.lasting_fires("camp").is_empty());
+}

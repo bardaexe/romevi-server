@@ -111,20 +111,20 @@ impl Movie {
     }
 
     /// The calling thread becomes the movie's capture thread, as the game's movie lock does
-    /// (`+0x4E735D0`).
+    /// (`+0x4E735D0`). The player's id of a thread is Windows's (`+0x4E73670` keeps what
+    /// `GetCurrentThreadId` answers); a game runtime may put its own function there, so it is
+    /// asked of Windows here.
     ///
     /// # Safety
     /// The movie is live; no other thread holds it.
     pub unsafe fn hold(&self, engine: &Engine) -> Result<(), Failure> {
-        let thread_id = engine.at(super::super::THREAD_ID.rva);
+        let thread_id = u64::from(crate::image::lock::current_thread());
         let set = engine.at(super::super::MOVIE_CAPTURE_THREAD.function);
-        // SAFETY: the checked functions; the thread id is the calling thread's.
+        // SAFETY: the checked function; the thread id is the calling thread's.
         unsafe {
             guarded(&mut || {
-                let thread_id: unsafe extern "C" fn() -> u64 =
-                    std::mem::transmute(thread_id as usize);
                 let set: unsafe extern "C" fn(u64, u64) = std::mem::transmute(set as usize);
-                set(self.address, thread_id());
+                set(self.address, thread_id);
             })
         }
         .map_err(Failure::from)

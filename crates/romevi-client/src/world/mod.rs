@@ -8,7 +8,7 @@
 //! [`requests`], [`reports`], [`clear`], [`moved`], [`features`], [`answers`]): each lists the
 //! features it reaches, in the order they always ran.
 
-use romevi_session::{Order, order::Spawned};
+use romevi_session::{Order, action::DEAD, order::Spawned};
 
 pub(crate) mod animations;
 pub(crate) mod attachments;
@@ -18,9 +18,12 @@ pub(crate) mod condition;
 pub(crate) mod indoors;
 pub(crate) mod interiors;
 pub(crate) mod look;
+pub(crate) mod map_bounds;
 pub(crate) mod map_objects;
 pub(crate) mod map_parts;
+pub(crate) mod map_props;
 pub(crate) mod marks;
+pub(crate) mod model_screens;
 pub(crate) mod models;
 pub(crate) mod money;
 pub(crate) mod objects;
@@ -74,8 +77,7 @@ pub(crate) unsafe fn tick(
     attributes::tick(&game);
     spectate::tick(&game, in_world);
     sitting::tick(&game, in_world, reading);
-    let alive = reading.is_some_and(|r| r.flags & romevi_session::action::DEAD == 0);
-    let watching = in_world && spawn::landed() && alive;
+    let watching = in_world && spawn::landed() && reading.is_some_and(|r| r.flags & DEAD == 0);
     money::tick(&game, watching, look::body_changes());
     crate::combat::ammo::tick(&game, watching);
     phone::model::tick(&game, view.me, in_world);
@@ -112,9 +114,11 @@ pub(crate) fn orders(received: &[Order]) {
     others::sit::orders(received);
     money::orders(received);
     map_parts::orders(received);
+    map_bounds::orders(received);
     scenery::orders(received);
     condition::orders(received);
     models::orders(received);
+    systems::orders(received);
 }
 
 /// A seat taken back starts outside the world again: everything the server ordered before is
@@ -153,6 +157,7 @@ pub(crate) fn clear() {
     sitting::clear();
     money::clear();
     map_parts::clear();
+    map_bounds::clear();
     scenery::clear();
     condition::clear();
     models::clear();
@@ -174,7 +179,6 @@ pub(crate) fn features(received: &[Order]) {
     }
     let after = crate::platform::features::current();
     places::received(before.as_ref(), after.as_ref());
-    systems::received(after.as_ref());
 }
 
 /// The answers to the server's spawn orders this game carried out.

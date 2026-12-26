@@ -9,7 +9,8 @@ src/combat/blasts/tick.rs::burning: IS_ENTITY_ON_FIRE/1
 src/combat/blasts/tick.rs::explosion_args: ADD_OWNED_EXPLOSION ADD_EXPLOSION
 src/combat/blasts/tick.rs::explode: _REMOVE_ALL_PROJECTILES_OWNED_BY_PED/1
 src/combat/blasts/tick.rs::fly: SHOOT_SINGLE_BULLET_BETWEEN_COORDS
-src/combat/blasts/tick.rs::ignite: START_ENTITY_FIRE/4 START_SCRIPT_FIRE/5
+src/combat/blasts/tick.rs::ignite: START_ENTITY_FIRE/4 GET_NUMBER_OF_FIRES_IN_RANGE START_SCRIPT_FIRE/5
+src/combat/blasts/tick.rs::put_out: STOP_FIRE_IN_RANGE
 src/combat/shown.rs::show: APPLY_DAMAGE_TO_PED/7
 src/combat/shown.rs::health_of: GET_ENTITY_HEALTH
 src/combat/shown.rs::set_health: SET_ENTITY_HEALTH/6
@@ -145,6 +146,8 @@ src/world/marks/game.rs::remove: REMOVE_BLIP
 src/world/marks/game.rs::target: GET_ENTITY_COORDS/2
 src/world/marks/game.rs::make: _CREATE_MARKER
 src/world/marks/game.rs::remove: _REMOVE_MARKER/1
+src/world/model_screens/game.rs::model_and_place: GET_ENTITY_MODEL GET_ENTITY_COORDS/2
+src/world/model_screens/game.rs::take_action: IS_CONTROL_JUST_PRESSED/2 DISABLE_CONTROL_ACTION/3
 src/world/objects/copies.rs::state: GET_ENTITY_COORDS/2 GET_ENTITY_SPEED_VECTOR/2
 src/world/objects/copies.rs::made: SET_ENTITY_AS_MISSION_ENTITY/3
 src/world/objects/copies.rs::apply: FREEZE_ENTITY_POSITION/2 SET_ENTITY_VISIBLE/2 SET_ENTITY_COLLISION/4
@@ -189,6 +192,7 @@ src/world/others/stand_in.rs::own: SET_ENTITY_AS_MISSION_ENTITY/3 SET_BLOCKING_O
 src/world/others/stand_in.rs::stranger: ADD_RELATIONSHIP_GROUP SET_RELATIONSHIP_BETWEEN_GROUPS/3 SET_PED_RELATIONSHIP_GROUP_HASH/2
 src/world/others/tick.rs::act_and_follow: IS_PED_RAGDOLL
 src/world/particles/game.rs::loaded: HAS_NAMED_PTFX_ASSET_LOADED/1 REQUEST_NAMED_PTFX_ASSET/1
+src/world/particles/game.rs::release: REMOVE_NAMED_PTFX_ASSET/1
 src/world/particles/game.rs::play: USE_PARTICLE_FX_ASSET/1 SET_PARTICLE_FX_NON_LOOPED_COLOUR/3 SET_PARTICLE_FX_NON_LOOPED_ALPHA/1 _TRIGGER_PARTICLE_FX_NON_LOOPED_AT_COORD
 src/world/particles/game.rs::start: USE_PARTICLE_FX_ASSET/1 _START_PTFX_LOOPED_ON_ENTITY _START_PTFX_LOOPED_AT_COORD
 src/world/particles/game.rs::look: SET_PARTICLE_FX_LOOPED_SCALE/2 SET_PARTICLE_FX_LOOPED_ALPHA/2 SET_PARTICLE_FX_LOOPED_COLOUR/6
@@ -206,11 +210,15 @@ src/world/peds/riding.rs::free_seat: GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS/1 IS_V
 src/world/peds/riding.rs::in_a_vehicle: IS_PED_IN_ANY_VEHICLE/4
 src/world/peds/seen.rs::step: SET_ENTITY_VISIBLE/2 RESET_ENTITY_ALPHA/1
 src/world/peds/seen.rs::sits: IS_PED_IN_VEHICLE/6 SET_PED_INTO_VEHICLE/3
+src/world/peds/shown.rs::stop: CLEAR_PED_SECONDARY_TASK CLEAR_PED_TASKS
 src/world/peds/tasks.rs::start: CLEAR_PED_TASKS/3 TASK_STAND_STILL/2 TASK_WANDER_STANDARD/3 TASK_LEAVE_VEHICLE/6 TASK_COMBAT_PED/6
+src/world/peds/tasks.rs::afraid: TASK_FLEE_PED
+src/world/peds/tasks.rs::cower: TASK_COWER
 src/world/peds/tasks.rs::go_to: TASK_GO_TO_COORD_ANY_MEANS/8
 src/world/peds/tasks.rs::follow: TASK_FOLLOW_TO_OFFSET_OF_ENTITY/12
 src/world/peds/tasks.rs::enter: TASK_ENTER_VEHICLE/7
-src/world/peds/tasks.rs::animate: DOES_ANIM_DICT_EXIST REQUEST_ANIM_DICT HAS_ANIM_DICT_LOADED/1 PLAY_ENTITY_SCRIPTED_ANIM
+src/world/peds/tasks.rs::dictionary_loads: DOES_ANIM_DICT_EXIST REQUEST_ANIM_DICT HAS_ANIM_DICT_LOADED/1
+src/world/peds/tasks.rs::animate: PLAY_ENTITY_SCRIPTED_ANIM
 src/world/peds/tasks.rs::ended: CLEAR_PED_SECONDARY_TASK CLEAR_PED_TASKS/3 GET_SCRIPT_TASK_STATUS/2 GET_SCRIPT_TASK_STATUS/2 IS_PED_IN_VEHICLE/6 IS_PED_IN_ANY_VEHICLE/4 GET_ENTITY_HEADING
 src/world/peds/tasks.rs::turn: TASK_ACHIEVE_HEADING
 src/world/peds/tick.rs::relate: ADD_RELATIONSHIP_GROUP/1 SET_RELATIONSHIP_BETWEEN_GROUPS/3
@@ -218,7 +226,7 @@ src/world/peds/tick.rs::hand_over: SET_ENTITY_AS_MISSION_ENTITY/3 SET_BLOCKING_O
 src/world/peds/tick.rs::seat: SET_PED_INTO_VEHICLE/3
 src/world/peds/tick.rs::take_health: SET_ENTITY_HEALTH/6 SET_PED_ARMOUR/2
 src/world/peds/tick.rs::walk_copy: SET_PED_ARMOUR/2
-src/world/peds/tick.rs::far: GET_ENTITY_COORDS
+src/world/peds/tick.rs::apart: GET_ENTITY_COORDS
 src/world/phone/diagnostic.rs::opened: PLAYER_ID/0 PLAYER_PED_ID/0 VI_GET_PLAYER_CHARACTER_HASH/1 _IS_CURRENT_GAME_MODE_USING_AVATAR/0 GET_ENTITY_MODEL/1
 src/world/phone/model.rs::probe: _GET_MOBILE_PHONE_MODEL_FOR_PED/1
 src/world/places/fog.rs::fog_of_war: IS_REVEALED/2 REVEAL/2
@@ -247,6 +255,8 @@ src/world/scenery/game.rs::is_at: GET_ENTITY_COORDS/2 GET_ENTITY_MODEL
 src/world/scenery/game.rs::set: FREEZE_ENTITY_POSITION/2 SET_ENTITY_COLLISION/4 SET_ENTITY_VISIBLE/2
 src/world/sitting.rs::tick: IS_PED_USING_ANY_SCENARIO/2
 src/world/sitting.rs::point_of: _GET_SCENARIO_POINT_TYPE_PED_IS_USING _GET_SCENARIO_POINT_PED_IS_USING/2 _GET_SCENARIO_POINT_COORDS _GET_SCENARIO_POINT_HEADING
+src/world/spawn/arrest.rs::calls: UNCUFF_PED RESET_PLAYER_ARREST_STATE UNCUFF_PED CLEAR_PLAYER_WANTED_LEVEL
+src/world/spawn/arrest.rs::look: IS_PLAYER_BEING_ARRESTED/2 IS_PED_CUFFED IS_ENTITY_DEAD
 src/world/spawn/arrival.rs::fade_out: _INITIATE_SCREEN_FADE_OUT
 src/world/spawn/arrival.rs::fade_in: _REVOKE_SCREEN_FADE_OUT
 src/world/spawn/environment.rs::environment: SET_PED_DENSITY_MULTIPLIER_THIS_FRAME SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME PAUSE_CLOCK/2 SET_CLOCK_TIME/5
@@ -260,7 +270,7 @@ src/world/spawn/tick.rs::carry_out: PLAYER_PED_ID
 src/world/spawn/tick.rs::arrive: RESURRECT_PED SET_ENTITY_HEADING
 src/world/spawn/travel.rs::call: FREEZE_ENTITY_POSITION SET_FOCUS_POS_AND_VEL CLEAR_FOCUS REQUEST_COLLISION_AT_COORD
 src/world/spawn/travel.rs::body: GET_VEHICLE_PED_IS_USING/2 GET_PED_IN_VEHICLE_SEAT/2
-src/world/spawn/travel.rs::start: GET_ENTITY_COORDS/2
+src/world/spawn/travel.rs::whereabouts: GET_ENTITY_COORDS/2
 src/world/spawn/travel.rs::reading: HAS_COLLISION_LOADED_AROUND_POSITION/1 HAS_COLLISION_LOADED_AROUND_ENTITY
 src/world/spawn/travel.rs::tick: CLEAR_FOCUS/0
 src/world/spawn/weather.rs::show: SET_CURR_WEATHER_STATE
@@ -295,9 +305,12 @@ src/world/streets/look.rs::proposed_state: GET_ENTITY_COORDS/2 GET_ENTITY_SPEED_
 src/world/streets/tick.rs::framework_known: GET_PLAYERS_LAST_VEHICLE/0
 src/world/systems/bodies.rs::is_down: IS_PED_DEAD_OR_DYING/2 IS_PED_INCAPACITATED
 src/world/systems/bodies.rs::census: _IS_ENTITY_FULLY_LOOTED _SET_ENTITY_FULLY_LOOTED/2
-src/world/systems/body.rs::stamina: _SET_STAMINA_DEPLETION_MULTIPLIER/2 _GET_STAMINA_DEPLETION_MULTIPLIER _SET_STAMINA_DEPLETION_MULTIPLIER/2 _GET_PED_MAX_STAMINA _GET_PED_STAMINA _RESTORE_PED_STAMINA/2
-src/world/systems/body.rs::focus_off: IS_SPECIAL_ABILITY_ENABLED/2 _SPECIAL_ABILITY_SET_DISABLED/3
-src/world/systems/body.rs::leave: _SPECIAL_ABILITY_SET_DISABLED/3
+src/world/systems/body_game.rs::drain: _GET_STAMINA_DEPLETION_MULTIPLIER
+src/world/systems/body_game.rs::set_drain: _SET_STAMINA_DEPLETION_MULTIPLIER/2
+src/world/systems/body_game.rs::stamina: _GET_PED_MAX_STAMINA _GET_PED_STAMINA
+src/world/systems/body_game.rs::restore_stamina: _RESTORE_PED_STAMINA/2
+src/world/systems/body_game.rs::ability_enabled: IS_SPECIAL_ABILITY_ENABLED/2
+src/world/systems/body_game.rs::set_ability_disabled: _SPECIAL_ABILITY_SET_DISABLED/3
 src/world/systems/controls.rs::calls: DISABLE_CONTROL_ACTION
 src/world/systems/doors.rs::lock: _SET_DOOR_FLAG_ENABLED/3
 src/world/systems/effects.rs::tick: IS_ENTITY_DEAD/1
@@ -319,6 +332,9 @@ src/world/systems/world_loot.rs::safe_state: _SET_ROBBERY_SAFE_STATE/2
 src/world/systems/world_loot.rs::set_money: _SET_ENTITY_ROBBERY_INFO
 src/world/talking/game.rs::play: DOES_ANIM_DICT_EXIST REQUEST_ANIM_DICT HAS_ANIM_DICT_LOADED PLAY_FACIAL_ANIM/3
 src/world/talking/mod.rs::face: IS_PED_DEAD_OR_DYING/2
+src/world/vehicles/alarm_game.rs::sounding: IS_VEHICLE_ALARM_ACTIVATED/1
+src/world/vehicles/alarm_game.rs::start: START_VEHICLE_ALARM/1
+src/world/vehicles/alarm_game.rs::stop: _STOP_VEHICLE_ALARM SET_VEHICLE_ALARM
 src/world/vehicles/board.rs::place: SET_PED_INTO_VEHICLE/3
 src/world/vehicles/board.rs::instead: CLEAR_PED_TASKS/3 GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS/1
 src/world/vehicles/board.rs::answered: SET_PED_INTO_VEHICLE/3

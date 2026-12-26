@@ -113,6 +113,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::Dirt { .. } => "dirt",
         ToServer::Plate { .. } => "plate",
         ToServer::Condition { .. } => "condition",
+        ToServer::Alarm { .. } => "alarm",
         ToServer::TaskEnded { .. } => "task_ended",
         ToServer::RideSeat { .. } => "ride_seat",
         ToServer::Take { .. } => "take",
@@ -157,6 +158,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::MapObject(_) => "map_object",
         ToServer::GuardNote { .. } => "guard_note",
         ToServer::ScriptEffect { .. } => "script_effect",
+        ToServer::ScreenUsed { .. } => "screen_used",
     }
 }
 
@@ -544,7 +546,7 @@ fn street_car() -> PackedEntity {
         seats: vec![],
         // Its radio: a station's hash (protocol 20); an emergency vehicle (protocol 27); its engine
         // locked, its dirt and its plate (protocol 29); fireproof (protocol 36); held and
-        // invincible (protocol 39).
+        // invincible (protocol 39); its alarm sounding (protocol 42).
         detail: Detail::vehicle(VehicleDetail {
             radio: 0x1234_5678,
             emergency: true,
@@ -552,6 +554,7 @@ fn street_car() -> PackedEntity {
             fireproof: true,
             frozen: true,
             invincible: true,
+            alarm: true,
             // How it drives (protocol 40).
             handling: romevi_session::handling::Handling {
                 power: 50,
@@ -679,6 +682,31 @@ fn pin_state(pins: &mut Pins) -> Vec<u8> {
     let detail_bytes = detail.encode(Some(&seen));
     assert_eq!(View::decode(&detail_bytes, lookup).unwrap(), detail);
     pins.bytes("state.view.detail", &detail_bytes);
+    // Two peds, one fleeing from a player and one cowering (protocol 42).
+    let Detail::Ped(calm) = ped().detail else {
+        unreachable!("a ped");
+    };
+    let afraid = |task: Task| PackedEntity {
+        detail: Detail::Ped(PedDetail {
+            task,
+            task_number: 4,
+            ..calm.clone()
+        }),
+        ..ped()
+    };
+    let tasks = View {
+        number: 4,
+        base: 0,
+        players: vec![],
+        entities: vec![
+            (id(6), Some(afraid(Task::Flee { target: 3 }))),
+            (id(7), Some(afraid(Task::Cower))),
+        ],
+        ..view.clone()
+    };
+    let tasks_bytes = tasks.encode(None);
+    assert_eq!(View::decode(&tasks_bytes, |_| None).unwrap(), tasks);
+    pins.bytes("state.view.flee_cower", &tasks_bytes);
     full_bytes
 }
 
@@ -850,6 +878,13 @@ fn pin_control(pins: &mut Pins) {
     assert_eq!(UiIndex::parse(&bytes).unwrap(), index);
     pins.text("ui.index", String::from_utf8(bytes.clone()).unwrap());
     pins.text("ui.index.hash", resource::hash(&bytes));
+    // A resource's game movies (`gfx_movies`), alone: an index with no page.
+    let files = BTreeMap::from([("hud/speed.gfx".to_owned(), b"GFX".to_vec())]);
+    let movies = ["hud/speed.gfx".to_owned()];
+    let index = UiIndex::build_with_movies(None, &[], &movies, &files).unwrap();
+    let bytes = index.encode().unwrap();
+    assert_eq!(UiIndex::parse(&bytes).unwrap(), index);
+    pins.text("ui.index.gfx_movies", String::from_utf8(bytes).unwrap());
 }
 
 #[test]

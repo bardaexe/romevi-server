@@ -339,3 +339,116 @@ fn a_ped_wears_a_skin_of_its_own_model_until_it_is_taken_away() {
     assert!(host.failed.is_empty(), "{:?}", host.failed);
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
 }
+
+/// A ped brought back from a script: a living one is refused, a dead one lives with the health
+/// given and stands; `Ped.OnRevived` hears it.
+#[test]
+fn a_dead_ped_is_revived_and_a_living_one_is_refused() {
+    use romevi_session::entity::Kind;
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    fixture.resource(
+        "medic",
+        "script 'server.lua'",
+        r#"
+        local guard = Ped.Create(0x1234, Vector3(10.0, 20.0, 1.0))
+        local ok, why = guard:Revive()
+        assert(not ok and why == 'alive', tostring(why))
+        assert(guard:SetHealth(0))
+        assert(guard:IsDead())
+        assert(guard:Revive(150))
+        assert(not guard:IsDead())
+        assert(guard:GetHealth() == 150)
+        assert(guard:GetTask() == 'stand')
+        assert(not pcall(guard.Revive, guard, 0))
+        local gone = Ped.Create(0x1234, Vector3(12.0, 20.0, 1.0))
+        gone:Delete()
+        ok, why = gone:Revive()
+        assert(not ok and why == 'gone')
+        Ped.OnRevived(function(ped)
+            assert(ped == guard)
+            ped:SetMaxHealth(77)
+        end)
+        "#,
+    );
+    let mut host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["medic".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    let shared = &server.shared;
+    let guard = shared.entities_of(Kind::Ped)[0];
+    let mut hooks = crate::resources::hooks::EntityHooks::default();
+    let revived = Event::new(
+        "romevi:pedRevived",
+        vec![serde_json::json!({"ped": guard.get()})],
+    )
+    .unwrap();
+    hooks.told(&mut host.runtime, Some(shared), &revived, 0);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    let max = shared.with_entity(guard, |e| e.health().1);
+    assert_eq!(max, Some(77.0));
+}
+
+/// A ped told to flee from someone or to cower, from a script: on foot only, from someone who is
+/// there, never from itself or a vehicle.
+#[test]
+fn a_ped_flees_from_someone_or_cowers_on_foot() {
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    let db = storage::open(&fixture.0.join("framework.sqlite")).unwrap();
+    let mut runtime = Runtime::new();
+    storage::install(
+        &mut runtime,
+        db,
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    );
+    fixture.resource(
+        "crowd",
+        "script 'server.lua'",
+        r#"
+        local walker = Ped.Create(0x1234, Vector3(10.0, 20.0, 1.0), 45.0)
+        local robber = Ped.Create(0x1234, Vector3(12.0, 20.0, 1.0), 0.0)
+        assert(walker:Flee(robber))
+        local task, number = walker:GetTask()
+        assert(task == 'flee' and number == 1)
+        assert(walker:Flee(robber.Id))
+        assert(walker:Cower())
+        assert(walker:GetTask() == 'cower')
+        -- Nobody by that id is here.
+        local done, why = walker:Flee(42)
+        assert(not done and why == 'gone', why)
+        assert(not pcall(walker.Flee, walker, walker), 'not from itself')
+        assert(not pcall(walker.Flee, walker, 'someone'), 'a player or a ped')
+        local car = Vehicle.Create(0x99, Vector3(10.0, 25.0, 1.0))
+        assert(not pcall(walker.Flee, walker, car), 'not from a vehicle')
+        -- In a vehicle it does neither.
+        walker:PutInVehicle(car, 0)
+        done, why = walker:Flee(robber)
+        assert(not done and why == 'in-vehicle', why)
+        done, why = walker:Cower()
+        assert(not done and why == 'in-vehicle', why)
+        -- Dead, it does nothing more.
+        robber:SetHealth(0)
+        done, why = robber:Cower()
+        assert(not done and why == 'dead', why)
+        "#,
+    );
+    let bundles = crate::resources::catalog::load_selected(&fixture.0, &["crowd".into()]).bundles;
+    runtime.start(&bundles[0].scripts).unwrap();
+    assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+}

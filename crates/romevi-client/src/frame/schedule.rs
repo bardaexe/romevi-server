@@ -119,12 +119,13 @@ fn drawn_over(game: &Game, in_world: bool) {
 }
 
 /// What the game does not decide alone in a server's world (its clock, what the player's own
-/// game settings would, and the pause menu's Game entry), and what its engine has queued: its
-/// creation sets, its crash guards' drops.
+/// game settings would, the pause menu's Game entry, and its rules at the edge of its world for a
+/// far map), and what its engine has queued: its creation sets, its crash guards' drops.
 fn before_the_features(image: &Image, view: &crate::platform::session::FrameView) {
     crate::frame::clock::tick(image, view);
     crate::frame::game_settings::tick(view);
     crate::frame::game_entry::tick(view);
+    crate::world::map_bounds::tick(image);
     super::engine_watch::tick(image);
 }
 
@@ -205,7 +206,7 @@ fn other_players(
 
 /// The shared entities near this player, in their order, after the census's game systems: the
 /// streets first (what this game's population gave is adopted before copies are made), then
-/// vehicles, peds and objects.
+/// vehicles, peds and objects, and the screens on the game's models.
 fn shared_entities(
     game: &Game,
     view: &crate::platform::session::FrameView,
@@ -219,4 +220,7 @@ fn shared_entities(
     crate::world::vehicles::tick(game, me, view.in_world, &view.entities, reading);
     crate::world::peds::tick(game, me, view.in_world, &view.entities);
     crate::world::objects::tick(game, me, view.in_world, &view.entities, reading);
+    // The game's script render targets: which of its models' screens show a resource's page.
+    let player = reading.map(|reading| reading.position);
+    crate::world::model_screens::tick(game, player);
 }

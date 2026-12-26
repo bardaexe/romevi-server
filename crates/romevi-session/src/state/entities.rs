@@ -185,7 +185,7 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
 fn write_task(out: &mut Writer, task: &crate::entity::Task) {
     use crate::entity::Task;
     match task {
-        Task::Stand | Task::Wander => {}
+        Task::Stand | Task::Wander | Task::Cower => {}
         Task::GoTo { to, speed } => {
             out.three_u32(*to);
             out.u16(*speed);
@@ -229,6 +229,7 @@ fn write_task(out: &mut Writer, task: &crate::entity::Task) {
         Task::Combat { target } => out.varint(*target),
         Task::Turn { heading } => out.u32(*heading),
         Task::Ride { player } => out.varint(*player),
+        Task::Flee { target } => out.varint(*target),
     }
 }
 
@@ -341,6 +342,10 @@ fn read_task(input: &mut Reader<'_>) -> Result<crate::entity::Task, Error> {
         9 => Task::Ride {
             player: input.varint()?,
         },
+        10 => Task::Flee {
+            target: input.varint()?,
+        },
+        11 => Task::Cower,
         _ => return Err(Error::BadFrame),
     })
 }

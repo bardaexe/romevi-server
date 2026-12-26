@@ -9,8 +9,12 @@
 // the gearbox natives' guards (`gearbox.rs`), the maximum health's (`ped_health.rs`) and the
 // continued start's (`forced_save.rs`, with the probe's word only), written by the ROME VI
 // contributors, are put in after them; the new object's component copy (`new_object.rs`, written
-// by the ROME VI contributors) goes in last, by changing where two calls go (`near_calls.rs`).
-// The far grid's change (`far_grid.rs`, from FasterMP's `mods/sixm/src/far_grid.rs`) follows it.
+// by the ROME VI contributors) goes in after them, by changing where two calls go
+// (`near_calls.rs`). The far grid's change (`far_grid.rs`, from FasterMP's
+// `mods/sixm/src/far_grid.rs`) follows it, and the room for archetype files (`type_files.rs`,
+// written by the ROME VI contributors) is last. The far world's rules (`far_world.rs`, from
+// FasterMP's `mods/sixm/src/stock_world.rs`) are not put in here: the framework asks for them once
+// a frame while a server declares a far map.
 
 //! Guards for faults in the game itself: about forty places where the game reads through a
 //! pointer without looking, each found in crash reports with other players' people and cars
@@ -42,6 +46,7 @@ mod creation;
 mod dependencies;
 pub mod engine;
 mod far_grid;
+pub mod far_world;
 mod forced_save;
 mod gearbox;
 mod instances;
@@ -63,6 +68,7 @@ mod sites;
 mod streams;
 mod teardown;
 mod title;
+mod type_files;
 mod update;
 mod vehicle;
 mod world;
@@ -127,6 +133,7 @@ pub fn install(image: &Image) -> Vec<(&'static str, Outcome)> {
     done.push(("target-scan list", scan_list::install(base, &read)));
     done.push((engine::NEW_OBJECT, new_object::install(base, &read)));
     done.push(("far grid cell", far_grid::install(base, &read)));
+    done.push((type_files::NAME, type_files::install(base, &read)));
     done
 }
 

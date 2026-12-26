@@ -700,8 +700,7 @@ fn samples() -> Vec<(Order, Event)> {
             Order::Condition(Condition { flags: 3 }),
             old(CONDITION, vec![json!({"flags": 3u8})]),
         ),
-        // New in protocol 29: no event carried it before; the sample's event is its fields. The
-        // key above 2^53 keeps all 64 bits.
+        // New in protocol 29, its event its fields; the key above 2^53 keeps all 64 bits.
         (
             Order::TextureReplacements(TextureReplacements {
                 entries: vec![TextureReplacement {
@@ -770,9 +769,10 @@ fn samples() -> Vec<(Order, Event)> {
             ),
         ),
         super::fastened_tests::sample(),
+        super::map_bounds_tests::sample(),
+        super::unlocks_tests::sample(),
     ]
 }
-
 /// The fields of `order` as protocol 18's event `old` carried them: most as its one argument;
 /// a spawn as its place and its token, the player's own orders as their one value.
 fn fields_of(order: &Order, old: &Event) -> Value {
@@ -793,7 +793,7 @@ fn fields_of(order: &Order, old: &Event) -> Value {
 #[test]
 fn every_order_is_a_packet_of_its_name_and_its_old_event_s_fields() {
     let mut seen = [false; VARIANTS];
-    for (order, old) in super::particles_tests::with(samples()) {
+    for (order, old) in super::fire_out_tests::with(super::particles_tests::with(samples())) {
         seen[covered(&order)] = true;
         let packet = ToClient::Order(order.clone());
         let mut value = serde_json::to_value(&packet).unwrap();

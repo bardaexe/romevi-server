@@ -1,0 +1,44 @@
+# Examples of the entries mapprop.api.toml describes, keyed by id: `ref:class/<Class>` and
+# `ref:function/<Class>.<Name>`. Each is one table of a `title` and the `lua` of a server
+# script, written as the examples brief says (section 10 of the scripting API's spec).
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/MapProp"]]
+title = "Tell the server where the nearest rope barrier is"
+lua = '''
+local findMachine = InGameFunction(function()
+    local here = Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID(), true)
+    local props = MapProp.FindNear(here, 30.0, { 'prop_am_barrier_rope_01c', 'prop_am_gate_compound_02b_l' })
+    if props[1] then Server.Report({ position = props[1].position }) end
+end)
+
+Command.Register('barrier', function(player)
+    if not player then return end
+    findMachine:Run(player):OnReport(function(data)
+        print(player.Name .. ' has a barrier at ' .. tostring(data.position))
+    end)
+end)
+'''
+
+[["ref:function/MapProp.FindNear"]]
+title = "Show a page above the nearest rope barrier"
+lua = '''
+local showOnBarrier = InGameFunction(function()
+    local here = Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID(), true)
+    local barrier = MapProp.FindNear(here, 20.0, 'prop_am_barrier_rope_01c')[1]
+    if not barrier then return false end
+    local page = Dui.Create('ui/sign.html', { width = 640, height = 480 })
+    page:AddQuad('barrier', {
+        position = barrier.position + Vector3(0.0, 0.0, 1.2),
+        rotation = barrier.rotation,
+        width = 0.4, height = 0.3,
+    })
+    Thread.Wait(10000)
+    return true
+end)
+
+Command.Register('sign', function(player)
+    if player then showOnBarrier:Run(player) end
+end)
+'''

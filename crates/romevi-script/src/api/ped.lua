@@ -83,6 +83,14 @@ setter('SetArmour', 'setArmour', function(where, value)
     return api.Number(where, 1, value, 0, 100, 'armour')
 end)
 reader('IsDead', 'dead', false)
+
+Ped:Method('Revive', function(self, health)
+    local where = 'ped:Revive'
+    if health ~= nil then health = api.Number(where, 1, health, 1, 1000, 'health') end
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).revive(found.id, health))
+end)
 reader('IsInvincible', 'invincible', false)
 setter('SetInvincible', 'setInvincible', boolean('on'))
 reader('IsFrozen', 'pedFrozen', false)
@@ -278,6 +286,18 @@ Ped:Method('Attack', function(self, target)
     return order(self, where, 'combat', target)
 end)
 
+Ped:Method('Flee', function(self, target)
+    local where = 'ped:Flee'
+    if type(target) == 'table' and api.Is(target, 'Vehicle') then
+        api.Fail('%s: argument 1 (target) must be a Player or a Ped, or its id', where)
+    end
+    target = api.TargetId(where, 1, target)
+    if target == self.Id then api.Fail('%s: a ped does not flee from itself', where) end
+    return order(self, where, 'flee', target)
+end)
+
+Ped:Method('Cower', function(self) return order(self, 'ped:Cower', 'cower') end)
+
 Ped:Method('GetTask', function(self)
     local found = api.State(self)
     if not found then return nil end
@@ -319,4 +339,8 @@ Ped:Hook('OnTaskEnded', { from = function(ref, task, number)
     local ped = pedOf(ref)
     if ped == nil then return end
     return ped, task, number
+end })
+
+Ped:Hook('OnRevived', { from = function(ref)
+    return pedOf(ref)
 end })

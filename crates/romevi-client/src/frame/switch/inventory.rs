@@ -173,6 +173,11 @@ pub(crate) const PARTS: &[Part] = &[
         holds: world::map_parts::holds,
     },
     Part {
+        name: "map bounds",
+        leave: world::map_bounds::leave,
+        holds: world::map_bounds::holds,
+    },
+    Part {
         name: "scenery",
         leave: |_| world::scenery::clear(),
         holds: world::scenery::holds,
@@ -237,6 +242,13 @@ pub(crate) const PARTS: &[Part] = &[
         leave: |_| crate::capture::clear(),
         holds: crate::capture::holds,
     },
+    // Their files are forgotten and the movies go off the screen; the game's own loader lets them
+    // go in the frames after.
+    Part {
+        name: "game movies",
+        leave: |_| crate::gfx::clear(),
+        holds: crate::gfx::holds,
+    },
     // Resources' texts on the screen: forgotten, the next frame draws none.
     Part {
         name: "screen text",
@@ -247,6 +259,11 @@ pub(crate) const PARTS: &[Part] = &[
         name: "resources",
         leave: |_| {},
         holds: || crate::ingame::scripts::running() || crate::pages::dui::any(),
+    },
+    Part {
+        name: "model screens",
+        leave: world::model_screens::leave,
+        holds: world::model_screens::holds,
     },
     Part {
         name: "registry",

@@ -194,6 +194,7 @@ fn install_phone(image: &'static Image) {
 /// its fonts, read as it starts, and pages in its pause menu.
 fn install_resources_ui(image: &'static Image) {
     install_phone(image);
+    crate::world::model_screens::install(image);
     install_screen_text(image);
     install_pause_menu(image);
 }

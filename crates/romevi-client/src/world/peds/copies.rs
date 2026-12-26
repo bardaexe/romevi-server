@@ -42,6 +42,8 @@ pub(super) struct Copy {
     pub(super) applied: Option<PedDetail>,
     /// The task number started here, when, and whether its end was told.
     pub(super) task: Option<(u16, Instant, bool)>,
+    /// The task a copy another game simulates runs here plays beside its walk (`super::shown`).
+    pub(super) beside: bool,
     /// Shown dead here.
     pub(super) dead: bool,
     /// Dead, and the server shows it alive again since when.
@@ -115,6 +117,7 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         bare: None,
         applied: None,
         task: None,
+        beside: false,
         dead: false,
         rising: Default::default(),
         seated: None,

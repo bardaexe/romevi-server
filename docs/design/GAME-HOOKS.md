@@ -348,8 +348,11 @@ UI until then.
 The join spawn is placed under the held screen and held there (`FREEZE_ENTITY_POSITION`,
 `REQUEST_COLLISION_AT_COORD`) until `HAS_COLLISION_LOADED_AROUND_ENTITY` reads true for 500 ms or
 5 s pass (`world/spawn/arrival.rs`); a first spawn after the screen is down (a held spawn, a
-reconnect) does the same under the framework's own fade (`_INITIATE_SCREEN_FADE_OUT`, owner
-`romevi_join_arrival`, kind 21). The spawn's answer goes to the server once the player sees the
+reconnect) and a respawn 150 m or more away do the same under the framework's own fade (`_INITIATE_SCREEN_FADE_OUT`, owner
+`romevi_join_arrival`, kind 21). The read (`+0x2084750`) takes the body's own place in that moment and
+asks the collision store about it, as `HAS_COLLISION_LOADED_AROUND_POSITION` does (`+0x5254E00`), so it
+never answers for the place the player came from. Whether it reads true where the map has no
+collision at all (the open sea, far out) needs checking in the game; if not, 5 s end it. The spawn's answer goes to the server once the player sees the
 world. `framework.log` has `join: the loading screen comes down ... after the game asked (look
 ..., spawn ..., landing ...)`, a WARN naming what was awaited when the limit ended it, and whether
 `_IS_CUTSCENE_PLAYING` read true then (logged only: its meaning is traced but not checked).
@@ -450,6 +453,8 @@ server's `unlock_...` settings open, the test reads a static byte of ours, the g
   `unlock_gtaplus` (asked at `+0x101200` and `+0x15A7D80`) and the paid editions
   (`+0x2F20310`) are ids of this table, and so are `unlock_bank_frozen`, the cheats
   (`unlock_cheat_...`) and payments made (`..._paid`). "Everything" must never be answered.
+- A single id may have a rule of its own (`unlocks/rules.rs`, the order `unlocks`), read before
+  its kind. The server takes rules only for ids of a known kind.
 - Callers of the finder that neither test covers: `+0x609C60` (a lookup of the whole byte, one
   caller, `+0x609A20`), and the table's own upkeep at `+0x1DF7560`, `+0x2B24DC0`, `+0x2B253D0` and
   `+0x2B26130`.
@@ -476,3 +481,80 @@ story script waits for no load), that no story save is written (the run's save f
 the world work after it (in-game tests F1 to F4). If the story script waits for a load, the
 follow-up answers its wait natives (`_SAVEGAME_HAS_PERSCHAR_LOADED`, `_SAVEGAME_IS_RESTORE_PENDING`,
 `_GET_STATUS_OF_SAVEGAME_OPERATION`) as "loaded".
+
+## 12. The table of archetype files
+
+Read in the image file and a memory dump of this build (December 2026).
+
+| What | Where (offset from the image base) | Notes |
+|---|---|---|
+| The table (`MapTypesStore`) | `+0x7C21AC8` | First streaming index at `+0x08`, places at `+0x10` and `+0x44` (7,500), in use at `+0x48` (6,308 in the dump), items of 16 bytes at `+0x38`, the bits of places in use at `+0x60`, the name index at `+0x80` |
+| Its set-up | `+0x5B78F40`, called once by `+0x5B78F20`, from the list of all tables `+0x227B160` | Hashes the table's name (`0xB4419501`), asks for its size at **`+0x5B78F97`** (`E8 A4 5F 55 FF`), gives the answer to the items, the name index and the count. The byte `+0x7C21B70` says it ran |
+| A table's size | `+0x50CEF40` (list, length, hash, answer without an entry) | From the game's own configuration, loaded before (`[+0xABBEEF0]`). The archetype files' entry is 7,500; the answer without one is 1 |
+| The table's streaming indexes | `+0x19C2430` | Begin where the table before ends |
+| The arrays for all indexes | `+0x258DF70`, called by `+0x227B160` after the last table | Sized by the sum of all tables: 1,371,604 |
+
+A place's number and a streaming index are kept in 22 bits by all users of the table (`& 3FFFFFh`,
+the table's number in the 6 bits over them; the models' list of the file they came from is a u32
+too, `+0x4ED80B0`), and the list of permanent requests (`+0x1A24810`) grows. So the size may be
+raised at the one call, before the set-up runs: `guards/type_files.rs` adds 16,384 places, in a game
+started into a server only (a game started for the story is not patched). Cost: 16
+bytes an item, 13 for the name index, a bit in use, 4 bytes and 2 bits an index, 34 bytes a place or
+about 0.5 MB in all.
+
+Limits next to it that stay: the models' pool (`CBaseModelInfo`, `[+0x98F14D0]`: 55,000 of 192
+bytes, 31,145 in use in the dump) and their name index (`fwArchetypePooledMap`, `+0x76D5C98`: 60,000,
+35,053 in use), both from the same configuration.
+
+## 13. The rules at the edge of the game's world
+
+What `guards/far_world.rs` holds off for a far map, read in the image file and a memory dump.
+
+| What | Where (offset from the image base) | Notes |
+|---|---|---|
+| Whether a thrown or fired thing may be at a place | `+0x29822F0`, asked by `+0x335EF10` and twice by `+0x3B01520` | Inside the game's own limits (`+0xA9D6080`/`+0xA9D6090`: 32,768 m each way, -1,700 to 2,700 m up) and inside the box at `+0x9E71460`/`+0x9E71470`. No other code reads the box |
+| That box | Set to nothing by `+0x23C2D20`, built by `+0x23D83B0` as the union of the map's parts | -16,238.5, -8,708, -2,877 to 5,552, 10,302, 2,897 in the dump |
+| The bounds watcher | Pointer `+0x78B0B50`, state at `+40h`, its update `+0x28537D0` | In state 2 for 60 s it starts to kill |
+| The state's setter | `+0x5BB0550`, reached only by the jump at `+0x5BB0540`, the method of a small object `{table +0x63256C0, state}` | What makes such an object on a server was not found: whether the game ever counts a player out there has to be seen in the game |
+
+## 12. Script render targets (pages on models' screens)
+
+`romevi_game::render_targets` detours the handlers of three natives at attach, so the framework
+can tell which script render target the game puts on which entity (`dui:SetOnModelScreen`,
+`docs/site/developers/world-pages.md`). The offsets and ids are the natives table's (build
+1.0.2.1); a test holds them equal.
+
+| Native | Id | Handler | Recorded |
+|---|---|---|---|
+| `_ALLOCATE_RENDER_TARGET` | `0x1C97BB4B57671734` | `+0x3C052D0` | the cells `(width, height, format, flag)` before, the answer (the target's id) after |
+| `_UPDATE_RENDER_TARGET_ON_ENTITY` | `0x8322B5196D98C143` | `+0x3C17F90` | the cells `(entity: two cells, index, id)` |
+| `_DEALLOCATE_RENDER_TARGET` | `0xB349B42239365CDF` | `+0x3C06EF0` | the cell `(id)` |
+
+How: `callhook::chain_detour` on each handler's entry, after two checks: the native's own id
+stands in the handler's first kilobyte (`natives::identifies`, as every call by handler checks
+it), and the entry is either whole instructions of the forms compilers open a function with
+(`render_targets::prologue`: pushes, `sub rsp`, `mov` between registers or to `[rsp+disp8]`,
+`lea` of `[rsp+disp8]`; at least 5 bytes) or a runtime's jump. Any other bytes on any of the
+three: none is detoured, and the log names each handler's first 14 bytes. The detours record
+only while the framework listens (a claim, or `ROMEVI_SCREENS_TRACE=1`), read the cells with
+guarded reads, push into a queue of 64 that is never waited for, call nothing of the game's but
+the handler, and catch a panic.
+
+The drawing (`pages/compose/model_screen.rs`) ties a target to its texture by size alone: a view
+the device makes of a 2D render-target texture whose size is that of exactly one live target.
+
+What the game must confirm (in-game checks C1-1 to C1-8 of the change that added it):
+
+1. Each handler's first bytes pass the checks, and no runtime hook sits there (the log line
+   names how each entry was).
+2. The cells: the allocation's size, format and answer; the put's entity, index and id.
+3. At a cash machine: one allocation per visit and its size, that the put on the entity is made
+   for the machine and when (the same script frame as the allocation?), and the free at the end.
+4. Whether the device makes the texture's view after the put (the page shows at once), and if
+   not, whether a view made again at the game's handle shows.
+5. The page's colours and orientation on the glass, and which part of the texture the glass
+   shows.
+6. Another target of the same size alive at the same time (a phone out at the machine, a TV near):
+   neither is matched.
+7. The phone's page still works.
+8. A resource's stop and a switch of servers during a visit give the game's screen back.

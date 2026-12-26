@@ -263,6 +263,7 @@ fn the_hud_demo_example_runs_in_a_game() {
         held: vec![0x76],
         pressed: vec![0x76],
         released: vec![],
+        screens: Default::default(),
     };
     let opened = frame(&mut host, &mut game, f7, 80);
     assert!(

@@ -238,8 +238,9 @@ impl ObjectDetail {
 /// What the server decided of a vehicle besides its seats: the station its radio plays
 /// ([`crate::radio`], protocol 20), whether it is an emergency vehicle (protocol 27), and its
 /// engine lock, dirt and plate (protocol 29), its broken parts (protocol 34), and whether it is
-/// fireproof (protocol 36), held in place or invincible (protocol 39), and how it drives
-/// (protocol 40). A vehicle with nothing decided (every field at its default) has [`Detail::None`].
+/// fireproof (protocol 36), held in place or invincible (protocol 39), how it drives
+/// (protocol 40), and whether its alarm sounds (protocol 42). A vehicle with nothing decided
+/// (every field at its default) has [`Detail::None`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VehicleDetail {
     /// [`crate::radio`]: the station's hash, `OFF`, `SERVER`, or `UNKNOWN` (nothing to follow).
@@ -256,6 +257,9 @@ pub struct VehicleDetail {
     pub frozen: bool,
     /// Nothing damages it (protocol 39): no game's collisions, shots or blasts.
     pub invincible: bool,
+    /// Its alarm sounds (protocol 42): every game that shows it sounds its copy's alarm. A game
+    /// near it said one went off, or a resource started it; the server ends it.
+    pub alarm: bool,
     /// How a resource changed the way it drives (protocol 40).
     pub handling: crate::handling::Handling,
     /// Dirt in steps of 1/[`DIRT_STEPS`] (0 clean, [`DIRT_STEPS`] the most); none: not known yet.
@@ -267,8 +271,8 @@ pub struct VehicleDetail {
 }
 
 impl Default for VehicleDetail {
-    /// Nothing decided: the radio unknown, an ordinary car, its engine free, not fireproof, no
-    /// dirt or plate known, every part whole and never repaired.
+    /// Nothing decided: the radio unknown, an ordinary car, its engine free, not fireproof, its
+    /// alarm silent, no dirt or plate known, every part whole and never repaired.
     fn default() -> Self {
         Self {
             radio: crate::radio::UNKNOWN,
@@ -277,6 +281,7 @@ impl Default for VehicleDetail {
             fireproof: false,
             frozen: false,
             invincible: false,
+            alarm: false,
             handling: crate::handling::Handling::default(),
             dirt: None,
             plate: None,
@@ -288,8 +293,8 @@ impl Default for VehicleDetail {
 pub use crate::dirt::{DIRT_STEPS, dirt_level, dirt_steps};
 
 /// What views carry of an entity beside its body: a vehicle's seats are
-/// ([`PackedEntity::seats`]); its radio, emergency mark, engine lock, dirt, plate and broken
-/// parts, when any was decided, are
+/// ([`PackedEntity::seats`]); its radio, emergency mark, engine lock, alarm, dirt, plate and
+/// broken parts, when any was decided, are
 /// [`Detail::Vehicle`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Detail {
@@ -765,6 +770,12 @@ mod tests {
         ] {
             assert!(PackedBody::pack(&bad).is_err());
         }
+    }
+
+    #[test]
+    fn a_body_of_a_map_far_from_the_game_s_own_world_is_valid() {
+        let body = Body::at([29_000.0, -29_000.0, 50.0], 0.0);
+        assert!(body.valid());
     }
 
     #[test]

@@ -37,6 +37,7 @@ death.wasted_screen = wasted_screen: Switch, Live
 files.max_count = files_max_count: Whole(1, 10000, " files"), Live
 files.max_file_mb = files_max_file_mb: Whole(1, 8, " MiB"), Live
 files.max_resource_mb = files_max_resource_mb: Whole(1, 65536, " MiB"), Live
+game.arrest_release = arrest_release: Switch, Live
 game.body_loot = body_loot: Switch, Live
 game.collectibles = collectibles: Switch, Live
 game.combat_roll = combat_roll: Switch, Live

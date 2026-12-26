@@ -57,14 +57,13 @@ impl Host {
             self.looks_gone(id, true);
             self.forget_assets(id);
             let reason = player::left(&self.book, id, self.departure(id));
+            player::screens::left(&self.book, id);
             if let Some(player) = self.players.get(&id).cloned() {
                 player::departed(&self.book, &player, Instant::now());
                 player::leaving(&mut self.runtime, &player, reason);
             }
             self.queues.remove(&id);
-            self.answers.remove(&id);
-            self.packets.remove(&id);
-            self.pushes.remove(&id);
+            self.drop_waiting(id);
             self.entries.remove(id);
             self.connections.remove(&id);
             self.asks_gone(id);
@@ -101,6 +100,13 @@ impl Host {
         hub.world(|world| world.take_departure(PlayerId::new(id)))
     }
 
+    /// What waits for player `id`'s game beside its orders is dropped.
+    fn drop_waiting(&mut self, id: u64) {
+        self.answers.remove(&id);
+        self.packets.remove(&id);
+        self.pushes.remove(&id);
+    }
+
     /// Connection `connection` holds player `source`'s seat. Another than the one before: the
     /// player's game reconnected, and what waited for the old one is dropped.
     pub fn connection(&mut self, source: u64, connection: u64) {
@@ -117,14 +123,13 @@ impl Host {
         if let Some(queue) = self.queues.get_mut(&source) {
             queue.clear();
         }
-        self.answers.remove(&source);
-        self.packets.remove(&source);
-        self.pushes.remove(&source);
+        self.drop_waiting(source);
         self.reports.remove(&source);
         // The runs of its in-game functions are void.
         self.runtime.player_left(source);
         self.runs_void(source);
         player::reconnected(&self.book, source);
+        player::screens::left(&self.book, source);
         self.looks_gone(source, false);
         crate::resources::gameui::lock(&self.ui)
             .registry
@@ -367,6 +372,9 @@ impl Host {
         &mut self,
         proposal: &crate::world::money::Proposal,
     ) -> crate::world::money::Answer {
+        if self.screen_refuses(proposal) {
+            return crate::world::money::Answer::REFUSED;
+        }
         let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) else {
             return crate::world::money::Answer::SILENT;
         };

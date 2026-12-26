@@ -7,6 +7,7 @@
 
 ---What a method gives with `false` when the world says no.
 ---@alias reason
+---| 'alive' # The ped is not dead, so there is nothing to bring back.
 ---| 'bucket' # The two are in different routing buckets.
 ---| 'dead' # The player or ped is dead.
 ---| 'destroyed' # The vehicle is a wreck, and stays one.
@@ -14,7 +15,7 @@
 ---| 'full' # The server has no room: no free seat (`sv_maxclients`), or as many players held while they connect as `sv_connecting_max` allows.
 ---| 'gone' # The object no longer exists: the player left, or the entity was deleted.
 ---| 'hidden' # The player does not see it now.
----| 'in-vehicle' # The player sits in a vehicle.
+---| 'in-vehicle' # The player or ped sits in a vehicle.
 ---| 'invalid' # The amount is not one (negative, or not a whole number), a voice range of that name does not exist, an entry's label is not one it may have, or a player would be fastened to themselves or in a ring (`player:AttachTo`).
 ---| 'limit' # Too much or too many: a balance would pass its most (2,147,483,647), or a rate or a count was reached; nothing changed.
 ---| 'locked' # It is locked.
@@ -33,6 +34,7 @@
 ---| 'too-large' # The picture is more than 512 pixels on a side or more than 160 KiB.
 ---| 'unarmed' # The server gave the player no weapon (player:GiveWeapon), so there is nothing to put it on.
 ---| 'unknown' # There is no such entry.
+---| 'unknown-item' # The name or hash is no item the game locks.
 ---| 'unsupported' # The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), or the player's game cannot give a skin's height.
 
 ---What `Player.OnAmmoChanged` and `Player.OnAmmoChanging` hand over about one kind of ammunition.
@@ -191,6 +193,10 @@
 ---@field name string Its whole name.
 ---@field size integer Its size in bytes.
 
+---What `World.StartFire` takes besides the place and the owner.
+---@class FireOptions
+---@field duration? number Seconds it lasts, 1 to 600. Left out, the fire is ordered once and kept 20 seconds.
+
 ---What `Http.Request` sends.
 ---@class HttpRequestOptions
 ---@field url string An `http://` or `https://` address.
@@ -221,6 +227,13 @@
 ---@field offset? Vector3|table On an entity, a player or a model's object: where on it, in metres to its right, its front and up. It turns with it.
 ---@field facing? boolean False shows it without the player turned to it. True if left out: the game's own rule.
 ---@field onFoot? boolean Hidden from players in a vehicle. True if left out.
+
+---One of a resource's lasting fires (`World.GetFires`).
+---@class LastingFire
+---@field id integer Its id, as `World.StartFire` gave it.
+---@field position Vector3 Where it burns.
+---@field owner Player? The player blamed for its damage, while they are on the server.
+---@field secondsLeft number How long until it goes out.
 
 ---An object of the map the server holds as broken or looted (`World.GetMapObjects`).
 ---@class MapObject
@@ -1538,8 +1551,9 @@ function Assets.OnReady(fn) end
 ---A player's game refused the assets or could not finish them.
 ---
 ---Reasons: `declined` (the player's setting said no), `limit` (over a limit of theirs or of the
----format), `hash` (a file did not match what the server listed), `disk` (their disk is full or not
----writable), `build` (their game build is not the one the loader knows; nothing is given to it).
+---format, or their game has no room for another archetype file), `hash` (a file did not match what
+---the server listed), `disk` (their disk is full or not writable), `build` (their game build is not
+---the one the loader knows; nothing is given to it).
 ---
 ---**Log why a player's game did not take the assets**
 ---```lua
@@ -1556,8 +1570,8 @@ function Assets.OnFailed(fn) end
 ---The server keeps every blip and gives each game the ones its player should see: everyone, or
 ---the players in `visibleTo`, in every routing bucket or one. A blip that follows a player or an
 ---entity is seen only in its target's bucket; it moves with its target in each game, and a game
----far from the target is told where it is about once a second. It goes when what it follows
----leaves or is deleted.
+---far from the target is told where it is about once a second, and the blip glides between the
+---places it is told. It goes when what it follows leaves or is deleted.
 ---
 ---The plain blip is the game's own objective mark. `sprite` draws one of the game's blip icons
 ---instead (`blip_` names, or their hash), `radius` makes it an area, `flashing` makes it go off and
@@ -4777,6 +4791,12 @@ function Key.OnReleased(key, fn) end
 ---resource holds goes back to what each game had before the server first changed it, and a hidden
 ---object shows again. They are the same in every routing bucket.
 ---
+---A resource whose map lies outside the game's own world says which box the map fills
+---(`Map.SetBounds`): the server keeps one box per resource and tells every player's game, a player
+---who joins later too, and the box goes when the resource stops. Every place the server takes
+---(spawns, teleports, placements, what games report) may be up to 30,000 m from the map's centre on
+---each axis, with or without a box.
+---
 ---**Say how many props the resource's maps placed**
 ---```lua
 ---for _, name in ipairs(Map.List()) do
@@ -4961,6 +4981,73 @@ function Map.ShowObject(model, position) end
 ---@param position Vector3 The object's origin.
 ---@return boolean
 function Map.IsObjectHidden(model, position) end
+
+---Says which box this resource's map fills, for every player's game.
+---
+---For a map outside the game's own world. One box per resource: set again, it replaces the one this
+---resource had. Each corner is within 30,000 m of the map's centre on every axis, and `low` is at or
+---under `high` on every axis; otherwise it raises. The server keeps the boxes and tells every game in
+---the world, a game whose player enters the world later too; the box goes when the resource stops.
+---At most 32 boxes for all resources together; one more is refused with `'limit'`. The same in every
+---routing bucket.
+---
+---A box does not move or hide the game's own world, and places past it are not refused: the server
+---takes places anywhere within the map's limit either way. Players' games use the boxes so that the
+---game's own rules that end at the edge of its world (thrown and fired things, the out-of-bounds
+---death) let a far map be played.
+---
+---**Say which box this resource's map fills**
+---```lua
+---local ok, why = Map.SetBounds(Vector3(-1005.0, -2715.0, 10.0), Vector3(-975.0, -2685.0, 30.0))
+---if not ok then
+---    print('The map could not be declared: ' .. why)
+---end
+---```
+---@param low Vector3 The box's low corner: its least east, north and height.
+---@param high Vector3 The box's high corner: its greatest east, north and height.
+---@return boolean
+---@return reason?
+function Map.SetBounds(low, high) end
+
+---Takes back this resource's map box; false when it had none.
+---
+---**Take the map's box back with a command**
+---```lua
+---Command.Register('map_box_off', function()
+---    if Map.ClearBounds() then
+---        return 'The map is no longer declared'
+---    end
+---    return 'The map was not declared'
+---end, { restricted = true })
+---```
+---@return boolean
+function Map.ClearBounds() end
+
+---This resource's map box, as its low and high corners; nil when it has none.
+---
+---**Print how large this resource's map is**
+---```lua
+---local low, high = Map.GetBounds()
+---if low then
+---    print(('The map is %.0f m by %.0f m'):format(high.x - low.x, high.y - low.y))
+---end
+---```
+---@return Vector3?
+---@return Vector3?
+function Map.GetBounds() end
+
+---Every running resource's map box, in the order of the resources' names.
+---
+---Each entry is `{ resource = <name>, low = <Vector3>, high = <Vector3> }`.
+---
+---**List the maps every resource declared**
+---```lua
+---for _, entry in ipairs(Map.GetAllBounds()) do
+---    print(entry.resource .. ': from ' .. tostring(entry.low) .. ' to ' .. tostring(entry.high))
+---end
+---```
+---@return table[]
+function Map.GetAllBounds() end
 
 ---One of the game's own markers drawn in the world at a place, that can tell when players come inside it and go out.
 ---
@@ -7612,7 +7699,8 @@ function PausePage.OnClosed(fn) end
 ---
 ---A ped has one task at a time: a new order replaces the one before. Each order returns `true`, or
 ---`false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone
----else's, `'bucket'` when its target is in another routing bucket.
+---else's, `'bucket'` when its target is in another routing bucket, `'in-vehicle'` when it sits in a
+---vehicle and the order is one on foot.
 ---
 ---**Create a guard ped and print its health**
 ---```lua
@@ -7638,7 +7726,7 @@ function Ped_methods:GetHealth() end
 
 ---Sets its health; 0 kills it.
 ---
----At most its maximum. A kill this way is nobody's. A dead ped stays dead.
+---At most its maximum. A kill this way is nobody's. A dead ped stays dead: bring it back with `ped:Revive`.
 ---
 ---**Halve a new ped's health**
 ---```lua
@@ -7717,6 +7805,29 @@ function Ped_methods:SetArmour(armour) end
 ---```
 ---@return boolean
 function Ped_methods:IsDead() end
+
+---Brings a dead ped back to life, in every game.
+---
+---It stands up where it lies, with the health given (its maximum when none), no armour and no
+---task: it stands still until you give it one, and `Ped.OnRevived` follows. A ped that is not dead
+---is refused with `'alive'`; its health is `ped:SetHealth`'s. Its next death is nobody's kill until
+---someone hurts it again. Every game that shows it makes its copy again, alive. Not checked in the
+---game yet.
+---
+---**Bring a fallen guard back after ten seconds**
+---```lua
+---Ped.OnDied(function(ped)
+---    Thread.Create(function()
+---        Thread.Wait(10000)
+---        local ok, why = ped:Revive(100)
+---        print('Guard', ped.Id, ok and 'is back' or why)
+---    end)
+---end)
+---```
+---@param health? number 1 to 1000; at most its maximum.
+---@return boolean
+---@return reason?
+function Ped_methods:Revive(health) end
 
 ---Whether hits leave its health alone.
 ---
@@ -8115,6 +8226,41 @@ function Ped_methods:PlayAnimation(dictionary, name, options) end
 ---@return reason?
 function Ped_methods:Attack(target) end
 
+---Orders it to run away from a player or another ped, on foot, until another order.
+---
+---Its game picks the way. The one it flees from must be in the server (a player) or the world (a
+---ped) and in the ped's routing bucket. Refused while the ped sits in a vehicle. A place given to it
+---(`SetPosition`) ends the flight: it stands there.
+---
+---**Order a new ped to run away from the player**
+---```lua
+---Command.Register('scare', function(player)
+---    if not player then return end
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    local fled, reason = ped:Flee(player)
+---    if not fled then print('the ped did not flee: ' .. reason) end
+---end)
+---```
+---@param target Player|Ped|integer A player or a ped, or its id.
+---@return boolean
+---@return reason?
+function Ped_methods:Flee(target) end
+
+---Orders it to crouch where it stands, afraid, until another order.
+---
+---Refused while the ped sits in a vehicle.
+---
+---**Order a new ped to cower where it stands**
+---```lua
+---Command.Register('cower', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    ped:Cower()
+---end)
+---```
+---@return boolean
+---@return reason?
+function Ped_methods:Cower() end
+
 ---Orders it to stop what it does.
 ---
 ---**Order a wandering ped to stop**
@@ -8132,8 +8278,8 @@ function Ped_methods:ClearTask() end
 ---Its task: its name, its number and whether it ended.
 ---
 ---The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,
----`'animation'`, `'combat'`, `'turn'` or `'ride'`; the number counts the orders it was given. Nil
----before its first order.
+---`'animation'`, `'combat'`, `'turn'`, `'ride'`, `'flee'` or `'cower'`; the number counts the orders
+---it was given. Nil before its first order.
 ---
 ---**Print the task of a wandering ped**
 ---```lua
@@ -8251,6 +8397,20 @@ function Ped.OnDamaged(fn) end
 ---@param fn fun(ped: Ped, death: PedDeath) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Ped.OnDied(fn) end
+
+---A dead ped was brought back to life (`ped:Revive`).
+---
+---**Send a revived ped back to its post**
+---```lua
+---local post = Vector3(-990.0, -2700.0, 20.0)
+---
+---Ped.OnRevived(function(ped)
+---    ped:GoTo(post)
+---end)
+---```
+---@param fn fun(ped: Ped) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Ped.OnRevived(fn) end
 
 ---A ped's task ended.
 ---
@@ -9503,7 +9663,8 @@ function Player_methods:RunCommand(line) end
 ---dead player back, and ends the server's own respawn after a death (`death_system`). A spawn ordered before their game reached the server's world waits until then.
 ---The first spawn after joining is done when the player sees the world: their game holds them there
 ---until the ground is loaded, then takes its loading screen down (or, after a held spawn or a
----reconnect, lifts a short black fade).
+---reconnect, lifts a short black fade). A later spawn 150 metres or more from where they are is done
+---the same way, under a black fade of 5 seconds at most; a nearer one at once.
 ---
 ---**Respawn a dead player with a command**
 ---```lua
@@ -9990,6 +10151,33 @@ function Player_methods:GetWeapon() end
 ---@return boolean # False once they left.
 function Player_methods:SetTeam(team) end
 
+---The game model's screen they use now, with a resource's page on it.
+---
+---A screen opens when their game shows the page of an in-game function's DUI on a prop's screen
+---it is using (`dui:SetOnModelScreen(models, { use = true })`), and the server took it: the resource
+---runs and has `dui_pages`, and the prop is within 10 metres of where the server has the living
+---player. It closes when the game says so or goes silent about it for 15 seconds, when they die, go
+---more than 15 metres away, reconnect or leave, and when the resource stops.
+---While it is open, a transfer the game itself makes (an ATM's own menu under the page) is refused
+---without asking `Player.OnMoneyChanging`: do the page's deposits with `player:Deposit` and
+---`player:Withdraw`. A player has one open at a time.
+---
+---That a screen is open, `model` and `position` are the word of the player's game; the server knows
+---only that the place is near the player. Where it matters that a machine stands there, compare
+---`position` with a list of your own.
+---
+---**Answer a page's call only while its player uses the screen**
+---```lua
+---Nui.OnCallback('withdraw', function(player, data)
+---    if player:GetModelScreen() == nil then return { ok = false } end
+---    return { ok = player:Withdraw(tonumber(data.amount) or 0) }
+---end)
+---```
+---
+---See: ref:hook/Player.OnModelScreenOpened, ref:method/Dui:SetOnModelScreen
+---@return table? # `{ resource, model, position }` (the model as `'0x'` and 16 hex digits), or nil.
+function Player_methods:GetModelScreen() end
+
 ---Their team.
 ---
 ---**Print the team of the player who runs a command**
@@ -10429,7 +10617,7 @@ function Player_methods:GetAimTarget() end
 ---`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,
 ---`body_loot`, `weapon_drops`, `world_loot`,
 ---`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,
----`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, `talking_faces`, the unlocks such as
+---`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, `talking_faces`, `arrest_release`, the unlocks such as
 ---`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type
 ---(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml
 ---and over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this
@@ -10493,6 +10681,83 @@ function Player_methods:IsGameSystemEnabled(name) end
 ---```
 ---@return table<string, boolean>? # On or off by setting name; nil once they left.
 function Player_methods:GetGameSystems() end
+
+---Unlocks one item for this player, or leaves it to the game's own lock.
+---
+---For a server that sells or gives out single items: a livery, a weapon part, a tattoo. `true`
+---shows the item as unlocked in the game's own lists, whatever the setting of its kind says
+---(`unlock_vehicle_liveries` and the others); `false` leaves it to the game's own lock even while
+---its kind is on; `nil` takes this resource's rule back. Their game is told at once.
+---
+---`item` is the item's name, or its hash. A vehicle part is named by its shop item, which starts
+---with `vehiclemod_`: `vehiclemod_akane_bonnet_01`, not `akane_bonnet_01`.
+---
+---`unknown-item` when the name is no weapon, weapon part, vehicle part, garment, style, make-up or
+---tattoo the game locks. The game's features and story steps are not items, and neither is what
+---comes with a paid edition of the game. `limit` when the player already has 4,096 items with a
+---rule.
+---
+---The rule is this resource's: when another resource sets the same item for this player, the later
+---call wins, and when one takes its rule back or stops, the other's counts again. It keeps while
+---their game reconnects and goes when they leave or the resource stops, so set what a player owns
+---again when they join. It gives the player nothing, and a player with a changed game can show
+---themselves anything: check on the server what they own before you put it on.
+---
+---**Sell one livery**
+---```lua
+----- server.cfg: set unlock_vehicle_liveries off
+---local LIVERY = 'vehiclemod_akane_livery_lyr2_dualstripes1'
+---local PRICE = 5000
+---
+---Command.Register('buylivery', function(player)
+---    if not player then return end
+---    if not player:RemoveCash(PRICE) then
+---        print(player.Name .. ' cannot pay for it')
+---        return
+---    end
+---    player:SetUnlock(LIVERY, true)
+---end)
+---```
+---
+---See: ref:method/Player:SetGameSystem
+---@param item string|integer The item's name, or its 32-bit hash.
+---@param unlocked? boolean Unlocked, or the game's own lock; nil takes this resource's rule back.
+---@return boolean
+---@return reason?
+function Player_methods:SetUnlock(item, unlocked) end
+
+---Whether the server unlocks an item for this player.
+---
+---What their game is told: the latest resource's rule for the item (`player:SetUnlock`), else whether its kind is on for them. False means that the game's own lock counts, not that the item is locked: a new game leaves many open. False too for an item of no known kind, and once they left. To ask the game itself, call its native `UNLOCK_IS_UNLOCKED`.
+---
+---**Say whether a rim is unlocked for a player**
+---```lua
+---Command.Register('rim', function(player)
+---    if not player then return end
+---    print(player.Name, player:IsUnlocked('vehiclemod_rim_donk_001'))
+---end)
+---```
+---@param item string|integer The item's name, or its 32-bit hash.
+---@return boolean
+function Player_methods:IsUnlocked(item) end
+
+---The items resources unlocked or left locked for this player.
+---
+---Only single items with a rule (`player:SetUnlock`), every resource's; the kinds that are on are in `player:GetGameSystems()`.
+---
+---**Count the items opened for a player**
+---```lua
+---Command.Register('unlocks', function(player)
+---    if not player then return end
+---    local count = 0
+---    for _, unlocked in pairs(player:GetUnlocks()) do
+---        if unlocked then count = count + 1 end
+---    end
+---    print(player.Name .. ' has ' .. count .. ' items of their own')
+---end)
+---```
+---@return table<integer, boolean>? # By the item's hash; nil once they left.
+function Player_methods:GetUnlocks() end
 
 ---The cash they carry, as the server keeps it.
 ---
@@ -11575,7 +11840,7 @@ function Player.OnJoining(fn) end
 ---    print(player.Name, 'left:', reason)
 ---end)
 ---```
----@param fn fun(player: Player, reason: 'disconnected'|'reconnected'|'kicked'|'crashed') The handler.
+---@param fn fun(player: Player, reason: 'left'|'disconnected'|'reconnected'|'kicked'|'crashed') The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnLeft(fn) end
 
@@ -11746,6 +12011,43 @@ function Player.OnDataChanged(fn) end
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnMoneyChanged(fn) end
 
+---A player started using a game model's screen that shows a resource's page.
+---
+---Heard when their game shows an in-game function's page on a prop's screen it is using
+---(`dui:SetOnModelScreen` with `use`), and the server took it (`player:GetModelScreen` says when).
+---`screen.resource` is the resource whose page it is, `screen.model` the prop's model, and
+---`screen.position` where it stands. The game's own transfers are refused until it closes.
+---
+---**Tell the bank's page a player's balances when they start using its screen**
+---```lua
+---Player.OnModelScreenOpened(function(player, screen)
+---    if screen.resource ~= Resource.Name then return end
+---    print(player.Name, 'uses the screen at', screen.position, player:GetCash(), player:GetBank())
+---end)
+---```
+---
+---See: ref:method/Player:GetModelScreen
+---@param fn fun(player: Player, screen: table) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnModelScreenOpened(fn) end
+
+---A player stopped using a game model's screen that showed a resource's page.
+---
+---Heard when their game says the visit ended or goes silent about it, when they die, go away,
+---reconnect or leave, and when the resource stops. `screen` is the one `Player.OnModelScreenOpened` gave.
+---
+---**Say when a player leaves the bank's screen**
+---```lua
+---Player.OnModelScreenClosed(function(player, screen)
+---    print(player.Name, 'left the screen of', screen.model)
+---end)
+---```
+---
+---See: ref:method/Player:GetModelScreen
+---@param fn fun(player: Player, screen: table) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnModelScreenClosed(fn) end
+
 ---A player's game changed its money by itself; return `false` to refuse.
 ---
 ---Asked only for what the game did on its own: a transfer at an ATM, money it handed out, money it
@@ -11801,6 +12103,58 @@ function Player.OnAmmoChanged(fn) end
 ---@param fn fun(player: Player, change: AmmoChange): boolean? The handler: return false to refuse.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnAmmoChanging(fn) end
+
+---A player came into another player's view: the server now shows them to that player's game.
+---
+---Each direction is its own: `viewer` seeing `target` says nothing of `target` seeing `viewer`.
+---Players only; ask about an entity with `player:CanSee`. The server looks every 250 ms, and only
+---while a running resource listens to this hook or `Player.OnSightLost`. The first look after a
+---handler appears fires nothing: a resource that needs who is in view already reads it with
+---`Player.All()` and `player:CanSee`. A player who came and went between two looks is not told,
+---and nothing is heard when either player leaves the server (`Player.OnLeft` is).
+---
+---**Count how many players each player can see**
+---```lua
+---local inSight = {}
+---
+----- The first look fires nothing: start from who is in view already.
+---for _, viewer in ipairs(Player.All()) do
+---    inSight[viewer.Id] = 0
+---    for _, target in ipairs(Player.All()) do
+---        if target ~= viewer and viewer:CanSee(target) then inSight[viewer.Id] = inSight[viewer.Id] + 1 end
+---    end
+---end
+---
+---Player.OnSightGained(function(viewer, target)
+---    inSight[viewer.Id] = (inSight[viewer.Id] or 0) + 1
+---end)
+---```
+---
+---See: ref:method/Player:CanSee, ref:hook/Player.OnSightLost
+---@param fn fun(viewer: Player, target: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnSightGained(fn) end
+
+---A player left another player's view: the server no longer shows them to that player's game.
+---
+---Out of range, in another bucket, behind cover or hidden. Each direction is its own, and the
+---server looks every 250 ms while a running resource listens to this hook or
+---`Player.OnSightGained`; the first look fires nothing. Not heard when either player leaves the
+---server: `Player.OnLeft` is.
+---
+---**Tell a hunter when their quarry slips out of view**
+---```lua
+---Player.OnSightLost(function(viewer, target)
+---    if viewer:GetData('quarry') == target.Id then
+---        print(viewer.Name, 'lost sight of', target.Name)
+---    end
+---end)
+---```
+---
+---See: ref:method/Player:CanSee, ref:hook/Player.OnSightGained
+---@param fn fun(viewer: Player, target: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnSightLost(fn) end
 
 ---One player's phone: `player.Phone`.
 ---
@@ -13940,6 +14294,39 @@ function Vehicle_methods:IsInvincible() end
 ---@return reason?
 function Vehicle_methods:SetInvincible(on) end
 
+---Whether its alarm sounds, as the server has it.
+---
+---**Say whether the alarm of the car you sit in sounds**
+---```lua
+---Command.Register('isalarm', function(player)
+---    local vehicle = player and player:GetVehicle()
+---    if not vehicle then return end
+---    return vehicle:IsAlarmOn() and 'Its alarm sounds' or 'Its alarm is quiet'
+---end)
+---```
+---@return boolean
+function Vehicle_methods:IsAlarmOn() end
+
+---Starts its alarm in every game that shows it, or ends it.
+---
+---Every player near hears it at the same car, a player who comes near later too. It ends when the
+---game's own alarm runs out in the game that simulates the car, when a resource ends it, when the car
+---is wrecked or gone, or after about two minutes at the latest. A wreck's alarm does not start
+---(`'destroyed'`). A car whose model has no alarm may answer `true` and end at once: `OnAlarmChanged`
+---says so.
+---
+---**Sound or silence the alarm of the car you sit in**
+---```lua
+---Command.Register('alarm', function(player)
+---    local vehicle = player and player:GetVehicle()
+---    if vehicle then vehicle:SetAlarm(not vehicle:IsAlarmOn()) end
+---end)
+---```
+---@param on boolean
+---@return boolean
+---@return reason?
+function Vehicle_methods:SetAlarm(on) end
+
 ---How a resource changed the way it drives.
 ---
 ---**Say how much stronger the car you sit in is**
@@ -14679,6 +15066,27 @@ function Vehicle.OnPlateChanged(fn) end
 ---@param fn fun(vehicle: Vehicle, condition: VehicleCondition, previous: VehicleCondition) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Vehicle.OnConditionChanged(fn) end
+
+---A vehicle's alarm started or ended.
+---
+---`reason` says why: `'game'` (a player's game said it went off, or, simulating the car, that it ran
+---out: `player` is that player, who sits in the car or stands near it; that is no proof they set it
+---off), `'resource'` (`SetAlarm`), `'timeout'` (it sounded for about two minutes) or `'destroyed'`
+---(the car is a wreck).
+---
+---**Tell a car's owner when its alarm goes off**
+---```lua
+---Vehicle.OnAlarmChanged(function(vehicle, on, reason, player)
+---    if not on or reason ~= 'game' then return end
+---    local owner = vehicle:GetCreator()
+---    if Player.Is(owner) then
+---        owner:Notify('The alarm of your car went off')
+---    end
+---end)
+---```
+---@param fn fun(vehicle: Vehicle, on: boolean, reason: string, player: Player?) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Vehicle.OnAlarmChanged(fn) end
 
 ---How far each player's voice carries, and channels whose members hear each other anywhere.
 ---
@@ -15771,6 +16179,13 @@ function World.CreateExplosion(position, type, options) end
 
 ---A fire on the ground.
 ---
+---Without a duration the games within 250 m are told to start it once, and the server keeps it for
+---its damage for 20 seconds. With `options.duration` it lasts that long: a player who comes within
+---250 m later is shown it too, a game near it lights it again where the game let it burn out, it
+---sets alight whoever comes into it for as long as it lasts, and `World.StopFire` puts it out
+---sooner. Raises when the server keeps 32 such fires already, or this resource 16. They go out when
+---the resource stops.
+---
 ---**Start a fire where the player stands**
 ---```lua
 ---Command.Register('fire', function(player)
@@ -15779,9 +16194,63 @@ function World.CreateExplosion(position, type, options) end
 ---end)
 ---```
 ---@param position Vector3|Vector4|table Where, on the map.
----@param owner? Player|integer The player blamed for its damage.
+---@param owner? Player|integer The player blamed for its damage; the fire burns in their routing bucket (bucket 0 without one).
+---@param options? FireOptions
 ---@return boolean
-function World.StartFire(position, owner) end
+---@return integer? # With a duration: the fire's id, for `World.StopFire`.
+function World.StartFire(position, owner, options) end
+
+---Puts out one of this resource's lasting fires, in every game near it.
+---
+---**A campfire that burns for ten minutes, put out on a command**
+---```lua
+---local campfire
+---
+---Command.Register('campfire', function(player)
+---    if not player then return end
+---    local _, id = World.StartFire(player:GetPosition(), player, { duration = 600 })
+---    campfire = id
+---end)
+---
+---Command.Register('douse', function(player)
+---    if campfire and World.StopFire(campfire) then print('The campfire is out') end
+---    campfire = nil
+---end)
+---```
+---@param id integer The id `World.StartFire` gave.
+---@return boolean # False when this resource has no fire of that id (another resource's, or one that went out).
+function World.StopFire(id) end
+
+---Puts out whatever burns near a place, in every game near it.
+---
+---The lasting fires of every resource there end, and any other fire there goes out too, the players' own among them: it sets nobody alight any more.
+---
+---**Put out every fire around the player**
+---```lua
+---Command.Register('extinguish', function(player)
+---    if not player then return end
+---    local ended = World.StopFiresNear(player:GetPosition(), 15)
+---    print(ended .. ' lasting fires ended')
+---end)
+---```
+---@param position Vector3|Vector4|table The centre, on the map.
+---@param radius number In metres, 0.5 to 100.
+---@param options? MapObjectOptions The routing bucket; 0 when left out.
+---@return integer # How many lasting fires ended.
+function World.StopFiresNear(position, radius, options) end
+
+---This resource's lasting fires, by id.
+---
+---**List this resource's lasting fires**
+---```lua
+---Command.Register('fires', function(player)
+---    for _, fire in ipairs(World.GetFires()) do
+---        print(fire.id, fire.position, math.floor(fire.secondsLeft) .. ' s left')
+---    end
+---end)
+---```
+---@return LastingFire[]
+function World.GetFires() end
 
 ---Whether players' games may cause an explosion type.
 ---

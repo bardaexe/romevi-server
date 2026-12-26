@@ -45,13 +45,6 @@ pub const COMMAND_SIZE: Code = Code {
     rva: 0x55A_AD00,
     bytes: "B8 30 00 00 00 C3",
 };
-/// The calling thread's id as the player knows threads: what the game's movie lock gives the
-/// movie as its capture thread.
-pub const THREAD_ID: Code = Code {
-    name: "the player's thread id",
-    rva: 0x4E7_3670,
-    bytes: "56 48 83 EC 20 65 48 8B 04",
-};
 /// A movie instance's release (`lock dec [movie+8]`, the delete at zero).
 pub const MOVIE_RELEASE: Code = Code {
     name: "a movie instance's release",
@@ -104,13 +97,12 @@ pub const REQUEST_SLOT: Code = Code {
 };
 
 /// Every function of the game this module calls or relies on.
-pub const ALL: [&Code; 14] = [
+pub const ALL: [&Code; 13] = [
     &LOAD,
     &REGISTER,
     &UNREGISTER,
     &BUILD,
     &COMMAND_SIZE,
-    &THREAD_ID,
     &MOVIE_RELEASE,
     &DEFINITION_RELEASE,
     &ADD_REF,

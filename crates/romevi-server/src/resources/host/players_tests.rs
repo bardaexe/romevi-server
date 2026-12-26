@@ -140,7 +140,7 @@ fn answers_are_rate_limited_and_orders_queued_once_and_frame_bounded() {
             .try_iter()
             .filter_map(|outgoing| match outgoing {
                 Outgoing::Packets(bytes) => Some(bytes),
-                Outgoing::World => None,
+                Outgoing::World | Outgoing::Unlocks => None,
             })
             .collect::<Vec<_>>()
     };

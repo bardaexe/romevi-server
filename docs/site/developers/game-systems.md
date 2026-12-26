@@ -130,6 +130,7 @@ end)
 | `minimap_auto_hide` | The minimap stays on when the player stands still. On: as the player chose in the game's settings. |
 | `story_door_locks` | The doors the game's story keeps locked open, except the doors a `Door` locks (off by default). On: the story's locks count again. |
 | `talking_faces` | This player's game moves no mouths while players talk on voice, theirs or anyone else's. The other games still move this player's mouth by their own setting. Not checked in the game yet. |
+| `arrest_release` | An arrested player stays arrested until a resource lets them go ([A jail after an arrest](#a-jail-after-an-arrest)). On: they are let go after 5 seconds, without stars. |
 | `rentals` | The game's scooter rentals stay held: their icons leave the map. |
 | `trunk_loot` | The items the game stocks in cars' trunks are taken away, car by car. A car emptied stays empty when it is turned on again. |
 | `body_loot` | This player's game offers no search of people who are dead or knocked out, players or not. Bodies already lying there close within a moment. Not checked in the game yet. |
@@ -243,6 +244,89 @@ player is here and your resource runs, so set it again when they join. To ask wh
 game thinks of one item, call the game's own native:
 `player.Native.Await.Unlock.UNLOCK_IS_UNLOCKED(item, 0)`, with the item's name hash (a vehicle
 part's is its shop item's, `vehiclemod_...`).
+
+## A jail after an arrest
+
+A player who is arrested, by the game's own police or by a ped you gave `TASK_ARREST_PED`, is let go
+after 5 seconds. A resource that has a jail turns that off and does the rest itself:
+
+```lua
+local CELL = Vector3(-990.0, -2700.0, 20.0)
+
+-- For everyone in the main world. The rule ends when your resource stops.
+Bucket.Get(0):SetGameSystem('arrest_release', false)
+
+Player.OnJoining(function(player)
+    while player:IsConnected() do
+        Thread.Wait(1000)
+        if player:IsSpawned() and player.Native.Await.Player.IS_PLAYER_BEING_ARRESTED(player, false) then
+            Thread.Wait(4000) -- the game's "Busted" screen
+            player.Native.Player.RESET_PLAYER_ARREST_STATE(player)
+            player.Native.Task.UNCUFF_PED(player)
+            player:SetPosition(CELL)
+        end
+    end
+end)
+```
+
+`RESET_PLAYER_ARREST_STATE` ends the arrest. The cuffs are a thing of their own: leave `UNCUFF_PED`
+out and the player goes to the cell in cuffs.
+## One item for one player
+
+A server that sells single items opens them one by one with
+[`player:SetUnlock(item, unlocked)`](ref:method/Player:SetUnlock). A rule for an item counts
+before the setting of its kind, in both directions:
+
+| Rule | What the player's game shows |
+| --- | --- |
+| `player:SetUnlock(item, true)` | Unlocked, also when the owner turned the kind off. |
+| `player:SetUnlock(item, false)` | The game's own lock, also while the kind is on. |
+| `player:SetUnlock(item, nil)` | Your resource's rule is gone: the kind's setting counts. |
+
+A shop for liveries, on a server with `vehicle_liveries = false` under `[unlocks]`, that remembers
+what each player bought:
+
+```lua
+local PRICE = 5000
+local FOR_SALE = {
+    stripes = 'vehiclemod_akane_livery_lyr2_dualstripes1',
+    trim = 'vehiclemod_akane_livery_lyr2_dualtrimstripes1',
+}
+local bought = {}   -- player -> { stripes = true, ... }; keep it in your own storage too
+
+local function open(player)
+    for name in pairs(bought[player] or {}) do
+        player:SetUnlock(FOR_SALE[name], true)
+    end
+end
+
+Player.OnJoining(open)
+
+Command.Register('buylivery', function(player, args)
+    local name = args[1]
+    if not player or not FOR_SALE[name] then return end
+    if not player:RemoveCash(PRICE) then return end
+    bought[player] = bought[player] or {}
+    bought[player][name] = true
+    open(player)
+end)
+
+Player.OnLeft(function(player)
+    bought[player] = nil
+end)
+```
+
+- `item` is the item's name or its hash. A vehicle part is named by its shop item, which starts
+  with `vehiclemod_`.
+- `false, 'unknown-item'`: the name is none the game locks, or it is a feature of the game, a
+  story step or part of a paid edition, which a resource cannot open.
+- One player can have 4,096 items with a rule. After that the call gives `false, 'limit'`.
+- Rules last as the ones for game systems do: until the player leaves or your resource stops.
+- [`player:IsUnlocked(item)`](ref:method/Player:IsUnlocked) says what the server tells their game,
+  and [`player:GetUnlocks()`](ref:method/Player:GetUnlocks) lists the rules.
+
+A player with a changed game can show themselves any item. Before your script puts a livery on a
+vehicle, look in your own list of what they bought.
 
 ## A roll for one team
 

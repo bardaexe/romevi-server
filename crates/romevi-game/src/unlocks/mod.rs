@@ -11,12 +11,14 @@
 //!
 //! Nothing is ever written to the game's table, so nothing has to be given back and no save can
 //! carry an unlock: the moment a kind is off again ([`set`], [`clear`]), the next question is
-//! answered by the game's byte. An id the table does not have stays unknown.
+//! answered by the game's byte. An id the table does not have stays unknown. A single id may have a
+//! rule of its own ([`rules`]), which counts before its kind.
 //!
 //! Which kind an id is comes from outside (a function given to [`site::install`]): kinds are
 //! bits of a set here.
 
 pub mod asked;
+pub mod rules;
 pub mod site;
 pub mod table;
 
@@ -72,8 +74,11 @@ pub fn answer(flags: u8, open: bool) -> u8 {
     }
 }
 
-/// Whether `id` is open: its kind is.
+/// Whether `id` is open: a rule for it says so, or without one its kind is.
 pub fn is_open(id: u32) -> bool {
+    if let Some(open) = rules::of(id) {
+        return open;
+    }
     let kinds = open();
     if kinds == 0 {
         return false;
@@ -123,6 +128,8 @@ pub(crate) mod tests {
         let guard = ONE.lock().unwrap_or_else(PoisonError::into_inner);
         KIND_BIT.get_or_init(|| kind_bit);
         clear();
+        rules::replace(Vec::new());
+        rules::in_force(false);
         guard
     }
 

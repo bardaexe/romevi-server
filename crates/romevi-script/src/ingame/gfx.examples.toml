@@ -1,0 +1,182 @@
+# Examples of the entries gfx.api.toml describes, keyed by id (`@ingame` after an in-game
+# entry's id), each a `title` and the `lua` of a server script (section 10 of the scripting
+# API's spec).
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Gfx"]]
+title = "Show a speed movie at the lower right for every player who spawns"
+lua = '''
+local showSpeed = InGameFunction(function()
+    local speed = Gfx.Create('hud/speed.gfx', { x = 0.8, y = 0.85, width = 0.18, height = 0.12 })
+    while true do
+        local ped = Native.Player.PLAYER_PED_ID()
+        speed:Set('speed.text', tostring(math.floor(Native.Entity.GET_ENTITY_SPEED(ped) * 3.6)))
+        Thread.Wait(100)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    showSpeed:Run(player)
+end)
+'''
+
+[["ref:function/Gfx.Create"]]
+title = "Show a movie over the whole screen for five seconds"
+lua = '''
+local flash = InGameFunction(function()
+    local banner = Gfx.Create('hud/banner.gfx')
+    Thread.Wait(5000)
+    banner:Delete()
+end)
+
+Player.OnSpawned(function(player)
+    flash:Run(player)
+end)
+'''
+
+[["ref:function/Gfx.Is"]]
+title = "Tell a movie from other values"
+lua = '''
+local check = InGameFunction(function()
+    local movie = Gfx.Create('hud/speed.gfx')
+    print(Gfx.Is(movie), Gfx.Is('hud/speed.gfx'))
+end)
+
+Player.OnSpawned(function(player)
+    check:Run(player)
+end)
+'''
+
+[["ref:property/Gfx.Id"]]
+title = "Print a movie's number and file"
+lua = '''
+local named = InGameFunction(function()
+    local movie = Gfx.Create('hud/speed.gfx')
+    print('movie ' .. movie.Id .. ' shows ' .. movie.File)
+end)
+
+Player.OnSpawned(function(player)
+    named:Run(player)
+end)
+'''
+
+[["ref:property/Gfx.File"]]
+title = "Print the file a movie shows"
+lua = '''
+local named = InGameFunction(function()
+    print(Gfx.Create('hud/speed.gfx').File)
+end)
+
+Player.OnSpawned(function(player)
+    named:Run(player)
+end)
+'''
+
+[["ref:property/Gfx.Shown"]]
+title = "Hide a movie and print whether it shows"
+lua = '''
+local hidden = InGameFunction(function()
+    local movie = Gfx.Create('hud/speed.gfx')
+    movie:Show(false)
+    print(movie.Shown)
+end)
+
+Player.OnSpawned(function(player)
+    hidden:Run(player)
+end)
+'''
+
+[["ref:method/Gfx:Place"]]
+title = "Move a movie to the top left after three seconds"
+lua = '''
+local moving = InGameFunction(function()
+    local movie = Gfx.Create('hud/speed.gfx', { x = 0.8, y = 0.85, width = 0.18, height = 0.12 })
+    Thread.Wait(3000)
+    movie:Place({ x = 0.02, y = 0.02 })
+    while true do Thread.Wait(1000) end
+end)
+
+Player.OnSpawned(function(player)
+    moving:Run(player)
+end)
+'''
+
+[["ref:method/Gfx:Show"]]
+title = "Hide a movie while the player is in a vehicle"
+lua = '''
+local onFoot = InGameFunction(function()
+    local movie = Gfx.Create('hud/steps.gfx', { x = 0.8, y = 0.85, width = 0.18, height = 0.12 })
+    while true do
+        local ped = Native.Player.PLAYER_PED_ID()
+        movie:Show(not Native.Ped.IS_PED_IN_ANY_VEHICLE(ped, false, false, false))
+        Thread.Wait(250)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    onFoot:Run(player)
+end)
+'''
+
+[["ref:method/Gfx:Set"]]
+title = "Write the player's health into a movie's text field every half second"
+lua = '''
+local health = InGameFunction(function()
+    local movie = Gfx.Create('hud/health.gfx', { x = 0.02, y = 0.85, width = 0.15, height = 0.1 })
+    while true do
+        local ped = Native.Player.PLAYER_PED_ID()
+        movie:Set('health.text', tostring(Native.Entity.GET_ENTITY_HEALTH(ped)))
+        Thread.Wait(500)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    health:Run(player)
+end)
+'''
+
+[["ref:method/Gfx:Get"]]
+title = "Read back a clip's frame after moving it"
+lua = '''
+local frames = InGameFunction(function()
+    local movie = Gfx.Create('hud/gauge.gfx')
+    movie:Call('needle.gotoAndStop', 30)
+    print('the needle is on frame', movie:Get('needle.currentFrame'))
+end)
+
+Player.OnSpawned(function(player)
+    frames:Run(player)
+end)
+'''
+
+[["ref:method/Gfx:Call"]]
+title = "Turn a gauge's needle by sending its clip to a frame"
+lua = '''
+local gauge = InGameFunction(function()
+    local movie = Gfx.Create('hud/gauge.gfx', { x = 0.8, y = 0.8, width = 0.18, height = 0.18 })
+    for frame = 1, 60 do
+        movie:Call('needle.gotoAndStop', frame)
+        Thread.Wait(50)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    gauge:Run(player)
+end)
+'''
+
+[["ref:method/Gfx:Delete"]]
+title = "Delete a movie when the player dies"
+lua = '''
+local untilDeath = InGameFunction(function()
+    local movie = Gfx.Create('hud/speed.gfx')
+    local ped = Native.Player.PLAYER_PED_ID()
+    while not Native.Entity.IS_ENTITY_DEAD(ped) do Thread.Wait(250) end
+    print('deleted', movie:Delete())
+end)
+
+Player.OnSpawned(function(player)
+    untilDeath:Run(player)
+end)
+'''

@@ -10,8 +10,9 @@
 pub mod code;
 pub mod live;
 pub mod routes;
+pub mod slots;
 
-pub use routes::{Back, Entry, Game, Offer, Outcome, Raw, Refusal, Routes, Slot};
+pub use routes::{Back, Entry, Game, NO_ROOM, Offer, Outcome, Raw, Refusal, Routes, Slot};
 
 use crate::image::Image;
 

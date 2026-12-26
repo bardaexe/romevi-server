@@ -10,7 +10,8 @@
 //! ([`camera`], read in the framework's tick). `crate::pages::compose` draws the surfaces into
 //! each frame, before the pages over the screen, so those stay on top. A surface is drawn over
 //! the game's picture: what stands in front of it does not hide it yet. One DUI may be on the
-//! game phone's own screen instead ([`phone()`], drawn by `crate::pages::compose::phone_screen`).
+//! game phone's own screen instead ([`phone()`], drawn by `crate::pages::compose::phone_screen`),
+//! and DUIs on game models' own screens ([`model_screen`]).
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -20,10 +21,11 @@ use romevi_nui::shm::Shared;
 use romevi_session::nui::dui::{MAX_SURFACES, Picture, Quad};
 
 mod camera;
+pub(crate) mod model_screen;
 mod phone;
 pub(crate) mod space;
 
-pub(crate) use phone::{on_phone, phone_page};
+pub(crate) use phone::on_phone;
 
 /// A DUI's shared memory: the host writes its picture, the drawing thread reads it.
 pub(crate) struct Memory(pub(crate) Shared);
@@ -106,6 +108,7 @@ pub(crate) fn message(id: u32, data: serde_json::Value) {
 /// `dui:Delete`, or its run ended: it goes from the world and from the host.
 pub(crate) fn delete(id: u32) {
     phone::deleted(id);
+    model_screen::deleted(id);
     if duis().remove(&id).is_some() {
         crate::pages::host::view_close(id);
     }
@@ -126,9 +129,7 @@ pub(crate) fn release(resource: &str) {
 /// The in-game functions start over: every DUI goes.
 pub(crate) fn clear() {
     let gone: Vec<u32> = duis().keys().copied().collect();
-    for id in gone {
-        delete(id);
-    }
+    gone.into_iter().for_each(delete);
 }
 
 /// Whether a DUI is kept (a switch's census).

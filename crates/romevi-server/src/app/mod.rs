@@ -12,6 +12,7 @@ pub(crate) mod catalog;
 pub(crate) mod comings;
 mod dispatch;
 mod entities;
+mod fires;
 pub(crate) mod guard;
 pub(crate) mod hub;
 pub(crate) mod lobby;

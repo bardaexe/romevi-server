@@ -39,6 +39,43 @@ Command.Register('fire', function(player)
 end)
 '''
 
+[["ref:function/World.StopFire"]]
+title = "A campfire that burns for ten minutes, put out on a command"
+lua = '''
+local campfire
+
+Command.Register('campfire', function(player)
+    if not player then return end
+    local _, id = World.StartFire(player:GetPosition(), player, { duration = 600 })
+    campfire = id
+end)
+
+Command.Register('douse', function(player)
+    if campfire and World.StopFire(campfire) then print('The campfire is out') end
+    campfire = nil
+end)
+'''
+
+[["ref:function/World.StopFiresNear"]]
+title = "Put out every fire around the player"
+lua = '''
+Command.Register('extinguish', function(player)
+    if not player then return end
+    local ended = World.StopFiresNear(player:GetPosition(), 15)
+    print(ended .. ' lasting fires ended')
+end)
+'''
+
+[["ref:function/World.GetFires"]]
+title = "List this resource's lasting fires"
+lua = '''
+Command.Register('fires', function(player)
+    for _, fire in ipairs(World.GetFires()) do
+        print(fire.id, fire.position, math.floor(fire.secondsLeft) .. ' s left')
+    end
+end)
+'''
+
 [["ref:function/World.SetExplosionAllowed"]]
 title = "Forbid every explosion players' games cause"
 lua = '''

@@ -6,6 +6,7 @@
 //! refuses one that does not pass [`check`] when its resource starts, and the game checks it again
 //! before it loads.
 
+pub mod calls;
 pub mod check;
 pub mod limits;
 

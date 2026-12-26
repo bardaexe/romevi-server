@@ -23,18 +23,18 @@
   },
   "counts": {
     "aces": 39,
-    "classes": 72,
+    "classes": 74,
     "commands": 38,
-    "convars": 185,
+    "convars": 186,
     "globals": 2,
     "manifest": 15,
-    "members": 902,
+    "members": 939,
     "natives": 6829,
     "page": 4,
     "principals": 7,
-    "reasons": 27,
-    "settings": 212,
-    "shapes": 95
+    "reasons": 29,
+    "settings": 213,
+    "shapes": 97
   },
   "classes": [
     {
@@ -1642,7 +1642,7 @@
           ],
           "asks": false,
           "summary": "A player's game refused the assets or could not finish them.",
-          "description": "Reasons: `declined` (the player's setting said no), `limit` (over a limit of theirs or of the\nformat), `hash` (a file did not match what the server listed), `disk` (their disk is full or not\nwritable), `build` (their game build is not the one the loader knows; nothing is given to it).",
+          "description": "Reasons: `declined` (the player's setting said no), `limit` (over a limit of theirs or of the\nformat, or their game has no room for another archetype file), `hash` (a file did not match what\nthe server listed), `disk` (their disk is full or not writable), `build` (their game build is not\nthe one the loader knows; nothing is given to it).",
           "since": null,
           "see": [],
           "examples": [
@@ -1674,7 +1674,7 @@
       "extends": null,
       "global": true,
       "summary": "A mark on the players' map and radar: at a place, over an area, or following a player or an entity.",
-      "description": "The server keeps every blip and gives each game the ones its player should see: everyone, or\nthe players in `visibleTo`, in every routing bucket or one. A blip that follows a player or an\nentity is seen only in its target's bucket; it moves with its target in each game, and a game\nfar from the target is told where it is about once a second. It goes when what it follows\nleaves or is deleted.\n\nThe plain blip is the game's own objective mark. `sprite` draws one of the game's blip icons\ninstead (`blip_` names, or their hash), `radius` makes it an area, `flashing` makes it go off and\non, and `everyZoom` keeps its icon on the big map however far out the player zooms. `label` names it on the map with words of your own, and `colour` draws it in one of the\ngame's own colours (`red`, `green`, `blue`, `yellow` or `white`, the words a marker takes).\nNothing about a blip travels from a game to the server.\n\nA blip belongs to the resource that made it: another resource's are not in `Get` or `All`. It\ngoes when its resource stops. A server has at most 1,024 blips and a resource 256.",
+      "description": "The server keeps every blip and gives each game the ones its player should see: everyone, or\nthe players in `visibleTo`, in every routing bucket or one. A blip that follows a player or an\nentity is seen only in its target's bucket; it moves with its target in each game, and a game\nfar from the target is told where it is about once a second, and the blip glides between the\nplaces it is told. It goes when what it follows leaves or is deleted.\n\nThe plain blip is the game's own objective mark. `sprite` draws one of the game's blip icons\ninstead (`blip_` names, or their hash), `radius` makes it an area, `flashing` makes it go off and\non, and `everyZoom` keeps its icon on the big map however far out the player zooms. `label` names it on the map with words of your own, and `colour` draws it in one of the\ngame's own colours (`red`, `green`, `blue`, `yellow` or `white`, the words a marker takes).\nNothing about a blip travels from a game to the server.\n\nA blip belongs to the resource that made it: another resource's are not in `Get` or `All`. It\ngoes when its resource stops. A server has at most 1,024 blips and a resource 256.",
       "call": null,
       "operators": [],
       "properties": [
@@ -4691,6 +4691,116 @@
           "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
         },
         {
+          "id": "ref:method/Dui:SetOnModelScreen",
+          "name": "SetOnModelScreen",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Shows the DUI on the screen the game draws on its props of these models (a cash machine's glass, say), from the next time the game puts one up, or gives the screens back.",
+          "description": "Many of the game's props draw a screen of their own while the game uses them: the glass of a cash\nmachine during a visit, for one. Name the models (one, or a list of up to 8; names or 64-bit\nkeys, `Hash.Model(name)`), and from the next time the game puts such a screen on a prop of one of\nthem, the screen shows this DUI instead of what the game draws there. The game's own walk-up,\ncamera, hand and way out stay as they are, so the game's cash machines need `atms` on. `index`\npicks one of the prop's screens (the game's index of it, any by default).\n\nThe DUI's size is the page's: the screen is stretched to it. A cash machine's screen was seen\nsquare, 1024 by 1024, on a glass about 4:3, so a page of 1024 by 768 or 1280 by 960 fits it. A\nmodel is one DUI's at a time: another DUI of the same resource takes it over, another\nresource's raises; a game has at most 4 DUIs on models' screens. `nil`, deleting the DUI or the\nend of its run gives the screens back from the next time. Raises when the DUI was deleted or is\non the phone's screen. Answers false where pages cannot go on models' screens in this game\n(another game build, as the game's log says, or a game in a safe start, which draws no pages). With the developer switch `ROMEVI_SCREENS_TRACE=1`\nthe game's log names every screen the game puts on a prop, with the prop's model and place: how\nto find which models carry one. New, Windows only, and still needs checking in the game.\n\nWith `use = true` the screen being up means the player is using the prop: their server hears it\n(`Player.OnModelScreenOpened`, `player:GetModelScreen`), and while it lasts refuses the transfers\nthe game's own menu under the page makes. The actions in `hold` are held from the game each\nframe of the visit, and `dui:WasActionPressed` reads them; the keyboard still comes through\n`Key.WasPressed`. Never hold the player's movement. Which actions a prop's menu answers to needs\nfinding in the game.",
+          "params": [
+            {
+              "name": "models",
+              "type": "(string|integer|(string|integer)[])?",
+              "optional": false,
+              "variadic": false,
+              "doc": "The models, by name or 64-bit key; nil gives the screens back."
+            },
+            {
+              "name": "options",
+              "type": "table",
+              "optional": true,
+              "variadic": false,
+              "doc": "`index`: the prop's screen, 0 or more (any when not given); `use`: the screen being up means the player uses the prop (a cash machine's visit); `hold`: with `use`, up to 16 of the game's actions (`'INPUT_...'` names or ids) that are the page's while they do."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True; false where this game cannot show pages on models' screens."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Dui:GetModelScreen"
+          ],
+          "examples": [
+            {
+              "title": "Put a page on the glass of a cash machine while the player uses it",
+              "lua": "-- Your machines' models: the game's log names each screen's prop (ROMEVI_SCREENS_TRACE=1).\nlocal MACHINES = { 'prop_am_barrier_rope_01c' }\n\nlocal bankScreen = InGameFunction(function(models)\n    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })\n    if not glass:SetOnModelScreen(models) then return end\n    while true do\n        local screen = glass:GetModelScreen()\n        glass:Send({ open = screen ~= nil and screen.shown })\n        Thread.Wait(250)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    bankScreen:Run(player, MACHINES)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:WasActionPressed",
+          "name": "WasActionPressed",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Whether one of the game's actions this DUI holds on a used screen went down this frame.",
+          "description": "Only for an action in the `hold` of `dui:SetOnModelScreen(models, { use = true, hold = ... })`,\nwhile the player uses the screen (`dui:GetModelScreen().used`). The press that started the visit\ndoes not count. Whether the game still says a held action went down needs checking in the game;\nthe keyboard always comes through `Key.WasPressed`. Raises when the DUI was deleted.",
+          "params": [
+            {
+              "name": "action",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The game's action, by its name (`'INPUT_...'`) or its id."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Dui:SetOnModelScreen"
+          ],
+          "examples": [
+            {
+              "title": "Pass a held action of the game on to the page on a used screen",
+              "lua": "local usedScreen = InGameFunction(function(models, action)\n    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })\n    glass:SetOnModelScreen(models, { use = true, hold = { action } })\n    while true do\n        if glass:WasActionPressed(action) then glass:Send({ accept = true }) end\n        Thread.Wait(0)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    usedScreen:Run(player, { 'prop_am_barrier_rope_01c' }, 'INPUT_PHONE')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:GetModelScreen",
+          "name": "GetModelScreen",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "The screen of a prop this DUI is on now, while the game has one up.",
+          "description": "Read once a frame: `entity` is the prop (a handle for natives), `model` its model key as `'0x'`\nand 16 hex digits, `position` where it stands, and `shown` whether the screen shows the page yet.\n`shown` stays false when the game's own picture is still on the glass: the page was not put on\nit this time (another screen of the same size was up, or the game made its view of the screen\nin a way the framework did not follow); the game's log says which. Nil while no such screen is\nup. `used` is true while the player uses it (a claim with `use`, shown). Raises when the DUI was\ndeleted.",
+          "params": [],
+          "returns": [
+            {
+              "type": "table?",
+              "doc": "`{ entity, model, position, shown, used }`, or nil."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Dui:SetOnModelScreen"
+          ],
+          "examples": [
+            {
+              "title": "Tell the page where the machine it is on stands",
+              "lua": "local glassInfo = InGameFunction(function(models)\n    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })\n    glass:SetOnModelScreen(models)\n    while true do\n        local screen = glass:GetModelScreen()\n        if screen ~= nil then\n            glass:Send({ model = screen.model, x = screen.position.x, y = screen.position.y })\n        end\n        Thread.Wait(500)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    glassInfo:Run(player, { 'prop_am_barrier_rope_01c' })\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
           "id": "ref:method/Dui:Delete",
           "name": "Delete",
           "sides": [
@@ -6916,6 +7026,388 @@
       "defined_in": "crates/romevi-script/src/api/files.api.toml"
     },
     {
+      "id": "ref:class/Gfx",
+      "name": "Gfx",
+      "kind": "class",
+      "sides": [
+        "ingame"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "One of the resource's game movies, drawn over this player's game by the game's own UI player.",
+      "description": "A game movie is a Scaleform file of the resource's `gfx_movies`: shapes, text fields, the game's\nfonts and button icons, and frames, without script. The game draws it with its own UI player,\nin its own frame, so it looks like the game's HUD, stays sharp at any resolution and costs far\nless than a page. The in-game function drives it: `gfx:Set` sets a text or a property,\n`gfx:Call` calls a method of a clip such as `gotoAndStop`, `gfx:Get` reads one back. It cannot\nbe clicked.\n\nA movie belongs to the run of the in-game function that made it, and goes when that run ends, or\nwhen the resource stops. A run shows at most 2 movies at once and a game at most 4, all\nresources together. Each movie takes at most 30 calls a frame.",
+      "call": null,
+      "operators": [],
+      "properties": [
+        {
+          "id": "ref:property/Gfx.Id",
+          "name": "Id",
+          "type": "integer",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "The movie's number in this game.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print a movie's number and file",
+              "lua": "local named = InGameFunction(function()\n    local movie = Gfx.Create('hud/speed.gfx')\n    print('movie ' .. movie.Id .. ' shows ' .. movie.File)\nend)\n\nPlayer.OnSpawned(function(player)\n    named:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:property/Gfx.File",
+          "name": "File",
+          "type": "string",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "The movie file it shows.",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the file a movie shows",
+              "lua": "local named = InGameFunction(function()\n    print(Gfx.Create('hud/speed.gfx').File)\nend)\n\nPlayer.OnSpawned(function(player)\n    named:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:property/Gfx.Shown",
+          "name": "Shown",
+          "type": "boolean",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Whether it is shown (`gfx:Show`).",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hide a movie and print whether it shows",
+              "lua": "local hidden = InGameFunction(function()\n    local movie = Gfx.Create('hud/speed.gfx')\n    movie:Show(false)\n    print(movie.Shown)\nend)\n\nPlayer.OnSpawned(function(player)\n    hidden:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        }
+      ],
+      "functions": [
+        {
+          "id": "ref:function/Gfx.Create",
+          "name": "Create",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Shows one of the resource's `gfx_movies` over the game, at once.",
+          "description": "`x` and `y` are the movie's top left corner and `width` and `height` its size, as parts of the\nscreen from 0 to 1; with none given it fills the screen. The movie's stage is fitted into that\nrectangle. `order`, 0 to 1000 (0 by default), puts movies with a higher order over those with a\nlower one; all of them draw over the game's picture. When the resource's files are still on\ntheir way to this player (right after a join), the call waits until they are there. Raises outside a\nrun, past a limit, for an option it does not know, or for a file that is not one of the\nresource's `gfx_movies`.",
+          "params": [
+            {
+              "name": "file",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "One of the resource's `gfx_movies`, such as `'hud/speed.gfx'`."
+            },
+            {
+              "name": "options",
+              "type": "table",
+              "optional": true,
+              "variadic": false,
+              "doc": "`x`, `y`, `width`, `height` (parts of the screen), `order` (integer)."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Gfx",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a movie over the whole screen for five seconds",
+              "lua": "local flash = InGameFunction(function()\n    local banner = Gfx.Create('hud/banner.gfx')\n    Thread.Wait(5000)\n    banner:Delete()\nend)\n\nPlayer.OnSpawned(function(player)\n    flash:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:function/Gfx.Is",
+          "name": "Is",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Whether a value is a `Gfx`.",
+          "description": "",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Anything."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a movie from other values",
+              "lua": "local check = InGameFunction(function()\n    local movie = Gfx.Create('hud/speed.gfx')\n    print(Gfx.Is(movie), Gfx.Is('hud/speed.gfx'))\nend)\n\nPlayer.OnSpawned(function(player)\n    check:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        }
+      ],
+      "methods": [
+        {
+          "id": "ref:method/Gfx:Place",
+          "name": "Place",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Moves or resizes the movie; the options not given stay as they were.",
+          "description": "",
+          "params": [
+            {
+              "name": "options",
+              "type": "table",
+              "optional": false,
+              "variadic": false,
+              "doc": "`x`, `y`, `width`, `height` (parts of the screen), `order`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Move a movie to the top left after three seconds",
+              "lua": "local moving = InGameFunction(function()\n    local movie = Gfx.Create('hud/speed.gfx', { x = 0.8, y = 0.85, width = 0.18, height = 0.12 })\n    Thread.Wait(3000)\n    movie:Place({ x = 0.02, y = 0.02 })\n    while true do Thread.Wait(1000) end\nend)\n\nPlayer.OnSpawned(function(player)\n    moving:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:method/Gfx:Show",
+          "name": "Show",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Shows or hides the movie; a hidden movie keeps what was set in it.",
+          "description": "",
+          "params": [
+            {
+              "name": "shown",
+              "type": "boolean",
+              "optional": true,
+              "variadic": false,
+              "doc": "False hides it; true or none shows it."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Hide a movie while the player is in a vehicle",
+              "lua": "local onFoot = InGameFunction(function()\n    local movie = Gfx.Create('hud/steps.gfx', { x = 0.8, y = 0.85, width = 0.18, height = 0.12 })\n    while true do\n        local ped = Native.Player.PLAYER_PED_ID()\n        movie:Show(not Native.Ped.IS_PED_IN_ANY_VEHICLE(ped, false, false, false))\n        Thread.Wait(250)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    onFoot:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:method/Gfx:Set",
+          "name": "Set",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Sets a variable or a property under the movie's root, such as a text field's text.",
+          "description": "`path` is names joined by dots, each of letters, digits and `_`: `speed.text` is the text of the\ntext field named `speed` on the movie's stage, `needle.rotation` the rotation of the clip named\n`needle`. The value is nil, a boolean, a number or a text of up to 1024 bytes.",
+          "params": [
+            {
+              "name": "path",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where under the movie's root, such as `'speed.text'`."
+            },
+            {
+              "name": "value",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Nil, a boolean, a number or a text."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Write the player's health into a movie's text field every half second",
+              "lua": "local health = InGameFunction(function()\n    local movie = Gfx.Create('hud/health.gfx', { x = 0.02, y = 0.85, width = 0.15, height = 0.1 })\n    while true do\n        local ped = Native.Player.PLAYER_PED_ID()\n        movie:Set('health.text', tostring(Native.Entity.GET_ENTITY_HEALTH(ped)))\n        Thread.Wait(500)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    health:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:method/Gfx:Get",
+          "name": "Get",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Reads a variable or a property under the movie's root.",
+          "description": "",
+          "params": [
+            {
+              "name": "path",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where under the movie's root, such as `'needle.currentFrame'`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "any",
+              "doc": "Nil, a boolean, a number or a text; nil when nothing is there."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Read back a clip's frame after moving it",
+              "lua": "local frames = InGameFunction(function()\n    local movie = Gfx.Create('hud/gauge.gfx')\n    movie:Call('needle.gotoAndStop', 30)\n    print('the needle is on frame', movie:Get('needle.currentFrame'))\nend)\n\nPlayer.OnSpawned(function(player)\n    frames:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:method/Gfx:Call",
+          "name": "Call",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Calls a method under the movie's root, such as a clip's `gotoAndStop`, and returns what it returns.",
+          "description": "Up to 10 arguments, each nil, a boolean, a number or a text of up to 1024 bytes.",
+          "params": [
+            {
+              "name": "path",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The method, such as `'needle.gotoAndStop'`."
+            },
+            {
+              "name": "...",
+              "type": "any",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its arguments."
+            }
+          ],
+          "returns": [
+            {
+              "type": "any",
+              "doc": "What it returned, or nil."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Turn a gauge's needle by sending its clip to a frame",
+              "lua": "local gauge = InGameFunction(function()\n    local movie = Gfx.Create('hud/gauge.gfx', { x = 0.8, y = 0.8, width = 0.18, height = 0.18 })\n    for frame = 1, 60 do\n        movie:Call('needle.gotoAndStop', frame)\n        Thread.Wait(50)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    gauge:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        },
+        {
+          "id": "ref:method/Gfx:Delete",
+          "name": "Delete",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Removes the movie from the screen.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when it was already gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Delete a movie when the player dies",
+              "lua": "local untilDeath = InGameFunction(function()\n    local movie = Gfx.Create('hud/speed.gfx')\n    local ped = Native.Player.PLAYER_PED_ID()\n    while not Native.Entity.IS_ENTITY_DEAD(ped) do Thread.Wait(250) end\n    print('deleted', movie:Delete())\nend)\n\nPlayer.OnSpawned(function(player)\n    untilDeath:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+        }
+      ],
+      "hooks": [],
+      "since": null,
+      "see": [
+        "ref:manifest/gfx_movies"
+      ],
+      "examples": [
+        {
+          "title": "Show a speed movie at the lower right for every player who spawns",
+          "lua": "local showSpeed = InGameFunction(function()\n    local speed = Gfx.Create('hud/speed.gfx', { x = 0.8, y = 0.85, width = 0.18, height = 0.12 })\n    while true do\n        local ped = Native.Player.PLAYER_PED_ID()\n        speed:Set('speed.text', tostring(math.floor(Native.Entity.GET_ENTITY_SPEED(ped) * 3.6)))\n        Thread.Wait(100)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    showSpeed:Run(player)\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/ingame/gfx.api.toml"
+    },
+    {
       "id": "ref:class/Handler",
       "name": "Handler",
       "kind": "class",
@@ -8807,7 +9299,7 @@
       "extends": null,
       "global": true,
       "summary": "Placements from the resource's map files, and the game's own map parts and scenery objects, shown or hidden for every player.",
-      "description": "A map file is a Lua file the manifest lists under `maps`. It returns a list of placements, and\nnothing else runs in it (no API, no globals):\n\n```lua\n-- maps/garage.lua\nreturn {\n    { model = 'prop_toolchest_01', position = { x = 120.0, y = -45.5, z = 30.2 }, heading = 90.0 },\n    { model = 'garage_shelf', position = { 122.0, -45.5, 30.2 }, frozen = false },\n}\n```\n\nEach placement is `model` (a name or 64-bit key, stock or streamed), `position` (a `Vector3`, or\n`{ x, y, z }`), `heading` (degrees, 0 when left out) and `frozen` (true when left out: nobody's\ngame simulates it and it stays exactly there). Every placement becomes an `Object` of this\nresource and counts toward its entity limit (`resource_entity_limit`). The maps the manifest lists\nload before the resource's scripts run; their objects go when the resource stops, or with\n`Map.Unload`. A map file has at most 1024 placements.\n\nThe game's own world can be changed too. A map part is one of the named sections the game ships\nand shows or keeps hidden (a building in its other state, a closed road, an interior's shell):\n`Map.SetPartShown` shows or hides one. A scenery object is one the game places itself (a bench,\na lamp post), named by its model and its place: `Map.HideObject` hides one. The server keeps what\neach resource holds and every game in the world applies it, a game whose player enters the world\nlater too. When several resources change the same thing, the latest is what players see. What a\nresource holds is given back when it stops, or when its start fails: a map part no running\nresource holds goes back to what each game had before the server first changed it, and a hidden\nobject shows again. They are the same in every routing bucket.",
+      "description": "A map file is a Lua file the manifest lists under `maps`. It returns a list of placements, and\nnothing else runs in it (no API, no globals):\n\n```lua\n-- maps/garage.lua\nreturn {\n    { model = 'prop_toolchest_01', position = { x = 120.0, y = -45.5, z = 30.2 }, heading = 90.0 },\n    { model = 'garage_shelf', position = { 122.0, -45.5, 30.2 }, frozen = false },\n}\n```\n\nEach placement is `model` (a name or 64-bit key, stock or streamed), `position` (a `Vector3`, or\n`{ x, y, z }`), `heading` (degrees, 0 when left out) and `frozen` (true when left out: nobody's\ngame simulates it and it stays exactly there). Every placement becomes an `Object` of this\nresource and counts toward its entity limit (`resource_entity_limit`). The maps the manifest lists\nload before the resource's scripts run; their objects go when the resource stops, or with\n`Map.Unload`. A map file has at most 1024 placements.\n\nThe game's own world can be changed too. A map part is one of the named sections the game ships\nand shows or keeps hidden (a building in its other state, a closed road, an interior's shell):\n`Map.SetPartShown` shows or hides one. A scenery object is one the game places itself (a bench,\na lamp post), named by its model and its place: `Map.HideObject` hides one. The server keeps what\neach resource holds and every game in the world applies it, a game whose player enters the world\nlater too. When several resources change the same thing, the latest is what players see. What a\nresource holds is given back when it stops, or when its start fails: a map part no running\nresource holds goes back to what each game had before the server first changed it, and a hidden\nobject shows again. They are the same in every routing bucket.\n\nA resource whose map lies outside the game's own world says which box the map fills\n(`Map.SetBounds`): the server keeps one box per resource and tells every player's game, a player\nwho joins later too, and the box goes when the resource stops. Every place the server takes\n(spawns, teleports, placements, what games report) may be up to 30,000 m from the map's centre on\neach axis, with or without a box.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -9228,6 +9720,139 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.SetBounds",
+          "name": "SetBounds",
+          "sides": [
+            "server"
+          ],
+          "summary": "Says which box this resource's map fills, for every player's game.",
+          "description": "For a map outside the game's own world. One box per resource: set again, it replaces the one this\nresource had. Each corner is within 30,000 m of the map's centre on every axis, and `low` is at or\nunder `high` on every axis; otherwise it raises. The server keeps the boxes and tells every game in\nthe world, a game whose player enters the world later too; the box goes when the resource stops.\nAt most 32 boxes for all resources together; one more is refused with `'limit'`. The same in every\nrouting bucket.\n\nA box does not move or hide the game's own world, and places past it are not refused: the server\ntakes places anywhere within the map's limit either way. Players' games use the boxes so that the\ngame's own rules that end at the edge of its world (thrown and fired things, the out-of-bounds\ndeath) let a far map be played.",
+          "params": [
+            {
+              "name": "low",
+              "type": "Vector3",
+              "optional": false,
+              "variadic": false,
+              "doc": "The box's low corner: its least east, north and height."
+            },
+            {
+              "name": "high",
+              "type": "Vector3",
+              "optional": false,
+              "variadic": false,
+              "doc": "The box's high corner: its greatest east, north and height."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "limit"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say which box this resource's map fills",
+              "lua": "local ok, why = Map.SetBounds(Vector3(-1005.0, -2715.0, 10.0), Vector3(-975.0, -2685.0, 30.0))\nif not ok then\n    print('The map could not be declared: ' .. why)\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.ClearBounds",
+          "name": "ClearBounds",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes back this resource's map box; false when it had none.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take the map's box back with a command",
+              "lua": "Command.Register('map_box_off', function()\n    if Map.ClearBounds() then\n        return 'The map is no longer declared'\n    end\n    return 'The map was not declared'\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.GetBounds",
+          "name": "GetBounds",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource's map box, as its low and high corners; nil when it has none.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "Vector3?",
+              "doc": ""
+            },
+            {
+              "type": "Vector3?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print how large this resource's map is",
+              "lua": "local low, high = Map.GetBounds()\nif low then\n    print(('The map is %.0f m by %.0f m'):format(high.x - low.x, high.y - low.y))\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.GetAllBounds",
+          "name": "GetAllBounds",
+          "sides": [
+            "server"
+          ],
+          "summary": "Every running resource's map box, in the order of the resources' names.",
+          "description": "Each entry is `{ resource = <name>, low = <Vector3>, high = <Vector3> }`.",
+          "params": [],
+          "returns": [
+            {
+              "type": "table[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List the maps every resource declared",
+              "lua": "for _, entry in ipairs(Map.GetAllBounds()) do\n    print(entry.resource .. ': from ' .. tostring(entry.low) .. ' to ' .. tostring(entry.high))\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
         }
       ],
       "methods": [],
@@ -9241,6 +9866,86 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/api/map.api.toml"
+    },
+    {
+      "id": "ref:class/MapProp",
+      "name": "MapProp",
+      "kind": "group",
+      "sides": [
+        "ingame"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "The map's own props near a place in this player's game, found by their model.",
+      "description": "The map's props are the game's own furniture of the world: cash machines, vending machines,\npayphones, signs and the like. Most of them are parts of the map, not objects a native can find,\nso `MapProp.FindNear` asks the game's own search of the map, and the game's objects too, for the\nmodels a resource names.\n\nThe map is the same in every player's game, so a resource can also find a prop once, keep its\nposition in a table, and use that on the server. This is new and still needs checking in the\ngame: on a game build whose search is not the one expected, it finds nothing.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/MapProp.FindNear",
+          "name": "FindNear",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "The props of the given models within `radius` metres of `position`, nearest first.",
+          "description": "`models` is one model or a list of 1 to 16, each a model's name or its 64-bit key, as\n`Map.HideObject` takes them. `radius` is more than 0 and at most 50 metres. At most 64 props come\nback, each a table: `model` (its 64-bit key), `position` (its origin, a `Vector3`), `rotation`\n(pitch, roll and heading in degrees, as `dui:AddQuad` takes it, or nil when the game's transform\nof the prop did not read as one) and `distance` (metres from `position`).\n\nA function may ask once a frame; a second call in the same frame raises \"call it less often\".\nRaises for a wrong argument. An empty list when nothing is near, or on a game build where the\nsearch is not the expected one (the game's log says so once).",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where to look from."
+            },
+            {
+              "name": "radius",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "How far, in metres: more than 0, at most 50."
+            },
+            {
+              "name": "models",
+              "type": "string|integer|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "A model's name or 64-bit key, or a list of 1 to 16."
+            }
+          ],
+          "returns": [
+            {
+              "type": "table",
+              "doc": "The props found, nearest first."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a page above the nearest rope barrier",
+              "lua": "local showOnBarrier = InGameFunction(function()\n    local here = Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID(), true)\n    local barrier = MapProp.FindNear(here, 20.0, 'prop_am_barrier_rope_01c')[1]\n    if not barrier then return false end\n    local page = Dui.Create('ui/sign.html', { width = 640, height = 480 })\n    page:AddQuad('barrier', {\n        position = barrier.position + Vector3(0.0, 0.0, 1.2),\n        rotation = barrier.rotation,\n        width = 0.4, height = 0.3,\n    })\n    Thread.Wait(10000)\n    return true\nend)\n\nCommand.Register('sign', function(player)\n    if player then showOnBarrier:Run(player) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/mapprop.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [
+        "ref:class/Dui",
+        "ref:function/Map.HideObject"
+      ],
+      "examples": [
+        {
+          "title": "Tell the server where the nearest rope barrier is",
+          "lua": "local findMachine = InGameFunction(function()\n    local here = Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID(), true)\n    local props = MapProp.FindNear(here, 30.0, { 'prop_am_barrier_rope_01c', 'prop_am_gate_compound_02b_l' })\n    if props[1] then Server.Report({ position = props[1].position }) end\nend)\n\nCommand.Register('barrier', function(player)\n    if not player then return end\n    findMachine:Run(player):OnReport(function(data)\n        print(player.Name .. ' has a barrier at ' .. tostring(data.position))\n    end)\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/ingame/mapprop.api.toml"
     },
     {
       "id": "ref:class/Marker",
@@ -14662,7 +15367,7 @@
       "extends": "Entity",
       "global": true,
       "summary": "A shared ped the server keeps: its health, armour, weapon and task.",
-      "description": "An `Entity`. The server decides what happens to it; the game of the player who simulates it\nshows it and carries out its orders.\n\nA ped has one task at a time: a new order replaces the one before. Each order returns `true`, or\n`false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone\nelse's, `'bucket'` when its target is in another routing bucket.",
+      "description": "An `Entity`. The server decides what happens to it; the game of the player who simulates it\nshows it and carries out its orders.\n\nA ped has one task at a time: a new order replaces the one before. Each order returns `true`, or\n`false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone\nelse's, `'bucket'` when its target is in another routing bucket, `'in-vehicle'` when it sits in a\nvehicle and the order is one on foot.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -14898,7 +15603,7 @@
             "server"
           ],
           "summary": "Sets its health; 0 kills it.",
-          "description": "At most its maximum. A kill this way is nobody's. A dead ped stays dead.",
+          "description": "At most its maximum. A kill this way is nobody's. A dead ped stays dead: bring it back with `ped:Revive`.",
           "params": [
             {
               "name": "health",
@@ -15092,6 +15797,48 @@
             {
               "title": "Kill a ped and ask whether it is dead",
               "lua": "Command.Register('killped', function(player)\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    ped:SetHealth(0)\n    print('Dead:', ped:IsDead())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:Revive",
+          "name": "Revive",
+          "sides": [
+            "server"
+          ],
+          "summary": "Brings a dead ped back to life, in every game.",
+          "description": "It stands up where it lies, with the health given (its maximum when none), no armour and no\ntask: it stands still until you give it one, and `Ped.OnRevived` follows. A ped that is not dead\nis refused with `'alive'`; its health is `ped:SetHealth`'s. Its next death is nobody's kill until\nsomeone hurts it again. Every game that shows it makes its copy again, alive. Not checked in the\ngame yet.",
+          "params": [
+            {
+              "name": "health",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "1 to 1000; at most its maximum."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "alive"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Bring a fallen guard back after ten seconds",
+              "lua": "Ped.OnDied(function(ped)\n    Thread.Create(function()\n        Thread.Wait(10000)\n        local ok, why = ped:Revive(100)\n        print('Guard', ped.Id, ok and 'is back' or why)\n    end)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/ped.api.toml"
@@ -16107,6 +16854,85 @@
           "defined_in": "crates/romevi-script/src/api/ped.api.toml"
         },
         {
+          "id": "ref:method/Ped:Flee",
+          "name": "Flee",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it to run away from a player or another ped, on foot, until another order.",
+          "description": "Its game picks the way. The one it flees from must be in the server (a player) or the world (a\nped) and in the ped's routing bucket. Refused while the ped sits in a vehicle. A place given to it\n(`SetPosition`) ends the flight: it stands there.",
+          "params": [
+            {
+              "name": "target",
+              "type": "Player|Ped|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A player or a ped, or its id."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "bucket",
+            "in-vehicle"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Order a new ped to run away from the player",
+              "lua": "Command.Register('scare', function(player)\n    if not player then return end\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    local fled, reason = ped:Flee(player)\n    if not fled then print('the ped did not flee: ' .. reason) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:Cower",
+          "name": "Cower",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it to crouch where it stands, afraid, until another order.",
+          "description": "Refused while the ped sits in a vehicle.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "in-vehicle"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Order a new ped to cower where it stands",
+              "lua": "Command.Register('cower', function(player)\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    ped:Cower()\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
           "id": "ref:method/Ped:ClearTask",
           "name": "ClearTask",
           "sides": [
@@ -16147,7 +16973,7 @@
             "server"
           ],
           "summary": "Its task: its name, its number and whether it ended.",
-          "description": "The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,\n`'animation'`, `'combat'`, `'turn'` or `'ride'`; the number counts the orders it was given. Nil\nbefore its first order.",
+          "description": "The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,\n`'animation'`, `'combat'`, `'turn'`, `'ride'`, `'flee'` or `'cower'`; the number counts the orders\nit was given. Nil before its first order.",
           "params": [],
           "returns": [
             {
@@ -16245,6 +17071,35 @@
             {
               "title": "Print when a ped dies",
               "lua": "Ped.OnDied(function(ped, death)\n    print('Ped', ped.Id, 'died with weapon', death.weapon)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:hook/Ped.OnRevived",
+          "name": "OnRevived",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "ped",
+              "type": "Ped",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A dead ped was brought back to life (`ped:Revive`).",
+          "description": "",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Send a revived ped back to its post",
+              "lua": "local post = Vector3(-990.0, -2700.0, 20.0)\n\nPed.OnRevived(function(ped)\n    ped:GoTo(post)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/ped.api.toml"
@@ -19552,7 +20407,7 @@
             "server"
           ],
           "summary": "Orders their game to put them in the world here.",
-          "description": "`Player.OnSpawned` follows when their game has done it and others see them. It also brings a\ndead player back, and ends the server's own respawn after a death (`death_system`). A spawn ordered before their game reached the server's world waits until then.\nThe first spawn after joining is done when the player sees the world: their game holds them there\nuntil the ground is loaded, then takes its loading screen down (or, after a held spawn or a\nreconnect, lifts a short black fade).",
+          "description": "`Player.OnSpawned` follows when their game has done it and others see them. It also brings a\ndead player back, and ends the server's own respawn after a death (`death_system`). A spawn ordered before their game reached the server's world waits until then.\nThe first spawn after joining is done when the player sees the world: their game holds them there\nuntil the ground is loaded, then takes its loading screen down (or, after a held spawn or a\nreconnect, lifts a short black fade). A later spawn 150 metres or more from where they are is done\nthe same way, under a black fade of 5 seconds at most; a nearer one at once.",
           "params": [
             {
               "name": "position",
@@ -20594,6 +21449,36 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:GetModelScreen",
+          "name": "GetModelScreen",
+          "sides": [
+            "server"
+          ],
+          "summary": "The game model's screen they use now, with a resource's page on it.",
+          "description": "A screen opens when their game shows the page of an in-game function's DUI on a prop's screen\nit is using (`dui:SetOnModelScreen(models, { use = true })`), and the server took it: the resource\nruns and has `dui_pages`, and the prop is within 10 metres of where the server has the living\nplayer. It closes when the game says so or goes silent about it for 15 seconds, when they die, go\nmore than 15 metres away, reconnect or leave, and when the resource stops.\nWhile it is open, a transfer the game itself makes (an ATM's own menu under the page) is refused\nwithout asking `Player.OnMoneyChanging`: do the page's deposits with `player:Deposit` and\n`player:Withdraw`. A player has one open at a time.\n\nThat a screen is open, `model` and `position` are the word of the player's game; the server knows\nonly that the place is near the player. Where it matters that a machine stands there, compare\n`position` with a list of your own.",
+          "params": [],
+          "returns": [
+            {
+              "type": "table?",
+              "doc": "`{ resource, model, position }` (the model as `'0x'` and 16 hex digits), or nil."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:hook/Player.OnModelScreenOpened",
+            "ref:method/Dui:SetOnModelScreen"
+          ],
+          "examples": [
+            {
+              "title": "Answer a page's call only while its player uses the screen",
+              "lua": "Nui.OnCallback('withdraw', function(player, data)\n    if player:GetModelScreen() == nil then return { ok = false } end\n    return { ok = player:Withdraw(tonumber(data.amount) or 0) }\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:GetTeam",
           "name": "GetTeam",
           "sides": [
@@ -21408,7 +22293,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `world_loot`,\n`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,\n`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, `talking_faces`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `world_loot`,\n`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,\n`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, `talking_faces`, `arrest_release`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -21507,6 +22392,120 @@
             {
               "title": "Print every game system that is off for a player",
               "lua": "Command.Register('systems', function(player)\n    if not player then return end\n    for name, enabled in pairs(player:GetGameSystems()) do\n        if not enabled then print(name .. ' is off') end\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:SetUnlock",
+          "name": "SetUnlock",
+          "sides": [
+            "server"
+          ],
+          "summary": "Unlocks one item for this player, or leaves it to the game's own lock.",
+          "description": "For a server that sells or gives out single items: a livery, a weapon part, a tattoo. `true`\nshows the item as unlocked in the game's own lists, whatever the setting of its kind says\n(`unlock_vehicle_liveries` and the others); `false` leaves it to the game's own lock even while\nits kind is on; `nil` takes this resource's rule back. Their game is told at once.\n\n`item` is the item's name, or its hash. A vehicle part is named by its shop item, which starts\nwith `vehiclemod_`: `vehiclemod_akane_bonnet_01`, not `akane_bonnet_01`.\n\n`unknown-item` when the name is no weapon, weapon part, vehicle part, garment, style, make-up or\ntattoo the game locks. The game's features and story steps are not items, and neither is what\ncomes with a paid edition of the game. `limit` when the player already has 4,096 items with a\nrule.\n\nThe rule is this resource's: when another resource sets the same item for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops, so set what a player owns\nagain when they join. It gives the player nothing, and a player with a changed game can show\nthemselves anything: check on the server what they own before you put it on.",
+          "params": [
+            {
+              "name": "item",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The item's name, or its 32-bit hash."
+            },
+            {
+              "name": "unlocked",
+              "type": "boolean",
+              "optional": true,
+              "variadic": false,
+              "doc": "Unlocked, or the game's own lock; nil takes this resource's rule back."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "unknown-item",
+            "limit"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Player:SetGameSystem"
+          ],
+          "examples": [
+            {
+              "title": "Sell one livery",
+              "lua": "-- server.cfg: set unlock_vehicle_liveries off\nlocal LIVERY = 'vehiclemod_akane_livery_lyr2_dualstripes1'\nlocal PRICE = 5000\n\nCommand.Register('buylivery', function(player)\n    if not player then return end\n    if not player:RemoveCash(PRICE) then\n        print(player.Name .. ' cannot pay for it')\n        return\n    end\n    player:SetUnlock(LIVERY, true)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsUnlocked",
+          "name": "IsUnlocked",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether the server unlocks an item for this player.",
+          "description": "What their game is told: the latest resource's rule for the item (`player:SetUnlock`), else whether its kind is on for them. False means that the game's own lock counts, not that the item is locked: a new game leaves many open. False too for an item of no known kind, and once they left. To ask the game itself, call its native `UNLOCK_IS_UNLOCKED`.",
+          "params": [
+            {
+              "name": "item",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The item's name, or its 32-bit hash."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether a rim is unlocked for a player",
+              "lua": "Command.Register('rim', function(player)\n    if not player then return end\n    print(player.Name, player:IsUnlocked('vehiclemod_rim_donk_001'))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetUnlocks",
+          "name": "GetUnlocks",
+          "sides": [
+            "server"
+          ],
+          "summary": "The items resources unlocked or left locked for this player.",
+          "description": "Only single items with a rule (`player:SetUnlock`), every resource's; the kinds that are on are in `player:GetGameSystems()`.",
+          "params": [],
+          "returns": [
+            {
+              "type": "table<integer, boolean>?",
+              "doc": "By the item's hash; nil once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Count the items opened for a player",
+              "lua": "Command.Register('unlocks', function(player)\n    if not player then return end\n    local count = 0\n    for _, unlocked in pairs(player:GetUnlocks()) do\n        if unlocked then count = count + 1 end\n    end\n    print(player.Name .. ' has ' .. count .. ' items of their own')\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
@@ -23772,6 +24771,82 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:hook/Player.OnModelScreenOpened",
+          "name": "OnModelScreenOpened",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "screen",
+              "type": "table",
+              "optional": false,
+              "variadic": false,
+              "doc": "`{ resource, model, position }`."
+            }
+          ],
+          "asks": false,
+          "summary": "A player started using a game model's screen that shows a resource's page.",
+          "description": "Heard when their game shows an in-game function's page on a prop's screen it is using\n(`dui:SetOnModelScreen` with `use`), and the server took it (`player:GetModelScreen` says when).\n`screen.resource` is the resource whose page it is, `screen.model` the prop's model, and\n`screen.position` where it stands. The game's own transfers are refused until it closes.",
+          "since": null,
+          "see": [
+            "ref:method/Player:GetModelScreen"
+          ],
+          "examples": [
+            {
+              "title": "Tell the bank's page a player's balances when they start using its screen",
+              "lua": "Player.OnModelScreenOpened(function(player, screen)\n    if screen.resource ~= Resource.Name then return end\n    print(player.Name, 'uses the screen at', screen.position, player:GetCash(), player:GetBank())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnModelScreenClosed",
+          "name": "OnModelScreenClosed",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "screen",
+              "type": "table",
+              "optional": false,
+              "variadic": false,
+              "doc": "`{ resource, model, position }`."
+            }
+          ],
+          "asks": false,
+          "summary": "A player stopped using a game model's screen that showed a resource's page.",
+          "description": "Heard when their game says the visit ended or goes silent about it, when they die, go away,\nreconnect or leave, and when the resource stops. `screen` is the one `Player.OnModelScreenOpened` gave.",
+          "since": null,
+          "see": [
+            "ref:method/Player:GetModelScreen"
+          ],
+          "examples": [
+            {
+              "title": "Say when a player leaves the bank's screen",
+              "lua": "Player.OnModelScreenClosed(function(player, screen)\n    print(player.Name, 'left the screen of', screen.model)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:hook/Player.OnMoneyChanging",
           "name": "OnMoneyChanging",
           "sides": [
@@ -23880,6 +24955,84 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnSightGained",
+          "name": "OnSightGained",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "viewer",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player who sees."
+            },
+            {
+              "name": "target",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player who came into view."
+            }
+          ],
+          "asks": false,
+          "summary": "A player came into another player's view: the server now shows them to that player's game.",
+          "description": "Each direction is its own: `viewer` seeing `target` says nothing of `target` seeing `viewer`.\nPlayers only; ask about an entity with `player:CanSee`. The server looks every 250 ms, and only\nwhile a running resource listens to this hook or `Player.OnSightLost`. The first look after a\nhandler appears fires nothing: a resource that needs who is in view already reads it with\n`Player.All()` and `player:CanSee`. A player who came and went between two looks is not told,\nand nothing is heard when either player leaves the server (`Player.OnLeft` is).",
+          "since": null,
+          "see": [
+            "ref:method/Player:CanSee",
+            "ref:hook/Player.OnSightLost"
+          ],
+          "examples": [
+            {
+              "title": "Count how many players each player can see",
+              "lua": "local inSight = {}\n\n-- The first look fires nothing: start from who is in view already.\nfor _, viewer in ipairs(Player.All()) do\n    inSight[viewer.Id] = 0\n    for _, target in ipairs(Player.All()) do\n        if target ~= viewer and viewer:CanSee(target) then inSight[viewer.Id] = inSight[viewer.Id] + 1 end\n    end\nend\n\nPlayer.OnSightGained(function(viewer, target)\n    inSight[viewer.Id] = (inSight[viewer.Id] or 0) + 1\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnSightLost",
+          "name": "OnSightLost",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "viewer",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player who no longer sees."
+            },
+            {
+              "name": "target",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player who left their view."
+            }
+          ],
+          "asks": false,
+          "summary": "A player left another player's view: the server no longer shows them to that player's game.",
+          "description": "Out of range, in another bucket, behind cover or hidden. Each direction is its own, and the\nserver looks every 250 ms while a running resource listens to this hook or\n`Player.OnSightGained`; the first look fires nothing. Not heard when either player leaves the\nserver: `Player.OnLeft` is.",
+          "since": null,
+          "see": [
+            "ref:method/Player:CanSee",
+            "ref:hook/Player.OnSightGained"
+          ],
+          "examples": [
+            {
+              "title": "Tell a hunter when their quarry slips out of view",
+              "lua": "Player.OnSightLost(function(viewer, target)\n    if viewer:GetData('quarry') == target.Id then\n        print(viewer.Name, 'lost sight of', target.Name)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
         }
       ],
       "since": null,
@@ -29448,6 +30601,75 @@
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         },
         {
+          "id": "ref:method/Vehicle:IsAlarmOn",
+          "name": "IsAlarmOn",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether its alarm sounds, as the server has it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether the alarm of the car you sit in sounds",
+              "lua": "Command.Register('isalarm', function(player)\n    local vehicle = player and player:GetVehicle()\n    if not vehicle then return end\n    return vehicle:IsAlarmOn() and 'Its alarm sounds' or 'Its alarm is quiet'\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetAlarm",
+          "name": "SetAlarm",
+          "sides": [
+            "server"
+          ],
+          "summary": "Starts its alarm in every game that shows it, or ends it.",
+          "description": "Every player near hears it at the same car, a player who comes near later too. It ends when the\ngame's own alarm runs out in the game that simulates the car, when a resource ends it, when the car\nis wrecked or gone, or after about two minutes at the latest. A wreck's alarm does not start\n(`'destroyed'`). A car whose model has no alarm may answer `true` and end at once: `OnAlarmChanged`\nsays so.",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "destroyed"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Sound or silence the alarm of the car you sit in",
+              "lua": "Command.Register('alarm', function(player)\n    local vehicle = player and player:GetVehicle()\n    if vehicle then vehicle:SetAlarm(not vehicle:IsAlarmOn()) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
           "id": "ref:method/Vehicle:GetHandling",
           "name": "GetHandling",
           "sides": [
@@ -30707,6 +31929,56 @@
             {
               "title": "Log every door that comes off",
               "lua": "Vehicle.OnConditionChanged(function(vehicle, condition, previous)\n    if #condition.doorsOff > #previous.doorsOff then\n        print(('Vehicle %d lost a door'):format(vehicle.Id))\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:hook/Vehicle.OnAlarmChanged",
+          "name": "OnAlarmChanged",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "vehicle",
+              "type": "Vehicle",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "reason",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player?",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player whose game said it; nil for a resource's or the server's own."
+            }
+          ],
+          "asks": false,
+          "summary": "A vehicle's alarm started or ended.",
+          "description": "`reason` says why: `'game'` (a player's game said it went off, or, simulating the car, that it ran\nout: `player` is that player, who sits in the car or stands near it; that is no proof they set it\noff), `'resource'` (`SetAlarm`), `'timeout'` (it sounded for about two minutes) or `'destroyed'`\n(the car is a wreck).",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a car's owner when its alarm goes off",
+              "lua": "Vehicle.OnAlarmChanged(function(vehicle, on, reason, player)\n    if not on or reason ~= 'game' then return end\n    local owner = vehicle:GetCreator()\n    if Player.Is(owner) then\n        owner:Notify('The alarm of your car went off')\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
@@ -33187,7 +34459,7 @@
             "server"
           ],
           "summary": "A fire on the ground.",
-          "description": "",
+          "description": "Without a duration the games within 250 m are told to start it once, and the server keeps it for\nits damage for 20 seconds. With `options.duration` it lasts that long: a player who comes within\n250 m later is shown it too, a game near it lights it again where the game let it burn out, it\nsets alight whoever comes into it for as long as it lasts, and `World.StopFire` puts it out\nsooner. Raises when the server keeps 32 such fires already, or this resource 16. They go out when\nthe resource stops.",
           "params": [
             {
               "name": "position",
@@ -33201,13 +34473,24 @@
               "type": "Player|integer",
               "optional": true,
               "variadic": false,
-              "doc": "The player blamed for its damage."
+              "doc": "The player blamed for its damage; the fire burns in their routing bucket (bucket 0 without one)."
+            },
+            {
+              "name": "options",
+              "type": "FireOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
             }
           ],
           "returns": [
             {
               "type": "boolean",
               "doc": ""
+            },
+            {
+              "type": "integer?",
+              "doc": "With a duration: the fire's id, for `World.StopFire`."
             }
           ],
           "reasons": [],
@@ -33218,6 +34501,117 @@
             {
               "title": "Start a fire where the player stands",
               "lua": "Command.Register('fire', function(player)\n    if not player then return end\n    World.StartFire(player:GetPosition(), player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:function/World.StopFire",
+          "name": "StopFire",
+          "sides": [
+            "server"
+          ],
+          "summary": "Puts out one of this resource's lasting fires, in every game near it.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The id `World.StartFire` gave."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when this resource has no fire of that id (another resource's, or one that went out)."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A campfire that burns for ten minutes, put out on a command",
+              "lua": "local campfire\n\nCommand.Register('campfire', function(player)\n    if not player then return end\n    local _, id = World.StartFire(player:GetPosition(), player, { duration = 600 })\n    campfire = id\nend)\n\nCommand.Register('douse', function(player)\n    if campfire and World.StopFire(campfire) then print('The campfire is out') end\n    campfire = nil\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:function/World.StopFiresNear",
+          "name": "StopFiresNear",
+          "sides": [
+            "server"
+          ],
+          "summary": "Puts out whatever burns near a place, in every game near it.",
+          "description": "The lasting fires of every resource there end, and any other fire there goes out too, the players' own among them: it sets nobody alight any more.",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "The centre, on the map."
+            },
+            {
+              "name": "radius",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "In metres, 0.5 to 100."
+            },
+            {
+              "name": "options",
+              "type": "MapObjectOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": "The routing bucket; 0 when left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": "How many lasting fires ended."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put out every fire around the player",
+              "lua": "Command.Register('extinguish', function(player)\n    if not player then return end\n    local ended = World.StopFiresNear(player:GetPosition(), 15)\n    print(ended .. ' lasting fires ended')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:function/World.GetFires",
+          "name": "GetFires",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource's lasting fires, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "LastingFire[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List this resource's lasting fires",
+              "lua": "Command.Register('fires', function(player)\n    for _, fire in ipairs(World.GetFires()) do\n        print(fire.id, fire.position, math.floor(fire.secondsLeft) .. ' s left')\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/world.api.toml"
@@ -34538,6 +35932,23 @@
       "defined_in": "crates/romevi-script/src/api/files.api.toml"
     },
     {
+      "id": "ref:shape/FireOptions",
+      "name": "FireOptions",
+      "summary": "What `World.StartFire` takes besides the place and the owner.",
+      "description": "",
+      "fields": [
+        {
+          "name": "duration",
+          "type": "number",
+          "optional": true,
+          "doc": "Seconds it lasts, 1 to 600. Left out, the fire is ordered once and kept 20 seconds."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/world.api.toml"
+    },
+    {
       "id": "ref:shape/HttpRequestOptions",
       "name": "HttpRequestOptions",
       "summary": "What `Http.Request` sends.",
@@ -34683,6 +36094,41 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+    },
+    {
+      "id": "ref:shape/LastingFire",
+      "name": "LastingFire",
+      "summary": "One of a resource's lasting fires (`World.GetFires`).",
+      "description": "",
+      "fields": [
+        {
+          "name": "id",
+          "type": "integer",
+          "optional": false,
+          "doc": "Its id, as `World.StartFire` gave it."
+        },
+        {
+          "name": "position",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "Where it burns."
+        },
+        {
+          "name": "owner",
+          "type": "Player?",
+          "optional": false,
+          "doc": "The player blamed for its damage, while they are on the server."
+        },
+        {
+          "name": "secondsLeft",
+          "type": "number",
+          "optional": false,
+          "doc": "How long until it goes out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/world.api.toml"
     },
     {
       "id": "ref:shape/MapObject",
@@ -37138,6 +38584,12 @@
   ],
   "reasons": [
     {
+      "id": "ref:reason/alive",
+      "name": "alive",
+      "summary": "The ped is not dead, so there is nothing to bring back.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
       "id": "ref:reason/bucket",
       "name": "bucket",
       "summary": "The two are in different routing buckets.",
@@ -37182,7 +38634,7 @@
     {
       "id": "ref:reason/in-vehicle",
       "name": "in-vehicle",
-      "summary": "The player sits in a vehicle.",
+      "summary": "The player or ped sits in a vehicle.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
@@ -37292,6 +38744,12 @@
       "name": "unknown",
       "summary": "There is no such entry.",
       "defined_in": "crates/romevi-script/src/api/pausemenu.api.toml"
+    },
+    {
+      "id": "ref:reason/unknown-item",
+      "name": "unknown-item",
+      "summary": "The name or hash is no item the game locks.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
       "id": "ref:reason/unsupported",
@@ -39018,6 +40476,28 @@
       "see": [
         "ref:function/AntiCheat.Report",
         "ref:setting/anticheat_trust_proof"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/arrest_release",
+      "name": "arrest_release",
+      "table": "game",
+      "key": "arrest_release",
+      "summary": "Whether an arrested player is let go. On (the default): 5 seconds after the arrest they can move again, without stars. Off: they stay arrested until a resource lets them go.",
+      "description": "It counts for an arrest by the game's own police (`police`) and by a ped a resource told to arrest someone. Cuffs a resource put on before the arrest stay on. Turn it off when a resource decides what comes after an arrest, such as a jail.",
+      "type": "switch",
+      "file_type": "boolean",
+      "takes": "`true` or `false` (on the console `on` or `off`)",
+      "range": null,
+      "default": "true",
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[game]\narrest_release = false",
+      "console_example": "set arrest_release off",
+      "see": [
+        "ref:setting/police"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -41293,7 +42773,9 @@
       "convar": true,
       "example": "[game]\npolice = true",
       "console_example": "set police on",
-      "see": [],
+      "see": [
+        "ref:setting/arrest_release"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -43634,6 +45116,14 @@
       "setting": "ref:setting/anticheat_trust_strong"
     },
     {
+      "id": "ref:convar/arrest_release",
+      "name": "arrest_release",
+      "summary": "Whether an arrested player is let go. On (the default): 5 seconds after the arrest they can move again, without stars. Off: they stay arrested until a resource lets them go.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/arrest_release"
+    },
+    {
       "id": "ref:convar/assets",
       "name": "assets",
       "summary": "Whether resources may stream assets (their `stream/` folder and `data_files`) to players' games.",
@@ -45106,10 +46596,11 @@
       ],
       "status": "read",
       "summary": "Game movies: Scaleform files (`.gfx`, `.swf`) drawn over the game by the game's own UI player, checked when the resource starts.",
-      "description": "A movie holds shapes, text fields, fonts and frames, and no script: a movie with ActionScript,\nbuttons or placements with actions, binary data, outside images or sounds, imports from anything\nbut the game's font library (`gfxfontlib.swf`) and icon movie (`gamepad_icons.gfx`), or a\ncompressed header keeps the resource from starting, and the console names the tag. It must be an\nuncompressed ActionScript 3 movie (`FileAttributes` first, with the ActionScript 3 flag). A\nresource lists up to 8, each at most 1 MiB and 2 MiB together. They need not be listed in\n`files`. Showing them from an in-game function comes with a later version; for now they are\nchecked only.",
+      "description": "A movie holds shapes, text fields, fonts and frames, and no script: a movie with ActionScript,\nbuttons or placements with actions, binary data, outside images or sounds, imports from anything\nbut the game's font library (`gfxfontlib.swf`) and icon movie (`gamepad_icons.gfx`), or a\ncompressed header keeps the resource from starting, and the console names the tag. It must be an\nuncompressed ActionScript 3 movie (`FileAttributes` first, with the ActionScript 3 flag). A\nresource lists up to 8, each at most 1 MiB and 2 MiB together. They need not be listed in\n`files`; they are sent to players with the pages' files, and an in-game function shows them\nwith `Gfx.Create`.",
       "takes": "list",
       "example": "gfx_movies { 'hud/speed.gfx' }",
       "see": [
+        "ref:function/Gfx.Create",
         "ref:manifest/files"
       ],
       "defined_in": "crates/romevi-script/src/manifest.api.toml"
@@ -45545,9 +47036,9 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6475,
+    "callable": 6491,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4055,
+    "fully_documented": 4068,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -48870,7 +50361,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "limit": "A resource may not give `i1` less than -1 or more than -1: a member takes the first free place in the group: give -1.",
         "fully_documented": false,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
@@ -61976,7 +63468,7 @@
         "examples": [
           {
             "title": "Attach the player's ped on top of their vehicle",
-            "lua": "-- boneIndex -1 is the vehicle itself. The last argument is the rotation order, 0 to 5: the\n-- game's own scripts pass 2. The four BOOLs set attachment flags (p9 0x10, or 0x20 when only\n-- the target is a ped; useSoftPinning 0x40, collision 0x200, isPed 0x400).\nCommand.Register('attachtop', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    player.Native.Entity.ATTACH_ENTITY_TO_ENTITY(player, vehicle, -1, Vector3(0.0, 0.0, 1.5),\n        Vector3(0.0, 0.0, 0.0), false, false, false, true, 2)\nend)\n"
+            "lua": "-- boneIndex -1 is the vehicle itself. The rotation is in radians: math.rad(90) is a quarter turn.\n-- The last argument is the rotation order, 0 to 5: the\n-- game's own scripts pass 2. The four BOOLs set attachment flags (p9 0x10, or 0x20 when only\n-- the target is a ped; useSoftPinning 0x40, collision 0x200, isPed 0x400).\nCommand.Register('attachtop', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    player.Native.Entity.ATTACH_ENTITY_TO_ENTITY(player, vehicle, -1, Vector3(0.0, 0.0, 1.5),\n        Vector3(0.0, 0.0, 0.0), false, false, false, true, 2)\nend)\n"
           }
         ]
       },
@@ -63233,8 +64725,9 @@
         "returns": "Vector3",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
-        "fully_documented": false,
+        "refused": null,
+        "limit": "A resource may not give `boneIndex` less than -1 or more than -1: only the velocity of the whole entity is available: give -1.",
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -72089,8 +73582,9 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
-        "fully_documented": false,
+        "refused": null,
+        "limit": "A resource may not give `expressionType` less than 0 or more than 5: a material has six expression types.",
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -72121,7 +73615,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "limit": "A resource may not give `i1` less than 0 or more than 5: a material has six expression types.",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -79068,7 +80563,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -82044,7 +83539,8 @@
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "limit": "A resource may not give `i0` less than 0 or more than 5: the game keeps six counts of stored messages.",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -87061,8 +88557,9 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
-        "fully_documented": false,
+        "refused": null,
+        "limit": "A resource may not give `collection` less than 0 or more than 14: the game keeps 15 of these collections.",
+        "fully_documented": true,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
       },
@@ -103538,8 +105035,9 @@
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
-        "fully_documented": false,
+        "refused": null,
+        "limit": "A resource may not give `ball` less than 0 or more than 15: a pool table has 16 balls.",
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -103562,8 +105060,9 @@
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
-        "fully_documented": false,
+        "refused": null,
+        "limit": "A resource may not give `ball` less than 0 or more than 15: a pool table has 16 balls.",
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -103618,7 +105117,8 @@
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "limit": "A resource may not give `ball` less than 0 or more than 15: a pool table has 16 balls.",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -106413,8 +107913,9 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
-        "fully_documented": false,
+        "refused": null,
+        "limit": "A resource may not give `stateFlag` less than 0 or more than 31: a content location keeps its state flags in 32 bits.",
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -112193,7 +113694,8 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "limit": "A resource may not give `i1` less than 0 or more than 31: a spawn point keeps these flags in 32 bits.",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -124406,8 +125908,9 @@
         "returns": "Ped",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
-        "fully_documented": false,
+        "refused": null,
+        "limit": "A resource may not give `memberNumber` less than 0 or more than 18: a group of people has room for 19 members.",
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
       },
@@ -148606,10 +150109,10 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "guide-order-conflict",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -154369,8 +155872,9 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
-        "fully_documented": false,
+        "refused": null,
+        "limit": "A resource may not give `flag` less than 0 or more than 63: a player has 64 of these flags.",
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -165948,7 +167452,8 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "limit": "A resource may not give `entrance` less than 0 or more than 22: a junction has at most 23 entrances.",
         "structs": [
           {
             "parameter": "outInfo",
@@ -196758,10 +198263,10 @@
           }
         ],
         "returns": "BOOL",
-        "confidence": "inferred-medium",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -199136,10 +200641,10 @@
           }
         ],
         "returns": "void",
-        "confidence": "inferred-medium",
+        "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -201843,8 +203348,8 @@
         "examples": []
       },
       {
-        "id": "ref:native/SUPPRESS_NEONS_ON_VEHICLE",
-        "name": "SUPPRESS_NEONS_ON_VEHICLE",
+        "id": "ref:native/_STOP_VEHICLE_ALARM",
+        "name": "_STOP_VEHICLE_ALARM",
         "namespace": "VEHICLE",
         "domain": "Vehicle",
         "hash": "0x2D3301DFFC5A2B99",
@@ -201859,12 +203364,10 @@
           }
         ],
         "returns": "void",
-        "confidence": "inferred-medium",
-        "aliases": [
-          "_STOP_VEHICLE_ALARM"
-        ],
+        "confidence": "traced",
+        "aliases": [],
         "refused": null,
-        "fully_documented": false,
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
@@ -210051,8 +211554,9 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
-        "fully_documented": false,
+        "refused": null,
+        "limit": "A resource may not give `preset` less than -1 or more than 3: the game has the tyre presets 0 to 3, and -1 for none.",
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },

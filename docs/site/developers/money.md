@@ -260,6 +260,28 @@ Player.OnMoneyChanging(function(player, change)
 end)
 ```
 
+### While a page has the machine
+
+A resource can put its own page on the glass of the game's cash machines while players use them
+(see "A screen the player uses" in [Pages in the world](world-pages.md)). While a player's
+screen shows such a page, the game's own menu still runs under it, unseen: so every transfer the
+player's game makes by itself in that time is refused at once, without asking
+`Player.OnMoneyChanging`, and the game is given the server's balances back. Gains and spends are
+asked as always, and other players' transfers too. When the visit ends, the player's transfers are
+asked again. The page moves money with the server's methods instead:
+[`player:Deposit`](ref:method/Player:Deposit) and `player:Withdraw`, called from the page's
+`Nui.call` handlers on the server.
+
+This keeps a hidden menu from moving money by accident; it is no rule of your bank. Whether a page
+is up is the word of the player's game, and a transfer it makes without one is asked like any
+other. A bank with rules of its own, such as fees or limits, refuses every transfer of the game:
+
+```lua
+Player.OnMoneyChanging(function(player, change)
+    if change.cause == 'transfer' then return false end
+end)
+```
+
 ## Running your own money
 
 A server whose resources keep money their own way (per character, in several currencies, shown
@@ -288,6 +310,10 @@ While it is off:
   owner leaves on (banks, cash machines, shops) still run the game's own money, which is why the
   example turns `banks` and `atms` off with it.
 - The console's `money` answers "Money is off on this server (set money_enabled on)."
+
+A resource that runs its own bank can still use the game's cash machines as its own: with
+`atms = false` under `[places]`, it finds them with `MapProp.FindNear` and puts its page there
+([Pages in the world](world-pages.md#at-one-of-the-maps-own-props)).
 
 A resource reads the switch with
 [`Server.GetSetting('money_enabled', true)`](ref:function/Server.GetSetting) and keeps its own

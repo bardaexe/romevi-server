@@ -66,8 +66,7 @@ impl Host {
         player::install(&mut runtime, Arc::clone(&book), world.clone());
         let entity_data = entity::data::Shared::default();
         entity::data::install(&mut runtime, Arc::clone(&entity_data), world.clone());
-        let ui = crate::resources::gameui::Ui::default();
-        crate::resources::gameui::install(&mut runtime, Arc::clone(&ui), world.clone());
+        let ui = crate::resources::gameui::installed(&mut runtime, world.clone());
         let marks = crate::resources::marks::Shared::default();
         crate::resources::marks::install(&mut runtime, Arc::clone(&marks), world.clone());
         let particles = crate::resources::particles::installed(&mut runtime, world.clone());
@@ -104,6 +103,7 @@ impl Host {
             marks,
             marks_maintained: None,
             particles,
+            sight: Default::default(),
             models,
             phones,
             connections: BTreeMap::new(),
@@ -437,6 +437,7 @@ impl Host {
         }
         crate::resources::api::phone::lock(&self.phones).stopped(name);
         player::stopped(&self.book, name);
+        player::screens::stopped(&self.book, name);
         crate::resources::gameui::lock(&self.ui)
             .registry
             .stopped(name);
@@ -479,6 +480,11 @@ pub(super) fn describe(bundle: &Bundle) -> String {
         0 => String::new(),
         1 => " · 1 script".to_owned(),
         n => format!(" · {n} scripts"),
+    };
+    let scripts = match crate::resources::assets::scan::archetype_files(&bundle.streamed) {
+        0 => scripts,
+        1 => format!("{scripts} · 1 archetype file"),
+        n => format!("{scripts} · {n} archetype files"),
     };
     let Some(ui) = &bundle.ui else {
         return scripts;

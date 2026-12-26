@@ -139,6 +139,12 @@ impl Hub {
         self.world(|world| world.set_dirt(id, level, now))
     }
 
+    /// `vehicle:SetAlarm`: start or end vehicle `id`'s alarm in every game; the views carry it.
+    pub(crate) fn set_vehicle_alarm(&self, id: EntityId, on: bool) -> Result<(), Refusal> {
+        let now = Instant::now();
+        self.decide(|world| world.set_alarm(id, on, now))
+    }
+
     /// `vehicle:SetRadioStation`: tune vehicle `id`'s radio; the views carry it.
     pub(crate) fn set_radio(&self, id: EntityId, station: u32) -> Result<(), Refusal> {
         self.world(|world| world.set_radio(id, station))
@@ -334,6 +340,12 @@ impl Hub {
 
     pub(crate) fn set_ped_health(&self, id: EntityId, health: f32) -> Result<(), Refusal> {
         self.decide(|world| world.set_ped_health(id, health))
+    }
+
+    /// `ped:Revive`: a dead ped lives again, with `health` or its maximum.
+    pub(crate) fn revive_ped(&self, id: EntityId, health: Option<f32>) -> Result<(), Refusal> {
+        let now = Instant::now();
+        self.decide(|world| world.revive_ped(id, health, now))
     }
 
     pub(crate) fn set_ped_armour(&self, id: EntityId, armour: f32) -> Result<(), Refusal> {

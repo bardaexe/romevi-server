@@ -6,7 +6,7 @@
 //! while it loads, [`ModelHold`], so a model another part of the framework still waits for is
 //! not let go).
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -20,6 +20,9 @@ use crate::game::model_hold::ModelHold;
 
 /// How long a model gets to load; then it is told without bones.
 const LOADS_WITHIN: Duration = Duration::from_secs(10);
+/// How long a model the game does not know is looked for again before that is told: the game knows
+/// its models only some time after a join. Shorter than the server waits for an answer.
+const KNOWN_WITHIN: Duration = Duration::from_secs(10);
 /// The most models waiting: more than the server asks one game for at once.
 const MOST: usize = 64;
 /// The root of a person's skeleton. It rests turned about; in the world it is not, so what hangs
@@ -32,13 +35,30 @@ struct Asked {
     since: Option<Instant>,
     /// The first model's hold while it loads.
     hold: Option<ModelHold>,
+    /// Since when the game was asked for models it did not know.
+    unknown: BTreeMap<u64, Instant>,
     answers: Vec<ToServer>,
+}
+
+impl Asked {
+    /// The game does not know the first model: whether that is to be told now. Until then the
+    /// next one has its turn, so one wrong name holds up no other.
+    fn unknown(&mut self, model: u64, now: Instant) -> bool {
+        let since = *self.unknown.entry(model).or_insert(now);
+        if now.saturating_duration_since(since) >= KNOWN_WITHIN {
+            return true;
+        }
+        self.models.rotate_left(1.min(self.models.len()));
+        self.since = None;
+        false
+    }
 }
 
 static ASKED_MODELS: Mutex<Asked> = Mutex::new(Asked {
     models: VecDeque::new(),
     since: None,
     hold: None,
+    unknown: BTreeMap::new(),
     answers: Vec::new(),
 });
 
@@ -72,6 +92,7 @@ pub(crate) fn clear() {
         asked.models.clear();
         asked.since = None;
         asked.hold = None;
+        asked.unknown.clear();
         asked.answers.clear();
     });
 }
@@ -91,9 +112,13 @@ pub(crate) fn tick(game: &Game) {
         return;
     }
     let image = game.image();
-    let size = model::supported(image, image.base)
+    let supported = model::supported(image, image.base);
+    let size = supported
         .then(|| model::size(image, image.base, key))
         .flatten();
+    if supported && size.is_none() && !with(|asked| asked.unknown(key, now)) {
+        return;
+    }
     let mut bones = Vec::new();
     if size.is_some() {
         let mut hold = with(|asked| asked.hold.take())
@@ -112,6 +137,7 @@ pub(crate) fn tick(game: &Game) {
         // The session may have ended meanwhile.
         if asked.models.pop_front().is_some() {
             asked.since = None;
+            asked.unknown.remove(&key);
             asked.answers.push(ToServer::Model(facts(key, size, bones)));
         }
     });
@@ -158,6 +184,28 @@ mod tests {
 
     fn near(a: [f32; 3], b: [f32; 3]) -> bool {
         a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.01)
+    }
+
+    #[test]
+    fn a_model_the_game_does_not_know_is_told_only_after_a_while_and_holds_up_no_other() {
+        let start = Instant::now();
+        let mut asked = Asked {
+            models: VecDeque::from([7, 8]),
+            since: Some(start),
+            hold: None,
+            unknown: BTreeMap::new(),
+            answers: Vec::new(),
+        };
+        assert!(!asked.unknown(7, start));
+        assert_eq!((asked.models.front(), asked.since), (Some(&8), None));
+        assert!(!asked.unknown(8, start + KNOWN_WITHIN / 2));
+        assert_eq!(asked.models.front(), Some(&7));
+        assert!(asked.unknown(7, start + KNOWN_WITHIN));
+        assert_eq!(asked.models.front(), Some(&7), "told, not turned back");
+        assert!(!asked.unknown(8, start + KNOWN_WITHIN), "its own time");
+        // The session ended meanwhile.
+        asked.models.clear();
+        assert!(!asked.unknown(9, start));
     }
 
     #[test]

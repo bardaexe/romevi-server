@@ -19,7 +19,7 @@ use crate::world::entities::{Happening, Origin, Refusal, Removal, holder};
 use crate::world::fights;
 use crate::world::peds::{
     Blow, MAX_GROUP_NAME, MAX_GROUPS, MAX_RELATIONS, PED_DAMAGED, TASK_ENDED, created, died_event,
-    source,
+    revived, source,
 };
 use crate::world::roster::{Requester, Sight};
 use crate::world::rules::told;
@@ -182,9 +182,9 @@ impl<L> World<L> {
 
     /// Resource `name` stopped: the models it kept out of the streets may come back, the rules
     /// it set for fights, explosions, projectiles, fire and game systems go, its texture
-    /// replacements go, the carries it started end, and what it made (vehicles, peds, objects)
-    /// leaves the world, but what it keeps by its orphan mode (2, `SetEntityOrphanMode`). Its
-    /// spectators are let go.
+    /// replacements go, the carries it started end, its lasting fires go out, and what it made
+    /// (vehicles, peds, objects) leaves the world, but what it keeps by its orphan mode (2,
+    /// `SetEntityOrphanMode`). Its spectators are let go.
     pub(crate) fn resource_stopped(&mut self, name: &str) -> Decisions {
         self.set_street_model_allowed(name, None, true);
         self.set_proposal_allowed(name, None);
@@ -201,7 +201,9 @@ impl<L> World<L> {
         decisions.extend(self.textures.resource_stopped(name));
         told(happenings, &mut decisions);
         self.system_rules_stopped(name, &mut decisions);
+        decisions.unlocks.extend(self.item_rules.stopped(name));
         self.stop_carries_of(name, &mut decisions);
+        self.lasting_fires_stopped(name, &mut decisions);
         decisions
     }
 
@@ -234,6 +236,9 @@ impl<L> World<L> {
         }
         if self.entities.get(id).map(|e| e.kind) != Some(Kind::Ped) {
             return Err(Refusal::Unknown);
+        }
+        if let Some(refusal) = self.task_refused(id, &task) {
+            return Err(refusal);
         }
         let happenings = self.task_seat(id, &task, now)?;
         self.entities.set_detail(id, |detail| {
@@ -284,23 +289,47 @@ impl<L> World<L> {
                     });
                 }
             }
-            Task::Combat { target } | Task::Follow { target, .. }
-                if *target == u64::from(id.get()) =>
-            {
-                return Err(Refusal::State);
-            }
-            // Whom it fights, follows or rides with is in its routing bucket.
-            Task::Combat { target }
-            | Task::Follow { target, .. }
-            | Task::Ride { player: target }
-                if self.entities.bucket_of(PlayerId::new(*target))
-                    != self.entities.get(id).map_or(0, |e| e.bucket) =>
-            {
-                return Err(Refusal::Bucket);
-            }
             _ => {}
         }
         Ok(happenings)
+    }
+
+    /// Why ped `id` may not take `task` as it stands: on foot only, not after or away from
+    /// itself, and whom it is about is there and in its routing bucket.
+    fn task_refused(&self, id: EntityId, task: &Task) -> Option<Refusal> {
+        let target = match task {
+            Task::Combat { target }
+            | Task::Follow { target, .. }
+            | Task::Flee { target }
+            | Task::Ride { player: target } => Some(*target),
+            _ => None,
+        };
+        let on_foot_only = matches!(task, Task::Flee { .. } | Task::Cower);
+        if on_foot_only && self.entities.seat_of(holder(id)).is_some() {
+            return Some(Refusal::InVehicle);
+        }
+        let target = target?;
+        if target == u64::from(id.get()) {
+            return Some(Refusal::State);
+        }
+        if matches!(task, Task::Flee { .. }) && !self.someone(target) {
+            return Some(Refusal::Unknown);
+        }
+        // Whom it fights, follows, flees from or rides with is in its routing bucket.
+        (self.entities.bucket_of(PlayerId::new(target))
+            != self.entities.get(id).map_or(0, |e| e.bucket))
+        .then_some(Refusal::Bucket)
+    }
+
+    /// Whether `target` is a player in the server or a ped of the world.
+    fn someone(&self, target: u64) -> bool {
+        match EntityId::new(target) {
+            Some(entity) => self
+                .entities
+                .get(entity)
+                .is_some_and(|entity| entity.kind == Kind::Ped),
+            None => self.players.contains_key(&PlayerId::new(target)),
+        }
     }
 
     /// `ped:PutInVehicle`: in the seat at once (whoever had it is refused, as with a task), and
@@ -353,6 +382,40 @@ impl<L> World<L> {
         if health <= 0.0 && !was {
             decisions.resources.extend(died_event(id, None, 0, 0));
         }
+        Ok(decisions)
+    }
+
+    /// `ped:Revive`: dead ped `id` lives again with `health` (none: its maximum; held to 1 and
+    /// its maximum), no armour and standing, its new task; resources hear `romevi:pedRevived`. A
+    /// living ped is refused: its health is `set_ped_health`'s. Its dead time stops at the next
+    /// maintenance, which counts only the dead.
+    pub(crate) fn revive_ped(
+        &mut self,
+        id: EntityId,
+        health: Option<f32>,
+        now: Instant,
+    ) -> Result<Decisions, Refusal> {
+        let entity = self
+            .entities
+            .get(id)
+            .filter(|entity| entity.kind == Kind::Ped)
+            .ok_or(Refusal::Unknown)?;
+        if !entity.dead() || health.is_some_and(|health| !health.is_finite()) {
+            return Err(Refusal::State);
+        }
+        let (_, max) = entity.health();
+        let health = health.unwrap_or(max).clamp(1.0, max.max(1.0));
+        let changed = Take::parts(take::ENGINE_HEALTH | take::BODY_HEALTH);
+        self.entities.change(id, changed, |body| {
+            body.engine = health;
+            body.body = 0.0;
+            body.flags &= !ped::DEAD;
+        })?;
+        if let Some(entity) = self.entities.get_mut(id) {
+            entity.life.last_hurt = None;
+        }
+        let mut decisions = self.give_task(id, Task::Stand, now)?;
+        decisions.resources.extend(revived(id));
         Ok(decisions)
     }
 

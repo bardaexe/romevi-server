@@ -263,6 +263,7 @@ fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared
         rising: Default::default(),
         seated: None,
         tasked: None,
+        beside: false,
         armed: Armed::Unarmed,
         riding: Default::default(),
         worn: None,
@@ -306,7 +307,8 @@ fn hand_over(game: &Game, copy: &mut Copy, this: &Shown) {
         );
         limp::hold_on(game, ped, !simulating);
         copy.falls = Default::default();
-        if !simulating && copy.simulating.is_some() {
+        let goes_on = super::shown::goes_on(copy, this.detail, this.dead);
+        if !simulating && copy.simulating.is_some() && goes_on.is_none() {
             // Its task was this game's: the walk takes over.
             game.run(
                 native!("CLEAR_PED_TASKS"),
@@ -324,7 +326,7 @@ fn hand_over(game: &Game, copy: &mut Copy, this: &Shown) {
         }
         copy.simulating = Some(simulating);
         copy.applied = None;
-        copy.task = None;
+        copy.task = goes_on;
     }
 }
 
@@ -500,7 +502,12 @@ fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
     copy.generation = shared.generation;
     let down = copy.seated.is_none()
         && super::falls::follow(game, &mut copy.falls, ped, shared.body.flags);
-    if copy.seated.is_none() && !down && !lies(game, this) {
+    // Whoever fell starts its task again once it is up.
+    let runs = !down && super::shown::runs(game, copy, this, || apart(game, this));
+    if down {
+        copy.task = None;
+    }
+    if copy.seated.is_none() && !down && !runs && !lies(game, this) {
         let frozen = this.detail.flags & ped_flag::FROZEN != 0;
         let pose = motion::pose_of(
             shared.body.position,
@@ -551,13 +558,16 @@ const LIES_FAR: f32 = 3.0;
 
 /// Whether the copy is farther from the server's place than a body rolls.
 fn far(game: &Game, this: &Shown) -> bool {
+    apart(game, this).is_some_and(|metres| metres > LIES_FAR)
+}
+
+/// How far (metres) the copy is from the server's place; none when the game does not say.
+fn apart(game: &Game, this: &Shown) -> Option<f32> {
     let arguments = [this.ped.clone(), json!(true)];
     let wanted = this.shared.body.position;
-    game.vector(native!("GET_ENTITY_COORDS"), &arguments)
-        .is_some_and(|at| {
-            let off: [f32; 3] = std::array::from_fn(|axis| at[axis] - wanted[axis]);
-            off[0].hypot(off[1]).hypot(off[2]) > LIES_FAR
-        })
+    let at = game.vector(native!("GET_ENTITY_COORDS"), &arguments)?;
+    let off: [f32; 3] = std::array::from_fn(|axis| at[axis] - wanted[axis]);
+    Some(off[0].hypot(off[1]).hypot(off[2]))
 }
 
 #[cfg(test)]

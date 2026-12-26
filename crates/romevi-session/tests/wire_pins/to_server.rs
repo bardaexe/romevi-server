@@ -85,6 +85,10 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             windows: 0x801,
             repairs: 3,
         },
+        ToServer::Alarm {
+            entity: 1_048_577,
+            on: true,
+        },
         ToServer::TaskEnded {
             entity: 1_048_578,
             number: 3,
@@ -309,6 +313,12 @@ pub(crate) fn to_server() -> Vec<ToServer> {
         ToServer::ScriptEffect {
             resource: "hud".into(),
             effects: 3,
+        },
+        ToServer::ScreenUsed {
+            resource: "bank".into(),
+            model: 0x1111_2222_3333_4444,
+            position: [10.0, 20.0, 30.0],
+            on: true,
         },
     ]
 }

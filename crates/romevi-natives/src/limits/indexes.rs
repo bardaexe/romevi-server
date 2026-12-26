@@ -146,6 +146,57 @@ const SEAT: &str = "the game has seats -2 to 14";
 const PLAYERS: f64 = 1.0;
 const PLAYER: &str = "a game has one player of its own, whose index is 0";
 
+/// A ped group's members: nineteen records of `0xC0` bytes (`+0x5264D27` counts them up to `0x12`).
+const GROUP_MEMBERS: f64 = 19.0;
+const GROUP_MEMBER: &str = "a group of people has room for 19 members";
+
+/// The inventory's collections: `+0x19111B0` refuses a number of 15 or more.
+const COLLECTIONS: f64 = 15.0;
+const COLLECTION: &str = "the game keeps 15 of these collections";
+
+/// The counts of stored messages: five kinds, and the one all share as the sixth (`+0x2F6FF40`).
+const STORED_MESSAGES: f64 = 6.0;
+const STORED_MESSAGE: &str = "the game keeps six counts of stored messages";
+
+/// A content location's state flags: the record's one 32-bit word at `+0x10`, which the setter
+/// writes whole (`+0x1622756`).
+const LOCATION_FLAGS: f64 = 32.0;
+const LOCATION_FLAG: &str = "a content location keeps its state flags in 32 bits";
+
+/// A spawn point's flags: the first 32-bit word at `+8` of the point (`+0x1FC59F3`).
+const SPAWN_FLAGS: f64 = 32.0;
+const SPAWN_FLAG: &str = "a spawn point keeps these flags in 32 bits";
+
+/// A player's transient flags: two words at `+0x18` (`+0x5E53D86`); the game's scripts ask for
+/// flags up to 59.
+const TRANSIENT_FLAGS: f64 = 64.0;
+const TRANSIENT: &str = "a player has 64 of these flags";
+
+/// A junction's entrances: records of `0x50` bytes from `+8`, before the next field at `+0x754`.
+const ENTRANCES: f64 = 23.0;
+const ENTRANCE: &str = "a junction has at most 23 entrances";
+
+/// The expression types of an entity's material: six to a set (`+0x3C24A35`).
+const EXPRESSIONS: f64 = 6.0;
+const EXPRESSION: &str = "a material has six expression types";
+
+/// A pool table's balls: sixteen records of `0xBB90` bytes from `+0x1700` to `+0xBD000`.
+const BALLS: f64 = 16.0;
+const BALL: &str = "a pool table has 16 balls";
+
+/// No bone: the velocity of the entity as a whole (`+0xA9D620`).
+const WHOLE_ENTITY: f64 = -1.0;
+const BONE: &str = "only the velocity of the whole entity is available: give -1";
+
+/// The first free place in the group (`+0x5B93156`).
+const FREE_PLACE: f64 = -1.0;
+const PLACE: &str = "a member takes the first free place in the group: give -1";
+
+/// The tyre presets: tables of four (`+0x66CEA10`, `+0x66CEA20`), and none.
+const NO_TYRE_PRESET: f64 = -1.0;
+const LAST_TYRE_PRESET: f64 = 3.0;
+const TYRE: &str = "the game has the tyre presets 0 to 3, and -1 for none";
+
 /// Every index limit.
 pub const INDEX_LIMITS: &[Limit] = &[
     index("IS_SPECIAL_ABILITY_ACTIVE", 1, ABILITY_SLOTS, ABILITY),
@@ -362,4 +413,72 @@ pub const INDEX_LIMITS: &[Limit] = &[
     },
     index("RESET_PLAYER_INPUT_GAIT", 0, PLAYERS, PLAYER),
     index("_RESET_PLAYER_HEALTH_RECHARGE", 0, PLAYERS, PLAYER),
+    index("GET_PED_AS_GROUP_MEMBER", 1, GROUP_MEMBERS, GROUP_MEMBER),
+    index(
+        "_INVENTORY_GET_ASYNC_COLLECTION_STATE",
+        0,
+        COLLECTIONS,
+        COLLECTION,
+    ),
+    index(
+        "_GET_STORED_MESSAGE_COUNT",
+        0,
+        STORED_MESSAGES,
+        STORED_MESSAGE,
+    ),
+    index(
+        "_IS_STATE_FLAG_OF_CONTENT_LOCATION_SET",
+        1,
+        LOCATION_FLAGS,
+        LOCATION_FLAG,
+    ),
+    index("_TRY_GET_SPAWN_POINT_FOR_GUID", 1, SPAWN_FLAGS, SPAWN_FLAG),
+    index(
+        "_IS_PLAYER_TRANSIENT_FLAG_SET",
+        1,
+        TRANSIENT_FLAGS,
+        TRANSIENT,
+    ),
+    index("_JUNCTION_GET_ENTRANCE_INFO", 1, ENTRANCES, ENTRANCE),
+    index(
+        "_SET_MATERIAL_FILL_LEVEL_FOR_ENTITY",
+        1,
+        EXPRESSIONS,
+        EXPRESSION,
+    ),
+    index(
+        "_SET_MATERIAL_VECTOR_FOR_ENTITY",
+        1,
+        EXPRESSIONS,
+        EXPRESSION,
+    ),
+    index("_GET_NUMBER_OF_BALLS_HIT_FIRST_BY_BALL", 1, BALLS, BALL),
+    index("_GET_NUMBER_OF_BALL_CUSHION_HITS", 1, BALLS, BALL),
+    index(
+        "_GET_NUMBER_OF_CUSHIONS_HIT_BEFORE_BALL_CONTACT",
+        1,
+        BALLS,
+        BALL,
+    ),
+    Limit {
+        native: "GET_ENTITY_VELOCITY",
+        parameter: 1,
+        minimum: Some(WHOLE_ENTITY),
+        maximum: Some(WHOLE_ENTITY),
+        why: BONE,
+    },
+    Limit {
+        native: "_ADD_MEMBER_TO_AI_GROUP",
+        parameter: 1,
+        minimum: Some(FREE_PLACE),
+        maximum: Some(FREE_PLACE),
+        why: PLACE,
+    },
+    Limit {
+        native: "_SET_TYRE_PRESET",
+        parameter: 1,
+        minimum: Some(NO_TYRE_PRESET),
+        maximum: Some(LAST_TYRE_PRESET),
+        why: TYRE,
+    },
 ];

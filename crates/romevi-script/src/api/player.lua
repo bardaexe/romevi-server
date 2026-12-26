@@ -802,6 +802,18 @@ Player:Method('SetTeam', function(self, team)
     return ok
 end)
 
+-- A game model's screen the player uses, `{ resource, model, position }`, from its parts.
+local function screenOf(resource, model, x, y, z)
+    if resource == nil then return nil end
+    return { resource = resource, model = model, position = api.Vector(3, x, y, z) }
+end
+
+Player:Method('GetModelScreen', function(self)
+    local id, found = now(self)
+    if not found or not P.modelScreen then return nil end
+    return screenOf(P.modelScreen(id))
+end)
+
 Player:Method('GetTeam', function(self)
     local id, found = now(self)
     if not found or not P.playerTeam then return nil end
@@ -1144,6 +1156,48 @@ Player:Method('GetGameSystems', function(self)
     return P.gameSystems(id)
 end)
 
+-- Unlocks: one item for this player, over the switch of its kind (unlock_weapons, ...). The
+-- server gives P.setUnlock(id, item, unlocked), P.unlocked(id, item) and P.unlocks(id).
+local function unlocks(where)
+    if not P.setUnlock then api.Fail('%s: this server has no unlocks', where) end
+end
+
+-- An item's name or its 32-bit hash, as the hash.
+local function itemOf(where, value)
+    if type(value) == 'string' then
+        if value == '' then api.Fail('%s: argument 1 (item) must not be empty', where) end
+        return P.hashOf(value)
+    end
+    return api.Arg(where, 1, value, 'integer', 'item') & 0xFFFFFFFF
+end
+
+Player:Method('SetUnlock', function(self, item, unlocked)
+    local where = 'player:SetUnlock'
+    unlocks(where)
+    item = itemOf(where, item)
+    api.Arg(where, 2, unlocked, 'boolean?', 'unlocked')
+    local id, found = now(self)
+    if not found then return false, 'gone' end
+    local ok, why = P.setUnlock(id, item, unlocked)
+    if ok then return true end
+    return false, why
+end)
+
+Player:Method('IsUnlocked', function(self, item)
+    local where = 'player:IsUnlocked'
+    unlocks(where)
+    item = itemOf(where, item)
+    local id, found = now(self)
+    return found ~= nil and P.unlocked(id, item) == true
+end)
+
+Player:Method('GetUnlocks', function(self)
+    unlocks('player:GetUnlocks')
+    local id, found = now(self)
+    if not found then return nil end
+    return P.unlocks(id)
+end)
+
 -- Skins ------------------------------------------------------------------------------------------
 -- Who the player is drawn as: a skin is { model = a model's name or 64-bit key, pieces = { the
 -- 32-bit hashes (or names) of pieces of that model's own wardrobe }, variants = { [piece] = the
@@ -1359,6 +1413,19 @@ local function moneyChange(id, change)
 end
 
 Player:Hook('OnMoneyChanged', { from = moneyChange })
+
+-- A screen as the hooks give it: `{ resource, model, position = { x, y, z } }`.
+local function usedScreen(id, screen)
+    -- One who left with it open is named to OnModelScreenClosed too.
+    local player = api.Hitter(id)
+    if not player or type(screen) ~= 'table' or type(screen.position) ~= 'table' then return end
+    local at = screen.position
+    return player, screenOf(screen.resource, screen.model, at[1], at[2], at[3])
+end
+
+Player:Hook('OnModelScreenOpened', { from = usedScreen })
+
+Player:Hook('OnModelScreenClosed', { from = usedScreen })
 
 Player:Hook('OnMoneyChanging', { asks = true, from = moneyChange })
 

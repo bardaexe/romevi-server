@@ -10,6 +10,10 @@ name = "dead"
 summary = "The player or ped is dead."
 
 [[reason]]
+name = "alive"
+summary = "The ped is not dead, so there is nothing to bring back."
+
+[[reason]]
 name = "not-spawned"
 summary = "The player is not in the world yet, or no longer."
 
@@ -30,12 +34,16 @@ name = "destroyed"
 summary = "The vehicle is a wreck, and stays one."
 
 [[reason]]
+name = "unknown-item"
+summary = "The name or hash is no item the game locks."
+
+[[reason]]
 name = "too-far"
 summary = "It is too far away."
 
 [[reason]]
 name = "in-vehicle"
-summary = "The player sits in a vehicle."
+summary = "The player or ped sits in a vehicle."
 
 [[reason]]
 name = "bucket"

@@ -62,10 +62,13 @@ pub(crate) fn clear() {
     with(keep::Effects::clear);
 }
 
-/// Leaving the server for another (a switch): every effect ends in the game now.
+/// Leaving the server for another (a switch): every effect ends in the game now, and what the game
+/// loaded for them is let go.
 pub(crate) fn leave(game: &Game) {
     clear();
     tick(game, false);
+    let mut natives = game::GameParticles { game };
+    with(|effects| effects.release_all(&mut natives));
 }
 
 /// Whether an effect of a server is still given, or still in the game.

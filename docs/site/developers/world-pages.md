@@ -9,7 +9,8 @@ section: In players' games
 # Pages in the world
 
 A resource can draw an HTML page **into the world**: on a sign, a screen on a wall, a board
-over a door. The page is a page like the one over the screen (see [Pages](pages.md)): ordinary
+over a door. (For something always on over the screen, a game movie costs less: see
+[Game movies](game-movies.md).) The page is a page like the one over the screen (see [Pages](pages.md)): ordinary
 HTML, CSS and JavaScript, with its own animations and scripts. An in-game function puts it on a
 flat surface in the player's world and sends it messages.
 
@@ -168,6 +169,120 @@ CameraApp:RunForAll()
 
 The stock app under the page is new and still needs checking in the game.
 
+## On a model's own screen
+
+Many of the game's props draw a screen of their own while the game uses them: the glass of a
+cash machine during a visit, for one. A DUI can be shown on such a screen in place of what the
+game draws there. [`dui:SetOnModelScreen(models)`](ref:method/Dui:SetOnModelScreen) names the
+models, and from the next time the game puts a screen on a prop of one of them, that screen shows
+the page. Which models carry a screen, and which machines the game's own cash machines are, is
+the developer's to choose.
+
+- The game still runs everything around the screen: the walk-up, the camera, the player's hand
+  and the way out. For the game's cash machines that means `atms` must be **on** in
+  `server.toml`: with it off the game never walks the player up, and no screen is put up.
+- `models` is one model or a list of up to 8, by name or 64-bit key. A model is one DUI's at a
+  time: another DUI of the same resource takes it over, another resource's raises. A game has
+  at most 4 DUIs on models' screens.
+- The page keeps its own size; the screen stretches it. A cash machine's screen was seen square,
+  1024 by 1024, on a glass of about 4:3, so a page of 1024 by 768 or 1280 by 960 fits it.
+- `options.index` picks one of a prop's screens by the game's number for it (any when not
+  given).
+- [`dui:GetModelScreen()`](ref:method/Dui:GetModelScreen) says, once a frame, whether such a
+  screen is up now: the prop (`entity`), its `model`, its `position`, and `shown`. `shown`
+  stays false when the game's own picture is still on the glass this time, for instance while
+  another screen of the same size is up nearby (a phone out at the machine); the game's log says
+  why.
+- `nil`, `dui:Delete()` or the end of the run gives the screens back from the next time.
+- The method answers false where this game cannot put pages on its models' screens: another game
+  build, as the game's log says, or a game in a safe start, which draws no pages.
+
+```lua
+local CASH_MACHINES = { 'prop_am_atm_03a', 'prop_am_atm_05a' }
+
+local BankScreen = InGameFunction(function()
+    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })
+    if not glass:SetOnModelScreen(CASH_MACHINES) then
+        return
+    end
+    while true do
+        local screen = glass:GetModelScreen()
+        glass:Send({ open = screen ~= nil and screen.shown })
+        Thread.Wait(250)
+    end
+end)
+
+BankScreen:RunForAll()
+```
+
+The model names above are props of the game's cash machines as the docs' catalog lists them;
+whether each carries the screen has to be seen in the game.
+
+### A screen the player uses
+
+The screens of some props are up only while a player uses them: a cash machine's, for one, with
+the game's own menu still running behind the page. With `use = true` the framework treats the
+screen being up as a visit, whatever the prop is:
+
+- The visit opens when the page is on the glass (`shown`) and the player stands within 5 metres,
+  not when the game's own picture stayed there. It ends when the game takes the screen down, or when the player walks more than
+  5 metres away for 3 seconds. `dui:GetModelScreen().used` is true meanwhile.
+- The player's server hears it: [`Player.OnModelScreenOpened`](ref:hook/Player.OnModelScreenOpened)
+  and `Player.OnModelScreenClosed`, and [`player:GetModelScreen()`](ref:method/Player:GetModelScreen)
+  while it lasts. The server takes it only for a resource that runs and has `dui_pages`, for a
+  place within 10 metres of the living player, and one screen a player at a time. It ends the
+  visit by itself when the player dies, goes more than 15 metres away, reconnects or leaves, when
+  the resource stops, and when their game says nothing of it for 15 seconds.
+- That a player uses a screen is the word of their game, as are the model and the place: the
+  server knows only that the place is near them. Decide everything of worth on the server, and
+  where it matters that a machine stands there, compare `position` with a list of your own.
+- While it lasts, a transfer between cash and bank that the player's game makes (a cash machine's
+  hidden menu) is refused, for this player only: move money with
+  `player:Deposit` and `player:Withdraw` from the page's `Nui.call` handlers on the server.
+- `hold` names up to 16 of the game's actions (`'INPUT_...'` or their ids) that are the page's
+  during the visit: the game does not act on them, and
+  [`dui:WasActionPressed(action)`](ref:method/Dui:WasActionPressed) says when one went down. The
+  first half second of a visit counts no press (the one that started it). Not while the game's
+  menu or a page has the keyboard. Never hold the player's movement. Which actions a machine's
+  menu answers to still needs finding in the game; the keyboard always comes through
+  `Key.WasPressed`.
+
+```lua
+local Bank = InGameFunction(function(machines)
+    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })
+    glass:SetOnModelScreen(machines, { use = true })
+    while true do
+        local screen = glass:GetModelScreen()
+        if screen ~= nil and screen.used then
+            for _, key in ipairs({ 'UP', 'DOWN', 'RETURN' }) do
+                if Key.WasPressed(key) then glass:Send({ key = key }) end
+            end
+        end
+        Thread.Wait(0)
+    end
+end)
+
+Bank:RunForAll({ 'prop_am_atm_03a', 'prop_am_atm_05a' })
+
+Nui.OnCallback('deposit', function(player, data)
+    if player:GetModelScreen() == nil then return { ok = false } end
+    return { ok = player:Deposit(math.tointeger(tonumber(data.amount)) or 0) }
+end)
+```
+
+The package's example resources include a whole bank page as `atm-screen`. A screen the player
+uses is new and still needs checking in the game.
+
+### Finding the models that carry a screen
+
+Start the game with the developer switch `ROMEVI_SCREENS_TRACE=1` (in the launcher's developer
+settings) and use the prop in the game. The game's log then names every screen the game makes,
+puts on a prop (with the prop's model key and place) and lets go, and every texture of a screen
+the game draws with. The model key in those lines is what `SetOnModelScreen` takes.
+
+The page on a model's screen is new, works on Windows only (under Wine or Proton it is not
+tried yet), and still needs checking in the game.
+
 ## The page side
 
 A page drawn into the world has the same `Nui` object as the page over the screen
@@ -221,6 +336,52 @@ The server runs it in a player's game with the players to label, by name
 across and `y * 100` % down. Sending every frame is the most a page takes; a label that may lag
 a little can be sent less often. These natives are not tried in the game yet.
 
+## At one of the map's own props
+
+A page can stand at one of the map's own props: a cash machine, a vending machine, a payphone,
+a screen on a wall. Most of those are parts of the map, not objects a native can find, so an
+in-game function asks for them by their model with
+[`MapProp.FindNear(position, radius, models)`](ref:function/MapProp.FindNear):
+
+```lua
+local AtMachine = InGameFunction(function()
+    local here = Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID(), true)
+    local machines = { 'prop_am_atm_fleeca_01a', 'prop_am_atm_generic_01a' }
+    local machine = MapProp.FindNear(here, 30.0, machines)[1]
+    if not machine then return end
+    local page = Dui.Create('ui/atm.html', { width = 640, height = 480 })
+    page:AddQuad('screen', {
+        position = machine.position + Vector3(0.0, 0.0, 1.9),
+        rotation = machine.rotation,
+        width = 0.6, height = 0.45,
+    })
+    Thread.Wait(10000)
+end)
+```
+
+- `models` is one model or a list of up to 16, by name (as the docs' catalog of objects names
+  them) or by 64-bit key; `radius` is at most 50 metres. Up to 64 props come back, nearest first,
+  each with its `model` (its key), `position` (its origin), `rotation` and `distance`.
+- `rotation` is the prop's pitch, roll and heading, as `dui:AddQuad` takes it. It is nil when the
+  game's transform of the prop did not read as a rotation: then place the page by hand.
+- A function asks at most once a frame; a search every half second is plenty for a player who
+  walks up to something.
+- The map is the same in every player's game: a resource can also find its props once, keep their
+  positions in a table, and use them on the server.
+- Your resource shows its own prompt: read a key with [`Key.WasPressed`](ref:function/Key.WasPressed@ingame)
+  when the player is close, or put an [`Interaction`](ref:class/Interaction) there.
+
+What is still missing: the page is drawn over the game's picture, so the player's own body can be
+covered by it; a page in the world cannot be clicked; the game's pad buttons are not read. Finding
+the map's props is new and still needs checking in the game: on a game build whose search is not
+the one expected, only the game's objects are found, and the game's log says so once.
+
+For a bank of your own at the game's cash machines, turn the game's own machines off with
+`atms = false` under `[places]` in `server.toml`, so the game's menu does not open under your page. The package's
+example resources include one as `atm-page`: it shows the player's balances above the nearest
+machine, and E and R deposit and withdraw $100 with
+[`player:Deposit`](ref:method/Player:Deposit) and [`player:Withdraw`](ref:method/Player:Withdraw).
+
 ## How it is drawn
 
 - A surface is drawn **over the game's picture**: something that stands between the camera and
@@ -238,6 +399,8 @@ a little can be sent less often. These natives are not tried in the game yet.
 | DUIs in one game, all resources together | 8 |
 | Their pixels together | two pictures of 1920 x 1080 |
 | Surfaces of one DUI | 8 |
+| DUIs on models' screens in one game | 4 |
+| Models one DUI is claimed for | 8 |
 | Pages a resource names in `dui_pages` | 32 |
 | One message | 256 KiB |
 

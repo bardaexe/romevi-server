@@ -27,12 +27,14 @@ packet.to_client.order.features	{"t":"order","order":"features","schema":2,"revi
 packet.to_client.order.spawn	{"t":"order","order":"spawn","x":1.25,"y":-2.5,"z":30.0,"heading":0.5,"token":"abababababababababababababababab"}
 packet.to_client.order.spawnTaken	{"t":"order","order":"spawnTaken","token":"abababababababababababababababab"}
 packet.to_client.order.spawnHeld	{"t":"order","order":"spawnHeld","held":true}
+packet.to_client.order.unlocks	{"t":"order","order":"unlocks","on":[4063782428],"off":[7]}
 packet.to_client.order.carries	{"t":"order","order":"carries","pairs":[[2,5]]}
 packet.to_client.order.spectate	{"t":"order","order":"spectate","on":true,"at":[10.0,-20.5,31.0],"player":3,"entity":0}
 packet.to_client.order.sits	{"t":"order","order":"sits","players":[[3,{"scenario":195939070,"at":[1.5,-2.0,30.25],"heading":90.0}],[4,null]]}
 packet.to_client.order.ammo	{"t":"order","order":"ammo","fresh":true,"weapons":[[1668290678,30]],"types":[[195939070,-12]]}
 packet.to_client.order.money	{"t":"order","order":"money","cash":1500,"bank":20000}
 packet.to_client.order.mapPart	{"t":"order","order":"mapPart","part":15180641337967018013,"shown":false}
+packet.to_client.order.mapBounds	{"t":"order","order":"mapBounds","boxes":[[[29000.0,-29500.0,-50.0],[29800.0,-28000.0,600.5]]]}
 packet.to_client.order.sceneryHide	{"t":"order","order":"sceneryHide","model":3013873767313607485,"at":[-990.25,-2700.0,20.5],"hidden":true}
 packet.to_client.order.photo	{"t":"order","order":"photo","id":7,"width":640}
 packet.to_client.order.record	{"t":"order","order":"record","id":4,"kind":"screen","video":{"width":640,"fps":15,"kbps":800},"sound":true}
@@ -54,6 +56,7 @@ packet.to_client.order.spared	{"t":"order","order":"spared","targets":[2,1000004
 packet.to_client.order.explosion	{"t":"order","order":"explosion","kind":4,"at":[1.0,2.0,3.0],"scale":1.0,"owner":2,"weapon":7,"projectile":9,"vehicle":0}
 packet.to_client.order.projectile	{"t":"order","order":"projectile","id":3,"owner":2,"weapon":7,"at":[0.0,0.0,1.0],"velocity":[40.0,0.0,0.0]}
 packet.to_client.order.fire	{"t":"order","order":"fire","at":[5.0,5.0,5.0],"owner":0,"player":2,"vehicle":0,"weapon":0}
+packet.to_client.order.fireOut	{"t":"order","order":"fireOut","at":[5.0,5.0,5.0],"radius":10.0}
 packet.to_client.order.blastRefused	{"t":"order","order":"blastRefused","claim":"projectile","code":3,"id":1}
 packet.to_client.order.proposal	{"t":"order","order":"proposal","reference":3,"entity":1048576,"code":0}
 packet.to_client.order.seat	{"t":"order","order":"seat","entity":1048577,"seat":-1,"granted":false,"code":2}
@@ -101,6 +104,7 @@ packet.to_server.radio	{"t":"vehicle.radio","entity":1048577,"station":125735237
 packet.to_server.dirt	{"t":"vehicle.dirt","entity":1048577,"dirt":0.25}
 packet.to_server.plate	{"t":"vehicle.plate","entity":1048577,"plate":"ROME VI"}
 packet.to_server.condition	{"t":"vehicle.condition","entity":1048577,"doors":2147483650,"tyres":9,"windows":2049,"repairs":3}
+packet.to_server.alarm	{"t":"vehicle.alarm","entity":1048577,"on":true}
 packet.to_server.task_ended	{"t":"ped.task","entity":1048578,"number":3}
 packet.to_server.ride_seat	{"t":"ped.ride","entity":1048578,"vehicle":1048577,"seat":1}
 packet.to_server.take	{"t":"pickup.take","entity":1048579}
@@ -145,6 +149,7 @@ packet.to_server.voice_recordable	{"t":"voice.recordable","on":true}
 packet.to_server.map_object	{"t":"map.object","model":17297481743799992047,"position":[12.5,-40.25,30.0],"state":2}
 packet.to_server.guard_note	{"t":"guard.note","data":"AQID"}
 packet.to_server.script_effect	{"t":"script.effect","resource":"hud","effects":3}
+packet.to_server.screen_used	{"t":"screen.used","resource":"bank","model":1229801703532086340,"position":[10.0,20.0,30.0],"on":true}
 page.message	{"t":"message","resource":"hud","data":{"show":true}}
 page.focus	{"t":"focus","resource":"hud","focus":true,"cursor":true}
 page.reply	{"t":"reply","id":4,"status":404,"body":null}
@@ -157,13 +162,15 @@ page.dui_delete	{"t":"dui_delete","id":3}
 page.dui_phone	{"t":"dui_phone","id":3,"on":true}
 page.dui_phone_app	{"t":"dui_phone_app","id":3,"app":"camera"}
 page.dui_phone_open	{"t":"dui_phone_open","id":3}
+page.dui_model_screen	{"t":"dui_model_screen","id":3,"models":[1229801703532086340],"index":0,"used":true,"hold":[1291350480]}
 packet.lines	7b2274223a226e75692e72656c6561736564222c227265736f75726365223a22687564227d0a7b2274223a22666e2e646f6e65222c227461736b223a31312c22726573756c7473223a5b34325d7d0a
 state.sync.full	5309000000000000000100000000000000000000007f0000803f000020c00000f241be28a401b5ff320003e0005698953fb4b6136b01e5d4c3b2a1000000ff004054430000afc200006c4132001fffec453a078ffd19000271d5061ba000c80000002242000044c10000f8410181804002000020410000a0410000f04100000000941100000000000000000000e803e803000000000000
 state.sync.delta	5309000000000000000200000005000000010000000300000040000020c00000f241222900
 state.sync.absent	5309000000000000000300000000000000000000008000
-state.view.full	560100000040e2010000000000010000000400000000000000090000000000000003037f0000803f000020c00000f241be28a401b5ff320003e0005698953fb4b6136b01e5d4c3b2a1000000ff004054430000afc200006c4132001fffec453a078ffd19000271d5061ba000c80000002242000044c10000f841057f000020c10000b0400000004083ae640000000000010048f2615e70000000000000068004008180407f01bc9a7856341200000000803f000000400000404000000000282300000000000000000000e803e8030000000000000402022000008002ff0400070000000000008280407f02efbe0000000000000000a0400000c0400000e040000000006cee00000000000000000000e803e8030000000000000701000000000071d5061b341200002c01010300061c616d6240776f726c645f68756d616e5f736d6f6b696e67406d616c650669646c655f6131000000ffffffff00000000000000007d007d008380407f030dd000000000000000000041000010410000204100000000000000000000000000000000e803e803000000000000000100000000000103efbeadde036419b80b8480407f81feca000000000000000048c2000070420000803f00000000b0b900000000000000000000e803e803000000000000070400000000000078563412ff017808313241424333343502000080090108033214e2
+state.view.full	560100000040e2010000000000010000000400000000000000090000000000000003037f0000803f000020c00000f241be28a401b5ff320003e0005698953fb4b6136b01e5d4c3b2a1000000ff004054430000afc200006c4132001fffec453a078ffd19000271d5061ba000c80000002242000044c10000f841057f000020c10000b0400000004083ae640000000000010048f2615e70000000000000068004008180407f01bc9a7856341200000000803f000000400000404000000000282300000000000000000000e803e8030000000000000402022000008002ff0400070000000000008280407f02efbe0000000000000000a0400000c0400000e040000000006cee00000000000000000000e803e8030000000000000701000000000071d5061b341200002c01010300061c616d6240776f726c645f68756d616e5f736d6f6b696e67406d616c650669646c655f6131000000ffffffff00000000000000007d007d008380407f030dd000000000000000000041000010410000204100000000000000000000000000000000e803e803000000000000000100000000000103efbeadde036419b80b8480407f81feca000000000000000048c2000070420000803f00000000b0b900000000000000000000e803e803000000000000070400000000000078563412ff037808313241424333343502000080090108033214e2
 state.view.delta	560200000072e2010001000000020000000400000000000000090000000000000002030300000040000020c00000f241222905000300818040020000a0400000004000004040838040808580407f01bc9a78563412000000001041000000400000404000000000282300000000000000000000e803e8030000000000000402022000008002ff040007000000000000
 state.view.detail	560300000040e20100010000000100000004000000000000000900000000000000000100838040400200
+state.view.flee_cower	560400000040e201000000000001000000040000000000000009000000000000000002008680407f02efbe0000000000000000a0400000c0400000e040000000006cee00000000000000000000e803e8030000000000000701000000000071d5061b341200002c010104000a038780407f02efbe0000000000000000a0400000c0400000e040000000006cee00000000000000000000e803e8030000000000000701000000000071d5061b341200002c010104000b
 datagram.sync	00000700000000015309000000000000000100000000000000000000007f0000803f000020c00000f241be28a401b5ff320003e0005698953fb4b6136b01e5d4c3b2a1000000ff004054430000afc200006c4132001fffec453a078ffd19000271d5061ba000c80000002242000044c10000f8410181804002000020410000a0410000f04100000000941100000000000000000000e803e803000000000000
 datagram.answer_part	0001070000000103aabbcc
 body_pose.up	0100090000000001f2615e70050078563412e11000001f00400020007000400020007000400020007000400020007040ed5f09507b02000000007d00e803010000007d00e80301efbeadde0df0ad0b00406400
@@ -224,3 +231,4 @@ control.held.plain.read	Held(Held { message: "", progress: None })
 discovery.info	eyJuYW1lIjoiTXkgUk9NRSBWSSBzZXJ2ZXIiLCJwcm90b2NvbCI6IjQyIiwibW9kZSI6ImZyZWUtcm9hbSIsInBsYXllcnMiOjMsImNhcGFjaXR5Ijo4LCJwYXNzd29yZCI6ZmFsc2UsInNpZ25faW4iOnRydWUsImxhdW5jaGVyIjp0cnVlLCJwdWJsaWNfa2V5IjoiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYiIsImlkIjoiMGY4ZTFhMmItM2M0ZC00ZTVmLThhOWItMGMxZDJlM2Y0YTViIn0
 ui.index	{"page":"index.html","files":[{"path":"app.js","size":14,"hash":"816edff2ac6d11a48333e2e39f7cb4107cc0239902bdb4dd725c3107d53523ac"},{"path":"index.html","size":13,"hash":"251331e108bcec8fc4573bea4c01c467a8ac0dfe9381f6219061d6d18d87ab95"}]}
 ui.index.hash	2739e4327f86a0806767368740d70ce757f171ba7388e2d06cc104728a64c6a0
+ui.index.gfx_movies	{"files":[{"path":"hud/speed.gfx","size":3,"hash":"ccf7dad07878b009ba8f65ffbd03ef7a350eb27d2b84a2bdbc34faf01828f6b6"}],"gfx_movies":["hud/speed.gfx"]}

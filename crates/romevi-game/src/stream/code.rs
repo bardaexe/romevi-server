@@ -20,6 +20,12 @@ pub const STREAMING_MANAGER: u64 = 0x0764_B240;
 pub const MAP_TYPES_STORE: u64 = 0x07C2_1AC8;
 /// The file type of archetype files (`.ztyp`).
 pub const MAP_TYPES_TYPE: u32 = 0x4A;
+/// Where a store keeps how many slots it has (a u32): 7,500 for the archetype store in a dump of
+/// this build, 6,308 of them in use, before `guards::type_files` gives it more.
+pub const STORE_SLOT_COUNT: u64 = 0x44;
+/// Where a store keeps the bitmap of its slots in use (a pointer): as [`MODULE_SLOT`] reads it
+/// (`mov rdx, [rcx+60h]`, then the slot's bit at `slot >> 3`).
+pub const STORE_USED_BITMAP: u64 = 0x60;
 
 /// The file handle of every streaming index (a pointer to `u32`s, one an index): where the game
 /// reads an asset from. [`SET_HANDLE`] writes it (`mov [table + index * 4], handle`).

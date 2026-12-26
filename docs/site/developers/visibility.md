@@ -1,6 +1,6 @@
 ---
 title: Visibility
-description: Boxes that block sight, marking who is always or never shown, and asking whether a player can see something before you send it.
+description: Boxes that block sight, marking who is always or never shown, asking whether a player can see something before you send it, and hearing who comes into view.
 audience: developers
 order: 31
 section: The shared world
@@ -162,3 +162,51 @@ end)
 
 [`player:CanSee(target)`](ref:method/Player:CanSee) is whether the server sends that player or
 entity to this player's game now: false out of range, in another bucket, behind a box or hidden.
+
+## Hearing who comes into view
+
+[`Player.OnSightGained`](ref:hook/Player.OnSightGained) is heard when the server starts sending
+one player to another player's game, and [`Player.OnSightLost`](ref:hook/Player.OnSightLost)
+when it stops: the other came into range or out of it, came round a box or went behind one,
+moved to another bucket, or was hidden or shown. The handler gets `fn(viewer, target)`, both
+players.
+
+- **Each direction is its own.** `viewer` seeing `target` says nothing of `target` seeing
+  `viewer`: two players who walk into each other's range make two events.
+- **Players only.** For an entity, ask [`player:CanSee(entity)`](ref:method/Player:CanSee).
+- **Looked at four times a second**, and only while a running resource listens to either hook:
+  a server whose resources don't listen does no work for them. A player who came and went
+  between two looks is not told.
+- **The first look fires nothing.** When the first handler appears, the server notes who is in
+  view and tells only what changes after. A resource that needs the start reads it itself with
+  [`Player.All()`](ref:function/Player.All) and `CanSee`.
+- **No event when a player leaves the server**, for them or for whoever saw them:
+  [`Player.OnLeft`](ref:hook/Player.OnLeft) is heard instead.
+
+```lua
+local inSight = {}
+
+-- The first look fires nothing: start from who is in view already.
+for _, viewer in ipairs(Player.All()) do
+    inSight[viewer.Id] = {}
+    for _, target in ipairs(Player.All()) do
+        if target ~= viewer and viewer:CanSee(target) then
+            inSight[viewer.Id][target.Id] = true
+        end
+    end
+end
+
+Player.OnSightGained(function(viewer, target)
+    inSight[viewer.Id] = inSight[viewer.Id] or {}
+    inSight[viewer.Id][target.Id] = true
+end)
+
+Player.OnSightLost(function(viewer, target)
+    if inSight[viewer.Id] then inSight[viewer.Id][target.Id] = nil end
+end)
+
+Player.OnLeft(function(player)
+    inSight[player.Id] = nil
+    for _, seen in pairs(inSight) do seen[player.Id] = nil end
+end)
+```

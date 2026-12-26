@@ -68,11 +68,11 @@ but the game's font library (`gfxfontlib.swf`) and icon movie (`gamepad_icons.gf
 compressed header keeps the resource from starting, and the console names the tag. It must be an
 uncompressed ActionScript 3 movie (`FileAttributes` first, with the ActionScript 3 flag). A
 resource lists up to 8, each at most 1 MiB and 2 MiB together. They need not be listed in
-`files`. Showing them from an in-game function comes with a later version; for now they are
-checked only.
+`files`; they are sent to players with the pages' files, and an in-game function shows them
+with `Gfx.Create`.
 """
 example = "gfx_movies { 'hud/speed.gfx' }"
-see = ["ref:manifest/files"]
+see = ["ref:function/Gfx.Create", "ref:manifest/files"]
 
 [[manifest]]
 name = "ui_sites"

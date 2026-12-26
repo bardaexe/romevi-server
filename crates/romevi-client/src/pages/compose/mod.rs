@@ -16,7 +16,9 @@
 //! countdown) is drawn here too, over the pages, with the same pipeline into a panel of the frame. It needs no pages'
 //! host: it shows when no page exists and when the host is down. So is the voice's sign
 //! (`crate::pages::voice_badge`), over everything in its corner. A DUI on the game phone's own
-//! screen is copied into the texture the phone shows ([`phone_screen`]). A photo of the frame for the
+//! screen is copied into the texture the phone shows ([`phone_screen`]), and a DUI on a game
+//! model's own screen into the texture that screen shows ([`model_screen`]); both through the
+//! device's view hook ([`screen_swap`]). A photo of the frame for the
 //! server is copied before anything is drawn ([`photo`]), and so are a screen recording's frames
 //! ([`grab`]). The player's own overlay
 //! (`crate::pages::social`) is drawn last, over all of it ([`overlay`]), and until its page is there its
@@ -58,11 +60,13 @@ mod badge;
 mod device;
 mod draw;
 mod grab;
+mod model_screen;
 mod opening;
 mod overlay;
 mod phone_screen;
 mod photo;
 mod quads;
+mod screen_swap;
 mod shapes;
 mod tally;
 #[cfg(test)]

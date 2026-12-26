@@ -610,6 +610,7 @@ is an argument, or a field (`reporter`) where there may be none.
 | `romevi:pedDamaged` | resources | `Ped.OnDamaged(fn(ped, hit))` | `hit = { attacker, weapon, damage, health, bone, part }`. |
 | `romevi:pedDied` | resources | `Ped.OnDied(fn(ped, death))` | `death = { killer, weapon, bone, part }`; `killer` is a `Player`, a `Ped` or nil. |
 | `romevi:pedLeftVehicle` | resources | `Vehicle.OnPedLeft(fn(vehicle, ped, seat))` |  |
+| `romevi:pedRevived` | resources | `Ped.OnRevived(fn(ped))` |  |
 | `romevi:pedTaskEnded` | resources | `Ped.OnTaskEnded(fn(ped, task, number))` |  |
 | `romevi:pickingUp` | resources | `Pickup.OnPickingUp(fn(pickup, player))` | Asks. |
 | `romevi:pickupCollected` | resources | `Pickup.OnCollected(fn(pickup, player))` |  |
@@ -622,6 +623,7 @@ is an argument, or a field (`reporter`) where there may be none.
 | `romevi:vehicleDestroyed` | resources | `Vehicle.OnDestroyed(fn(vehicle))` |  |
 | `romevi:vehiclePlateChanged` | resources | `Vehicle.OnPlateChanged(fn(vehicle, plate, previous))` |  |
 | `romevi:vehicleConditionChanged` | resources | `Vehicle.OnConditionChanged(fn(vehicle, condition, previous))` |  |
+| `romevi:vehicleAlarmChanged` | resources | `Vehicle.OnAlarmChanged(fn(vehicle, on, reason, player))` | `reason` `game`, `resource`, `timeout` or `destroyed`; `player` the one whose game said it. |
 | `romevi:vehicleProposed` | resources | `Vehicle.OnProposed(fn(player, proposal))` | Asks. `proposal = { model, position, heading }`. |
 | `routingBucketClosed` | resources | `Bucket.OnClosed(fn(bucket))` |  |
 | `romevi:teleport` | game | internal: not part of the API | As above. |
@@ -803,6 +805,9 @@ A player connected to the server. Server scripts only.
 | `player:SetGameSystem(name, enabled?)` | `boolean, reason?` | Turns one game system or place type (a `server.toml` switch's name: `phone`, `weapon_wheel`, `atms`, ...) on or off in this player's game only, as this resource's rule; nil takes the rule back. A player's rule beats their bucket's (`bucket:SetGameSystem`), a bucket's beats the owner's; between resources the later call wins. Kept with the seat, gone when they leave or the resource stops. An unknown name is a Lua error naming the closest one. `gone`. **New.** |
 | `player:IsGameSystemEnabled(name)` | `boolean` | What this player's game is told now: their rules, else their bucket's, else the owner's setting. **New.** |
 | `player:GetGameSystems()` | `table?` | Every game system and place type with its value for this player; nil once they left. **New.** |
+| `player:SetUnlock(item, unlocked?)` | `boolean, reason?` | This resource's rule for one item (its name or hash; a vehicle part's shop item, `vehiclemod_...`) in this player's game: true unlocked, false the game's own lock even while its kind (`unlock_...`) is on, nil takes the rule back. Between resources the later call wins. Kept with the seat, gone when they leave or the resource stops. `gone`, `unknown-item`, `limit` (4,096 items). **New (protocol 42).** |
+| `player:IsUnlocked(item)` | `boolean` | What the server tells their game about the item: a rule, else its kind's switch; false for an item of no known kind and once they left. **New (protocol 42).** |
+| `player:GetUnlocks()` | `table?` | The rules in force, item hash to boolean; nil once they left. **New (protocol 42).** |
 | `player:GetBucket()` | `Bucket` | The routing bucket they are in. |
 | `player:SetBucket(bucket)` | `boolean` | Moves them to another bucket. |
 | `player:GetVehicle()` | `Vehicle?` | The vehicle they sit in. |
@@ -842,6 +847,8 @@ entity argument, as a ped's target, as an argument of an in-game function. There
 | `Player.OnDied(fn)` | `fn(player, death)` | They died. `death = { killer, weapon, bone, part }`: `killer` a `Player`, a `Ped` or nil. |
 | `Player.OnCarried(fn)` | `fn(carrier, carried)` | A carry started (`player:Carry`). **New.** |
 | `Player.OnCarryEnded(fn)` | `fn(carrier, carried, reason)` | A carry ended: `reason` `'dropped'`, `'stopped'`, `'died'`, `'left'`, `'in-vehicle'`, `'bucket'`, `'teleported'` or `'too-far'`. Either may have left; their objects' properties still read. **New.** |
+| `Player.OnSightGained(fn)` | `fn(viewer, target)` | The server started sending `target` to `viewer`'s game (3.42). **New.** |
+| `Player.OnSightLost(fn)` | `fn(viewer, target)` | The server stopped sending `target` to `viewer`'s game (3.42). **New.** |
 | `Player.OnMoneyChanged(fn)` | `fn(player, change)` | A balance of theirs changed. `change = { account, old, new, cause }`: `account` `'cash'` or `'bank'`; `cause` `'script'`, `'purchase'`, `'transfer'`, `'gain'`, `'spend'` or `'console'`. Heard after the call that made it, once per balance. **New.** |
 | `Player.OnAmmoChanged(fn)` | `fn(player, change)` | Rounds changed other than by a shot: `{ ammo, old, new, cause }`, `cause` `'script'` or `'gain'`. **New.** |
 | `Player.OnAmmoChanging(fn)` | `fn(player, change)` | **Asks.** The game's own world gave rounds. They are taken back unless a handler returns `true`: the one hook where silence refuses. **New.** |
@@ -966,6 +973,8 @@ here works on all four. Players are not entities. Server scripts only.
 | `object:AttachTo(target, options?)`, `vehicle:AttachTo(...)`, `:Detach()`, `:GetAttachedTo()`, `entity:GetAttachedEntities()`, `Entity.OnDetached` | as `player:AttachTo` | Fastens an object or a vehicle to a player or an entity; nobody simulates it meanwhile and views show it exactly with its target. **New.** |
 | `object:SetCollision(on)`, `object:HasCollision()` | `boolean, reason?`, `boolean` | Whether anything collides with it. **New.** |
 | `vehicle:SetFrozen(on)`, `vehicle:IsFrozen()`, `vehicle:SetInvincible(on)`, `vehicle:IsInvincible()` | `boolean, reason?`, `boolean` | Held in place, or taking no damage, in every game and in what the server takes from them. **New.** |
+| `vehicle:SetAlarm(on)` | `boolean, reason?` | Starts or ends the car's alarm in every game; the server ends it at the latest after `ALARM_LONGEST`. `gone`, `destroyed`. **New (protocol 42).** |
+| `vehicle:IsAlarmOn()` | `boolean` | Whether its alarm sounds, as the server has it. **New (protocol 42).** |
 | `entity:SetShownTo(viewer, true\|false\|nil)`, `entity:GetShownTo(viewer)` | nothing, `boolean?` | As `player:SetShownTo`: always, never or by sight, for one player. **New.** |
 | `entity:GetSize()`, `entity:GetBones()`, `entity:GetBonePosition(bone, offset?)` | `Vector3, Vector3`, `string[]`, `Vector3, Vector3`; nil while the model is not known | The model's box and bones (group `Model`), the bone's place turned with the entity. **New.** |
 | `entity:AskBone(bone)`, `player:AskBone(bone)` | `Promise` of `{ position, rotation }` | Where a bone is now, from the simulating game. **New.** |
@@ -1048,6 +1057,7 @@ it.
 | `Vehicle.OnPedLeft(fn)` | `fn(vehicle, ped, seat)` | A ped left a seat. |
 | `Vehicle.OnDestroyed(fn)` | `fn(vehicle)` | It was wrecked. |
 | `Vehicle.OnConditionChanged(fn)` | `fn(vehicle, condition, previous)` | A part broke in the simulating game, or a resource changed them. **New.** |
+| `Vehicle.OnAlarmChanged(fn)` | `fn(vehicle, on, reason, player)` | Its alarm started or ended, and why. **New (protocol 42).** |
 | `Vehicle.OnPlateChanged(fn)` | `fn(vehicle, plate, previous)` | Its plate became known or changed; `previous` is nil the first time. Not for a car of the streets, which arrives with its plate. **New.** |
 
 ### 3.4 `Ped`
@@ -1080,6 +1090,7 @@ A shared ped the server keeps: its health, armour, weapon and task. An `Entity`.
 | `ped:SetSkin(skin)` | `boolean, reason?` | A skin of its own model, worn in every game (kept by the server). **New (protocol 28).** |
 | `ped:GetSkin()` | `Skin?` | The skin a resource gave it. **New (protocol 28).** |
 | `ped:ClearSkin()` | `boolean, reason?` | Takes the skin away. **New (protocol 28).** |
+| `ped:Revive(health?)` | `boolean, reason?` | Brings a dead ped back to life in every game, with `health` or its maximum, standing. `alive` for one that is not dead. |
 | `ped:GetGroup()` | `RelationshipGroup?` | Its relationship group. |
 | `ped:SetGroup(group)` | `boolean` | Puts it in a group: a `RelationshipGroup` or a group's name. |
 | `ped:GetVehicle()` | `Vehicle?` | The vehicle it sits in. |
@@ -1108,6 +1119,7 @@ who simulates the ped carries it out. Each returns `true`, or `false, reason` (`
 | `Ped.OnDamaged(fn)` | `fn(ped, hit)` | The server lowered its health. `hit = { attacker, weapon, damage, health, bone, part }`. |
 | `Ped.OnDied(fn)` | `fn(ped, death)` | It died. `death = { killer, weapon, bone, part }`. |
 | `Ped.OnTaskEnded(fn)` | `fn(ped, task, number)` | Its task ended: the task's name and its number, as `ped:GetTask()` gives them. |
+| `Ped.OnRevived(fn)` | `fn(ped)` | A resource brought it back to life (`ped:Revive`). |
 
 ### 3.5 `Object`
 
@@ -1974,6 +1986,12 @@ server's `world/sight`). Boxes are the owner's (`occluder` in server.toml) and t
   never shown an entity does not simulate it.
 - `player:CanSee(target)`: whether the server shows that player or entity to this player's game
   now, for a resource that sends places itself.
+- `Player.OnSightGained(fn)` and `Player.OnSightLost(fn)`, `fn(viewer, target)`: a player came
+  into another's view or left it, each direction its own, players only (`CanSee` for an entity).
+  The server looks every 250 ms (`world/sight/watch.rs`, `SIGHT_EVERY`) and only while a running
+  resource listens to either; the first look after a handler appears is a baseline that fires
+  nothing (a resource seeds itself with `Player.All()` and `CanSee`); a pair that came and went
+  between two looks fires neither; nothing when either player leaves (`Player.OnLeft`).
 - With `hit_cover` (`log` by default, `refuse`, `off`) a hit is checked against the boxes (3.10).
 
 ### 3.43 `PausePage`
@@ -2095,7 +2113,7 @@ table: `x`, `y`, `size` (the em in pixels of a 1080 high screen), `font` (`regul
   resource stops or the player leaves the server. All texts together draw at most 300 sprites a
   frame (the game draws some 400 script sprites a frame in all); a text that does not fit is left
   out whole.
-- The calls reach the framework through the runtime's bridge (operation 3), as `Voice`'s local
+- The calls reach the framework through the runtime's bridge (operation 4), as `Voice`'s local
   calls do (operation 2). Nothing goes over the network.
 
 ### 3.49 `Recording`
@@ -2310,6 +2328,8 @@ Inside an in-game function the globals are these, and nothing else:
 | `Nui.Send(data)`, `Nui.SetFocus(focus, cursor?)`, `Nui.OnCallback(name, fn)` | The resource's page in this game (3.26). |
 | `Server.Report(data)`, `Server.OnMessage(fn)` | The way to and from the server (5.3). |
 | `ScreenText.Set(name, text, options?)`, `ScreenText.Remove(name)`, `ScreenText.RemoveAll()`, `ScreenText.GetWidth(text, options?)` | The resource's texts on this screen, in the game's own fonts (3.47). |
+| `Gfx.Create(file, options?)` | One of the resource's `gfx_movies` drawn over the game by the game's own UI player; driven with `Set`, `Get`, `Call` on paths under its root, never with script in the movie. |
+| `MapProp.FindNear(position, radius, models)` | The map's own props of these models near a place, nearest first, at most once a frame. |
 | `Json`, `Hash`, `Vector2`, `Vector3`, `Vector4` | As on the server. |
 | `Resource.Name` | The resource's name. |
 | `print`, and Lua's own library | `print` writes to the player's debug log. |

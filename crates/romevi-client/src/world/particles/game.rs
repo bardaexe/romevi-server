@@ -61,6 +61,11 @@ impl Stage for GameParticles<'_, '_> {
         false
     }
 
+    fn release(&mut self, asset: u32) {
+        self.game
+            .run(native!("REMOVE_NAMED_PTFX_ASSET"), &[json!(asset)]);
+    }
+
     fn play(&mut self, play: &ParticlePlay) {
         let game = self.game;
         let [red, green, blue] = play.look.tint.unwrap_or(OWN_COLOURS);

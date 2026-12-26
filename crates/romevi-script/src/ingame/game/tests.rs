@@ -9,6 +9,10 @@ use romevi_session::resource::{ResourceInfo, cache::CachedResource};
 use serde_json::json;
 use std::time::Duration;
 
+#[path = "fake_game.rs"]
+mod fake_game;
+use fake_game::{FakeGame, GUID};
+
 fn bundle(name: &str, script: &str) -> CachedResource {
     CachedResource {
         info: ResourceInfo {
@@ -21,54 +25,6 @@ fn bundle(name: &str, script: &str) -> CachedResource {
         ]),
     }
 }
-
-/// A game whose natives answer from a list (`PLAYER_PED_ID` is entity 7, `GET_ENTITY_HEALTH` 150,
-/// every model is valid and loaded) and which notes what was called.
-#[derive(Default)]
-struct FakeGame {
-    calls: Mutex<Vec<(String, Vec<serde_json::Value>)>>,
-}
-
-impl Game for FakeGame {
-    fn invoke(
-        &self,
-        _: &str,
-        hash: u64,
-        args: Vec<serde_json::Value>,
-    ) -> Result<Vec<serde_json::Value>, String> {
-        let table = romevi_natives::table();
-        let name = table.by_hash(hash).map(|n| n.name).unwrap_or_default();
-        if let Ok(mut calls) = self.calls.lock() {
-            calls.push((name.to_owned(), args));
-        }
-        Ok(match name {
-            "PLAYER_PED_ID" => vec![json!(format!("{:032X}", 7))],
-            "GET_ENTITY_HEALTH" => vec![json!(150)],
-            "IS_MODEL_VALID" | "HAS_MODEL_LOADED" => vec![json!(true)],
-            "_GET_PED_EQUIPPED_WEAPON_GUID" => vec![json!(GUID)],
-            "_GET_RANDOM_POINT_NEAR_COORDS" => vec![json!(true), json!({ "struct": POINT })],
-            _ => vec![],
-        })
-    }
-
-    /// Notes the call as `screen_text <call>`; sets keep, a width is a quarter of the screen.
-    fn screen_text(
-        &self,
-        _: &str,
-        call: u64,
-        args: Vec<serde_json::Value>,
-    ) -> Result<Vec<serde_json::Value>, String> {
-        if let Ok(mut calls) = self.calls.lock() {
-            calls.push((format!("screen_text {call}"), args));
-        }
-        Ok(vec![if call == 4 { json!(0.25) } else { json!(true) }])
-    }
-}
-
-/// The weapon GUID `_GET_PED_EQUIPPED_WEAPON_GUID` writes.
-const GUID: &str = "000000000000000A000000000000000B";
-/// The struct `_GET_RANDOM_POINT_NEAR_COORDS` leaves: the point (4, 5, 6) at offset 8.
-const POINT: &str = "0000000000000000000080400000A0400000C0400000000000000000";
 
 /// A server and one player's game, and the turns between them.
 /// Player `id` as the server lists them to the resources.
@@ -322,6 +278,7 @@ fn helpers_page_keys_and_a_key_watched_on_the_server() {
         held: held.to_vec(),
         pressed: pressed.to_vec(),
         released: released.to_vec(),
+        screens: Default::default(),
     };
     world.frame(press(&[0x45, 0x74], &[0x45, 0x74], &[]));
     world.frame(press(&[], &[], &[0x74]));
@@ -586,6 +543,7 @@ fn the_scripting_api_s_groups_messages_reports_and_key_hooks() {
         held: held.to_vec(),
         pressed: pressed.to_vec(),
         released: released.to_vec(),
+        screens: Default::default(),
     };
     world.frame(press(&[0x45], &[0x45], &[]));
     world.frame(press(&[], &[], &[0x45]));
@@ -627,6 +585,7 @@ fn a_press_is_reported_once_even_in_a_frame_the_watchers_missed_or_past_the_repo
         held: held.to_vec(),
         pressed: pressed.to_vec(),
         released: released.to_vec(),
+        screens: Default::default(),
     };
     // F1 and F11 go down and up in two frames in which no in-game function gets to run.
     world.budget = Duration::ZERO;
@@ -682,6 +641,7 @@ fn every_press_of_a_menu_s_key_reaches_the_server_and_a_focus_taken_back_is_hear
         held: held.to_vec(),
         pressed: pressed.to_vec(),
         released: released.to_vec(),
+        screens: Default::default(),
     };
     // Whether the page has the focus, as the game hears it from the server.
     let mut focused = false;
@@ -812,6 +772,7 @@ fn the_scripting_api_s_page_and_keys_inside_a_function() {
         held: vec![0x45],
         pressed: vec![0x45],
         released: vec![],
+        screens: Default::default(),
     });
     world.frames(3);
     let keys: Vec<bool> = world.global("Keys");
@@ -854,44 +815,12 @@ fn in_game_functions_call_each_other_by_their_global_names() {
     );
 }
 
-#[test]
-fn an_outfit_item_above_2_53_reaches_the_game_unchanged_from_an_in_game_function() {
-    // Given by the server to the run, and made in the game: both reach the native's cells whole.
-    let mut world = World::new(
-        r#"
-        local Dress = InGameFunction(function(item)
-            Native.Misc._INSERT_OUTFIT_COLLECTION_ITEM(3, item)
-            Native.Misc._INSERT_OUTFIT_COLLECTION_ITEM(3, (0x44E21C90 << 32) | 0x1234ABCD)
-        end)
-        Timer.After(0, function()
-            Done = Dress:Run(Player.Get(1), (0x44E21C90 << 32) | 0x1234ABCD):Await() == nil
-        end)
-        "#,
-    );
-    world.frames(8);
-    assert!(world.errors().is_empty(), "{:?}", world.logs);
-    let item = (0x44E2_1C90u64 << 32) | 0x1234_ABCD;
-    let calls = world.natives.calls.lock().unwrap().clone();
-    let inserts: Vec<_> = calls
-        .into_iter()
-        .filter(|(name, _)| name == "_INSERT_OUTFIT_COLLECTION_ITEM")
-        .collect();
-    assert_eq!(inserts.len(), 2, "{inserts:?}");
-    let native = romevi_natives::table()
-        .find("_INSERT_OUTFIT_COLLECTION_ITEM")
-        .unwrap();
-    let mut scratch = romevi_natives::Scratch::heap(romevi_natives::SCRATCH_BYTES);
-    for (_, args) in inserts {
-        // The way into the game is JSON (`romevi_script_plugin::native`).
-        let args: Vec<serde_json::Value> =
-            serde_json::from_slice(&serde_json::to_vec(&args).unwrap()).unwrap();
-        let call = romevi_natives::marshal(native, &args, &mut scratch).unwrap();
-        assert_eq!(call.cells(), [3, item]);
-    }
-}
-
 #[path = "dui_tests.rs"]
 mod dui_tests;
+#[path = "gfx_tests.rs"]
+mod gfx_tests;
+#[path = "mapprop_tests.rs"]
+mod mapprop_tests;
 #[path = "screen_text_tests.rs"]
 mod screen_text_tests;
 #[path = "struct_tests.rs"]

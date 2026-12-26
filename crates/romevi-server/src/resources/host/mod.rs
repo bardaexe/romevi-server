@@ -32,6 +32,8 @@ mod players;
 mod presence;
 mod recordings;
 mod scope;
+mod screens;
+mod sight;
 pub(crate) use crate::world::decisions::Outgoing;
 use romevi_script::{Outbound, Runtime, ScriptPlayer};
 use romevi_session::Order;
@@ -99,6 +101,8 @@ pub(super) struct Host {
     marks_maintained: Option<Instant>,
     /// The particle effects (`resources::particles`).
     pub(super) particles: super::particles::Shared,
+    /// Who each player's game was shown, while a resource listens.
+    sight: sight::Looks,
     /// What the server knows of models (`resources::models`).
     pub(super) models: super::models::Shared,
     /// The game's own phone for the resources.
@@ -156,3 +160,9 @@ mod players_tests;
 
 #[cfg(test)]
 mod presence_tests;
+
+#[cfg(test)]
+mod screens_tests;
+
+#[cfg(test)]
+mod sight_tests;

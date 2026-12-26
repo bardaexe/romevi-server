@@ -17,6 +17,11 @@ mod bodies;
 mod capture_tests;
 #[cfg(test)]
 mod fastened_tests;
+#[cfg(test)]
+mod fire_out_tests;
+mod map_bounds;
+#[cfg(test)]
+mod map_bounds_tests;
 pub mod marks;
 mod names;
 pub mod particles;
@@ -27,20 +32,23 @@ mod tests;
 #[cfg(test)]
 mod texture_tests;
 #[cfg(test)]
+mod unlocks_tests;
+#[cfg(test)]
 mod variant_tests;
 
 pub use crate::radio::Station;
 pub use crate::voice_effect::VoiceEffects;
 pub use bodies::{
     ATTRIBUTES, Ammo, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused,
-    Carries, Cause, Claim, Condition, Damage, Explosion, Fastened, Fastening, Fire, FlightRecord,
-    GiveWeapon, InteriorSet, LookPreview, Looks, MAX_ATTRIBUTE_RANK, MapObjects, MapPart, Money,
-    PassThrough, PedLooks, PhoneModels, Pickup, Projectile, Proposal, Refused, Relationships,
-    SceneryHide, Seat, SeatOrder, Sits, Spared, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate,
-    StreetAnswer, Streets, TakeWeapon, Teleport, TextureReplacement, TextureReplacements,
-    VehicleLooks, WeaponAttachments,
+    Carries, Cause, Claim, Condition, Damage, Explosion, Fastened, Fastening, Fire, FireOut,
+    FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, MAX_ATTRIBUTE_RANK,
+    MAX_ITEM_UNLOCKS, MapObjects, MapPart, Money, PassThrough, PedLooks, PhoneModels, Pickup,
+    Projectile, Proposal, Refused, Relationships, SceneryHide, Seat, SeatOrder, Sits, Spared,
+    Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate, StreetAnswer, Streets, TakeWeapon, Teleport,
+    TextureReplacement, TextureReplacements, Unlocks, VehicleLooks, WeaponAttachments,
 };
 pub use bodies::{MAX_TEXTURE_NAME, MAX_TEXTURE_REPLACEMENTS};
+pub use map_bounds::{MAX_MAP_BOUNDS, MapBounds, MapBox, is_box};
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;
 pub use particles::{ParticlePlay, ParticlesPut, ParticlesStop};
@@ -81,6 +89,8 @@ pub enum Order {
     Projectile(Projectile),
     /// Start this fire.
     Fire(Fire),
+    /// Put out what burns here: a resource's lasting fire ended.
+    FireOut(FireOut),
     /// An explosion, launch or fire the game claimed that the server did not take.
     BlastRefused(BlastRefused),
     /// The answer to a car the game proposed for the shared world.
@@ -204,4 +214,10 @@ pub enum Order {
     ParticlesPut(ParticlesPut),
     /// Stop these looped particle effects (protocol 42): they ended, or left the game's reach.
     ParticlesStop(ParticlesStop),
+    /// Every box resources' maps fill (protocol 42, [`MapBounds`]): to every game when one is
+    /// set, cleared or given back, and to a game when its player spawns while any is kept.
+    MapBounds(MapBounds),
+    /// The single items resources opened or closed for this player (protocol 42): when the
+    /// push stream opens and there are any, and when they change.
+    Unlocks(Unlocks),
 }

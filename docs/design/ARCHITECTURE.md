@@ -83,6 +83,8 @@ src/
     entities/  views/  fights/ (aim.rs: what resources hear of shots and aim)  blasts/
     vehicles/  peds/  objects/  streets/  buckets/
     gameui/  money/  looks/ (who each player is drawn as, and the spawn hold)
+    screens/          the game models' screens players use (`screen.used`): checked, their
+                      hooks, a transfer refused while one is open (the host's book keeps it)
     marks/            resources' blips and markers: who sees which, who is inside a marker
                       (pure; the host's `resources/marks.rs` and `host/marks.rs` carry it out)
     particles/        resources' particle effects: the games near a one-shot, which game runs
@@ -92,8 +94,9 @@ src/
                       (`map.rs`, a ray through it `march.rs`, the shared cache of rays round
                       a pair `cells.rs`) in their scene, resources' marks (always shown,
                       shown to, sees all), each viewer's pairs and their verdicts, the cover
-                      checks' rays, what is heard (`loud.rs`); views leave out what it hides
-                      (`views/seeing.rs`), `views/grid.rs` finds the players near a viewer,
+                      checks' rays, what is heard (`loud.rs`), who came into each player's
+                      view and who left it (`watch.rs`, for the resources' sight hooks);
+                      views leave out what it hides (`views/seeing.rs`), `views/grid.rs` finds the players near a viewer,
                       `views/scope.rs` cuts the looks to what each game shows, and
                       `rules/sight.rs` is its rules (boxes, marks, hit and blast cover)
     fastenings/       players resources fastened to a player or an entity: the table, the
@@ -194,6 +197,8 @@ src/
   selfhost/     the framework in another game runtime, as a mod
   platform/     settings.rs (every environment read), storage, log, fatal, launcher, session
                 (what the frame and the session thread share), telemetry (the records),
+                phone_screen and model_screen (what the drawing, the world and the pages share
+                about the game's own screens),
                 target (the server the game is for, replaced by a switch), recycle,
                 recorder/ (the flight recorder: ring.rs pure, file.rs the CSV)
   frame/        schedule.rs (the per-frame order, in one place), free_roam, probe, telemetry,
@@ -209,14 +214,19 @@ src/
                 places/, indoors, marks/ (blips and markers), particles/ (resources' particle
                 effects), money/
                 (the server's money in the game's own, and the game's own changes reported),
-                interiors, map_parts, scenery/ (the game's own world as resources change it),
+                interiors, map_parts, map_props (the map's own props near a place, for
+                `MapProp.FindNear`), scenery/ (the game's own world as resources change it),
+                model_screens/ (the game's script render targets matched to DUIs claimed for
+                models: `follow.rs` plain state, `used.rs` a visit to a used screen, `game.rs`
+                the game behind a trait),
                 roll/ (GPL: the combat roll),
                 condition/ (the local player's invincible and frozen state),
                 occlusion_bake/ (a developer switch: the occlusion map baked from the game's
                 rays, `bake.rs` and `store.rs` plain code, `probe.rs` the game's rays)
   combat/       fight, hits, aim (what the local player aims at, for the server), blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
-  pages/        host/, compose/, files, notice, permissions (what the launcher says the player allows), voice_badge (the voice's sign),
+  pages/        host/, compose/ (with screen_swap: the device's view hook the phone's and the models'
+                screens share), dui/, files, notice, permissions (what the launcher says the player allows), voice_badge (the voice's sign),
                 social/ (the player's own overlay: rule.rs, hands.rs and pad.rs plain code,
                 link.rs the launcher and the host's links; see "The player's own overlay")
                 capture/ (the player's consent to captures, its prompt, the launcher's list of recordings),
@@ -235,6 +245,8 @@ src/
                 effects (the server's table of voice effects, for the engine),
                 speech/ (GPL: noise suppression, levelling, the open microphone's gate)
   ingame/       mailbox, scripts
+  gfx/          game movies: movies (the resources' movies, behind a `Player`), apply (the game's
+                Scaleform player as that `Player`), probe/ (the development probe)
   gameui/       mod.rs (GPL), menu, runner, interactions, pause/ (resources' pages in the game's
                 pause menu, and its probe)
   prompts/      (GPL)
@@ -248,9 +260,10 @@ src/
 | `world` | `platform`, `game`; across its features only `registry` (exception: `streets` adopts and reads `vehicles` and `peds`); `mod.rs` (the session's lists) also the steps of `combat` and `gameui` it calls in their old order |
 | `combat` | `platform`, `game`, `world::registry` (exception: the fight tells `world::others` a death and `world::peds` damage) |
 | `voice` | `platform` |
-| `ingame` | `platform`, `game`, `world::registry`, `voice` (its in-game calls) (exception: the mailbox answers pages through `pages::host`) |
+| `gfx` | `platform` |
+| `ingame` | `platform`, `game`, `world::registry`, `voice`, `gfx` (their in-game calls) (exception: the mailbox answers pages through `pages::host`) |
 | `gameui`, `prompts` | `platform`, `game`, `world::registry` (exception: `gameui/mod.rs`, GPL, asks `prompts::native_ui`) |
-| `pages` | `platform`, `ingame`, `prompts` (exception: `files.rs` routes the server's pushes to the `natives` queue and to `gameui`) |
+| `pages` | `platform`, `ingame`, `prompts`, `gfx` (the game movies come with the page files) (exception: `files.rs` routes the server's pushes to the `natives` queue and to `gameui`) |
 | `capture` | `platform`, `pages`, `voice` |
 | `net` | `platform`, and the `mod.rs` of `world`, `combat`, `pages`, `gameui`, `voice`, `assets`, `capture` |
 | `frame` | everything above |
@@ -424,7 +437,16 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   `BodyShop` the tests fake) and `condition_game.rs`, run after the state step. No change raises
   the vehicle's generation: the simulating game changes the parts of its live car and never takes
   a body up for it.
-
+- **Vehicle alarms (protocol 42).** Whether a car's alarm sounds is `VehicleDetail::alarm` (a bit of
+  the detail's second byte); since when is `World::alarms` (`world/vehicles/alarms.rs`). The
+  rules are `world/rules/vehicles/alarm.rs`: `set_alarm` (`vehicle:SetAlarm`), `said_alarm`
+  (`vehicle.alarm`: on from the simulating game, a rider's or a player's within
+  `ALARM_CLAIM_RANGE` in the same bucket, never of a wreck; off from the simulating game only) and
+  `end_stale_alarms` (wrecks, vehicles gone, `ALARM_LONGEST`), run with the entities' upkeep; each
+  change is the event `romevi:vehicleAlarmChanged`. A sounding alarm is heard as far as a horn
+  (`world/sight/loud.rs`). The game's step is `world/vehicles/alarm.rs` (over a `Siren` the tests
+  fake) and `alarm_game.rs`, run after the state step: the game's own alarm (its natives:
+  `NATIVES-TRACED.md`, "A car's alarm").
 - **Vehicle looks.** `romevi_session::VehicleLook` (a preset hash and up to 256 part hashes,
   `check` the one rule). The server keeps them in `World::vehicle_looks`
   (`world/vehicles/looks.rs`), sent to everyone as `vehicleLooks` when one changes and in full
@@ -481,7 +503,7 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   (`resources/marks.rs`), refreshes players from the hub, sends `blipPut`, `blipMove`,
   `blipDrop`, `markerPut`, `markerDrop`, `marksClear` through the push stream and fires
   `Marker.OnEntered`/`OnLeft`. The game (`world/marks/`) keeps blips (`blips.rs`, at most 16
-  made a frame) and the 16 nearest markers within 75 m (`markers.rs`, made with
+  made a frame; a far target's blip glides between the places told, `glide.rs`) and the 16 nearest markers within 75 m (`markers.rs`, made with
   `_CREATE_MARKER` from an object built in `game.rs`).
 - **Population refused at the source (an experiment).** `romevi_game::hooks::population`
   replaces the two calls of the game's ped creator and the vehicle creator's "may be made" call,

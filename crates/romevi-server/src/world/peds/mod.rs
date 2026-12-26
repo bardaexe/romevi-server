@@ -31,6 +31,10 @@
 //!   fall, a fight between its peds, an explosion) is told the same way, the killer being the
 //!   last to hurt it within the kill credit. An invincible ped refuses every hit
 //!   (code 10).
+//! - **Reviving.** A resource brings a dead ped back (`ped:Revive`): its health given (or its
+//!   maximum), no armour, standing (a new task), and nobody's to credit for its next death.
+//!   Every game that shows it makes its copy again, alive. Resources hear `romevi:pedRevived`
+//!   `{ped}`.
 //! - **Relationship groups.** Resources add groups and set how each feels about another
 //!   (0 companion to 5 hate). The whole table goes to every game when it
 //!   changes and when a push stream opens (the order `relationships` `{groups: {hash: name},
@@ -44,11 +48,13 @@ pub(crate) mod looks;
 mod relations;
 
 pub(crate) use damage::{Blow, credited, died_event, fighter, invincible, shoot, source};
-pub(crate) use events::{created, left_vehicle};
+pub(crate) use events::{created, left_vehicle, revived};
 pub(crate) use relations::Relations;
 
 pub(crate) const PED_DAMAGED: &str = "romevi:pedDamaged";
 pub(crate) const PED_DIED: &str = "romevi:pedDied";
+/// To resources: a dead ped lives again (`ped:Revive`).
+pub(crate) const PED_REVIVED: &str = "romevi:pedRevived";
 pub(crate) const TASK_ENDED: &str = "romevi:pedTaskEnded";
 /// To resources: a ped gave up its seat in a vehicle.
 pub(crate) const PED_LEFT_VEHICLE: &str = "romevi:pedLeftVehicle";

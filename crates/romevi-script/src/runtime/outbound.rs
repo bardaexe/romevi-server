@@ -226,6 +226,32 @@ pub trait Game: Send + Sync {
         let _ = (resource, which, args);
         Err("this game draws no text on the screen".to_owned())
     }
+
+    /// A game movie's call (the in-game `Gfx` of `resource`): `which` of
+    /// `romevi_session::gfx::calls`, with `args`; its answer or why not. A game that draws no
+    /// game movies refuses.
+    fn gfx(
+        &self,
+        resource: &str,
+        which: u64,
+        args: Vec<serde_json::Value>,
+    ) -> Result<Vec<serde_json::Value>, String> {
+        let _ = (resource, which, args);
+        Err("this game draws no game movies".to_owned())
+    }
+
+    /// The map's own props near a place (`MapProp.FindNear` in an in-game function of
+    /// `resource`): `args` are the place's x, y and z, the radius and the list of model keys;
+    /// the answer is one object per prop (`model`, `position`, `rotation` or null, `distance`),
+    /// nearest first, or why not. A game without it refuses.
+    fn map_props(
+        &self,
+        resource: &str,
+        args: Vec<serde_json::Value>,
+    ) -> Result<Vec<serde_json::Value>, String> {
+        let _ = (resource, args);
+        Err("this game cannot look for the map's props".to_owned())
+    }
 }
 
 impl Runtime {

@@ -84,5 +84,6 @@ on some of the game's effects and not on others.
 
 Each game loads an effect's asset before it plays the effect, without holding up the game. The
 first time can take a few seconds; a one-shot whose asset has not loaded within ten seconds is not
-played in that game. A server runs at most 256 looped effects, and a resource 64; one-shots are
+played in that game. A game lets go of an asset a minute after the last effect that needed it, and
+loads it again when it is needed. A server runs at most 256 looped effects, and a resource 64; one-shots are
 not counted. A name is at most 64 bytes.

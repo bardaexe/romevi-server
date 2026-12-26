@@ -72,6 +72,7 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         | Order::Model(_)
         // The game's own map, as a resource set it.
         | Order::MapPart(_)
+        | Order::MapBounds(_)
         | Order::SceneryHide(_)
         | Order::Look(_)
         | Order::BlipDrop(_)
@@ -85,7 +86,9 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
         | Order::TextureReplacements(_)
         // How the effects resources defined sound: numbers, nobody's.
         | Order::VoiceEffects(_)
-        | Order::ParticlesStop(_) => Nothing,
+        | Order::ParticlesStop(_)
+        // The items open to the viewer: the game's own item ids.
+        | Order::Unlocks(_) => Nothing,
         // The viewer's own cells of the streets: where the viewer is, not anyone else.
         Order::Streets(_) => Nothing,
         Order::Spawn(spawn) => place(
@@ -168,6 +171,7 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
             place(vec![projectile.id, projectile.owner], vec![projectile.at])
         }
         Order::Fire(fire) => place(vec![fire.owner, fire.player, fire.vehicle], vec![fire.at]),
+        Order::FireOut(out) => place(Vec::new(), vec![out.at]),
         Order::BlipPut(put) => place(
             put.blips
                 .iter()

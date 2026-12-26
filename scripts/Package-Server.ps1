@@ -181,7 +181,7 @@ if ([System.IO.Directory]::Exists($resources)) {
 $examples = Join-Path $repository 'examples/resources'
 if ([System.IO.Directory]::Exists($examples)) {
     $allowed = '.lua', '.md', '.html', '.css', '.js', '.json', '.png', '.jpg', '.svg', '.woff2',
-        '.dds', '.pluto'
+        '.dds', '.pluto', '.gfx', '.py'
     foreach ($file in Get-FilesBelow $examples) {
         $relative = Get-RelativePath $examples $file
         # A .keep file only holds an empty folder in git, such as a resource's stream/ folder

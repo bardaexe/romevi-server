@@ -56,10 +56,11 @@ game decides how it fights (aim, cover, when to shoot); the server decides what 
 
 | Method | Returns | Meaning |
 | --- | --- | --- |
-| [`ped:GetHealth()`](ref:method/Ped:GetHealth), [`ped:SetHealth(health)`](ref:method/Ped:SetHealth) | `number?`; `boolean, reason?` | Its health, 0 to 1000 and at most its maximum. 0 kills it, and that kill is nobody's. A dead ped stays dead: setting its health answers `false, 'dead'`. |
+| [`ped:GetHealth()`](ref:method/Ped:GetHealth), [`ped:SetHealth(health)`](ref:method/Ped:SetHealth) | `number?`; `boolean, reason?` | Its health, 0 to 1000 and at most its maximum. 0 kills it, and that kill is nobody's. A dead ped stays dead: setting its health answers `false, 'dead'` (bring it back with `ped:Revive`). |
 | [`ped:GetMaxHealth()`](ref:method/Ped:GetMaxHealth), [`ped:SetMaxHealth(max)`](ref:method/Ped:SetMaxHealth) | `number?`; `boolean, reason?` | Its maximum health, 1 to 1000. |
 | [`ped:GetArmour()`](ref:method/Ped:GetArmour), [`ped:SetArmour(armour)`](ref:method/Ped:SetArmour) | `number?`; `boolean, reason?` | Its armour, 0 to 100: the server's, which hits take first. |
 | [`ped:IsDead()`](ref:method/Ped:IsDead) | `boolean` | Whether it is dead or dying. |
+| [`ped:Revive(health?)`](ref:method/Ped:Revive) | `boolean, reason?` | Brings a dead ped back to life, with `health` (1 to 1000; its maximum when left out). A ped that is not dead answers `false, 'alive'`. |
 | [`ped:IsInvincible()`](ref:method/Ped:IsInvincible), [`ped:SetInvincible(on)`](ref:method/Ped:SetInvincible) | `boolean`; `boolean, reason?` | Whether hits leave its health alone. |
 | [`ped:IsFrozen()`](ref:method/Ped:IsFrozen), [`ped:SetFrozen(on)`](ref:method/Ped:SetFrozen) | `boolean`; `boolean, reason?` | Whether it is held in place. |
 | [`ped:GiveWeapon(weapon)`](ref:method/Ped:GiveWeapon) | `boolean, reason?` | Puts a weapon in its hands, by its `WEAPONSPEC_` name or its hash. A ped holds one weapon: this one replaces the one before. |
@@ -69,6 +70,29 @@ game decides how it fights (aim, cover, when to shoot); the server decides what 
 A value out of range is a mistake and raises. A dead ped lies there for
 [`ped_dead_remove_seconds`](ref:setting/ped_dead_remove_seconds) (60 unless the owner changes it;
 `0` for ever), then leaves the world. `ped:SetLifetime('forever')` keeps it.
+
+#### Reviving
+
+[`ped:Revive(health?)`](ref:method/Ped:Revive) brings a dead ped back in every game. It gets up
+where it lies, with the health you give (its maximum when you give none) and no armour, and stands
+still: its task is gone, so give it a new one. Revived, it no longer counts towards
+`ped_dead_remove_seconds`; if it dies again, its time starts again. Its next death is nobody's kill
+until someone hurts it again. [`Ped.OnRevived`](ref:hook/Ped.OnRevived) follows, in every resource.
+Each game that shows the ped makes its copy again, alive, so it stands up at once rather than
+getting up from the ground. Not checked in the game yet.
+
+```lua
+local post = Vector3(-990.0, -2700.0, 20.0)
+
+Ped.OnDied(function(ped)
+    Thread.Create(function()
+        Thread.Wait(10000)
+        if ped:Revive(100) then
+            ped:GoTo(post)
+        end
+    end)
+end)
+```
 
 ### Skins
 
@@ -111,7 +135,8 @@ A ped has one task at a time: a new order replaces the one before. The game of t
 simulates the ped carries it out. Each order returns `true`, or `false, reason`:
 [`'dead'`](ref:reason/dead) for a dead ped, [`'taken'`](ref:reason/taken) when the seat it was
 told to take is someone else's, [`'bucket'`](ref:reason/bucket) when its target is in another
-routing bucket.
+routing bucket, [`'in-vehicle'`](ref:reason/in-vehicle) when it sits in a vehicle and the order
+is one on foot.
 
 | Order | The ped |
 | --- | --- |
@@ -126,18 +151,32 @@ routing bucket.
 | [`ped:RideWith(player)`](ref:method/Ped:RideWith) | Goes with a player until another order: after them on foot, and along in a free passenger seat of the vehicle they are in; it gets out when they do. |
 | [`ped:PlayAnimation(dictionary, name, options?)`](ref:method/Ped:PlayAnimation) | Plays an animation clip, by the game's dictionary and clip names. |
 | [`ped:Attack(target)`](ref:method/Ped:Attack) | Fights a player or another ped. |
+| [`ped:Flee(target)`](ref:method/Ped:Flee) | Runs away from a player or another ped, on foot, until another order. [`'gone'`](ref:reason/gone) when nobody by that id is here. |
+| [`ped:Cower()`](ref:method/Ped:Cower) | Crouches where it stands, afraid, until another order. |
 | [`ped:ClearTask()`](ref:method/Ped:ClearTask) | Stops what it does: it stands still. |
 | [`ped:GetTask()`](ref:method/Ped:GetTask) | Returns its task's name, its number, and whether it ended; nil before its first order. |
 
 The task names are `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`,
-`'leaveVehicle'`, `'animation'`, `'combat'`, `'turn'` and `'ride'`. The number counts the orders the ped was given,
-so a handler can tell this order from the one before.
+`'leaveVehicle'`, `'animation'`, `'combat'`, `'turn'`, `'ride'`, `'flee'` and `'cower'`. The
+number counts the orders the ped was given, so a handler can tell this order from the one before.
 
 Tasks that end (going to a point, getting in or out, an animation, a turn) raise
-[`Ped.OnTaskEnded`](ref:hook/Ped.OnTaskEnded). Standing, wandering, following, riding and
-fighting go on until another order. [`entity:SetPosition`](ref:method/Entity:SetPosition) on a ped
-that wanders, goes somewhere, follows or rides ends that order: the ped stands where it was put,
-so a resource can place it exactly (on a seat for a sitting clip, at a counter).
+[`Ped.OnTaskEnded`](ref:hook/Ped.OnTaskEnded). Standing, wandering, following, riding,
+fighting, fleeing and cowering go on until another order.
+[`entity:SetPosition`](ref:method/Entity:SetPosition) on a ped that wanders, goes somewhere,
+follows, rides or flees ends that order: the ped stands where it was put, so a resource can place
+it exactly (on a seat for a sitting clip, at a counter).
+
+Every player near sees a ped cower, whichever game moves it. If the one it flees
+from leaves, give it another order: a game that takes the ped over then has nobody to run it from,
+and it stands.
+
+A ped that flees or cowers needs its feet on the ground: in a vehicle the order answers
+`false, 'in-vehicle'`; get it out first ([`ped:LeaveVehicle`](ref:method/Ped:LeaveVehicle)).
+Surrendering is an animation of the game's: `ped:PlayAnimation('gameplay@interaction_ped@surrender@idle',
+'idle', { flags = 1 })` holds the hands in front of the chest until another order. For arms held up
+high, play the clip `loop` of `gameplay@locomotion@male_type@arrest@handsup@unarmed@normal` (or
+`female_type`) the same way (not checked on a ped yet).
 
 A riding ped's seat is the server's: the game that simulates the ped finds a free passenger seat
 in the player's vehicle, the server gives it, and every game shows the ped there. A vehicle with
@@ -165,6 +204,10 @@ end)
 | `aiFlags` | The game's flags for the animation task, passed as they are. 1 plays the clip as a secondary task, beside what the ped is doing. 0 if left out. |
 | `ikFlags` | The game's IK flags for the clip, passed as they are: `0x8000` is the game's upper-body flag. 0 if left out. |
 | `blendInDuration`, `blendOutDuration` | How long the clip takes to blend in, and to blend out when it ends: 0 to 10000 milliseconds, 125 each if left out. |
+
+Every player near sees the clip, a player who comes later too, and it goes on when another player's
+game takes the ped over. For one who comes in the middle the clip starts from its beginning, so for
+something that lasts use a looping clip (`flags = 1`).
 
 In this example `'your@dictionary'` and `'your_clip'` are placeholders: put the game's names of
 a dictionary and one of its clips in their place.
@@ -216,6 +259,7 @@ end)
 | [`Ped.OnDamaged(fn)`](ref:hook/Ped.OnDamaged) | `fn(ped, hit)` | The server lowered its armour or health. `hit` is a [`PedHit`](ref:shape/PedHit). |
 | [`Ped.OnDied(fn)`](ref:hook/Ped.OnDied) | `fn(ped, death)` | It died. `death` is a [`PedDeath`](ref:shape/PedDeath). |
 | [`Ped.OnTaskEnded(fn)`](ref:hook/Ped.OnTaskEnded) | `fn(ped, task, number)` | Its task ended: the task's name and number, as `ped:GetTask()` gives them. |
+| [`Ped.OnRevived(fn)`](ref:hook/Ped.OnRevived) | `fn(ped)` | A resource brought it back to life (`ped:Revive`). |
 
 | Field | `PedHit` | `PedDeath` |
 | --- | --- | --- |
@@ -343,6 +387,8 @@ end)
 - **People in a fastened vehicle stay in it**, and whoever sits at its wheel drives nothing.
 - A towed car hangs stiffly at the offset: it does not swing or roll on its wheels.
 - The bones of a model by name: [Bones and sizes](#bones-and-sizes).
+- **The rotation is in degrees**, as everywhere in ROME VI. A script that runs the native
+  `ATTACH_ENTITY_TO_ENTITY` itself gives it radians ([Natives](natives.md)).
 - **Not tried in the game yet**: how a towed car looks on a slope.
 
 ## Pickups

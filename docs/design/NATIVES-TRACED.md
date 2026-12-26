@@ -345,6 +345,22 @@ with the natives below.
 - To confirm in the game: whether a broken or looted object that streams out and in comes back
   whole; whether fragment damage alone sets the broken bit on glass cases.
 
+## An arrest
+
+Read in the handlers, and seen in the game on 2026-12-26 with an officer a resource gave
+`TASK_ARREST_PED`, on a server with no story running:
+
+- `IS_PLAYER_BEING_ARRESTED(ped, orOnTheWay)` (`+0x3E8BB00`): the ped is the first argument (two
+  cells), the flag the second. It gives a bit of the ped's state (`+0x4F68B50`: component byte
+  `+0xCCC0`, bit 1), or, with the flag, also whether the ped runs task 0x53. In the game both turned
+  true in the same second, about ten seconds after the order.
+- On foot the arrest cuffs the player (`IS_PED_CUFFED` turns true with it), at the wheel it does not.
+- The game's "Busted" screen then stays until something ends the arrest; the officer going does not.
+- `RESET_PLAYER_ARREST_STATE(ped)` (`+0x3E8F900`) makes the first read false again; the cuffs stay
+  until `UNCUFF_PED`. `CLEAR_PED_TASKS` is not needed for either.
+
+The framework uses it in `crates/romevi-client/src/world/spawn/arrest.rs` (`arrest_release`).
+
 ## What the world gives
 
 Traced for `world_loot` (`romevi_game::world_loot`, `romevi-client/src/world/systems/world_loot.rs`):
@@ -3112,6 +3128,8 @@ turns the four BOOLs into bytes (`setne`) and hands everything to the worker.
   `+0x3C36AE1`..`+0x3C36BFF`): the Euler-to-quaternion step. The table holds six entries
   (`+0x66FDDB0`..`+0x66FDE6F`) and then code addresses; nothing compares the order first. The
   game's scripts pass 2 (312 calls) or 0 (10). Now `rotationOrder`, held to 0..5 (`limits/arrays.rs`).
+- `rotation` is in radians: the polynomial takes the halves of its three cells as they are. A fastening of
+  ours is in degrees on the wire and in the script API, and turned in the game (`world/others/fastened/game.rs`).
 - `boneIndex` -1 skips the bone lookup (`cmp ebp, -1`, `+0x3C36A0A`); any other value goes to the
   target's virtual `+0x288` and then `+0xAE0B10`. It is kept as 16 bits (`movsx eax, bp`).
 - The BOOLs are attachment flags in the dword at `+0x60` of the attach request (`+0x3C36C11`..
@@ -3535,3 +3553,18 @@ has not been seen in the game yet.
   always give 0x2000000 too.
 - A start does nothing while a switch runs (`IS_PLAYER_SWITCH_IN_PROGRESS`); `STOP_PLAYER_SWITCH` ends
   any at once.
+
+## A car's alarm
+
+Each native finds the vehicle's alarm component by the vehicle's index (`+0x4EC34B0`): `+0x18` bit 0,
+armed; `+0x48` how long it sounds and `+0x4C`, `+0x50` and `+0x54` from when (game time in milliseconds);
+`+0x20` bit 7 keeps it silent.
+
+| Native | Worker | What it does |
+|---|---|---|
+| `IS_VEHICLE_ALARM_ACTIVATED` | `+0x4EC33C0` | True from its beginning until its length has passed, never with a length of 0 |
+| `SET_VEHICLE_ALARM(vehicle, state)` | `+0x1747230` | Sets or clears the armed bit only: it neither starts nor silences one |
+| `START_VEHICLE_ALARM(vehicle)` | `+0x4A9A930` | Arms the car, draws 60,000 to 120,000 ms and asks for an alarm of that length (`+0xCEFBE0`): nothing when it is not armed, kept silent (bit 7) or sounding already |
+| `0x2D3301DFFC5A2B99` | `+0x1A57870` | Puts the length to 0, which ends the alarm; with true it first sends the vehicle an event. It was listed as `SUPPRESS_NEONS_ON_VEHICLE`; it is `_STOP_VEHICLE_ALARM(vehicle, BOOL)` |
+
+The game asks for alarms of its own through `+0xCEFBE0` in ten other places, for armed cars only.

@@ -5,6 +5,7 @@
 mod boxes;
 mod map;
 mod pairs;
+mod watch;
 
 use super::points::{Body, Eye, PERSON, VEHICLE};
 use super::{Occluder, Occluders, Scene};

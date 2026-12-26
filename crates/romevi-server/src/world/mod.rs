@@ -39,6 +39,7 @@ pub(crate) mod respawns;
 pub(crate) mod roster;
 pub(crate) mod routing;
 pub(crate) mod rules;
+pub(crate) mod screens;
 pub(crate) mod service;
 mod settings;
 pub(crate) mod sight;
@@ -104,10 +105,14 @@ pub(crate) struct World<L> {
     pub(crate) player_grid: views::PlayerGrid,
     /// The looks resources gave shared vehicles.
     pub(crate) vehicle_looks: vehicles::looks::Looks,
+    /// The car alarms that sound, and since when.
+    pub(crate) alarms: vehicles::alarms::Alarms,
     /// The looks resources gave shared peds.
     pub(crate) ped_looks: peds::looks::Looks,
     /// The place types and game systems resources set for routing buckets and players.
     pub(crate) system_rules: features::rules::Rules,
+    /// The single items resources opened or closed for players.
+    pub(crate) item_rules: features::item_rules::ItemRules,
     /// Who carries whom, as resources started it (`carries`).
     pub(crate) carries: carries::Carries,
     /// The players resources made spectators, and what each one's feed follows.
@@ -161,8 +166,10 @@ impl<L> World<L> {
             sight: sight::Book::default(),
             player_grid: views::PlayerGrid::default(),
             vehicle_looks: vehicles::looks::Looks::default(),
+            alarms: vehicles::alarms::Alarms::default(),
             ped_looks: peds::looks::Looks::default(),
             system_rules: features::rules::Rules::default(),
+            item_rules: features::item_rules::ItemRules::default(),
             carries: carries::Carries::default(),
             spectators: spectators::Spectators::default(),
             sits: sits::Sits::default(),

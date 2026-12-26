@@ -7,15 +7,18 @@
 //!   objective style ([`PLAIN`]) or, seen at every zoom, its mission style, then given its icon, its scale, its flashing, its colour and,
 //!   last, its label. A put again with the same state changes nothing.
 //! - A blip that follows a player or a shared entity is moved from this game's copy of its target
-//!   while there is one (once it is [`STEP`] away), and otherwise put where the server last said
-//!   it is (`blipMove`).
+//!   while there is one (once it is [`STEP`] away), and otherwise glides to where the server last
+//!   said it is (`blipMove`, [`super::glide`]).
 //! - A blip the game lost is made again: a few are looked at each frame.
 //! - Out of the world the game shows none (they are made again when it is back); a new session
 //!   removes them all.
 
 use std::collections::{BTreeMap, VecDeque};
+use std::time::Instant;
 
 use romevi_session::order::marks::Blip;
+
+use super::glide::{Glide, distance};
 
 /// The most blips made in one frame.
 pub(crate) const PER_FRAME: usize = 16;
@@ -64,8 +67,10 @@ struct Shown {
     resource: String,
     /// As the server last put it.
     state: Blip,
-    /// Where the server last said its target is (`blipMove`).
+    /// Where the server last said its target is (`blipMove`), since this game had a copy of it.
     told: Option<[f32; 3]>,
+    /// Its way to the place told, from the first frame that saw it.
+    glide: Option<Glide>,
     /// The game's blip, once made.
     handle: Option<i64>,
     applied: Option<Applied>,
@@ -74,6 +79,22 @@ struct Shown {
 impl Shown {
     fn follows(&self) -> bool {
         self.state.player.is_some() || self.state.entity.is_some()
+    }
+
+    /// Where the blip is drawn at `now` without a copy of its target: a place the server told
+    /// since the last copy starts a glide there; none keeps it where the copy was last. None when
+    /// there was neither.
+    fn glided(&mut self, now: Instant) -> Option<[f32; 3]> {
+        let Some(told) = self.told else {
+            return self.glide.map(|glide| glide.at(now));
+        };
+        let glide = self
+            .glide
+            .get_or_insert_with(|| Glide::new(self.state.position, now));
+        if glide.to() != told {
+            glide.told(told, now);
+        }
+        Some(glide.at(now))
     }
 }
 
@@ -102,8 +123,11 @@ impl Blips {
                     self.doomed.push(handle);
                     shown.applied = None;
                 }
-                if state.player.is_none() && state.entity.is_none() {
-                    shown.told = None;
+                // A put says where a following blip's target is now.
+                let follows = state.player.is_some() || state.entity.is_some();
+                shown.told = follows.then_some(state.position);
+                if !follows {
+                    shown.glide = None;
                 }
                 shown.state = state;
                 resource.clone_into(&mut shown.resource);
@@ -114,6 +138,7 @@ impl Blips {
                     resource: resource.to_owned(),
                     state,
                     told: None,
+                    glide: None,
                     handle: None,
                     applied: None,
                 };
@@ -155,9 +180,9 @@ impl Blips {
         }
     }
 
-    /// One frame: the game's blips brought in line with what this game was given. Out of the
-    /// world (`shown` false) the game has none.
-    pub(crate) fn frame(&mut self, map: &mut impl Map, shown: bool) {
+    /// One frame at `now`: the game's blips brought in line with what this game was given. Out of
+    /// the world (`shown` false) the game has none.
+    pub(crate) fn frame(&mut self, map: &mut impl Map, shown: bool, now: Instant) {
         for handle in self.doomed.drain(..) {
             map.remove(handle);
         }
@@ -178,7 +203,17 @@ impl Blips {
             } else {
                 None
             };
-            let position = followed.or(blip.told).unwrap_or(blip.state.position);
+            // While its copy leads it, a later glide starts from the copy's place, and what the
+            // server told before is over.
+            if let Some(at) = followed {
+                blip.told = None;
+                blip.glide = Some(Glide::new(at, now));
+            }
+            let position = followed
+                .or_else(|| blip.glided(now))
+                .unwrap_or(blip.state.position);
+            // A glide's end is placed exactly, however short its last step.
+            let exact = followed.is_none() && blip.glide.is_some_and(|glide| glide.arrived(now));
             if blip.handle.is_none() {
                 if made >= PER_FRAME {
                     continue;
@@ -188,7 +223,7 @@ impl Blips {
                 blip.applied = None;
             }
             if let Some(handle) = blip.handle {
-                bring_in_line(map, handle, blip, position);
+                bring_in_line(map, handle, blip, position, exact);
             }
         }
     }
@@ -226,8 +261,15 @@ impl Blips {
     }
 }
 
-/// The game's blip `handle` given what `blip` should be, at `position`.
-fn bring_in_line(map: &mut impl Map, handle: i64, blip: &mut Shown, position: [f32; 3]) {
+/// The game's blip `handle` given what `blip` should be, at `position` (moved only once it is
+/// [`STEP`] away, unless `exact`).
+fn bring_in_line(
+    map: &mut impl Map,
+    handle: i64,
+    blip: &mut Shown,
+    position: [f32; 3],
+    exact: bool,
+) {
     // A blip the game just made is at its place, the plain blip's, at the game's own size, in
     // its own colour and with its own name.
     let before = blip.applied.take().unwrap_or(Applied {
@@ -239,7 +281,7 @@ fn bring_in_line(map: &mut impl Map, handle: i64, blip: &mut Shown, position: [f
         label: None,
     });
     let mut at = before.at;
-    if distance(at, position) > STEP {
+    if distance(at, position) > STEP || (exact && at != position) {
         map.place(handle, position);
         at = position;
     }
@@ -272,8 +314,4 @@ fn bring_in_line(map: &mut impl Map, handle: i64, blip: &mut Shown, position: [f
         colour: state.colour,
         label: state.label.clone(),
     });
-}
-
-fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
-    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
 }
