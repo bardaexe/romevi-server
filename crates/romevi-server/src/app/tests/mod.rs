@@ -9,6 +9,7 @@ mod bundles;
 mod cover;
 mod crowd;
 mod fights;
+mod lanes_load;
 mod leaks;
 mod map_objects;
 mod objects;
