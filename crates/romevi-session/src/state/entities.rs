@@ -169,6 +169,9 @@ fn write_detail(out: &mut Writer, entity: &PackedEntity) {
             out.u16(ped.task_number);
             out.u8(ped.task.code());
             write_task(out, &ped.task);
+            out.u16(ped.fall);
+            out.u16(ped.fall_ms);
+            out.u32(ped.fight_style);
         }
         Detail::Object(object) => {
             out.u8(object.role.code());
@@ -246,6 +249,9 @@ pub(super) fn read_detail(input: &mut Reader<'_>, entity: &mut PackedEntity) -> 
             let flags = input.u8()?;
             let task_number = input.u16()?;
             let task = read_task(input)?;
+            let fall = input.u16()?;
+            let fall_ms = input.u16()?;
+            let fight_style = input.u32()?;
             entity.seats.clear();
             entity.detail = Detail::Ped(PedDetail {
                 weapon,
@@ -254,6 +260,9 @@ pub(super) fn read_detail(input: &mut Reader<'_>, entity: &mut PackedEntity) -> 
                 flags,
                 task,
                 task_number,
+                fall,
+                fall_ms,
+                fight_style,
             });
         }
         Kind::Object => {

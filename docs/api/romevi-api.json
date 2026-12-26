@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "40",
+  "protocol": "41",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,11 +28,11 @@
     "convars": 173,
     "globals": 2,
     "manifest": 14,
-    "members": 862,
+    "members": 865,
     "natives": 6829,
     "page": 4,
     "principals": 7,
-    "reasons": 27,
+    "reasons": 28,
     "settings": 223,
     "shapes": 89
   },
@@ -14071,8 +14071,8 @@
       ],
       "extends": "Entity",
       "global": true,
-      "summary": "A shared ped the server keeps: its health, armour, weapon and task.",
-      "description": "An `Entity`. The server decides what happens to it; the game of the player who simulates it\nshows it and carries out its orders.\n\nA ped has one task at a time: a new order replaces the one before. Each order returns `true`, or\n`false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone\nelse's, `'bucket'` when its target is in another routing bucket.",
+      "summary": "A shared ped the server keeps: its health, armour, weapon, fight style and task.",
+      "description": "An `Entity`. The server decides what happens to it; the game of the player who simulates it\nshows it and carries out its orders.\n\nA ped has one task at a time: a new order replaces the one before. Each order returns `true`, or\n`false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone\nelse's, `'bucket'` when its target is in another routing bucket.\n\nA fall (`ped:KnockDown`) is not a task: the ped gets up by itself and goes on with the task it\nhad.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -14908,6 +14908,119 @@
             {
               "title": "Put a new ped in the group guards",
               "lua": "Command.Register('groupped', function(player)\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    ped:SetGroup('guards')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:SetFightStyle",
+          "name": "SetFightStyle",
+          "sides": [
+            "server"
+          ],
+          "summary": "Gives it a fight style for hand-to-hand fights, or its own back.",
+          "description": "Kept by the server: every game that shows the ped gives it the style, and gives it again to a\nped a game takes over or makes again. A dead ped keeps it. The styles' names are not listed yet;\na style's hash can be read in a game with the native `PED._GET_PED_BRAWLING_STYLE`. Raises on\nan empty name or 0.",
+          "params": [
+            {
+              "name": "style",
+              "type": "string|integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "A fight style's name or its 32-bit hash; nil gives the ped its own back."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Give a new ped the fight style whose hash the command names, or its own back",
+              "lua": "Command.Register('pedstyle', function(player, args)\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    local style = tonumber(args[1])\n    if style then\n        print(ped:SetFightStyle(math.tointeger(style)))\n    else\n        print(ped:SetFightStyle(nil))\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:GetFightStyle",
+          "name": "GetFightStyle",
+          "sides": [
+            "server"
+          ],
+          "summary": "The fight style a resource gave it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": "The style's hash. Nil when it fights its own way, or it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print a new ped's fight style: nil until a resource gives it one",
+              "lua": "Command.Register('pedstyleof', function(player)\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    print('Style:', ped:GetFightStyle())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:KnockDown",
+          "name": "KnockDown",
+          "sides": [
+            "server"
+          ],
+          "summary": "Makes it fall, lie for a while, and get up by itself.",
+          "description": "Every game that shows the ped lets it go limp for `duration`; then it gets up and goes on with\nthe task it had. A task given meanwhile starts once it is up. Asking again while it is down\nchanges nothing (`'down'`). `'in-vehicle'` when it sits in a vehicle; `'unsupported'` when no\ngame simulates it, or that game cannot make a ped fall, **which no game build can yet**: handle\nit. Raises when `duration` is not a whole number from 250 to 10000.",
+          "params": [
+            {
+              "name": "duration",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Milliseconds, 250 to 10000."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "in-vehicle",
+            "down",
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Knock a new ped down for three seconds and print the answer",
+              "lua": "Command.Register('pedfall', function(player)\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    local ok, why = ped:KnockDown(3000)\n    print(ok, why)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/ped.api.toml"
@@ -35600,6 +35713,12 @@
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
+      "id": "ref:reason/down",
+      "name": "down",
+      "summary": "The ped is down from `ped:KnockDown` and has not got up yet.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
       "id": "ref:reason/engine-locked",
       "name": "engine-locked",
       "summary": "The vehicle's engine is locked (`vehicle:SetEngineLocked`): it cannot be started.",
@@ -35626,7 +35745,7 @@
     {
       "id": "ref:reason/in-vehicle",
       "name": "in-vehicle",
-      "summary": "The player sits in a vehicle.",
+      "summary": "The player or ped sits in a vehicle.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
@@ -35740,7 +35859,7 @@
     {
       "id": "ref:reason/unsupported",
       "name": "unsupported",
-      "summary": "The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), or the player's game cannot give a skin's height.",
+      "summary": "The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), the player's game cannot give a skin's height, or no game that simulates the ped can make it fall.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     }
   ],

@@ -115,6 +115,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::Condition { .. } => "condition",
         ToServer::TaskEnded { .. } => "task_ended",
         ToServer::RideSeat { .. } => "ride_seat",
+        ToServer::PedSupport(_) => "ped_support",
         ToServer::Take { .. } => "take",
         ToServer::Street { .. } => "street",
         ToServer::Appearance { .. } => "appearance",
@@ -497,6 +498,9 @@ fn ped() -> PackedEntity {
                 blend_out_ms: 125,
             },
             task_number: 3,
+            fall: 4,
+            fall_ms: 2000,
+            fight_style: 0x0BAD_F00D,
         }),
     }
 }

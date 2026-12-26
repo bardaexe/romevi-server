@@ -207,6 +207,39 @@ Command.Register('groupped', function(player)
 end)
 '''
 
+[["ref:method/Ped:SetFightStyle"]]
+title = "Give a new ped the fight style whose hash the command names, or its own back"
+lua = '''
+Command.Register('pedstyle', function(player, args)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    local style = tonumber(args[1])
+    if style then
+        print(ped:SetFightStyle(math.tointeger(style)))
+    else
+        print(ped:SetFightStyle(nil))
+    end
+end)
+'''
+
+[["ref:method/Ped:GetFightStyle"]]
+title = "Print a new ped's fight style: nil until a resource gives it one"
+lua = '''
+Command.Register('pedstyleof', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    print('Style:', ped:GetFightStyle())
+end)
+'''
+
+[["ref:method/Ped:KnockDown"]]
+title = "Knock a new ped down for three seconds and print the answer"
+lua = '''
+Command.Register('pedfall', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    local ok, why = ped:KnockDown(3000)
+    print(ok, why)
+end)
+'''
+
 [["ref:method/Ped:GetVehicle"]]
 title = "Print whether a driver ped sits in a vehicle"
 lua = '''

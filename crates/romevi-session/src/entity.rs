@@ -14,14 +14,17 @@
 //! simulating game reads of its vehicle: where it is, its rotation and velocity, its engine and
 //! body health and a few [`status`] flags. **Peds** (phase 4) that resources create: the same
 //! body, where `engine` is the ped's health and `body` its armour ([`ped`]), and what the server
-//! decided of them ([`PedDetail`]: weapon, relationship group, task). **Objects** (phase 4):
+//! decided of them ([`PedDetail`]: weapon, relationship group, task, its last fall on a
+//! resource's request and its fight style, protocol 41). **Objects** (phase 4):
 //! props, doors and pickups ([`ObjectDetail`]). A body travels packed ([`PackedBody`]), as a
 //! player's state does; the detail travels with it in the views.
 
 use crate::Error;
 use crate::inputs::{Inputs, PackedInputs};
 
+mod fall;
 mod task;
+pub use fall::*;
 pub use task::*;
 
 /// Entity ids start here, so a script can tell them from player ids: a player id is always
@@ -139,6 +142,13 @@ pub struct PedDetail {
     pub task: Task,
     /// Raised with every task a resource gives, so the simulating game starts the new one.
     pub task_number: u16,
+    /// Raised with every fall the server accepted (`ped:KnockDown`), so every game that shows the
+    /// ped lets it fall once ([`next_fall`]; 0 it never fell).
+    pub fall: u16,
+    /// How long the last fall lasts, in milliseconds (0 when it never fell).
+    pub fall_ms: u16,
+    /// The fight style a resource gave it (the brawling style's hash; 0 the ped's own).
+    pub fight_style: u32,
 }
 
 impl Default for PedDetail {
@@ -150,6 +160,9 @@ impl Default for PedDetail {
             flags: 0,
             task: Task::Stand,
             task_number: 0,
+            fall: 0,
+            fall_ms: 0,
+            fight_style: 0,
         }
     }
 }
@@ -589,10 +602,11 @@ impl Shared {
         let kind = Kind::from_code(packed.kind & !STREET).ok_or(Error::BadFrame)?;
         let valid = packed.detail.fits(kind)
             && (kind == Kind::Vehicle || packed.seats.is_empty())
-            && packed
-                .detail
-                .ped()
-                .is_none_or(|ped| ped.task.valid() && ped.flags & !ped_flag::KNOWN == 0)
+            && packed.detail.ped().is_none_or(|ped| {
+                ped.task.valid()
+                    && ped.flags & !ped_flag::KNOWN == 0
+                    && fall_valid(ped.fall, ped.fall_ms)
+            })
             && packed
                 .detail
                 .object()

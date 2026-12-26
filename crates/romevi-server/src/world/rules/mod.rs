@@ -27,6 +27,9 @@ mod models;
 #[cfg(test)]
 mod models_tests;
 mod objects;
+mod ped_falls;
+#[cfg(test)]
+mod ped_falls_tests;
 mod ped_looks;
 pub(crate) mod peds;
 mod respawns;

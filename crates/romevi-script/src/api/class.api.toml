@@ -35,7 +35,11 @@ summary = "It is too far away."
 
 [[reason]]
 name = "in-vehicle"
-summary = "The player sits in a vehicle."
+summary = "The player or ped sits in a vehicle."
+
+[[reason]]
+name = "down"
+summary = "The ped is down from `ped:KnockDown` and has not got up yet."
 
 [[reason]]
 name = "bucket"
@@ -51,7 +55,7 @@ summary = "A handler of a hook that asks refused it."
 
 [[reason]]
 name = "unsupported"
-summary = "The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), or the player's game cannot give a skin's height."
+summary = "The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), the player's game cannot give a skin's height, or no game that simulates the ped can make it fall."
 
 [[reason]]
 name = "invalid"

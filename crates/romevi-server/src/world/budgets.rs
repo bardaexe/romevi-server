@@ -111,9 +111,10 @@ pub(crate) fn of(packet: &ToServer) -> Option<Budget> {
         ToServer::PhoneState { .. } | ToServer::PhoneEvent(_) => budget("phone", 20.0, 100.0),
         ToServer::AssetsState(_) => budget("assets.state", 4.0, 20.0),
         // Once a session each.
-        ToServer::UiSupport(_) | ToServer::PhoneSupport(_) | ToServer::Ended { .. } => {
-            budget("session", 1.0, 10.0)
-        }
+        ToServer::UiSupport(_)
+        | ToServer::PhoneSupport(_)
+        | ToServer::PedSupport(_)
+        | ToServer::Ended { .. } => budget("session", 1.0, 10.0),
     }
 }
 

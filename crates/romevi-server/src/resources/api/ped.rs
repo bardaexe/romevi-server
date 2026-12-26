@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The server's half of `Ped` (`romevi-script/src/api/ped.lua`): peds made in vehicles, health,
-//! armour, weapons, groups, seats and tasks.
+//! armour, weapons, groups, seats and tasks; falls and fight styles (`fighting`).
 
 use crate::app::Hub;
 use crate::world::entities::{self, Entity};
@@ -13,6 +13,8 @@ use std::sync::Weak;
 use super::entity::{GONE, answer, flag, id_of, living_ped, read, server, set, word};
 use super::player::look::{colours, look};
 
+mod fighting;
+
 /// A ped's state, seat and orders.
 pub(super) fn peds(name: &str, lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     seating(name, lua, table, world)?;
@@ -20,6 +22,7 @@ pub(super) fn peds(name: &str, lua: &Lua, table: &Table, world: &Weak<Hub>) -> m
     armour_and_flags(lua, table, world)?;
     weapon_and_group(lua, table, world)?;
     skin(lua, table, world)?;
+    fighting::fighting(lua, table, world)?;
     tasks(lua, table, world)
 }
 

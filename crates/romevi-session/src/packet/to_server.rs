@@ -153,6 +153,9 @@ pub enum ToServer {
     /// `vehicle`, the one that player is in: the server seats it or not.
     #[serde(rename = "ped.ride")]
     RideSeat { entity: u32, vehicle: u32, seat: i8 },
+    /// What this game can do with shared peds: sent once a session (protocol 41).
+    #[serde(rename = "ped.support")]
+    PedSupport(crate::entity::PedSupport),
     /// The game's player takes shared pickup `entity`: the server answers with the order
     /// `pickup`.
     #[serde(rename = "pickup.take")]

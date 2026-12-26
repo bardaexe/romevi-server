@@ -244,6 +244,7 @@ fn packets_round_trip_in_both_directions() {
             vehicle: (1 << 20) + 1,
             seat: 0,
         },
+        ToServer::PedSupport(crate::entity::PedSupport { knock_down: true }),
         ToServer::Take { entity: 1 << 20 },
         ToServer::Lost { entity: 1 << 20 },
         ToServer::Street {
@@ -403,4 +404,18 @@ fn oversized_and_unknown_packets_are_refused() {
     ));
     assert!(ToServer::decode(b"").is_err());
     assert!(ToServer::decode(&vec![b' '; MAX_PACKET + 1]).is_err());
+}
+
+#[test]
+fn a_games_ped_support_reads_with_its_default() {
+    use crate::entity::PedSupport;
+    let able = ToServer::PedSupport(PedSupport { knock_down: true });
+    assert_eq!(
+        String::from_utf8(able.encode().unwrap()).unwrap(),
+        r#"{"t":"ped.support","knockDown":true}"#
+    );
+    assert_eq!(
+        ToServer::decode(br#"{"t":"ped.support"}"#).unwrap(),
+        ToServer::PedSupport(PedSupport::default())
+    );
 }

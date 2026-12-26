@@ -331,3 +331,45 @@ fn a_ped_s_death_carries_the_killing_blow_s_bone_and_the_part_the_server_names()
     assert_eq!(event.args[0]["bone"], 0);
     assert_eq!(event.args[0]["part"], Value::Null);
 }
+
+/// A game that says it can make a ped fall gets the ped's fall in its view; a fall before it
+/// said so, and a second one while the ped is down, are refused.
+#[test]
+fn a_ped_falls_only_where_its_simulating_game_said_it_can() {
+    use crate::world::peds::NoFall;
+    use romevi_session::entity::PedSupport;
+    let server = serve();
+    let shared = Arc::clone(&server.shared);
+    let address = server.local_addr().unwrap();
+    let mut connection = Connection::join(address, "alice", "").unwrap();
+    connection.report_loaded(0).unwrap();
+    let mut a = Game {
+        connection,
+        sequence: 0,
+        x: 0.0,
+    };
+    a.sync(&[]);
+    let guard = shared
+        .create_ped("compound", PED_MODEL, [3.0, 0.0, 0.0], 90.0)
+        .unwrap();
+    until(&mut a, &[], |view| {
+        entity(view, guard).is_some_and(|copy| copy.simulator.is_some())
+    });
+    // Nothing said yet: as good as no.
+    assert_eq!(shared.knock_down(guard, 2000), Err(NoFall::Unsupported));
+    let able = ToServer::PedSupport(PedSupport { knock_down: true });
+    a.connection.push(&able).unwrap();
+    let fell = (0..50).any(|_| {
+        thread::sleep(Duration::from_millis(20));
+        shared.knock_down(guard, 2000).is_ok()
+    });
+    assert!(fell, "the game's word is taken");
+    let view = until(&mut a, &[], |view| {
+        entity(view, guard)
+            .and_then(|copy| copy.detail.ped())
+            .is_some_and(|detail| detail.fall == 1)
+    });
+    let detail = entity(&view, guard).unwrap().detail.ped().unwrap().clone();
+    assert_eq!(detail.fall_ms, 2000);
+    assert_eq!(shared.knock_down(guard, 2000), Err(NoFall::Down));
+}

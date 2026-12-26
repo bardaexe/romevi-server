@@ -1,10 +1,11 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
 -- SPDX-License-Identifier: MIT
 
--- Ped (3.4): a shared ped the server keeps (its health, armour, weapon and task), an Entity.
+-- Ped (3.4): a shared ped the server keeps (its health, armour, weapon, fight style and task), an
+-- Entity.
 -- Orders are carried out by the game of the player who simulates it. Its helpers are in
 -- entity.lua.
-local api = ...
+local api, P = ...
 local type, mathtype = type, math.type
 
 local Ped = api.Class('Ped', { var = 'ped', extends = 'Entity' })
@@ -159,6 +160,47 @@ Ped:Method('PutInVehicle', function(self, vehicle, seat)
     local found = api.State(self)
     if not found or vehicle == nil or api.State(vehicle) == nil then return false, 'gone' end
     return api.Answer(where, E(where).putIn(found.id, vehicle.Id, seat))
+end)
+
+-- Fights -------------------------------------------------------------------------------------
+
+-- The shortest and the longest fall a resource may ask for, in milliseconds: the session's
+-- KNOCK_DOWN_MIN_MS and KNOCK_DOWN_MAX_MS.
+local KNOCK_DOWN_MIN, KNOCK_DOWN_MAX = 250, 10000
+
+Ped:Method('KnockDown', function(self, duration)
+    local where = 'ped:KnockDown'
+    duration = api.Arg(where, 1, duration, 'integer', 'duration')
+    if duration < KNOCK_DOWN_MIN or duration > KNOCK_DOWN_MAX then
+        api.Fail('%s: argument 1 (duration) must be from %d to %d milliseconds, not %s', where,
+            KNOCK_DOWN_MIN, KNOCK_DOWN_MAX, tostring(duration))
+    end
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).knockDown(found.id, duration))
+end)
+
+-- A fight style (1: its name or its 32-bit hash; nil: the ped's own): the hash, 0 for its own.
+local function fightStyle(where, style)
+    if style == nil then return 0 end
+    if type(style) == 'string' and style ~= '' then return P.hashOf(style) end
+    if mathtype(style) == 'integer' and style ~= 0 then return style & 0xFFFFFFFF end
+    api.Fail("%s: argument 1 (style) must be a fight style's name or its hash, or nil for the "
+        .. "ped's own, not %s", where, type(style) == 'string' and "''" or tostring(style))
+end
+
+Ped:Method('SetFightStyle', function(self, style)
+    local where = 'ped:SetFightStyle'
+    local hash = fightStyle(where, style)
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).setFightStyle(found.id, hash))
+end)
+
+Ped:Method('GetFightStyle', function(self)
+    local found = api.State(self)
+    if not found then return nil end
+    return E('ped:GetFightStyle').fightStyle(found.id)
 end)
 
 -- Orders ---------------------------------------------------------------------------------------

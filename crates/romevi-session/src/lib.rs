@@ -301,8 +301,11 @@ pub mod state;
 /// ([`handling::Handling`]), behind a second byte of what it has.
 /// Protocol 40: a door says how far the server holds it open, and how it gets there
 /// ([`held_door`]).
-/// Only a game and a server that are both 40 talk.
-pub const VERSION: &str = "40";
+/// Protocol 41: a ped's detail says when it was last knocked down and for how long
+/// ([`entity::PedDetail`]'s `fall`, `fall_ms`) and which fight style a resource gave it
+/// (`fight_style`); a game says whether it can make a ped fall (`ped.support`).
+/// Only a game and a server that are both 41 talk.
+pub const VERSION: &str = "41";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;

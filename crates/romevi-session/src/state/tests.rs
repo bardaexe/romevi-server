@@ -380,7 +380,7 @@ fn an_entry_s_counted_size_is_what_is_written() {
     }
 }
 
-fn ped(task: crate::entity::Task) -> PackedEntity {
+pub(super) fn ped(task: crate::entity::Task) -> PackedEntity {
     use crate::entity::{Body, Detail, Kind, PedDetail, ped_flag};
     PackedEntity {
         kind: Kind::Ped.code(),
@@ -402,6 +402,9 @@ fn ped(task: crate::entity::Task) -> PackedEntity {
             flags: ped_flag::INVINCIBLE,
             task,
             task_number: 3,
+            fall: 2,
+            fall_ms: 1500,
+            fight_style: 0x5BA3_1D2E,
         }),
     }
 }
@@ -534,7 +537,9 @@ fn peds_and_objects_carry_their_detail_and_a_change_of_task_costs_only_the_detai
     };
     let bytes = next.encode(Some(&known));
     let header = 34 + 2;
-    let ped_entry = 3 + 1 + (4 + 4 + 2 + 1 + 2 + 1);
+    // Its weapon, group, health, flags, task number and code, then its fall's number and
+    // length and its fight style (protocol 41).
+    let ped_entry = 3 + 1 + (4 + 4 + 2 + 1 + 2 + 1) + (2 + 2 + 4);
     // Its role, flags and hash, then how it is held (protocol 40): the pace, how far, from where
     // and the time left.
     let door_entry = 3 + 1 + 2 + 4 + (1 + 1 + 1 + 2);
@@ -561,8 +566,9 @@ fn peds_and_objects_carry_their_detail_and_a_change_of_task_costs_only_the_detai
     assert!(read_entity(&mut Reader::new(&out.0), None).is_err());
     let mut out = Writer::default();
     write_entity(&mut out, guard, Some(&ped(Task::Wander)), None);
-    let last = out.0.len() - 1;
-    out.0[last] = 99;
+    // A wandering ped's task code stands before its fall's number and length and its style.
+    let task_code = out.0.len() - (1 + 2 + 2 + 4);
+    out.0[task_code] = 99;
     assert!(read_entity(&mut Reader::new(&out.0), None).is_err());
     // A detail that is not its kind's is refused.
     assert!(

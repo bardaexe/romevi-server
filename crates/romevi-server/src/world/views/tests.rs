@@ -455,3 +455,25 @@ fn views_encoded_once_are_the_old_encodings_in_random_worlds() {
         }
     }
 }
+
+#[test]
+fn a_view_carries_a_peds_fall_and_fight_style() {
+    use romevi_session::entity::{Detail, PedDetail};
+    let detail = PedDetail {
+        fall: 3,
+        fall_ms: 1500,
+        fight_style: 0x5BA3_1D2E,
+        ..PedDetail::default()
+    };
+    let mut registry = Registry::default();
+    let body = Body::at([2.0, 0.0, 0.0], 0.0);
+    let origin = Origin::Resource("test".into());
+    let ped = registry
+        .create_with(Kind::Ped, 7, &body, origin, Detail::Ped(detail.clone()))
+        .unwrap();
+    let mut viewer = Viewer::default();
+    let view = Game::default().read(&viewer.view(ME, at(0.0), (&[], &registry), HEADER, 0));
+    let (id, shown) = &view.entities[0];
+    assert_eq!(*id, ped);
+    assert_eq!(shown.as_ref().unwrap().detail.ped(), Some(&detail));
+}

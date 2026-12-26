@@ -35,16 +35,24 @@
 //!   (0 companion to 5 hate). The whole table goes to every game when it
 //!   changes and when a push stream opens (the order `relationships` `{groups: {hash: name},
 //!   relations: [[relation, group, other], ...]}`). Players are in the game's `PLAYER` group.
+//! - **Falls and fight styles.** A resource's fall (`ped:KnockDown`) raises the ped's fall
+//!   number and sets its length in the detail, and every game that shows the ped lets it fall
+//!   once; it is not a task, so the task goes on once it is up. The server refuses a fall of a
+//!   dead or seated ped, of one still down, and of one whose simulating game said it cannot
+//!   (`ped.support`). A fight style is kept in the detail, and every game gives it to the ped.
 //!
-//! Here: the looks resources give peds (`looks`), the relationship groups (`relations`), hits on peds and their deaths (`damage`) and
+//! Here: the looks resources give peds (`looks`), the relationship groups (`relations`), hits on peds and their deaths (`damage`),
+//! why a fall is refused (`falls`) and
 //! the events of resource-made entities (`events`); the `World` methods are `world::rules::peds`.
 mod damage;
 mod events;
+mod falls;
 pub(crate) mod looks;
 mod relations;
 
 pub(crate) use damage::{Blow, credited, died_event, fighter, invincible, shoot, source};
 pub(crate) use events::{created, left_vehicle};
+pub(crate) use falls::{GET_UP_ALLOWANCE, NoFall};
 pub(crate) use relations::Relations;
 
 pub(crate) const PED_DAMAGED: &str = "romevi:pedDamaged";

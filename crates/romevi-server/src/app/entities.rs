@@ -14,6 +14,7 @@ use romevi_session::entity::{Body, EntityId, ObjectDetail, PedDetail, Role, Take
 
 use crate::app::Hub;
 use crate::world::entities::{Entity, Orphan, Refusal};
+use crate::world::peds::NoFall;
 
 impl Hub {
     /// Read an entity.
@@ -317,6 +318,12 @@ impl Hub {
     pub(crate) fn give_task(&self, id: EntityId, task: Task) -> Result<(), Refusal> {
         let now = Instant::now();
         self.decide(|world| world.give_task(id, task, now))
+    }
+
+    /// `ped:KnockDown`: ped `id` falls for `ms` milliseconds, or why it does not.
+    pub(crate) fn knock_down(&self, id: EntityId, ms: u16) -> Result<(), NoFall> {
+        let now = Instant::now();
+        self.world(|world| world.knock_down(id, ms, now))
     }
 
     /// Put ped `id` in `seat` of `vehicle`.

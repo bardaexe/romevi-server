@@ -137,6 +137,8 @@ pub(crate) struct Life {
     pub shots: Option<(Instant, u32)>,
     /// Somebody took the rounds it left when it died.
     pub looted: bool,
+    /// Until when a resource's fall counts: `World::knock_down` refuses another before it.
+    pub down_until: Option<Instant>,
 }
 
 /// A pickup's own state.
