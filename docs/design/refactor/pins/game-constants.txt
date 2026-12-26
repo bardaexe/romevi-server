@@ -129,6 +129,7 @@ src/clock/lights.rs: const DISPLACEMENT_AT: usize = 2
 src/clock/lights.rs: const READ_END: usize = 6
 src/clock/lights.rs: const NEAR_TRIES: usize = 1024
 src/clock/lights.rs: const ALLOCATION_STEP: usize = 0x1_0000
+src/clock/mod.rs: const MENU_ASKS_FOR: Duration = Duration::from_millis(400)
 src/clock/mod.rs: const PAGE: usize = 4096
 src/clock/pause.rs: 0x22269B0
 src/clock/pause.rs: 0x56
