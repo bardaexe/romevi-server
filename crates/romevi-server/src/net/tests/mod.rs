@@ -41,5 +41,6 @@ mod names;
 mod quic;
 mod slow_disk;
 mod slow_games;
+mod speech;
 mod stream;
 mod vouch;

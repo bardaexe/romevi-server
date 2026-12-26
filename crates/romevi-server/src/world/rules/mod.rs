@@ -13,6 +13,7 @@ mod buckets;
 mod carries;
 #[cfg(test)]
 mod condition_tests;
+mod counts;
 mod fastened_entities;
 #[cfg(test)]
 mod fastened_entities_tests;

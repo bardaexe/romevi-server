@@ -210,9 +210,18 @@ fn replay_and_rate_are_bounded_and_a_new_world_or_bucket_starts_afresh() {
         relay.route(1, 5, &moved(3), later),
         Err(VoiceError::Sequence)
     ));
-    // A speaker who leaves the roster is forgotten: their next frame may start anywhere.
-    relay.route(2, 1, &moved(3)[1..], later).unwrap();
+    // A speaker who left is forgotten, looked for once for each change: their next frame may
+    // start anywhere.
+    relay.keep(1, |id| id == 2);
     assert!(relay.route(1, 2, &moved(3), later).is_ok());
+    relay.keep(1, |_| panic!("nothing changed since"));
+    // One whose game came back on a new connection counts from the start again, once.
+    relay.follow(1, 10);
+    assert!(relay.route(1, 7, &moved(3), later).is_ok());
+    relay.follow(1, 10);
+    assert!(relay.route(1, 1, &moved(3), later).is_err());
+    relay.follow(1, 11);
+    assert!(relay.route(1, 1, &moved(3), later).is_ok());
 }
 
 #[test]

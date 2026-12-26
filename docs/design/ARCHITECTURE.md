@@ -198,6 +198,11 @@ What holds between them (for a connection's packets, [TRANSPORT.md](TRANSPORT.md
 - **What syncs decided is carried out in the order it was decided under the lock**
   (`app/turnstile.rs`), so orders reach a game's push stream in that order. What other threads
   decide is not in that order.
+- **Speech is routed by a picture of where everyone is** (`net/voice/whereabouts.rs`), at most a
+  tenth of a second old, and made anew at once when someone joins, leaves, comes back or changes
+  routing bucket. What players and resources decide about voice (mutes, channels, who may be
+  recorded and on which connection) is never in it: it is read for every frame under the relay's
+  lock, the one it is written under, so a "no" counts for every frame after it.
 - **When something came is read at the socket** and judges a sync's pace and how far its player
   went; how long it waited for a lane does not count.
 

@@ -103,15 +103,14 @@ pub(crate) struct Hub {
     /// lock (`streams`) is never taken under it, and no script or resource step runs under it
     /// (scripts take it themselves).
     pub(crate) lobby: Mutex<Lobby>,
-    /// The world's `changes`, read without its lock: whether the players and seats the script
-    /// host read may have changed since.
-    pub(crate) world_changes: Arc<std::sync::atomic::AtomicU64>,
-    /// The world's `playing`, read without its lock: how many players are connected.
-    pub(crate) playing: Arc<AtomicUsize>,
+    /// What the world counts of itself, read without its lock.
+    pub(crate) counts: super::lobby::Counts,
     /// Profiles and sign-in, once set.
     pub(crate) accounts: std::sync::OnceLock<auth::Auth>,
     /// The resources, once set.
     pub(crate) resources: std::sync::OnceLock<resources::Service>,
+    /// Where everyone is, for voice.
+    pub(crate) whereabouts: voice::Whereabouts,
     /// The voice relay, once set.
     pub(crate) voice: std::sync::OnceLock<Mutex<voice::Relay>>,
     /// ACEs, principals and the owner.

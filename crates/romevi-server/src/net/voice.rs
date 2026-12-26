@@ -6,8 +6,7 @@
 //! (`crate::world::buckets`), as far as each speaker's range carries, and the members of the
 //! channels they share wherever they are in the world (`crate::world::voice`).
 use std::{
-    collections::BTreeMap,
-    sync::{Mutex, atomic::Ordering},
+    sync::{Arc, Mutex},
     time::Instant,
 };
 
@@ -17,7 +16,7 @@ use crate::{
     config::{Setting, Takes, VOICE_RADIUS, Value, place},
 };
 use romevi_session::{
-    Error, Order, PlayerId,
+    Error, Order,
     datagram::{
         Packet,
         voice::{self, Heard},
@@ -26,10 +25,12 @@ use romevi_session::{
 };
 
 mod relay;
+mod whereabouts;
 use crate::world::decisions::Decisions;
 use crate::world::voice::{Talk, effects::Effects};
 use relay::Presence;
 pub(crate) use relay::Relay;
+pub(crate) use whereabouts::Whereabouts;
 
 /// The setting of voice: how far voices carry (kept by the reader as server.toml gives it, and
 /// by the relay).
@@ -130,12 +131,16 @@ impl Hub {
             return Err(Error::BadFrame);
         };
         let (sequence, speech) = voice::spoken(packet)?;
-        let (roster, connections) = self.voice_roster(member.id, member.connection)?;
+        let (picture, from) = self.voice_picture(member, now)?;
         let speaker = member.id.get();
         let (listeners, started, recordable): (Vec<Listener>, bool, bool) = {
             let mut relay = relay.lock().unwrap_or_else(|e| e.into_inner());
+            relay.keep(picture.at(), |id| picture.seated(id).is_some());
+            relay.follow(speaker, member.connection);
+            let on_channel = relay.talk.channel_listeners(speaker);
+            let around = picture.around(from.position, on_channel);
             let heard = relay
-                .route(speaker, sequence, &roster, now)
+                .route(speaker, sequence, &around, now)
                 .map_err(|_| Error::Rate)?;
             let started = relay.talk.heard(speaker, now);
             let recordable = relay.talk.may_record(speaker, member.connection);
@@ -155,7 +160,7 @@ impl Hub {
         }
         let mut out = Vec::with_capacity(listeners.len());
         for listener in listeners {
-            let Some(&connection) = connections.get(&listener.id) else {
+            let Some(seated) = picture.seated(listener.id) else {
                 continue;
             };
             let frame = voice::Relayed {
@@ -167,7 +172,7 @@ impl Hub {
                 recordable,
                 speech,
             };
-            out.push((connection, voice::relay(&frame)?));
+            out.push((seated.connection, voice::relay(&frame)?));
         }
         Ok(out)
     }
@@ -219,72 +224,38 @@ impl Hub {
         Some(changed)
     }
 
-    /// Checks the seat is still this connection's (and its launcher lease still valid, where
-    /// one is required), and lists the players voice can place: seated, loaded in the current
-    /// world, with a position the server accepted, in id order; and the number of each one's
-    /// connection.
-    fn voice_roster(
+    /// Where everyone is and where `member` speaks from, at `now`: refused when the seat is not
+    /// this connection's any more, when its launcher lease is not valid where one is required
+    /// (looked at for every frame), and when they have no place in the world yet.
+    fn voice_picture(
         &self,
-        id: PlayerId,
-        connection: u64,
-    ) -> Result<(Vec<Presence>, BTreeMap<u64, u64>), Error> {
-        let (roster, lease) = {
-            let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
-            let Some(seat) = lobby
-                .seats
-                .get(&id)
-                .filter(|seat| seat.connection == connection && seat.left.is_none())
-            else {
-                return Err(Error::Key);
-            };
-            let lease = (
-                seat.link.launcher.clone(),
-                seat.profile,
-                lobby.players.contains_key(&id),
-            );
-            (presences(&lobby), lease)
+        member: &Requester,
+        now: Instant,
+    ) -> Result<(Arc<whereabouts::Picture>, Presence), Error> {
+        let speaker = member.id.get();
+        let look = |anew| {
+            self.whereabouts
+                .picture((now, anew), |see| self.world(|lobby| see(lobby)))
         };
-        // The lease is checked outside the lobby's lock, as the other handlers do.
-        if self.require_launcher.load(Ordering::Acquire) {
-            let (launcher, profile, present) = lease;
-            let valid = present
-                && launcher
-                    .as_deref()
-                    .is_some_and(|token| self.launchers.valid(token, profile));
-            if !valid {
+        let mut picture = look(false);
+        let mut placed = picture.seated(speaker).and_then(|one| one.presence);
+        if placed.is_none() {
+            // Their first step may be newer than the picture.
+            picture = look(true);
+            placed = picture.seated(speaker).and_then(|one| one.presence);
+        }
+        let seated = picture
+            .seated(speaker)
+            .filter(|one| one.connection == member.connection)
+            .ok_or(Error::Key)?;
+        if self.requires_launcher() {
+            let (lease, profile) = &seated.lease;
+            let lease = lease.as_deref();
+            if !lease.is_some_and(|token| self.launchers.valid(token, *profile)) {
                 return Err(Error::Launcher);
             }
         }
-        Ok(split(roster))
+        // As the relay says of one it cannot place.
+        Ok((Arc::clone(&picture), placed.ok_or(Error::Rate)?))
     }
-}
-
-/// The players voice can place: seated, loaded in the current world, with a position the server
-/// accepted, in id order; each with the number of their connection.
-fn presences(lobby: &crate::app::Lobby) -> Vec<(Presence, u64)> {
-    let world = lobby.world_epoch;
-    lobby
-        .seats
-        .iter()
-        .filter(|(_, seat)| seat.left.is_none() && seat.loaded == Some(world))
-        .filter_map(|(player, seat)| {
-            let pose = lobby.players.get(player)?.motion?.transform?;
-            let presence = Presence {
-                id: player.get(),
-                position: pose.position(),
-                world,
-                bucket: lobby.entities.routing.bucket_of(*player),
-            };
-            Some((presence, seat.connection))
-        })
-        .collect()
-}
-
-/// The roster and each player's connection, apart.
-fn split(roster: Vec<(Presence, u64)>) -> (Vec<Presence>, BTreeMap<u64, u64>) {
-    let connections = roster
-        .iter()
-        .map(|(presence, connection)| (presence.id, *connection))
-        .collect();
-    (roster.into_iter().map(|(p, _)| p).collect(), connections)
 }

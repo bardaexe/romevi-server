@@ -59,7 +59,7 @@ use romevi_session::{Player, PlayerId};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{
     Arc,
-    atomic::{AtomicU64, AtomicUsize, Ordering},
+    atomic::{AtomicU64, AtomicUsize},
 };
 use std::time::Instant;
 
@@ -96,6 +96,10 @@ pub(crate) struct World<L> {
     /// The players connected now (those in their seat's grace left out), counted again at every
     /// change to the roster: read without the world's lock, as `changes` is.
     pub(crate) playing: Arc<AtomicUsize>,
+    /// Goes up when who is where changed by more than steps: with the roster, when a game
+    /// reports free roam and when a player changes routing bucket. Read without the world's
+    /// lock, as `changes` is: voice keeps a picture of everyone's place by it.
+    pub(crate) whereabouts: Arc<AtomicU64>,
     /// The resources' fight rules.
     pub(crate) fight_rules: fights::Rules,
     /// The blast referee's book: fires, burns, claims and the resources' blast rules.
@@ -164,6 +168,7 @@ impl<L> World<L> {
             seats_revision: 0,
             changes: Arc::default(),
             playing: Arc::default(),
+            whereabouts: Arc::default(),
             fight_rules: fights::Rules::default(),
             blasts: blasts::Book::default(),
             relations: peds::Relations::default(),
@@ -190,39 +195,6 @@ impl<L> World<L> {
             #[cfg(test)]
             expiry_walks: 0,
         }
-    }
-
-    /// The roster changed: a seat taken, left, taken back or freed.
-    pub(crate) fn roster_changed(&mut self) {
-        self.revision += 1;
-        self.playing.store(self.count_playing(), Ordering::Release);
-        self.changes.fetch_add(1, Ordering::Release);
-    }
-
-    /// The players connected now, counted seat by seat.
-    fn count_playing(&self) -> usize {
-        let here = |seat: &&roster::Seat<L>| seat.left.is_none() && seat.connection != 0;
-        self.seats.values().filter(here).count()
-    }
-
-    /// In the tests: the count kept is the count there is, so no change went by unsaid.
-    #[cfg(test)]
-    pub(crate) fn check_playing(&self) {
-        let kept = self.playing.load(Ordering::Acquire);
-        assert_eq!(kept, self.count_playing(), "a seat changed, not the roster");
-    }
-
-    /// A player's pose, or the health or death their seat keeps, changed.
-    pub(crate) fn pose_changed(&mut self) {
-        self.pose_revision += 1;
-        self.changes.fetch_add(1, Ordering::Release);
-    }
-
-    /// A seat changed in what the script host reads of it but the roster does not count: its
-    /// game's report of free roam.
-    pub(crate) fn seat_changed(&mut self) {
-        self.seats_revision += 1;
-        self.changes.fetch_add(1, Ordering::Release);
     }
 }
 

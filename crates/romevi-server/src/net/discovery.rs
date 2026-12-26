@@ -23,7 +23,7 @@ impl Hub {
     /// read.
     pub(crate) fn public_info(&self) -> Result<Info, Error> {
         // Counted as players come and go: a launcher asks every two seconds, for each player.
-        let players = self.playing.load(Ordering::Acquire);
+        let players = self.counts.playing.load(Ordering::Acquire);
         #[cfg(test)]
         self.world(|lobby| lobby.check_playing());
         let accounts = self.accounts.get();

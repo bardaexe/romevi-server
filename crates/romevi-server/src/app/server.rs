@@ -3,13 +3,14 @@
 
 //! The server: how it is started ([`ServerOptions`]), bound, run and closed ([`Closer`]).
 use crate::{
-    app::{Hub, Lobby},
+    app::{Hub, Lobby, lobby::Counts},
     identity::auth,
     net::{
         accept::accept,
         connection::{MOST_CONNECTIONS, word},
         datagrams,
         load::Load,
+        voice::Whereabouts,
     },
     store::world_file::WorldFile,
     world,
@@ -23,7 +24,7 @@ use std::{
     net::SocketAddr,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -122,7 +123,7 @@ impl Server {
         server_key: Fingerprint,
     ) -> Self {
         let address = endpoint.local_addr().unwrap_or(options.listen);
-        let (lobby, world_changes, playing) = watched_lobby();
+        let lobby = Lobby::new();
         let shared = Arc::new(Hub {
             public_name: Default::default(),
             portal_id: Default::default(),
@@ -156,9 +157,9 @@ impl Server {
             vouched: Default::default(),
             stream_workers: AtomicUsize::new(0),
             arrivals: Default::default(),
+            counts: Counts::of(&lobby),
+            whereabouts: Whereabouts::of(&lobby),
             lobby: Mutex::new(lobby),
-            world_changes,
-            playing,
             accounts: Default::default(),
             resources: Default::default(),
             voice: Default::default(),
@@ -330,14 +331,6 @@ impl Server {
         let shared = Arc::clone(&self.shared);
         thread::spawn(move || accept(&shared));
     }
-}
-
-/// A new lobby, and what of it is read without its lock: its count of changes and the number of
-/// players connected.
-fn watched_lobby() -> (Lobby, Arc<AtomicU64>, Arc<AtomicUsize>) {
-    let lobby = Lobby::new();
-    let (changes, playing) = (Arc::clone(&lobby.changes), Arc::clone(&lobby.playing));
-    (lobby, changes, playing)
 }
 
 /// The transport as a server uses it: room for [`MOST_CONNECTIONS`]. `direct`: who may reach

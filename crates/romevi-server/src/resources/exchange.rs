@@ -327,7 +327,7 @@ impl PlayerList {
         self.read_at
             .as_ref()
             .is_some_and(|(permissions, world, permitted)| {
-                server.world_changes.load(Ordering::Acquire) == *world
+                server.counts.changes.load(Ordering::Acquire) == *world
                     && permissions.load(Ordering::Acquire) == *permitted
             })
     }
