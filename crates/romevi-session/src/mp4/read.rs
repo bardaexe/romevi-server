@@ -14,6 +14,10 @@ const VERSION_AND_FLAGS: usize = 4;
 const FIELD: usize = 4;
 const SAMPLE: usize = 3 * FIELD;
 
+/// How many times its own length [`file_end`] looks at of a file's end at most: a recording of ours takes
+/// one, and a few more for bytes in a picture that look like a box.
+const WALKED: usize = 8;
+
 /// What a part says of its recording.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Facts {
@@ -69,18 +73,23 @@ pub fn part_facts(bytes: &[u8], first: bool) -> Option<Facts> {
 /// How far the whole fragments in `tail` reach, in ticks. `tail` is a recording's end, from
 /// anywhere in it: reading starts at the first `moof` from which whole boxes follow one another to
 /// the end, or to one cut off there.
+///
+/// Bytes that only look like a `moof` start a walk of their own, and a game that was changed can write a
+/// file of nothing else: the bytes looked at are bounded ([`WALKED`]).
 pub fn file_end(tail: &[u8]) -> Option<u64> {
     let kind_at = HEAD - kinds::MOOF.len();
+    let mut budget = tail.len().saturating_mul(WALKED);
     tail.windows(HEAD)
         .enumerate()
         .filter(|(_, bytes)| bytes[kind_at..] == kinds::MOOF)
-        .find_map(|(at, _)| furthest(&tail[at..]))
+        .find_map(|(at, _)| furthest(&tail[at..], &mut budget))
         .flatten()
 }
 
 /// How far the whole fragments of `bytes`, which start with a `moof`, reach: none when they are not
-/// a recording's boxes, and an inner none when no fragment of theirs is whole.
-fn furthest(mut bytes: &[u8]) -> Option<Option<u64>> {
+/// a recording's boxes, and an inner none when no fragment of theirs is whole, or when `budget`, the
+/// bytes that may still be looked at, is used up.
+fn furthest(mut bytes: &[u8], budget: &mut usize) -> Option<Option<u64>> {
     let (mut last, mut fragment) = (None, None);
     while let Some((kind, size)) = head(bytes) {
         // A fragment is never larger than a part, so neither is a box of it.
@@ -90,6 +99,12 @@ fn furthest(mut bytes: &[u8]) -> Option<Option<u64>> {
         let Some(whole) = bytes.get(..size) else {
             return Some(last);
         };
+        // A `mdat`'s bytes are only passed over.
+        let looked_at = if kind == kinds::MOOF { size } else { HEAD };
+        let Some(left) = budget.checked_sub(looked_at) else {
+            return Some(None);
+        };
+        *budget = left;
         if kind == kinds::MOOF {
             fragment = Some(&whole[HEAD..]);
         } else {

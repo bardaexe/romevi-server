@@ -183,3 +183,22 @@ fn a_cut_box_or_boxes_out_of_order_are_refused() {
         "a box to the end of the file"
     );
 }
+
+/// A file a changed game could write: nothing but box heads, each of which starts a walk to the end. The
+/// server reads it while its resources wait.
+#[test]
+fn a_file_made_to_be_slow_is_given_up() {
+    let small = |kind: &[u8; 4]| [&8u32.to_be_bytes()[..], kind].concat();
+    let mut heads = small(b"moof").repeat(64 * 1024);
+    heads.extend(small(b"junk"));
+    assert_eq!(file_end(&heads), None);
+    // Each inside the one before, all ending where a `mdat` begins.
+    let mut nested = Vec::new();
+    let depth = 32 * 1024;
+    for level in 0..depth {
+        nested.extend(((depth - level) as u32 * 8).to_be_bytes());
+        nested.extend(b"moof");
+    }
+    nested.extend(small(b"mdat"));
+    assert_eq!(file_end(&nested), None);
+}
