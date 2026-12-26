@@ -45,6 +45,7 @@
 - A resource can read its own PNG pictures, for the phone's icons and albums.
 - A resource that stops gives the player back what it changed: they are no longer left invisible, frozen, invincible or with a faded screen.
 - Every door of a vehicle opens, shuts and comes off the same for everyone.
+- Natives that take a whole number, such as a bone, a count or a hash, no longer refuse it at random.
 - A player whose game takes the server's messages too slowly no longer makes the server use more and more memory.
 
 Everything in detail: https://docs.romevi.net/owners/updating and, for script developers, https://docs.romevi.net/developers/migrating
