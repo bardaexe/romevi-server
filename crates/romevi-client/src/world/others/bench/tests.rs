@@ -7,6 +7,7 @@ use super::measure::{Measured, measure};
 use super::network::{BAD, FRIEND, GOOD, Line};
 use super::path::Path;
 use super::run::{Setup, run};
+use super::walker::Stops;
 
 /// A walk, a run and a sprint, in metres a second, and a car.
 const WALK: f32 = 1.5;
@@ -72,6 +73,7 @@ fn measured((path, on_foot): (&Path, bool), line: Line, theirs: f64, ours: f64) 
         ours,
         on_foot,
         settles: on_foot && !path.jumps(),
+        stops: Stops::Slowing,
     };
     measure(path, &run(&setup))
 }
@@ -170,4 +172,28 @@ fn a_slow_game_at_the_other_end_makes_no_jumps() {
     let path = Path::made(0.8, &[(10.0, RUN, 0.4)]);
     let m = measured((&path, true), FRIEND, 20.0, 60.0);
     assert_eq!((m.jumps, m.puts), (0, 0), "{m:?}");
+}
+
+/// A ped that does not stop by itself while it is held is stopped soon after its player.
+#[test]
+fn a_ped_that_does_not_stop_by_itself_stops_with_its_player() {
+    let path = Path::made(0.8, &[(4.0, SPRINT, 0.0), (6.0, 0.0, 0.0)]);
+    for stops in [Stops::Climbing, Stops::Leaping] {
+        for ours in [20.0, 30.0, 45.0, 60.0, 165.0] {
+            let setup = Setup {
+                path: &path,
+                line: GOOD,
+                theirs: 60.0,
+                ours,
+                on_foot: true,
+                settles: true,
+                stops,
+            };
+            let m = measure(&path, &run(&setup));
+            let which = format!("{stops:?}, {ours} fps: {m:?}");
+            // One that only walks on is stopped a little over a second after: a last leap or two of
+            // 6 cm fall into the time the rest is judged in.
+            assert!(m.strays < 0.3 && m.puts == 0, "{which}");
+        }
+    }
 }
