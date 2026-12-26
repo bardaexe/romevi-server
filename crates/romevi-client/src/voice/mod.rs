@@ -108,6 +108,16 @@ pub(crate) fn badge_shown(shown: bool) {
     }
 }
 
+/// The players this game heard talking just now, for their faces.
+pub(crate) fn talkers(now: Instant) -> Vec<u64> {
+    VOICE.heard_recently(now)
+}
+
+/// Whether the local player's speech goes out now, for their face.
+pub(crate) fn talking(now: Instant) -> bool {
+    VOICE.sign(now) == Some(Sign::Talking)
+}
+
 /// One of the game's voice calls an in-game function makes about another player
 /// (`romevi_session::datagram::voice::local`): its answer, or why not.
 pub(crate) fn local(call: u64, args: &[Value]) -> Result<Vec<Value>, String> {

@@ -1128,6 +1128,13 @@ description = "Turning it on again gives the opened doors their locks back. Abou
 example = "on"
 
 [[setting]]
+name = "talking_faces"
+summary = "Players' mouths move while they talk on voice. Off: faces stay as the game has them."
+description = "Each game plays the game's own talking clips on the face of every player it hears, and on its own player's while their voice goes out; nothing more goes over the network. A clip ends by itself, so a face that stops talking goes back within a few seconds. A resource may turn it off for one player (`player:SetGameSystem`) or a bucket (`bucket:SetGameSystem`): that player's game then moves no face. Not checked in the game yet."
+example = "off"
+see = ["ref:setting/voice_radius", "ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+
+[[setting]]
 name = "rentals"
 summary = "The game's own scooter rentals in every player's game. Off: each game keeps the game's rentals held, so their icons leave the map and the game's cash is not spent on them."
 description = "The game's story holds the rentals and free roam never releases them, so on (the default) each game releases them as it releases the other places. Off, each game holds them itself as well. Whether a held rental only loses its icon or also cannot be used needs checking in the game."

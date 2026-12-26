@@ -25,7 +25,7 @@
     "aces": 39,
     "classes": 69,
     "commands": 42,
-    "convars": 173,
+    "convars": 174,
     "globals": 2,
     "manifest": 14,
     "members": 862,
@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 27,
-    "settings": 223,
+    "settings": 224,
     "shapes": 89
   },
   "classes": [
@@ -20818,7 +20818,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,\n`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,\n`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, `talking_faces`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -40873,6 +40873,27 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/talking_faces",
+      "name": "talking_faces",
+      "summary": "Players' mouths move while they talk on voice. Off: faces stay as the game has them.",
+      "description": "Each game plays the game's own talking clips on the face of every player it hears, and on its own player's while their voice goes out; nothing more goes over the network. A clip ends by itself, so a face that stops talking goes back within a few seconds. A resource may turn it off for one player (`player:SetGameSystem`) or a bucket (`bucket:SetGameSystem`): that player's game then moves no face. Not checked in the game yet.",
+      "type": "switch",
+      "takes": "on or off (also 1/0, true/false, yes/no)",
+      "range": null,
+      "default": "on",
+      "live": true,
+      "console": "set",
+      "convar": true,
+      "status": "active",
+      "example": "set talking_faces \"off\"",
+      "see": [
+        "ref:setting/voice_radius",
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/tattoo_shops",
       "name": "tattoo_shops",
       "summary": "Tattoo parlours in every player's game: off, no blip and nothing happens there. The game has one map category for all its shops: their icons leave the map once every shop type is off. The rest is not yet active: it takes effect when this kind of place opens in a later update.",
@@ -42777,6 +42798,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/talk_prompt"
+    },
+    {
+      "id": "ref:convar/talking_faces",
+      "name": "talking_faces",
+      "summary": "Players' mouths move while they talk on voice. Off: faces stay as the game has them.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/talking_faces"
     },
     {
       "id": "ref:convar/tattoo_shops",

@@ -416,6 +416,10 @@ Settings {
             "off",
         ),
         (
+            "talking_faces",
+            "on",
+        ),
+        (
             "combat_roll",
             "off",
         ),

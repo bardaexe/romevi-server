@@ -10106,7 +10106,7 @@ function Player_methods:GetAimTarget() end
 ---`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,
 ---`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,
 ---`body_loot`, `weapon_drops`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,
----`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, the unlocks such as
+---`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, `talking_faces`, the unlocks such as
 ---`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type
 ---(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.cfg
 ---and over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this

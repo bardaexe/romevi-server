@@ -692,6 +692,7 @@ fn every_shared_world_setting_is_a_server_cfg_line_and_bad_values_fail() {
         ("death_filter", "off"),
         ("minimap_auto_hide", "off"),
         ("story_door_locks", "on"),
+        ("talking_faces", "off"),
         ("death_respawn_ms", "2500"),
         ("death_respawn_points", "1 2 3 90, 4 5 6"),
         ("radio_station_url", "https://radio.example.com/live.ogg"),

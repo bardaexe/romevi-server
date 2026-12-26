@@ -69,7 +69,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
             now: Instant::now(),
         },
     );
-    voice(&view, reading.as_ref());
+    voice(&game, &view, reading.as_ref());
     crate::world::body_poses::tick(&game, session, &view, reading.as_ref());
     crate::world::indoors::tick(&game, view.in_world, reading.as_ref());
     // Resources' interactions, menus and notices, then their apps in the game's own phone.
@@ -145,8 +145,10 @@ fn resources_ui(
 }
 
 /// Voice: where the listener and the other players are, for its mix, and its sign over the
-/// picture, which the open microphone needs to have been drawn lately.
+/// picture, which the open microphone needs to have been drawn lately; then the faces of who
+/// talks, on the stand-ins just published and on the player's own ped.
 fn voice(
+    game: &Game,
     view: &crate::platform::session::FrameView,
     reading: Option<&crate::game::local::Reading>,
 ) {
@@ -160,7 +162,15 @@ fn voice(
         romevi_voice::state::Sign::Talking => crate::pages::voice_badge::Badge::Talking,
         romevi_voice::state::Sign::Listening => crate::pages::voice_badge::Badge::Listening,
     }));
-    crate::voice::badge_shown(crate::pages::voice_badge::seen(Instant::now()));
+    let now = Instant::now();
+    crate::voice::badge_shown(crate::pages::voice_badge::seen(now));
+    crate::world::talking::tick(
+        game,
+        view.in_world,
+        crate::voice::talking(now),
+        &crate::voice::talkers(now),
+        now,
+    );
 }
 
 /// The shared entities near this player, in their order, after the census's game systems: the
