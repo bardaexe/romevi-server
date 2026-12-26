@@ -47,6 +47,7 @@ mod book;
 pub(crate) mod causes;
 mod claims;
 pub(crate) mod kinds;
+pub(crate) mod lasting;
 pub(crate) mod orders;
 mod rules;
 #[cfg(test)]
@@ -92,6 +93,23 @@ const FIRE_HEIGHT: f32 = 3.0;
 pub(crate) const FIRE_LIFE: Duration = Duration::from_secs(20);
 /// Fires the server keeps; the oldest goes first.
 const MAX_FIRES: usize = 64;
+/// The longest a resource's fire may last (`World.StartFire`'s `duration`), in seconds.
+pub(crate) const MAX_FIRE_SECONDS: u32 = 600;
+/// Lasting fires the server keeps at once, of every resource.
+pub(crate) const MAX_LASTING_FIRES: usize = 32;
+/// Lasting fires one resource keeps at once.
+pub(crate) const MAX_LASTING_FIRES_PER_RESOURCE: usize = 16;
+/// A game near a lasting fire is ordered to light it again this long after the last time. How
+/// long a script fire burns in the game by itself is not known yet (to be checked in the game):
+/// this is [`FIRE_LIFE`], and an order where the fire still burns starts nothing (the game
+/// checks), so a shorter time costs only orders.
+pub(crate) const RELIGHT_EVERY: Duration = FIRE_LIFE;
+/// A lasting fire that ends is put out this far round its place: as far as the game's fire is
+/// taken to spread from it (the game's own `SPREAD_REACH`).
+pub(crate) const FIRE_OUT_REACH: f32 = 10.0;
+/// The nearest and farthest `World.StopFiresNear` puts fires out, in metres.
+pub(crate) const MIN_FIRE_OUT_RADIUS: f32 = 0.5;
+pub(crate) const MAX_FIRE_OUT_RADIUS: f32 = 100.0;
 /// How long a player burns.
 pub(crate) const BURN: Duration = Duration::from_secs(6);
 /// What burning takes, in points of a 100-point bar a second.

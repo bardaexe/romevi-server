@@ -287,6 +287,14 @@ pub struct Fire {
     pub weapon: u32,
 }
 
+/// Put out every fire within `radius` metres of `at` (protocol 48): a fire the server kept
+/// ended, or a resource put out what burns there.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FireOut {
+    pub at: [f32; 3],
+    pub radius: f32,
+}
+
 /// What kind of claim a game made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

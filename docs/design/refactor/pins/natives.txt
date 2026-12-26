@@ -10,7 +10,8 @@ src/combat/blasts/tick.rs::burning: IS_ENTITY_ON_FIRE/1
 src/combat/blasts/tick.rs::explosion_args: ADD_OWNED_EXPLOSION ADD_EXPLOSION
 src/combat/blasts/tick.rs::explode: _REMOVE_ALL_PROJECTILES_OWNED_BY_PED/1
 src/combat/blasts/tick.rs::fly: SHOOT_SINGLE_BULLET_BETWEEN_COORDS
-src/combat/blasts/tick.rs::ignite: START_ENTITY_FIRE/4 START_SCRIPT_FIRE/5
+src/combat/blasts/tick.rs::ignite: START_ENTITY_FIRE/4 GET_NUMBER_OF_FIRES_IN_RANGE START_SCRIPT_FIRE/5
+src/combat/blasts/tick.rs::put_out: STOP_FIRE_IN_RANGE
 src/combat/shown.rs::show: APPLY_DAMAGE_TO_PED/7
 src/combat/shown.rs::health_of: GET_ENTITY_HEALTH
 src/combat/shown.rs::set_health: SET_ENTITY_HEALTH/6

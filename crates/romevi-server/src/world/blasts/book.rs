@@ -9,6 +9,7 @@ use std::time::Instant;
 use romevi_session::PlayerId;
 
 use super::causes::Traces;
+use super::lasting::Lasting;
 use super::{
     BURN, BURN_GAP, BURN_PER_SECOND, BURN_STEP, FIRE_HEIGHT, FIRE_LIFE, FIRE_REACH, MAX_FIRES,
     Rules,
@@ -75,17 +76,23 @@ pub(crate) struct Book {
     pub(super) minutes: BTreeMap<PlayerId, (Instant, u32)>,
     /// The latest blasts the server took.
     pub(super) traces: Traces,
+    /// The fires resources keep burning for a time of their own.
+    pub(crate) lasting: Lasting,
 }
 
 impl Book {
     /// No fire is kept and no one burns: a sync has nothing to do here.
     pub(crate) fn quiet(&self) -> bool {
-        self.fires.is_empty() && self.burns.is_empty() && self.aflame.is_empty()
+        self.fires.is_empty()
+            && self.burns.is_empty()
+            && self.aflame.is_empty()
+            && self.lasting.is_empty()
     }
 
     /// Forget the players who left (`present` is false for them): their launches, burns,
-    /// claims and what their games said.
+    /// claims, what their games said and which lasting fires they were shown.
     pub(crate) fn prune(&mut self, present: impl Fn(PlayerId) -> bool) {
+        self.lasting.forget(&present);
         self.flights.retain(|_, flight| present(flight.owner));
         self.burns.retain(|player, _| present(*player));
         self.aflame.retain(|player| present(*player));
@@ -94,8 +101,10 @@ impl Book {
         self.minutes.retain(|player, _| present(*player));
     }
 
-    /// `player` went to another routing bucket: their launches and their burn are the old one's.
+    /// `player` went to another routing bucket: their launches, their burn and the lasting fires
+    /// they were shown are the old one's.
     pub(crate) fn moved(&mut self, player: PlayerId) {
+        self.lasting.forget(|other| other != player);
         self.flights.retain(|_, flight| flight.owner != player);
         self.burns.remove(&player);
         self.aflame.remove(&player);
@@ -234,14 +243,7 @@ impl Book {
         };
         let mut exposure = Exposure::default();
         let burning = self.burns.get(&player).is_some_and(|burn| burn.until > now);
-        if !burning
-            && let Some(fire) = self.fires.iter().rev().find(|fire| {
-                fire.bucket == bucket
-                    && (position[0] - fire.at[0]).hypot(position[1] - fire.at[1]) <= FIRE_REACH
-                    && (position[2] - fire.at[2]).abs() <= FIRE_HEIGHT
-            })
-        {
-            let (owner, weapon) = (fire.owner, fire.weapon);
+        if !burning && let Some((owner, weapon)) = self.reaching(bucket, position) {
             self.ignite(player, owner, weapon, now);
             exposure.caught = Some((owner, weapon));
         }
@@ -273,6 +275,23 @@ impl Book {
             self.burns.remove(&player);
         }
         exposure
+    }
+
+    /// The fire of bucket `bucket` whose flames reach a player at `position`, the newest first,
+    /// a lasting one before the others: who is blamed, and with what.
+    fn reaching(&self, bucket: u32, position: [f32; 3]) -> Option<(Option<PlayerId>, u32)> {
+        let near = |at: [f32; 3]| {
+            (position[0] - at[0]).hypot(position[1] - at[1]) <= FIRE_REACH
+                && (position[2] - at[2]).abs() <= FIRE_HEIGHT
+        };
+        let lasting = self.lasting.reaching(bucket, near).map(|owner| (owner, 0));
+        lasting.or_else(|| {
+            self.fires
+                .iter()
+                .rev()
+                .find(|fire| fire.bucket == bucket && near(fire.at))
+                .map(|fire| (fire.owner, fire.weapon))
+        })
     }
 
     /// The launches waiting, for tests.

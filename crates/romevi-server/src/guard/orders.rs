@@ -87,6 +87,7 @@ fn kind(order: &Order) -> Kind {
         | Order::SpawnTaken(_)
         | Order::SpawnHeld(_)
         | Order::Projectile(_)
+        | Order::FireOut(_)
         | Order::Relationships(_)
         | Order::Streets(_)
         | Order::Appearances(_)

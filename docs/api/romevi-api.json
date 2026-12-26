@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "40",
+  "protocol": "48",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,13 +28,13 @@
     "convars": 173,
     "globals": 2,
     "manifest": 14,
-    "members": 862,
+    "members": 865,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 27,
     "settings": 223,
-    "shapes": 89
+    "shapes": 91
   },
   "classes": [
     {
@@ -31883,7 +31883,7 @@
             "server"
           ],
           "summary": "A fire on the ground.",
-          "description": "",
+          "description": "Without a duration the games within 250 m are told to start it once, and the server keeps it for\nits damage for 20 seconds. With `options.duration` it lasts that long: a player who comes within\n250 m later is shown it too, a game near it lights it again where the game let it burn out, it\nsets alight whoever comes into it for as long as it lasts, and `World.StopFire` puts it out\nsooner. Raises when the server keeps 32 such fires already, or this resource 16. They go out when\nthe resource stops.",
           "params": [
             {
               "name": "position",
@@ -31897,13 +31897,24 @@
               "type": "Player|integer",
               "optional": true,
               "variadic": false,
-              "doc": "The player blamed for its damage."
+              "doc": "The player blamed for its damage; the fire burns in their routing bucket (bucket 0 without one)."
+            },
+            {
+              "name": "options",
+              "type": "FireOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
             }
           ],
           "returns": [
             {
               "type": "boolean",
               "doc": ""
+            },
+            {
+              "type": "integer?",
+              "doc": "With a duration: the fire's id, for `World.StopFire`."
             }
           ],
           "reasons": [],
@@ -31914,6 +31925,117 @@
             {
               "title": "Start a fire where the player stands",
               "lua": "Command.Register('fire', function(player)\n    if not player then return end\n    World.StartFire(player:GetPosition(), player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:function/World.StopFire",
+          "name": "StopFire",
+          "sides": [
+            "server"
+          ],
+          "summary": "Puts out one of this resource's lasting fires, in every game near it.",
+          "description": "",
+          "params": [
+            {
+              "name": "id",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The id `World.StartFire` gave."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when this resource has no fire of that id (another resource's, or one that went out)."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A campfire that burns for ten minutes, put out on a command",
+              "lua": "local campfire\n\nCommand.Register('campfire', function(player)\n    if not player then return end\n    local _, id = World.StartFire(player:GetPosition(), player, { duration = 600 })\n    campfire = id\nend)\n\nCommand.Register('douse', function(player)\n    if campfire and World.StopFire(campfire) then print('The campfire is out') end\n    campfire = nil\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:function/World.StopFiresNear",
+          "name": "StopFiresNear",
+          "sides": [
+            "server"
+          ],
+          "summary": "Puts out whatever burns near a place, in every game near it.",
+          "description": "The lasting fires of every resource there end; any other fire there is put out in the games near too.",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "The centre, on the map."
+            },
+            {
+              "name": "radius",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "In metres, 0.5 to 100."
+            },
+            {
+              "name": "options",
+              "type": "MapObjectOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": "The routing bucket; 0 when left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": "How many lasting fires ended."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put out every fire around the player",
+              "lua": "Command.Register('extinguish', function(player)\n    if not player then return end\n    local ended = World.StopFiresNear(player:GetPosition(), 15)\n    print(ended .. ' lasting fires ended')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/world.api.toml"
+        },
+        {
+          "id": "ref:function/World.GetFires",
+          "name": "GetFires",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource's lasting fires, by id.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "LastingFire[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List this resource's lasting fires",
+              "lua": "Command.Register('fires', function(player)\n    for _, fire in ipairs(World.GetFires()) do\n        print(fire.id, fire.position, math.floor(fire.secondsLeft) .. ' s left')\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/world.api.toml"
@@ -33228,6 +33350,23 @@
       "defined_in": "crates/romevi-script/src/api/files.api.toml"
     },
     {
+      "id": "ref:shape/FireOptions",
+      "name": "FireOptions",
+      "summary": "What `World.StartFire` takes besides the place and the owner.",
+      "description": "",
+      "fields": [
+        {
+          "name": "duration",
+          "type": "number",
+          "optional": true,
+          "doc": "Seconds it lasts, 1 to 600. Left out, the fire is ordered once and kept 20 seconds."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/world.api.toml"
+    },
+    {
       "id": "ref:shape/HttpRequestOptions",
       "name": "HttpRequestOptions",
       "summary": "What `Http.Request` sends.",
@@ -33373,6 +33512,41 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/interaction.api.toml"
+    },
+    {
+      "id": "ref:shape/LastingFire",
+      "name": "LastingFire",
+      "summary": "One of a resource's lasting fires (`World.GetFires`).",
+      "description": "",
+      "fields": [
+        {
+          "name": "id",
+          "type": "integer",
+          "optional": false,
+          "doc": "Its id, as `World.StartFire` gave it."
+        },
+        {
+          "name": "position",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "Where it burns."
+        },
+        {
+          "name": "owner",
+          "type": "Player?",
+          "optional": false,
+          "doc": "The player blamed for its damage, while they are on the server."
+        },
+        {
+          "name": "secondsLeft",
+          "type": "number",
+          "optional": false,
+          "doc": "How long until it goes out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/world.api.toml"
     },
     {
       "id": "ref:shape/MapObject",
