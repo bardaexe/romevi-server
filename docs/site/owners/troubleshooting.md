@@ -176,6 +176,10 @@ how the server is reached ([Reach](server-toml.md#reach)):
   `stun` under `[network]`.
 - `(the port changes)`: your router (or your provider's network) shows another port to each
   address, which hole punching cannot pass. Forward the port, or turn on UPnP.
+- `UPnP port 46060 (behind the provider's shared address)`: the router forwards the port, but your
+  provider shares its public address among customers, so nobody reaches it from the internet.
+  Use [your own relay](relay.md) or a virtual network
+  ([When no port can be opened](server-toml.md#reach)).
 - Listed, but a player's launcher says "Could not reach the server": that player's own network
   may change ports too (some mobile networks do). Forward the port so they can join directly.
 - Players on the home network do not see the server under **On this network**: the system

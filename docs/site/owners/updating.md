@@ -127,6 +127,9 @@ log as such, and no build is looked for until the key is fixed.
 Stop the server and move the files from `updates/previous` back beside the program, then turn
 `automatic` back to `false` so the server does not install the newer build again at its next start.
 
+The same folder helps when the power fails in the very moment the server installs a build and the
+program is missing afterwards (Windows): move it back from `updates/previous` and start it.
+
 ### Running as a service
 
 With `restart_when_empty = true`, the server restarts in place: on Linux the new program takes
