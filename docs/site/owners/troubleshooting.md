@@ -190,7 +190,9 @@ how the server is reached ([Reach](server-toml.md#reach)):
   under `[network]`), and the firewall must let UDP 46060 and 46070 to 46077 in on the virtual
   network's adapter, which Windows often counts as a public network. Both PCs must be connected
   to the virtual network, and a network that carries no broadcasts (Tailscale) does not show the
-  server in the list ([Virtual networks](server-toml.md#reach)).
+  server in the list ([Virtual networks](server-toml.md#reach)). They can always join with
+  [Direct connect](../players/joining.md#direct-connect), at your PC's address in the virtual network,
+  which needs UDP 46060 only.
 
 **The relay is not linked.** `relays` on the console, and the log, say why:
 

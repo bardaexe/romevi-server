@@ -123,9 +123,60 @@ server's key when it joins: a server that names a page on the portal must match 
 
 A virtual network counts too: when you and the server's PC are in the same Radmin VPN, Hamachi
 or ZeroTier network, the server shows under **On this network** while you are connected to it,
-and you join it there. If it does not show, the server's owner checks their firewall and
-settings ([Virtual networks](../owners/server-toml.md#reach)). Networks that carry no broadcasts,
-such as Tailscale, do not show servers in the list.
+and you join it there. If it does not show, join it by its address with
+[Direct connect](#direct-connect). Networks that carry no broadcasts, such as Tailscale, never show
+servers here: Direct connect is the way there.
+
+## Direct connect
+
+**Direct connect**, beside the search in the server list and in Home, joins a server by its address.
+Use it for a server that is in no list, or that the list cannot reach. The launcher first looks at the
+server, and joins it only when a ROME VI server answers there.
+
+You can type or paste:
+
+| What | Example |
+| --- | --- |
+| This PC | `localhost` |
+| An address, with a port or without one | `192.168.1.20`, `26.10.20.30:46061` |
+| A host name, with a port or without one | `play.example.com:46060` |
+| An IPv6 address, in brackets when a port follows | `[fd00::20]:46060` |
+| A server's link, or the address of its page on the portal | what **Copy link** gives you |
+
+Without a port, the launcher uses 46060, the port a server has unless its owner chose another. The
+last addresses you joined are listed below the field, on your PC only; the cross takes one off.
+
+**When it asks whether you trust the server.** A server that has a page on the portal is checked
+there: the portal must confirm that this is the server it knows, or you do not get in. A server
+without one is known to nobody but its owner, so the launcher asks you first and shows its
+**fingerprint**, the first characters of the server's key. Ask the owner, in a message or a call,
+what `romevi-server server-key` shows on their PC: it begins with the same characters. Join only
+servers of people you know this way.
+
+After your yes, the launcher remembers the key for that address and does not ask again. If it asks
+again later and shows a **Fingerprint before** and a **Fingerprint now**, the server's key has changed. That is normal when
+the owner installed the server anew; if they did not, do not join.
+
+**A friend whose server cannot be opened to the internet.** Some internet providers put many homes
+behind one shared address, so no port can be opened there. A virtual network gets around that: you
+and your friend both join the same one (Radmin VPN, Hamachi, ZeroTier, Tailscale), and you type the
+address your friend's PC has **in that network** into Direct connect. The network's own app shows it:
+usually `26.x.x.x` in Radmin VPN, `25.x.x.x` in Hamachi and `100.x.x.x` in Tailscale. The address
+their router has on the internet does not work for this.
+
+**When nothing answers**, check in this order:
+
+1. The server is running, and the address and port are right. The server's console shows its port
+   with `status`.
+2. In a virtual network: both PCs are connected to the same network now, and its app shows your
+   friend's PC as online.
+3. The server takes players from other PCs: the owner has `listen = "0.0.0.0:46060"` under
+   `[network]` in `server.toml`, not `127.0.0.1`.
+4. The firewall on the **server's** PC lets `romevi-server` in on private **and** public networks:
+   Windows often counts a virtual network as a public one. Another security program may have a
+   firewall of its own. Your own PC needs no rule.
+5. Over the internet, without a virtual network: the owner opened **UDP** port 46060, not TCP
+   ([Open your port](../owners/install.md#4-open-your-port)).
 
 ## Links from the web
 
