@@ -28,6 +28,8 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     if crate::platform::host::current() != Role::Online {
         return idle();
     }
+    // Answers the anti-cheat, when the launcher started one beside this game.
+    crate::platform::guard::start();
 
     let verified = Verified::check(image);
     let missing = verified.missing();

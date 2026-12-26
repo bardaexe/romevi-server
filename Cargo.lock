@@ -5561,6 +5561,7 @@ dependencies = [
  "png",
  "romevi-abi",
  "romevi-game",
+ "romevi-guard-api",
  "romevi-link",
  "romevi-natives",
  "romevi-nui",

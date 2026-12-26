@@ -4,7 +4,7 @@
 # Layers of romevi-client for scripts/check-layers.py (docs/design/ARCHITECTURE.md, "Layers").
 
 [crate]
-uses = ["romevi-abi", "romevi-game", "romevi-prompts", "romevi-natives", "romevi-session", "romevi-link", "romevi-nui", "romevi-script-loader", "romevi-voice"]
+uses = ["romevi-abi", "romevi-game", "romevi-prompts", "romevi-natives", "romevi-session", "romevi-link", "romevi-nui", "romevi-script-loader", "romevi-voice", "romevi-guard-api"]
 
 [modules]
 # Exception: settings.rs lists every setting with its default, the game UI's
