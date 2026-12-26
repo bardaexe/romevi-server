@@ -1,15 +1,49 @@
 ---
-title: Moving to protocol 40
-description: What changed for resource authors in protocols 39 and 40 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
+title: Moving to protocol 43
+description: What changed for resource authors in protocols 39 to 43 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 40
+# Moving to protocol 43
 
-This build of ROME VI speaks protocol 40. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
+This build of ROME VI speaks protocol 47. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
+
+## What protocol 47 adds
+
+Players need a game build of protocol 47. Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:RecordScreen`](ref:method/Player:RecordScreen) | A player whose PC has no working H.264 encoder (Wine, Proton, a Windows N edition) is recorded in Motion JPEG instead of being refused; [`recording:GetCodec()`](ref:method/Recording:GetCodec) and the file's `codec` say which | Nothing; convert a Motion JPEG file before you hand it to a web browser ([Recordings of players](recordings.md#without-an-h264-encoder)) |
+
+## What protocol 44 adds
+
+Players need a game build of protocol 44. Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:RecordScreen`](ref:method/Player:RecordScreen) | New: a recording of a player's screen into an MP4 file of your resource's, once the player allows it in their game | Use it for replays and reports ([Recordings of players](recordings.md#recording-the-screen)) |
+| [`recordings_max_screen_kbps`](ref:setting/recordings_max_screen_kbps) | New setting: the most bitrate a screen recording is encoded at (1500 kbit/s unless set) | Nothing, unless you want another |
+
+## What protocol 43 adds
+
+Players need a game build of protocol 43. Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:RecordVoice`](ref:method/Player:RecordVoice), [`Recording`](ref:class/Recording) | New: a recording of a player's microphone into a file of your resource's, once the player allows it in their game | Use it for voicemails and reports instead of sending voice to a page ([Recordings of players](recordings.md)) |
+
+## What protocol 42 changes
+
+### Screenshots the player allows in their game
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:TakePhoto`](ref:method/Player:TakePhoto) | The player's own game asks them and keeps the answer on their PC; the portal's `screenshots` permission no longer decides it. A new second argument, `reason`, is shown on the prompt. The refusal reads `the player did not allow screenshots` | Give a `reason`; don't ask `player:GetProfile('screenshots')` first, it no longer decides anything ([Screenshots of players](captures.md)) |
+| `player:GetProfile('screenshots')` | Still accepted, but it no longer lets a server take screenshots | Nothing, or stop asking for it |
 
 ## What protocol 40 adds
 
@@ -591,7 +625,7 @@ stops working.
 
 | Where | What changed | What you do |
 | --- | --- | --- |
-| [`player:TakePhoto`](ref:method/Player:TakePhoto) | New: a photo of the player's game as a PNG, only while they share `screenshots` with your server | Use it where your server needs to see a player's screen ([Photos of the player's game](player-profiles.md#photos-of-the-players-game)) |
+| [`player:TakePhoto`](ref:method/Player:TakePhoto) | New: a photo of the player's game as a PNG, only while they share `screenshots` with your server | Use it where your server needs to see a player's screen ([Screenshots of players](captures.md)) |
 | [`player:GetProfile`](ref:method/Player:GetProfile) | The field `screenshots`: the permission `player:TakePhoto` needs | Ask it when you want to know the player's decision without taking a photo |
 | [`player:GetProfile`](ref:method/Player:GetProfile) | `avatar`, `username` and `nickname` are always shared: a player can no longer refuse them | Nothing; code that handled their refusal still works, it is no longer needed |
 

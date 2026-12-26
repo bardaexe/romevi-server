@@ -15,7 +15,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{effects::Table, stages::Capturing};
+use crate::{
+    effects::Table,
+    stages::{Capturing, RecordSink},
+};
 use romevi_session::datagram::voice::{DEFAULT_VOLUME, MAX_VOLUME};
 
 /// How long a scene counts once set: after this the workers act as if there were none.
@@ -263,6 +266,8 @@ struct Inner {
     /// Counts starts and stops, so a worker still winding down after a stop cannot change
     /// what the next run shows.
     run: u64,
+    /// Where a recording of the microphone goes, while one is under way.
+    recording: Option<Arc<dyn RecordSink>>,
 }
 
 /// The state the game and the voice workers share.
@@ -453,14 +458,27 @@ impl Voice {
         let inner = self.lock();
         let talk = inner.talk;
         let open = inner.settings.mode == Mode::OpenMicrophone && inner.badge_shown;
-        let wanted =
-            inner.status.enabled && talk.in_front && leased(&inner, now) && (talk.key_held || open);
-        wanted.then(|| Capturing {
-            key_held: talk.key_held,
-            open_microphone: open,
+        let live = inner.status.enabled && talk.in_front && leased(&inner, now);
+        let wanted = live && (talk.key_held || open);
+        // A recording keeps the microphone open without the key, and sends nothing live.
+        let recording = inner.status.enabled && inner.recording.is_some();
+        (wanted || recording).then(|| Capturing {
+            key_held: wanted && talk.key_held,
+            open_microphone: wanted && open,
             noise_suppression: inner.settings.noise_suppression,
             microphone_percent: inner.settings.microphone_percent,
         })
+    }
+
+    /// Where a recording of the microphone goes from now on; none ends it. The microphone stays
+    /// open while one is set (and voice is on), whether or not the player talks.
+    pub fn set_recording(&self, sink: Option<Arc<dyn RecordSink>>) {
+        self.lock().recording = sink;
+    }
+
+    /// Where a recording goes now, if one is under way.
+    pub(crate) fn recording(&self) -> Option<Arc<dyn RecordSink>> {
+        self.lock().recording.clone()
     }
 
     /// One captured frame at peak `level`: whether speech `went` out with it.

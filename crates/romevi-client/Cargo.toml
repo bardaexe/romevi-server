@@ -54,6 +54,11 @@ windows = { workspace = true, features = [
     "Win32_Graphics_Dxgi_Common",
     # The framework's own notice over the game, its text drawn with the system's font (notice.rs).
     "Win32_Graphics_Gdi",
+    # Screen recordings: Windows' own H.264 encoder, and the settings it takes (capture/screen/).
+    "Win32_Media_MediaFoundation",
+    "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_System_Variant",
     # The key prompts: the keyboard layout's characters, and the pads used last (prompts/).
     "Win32_UI_Input",
     "Win32_UI_Input_KeyboardAndMouse",
@@ -65,6 +70,11 @@ windows = { workspace = true, features = [
     # The threads that carry the pages' words run above normal (pages/host/process.rs).
     "Win32_System_Threading",
 ] }
+
+[dev-dependencies]
+# Decodes what the screen recording's own JPEG encoder writes, in its tests (MIT OR Apache-2.0
+# OR Zlib; already in the lock file).
+zune-jpeg = "0.5"
 
 [target.'cfg(windows)'.dev-dependencies]
 windows = { workspace = true, features = ["Win32_Graphics_Dxgi", "Win32_Security", "Win32_System_Threading"] }

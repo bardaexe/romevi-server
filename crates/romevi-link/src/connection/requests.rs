@@ -49,6 +49,12 @@ impl Connection {
         FilesLink(self.quic.clone())
     }
 
+    /// What opens the capture stream (the player's recordings) on this connection, from another
+    /// thread.
+    pub fn capture_link(&self) -> crate::CaptureLink {
+        crate::CaptureLink(self.quic.clone())
+    }
+
     /// A new stream on this connection for a companion channel (voice): its first line says
     /// what it is, and the seat is the connection's.
     pub fn open_stream(&self) -> Result<quic::Stream, Error> {

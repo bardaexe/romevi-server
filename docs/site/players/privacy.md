@@ -76,6 +76,34 @@ server. **Settings › General › Privacy › Sites servers' pages may reach** 
 **Forget** takes one back; a server's pages and radio then lose that site at once, and you are asked again
 the next time.
 
+## Screenshots servers take
+
+A server may ask for a screenshot of your game. The first time it asks, the game asks you: the
+prompt names the server, the resource that asks and the reason the server gives (marked as the
+server's own words). **Allow for this server** lets it take screenshots from then on, **Only this
+time** allows this one, and **Don't allow** refuses it; tick **Don't ask again for this server** to
+refuse it for good. Closing the prompt, or not answering within a minute, refuses it for this
+play session.
+
+Only your click on that prompt answers it: nothing a server sends can answer for you, and the
+server is never told what you chose, only whether it got a screenshot. Each screenshot taken
+shows a notice in the top-left corner for a few seconds, and is sent only once that notice was
+shown. Your answers are kept on your PC by the launcher, for each server. **Settings › General ›
+Privacy › Screenshots and recordings servers may take** lists them, and **Forget** takes one back;
+the game hears it within a couple of seconds and asks you again the next time.
+
+## Recordings servers make
+
+A server may ask to record your microphone or your screen. The game asks you first, the same way
+as for screenshots, and the prompt says it is a recording; you answer for your microphone and your
+screen apart. While it records, **REC MIC**, **REC SCREEN** or **REC MIC + SCREEN** shows in the
+top-left corner of the game with the key that stops it: hold **F10** for a second to end every
+recording at once. A screen recording holds only the game's picture (no pages, no sound) and
+only while that sign shows. Your microphone opens for it without the talk key, and nothing of it is sent
+to other players. A recording also ends when you take your answer back in the launcher (within a
+couple of seconds), when you turn voice off (for your microphone), when you leave the server, and when the game cannot
+show its sign for ten seconds (minimised). The server keeps the recording as a file.
+
 ## The community benchmark
 
 When you finish playing a ROME VI build, the launcher sends that session's numbers to ROME VI's

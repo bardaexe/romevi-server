@@ -178,8 +178,21 @@ impl Host {
                 player, id, fields, ..
             } => self.profile(player, id, fields),
             Outbound::Photo {
-                player, id, width, ..
-            } => self.photo(player, id, width),
+                player,
+                id,
+                width,
+                resource,
+                reason,
+            } => self.photo(player, id, width, (resource, reason)),
+            Outbound::Record {
+                player,
+                id,
+                resource,
+                name,
+                reason,
+                video,
+            } => self.record((player, id), resource, (name, reason), video),
+            Outbound::RecordStop { id, resource } => self.record_stop(&resource, id),
         }
     }
 

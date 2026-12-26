@@ -20,9 +20,11 @@ impl Host {
         }
     }
 
-    /// Player `id` left: the photos and models their game was asked for come no more.
+    /// Player `id` left: the photos and models their game was asked for come no more, and their
+    /// recordings end.
     pub(super) fn asks_gone(&mut self, id: u64) {
         self.photos.remove(&id);
+        crate::resources::recordings::lock(&self.recordings).player_left(id, Instant::now());
         lock(&self.models).left(id);
     }
 

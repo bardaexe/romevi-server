@@ -1,0 +1,165 @@
+# Examples of the entries recording.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>`. Each is one table of a `title` and the `lua` of a server script,
+# written as the examples brief says (section 10 of the scripting API's spec).
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Recording"]]
+title = "Leave a voicemail of ten seconds"
+lua = '''
+Command.Register('voicemail', function(player)
+    local ok, recording = pcall(function()
+        return player:RecordVoice({ reason = 'A voicemail for your friend' }):Await()
+    end)
+    if not ok then return 'No voicemail: ' .. tostring(recording) end
+    Thread.Wait(10000)
+    local file = recording:Stop():Await()
+    return ('Saved %s: %.0f seconds'):format(file.name, file.seconds)
+end)
+'''
+
+[["ref:method/Player:RecordVoice"]]
+title = "Record a player for ten seconds"
+lua = '''
+Command.Register('record', function(_, args)
+    local player = Player.Get(args[1])
+    if not player then return 'No such player' end
+    local ok, recording = pcall(function()
+        return player:RecordVoice({ name = 'report-' .. player.Id, reason = 'A staff member checks a report' }):Await()
+    end)
+    if not ok then return 'Not recorded: ' .. tostring(recording) end
+    Thread.Wait(10000)
+    local file = recording:Stop():Await()
+    return ('%s: %d bytes'):format(file.name, file.bytes)
+end, { restricted = true, params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:method/Player:RecordScreen"]]
+title = "Record a minute of a player's race"
+lua = '''
+Command.Register('replay', function(player)
+    local ok, recording = pcall(function()
+        return player:RecordScreen({ reason = 'A replay of your race', fps = 30 }):Await()
+    end)
+    if not ok then return 'No replay: ' .. tostring(recording) end
+    Thread.Wait(60000)
+    local file = recording:Stop():Await()
+    return ('Saved %s: %.0f seconds, %d bytes'):format(file.name, file.seconds, file.bytes)
+end)
+'''
+
+[["ref:hook/Recording.OnEnded"]]
+title = "Say why a recording ended"
+lua = '''
+Recording.OnEnded(function(recording, reason, file)
+    print(('%s ended (%s), %s'):format(recording.Name, reason, file and (file.bytes .. ' bytes') or 'nothing kept'))
+end)
+'''
+
+[["ref:function/Recording.List"]]
+title = "List this resource's recordings"
+lua = '''
+Command.Register('recordings', function()
+    local lines = {}
+    for _, file in ipairs(Recording.List()) do
+        lines[#lines + 1] = ('%s %.0fs %d bytes'):format(file.name, file.seconds, file.bytes)
+    end
+    return #lines > 0 and table.concat(lines, '\n') or 'None yet'
+end, { restricted = true })
+'''
+
+[["ref:function/Recording.Read"]]
+title = "Count a recording's bytes, a piece at a time"
+lua = '''
+Command.Register('recording-size', function(_, args)
+    local offset = 0
+    while true do
+        local piece = Recording.Read(args[1], offset, 65536)
+        if #piece == 0 then break end
+        offset = offset + #piece
+    end
+    return ('%d bytes'):format(offset)
+end, { restricted = true, params = { { name = 'name', type = 'string' } } })
+'''
+
+[["ref:function/Recording.GetInfo"]]
+title = "Say how long a recording is"
+lua = '''
+Command.Register('recording-info', function(_, args)
+    local file = Recording.GetInfo(args[1])
+    if not file then return 'No such recording' end
+    return ('%s: %.1f seconds, %d bytes'):format(file.name, file.seconds, file.bytes)
+end, { restricted = true, params = { { name = 'name', type = 'string' } } })
+'''
+
+[["ref:function/Recording.Is"]]
+title = "Check a value before stopping it"
+lua = '''
+local recordings = {}
+local function stop(id)
+    local value = recordings[id]
+    if Recording.Is(value) and value.Active then value:Stop() end
+    recordings[id] = nil
+end
+'''
+
+[["ref:method/Recording:Stop"]]
+title = "Stop a recording and keep its file's name"
+lua = '''
+local function finish(recording, notes)
+    local ok, file = pcall(function() return recording:Stop():Await() end)
+    if ok then notes[#notes + 1] = file.name end
+    return ok
+end
+'''
+
+[["ref:method/Recording:GetBytes"]]
+title = "Stop a recording past a size"
+lua = '''
+local function watch(recording)
+    while recording.Active do
+        if recording:GetBytes() > 1024 * 1024 then recording:Stop() end
+        Thread.Wait(1000)
+    end
+end
+'''
+
+[["ref:method/Recording:GetSeconds"]]
+title = "Stop a recording after a minute"
+lua = '''
+local function limit(recording)
+    while recording.Active and recording:GetSeconds() < 60 do
+        Thread.Wait(1000)
+    end
+    if recording.Active then recording:Stop() end
+end
+'''
+
+[["ref:function/Recording.Delete"]]
+title = "Delete a recording"
+lua = '''
+Command.Register('recording-delete', function(_, args)
+    return Recording.Delete(args[1]) and 'Deleted' or 'No such recording'
+end, { restricted = true, params = { { name = 'name', type = 'string' } } })
+'''
+
+[["ref:function/Recording.GetUsage"]]
+title = "Say how much room the recordings take"
+lua = '''
+Command.Register('recording-room', function()
+    local usage = Recording.GetUsage()
+    return ('%d of %d bytes'):format(usage.bytes, usage.allowed)
+end, { restricted = true })
+'''
+
+[["ref:method/Recording:GetCodec"]]
+title = "Say when a replay is in the simpler format"
+lua = '''
+local function note(recording, player)
+    Thread.Wait(2000)
+    if recording:GetCodec() == 'mjpeg' then
+        player:Notify('Your PC has no H.264 encoder: your replay is recorded in a simpler format')
+    end
+end
+'''

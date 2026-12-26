@@ -1,13 +1,14 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Photos of a player's game: `player:TakePhoto(options)` (`api/photo.lua`), a promise of the
-//! game's frame as a PNG, only of a player who shares `screenshots` with this server.
+//! Photos of a player's game: `player:TakePhoto(width, reason)` (`api/photo.lua`), a promise of
+//! the game's frame as a PNG.
 //!
-//! `api/photo.lua` asks the player's decision first, as `player:GetProfile('screenshots')`
-//! does, every time; only once it is shared does it ask the game here ([`primitives`]). The
-//! server orders the photo (`romevi_session::photo`), puts its parts together and hands it to
-//! [`Runtime::photo_result`]. A photo the game does not send within [`PATIENCE`] fails.
+//! The game is asked here ([`primitives`]): the server orders the photo
+//! (`romevi_session::photo`) with the resource's name and its reason, the player's game asks
+//! the player when it must and refuses what they did not allow, and the server puts the parts
+//! together and hands them to [`Runtime::photo_result`]. A photo the game does not send within
+//! [`PATIENCE`] fails (the player's answer is part of that time).
 
 use crate::runtime::{Outbound, Resource, Runtime};
 use mlua::{Function, Value};
@@ -19,8 +20,8 @@ use std::{
     time::Duration,
 };
 
-/// How long the game has to send a photo.
-pub(crate) const PATIENCE: Duration = Duration::from_secs(30);
+/// How long the game has to send a photo: the player's prompt waits a minute for an answer.
+pub(crate) const PATIENCE: Duration = Duration::from_secs(90);
 /// The most photos one resource waits on at a time.
 const WAITING: usize = 16;
 /// What a photo that came too late fails with.
@@ -43,47 +44,57 @@ pub struct Taken {
     pub png: Vec<u8>,
 }
 
-/// The primitive of `player:TakePhoto` (`api/photo.lua`): `photo(player, width, handler)` asks
-/// player `player`'s game for a photo at most `width` wide (64 to 1280). `handler` gets
-/// `(true, width, height, png)`, or `(false, why)`. Returns why it cannot ask, or nothing.
+/// The primitive of `player:TakePhoto` (`api/photo.lua`): `photo(player, width, reason,
+/// handler)` asks player `player`'s game for a photo at most `width` wide (64 to 1280), with
+/// `reason` shown to the player if they are asked. `handler` gets `(true, width, height, png)`,
+/// or `(false, why)`. Returns why it cannot ask, or nothing.
 pub(crate) fn primitives(resource: &Resource, primitives: &mlua::Table) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let owner: String = primitives.get("name")?;
     let state = Arc::clone(&resource.state);
     primitives.set(
         "photo",
-        lua.create_function(move |_, (player, width, handler): (u64, u32, Function)| {
-            let mut state = state
-                .lock()
-                .map_err(|error| mlua::Error::runtime(error.to_string()))?;
-            if state.photos.len() >= WAITING {
-                return Ok(Some(format!(
-                    "a resource waits for at most {WAITING} photos at once"
-                )));
-            }
-            if state.outgoing.len() >= crate::runtime::RESOURCE_QUEUE {
-                return Ok(Some(
-                    "too much waits to go out; ask less at once".to_owned(),
-                ));
-            }
-            let id = NEXT.fetch_add(1, Ordering::Relaxed);
-            let due = state.now.saturating_add(PATIENCE);
-            state.photos.insert(
-                id,
-                Waiting {
+        lua.create_function(
+            move |_, (player, width, reason, handler): (u64, u32, String, Function)| {
+                let Some(reason) = romevi_session::capture::check_reason(&reason) else {
+                    return Ok(Some(format!(
+                        "the reason is at most {} characters",
+                        romevi_session::capture::MAX_REASON
+                    )));
+                };
+                let mut state = state
+                    .lock()
+                    .map_err(|error| mlua::Error::runtime(error.to_string()))?;
+                if state.photos.len() >= WAITING {
+                    return Ok(Some(format!(
+                        "a resource waits for at most {WAITING} photos at once"
+                    )));
+                }
+                if state.outgoing.len() >= crate::runtime::RESOURCE_QUEUE {
+                    return Ok(Some(
+                        "too much waits to go out; ask less at once".to_owned(),
+                    ));
+                }
+                let id = NEXT.fetch_add(1, Ordering::Relaxed);
+                let due = state.now.saturating_add(PATIENCE);
+                state.photos.insert(
+                    id,
+                    Waiting {
+                        player,
+                        handler,
+                        due,
+                    },
+                );
+                state.outgoing.push_back(Outbound::Photo {
                     player,
-                    handler,
-                    due,
-                },
-            );
-            state.outgoing.push_back(Outbound::Photo {
-                player,
-                id,
-                width: romevi_session::photo::width_of(Some(width)),
-                resource: owner.clone(),
-            });
-            Ok(None)
-        })?,
+                    id,
+                    width: romevi_session::photo::width_of(Some(width)),
+                    resource: owner.clone(),
+                    reason,
+                });
+                Ok(None)
+            },
+        )?,
     )
 }
 
@@ -167,7 +178,6 @@ mod tests {
     use super::Taken;
     use crate::{Outbound, Runtime};
     use romevi_session::resource::{ResourceInfo, cache::CachedResource, cache::version_hash};
-    use serde_json::json;
     use std::{collections::BTreeMap, time::Duration};
 
     fn started(script: &str) -> Runtime {
@@ -199,7 +209,9 @@ mod tests {
 
     const SCRIPT: &str = r#"
         Command.Register('go', function()
-            local ok, photo = pcall(function() return Player.Get(3):TakePhoto(320):Await() end)
+            local ok, photo = pcall(function()
+                return Player.Get(3):TakePhoto(320, 'for the\tgallery'):Await()
+            end)
             if ok then
                 print(('%d|%d|%s'):format(photo.width, photo.height, photo.png))
             else
@@ -208,20 +220,21 @@ mod tests {
         end)
     "#;
 
-    /// The profile calls (id, fields) and photo calls (id, width) the runtime sent, and what
-    /// the scripts printed.
+    /// The photo calls (id, width, reason) the runtime sent, and what the scripts printed.
     #[allow(clippy::type_complexity)]
-    fn drained(runtime: &mut Runtime) -> (Vec<(u64, Vec<String>)>, Vec<(u64, u32)>, Vec<String>) {
-        let (mut asked, mut photos, mut printed) = (Vec::new(), Vec::new(), Vec::new());
+    fn drained(runtime: &mut Runtime) -> (Vec<(u64, u32, String)>, Vec<String>) {
+        let (mut photos, mut printed) = (Vec::new(), Vec::new());
         for out in runtime.drain() {
             match out {
-                Outbound::Profile { id, fields, .. } => asked.push((id, fields)),
-                Outbound::Photo { id, width, .. } => photos.push((id, width)),
+                Outbound::Profile { .. } => panic!("a photo asks no profile"),
+                Outbound::Photo {
+                    id, width, reason, ..
+                } => photos.push((id, width, reason)),
                 Outbound::Log { message, .. } => printed.push(message),
                 _ => {}
             }
         }
-        (asked, photos, printed)
+        (photos, printed)
     }
 
     fn tick(runtime: &mut Runtime, at: Duration) {
@@ -229,19 +242,14 @@ mod tests {
     }
 
     #[test]
-    fn a_photo_is_asked_of_the_game_only_once_the_player_shares_screenshots() {
+    fn a_photo_is_asked_of_the_game_with_the_reason_and_comes_back_once() {
         let mut runtime = started(SCRIPT);
         runtime.command(0, "go", true).unwrap();
-        let (asked, photos, _) = drained(&mut runtime);
-        assert_eq!(asked[0].1, ["screenshots"]);
-        assert!(photos.is_empty(), "not before the player's decision");
-        let shared = json!({ "screenshots": "" });
-        assert!(runtime.profile_result(3, asked[0].0, shared.as_object().unwrap()));
-        tick(&mut runtime, Duration::from_millis(10));
-        let (_, photos, _) = drained(&mut runtime);
+        let (photos, _) = drained(&mut runtime);
         assert_eq!(photos.len(), 1);
-        let (id, width) = photos[0];
+        let (id, width, reason) = photos[0].clone();
         assert_eq!(width, 320);
+        assert_eq!(reason, "for thegallery", "control characters dropped");
         let taken = Taken {
             width: 320,
             height: 180,
@@ -253,7 +261,7 @@ mod tests {
         );
         assert!(runtime.photo_result(3, id, Ok(taken.clone())));
         tick(&mut runtime, Duration::from_millis(20));
-        assert_eq!(drained(&mut runtime).2, ["320|180|PNG"]);
+        assert_eq!(drained(&mut runtime).1, ["320|180|PNG"]);
         assert!(!runtime.photo_result(3, id, Ok(taken)), "taken once");
     }
 
@@ -261,26 +269,34 @@ mod tests {
     fn a_refusal_or_a_game_that_never_sends_rejects() {
         let mut runtime = started(SCRIPT);
         runtime.command(0, "go", true).unwrap();
-        let (asked, _, _) = drained(&mut runtime);
-        assert!(runtime.profile_result(3, asked[0].0, &serde_json::Map::new()));
+        let (photos, _) = drained(&mut runtime);
+        let refused = "the player did not allow screenshots".to_owned();
+        assert!(runtime.photo_result(3, photos[0].0, Err(refused)));
         tick(&mut runtime, Duration::from_millis(10));
-        let (_, photos, printed) = drained(&mut runtime);
-        assert!(photos.is_empty());
         assert_eq!(
-            printed,
-            ["no: the player does not share screenshots with this server"]
+            drained(&mut runtime).1,
+            ["no: the player did not allow screenshots"]
         );
         runtime.command(0, "go", true).unwrap();
-        let (asked, _, _) = drained(&mut runtime);
-        let shared = json!({ "screenshots": "" });
-        runtime.profile_result(3, asked[0].0, shared.as_object().unwrap());
-        tick(&mut runtime, Duration::from_millis(20));
         drained(&mut runtime);
         tick(&mut runtime, super::PATIENCE + Duration::from_secs(1));
         tick(&mut runtime, super::PATIENCE + Duration::from_secs(2));
         assert_eq!(
-            drained(&mut runtime).2,
+            drained(&mut runtime).1,
             [format!("no: {}", super::TOO_LATE)]
         );
+    }
+
+    #[test]
+    fn a_reason_too_long_is_an_error_of_the_script() {
+        let script = format!(
+            "Command.Register('go', function() print(pcall(function() Player.Get(3):TakePhoto(320, '{}') end)) end)",
+            "a".repeat(romevi_session::capture::MAX_REASON + 1)
+        );
+        let mut runtime = started(&script);
+        runtime.command(0, "go", true).unwrap();
+        let (photos, printed) = drained(&mut runtime);
+        assert!(photos.is_empty());
+        assert!(printed[0].contains("argument 2 (reason)"), "{printed:?}");
     }
 }

@@ -280,6 +280,15 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             id: 8,
             why: "the game draws in HDR".into(),
         }),
+        ToServer::RecordStarted { id: 4 },
+        ToServer::RecordRefused {
+            id: 5,
+            why: "the player did not allow it".into(),
+        },
+        ToServer::RecordEnded {
+            id: 4,
+            end: romevi_session::record::End::Player,
+        },
         ToServer::MapObject(romevi_session::map_object::MapObject {
             model: 0xF00D_0000_0000_BEEF,
             position: [12.5, -40.25, 30.0],

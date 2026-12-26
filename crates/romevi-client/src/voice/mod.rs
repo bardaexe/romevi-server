@@ -11,6 +11,7 @@
 //! - each input poll says whether the talk key is held ([`keys`]);
 //! - each frame says where everyone is and gets the sign to show ([`frame`], [`badge_shown`]);
 //! - an in-game function changes how this game plays another player ([`local`]);
+//! - a recording of the microphone gets every frame while it runs ([`record_to`]);
 //! - the server's voice effects go to the engine as they come ([`receive_effects`]).
 //!
 //! The speech chain itself (noise suppression, levelling, the open microphone's gate) is
@@ -106,6 +107,17 @@ pub(crate) fn badge_shown(shown: bool) {
     if PAUSED.swap(paused, Ordering::Relaxed) != paused && paused {
         tracing::info!("voice: open microphone paused (its sign cannot be drawn)");
     }
+}
+
+/// Whether voice runs now (the server has it and the player turned it on): a recording of the
+/// microphone is made only then.
+pub(crate) fn running() -> bool {
+    VOICE.status().enabled
+}
+
+/// Where a recording of the microphone goes from now on (`crate::capture`); none ends it.
+pub(crate) fn record_to(sink: Option<Arc<dyn romevi_voice::stages::RecordSink>>) {
+    VOICE.set_recording(sink);
 }
 
 /// One of the game's voice calls an in-game function makes about another player

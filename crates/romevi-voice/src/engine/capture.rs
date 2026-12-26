@@ -95,11 +95,21 @@ pub(super) fn record<T: Transport>(
         let Some(how) = worker.voice.capturing(at) else {
             continue;
         };
+        record_frame(worker, at, &frame, &how);
         let peak = level(&frame);
         let packets = step(stage.as_mut(), at, frame, &how, &mut encoder, &mut numbers);
         let went = !packets.is_empty();
         send(worker, client, &packets, at);
         worker.voice.sending(worker.run, peak, went);
+    }
+}
+
+/// Hands `frame`, scaled by the microphone's volume, to the recording under way, if any.
+fn record_frame(worker: &Worker, at: Instant, frame: &[f32], how: &Capturing) {
+    if let Some(sink) = worker.voice.recording() {
+        let mut scaled = frame.to_vec();
+        crate::stages::scale(&mut scaled, how.microphone_percent);
+        sink.frame(at, &scaled);
     }
 }
 

@@ -3,7 +3,7 @@
 
 //! What the server keeps on disk: the profile store, its bans and the names it gives out
 //! (`accounts`, `bans`, `names`), the resources' database (`scripts`) and their own files
-//! (`files`), and the world file (`world`, and in it the players' persisted data, `player_data`,
+//! (`files`) and recordings (`recordings`), and the world file (`world`, and in it the players' persisted data, `player_data`,
 //! the character attribute ranks resources set, `attribute_ranks`, and the anti-cheat's flags,
 //! `flags`).
 pub mod accounts;
@@ -15,5 +15,6 @@ pub(crate) mod flags;
 pub(crate) mod known_models;
 pub mod names;
 pub(crate) mod player_data;
+pub(crate) mod recordings;
 pub(crate) mod scripts;
 pub(crate) mod world;

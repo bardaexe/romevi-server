@@ -134,6 +134,8 @@ impl Session {
         // Profile prompts as the launcher shows them; the sites the player lets pages reach.
         let prompts = crate::pages::profile_prompt::start(link.clone(), counter.clone());
         let sites = crate::pages::site_consent::start(link.clone(), counter.clone());
+        // The player's answers about the server's screenshots and recordings.
+        let captures = crate::pages::capture::start(link.clone(), counter.clone());
         let mut pages =
             crate::pages::files::Pages::new(settings::home().as_deref(), &address.to_string());
         crate::platform::log::register_logger();
@@ -144,6 +146,8 @@ impl Session {
         telemetry.finish();
         prompts.finish();
         sites.finish();
+        captures.finish();
+        crate::capture::clear();
         crate::voice::left();
         voice.finish();
         let lease = seat.lease.take();
