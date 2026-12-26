@@ -319,7 +319,7 @@ mod tests {
         assert_eq!(error("0,0,0,0,0\n0,1,0,0,0").line, 2);
         assert_eq!(
             error("0,0,0,0").reason,
-            "a line has 5 columns: seconds,x,y,z,heading"
+            "a line has 5 columns, seconds,x,y,z,heading, and may have a sixth, what it does"
         );
         assert_eq!(error("0,0,x,0,0").reason, "every column is a number");
         assert_eq!(error("-1,0,0,0,0").reason, "a time is 0 or more seconds");
