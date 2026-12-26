@@ -58,6 +58,7 @@ server	spawn	romevi-client: static GIVING: Mutex<Option<(Creation, u32, Value)>>
 server	combat	romevi-client: static MARKERS: Mutex<Book> = Mutex::new(Book { targets: BTreeMap::new(), spared: BTreeSet::new(), })
 run	the player's own overlay, the same on every server	romevi-client: static SOCIAL: Social = Social::new()
 server	screen text	romevi-client: static SCREEN: Mutex<Screen> = Mutex::new(Screen { texts: Texts::new(), told: draw::Told::new(), })
+server	game movies	romevi-client: static STATE: Mutex<State> = Mutex::new(State { movies: None, missing: false, waiting: BTreeMap::new(), last: None, })
 server	spawn	romevi-client: static TAKING: Mutex<Vec<Taking>> = Mutex::new(Vec::new())
 server	spawn	romevi-client: static GOING: Mutex<Option<Going>> = Mutex::new(None)
 run	the switch itself	romevi-client: static GONE: AtomicBool = AtomicBool::new(false)

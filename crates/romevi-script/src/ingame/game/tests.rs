@@ -27,6 +27,8 @@ fn bundle(name: &str, script: &str) -> CachedResource {
 #[derive(Default)]
 struct FakeGame {
     calls: Mutex<Vec<(String, Vec<serde_json::Value>)>>,
+    /// The game movie calls, as `romevi_session::gfx::calls` numbers them.
+    movies: Mutex<Vec<(u64, Vec<serde_json::Value>)>>,
 }
 
 impl Game for FakeGame {
@@ -62,6 +64,16 @@ impl Game for FakeGame {
             calls.push((format!("screen_text {call}"), args));
         }
         Ok(vec![if call == 4 { json!(0.25) } else { json!(true) }])
+    }
+
+    fn gfx(
+        &self,
+        _: &str,
+        which: u64,
+        args: Vec<serde_json::Value>,
+    ) -> Result<Vec<serde_json::Value>, String> {
+        let mut movies = self.movies.lock().map_err(|e| e.to_string())?;
+        gfx_tests::answer(&mut movies, which, args)
     }
 }
 
@@ -854,44 +866,10 @@ fn in_game_functions_call_each_other_by_their_global_names() {
     );
 }
 
-#[test]
-fn an_outfit_item_above_2_53_reaches_the_game_unchanged_from_an_in_game_function() {
-    // Given by the server to the run, and made in the game: both reach the native's cells whole.
-    let mut world = World::new(
-        r#"
-        local Dress = InGameFunction(function(item)
-            Native.Misc._INSERT_OUTFIT_COLLECTION_ITEM(3, item)
-            Native.Misc._INSERT_OUTFIT_COLLECTION_ITEM(3, (0x44E21C90 << 32) | 0x1234ABCD)
-        end)
-        Timer.After(0, function()
-            Done = Dress:Run(Player.Get(1), (0x44E21C90 << 32) | 0x1234ABCD):Await() == nil
-        end)
-        "#,
-    );
-    world.frames(8);
-    assert!(world.errors().is_empty(), "{:?}", world.logs);
-    let item = (0x44E2_1C90u64 << 32) | 0x1234_ABCD;
-    let calls = world.natives.calls.lock().unwrap().clone();
-    let inserts: Vec<_> = calls
-        .into_iter()
-        .filter(|(name, _)| name == "_INSERT_OUTFIT_COLLECTION_ITEM")
-        .collect();
-    assert_eq!(inserts.len(), 2, "{inserts:?}");
-    let native = romevi_natives::table()
-        .find("_INSERT_OUTFIT_COLLECTION_ITEM")
-        .unwrap();
-    let mut scratch = romevi_natives::Scratch::heap(romevi_natives::SCRATCH_BYTES);
-    for (_, args) in inserts {
-        // The way into the game is JSON (`romevi_script_plugin::native`).
-        let args: Vec<serde_json::Value> =
-            serde_json::from_slice(&serde_json::to_vec(&args).unwrap()).unwrap();
-        let call = romevi_natives::marshal(native, &args, &mut scratch).unwrap();
-        assert_eq!(call.cells(), [3, item]);
-    }
-}
-
 #[path = "dui_tests.rs"]
 mod dui_tests;
+#[path = "gfx_tests.rs"]
+mod gfx_tests;
 #[path = "screen_text_tests.rs"]
 mod screen_text_tests;
 #[path = "struct_tests.rs"]

@@ -10,7 +10,8 @@ use romevi_script::Game;
 /// arguments as JSON in the wire form of `romevi_natives`), and the output is its
 /// results as a JSON array, or `{"error": <reason>}` when the game refused or the native
 /// failed. Operation 2 calls the game's voice the same way, `hash` saying which call
-/// (`Game::voice`), and operation 3 the game's text on the screen (`Game::screen_text`); a host
+/// (`Game::voice`), operation 3 the game's text on the screen (`Game::screen_text`), and operation 4 a game movie
+/// (`Game::gfx`, `hash` saying which call of `romevi_session::gfx::calls`); a host
 /// without one refuses. It returns the length of the JSON it wrote, or a
 /// negative number on failure; the output buffer has 64 KiB. It is called synchronously, and
 /// must not call back into this library.
@@ -22,6 +23,8 @@ const INVOKE: u32 = 1;
 const VOICE: u32 = 2;
 /// Call the game's text on the screen.
 const SCREEN_TEXT: u32 = 3;
+/// Call a game movie.
+const GFX: u32 = 4;
 /// The room for a native's answer: the 64 KiB the bridge's contract promises the host.
 const REPLY: usize = 64 * 1024;
 
@@ -104,6 +107,15 @@ impl Game for Bridge {
         args: Vec<serde_json::Value>,
     ) -> Result<Vec<serde_json::Value>, String> {
         self.results(SCREEN_TEXT, resource, which, args)
+    }
+
+    fn gfx(
+        &self,
+        resource: &str,
+        which: u64,
+        args: Vec<serde_json::Value>,
+    ) -> Result<Vec<serde_json::Value>, String> {
+        self.results(GFX, resource, which, args)
     }
 }
 

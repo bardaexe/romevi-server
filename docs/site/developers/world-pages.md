@@ -9,7 +9,8 @@ section: In players' games
 # Pages in the world
 
 A resource can draw an HTML page **into the world**: on a sign, a screen on a wall, a board
-over a door. The page is a page like the one over the screen (see [Pages](pages.md)): ordinary
+over a door. (For something always on over the screen, a game movie costs less: see
+[Game movies](game-movies.md).) The page is a page like the one over the screen (see [Pages](pages.md)): ordinary
 HTML, CSS and JavaScript, with its own animations and scripts. An in-game function puts it on a
 flat surface in the player's world and sends it messages.
 

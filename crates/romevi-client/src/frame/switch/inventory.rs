@@ -242,6 +242,13 @@ pub(crate) const PARTS: &[Part] = &[
         leave: |_| crate::capture::clear(),
         holds: crate::capture::holds,
     },
+    // Their files are forgotten and the movies go off the screen; the game's own loader lets them
+    // go in the frames after.
+    Part {
+        name: "game movies",
+        leave: |_| crate::gfx::clear(),
+        holds: crate::gfx::holds,
+    },
     // Resources' texts on the screen: forgotten, the next frame draws none.
     Part {
         name: "screen text",

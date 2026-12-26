@@ -70,6 +70,7 @@ fn every_example_resource_starts_without_an_error_or_a_warning() {
             "compound",
             "emotes",
             "garage-props",
+            "gfx-hud",
             "hud-demo",
             "nui-demo",
             "pause-garage",

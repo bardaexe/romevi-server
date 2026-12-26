@@ -1444,7 +1444,6 @@ src/gfx/known.rs: const REGISTER: Code = Code { name: "the movie draw list's add
 src/gfx/known.rs: const UNREGISTER: Code = Code { name: "the movie draw list's remove", rva: 0x102_D8E0, bytes: "56 57 48 83 EC 28 48 89 CE", }
 src/gfx/known.rs: const BUILD: Code = Code { name: "the movie draw command builder", rva: 0x542_F330, bytes: "56 57 48 83 EC 28 48 8B 41 78", }
 src/gfx/known.rs: const COMMAND_SIZE: Code = Code { name: "the movie draw command size", rva: 0x55A_AD00, bytes: "B8 30 00 00 00 C3", }
-src/gfx/known.rs: const THREAD_ID: Code = Code { name: "the player's thread id", rva: 0x4E7_3670, bytes: "56 48 83 EC 20 65 48 8B 04", }
 src/gfx/known.rs: const MOVIE_RELEASE: Code = Code { name: "a movie instance's release", rva: 0x525_FC10, bytes: "56 57 48 83 EC 28 F0 FF 49 08", }
 src/gfx/known.rs: const DEFINITION_RELEASE: Code = Code { name: "a movie definition's release", rva: 0xD0_7710, bytes: "56 48 83 EC 20 F0 FF 49 08", }
 src/gfx/known.rs: const ADD_REF: Code = Code { name: "a player object's added reference", rva: 0x503_E5B0, bytes: "F0 FF 41 08 C3", }

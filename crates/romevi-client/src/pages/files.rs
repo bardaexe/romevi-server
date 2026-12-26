@@ -81,6 +81,7 @@ impl Pages {
         crate::natives::clear();
         crate::ingame::mailbox::reconnected();
         unload_all();
+        crate::gfx::clear();
     }
 
     /// The files thread is let go; every running page is looked at again with the next one.
@@ -131,6 +132,11 @@ impl Pages {
                     crate::pages::host::unload(resource);
                 }
             }
+            for resource in self.seen.keys() {
+                if !running.contains_key(resource) {
+                    crate::gfx::gone(resource);
+                }
+            }
             for (name, version) in &running {
                 // The framework's own pages' names are not a resource's to take.
                 if self.seen.get(name) != Some(version)
@@ -152,7 +158,15 @@ impl Pages {
         while let Some(fetched) = files.take() {
             match fetched {
                 Fetched::Page(page) => {
-                    if crate::pages::host::start() {
+                    // The game movies come with the page's files; the page host never sees them.
+                    let movies = page
+                        .index
+                        .gfx_movies
+                        .iter()
+                        .filter_map(|file| Some((file.clone(), page.read(file)?)))
+                        .collect();
+                    crate::gfx::arrived(&page.resource, movies);
+                    if page.index.has_pages() && crate::pages::host::start() {
                         tracing::info!(
                             "page of {}: {} files ready",
                             page.resource,
@@ -162,6 +176,8 @@ impl Pages {
                     }
                 }
                 Fetched::NoPage(resource) => {
+                    crate::gfx::gone(&resource);
+                    crate::gfx::arrived(&resource, Vec::new());
                     if crate::pages::host::pages().contains_key(&resource) {
                         crate::pages::host::unload(&resource);
                     }

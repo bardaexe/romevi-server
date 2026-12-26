@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 554, unsafe fn 193, unsafe impl 9
+romevi-client: blocks 568, unsafe fn 193, unsafe impl 9
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the shot is only touched under its lock.
@@ -119,8 +119,11 @@ romevi-client: SAFETY: an open list; a new texture is a copy destination, ours o
 romevi-client: SAFETY: an open list; the back buffer goes back to the render-target state it came in.
 romevi-client: SAFETY: an open pipe's handle; the process's handle is ours and closed.
 romevi-client: SAFETY: as above, and `pipeline` is one of ours for the target's format.
+romevi-client: SAFETY: as above, held by this thread.
 romevi-client: SAFETY: as above, outside the owner's scope.
 romevi-client: SAFETY: as above, with no keys.
+romevi-client: SAFETY: as above.
+romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
@@ -180,6 +183,7 @@ romevi-client: SAFETY: as above; `guid` is this game's ped.
 romevi-client: SAFETY: as above; a back buffer not in the present state would remove the device.
 romevi-client: SAFETY: as above; the call is checked before it is patched.
 romevi-client: SAFETY: as above; the default handling frees what `WM_INPUT` holds.
+romevi-client: SAFETY: as above; the definition is live.
 romevi-client: SAFETY: as above; the framework's own signs, over the pages.
 romevi-client: SAFETY: as above; the framework's replacement has the target's ABI.
 romevi-client: SAFETY: as above; the name is NUL-terminated.
@@ -223,12 +227,18 @@ romevi-client: SAFETY: from the frame's census step, inside the framework's scri
 romevi-client: SAFETY: from the frame's census step, inside the framework's script scope on the game's main thread; `found` is live (this census found it).
 romevi-client: SAFETY: from the frame's systems step, inside the framework's script scope on the game's main thread; `item` is live (this frame's look found it in the pool).
 romevi-client: SAFETY: from the objects' frame step, inside the framework's script scope on the game's main thread; `seen` is live (this frame's look found it in the pool).
+romevi-client: SAFETY: held by this thread inside `held`.
+romevi-client: SAFETY: held by this thread inside `held`.
+romevi-client: SAFETY: held by this thread inside `held`.
+romevi-client: SAFETY: held by this thread inside `held`.
+romevi-client: SAFETY: held by this thread inside `held`.
 romevi-client: SAFETY: live COM objects the runtime lends for the call; borrowed, not released.
 romevi-client: SAFETY: live objects.
 romevi-client: SAFETY: live objects.
 romevi-client: SAFETY: live objects; every buffer is read after the list that wrote it has run.
 romevi-client: SAFETY: made by Box above.
 romevi-client: SAFETY: no cell is an address: the first is the picture's 64-bit key in the store and the second its texture's hash, as the native takes them for a picture of the store; the rest are numbers.
+romevi-client: SAFETY: no instance of it lives.
 romevi-client: SAFETY: nothing of the test's holds a buffer.
 romevi-client: SAFETY: ntdll's function of that signature.
 romevi-client: SAFETY: null, and a struct of the wrong size or version: nothing is read past them.
@@ -241,6 +251,9 @@ romevi-client: SAFETY: on success, `out` holds the swap chain.
 romevi-client: SAFETY: on success, `out` holds the swap chain.
 romevi-client: SAFETY: on success, `out` holds the swap chain.
 romevi-client: SAFETY: on success, `out` holds the swap chain; `desc` is the caller's.
+romevi-client: SAFETY: on the frame's thread (the in-game functions' tick or the frame step, which never overlap); the movie is ours and live.
+romevi-client: SAFETY: on the frame's thread with the world up; the bytes live in the movie made.
+romevi-client: SAFETY: on the frame's thread; the movie is live.
 romevi-client: SAFETY: on the framework's script thread, inside its scope (the features' tick).
 romevi-client: SAFETY: on the framework's script thread, inside its scope (the features' tick); the hooks are in, or the server would not have been told the game can show pages.
 romevi-client: SAFETY: on the game's main thread, from the frame tick, as `GameWallet` is made.
@@ -257,12 +270,13 @@ romevi-client: SAFETY: on the game's thread, in the features' tick.
 romevi-client: SAFETY: on the game's thread, in the features' tick.
 romevi-client: SAFETY: on the game's thread, in the features' tick.
 romevi-client: SAFETY: on the game's thread, in the features' tick.
-romevi-client: SAFETY: on the game's thread, in the features' tick.
 romevi-client: SAFETY: one UTF-16 unit in and one index out; the outline call with no buffer only measures.
 romevi-client: SAFETY: our buffer.
 romevi-client: SAFETY: our live texture (never let go) and a description of it.
 romevi-client: SAFETY: our own buffer.
+romevi-client: SAFETY: out of the draw list frames ago.
 romevi-client: SAFETY: out of the list and shut down frames ago.
+romevi-client: SAFETY: out of the list and shut down frames ago; the definition after its instance.
 romevi-client: SAFETY: plain Direct3D 12 calls on live objects; the list is ours and not in use, closed and run on the swap chain's own queue before the present it precedes; what it reads is kept in the slot until the fence passes.
 romevi-client: SAFETY: plain Direct3D 12 on live objects; a list is used again once it has run.
 romevi-client: SAFETY: plain Direct3D 12 on live objects; the allocator is kept until the list has run.
@@ -555,7 +569,7 @@ romevi-client: SAFETY: valid pointers for the call.
 romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
-romevi-game: blocks 713, unsafe fn 418, unsafe impl 0
+romevi-game: blocks 714, unsafe fn 422, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -597,7 +611,6 @@ romevi-game: SAFETY: a byte of the hooks' page, which stays; they only read it.
 romevi-game: SAFETY: a byte of the title's writable data, checked writable and read just above; the game's main thread is the one that tests it.
 romevi-game: SAFETY: a definition keeps its key.
 romevi-game: SAFETY: a field of a VM object read just before, on the script's thread.
-romevi-game: SAFETY: a float of the game's own data inside its image, at an address its code (checked) reads, and read just before; aligned, so the game's threads see the old number or the new one.
 romevi-game: SAFETY: a fresh allocation at a free address, or null.
 romevi-game: SAFETY: a fresh writable page of ours, 4096 bytes.
 romevi-game: SAFETY: a function of the row's own table, which the game runs on each new row too (+0x239E6A2).
@@ -612,11 +625,11 @@ romevi-game: SAFETY: a new page of our own, larger than the stub, made read and 
 romevi-game: SAFETY: a new reservation anywhere (high, away from the low 4 GiB), then the commit of its first `size` bytes; the page after them stays reserved, no-access.
 romevi-game: SAFETY: a null string and one past the address space are not read; the blocks are ours, end in a NUL and are read no further than it.
 romevi-game: SAFETY: a page of our own, with a leaf function that writes its two out arguments.
-romevi-game: SAFETY: a page of our own, with the guard and a stand-in for where it goes on.
 romevi-game: SAFETY: a page of ours.
 romevi-game: SAFETY: a place inside the section's array, which has room for it.
 romevi-game: SAFETY: a query; `info` is ours and as large as said.
 romevi-game: SAFETY: a readable i64 field of the wallet's cash item, written on the game's thread under the native lock, as the game's own booking writes it.
+romevi-game: SAFETY: a ring of our own, as the hook writes it.
 romevi-game: SAFETY: a row the game just took from its pool for us; the fields are inside it.
 romevi-game: SAFETY: a slot of `members`, inside it.
 romevi-game: SAFETY: a slot of the pose data being built on this thread.
@@ -930,6 +943,8 @@ romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise.
+romevi-game: SAFETY: the caller's promise.
+romevi-game: SAFETY: the caller's promise. A read that faulted left the normal size.
 romevi-game: SAFETY: the caller's promise: an instance holds its network and its record.
 romevi-game: SAFETY: the caller's promise; TERMINATE_THREAD takes a thread id.
 romevi-game: SAFETY: the caller's promise; `F` is a function pointer of the same size as `usize`.
@@ -996,6 +1011,7 @@ romevi-game: SAFETY: the caller's range; the copy is ours, since the store reuse
 romevi-game: SAFETY: the caller's record and answer string, alive for this call.
 romevi-game: SAFETY: the caller's record and its answer, owned by the caller for this call.
 romevi-game: SAFETY: the caller's ring; the hook only adds to it.
+romevi-game: SAFETY: the caller's ring; the hook only adds to it.
 romevi-game: SAFETY: the caller's slot.
 romevi-game: SAFETY: the caller's string data, `len` bytes long, alive for the call.
 romevi-game: SAFETY: the caller's; volatile because the game's other threads may write it.
@@ -1034,6 +1050,7 @@ romevi-game: SAFETY: the four functions were checked against their bytes and are
 romevi-game: SAFETY: the function just checked; it takes a handle and only reads.
 romevi-game: SAFETY: the function the game was calling, with the caller's own arguments.
 romevi-game: SAFETY: the function was checked against its bytes; it ignores an id that is not a live interaction, and copies the words (which outlive the call).
+romevi-game: SAFETY: the function was checked against its bytes; it takes nothing and only reads.
 romevi-game: SAFETY: the functions of the checked slots, on the objects of their classes (checked just above); the parameters live on this frame; the state's reference is let go after, as the game does.
 romevi-game: SAFETY: the game hands its own controller, whose flags for the kind lie inside it.
 romevi-game: SAFETY: the game hands the row whose table names this function.
@@ -1054,7 +1071,6 @@ romevi-game: SAFETY: the game's own setter, checked by its bytes, on the game's 
 romevi-game: SAFETY: the game's removal by category, first bytes checked above, under the lock `with_ped` holds; `slice` and `off` outlive the call.
 romevi-game: SAFETY: the game's response, just read, which `Compute` is about to use.
 romevi-game: SAFETY: the game's two functions, set and checked before a call was replaced, asked as the game's own function asks them, on its thread; a driver it gives is a live ped.
-romevi-game: SAFETY: the guard's own switch, memory of ours that stays for the process; the stub only reads it.
 romevi-game: SAFETY: the handler is a static function that lives as long as the program, and acts only on the one fault it matches exactly.
 romevi-game: SAFETY: the handler is a static function that lives as long as the program.
 romevi-game: SAFETY: the handler is this native's (its id is in its code); the caller guarantees the script context and the cells. It reads `argc` cells and writes its result cells, both the caller's for the call; the context lives on this stack frame. A handler takes one pointer.
@@ -1065,6 +1081,7 @@ romevi-game: SAFETY: the harness's page holds only the stub, run as the whole fu
 romevi-game: SAFETY: the harness's stub, a function of one argument.
 romevi-game: SAFETY: the hook passes NUL-terminated text.
 romevi-game: SAFETY: the hook's page, which stays.
+romevi-game: SAFETY: the hook's page, which stays; its ring starts at `RING`.
 romevi-game: SAFETY: the hook's page, which stays; its ring starts at `RING`.
 romevi-game: SAFETY: the hooks' page, which stays.
 romevi-game: SAFETY: the item was just made, with ITEM_FIELDS bytes after its class.
@@ -1111,7 +1128,6 @@ romevi-game: SAFETY: the runtime checks the entry's bytes before patching; the h
 romevi-game: SAFETY: the runtime checks the prologue bytes before patching; `damage` only reads the registers it is given and writes the two fields documented in `sites::field`.
 romevi-game: SAFETY: the runtime checks the prologue bytes before patching; the callback only counts and touches no register.
 romevi-game: SAFETY: the runtime's read checks the range and writes at most N bytes into ours.
-romevi-game: SAFETY: the setter's own bytes, and that it takes one number, were checked (`Live::here`), and it does nothing without its object. It takes the object's own lock, which the game's update holds too; this runs on the game's main thread.
 romevi-game: SAFETY: the seven bytes of the title's entry, checked above and rechecked with every other thread stopped; the jump leads to a stub that runs them itself.
 romevi-game: SAFETY: the snapshot and an entry of ours.
 romevi-game: SAFETY: the snapshot opened above.
@@ -1132,7 +1148,6 @@ romevi-game: SAFETY: the store has just read the movie into the bytes it names.
 romevi-game: SAFETY: the store's lookup (checked), with VISE's signature.
 romevi-game: SAFETY: the stub is a whole worker: `fn(&[u64; 2]) -> u32`.
 romevi-game: SAFETY: the stub is a whole worker: `fn(&[u64; 2], highest, lowest)`.
-romevi-game: SAFETY: the stub just placed; it calls `lookup` with its own arguments.
 romevi-game: SAFETY: the supported build's lookup, its entry checked just above; no title thread runs.
 romevi-game: SAFETY: the system passes the exception being dispatched and the faulting thread's context, valid for this call, on that thread. The buffer's list was read by the instruction before the fault, and is written only once the fault is matched exactly.
 romevi-game: SAFETY: the system passes valid pointers for the length of this call; `frame` is the live frame of the guarded call this thread is inside.

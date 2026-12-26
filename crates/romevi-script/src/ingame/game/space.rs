@@ -26,6 +26,8 @@ pub(super) struct Space {
     pub(super) shared: Arc<Mutex<Shared>>,
     /// The game's DUIs, as [`Runner`] has them.
     pub(super) duis: Arc<Mutex<Duis>>,
+    /// The game's movies, as [`Runner`] has them.
+    pub(super) gfxs: Arc<Mutex<Gfxs>>,
     pub(super) functions: BTreeMap<String, Function>,
     /// Definitions that did not compile here, and why.
     pub(super) broken: BTreeMap<String, String>,
@@ -236,8 +238,13 @@ impl Space {
         }
     }
 
-    /// Run `task` is over: its message handlers and DUIs go.
+    /// Run `task` is over: its message handlers, DUIs and game movies go.
     pub(super) fn ended(&self, task: u64) {
+        let movies = self
+            .gfxs
+            .lock()
+            .map(|mut gfxs| gfxs.end(&self.name, Some(task)))
+            .unwrap_or_default();
         let gone = self
             .duis
             .lock()
@@ -255,6 +262,13 @@ impl Space {
             && let Ok(Some(gone_from_lua)) = primitives.get::<Option<Function>>("duiGone")
         {
             for id in &gone {
+                let _ = gone_from_lua.call::<()>(*id);
+            }
+        }
+        if let Ok(primitives) = crate::classes::primitives(lua)
+            && let Ok(Some(gone_from_lua)) = primitives.get::<Option<Function>>("gfxGone")
+        {
+            for id in &movies {
                 let _ = gone_from_lua.call::<()>(*id);
             }
         }

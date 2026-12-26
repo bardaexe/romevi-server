@@ -235,6 +235,8 @@ src/
                 effects (the server's table of voice effects, for the engine),
                 speech/ (GPL: noise suppression, levelling, the open microphone's gate)
   ingame/       mailbox, scripts
+  gfx/          game movies: movies (the resources' movies, behind a `Player`), apply (the game's
+                Scaleform player as that `Player`), probe/ (the development probe)
   gameui/       mod.rs (GPL), menu, runner, interactions, pause/ (resources' pages in the game's
                 pause menu, and its probe)
   prompts/      (GPL)
@@ -248,9 +250,10 @@ src/
 | `world` | `platform`, `game`; across its features only `registry` (exception: `streets` adopts and reads `vehicles` and `peds`); `mod.rs` (the session's lists) also the steps of `combat` and `gameui` it calls in their old order |
 | `combat` | `platform`, `game`, `world::registry` (exception: the fight tells `world::others` a death and `world::peds` damage) |
 | `voice` | `platform` |
-| `ingame` | `platform`, `game`, `world::registry`, `voice` (its in-game calls) (exception: the mailbox answers pages through `pages::host`) |
+| `gfx` | `platform` |
+| `ingame` | `platform`, `game`, `world::registry`, `voice`, `gfx` (their in-game calls) (exception: the mailbox answers pages through `pages::host`) |
 | `gameui`, `prompts` | `platform`, `game`, `world::registry` (exception: `gameui/mod.rs`, GPL, asks `prompts::native_ui`) |
-| `pages` | `platform`, `ingame`, `prompts` (exception: `files.rs` routes the server's pushes to the `natives` queue and to `gameui`) |
+| `pages` | `platform`, `ingame`, `prompts`, `gfx` (the game movies come with the page files) (exception: `files.rs` routes the server's pushes to the `natives` queue and to `gameui`) |
 | `capture` | `platform`, `pages`, `voice` |
 | `net` | `platform`, and the `mod.rs` of `world`, `combat`, `pages`, `gameui`, `voice`, `assets`, `capture` |
 | `frame` | everything above |
