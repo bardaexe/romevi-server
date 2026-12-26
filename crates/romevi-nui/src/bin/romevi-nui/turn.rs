@@ -312,6 +312,7 @@ pub(super) fn tell(host: &mut Host) -> bool {
     host.outbox.extend(
         romevi_nui::h264::notes()
             .into_iter()
+            .chain(romevi_nui::jpeg::notes())
             .map(|text| FromHost::Log { text }),
     );
     let outbox = std::mem::take(&mut host.outbox);

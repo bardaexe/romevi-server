@@ -472,6 +472,9 @@ pub(super) fn prepare_media() {
     // H.264 video, by Windows' own decoder, if this Windows has one; registered before the
     // engine asks what it can play.
     romevi_nui::h264::register();
+    // Motion JPEG video (a screen recording made without an H.264 encoder), by our own decoder,
+    // on every PC; it says so in framework.log.
+    romevi_nui::jpeg::register();
     // Ogg sound at the right speed (see romevi_nui::ogg).
     romevi_nui::ogg::register();
 }

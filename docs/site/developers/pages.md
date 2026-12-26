@@ -262,11 +262,17 @@ page's sound stops when its resource stops.
 | --- | --- |
 | Video | WebM or MKV with VP8, VP9 or AV1, and Opus or Vorbis sound |
 | Video, through Windows' decoder | MP4 with H.264 (8-bit 4:2:0, up to 4096 wide) and AAC sound |
+| Video, through ROME VI's own decoder | MP4 with Motion JPEG (every frame a JPEG picture, up to 4096 wide): plays everywhere, but its files are large |
 | Sound | MP3, Ogg (Opus or Vorbis), Opus, FLAC, WAV, AAC (`.m4a`, `.aac`) |
 
 ROME VI ships no patented codec: H.264 and AAC are decoded by Windows' own decoders. A Windows
 without them (an N edition without the Media Feature Pack, some Wine and Proton setups) shows no
 MP4 picture, and `canPlayType('video/mp4; codecs="avc1.64001F"')` answers `""` there.
+
+Motion JPEG in MP4 plays on every PC, Wine, Proton and N editions included: a screen recording
+made on a PC without an H.264 encoder is in it, so a page can show it to players. Its files are
+many times the size of H.264 or WebM for the same picture, so use it for such recordings, not
+for video you make yourself. Web browsers outside the game do not play it.
 
 WebM plays everywhere. Convert to it:
 

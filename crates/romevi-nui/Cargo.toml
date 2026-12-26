@@ -32,10 +32,13 @@ dpi = { version = "0.1", optional = true }
 http = { version = "1", optional = true }
 # The engine's own OpenGL bindings, to read its picture straight into the shared memory.
 gleam = { version = "0.15", optional = true }
-# ROME VI's own GStreamer elements (`media`: H.264 by Windows, Ogg page by page), on the
-# same GStreamer bindings as Servo's.
+# ROME VI's own GStreamer elements (`media`: H.264 by Windows, Ogg page by page, Motion
+# JPEG), on the same GStreamer bindings as Servo's.
 gst = { package = "gstreamer", version = "0.25", optional = true }
 gst-video = { package = "gstreamer-video", version = "0.25", optional = true }
+# Decodes the pictures of Motion JPEG video in pages (MIT OR Apache-2.0 OR Zlib; also in the lock
+# file through the engine). Not optional: its pure part is tested without GStreamer.
+zune-jpeg = "0.5"
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [
