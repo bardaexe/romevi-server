@@ -10,8 +10,9 @@
 //! places over the time between them) within [`VELOCITY_SLACK`] plus [`VELOCITY_SLACK_SHARE`] of
 //! the chord's speed; otherwise the chord's velocity is used there, so a stale or wrong velocity
 //! (a stop, a teleport, a ragdoll) cannot swing the curve past the samples. A segment longer than
-//! [`LONGEST_CURVE`] is a straight line. Past the newest sample a player is carried on at its
-//! velocity for at most [`MAX_EXTRAPOLATION`].
+//! [`LONGEST_CURVE`] is a straight line. Past the newest sample a player is carried on along
+//! its velocity, slowing evenly until it stands after [`MAX_EXTRAPOLATION`] (someone who stopped
+//! is not run on past where they stand); an entity at its velocity for as long.
 
 use std::collections::VecDeque;
 
@@ -87,7 +88,15 @@ pub(super) fn body_at(bodies: &VecDeque<(f64, Body)>, time: f64) -> Option<Body>
     if after == bodies.len() {
         let (at, last) = *bodies.back()?;
         let ahead = ((time - at).min(MAX_EXTRAPOLATION) / MS_PER_SECOND) as f32;
+        // Held still past that: a copy is not to walk or be pushed on the spot by a speed that
+        // nobody has any more.
+        let velocity = if time - at > MAX_EXTRAPOLATION {
+            [0.0; 3]
+        } else {
+            last.velocity
+        };
         return Some(Body {
+            velocity,
             position: std::array::from_fn(|i| last.position[i] + last.velocity[i] * ahead),
             ..last
         });
@@ -124,18 +133,18 @@ fn lerp3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
     ]
 }
 
-/// The shorter way round, in radians.
+/// The shorter way round, in degrees: a body's and a ride's rotation.
+fn lerp_degrees(a: f32, b: f32, t: f32) -> f32 {
+    let delta = (b - a + HALF_TURN_DEGREES).rem_euclid(FULL_TURN_DEGREES) - HALF_TURN_DEGREES;
+    a + delta * t
+}
+
+/// The shorter way round, in radians: a pose's heading.
 fn lerp_angle(a: f32, b: f32, t: f32) -> f32 {
     use std::f32::consts::{PI, TAU};
     let delta = (b - a + PI).rem_euclid(TAU) - PI;
     let angle = a + delta * t;
     (angle + PI).rem_euclid(TAU) - PI
-}
-
-/// The shorter way round, in degrees.
-fn lerp_degrees(a: f32, b: f32, t: f32) -> f32 {
-    let delta = (b - a + HALF_TURN_DEGREES).rem_euclid(FULL_TURN_DEGREES) - HALF_TURN_DEGREES;
-    a + delta * t
 }
 
 /// Where the samples put a player at `time`.
@@ -147,10 +156,24 @@ pub(super) fn pose_at(samples: &VecDeque<(f64, Transform)>, time: f64) -> Option
     let after = samples.partition_point(|(at, _)| *at <= time);
     if after == samples.len() {
         let (at, last) = *samples.back()?;
-        let ahead = ((time - at).min(MAX_EXTRAPOLATION) / MS_PER_SECOND) as f32;
-        let velocity = last.action().velocity;
-        let position = std::array::from_fn(|i| last.position()[i] + velocity[i] * ahead);
-        return moved(last, last, (position, last.heading()), (0.0, 0.0));
+        let gone = (time - at).min(MAX_EXTRAPOLATION);
+        let slowed = 1.0 - gone / MAX_EXTRAPOLATION;
+        let ahead = (gone * (1.0 + slowed) / 2.0 / MS_PER_SECOND) as f32;
+        let action = last.action();
+        let position = std::array::from_fn(|i| last.position()[i] + action.velocity[i] * ahead);
+        return last
+            .moved_to(position, last.heading())
+            .ok()?
+            .with_action(Action {
+                velocity: action.velocity.map(|part| part * slowed as f32),
+                ..action
+            })
+            .ok()?
+            .with_ride(last.ride().map(|ride| Ride {
+                velocity: ride.velocity.map(|part| part * slowed as f32),
+                ..ride
+            }))
+            .ok();
     }
     let (a_at, a) = samples[after - 1];
     let (b_at, b) = samples[after];

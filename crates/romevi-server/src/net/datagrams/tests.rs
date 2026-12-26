@@ -101,7 +101,7 @@ fn players_move_over_datagrams() {
         }
         assert!(Instant::now() < until, "the second game never saw the move");
         sequence += 1;
-        thread::sleep(GAP);
+        thread::sleep(SPACING);
     }
     assert!(
         moved
@@ -127,15 +127,16 @@ fn only_one_newer_sync_at_a_time_and_only_syncs_are_taken() {
     for again in [packet(1000, &sync(1000)), packet(999, &sync(999))] {
         assert!(matches!(answer(&again, later), Err(Error::Rate)));
     }
-    assert!(matches!(
-        answer(&packet(1001, &sync(1001)), Duration::from_millis(20)),
-        Err(Error::Rate)
-    ));
+    // A few bunched together are taken, a flood is not.
+    let taken = (0..20)
+        .filter(|n| answer(&packet(1001 + n, &sync(1001 + n)), Duration::from_millis(1)).is_ok())
+        .count();
+    assert_eq!(taken, 3);
     // Not a sync at all.
-    assert!(answer(&packet(1002, b"EVENT money anything"), later * 2).is_err());
+    assert!(answer(&packet(1102, b"EVENT money anything"), later * 2).is_err());
     // A sync's header changed: an answer, a part of something, another lane.
     let changed = |byte: usize, value: u8| {
-        let mut bytes = packet(1003, &sync(1003));
+        let mut bytes = packet(1103, &sync(1103));
         bytes[byte] = value;
         bytes
     };
@@ -147,7 +148,7 @@ fn only_one_newer_sync_at_a_time_and_only_syncs_are_taken() {
         assert!(answer(&bytes, at).is_err(), "header change {n}");
     }
     // No payload.
-    let empty = packet(1004, &sync(1004))[..datagram::HEADER].to_vec();
+    let empty = packet(1104, &sync(1104))[..datagram::HEADER].to_vec();
     assert!(answer(&empty, later * 7).is_err());
     // A launcher is required now, and the seat holds no lease.
     server.require_launcher();
@@ -184,12 +185,12 @@ fn a_sync_takes_the_worlds_lock_once() {
     answer(&packet(1000, &sync(1000)), Duration::ZERO).unwrap();
     assert_eq!(world_locks() - before, 1, "a sync without a pose");
     let before = world_locks();
-    answer(&packet(1001, &sync_at(1001, 0.5)), GAP).unwrap();
+    answer(&packet(1001, &sync_at(1001, 0.5)), SPACING).unwrap();
     assert_eq!(world_locks() - before, 1, "a sync with a pose");
     // A sync refused for its number costs the same one lock.
     let before = world_locks();
     assert!(matches!(
-        answer(&packet(1001, &sync(1001)), GAP * 2),
+        answer(&packet(1001, &sync(1001)), SPACING * 2),
         Err(Error::Rate)
     ));
     assert_eq!(world_locks() - before, 1, "a refused sync");

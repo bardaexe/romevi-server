@@ -195,7 +195,7 @@ fn show(
         game,
         &mut copy.body,
         shared.body.position,
-        shared.body.heading(),
+        shared.body.heading().to_radians(),
         true,
         starts,
         &|| format!("shared vehicle {}", shared.id.get()),

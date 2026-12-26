@@ -30,6 +30,10 @@ pub(crate) struct Registry {
     pub(super) withheld: BTreeMap<EntityId, BTreeSet<PlayerId>>,
     pub(super) issued: u32,
     pub(super) maintained: Option<Instant>,
+    /// When the last round of upkeep was, whatever hurried the next.
+    pub(super) last_round: Option<Instant>,
+    /// The games that were silent and have not spoken since (`silence`).
+    pub(super) quiet: super::silence::Quiet,
     /// How many entities each player's game lost in the current minute (`lost`).
     pub(super) losses: super::lost::Losses,
 }
@@ -135,6 +139,7 @@ impl Registry {
                 lost: Vec::new(),
                 weapon_ammo: BTreeMap::new(),
                 track: Default::default(),
+                watch: Default::default(),
                 fastened: false,
             },
         );
@@ -315,6 +320,8 @@ impl Registry {
             return Vec::new();
         };
         entity.fastened = fastened;
+        // What carries it moves it: no speed of its own is kept for later.
+        entity.decided(Take::ALL);
         if fastened {
             self.hand(id, None).into_iter().collect()
         } else {
@@ -362,6 +369,7 @@ impl Registry {
             entity.take = entity.take.with(take);
             entity.reported = None;
             entity.track.restart();
+            entity.decided(take);
         }
         Ok(())
     }

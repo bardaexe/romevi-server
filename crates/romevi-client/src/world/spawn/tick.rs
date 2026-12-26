@@ -40,10 +40,10 @@ pub(super) fn steps(order: &Order, ped: &Value) -> Vec<(&'static NamedNative, Ve
             // Back to life first, if dead (a respawn); it does nothing to the living.
             (native!("RESURRECT_PED"), vec![ped.clone()]),
             place(position),
-            // The game's headings are degrees.
+            // The game's headings are radians.
             (
                 native!("SET_ENTITY_HEADING"),
-                vec![ped.clone(), json!(heading.to_degrees())],
+                vec![ped.clone(), json!(heading)],
             ),
         ],
         Order::Teleport { position } => vec![place(position)],
@@ -319,8 +319,8 @@ unsafe fn arrive(image: &Image, game: &Game, ped: &Value, order: &Order) -> Resu
         fade,
     };
     super::travel::arrive(game, ped, *position, arrival);
-    // The game's headings are degrees.
-    let turn = [ped.clone(), json!(heading.to_degrees())];
+    // The game's headings are radians.
+    let turn = [ped.clone(), json!(heading)];
     // SAFETY: the caller's promise.
     unsafe { crate::game::natives::run(image, native!("SET_ENTITY_HEADING"), &turn) }.map(|_| ())
 }

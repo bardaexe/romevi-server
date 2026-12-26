@@ -189,16 +189,30 @@ fn offline_without_the_launcher() {
 }
 
 #[test]
-fn the_playback_line_names_the_players_drawn_later() {
+fn the_playback_line_says_how_late_each_player_is_and_why() {
     use romevi_session::PlayerId;
+    use romevi_session::remote::Arrivals;
     assert_eq!(delays_line(&[]), None);
     assert_eq!(
-        delays_line(&[(PlayerId::new(2), 100.0), (PlayerId::new(3), 100.2)]).as_deref(),
-        Some("playback delay: 100 ms for 2 players")
+        delays_line(&[(PlayerId::new(2), 60.0, None)]).as_deref(),
+        Some("playback delay: player 2 60 ms")
     );
     assert_eq!(
-        delays_line(&[(PlayerId::new(2), 100.0), (PlayerId::new(5), 163.4)]).as_deref(),
-        Some("playback delay: 100 ms for 1 player; player 5 163 ms")
+        delays_line(&[
+            (PlayerId::new(2), 60.0, None),
+            (
+                PlayerId::new(5),
+                163.4,
+                Some(Arrivals {
+                    every: 50.0,
+                    late: 103.4
+                })
+            )
+        ])
+        .as_deref(),
+        Some(
+            "playback delay: player 2 60 ms, player 5 163 ms (a sample every 50 ms, up to 103 ms late)"
+        )
     );
 }
 

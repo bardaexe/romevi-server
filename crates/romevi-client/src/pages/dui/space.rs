@@ -19,29 +19,36 @@ pub(super) type Vector = [f32; 3];
 
 /// How the game's camera numbers are read: in degrees or radians, and whether its field of view
 /// is the vertical one or the horizontal one. The self-check ([`super::camera`]) picks one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Convention {
     pub(crate) radians: bool,
     pub(crate) horizontal_fov: bool,
+}
+
+impl Default for Convention {
+    /// What the game's code says: radians, and the vertical field of view.
+    fn default() -> Self {
+        Self::ALL[0]
+    }
 }
 
 impl Convention {
     /// Every convention the self-check tries, the expected one first.
     pub(crate) const ALL: [Convention; 4] = [
         Convention {
-            radians: false,
+            radians: true,
             horizontal_fov: false,
         },
         Convention {
-            radians: false,
+            radians: true,
             horizontal_fov: true,
         },
         Convention {
-            radians: true,
+            radians: false,
             horizontal_fov: false,
         },
         Convention {
-            radians: true,
+            radians: false,
             horizontal_fov: true,
         },
     ];
@@ -191,10 +198,11 @@ mod tests {
 
     const WIDE: f32 = 16.0 / 9.0;
 
+    /// The game's camera at `position`, turned `heading` degrees (the game gives radians).
     fn camera(position: Vector, heading: f32) -> Camera {
         Camera {
             position,
-            rotation: [0.0, 0.0, heading],
+            rotation: [0.0, 0.0, heading.to_radians()],
             fov: 50.0,
             convention: Convention::default(),
         }

@@ -212,9 +212,11 @@ The session thread sends that state every 50 ms and gets back a view: the player
 Both are packed binary (`romevi-session/src/state/`): positions as floats, headings in
 65 536ths of a turn, velocities in centimetres a second, and everything else only when it
 changed since a sample the other side confirmed. A player standing still costs two bytes in a
-view. A view carries the server's clock; the game shows the others 100 ms behind it,
-interpolated between views and extrapolated at most 250 ms when one is late
-(`romevi-session/src/remote.rs`).
+view. A view carries the server's clock; the game shows the others 60 to 250 ms behind it, as
+their connection needs, interpolated between views and extrapolated at most 250 ms when one is
+late (`romevi-session/src/remote.rs`). Views are read as they arrive, not only at the next sync.
+Once a minute `framework.log` says how each is drawn: `playback delay: player 4 116 ms (a sample
+every 50 ms, up to 55 ms late)`. `GET_ENTITY_HEADING` and `SET_ENTITY_HEADING` count radians.
 
 Each player in the view gets a **stand-in** in this game (`romevi-client/src/world/others/`): a ped
 of their model (the story player's when it does not load), made when they come into range and
@@ -222,8 +224,9 @@ deleted when they leave it. The game has no `CREATE_PED`; stand-ins are made thr
 creation natives the game's own scripts use (`romevi-game/src/entities/spawn/`, the recipe vicehook
 found, see [GAME.md](GAME.md#making-peds-and-vehicles)). A stand-in is the framework's: a
 mission entity that ignores the world's events, keeps its task, does not ragdoll and is
-invincible, so the local game does not hurt it on its own. Within 3 m of where its player is it
-walks or runs there (aiming, when its player aims); farther, it is put there. A player in a
+invincible, so the local game does not hurt it on its own. It is held to where its player is
+every frame while its legs walk or run there (aiming, when its player aims); more than 6 m off it
+is put there at once. A player in a
 shared vehicle sits in this game's copy of it ([Vehicles](#vehicles)). A player who drives a
 vehicle that is not shared (one the server refused, or while it decides) gets a private copy of
 it that follows them, and their passengers sit in that. `ROMEVI_COOP_GUEST_ACTORS=0` turns
@@ -330,10 +333,10 @@ number; an object's role, prop, door or pickup, flags: frozen, locked, hidden, a
 in the door system).
 
 - **Peds.** Every listed ped gets a copy (the game's ped creation, as for stand-ins). A copy
-  this game does not simulate moves as a player's stand-in does (`game::motion::walk`): toward where
-  the views have it, interpolated, with `TASK_GO_STRAIGHT_TO_COORD` at the gait its speed gives
-  (walk below 2.5 m/s, run below 5, sprint above), a new task at most every 250 ms; it is put
-  there only when more than 3 m off, dead or frozen. It keeps its task, does not ragdoll, is
+  this game does not simulate moves as a player's stand-in does (`game::motion::walk`): held to
+  where the views have it, interpolated, its legs moved by `TASK_GO_STRAIGHT_TO_COORD` at the gait
+  its speed gives (walk below 2.5 m/s, run below 5, sprint above), a new task at most every
+  250 ms; it is put there at once when more than 6 m off, dead or frozen. It keeps its task, does not ragdoll, is
   invincible, blocks the world's events, and is a stand-in of the hooks' policy; it dies when
   the server says so.
   A ped this game simulates takes the server's state up on a new generation (place, health,

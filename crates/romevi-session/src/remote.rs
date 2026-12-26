@@ -6,13 +6,15 @@
 //!
 //! A game draws each other player some time behind the server's newest state, so there is nearly
 //! always a sample on each side of the moment drawn and players move smoothly between updates.
-//! That time is the player's own (`delay`): [`INTERPOLATION_DELAY`] for a player on a good line,
+//! That time is the player's own (`delay`): [`LEAST_PLAYBACK_DELAY`] for a player on a good line,
 //! up to [`MAX_PLAYBACK_DELAY`] for one whose samples come late or seldom, measured from their
 //! samples as they arrive. Only samples that changed are kept: a view repeats the newest sample
 //! the server has, so a repeat says nothing new (and a late sender's repeats would draw them
 //! stopping and then hurrying). A player who stood still and sets off is anchored where they
-//! stood at the last view before. When updates stop a player is carried on at their last
-//! velocity for at most [`MAX_EXTRAPOLATION`], then held still. The moment a player is drawn
+//! stood at the last view before. When updates stop a player is carried on along their last
+//! velocity, slowing, for at most [`MAX_EXTRAPOLATION`], then held still. When a sample shows
+//! they went elsewhere, what is drawn goes over to it (`catch_up`) and does not jump; only a
+//! teleport does. The moment a player is drawn
 //! at, in the server's milliseconds, is what a game names when it reports a shot at them
 //! ([`Remotes::shown_at_of`]): the server judges the hit against where the target was then.
 //!
@@ -25,17 +27,21 @@ use std::collections::{BTreeMap, VecDeque};
 use crate::entity::{Body, EntityId, Shared};
 use crate::{PlayerId, Transform};
 
+mod catch_up;
 mod curve;
 mod delay;
 #[cfg(test)]
 mod tests;
+mod timing;
 
+use catch_up::{CatchUp, teleported};
 use curve::{body_at, pose_at};
 use delay::Delay;
-pub use delay::{DELAY_FALL, DELAY_RISE, LATENESS_MARGIN, MAX_PLAYBACK_DELAY};
+pub use delay::{
+    Arrivals, DELAY_FALL, DELAY_RISE, LATENESS_MARGIN, LEAST_PLAYBACK_DELAY, MAX_PLAYBACK_DELAY,
+};
 
-/// The least time behind the newest state other players are drawn, in milliseconds: two
-/// updates. Shared entities are drawn this far behind.
+/// How far behind the newest state shared entities are drawn, in milliseconds: two updates.
 pub const INTERPOLATION_DELAY: f64 = 100.0;
 /// How long a player is carried on at their last velocity when updates stop.
 pub const MAX_EXTRAPOLATION: f64 = 250.0;
@@ -56,8 +62,53 @@ struct Track {
     samples: VecDeque<(f64, Transform)>,
     /// The player's own delay.
     delay: Delay,
+    /// What is drawn going over to where a late sample says they are.
+    catch_up: CatchUp,
     /// The server's time of the newest view that listed them.
     heard: f64,
+}
+
+impl Track {
+    /// Where the player is drawn at this game's `local` milliseconds, with the server's clock
+    /// `offset` ahead.
+    fn drawn(&self, local: f64, offset: f64) -> Option<Transform> {
+        let render = local + offset - self.delay.at(local);
+        Some(self.catch_up.on(pose_at(&self.samples, render)?, local))
+    }
+
+    /// The newest view's `pose`, made at `at`, which came `late` milliseconds later than the
+    /// fastest would. `offsets` are the server's clock over this game's before this view and with
+    /// it: what is drawn changes with either, and goes over to the new place.
+    fn take(&mut self, (at, pose): (f64, Transform), late: f64, local: f64, offsets: (f64, f64)) {
+        let before = self.drawn(local, offsets.0);
+        let last = self.samples.back().copied();
+        if last.is_some_and(|last| teleported(last, (at, pose))) {
+            self.samples.clear();
+            self.catch_up = CatchUp::default();
+            self.samples.push_back((at, pose));
+        } else {
+            let resting = |pose: &Transform| speed(pose.action().velocity) < RESTING;
+            let when = last.map_or(at, |(taken, last)| timed((taken, last), (at, pose)));
+            if add(&mut self.samples, (when, pose), self.heard, resting) {
+                let waited = at + late - when;
+                self.delay
+                    .arrived(when, waited, pose.action().velocity, local);
+            }
+            self.catch_up = CatchUp::default();
+            if let Some((before, after)) = before.zip(self.drawn(local, offsets.1)) {
+                self.catch_up = CatchUp::from(&before, &after, local);
+            }
+        }
+        self.heard = at;
+    }
+}
+
+/// When `next`, stamped `at`, was taken, after the sample `last` taken at `taken` ([`timing`]).
+fn timed((taken, last): (f64, Transform), (at, next): (f64, Transform)) -> f64 {
+    let (from, to) = (last.position(), next.position());
+    let went = speed(std::array::from_fn(|k| to[k] - from[k]));
+    let speeds = [last, next].map(|pose| speed(pose.action().velocity));
+    timing::taken(at, taken, went, speeds)
 }
 
 struct EntityTrack {
@@ -110,6 +161,7 @@ impl Remotes {
         }
         self.newest = Some((time, at));
         let sample = at - local;
+        let before = self.offset;
         let offset = match self.offset {
             Some(offset) if sample <= offset => (offset - DRIFT).max(sample),
             _ => sample,
@@ -127,13 +179,11 @@ impl Remotes {
                 let track = self.tracks.entry(*id).or_insert_with(|| Track {
                     samples: VecDeque::new(),
                     delay: Delay::default(),
+                    catch_up: CatchUp::default(),
                     heard: at,
                 });
-                let resting = |pose: &Transform| speed(pose.action().velocity) < RESTING;
-                if add(&mut track.samples, (at, *pose), track.heard, resting) {
-                    track.delay.arrived(at, late, pose.action().velocity, local);
-                }
-                track.heard = at;
+                let offsets = (before.unwrap_or(offset), offset);
+                track.take((at, *pose), late, local, offsets);
             }
         }
         self.take_entities(at, entities);
@@ -198,7 +248,7 @@ impl Remotes {
     }
 
     /// The server's time, in its milliseconds (unwrapped), that this game draws shared entities
-    /// at, and players on a good line ([`INTERPOLATION_DELAY`] behind).
+    /// at ([`INTERPOLATION_DELAY`] behind).
     pub fn render_time(&self, local: f64) -> Option<f64> {
         Some(local + self.offset? - INTERPOLATION_DELAY)
     }
@@ -233,6 +283,11 @@ impl Remotes {
         Some(self.tracks.get(&id)?.delay.at(local))
     }
 
+    /// How player `id`'s samples have been arriving; none before enough of them came.
+    pub fn arrivals_of(&self, id: PlayerId) -> Option<Arrivals> {
+        self.tracks.get(&id)?.delay.arrivals()
+    }
+
     /// An unwrapped server time as the server's wrapping milliseconds.
     fn wrapped(&self, render: f64) -> Option<u32> {
         let (raw, at) = self.newest?;
@@ -243,10 +298,7 @@ impl Remotes {
     pub fn poses(&self, local: f64) -> Vec<(PlayerId, Transform)> {
         self.tracks
             .iter()
-            .filter_map(|(id, track)| {
-                let render = self.render_time_of(track, local)?;
-                Some((*id, pose_at(&track.samples, render)?))
-            })
+            .filter_map(|(id, track)| Some((*id, track.drawn(local, self.offset?)?)))
             .collect()
     }
 

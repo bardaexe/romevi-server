@@ -335,11 +335,11 @@ end)
 '''
 
 [["ref:native/TASK_ACHIEVE_HEADING"]]
-title = "Turn the player to face heading 90.0"
+title = "Turn the player to face heading 90 (the game counts radians)"
 lua = '''
 Command.Register('taskachieveheading', function(player, args)
     if not player then return end
-    player.Native.Task.TASK_ACHIEVE_HEADING(player, 90.0, 2000)
+    player.Native.Task.TASK_ACHIEVE_HEADING(player, math.rad(90), 2000)
 end)
 '''
 

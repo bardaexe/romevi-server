@@ -339,7 +339,7 @@ pub(super) fn cached_token(image: &Image, program: u64, task_type: u64) -> Optio
 }
 
 impl Creation {
-    /// Start creating a ped of `model` at `position`, facing `heading` (degrees).
+    /// Start creating a ped of `model` at `position`, facing `heading` (radians).
     ///
     /// `model` here and in [`Creation::vehicle`] and [`Creation::object`] is the game's 64-bit
     /// model key, as `GET_ENTITY_MODEL` gives it and `romevi_natives::model_key` makes
@@ -364,7 +364,7 @@ impl Creation {
         }
     }
 
-    /// Start creating a vehicle of `model` at `position`, facing `heading` (degrees).
+    /// Start creating a vehicle of `model` at `position`, facing `heading` (radians).
     ///
     /// # Safety
     /// As [`Creation::ped`].

@@ -153,7 +153,10 @@ local function live(player, subject, bone)
             local position = vector(at)
             if not position then return failed(whyNot) end
             ask(player, 'Entity', '_GET_HEADING_OF_ENTITY_BONE', function(turn, noTurn)
-                local rotation = vector(turn)
+                local radians = vector(turn)
+                -- The game counts radians, scripts degrees.
+                local rotation = radians and api.Vector(3, math.deg(radians.x), math.deg(radians.y),
+                    math.deg(radians.z))
                 if not rotation then return failed(noTurn) end
                 api.Resolve(promise, { position = position, rotation = rotation })
             end, subject, index, false, ROTATION_ORDER)

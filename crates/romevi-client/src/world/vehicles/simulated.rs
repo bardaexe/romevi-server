@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::game::Game;
 
-use super::body::{copy_state, take_up};
+use super::body::{copy_state, let_go, take_up};
 use super::copies::Copy;
 use super::lights;
 
@@ -31,6 +31,10 @@ pub(super) fn simulate(
     let condition = shared.detail.vehicle_detail().condition;
     let known = copy.doors.of_vehicle(game, vehicle, condition.repairs, now);
     let there = known.unwrap_or(0) & !condition.doors_off;
+    // Held still while no game simulated it.
+    if copy.generation != shared.generation && !shared.detail.vehicle_detail().frozen {
+        let_go(game, vehicle);
+    }
     if let Some(mut take) = to_take(copy, shared) {
         take.doors &= there;
         let swinging = take_up(game, vehicle, (&shared.body, take), there);

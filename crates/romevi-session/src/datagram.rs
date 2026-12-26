@@ -42,9 +42,15 @@ pub const BODY_POSE: u8 = 1;
 pub const VOICE: u8 = 2;
 const RESPONSE: u8 = 1;
 
-/// The shortest and longest spacing between two syncs.
-const MIN_SPACING: Duration = Duration::from_millis(50);
+/// The spacing between two syncs, however long an answer takes: what the others see of a
+/// player is as fine as the samples their game sends. The server takes no more either.
+pub const SPACING: Duration = Duration::from_millis(50);
+/// The spacing while the server is not heard.
 const MAX_SPACING: Duration = Duration::from_millis(500);
+/// How much before it is due a sync may go: a game's timers are not finer.
+const SLACK: Duration = Duration::from_millis(20);
+/// How much before it is due the server takes one: what a line may bunch together.
+pub const TAKEN_EARLY: Duration = Duration::from_millis(150);
 /// Heard nothing for longer than this, the game sends at the slowest pace.
 const SILENCE: Duration = Duration::from_millis(500);
 /// How long a sync waits for its answer.
@@ -235,9 +241,7 @@ impl Answers {
 pub struct Lane {
     /// The number of the last sync sent; 0 before the first.
     sequence: u32,
-    /// When the next sync may go.
-    next: Instant,
-    spacing: Duration,
+    pace: Pace,
     /// When an answer last came whole.
     heard: Instant,
     /// The syncs that went out and wait for their answer, with when they went.
@@ -250,8 +254,7 @@ impl Lane {
     pub fn new(now: Instant) -> Self {
         Self {
             sequence: 0,
-            next: now,
-            spacing: MIN_SPACING,
+            pace: Pace::new(now),
             heard: now,
             waiting: BTreeMap::new(),
             answers: Answers::default(),
@@ -274,14 +277,10 @@ impl Lane {
         if lane != MOTION || frame.len() > CHUNK {
             return Err(Error::BadFrame);
         }
-        if now < self.next {
+        if !self.pace.allows(now, SLACK) {
             return Ok(None);
         }
         let sequence = self.sequence.checked_add(1).ok_or(Error::BadFrame)?;
-        // A server that went quiet is not flooded.
-        if now.saturating_duration_since(self.heard) > SILENCE {
-            self.spacing = MAX_SPACING;
-        }
         let bytes = encode(&Packet {
             lane,
             response: false,
@@ -290,7 +289,10 @@ impl Lane {
             count: 1,
             payload: frame,
         })?;
-        self.next = now + self.spacing;
+        // A server that went quiet is not flooded.
+        let quiet = now.saturating_duration_since(self.heard) > SILENCE;
+        self.pace
+            .went(now, if quiet { MAX_SPACING } else { SPACING });
         self.sequence = sequence;
         Ok(Some((sequence, bytes)))
     }
@@ -312,17 +314,15 @@ impl Lane {
         if !packet.response || packet.lane != MOTION {
             return Ok(());
         }
-        let Some(&since) = self.waiting.get(&packet.sequence) else {
+        if !self.waiting.contains_key(&packet.sequence) {
             return Ok(());
-        };
+        }
         let Some(answer) = self.answers.put(&packet, now)? else {
             return Ok(());
         };
         self.waiting.remove(&packet.sequence);
         // A datagram another reader kept may come with an earlier arrival than the last.
         self.heard = self.heard.max(now);
-        let round_trip = now.saturating_duration_since(since);
-        self.spacing = (round_trip * 2).clamp(MIN_SPACING, MAX_SPACING);
         if self.ready.len() == MAX_READY {
             self.ready.pop_front();
         }
@@ -331,7 +331,9 @@ impl Lane {
     }
 }
 
+mod pace;
 pub mod voice;
+pub use pace::Pace;
 
 #[cfg(test)]
 mod tests {
@@ -556,7 +558,7 @@ mod tests {
     }
 
     #[test]
-    fn the_lane_spaces_its_syncs_by_what_it_hears() {
+    fn the_lane_sends_at_one_pace_until_the_server_is_not_heard() {
         let start = Instant::now();
         let mut lane = Lane::new(start);
         assert!(lane.outgoing(BODY_POSE, b"sync", start).is_err());
@@ -565,23 +567,25 @@ mod tests {
         let (first, _) = lane.outgoing(MOTION, b"sync", start).unwrap().unwrap();
         lane.sent(MOTION, first, true, start);
         assert!(
-            lane.outgoing(MOTION, b"sync", start + Duration::from_millis(49))
+            lane.outgoing(MOTION, b"sync", start + Duration::from_millis(29))
                 .unwrap()
                 .is_none()
         );
-        // An answer after 200 ms: the next sync waits twice that.
+        // An answer after 200 ms: the next sync goes 50 ms after the last all the same.
         let heard = start + Duration::from_millis(200);
         let answer = encode(&part(first, 0, 1, b"view")).unwrap();
         lane.incoming(&answer, heard).unwrap();
         let (second, _) = lane.outgoing(MOTION, b"sync", heard).unwrap().unwrap();
         assert_eq!(second, first + 1);
         lane.sent(MOTION, second, true, heard);
-        let soon = heard + Duration::from_millis(399);
+        let soon = heard + Duration::from_millis(29);
         assert!(lane.outgoing(MOTION, b"sync", soon).unwrap().is_none());
+        let next = heard + SPACING;
+        assert!(lane.outgoing(MOTION, b"sync", next).unwrap().is_some());
         // Silence: the slowest pace.
         let quiet = heard + SILENCE + Duration::from_millis(100);
         lane.outgoing(MOTION, b"sync", quiet).unwrap().unwrap();
-        let later = quiet + Duration::from_millis(499);
+        let later = quiet + Duration::from_millis(479);
         assert!(lane.outgoing(MOTION, b"sync", later).unwrap().is_none());
         // A send waits at most three seconds for its answer.
         let gone = heard + ANSWER_WAIT + Duration::from_millis(1);

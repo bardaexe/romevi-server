@@ -52,7 +52,7 @@ AC4EF8F92E5C040C		traced		bodyType:int,kit:Hash,b2:BOOL,wait:Any,waitSlot:int	de
 535078529427C5E3		traced		modelKey:Hash64	
 53852E42645E00E9		traced		modelKey:Hash64	
 53E25C7ADC65CCAE		traced		entity:Entity,coords:Vector3,xAxis:BOOL,yAxis:BOOL,zAxis:BOOL,f5:float	
-54F86920946442C7		traced		entity:Entity,targetEntity:Entity,boneIndex:int,offset:Vector3,rotation:Vector3,p9:BOOL,useSoftPinning:BOOL,collision:BOOL,isPed:BOOL,rotationOrder:int	
+54F86920946442C7		traced		entity:Entity,targetEntity:Entity,boneIndex:int,offset:Vector3,rotationRadians:Vector3,p9:BOOL,useSoftPinning:BOOL,collision:BOOL,isPed:BOOL,rotationOrder:int	
 557C530415DC3B61		traced		coords:Vector3,heading:float,p4:int,unused4:BOOL,p6:Entity,p7:BOOL	
 58807E9B3CC54789		traced		coords:Vector3,radius:float,p4:BOOL,p5:BOOL,outPed:Ped*,p7:BOOL,p8:BOOL,p9:BOOL,pedType:BOOL	
 5B6F41FD2C24319E				ped:Ped,vehicle:Vehicle,flags:int,unkPed:Ped,floatAndValue:Hash64,delayTime:int	
@@ -370,7 +370,7 @@ D7B2F04892F60CD1		traced
 B7EC78A51FA7F137		traced			
 09931CBB0403BB8C		traced			
 5EF7C058F31248D7		traced			
-BA3B9AE430D463F9		traced			
+BA3B9AE430D463F9		traced		entity:Entity,headingRadians:float	
 BB34DE76F5A2E8F3		traced		entity:Entity,toggle:BOOL	
 12B7F8D164611CE5		traced			
 58378840A04BF80F		traced			
@@ -1006,7 +1006,7 @@ F86A1FE660886B8C		traced
 4DC1B684C39F98B8		traced			
 C5B50052BEC39389		traced		ped:Ped,direction:Vector3,useSecondaryArea:BOOL	
 7EBB327E03C24663		traced		ped:Ped,volume:Volume,p2:BOOL,useSecondaryArea:BOOL,p4:BOOL	
-D557018F55A58131		traced			
+D557018F55A58131		traced		ped:Ped,headingRadians:float	
 5ED52756653A880A		traced			
 495269F5600BB849		traced			
 139430C3F4224726		traced			
@@ -1350,7 +1350,7 @@ C9F2CE183399A553		traced
 5341B1229C649BD0		traced			
 2DC73A2E11F7366D		traced			
 2BF15FF56800C95E		traced		entity:Entity,animDictionary:Hash,animationName:Hash,blendDelta:float	
-6780E0C26C46C5C8		traced			
+6780E0C26C46C5C8		traced		ped:Ped,headingRadians:float,timeout:int	
 D0373A9A68626CC8		traced		ped:Ped,targetPed:Ped,p2:int	
 E87A8D4E0C465875		traced			
 C94D0C0D7C403E07		traced			
@@ -1410,7 +1410,7 @@ A94632D29D2D6E90		traced
 27C7F9A4BADBE634		traced		ped:Ped,p1:int,unused3:BOOL	
 4259BC148557FDF6		traced			
 1AC94F5F9FE8C930		traced			
-CB50C32EB2E09E03		traced		ped:Ped,scenarioHash:Hash,coords:Vector3,heading:float,duration:int,sittingScenario:BOOL,teleport:BOOL,conditionalAnim:Hash,p10:float,p11:BOOL	
+CB50C32EB2E09E03		traced		ped:Ped,scenarioHash:Hash,coords:Vector3,headingRadians:float,duration:int,sittingScenario:BOOL,teleport:BOOL,conditionalAnim:Hash,p10:float,p11:BOOL	
 EDD6EAB0ADB4ABC9		traced			
 58D8DD25D3D753CF		traced			
 F53C7A8EE2256CF5		traced			
@@ -1642,7 +1642,7 @@ EB76EEDDE798A436		traced
 BE922981C1D5DA4D		traced			
 EF3A3F140DA958AD		traced			
 9EA3CC21ABE47A89		traced			
-E4A90FBE5F830E4D		traced			
+E4A90FBE5F830E4D		traced		volume:Volume,rotationRadians:Vector3	
 3BF81DC25B916742		traced			
 7D72588C91F2C3C0		traced			
 EA99CA4EF14873D4		traced		volumeType:Hash,coords:Vector3,rot:Vector3,scale:Vector3,unused7:BOOL	
@@ -6243,7 +6243,7 @@ DD0A6164C4CC9BD9				unused0:int,unused1:int,unused2:int,any3:Any,taskTypeToken:i
 582304C39FD40485				door:Hash64,flag:Hash64	
 DDEDEFC91E014B73				coords:Vector3,heading:float,outCoords:Vector3*,outHeading:float*	
 A0F855F83DB2884B				coords:Vector3,radius:float,unused3:BOOL,b3:BOOL,unused5:BOOL,outPosition:Vector3*,outCoords:Any*	
-84FAC91ED5FE7B56		traced		modelKey:Hash64,coords:Vector3,heading:float,b3:BOOL,b4:BOOL,b5:BOOL,unused7:int,any8:Any,i9:int,b10:BOOL,any11:Any,cancelToken:Any,taskTypeToken:int	framework-only
+84FAC91ED5FE7B56		traced		modelKey:Hash64,coords:Vector3,headingRadians:float,b3:BOOL,b4:BOOL,b5:BOOL,unused7:int,any8:Any,i9:int,b10:BOOL,any11:Any,cancelToken:Any,taskTypeToken:int	framework-only
 F6BF758C39719D5A				ped:Ped,b1:BOOL,b2:BOOL,unused4:BOOL,b4:BOOL,cancelToken:Any,taskTypeToken:int	
 8028290CFD9E5C58				ped:Ped,b1:BOOL,b2:BOOL,unused4:int,b4:BOOL,cancelToken:Any,taskTypeToken:int	
 C3A8018F37C83A00				modelKey:Hash64,coords:Vector3,heading:float,b3:BOOL,b4:BOOL,unused6:int,any6:Any,i7:int,b8:BOOL,any10:Any,cancelToken:Any,taskTypeToken:int	deny
@@ -6347,7 +6347,7 @@ CAC8B3FE410DB19E				ped:Ped,collectionHash:Hash,reasonHash:Hash32,cancelToken:An
 4507AB24F1A1BD0E				ped:Ped,outGuid:InventoryGuid*	
 BAC7810A17F0FD26				ped:Ped,guid:InventoryGuid*	
 FC28595CA0088AF6				entity:Entity,entity2:Entity,storage:Any*	deny
-E964952958DEF7B3		traced	Any	modelKey:Hash64,populationSet:Hash,hashList:Any*,values18And1C:Hash64,coords:Vector3,heading:float,flags38:Hash64,flags40:Hash64,flags48:Hash64,f50:float,unused58:Any,cancelToken:Any,taskTypeToken:int	
+E964952958DEF7B3		traced	Any	modelKey:Hash64,populationSet:Hash,hashList:Any*,values18And1C:Hash64,coords:Vector3,headingRadians:float,flags38:Hash64,flags40:Hash64,flags48:Hash64,f50:float,unused58:Any,cancelToken:Any,taskTypeToken:int	
 B15D6906AA057EBD		traced		actionIdAndEntity:Hash64,actionEntity:Hash64,actionEntityEnd:Hash64,unused3:int,actionCoords:Vector3	
 AE27153E35C785F7		traced		actionIdAndEntity:Hash64,actionEntity:Hash64,actionEntityEnd:Hash64,unused3:int,actionCoords:Vector3	
 00E281C3F67257A4		traced		actionIdAndEntity:Hash64,actionEntity:Hash64,actionEntityEnd:Hash64,unused3:int,actionCoords:Vector3,flag:int	

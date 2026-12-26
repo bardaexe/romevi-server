@@ -53,6 +53,7 @@ impl Registry {
         // Who populates which cell of the streets: games whose cells changed are told.
         let mut happenings = self.streets.assign(players, &self.routing, streets);
         self.unseat_gone(players, &mut happenings);
+        let silent = self.take_from_silent(now, players);
         let nearby = Nearby::new(players, &self.routing);
         let chosen = self.choose(&nearby, streets);
         let round = Round {
@@ -64,7 +65,14 @@ impl Registry {
         };
         let mut removed = Vec::new();
         // Hand-overs of the streets' own are not told to the resources: there are many.
-        let mut hushed = Vec::new();
+        let (mut hushed, told): (Vec<_>, Vec<_>) =
+            silent.into_iter().partition(|happening| match happening {
+                Happening::Simulator { entity, .. } => {
+                    self.entities.get(entity).is_some_and(Entity::ambient)
+                }
+                _ => false,
+            });
+        happenings.extend(told);
         let handed = happenings.len();
         for entity in self.entities.values_mut() {
             let at = entity.position();
@@ -75,6 +83,8 @@ impl Registry {
                     happenings.push(handover);
                 }
             }
+            entity.watch.begin(now);
+            entity.wait();
             if let Some(reason) = round.age(entity, at, &mut happenings) {
                 removed.push((entity.id, reason));
             }

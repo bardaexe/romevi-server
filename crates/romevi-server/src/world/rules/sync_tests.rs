@@ -6,12 +6,12 @@ use std::time::{Duration, Instant};
 
 use romevi_session::entity::{Body, EntityId, Kind, PackedBody, Report};
 use romevi_session::state::{Packed, Sync};
-use romevi_session::{Combat, Motion, Player, PlayerId, Transform};
+use romevi_session::{Combat, DRIVER, Motion, Player, PlayerId, Transform};
 
 use crate::world::checks::Check;
 use crate::world::entities::bounds::STRIKES;
 use crate::world::entities::lost::MAX_LOST_PER_MINUTE;
-use crate::world::entities::{Lifetimes, Origin, ReportRules};
+use crate::world::entities::{Lifetimes, MAINTAIN_EVERY, Origin, ReportRules};
 use crate::world::fights::HealthRules;
 use crate::world::roster::{Requester, Seat};
 use crate::world::sight::Settings;
@@ -239,4 +239,32 @@ fn a_health_above_the_owner_s_limit_is_held_to_it_when_refused() {
         let seat = &world.seats[&PlayerId::new(1)];
         assert_eq!(seat.standing.health(), kept);
     }
+}
+
+#[test]
+fn a_server_that_stood_still_puts_nobody_out_of_their_seat() {
+    let start = Instant::now();
+    let mut world = world(start);
+    let car = car(&mut world);
+    let driver = PlayerId::new(2);
+    world
+        .entities
+        .sit(driver, car, DRIVER, None, true, start)
+        .unwrap();
+    world.maintain_entities(start, false, Lifetimes::default);
+    let driving = |world: &World<()>| {
+        let entity = world.entities.get(car).unwrap();
+        (entity.player_driver(), entity.simulator)
+    };
+    // Half a minute's stall: player 1's sync is the first read after it.
+    let after = start + Duration::from_secs(30);
+    world.seats.get_mut(&PlayerId::new(1)).unwrap().heard = Some(after);
+    world.maintain_entities(after, false, Lifetimes::default);
+    assert_eq!(driving(&world), (Some(driver), Some(driver)));
+    // Player 2 says nothing though rounds go on: out, as always.
+    for tenth in 1..=25u32 {
+        let now = after + MAINTAIN_EVERY * tenth;
+        world.maintain_entities(now, false, Lifetimes::default);
+    }
+    assert_eq!(driving(&world).0, None);
 }

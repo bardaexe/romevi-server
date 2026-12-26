@@ -14,6 +14,8 @@ fn sample(at: Instant, x: f32, snapped: bool) -> Sample {
         wanted: [x, 0.0, 0.0],
         heading: 90.0,
         actual: Some([x + 1.0, 0.0, 0.0]),
+        facing: None,
+        age: None,
         told: "walk",
         snapped,
     }
@@ -115,17 +117,17 @@ fn the_file_has_its_columns_and_a_line_a_sample() {
     let text = file::text(&rows, now);
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines[0], HEADER);
-    assert_eq!(HEADER.split(',').count(), 13);
+    assert_eq!(HEADER.split(',').count(), 15);
     assert_eq!(
         lines[1],
-        "-0.50,player,7,1.00,0.00,0.00,90.0,2.00,0.00,0.00,1.00,walk,0"
+        "-0.50,player,7,1.00,0.00,0.00,90.0,2.00,0.00,0.00,1.00,walk,0,,"
     );
     assert_eq!(
         lines[2],
-        "-2.00,vehicle,1048577,5.00,0.00,0.00,90.0,,,,,walk,1"
+        "-2.00,vehicle,1048577,5.00,0.00,0.00,90.0,,,,,walk,1,,"
     );
     for line in &lines {
-        assert_eq!(line.split(',').count(), 13, "{line}");
+        assert_eq!(line.split(',').count(), 15, "{line}");
     }
     assert_eq!(
         file::name(1_734_400_000, Reason::Snap),

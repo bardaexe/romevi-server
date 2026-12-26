@@ -111,10 +111,7 @@ pub(super) fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) 
             Some(block) => animate(game, guid, dictionary, &block),
             None => false,
         },
-        Task::Turn { heading } => game.run(
-            native!("TASK_ACHIEVE_HEADING"),
-            &[ped, json!(f32::from_bits(*heading)), json!(TURN_TIMEOUT_MS)],
-        ),
+        Task::Turn { heading } => turn(game, ped, f32::from_bits(*heading)),
         // On foot it follows its player; `riding` seats it in their vehicle.
         Task::Ride { player } => {
             let Some(other) = target(game, me, *player) else {
@@ -312,7 +309,7 @@ pub(super) fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [
             since.elapsed() >= TURN_TIMEOUT
                 || game
                     .float(native!("GET_ENTITY_HEADING"), std::slice::from_ref(ped))
-                    .is_some_and(|now| turned(now, f32::from_bits(*heading)))
+                    .is_some_and(|now| turned(now.to_degrees(), f32::from_bits(*heading)))
         }
         Task::Stand
         | Task::Wander
@@ -320,6 +317,16 @@ pub(super) fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [
         | Task::Combat { .. }
         | Task::Ride { .. } => false,
     }
+}
+
+/// The arguments of `TASK_ACHIEVE_HEADING` that turn `ped` to `heading` (degrees).
+pub(super) fn turning(ped: Value, heading: f32) -> [Value; 3] {
+    [ped, json!(heading.to_radians()), json!(TURN_TIMEOUT_MS)]
+}
+
+/// Turn `ped` to `heading` (degrees, as the order counts; the game counts radians).
+fn turn(game: &Game, ped: Value, heading: f32) -> bool {
+    game.run(native!("TASK_ACHIEVE_HEADING"), &turning(ped, heading))
 }
 
 /// Whether a ped heading `now` faces `heading` (both degrees) within [`TURN_DONE`].

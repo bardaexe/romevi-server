@@ -163,7 +163,7 @@ It writes them as a file:
 
 - when the game leaves the server;
 - about 5 seconds after a copy **snapped** (was put in place by force because it was too far
-  from where it should be: a player's copy more than 3 m away, a vehicle's more than 10 m), at
+  from where it should be: a player's copy more than 6 m away, a vehicle's more than 10 m), at
   most once a minute;
 - when you ask from the server's console: `flightrecord <player>` for one player's game, or
   `flightrecord` for every game.
@@ -188,8 +188,10 @@ The columns:
 | `wanted_heading` | The heading there, in degrees |
 | `actual_x`, `actual_y`, `actual_z` | Where the game had the copy (empty when it was not read: a player driving or riding) |
 | `gap` | The distance between the two, in metres (empty with them) |
-| `told` | What the copy was told: `walk`, `put`, `aim`, `face`, `drive its car`, `sit in a shared vehicle` and the like |
+| `told` | What the copy was told: `walk`, `stand`, `put`, `aim`, `act`, `drive its car`, `sit in a shared vehicle` and the like |
 | `snapped` | `1` when the copy was put in place by force at that moment, else `0` |
+| `actual_heading` | The way the game had a player's copy facing, in degrees (empty when it was not read) |
+| `sample_age_ms` | How old the newest state of that player was, in milliseconds (empty for a vehicle): much more than 100 is their connection |
 
 Sort by `track` and `id` to follow one copy; a growing `gap` before a `snapped` line shows a
 copy falling behind its player.

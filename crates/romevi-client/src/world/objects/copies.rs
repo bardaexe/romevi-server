@@ -13,7 +13,7 @@ use romevi_session::entity::{Body as State, EntityId, ObjectDetail, Report, obje
 use romevi_session::packet::ToServer;
 use serde_json::{Value, json};
 
-use crate::game::local::ROTATION_ORDER;
+use crate::game::angles;
 use crate::game::model_hold::ModelHold;
 use crate::game::motion;
 use crate::game::native;
@@ -111,12 +111,7 @@ pub(super) fn record(decision: u16, id: EntityId, value: f32, code: u32) {
 pub(super) fn state(game: &Game, object: &Value) -> Option<State> {
     let state = State {
         position: game.vector(native!("GET_ENTITY_COORDS"), &[object.clone(), json!(true)])?,
-        rotation: game
-            .vector(
-                native!("GET_ENTITY_ROTATION"),
-                &[object.clone(), json!(ROTATION_ORDER)],
-            )
-            .unwrap_or_default(),
+        rotation: angles::rotation(game, object).unwrap_or_default(),
         velocity: game
             .vector(
                 native!("GET_ENTITY_SPEED_VECTOR"),
@@ -147,7 +142,8 @@ pub(super) fn create(game: &Game, model: u64, position: [f32; 3], hold: ModelHol
     }
 }
 
-/// A prop's copy just made: the framework's own, where the views have it.
+/// A prop's copy just made: the framework's own, where the views have it, turned `heading`
+/// (radians).
 pub(super) fn made(game: &Game, guid: u128, position: [f32; 3], heading: f32) {
     let object = handle(guid);
     game.run(

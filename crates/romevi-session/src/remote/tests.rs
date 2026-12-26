@@ -28,14 +28,16 @@ fn players_move_smoothly_between_views_and_stop_after_a_while() {
             &[],
         );
     }
-    // This game's 210 ms is the server's 1180: drawn at 1080, between x 1 and 2.
+    // This game's 210 ms is the server's 1180: drawn at 1120, between x 2 and 3; shared
+    // entities at 1080.
     let poses = remotes.poses(210.0);
     assert_eq!(poses.len(), 1);
-    assert!((poses[0].1.position()[0] - 1.6).abs() < 1e-4);
+    assert!((poses[0].1.position()[0] - 2.4).abs() < 1e-3);
+    assert_eq!(remotes.shown_at_of(id, 210.0), Some(1120));
     assert_eq!(remotes.shown_at(210.0), Some(1080));
-    // Long after the last view: carried on 250 ms at 20 m/s, then still.
+    // Long after the last view: carried on from 20 m/s to a stand over 250 ms.
     let later = remotes.poses(1000.0)[0].1.position()[0];
-    assert!((later - (3.0 + 5.0)).abs() < 1e-3, "{later}");
+    assert!((later - (3.0 + 2.5)).abs() < 1e-3, "{later}");
 }
 
 #[test]
@@ -48,8 +50,8 @@ fn headings_turn_the_short_way_and_players_out_of_range_go() {
         &[(a, at(0.0, 3.0, 0.0)), (b, at(5.0, 0.0, 0.0))],
         &[],
     );
-    remotes.receive(100, 100.0, &[(a, at(0.0, -3.0, 0.0)), (b, None)], &[]);
-    let poses = remotes.poses(150.0);
+    remotes.receive(50, 50.0, &[(a, at(0.0, -3.0, 0.0)), (b, None)], &[]);
+    let poses = remotes.poses(85.0);
     assert_eq!(poses.len(), 1, "b has no pose any more");
     // Half way from 3.0 to -3.0 the short way is past π, not 0.
     let heading = poses[0].1.heading();
@@ -62,17 +64,17 @@ fn headings_turn_the_short_way_and_players_out_of_range_go() {
 fn a_late_view_adds_history_without_bringing_anyone_back() {
     let (a, b) = (PlayerId::new(2), PlayerId::new(3));
     let mut remotes = Remotes::default();
-    remotes.receive(u32::MAX - 49, 0.0, &[(a, at(0.0, 0.0, 0.0))], &[]);
-    // The server's clock wraps: 50 ms later is 0.
-    remotes.receive(50, 100.0, &[(a, at(2.0, 0.0, 0.0))], &[]);
+    remotes.receive(u32::MAX - 29, 0.0, &[(a, at(0.0, 0.0, 0.0))], &[]);
+    // The server's clock wraps: 30 ms later is 0.
+    remotes.receive(30, 60.0, &[(a, at(2.0, 0.0, 0.0))], &[]);
     remotes.receive(
         0,
-        101.0,
+        61.0,
         &[(a, at(1.0, 0.0, 0.0)), (b, at(9.0, 0.0, 0.0))],
         &[],
     );
-    // Drawn 50 ms after the first view: the late one's sample.
-    let poses = remotes.poses(150.0);
+    // Drawn 30 ms after the first view: the late one's sample.
+    let poses = remotes.poses(90.0);
     assert_eq!(poses.len(), 1);
     assert!((poses[0].1.position()[0] - 1.0).abs() < 1e-4);
 }
@@ -144,9 +146,9 @@ fn a_repeated_sample_is_no_sample_and_a_player_setting_off_starts_from_where_the
         let time = n as u32 * 50;
         remotes.receive(time, f64::from(time), &[(id, at(*x, 0.0, 5.0))], &[]);
     }
-    // Drawn at 100 (100 behind the newest 200): half way from 0.25 to 0.75, not stopped.
+    // Drawn at 140 (60 behind the newest 200): nine tenths from 0.25 to 0.75, not stopped.
     let drawn = remotes.poses(200.0)[0].1.position()[0];
-    assert!((drawn - 0.5).abs() < 1e-4, "{drawn}");
+    assert!((drawn - 0.7).abs() < 0.02, "{drawn}");
     // Standing from 0 to 500, then off at 5 m/s: drawn at 525 it is 12.5 cm on, not blended
     // over the whole time it stood.
     let mut remotes = Remotes::default();
@@ -154,7 +156,7 @@ fn a_repeated_sample_is_no_sample_and_a_player_setting_off_starts_from_where_the
         remotes.receive(n * 50, f64::from(n * 50), &[(id, at(0.0, 0.0, 0.0))], &[]);
     }
     remotes.receive(550, 550.0, &[(id, at(0.25, 0.0, 5.0))], &[]);
-    let set_off = remotes.poses(625.0)[0].1.position()[0];
+    let set_off = remotes.poses(585.0)[0].1.position()[0];
     assert!((set_off - 0.125).abs() < 1e-3, "{set_off}");
     // Heard at every view, changed or not.
     assert_eq!(remotes.age(id, 550.0), Some(0.0));
@@ -184,18 +186,102 @@ fn a_player_whose_samples_stall_is_drawn_later_than_one_on_a_good_line() {
         );
     }
     let now = 79.0 * 50.0 + 30.0;
-    assert_eq!(remotes.delay_of(steady, now), Some(INTERPOLATION_DELAY));
+    assert_eq!(remotes.delay_of(steady, now), Some(LEAST_PLAYBACK_DELAY));
     // A 150 ms gap half the time: the interval, 100 ms more, and the margin.
     let delay = remotes.delay_of(stalling, now).unwrap();
     assert!((delay - 160.0).abs() < 1e-6, "{delay}");
-    // A shot at them names the moment they are drawn at, 60 ms before the steady one's.
+    // A shot at them names the moment they are drawn at, 100 ms before the steady one's.
     let (shown, shown_late) = (
         remotes.shown_at_of(steady, now).unwrap(),
         remotes.shown_at_of(stalling, now).unwrap(),
     );
-    assert_eq!(remotes.shown_at(now), Some(shown));
-    assert_eq!(shown.wrapping_sub(shown_late), 60);
+    assert_eq!(remotes.shown_at(now), Some(shown - 40), "shared entities");
+    assert_eq!(shown.wrapping_sub(shown_late), 100);
     assert_eq!(remotes.shown_at_of(PlayerId::new(9), now), None);
+}
+
+#[test]
+fn a_late_sample_is_gone_over_to_and_only_a_teleport_is_a_jump() {
+    let id = PlayerId::new(2);
+    let mut remotes = Remotes::default();
+    let see = |remotes: &mut Remotes, time: u32, x: f32, speed: f32| {
+        remotes.receive(time, f64::from(time), &[(id, at(x, 0.0, speed))], &[]);
+    };
+    let x = |remotes: &Remotes, local: f64| remotes.poses(local)[0].1.position()[0];
+    // Running at 7 m/s, then nothing for 200 ms: carried on meanwhile.
+    for n in 0..=20u32 {
+        see(&mut remotes, n * 50, n as f32 * 0.35, 7.0);
+    }
+    let carried = x(&remotes, 1199.0);
+    assert!(carried > 7.0, "{carried}");
+    // They had stopped: what is drawn goes back to them without a jump.
+    see(&mut remotes, 1200, 7.1, 0.0);
+    let mut last = carried;
+    for ms in 1200..2000 {
+        let now = x(&remotes, f64::from(ms));
+        assert!((now - last).abs() < 0.02, "{last} to {now} at {ms}");
+        last = now;
+    }
+    assert!((last - 7.1).abs() < 0.01, "{last}");
+    // Put 300 m away: there at once, and nothing in between.
+    see(&mut remotes, 2000, 300.0, 0.0);
+    assert_eq!(x(&remotes, 2000.0), 300.0);
+}
+
+#[test]
+fn a_car_that_turns_across_south_turns_the_short_way() {
+    use crate::entity::{ENTITY_BASE, Kind};
+    let id = EntityId::new(u64::from(ENTITY_BASE)).unwrap();
+    let mut remotes = Remotes::default();
+    for (time, heading) in [(0u32, 178.0), (100, -178.0)] {
+        let car = Shared {
+            id,
+            kind: Kind::Vehicle,
+            model: 7,
+            body: Body::at([0.0; 3], heading),
+            simulator: None,
+            generation: 1,
+            take: crate::entity::Take::ALL,
+            seats: vec![],
+            street: false,
+            detail: crate::entity::Detail::None,
+        };
+        remotes.receive(time, f64::from(time), &[], &[car]);
+    }
+    let heading = remotes.entities(150.0)[0].body.heading();
+    assert!((heading.abs() - 180.0).abs() < 0.01, "{heading}");
+}
+
+#[test]
+fn an_entity_whose_updates_stopped_stands_without_a_speed() {
+    let bodies = VecDeque::from([(
+        0.0,
+        Body {
+            velocity: [1.4, 0.0, 0.0],
+            ..Body::at([0.0; 3], 0.0)
+        },
+    )]);
+    let carried = body_at(&bodies, 200.0).unwrap();
+    assert_eq!(carried.velocity, [1.4, 0.0, 0.0]);
+    let still = body_at(&bodies, 600.0).unwrap();
+    assert_eq!(still.velocity, [0.0; 3]);
+    assert!((still.position[0] - 0.35).abs() < 1e-6);
+}
+
+#[test]
+fn a_driver_whose_updates_stopped_has_a_car_without_a_speed() {
+    let ride = crate::Ride {
+        model: 7,
+        seat: crate::DRIVER,
+        position: [0.0; 3],
+        rotation: [0.0; 3],
+        velocity: [20.0, 0.0, 0.0],
+    };
+    let driving = at(0.0, 0.0, 20.0).unwrap().with_ride(Some(ride)).unwrap();
+    let samples = VecDeque::from([(0.0, driving)]);
+    let still = pose_at(&samples, 600.0).unwrap();
+    assert_eq!(still.ride().unwrap().velocity, [0.0; 3]);
+    assert_eq!(still.action().velocity, [0.0; 3]);
 }
 
 #[test]

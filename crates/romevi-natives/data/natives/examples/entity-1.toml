@@ -188,12 +188,12 @@ end)
 
 
 [["ref:native/GET_ENTITY_HEADING"]]
-title = "Print the player's ped heading"
+title = "Print the player's ped heading in degrees (the game gives radians)"
 lua = '''
 Command.Register('getentityheading', function(player, args)
     if not player then return end
     local result = player.Native.Await.Entity.GET_ENTITY_HEADING(player)
-    print(result)
+    print(result and math.deg(result))
 end)
 '''
 

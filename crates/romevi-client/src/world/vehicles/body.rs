@@ -8,9 +8,8 @@ use romevi_session::entity::{Body as State, EntityId, Take, status, take};
 use romevi_session::inputs::Inputs;
 use serde_json::{Value, json};
 
-use crate::game::local::ROTATION_ORDER;
 use crate::game::native;
-use crate::game::{Game, motion, take_up};
+use crate::game::{Game, angles, motion, take_up};
 use crate::platform::telemetry::{self, Entity, Record};
 
 use super::doors_there::SIX_DOORS;
@@ -31,12 +30,7 @@ pub(super) fn copy_state(game: &Game, vehicle: &Value, known: u16, there: u32) -
         native!("GET_ENTITY_COORDS"),
         &[vehicle.clone(), json!(true)],
     )?;
-    let rotation = game
-        .vector(
-            native!("GET_ENTITY_ROTATION"),
-            &[vehicle.clone(), json!(ROTATION_ORDER)],
-        )
-        .unwrap_or_default();
+    let rotation = angles::rotation(game, vehicle).unwrap_or_default();
     let velocity = game
         .vector(
             native!("GET_ENTITY_SPEED_VECTOR"),
@@ -129,10 +123,18 @@ pub(crate) fn parked(game: &Game, vehicle: &Value, flags: u16, velocity: [f32; 3
 
 /// Put a copy where the server has it.
 pub(super) fn place(game: &Game, vehicle: &Value, state: &State) {
-    motion::put(game, vehicle, state.position, state.heading());
+    motion::put(game, vehicle, state.position, state.heading().to_radians());
     game.run(
         native!("SET_ENTITY_VELOCITY"),
         &[vehicle.clone(), motion::vector(state.velocity)],
+    );
+}
+
+/// Let go of a copy that waited for this game, held in place: a held car takes no speed up.
+pub(super) fn let_go(game: &Game, vehicle: &Value) {
+    game.run(
+        native!("FREEZE_ENTITY_POSITION"),
+        &[vehicle.clone(), json!(false)],
     );
 }
 

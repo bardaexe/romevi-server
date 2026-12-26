@@ -7,6 +7,7 @@ use romevi_session::Order;
 use std::time::{Duration, Instant};
 
 use romevi_link::Connection;
+use romevi_session::remote::Arrivals;
 
 use crate::platform::session::{Session, Shown, clock};
 
@@ -38,7 +39,7 @@ impl Session {
                 Line::Info(line) => {
                     tracing::info!("{line}");
                     // With the minute's views line, how far behind each player is drawn.
-                    if let Some(delays) = delays_line(&self.delays()) {
+                    if let Some(delays) = delays_line(&self.drawn()) {
                         tracing::info!("{delays}");
                     }
                 }
@@ -158,30 +159,27 @@ impl ViewLog {
     }
 }
 
-/// A delay this near the least, in milliseconds, is the least in the log.
-const SAME_DELAY: f64 = 0.5;
+/// How another player is drawn: their id, how far behind the newest state (milliseconds), and how
+/// their samples have been arriving, once enough came.
+pub(super) type Drawn = (romevi_session::PlayerId, f64, Option<Arrivals>);
 
-/// The line of how far behind the newest state each player in range is drawn: how many at the
-/// least ([`romevi_session::remote::INTERPOLATION_DELAY`]), and each one drawn later by name;
-/// none with no one in range.
-pub(super) fn delays_line(delays: &[(romevi_session::PlayerId, f64)]) -> Option<String> {
-    use romevi_session::remote::INTERPOLATION_DELAY;
-    if delays.is_empty() {
+/// The line of how far behind the newest state each player in range is drawn, and what of it is
+/// their connection's: how often their samples come and how much later than that. None with no
+/// one in range.
+pub(super) fn delays_line(players: &[Drawn]) -> Option<String> {
+    if players.is_empty() {
         return None;
     }
-    let at_least = |delay: f64| delay - INTERPOLATION_DELAY < SAME_DELAY;
-    let least = delays.iter().filter(|(_, delay)| at_least(*delay)).count();
-    let later: Vec<String> = delays
+    let each: Vec<String> = players
         .iter()
-        .filter(|(_, delay)| !at_least(*delay))
-        .map(|(id, delay)| format!("player {} {:.0} ms", id.get(), delay))
+        .map(|(id, delay, arrivals)| {
+            let samples = arrivals.map_or(String::new(), |Arrivals { every, late }| {
+                format!(" (a sample every {every:.0} ms, up to {late:.0} ms late)")
+            });
+            format!("player {} {delay:.0} ms{samples}", id.get())
+        })
         .collect();
-    let players = if least == 1 { "player" } else { "players" };
-    let mut line = format!("playback delay: {INTERPOLATION_DELAY:.0} ms for {least} {players}");
-    if !later.is_empty() {
-        line.push_str(&format!("; {}", later.join(", ")));
-    }
-    Some(line)
+    Some(format!("playback delay: {}", each.join(", ")))
 }
 
 /// What the fight has for the server: whether the hooks are on, what the weapons take and what was

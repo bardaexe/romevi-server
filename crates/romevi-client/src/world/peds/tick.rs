@@ -160,7 +160,7 @@ fn show(
         game,
         &mut copy.body,
         shared.body.position,
-        shared.body.heading(),
+        shared.body.heading().to_radians(),
         false,
         &mut round.starts,
         &|| format!("shared ped {}", shared.id.get()),
@@ -187,16 +187,7 @@ fn show(
     if super::skins::dress_copy(shared.id.get(), guid, copy.model, &mut copy.worn) {
         return remake(game, peds, shared.id, guid);
     }
-    if copy.applied.as_ref() != Some(detail) {
-        apply(
-            game,
-            &this.ped,
-            detail,
-            copy.applied.as_ref(),
-            this.simulating,
-        );
-        copy.applied = Some(detail.clone());
-    }
+    decided(game, copy, &this);
     arm(game, guid, detail.weapon, &mut copy.armed, &mut round.gives);
     seat(game, copy, entities, &this);
     if this.simulating {
@@ -206,6 +197,30 @@ fn show(
     } else {
         walk_copy(game, copy, &this);
     }
+}
+
+/// What the server decided of a copy's ped, applied when it changed ([`held`]).
+fn decided(game: &Game, copy: &mut Copy, this: &Shown) {
+    let shown = held(game, copy, this);
+    if copy.applied.as_ref() != Some(&shown) {
+        let before = copy.applied.as_ref();
+        apply(game, &this.ped, &shown, before, this.simulating);
+        copy.applied = Some(shown);
+    }
+}
+
+/// What the server decided of a copy's ped, held in place too while it waits for a game to simulate
+/// it: not in a seat, where its vehicle holds it, nor dead or limp.
+fn held(game: &Game, copy: &Copy, this: &Shown) -> PedDetail {
+    let mut detail = this.detail.clone();
+    if crate::world::registry::waits(this.shared)
+        && copy.seated.is_none()
+        && !this.dead
+        && !motion::limp(game, &this.ped)
+    {
+        detail.flags |= ped_flag::FROZEN;
+    }
+    detail
 }
 
 /// Whether the copy's ped can be written to (`super::records`); said once when it cannot. One
@@ -486,15 +501,20 @@ fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
         let frozen = this.detail.flags & ped_flag::FROZEN != 0;
         let pose = motion::pose_of(
             shared.body.position,
-            shared.body.heading(),
+            shared.body.heading().to_radians(),
             shared.body.velocity,
         );
         match pose.filter(|_| !dead && !frozen) {
             Some(pose) => {
-                motion::walk(game, ped, &mut copy.tasked, &pose);
+                motion::walk(game, ped, &mut copy.tasked, &pose, false);
             }
             None => {
-                motion::put(game, ped, shared.body.position, shared.body.heading());
+                motion::put(
+                    game,
+                    ped,
+                    shared.body.position,
+                    shared.body.heading().to_radians(),
+                );
                 copy.tasked = None;
             }
         }
@@ -517,14 +537,17 @@ fn lies(game: &Game, this: &Shown) -> bool {
     motion::limp(game, &this.ped) && !(this.dead && far(game, this))
 }
 
-/// Whether the copy is as far from the server's place as a standing one may be before it is put.
+/// Farther than this (metres) from the server's place a dead copy is put there: a resource moved it.
+const LIES_FAR: f32 = 3.0;
+
+/// Whether the copy is farther from the server's place than a body rolls.
 fn far(game: &Game, this: &Shown) -> bool {
     let arguments = [this.ped.clone(), json!(true)];
     let wanted = this.shared.body.position;
     game.vector(native!("GET_ENTITY_COORDS"), &arguments)
         .is_some_and(|at| {
             let off: [f32; 3] = std::array::from_fn(|axis| at[axis] - wanted[axis]);
-            off[0].hypot(off[1]).hypot(off[2]) > motion::snap_distance([0.0; 3])
+            off[0].hypot(off[1]).hypot(off[2]) > LIES_FAR
         })
 }
 

@@ -1,0 +1,271 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! One run: the player's game, the connection, the server, this game.
+
+use std::time::{Duration, Instant};
+
+use romevi_session::datagram::{self, Lane, MOTION, Pace, Packet, SPACING, TAKEN_EARLY};
+use romevi_session::remote::Remotes;
+use romevi_session::{PlayerId, Transform};
+
+use super::network::{Chance, HERE, Line};
+use super::path::Path;
+use super::walker::{Ped, Task};
+use crate::game::motion::{self, Kept, Task as Told};
+
+/// A game's synchronisation loop, in milliseconds, and how much later its timer may wake it.
+const LOOP: f64 = 50.0;
+const OVERSLEEPS: f64 = 2.0;
+/// How often this game looks for views between two synchronisations, in milliseconds.
+const LOOK: u64 = 5;
+/// The walking tasks' radius, in metres.
+const TARGET_RADIUS: f32 = 0.25;
+/// Any player.
+const PLAYER: u64 = 4;
+/// The chance's start.
+const SEED: u64 = 0x9E37_79B9_7F4A_7C15;
+
+/// What a run is made of.
+pub(super) struct Setup<'a> {
+    pub path: &'a Path,
+    pub line: Line,
+    /// The frames a second of the player's game and of this one.
+    pub theirs: f64,
+    pub ours: f64,
+    /// Whether the stand-in walks after what is drawn; a car's copy is judged by what is drawn.
+    pub on_foot: bool,
+    /// Whether the game puts the stand-in's feet on the ground (not while it jumps).
+    pub settles: bool,
+}
+
+/// One frame of this game.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Frame {
+    pub ms: f64,
+    pub ped: [f32; 3],
+    pub facing: f32,
+    pub put: bool,
+}
+
+/// What a run left.
+pub(super) struct Ran {
+    pub frames: Vec<Frame>,
+    /// Samples the server took of the player's, a second.
+    pub samples: f64,
+    /// The playback delay at the end, in milliseconds.
+    pub delay: f64,
+}
+
+/// A view as the bench sends it: the server's time and the player's newest sample.
+type View = (u32, Transform);
+
+/// One game's end of the connection.
+struct Game {
+    lane: Lane,
+    line: Line,
+    wakes: f64,
+    /// Syncs on their way up and answers on their way down: when each arrives.
+    up: Vec<(f64, u32, Option<Transform>)>,
+    down: Vec<(f64, u32, Option<View>)>,
+    /// The server's word on whether a sync may be taken now.
+    pace: Pace,
+    newest: u32,
+}
+
+impl Game {
+    fn new(line: Line, start: Instant, wakes: f64) -> Self {
+        Self {
+            lane: Lane::new(start),
+            line,
+            wakes,
+            up: Vec::new(),
+            down: Vec::new(),
+            pace: Pace::new(start),
+            newest: 0,
+        }
+    }
+
+    /// Its loop's turn at `now`: a sync sent when the lane allows one.
+    fn turn(&mut self, now: f64, clock: Instant, pose: Option<Transform>, chance: &mut Chance) {
+        self.wakes = now + LOOP + OVERSLEEPS * chance.next();
+        let Ok(Some((number, _))) = self.lane.outgoing(MOTION, b"sync", clock) else {
+            return;
+        };
+        self.lane.sent(MOTION, number, true, clock);
+        if let Some(arrives) = self.line.carry(now, chance) {
+            self.up.push((arrives, number, pose));
+        }
+    }
+
+    /// The syncs that reach the server by `now` and are taken.
+    fn taken(&mut self, now: f64, clock: Instant) -> Vec<(u32, Option<Transform>)> {
+        let mut due: Vec<_> = self.up.extract_if(.., |sync| sync.0 <= now).collect();
+        due.sort_by(|a, b| a.0.total_cmp(&b.0));
+        due.into_iter()
+            .filter(|(_, number, _)| {
+                let taken = *number > self.newest && self.pace.allows(clock, TAKEN_EARLY);
+                if taken {
+                    self.newest = *number;
+                    self.pace.went(clock, SPACING);
+                }
+                taken
+            })
+            .map(|(_, number, pose)| (number, pose))
+            .collect()
+    }
+
+    /// The server's answer to `number` sent down.
+    fn answer(&mut self, now: f64, number: u32, view: Option<View>, chance: &mut Chance) {
+        if let Some(arrives) = self.line.carry(now, chance) {
+            self.down.push((arrives, number, view));
+        }
+    }
+
+    /// The answers that reach the game by `now`, through its lane.
+    fn heard(&mut self, now: f64, clock: Instant) -> Vec<View> {
+        let mut due: Vec<_> = self.down.extract_if(.., |answer| answer.0 <= now).collect();
+        due.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut views = Vec::new();
+        for (_, sequence, view) in due {
+            let bytes = datagram::encode(&Packet {
+                lane: MOTION,
+                response: true,
+                sequence,
+                part: 0,
+                count: 1,
+                payload: b"view",
+            })
+            .expect("an answer");
+            self.lane.incoming(&bytes, clock).expect("read");
+            if !self.lane.take().is_empty() {
+                views.extend(view);
+            }
+        }
+        views
+    }
+}
+
+/// The stand-in and what is kept to move it.
+#[derive(Default)]
+struct StandIn {
+    ped: Ped,
+    placed: bool,
+    kept: Option<Kept>,
+    /// It was brought somewhere this frame.
+    brought: bool,
+}
+
+impl StandIn {
+    /// One frame: moved after `pose`, then the game's own step. Whether it was put by force.
+    fn frame(&mut self, pose: &Transform, clock: Instant, dt: f32) -> bool {
+        self.brought = false;
+        if !self.placed {
+            self.ped.put(pose.position(), pose.heading());
+            self.placed = true;
+        }
+        let seen = (self.ped.at, Some(self.ped.facing));
+        let step = motion::steer::follow(seen, pose, &mut self.kept, false, clock);
+        match (step.place, step.heading) {
+            (Some(at), Some(heading)) if step.put => self.ped.put(at, heading),
+            (place, heading) => {
+                if let Some(at) = place {
+                    self.ped.bring(at);
+                    self.brought = true;
+                }
+                if let Some(heading) = heading {
+                    self.ped.face(heading);
+                }
+            }
+        }
+        match step.task {
+            Some(Told::Walk { to, speed, heading }) => self.ped.walk(Task {
+                to,
+                speed,
+                heading,
+                radius: TARGET_RADIUS,
+            }),
+            Some(Told::Stand) => self.ped.stand(),
+            Some(Told::Aim { .. }) | None => {}
+        }
+        self.ped.frame(dt);
+        step.put
+    }
+
+    /// The game's ground under it, on `path`.
+    fn settle(&mut self, path: &Path, dt: f32) {
+        self.ped.settle(path.ground(self.ped.at), self.brought, dt);
+    }
+}
+
+/// Run `setup` a millisecond at a time.
+pub(super) fn run(setup: &Setup) -> Ran {
+    let start = Instant::now();
+    let clock = |ms: f64| start + Duration::from_secs_f64(ms / 1000.0);
+    let mut chance = Chance(SEED);
+    let mut theirs = Game::new(setup.line, start, 0.0);
+    let mut ours = Game::new(HERE, start, 17.0);
+    let id = PlayerId::new(PLAYER);
+    let (mut remotes, mut known) = (Remotes::default(), None);
+    let mut waiting = Vec::new();
+    let mut stand_in = StandIn::default();
+    let (mut frames, mut taken, mut drawn_at) = (Vec::new(), 0u32, 0.0f64);
+    let end = f64::from(setup.path.seconds()) * 1000.0;
+    for ms in 0..end as u64 {
+        let now = ms as f64;
+        if now >= theirs.wakes {
+            let step = 1000.0 / setup.theirs;
+            let sampled = (now / step).floor() * step;
+            let pose = setup.path.at(sampled).sample();
+            theirs.turn(now, clock(now), Some(pose), &mut chance);
+        }
+        for (number, pose) in theirs.taken(now, clock(now)) {
+            known = pose.or(known);
+            taken += 1;
+            theirs.answer(now, number, None, &mut chance);
+        }
+        theirs.heard(now, clock(now));
+        if ms % LOOK == 0 {
+            for (time, pose) in waiting.drain(..) {
+                remotes.receive(time, now, &[(id, Some(pose))], &[]);
+            }
+        }
+        if now >= ours.wakes {
+            ours.turn(now, clock(now), None, &mut chance);
+        }
+        for (number, _) in ours.taken(now, clock(now)) {
+            ours.answer(
+                now,
+                number,
+                known.map(|pose| (ms as u32, pose)),
+                &mut chance,
+            );
+        }
+        waiting.extend(ours.heard(now, clock(now)));
+        if now - drawn_at >= 1000.0 / setup.ours {
+            let dt = ((now - drawn_at) / 1000.0) as f32;
+            drawn_at = now;
+            if let Some((_, pose)) = remotes.poses(now).first() {
+                let put = setup.on_foot && stand_in.frame(pose, clock(now), dt);
+                if setup.settles {
+                    stand_in.settle(setup.path, dt);
+                }
+                frames.push(Frame {
+                    ms: now,
+                    ped: if setup.on_foot {
+                        stand_in.ped.at
+                    } else {
+                        pose.position()
+                    },
+                    facing: stand_in.ped.facing,
+                    put,
+                });
+            }
+        }
+    }
+    Ran {
+        frames,
+        samples: f64::from(taken) / f64::from(setup.path.seconds()),
+        delay: remotes.delay_of(id, end).unwrap_or_default(),
+    }
+}

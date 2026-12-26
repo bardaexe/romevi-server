@@ -41,7 +41,9 @@ end)
 `model` is the model's name or its 64-bit key ([`Hash.Model(name)`](ref:function/Hash.Model)).
 The game of the nearest player within 150 m simulates a ped, and keeps it until that player is
 80 m away. That game moves it, carries out its orders, and reports its place. The other games
-show a copy.
+show a copy. A game that stops answering loses its peds to another nearby, or they wait where they
+are until one can take them (see
+[Who made it, and who simulates it](vehicles.md#who-made-it-and-who-simulates-it)).
 
 ### Health, armour and weapon
 

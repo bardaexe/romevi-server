@@ -117,6 +117,12 @@ field the game follows as an address would be made of letters. The call is refus
 that names the argument; give a [`Native.Struct`](#structs) or `Native.Out(kind)` instead. The
 natives that do read text say so in their type: `ScriptString` or `const char*`.
 
+**Angles are radians.** The game's natives give and take headings and rotations in radians; only a
+camera's field of view is in degrees. Everything else in ROME VI (`player:GetHeading`,
+`entity:SetRotation`, `player:Spawn`...) is in degrees, so convert at the native: `math.rad(90)` for
+what you give, `math.deg(result)` for what you get. A parameter whose name ends in `Radians` says so
+itself.
+
 **Handles.** What a native returns for an entity is that game's own handle for it: an opaque value
 that means something only in that one player's game, and only while the entity lives. It can be
 given back to natives of the same game. It is not an API object, it is not an id, and it is not

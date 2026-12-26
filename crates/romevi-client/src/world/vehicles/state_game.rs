@@ -38,7 +38,7 @@ pub(super) fn states(
             Some(Car {
                 id: shared.id,
                 guid,
-                view: shared.detail.vehicle_detail(),
+                view: held(shared),
                 simulating: me.is_some() && shared.simulator == me,
             })
         })
@@ -46,6 +46,15 @@ pub(super) fn states(
     let mut workshop = GameWorkshop { game };
     let told = vehicles.states.step(&mut workshop, &cars, now);
     vehicles.outgoing.extend(told);
+}
+
+/// What the server keeps of `shared`: held in place too while it waits for a game to simulate it.
+fn held(shared: &entity::Shared) -> entity::VehicleDetail {
+    let detail = shared.detail.vehicle_detail();
+    entity::VehicleDetail {
+        frozen: detail.frozen || crate::world::registry::waits(shared),
+        ..detail
+    }
 }
 
 /// `WASH_DECALS_FROM_VEHICLE`'s amount that takes every decal off: it is taken from each decal's

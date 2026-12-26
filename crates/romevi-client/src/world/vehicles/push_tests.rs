@@ -12,12 +12,7 @@ use super::track::{Mode, SNAP_LINE_EVERY, SUMMARY_EVERY, Track};
 
 /// A heading of `degrees`, as a body carries a rotation.
 fn heading(degrees: f32) -> [f32; 3] {
-    let raw = if push::ROTATION_IN_RADIANS {
-        degrees.to_radians()
-    } else {
-        degrees
-    };
-    [0.0, 0.0, raw]
+    [0.0, 0.0, degrees]
 }
 
 /// The driver's car at `position`, going `velocity`, facing north.
