@@ -8,6 +8,7 @@
 //! Nothing about them goes back to the server: who is inside a marker is the server's to judge.
 
 use std::sync::Mutex;
+use std::time::Instant;
 
 use romevi_session::{Order, PlayerId};
 
@@ -15,6 +16,7 @@ use crate::game::Game;
 
 pub(crate) mod blips;
 mod game;
+mod glide;
 pub(crate) mod markers;
 #[cfg(test)]
 mod tests;
@@ -122,7 +124,7 @@ pub(crate) fn holds() -> bool {
 pub(crate) fn tick(game: &Game, me: Option<PlayerId>, in_world: bool, at: Option<[f32; 3]>) {
     let mut natives = game::GameMarks { game, me };
     with(|marks| {
-        marks.blips.frame(&mut natives, in_world);
+        marks.blips.frame(&mut natives, in_world, Instant::now());
         marks.markers.frame(&mut natives, at.filter(|_| in_world));
     });
 }
