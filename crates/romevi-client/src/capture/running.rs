@@ -25,6 +25,9 @@ use crate::pages::screen_grab;
 
 /// How long the launcher has to say what is allowed, and to list a recording, before it is refused.
 const PATIENCE: Duration = Duration::from_secs(10);
+/// How much longer the encoder may take to prove itself, on a PC the game keeps busy. The server waits half a
+/// minute for the game's answer.
+const ENCODER_PATIENCE: Duration = Duration::from_secs(15);
 /// Why a recording is refused when the launcher does not list it.
 const NOT_LISTED: &str = "the player's launcher did not list the recording";
 /// Why a recording of the game is refused when the game presents nothing.
@@ -183,7 +186,11 @@ fn step(starting: &mut Starting, upload: &Arc<Upload>, now: Instant) -> Step {
         video,
         sound,
     } = starting.ask;
-    let late = now.saturating_duration_since(starting.since) >= PATIENCE;
+    let patience = match &starting.recorder {
+        Some(_) => PATIENCE + ENCODER_PATIENCE,
+        None => PATIENCE,
+    };
+    let late = now.saturating_duration_since(starting.since) >= patience;
     match permissions::standing(kind.name()) {
         Standing::Refused(why) => return Step::Fails(why.words(kind.words())),
         Standing::Unknown if late => {

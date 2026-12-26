@@ -65,6 +65,37 @@ impl VideoEncoder for Silent {
     }
 }
 
+/// A recording refused or taken back while its encoder is tried: nothing more is begun for it.
+#[test]
+fn a_recording_given_up_while_its_encoder_is_tried_goes_no_further() {
+    static GIVEN_UP: AtomicBool = AtomicBool::new(false);
+    static SOUND_BEGUN: AtomicBool = AtomicBool::new(false);
+    let slow: Make = |_, _, _| {
+        while !GIVEN_UP.load(Ordering::Acquire) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        Ok(Box::new(Silent))
+    };
+    let recorder = with_sound(
+        slow,
+        Some(|| {
+            SOUND_BEGUN.store(true, Ordering::Release);
+            Err("begun".to_owned())
+        }),
+    );
+    assert!(recorder.ready().is_none(), "still tried");
+    let shared = Arc::clone(&recorder.shared);
+    recorder.finish();
+    GIVEN_UP.store(true, Ordering::Release);
+    let start = Instant::now();
+    while Arc::strong_count(&shared) > 1 {
+        assert!(start.elapsed() < PATIENCE, "its thread ends");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(!SOUND_BEGUN.load(Ordering::Acquire));
+    assert!(open(&shared.ready).is_none());
+}
+
 #[test]
 fn a_recording_whose_sound_cannot_be_had_starts_and_says_why() {
     let silent = |_, _, _| Ok(Box::new(Silent) as Box<dyn VideoEncoder>);

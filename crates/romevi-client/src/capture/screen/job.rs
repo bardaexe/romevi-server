@@ -45,21 +45,32 @@ pub(super) struct Job {
 
 impl Job {
     /// The whole recording, on its thread, with the encoder `make` gives.
+    ///
+    /// The encoders are tried as any thread of the game works, which takes them well under a second: on a busy
+    /// PC a thread that yields does not get there in time. From the first picture on it yields. One
+    /// given up meanwhile goes no further.
     pub(super) fn run(self, make: Make) {
-        yield_to_the_game();
+        let given_up = || self.shared.stop.load(Ordering::Acquire);
         let (mut encoder, size) = choice::choose(make, self.shown, self.video);
         let (Ok(wide), Ok(high)) = (u16::try_from(size.0), u16::try_from(size.1)) else {
             return self
                 .shared
                 .answer(Err("the picture is too large".to_owned()));
         };
+        if given_up() {
+            return;
+        }
         // Without sound it is recorded all the same, and the server is told why.
         let (mut sound, silent) = match self.sound.map(|make| make()) {
             Some(Ok(sound)) => (Some(sound), None),
             Some(Err(why)) => (None, Some(why)),
             None => (None, None),
         };
+        if given_up() {
+            return;
+        }
         self.shared.answer(Ok(silent));
+        yield_to_the_game();
         let mut writer = match encoder.codec() {
             Codec::H264 => Writer::h264(wide, high),
             Codec::Jpeg => Writer::jpeg(wide, high),
