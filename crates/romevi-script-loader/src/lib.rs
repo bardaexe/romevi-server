@@ -7,10 +7,12 @@ use romevi_session::packet::{Function, Keys};
 use std::{path::Path, sync::OnceLock};
 
 use entries::{Destroy, Entries, Read, Submit, open};
+pub use error::Error;
 use messages::Request;
 pub use messages::{Callback, Log, Output};
 
 mod entries;
+mod error;
 pub mod functions;
 mod messages;
 /// The runtime module's ABI this host speaks (`romevi_script.h`).
@@ -37,22 +39,6 @@ pub type NativeBridge = unsafe extern "C" fn(u32, u64, *const u8, usize, *mut u8
 const MAX_REQUEST: usize = 64 * 1024 * 1024;
 /// The largest reply taken from it.
 const MAX_REPLY: usize = 1024 * 1024;
-
-#[derive(Debug, thiserror::Error)]
-pub enum Error {
-    #[error(transparent)]
-    Library(#[from] libloading::Error),
-    #[error(transparent)]
-    Io(#[from] std::io::Error),
-    #[error(transparent)]
-    Json(#[from] serde_json::Error),
-    #[error("runtime DLL ABI mismatch or invalid reply")]
-    Abi,
-    #[error("runtime command failed: {0}")]
-    Runtime(String),
-    #[error("resource files must be UTF-8")]
-    Encoding,
-}
 
 /// Load the runtime the owner installed beside the framework (`ROMEVI_SCRIPT_PLUGIN`).
 pub(crate) fn load_local(bridge: Option<NativeBridge>) -> Result<Plugin, String> {
