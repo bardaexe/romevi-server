@@ -75,6 +75,9 @@ pub const KEY_PROMPTS: &str = "ROMEVI_KEY_PROMPTS";
 /// `1` logs the keys in-game functions see and the reports they send ([`keys_log`]).
 pub const KEYS_LOG: &str = "ROMEVI_KEYS_LOG";
 
+/// `1` logs the game's script render targets and the textures it views ([`screens_trace`]).
+pub const SCREENS_TRACE: &str = "ROMEVI_SCREENS_TRACE";
+
 /// `1` has the pages count and log their numbers, the host's and the game's ([`pages_stats`]).
 pub const PAGES_STATS: &str = "ROMEVI_NUI_STATS";
 
@@ -226,6 +229,15 @@ pub fn guests() -> bool {
 pub fn keys_log() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| switch(KEYS_LOG))
+}
+
+/// Whether the screens' trace is on (`ROMEVI_SCREENS_TRACE=1`): every script render target the
+/// game makes, puts on an entity (with the entity's model and place) and lets go, with its
+/// cells as they came, and every render-target texture the game views. How a developer finds
+/// which models carry a screen, and how its in-game checks are run. Read once.
+pub fn screens_trace() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| switch(SCREENS_TRACE))
 }
 
 /// Whether the pages' numbers are on (`ROMEVI_NUI_STATS=1`): the host logs its pictures and

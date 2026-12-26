@@ -92,6 +92,8 @@ pub unsafe fn present(present: *const Present) -> bool {
     };
     // SAFETY: an open list on `device`; what it reads is kept until it has run.
     unsafe { super::phone_screen::frame(device, list, content.phone.as_deref(), &keep) };
+    // SAFETY: as above.
+    unsafe { super::model_screen::frame(device, list, &keep) };
     // The pages in the world first: the pages over the screen stay on top of them.
     // SAFETY: as below.
     let mut drawn =

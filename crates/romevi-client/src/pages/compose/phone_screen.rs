@@ -35,9 +35,9 @@ const SCREEN_WIDTHS: (u64, u64) = (256, 1024);
 const SCREEN_TALL: u64 = 2;
 
 /// Our texture (its `ID3D12Resource`), 0 before it is made.
-pub(super) static OURS: AtomicUsize = AtomicUsize::new(0);
+static OURS: AtomicUsize = AtomicUsize::new(0);
 /// Whether the game's views of its phone screen are made on ours now.
-pub(super) static SHOWING: AtomicBool = AtomicBool::new(false);
+static SHOWING: AtomicBool = AtomicBool::new(false);
 
 /// Our texture and the upload buffers it is filled through, for the device they are made on.
 struct Screen {
@@ -72,7 +72,7 @@ pub(super) fn is_screen(desc: &D3D12_RESOURCE_DESC) -> bool {
 /// # Safety
 /// `resource` is null or an `ID3D12Resource`; `desc` is null or a description, both live for
 /// the call.
-pub(super) unsafe fn screen_view(
+unsafe fn screen_view(
     resource: *mut c_void,
     desc: *const D3D12_SHADER_RESOURCE_VIEW_DESC,
 ) -> Option<D3D12_SHADER_RESOURCE_VIEW_DESC> {
@@ -83,6 +83,24 @@ pub(super) unsafe fn screen_view(
     // SAFETY: the caller's description, if any.
     let game = unsafe { desc.as_ref() };
     is_screen(&made).then(|| view_on_ours(game, made.Format))
+}
+
+/// The phone's say on a view the game makes ([`screen_swap::Matcher`]): a view of its screen is
+/// made on our texture while a DUI is on the phone.
+///
+/// # Safety
+/// As [`screen_swap::Matcher`].
+pub(super) unsafe fn matched(
+    resource: *mut c_void,
+    desc: *const D3D12_SHADER_RESOURCE_VIEW_DESC,
+    _handle: usize,
+) -> Option<(usize, D3D12_SHADER_RESOURCE_VIEW_DESC)> {
+    let ours = OURS.load(Ordering::Acquire);
+    if !SHOWING.load(Ordering::Acquire) || ours == 0 || resource as usize == ours {
+        return None;
+    }
+    // SAFETY: the caller's promise.
+    unsafe { screen_view(resource, desc) }.map(|view| (ours, view))
 }
 
 /// No DUI on the phone this frame: the game's views are its own again.
@@ -175,7 +193,7 @@ fn made_for<'a>(slot: &'a mut Option<Screen>, device: &ID3D12Device) -> Option<&
         );
     }
     if slot.is_none() {
-        match texture(device) {
+        match texture(device, PHONE_SCREEN) {
             Ok(texture) => {
                 *slot = Some(Screen {
                     device: raw,

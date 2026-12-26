@@ -16,7 +16,9 @@ pub(super) struct Duis {
     last: u32,
     live: BTreeMap<u32, Made>,
     /// The DUI on the game phone's own screen (`dui:SetOnPhone`), if one is.
-    on_phone: Option<u32>,
+    pub(super) on_phone: Option<u32>,
+    /// The DUIs on game models' own screens (`dui:SetOnModelScreen`).
+    pub(super) models: ModelClaims,
 }
 
 /// One DUI: whose it is, the run that made it, and what it holds.
@@ -75,6 +77,13 @@ impl Duis {
         Ok(id)
     }
 
+    /// Whether DUI `id` is `resource`'s and live.
+    pub(super) fn is_owned(&self, resource: &str, id: u32) -> bool {
+        self.live
+            .get(&id)
+            .is_some_and(|made| made.resource == resource)
+    }
+
     /// DUI `id` when it is `resource`'s.
     fn owned(&mut self, resource: &str, id: u32) -> Option<&mut Made> {
         self.live
@@ -87,6 +96,9 @@ impl Duis {
         let deleted = self.owned(resource, id).is_some() && self.live.remove(&id).is_some();
         if deleted && self.on_phone == Some(id) {
             self.on_phone = None;
+        }
+        if deleted {
+            self.models.forget(id);
         }
         deleted
     }
@@ -105,6 +117,9 @@ impl Duis {
         }
         if let Some(problem) = made.phone_problem.clone() {
             return Err(problem);
+        }
+        if self.models.has(id) {
+            return Err("this DUI is on a model's screen (dui:SetOnModelScreen)".to_owned());
         }
         let other = self
             .on_phone
@@ -138,6 +153,7 @@ impl Duis {
             .collect();
         for id in &gone {
             self.live.remove(id);
+            self.models.forget(*id);
         }
         if self.on_phone.is_some_and(|shown| gone.contains(&shown)) {
             self.on_phone = None;
@@ -319,7 +335,8 @@ fn install_phone(
             say(&out, Page::DuiPhone { id, on })
         })?,
     )?;
-    super::dui_phone::install(lua, primitives, shared, duis, name)
+    super::dui_phone::install(lua, primitives, shared, duis, name)?;
+    super::dui_model::install(lua, primitives, shared, duis, name)
 }
 
 #[cfg(test)]

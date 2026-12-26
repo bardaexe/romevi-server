@@ -3,18 +3,35 @@
 
 //! The game's views of its own screens made on textures of ours: the device's
 //! `CreateShaderResourceView` hooked once a game run, and the textures it is pointed at.
+//!
+//! Each view the game makes is offered to the screens in turn ([`MATCHERS`]: the phone's, then
+//! the game models'); the first that takes it gives the texture and the description the view is
+//! made of instead. A view none takes is made as the game asked.
 
 use std::ffi::c_void;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use romevi_session::nui::dui::PHONE_SCREEN;
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::core::Interface;
 
 use super::device::Texture;
-use super::phone_screen::{OURS, SHOWING, screen_view};
+
+/// A screen's say on a view the game is making of `resource`, described by `desc` (null: the
+/// resource's own) at `handle`: our texture and the view of it to make instead, or none.
+///
+/// # Safety
+/// `resource` is null or a live `ID3D12Resource`; `desc` is null or a description; both live
+/// for the call.
+pub(super) type Matcher = unsafe fn(
+    *mut c_void,
+    *const D3D12_SHADER_RESOURCE_VIEW_DESC,
+    usize,
+) -> Option<(usize, D3D12_SHADER_RESOURCE_VIEW_DESC)>;
+
+/// The screens asked, in this order.
+const MATCHERS: [Matcher; 2] = [super::phone_screen::matched, super::model_screen::matched];
 
 /// `ID3D12Device::CreateShaderResourceView`'s place in the device's vtable (d3d12.h): after
 /// IUnknown's three methods, ID3D12Object's four and the device's own eleven before it.
@@ -60,8 +77,8 @@ pub(super) fn view_on_ours(
     }
 }
 
-/// The device's `CreateShaderResourceView`, ours: a view of the phone's screen is made on our
-/// texture while a DUI is on the phone; every other view as the game asked.
+/// The device's `CreateShaderResourceView`, ours: a view one of the screens takes is made on its
+/// texture; every other view as the game asked.
 unsafe extern "system" fn on_view(
     device: *mut c_void,
     resource: *mut c_void,
@@ -71,16 +88,42 @@ unsafe extern "system" fn on_view(
     // SAFETY: set before the slot was changed; the method that was there.
     let original: CreateView =
         unsafe { std::mem::transmute(ORIGINAL_VIEW.load(Ordering::Acquire)) };
-    let ours = OURS.load(Ordering::Acquire);
-    if SHOWING.load(Ordering::Acquire) && ours != 0 && resource as usize != ours {
-        // SAFETY: the game's resource and description for the call, read only.
-        if let Some(view) = unsafe { screen_view(resource, desc) } {
-            // SAFETY: our live texture (never let go) and a description of it.
+    for matcher in MATCHERS {
+        // SAFETY: the game's resource, description and handle for the call, read only. A panic
+        // reads as no say: the view is made as the game asked.
+        let said = std::panic::catch_unwind(|| unsafe { matcher(resource, desc, handle) });
+        if let Ok(Some((ours, view))) = said {
+            // SAFETY: a live texture of ours (let go only after every view of it was made
+            // again) and a description of it.
             return unsafe { original(device, ours as *mut c_void, &view, handle) };
         }
     }
     // SAFETY: as the game called it.
     unsafe { original(device, resource, desc, handle) }
+}
+
+/// A view made with the device's own `CreateShaderResourceView` (not ours), once it is hooked:
+/// for a screen that makes a view again at a handle the game made one at. Whether it was made.
+///
+/// # Safety
+/// `device` is the live device the handle's heap is of; `resource` is a live resource that
+/// `desc` describes a view of; `handle` is a descriptor the game made a view at.
+pub(super) unsafe fn create_view(
+    device: &ID3D12Device,
+    resource: usize,
+    desc: Option<&D3D12_SHADER_RESOURCE_VIEW_DESC>,
+    handle: usize,
+) -> bool {
+    let original = ORIGINAL_VIEW.load(Ordering::Acquire);
+    if !HOOKED.load(Ordering::Acquire) || original == 0 {
+        return false;
+    }
+    // SAFETY: the method that was in the slot before ours.
+    let original: CreateView = unsafe { std::mem::transmute(original) };
+    let desc = desc.map_or(std::ptr::null(), std::ptr::from_ref);
+    // SAFETY: the caller's promise (a null description is the resource's own view).
+    unsafe { original(device.as_raw(), resource as *mut c_void, desc, handle) };
+    true
 }
 
 /// The device's `CreateShaderResourceView` replaced by [`on_view`], once a game run. Whether it
@@ -102,20 +145,22 @@ pub(super) unsafe fn hook(device: &ID3D12Device) -> bool {
         Ok(was) => {
             ORIGINAL_VIEW.store(was, Ordering::Release);
             HOOKED.store(true, Ordering::Release);
-            tracing::info!("phone screen: the game's views of the phone's screen are followed");
+            tracing::info!("screens: the game's views of its screens are followed");
             true
         }
         Err(error) => {
-            tracing::warn!("phone screen: pages cannot go on the phone's screen: {error}");
+            tracing::warn!("screens: pages cannot go on the game's own screens: {error}");
             false
         }
     }
 }
 
-/// Our texture: the phone screen's size, in bytes viewed as plain or sRGB colours, readable by
-/// pixel shaders (as [`upload`] leaves a texture it fills).
-pub(super) fn texture(device: &ID3D12Device) -> windows::core::Result<Texture> {
-    let (width, height) = PHONE_SCREEN;
+/// Our texture of this size, in bytes viewed as plain or sRGB colours, readable by pixel shaders
+/// (as `upload` leaves a texture it fills).
+pub(super) fn texture(
+    device: &ID3D12Device,
+    (width, height): (u32, u32),
+) -> windows::core::Result<Texture> {
     let mut made: Option<ID3D12Resource> = None;
     // SAFETY: plain creation of a texture.
     unsafe {

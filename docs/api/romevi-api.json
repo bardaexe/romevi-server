@@ -28,7 +28,7 @@
     "convars": 173,
     "globals": 2,
     "manifest": 14,
-    "members": 862,
+    "members": 864,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -4624,6 +4624,79 @@
             {
               "title": "Let the player open the stock camera from a page on the phone's screen",
               "lua": "local cameraButton = InGameFunction(function()\n    local screen = Dui.Create('ui/camera.html', { width = 512, height = 1024 })\n    screen:SetOnPhone(true)\n    screen:SetPhoneApp('camera')\n    screen:Send({ hint = 'Press Enter for the camera' })\n    screen:OpenPhoneApp()\n    Thread.Wait(60000)\nend)\n\nPlayer.OnSpawned(function(player)\n    cameraButton:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:SetOnModelScreen",
+          "name": "SetOnModelScreen",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Shows the DUI on the screen the game draws on its props of these models (a cash machine's glass, say), from the next time the game puts one up, or gives the screens back.",
+          "description": "Many of the game's props draw a screen of their own while the game uses them: the glass of a cash\nmachine during a visit, for one. Name the models (one, or a list of up to 8; names or 64-bit\nkeys, `Hash.Model(name)`), and from the next time the game puts such a screen on a prop of one of\nthem, the screen shows this DUI instead of what the game draws there. The game's own walk-up,\ncamera, hand and way out stay as they are, so the game's cash machines need `atms` on. `index`\npicks one of the prop's screens (the game's index of it, any by default).\n\nThe DUI's size is the page's: the screen is stretched to it. A cash machine's screen was seen\nsquare, 1024 by 1024, on a glass about 4:3, so a page of 1024 by 768 or 1280 by 960 fits it. A\nmodel is one DUI's at a time: another DUI of the same resource takes it over, another\nresource's raises; a game has at most 4 DUIs on models' screens. `nil`, deleting the DUI or the\nend of its run gives the screens back from the next time. Raises when the DUI was deleted or is\non the phone's screen. Answers false where pages cannot go on models' screens in this game\n(another game build; the game's log says why). With the developer switch `ROMEVI_SCREENS_TRACE=1`\nthe game's log names every screen the game puts on a prop, with the prop's model and place: how\nto find which models carry one. New, Windows only, and still needs checking in the game.",
+          "params": [
+            {
+              "name": "models",
+              "type": "(string|integer|(string|integer)[])?",
+              "optional": false,
+              "variadic": false,
+              "doc": "The models, by name or 64-bit key; nil gives the screens back."
+            },
+            {
+              "name": "options",
+              "type": "table",
+              "optional": true,
+              "variadic": false,
+              "doc": "`index`: the prop's screen, 0 or more (any when not given)."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True; false where this game cannot show pages on models' screens."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Dui:GetModelScreen"
+          ],
+          "examples": [
+            {
+              "title": "Put a page on the glass of a cash machine while the player uses it",
+              "lua": "-- Your machines' models: the game's log names each screen's prop (ROMEVI_SCREENS_TRACE=1).\nlocal MACHINES = { 'prop_am_barrier_rope_01c' }\n\nlocal bankScreen = InGameFunction(function(models)\n    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })\n    if not glass:SetOnModelScreen(models) then return end\n    while true do\n        local screen = glass:GetModelScreen()\n        glass:Send({ open = screen ~= nil and screen.shown })\n        Thread.Wait(250)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    bankScreen:Run(player, MACHINES)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:GetModelScreen",
+          "name": "GetModelScreen",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "The screen of a prop this DUI is on now, while the game has one up.",
+          "description": "Read once a frame: `entity` is the prop (a handle for natives), `model` its model key as `'0x'`\nand 16 hex digits, `position` where it stands, and `shown` whether the screen shows the page yet.\n`shown` stays false when the game's own picture is still on the glass: the page was not put on\nit this time (another screen of the same size was up, or the game made its view of the screen\nin a way the framework did not follow); the game's log says which. Nil while no such screen is\nup. Raises when the DUI was deleted.",
+          "params": [],
+          "returns": [
+            {
+              "type": "table?",
+              "doc": "`{ entity, model, position, shown }`, or nil."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Dui:SetOnModelScreen"
+          ],
+          "examples": [
+            {
+              "title": "Tell the page where the machine it is on stands",
+              "lua": "local glassInfo = InGameFunction(function(models)\n    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })\n    glass:SetOnModelScreen(models)\n    while true do\n        local screen = glass:GetModelScreen()\n        if screen ~= nil then\n            glass:Send({ model = screen.model, x = screen.position.x, y = screen.position.y })\n        end\n        Thread.Wait(500)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    glassInfo:Run(player, { 'prop_am_barrier_rope_01c' })\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"

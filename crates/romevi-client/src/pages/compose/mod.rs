@@ -16,7 +16,9 @@
 //! countdown) is drawn here too, over the pages, with the same pipeline into a panel of the frame. It needs no pages'
 //! host: it shows when no page exists and when the host is down. So is the voice's sign
 //! (`crate::pages::voice_badge`), over everything in its corner. A DUI on the game phone's own
-//! screen is copied into the texture the phone shows ([`phone_screen`]). A photo of the frame for the
+//! screen is copied into the texture the phone shows ([`phone_screen`]), and a DUI on a game
+//! model's own screen into the texture that screen shows ([`model_screen`]); both through the
+//! device's view hook ([`screen_swap`]). A photo of the frame for the
 //! server is copied before anything is drawn ([`photo`]).
 
 use std::ffi::c_void;
@@ -54,6 +56,7 @@ const _: () = assert!(std::mem::size_of::<Present>() == 72);
 mod badge;
 mod device;
 mod draw;
+mod model_screen;
 mod phone_screen;
 mod photo;
 mod quads;
