@@ -180,3 +180,171 @@ fn a_dui_goes_on_the_phone_s_screen_only_at_its_size() {
         ]
     );
 }
+
+/// Frames whose model screens are supported, with DUI 1 up on an entity from the second on.
+fn screens(up: bool) -> Keys {
+    use romevi_session::packet::{ModelScreen, ModelScreens};
+    Keys {
+        screens: ModelScreens {
+            supported: true,
+            up: up
+                .then(|| ModelScreen {
+                    dui: 1,
+                    entity: "000000000000000000000000000000A1".into(),
+                    model: 0x1111_2222_3333_4444,
+                    position: [1.0, 2.0, 3.0],
+                    shown: true,
+                    used: true,
+                    presses: vec![romevi_natives::joaat("INPUT_FRONTEND_ACCEPT")],
+                })
+                .into_iter()
+                .collect(),
+        },
+        ..Keys::default()
+    }
+}
+
+#[test]
+fn a_dui_goes_on_a_model_s_screen_and_reads_it_while_it_is_up() {
+    let mut world = World::new(
+        r#"
+        local Screen = InGameFunction(function()
+            local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })
+            local before = glass:GetModelScreen()
+            local claimed = glass:SetOnModelScreen({ 0x1111222233334444, 'prop_screen' }, { index = 0 })
+            local phone = Dui.Create('ui/phone.html', { width = 512, height = 1024 })
+            phone:SetOnPhone(true)
+            local ok, why = pcall(function() phone:SetOnModelScreen(5) end)
+            local onPhone = pcall(function() glass:SetOnPhone(true) end)
+            local bad = pcall(function() glass:SetOnModelScreen({}) end)
+            Thread.Wait(0)
+            local now = glass:GetModelScreen()
+            local pressed = glass:WasActionPressed('INPUT_FRONTEND_ACCEPT')
+            local other = glass:WasActionPressed(5)
+            local loose = pcall(function() glass:SetOnModelScreen(5, { hold = { 'INPUT_JUMP' } }) end)
+            glass:SetOnModelScreen(nil)
+            return before == nil, claimed, ok, tostring(why), onPhone, bad,
+                now.model, now.position.z, now.shown, tostring(now.entity), now.used, pressed,
+                other, loose
+        end)
+        Thread.Create(function() Results = { Screen:Run(1):Await() } end)
+        "#,
+    );
+    world.frame(screens(false));
+    world.frame(screens(true));
+    world.frame(screens(true));
+    world.frames(2);
+    let results: Vec<mlua::Value> = world
+        .global::<mlua::Table>("Results")
+        .sequence_values()
+        .collect::<mlua::Result<_>>()
+        .unwrap();
+    let shown: Vec<String> = results.iter().map(|value| format!("{value:?}")).collect();
+    assert_eq!(results.len(), 14, "{shown:?} {:?}", world.logs);
+    assert_eq!(
+        &shown[10..],
+        [
+            "Boolean(true)",
+            "Boolean(true)",
+            "Boolean(false)",
+            "Boolean(false)"
+        ],
+        "{shown:?}"
+    );
+    assert_eq!(shown[0], "Boolean(true)", "{shown:?}");
+    assert_eq!(shown[1], "Boolean(true)", "{shown:?}");
+    assert!(
+        shown[2] == "Boolean(false)" && shown[3].contains("phone"),
+        "{shown:?}"
+    );
+    assert!(
+        shown[4] == "Boolean(false)" && shown[5] == "Boolean(false)",
+        "{shown:?}"
+    );
+    assert!(shown[6].contains("0x1111222233334444"), "{shown:?}");
+    assert!(shown[9].contains("A1"), "{shown:?}");
+    let claims: Vec<&Page> = world
+        .pages
+        .iter()
+        .filter(|page| matches!(page, Page::DuiModelScreen { .. }))
+        .collect();
+    let named = romevi_natives::model_key("prop_screen");
+    assert_eq!(
+        claims,
+        [
+            &Page::DuiModelScreen {
+                id: 1,
+                models: vec![0x1111_2222_3333_4444, named],
+                index: Some(0),
+                used: false,
+                hold: vec![],
+            },
+            &Page::DuiModelScreen {
+                id: 1,
+                models: vec![],
+                index: None,
+                used: false,
+                hold: vec![],
+            },
+        ]
+    );
+}
+
+#[test]
+fn a_game_that_cannot_show_model_screens_answers_false() {
+    let mut world = World::new(
+        r#"
+        local Screen = InGameFunction(function()
+            local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })
+            Thread.Wait(0)
+            return glass:SetOnModelScreen('prop_screen')
+        end)
+        Thread.Create(function() Results = { Screen:Run(1):Await() } end)
+        "#,
+    );
+    world.frames(4);
+    let results: Vec<bool> = world.global("Results");
+    assert_eq!(results, [false]);
+    assert!(
+        !world
+            .pages
+            .iter()
+            .any(|page| matches!(page, Page::DuiModelScreen { .. }))
+    );
+}
+
+#[test]
+fn a_used_screen_holds_the_actions_named_by_the_game_s_names_or_ids() {
+    let mut world = World::new(
+        r#"
+        local Screen = InGameFunction(function()
+            local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })
+            Thread.Wait(0)
+            return glass:SetOnModelScreen('prop_screen', {
+                use = true, hold = { 'INPUT_FRONTEND_ACCEPT', 0x4CF871D0 },
+            })
+        end)
+        Thread.Create(function() Results = { Screen:Run(1):Await() } end)
+        "#,
+    );
+    world.frame(screens(false));
+    world.frame(screens(false));
+    world.frames(2);
+    let results: Vec<bool> = world.global("Results");
+    assert_eq!(results, [true]);
+    let held: Vec<&Page> = world
+        .pages
+        .iter()
+        .filter(|page| matches!(page, Page::DuiModelScreen { .. }))
+        .collect();
+    assert_eq!(
+        held,
+        [&Page::DuiModelScreen {
+            id: 1,
+            models: vec![romevi_natives::model_key("prop_screen")],
+            index: None,
+            used: true,
+            hold: vec![romevi_natives::joaat("INPUT_FRONTEND_ACCEPT"), 0x4CF8_71D0],
+        }]
+    );
+}

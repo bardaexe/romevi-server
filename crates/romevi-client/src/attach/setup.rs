@@ -65,6 +65,8 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     crate::prompts::install(image);
     // The game's own phone for server resources, unless the switch is off.
     install_phone(image);
+    // Resources' pages on game models' own screens: the render-target natives followed.
+    crate::world::model_screens::install(image);
     // Resources' pages in the pause menu, then its development probe (never on for players).
     crate::gameui::pause::install(image);
     crate::gameui::pause::probe::install(image);

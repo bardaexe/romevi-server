@@ -109,6 +109,7 @@ mod motion;
 mod scenery;
 #[cfg(test)]
 mod scenery_tests;
+pub(in crate::resources) mod screens;
 pub(in crate::resources) use money::{money_asked, money_changed};
 #[cfg(test)]
 mod combat_tests;
@@ -170,6 +171,8 @@ pub(in crate::resources) struct Book {
     departed: departed::Departed,
     /// The character attribute ranks resources set (`attributes`).
     attributes: attributes::Ranks,
+    /// The game models' screens players have open (`screens`).
+    screens: crate::world::screens::Screens,
 }
 
 pub(in crate::resources) type Players = Arc<Mutex<Book>>;
@@ -208,6 +211,7 @@ pub(in crate::resources) fn left(players: &Players, id: u64) -> &'static str {
     book.attributes.left(id);
     book.collisions.left(id);
     book.tell_collisions();
+    book.screens.left(id);
     let ended = book.ended.remove(&id);
     if book.kicked.remove(&id) {
         "kicked"
@@ -352,6 +356,7 @@ fn primitives(
     scenery::primitives(name, lua, &primitives, players)?;
     collision::primitives(name, lua, &primitives, players)?;
     departed::primitives(lua, &primitives, players)?;
+    screens::primitives(lua, &primitives, players)?;
     let world = world.cloned();
     seats(lua, &primitives, world.as_ref())?;
     round_trip(lua, &primitives, world.as_ref())?;

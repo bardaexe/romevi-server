@@ -455,3 +455,45 @@ story script waits for no load), that no story save is written (the run's save f
 the world work after it (in-game tests F1 to F4). If the story script waits for a load, the
 follow-up answers its wait natives (`_SAVEGAME_HAS_PERSCHAR_LOADED`, `_SAVEGAME_IS_RESTORE_PENDING`,
 `_GET_STATUS_OF_SAVEGAME_OPERATION`) as "loaded".
+
+## 12. Script render targets (pages on models' screens)
+
+`romevi_game::render_targets` detours the handlers of three natives at attach, so the framework
+can tell which script render target the game puts on which entity (`dui:SetOnModelScreen`,
+`docs/site/developers/world-pages.md`). The offsets and ids are the natives table's (build
+1.0.2.1); a test holds them equal.
+
+| Native | Id | Handler | Recorded |
+|---|---|---|---|
+| `_ALLOCATE_RENDER_TARGET` | `0x1C97BB4B57671734` | `+0x3C052D0` | the cells `(width, height, format, flag)` before, the answer (the target's id) after |
+| `_UPDATE_RENDER_TARGET_ON_ENTITY` | `0x8322B5196D98C143` | `+0x3C17F90` | the cells `(entity: two cells, index, id)` |
+| `_DEALLOCATE_RENDER_TARGET` | `0xB349B42239365CDF` | `+0x3C06EF0` | the cell `(id)` |
+
+How: `callhook::chain_detour` on each handler's entry, after two checks: the native's own id
+stands in the handler's first kilobyte (`natives::identifies`, as every call by handler checks
+it), and the entry is either whole instructions of the forms compilers open a function with
+(`render_targets::prologue`: pushes, `sub rsp`, `mov` between registers or to `[rsp+disp8]`,
+`lea` of `[rsp+disp8]`; at least 5 bytes) or a runtime's jump. Any other bytes on any of the
+three: none is detoured, and the log names each handler's first 14 bytes. The detours record
+only while the framework listens (a claim, or `ROMEVI_SCREENS_TRACE=1`), read the cells with
+guarded reads, push into a queue of 64 that is never waited for, call nothing of the game's but
+the handler, and catch a panic.
+
+The drawing (`pages/compose/model_screen.rs`) ties a target to its texture by size alone: a view
+the device makes of a 2D render-target texture whose size is that of exactly one live target.
+
+What the game must confirm (in-game checks C1-1 to C1-8 of the change that added it):
+
+1. Each handler's first bytes pass the checks, and no runtime hook sits there (the log line
+   names how each entry was).
+2. The cells: the allocation's size, format and answer; the put's entity, index and id.
+3. At a cash machine: one allocation per visit and its size, that the put on the entity is made
+   for the machine and when (the same script frame as the allocation?), and the free at the end.
+4. Whether the device makes the texture's view after the put (the page shows at once), and if
+   not, whether a view made again at the game's handle shows.
+5. The page's colours and orientation on the glass, and which part of the texture the glass
+   shows.
+6. Another target of the same size alive at the same time (a phone out at the machine, a TV near):
+   neither is matched.
+7. The phone's page still works.
+8. A resource's stop and a switch of servers during a visit give the game's screen back.

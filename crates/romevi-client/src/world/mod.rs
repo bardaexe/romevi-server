@@ -21,6 +21,7 @@ pub(crate) mod look;
 pub(crate) mod map_objects;
 pub(crate) mod map_parts;
 pub(crate) mod marks;
+pub(crate) mod model_screens;
 pub(crate) mod models;
 pub(crate) mod money;
 pub(crate) mod objects;

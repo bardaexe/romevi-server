@@ -301,8 +301,10 @@ pub mod state;
 /// ([`handling::Handling`]), behind a second byte of what it has.
 /// Protocol 40: a door says how far the server holds it open, and how it gets there
 /// ([`held_door`]).
-/// Only a game and a server that are both 40 talk.
-pub const VERSION: &str = "40";
+/// Protocol 46: a game says when its player starts and stops using a game model's screen that
+/// shows a resource's page (`screen.used`, [`packet::ToServer::ScreenUsed`]).
+/// Only a game and a server that are both 46 talk.
+pub const VERSION: &str = "46";
 pub mod condition;
 pub mod datagram;
 pub mod dirt;

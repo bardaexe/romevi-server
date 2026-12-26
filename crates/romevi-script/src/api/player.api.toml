@@ -398,6 +398,21 @@ params = [{ name = "team", type = "string", optional = true, doc = "A name of 1 
 returns = [{ type = "boolean", doc = "False once they left." }]
 
 [[class.method]]
+name = "GetModelScreen"
+summary = "The game model's screen they use now, with a resource's page on it."
+description = """
+A screen opens when their game shows the page of an in-game function's DUI on a prop's screen
+it is using (`dui:SetOnModelScreen(models, { use = true })`), and the server took it: the resource
+runs and has `dui_pages`, and the prop is within 10 metres of where the server has the player.
+It closes when the game says so, when they leave, when the resource stops, or after 10 minutes.
+While it is open, a transfer the game itself makes (an ATM's own menu under the page) is refused
+without asking `Player.OnMoneyChanging`: do the page's deposits with `player:Deposit` and
+`player:Withdraw`. A player has one open at a time.
+"""
+returns = [{ type = "table?", doc = "`{ resource, model, position }` (the model as `'0x'` and 16 hex digits), or nil." }]
+see = ["ref:hook/Player.OnModelScreenOpened", "ref:method/Dui:SetOnModelScreen"]
+
+[[class.method]]
 name = "GetTeam"
 summary = "Their team."
 returns = [{ type = "string?", doc = "Nil when they have none." }]
@@ -1141,6 +1156,36 @@ args = [
   { name = "player", type = "Player" },
   { name = "change", type = "MoneyChange" },
 ]
+
+[[class.hook]]
+name = "OnModelScreenOpened"
+summary = "A player started using a game model's screen that shows a resource's page."
+description = """
+Heard when their game shows an in-game function's page on a prop's screen it is using
+(`dui:SetOnModelScreen` with `use`), and the server took it (`player:GetModelScreen` says when).
+`screen.resource` is the resource whose page it is, `screen.model` the prop's model, and
+`screen.position` where it stands. The game's own transfers are refused until it closes.
+"""
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "screen", type = "table", doc = "`{ resource, model, position }`." },
+]
+see = ["ref:method/Player:GetModelScreen"]
+
+[[class.hook]]
+name = "OnModelScreenClosed"
+summary = "A player stopped using a game model's screen that showed a resource's page."
+description = """
+Heard when their game says the visit ended, when they leave, when the resource stops, or after
+10 minutes. `screen` is the one `Player.OnModelScreenOpened` gave.
+"""
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "screen", type = "table", doc = "`{ resource, model, position }`." },
+]
+see = ["ref:method/Player:GetModelScreen"]
 
 [[class.hook]]
 name = "OnMoneyChanging"

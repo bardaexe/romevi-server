@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "40",
+  "protocol": "46",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,7 +28,7 @@
     "convars": 173,
     "globals": 2,
     "manifest": 14,
-    "members": 862,
+    "members": 868,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -4624,6 +4624,116 @@
             {
               "title": "Let the player open the stock camera from a page on the phone's screen",
               "lua": "local cameraButton = InGameFunction(function()\n    local screen = Dui.Create('ui/camera.html', { width = 512, height = 1024 })\n    screen:SetOnPhone(true)\n    screen:SetPhoneApp('camera')\n    screen:Send({ hint = 'Press Enter for the camera' })\n    screen:OpenPhoneApp()\n    Thread.Wait(60000)\nend)\n\nPlayer.OnSpawned(function(player)\n    cameraButton:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:SetOnModelScreen",
+          "name": "SetOnModelScreen",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Shows the DUI on the screen the game draws on its props of these models (a cash machine's glass, say), from the next time the game puts one up, or gives the screens back.",
+          "description": "Many of the game's props draw a screen of their own while the game uses them: the glass of a cash\nmachine during a visit, for one. Name the models (one, or a list of up to 8; names or 64-bit\nkeys, `Hash.Model(name)`), and from the next time the game puts such a screen on a prop of one of\nthem, the screen shows this DUI instead of what the game draws there. The game's own walk-up,\ncamera, hand and way out stay as they are, so the game's cash machines need `atms` on. `index`\npicks one of the prop's screens (the game's index of it, any by default).\n\nThe DUI's size is the page's: the screen is stretched to it. A cash machine's screen was seen\nsquare, 1024 by 1024, on a glass about 4:3, so a page of 1024 by 768 or 1280 by 960 fits it. A\nmodel is one DUI's at a time: another DUI of the same resource takes it over, another\nresource's raises; a game has at most 4 DUIs on models' screens. `nil`, deleting the DUI or the\nend of its run gives the screens back from the next time. Raises when the DUI was deleted or is\non the phone's screen. Answers false where pages cannot go on models' screens in this game\n(another game build; the game's log says why). With the developer switch `ROMEVI_SCREENS_TRACE=1`\nthe game's log names every screen the game puts on a prop, with the prop's model and place: how\nto find which models carry one. New, Windows only, and still needs checking in the game.\n\nWith `use = true` the screen being up means the player is using the prop: their server hears it\n(`Player.OnModelScreenOpened`, `player:GetModelScreen`), and while it lasts refuses the transfers\nthe game's own menu under the page makes. The actions in `hold` are held from the game each\nframe of the visit, and `dui:WasActionPressed` reads them; the keyboard still comes through\n`Key.WasPressed`. Never hold the player's movement. Which actions a prop's menu answers to needs\nfinding in the game.",
+          "params": [
+            {
+              "name": "models",
+              "type": "(string|integer|(string|integer)[])?",
+              "optional": false,
+              "variadic": false,
+              "doc": "The models, by name or 64-bit key; nil gives the screens back."
+            },
+            {
+              "name": "options",
+              "type": "table",
+              "optional": true,
+              "variadic": false,
+              "doc": "`index`: the prop's screen, 0 or more (any when not given); `use`: the screen being up means the player uses the prop (a cash machine's visit); `hold`: with `use`, up to 16 of the game's actions (`'INPUT_...'` names or ids) that are the page's while they do."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True; false where this game cannot show pages on models' screens."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Dui:GetModelScreen"
+          ],
+          "examples": [
+            {
+              "title": "Put a page on the glass of a cash machine while the player uses it",
+              "lua": "-- Your machines' models: the game's log names each screen's prop (ROMEVI_SCREENS_TRACE=1).\nlocal MACHINES = { 'prop_am_barrier_rope_01c' }\n\nlocal bankScreen = InGameFunction(function(models)\n    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })\n    if not glass:SetOnModelScreen(models) then return end\n    while true do\n        local screen = glass:GetModelScreen()\n        glass:Send({ open = screen ~= nil and screen.shown })\n        Thread.Wait(250)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    bankScreen:Run(player, MACHINES)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:WasActionPressed",
+          "name": "WasActionPressed",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Whether one of the game's actions this DUI holds on a used screen went down this frame.",
+          "description": "Only for an action in the `hold` of `dui:SetOnModelScreen(models, { use = true, hold = ... })`,\nwhile the player uses the screen (`dui:GetModelScreen().used`). The press that started the visit\ndoes not count. Whether the game still says a held action went down needs checking in the game;\nthe keyboard always comes through `Key.WasPressed`. Raises when the DUI was deleted.",
+          "params": [
+            {
+              "name": "action",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The game's action, by its name (`'INPUT_...'`) or its id."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Dui:SetOnModelScreen"
+          ],
+          "examples": [
+            {
+              "title": "Pass a held action of the game on to the page on a used screen",
+              "lua": "local usedScreen = InGameFunction(function(models, action)\n    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })\n    glass:SetOnModelScreen(models, { use = true, hold = { action } })\n    while true do\n        if glass:WasActionPressed(action) then glass:Send({ accept = true }) end\n        Thread.Wait(0)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    usedScreen:Run(player, { 'prop_am_barrier_rope_01c' }, 'INPUT_PHONE')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:GetModelScreen",
+          "name": "GetModelScreen",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "The screen of a prop this DUI is on now, while the game has one up.",
+          "description": "Read once a frame: `entity` is the prop (a handle for natives), `model` its model key as `'0x'`\nand 16 hex digits, `position` where it stands, and `shown` whether the screen shows the page yet.\n`shown` stays false when the game's own picture is still on the glass: the page was not put on\nit this time (another screen of the same size was up, or the game made its view of the screen\nin a way the framework did not follow); the game's log says which. Nil while no such screen is\nup. `used` is true while the player uses it (a claim with `use`, shown). Raises when the DUI was\ndeleted.",
+          "params": [],
+          "returns": [
+            {
+              "type": "table?",
+              "doc": "`{ entity, model, position, shown, used }`, or nil."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Dui:SetOnModelScreen"
+          ],
+          "examples": [
+            {
+              "title": "Tell the page where the machine it is on stands",
+              "lua": "local glassInfo = InGameFunction(function(models)\n    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })\n    glass:SetOnModelScreen(models)\n    while true do\n        local screen = glass:GetModelScreen()\n        if screen ~= nil then\n            glass:Send({ model = screen.model, x = screen.position.x, y = screen.position.y })\n        end\n        Thread.Wait(500)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    glassInfo:Run(player, { 'prop_am_barrier_rope_01c' })\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
@@ -20004,6 +20114,36 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:GetModelScreen",
+          "name": "GetModelScreen",
+          "sides": [
+            "server"
+          ],
+          "summary": "The game model's screen they use now, with a resource's page on it.",
+          "description": "A screen opens when their game shows the page of an in-game function's DUI on a prop's screen\nit is using (`dui:SetOnModelScreen(models, { use = true })`), and the server took it: the resource\nruns and has `dui_pages`, and the prop is within 10 metres of where the server has the player.\nIt closes when the game says so, when they leave, when the resource stops, or after 10 minutes.\nWhile it is open, a transfer the game itself makes (an ATM's own menu under the page) is refused\nwithout asking `Player.OnMoneyChanging`: do the page's deposits with `player:Deposit` and\n`player:Withdraw`. A player has one open at a time.",
+          "params": [],
+          "returns": [
+            {
+              "type": "table?",
+              "doc": "`{ resource, model, position }` (the model as `'0x'` and 16 hex digits), or nil."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:hook/Player.OnModelScreenOpened",
+            "ref:method/Dui:SetOnModelScreen"
+          ],
+          "examples": [
+            {
+              "title": "Answer a page's call only while its player uses the screen",
+              "lua": "Nui.OnCallback('withdraw', function(player, data)\n    if player:GetModelScreen() == nil then return { ok = false } end\n    return { ok = player:Withdraw(tonumber(data.amount) or 0) }\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:GetTeam",
           "name": "GetTeam",
           "sides": [
@@ -23139,6 +23279,82 @@
             {
               "title": "Print every change of a player's money",
               "lua": "Player.OnMoneyChanged(function(player, change)\n    print(player.Name, change.account, change.old, '->', change.new, 'by', change.cause)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnModelScreenOpened",
+          "name": "OnModelScreenOpened",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "screen",
+              "type": "table",
+              "optional": false,
+              "variadic": false,
+              "doc": "`{ resource, model, position }`."
+            }
+          ],
+          "asks": false,
+          "summary": "A player started using a game model's screen that shows a resource's page.",
+          "description": "Heard when their game shows an in-game function's page on a prop's screen it is using\n(`dui:SetOnModelScreen` with `use`), and the server took it (`player:GetModelScreen` says when).\n`screen.resource` is the resource whose page it is, `screen.model` the prop's model, and\n`screen.position` where it stands. The game's own transfers are refused until it closes.",
+          "since": null,
+          "see": [
+            "ref:method/Player:GetModelScreen"
+          ],
+          "examples": [
+            {
+              "title": "Tell the bank's page a player's balances when they start using its screen",
+              "lua": "Player.OnModelScreenOpened(function(player, screen)\n    if screen.resource ~= Resource.Name then return end\n    print(player.Name, 'uses the screen at', screen.position, player:GetCash(), player:GetBank())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnModelScreenClosed",
+          "name": "OnModelScreenClosed",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "screen",
+              "type": "table",
+              "optional": false,
+              "variadic": false,
+              "doc": "`{ resource, model, position }`."
+            }
+          ],
+          "asks": false,
+          "summary": "A player stopped using a game model's screen that showed a resource's page.",
+          "description": "Heard when their game says the visit ended, when they leave, when the resource stops, or after\n10 minutes. `screen` is the one `Player.OnModelScreenOpened` gave.",
+          "since": null,
+          "see": [
+            "ref:method/Player:GetModelScreen"
+          ],
+          "examples": [
+            {
+              "title": "Say when a player leaves the bank's screen",
+              "lua": "Player.OnModelScreenClosed(function(player, screen)\n    print(player.Name, 'left the screen of', screen.model)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"

@@ -34,6 +34,13 @@ pub const DRAW_DISTANCE: f32 = 60.0;
 /// The size of a DUI shown on the game phone's own screen (`dui:SetOnPhone`), in pixels: the
 /// phone's screen is twice as tall as it is wide, and the page fills it.
 pub const PHONE_SCREEN: (u32, u32) = (512, 1024);
+/// The most DUIs on game models' own screens (`dui:SetOnModelScreen`) in one game, all
+/// resources together; a model is claimed by one DUI at a time.
+pub const MAX_MODEL_SCREENS: usize = 4;
+/// The most models one DUI is claimed for.
+pub const MODELS_PER_SCREEN: usize = 8;
+/// The most game actions a DUI on a used screen holds (`hold`).
+pub const HOLD_MOST: usize = 16;
 
 /// A DUI's picture: its size and how often it is painted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

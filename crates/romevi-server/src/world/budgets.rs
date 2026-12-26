@@ -110,6 +110,8 @@ pub(crate) fn of(packet: &ToServer) -> Option<Budget> {
         | ToServer::UiPauseClosed { .. } => budget("ui", 60.0, 240.0),
         ToServer::PhoneState { .. } | ToServer::PhoneEvent(_) => budget("phone", 20.0, 100.0),
         ToServer::AssetsState(_) => budget("assets.state", 4.0, 20.0),
+        // A visit to a screen opens and closes it: a few a minute.
+        ToServer::ScreenUsed { .. } => budget("screen.used", 1.0, 10.0),
         // Once a session each.
         ToServer::UiSupport(_) | ToServer::PhoneSupport(_) | ToServer::Ended { .. } => {
             budget("session", 1.0, 10.0)
@@ -147,6 +149,7 @@ pub(crate) fn for_resources(packet: &ToServer) -> bool {
             | ToServer::PhotoPart(_)
             | ToServer::PhotoFailed(_)
             | ToServer::Model(_)
+            | ToServer::ScreenUsed { .. }
     )
 }
 

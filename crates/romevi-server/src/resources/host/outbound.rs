@@ -27,12 +27,14 @@ impl Host {
             let data = player::data::changes(&self.book);
             let entity_data = entity::data::changes(&self.entity_data);
             let phoned = self.phone_outgoing();
+            let screened = self.screens_outgoing();
             if drained.is_empty()
                 && orders.is_empty()
                 && changes.is_empty()
                 && data.is_empty()
                 && entity_data.is_empty()
                 && !phoned
+                && !screened
             {
                 break;
             }

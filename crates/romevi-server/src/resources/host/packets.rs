@@ -142,6 +142,12 @@ impl Host {
                 self.phone_report(source, &packet);
             }
             ToServer::AssetsState(report) => self.assets_state(source, report),
+            ToServer::ScreenUsed {
+                resource,
+                model,
+                position,
+                on,
+            } => self.screen_used(source, resource, model, position, on),
             ToServer::PhotoPart(part) => self.photo_part(source, &part),
             ToServer::PhotoFailed(failed) => self.photo_failed(source, &failed),
             ToServer::Model(facts) => self.model_told(source, facts),

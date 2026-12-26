@@ -359,6 +359,9 @@ impl Host {
         &mut self,
         proposal: &crate::world::money::Proposal,
     ) -> crate::world::money::Answer {
+        if self.screen_refuses(proposal) {
+            return crate::world::money::Answer::REFUSED;
+        }
         let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) else {
             return crate::world::money::Answer::SILENT;
         };

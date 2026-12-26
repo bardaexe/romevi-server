@@ -165,3 +165,61 @@ Player.OnSpawned(function(player)
     cameraButton:Run(player)
 end)
 '''
+
+[["ref:method/Dui:SetOnModelScreen"]]
+title = "Put a page on the glass of a cash machine while the player uses it"
+lua = '''
+-- Your machines' models: the game's log names each screen's prop (ROMEVI_SCREENS_TRACE=1).
+local MACHINES = { 'prop_am_barrier_rope_01c' }
+
+local bankScreen = InGameFunction(function(models)
+    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })
+    if not glass:SetOnModelScreen(models) then return end
+    while true do
+        local screen = glass:GetModelScreen()
+        glass:Send({ open = screen ~= nil and screen.shown })
+        Thread.Wait(250)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    bankScreen:Run(player, MACHINES)
+end)
+'''
+
+[["ref:method/Dui:GetModelScreen"]]
+title = "Tell the page where the machine it is on stands"
+lua = '''
+local glassInfo = InGameFunction(function(models)
+    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })
+    glass:SetOnModelScreen(models)
+    while true do
+        local screen = glass:GetModelScreen()
+        if screen ~= nil then
+            glass:Send({ model = screen.model, x = screen.position.x, y = screen.position.y })
+        end
+        Thread.Wait(500)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    glassInfo:Run(player, { 'prop_am_barrier_rope_01c' })
+end)
+'''
+
+[["ref:method/Dui:WasActionPressed"]]
+title = "Pass a held action of the game on to the page on a used screen"
+lua = '''
+local usedScreen = InGameFunction(function(models, action)
+    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })
+    glass:SetOnModelScreen(models, { use = true, hold = { action } })
+    while true do
+        if glass:WasActionPressed(action) then glass:Send({ accept = true }) end
+        Thread.Wait(0)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    usedScreen:Run(player, { 'prop_am_barrier_rope_01c' }, 'INPUT_PHONE')
+end)
+'''

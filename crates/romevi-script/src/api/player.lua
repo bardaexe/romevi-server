@@ -802,6 +802,18 @@ Player:Method('SetTeam', function(self, team)
     return ok
 end)
 
+-- A game model's screen the player uses, `{ resource, model, position }`, from its parts.
+local function screenOf(resource, model, x, y, z)
+    if resource == nil then return nil end
+    return { resource = resource, model = model, position = api.Vector(3, x, y, z) }
+end
+
+Player:Method('GetModelScreen', function(self)
+    local id, found = now(self)
+    if not found or not P.modelScreen then return nil end
+    return screenOf(P.modelScreen(id))
+end)
+
 Player:Method('GetTeam', function(self)
     local id, found = now(self)
     if not found or not P.playerTeam then return nil end
@@ -1359,6 +1371,18 @@ local function moneyChange(id, change)
 end
 
 Player:Hook('OnMoneyChanged', { from = moneyChange })
+
+-- A screen as the hooks give it: `{ resource, model, position = { x, y, z } }`.
+local function usedScreen(id, screen)
+    local player = api.Player(id)
+    if not player or type(screen) ~= 'table' or type(screen.position) ~= 'table' then return end
+    local at = screen.position
+    return player, screenOf(screen.resource, screen.model, at[1], at[2], at[3])
+end
+
+Player:Hook('OnModelScreenOpened', { from = usedScreen })
+
+Player:Hook('OnModelScreenClosed', { from = usedScreen })
 
 Player:Hook('OnMoneyChanging', { asks = true, from = moneyChange })
 
