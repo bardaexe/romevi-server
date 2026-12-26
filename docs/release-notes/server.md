@@ -38,6 +38,7 @@
 - Resources hear when a player comes into another player's view and when they leave it.
 - An arrested player can move again after 5 seconds. `arrest_release = false` under `[game]` leaves that to your own jail.
 - 16 more of the game's native functions are available to resources.
+- `Native.Struct` works for many more natives: about 150 structs are described field by field in the reference.
 - Resources can open, shut, read and take off every door of a vehicle, numbers 0 to 31, not only the first six.
 - A server takes up to 2048 players. How many yours carries depends on its PC, your resources and how many players are in one place. In our test 512 simulated players spread out in small groups kept the full pace; in crowds of 128 they did not.
 - Signed-in players count per account, not per address, so any number of them can share one address.
@@ -56,6 +57,8 @@
 - Notices are shown whole, up to 200 letters, instead of being cut.
 - The map marker of a far player or vehicle glides across the map and no longer jumps once a second.
 - The game no longer keeps every particle effect it ever showed in memory.
+- The natives reference and the editor extension name nearly every parameter after what it does.
+- A native given a value it cannot take is refused before the call, and the error says what to give instead. Text for an `Any` parameter is refused: give the number, or a name's hash (`Hash.Of`).
 - A connection that nobody uses is closed after 90 seconds.
 - When a player's game hangs or loads, the people, vehicles and objects it moved go on in another player's game nearby, or wait where they are.
 - Pages and radio reach a site on the web only with the player's own yes.
@@ -77,6 +80,7 @@
 - A resource that stops gives the player back what it changed: they are no longer left invisible, frozen, invincible or with a faded screen.
 - Every door of a vehicle opens, shuts and comes off the same for everyone.
 - Natives that take a whole number, such as a bone, a count or a hash, no longer refuse it at random.
+- `DELETE_ENTITY`, `REMOVE_BLIP` and other natives that read a handle through a pointer get the one a resource gives them.
 - A mistyped name on a player in a script is named in the error, with the name you may have meant.
 - Long notifications were cut for players who use larger text in the game's settings.
 - Headings and rotations are degrees in every function of ROME VI, given and taken, and every game shows what a resource turns as asked. Only the game's own natives count radians.
