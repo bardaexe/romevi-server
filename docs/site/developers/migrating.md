@@ -32,6 +32,12 @@ Nothing you have stops working.
 | --- | --- | --- |
 | [`vehicle:SetHandling`](ref:method/Vehicle:SetHandling), [`vehicle:GetHandling`](ref:method/Vehicle:GetHandling) | New: power, top speed and grip of one vehicle, in percent, for every driver | Use it instead of running handling natives in the driver's game and again at each `Entity.OnSimulatorChanged` ([Handling](vehicles.md#handling)) |
 
+### Turns of what is fastened
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| `rotation` of [`player:AttachTo`](ref:method/Player:AttachTo), [`object:AttachTo`](ref:method/Object:AttachTo) and [`vehicle:AttachTo`](ref:method/Vehicle:AttachTo) | It turns by the degrees given. Before, the game read the number as radians, so 90 came out as about 117 degrees | A resource that set its rotations by eye until they looked right sets them again in plain degrees; zero rotations stay as they are |
+
 ### Doors the server holds open
 
 Nothing you have stops working.
