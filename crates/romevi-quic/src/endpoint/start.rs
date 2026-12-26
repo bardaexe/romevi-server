@@ -4,11 +4,11 @@
 //! Making an endpoint and its I/O thread, and the thread's loop.
 
 use std::{
-    collections::{BTreeSet, HashMap, HashSet, VecDeque},
+    collections::{HashMap, HashSet, VecDeque},
     io,
     net::SocketAddr,
     sync::{
-        Arc, Condvar, Mutex,
+        Arc, Condvar,
         atomic::{AtomicBool, Ordering},
     },
     time::Instant,
@@ -27,10 +27,12 @@ use crate::{
 };
 
 use super::address::local_toward;
-use super::state::{Command, Shared, State};
-use super::{
-    Endpoint, LINK, Owner, POLL_EVENTS, REBIND_GAP, RECEIVE_BATCH, TRANSMIT_DATAGRAMS, WAKE, lock,
-};
+use super::drive::Worker;
+use super::lane::Lane;
+use super::order::{Ordered, Rank};
+use super::socket::Reading;
+use super::state::{Command, Routing, Shared};
+use super::{Endpoint, LINK, Owner, POLL_EVENTS, REBIND_GAP, TRANSMIT_DATAGRAMS, WAKE};
 
 impl Endpoint {
     /// A server listening on a UDP address with this identity.
@@ -60,7 +62,7 @@ impl Endpoint {
     }
 
     pub(super) fn start(
-        mut link: Box<dyn Link>,
+        link: Box<dyn Link>,
         identity: Option<&Identity>,
         config: Config,
     ) -> io::Result<Self> {
@@ -83,15 +85,29 @@ impl Endpoint {
             !link.may_fragment(),
             None,
         );
-        let state = fresh_state(endpoint, link, registry, identity.is_some(), config);
         let shared = Arc::new(Shared {
-            state: Mutex::new(state),
+            link: Arc::from(link),
+            registry,
             waker,
             wake_pending: AtomicBool::new(false),
-            commands: Mutex::new(Vec::new()),
+            commands: Ordered::new(Rank::Small, Vec::new()),
             accept_ready: Condvar::new(),
             datagram_ready: Condvar::new(),
             beside_ready: Condvar::new(),
+            own: Lane::default(),
+            #[cfg(feature = "server")]
+            lanes: std::sync::OnceLock::new(),
+            blocked: Ordered::new(Rank::Small, Vec::new()),
+            stopped: AtomicBool::new(false),
+            #[cfg(feature = "server")]
+            tunnelled: AtomicBool::new(false),
+            rebind_due: AtomicBool::new(false),
+            server: identity.is_some(),
+            datagram_receive_buffer: config.datagram_receive_buffer,
+            routing: Ordered::new(
+                Rank::Routing,
+                fresh_routing(endpoint, identity.is_some(), config),
+            ),
         });
         let thread = {
             let shared = shared.clone();
@@ -135,142 +151,129 @@ fn server_config(
     Ok(server_config)
 }
 
-/// The I/O thread's state before anything happened.
-fn fresh_state(
-    endpoint: quinn_proto::Endpoint,
-    link: Box<dyn Link>,
-    registry: mio::Registry,
-    server: bool,
-    config: Config,
-) -> State {
-    State {
+/// The routing before anything happened.
+fn fresh_routing(endpoint: quinn_proto::Endpoint, server: bool, config: Config) -> Routing {
+    Routing {
         endpoint,
-        link,
-        registry,
         server,
-        entries: HashMap::new(),
-        timers: BTreeSet::new(),
-        dirty: Vec::new(),
-        starved: Vec::new(),
+        connections: HashMap::new(),
         accepted: VecDeque::new(),
-        datagrams: VecDeque::new(),
-        per_ip: HashMap::new(),
-        blocked: None,
-        unread: None,
-        closing: false,
-        stopped: false,
-        rebind_due: false,
-        last_rebind: None,
-        wake: false,
-        notify_accept: false,
         arrivals: VecDeque::new(),
         by_arrival: false,
-        notify_datagrams: false,
-        transmit: Vec::with_capacity(usize::from(MAX_UDP_PAYLOAD) * TRANSMIT_DATAGRAMS),
-        received: Vec::with_capacity(RECEIVE_BATCH),
+        datagrams: VecDeque::new(),
+        per_ip: HashMap::new(),
+        closing: false,
+        answer: Vec::new(),
         beside: VecDeque::new(),
-        notify_beside: false,
         direct_peers: HashSet::new(),
         strangers_dropped: 0,
         refused_per_ip: 0,
+        first_lane: 0,
         #[cfg(feature = "server")]
         tunnels: super::tunnel::Tunnels::new(config.limits.max_connections),
         config,
     }
 }
 
-pub(super) fn run(shared: Arc<Shared>, mut poll: Poll) {
+impl<'a> Worker<'a> {
+    /// The thread of lane `lane` (none: the socket's).
+    pub(super) fn new(shared: &'a Shared, lane: Option<usize>) -> Self {
+        Self {
+            shared,
+            lane,
+            buffer: Vec::with_capacity(usize::from(MAX_UDP_PAYLOAD) * TRANSMIT_DATAGRAMS),
+        }
+    }
+}
+
+/// The socket's thread.
+fn run(shared: Arc<Shared>, mut poll: Poll) {
     let mut events = Events::with_capacity(POLL_EVENTS);
+    let mut reading = Reading::default();
+    let mut worker = Worker::new(&shared, None);
+    let mut last_rebind: Option<Instant> = None;
     loop {
-        let timeout = lock(&shared.state).timeout(Instant::now());
+        let timeout = shared.timeout(&reading, Instant::now());
         if let Err(error) = poll.poll(&mut events, timeout)
             && error.kind() != io::ErrorKind::Interrupted
         {
-            poll_failed(&shared);
+            // Nothing sensible is left to do: every handle is let see the end.
+            stop(&shared, None);
             return;
         }
         shared.wake_pending.store(false, Ordering::Release);
-        let writable = events
-            .iter()
-            .any(|event| event.token() == LINK && event.is_writable());
-        let commands = std::mem::take(&mut *lock(&shared.commands));
-        let mut state = lock(&shared.state);
         let now = Instant::now();
-        let stop = apply(&mut state, commands);
-        if writable || state.blocked.is_some() {
-            state.retry_blocked();
-        }
-        if state.rebind_due && state.last_rebind.is_none_or(|at| now - at >= REBIND_GAP) {
-            let _ = state.rebind(now);
-        }
-        state.receive(now);
-        state.expire(now);
-        #[cfg(feature = "server")]
-        state.sweep_tunnels(now);
-        if stop {
-            let handles: Vec<usize> = state.entries.keys().copied().collect();
-            for handle in handles {
-                state.close(handle, VarInt::from_u32(0), "", Reason::Stopped);
-            }
-        }
-        state.drive(now);
-        state.watch_writable();
-        let accept = std::mem::take(&mut state.notify_accept);
-        let datagrams = std::mem::take(&mut state.notify_datagrams);
-        let beside = std::mem::take(&mut state.notify_beside);
-        if stop {
-            state.stopped = true;
-            for entry in state.entries.values() {
-                entry.slot.ready.notify_all();
-            }
-        }
-        drop(state);
-        if accept || stop {
-            shared.accept_ready.notify_all();
-        }
-        if datagrams || stop {
-            shared.datagram_ready.notify_all();
-        }
-        if beside || stop {
-            shared.beside_ready.notify_all();
-        }
-        if stop {
+        let commands = std::mem::take(&mut *shared.commands.lock());
+        if apply(&shared, commands) {
+            stop(&shared, Some(&mut worker));
             return;
         }
+        shared.retry_blocked();
+        let due = shared.rebind_due.load(Ordering::Acquire);
+        if due && last_rebind.is_none_or(|at| now - at >= REBIND_GAP) {
+            last_rebind = Some(now);
+            let _ = shared.rebind();
+        }
+        shared.receive(&mut reading);
+        shared.fire(&shared.own, now);
+        serve_own(&shared, &mut worker);
+        #[cfg(feature = "server")]
+        shared.routing.lock().sweep_tunnels(now);
+        shared.watch_writable();
+        shared.own.work.worked(now, Instant::now());
     }
 }
 
-/// The poll failed: nothing sensible is left to do, so every handle is let see the end.
-fn poll_failed(shared: &Shared) {
-    let mut state = lock(&shared.state);
-    state.stopped = true;
-    for entry in state.entries.values() {
-        let _ = entry.slot.closed.set(Reason::Stopped);
-        entry.slot.ready.notify_all();
+/// Serves everyone who waits for the socket's thread, once: who has more waits for the next
+/// pass, so that the socket is read in between.
+fn serve_own(shared: &Shared, worker: &mut Worker<'_>) {
+    let waiting = shared.own.waiting.lock().len();
+    for _ in 0..waiting {
+        let Some(slot) = shared.own.next() else {
+            return;
+        };
+        worker.serve(&slot);
     }
-    drop(state);
+}
+
+/// The endpoint ends: with a `worker` every connection is closed and its last packets are sent;
+/// then everyone who waits for anything is woken.
+fn stop(shared: &Shared, worker: Option<&mut Worker<'_>>) {
+    shared.routing.lock().closing = true;
+    let slots = shared.slots();
+    if let Some(worker) = worker {
+        for slot in &slots {
+            if let Some(entry) = slot.entry.lock().as_mut() {
+                entry.close(slot, VarInt::from_u32(0), "", Reason::Stopped);
+            }
+            worker.last_words(slot);
+        }
+    }
+    shared.stopped.store(true, Ordering::Release);
+    for slot in &slots {
+        // With the entry's lock, so nobody is between looking and sleeping.
+        let entry = slot.entry.lock();
+        let _ = slot.closed.set(Reason::Stopped);
+        slot.ready.notify_all();
+        drop(entry);
+    }
+    drop(shared.routing.lock());
     shared.accept_ready.notify_all();
     shared.datagram_ready.notify_all();
     shared.beside_ready.notify_all();
+    #[cfg(feature = "server")]
+    shared.wake_every_lane();
 }
 
 /// Carries out the handles' commands; whether one asked the endpoint to stop.
-fn apply(state: &mut State, commands: Vec<Command>) -> bool {
+fn apply(shared: &Shared, commands: Vec<Command>) -> bool {
     let mut stop = false;
     for command in commands {
         match command {
             Command::Release(slot) => {
-                if state.entry(&slot).is_ok() {
-                    state.close(
-                        slot.handle,
-                        VarInt::from_u32(0),
-                        "",
-                        Reason::Local {
-                            code: 0,
-                            reason: String::new(),
-                        },
-                    );
-                }
+                let reason = String::new();
+                let why = Reason::Local { code: 0, reason };
+                shared.close(&slot, VarInt::from_u32(0), "", why);
             }
             Command::Stop => stop = true,
         }

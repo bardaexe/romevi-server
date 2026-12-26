@@ -124,8 +124,12 @@ fn holds(lobby: &Lobby, id: PlayerId, connection: u64) -> bool {
 impl Hub {
     /// What ended the connection numbered `connection` said, if it was a game's goodbye.
     pub(crate) fn goodbye(&self, connection: u64) -> Option<Departure> {
-        let links = self.links.lock().unwrap_or_else(|e| e.into_inner());
-        let end = links.by_number.get(&connection)?.closed()?;
+        // Asked with the links let go: the lanes read them for every datagram.
+        let quic = {
+            let links = self.links.read().unwrap_or_else(|e| e.into_inner());
+            links.by_number.get(&connection)?.clone()
+        };
+        let end = quic.closed()?;
         Goodbye::of(&end).map(of_goodbye)
     }
 

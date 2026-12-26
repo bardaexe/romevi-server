@@ -96,6 +96,7 @@ pub(in crate::resources) fn listed(server: &Server, host: &mut Host) {
     let mut list = crate::resources::exchange::PlayerList::default();
     let players = hub
         .world(|lobby| list.changed(hub, lobby))
+        .map(crate::resources::exchange::Listed::together)
         .expect("a list never made is made");
     host.players(players);
 }

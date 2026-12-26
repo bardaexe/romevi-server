@@ -61,6 +61,32 @@ pub(crate) struct Harm {
 }
 
 impl Decisions {
+    /// Whether nothing was decided.
+    pub(crate) fn is_empty(&self) -> bool {
+        let Self {
+            orders,
+            everyone,
+            resources,
+            worlds,
+            unlocks,
+            harms,
+            findings,
+            models,
+            gains,
+            pouches,
+        } = self;
+        orders.is_empty()
+            && everyone.is_empty()
+            && resources.is_empty()
+            && worlds.is_empty()
+            && unlocks.is_empty()
+            && harms.is_empty()
+            && findings.is_empty()
+            && models.is_empty()
+            && gains.is_empty()
+            && pouches.is_empty()
+    }
+
     /// Add `other`'s decisions after these.
     pub(crate) fn extend(&mut self, other: Decisions) {
         let Decisions {
@@ -111,4 +137,17 @@ pub(crate) enum Outgoing {
     /// The items opened or closed for the player changed: the stream sends them when it has not
     /// sent the newest, so many changes at once are one order.
     Unlocks,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn item_rules_alone_are_something_to_carry_out() {
+        let mut decisions = Decisions::default();
+        assert!(decisions.is_empty());
+        decisions.unlocks.push(PlayerId::new(1));
+        assert!(!decisions.is_empty());
+    }
 }

@@ -55,15 +55,10 @@ impl<L> World<L> {
         );
     }
 
-    /// After `id`'s sync: their sit ends when their state no longer holds it, and the sits of
-    /// players who are gone are forgotten. Told to every game in `decisions`.
-    pub(crate) fn follow_sits(&mut self, id: PlayerId, decisions: &mut Decisions) {
+    /// After `id`'s sync: their sit ends when their state no longer holds it. Told to every game
+    /// in `decisions`.
+    pub(crate) fn follow_sit(&mut self, id: PlayerId, decisions: &mut Decisions) {
         let pose = self.pose(id);
         decisions.everyone.extend(self.sits.follow(id, pose));
-        let players = &self.players;
-        decisions.everyone.extend(
-            self.sits
-                .forget_gone(|player| players.contains_key(&player)),
-        );
     }
 }

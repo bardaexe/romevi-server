@@ -4,6 +4,7 @@
 //! The table of fastenings by subject, and the orders that tell the games of it.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::Instant;
 
 use romevi_session::Order;
@@ -18,6 +19,9 @@ use super::{CARRIED_GRACE, FOLLOW_EVERY, How, MAX_DEPTH};
 #[derive(Debug, Default)]
 pub(crate) struct Fastenings {
     by_subject: BTreeMap<u64, (u64, How)>,
+    /// Each fastened entity and what it hangs from in the end: found again whenever a fastening
+    /// changes, since every view asks for it.
+    roots: Arc<[(EntityId, u64)]>,
     /// When each subject was last let go: their motion is carried for [`CARRIED_GRACE`] after.
     released: BTreeMap<u64, Instant>,
     /// Whether a subject was let go with no decision to carry the news (their player left): told
@@ -66,7 +70,12 @@ impl Fastenings {
 
     /// Each fastened entity and what it hangs from in the end, up the chain: a view shows the
     /// one exactly when it shows the other.
-    pub(crate) fn roots(&self) -> Vec<(EntityId, u64)> {
+    pub(crate) fn roots(&self) -> Arc<[(EntityId, u64)]> {
+        Arc::clone(&self.roots)
+    }
+
+    /// [`Fastenings::roots`], found link by link.
+    fn find_roots(&self) -> Arc<[(EntityId, u64)]> {
         self.by_subject
             .iter()
             .filter_map(|(subject, (target, _))| {
@@ -126,6 +135,7 @@ impl Fastenings {
     /// Fasten `subject` to `target`, replacing what they had: the order for the games.
     pub(crate) fn fasten(&mut self, subject: u64, target: u64, how: How) -> Order {
         self.by_subject.insert(subject, (target, how));
+        self.roots = self.find_roots();
         self.released.remove(&subject);
         self.order()
     }
@@ -134,6 +144,7 @@ impl Fastenings {
     /// when they were fastened to nothing.
     pub(crate) fn unfasten(&mut self, subject: u64, now: Instant) -> Option<(u64, Order)> {
         let (target, _) = self.by_subject.remove(&subject)?;
+        self.roots = self.find_roots();
         self.released.insert(subject, now);
         Some((target, self.order()))
     }
@@ -141,7 +152,10 @@ impl Fastenings {
     /// Player `subject` left: their fastening goes without a hook, the games are told later.
     pub(crate) fn left(&mut self, subject: u64) {
         self.released.remove(&subject);
-        self.unsaid |= self.by_subject.remove(&subject).is_some();
+        if self.by_subject.remove(&subject).is_some() {
+            self.unsaid = true;
+            self.roots = self.find_roots();
+        }
     }
 
     /// The order for the games when subjects were let go without one, once.

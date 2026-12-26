@@ -25,12 +25,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Streams served at once (a thread each): a player's control, push and files streams, its voice,
-/// its launcher's lease and its capture stream, at the most players the protocol carries, and
-/// room for those joining or looking. (Connections are capped by the transport:
-/// `romevi_quic::Limits`.) A capture stream is open only while one of its player's recordings
-/// is under way.
-pub(crate) const MAX_STREAM_WORKERS: usize = 6 * romevi_session::PLAYER_CEILING + 64;
+/// Streams served at once by a thread each: a player's control and files streams, its
+/// launcher's lease and its capture stream, at the most players the protocol carries, and room
+/// for those joining or looking. A push stream has its thread only until its connection's lane
+/// writes it, and a capture stream is open only while one of its player's recordings is under
+/// way. (Connections are capped by the transport: `romevi_quic::Limits`.)
+pub(crate) const MAX_STREAM_WORKERS: usize = 5 * romevi_session::PLAYER_CEILING + 64;
 
 /// Connections open at once beyond two for each player (its game's and its launcher's): games
 /// joining, launchers asking for leases, listings and lookups.
@@ -219,6 +219,10 @@ pub(crate) fn serve_stream_on(shared: &Arc<Hub>, link: &Arc<Link>, stream: romev
                 .and_then(|mut wire| {
                     let hello = wire.read()?;
                     lane.set(Lane::of_hello(&hello));
+                    if hello.split_whitespace().next() == Some("LISTEN") {
+                        // Written by the connection's lane: this thread ends here.
+                        return slot.0.feed_listener(wire, &hello, &link);
+                    }
                     slot.0.serve_stream(wire, &hello, &link)
                 });
             if let Err(error) = served
@@ -263,7 +267,7 @@ impl Hub {
     pub(crate) fn bind(&self, link: &Link, id: PlayerId, connection: u64) {
         *link.seat.lock().unwrap_or_else(|e| e.into_inner()) = Some((id, connection));
         if let Some(quic) = &link.quic {
-            let mut links = self.links.lock().unwrap_or_else(|e| e.into_inner());
+            let mut links = self.links.write().unwrap_or_else(|e| e.into_inner());
             links.seats.insert(quic.id(), (id, connection));
             links.by_number.insert(connection, quic.clone());
         }
@@ -281,7 +285,7 @@ impl Hub {
 
     /// The connection numbered `connection` no longer acts for a seat.
     pub(crate) fn unbind(&self, connection: u64) {
-        let mut links = self.links.lock().unwrap_or_else(|e| e.into_inner());
+        let mut links = self.links.write().unwrap_or_else(|e| e.into_inner());
         if let Some(quic) = links.by_number.remove(&connection) {
             links.seats.remove(&quic.id());
         }
@@ -297,7 +301,7 @@ impl Hub {
     /// escaped as an `ERROR` line's text is).
     pub(crate) fn hang_up_saying(&self, connection: u64, close: Close, text: Option<&str>) {
         let quic = {
-            let mut links = self.links.lock().unwrap_or_else(|e| e.into_inner());
+            let mut links = self.links.write().unwrap_or_else(|e| e.into_inner());
             let quic = links.by_number.remove(&connection);
             if let Some(quic) = &quic {
                 links.seats.remove(&quic.id());
@@ -316,7 +320,7 @@ impl Hub {
     /// The seat a connection's datagrams act for.
     pub(crate) fn seat_of(&self, quic: &romevi_quic::Connection) -> Option<(PlayerId, u64)> {
         self.links
-            .lock()
+            .read()
             .unwrap_or_else(|e| e.into_inner())
             .seats
             .get(&quic.id())
@@ -337,7 +341,7 @@ impl Hub {
         })?;
         let quic = self
             .links
-            .lock()
+            .read()
             .unwrap_or_else(|e| e.into_inner())
             .by_number
             .get(&connection)

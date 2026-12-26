@@ -3,13 +3,14 @@
 
 //! The server: how it is started ([`ServerOptions`]), bound, run and closed ([`Closer`]).
 use crate::{
-    app::{Hub, Lobby},
+    app::{Hub, Lobby, lobby::Counts},
     identity::auth,
     net::{
         accept::accept,
         connection::{MOST_CONNECTIONS, word},
         datagrams,
         load::Load,
+        voice::Whereabouts,
     },
     store::world_file::WorldFile,
     world,
@@ -121,10 +122,9 @@ impl Server {
         endpoint: Endpoint,
         server_key: Fingerprint,
     ) -> Self {
-        let address = endpoint.local_addr().unwrap_or(options.listen);
         let lobby = Lobby::new();
-        let world_changes = std::sync::Arc::clone(&lobby.changes);
         let shared = Arc::new(Hub {
+            address: endpoint.local_addr().unwrap_or(options.listen),
             public_name: Default::default(),
             portal_id: Default::default(),
             account_only: AtomicBool::new(account_only),
@@ -139,7 +139,6 @@ impl Server {
             looks: Default::default(),
             guard: Default::default(),
             flag_store: Default::default(),
-            // Account servers want the launcher from the start.
             require_launcher: AtomicBool::new(account_only),
             development: AtomicBool::new(false),
             launchers: Default::default(),
@@ -153,11 +152,14 @@ impl Server {
             endpoint,
             server_key,
             links: Default::default(),
+            turnstile: Default::default(),
+            threads: Default::default(),
             vouched: Default::default(),
             stream_workers: AtomicUsize::new(0),
             arrivals: Default::default(),
+            counts: Counts::of(&lobby),
+            whereabouts: Whereabouts::of(&lobby),
             lobby: Mutex::new(lobby),
-            world_changes,
             accounts: Default::default(),
             resources: Default::default(),
             voice: Default::default(),
@@ -179,7 +181,6 @@ impl Server {
             scope: Default::default(),
             streams: Default::default(),
             started: Instant::now(),
-            address,
             reach: Default::default(),
             owner_relays: Default::default(),
         });
@@ -277,6 +278,13 @@ impl Server {
         }
     }
 
+    /// Applies `server.threads` of server.toml: the most threads that answer the players.
+    /// Before the server serves.
+    pub fn set_threads(&self, variables: &[(String, String)]) {
+        let set = crate::app::threads::read(variables).unwrap_or_default();
+        self.shared.threads.store(set, Ordering::Release);
+    }
+
     /// Applies `players.shared_addresses` of server.toml: the addresses listed may each
     /// hold the connections of every slot. A value the setting does not take stops the start.
     pub fn share_addresses(&self, variables: &[(String, String)]) -> anyhow::Result<()> {
@@ -319,7 +327,7 @@ impl Server {
     /// Serve connections on threads of their own (tests).
     #[cfg(test)]
     pub(crate) fn serve_in_background(&self) {
-        datagrams::start(&self.shared).expect("the state thread");
+        datagrams::start(&self.shared).expect("the lanes");
         let shared = Arc::clone(&self.shared);
         thread::spawn(move || accept(&shared));
     }

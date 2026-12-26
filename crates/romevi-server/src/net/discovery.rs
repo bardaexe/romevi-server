@@ -22,14 +22,10 @@ impl Hub {
     /// The public facts: what `PUBLIC 1` answers, and what the launcher and the portal lease
     /// read.
     pub(crate) fn public_info(&self) -> Result<Info, Error> {
-        let players = {
-            let lobby = self.lobby.lock().map_err(|_| Error::BadFrame)?;
-            lobby
-                .seats
-                .values()
-                .filter(|seat| seat.left.is_none() && seat.connection != 0)
-                .count()
-        };
+        // Counted as players come and go: a launcher asks every two seconds, for each player.
+        let players = self.counts.playing.load(Ordering::Acquire);
+        #[cfg(test)]
+        self.world(|lobby| lobby.check_playing());
         let accounts = self.accounts.get();
         Ok(Info {
             name: self.name(),

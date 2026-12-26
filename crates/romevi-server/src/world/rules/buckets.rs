@@ -98,6 +98,7 @@ impl<L> World<L> {
             }
         }
         self.entities.routing.put(player, bucket, zero, now);
+        self.whereabouts_changed();
         self.blasts.moved(player);
         self.end_carry(player, Ended::Bucket, decisions);
         told(happenings, decisions);

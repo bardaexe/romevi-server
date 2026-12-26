@@ -29,6 +29,8 @@ pub(crate) struct Registry {
     /// Which games an entity is never shown to: none of them simulates it, nor what goes with it.
     pub(super) withheld: BTreeMap<EntityId, BTreeSet<PlayerId>>,
     pub(super) issued: u32,
+    /// How many entities were ever taken out: whether one went since a rule last looked.
+    pub(super) removed: u64,
     pub(super) maintained: Option<Instant>,
     /// When the last round of upkeep was, whatever hurried the next.
     pub(super) last_round: Option<Instant>,
@@ -55,6 +57,11 @@ pub(super) fn newer(a: u32, b: u32) -> bool {
 impl Registry {
     pub(crate) fn len(&self) -> usize {
         self.entities.len()
+    }
+
+    /// How many entities were taken out so far.
+    pub(crate) fn removed(&self) -> u64 {
+        self.removed
     }
 
     pub(crate) fn get(&self, id: EntityId) -> Option<&Entity> {
@@ -279,6 +286,7 @@ impl Registry {
             self.leave(holder(id));
         }
         let entity = self.entities.remove(&id)?;
+        self.removed += 1;
         self.unindex(id, entity.simulator);
         if let Some(object) = entity.object()
             && object.role == Role::Door

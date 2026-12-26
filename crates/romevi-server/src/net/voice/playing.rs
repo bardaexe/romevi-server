@@ -18,6 +18,7 @@ use romevi_voice::clip::ClipReader;
 
 use super::playback::{Playbacks, Shape, speaker_of};
 use super::relay::Presence;
+use super::whereabouts::Picture;
 use crate::app::Hub;
 use crate::net::traffic::Lane;
 use crate::world::voice::playback::{Asked, PLAYBACK_ENDED};
@@ -149,11 +150,16 @@ impl Hub {
         }
     }
 
-    /// One turn: the frames due now, read, routed and sent.
-    fn play_turn(&self, now: Instant) {
-        let (roster, connections) = self.playback_roster();
-        let (frames, ended) = self.due_frames(&mut self.playing.lock(), now, &roster);
-        self.send_frames(frames, &connections);
+    /// One turn: the frames due now, read, routed and sent. Without any nobody is looked at.
+    pub(in crate::net) fn play_turn(&self, now: Instant) {
+        let next = self.playing.lock().playbacks.next_due();
+        if next.is_none_or(|at| at > now) {
+            return;
+        }
+        // Before the playbacks are locked: making the picture takes the world's lock.
+        let picture = self.picture_at(now, false);
+        let (frames, ended) = self.due_frames(&mut self.playing.lock(), now, &picture.placed());
+        self.send_frames(frames, &picture);
         self.tell_ended(&ended);
     }
 
@@ -217,14 +223,14 @@ impl Hub {
     }
 
     /// Sends each frame to its player's connection.
-    fn send_frames(&self, frames: Vec<(u64, Vec<u8>)>, connections: &BTreeMap<u64, u64>) {
+    fn send_frames(&self, frames: Vec<(u64, Vec<u8>)>, picture: &Picture) {
         let sends: Vec<(romevi_quic::Connection, Vec<u8>)> = {
-            let links = self.links.lock().unwrap_or_else(PoisonError::into_inner);
+            let links = self.links.read().unwrap_or_else(PoisonError::into_inner);
             frames
                 .into_iter()
                 .filter_map(|(player, frame)| {
-                    let number = connections.get(&player)?;
-                    Some((links.by_number.get(number)?.clone(), frame))
+                    let number = picture.seated(player)?.connection;
+                    Some((links.by_number.get(&number)?.clone(), frame))
                 })
                 .collect()
         };

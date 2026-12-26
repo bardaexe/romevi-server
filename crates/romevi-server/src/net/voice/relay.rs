@@ -4,7 +4,8 @@
 //! Who hears whom: the voice relay's routing, apart from connections and clocks (the caller says
 //! what time it is, so tests can move it).
 //!
-//! Each frame a speaker sends comes with the roster of players with a server-accepted position.
+//! Each frame a speaker sends comes with the players who may hear it, each with a position the
+//! server accepted: those around the speaker and those on a channel with them.
 //! The frame goes at once to every other player near the speaker (same world, same routing
 //! bucket, within the speaker's range) and to the other members of each channel the speaker is
 //! heard on (same world, anywhere in it). Nothing waits: a frame no one can take is gone.
@@ -50,8 +51,10 @@ impl Presence {
     }
 }
 
-/// What the relay keeps for a speaker while they are in the roster.
+/// What the relay keeps for a speaker until they leave.
 struct Speaker {
+    /// The connection they speak on: a game that came back counts its frames from the start.
+    connection: u64,
     world: u64,
     bucket: u32,
     /// The sequence of the last frame taken from them.
@@ -61,12 +64,22 @@ struct Speaker {
 }
 
 impl Speaker {
-    fn fresh(from: &Presence) -> Self {
+    /// One nobody heard yet, on `connection`.
+    fn silent(connection: u64) -> Self {
+        Self {
+            connection,
+            world: 0,
+            bucket: 0,
+            last: None,
+            sent: VecDeque::new(),
+        }
+    }
+
+    fn fresh(from: &Presence, connection: u64) -> Self {
         Self {
             world: from.world,
             bucket: from.bucket,
-            last: None,
-            sent: VecDeque::new(),
+            ..Self::silent(connection)
         }
     }
 }
@@ -78,6 +91,8 @@ pub struct Relay {
     /// Ranges, players' ranges and channels, as scripts set them.
     pub(crate) talk: Talk,
     speakers: BTreeMap<u64, Speaker>,
+    /// What had changed when those who left were last forgotten.
+    kept_at: Option<u64>,
 }
 
 fn check_radius(radius: f32) -> Result<f32, VoiceError> {
@@ -106,6 +121,7 @@ impl Relay {
             radius: check_radius(radius)?,
             talk: Talk::default(),
             speakers: BTreeMap::new(),
+            kept_at: None,
         })
     }
 
@@ -118,6 +134,26 @@ impl Relay {
     pub fn set_radius(&mut self, radius: f32) -> Result<(), VoiceError> {
         self.radius = check_radius(radius)?;
         Ok(())
+    }
+
+    /// `speaker` speaks on `connection`. On another than before they start afresh.
+    pub(crate) fn follow(&mut self, speaker: u64, connection: u64) {
+        let known = self
+            .speakers
+            .entry(speaker)
+            .or_insert_with(|| Speaker::silent(connection));
+        if known.connection != connection {
+            *known = Speaker::silent(connection);
+        }
+    }
+
+    /// Forgets the speakers who left (`seated` says no), once for each count `at` of what
+    /// changed ([`crate::world::World::whereabouts`]).
+    pub(crate) fn keep(&mut self, at: u64, seated: impl Fn(u64) -> bool) {
+        if self.kept_at != Some(at) {
+            self.kept_at = Some(at);
+            self.speakers.retain(|id, _| seated(*id));
+        }
     }
 
     /// Who hears frame `sequence` of `speaker` at `now`, the players being `roster` (in id
@@ -138,8 +174,6 @@ impl Relay {
         let Some(from) = tracked.iter().find(|p| p.id == speaker).copied() else {
             return Err(VoiceError::Position);
         };
-        self.speakers
-            .retain(|id, _| tracked.iter().any(|p| p.id == *id));
         self.take(from, sequence, now)?;
         let range = self.talk.reach(speaker, self.radius);
         let on_channel = self.talk.channel_listeners(speaker);
@@ -192,9 +226,9 @@ impl Relay {
         let speaker = self
             .speakers
             .entry(from.id)
-            .or_insert_with(|| Speaker::fresh(from));
+            .or_insert_with(|| Speaker::fresh(from, 0));
         if speaker.world != from.world || speaker.bucket != from.bucket {
-            *speaker = Speaker::fresh(from);
+            *speaker = Speaker::fresh(from, speaker.connection);
         }
         while speaker
             .sent

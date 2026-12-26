@@ -180,13 +180,43 @@ those and never each other (`roster` uses `fights` too, for a player's standing)
 `Mutex`, `RwLock`, `thread`, `mpsc`, `Instant::now`, `SystemTime::now`, `crate::net`, `crate::app`
 or `crate::resources`: time is an argument, which also keeps the tests free of real time.
 
+### Threads
+
+| Thread | Its work |
+|---|---|
+| `romevi-quic` | The socket: reads every packet and finds whose it is; takes in new connections; relays' frames |
+| `romevi-lane-<n>` | The connections that came in: their packets opened and sealed, their timers, and what the games send as datagrams (syncs and their views, body poses, speech). One less than the processors, at least one (`app/threads.rs`), each serving its own connections; the lowest at work first, one more before those are busy or when packets had to wait, the players shared evenly among them (`romevi-quic`'s `endpoint/balance.rs`), the others asleep |
+| `romevi-stream` | One conversation each: a game's requests, downloads, a launcher's lease. A push stream is written by its connection's lane (`net/push.rs`, `romevi_quic::Feed`) |
+| `romevi-resources` | Every resource's scripts, one piece at a time |
+
+What holds between them (for a connection's packets, [TRANSPORT.md](TRANSPORT.md)):
+
+- **One connection's datagrams are handled in the order they came, by one lane at a time**, also
+  while the connection is given to another lane. Between two connections there is no order.
+- **A lane takes the world's lock once per turn** for all the syncs waiting in it: each is taken
+  (its number, its lease, its state, in one hold), then what the views are made of is read. All
+  poses of a view are from that one moment and none is newer than the view's time. The views
+  are made after the lock is let go.
+- **Of several syncs of one player waiting in a turn each is taken, and the newest answered.**
+- **What syncs decided is carried out in the order it was decided under the lock**
+  (`app/turnstile.rs`), so orders reach a game's push stream in that order. What other threads
+  decide is not in that order.
+- **Speech is routed by a picture of where everyone is** (`net/voice/whereabouts.rs`), at most a
+  tenth of a second old, and made anew at once when someone joins, leaves, comes back or changes
+  routing bucket. What players and resources decide about voice (mutes, channels, who may be
+  recorded and on which connection) is never in it: it is read for every frame under the relay's
+  lock, the one it is written under, so a "no" counts for every frame after it.
+- **When something came is read at the socket** and judges a sync's pace and how far its player
+  went; how long it waited for a lane does not count.
+
 ### Locks
 
 The world and its seats sit under one lock, taken only through `hub.world`. While it is held a
 thread may take a seat's viewer lock (a sync makes its view under the viewer's own lock after the
 world's is let go), the seats' links', the launchers' or the removals' lock, and read the convars
 or the permissions; never the other way round. The push streams' lock is never taken under the
-world's: `hub.dispatch` runs after it is let go.
+world's: `hub.dispatch` runs after it is let go. A connection's lock (in `romevi-quic`) may be taken
+under any of the server's: nothing under it calls the server.
 
 ## romevi-client
 

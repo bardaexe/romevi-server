@@ -116,7 +116,7 @@ fn enter(server: &Server, relay: &Relay, name: &str, x: f32) -> Connection {
 /// The server's QUIC connection that holds `game`'s seat.
 fn seat_connection(server: &Server, game: &Connection) -> romevi_quic::Connection {
     let number = server.shared.lobby.lock().unwrap().seats[&game.player_id].connection;
-    server.shared.links.lock().unwrap().by_number[&number].clone()
+    server.shared.links.read().unwrap().by_number[&number].clone()
 }
 
 #[test]

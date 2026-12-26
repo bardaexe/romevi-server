@@ -157,6 +157,7 @@ server.development = development_mode: Switch, Start
 server.license_key = license_key: Text, Start, a secret
 server.max_players = sv_maxclients: Slots, Live
 server.name = sv_hostname: Name, Live
+server.threads = sv_threads: Whole(0, 64, ""), Start
 server.verbosity = verbosity: Choice(["error", "warn", "info", "debug", "trace"]), Live
 streets.cell_parked = street_cell_parked: Whole(0, 64, ""), Live
 streets.cell_peds = street_cell_peds: Whole(0, 64, ""), Live

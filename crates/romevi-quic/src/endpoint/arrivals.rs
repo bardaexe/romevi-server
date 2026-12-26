@@ -10,16 +10,15 @@
 //! [`Connection::accept_bi`] (those already accepted move over to the arrivals). Only
 //! connections that came in arrive: one the server dialled out (to its relay) does not.
 
-use std::{io, time::Instant};
+use std::{io, sync::Arc, time::Instant};
 
 use crate::{
     connection::{Connection, Reason},
     stream::Stream,
 };
 
-use super::commands::wait_on;
-use super::state::State;
-use super::{Endpoint, lock};
+use super::Endpoint;
+use super::state::{Routing, Slot};
 
 /// What a server's connections brought ([`Endpoint::arrival`]).
 #[derive(Debug)]
@@ -32,12 +31,12 @@ pub enum Arrival {
     Closed(u64),
 }
 
-/// An arrival as the state queues it: by the connection's handle and its id. A handle is given
-/// again once its connection is gone, an id never, so what a gone connection left in the queue is
-/// not taken for the next one's.
+/// An arrival as the routing queues it. By the connection itself: its handle is given again once
+/// it is gone.
 pub(super) enum Arrived {
-    Connected(usize, u64),
-    Stream(usize, u64),
+    Connected(Arc<Slot>),
+    /// One more stream waits in the connection's queue.
+    Stream(Arc<Slot>),
     Closed(u64),
 }
 
@@ -47,39 +46,38 @@ impl Endpoint {
     /// and streams come only here (see the module's documentation).
     pub fn arrival(&self, deadline: Option<Instant>) -> io::Result<Arrival> {
         let shared = self.shared();
-        let mut state = lock(&shared.state);
-        state.take_arrivals();
+        self.take_arrivals();
         loop {
-            while let Some(arrived) = state.arrivals.pop_front() {
-                if let Some(arrival) = self.hand_out(&mut state, arrived) {
-                    return Ok(arrival);
+            let mut routing = shared.routing.lock();
+            let arrived = loop {
+                if let Some(arrived) = routing.arrivals.pop_front() {
+                    break arrived;
                 }
+                if routing.closing || shared.is_stopped() {
+                    return Err(Reason::Stopped.into());
+                }
+                routing = routing.wait(&shared.accept_ready, deadline)?;
+            };
+            // Before a connection is looked at: its lock comes first.
+            drop(routing);
+            if let Some(arrival) = self.hand_out(arrived) {
+                return Ok(arrival);
             }
-            if state.closing || state.stopped {
-                return Err(Reason::Stopped.into());
-            }
-            state = wait_on(&shared.accept_ready, state, deadline)?;
         }
     }
 
     /// The arrival `arrived` stands for; none when its connection or stream is gone already.
-    fn hand_out(&self, state: &mut State, arrived: Arrived) -> Option<Arrival> {
-        let of = |entry: &&mut super::state::Entry, connection| entry.slot.id == connection;
+    fn hand_out(&self, arrived: Arrived) -> Option<Arrival> {
         match arrived {
-            Arrived::Connected(handle, connection) => {
-                state
-                    .entries
-                    .get_mut(&handle)
-                    .filter(|entry| of(entry, connection))?;
-                self.adopt(state, handle).map(Arrival::Connected)
+            Arrived::Connected(slot) => {
+                slot.entry.lock().as_ref()?;
+                let connection = slot.adopt(self);
+                self.shared().look_for_datagrams(&slot);
+                Some(Arrival::Connected(connection))
             }
-            Arrived::Stream(handle, connection) => {
-                let entry = state
-                    .entries
-                    .get_mut(&handle)
-                    .filter(|entry| of(entry, connection))?;
-                let id = entry.incoming.pop_front()?;
-                let connection = self.adopt(state, handle)?;
+            Arrived::Stream(slot) => {
+                let id = slot.entry.lock().as_mut()?.incoming.pop_front()?;
+                let connection = slot.adopt(self);
                 Some(Arrival::Stream(
                     connection.clone(),
                     Stream::new(connection, id),
@@ -88,25 +86,41 @@ impl Endpoint {
             Arrived::Closed(id) => Some(Arrival::Closed(id)),
         }
     }
-}
 
-impl State {
     /// From now on connections and streams are queued as arrivals; those accepted already, and
     /// the streams they carry, move over.
-    fn take_arrivals(&mut self) {
-        if self.by_arrival {
-            return;
-        }
-        self.by_arrival = true;
-        for handle in std::mem::take(&mut self.accepted) {
-            let Some(entry) = self.entries.get(&handle).filter(|entry| entry.came_in()) else {
-                continue;
-            };
-            let (id, streams) = (entry.slot.id, entry.incoming.len());
-            self.arrivals.push_back(Arrived::Connected(handle, id));
+    fn take_arrivals(&self) {
+        let accepted = self.shared().routing.lock().take_arrivals();
+        for slot in accepted {
+            // A stream that comes between the two locks is queued twice; the second finds
+            // nothing left.
+            let streams = slot
+                .entry
+                .lock()
+                .as_ref()
+                .map_or(0, |entry| entry.incoming.len());
+            let mut routing = self.shared().routing.lock();
             for _ in 0..streams {
-                self.arrivals.push_back(Arrived::Stream(handle, id));
+                let arrived = Arrived::Stream(Arc::clone(&slot));
+                routing.arrivals.push_back(arrived);
             }
         }
+    }
+}
+
+impl Routing {
+    /// Turns the arrivals on; the connections that were accepted before (once).
+    fn take_arrivals(&mut self) -> Vec<Arc<Slot>> {
+        if self.by_arrival {
+            return Vec::new();
+        }
+        self.by_arrival = true;
+        let accepted = std::mem::take(&mut self.accepted).into_iter();
+        let accepted: Vec<Arc<Slot>> = accepted.filter(|slot| slot.came_in).collect();
+        for slot in &accepted {
+            let arrived = Arrived::Connected(Arc::clone(slot));
+            self.arrivals.push_back(arrived);
+        }
+        accepted
     }
 }

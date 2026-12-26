@@ -268,3 +268,69 @@ fn a_server_that_stood_still_puts_nobody_out_of_their_seat() {
     }
     assert_eq!(driving(&world).0, None);
 }
+
+#[test]
+fn a_sync_walks_no_table_of_looks_or_sits_unless_something_went() {
+    let start = Instant::now();
+    let mut world = world(start);
+    let car = car(&mut world);
+    let look = romevi_session::VehicleLook::new(7, vec![11]);
+    world.set_vehicle_look(car, look).unwrap();
+    let mut sequence = 1;
+    let mut again = |world: &mut World<()>| {
+        sequence += 1;
+        let now = start + Duration::from_millis(u64::from(sequence));
+        let sync = sync(sequence, Some(at(0.0)), Vec::new());
+        take(world, &sync, now, STRICT).decisions
+    };
+    again(&mut world);
+    let walked = world.forgotten.walks;
+    for _ in 0..10 {
+        assert!(again(&mut world).everyone.is_empty());
+    }
+    assert_eq!(
+        world.forgotten.walks, walked,
+        "nothing went, nothing walked"
+    );
+    assert!(world.vehicle_looks.get(car).is_some());
+    // The car goes: the next sync forgets its look and tells every game, once.
+    world.entities.remove(car);
+    assert_eq!(again(&mut world).everyone.len(), 1);
+    assert!(world.vehicle_looks.get(car).is_none());
+    assert_eq!(world.forgotten.walks, walked + 1);
+    assert!(again(&mut world).everyone.is_empty());
+    assert_eq!(world.forgotten.walks, walked + 1);
+}
+
+#[test]
+fn how_fast_someone_went_is_judged_by_when_their_syncs_came() {
+    let start = Instant::now();
+    let mut world = world(start);
+    let mut take_late = |sequence: u32, x: f32, came: Duration, taken: Duration| {
+        let moment = Moment {
+            now: start + taken,
+            clock: 10_000,
+            requires_spawn: false,
+        };
+        let sync = sync(sequence, Some(at(x)), Vec::new());
+        let me = PlayerId::new(1);
+        world
+            .apply_sync(
+                me,
+                (&sync, start + came),
+                moment,
+                STRICT,
+                Lifetimes::default,
+            )
+            .unwrap();
+        world.pose(me).unwrap().position()[0]
+    };
+    let ms = Duration::from_millis;
+    assert_eq!(take_late(2, 1.0, ms(50), ms(50)), 1.0);
+    // Two that came two seconds apart, though the server got to both at once: what is far for a
+    // moment is a legal way for two seconds.
+    assert_eq!(take_late(3, 1.5, ms(100), ms(2100)), 1.5);
+    assert_eq!(take_late(4, 150.0, ms(2100), ms(2100)), 150.0);
+    // And waiting in the server buys nobody a longer way: 100 m in 50 ms stay refused.
+    assert_eq!(take_late(5, 250.0, ms(2150), ms(9000)), 150.0);
+}

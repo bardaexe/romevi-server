@@ -1,14 +1,11 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! An endpoint: one UDP socket, one `quinn_proto::Endpoint` with all its connections behind one
-//! mutex, and one std I/O thread (`romevi-quic`) that drives them.
-//!
-//! The I/O thread waits in `mio` until a packet arrives, a QUIC timer is due or an application
-//! thread wakes it; then it reads every datagram, runs the timers, sends what the connections
-//! have to send and notifies the waiting handles. Application threads take the mutex briefly,
-//! change quinn's buffers and wake the I/O thread. No application lock is ever taken while the
-//! endpoint's mutex is held: handles release their connection through a separate command list.
+//! The endpoint: one thread for the socket and, on a server, lanes that serve the connections
+//! ([`lanes`]). Application threads change a connection's buffers under that connection's lock
+//! and say it is wanted; whoever serves it sends. Who holds what when is written down in
+//! `docs/design/TRANSPORT.md` and checked by [`order`]. No application code is called and no
+//! last handle of a connection is dropped while one of the endpoint's locks is held.
 
 use std::{
     fmt, io,
@@ -22,9 +19,17 @@ use mio::Token;
 mod accept;
 mod address;
 mod arrivals;
+#[cfg(feature = "server")]
+mod balance;
 mod beside;
 mod commands;
 mod drive;
+#[cfg(feature = "server")]
+mod feed;
+mod lane;
+#[cfg(feature = "server")]
+mod lanes;
+mod order;
 #[cfg(feature = "server")]
 mod outer;
 mod per_ip;
@@ -33,8 +38,15 @@ mod start;
 mod state;
 #[cfg(feature = "server")]
 mod tunnel;
+mod turn;
 
 pub use arrivals::Arrival;
+#[cfg(feature = "server")]
+pub use balance::LaneLoad;
+#[cfg(feature = "server")]
+pub use feed::{Feed, Feeder};
+#[cfg(feature = "server")]
+pub use lanes::Datagram;
 pub(crate) use state::Slot;
 use state::{Command, Shared};
 

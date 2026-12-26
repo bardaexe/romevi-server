@@ -10,11 +10,32 @@ use crate::{
     world::{self, roster::Sight, views},
 };
 use romevi_session::{PlayerId, entity::EntityId};
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicU64, AtomicUsize},
+};
 use std::time::{Duration, Instant};
 
 /// The world, each seat with its [`SeatLink`]: what the hub keeps under its one lock.
 pub(crate) type Lobby = world::World<SeatLink>;
+
+/// What the world counts of itself (`crate::world::rules::counts`), read without its lock.
+pub(crate) struct Counts {
+    /// `World::changes`: whether the players and seats the script host read may have changed
+    /// since.
+    pub(crate) changes: Arc<AtomicU64>,
+    /// `World::playing`: how many players are connected.
+    pub(crate) playing: Arc<AtomicUsize>,
+}
+
+impl Counts {
+    pub(crate) fn of(lobby: &Lobby) -> Self {
+        Self {
+            changes: Arc::clone(&lobby.changes),
+            playing: Arc::clone(&lobby.playing),
+        }
+    }
+}
 
 /// One seat, with its [`SeatLink`].
 pub(crate) type Seat = world::roster::Seat<SeatLink>;

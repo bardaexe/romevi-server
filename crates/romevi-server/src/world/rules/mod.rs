@@ -13,6 +13,7 @@ mod buckets;
 mod carries;
 #[cfg(test)]
 mod condition_tests;
+mod counts;
 pub(crate) mod events;
 #[cfg(test)]
 mod events_share_tests;
@@ -24,6 +25,7 @@ mod fastened_entities_tests;
 mod fastenings;
 mod fights;
 mod findings;
+mod gone;
 mod happenings;
 pub(crate) mod harm;
 mod lost;
@@ -61,6 +63,7 @@ pub(crate) mod systems;
 mod unlocks;
 pub(crate) mod vehicles;
 
+pub(crate) use gone::Forgotten;
 pub(crate) use happenings::told;
 
 #[cfg(test)]

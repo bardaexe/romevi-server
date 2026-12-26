@@ -10,7 +10,7 @@ use crate::world::decisions::Decisions;
 use crate::world::fastenings::Ended;
 use romevi_guard_api::facts::Stage;
 use romevi_script::ScriptPlayer;
-use romevi_session::PlayerId;
+use romevi_session::{PlayerId, Transform};
 use std::{
     collections::BTreeMap,
     sync::{
@@ -20,31 +20,25 @@ use std::{
     time::Instant,
 };
 
+/// Each seat whose connection has not ended, by player: the connection that holds it, and
+/// whether its game is in free roam in the current world.
+type Seats = BTreeMap<u64, (u64, bool)>;
+
 /// What the script thread reads of the world for a turn or its requests, under one lock: the
 /// players when they changed, and the seats held now.
 pub(super) struct Seen {
     /// The players as resources see them, when they changed since the host was last told.
-    players: Option<Vec<ScriptPlayer>>,
-    /// Each seat whose connection has not ended, by player: the connection that holds it, and
-    /// whether its game is in free roam in the current world.
-    seats: BTreeMap<u64, (u64, bool)>,
+    players: Option<Listed>,
+    seats: Arc<Seats>,
 }
 
 impl Seen {
-    /// Read the world, under its lock: the players from `list`, and the seats.
+    /// Read the world, under its lock: the players and the seats, from `list` what did not
+    /// change since it was last read.
     pub(super) fn read(server: &Hub, lobby: &crate::app::Lobby, list: &mut PlayerList) -> Self {
-        let seats = lobby
-            .seats
-            .iter()
-            .filter(|(_, seat)| seat.left.is_none())
-            .map(|(id, seat)| {
-                let in_world = seat.loaded == Some(lobby.world_epoch);
-                (id.get(), (seat.connection, in_world))
-            })
-            .collect();
         Self {
             players: list.changed(server, lobby),
-            seats,
+            seats: list.seats(lobby),
         }
     }
 
@@ -52,9 +46,9 @@ impl Seen {
     /// whether its game is in free roam in the current world.
     pub(super) fn tell(&mut self, host: &mut host::Host) {
         if let Some(players) = self.players.take() {
-            host.players(players);
+            host.players(players.together());
         }
-        for (id, (connection, in_world)) in &self.seats {
+        for (id, (connection, in_world)) in self.seats.iter() {
             if *connection == 0 {
                 continue;
             }
@@ -252,20 +246,78 @@ struct Stamp {
     permissions: u64,
 }
 
+impl Stamp {
+    /// Whether who the players are (all but where and how they stand) is the same at `other`.
+    fn same_players(self, other: Self) -> bool {
+        (self.roster, self.permissions) == (other.roster, other.permissions)
+    }
+}
+
+/// The players as they were read under the world's lock: who they are, and how each stands.
+/// Put together after the lock is let go.
+pub(in crate::resources) struct Listed {
+    who: Arc<[ScriptPlayer]>,
+    /// One for each of `who`, in the same order.
+    standing: Vec<Standing>,
+}
+
+impl Listed {
+    /// The list the resources see.
+    pub(in crate::resources) fn together(self) -> Vec<ScriptPlayer> {
+        let pairs = self.who.iter().zip(self.standing);
+        pairs
+            .map(|(who, standing)| ScriptPlayer {
+                coords: standing.coords,
+                dead: standing.dead,
+                health: standing.health,
+                ..who.clone()
+            })
+            .collect()
+    }
+}
+
+/// Where a player is, whether they are dead, and their health: what changes with every sync.
+#[derive(Clone, Copy, Debug, Default)]
+struct Standing {
+    coords: Option<[f32; 3]>,
+    dead: Option<bool>,
+    health: Option<f32>,
+}
+
+impl Standing {
+    /// How the player of `seat`, last seen in `pose`, stands.
+    fn of(seat: &crate::app::Seat, pose: Option<Transform>) -> Self {
+        let combat = pose.and_then(Transform::combat);
+        Self {
+            coords: pose.map(Transform::position),
+            dead: pose.map(|pose| {
+                seat.standing.dead()
+                    || pose.action().has(romevi_session::action::DEAD)
+                    || combat.is_some_and(|combat| combat.health == 0)
+            }),
+            health: combat.map(|_| seat.standing.health().0),
+        }
+    }
+}
+
 /// The players the script thread last told the host of, by the stamp they were made at.
 #[derive(Default)]
 pub(super) struct PlayerList {
     made_at: Option<Stamp>,
+    /// Who the players are, made again only when the roster or the permissions changed: with
+    /// thousands of players their names and rights are not looked up a hundred times a second.
+    who: Option<Arc<[ScriptPlayer]>>,
+    /// The seats held, and the revisions they were read at (the roster's and the seats').
+    seats: Option<((u64, u64), Arc<Seats>)>,
     /// The permissions' count of changes (`Permissions::changes`), and what it and the world's
     /// `changes` were when the world was last read: while both are the same, nothing read then
     /// changed.
     read_at: Option<(Arc<AtomicU64>, u64, u64)>,
-    /// The lists made so far: what the tests count.
+    /// The lists made so far, and how often who the players are was: what the tests count.
     #[cfg(test)]
     pub(super) made: usize,
-    /// The last list made: in the tests every list not made again is checked against a fresh one.
     #[cfg(test)]
-    last: Vec<ScriptPlayer>,
+    pub(super) looked_up: usize,
 }
 
 impl PlayerList {
@@ -275,18 +327,14 @@ impl PlayerList {
         self.read_at
             .as_ref()
             .is_some_and(|(permissions, world, permitted)| {
-                server.world_changes.load(Ordering::Acquire) == *world
+                server.counts.changes.load(Ordering::Acquire) == *world
                     && permissions.load(Ordering::Acquire) == *permitted
             })
     }
 
     /// The players as resources see them, read under the world's lock: none while the world and
     /// the permissions kept the revisions of the list the host was last told.
-    pub(super) fn changed(
-        &mut self,
-        server: &Hub,
-        lobby: &crate::app::Lobby,
-    ) -> Option<Vec<ScriptPlayer>> {
+    pub(super) fn changed(&mut self, server: &Hub, lobby: &crate::app::Lobby) -> Option<Listed> {
         let permissions = server.permissions.read().unwrap_or_else(|e| e.into_inner());
         // Under both locks: no change counted after this can be missed.
         let changes = permissions.changes();
@@ -297,24 +345,85 @@ impl PlayerList {
             poses: lobby.pose_revision,
             permissions: permissions.revision(),
         };
-        if self.made_at == Some(stamp) {
+        let before = self.made_at.replace(stamp);
+        if before.is_none_or(|before| !stamp.same_players(before)) {
+            self.who = None;
+        }
+        let who = Arc::clone(self.who.get_or_insert_with(|| {
             #[cfg(test)]
-            assert_eq!(
-                script_players(server, lobby, &permissions),
-                self.last,
-                "the players changed but not the revisions: a change that does not raise one"
-            );
+            {
+                self.looked_up += 1;
+            }
+            script_players(server, lobby, &permissions).into()
+        }));
+        #[cfg(test)]
+        assert_eq!(
+            Listed {
+                who: Arc::clone(&who),
+                standing: standing(lobby),
+            }
+            .together(),
+            script_players(server, lobby, &permissions),
+            "the players changed but not the revisions: a change that does not raise one"
+        );
+        if before == Some(stamp) {
             return None;
         }
-        let players = script_players(server, lobby, &permissions);
-        self.made_at = Some(stamp);
         #[cfg(test)]
         {
             self.made += 1;
-            self.last.clone_from(&players);
         }
-        Some(players)
+        Some(Listed {
+            who,
+            standing: standing(lobby),
+        })
     }
+
+    /// The seats held now, read under the world's lock; the same ones while none changed.
+    fn seats(&mut self, lobby: &crate::app::Lobby) -> Arc<Seats> {
+        let revisions = (lobby.revision, lobby.seats_revision);
+        if let Some((read_at, seats)) = &self.seats
+            && *read_at == revisions
+        {
+            return Arc::clone(seats);
+        }
+        let seats: Arc<Seats> = Arc::new(
+            held(lobby)
+                .map(|(id, seat, _)| {
+                    let in_world = seat.loaded == Some(lobby.world_epoch);
+                    (id.get(), (seat.connection, in_world))
+                })
+                .collect(),
+        );
+        self.seats = Some((revisions, Arc::clone(&seats)));
+        seats
+    }
+}
+
+/// Every player whose seat is held, in the lobby's order. The two tables have the same keys, so
+/// they are walked side by side and nothing is looked up.
+fn held(
+    lobby: &crate::app::Lobby,
+) -> impl Iterator<Item = (PlayerId, &crate::app::Seat, &romevi_session::Player)> {
+    let mut players = lobby.players.iter().peekable();
+    lobby
+        .seats
+        .iter()
+        .filter_map(move |(id, seat)| {
+            while players.next_if(|(player, _)| *player < id).is_some() {}
+            let (_, player) = players.next_if(|(player, _)| *player == id)?;
+            Some((*id, seat, player))
+        })
+        .filter(|(_, seat, _)| seat.left.is_none())
+}
+
+/// How every player whose seat is held stands, in the lobby's order.
+fn standing(lobby: &crate::app::Lobby) -> Vec<Standing> {
+    held(lobby)
+        .map(|(_, seat, player)| {
+            Standing::of(seat, player.motion.and_then(|motion| motion.transform))
+        })
+        .collect()
 }
 
 /// The players as resources see them: every lobby player whose seat is held, in the lobby's
@@ -324,29 +433,20 @@ pub(super) fn script_players(
     lobby: &crate::app::Lobby,
     permissions: &romevi_script::ace::Permissions,
 ) -> Vec<ScriptPlayer> {
-    lobby
-        .players
-        .iter()
-        .filter_map(|(id, listed)| {
-            let seat = lobby.seats.get(id).filter(|seat| seat.left.is_none())?;
-            let pose = lobby.pose(*id);
-            let combat = pose.and_then(romevi_session::Transform::combat);
-            let dead = pose.map(|pose| {
-                seat.standing.dead()
-                    || pose.action().has(romevi_session::action::DEAD)
-                    || combat.is_some_and(|combat| combat.health == 0)
-            });
-            Some(ScriptPlayer {
+    held(lobby)
+        .map(|(id, seat, listed)| {
+            let pose = listed.motion.and_then(|motion| motion.transform);
+            let standing = Standing::of(seat, pose);
+            ScriptPlayer {
                 id: id.get(),
                 name: listed.name.clone(),
                 identifier: seat.profile.map(|profile| format!("romevi:{profile}")),
-                coords: pose.map(romevi_session::Transform::position),
-                dead,
-                admin: permissions
-                    .member(&server.principals(*id, seat), romevi_script::ace::ADMINS),
+                coords: standing.coords,
+                dead: standing.dead,
+                admin: permissions.member(&server.principals(id, seat), romevi_script::ace::ADMINS),
                 account: seat.account.clone(),
-                health: combat.map(|_| seat.standing.health().0),
-            })
+                health: standing.health,
+            }
         })
         .collect()
 }
