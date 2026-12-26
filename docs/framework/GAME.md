@@ -429,6 +429,24 @@ session, the thread started again) is made again. Logged as `places: holding atm
 (own): atms off`. Whether a hold also stops a cash machine or a shop from working, or only takes
 its icon off the map, needs checking in the game.
 
+**Two readings of a listed category.** The native's name and the two lists fit two readings:
+a listed category is *held* off the map (the framework's reading above), or the category's world
+system is *switched on* while it is listed (then the story switches 14 systems on, and taking its
+entry away switches one off). Both cannot be right, and only the game tells them apart: at one
+cash machine with `atms on`, then `atms off` on the console, note the icon on the pause map, the
+prompt at the machine, whether its menu opens, the `places:` lines and what
+`_GET_HELD_LOCATION_CATEGORY(0x1C7A8485)` answers. The answer is one constant,
+`LISTED_MEANS` in `world/places/categories.rs` (`Listed::Held` today, unseen in the game). If
+the machine works with `atms off` and is dead with `atms on`, it becomes `Listed::Enabled`: then
+the story's entries are left on while a switch is on, taken off in the story's scope while all
+its switches are off, the framework lists a category itself while a switch is on (so a switch
+turned on again works after the story's entry went), and the five unnamed categories are left as
+the story lists them. That turns every governed switch the other way round, the shops', the
+rentals' and the rest's too, and each needs a look in the game again. If the icon follows the
+switch but the machine can be used either way, the lists are only the map's, and closing the
+machine needs the game's prompt for it switched off as the prompt systems are (its action id is
+not known yet).
+
 ## Making peds and vehicles
 
 The game has no `CREATE_PED`, no `CREATE_OBJECT` that gives an object, and no

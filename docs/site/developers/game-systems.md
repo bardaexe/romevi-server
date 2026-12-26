@@ -9,7 +9,7 @@ section: The shared world
 # Game systems per player and bucket
 
 The server's owner turns parts of the game on or off for everyone in `server.cfg`: the phone, the
-weapon wheel, the police, the game's own prompts, the cash machines' icons and the rest (see
+weapon wheel, the police, the game's own prompts, the cash machines and the rest (see
 [server.cfg](../owners/server-cfg.md#game-systems)). A resource can change any of them for one
 player, or for everyone in one [routing bucket](routing-buckets.md):
 
@@ -86,7 +86,9 @@ When this resource stops, the match's rules go with it. A bucket's rules also go
 
 ## A job that hides the cash machines from one player
 
-A courier on duty should see their delivery points, not every cash machine on the map.
+A courier on duty should see their delivery points, not every cash machine on the map. With
+`atms` off for one player, the machines' icons leave that player's map (that the machines also
+close for them is still being checked in the game); everyone else keeps them.
 
 ```lua
 local onDuty = {}

@@ -1,8 +1,11 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The categories of places the game's scripts hold, and what the server's switches do with
-//! each: released while one of its switches is on, held while all are off ([`GOVERNED`]).
+//! The categories of places the game's scripts list, and what the server's switches do with
+//! each ([`GOVERNED`]). What a listed category means to the game is one constant,
+//! [`LISTED_MEANS`]: held off the map (released while one of its switches is on, held while all
+//! are off), or switched on (left listed while one of its switches is on, taken off the list
+//! while all are off).
 
 use romevi_session::features::Features;
 
@@ -159,6 +162,79 @@ pub(super) const GOVERNED: [Governed; 11] = [
     },
 ];
 
+/// What a category on the game's lists means to the game. The native that lists one is
+/// `_SET_HELD_LOCATION_CATEGORY(category, true)`, and two readings of it exist: the category
+/// held off the map until it is taken off the list again, or the category's world system
+/// switched on while it is listed. Both fit the name and the lists; only the game tells them
+/// apart (in-game check: an ATM with `atms on`, then `atms off`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Listed {
+    /// Listed is held: the places are gone while any thread lists the category.
+    Held,
+    /// Listed is switched on: the places work while a thread lists the category.
+    #[allow(
+        dead_code,
+        reason = "chosen by LISTED_MEANS once the game shows it; the tests cover it until then"
+    )]
+    Enabled,
+}
+
+/// What a listed category means in this game build. Not yet seen in the game: [`Listed::Held`]
+/// is how the framework has always read it. If a test in the game shows a cash machine working
+/// with `atms off` and dead with `atms on`, this becomes [`Listed::Enabled`], which turns every
+/// governed switch the other way round (shops, rentals, collectibles and the rest too).
+pub(super) const LISTED_MEANS: Listed = Listed::Held;
+
+impl Listed {
+    /// Whether a governed category should be on the list, given whether one of its switches is
+    /// on.
+    pub(super) const fn listed_wanted(self, on: bool) -> bool {
+        match self {
+            Listed::Held => !on,
+            Listed::Enabled => on,
+        }
+    }
+
+    /// The log's word for taking the story's entries off the list.
+    pub(super) const fn removing(self) -> &'static str {
+        match self {
+            Listed::Held => "releasing",
+            Listed::Enabled => "switching off",
+        }
+    }
+
+    /// The log's word for the story's entries taken off the list.
+    pub(super) const fn removed(self) -> &'static str {
+        match self {
+            Listed::Held => "released",
+            Listed::Enabled => "switched off",
+        }
+    }
+
+    /// The log's word for the framework's own entry put on the list.
+    pub(super) const fn adding(self) -> &'static str {
+        match self {
+            Listed::Held => "holding",
+            Listed::Enabled => "switching on",
+        }
+    }
+
+    /// The log's word for an entry of the story's left on the list.
+    pub(super) const fn leaving(self) -> &'static str {
+        match self {
+            Listed::Held => "kept",
+            Listed::Enabled => "left on",
+        }
+    }
+}
+
+/// Why a category the story lists is left there under [`Listed::Enabled`] when one of its
+/// switches is on.
+const SWITCH_ON: &str = "a switch of it is on";
+
+/// Why a category with no switch is left as the story lists it under [`Listed::Enabled`].
+const NO_SWITCH: &str = "it has no switch";
+
 /// A category for the log: its name where known, and its hash.
 pub(super) fn category(hash: u32) -> String {
     match NAMED.iter().find(|(known, _)| *known == hash) {
@@ -167,32 +243,54 @@ pub(super) fn category(hash: u32) -> String {
     }
 }
 
-/// What is done with a category the story holds.
+/// What is done with a category the story lists.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Decision {
+    /// Taken off the list, in the story's own scope.
     Release,
-    /// Left held: the switch that is off.
+    /// Left listed: why.
     Keep(&'static str),
 }
 
-/// Release every category, except one whose switches are all off ([`GOVERNED`]).
+/// What is done with a category the story lists, under this build's [`LISTED_MEANS`].
 pub(super) fn decide(category: u32, features: &Features) -> Decision {
-    match GOVERNED
+    decide_as(LISTED_MEANS, category, features)
+}
+
+/// What is done with a category the story lists, when a listed category means `meaning`. A
+/// governed one stays listed when [`Listed::listed_wanted`] says so; one with no switch is
+/// released when listed means held, and left alone when it means switched on.
+pub(super) fn decide_as(meaning: Listed, category: u32, features: &Features) -> Decision {
+    let governed = GOVERNED
         .iter()
-        .find(|governed| governed.category == category)
-    {
-        Some(governed) if !governed.switches.iter().any(|switch| switch.on(features)) => {
-            Decision::Keep(governed.off)
+        .find(|governed| governed.category == category);
+    match (governed, meaning) {
+        (Some(governed), _) => {
+            let on = governed.switches.iter().any(|switch| switch.on(features));
+            match (meaning.listed_wanted(on), meaning) {
+                (false, _) => Decision::Release,
+                (true, Listed::Held) => Decision::Keep(governed.off),
+                (true, Listed::Enabled) => Decision::Keep(SWITCH_ON),
+            }
         }
-        _ => Decision::Release,
+        (None, Listed::Held) => Decision::Release,
+        (None, Listed::Enabled) => Decision::Keep(NO_SWITCH),
     }
 }
 
-/// The categories the framework holds itself: every governed one whose switches are all off.
+/// The categories the framework lists itself, under this build's [`LISTED_MEANS`].
 pub(super) fn kept(features: &Features) -> Vec<u32> {
+    kept_as(LISTED_MEANS, features)
+}
+
+/// The categories the framework lists itself when a listed category means `meaning`: every
+/// governed one that [`Listed::listed_wanted`] wants listed. When listed means held, those whose
+/// switches are all off; when it means switched on, those with a switch on, so a switch turned
+/// on again works although the story's own entry was taken off.
+pub(super) fn kept_as(meaning: Listed, features: &Features) -> Vec<u32> {
     GOVERNED
         .iter()
         .map(|governed| governed.category)
-        .filter(|category| decide(*category, features) != Decision::Release)
+        .filter(|category| decide_as(meaning, *category, features) != Decision::Release)
         .collect()
 }

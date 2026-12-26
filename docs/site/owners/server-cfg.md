@@ -340,7 +340,7 @@ nothing happens there; a resource can still build its own shop in it.
 | [`set gas_stations on\|off`](ref:setting/gas_stations) | Gas stations | on | live |
 | [`set clubs on\|off`](ref:setting/clubs) | Nightclubs and strip clubs, as places to go | on | live |
 | [`set banks on\|off`](ref:setting/banks) | Bank branches | on | live |
-| [`set atms on\|off`](ref:setting/atms) | Cash machines | on | live |
+| [`set atms on\|off`](ref:setting/atms) | Cash machines: on, the game's own machines with your server's money | on | live |
 | [`set safehouses on\|off`](ref:setting/safehouses) | Safehouses | on | live |
 | [`set garages on\|off`](ref:setting/garages) | Garages | on | live |
 | [`set real_estate on\|off`](ref:setting/real_estate) | Property for sale | off | live |
@@ -377,7 +377,10 @@ far, so each game lifts those holds once the player is in the world, and lifts t
 story holds them again. A kind whose switch is off is held by ROME VI itself as well, so its icons
 leave the map whatever the story does, and come back when you turn the switch on:
 
-- `atms off` holds cash machines, `real_estate off` holds property for sale.
+- `atms off` holds cash machines, `real_estate off` holds property for sale. With `atms on` the
+  game's own cash machines work with your server's money: a deposit or a withdrawal there asks
+  your resources first (`Player.OnMoneyChanging`, cause `'transfer'`). That `atms off` also
+  closes the machine itself, not only its icon, is still being checked in the game.
 - The game has one map category for all its shops, so shop icons leave the map only when every
   shop switch is off (`gun_shops`, `clothing_shops`, `barbers`, `tattoo_shops`, `pawn_shops`,
   `jewelry_stores`, `convenience_stores`, `liquor_stores`, `mod_shops`). One shop type off on its
@@ -391,8 +394,8 @@ leave the map whatever the story does, and come back when you turn the switch on
 The game's log says what was held and what was lifted in `places:` lines, such as
 `places: holding atms (1C7A8485) (own): atms off`.
 
-**The places themselves are not yet active.** Their switches are read and sent to every game
-today, but no place opens yet. A kind of place opens in a later update, once everything bought
+**The other places themselves are not yet active.** Cash machines aside, their switches are
+read and sent to every game today, but no place opens yet. A kind of place opens in a later update, once everything bought
 there goes through your server and every other player sees it: what a player wears, the weapons
 they carry, how their car looks. Until then, apart from the icons above, every place works as it
 does in the game today, whatever its switch says. `real_estate` stays off by default even then:
