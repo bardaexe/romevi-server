@@ -9,6 +9,9 @@
 //!   it, at most [`STARTS_PER_FRAME`] a frame, then given its look. A put again changes only its
 //!   look; one whose entity's copy changed is started again at once, and one the game lost or
 //!   did not start after [`START_AGAIN`].
+//! - An asset the game loaded for them is let go once nothing used it for [`ASSET_KEPT`], so a game
+//!   does not keep every effect it ever showed; one needed again is loaded again. Leaving the
+//!   server lets all of them go.
 //! - Out of the world the game runs none (they start again when it is back); a new session ends
 //!   them all.
 
@@ -25,6 +28,9 @@ pub(crate) const PLAY_WAIT: Duration = Duration::from_secs(10);
 /// How long after a start the same loop is not started again, when the game made none or lost it:
 /// a name the game does not have, or one that is no loop, is not asked for every frame.
 pub(crate) const START_AGAIN: Duration = Duration::from_secs(5);
+/// How long an asset is kept after the last effect that needed it: longer than what an effect gave
+/// off takes to fade, and than the pause between two shots of a repeated one.
+pub(crate) const ASSET_KEPT: Duration = Duration::from_secs(60);
 /// The most one-shots waiting for their asset.
 pub(crate) const MAX_WAITING: usize = 32;
 
@@ -32,6 +38,8 @@ pub(crate) const MAX_WAITING: usize = 32;
 pub(crate) trait Stage {
     /// Whether `asset` is loaded; when it is not, the game is asked to load it.
     fn loaded(&mut self, asset: u32) -> bool;
+    /// Lets go of an asset [`Self::loaded`] asked for.
+    fn release(&mut self, asset: u32);
     /// Plays a one-shot whose asset is loaded.
     fn play(&mut self, play: &ParticlePlay);
     /// Starts a loop whose asset is loaded, at its place or on the game's entity `on`: its
@@ -67,6 +75,8 @@ pub(crate) struct Effects {
     waiting: VecDeque<(ParticlePlay, Instant)>,
     /// The game's loops to end at the next frame, and whether at once.
     ending: Vec<(i32, bool)>,
+    /// The assets asked of the game, with when an effect last needed each.
+    assets: BTreeMap<u32, Instant>,
 }
 
 impl Effects {
@@ -122,7 +132,34 @@ impl Effects {
 
     /// Whether an effect is given, or one waits to be ended in the game.
     pub(crate) fn held(&self) -> bool {
-        !self.loops.is_empty() || !self.waiting.is_empty() || !self.ending.is_empty()
+        !self.loops.is_empty()
+            || !self.waiting.is_empty()
+            || !self.ending.is_empty()
+            || !self.assets.is_empty()
+    }
+
+    /// Every asset is let go, whatever its time: this game leaves the server.
+    pub(crate) fn release_all(&mut self, stage: &mut impl Stage) {
+        for (asset, _) in std::mem::take(&mut self.assets) {
+            stage.release(asset);
+        }
+    }
+
+    /// The assets the effects of this frame need are noted at `now`; one no effect needed for
+    /// [`ASSET_KEPT`] is let go.
+    fn keep_assets(&mut self, stage: &mut impl Stage, now: Instant) {
+        let looped = self.loops.values().map(|running| running.want.asset);
+        let waiting = self.waiting.iter().map(|(play, _)| play.asset);
+        for asset in looped.chain(waiting) {
+            self.assets.insert(asset, now);
+        }
+        self.assets.retain(|asset, needed| {
+            let kept = now.saturating_duration_since(*needed) <= ASSET_KEPT;
+            if !kept {
+                stage.release(*asset);
+            }
+            kept
+        });
     }
 
     /// One frame at `now`: the game's effects brought in line with what this game was given.
@@ -131,6 +168,7 @@ impl Effects {
         for (handle, at_once) in self.ending.drain(..) {
             stage.end(handle, at_once);
         }
+        self.keep_assets(stage, now);
         if !shown {
             for running in self.loops.values_mut() {
                 if let Some(handle) = running.handle.take() {

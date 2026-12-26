@@ -10,7 +10,9 @@ use romevi_session::Order;
 use romevi_session::order::particles::{Look, Looped};
 use romevi_session::order::{ParticlePlay, ParticlesPut, ParticlesStop};
 
-use super::keep::{Effects, MAX_WAITING, PLAY_WAIT, START_AGAIN, STARTS_PER_FRAME, Stage};
+use super::keep::{
+    ASSET_KEPT, Effects, MAX_WAITING, PLAY_WAIT, START_AGAIN, STARTS_PER_FRAME, Stage,
+};
 use super::take;
 
 /// An asset's hash, for the tests.
@@ -41,6 +43,10 @@ impl Stage for Fake {
             self.calls.push(format!("request {asset}"));
         }
         loaded
+    }
+    fn release(&mut self, asset: u32) {
+        self.loaded.remove(&asset);
+        self.calls.push(format!("release {asset}"));
     }
     fn play(&mut self, play: &ParticlePlay) {
         self.calls.push(format!("play {}", play.name));
@@ -194,6 +200,7 @@ fn stops_fade_or_go_lost_loops_start_again_and_out_of_the_world_none_runs() {
     effects.clear();
     effects.frame(&mut game, true, now);
     assert_eq!(game.calls(), ["remove 5"]);
+    effects.release_all(&mut game);
     assert!(!effects.held());
 }
 
@@ -226,4 +233,47 @@ fn at_most_a_few_loops_start_a_frame_and_bad_looks_are_not_taken() {
     bad.look.alpha = 5.0;
     put(&mut effects, vec![bad]);
     assert_eq!(effects.counts().0, 20);
+}
+
+#[test]
+fn an_asset_is_let_go_a_while_after_the_last_effect_that_needed_it() {
+    let (mut effects, mut game, now) = (Effects::default(), Fake::default(), Instant::now());
+    game.loaded.insert(ASSET);
+    effects.play(one_shot(1), now);
+    effects.frame(&mut game, true, now);
+    assert_eq!(game.calls(), ["play 1"]);
+    // A loop that runs keeps it, however long.
+    put(&mut effects, vec![looped(3)]);
+    let much_later = now + ASSET_KEPT * 5;
+    effects.frame(&mut game, true, much_later);
+    assert!(!game.calls().iter().any(|call| call.starts_with("release")));
+    effects.stop(&[3], false);
+    effects.frame(&mut game, true, much_later + ASSET_KEPT);
+    assert_eq!(game.calls(), ["stop 1"], "what it gave off still fades");
+    assert!(effects.held(), "the asset is still the game's");
+    effects.frame(
+        &mut game,
+        true,
+        much_later + ASSET_KEPT + Duration::from_secs(1),
+    );
+    assert_eq!(game.calls(), [format!("release {ASSET}")]);
+    assert!(!effects.held());
+    // Needed again, it is asked for again.
+    let again = much_later + ASSET_KEPT * 2;
+    effects.play(one_shot(2), again);
+    effects.frame(&mut game, true, again);
+    assert_eq!(game.calls(), [format!("request {ASSET}")]);
+}
+
+#[test]
+fn leaving_the_server_lets_every_asset_go_at_once() {
+    let (mut effects, mut game, now) = (Effects::default(), Fake::default(), Instant::now());
+    game.loaded.insert(ASSET);
+    put(&mut effects, vec![looped(3)]);
+    effects.frame(&mut game, true, now);
+    effects.clear();
+    effects.frame(&mut game, false, now);
+    effects.release_all(&mut game);
+    assert_eq!(game.calls().last(), Some(&format!("release {ASSET}")));
+    assert!(!effects.held());
 }
