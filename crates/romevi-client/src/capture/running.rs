@@ -21,11 +21,14 @@ use super::upload::{self, Upload};
 use super::voice;
 use crate::pages::capture::{listed, sight};
 use crate::pages::permissions::{self, Standing};
+use crate::pages::screen_grab;
 
 /// How long the launcher has to say what is allowed, and to list a recording, before it is refused.
 const PATIENCE: Duration = Duration::from_secs(10);
 /// Why a recording is refused when the launcher does not list it.
 const NOT_LISTED: &str = "the player's launcher did not list the recording";
+/// Why a recording of the game is refused when the game presents nothing.
+const NO_PICTURE: &str = "the game shows no picture yet";
 /// Why a recording of the voice is refused.
 const VOICE_OFF: &str = "the player's voice is off";
 /// Why it is when the microphone the player chose (or Windows' default, if they chose none) is not
@@ -205,10 +208,19 @@ fn step(starting: &mut Starting, upload: &Arc<Upload>, now: Instant) -> Step {
     if let Some(video) = video {
         let recorder = match &starting.recorder {
             Some(recorder) => recorder,
-            None => match Recorder::start(id, video, sound, Arc::clone(upload)) {
-                Ok(recorder) => starting.recorder.insert(recorder),
-                Err(why) => return Step::Fails(why),
-            },
+            None => {
+                let Some(shown) = screen_grab::shown_since(starting.since) else {
+                    return if late {
+                        Step::Fails(NO_PICTURE.to_owned())
+                    } else {
+                        Step::Waits
+                    };
+                };
+                match Recorder::start(id, shown, (video, sound), Arc::clone(upload)) {
+                    Ok(recorder) => starting.recorder.insert(recorder),
+                    Err(why) => return Step::Fails(why),
+                }
+            }
         };
         match recorder.ready() {
             Some(Ok(_)) => {}
@@ -424,6 +436,7 @@ pub(crate) fn clear() {
 mod start_tests {
     use super::*;
     use crate::pages::permissions::tests::{ALONE, heard};
+    use crate::pages::screen_grab::Shown;
 
     #[test]
     fn a_game_without_its_drawing_refuses_at_once_and_says_why() {
@@ -465,6 +478,53 @@ mod start_tests {
         let waits = step(&mut starting, &upload, Instant::now());
         faces_are(true);
         assert!(matches!(waits, Step::Waits) && starting.recorder.is_none());
+        permissions::clear();
+    }
+
+    /// As a mod the drawing is in no present of its own accord: the first recording has to ask for one.
+    #[test]
+    fn a_recording_asks_for_a_present_before_it_starts_and_waits_for_it() {
+        let _drawing = crate::pages::compose::FRAME_COUNT
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let _alone = ALONE.lock().unwrap_or_else(PoisonError::into_inner);
+        let screen = Kind::Screen.name();
+        heard(&[screen], &[screen]);
+        let start = Instant::now();
+        let hdr = Shown {
+            width: 1920,
+            height: 1080,
+            hdr: true,
+        };
+        // What a present long ago showed does not count.
+        screen_grab::want(None);
+        let _ = screen_grab::wanted(hdr, 0, start);
+        let ordered = start + Duration::from_secs(60);
+        let mut starting = Starting {
+            ask: Ask {
+                id: 11,
+                kind: Kind::Screen,
+                video: Some(Default::default()),
+                sound: true,
+            },
+            since: ordered,
+            recorder: None,
+        };
+        let upload = Arc::new(Upload::default());
+        assert!(!screen_grab::needs_a_present(ordered));
+        assert!(matches!(step(&mut starting, &upload, ordered), Step::Waits));
+        assert!(screen_grab::needs_a_present(ordered), "asked for");
+        // It comes, and says what the game shows now.
+        let _ = screen_grab::wanted(hdr, 0, ordered);
+        assert!(!screen_grab::needs_a_present(ordered), "one is enough");
+        let next = step(&mut starting, &upload, ordered);
+        assert!(matches!(next, Step::Fails(why) if why.contains("HDR")));
+        // None ever comes: it is refused in the end.
+        starting.since = ordered + PATIENCE;
+        let late = starting.since + PATIENCE;
+        let next = step(&mut starting, &upload, late);
+        assert!(matches!(next, Step::Fails(why) if why == NO_PICTURE));
+        let _ = screen_grab::wanted(hdr, 0, late);
         permissions::clear();
     }
 }

@@ -29,7 +29,7 @@ use romevi_session::record::End;
 use romevi_session::screen::Video;
 
 use super::upload::Upload;
-use crate::pages::screen_grab;
+use crate::pages::screen_grab::{self, Shown};
 use encoder::Make;
 use job::Job;
 
@@ -94,15 +94,14 @@ pub(crate) struct Recorder {
 
 impl Recorder {
     /// Recording `id` of the screen with `video`'s picture, with `sound` or without, its parts to
-    /// `upload`: its encoders are tried beside the game from now on. Or why it cannot be made (the game shows no picture
-    /// yet, it draws in HDR).
+    /// `upload`: its encoders are tried beside the game, which shows `shown`, from now on. Or why it cannot be
+    /// made (the game draws in HDR).
     pub(crate) fn start(
         id: u64,
-        video: Video,
-        sound: bool,
+        shown: Shown,
+        (video, sound): (Video, bool),
         upload: Arc<Upload>,
     ) -> Result<Self, String> {
-        let shown = screen_grab::shown().ok_or("the game shows no picture yet")?;
         if shown.hdr {
             return Err("the game draws in HDR, which cannot be recorded".to_owned());
         }
