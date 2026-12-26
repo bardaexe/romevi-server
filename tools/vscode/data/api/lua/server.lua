@@ -1507,8 +1507,8 @@ function Assets.OnFailed(fn) end
 ---The server keeps every blip and gives each game the ones its player should see: everyone, or
 ---the players in `visibleTo`, in every routing bucket or one. A blip that follows a player or an
 ---entity is seen only in its target's bucket; it moves with its target in each game, and a game
----far from the target is told where it is about once a second. It goes when what it follows
----leaves or is deleted.
+---far from the target is told where it is about once a second, and the blip glides between the
+---places it is told. It goes when what it follows leaves or is deleted.
 ---
 ---The plain blip is the game's own objective mark. `sprite` draws one of the game's blip icons
 ---instead (`blip_` names, or their hash), `radius` makes it an area, `flashing` makes it go off and

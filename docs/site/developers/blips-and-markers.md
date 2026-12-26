@@ -32,7 +32,9 @@ and a resource 256 of each.
 [`Blip.Create(target, options)`](ref:function/Blip.Create) puts a blip on a place (a `Vector3`)
 or on a player, a vehicle, a ped or an object it then follows. A blip that follows something moves
 with it in each game, is seen only in its target's bucket, and goes when its target leaves or is
-deleted.
+deleted. A game too far away to have the target is told where it is about once a second, and the
+blip glides between the places it is told, a second behind; a jump of more than 100 metres (a
+teleport) is made at once.
 
 | Option | What it does |
 | --- | --- |
