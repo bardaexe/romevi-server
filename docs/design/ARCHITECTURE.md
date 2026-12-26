@@ -179,6 +179,8 @@ src/
   attach/       the four `extern "C"` entry points, setup, tick
   platform/     settings.rs (every environment read), storage, log, fatal, launcher, session
                 (what the frame and the session thread share), telemetry (the records),
+                phone_screen and model_screen (what the drawing, the world and the pages share
+                about the game's own screens),
                 target (the server the game is for, replaced by a switch), recycle,
                 recorder/ (the flight recorder: ring.rs pure, file.rs the CSV)
   frame/        schedule.rs (the per-frame order, in one place), free_roam, probe, telemetry,
@@ -194,13 +196,16 @@ src/
                 places/, indoors, marks/ (blips and markers), money/
                 (the server's money in the game's own, and the game's own changes reported),
                 interiors, map_parts, scenery/ (the game's own world as resources change it),
+                model_screens/ (the game's script render targets matched to DUIs claimed for
+                models: `follow.rs` plain state, `game.rs` the game behind a trait),
                 roll/ (GPL: the combat roll),
                 condition/ (the local player's invincible and frozen state),
                 occlusion_bake/ (a developer switch: the occlusion map baked from the game's
                 rays, `bake.rs` and `store.rs` plain code, `probe.rs` the game's rays)
   combat/       fight, hits, aim (what the local player aims at, for the server), blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
-  pages/        host/, compose/, files, notice, profile_prompt, voice_badge (the voice's sign)
+  pages/        host/, compose/ (with screen_swap: the device's view hook the phone's and the models'
+                screens share), dui/, files, notice, profile_prompt, voice_badge (the voice's sign)
   voice/        proximity voice in this game: run (the settings thread and the engine's life),
                 carrier (the seat's voice lane), talk (the key), scene, settings, report,
                 effects (the server's table of voice effects, for the engine),

@@ -34,8 +34,9 @@ impl Function {
 
 /// The keys and mouse buttons of one frame in a player's game, as Windows virtual keys (1, 2
 /// and 4 are the mouse buttons), for in-game functions. Never on the wire. Empty while the game
-/// is not in front, its menu is open, or a page has the keyboard.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// is not in front, its menu is open, or a page has the keyboard. The frame's model screens
+/// ([`ModelScreen`]) come with them.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Keys {
     /// Held now.
     #[serde(default)]
@@ -46,6 +47,43 @@ pub struct Keys {
     /// Went up since the frame before.
     #[serde(default)]
     pub released: Vec<u32>,
+    /// The game models' own screens of this frame.
+    #[serde(default, skip_serializing_if = "ModelScreens::is_none")]
+    pub screens: ModelScreens,
+}
+
+/// The game models' own screens as in-game functions see them in one frame. Never on the wire.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ModelScreens {
+    /// Whether this game can show DUIs on its models' screens (`dui:SetOnModelScreen`).
+    #[serde(default)]
+    pub supported: bool,
+    /// The screens it has up now that a DUI is claimed for.
+    #[serde(default)]
+    pub up: Vec<ModelScreen>,
+}
+
+impl ModelScreens {
+    /// Nothing to say: not supported, and none up.
+    pub fn is_none(&self) -> bool {
+        !self.supported && self.up.is_empty()
+    }
+}
+
+/// A screen the game has up on an entity whose model a DUI is claimed for
+/// (`dui:SetOnModelScreen`), as `dui:GetModelScreen` reads it. Never on the wire.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ModelScreen {
+    /// The DUI claimed for the model.
+    pub dui: u32,
+    /// The entity, as natives take it (32 hex digits).
+    pub entity: String,
+    /// The entity's 64-bit model key.
+    pub model: u64,
+    /// Where the entity stands.
+    pub position: [f32; 3],
+    /// Whether the screen shows the DUI; false while the game's own picture is still there.
+    pub shown: bool,
 }
 
 /// What code running in a player's game (legacy client scripts, in-game functions) does with its
@@ -92,4 +130,12 @@ pub enum Page {
     DuiPhoneApp { id: u32, app: Option<String> },
     /// `dui:OpenPhoneApp()`: the player's next launch opens the stock app kept under the DUI.
     DuiPhoneOpen { id: u32 },
+    /// `dui:SetOnModelScreen(models, options)`: from the next time the game puts a screen on an
+    /// entity of one of `models` (64-bit model keys; at its target `index`, any when none), the
+    /// screen shows the DUI. No models: the screens are the game's again from the next time.
+    DuiModelScreen {
+        id: u32,
+        models: Vec<u64>,
+        index: Option<u32>,
+    },
 }

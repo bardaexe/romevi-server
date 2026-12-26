@@ -842,6 +842,83 @@ function Dui_methods:SetPhoneApp(app) end
 ---@return boolean # True.
 function Dui_methods:OpenPhoneApp() end
 
+---Shows the DUI on the screen the game draws on its props of these models (a cash machine's glass, say), from the next time the game puts one up, or gives the screens back.
+---
+---Many of the game's props draw a screen of their own while the game uses them: the glass of a cash
+---machine during a visit, for one. Name the models (one, or a list of up to 8; names or 64-bit
+---keys, `Hash.Model(name)`), and from the next time the game puts such a screen on a prop of one of
+---them, the screen shows this DUI instead of what the game draws there. The game's own walk-up,
+---camera, hand and way out stay as they are, so the game's cash machines need `atms` on. `index`
+---picks one of the prop's screens (the game's index of it, any by default).
+---
+---The DUI's size is the page's: the screen is stretched to it. A cash machine's screen was seen
+---square, 1024 by 1024, on a glass about 4:3, so a page of 1024 by 768 or 1280 by 960 fits it. A
+---model is one DUI's at a time: another DUI of the same resource takes it over, another
+---resource's raises; a game has at most 4 DUIs on models' screens. `nil`, deleting the DUI or the
+---end of its run gives the screens back from the next time. Raises when the DUI was deleted or is
+---on the phone's screen. Answers false where pages cannot go on models' screens in this game
+---(another game build; the game's log says why). With the developer switch `ROMEVI_SCREENS_TRACE=1`
+---the game's log names every screen the game puts on a prop, with the prop's model and place: how
+---to find which models carry one. New, Windows only, and still needs checking in the game.
+---
+---**Put a page on the glass of a cash machine while the player uses it**
+---```lua
+----- Your machines' models: the game's log names each screen's prop (ROMEVI_SCREENS_TRACE=1).
+---local MACHINES = { 'prop_am_barrier_rope_01c' }
+---
+---local bankScreen = InGameFunction(function(models)
+---    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })
+---    if not glass:SetOnModelScreen(models) then return end
+---    while true do
+---        local screen = glass:GetModelScreen()
+---        glass:Send({ open = screen ~= nil and screen.shown })
+---        Thread.Wait(250)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    bankScreen:Run(player, MACHINES)
+---end)
+---```
+---
+---See: ref:method/Dui:GetModelScreen
+---@param models (string|integer|(string|integer)[])? The models, by name or 64-bit key; nil gives the screens back.
+---@param options? table `index`: the prop's screen, 0 or more (any when not given).
+---@return boolean # True; false where this game cannot show pages on models' screens.
+function Dui_methods:SetOnModelScreen(models, options) end
+
+---The screen of a prop this DUI is on now, while the game has one up.
+---
+---Read once a frame: `entity` is the prop (a handle for natives), `model` its model key as `'0x'`
+---and 16 hex digits, `position` where it stands, and `shown` whether the screen shows the page yet.
+---`shown` stays false when the game's own picture is still on the glass: the page was not put on
+---it this time (another screen of the same size was up, or the game made its view of the screen
+---in a way the framework did not follow); the game's log says which. Nil while no such screen is
+---up. Raises when the DUI was deleted.
+---
+---**Tell the page where the machine it is on stands**
+---```lua
+---local glassInfo = InGameFunction(function(models)
+---    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })
+---    glass:SetOnModelScreen(models)
+---    while true do
+---        local screen = glass:GetModelScreen()
+---        if screen ~= nil then
+---            glass:Send({ model = screen.model, x = screen.position.x, y = screen.position.y })
+---        end
+---        Thread.Wait(500)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    glassInfo:Run(player, { 'prop_am_barrier_rope_01c' })
+---end)
+---```
+---
+---See: ref:method/Dui:SetOnModelScreen
+---@return table? # `{ entity, model, position, shown }`, or nil.
+function Dui_methods:GetModelScreen() end
+
 ---Removes the DUI from the world and unloads its page.
 ---
 ---**Show a sign for ten seconds, then remove it**

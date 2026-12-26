@@ -27,12 +27,14 @@ use std::{
 };
 
 mod dui;
+mod dui_model;
 mod dui_phone;
 mod install;
 mod keyboard;
 mod space;
 
 use dui::*;
+use dui_model::*;
 use install::*;
 use keyboard::*;
 use space::*;
@@ -441,9 +443,12 @@ impl Runner {
 
     /// One frame: the keys, then the runs that are due, round the resources, until `budget`
     /// is spent (the rest go on next frame).
-    pub fn frame(&mut self, now: Duration, keys: Keys, budget: Duration) {
+    pub fn frame(&mut self, now: Duration, mut keys: Keys, budget: Duration) {
         let deadline = Instant::now() + budget;
         self.now = now;
+        if let Ok(mut duis) = self.duis.lock() {
+            duis.models.frame(std::mem::take(&mut keys.screens));
+        }
         if let Ok(mut keyboard) = self.keys.lock() {
             keyboard.next(keys);
         }

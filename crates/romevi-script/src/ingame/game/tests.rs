@@ -309,6 +309,7 @@ fn helpers_page_keys_and_a_key_watched_on_the_server() {
         held: held.to_vec(),
         pressed: pressed.to_vec(),
         released: released.to_vec(),
+        screens: Default::default(),
     };
     world.frame(press(&[0x45, 0x74], &[0x45, 0x74], &[]));
     world.frame(press(&[], &[], &[0x74]));
@@ -573,6 +574,7 @@ fn the_scripting_api_s_groups_messages_reports_and_key_hooks() {
         held: held.to_vec(),
         pressed: pressed.to_vec(),
         released: released.to_vec(),
+        screens: Default::default(),
     };
     world.frame(press(&[0x45], &[0x45], &[]));
     world.frame(press(&[], &[], &[0x45]));
@@ -614,6 +616,7 @@ fn a_press_is_reported_once_even_in_a_frame_the_watchers_missed_or_past_the_repo
         held: held.to_vec(),
         pressed: pressed.to_vec(),
         released: released.to_vec(),
+        screens: Default::default(),
     };
     // F1 and F11 go down and up in two frames in which no in-game function gets to run.
     world.budget = Duration::ZERO;
@@ -669,6 +672,7 @@ fn every_press_of_a_menu_s_key_reaches_the_server_and_a_focus_taken_back_is_hear
         held: held.to_vec(),
         pressed: pressed.to_vec(),
         released: released.to_vec(),
+        screens: Default::default(),
     };
     // Whether the page has the focus, as the game hears it from the server.
     let mut focused = false;
@@ -799,6 +803,7 @@ fn the_scripting_api_s_page_and_keys_inside_a_function() {
         held: vec![0x45],
         pressed: vec![0x45],
         released: vec![],
+        screens: Default::default(),
     });
     world.frames(3);
     let keys: Vec<bool> = world.global("Keys");

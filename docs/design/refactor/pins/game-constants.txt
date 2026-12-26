@@ -6099,6 +6099,50 @@ src/reduced_damage.rs: const DRIVER: u64 = 0x4EB_3750
 src/reduced_damage.rs: const IS_PLAYER: u64 = 0x4E2_38F0
 src/reduced_damage.rs: const ENTITY_HANDLE: u64 = 0x9C
 src/reduced_damage.rs: const OTHER_BYTES: i32 = -1
+src/render_targets/cells.rs: const CELLS: usize = 4
+src/render_targets/handlers.rs: const ARGS_FIELD: u64 = 0
+src/render_targets/handlers.rs: const RESULTS_FIELD: u64 = 8
+src/render_targets/handlers.rs: const CELL_BYTES: u64 = 8
+src/render_targets/mod.rs: 0x1C97BB4B57671734
+src/render_targets/mod.rs: 0x3C052D0
+src/render_targets/mod.rs: 0x8322B5196D98C143
+src/render_targets/mod.rs: 0x3C17F90
+src/render_targets/mod.rs: 0xB349B42239365CDF
+src/render_targets/mod.rs: 0x3C06EF0
+src/render_targets/mod.rs: const ALLOCATE: Handler = Handler { name: "_ALLOCATE_RENDER_TARGET", id: 0x1C97_BB4B_5767_1734, offset: 0x3C0_52D0, }
+src/render_targets/mod.rs: const PUT_ON_ENTITY: Handler = Handler { name: "_UPDATE_RENDER_TARGET_ON_ENTITY", id: 0x8322_B519_6D98_C143, offset: 0x3C1_7F90, }
+src/render_targets/mod.rs: const DEALLOCATE: Handler = Handler { name: "_DEALLOCATE_RENDER_TARGET", id: 0xB349_B422_3936_5CDF, offset: 0x3C0_6EF0, }
+src/render_targets/mod.rs: const HASH_WITHIN: usize = 1024
+src/render_targets/prologue.rs: 0x50
+src/render_targets/prologue.rs: 0x57
+src/render_targets/prologue.rs: 0x41
+src/render_targets/prologue.rs: 0x48
+src/render_targets/prologue.rs: 0x49
+src/render_targets/prologue.rs: 0x4C
+src/render_targets/prologue.rs: 0x4D
+src/render_targets/prologue.rs: 0x48
+src/render_targets/prologue.rs: 0x83
+src/render_targets/prologue.rs: 0x81
+src/render_targets/prologue.rs: 0xEC
+src/render_targets/prologue.rs: 0x89
+src/render_targets/prologue.rs: 0x8B
+src/render_targets/prologue.rs: 0x8D
+src/render_targets/prologue.rs: 0x24
+src/render_targets/prologue.rs: const JUMP_BYTES: usize = 5
+src/render_targets/prologue.rs: const PUSH: std::ops::RangeInclusive<u8> = 0x50..=0x57
+src/render_targets/prologue.rs: const REX_B: u8 = 0x41
+src/render_targets/prologue.rs: const REX_W_PLAIN: u8 = 0x48
+src/render_targets/prologue.rs: const SUB_IMM8: u8 = 0x83
+src/render_targets/prologue.rs: const SUB_IMM32: u8 = 0x81
+src/render_targets/prologue.rs: const MODRM_SUB_RSP: u8 = 0xEC
+src/render_targets/prologue.rs: const MOV_TO: u8 = 0x89
+src/render_targets/prologue.rs: const MOV_FROM: u8 = 0x8B
+src/render_targets/prologue.rs: const LEA: u8 = 0x8D
+src/render_targets/prologue.rs: const MODE_REGISTER: u8 = 0b11
+src/render_targets/prologue.rs: const MODE_DISP8: u8 = 0b01
+src/render_targets/prologue.rs: const RM_SIB: u8 = 0b100
+src/render_targets/prologue.rs: const SIB_RSP: u8 = 0x24
+src/render_targets/queue.rs: const EVENTS_MOST: usize = 64
 src/roll/glide.rs: const FASTEST: f32 = 6.5
 src/roll/glide.rs: const PEAK: f32 = 5.2
 src/roll/glide.rs: const LEAVE_SLOWEST: f32 = 0.8

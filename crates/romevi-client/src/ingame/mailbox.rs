@@ -4,7 +4,7 @@
 //! In-game functions: the server's `fn.*` packets, carried from the session thread to the
 //! framework's tick, where the Lua runtime runs them once a frame (`crate::ingame::scripts::tick`),
 //! and their answers back. Also the pages' calls that code in this game took (`Nui.OnCallback` in
-//! an in-game function), and the keys in-game functions read.
+//! an in-game function), and the keys (with the models' screens) in-game functions read.
 //!
 //! The runtime (`romevi-lua.dll`) is loaded with the first packet, for any resource.
 
@@ -100,6 +100,7 @@ fn keys() -> Keys {
         held: input.held.iter().copied().collect(),
         pressed: std::mem::take(&mut input.pressed).into_iter().collect(),
         released: std::mem::take(&mut input.released).into_iter().collect(),
+        screens: crate::platform::model_screen::screens(),
     };
     if crate::platform::settings::keys_log()
         && !(keys.pressed.is_empty() && keys.released.is_empty())
@@ -298,8 +299,9 @@ pub(crate) fn said(packets: Vec<ToServer>, pages: Vec<Page>) {
             }
             page @ (Page::DuiPhone { .. }
             | Page::DuiPhoneApp { .. }
-            | Page::DuiPhoneOpen { .. }) => {
-                crate::pages::dui::phone_page(page);
+            | Page::DuiPhoneOpen { .. }
+            | Page::DuiModelScreen { .. }) => {
+                crate::pages::dui::model_screen::screen_page(page);
                 continue;
             }
         };

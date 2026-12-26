@@ -214,6 +214,11 @@ pub(crate) const PARTS: &[Part] = &[
         holds: || crate::ingame::scripts::running() || crate::pages::dui::any(),
     },
     Part {
+        name: "model screens",
+        leave: world::model_screens::leave,
+        holds: world::model_screens::holds,
+    },
+    Part {
         name: "registry",
         leave: |_| {},
         holds: world::registry::any,

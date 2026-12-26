@@ -22,6 +22,7 @@ pub(crate) fn page_name(page: &Page) -> &'static str {
         Page::DuiPhone { .. } => "dui_phone",
         Page::DuiPhoneApp { .. } => "dui_phone_app",
         Page::DuiPhoneOpen { .. } => "dui_phone_open",
+        Page::DuiModelScreen { .. } => "dui_model_screen",
     }
 }
 
@@ -81,5 +82,10 @@ pub(crate) fn pages() -> Vec<Page> {
             app: Some("camera".into()),
         },
         Page::DuiPhoneOpen { id: 3 },
+        Page::DuiModelScreen {
+            id: 3,
+            models: vec![0x1111_2222_3333_4444],
+            index: Some(0),
+        },
     ]
 }

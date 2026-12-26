@@ -168,6 +168,65 @@ CameraApp:RunForAll()
 
 The stock app under the page is new and still needs checking in the game.
 
+## On a model's own screen
+
+Many of the game's props draw a screen of their own while the game uses them: the glass of a
+cash machine during a visit, for one. A DUI can be shown on such a screen in place of what the
+game draws there. [`dui:SetOnModelScreen(models)`](ref:method/Dui:SetOnModelScreen) names the
+models, and from the next time the game puts a screen on a prop of one of them, that screen shows
+the page. Which models carry a screen, and which machines the game's own cash machines are, is
+the developer's to choose.
+
+- The game still runs everything around the screen: the walk-up, the camera, the player's hand
+  and the way out. For the game's cash machines that means `atms` must be **on** in
+  `server.cfg`: with it off the game never walks the player up, and no screen is put up.
+- `models` is one model or a list of up to 8, by name or 64-bit key. A model is one DUI's at a
+  time: another DUI of the same resource takes it over, another resource's raises. A game has
+  at most 4 DUIs on models' screens.
+- The page keeps its own size; the screen stretches it. A cash machine's screen was seen square,
+  1024 by 1024, on a glass of about 4:3, so a page of 1024 by 768 or 1280 by 960 fits it.
+- `options.index` picks one of a prop's screens by the game's number for it (any when not
+  given).
+- [`dui:GetModelScreen()`](ref:method/Dui:GetModelScreen) says, once a frame, whether such a
+  screen is up now: the prop (`entity`), its `model`, its `position`, and `shown`. `shown`
+  stays false when the game's own picture is still on the glass this time, for instance while
+  another screen of the same size is up nearby (a phone out at the machine); the game's log says
+  why.
+- `nil`, `dui:Delete()` or the end of the run gives the screens back from the next time.
+- The method answers false where this game cannot put pages on its models' screens (another
+  game build); the game's log says why.
+
+```lua
+local CASH_MACHINES = { 'prop_am_atm_03a', 'prop_am_atm_05a' }
+
+local BankScreen = InGameFunction(function()
+    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })
+    if not glass:SetOnModelScreen(CASH_MACHINES) then
+        return
+    end
+    while true do
+        local screen = glass:GetModelScreen()
+        glass:Send({ open = screen ~= nil and screen.shown })
+        Thread.Wait(250)
+    end
+end)
+
+BankScreen:RunForAll()
+```
+
+The model names above are props of the game's cash machines as the docs' catalog lists them;
+whether each carries the screen has to be seen in the game.
+
+### Finding the models that carry a screen
+
+Start the game with the developer switch `ROMEVI_SCREENS_TRACE=1` (in the launcher's developer
+settings) and use the prop in the game. The game's log then names every screen the game makes,
+puts on a prop (with the prop's model key and place) and lets go, and every texture of a screen
+the game draws with. The model key in those lines is what `SetOnModelScreen` takes.
+
+The page on a model's screen is new, works on Windows only (under Wine or Proton it is not
+tried yet), and still needs checking in the game.
+
 ## The page side
 
 A page drawn into the world has the same `Nui` object as the page over the screen
@@ -238,6 +297,8 @@ a little can be sent less often. These natives are not tried in the game yet.
 | DUIs in one game, all resources together | 8 |
 | Their pixels together | two pictures of 1920 x 1080 |
 | Surfaces of one DUI | 8 |
+| DUIs on models' screens in one game | 4 |
+| Models one DUI is claimed for | 8 |
 | Pages a resource names in `dui_pages` | 32 |
 | One message | 256 KiB |
 
