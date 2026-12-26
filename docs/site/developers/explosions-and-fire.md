@@ -87,11 +87,47 @@ The rules a resource set go when it stops.
 | Function | What it does |
 | --- | --- |
 | [`World.CreateExplosion(position, type, options?)`](ref:function/World.CreateExplosion) | An explosion of one of the game's types, shown in every game in range. [`options`](ref:shape/ExplosionOptions) is `{ scale, owner }`: a scale of 0 to 4 (1 when left out), and the player blamed for its damage. |
-| [`World.StartFire(position, owner?)`](ref:function/World.StartFire) | A fire on the ground; `owner` is the player blamed. |
+| [`World.StartFire(position, owner?, options?)`](ref:function/World.StartFire) | A fire on the ground; `owner` is the player blamed. With [`options`](ref:shape/FireOptions) `{ duration }` (1 to 600 seconds) it lasts that long, and the second value it returns is its id. |
+| [`World.StopFire(id)`](ref:function/World.StopFire) | Puts out one of your resource's lasting fires: `false` when it has none of that id. |
+| [`World.StopFiresNear(position, radius, options?)`](ref:function/World.StopFiresNear) | Puts out whatever burns within `radius` (0.5 to 100 m) in the games near, and ends every resource's lasting fires there: how many ended. `options.bucket` names the routing bucket (0 when left out). |
+| [`World.GetFires()`](ref:function/World.GetFires) | Your resource's lasting fires: [`{ id, position, owner, secondsLeft }`](ref:shape/LastingFire), by id. |
 | [`player:SetOnFire(owner?)`](ref:method/Player:SetOnFire) | Sets a player alight. `true`, or `false` and [`'not-spawned'`](ref:reason/not-spawned), [`'dead'`](ref:reason/dead) or [`'gone'`](ref:reason/gone). |
 
 Their damage is computed as any other's. An explosion or a fire of a resource goes off in the
 [routing bucket](routing-buckets.md) of its owner, and in bucket 0 when it has none.
+
+### Fires that last
+
+A fire without a duration is shown once to the games within 250 m, and the server keeps it for
+its damage for 20 seconds; a player who comes near later does not see it. A fire with a duration
+is the server's for that long:
+
+- every game within 250 m is shown it, and a player who comes near later is shown it on arrival;
+- a game near it is told to light it again every 20 seconds, which lights it only where the game
+  let it burn out, so it keeps burning however long the game's own fire lasts;
+- whoever comes into it is set alight, by the same rules as any other fire, for as long as it
+  lasts, and its owner is blamed;
+- when its time is up, when [`World.StopFire`](ref:function/World.StopFire) or
+  [`World.StopFiresNear`](ref:function/World.StopFiresNear) ends it, or when your resource stops,
+  it is put out in every game near it, 10 m round its place.
+
+The server keeps at most 32 lasting fires, and one resource 16; `World.StartFire` raises past
+either.
+
+```lua
+local campfire
+
+Command.Register('campfire', function(player)
+    if not player then return end
+    local _, id = World.StartFire(player:GetPosition(), player, { duration = 600 })
+    campfire = id
+end)
+
+Command.Register('douse', function(player)
+    if campfire then World.StopFire(campfire) end
+    campfire = nil
+end)
+```
 
 ```lua
 local rocket = 4

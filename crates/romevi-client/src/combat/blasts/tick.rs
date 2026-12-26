@@ -34,6 +34,9 @@ const FIRE_ON_VEHICLE: u32 = 2;
 const FIRE_ON_GROUND: u32 = 0;
 /// A speed below this, in m/s, has no direction worth following.
 const STILL_SPEED: f32 = 1e-3;
+/// A fire ordered on the ground is not started again where one burns this near, in metres: the
+/// server orders a lasting fire again from time to time, and it only lights one that went out.
+const ALREADY_BURNING: f32 = 3.0;
 
 pub(super) fn vector(v: [f32; 3]) -> Value {
     json!({"x": v[0], "y": v[1], "z": v[2]})
@@ -130,6 +133,7 @@ fn carry_out(game: &Game, me: Option<PlayerId>, order: Order, now: Instant) {
                 },
             });
         }
+        Order::FireOut { at, radius } => put_out(game, at, radius),
         Order::Refused { claim, code } => telemetry::record(Record::Decision {
             decision: match claim {
                 Claim::Explosion => telemetry::decision::EXPLOSION_REFUSED,
@@ -293,16 +297,40 @@ fn ignite(
             );
         }
         // Burning players not shown here burn nowhere; a shared vehicle this game has no copy
-        // of burns where it is said to be.
+        // of burns where it is said to be, unless it burns there already.
         None if player.is_none() => {
-            game.run(
-                native!("START_SCRIPT_FIRE"),
-                &[vector(at), json!(1.0), json!(""), json!(1.0), json!(0)],
-            );
+            let burning = game
+                .int(native!("GET_NUMBER_OF_FIRES_IN_RANGE"), &burning_args(at))
+                .is_some_and(|fires| fires > 0);
+            if !burning {
+                game.run(
+                    native!("START_SCRIPT_FIRE"),
+                    &[vector(at), json!(1.0), json!(""), json!(1.0), json!(0)],
+                );
+            }
         }
         None => {}
     }
     if let Ok(mut local) = LOCAL.lock() {
         local.remember(at, false, now);
+    }
+}
+
+/// `GET_NUMBER_OF_FIRES_IN_RANGE`'s arguments: the fires within [`ALREADY_BURNING`] of `at`.
+pub(super) fn burning_args(at: [f32; 3]) -> [Value; 2] {
+    [vector(at), json!(ALREADY_BURNING)]
+}
+
+/// `STOP_FIRE_IN_RANGE`'s arguments: every fire within `radius` of `at`.
+pub(super) fn put_out_args(at: [f32; 3], radius: f32) -> [Value; 2] {
+    [vector(at), json!(radius)]
+}
+
+/// The server put out what burns within `radius` of `at`: the game's fires there go out, and
+/// this game forgets them.
+fn put_out(game: &Game, at: [f32; 3], radius: f32) {
+    game.run(native!("STOP_FIRE_IN_RANGE"), &put_out_args(at, radius));
+    if let Ok(mut local) = LOCAL.lock() {
+        local.forget(at, radius);
     }
 }

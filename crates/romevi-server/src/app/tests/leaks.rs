@@ -163,6 +163,7 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
             place(vec![projectile.id, projectile.owner], vec![projectile.at])
         }
         Order::Fire(fire) => place(vec![fire.owner, fire.player, fire.vehicle], vec![fire.at]),
+        Order::FireOut(out) => place(Vec::new(), vec![out.at]),
         Order::BlipPut(put) => place(
             put.blips
                 .iter()

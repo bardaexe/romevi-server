@@ -9,6 +9,9 @@ mod causes;
 mod causes_tests;
 mod claims;
 mod effects;
+pub(crate) mod lasting;
+#[cfg(test)]
+mod lasting_tests;
 
 use romevi_session::blast::Refusal;
 use romevi_session::entity::{EntityId, Kind};

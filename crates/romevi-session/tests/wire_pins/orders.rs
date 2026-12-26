@@ -170,6 +170,10 @@ pub(crate) fn orders() -> Vec<Order> {
             vehicle: 0,
             weapon: 0,
         }),
+        Order::FireOut(order::FireOut {
+            at: [5.0, 5.0, 5.0],
+            radius: 10.0,
+        }),
         Order::BlastRefused(order::BlastRefused {
             claim: order::Claim::Projectile,
             code: 3,

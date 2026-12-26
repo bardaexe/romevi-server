@@ -29,11 +29,44 @@ returns = [{ type = "boolean" }]
 [[class.function]]
 name = "StartFire"
 summary = "A fire on the ground."
+description = """
+Without a duration the games within 250 m are told to start it once, and the server keeps it for
+its damage for 20 seconds. With `options.duration` it lasts that long: a player who comes within
+250 m later is shown it too, a game near it lights it again where the game let it burn out, it
+sets alight whoever comes into it for as long as it lasts, and `World.StopFire` puts it out
+sooner. Raises when the server keeps 32 such fires already, or this resource 16. They go out when
+the resource stops."""
 params = [
   { name = "position", type = "Vector3|Vector4|table", doc = "Where, on the map." },
-  { name = "owner", type = "Player|integer", optional = true, doc = "The player blamed for its damage." },
+  { name = "owner", type = "Player|integer", optional = true, doc = "The player blamed for its damage; the fire burns in their routing bucket (bucket 0 without one)." },
+  { name = "options", type = "FireOptions", optional = true },
 ]
-returns = [{ type = "boolean" }]
+returns = [
+  { type = "boolean" },
+  { type = "integer?", doc = "With a duration: the fire's id, for `World.StopFire`." },
+]
+
+[[class.function]]
+name = "StopFire"
+summary = "Puts out one of this resource's lasting fires, in every game near it."
+params = [{ name = "id", type = "integer", doc = "The id `World.StartFire` gave." }]
+returns = [{ type = "boolean", doc = "False when this resource has no fire of that id (another resource's, or one that went out)." }]
+
+[[class.function]]
+name = "StopFiresNear"
+summary = "Puts out whatever burns near a place, in every game near it."
+description = "The lasting fires of every resource there end; any other fire there is put out in the games near too."
+params = [
+  { name = "position", type = "Vector3|Vector4|table", doc = "The centre, on the map." },
+  { name = "radius", type = "number", doc = "In metres, 0.5 to 100." },
+  { name = "options", type = "MapObjectOptions", optional = true, doc = "The routing bucket; 0 when left out." },
+]
+returns = [{ type = "integer", doc = "How many lasting fires ended." }]
+
+[[class.function]]
+name = "GetFires"
+summary = "This resource's lasting fires, by id."
+returns = [{ type = "LastingFire[]" }]
 
 [[class.function]]
 name = "SetExplosionAllowed"
@@ -155,6 +188,23 @@ summary = "What `World.CreateExplosion` takes besides the place and the type."
 fields = [
   { name = "scale", type = "number", optional = true, doc = "0 to 4; 1 when left out." },
   { name = "owner", type = "Player|integer", optional = true, doc = "The player blamed for its damage." },
+]
+
+[[shape]]
+name = "FireOptions"
+summary = "What `World.StartFire` takes besides the place and the owner."
+fields = [
+  { name = "duration", type = "number", optional = true, doc = "Seconds it lasts, 1 to 600. Left out, the fire is ordered once and kept 20 seconds." },
+]
+
+[[shape]]
+name = "LastingFire"
+summary = "One of a resource's lasting fires (`World.GetFires`)."
+fields = [
+  { name = "id", type = "integer", doc = "Its id, as `World.StartFire` gave it." },
+  { name = "position", type = "Vector3", doc = "Where it burns." },
+  { name = "owner", type = "Player?", doc = "The player blamed for its damage, while they are on the server." },
+  { name = "secondsLeft", type = "number", doc = "How long until it goes out." },
 ]
 
 [[shape]]

@@ -19,6 +19,9 @@ use super::local::{BURNING, LOCAL, Local};
 const KEPT: usize = 64;
 /// The largest scale an ordered explosion may have.
 const MAX_SCALE: f32 = 4.0;
+/// The nearest and farthest a `fireOut` puts fires out, in metres (the server's
+/// `World.StopFiresNear` limits).
+const FIRE_OUT_RADII: std::ops::RangeInclusive<f32> = 0.5..=100.0;
 
 /// An order of the server's.
 #[derive(Clone, Debug, PartialEq)]
@@ -50,6 +53,11 @@ pub(crate) enum Order {
     Refused {
         claim: Claim,
         code: u32,
+    },
+    /// Put out every fire within `radius` of `at`.
+    FireOut {
+        at: [f32; 3],
+        radius: f32,
     },
 }
 
@@ -115,6 +123,12 @@ pub(crate) fn read(order: &romevi_session::Order) -> Option<Order> {
             player: id(fire.player),
             vehicle: fire.vehicle,
             weapon: fire.weapon,
+        }),
+        romevi_session::Order::FireOut(out) => Some(Order::FireOut {
+            at: vec3(out.at)?,
+            radius: Some(out.radius)
+                .filter(|radius| radius.is_finite())?
+                .clamp(*FIRE_OUT_RADII.start(), *FIRE_OUT_RADII.end()),
         }),
         romevi_session::Order::BlastRefused(refused) => Some(Order::Refused {
             claim: match refused.claim {
