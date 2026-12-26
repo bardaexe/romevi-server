@@ -106,15 +106,44 @@ fn replace(
             continue;
         }
         let to = directory.join(name);
+        // On the disk before anything is replaced: a power cut right after would else leave the
+        // name of the new file with nothing in it.
+        flush(from).with_context(|| format!("writing {}", from.display()))?;
         if to.exists() {
             let kept = previous.join(name);
-            fs::rename(&to, &kept).with_context(|| format!("moving {}", to.display()))?;
+            set_aside(&to, &kept).with_context(|| format!("moving {}", to.display()))?;
             moved.push((to.clone(), kept));
         }
         fs::rename(from, &to).with_context(|| format!("putting {} in place", to.display()))?;
         moved.push((from.clone(), to));
     }
     Ok(())
+}
+
+/// Waits until a file's bytes are on the disk; nothing for a folder.
+fn flush(path: &Path) -> std::io::Result<()> {
+    if path.is_dir() {
+        return Ok(());
+    }
+    fs::File::options().write(true).open(path)?.sync_all()
+}
+
+/// Keeps what is at `at` as `kept`. A file stays in place under both names, so that the new one is
+/// put over it in one step and no power cut finds the folder without its program.
+#[cfg(unix)]
+fn set_aside(at: &Path, kept: &Path) -> std::io::Result<()> {
+    if at.is_dir() {
+        return fs::rename(at, kept);
+    }
+    fs::hard_link(at, kept).or_else(|_| fs::copy(at, kept).map(|_| ()))
+}
+
+/// Moves what is at `at` to `kept`: Windows puts nothing over a program that runs, and lets it be
+/// renamed. Between this and the new file's rename the folder has no program; after a power cut
+/// right there it is in `updates/previous`.
+#[cfg(not(unix))]
+fn set_aside(at: &Path, kept: &Path) -> std::io::Result<()> {
+    fs::rename(at, kept)
 }
 
 /// Puts back what [`replace`] moved, last first.
