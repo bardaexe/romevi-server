@@ -52,6 +52,10 @@
 - Shots and hits reach the server in every game.
 - The rounds a server gives a player are the rounds their weapon really has, and both stay the same while they shoot and reload.
 - Players can shoot at each other whatever character they play.
+- Every player sees the people of the streets and the drivers in their cars.
+- A player who dies falls and stays down for everyone until they spawn again.
+- A person, vehicle or object that a script moves by a few metres is at its new place for every player.
+- A car that another player's game takes over while it drives goes on without a jump, and traffic a little farther away no longer jumps back and forth when several players are around.
 - A script that makes a car and puts the player in it at once seats them every time.
 - A resource can read its own PNG pictures, for the phone's icons and albums.
 - A resource that stops gives the player back what it changed: they are no longer left invisible, frozen, invincible or with a faded screen.
