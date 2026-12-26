@@ -610,6 +610,7 @@ is an argument, or a field (`reporter`) where there may be none.
 | `romevi:pedDamaged` | resources | `Ped.OnDamaged(fn(ped, hit))` | `hit = { attacker, weapon, damage, health, bone, part }`. |
 | `romevi:pedDied` | resources | `Ped.OnDied(fn(ped, death))` | `death = { killer, weapon, bone, part }`; `killer` is a `Player`, a `Ped` or nil. |
 | `romevi:pedLeftVehicle` | resources | `Vehicle.OnPedLeft(fn(vehicle, ped, seat))` |  |
+| `romevi:pedRevived` | resources | `Ped.OnRevived(fn(ped))` |  |
 | `romevi:pedTaskEnded` | resources | `Ped.OnTaskEnded(fn(ped, task, number))` |  |
 | `romevi:pickingUp` | resources | `Pickup.OnPickingUp(fn(pickup, player))` | Asks. |
 | `romevi:pickupCollected` | resources | `Pickup.OnCollected(fn(pickup, player))` |  |
@@ -1080,6 +1081,7 @@ A shared ped the server keeps: its health, armour, weapon and task. An `Entity`.
 | `ped:SetSkin(skin)` | `boolean, reason?` | A skin of its own model, worn in every game (kept by the server). **New (protocol 28).** |
 | `ped:GetSkin()` | `Skin?` | The skin a resource gave it. **New (protocol 28).** |
 | `ped:ClearSkin()` | `boolean, reason?` | Takes the skin away. **New (protocol 28).** |
+| `ped:Revive(health?)` | `boolean, reason?` | Brings a dead ped back to life in every game, with `health` or its maximum, standing. `alive` for one that is not dead. |
 | `ped:GetGroup()` | `RelationshipGroup?` | Its relationship group. |
 | `ped:SetGroup(group)` | `boolean` | Puts it in a group: a `RelationshipGroup` or a group's name. |
 | `ped:GetVehicle()` | `Vehicle?` | The vehicle it sits in. |
@@ -1108,6 +1110,7 @@ who simulates the ped carries it out. Each returns `true`, or `false, reason` (`
 | `Ped.OnDamaged(fn)` | `fn(ped, hit)` | The server lowered its health. `hit = { attacker, weapon, damage, health, bone, part }`. |
 | `Ped.OnDied(fn)` | `fn(ped, death)` | It died. `death = { killer, weapon, bone, part }`. |
 | `Ped.OnTaskEnded(fn)` | `fn(ped, task, number)` | Its task ended: the task's name and its number, as `ped:GetTask()` gives them. |
+| `Ped.OnRevived(fn)` | `fn(ped)` | A resource brought it back to life (`ped:Revive`). |
 
 ### 3.5 `Object`
 

@@ -7,6 +7,7 @@
 
 ---What a method gives with `false` when the world says no.
 ---@alias reason
+---| 'alive' # The ped is not dead, so there is nothing to bring back.
 ---| 'bucket' # The two are in different routing buckets.
 ---| 'dead' # The player or ped is dead.
 ---| 'destroyed' # The vehicle is a wreck, and stays one.

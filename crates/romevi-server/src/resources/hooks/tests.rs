@@ -47,6 +47,7 @@ fn each_entity_event_is_read_into_the_notice_of_its_hook() {
         ("romevi:pedDamaged", json!({}), "Ped.OnDamaged"),
         ("romevi:pedDied", json!({}), "Ped.OnDied"),
         ("romevi:pedTaskEnded", json!({}), "Ped.OnTaskEnded"),
+        ("romevi:pedRevived", json!({}), "Ped.OnRevived"),
         ("romevi:pickingUp", json!({}), "Pickup.OnPickingUp"),
         ("romevi:pickupCollected", json!({}), "Pickup.OnCollected"),
         ("romevi:pickupRespawned", json!({}), "Pickup.OnRespawned"),
