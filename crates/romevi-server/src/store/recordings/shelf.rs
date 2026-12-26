@@ -5,25 +5,43 @@
 
 use super::{Format, Info, MAX_NAME, PART, Writer, valid_name};
 use anyhow::{Context, bail};
+use std::collections::HashMap;
 use std::fs;
 use std::io::{ErrorKind, Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// The bytes read from a voice recording's end to find how long it is: more than one Ogg page.
 const TAIL: u64 = 128 * 1024;
 /// Samples a second of a voice recording (Opus, RFC 7845).
 const OPUS_RATE: f64 = 48_000.0;
 
-/// Every resource's recordings.
+/// The most files of which it is remembered what they say; past it all are forgotten and read again as asked for.
+const MOST_REMEMBERED: usize = 65_536;
+
+/// Every resource's recordings. A clone is the same shelf.
 #[derive(Clone, Debug)]
 pub(crate) struct Shelf {
     root: PathBuf,
+    /// What was read of each file once.
+    known: Arc<Mutex<HashMap<PathBuf, Known>>>,
+}
+
+/// What a recording's file of `bytes` says of itself.
+#[derive(Clone, Copy, Debug)]
+struct Known {
+    bytes: u64,
+    seconds: f64,
+    codec: Option<super::Codec>,
 }
 
 impl Shelf {
     /// The shelf in `root` (`db/recordings`); folders are made when first written.
     pub(crate) fn new(root: PathBuf) -> Self {
-        Self { root }
+        Self {
+            root,
+            known: Arc::default(),
+        }
     }
 
     /// Resource `resource`'s folder.
@@ -48,6 +66,43 @@ impl Shelf {
             Ok(meta) if meta.file_type().is_symlink() => bail!("`{whole}`: a link is not followed"),
             _ => Ok(path),
         }
+    }
+
+    /// Whether `resource` has a recording `name` of `format` already, or one under way.
+    pub(crate) fn is_taken(&self, resource: &str, name: &str, format: Format) -> bool {
+        let whole = format!("{name}.{}", format.extension());
+        self.file(resource, &whole).is_ok_and(|done| {
+            let part = done.with_file_name(format!("{whole}{PART}"));
+            [done, part].iter().any(|path| exists(path).unwrap_or(true))
+        })
+    }
+
+    /// What the recording at `path`, `bytes` long, says of itself: read from its end and its head once.
+    fn read_once(&self, path: &Path, bytes: u64, format: Format) -> Known {
+        let known = || self.known.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(read) = known().get(path).copied()
+            && read.bytes == bytes
+        {
+            return read;
+        }
+        let (seconds, codec) = match format {
+            Format::Voice => (seconds_of(path, bytes), Some(super::Codec::Opus)),
+            Format::Screen => (
+                super::length::screen_seconds(path),
+                super::codec::screen_codec(path),
+            ),
+        };
+        let read = Known {
+            bytes,
+            seconds,
+            codec,
+        };
+        let mut known = known();
+        if known.len() >= MOST_REMEMBERED {
+            known.clear();
+        }
+        known.insert(path.to_owned(), read);
+        read
     }
 
     /// Start recording `name` (checked) of `resource` as `format`: none of that name may exist
@@ -128,14 +183,13 @@ impl Shelf {
         let Some(format) = Format::of(whole) else {
             return Ok(None);
         };
+        let read = self.read_once(&path, meta.len(), format);
         Ok(Some(Info {
             name: whole.to_owned(),
             format,
             bytes: meta.len(),
-            seconds: match format {
-                Format::Voice => seconds_of(&path, meta.len()),
-                Format::Screen => super::length::screen_seconds(&path),
-            },
+            seconds: read.seconds,
+            codec: read.codec,
         }))
     }
 
@@ -158,6 +212,10 @@ impl Shelf {
     /// Delete recording `whole` of `resource`: whether there was one.
     pub(crate) fn delete(&self, resource: &str, whole: &str) -> anyhow::Result<bool> {
         let path = self.file(resource, whole)?;
+        self.known
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&path);
         match fs::remove_file(&path) {
             Ok(()) => Ok(true),
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),

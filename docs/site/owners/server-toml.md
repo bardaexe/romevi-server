@@ -274,6 +274,7 @@ connect, the round trip, the players through it and what it refused.
 | --- | --- | --- |
 | [`server.max_players = n`](ref:setting/sv_maxclients) | Player slots, 1 to 2048. 8 when not set | `sv_maxclients` |
 | [`voice.radius = m`](ref:setting/voice_radius) | How far proximity voice carries, 1 to 100 metres. Off when not set. Resources may give players other ranges and voice channels | `set voice_radius` |
+| [`voice.talking_faces = true\|false`](ref:setting/talking_faces) | Players' mouths move while they talk, in every game that plays their voice. `false`: faces stay as the game has them. Not checked in the game yet | `set talking_faces` |
 | [`players.connecting_max = n`](ref:setting/sv_connecting_max) | The most players resources may hold while they connect (a check, a queue), 0 to 2048. 128 when not set; 0 turns holding off. One more is not held | `set sv_connecting_max` |
 | [`players.connections_per_address = n`](ref:setting/sv_connections_per_address) | The most connections open at once from one IP address, 1 to 4160. 0 when not set: then the default of 32 holds. Each player's PC holds two (the game's and the launcher's) | restart |
 | [`players.shared_addresses = [...]`](ref:setting/sv_shared_addresses) | The addresses or networks of a proxy or DDoS protection service that forwards players from its own addresses, up to 16: each may hold every slot's connections. Not set: none | restart |

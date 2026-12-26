@@ -15,7 +15,7 @@
 //! sets it on the real output inside, whatever is around it. So the copy is made as loud as that output is
 //! at the moment ([`loudness`]). The level the game sets for all pages is not in it: that is the session's.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError, RwLock};
 
 use gst::glib;
@@ -48,8 +48,12 @@ struct Holder {
     last: u64,
 }
 
+/// It was said of this recording that more sounds play than it takes.
+static SAID_FULL: AtomicBool = AtomicBool::new(false);
+
 /// The pages' sound goes into `memory` too from now on; none ends it.
 pub fn take(memory: Option<Memory>) {
+    SAID_FULL.store(false, Ordering::Relaxed);
     *TAKEN_TO.write().unwrap_or_else(PoisonError::into_inner) = memory.map(Arc::new);
 }
 
@@ -204,7 +208,9 @@ impl Lane {
         };
         let now = clock();
         let Some((number, _held)) = self.ring(now) else {
-            note("some of it, as more sounds play at once than a recording takes");
+            if !SAID_FULL.swap(true, Ordering::Relaxed) {
+                note("some of it, as more sounds play at once than a recording takes");
+            }
             return;
         };
         let (samples, _) = bytes.as_chunks::<SAMPLE>();

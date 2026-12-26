@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The server's side: whether a part of a screen recording is what a game writes (whole boxes,
-//! in the order [`super`] says), and how far into the recording it reaches.
+//! in the order [`super`] says), how far into the recording it reaches, and which codec its
+//! first part names.
 
 use super::fragment::RUN_FLAGS;
-use super::{HEAD, PICTURE, SOUND, kinds, sound};
+use super::{Codec, HEAD, PICTURE, SOUND, kinds, sound};
 use crate::record::PART_MAX;
 
 /// The bytes of a full box's version and flags.
@@ -28,7 +29,7 @@ pub struct Facts {
 
 /// The type and size of the box `bytes` start with, if its head is there and says a size this
 /// format uses (at least a head; neither "to the end" nor a 64-bit size).
-pub(super) fn head(bytes: &[u8]) -> Option<([u8; 4], usize)> {
+pub fn head(bytes: &[u8]) -> Option<([u8; 4], usize)> {
     let size = u32::from_be_bytes(bytes.get(..4)?.try_into().ok()?);
     let kind: [u8; 4] = bytes.get(4..HEAD)?.try_into().ok()?;
     let size = usize::try_from(size).ok()?;
@@ -36,7 +37,7 @@ pub(super) fn head(bytes: &[u8]) -> Option<([u8; 4], usize)> {
 }
 
 /// The boxes `bytes` are, one after another and exactly: each one's type and body.
-fn boxes(mut bytes: &[u8]) -> Option<Vec<([u8; 4], &[u8])>> {
+pub(super) fn boxes(mut bytes: &[u8]) -> Option<Vec<([u8; 4], &[u8])>> {
     let mut found = Vec::new();
     while !bytes.is_empty() {
         let (kind, size) = head(bytes)?;
@@ -68,6 +69,52 @@ pub fn part_facts(bytes: &[u8], first: bool) -> Option<Facts> {
         facts.end = facts.end.max(Some(moof_end(moof, data.len())?));
     }
     Some(facts)
+}
+
+/// The codec a recording's first part names: the type of the first sample entry of its first track,
+/// the picture's (`moov` > `trak` > `mdia` > `minf` > `stbl` > `stsd`). None when the part has no
+/// such entry or it is of a codec a recording is never in.
+pub fn codec(first_part: &[u8]) -> Option<Codec> {
+    let mut body = child(first_part, kinds::MOOV)?;
+    for wanted in [
+        kinds::TRAK,
+        kinds::MDIA,
+        kinds::MINF,
+        kinds::STBL,
+        kinds::STSD,
+    ] {
+        body = child(body, wanted)?;
+    }
+    // A full box's version and flags, the number of entries, then the entries.
+    let entries = body.get(VERSION_AND_FLAGS + FIELD..)?;
+    let (entry, _) = head(entries)?;
+    [Codec::H264, Codec::Jpeg]
+        .into_iter()
+        .find(|codec| codec.entry() == entry)
+}
+
+/// The body of the first box of `wanted` among those `body` is made of.
+fn child(body: &[u8], wanted: [u8; 4]) -> Option<&[u8]> {
+    boxes(body)?
+        .into_iter()
+        .find(|(kind, _)| *kind == wanted)
+        .map(|(_, body)| body)
+}
+
+/// The sizes of the picture's samples in the fragment whose `moof` has `body`, one [`part_facts`]
+/// takes: they are the first bytes of its `mdat`. Empty for a fragment of sound alone.
+pub(super) fn picture_sizes(body: &[u8]) -> Option<Vec<usize>> {
+    let traf = child(body, kinds::TRAF)?;
+    if number(child(traf, kinds::TFHD)?, VERSION_AND_FLAGS)? != PICTURE {
+        return Some(Vec::new());
+    }
+    let samples = child(traf, kinds::TRUN)?.get(VERSION_AND_FLAGS + 2 * FIELD..)?;
+    samples
+        .as_chunks::<SAMPLE>()
+        .0
+        .iter()
+        .map(|sample| usize::try_from(number(sample, FIELD)?).ok())
+        .collect()
 }
 
 /// How far the whole fragments in `tail` reach, in ticks. `tail` is a recording's end, from

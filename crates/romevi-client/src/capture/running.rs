@@ -4,6 +4,7 @@
 //! The recordings under way and the orders that wait to start: what [`super`] describes, carried out.
 
 use std::collections::{BTreeMap, VecDeque};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -20,11 +21,17 @@ use super::upload::{self, Upload};
 use super::voice;
 use crate::pages::capture::{listed, sight};
 use crate::pages::permissions::{self, Standing};
+use crate::pages::screen_grab;
 
 /// How long the launcher has to say what is allowed, and to list a recording, before it is refused.
 const PATIENCE: Duration = Duration::from_secs(10);
+/// How much longer the encoder may take to prove itself, on a PC the game keeps busy. The server waits half a
+/// minute for the game's answer.
+const ENCODER_PATIENCE: Duration = Duration::from_secs(15);
 /// Why a recording is refused when the launcher does not list it.
 const NOT_LISTED: &str = "the player's launcher did not list the recording";
+/// Why a recording of the game is refused when the game presents nothing.
+const NO_PICTURE: &str = "the game shows no picture yet";
 /// Why a recording of the voice is refused.
 const VOICE_OFF: &str = "the player's voice is off";
 /// Why it is when the microphone the player chose (or Windows' default, if they chose none) is not
@@ -100,11 +107,13 @@ struct State {
     recordable: bool,
     /// What goes to the server, oldest first.
     outbox: VecDeque<ToServer>,
-    /// The upload of the session, and its thread.
-    upload: Option<(Arc<Upload>, Option<std::thread::JoinHandle<()>>)>,
+    /// The upload of the session; its thread ends once it is closed.
+    upload: Option<Arc<Upload>>,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
+/// No face still shows speech that began before the game was to be recorded.
+static FACES_STILL: AtomicBool = AtomicBool::new(true);
 
 fn with<T>(work: impl FnOnce(&mut State) -> T) -> T {
     let mut state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
@@ -123,7 +132,7 @@ fn refuse(state: &mut State, id: u64, why: &str) {
 pub(crate) fn receive(orders: &[Order]) {
     for order in orders {
         match order {
-            Order::Record(ask) => asked(ask),
+            Order::Record(ask) => asked(ask, crate::pages::compose::takes_nothing()),
             Order::RecordStop(stop) => with(|state| end(state, stop.id, End::Stopped)),
             _ => {}
         }
@@ -131,14 +140,19 @@ pub(crate) fn receive(orders: &[Order]) {
 }
 
 /// An order to record: it starts once the player's launcher says they allow it and lists it
-/// ([`settle`]).
-fn asked(ask: &Ask) {
+/// ([`settle`]). `impossible` is why this game takes no picture at all, if it takes none.
+fn asked(ask: &Ask, impossible: Option<&str>) {
     with(|state| {
         if !ask.fits() {
             return refuse(state, ask.id, "this game does not record that");
         }
         if ask.kind == Kind::Microphone && !crate::voice::running() {
             return refuse(state, ask.id, VOICE_OFF);
+        }
+        if ask.kind == Kind::Screen
+            && let Some(why) = impossible
+        {
+            return refuse(state, ask.id, why);
         }
         let under_way = state
             .running
@@ -172,7 +186,11 @@ fn step(starting: &mut Starting, upload: &Arc<Upload>, now: Instant) -> Step {
         video,
         sound,
     } = starting.ask;
-    let late = now.saturating_duration_since(starting.since) >= PATIENCE;
+    let patience = match &starting.recorder {
+        Some(_) => PATIENCE + ENCODER_PATIENCE,
+        None => PATIENCE,
+    };
+    let late = now.saturating_duration_since(starting.since) >= patience;
     match permissions::standing(kind.name()) {
         Standing::Refused(why) => return Step::Fails(why.words(kind.words())),
         Standing::Unknown if late => {
@@ -191,13 +209,25 @@ fn step(starting: &mut Starting, upload: &Arc<Upload>, now: Instant) -> Step {
             Some(false) | None => return Step::Fails(NO_MICROPHONE.to_owned()),
         }
     }
+    if kind == Kind::Screen && !FACES_STILL.load(Ordering::Relaxed) {
+        return Step::Waits;
+    }
     if let Some(video) = video {
         let recorder = match &starting.recorder {
             Some(recorder) => recorder,
-            None => match Recorder::start(id, video, sound, Arc::clone(upload)) {
-                Ok(recorder) => starting.recorder.insert(recorder),
-                Err(why) => return Step::Fails(why),
-            },
+            None => {
+                let Some(shown) = screen_grab::shown_since(starting.since) else {
+                    return if late {
+                        Step::Fails(NO_PICTURE.to_owned())
+                    } else {
+                        Step::Waits
+                    };
+                };
+                match Recorder::start(id, shown, (video, sound), Arc::clone(upload)) {
+                    Ok(recorder) => starting.recorder.insert(recorder),
+                    Err(why) => return Step::Fails(why),
+                }
+            }
         };
         match recorder.ready() {
             Some(Ok(_)) => {}
@@ -276,10 +306,10 @@ fn commence(state: &mut State, starting: Starting, now: Instant) {
 
 /// The session's upload, its thread started on first use.
 fn session_upload(state: &mut State) -> Arc<Upload> {
-    let (upload, _) = state.upload.get_or_insert_with(|| {
+    let upload = state.upload.get_or_insert_with(|| {
         let upload = Arc::new(Upload::default());
-        let thread = upload::start(Arc::clone(&upload));
-        (upload, thread)
+        upload::start(Arc::clone(&upload));
+        upload
     });
     Arc::clone(upload)
 }
@@ -296,7 +326,7 @@ fn end(state: &mut State, id: u64, why: End) {
         return;
     };
     running.source.finish();
-    if let Some((upload, _)) = &state.upload {
+    if let Some(upload) = &state.upload {
         upload.forget(id);
     }
     tracing::info!("capture: recording {id} ended ({})", why.word());
@@ -316,7 +346,7 @@ pub(crate) fn frame(now: Instant) {
     with(|state| {
         super::screen::own_voice(own_allowed());
         settle(state, now);
-        let upload = state.upload.as_ref().map(|(upload, _)| Arc::clone(upload));
+        let upload = state.upload.clone();
         let at_the_game = sight::at_the_game(now);
         let voice_on = crate::voice::running();
         let mut ending = Vec::new();
@@ -346,7 +376,7 @@ pub(crate) fn frame(now: Instant) {
 /// link, when it needs one (`link` makes it from the session's connection).
 pub(crate) fn requests(link: impl FnOnce() -> CaptureLink) -> Vec<ToServer> {
     with(|state| {
-        if let Some((upload, _)) = &state.upload
+        if let Some(upload) = &state.upload
             && upload.wants_link()
         {
             upload.give_link(link());
@@ -358,6 +388,25 @@ pub(crate) fn requests(link: impl FnOnce() -> CaptureLink) -> Vec<ToServer> {
         }
         state.outbox.drain(..).collect()
     })
+}
+
+/// Whether the game's picture is recorded for a server, or about to be: faces then show only speech that
+/// is in the recording.
+pub(crate) fn films() -> bool {
+    let state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
+    state.as_ref().is_some_and(|state| {
+        let starting = state
+            .starting
+            .iter()
+            .any(|one| one.ask.kind == Kind::Screen);
+        let mut under_way = state.running.values();
+        starting || under_way.any(|one| one.source.kind() == Kind::Screen)
+    })
+}
+
+/// Whether every face that talked before is `still` again: a recording of the picture starts only then.
+pub(crate) fn faces_are(still: bool) {
+    FACES_STILL.store(still, Ordering::Relaxed);
 }
 
 /// Whether anything is recorded for a server, or about to be.
@@ -384,10 +433,105 @@ pub(crate) fn clear() {
         listed::unlist(id);
         running.source.finish();
     }
-    if let Some((upload, thread)) = state.upload {
+    // Its thread may still wait for the server to take a part: nobody waits for that.
+    if let Some(upload) = state.upload {
         upload.close();
-        if let Some(thread) = thread {
-            let _ = thread.join();
-        }
+    }
+}
+
+#[cfg(test)]
+mod start_tests {
+    use super::*;
+    use crate::pages::permissions::tests::{ALONE, heard};
+    use crate::pages::screen_grab::Shown;
+
+    #[test]
+    fn a_game_without_its_drawing_refuses_at_once_and_says_why() {
+        let _alone = ALONE.lock().unwrap_or_else(PoisonError::into_inner);
+        with(|state| *state = State::default());
+        let ask = Ask {
+            id: 10,
+            kind: Kind::Screen,
+            video: Some(Default::default()),
+            sound: true,
+        };
+        asked(&ask, Some("no drawing"));
+        let (told, waits) = with(|state| (state.outbox.pop_front(), state.starting.len()));
+        let refused = ToServer::RecordRefused {
+            id: 10,
+            why: "no drawing".to_owned(),
+        };
+        assert_eq!((told, waits), (Some(refused), 0));
+    }
+
+    /// A mouth that still moves for speech before the recording is not in its first picture.
+    #[test]
+    fn a_recording_of_the_game_waits_until_every_face_is_still() {
+        let _alone = ALONE.lock().unwrap_or_else(PoisonError::into_inner);
+        let screen = Kind::Screen.name();
+        heard(&[screen], &[screen]);
+        let mut starting = Starting {
+            ask: Ask {
+                id: 9,
+                kind: Kind::Screen,
+                video: Some(Default::default()),
+                sound: true,
+            },
+            since: Instant::now(),
+            recorder: None,
+        };
+        let upload = Arc::new(Upload::default());
+        faces_are(false);
+        let waits = step(&mut starting, &upload, Instant::now());
+        faces_are(true);
+        assert!(matches!(waits, Step::Waits) && starting.recorder.is_none());
+        permissions::clear();
+    }
+
+    /// As a mod the drawing is in no present of its own accord: the first recording has to ask for one.
+    #[test]
+    fn a_recording_asks_for_a_present_before_it_starts_and_waits_for_it() {
+        let _drawing = crate::pages::compose::FRAME_COUNT
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let _alone = ALONE.lock().unwrap_or_else(PoisonError::into_inner);
+        let screen = Kind::Screen.name();
+        heard(&[screen], &[screen]);
+        let start = Instant::now();
+        let hdr = Shown {
+            width: 1920,
+            height: 1080,
+            hdr: true,
+        };
+        // What a present long ago showed does not count.
+        screen_grab::want(None);
+        let _ = screen_grab::wanted(hdr, 0, start);
+        let ordered = start + Duration::from_secs(60);
+        let mut starting = Starting {
+            ask: Ask {
+                id: 11,
+                kind: Kind::Screen,
+                video: Some(Default::default()),
+                sound: true,
+            },
+            since: ordered,
+            recorder: None,
+        };
+        let upload = Arc::new(Upload::default());
+        assert!(!screen_grab::needs_a_present(ordered));
+        assert!(matches!(step(&mut starting, &upload, ordered), Step::Waits));
+        assert!(screen_grab::needs_a_present(ordered), "asked for");
+        // It comes, and says what the game shows now.
+        let _ = screen_grab::wanted(hdr, 0, ordered);
+        assert!(!screen_grab::needs_a_present(ordered), "one is enough");
+        let next = step(&mut starting, &upload, ordered);
+        assert!(matches!(next, Step::Fails(why) if why.contains("HDR")));
+        // None ever comes: it is refused in the end.
+        starting.since = ordered + PATIENCE;
+        let late = starting.since + PATIENCE;
+        let next = step(&mut starting, &upload, late);
+        assert!(matches!(next, Step::Fails(why) if why == NO_PICTURE));
+        let _ = screen_grab::wanted(hdr, 0, late);
+        permissions::clear();
     }
 }

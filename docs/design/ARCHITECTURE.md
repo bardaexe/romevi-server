@@ -22,7 +22,7 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 |---|---|---|
 | `romevi-abi` | The runtime's contract with the client DLL, and the table of the other game runtimes ROME VI can be a mod in (`runtimes`) | none |
 | `romevi-mod` | `romevi.dll` (GPL): the one file in another runtime's mods folder, which installs ROME VI from the portal, and finds, checks and loads the framework | `romevi-abi` |
-| `romevi-guard-api` | The interface to the separate anti-cheat: the facts it is told, its replies, the messages with its process and with a player's PC, its C functions, and the stub in its place | none |
+| `romevi-guard-api` | The interface to the separate anti-cheat: the facts it is told, its replies, the messages with its process and with a player's PC and the questions a game answers there, its C functions, and the stub in its place | none |
 | `romevi-quic` | QUIC transport, and (with its `server` feature) the sealed tunnel of an owner's relay | none |
 | `romevi-relay` | The relay an owner hosts (`romevi-relay` program): the players' port, the link to its game server, the flow table; the link's server side and the secret, which the server uses | `romevi-quic` |
 | `romevi-session` | The protocol as plain types and codecs. No sockets, no threads, no statics | none |
@@ -31,12 +31,12 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | `romevi-voice` | Proximity voice | `romevi-session` (the `VOICE` datagram lane) |
 | `romevi-prompts` | Key prompts (GPL) | none |
 | `romevi-game` | Knowledge of the game build | `romevi-abi` |
-| `romevi-nui` | The page host and what the game shares with it | `romevi-session` |
+| `romevi-nui` | The page host and what the game shares with it; `media/`: H.264 by Windows' decoder, Motion JPEG by our own (`media/jpeg/`), the Ogg demuxer's fix | `romevi-session` |
 | `romevi-pluto` | Pluto, built from source (`pluto/`, vendored unmodified; `patches/` is applied to a copy when building), and the calls mlua has no name for | none |
 | `romevi-script` | The script runtime (Pluto) and the API's classes | `romevi-session`, `romevi-natives`, `romevi-pluto` |
 | `romevi-script-loader` | Loads the Lua DLL | `romevi-session` |
 | `romevi-script-plugin` | The Lua DLL | `romevi-script`, `romevi-session`, `romevi-natives` |
-| `romevi-client` | The in-game framework | abi, game, prompts, natives, session, link, nui, script-loader, voice |
+| `romevi-client` | The in-game framework | abi, game, prompts, natives, session, link, nui, script-loader, voice, guard-api |
 | `romevi-server` | The dedicated server | natives, session, link, quic, relay, script, voice, guard-api |
 | `romevi-api` | The reference | server, relay, script, session, natives |
 
@@ -223,10 +223,13 @@ src/
                 screen_grab (a screen recording's frames, copied at the present by compose/grab)
   capture/      recordings of the player for the server: the orders, each recording's life,
                 the microphone's clip, screen/ (the screen's frames made NV12, Windows' H.264
-                encoder, the recording's thread), the capture stream's upload; screen/sound/
-                (the recording's sound: slots and pass stand in three methods of Windows' own
-                spatial sound classes while a recording runs, the one place the framework changes a
-                table of Windows'; voices, the pages' rings, timeline, Windows' AAC encoder)
+                encoder, encoder/jpeg/ (our own baseline JPEG encoder) and encoder/fallback
+                (Motion JPEG without an H.264 encoder), budget (its bytes and frames, pure),
+                choice (which encoder), the recording's thread), the capture stream's upload;
+                screen/sound/ (the recording's sound: slots and pass stand in three methods of
+                Windows' own spatial sound classes while a recording runs, the one place the
+                framework changes a table of Windows'; voices, the pages' rings, timeline, Windows'
+                AAC encoder)
   voice/        proximity voice in this game: run (the settings thread and the engine's life),
                 carrier (the seat's voice lane), talk (the key), scene, settings, report,
                 effects (the server's table of voice effects, for the engine),

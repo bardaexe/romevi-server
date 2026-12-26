@@ -84,8 +84,10 @@ struct State {
     free: Vec<(ID3D12Resource, u64)>,
     /// Why the frames cannot be taken (HDR, a format that cannot be read).
     refused: Option<String>,
-    /// The back buffer at the last present.
-    shown: Option<Shown>,
+    /// The back buffer at the last present the drawing was in, and when that was.
+    shown: Option<(Shown, Instant)>,
+    /// A recording that is to start waits for the next present, to know the back buffer.
+    asked: bool,
 }
 
 /// The back buffer, as the last present showed it.
@@ -122,16 +124,20 @@ pub(crate) fn want(every: Option<Duration>) {
         if every.is_none() {
             *state = State {
                 shown: state.shown,
+                asked: state.asked,
                 ..State::default()
             };
         }
     });
 }
 
-/// Whether the present at `now` has work for a recording: a frame is due, or a copy made before waits to be
-/// handed over.
+/// Whether the present at `now` has work for a recording: one that is to start asks for the back buffer, a
+/// frame is due, or a copy made before waits to be handed over.
 pub(crate) fn needs_a_present(now: Instant) -> bool {
     with(|state| {
+        if state.asked {
+            return true;
+        }
         let Some(every) = state.every else {
             return false;
         };
@@ -151,7 +157,8 @@ pub(crate) fn frames_must_come(now: Instant) -> bool {
 /// at least `bytes` to copy it into, if one is free.
 pub(crate) fn wanted(shown: Shown, bytes: u64, now: Instant) -> Option<Option<ID3D12Resource>> {
     with(|state| {
-        state.shown = Some(shown);
+        state.shown = Some((shown, now));
+        state.asked = false;
         let every = state.every?;
         // Nothing is copied while the player is away from the game.
         if !crate::pages::capture::sight::at_the_game(now) {
@@ -191,9 +198,14 @@ pub(crate) fn lost() {
     with(|state| state.in_flight = state.in_flight.saturating_sub(1));
 }
 
-/// The back buffer at the last present, if the game presented since the framework started.
-pub(crate) fn shown() -> Option<Shown> {
-    with(|state| state.shown)
+/// The back buffer at a present since `since`. None while there was none: the next present is asked for, as a
+/// mod is in one only for a reason, and what it saw long ago may have changed since.
+pub(crate) fn shown_since(since: Instant) -> Option<Shown> {
+    with(|state| {
+        let shown = state.shown.filter(|(_, at)| *at >= since);
+        state.asked = shown.is_none();
+        shown.map(|(shown, _)| shown)
+    })
 }
 
 /// Why frames cannot be taken, if they cannot.
@@ -231,6 +243,10 @@ mod tests {
     #[test]
     fn a_recording_asks_for_the_present_when_a_frame_is_due_or_on_its_way() {
         use crate::pages::capture::sight;
+        // A test there turns the drawing off for a while.
+        let _drawing = crate::pages::compose::FRAME_COUNT
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         let _alone = crate::pages::permissions::tests::ALONE
             .lock()
             .unwrap_or_else(PoisonError::into_inner);

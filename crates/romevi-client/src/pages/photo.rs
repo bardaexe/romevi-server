@@ -74,10 +74,17 @@ fn with<T>(work: impl FnOnce(&mut State) -> T) -> T {
 
 /// The server's photo orders, from the session's thread: they wait for a frame ([`next`]).
 pub(crate) fn receive(orders: &[Order]) {
+    receive_unless(orders, crate::pages::compose::takes_nothing());
+}
+
+/// The same; `impossible` is why this game takes no photo at all, if it takes none.
+fn receive_unless(orders: &[Order], impossible: Option<&str>) {
     for order in orders {
         if let Order::Photo(ask) = order {
             with(|state| {
-                if state.waiting.len() < MOST_WAITING {
+                if let Some(why) = impossible {
+                    fail(state, ask.id, why);
+                } else if state.waiting.len() < MOST_WAITING {
                     state.waiting.push_back(ask.clone());
                 } else {
                     fail(state, ask.id, "too many photos were asked for at once");
@@ -372,6 +379,18 @@ mod tests {
         assert!(with(|state| state.outbox.is_empty()));
         assert!(!waiting_at(start + LAUNCHER_PATIENCE));
         refused(&requests(), &[6], Refusal::NoLauncher);
+        clear();
+        permissions::clear();
+    }
+
+    #[test]
+    fn a_game_without_its_drawing_refuses_at_once_and_says_why() {
+        let _alone = alone(true);
+        receive_unless(&[order(8)], Some("no drawing"));
+        assert!(!waiting(), "nothing waits for a frame that never comes");
+        assert!(
+            matches!(&requests()[..], [ToServer::PhotoFailed(f)] if f.id == 8 && f.why == "no drawing")
+        );
         clear();
         permissions::clear();
     }

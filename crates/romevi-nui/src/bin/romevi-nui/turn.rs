@@ -349,6 +349,7 @@ pub(super) fn tell(host: &mut Host) -> bool {
         romevi_nui::h264::notes()
             .into_iter()
             .chain(romevi_nui::sound_tap::notes())
+            .chain(romevi_nui::jpeg::notes())
             .map(|text| FromHost::Log { text }),
     );
     say_all(&std::mem::take(&mut host.outbox))

@@ -18,6 +18,7 @@ use std::{
 use crate::{
     effects::Table,
     microphone::{Kept, Lost},
+    speech::{self, LastHeard, Spoken},
     stages::{Capturing, HeardSink, RecordSink},
 };
 use romevi_session::datagram::voice::{DEFAULT_VOLUME, MAX_VOLUME};
@@ -29,6 +30,9 @@ pub const SCENE_FRESH: Duration = Duration::from_secs(2);
 pub const TALK_LEASE: Duration = Duration::from_millis(250);
 /// A speaker counts as talking this long after their last frame.
 pub const STILL_TALKING: Duration = Duration::from_millis(400);
+/// A speaker speaks right now within this of a frame of theirs: a few frames, so that one that comes late
+/// is no pause.
+pub const SPEAKS_NOW: Duration = Duration::from_millis(120);
 /// Both volumes' default: as captured and as sent.
 pub const DEFAULT_PERCENT: u16 = 100;
 
@@ -258,8 +262,8 @@ struct Inner {
     renewed: Option<Instant>,
     /// The game drew the voice's sign lately.
     badge_shown: bool,
-    /// When each speaker was last heard.
-    heard: HashMap<u64, Instant>,
+    /// What was last heard of each speaker.
+    heard: HashMap<u64, LastHeard>,
     /// How this game hears other players, where a script changed it.
     hearing: HashMap<u64, Hearing>,
     /// The effects the server defined.
@@ -275,6 +279,10 @@ struct Inner {
     heard_sink: Option<Arc<dyn HeardSink>>,
     /// The microphone the player's own voice comes from in that recording.
     own_from: Kept,
+    /// When the player's own speech last went into it.
+    own_kept: Option<Instant>,
+    /// When a voice last went out with the player's own frames.
+    own_voice: Option<Instant>,
 }
 
 /// The state the game and the voice workers share.
@@ -428,27 +436,64 @@ impl Voice {
         let mut ids: Vec<u64> = inner
             .heard
             .iter()
-            .filter(|(_, at)| now.saturating_duration_since(**at) < STILL_TALKING)
+            .filter(|(_, last)| now.saturating_duration_since(last.at) < STILL_TALKING)
             .map(|(id, _)| *id)
             .collect();
         ids.sort_unstable();
         ids
     }
 
-    /// A frame of `speaker` was played at `now`.
-    pub(crate) fn heard(&self, speaker: u64, now: Instant) {
+    /// The speakers whose speech plays right now ([`SPEAKS_NOW`]), in order, each with whether it goes
+    /// into the recording of the game under way; not those who only hold their talk key. None while the
+    /// player turned everyone's voice off.
+    pub fn speaking(&self, now: Instant) -> Vec<(u64, bool)> {
+        let inner = self.lock();
+        if inner.settings.volume_percent == 0 {
+            return Vec::new();
+        }
+        let mut speaking: Vec<_> = inner
+            .heard
+            .iter()
+            .filter(|(_, last)| now.saturating_duration_since(last.at) < SPEAKS_NOW)
+            .filter(|(_, last)| speech::goes_on(last.voice, now))
+            .map(|(id, last)| (*id, last.recorded))
+            .collect();
+        speaking.sort_unstable();
+        speaking
+    }
+
+    /// Whether the player's own speech goes out right now, and whether it goes into the recording of
+    /// the game under way.
+    pub fn speaking_self(&self, now: Instant) -> Option<bool> {
+        if self.sign(now) != Some(Sign::Talking) {
+            return None;
+        }
+        let (kept, voice) = {
+            let inner = self.lock();
+            (inner.own_kept, inner.own_voice)
+        };
+        if !speech::goes_on(voice, now) {
+            return None;
+        }
+        Some(kept.is_some_and(|at| now.saturating_duration_since(at) < SPEAKS_NOW))
+    }
+
+    /// The frame `spoken` was played at `now`.
+    pub(crate) fn heard(&self, spoken: Spoken, now: Instant) {
+        let speaker = spoken.speaker;
         let mut inner = self.lock();
         if inner.heard.len() >= MAX_HEARD && !inner.heard.contains_key(&speaker) {
             let oldest = inner
                 .heard
                 .iter()
-                .min_by_key(|(_, at)| **at)
+                .min_by_key(|(_, last)| last.at)
                 .map(|(id, _)| *id);
             if let Some(oldest) = oldest {
                 inner.heard.remove(&oldest);
             }
         }
-        inner.heard.insert(speaker, now);
+        let last = LastHeard::after(inner.heard.get(&speaker), spoken, now);
+        inner.heard.insert(speaker, last);
     }
 
     /// The scene, if it was set less than [`SCENE_FRESH`] before `now`.
@@ -456,6 +501,16 @@ impl Voice {
         let inner = self.lock();
         let (at, scene) = inner.scene.as_ref()?;
         (now.saturating_duration_since(*at) < SCENE_FRESH).then(|| Arc::clone(scene))
+    }
+
+    /// The player's own speech went into the recording of the game at `now`.
+    pub(crate) fn own_kept(&self, now: Instant) {
+        self.lock().own_kept = Some(now);
+    }
+
+    /// A voice went out with the player's own frame captured at `now`.
+    pub(crate) fn own_voice(&self, now: Instant) {
+        self.lock().own_voice = Some(now);
     }
 
     /// How the microphone should capture at `now`; none while it should be closed: voice is
@@ -546,6 +601,7 @@ impl Voice {
     pub fn set_heard_sink(&self, sink: Option<Arc<dyn HeardSink>>) {
         let mut inner = self.lock();
         inner.own_from = Kept::Open;
+        inner.own_kept = None;
         inner.heard_sink = sink;
     }
 

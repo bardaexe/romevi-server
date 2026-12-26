@@ -12,7 +12,8 @@
 //! small enough that no frame outgrows a part of the capture stream ([`BUFFER_BITS`]).
 //!
 //! Tried on Windows 11 only. Where there is none (a Windows without its media features, a Wine without
-//! one), the recording is refused with the reason; one that hangs is given up after a while.
+//! one), the game's own Motion JPEG encoder records instead ([`super::fallback`]); one that hangs is
+//! given up after a while.
 
 use std::mem::ManuallyDrop;
 
@@ -26,10 +27,11 @@ use windows::Win32::System::Variant::{
 };
 use windows::core::{GUID, Interface};
 
+use super::super::convert::Range;
 use super::VideoEncoder;
 use super::platform::{Platform, platform};
 use super::stream::{Made, Stage};
-use romevi_session::mp4::{Sample, Writer};
+use romevi_session::mp4::{Codec, Sample, Writer};
 use romevi_session::screen::{TIMESCALE, Video};
 
 /// Seconds between key frames: a recording cut off, or played from a point, starts there.
@@ -149,6 +151,14 @@ fn samples(made: Vec<Made>) -> Vec<Sample> {
 }
 
 impl VideoEncoder for Encoder {
+    fn codec(&self) -> Codec {
+        Codec::H264
+    }
+
+    fn range(&self) -> Range {
+        Range::Video
+    }
+
     fn header(&self) -> Option<Vec<u8>> {
         self.header.clone()
     }
@@ -169,7 +179,7 @@ fn prove(encoder: &mut Encoder, (width, height): (u32, u32), video: Video) -> Re
     let (Ok(wide), Ok(high)) = (u16::try_from(width), u16::try_from(height)) else {
         return Err("the picture is too large".to_owned());
     };
-    let mut writer = Writer::new(wide, high);
+    let mut writer = Writer::h264(wide, high);
     if let Some(header) = encoder.header() {
         writer.learn(&header);
     }

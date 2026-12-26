@@ -25,15 +25,15 @@
     "aces": 39,
     "classes": 72,
     "commands": 38,
-    "convars": 184,
+    "convars": 185,
     "globals": 2,
     "manifest": 15,
-    "members": 901,
+    "members": 902,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 27,
-    "settings": 211,
+    "settings": 212,
     "shapes": 95
   },
   "classes": [
@@ -21408,7 +21408,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `world_loot`,\n`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,\n`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `world_loot`,\n`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,\n`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, `talking_faces`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -23229,7 +23229,7 @@
             "server"
           ],
           "summary": "Records the player's game into an MP4 file of this resource's, if they allowed it before they joined.",
-          "description": "The resource's manifest names `screen` in `permissions`, with the reason the player reads in their\nlauncher before they join; without it the call is an error. It records the game's picture as they see it, without any\npage of the server's or the framework's. A frame is\ntaken only while they are at the game. The player's own Windows encodes it\nas H.264 and AAC (about 400 MB an hour at 800 kbit/s with sound); every part written ends a whole\nfragment, so a recording cut off still plays.\n\nIts sound is the game's, what the server's pages play, the player's own voice while they talk, if they\nallowed `microphone` here, and the voices they hear of players who allowed it. The voices of everyone\nelse are left out: the player goes on hearing them. Sounds of other programs are not in it, and their\nWindows volume does not change it. When their PC cannot record sound, the picture is recorded without it\n`recording.Sound` is false and `recording.SilentReason` says why.\n\nThe promise resolves with the `Recording` once their game started it. It rejects with why:\n`the player did not allow recording their game`, `the player was not asked about recording their\ngame before joining; they are asked at their next join`, `the player has no launcher to be asked\nabout recording their game`, the name is taken or not a name, recordings are off\nor full on this server, as many are under way as the server allows, the player is being recorded already,\nor their game did not answer within 30 seconds; also with\n`this PC has no video encoder that works` (a Windows without one, some Wine or Proton setups) or when the\ngame draws in HDR. The bitrate is lowered to the owner's `recordings_max_screen_kbps`.\n\nWhat was on the player's screen is personal data: keep it only as long as your server needs it.",
+          "description": "The resource's manifest names `screen` in `permissions`, with the reason the player reads in their\nlauncher before they join; without it the call is an error. It records the game's picture as they see it, without any\npage of the server's or the framework's. A frame is\ntaken only while they are at the game. The player's own Windows encodes it\nas H.264 and AAC (about 400 MB an hour at 800 kbit/s with sound); every part written ends a whole\nfragment, so a recording cut off still plays.\n\nIts sound is the game's, what the server's pages play, the player's own voice while they talk, if they\nallowed `microphone` here, and the voices they hear of players who allowed it. The voices of everyone\nelse are left out: the player goes on hearing them. Sounds of other programs are not in it, and their\nWindows volume does not change it. When their PC cannot record sound, the picture is recorded without it\n`recording.Sound` is false and `recording.SilentReason` says why.\n\nOn a PC without a working H.264 encoder (such as a Windows N edition without its media features) the\ngame records Motion JPEG instead, in the same MP4 file and within\nthe same bitrate: a smaller picture (about 320 wide at 800 kbit/s, 640 at 1500), up to 15\nframes a second, every frame a whole picture. `recording:GetCodec()` and the file's `codec` say\nwhich it is. Desktop players (VLC, mpv), ffmpeg and your pages in the game play it; web browsers do not.\n\nThe promise resolves with the `Recording` once their game started it. It rejects with why:\n`the player did not allow recording their game`, `the player was not asked about recording their\ngame before joining; they are asked at their next join`, `the player has no launcher to be asked\nabout recording their game`, the name is taken or not a name, recordings are off\nor full on this server, as many are under way as the server allows, the player is being recorded already,\nor their game did not answer within 30 seconds; also when the\ngame draws in HDR. The bitrate is lowered to the owner's `recordings_max_screen_kbps`.\n\nWhat was on the player's screen is personal data: keep it only as long as your server needs it.",
           "params": [
             {
               "name": "options",
@@ -25280,6 +25280,33 @@
             {
               "title": "Stop a recording after a minute",
               "lua": "local function limit(recording)\n    while recording.Active and recording:GetSeconds() < 60 do\n        Thread.Wait(1000)\n    end\n    if recording.Active then recording:Stop() end\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        },
+        {
+          "id": "ref:method/Recording:GetCodec",
+          "name": "GetCodec",
+          "sides": [
+            "server"
+          ],
+          "summary": "The codec it is in: `h264` or `mjpeg` for the screen.",
+          "description": "A screen recording is `h264` from the player's Windows encoder, or `mjpeg` (Motion JPEG) on a PC\nwithout a working one. Its game's first part says which, about a second after it started: until\nthen this is nil. Once it ended, it is its file's.",
+          "params": [],
+          "returns": [
+            {
+              "type": "'h264'|'mjpeg'?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say when a replay is in the simpler format",
+              "lua": "local function note(recording, player)\n    Thread.Wait(2000)\n    if recording:GetCodec() == 'mjpeg' then\n        player:Notify('Your PC has no H.264 encoder: your replay is recorded in a simpler format')\n    end\nend\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/recording.api.toml"
@@ -36419,6 +36446,12 @@
           "type": "number",
           "optional": false,
           "doc": "How long it is."
+        },
+        {
+          "name": "codec",
+          "type": "'h264'|'mjpeg'?",
+          "optional": false,
+          "doc": "Its codec: `h264`, or `mjpeg` (Motion JPEG) when the player's PC had no H.264 encoder. Nil for a screen recording cut off before its first part."
         }
       ],
       "since": null,
@@ -41486,7 +41519,7 @@
       "table": "recordings",
       "key": "max_screen_kbps",
       "summary": "The most kbit/s a screen recording of a player (`player:RecordScreen`) is encoded at, 200 to 4000.",
-      "description": "A script that asks for more gets this. The server reads a screen recording from the player's\nconnection at most half as fast again as its bitrate, so it also bounds what a recording costs the\nplayer's upload; its sound comes on top. About 720 MB an hour at the default, with sound.",
+      "description": "A script that asks for more gets this. The server reads a screen recording from the player's\nconnection at most half as fast again as its bitrate, so it also bounds what a recording costs the\nplayer's upload; its sound comes on top. About 720 MB an hour at the default, with sound. A recording\nmade on a PC without an H.264 encoder (Motion JPEG) keeps to the same bitrate with a smaller picture,\na lower quality and fewer frames.",
       "type": "whole",
       "file_type": "integer",
       "takes": "a whole number from 200 to 4000 kbit/s",
@@ -42516,6 +42549,30 @@
       "example": "[prompts]\ntalk = false",
       "console_example": "set talk_prompt off",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/talking_faces",
+      "name": "talking_faces",
+      "table": "voice",
+      "key": "talking_faces",
+      "summary": "Players' mouths move while they talk on voice. Off: faces stay as the game has them.",
+      "description": "Each game plays the game's own talking clip on the face of every player whose voice it plays, and on its own player's while their voice goes out; nothing more goes over the network, and nobody sees a mouth move whose voice they do not hear. The clip is short and starts again while the player talks, so a mouth may move for up to a second and a half after they stopped. A held talk key without speech moves no mouth, loud noise does. The dead do not talk, and a face a resource animates with `PLAY_FACIAL_ANIM` is left alone for ten seconds. While a resource records a player's game, that game moves only the mouths of those whose voice is in the recording. A resource may turn it off for one player (`player:SetGameSystem`) or a bucket (`bucket:SetGameSystem`): that player's game then moves no face. Not checked in the game yet.",
+      "type": "switch",
+      "file_type": "boolean",
+      "takes": "`true` or `false` (on the console `on` or `off`)",
+      "range": null,
+      "default": "true",
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[voice]\ntalking_faces = false",
+      "console_example": "set talking_faces off",
+      "see": [
+        "ref:setting/voice_radius",
+        "ref:method/Player:SetGameSystem",
+        "ref:method/Bucket:SetGameSystem"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -44655,6 +44712,14 @@
       "type": "switch",
       "default": "on",
       "setting": "ref:setting/talk_prompt"
+    },
+    {
+      "id": "ref:convar/talking_faces",
+      "name": "talking_faces",
+      "summary": "Players' mouths move while they talk on voice. Off: faces stay as the game has them.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/talking_faces"
     },
     {
       "id": "ref:convar/tattoo_shops",

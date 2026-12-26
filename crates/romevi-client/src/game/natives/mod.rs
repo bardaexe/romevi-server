@@ -11,6 +11,7 @@
 //! held to their kind (`kind_checks`).
 
 mod execute;
+pub(crate) mod faces;
 pub(crate) mod fades;
 mod fault;
 mod kind_checks;

@@ -12,8 +12,9 @@
 //! own ([`Capture`], `CAPTURE <version>`), sent after every other stream of the connection: the
 //! game writes `PART <id> <length>` and that many bytes, at most [`PART_MAX`] a part. A voice
 //! recording is an Ogg Opus file, and each part is whole Ogg pages ([`ogg_pages`]); a screen
-//! recording is a fragmented MP4 file, and each part is whole boxes ([`crate::mp4::part_facts`]):
-//! what the server has written is a valid file at every part.
+//! recording is a fragmented MP4 file (H.264, or Motion JPEG without an H.264 encoder,
+//! [`crate::mp4::Codec`]), and each part is whole boxes ([`crate::mp4::part_facts`]): what the
+//! server has written is a valid file at every part.
 //!
 //! [`ToServer::RecordStarted`]: crate::packet::ToServer::RecordStarted
 //! [`ToServer::RecordRefused`]: crate::packet::ToServer::RecordRefused

@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 615, unsafe fn 212, unsafe impl 12
+romevi-client: blocks 615, unsafe fn 213, unsafe impl 12
 romevi-client: SAFETY: COM for this thread, stopped when this goes.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
@@ -469,6 +469,7 @@ romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
+romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise: a wrapper, whose object is a COM object with that method.
 romevi-client: SAFETY: the caller's promise: the movie is held by this thread.
 romevi-client: SAFETY: the caller's promise: the movie is new, ours, and on this thread.
@@ -608,7 +609,6 @@ romevi-client: SAFETY: this process's own handle and its own job, and locals of 
 romevi-client: SAFETY: this process's own handle.
 romevi-client: SAFETY: this process's own handle.
 romevi-client: SAFETY: this process's own job, and a list of the size said.
-romevi-client: SAFETY: this thread's own handle, which needs no closing.
 romevi-client: SAFETY: this thread's own pseudo-handle, valid for the call.
 romevi-client: SAFETY: this thread's own queue, the message ours.
 romevi-client: SAFETY: this thread's queue; nothing is removed.

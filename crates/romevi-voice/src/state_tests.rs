@@ -127,15 +127,15 @@ fn a_scene_goes_stale() {
 fn speakers_are_heard_lately_for_a_while() {
     let voice = Voice::new();
     let start = Instant::now();
-    voice.heard(7, start);
-    voice.heard(3, start + Duration::from_millis(100));
+    voice.heard(said(7, false), start);
+    voice.heard(said(3, false), start + Duration::from_millis(100));
     assert_eq!(
         voice.heard_recently(start + Duration::from_millis(200)),
         [3, 7]
     );
     assert_eq!(voice.heard_recently(start + STILL_TALKING), [3]);
     for id in 0..MAX_HEARD as u64 + 10 {
-        voice.heard(100 + id, start);
+        voice.heard(said(100 + id, false), start);
     }
     assert_eq!(voice.lock().heard.len(), MAX_HEARD);
 }
@@ -287,4 +287,71 @@ fn a_recording_opens_the_microphone_without_sending_anything_live() {
     voice.set_recording(Some(Arc::new(Nowhere::default())));
     voice.stopped();
     assert!(voice.capturing(start).is_none());
+}
+
+/// A frame of `speaker` with a voice in it.
+fn said(speaker: u64, recorded: bool) -> Spoken {
+    Spoken {
+        speaker,
+        recorded,
+        voice: true,
+    }
+}
+
+#[test]
+fn who_only_holds_the_talk_key_does_not_speak() {
+    let voice = Voice::new();
+    voice.started("talk".into());
+    let start = Instant::now();
+    let silent = Spoken {
+        voice: false,
+        ..said(4, false)
+    };
+    voice.heard(silent, start);
+    assert_eq!(voice.speaking(start), []);
+    assert_eq!(voice.heard_recently(start), [4], "their frames play");
+    // Speech, then the key still held in silence: it ends after the hold, not between two words.
+    voice.heard(said(4, false), start);
+    let word = start + speech::VOICE_HOLD / 2;
+    voice.heard(silent, word);
+    assert_eq!(voice.speaking(word), [(4, false)]);
+    let over = start + speech::VOICE_HOLD;
+    voice.heard(silent, over);
+    assert_eq!(voice.speaking(over), []);
+}
+
+#[test]
+fn the_players_own_held_key_is_no_speech_either() {
+    let voice = Voice::new();
+    let run = voice.started("talk".into());
+    let start = Instant::now();
+    voice.sending(run, 0, true);
+    assert_eq!(voice.sign(start), Some(Sign::Talking), "it goes out");
+    assert_eq!(voice.speaking_self(start), None);
+    voice.own_voice(start);
+    assert_eq!(voice.speaking_self(start), Some(false));
+    assert_eq!(voice.speaking_self(start + speech::VOICE_HOLD), None);
+}
+
+#[test]
+fn who_speaks_right_now_says_whether_it_is_recorded() {
+    let voice = Voice::new();
+    voice.started("talk".into());
+    let start = Instant::now();
+    voice.heard(said(4, true), start);
+    voice.heard(said(3, false), start);
+    assert_eq!(voice.speaking(start), [(3, false), (4, true)]);
+    voice.heard(said(4, false), start + SPEAKS_NOW / 2);
+    let later = start + SPEAKS_NOW;
+    assert_eq!(voice.speaking(later), [(4, false)], "the last frame counts");
+    assert_eq!(
+        voice.heard_recently(later),
+        [3, 4],
+        "a little longer for others"
+    );
+    voice.set_settings(Settings {
+        volume_percent: 0,
+        ..Settings::default()
+    });
+    assert_eq!(voice.speaking(later), [], "the player hears nobody");
 }

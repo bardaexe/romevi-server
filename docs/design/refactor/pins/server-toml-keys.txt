@@ -190,6 +190,7 @@ visibility.occlusion_map = occlusion_map: Text, Start
 visibility.occlusion_published = occlusion_published: Switch, Start
 visibility.rays = visibility_rays: Whole(50, 5000, " rays"), Live
 voice.radius = voice_radius: Number(1.0, 100.0, " metres"), Live
+voice.talking_faces = talking_faces: Switch, Live
 world.activities = activities: Switch, Live
 world.entity_report_check = entity_report_check: Choice(["off", "log", "refuse"]), Live
 world.known_model_players = known_model_players: Whole(0, 16, " players"), Live

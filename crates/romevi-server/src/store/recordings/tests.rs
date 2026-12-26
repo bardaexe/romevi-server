@@ -3,7 +3,7 @@
 
 //! Recordings on a real folder: names, the `.part` file and its rename, counts, range reads.
 
-use super::{Format, Shelf, valid_name};
+use super::{Codec, Format, Shelf, valid_name};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -70,6 +70,7 @@ fn a_recording_is_written_as_a_part_and_renamed_at_its_end() {
         ("hello.ogg", Format::Voice)
     );
     assert_eq!(listed[0].seconds, 2.0);
+    assert_eq!(listed[0].codec, Some(Codec::Opus));
     assert_eq!(shelf.used().values().sum::<u64>(), listed[0].bytes);
     assert!(
         shelf.begin("voicemail", "hello", Format::Voice).is_err(),
@@ -116,6 +117,62 @@ fn recordings_left_under_way_are_renamed_in_at_the_next_start() {
     assert_eq!(shelf.recover(), 0);
 }
 
+/// A screen recording's file in `codec`: its header, then a fragment of one picture.
+fn screen_file(codec: romevi_session::mp4::Codec) -> Vec<u8> {
+    use romevi_session::mp4::{Codec as Track, Sample, Writer};
+    let (mut writer, stream) = match codec {
+        Track::H264 => (
+            Writer::h264(320, 180),
+            vec![
+                0, 0, 1, 0x67, 66, 0, 30, 1, 0, 0, 1, 0x68, 0xCE, 0, 0, 1, 0x65, 9,
+            ],
+        ),
+        Track::Jpeg => (Writer::jpeg(320, 180), vec![0xFF, 0xD8, 9, 0xFF, 0xD9]),
+    };
+    writer.push(Sample { stream, at: 0 }).unwrap();
+    writer.finish(romevi_session::screen::TIMESCALE).concat()
+}
+
+#[test]
+fn a_screen_recordings_codec_is_read_from_its_file_also_after_a_recovery() {
+    let base = Base::new();
+    let shelf = base.shelf();
+    let codecs = [
+        ("h264", romevi_session::mp4::Codec::H264, Codec::H264),
+        ("mjpeg", romevi_session::mp4::Codec::Jpeg, Codec::Mjpeg),
+    ];
+    for (name, track, _) in codecs {
+        let mut writer = shelf.begin("replays", name, Format::Screen).unwrap();
+        writer.append(&screen_file(track)).unwrap();
+        if track == romevi_session::mp4::Codec::H264 {
+            assert!(writer.finish());
+        } else {
+            drop(writer);
+        }
+    }
+    assert_eq!(shelf.recover(), 1);
+    let listed = shelf.list("replays").unwrap();
+    let found: Vec<_> = listed
+        .iter()
+        .map(|info| (info.name.as_str(), info.codec))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("h264.mp4", Some(Codec::H264)),
+            ("mjpeg.mp4", Some(Codec::Mjpeg))
+        ]
+    );
+    assert!(listed.iter().all(|info| info.seconds == 1.0));
+    let mut writer = shelf.begin("replays", "cut", Format::Screen).unwrap();
+    writer.append(b"not a header").unwrap();
+    assert!(writer.finish());
+    assert_eq!(
+        shelf.info("replays", "cut.mp4").unwrap().unwrap().codec,
+        None
+    );
+}
+
 #[test]
 fn names_that_mean_something_else_are_refused() {
     for name in ["hello", "a-b_c", "X1"] {
@@ -130,4 +187,34 @@ fn names_that_mean_something_else_are_refused() {
     assert!(shelf.begin("../x", "a", Format::Voice).is_err());
     assert!(shelf.read("voicemail", "a.txt", 0, 1).is_err());
     assert!(shelf.read("voicemail", "../a.ogg", 0, 1).is_err());
+}
+
+#[test]
+fn a_files_length_is_read_once_and_again_when_it_is_another_file() {
+    let base = Base::new();
+    let shelf = base.shelf();
+    let keep = |samples: &[u64]| {
+        let mut writer = shelf.begin("voicemail", "hello", Format::Voice).unwrap();
+        for samples in samples {
+            writer.append(&page(*samples)).unwrap();
+        }
+        assert!(writer.finish());
+    };
+    let seconds = || {
+        shelf
+            .info("voicemail", "hello.ogg")
+            .unwrap()
+            .unwrap()
+            .seconds
+    };
+    keep(&[48_000]);
+    assert_eq!(seconds(), 1.0);
+    // The same number of bytes that say something else: the first reading counts.
+    std::fs::write(base.0.join("voicemail/hello.ogg"), page(96_000)).unwrap();
+    assert_eq!(seconds(), 1.0);
+    assert!(shelf.is_taken("voicemail", "hello", Format::Voice));
+    assert!(shelf.delete("voicemail", "hello.ogg").unwrap());
+    assert!(!shelf.is_taken("voicemail", "hello", Format::Voice));
+    keep(&[96_000]);
+    assert_eq!(seconds(), 2.0);
 }

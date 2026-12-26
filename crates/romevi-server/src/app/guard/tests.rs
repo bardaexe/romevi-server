@@ -224,6 +224,21 @@ fn what_the_server_does_to_a_player_is_told_with_what_it_explains() {
     assert_eq!(facts.iter().filter(|fact| stated(fact)).count(), 1);
 }
 
+/// A server as it comes: no anti-cheat lies beside it.
+#[test]
+fn without_an_anti_cheat_a_join_is_told_to_nobody_and_nothing_is_kept() {
+    let server = std::env::current_exe().unwrap();
+    assert_eq!(Program::beside(&server), None, "no process is started");
+    let (server, id, profile) = playing();
+    let hub = &server.shared;
+    let data = romevi_session::guard::wrap(&[1, 2, 3]).unwrap();
+    hub.guard_packet(id, &ToServer::GuardNote { data });
+    hub.guard_began();
+    assert!(!hub.guard.feed.is_open());
+    assert_eq!(hub.guard.feed.counts(), Default::default());
+    assert!(hub.flag_store().signals(profile).is_empty());
+}
+
 #[test]
 fn words_of_the_player_s_pc_pass_through_unread_and_no_faster_than_they_may() {
     let (server, id, _) = playing();

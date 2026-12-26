@@ -2361,6 +2361,16 @@
               "key": "https://docs.romevi.net/reference/setting/voice_radius"
             }
           }
+        },
+        "talking_faces": {
+          "default": true,
+          "description": "Players' mouths move while they talk on voice. Off: faces stay as the game has them.\n\nConsole: `set talking_faces`.",
+          "type": "boolean",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/talking_faces"
+            }
+          }
         }
       },
       "type": "object"

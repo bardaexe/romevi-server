@@ -39,6 +39,7 @@ pub(crate) mod spawn;
 pub(crate) mod spectate;
 pub(crate) mod streets;
 pub(crate) mod systems;
+pub(crate) mod talking;
 pub(crate) mod vehicles;
 
 pub(crate) use requests::{reports, requests};
@@ -138,6 +139,7 @@ pub(crate) fn clear() {
     crate::platform::features::clear();
     places::clear();
     systems::clear();
+    talking::clear();
     phone::clear();
     phone::model::clear();
     animations::clear();

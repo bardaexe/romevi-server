@@ -10,8 +10,9 @@ use std::collections::VecDeque;
 
 use romevi_session::screen::{SOUND_RATE, SOUND_UNIT};
 
-/// The most frames that wait to go out: two seconds.
-const WINDOW: usize = 2 * SOUND_RATE as usize;
+/// The most frames that wait to go out: all a ring holds, which come at once when the recording's thread was
+/// late, and a second more.
+const WINDOW: usize = (romevi_nui::sound::SECONDS + 1) * SOUND_RATE as usize;
 /// Frames a millisecond.
 pub(super) const MS: i64 = SOUND_RATE as i64 / 1000;
 /// The title's passes the clock's word is taken from together: one alone comes a little early or
@@ -158,6 +159,18 @@ mod tests {
 
     fn flat(frames: i64) -> Vec<f32> {
         vec![0.5; frames as usize * 2]
+    }
+
+    #[test]
+    fn what_waited_while_the_thread_was_late_is_all_in_it() {
+        let mut timeline = Timeline::<1>::new();
+        let late = romevi_nui::sound::SECONDS as i64 * i64::from(SOUND_RATE);
+        for pass in 0..late / PASS {
+            timeline.put(0, Kind::Steady, pass * PASS, &flat(PASS));
+        }
+        let heard = left(&mut timeline, late);
+        assert!(heard.len() as i64 > late - i64::from(SOUND_UNIT));
+        assert!(heard.iter().all(|sample| *sample == HALF), "no hole");
     }
 
     /// The left side of every unit that ends by `until`.

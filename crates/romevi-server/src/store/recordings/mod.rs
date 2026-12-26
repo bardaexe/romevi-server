@@ -10,10 +10,12 @@
 //! that plays: [`Shelf::recover`] renames such files in at the next start. A name already taken,
 //! by a recording or one under way, is never written over.
 
+mod codec;
 mod length;
 mod shelf;
 mod writer;
 
+pub(crate) use codec::Codec;
 pub(crate) use shelf::Shelf;
 pub(crate) use writer::Writer;
 
@@ -27,7 +29,7 @@ pub(crate) const MAX_NAME: usize = 64;
 pub(crate) enum Format {
     /// Ogg Opus: the player's voice.
     Voice,
-    /// H.264 in fragmented MP4: the player's screen.
+    /// H.264 or Motion JPEG in fragmented MP4: the player's screen.
     Screen,
 }
 
@@ -65,6 +67,8 @@ pub(crate) struct Info {
     pub bytes: u64,
     /// How long it is, as far as its file says.
     pub seconds: f64,
+    /// Its codec, when its file names one (a screen recording cut before its header has none).
+    pub codec: Option<Codec>,
 }
 
 /// Whether `name` may name a recording (without its extension): 1 to [`MAX_NAME`] of A-Z a-z

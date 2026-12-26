@@ -71,6 +71,8 @@ listen = "127.0.0.1:46060"
 [voice]
 # How far voices carry, in metres (1 to 100). Leave it out to turn voice off.
 radius = 30
+# true: players' mouths move while they talk.
+talking_faces = true
 
 [combat]
 # How far back a shot is judged against where its target was, in milliseconds (0 to 1000),

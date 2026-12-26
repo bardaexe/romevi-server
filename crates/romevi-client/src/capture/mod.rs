@@ -21,4 +21,4 @@ mod screen;
 mod upload;
 mod voice;
 
-pub(crate) use running::{clear, frame, holds, receive, requests};
+pub(crate) use running::{clear, faces_are, films, frame, holds, receive, requests};

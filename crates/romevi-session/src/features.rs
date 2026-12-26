@@ -29,7 +29,7 @@ const MAX_NAME: usize = 64;
 /// the server does not name, and the server's list of settings. A new system is a new entry
 /// here, not a change of the wire. The five `..._loot` systems after `world_loot` follow it on the
 /// server while nothing sets them; a game is told each as it is to be.
-pub const SYSTEMS: [(&str, bool); 65] = [
+pub const SYSTEMS: [(&str, bool); 66] = [
     ("phone", true),
     ("phone_camera", true),
     ("weapon_wheel", true),
@@ -95,6 +95,7 @@ pub const SYSTEMS: [(&str, bool); 65] = [
     ("death_filter", true),
     ("minimap_auto_hide", true),
     ("story_door_locks", false),
+    ("talking_faces", true),
 ];
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -239,6 +240,8 @@ mod tests {
         for (name, default) in SYSTEMS {
             assert_eq!(bare.system(name), default, "{name}");
         }
+        // Talking faces are on unless the server turns them off.
+        assert!(bare.system("talking_faces"));
     }
 
     #[test]

@@ -4,7 +4,7 @@
 //! Sound on its way to a recording of the game: from the thread that has it to the recording's, in
 //! the game itself or, for the pages', from the host to the game in memory they share ([`Memory`]).
 //!
-//! A [`Ring`] holds one second of stereo and when each stretch of it was written, in microseconds of
+//! A [`Ring`] holds a few seconds of stereo and when each stretch of it was written, in microseconds of
 //! [`crate::shm::clock`]. Whoever writes neither waits nor allocates: what does not fit, or comes
 //! while another writes, is left out and counted. The host runs the servers' pages, so what lies in
 //! shared memory is never trusted: a [`Reader`] keeps its own counts and passes over what cannot be.
@@ -18,11 +18,13 @@ pub use memory::Memory;
 
 /// The frames (a left and a right sample) a second.
 pub const RATE: usize = 48_000;
-/// The frames a ring holds: a second.
-const FRAMES: usize = RATE;
-/// The stretches a ring holds: a second of Web Audio's, the shortest there are (128 frames at
-/// 44.1 kHz, 345 a second), and room.
-const STRETCHES: usize = 512;
+/// The seconds a ring holds: on a PC the game keeps busy, whoever reads it may come late.
+pub const SECONDS: usize = 4;
+/// The frames a ring holds.
+const FRAMES: usize = SECONDS * RATE;
+/// The stretches a ring holds: Web Audio's, the shortest there are (128 frames at 44.1 kHz, 345 a second),
+/// and room.
+const STRETCHES: usize = SECONDS * 512;
 /// The pages' sounds taken at once, a ring each.
 pub const LANES: usize = 8;
 

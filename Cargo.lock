@@ -5561,6 +5561,7 @@ dependencies = [
  "png",
  "romevi-abi",
  "romevi-game",
+ "romevi-guard-api",
  "romevi-link",
  "romevi-natives",
  "romevi-nui",
@@ -5577,6 +5578,7 @@ dependencies = [
  "ureq",
  "windows",
  "zstd",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -5649,6 +5651,7 @@ dependencies = [
  "servo-media",
  "servo-media-dummy",
  "windows",
+ "zune-jpeg",
 ]
 
 [[package]]

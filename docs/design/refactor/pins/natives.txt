@@ -317,6 +317,8 @@ src/world/systems/world_loot.rs::carry_out_step: IS_ENTITY_ATTACHED
 src/world/systems/world_loot.rs::show: SET_ENTITY_VISIBLE/2 SET_PICKUP_NOT_LOOTABLE/2
 src/world/systems/world_loot.rs::safe_state: _SET_ROBBERY_SAFE_STATE/2
 src/world/systems/world_loot.rs::set_money: _SET_ENTITY_ROBBERY_INFO
+src/world/talking/game.rs::play: DOES_ANIM_DICT_EXIST REQUEST_ANIM_DICT HAS_ANIM_DICT_LOADED PLAY_FACIAL_ANIM/3
+src/world/talking/mod.rs::face: IS_PED_DEAD_OR_DYING/2
 src/world/vehicles/board.rs::place: SET_PED_INTO_VEHICLE/3
 src/world/vehicles/board.rs::instead: CLEAR_PED_TASKS/3 GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS/1
 src/world/vehicles/board.rs::answered: SET_PED_INTO_VEHICLE/3

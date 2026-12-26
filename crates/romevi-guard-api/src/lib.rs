@@ -9,6 +9,7 @@
 //! - [`reply`]: what comes back, a [`signal`] about a player above all.
 //! - [`host`]: the messages between a server and the process that runs the library for it.
 //! - [`pipe`]: the messages between the game and the anti-cheat program on a player's PC.
+//! - [`topic`]: the questions a game knows on it.
 //! - [`library`]: the C functions a server calls the library through, and their safe wrapper.
 //! - [`stub`]: the library's place when there is none: it takes everything and says nothing.
 //!
@@ -28,6 +29,7 @@ pub mod pipe;
 pub mod reply;
 pub mod signal;
 pub mod stub;
+pub mod topic;
 
 pub use codec::Malformed;
 pub use facts::Fact;

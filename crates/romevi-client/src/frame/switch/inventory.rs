@@ -150,6 +150,12 @@ pub(crate) const PARTS: &[Part] = &[
         leave: |_| world::sitting::clear(),
         holds: nothing_kept,
     },
+    // A face's clip ends by itself.
+    Part {
+        name: "talking",
+        leave: |_| world::talking::clear(),
+        holds: world::talking::holds,
+    },
     Part {
         name: "roll",
         leave: |_| world::roll::clear(),
@@ -206,6 +212,11 @@ pub(crate) const PARTS: &[Part] = &[
         name: "session",
         leave: |_| {},
         holds: || crate::platform::session::current().is_some(),
+    },
+    Part {
+        name: "guard words",
+        leave: |_| crate::platform::guard::clear(),
+        holds: crate::platform::guard::holds,
     },
     // The old session unloads its pages and ends the permissions' thread before it says it ended;
     // this part makes sure of both, before the next server's pages show.

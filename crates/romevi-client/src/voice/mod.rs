@@ -133,6 +133,17 @@ pub(crate) fn heard_by(sink: Option<Arc<dyn romevi_voice::stages::HeardSink>>) {
     VOICE.set_heard_sink(sink);
 }
 
+/// The players whose speech this game plays right now, for their faces: each with whether it goes into the
+/// recording of the game under way.
+pub(crate) fn speaking(now: Instant) -> Vec<(u64, bool)> {
+    VOICE.speaking(now)
+}
+
+/// The same of the local player's own speech, while it goes out.
+pub(crate) fn speaking_self(now: Instant) -> Option<bool> {
+    VOICE.speaking_self(now)
+}
+
 /// One of the game's voice calls an in-game function makes about another player
 /// (`romevi_session::datagram::voice::local`): its answer, or why not.
 pub(crate) fn local(call: u64, args: &[Value]) -> Result<Vec<Value>, String> {

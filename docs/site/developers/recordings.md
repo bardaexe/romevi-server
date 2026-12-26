@@ -59,6 +59,7 @@ and rejects with why not:
 | `the player did not allow recording their game` | They said no, or took their yes back |
 | `the player was not asked about recording their game before joining; they are asked at their next join` | Your resource started, or came to name `screen`, after they joined |
 | `the player has no launcher to be asked about recording their game` | There is none (a bot), or it does not answer |
+| `the player's game did not record: the player's game runs in a safe start, without ROME VI's drawing` | Their last starts failed, so this one leaves out what draws over the game. Once it reached the world, their next start is a normal one |
 
 It also rejects when the name is taken or not a name, recordings
 are off or full on this server, as many are under way as the server allows, the player is being recorded
@@ -116,11 +117,11 @@ end)
 - A page you show on the player's in-game phone is part of the game's picture, so it is in the
   recording. Pages over the game are not.
 - The player's own Windows encodes it (H.264) on the processor, whatever their graphics card. The
-  encoder is tried before the recording starts: a PC without one that works (such as a Windows N
-  edition without its media features) refuses with `this PC has no video encoder
-  that works`, and one that stops working later ends the recording (`failed`). The game goes on either
-  way. A game drawn in HDR is refused too, as for screenshots. Tested on Windows 11 with an NVIDIA
-  card only; recordings of the game were never tried on Linux (Wine or Proton).
+  encoder is tried before the recording starts; without one that works the game records
+  [Motion JPEG](#without-an-h264-encoder). One that stops working later ends the recording
+  (`failed`). The game goes on either way. A game drawn in HDR is refused, as for screenshots. Tested
+  on Windows 11 with an NVIDIA card only; recordings of the game were never tried on Linux (Wine or
+  Proton).
 - `recording.Kind` is `'screen'`. Its file is H.264 and AAC in fragmented MP4, about 400 MB an hour at
   800 kbit/s and 1.8 GB at 4000. A key frame comes every two seconds, and every part written
   ends a whole fragment, so a recording cut off still plays up to its last second. It plays in a
@@ -157,10 +158,46 @@ permissions {
 - `recording.Sound` says whether it has sound. When the player's PC cannot record it, the picture is
   recorded without, and `recording.SilentReason` says why. `sound = false` leaves it out.
 
+### Without an H.264 encoder
+
+Some PCs have no working H.264 encoder, such as a Windows N edition without its media features. There
+the player's game records **Motion JPEG** instead: every frame a whole JPEG picture, in the same
+fragmented MP4 file with the same name, and with its sound beside it if that can be had. The server's
+log says so for each recording.
+
+- It keeps to the same bitrate, so the server's limits and the player's upload hold as for H.264.
+  Motion JPEG takes many times H.264's bytes for the same picture, so the game gives up, in order,
+  picture size (once, at the start), quality, then frames: at 800 kbit/s about 320 pixels wide,
+  at 1500 about 640, never more than 15 frames a second. Measured on pictures of the game: at 800 kbit/s
+  12 to 15 frames a second, coarse but with everything to be recognised; at 1500 a clear picture with 8 to
+  13; at 4000 the same size with 15. A resource that wants a sharper fallback
+  asks a higher `kbps` (and the owner allows it with `recordings_max_screen_kbps`).
+- [`recording:GetCodec()`](ref:method/Recording:GetCodec) says `'h264'` or `'mjpeg'` once the
+  first part arrived (about a second in; nil before), and the file's `codec` says it afterwards.
+- Every frame is a key frame, so a desktop player can jump to any frame.
+- It plays in [your pages](pages.md) in the game, in desktop players (VLC, mpv) and ffmpeg, but not
+  in a web browser. The server keeps the file as the player's game made it; to hand it to a browser,
+  convert it outside the server, for example `ffmpeg -i replay.mp4 -c:v libvpx-vp9 replay.webm`.
+- It was tried on Windows 11 only, with an encoder that failed on purpose: never on a Windows N
+  edition, Proton or Wine. An encoder that hangs instead of failing still refuses the recording.
+
+```lua
+Recording.OnEnded(function(recording, reason, file)
+    if file and file.codec == 'mjpeg' then
+        print(('%s was recorded without an H.264 encoder: convert it for a browser'):format(file.name))
+    end
+end)
+```
+
 ## The files
 
 A recording is an MP4 file in your resource's own folder of recordings, apart from its [files](storage.md). Every part written is a whole file, so
 a recording cut off (the player left, the server stopped) still plays.
+
+In a [page](pages.md) in the game a recording plays from its beginning to its end. It cannot jump there: setting
+`currentTime` stops the picture, and `loop` does not begin again. To show it once more, set the video's `src`
+anew. This holds for H.264 and Motion JPEG. Where a page needs to jump, make a plain MP4 of the file outside
+the server first, without loss: `ffmpeg -i replay.mp4 -c copy -movflags +faststart plain.mp4`.
 
 - [`Recording.List()`](ref:function/Recording.List) and
   [`Recording.GetInfo(name)`](ref:function/Recording.GetInfo) say what is kept.

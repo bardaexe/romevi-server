@@ -574,6 +574,7 @@
 ---@field kind 'screen' What it is of.
 ---@field bytes integer Its size.
 ---@field seconds number How long it is.
+---@field codec 'h264'|'mjpeg'? Its codec: `h264`, or `mjpeg` (Motion JPEG) when the player's PC had no H.264 encoder. Nil for a screen recording cut off before its first part.
 
 ---What `Recording.GetUsage` gives.
 ---@class RecordingUsage

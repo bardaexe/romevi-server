@@ -156,19 +156,29 @@ pub(crate) unsafe fn execute(
     RUNNING.with(|running| *running.borrow_mut() = previous);
     match outcome {
         Ok(results) => {
-            // A resource's screen fade, its models and what it changed of the player's own person
-            // are kept, to take back what it leaves.
             if resource != FRAMEWORK {
-                super::fades::note(resource, native, args);
-                crate::game::model_hold::note(resource, native, args);
                 // SAFETY: the caller's promise.
-                unsafe { super::own_ped::note(image, resource, native, args) };
+                unsafe { note(image, resource, native, args) };
             }
             Ok(results)
         }
         Err(Failed::Refused(why)) => Err(why),
         Err(Failed::Fatal(ending)) => crate::platform::fatal::end(ending),
     }
+}
+
+/// `resource` ran `native`, and the game took it: its screen fade, its models and what it changed of the
+/// player's own person are kept, to take back what it leaves; and the face it animates is its own for a
+/// while.
+///
+/// # Safety
+/// Inside the framework's script scope (from `Owner::tick`), in the framework's tick.
+unsafe fn note(image: &Image, resource: &str, native: &romevi_natives::Native, args: &[Value]) {
+    super::fades::note(resource, native, args);
+    super::faces::note(native, args);
+    crate::game::model_hold::note(resource, native, args);
+    // SAFETY: the caller's promise.
+    unsafe { super::own_ped::note(image, resource, native, args) };
 }
 
 /// Run one of the framework's own natives now, checked like the ones the server sends.

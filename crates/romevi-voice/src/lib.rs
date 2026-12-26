@@ -32,6 +32,7 @@ pub mod effects;
 pub mod engine;
 pub mod microphone;
 pub mod packet;
+mod speech;
 pub mod stages;
 pub mod state;
 pub mod wav;

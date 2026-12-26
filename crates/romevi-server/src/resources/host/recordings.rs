@@ -72,10 +72,8 @@ impl Host {
                 Some(video) => Of::Screen(screen_video(&table.limits(), video), sound),
             };
             let begun = if name.is_empty() {
-                (0..NAME_TRIES)
-                    .map(|attempt| default_name(of, player, attempt))
-                    .find_map(|name| table.begin((id, player, of), &resource, &name, now).ok())
-                    .ok_or_else(|| "no name was free for the recording".to_owned())
+                let names = (0..NAME_TRIES).map(|attempt| default_name(of, player, attempt));
+                table.begin_unnamed((id, player, of), &resource, names, now)
             } else {
                 table.begin((id, player, of), &resource, &name, now)
             };

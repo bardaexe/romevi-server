@@ -101,7 +101,7 @@ const PLACES_TABLE: &str = "places";
 const GAME: &str = "game";
 
 /// The game systems whose place in server.toml their name does not say.
-const SYSTEM_PLACES: [(&str, Place); 7] = [
+const SYSTEM_PLACES: [(&str, Place); 8] = [
     ("phone", place("phone", "enabled")),
     ("phone_camera", place("phone", "camera")),
     ("death_system", place("death", "enabled")),
@@ -109,6 +109,7 @@ const SYSTEM_PLACES: [(&str, Place); 7] = [
     ("wasted_screen", place("death", "wasted_screen")),
     ("minimap", place("hud", "minimap")),
     ("minimap_auto_hide", place("hud", "minimap_auto_hide")),
+    ("talking_faces", place("voice", "talking_faces")),
 ];
 /// The ends and the beginning of a game system's name that say its table.
 const HUD_SUFFIX: &str = "_hud";

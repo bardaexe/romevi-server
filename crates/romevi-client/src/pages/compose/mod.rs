@@ -69,7 +69,7 @@ mod tally;
 mod tests;
 mod upload;
 
-pub(crate) use device::{transition, warm};
+pub(crate) use device::{takes_nothing, transition, warm};
 pub use draw::{drawn_lately, missed, present, skip, wanted};
 pub(crate) use tally::behind;
 #[cfg(test)]

@@ -1,18 +1,19 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A screen recording's thread ([`super`]): the encoders made and tried, then each frame grabbed read,
-//! encoded and written, the sound heard meanwhile beside it, and at the end what the encoders held
-//! and the last fragment.
+//! A screen recording's thread ([`super`]): the encoder chosen ([`super::choice`]) and the sound's
+//! made and tried, then each frame grabbed read, encoded and written, the sound heard meanwhile
+//! beside it, and at the end what the encoders held and the last fragment.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use romevi_session::mp4::{AAC_LC_48000_STEREO, Sample, TooLarge, Writer};
+use romevi_session::mp4::{AAC_LC_48000_STEREO, Codec, Sample, TooLarge, Writer};
 use romevi_session::record::End;
 use romevi_session::screen::{TIMESCALE, Video};
 
+use super::choice;
 use super::encoder::{Make, VideoEncoder};
 use super::sound::{self, Sound};
 use super::{Shared, convert};
@@ -34,7 +35,8 @@ const NANOS: u128 = 1_000_000_000;
 pub(super) struct Job {
     pub(super) id: u64,
     pub(super) video: Video,
-    pub(super) size: (u32, u32),
+    /// The size of the game's picture.
+    pub(super) shown: (u32, u32),
     /// What makes its sound, for a recording that is to have some.
     pub(super) sound: Option<sound::Make>,
     pub(super) upload: Arc<Upload>,
@@ -43,34 +45,42 @@ pub(super) struct Job {
 
 impl Job {
     /// The whole recording, on its thread, with the encoder `make` gives.
+    ///
+    /// It works as any thread of the game does. It has little to do, but that in time: one that yielded got no
+    /// processor for seconds on a busy PC, and the sound had holes. A recording given up while the encoders are
+    /// tried goes no further.
     pub(super) fn run(self, make: Make) {
-        yield_to_the_game();
-        let (width, height) = self.size;
-        let mut encoder = match make(width, height, self.video) {
-            Ok(encoder) => encoder,
-            Err(why) => return self.shared.answer(Err(why)),
-        };
-        let (Ok(wide), Ok(high)) = (u16::try_from(width), u16::try_from(height)) else {
+        let given_up = || self.shared.stop.load(Ordering::Acquire);
+        let (mut encoder, size) = choice::choose(make, self.shown, self.video);
+        let (Ok(wide), Ok(high)) = (u16::try_from(size.0), u16::try_from(size.1)) else {
             return self
                 .shared
                 .answer(Err("the picture is too large".to_owned()));
         };
+        if given_up() {
+            return;
+        }
         // Without sound it is recorded all the same, and the server is told why.
         let (mut sound, silent) = match self.sound.map(|make| make()) {
             Some(Ok(sound)) => (Some(sound), None),
             Some(Err(why)) => (None, Some(why)),
             None => (None, None),
         };
+        if given_up() {
+            return;
+        }
         self.shared.answer(Ok(silent));
-        let mut writer = if sound.is_some() {
-            Writer::with_sound(wide, high, AAC_LC_48000_STEREO)
-        } else {
-            Writer::new(wide, high)
+        let mut writer = match encoder.codec() {
+            Codec::H264 => Writer::h264(wide, high),
+            Codec::Jpeg => Writer::jpeg(wide, high),
         };
+        if sound.is_some() {
+            writer = writer.with_sound(AAC_LC_48000_STEREO);
+        }
         if let Some(header) = encoder.header() {
             writer.learn(&header);
         }
-        let end = self.frames(encoder.as_mut(), &mut writer, &mut sound);
+        let end = self.frames((encoder.as_mut(), size), &mut writer, &mut sound);
         let last = encoder.end();
         let _ = self.write(&mut writer, last);
         if let Some(sound) = sound
@@ -85,7 +95,7 @@ impl Job {
     /// at.
     fn frames(
         &self,
-        encoder: &mut dyn VideoEncoder,
+        (encoder, size): (&mut dyn VideoEncoder, (u32, u32)),
         writer: &mut Writer,
         sound: &mut Option<Sound>,
     ) -> u64 {
@@ -116,13 +126,16 @@ impl Job {
                 continue;
             };
             pictured = Instant::now();
-            let (width, height) = self.size;
-            let picture = frame.read(|view| convert::nv12(view, width, height));
             if let Some(sound) = sound {
                 sound.begin(frame.at);
             }
             let at = ticks_since(*begun.get_or_insert(frame.at), frame.at);
             end = at + u64::from(self.video.ticks_per_frame());
+            if !encoder.due(at) {
+                screen_grab::give_back(frame);
+                continue;
+            }
+            let picture = frame.read(|view| convert::nv12(view, size.0, size.1, encoder.range()));
             screen_grab::give_back(frame);
             let fed = picture
                 .map_err(|why| (End::Failed, why))
@@ -205,13 +218,4 @@ pub(super) fn without_picture(pictured: &mut Instant, now: Instant, must_come: b
 fn ticks_since(begun: Instant, at: Instant) -> u64 {
     let nanos = at.saturating_duration_since(begun).as_nanos();
     u64::try_from(nanos * u128::from(TIMESCALE) / NANOS).unwrap_or(u64::MAX)
-}
-
-/// This thread works only on what the game leaves of the processor.
-fn yield_to_the_game() {
-    use windows::Win32::System::Threading::{
-        GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL,
-    };
-    // SAFETY: this thread's own handle, which needs no closing.
-    let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL) };
 }

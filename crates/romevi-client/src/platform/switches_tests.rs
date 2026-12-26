@@ -27,11 +27,12 @@ const ON: [&str; 12] = [
 ];
 
 /// What the launcher, the runtime or the framework itself hands over at every start that needs it.
-const GIVEN: [&str; 17] = [
+const GIVEN: [&str; 18] = [
     "ROMEVI_ASSETS_DIR",
     "ROMEVI_ASSETS_DRIVE",
     "ROMEVI_CLIENT_DLL",
     "ROMEVI_GUARD_COUNTERS",
+    "ROMEVI_GUARD_PIPE",
     "ROMEVI_HOME",
     "ROMEVI_KEPT_LINK",
     "ROMEVI_LAUNCHER_",
@@ -85,11 +86,12 @@ const UNREAD: [&str; 5] = [
 ];
 
 /// Only tests name them.
-const TESTS: [&str; 7] = [
+const TESTS: [&str; 8] = [
     "ROMEVI_GAME_IMAGE",
     "ROMEVI_LAUNCHER_TEST_SECRET",
     "ROMEVI_LIVE_SERVER",
     "ROMEVI_NUI_TEST_SETTING",
+    "ROMEVI_SCREEN_IN",
     "ROMEVI_SCREEN_OUT",
     "ROMEVI_TEST_FOLDER",
     "ROMEVI_TEST_STAND_IN",

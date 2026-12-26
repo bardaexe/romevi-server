@@ -317,7 +317,7 @@ These limits hold:
 | [`recordings_max_total_mb`](ref:setting/recordings_max_total_mb) | `8192` | The most every resource keeps together, in MiB. |
 | [`recordings_max_at_once`](ref:setting/recordings_max_at_once) | `32` | The most recordings under way on the whole server. |
 | [`recordings_max_minutes`](ref:setting/recordings_max_minutes) | `10` | The longest one recording runs, in minutes (at most 60). |
-| [`recordings_max_screen_kbps`](ref:setting/recordings_max_screen_kbps) | `1500` | The most kbit/s a screen recording is encoded at, 200 to 4000; a script that asks for more gets this. |
+| [`recordings_max_screen_kbps`](ref:setting/recordings_max_screen_kbps) | `1500` | The most kbit/s a screen recording is encoded at, 200 to 4000; a script that asks for more gets this. A recording made on a PC without an H.264 encoder keeps to it with a smaller picture, a lower quality and fewer frames. |
 
 ```toml
 [recordings]
