@@ -154,9 +154,10 @@ impl Hub {
         self.in_turn(|world| ((), world.event_settled(id, allowed, &settings, moment)));
     }
 
-    /// The event cash `player` gains now is from, if they take part in one, with what
-    /// `world_event_reward_limit` leaves of it.
-    pub(crate) fn event_reward(&self, player: PlayerId) -> Option<Reward> {
+    /// The event the `amount` of cash `player` gains now is from, if they take part in one, with
+    /// how much of it `world_event_reward_limit` allows. That much waits until
+    /// [`Hub::event_reward_settled`].
+    pub(crate) fn event_reward(&self, player: PlayerId, amount: i64) -> Option<Reward> {
         let limit = self
             .convars
             .read()
@@ -168,12 +169,14 @@ impl Hub {
             .unwrap_or(DEFAULT_REWARD_LIMIT);
         let limit = i64::try_from(limit).unwrap_or(i64::MAX);
         let now = self.moment().now;
-        self.world(|world| world.world_events.reward(player, limit, now))
+        self.world(|world| world.world_events.reward(player, amount, limit, now))
     }
 
-    /// `player` gained `amount` from event `id`.
-    pub(crate) fn event_paid(&self, id: u32, player: PlayerId, amount: i64) {
-        self.world(|world| world.world_events.paid(id, player, amount));
+    /// The `amount` of event `id` that waited for `player` was `paid`, or refused.
+    pub(crate) fn event_reward_settled(&self, id: u32, player: PlayerId, amount: i64, paid: bool) {
+        self.world(|world| {
+            world.world_events.reward_settled(id, player, amount, paid);
+        });
     }
 
     /// The events that run, by id.

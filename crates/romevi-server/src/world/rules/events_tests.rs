@@ -13,7 +13,7 @@ use romevi_session::{Motion, Order, Player, PlayerId, Transform};
 use crate::config::EventZone;
 use crate::world::decisions::Decisions;
 use crate::world::entities::{Lifetimes, Origin, known_models::ModelRules};
-use crate::world::events::{EndReason, How, LOOK_EVERY, OWNER, Refusal, Rules, Start};
+use crate::world::events::{EndReason, Events, How, LOOK_EVERY, OWNER, Refusal, Rules, Start};
 use crate::world::features::{Features, rules::Scope};
 use crate::world::roster::{Requester, Seat};
 use crate::world::routing::Sky;
@@ -134,6 +134,7 @@ impl Stage {
                 player_parked: 64,
                 closed: false,
             },
+            map_objects: None,
         };
         self.world
             .entities
@@ -431,25 +432,52 @@ fn an_event_that_is_over_pays_for_half_a_minute() {
     stage.round();
     let event = stage.start(1, CAR_CRASH, PLACE).event.unwrap();
     let events = &mut stage.world.world_events;
-    assert_eq!(events.reward(id(1), LIMIT, stage.now), None);
+    assert_eq!(events.reward(id(1), LIMIT, LIMIT, stage.now), None);
     events.take_part(event, id(1), How::Near);
-    events.paid(event, id(1), 40);
-    let left = |stage: &Stage, after: Duration| {
-        let reward = stage
-            .world
-            .world_events
-            .reward(id(1), LIMIT, stage.now + after)?;
+    events.reward_settled(event, id(1), 40, true);
+    // What is left of the limit, asked for whole and given back.
+    let left = |stage: &mut Stage, after: Duration| {
+        let events = &mut stage.world.world_events;
+        let reward = events.reward(id(1), LIMIT, LIMIT, stage.now + after)?;
         assert_eq!((reward.event, reward.total), (event, 40));
-        Some(reward.left)
+        events.reward_settled(event, id(1), reward.allowed, false);
+        Some(reward.allowed)
     };
-    assert_eq!(left(&stage, Duration::ZERO), Some(60));
+    assert_eq!(left(&mut stage, Duration::ZERO), Some(60));
     stage.ended(1);
-    assert_eq!(left(&stage, Duration::from_secs(30)), Some(60));
-    assert_eq!(left(&stage, Duration::from_secs(31)), None);
-    assert_eq!(
-        stage.world.world_events.reward(id(2), LIMIT, stage.now),
-        None
-    );
+    assert_eq!(left(&mut stage, Duration::from_secs(30)), Some(60));
+    assert_eq!(left(&mut stage, Duration::from_secs(31)), None);
+    let events = &mut stage.world.world_events;
+    assert_eq!(events.reward(id(2), LIMIT, LIMIT, stage.now), None);
+}
+
+#[test]
+fn rewards_that_wait_together_stay_within_the_limit() {
+    const LIMIT: i64 = 100;
+    let mut stage = Stage::new(&[(1, HERE), (2, HERE)]);
+    stage.round();
+    let event = stage.start(1, CAR_CRASH, PLACE).event.unwrap();
+    let now = stage.now;
+    let events = &mut stage.world.world_events;
+    events.take_part(event, id(1), How::Near);
+    events.take_part(event, id(2), How::Near);
+    let ask = |events: &mut Events, player: u64| {
+        let reward = events.reward(id(player), 70, LIMIT, now).unwrap();
+        (reward.total, reward.allowed)
+    };
+    assert_eq!(ask(events, 1), (0, 70));
+    assert_eq!(ask(events, 1), (0, 30), "the first still waits");
+    assert_eq!(ask(events, 1), (0, 0));
+    assert_eq!(ask(events, 2), (0, 70), "each player has their own");
+    events.reward_settled(event, id(1), 70, false);
+    events.reward_settled(event, id(1), 30, true);
+    assert_eq!(ask(events, 1), (30, 70), "a refused one is given back");
+    // The event ends while one waits: it still counts.
+    stage.ended(1);
+    let events = &mut stage.world.world_events;
+    assert_eq!(ask(events, 1), (30, 0));
+    events.reward_settled(event, id(1), 70, true);
+    assert_eq!(ask(events, 1), (100, 0));
 }
 
 #[test]

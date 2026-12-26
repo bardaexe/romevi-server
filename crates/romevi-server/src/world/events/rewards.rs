@@ -23,20 +23,27 @@ pub(super) struct Over {
     paid: BTreeMap<PlayerId, i64>,
 }
 
-/// What a player may still gain from an event.
+/// What a player may gain from an event now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Reward {
     pub(crate) event: u32,
     /// What they gained from it so far.
     pub(crate) total: i64,
-    /// What is left of the owner's limit.
-    pub(crate) left: i64,
+    /// How much of the gain the owner's limit allows.
+    pub(crate) allowed: i64,
 }
 
 impl Events {
-    /// The event cash `player` gains now is from, the latest they take part in, with what
-    /// `limit` leaves of it. None when they take part in none.
-    pub(crate) fn reward(&self, player: PlayerId, limit: i64, now: Instant) -> Option<Reward> {
+    /// The event the `amount` of cash `player` gains now is from, the latest they take part in,
+    /// with how much of it `limit` allows. That much waits, and counts against the limit, until
+    /// [`Events::reward_settled`]. None when they take part in none.
+    pub(crate) fn reward(
+        &mut self,
+        player: PlayerId,
+        amount: i64,
+        limit: i64,
+        now: Instant,
+    ) -> Option<Reward> {
         let running = self
             .running
             .iter()
@@ -50,11 +57,31 @@ impl Events {
             .filter(|over| now.saturating_duration_since(over.ended) <= PAYS_AFTER)
             .filter_map(|over| Some((over.id, *over.paid.get(&player)?)));
         let (event, total) = running.chain(over).next()?;
+        let waiting = self.waiting.get(&(event, player)).copied().unwrap_or(0);
+        let left = limit.saturating_sub(total).saturating_sub(waiting);
+        let allowed = amount.min(left).max(0);
+        if allowed > 0 {
+            self.waiting
+                .insert((event, player), waiting.saturating_add(allowed));
+        }
         Some(Reward {
             event,
             total,
-            left: (limit - total).max(0),
+            allowed,
         })
+    }
+
+    /// The `amount` of event `id` that waited for `player` was `paid`, or refused.
+    pub(crate) fn reward_settled(&mut self, id: u32, player: PlayerId, amount: i64, paid: bool) {
+        if let Some(waiting) = self.waiting.get_mut(&(id, player)) {
+            *waiting = waiting.saturating_sub(amount);
+            if *waiting <= 0 {
+                self.waiting.remove(&(id, player));
+            }
+        }
+        if paid {
+            self.paid(id, player, amount);
+        }
     }
 
     /// What event `id` is: one that runs, waits for the resources or was over lately.
@@ -70,7 +97,7 @@ impl Events {
     }
 
     /// `player` gained `amount` from event `id`.
-    pub(crate) fn paid(&mut self, id: u32, player: PlayerId, amount: i64) {
+    fn paid(&mut self, id: u32, player: PlayerId, amount: i64) {
         let book = match self.running.get_mut(&id) {
             Some(running) => &mut running.paid,
             None => match self.over.iter_mut().find(|over| over.id == id) {

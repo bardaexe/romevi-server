@@ -24,8 +24,8 @@ use crate::app::Hub;
 use crate::world::checks::Check;
 use crate::world::decisions::Decisions;
 use crate::world::money::{
-    Answer, Balances, Cause, Change, FROM_GAME, FromGame, Proposal, Purse, Refusal, Settings,
-    account_key, dollars,
+    Answer, Balances, Cause, Change, FROM_GAME, FromGame, Proposal, Refusal, Settings, account_key,
+    dollars,
 };
 use romevi_session::PlayerId;
 
@@ -140,10 +140,9 @@ impl Hub {
         if made.is_ok() && unasked && settings.from_game == FromGame::Log {
             self.say_gain(&proposal);
         }
-        if let (Ok(_), Some(gained), Change::Add(_, amount)) =
-            (&made, proposal.event, proposal.change)
-        {
-            self.event_paid(gained.event, PlayerId::new(proposal.player), amount);
+        if let (Some(gained), Change::Add(_, amount)) = (proposal.event, proposal.change) {
+            let player = PlayerId::new(proposal.player);
+            self.event_reward_settled(gained.event, player, amount, made.is_ok());
         }
         if let Err(why) = made {
             debug!(
