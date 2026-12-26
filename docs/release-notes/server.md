@@ -23,7 +23,8 @@
 - Every player sees the same traffic light at a junction at the same moment.
 - You decide whether the items the game lays out can be taken, and whether shops, registers and safes can be robbed.
 - A resource says in its manifest what it wants of players and why: screenshots, recordings, their email address, their about text, files while they play, sites on the web. The launcher asks them once, before they join, and a no keeps nobody out: https://docs.romevi.net/developers/manifest
-- Resources can take screenshots of a player's game and record it with its sound, if the player allowed it: https://docs.romevi.net/developers/recordings
+- Resources can take screenshots of a player's game and record it with its sound, if the player allowed it. A PC without an H.264 encoder is recorded too, with a smaller picture, and pages can play the file: https://docs.romevi.net/developers/recordings
+- Players' mouths move while they talk on voice. `talking_faces = false` under `[voice]` turns it off.
 - Bots for testing, with health and armour: they take hits, die, and shoot at a player with the weapon a resource gives them.
 - A relay for servers that cannot open a port, and a container image.
 - A resource can keep a blip's icon on the big map however far out a player zooms.
