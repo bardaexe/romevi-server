@@ -36,6 +36,7 @@
 - Resources start faster: the server prepares its own script files once instead of for every resource.
 - The server window says when a message from a player's game could not be understood.
 - The server says at start how much network buffer the system gives it, and on Linux how to raise it when it is too small for a busy server.
+- The server says when your internet provider shares one address among its customers, so that no port can be opened, and what works then.
 - Moving pages are drawn with the game's own frames.
 - Notices are shown whole, up to 200 letters, instead of being cut.
 - A connection that nobody uses is closed after 90 seconds.
@@ -56,5 +57,7 @@
 - Long notifications were cut for players who use larger text in the game's settings.
 - Headings and rotations are degrees in every function of ROME VI, given and taken, and every game shows what a resource turns as asked. Only the game's own natives count radians.
 - A player whose game takes the server's messages too slowly no longer makes the server use more and more memory.
+- With UPnP on, the server on Windows no longer gives up the search for your router too early.
+- On Linux, a power cut while the server installs a new build no longer leaves its folder without the program.
 
 Everything in detail: https://docs.romevi.net/owners/updating and, for script developers, https://docs.romevi.net/developers/migrating
