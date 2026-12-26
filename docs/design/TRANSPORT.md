@@ -17,6 +17,9 @@ timers) is the connection's own (`quinn_proto::Connection`).
 - **A lane** (`romevi-lane-<n>`) serves connections, a few per turn: opens what is in the inbox, runs
   the timer when it is due, hands the datagrams to the server's handler, then seals and sends
   everything the connection has to send, what the handler answered included.
+- **A stream may be fed** (`feed.rs`): the application hands the sending side over with something that
+  gives what is next, and the connection's lane writes it with the connection's turns. No thread
+  waits on it.
 - **An endpoint without lanes** (every game, launcher and tool, and the connection a server dials to
   its relay) uses the same code with the socket's thread as its only lane. It has one thread.
 - **Threads that hold a handle** (`Connection`, `Stream`) change their own connection's buffers under
@@ -53,6 +56,7 @@ Between two connections there is **no** order, and nothing may rely on one.
 | Datagrams not sent yet | the connection's send buffer (64 KiB on a server) | the oldest are dropped: a slow or stuck player loses old views and speech and holds nobody up |
 | Datagrams taken of one connection a turn | `DATAGRAMS_A_CONNECTION` | it waits again, behind the lane's others |
 | Packets sent of one connection a turn | `SENDS_A_TURN` | the same, so a download leaves room for everyone |
+| A fed stream | one piece at a time; the rest stays with the application | a peer that takes nothing for the feed's patience loses the stream |
 | A packet the socket had no room for | one per connection | it stays with its connection and goes first when there is room |
 
 ## Locks
@@ -96,6 +100,7 @@ they are in. Nobody waits for a lane to end, so a handler may drop the last hand
 | 6 | `a_connection_that_ends_while_its_turn_is_on_leaves_nothing_behind` |
 | 7 | the server's `a_dropped_game_takes_its_seat_back_and_a_moved_one_keeps_it` (`net/tests/quic.rs`) and `a_refused_sync_in_a_turn_takes_none_of_the_others_along` (`net/datagrams/tests.rs`) |
 | Bounds | `lane.rs` `past_the_most_the_oldest_datagrams_are_dropped`, `a_stuck_reader_holds_nobody_up` |
+| Fed streams | `a_fed_stream_carries_every_piece_in_order_and_ends_with_its_feed`, `a_feed_is_dropped_when_its_peer_takes_nothing_or_is_gone`; the server's `a_listening_game_needs_no_thread_and_hears_everything_in_order` |
 | Timers | `a_moved_connections_timer_still_fires` |
 | Sleeping | `few_connections_wake_one_lane_and_a_panicking_handler_stops_nobody` |
 | Ending | `the_lanes_end_with_their_endpoint`, `closing_tells_every_connection_why` |

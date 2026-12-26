@@ -160,6 +160,11 @@ impl<S> Metered<S> {
         }
     }
 
+    /// The stream itself: from now on its bytes are counted by whoever has it.
+    pub(crate) fn into_inner(self) -> S {
+        self.inner
+    }
+
     /// The handle that sets the lane this stream's bytes are counted on from then.
     pub(crate) fn lane(&self) -> LaneHandle {
         LaneHandle(Arc::clone(&self.lane))

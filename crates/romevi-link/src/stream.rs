@@ -20,6 +20,12 @@ impl From<romevi_quic::Stream> for Stream {
     }
 }
 
+impl From<Stream> for romevi_quic::Stream {
+    fn from(stream: Stream) -> Self {
+        stream.0
+    }
+}
+
 impl Read for Stream {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
         Read::read(&mut self.0, buffer).map_err(transport)

@@ -50,6 +50,11 @@ impl<S: Duplex> Wire<S> {
         Ok(Self(BufReader::new(stream)))
     }
 
+    /// The stream itself, to look at.
+    pub fn stream(&self) -> &S {
+        self.0.get_ref()
+    }
+
     /// The stream itself, to hand on. Bytes already read ahead and not yet returned are lost,
     /// so the stream is no longer fit for frames.
     pub fn into_inner(self) -> S {

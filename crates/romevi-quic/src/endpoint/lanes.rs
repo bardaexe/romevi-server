@@ -122,6 +122,7 @@ impl Worker<'_> {
             if self.open(&slot, &mut turn) {
                 handed.push(slot);
             } else {
+                self.feed(&slot);
                 self.serve(&slot);
             }
         }
@@ -139,6 +140,7 @@ impl Worker<'_> {
             turn.clear();
         }
         for slot in handed {
+            self.feed(&slot);
             self.serve(&slot);
         }
         shared.balance();

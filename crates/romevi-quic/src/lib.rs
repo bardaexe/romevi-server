@@ -47,7 +47,7 @@ pub use config::{ALPN, CONNECTIONS_PER_IP, Config, Direct, HANDSHAKES_PER_IP, Li
 pub use connection::{Close, Connection, Reason};
 pub use endpoint::{Arrival, Endpoint};
 #[cfg(feature = "server")]
-pub use endpoint::{Datagram, LaneLoad};
+pub use endpoint::{Datagram, Feed, Feeder, LaneLoad};
 pub use identity::{Identity, IdentityError};
 pub use link::{Conditions, MemoryLink, MemoryNetwork, Traffic};
 pub use memory_socket::MemorySocket;

@@ -12,9 +12,9 @@ use romevi_session::{
     datagram::voice::{self, Heard},
 };
 
-const WAIT: Duration = Duration::from_secs(5);
+pub(super) const WAIT: Duration = Duration::from_secs(5);
 
-fn serve(capacity: usize) -> Server {
+pub(super) fn serve(capacity: usize) -> Server {
     let server = Server::bind(ServerOptions {
         listen: "127.0.0.1:0".parse().unwrap(),
         capacity,
@@ -31,7 +31,7 @@ fn pose(x: f32) -> Option<Transform> {
 }
 
 /// A game in the world, pinned to the server's key, with its first view.
-fn enter(server: &Server, name: &str, x: f32) -> Connection {
+pub(super) fn enter(server: &Server, name: &str, x: f32) -> Connection {
     let address = server.local_addr().unwrap();
     let trust = Trust::Key(server.server_key());
     let mut game = Connection::join_with_launcher(address, trust, name, "", None, None).unwrap();

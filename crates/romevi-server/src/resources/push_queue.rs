@@ -14,7 +14,7 @@
 
 use super::Outgoing;
 use std::sync::{
-    Arc,
+    Arc, OnceLock,
     atomic::{AtomicBool, AtomicUsize, Ordering},
     mpsc,
 };
@@ -34,6 +34,8 @@ struct Waiting {
     bytes: AtomicUsize,
     /// A message was refused: the stream fell behind.
     full: AtomicBool,
+    /// Wakes the lane that writes the stream, once one does.
+    wake: OnceLock<Box<dyn Fn() + Send + Sync>>,
 }
 
 /// How much waited when a push stream fell behind.
@@ -92,7 +94,25 @@ impl PushSender {
         }
         self.to
             .send(message)
-            .inspect_err(|_| self.taken_back(bytes))
+            .inspect_err(|_| self.taken_back(bytes))?;
+        if let Some(wake) = waiting.wake.get() {
+            wake();
+        }
+        Ok(())
+    }
+
+    /// Whether what is put in comes out of `receiver`.
+    pub(crate) fn feeds(&self, receiver: &PushReceiver) -> bool {
+        Arc::ptr_eq(&self.waiting, &receiver.waiting)
+    }
+
+    /// From now on `wake` is called for every message put in, and once now for those that are
+    /// in already. It must neither block nor send.
+    pub(crate) fn wakes(&self, wake: impl Fn() + Send + Sync + 'static) {
+        let _ = self.waiting.wake.set(Box::new(wake));
+        if let Some(wake) = self.waiting.wake.get() {
+            wake();
+        }
     }
 
     /// A message counted in but not put in the channel.
@@ -192,6 +212,27 @@ mod tests {
         assert_eq!(behind.messages, fit);
         assert_eq!(receiver.try_iter().count(), fit);
         assert_eq!(receiver.fell_behind().map(|behind| behind.bytes), Some(0));
+    }
+
+    #[test]
+    fn whoever_writes_is_woken_for_what_waits_already_and_for_each_message_after() {
+        let (sender, receiver) = channel();
+        let woken = Arc::new(AtomicUsize::new(0));
+        sender.send(packet(1)).unwrap();
+        let count = Arc::clone(&woken);
+        sender.wakes(move || {
+            count.fetch_add(1, Ordering::AcqRel);
+        });
+        assert_eq!(woken.load(Ordering::Acquire), 1, "for the one that waited");
+        sender.clone().send(packet(1)).unwrap();
+        assert_eq!(woken.load(Ordering::Acquire), 2);
+        assert_eq!(receiver.try_iter().count(), 2);
+        // A refused one wakes nobody.
+        drop(receiver);
+        assert!(sender.send(packet(1)).is_err());
+        assert_eq!(woken.load(Ordering::Acquire), 2);
+        let (_, other) = channel();
+        assert!(!sender.feeds(&other));
     }
 
     #[test]

@@ -507,3 +507,106 @@ fn a_handler_may_send_to_every_other_connection_at_once() {
     });
     everyone.lock().unwrap().clear();
 }
+
+/// Gives the pieces it is sent, one at a time; says when it is dropped.
+struct Pieces {
+    from: mpsc::Receiver<Option<Vec<u8>>>,
+    dropped: mpsc::Sender<()>,
+}
+
+impl crate::Feed for Pieces {
+    fn fill(&mut self, out: &mut Vec<u8>) -> bool {
+        match self.from.try_recv() {
+            Ok(Some(piece)) => out.extend(piece),
+            Ok(None) => return false,
+            Err(_) => {}
+        }
+        true
+    }
+}
+
+impl Drop for Pieces {
+    fn drop(&mut self) {
+        let _ = self.dropped.send(());
+    }
+}
+
+/// A stream from the server that a feed writes: the game's end of it, what gives the feed its
+/// pieces, what wakes it, and what hears it dropped.
+type FedStream = (
+    crate::Stream,
+    mpsc::Sender<Option<Vec<u8>>>,
+    crate::Feeder,
+    mpsc::Receiver<()>,
+);
+
+fn fed((ours, theirs): &(Connection, Connection), patience: Duration) -> FedStream {
+    let soon = Some(Instant::now() + WAIT);
+    let game = ours.open_bi(soon).unwrap();
+    game.write_all(b"listen", soon).unwrap();
+    let stream = theirs.accept_bi(soon).unwrap();
+    let ((pieces, from), (dropped, gone)) = (mpsc::channel(), mpsc::channel());
+    let feeder = stream.feed(Box::new(Pieces { from, dropped }), patience);
+    (game, pieces, feeder, gone)
+}
+
+#[test]
+fn a_fed_stream_carries_every_piece_in_order_and_ends_with_its_feed() {
+    let network = MemoryNetwork::new(17);
+    let (server, identity) = server(&network);
+    server
+        .serve_datagrams((2, "lane"), |_| |_: &[Datagram]| ())
+        .unwrap();
+    let client = client(&network);
+    let connection = connected((&server, &identity), &client, 1).remove(0);
+    let (game, pieces, feeder, gone) = fed(&connection, WAIT);
+    // Many more bytes than the game's window, and pieces of every size.
+    let piece = |number: usize| vec![number as u8; number * 97 % 60_000 + 1];
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            for number in 0..300 {
+                pieces.send(Some(piece(number))).unwrap();
+                feeder.wake();
+            }
+            pieces.send(None).unwrap();
+            feeder.wake();
+        });
+        let mut read = Vec::new();
+        let mut room = vec![0; 64 * 1024];
+        loop {
+            let count = game.read(&mut room, Some(Instant::now() + WAIT)).unwrap();
+            if count == 0 {
+                break;
+            }
+            read.extend_from_slice(&room[..count]);
+        }
+        let sent: Vec<u8> = (0..300).flat_map(piece).collect();
+        assert!(read == sent, "{} of {} bytes", read.len(), sent.len());
+    });
+    assert_eq!(gone.recv_timeout(WAIT), Ok(()));
+}
+
+#[test]
+fn a_feed_is_dropped_when_its_peer_takes_nothing_or_is_gone() {
+    let network = MemoryNetwork::new(18);
+    let (server, identity) = server(&network);
+    server
+        .serve_datagrams((1, "lane"), |_| |_: &[Datagram]| ())
+        .unwrap();
+    let client = client(&network);
+    let mut connections = connected((&server, &identity), &client, 2);
+    // No patience: given up at the first piece that does not fit the window.
+    let (_stuck, pieces, feeder, gone) = fed(&connections[0], Duration::ZERO);
+    while gone.try_recv().is_err() {
+        let _ = pieces.send(Some(vec![1; 64 * 1024]));
+        feeder.wake();
+        std::thread::yield_now();
+    }
+    assert!(connections[0].0.closed().is_none(), "its connection stays");
+    // One whose connection ends goes with it, though nothing is written.
+    let (_game, _pieces, feeder, gone) = fed(&connections[1], WAIT);
+    let (ours, _theirs) = connections.remove(1);
+    ours.close(0, "left");
+    assert_eq!(gone.recv_timeout(WAIT), Ok(()));
+    feeder.wake();
+}

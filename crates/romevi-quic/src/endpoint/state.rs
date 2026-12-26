@@ -94,6 +94,9 @@ pub(crate) struct Slot {
     owner: Ordered<Weak<Handle>>,
     inbox: Ordered<Inbox>,
     pub(super) turn: Turn,
+    /// The stream its lane writes by itself; out of here while the lane does.
+    #[cfg(feature = "server")]
+    pub(super) feed: Ordered<Option<super::feed::Fed>>,
     /// The lane it is queued in next.
     #[cfg_attr(not(feature = "server"), allow(dead_code))]
     pub(super) lane: AtomicUsize,
@@ -249,6 +252,8 @@ impl Slot {
             owner: Ordered::new(Rank::Small, Weak::new()),
             inbox: Ordered::new(Rank::Small, Inbox::default()),
             turn: Turn::default(),
+            #[cfg(feature = "server")]
+            feed: Ordered::new(Rank::Small, None),
             lane: AtomicUsize::new(lane),
         })
     }

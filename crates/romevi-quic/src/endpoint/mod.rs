@@ -24,6 +24,8 @@ mod balance;
 mod beside;
 mod commands;
 mod drive;
+#[cfg(feature = "server")]
+mod feed;
 mod lane;
 #[cfg(feature = "server")]
 mod lanes;
@@ -41,6 +43,8 @@ mod turn;
 pub use arrivals::Arrival;
 #[cfg(feature = "server")]
 pub use balance::LaneLoad;
+#[cfg(feature = "server")]
+pub use feed::{Feed, Feeder};
 #[cfg(feature = "server")]
 pub use lanes::Datagram;
 pub(crate) use state::Slot;

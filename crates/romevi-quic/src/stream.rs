@@ -48,6 +48,15 @@ impl Stream {
         }
     }
 
+    /// Its connection and its id, for one that goes on without this handle: neither side is
+    /// finished by its end.
+    #[cfg(feature = "server")]
+    pub(crate) fn into_parts(self) -> (Connection, StreamId) {
+        self.finished.store(true, Ordering::Release);
+        self.ended.store(true, Ordering::Release);
+        (self.connection.clone(), self.id)
+    }
+
     /// The stream's number in its connection.
     pub fn id(&self) -> u64 {
         self.id.into()

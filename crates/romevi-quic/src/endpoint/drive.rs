@@ -46,13 +46,14 @@ impl Worker<'_> {
         slot.turn.begin();
         let now = Instant::now();
         let mut guard = slot.entry.lock();
-        let mut more = false;
+        let (mut more, mut gone) = (false, false);
         if let Some(entry) = guard.as_mut() {
             self.take_in(slot, entry, now);
             let (sent, drained) = self.send_off(slot, entry, now);
             if drained {
                 self.forget_timer(slot, entry);
                 *guard = None;
+                gone = true;
                 let ended = Reason::Transport("the connection ended".into());
                 let _ = slot.closed.set(ended);
                 slot.ready.notify_all();
@@ -61,6 +62,12 @@ impl Worker<'_> {
             }
         }
         drop(guard);
+        #[cfg(feature = "server")]
+        if gone {
+            slot.drop_feed();
+        }
+        #[cfg(not(feature = "server"))]
+        let _ = gone;
         self.shared.served(slot, more);
     }
 

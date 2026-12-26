@@ -118,11 +118,11 @@ a repository or a shared folder.
 
 ### Many players
 
-The server serves each conversation with a player on a thread of its own: up to about five
-threads for each player (the game's streams and its launcher's lease), and a few for the server
+A player who plays needs two threads of the server (their game's requests and their launcher's
+lease), and up to four while their game downloads, and there are a few for the server
 itself. A connection costs no thread until it opens a conversation. A container whose process
 limit is lower than that turns players away: the log says `could not start a stream's thread`.
-Docker sets no limit unless you do; if your host sets one (`pids_limit`), allow at least five
+Docker sets no limit unless you do; if your host sets one (`pids_limit`), allow at least four
 for each slot and some room:
 
 ```yaml

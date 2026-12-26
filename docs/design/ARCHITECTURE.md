@@ -183,7 +183,7 @@ or `crate::resources`: time is an argument, which also keeps the tests free of r
 |---|---|
 | `romevi-quic` | The socket: reads every packet and finds whose it is; takes in new connections; relays' frames |
 | `romevi-lane-<n>` | The connections that came in: their packets opened and sealed, their timers, and what the games send as datagrams (syncs and their views, body poses, speech). One less than the processors, at least one (`app/threads.rs`), each serving its own connections; the lowest at work first, one more before those are busy or when packets had to wait, the players shared evenly among them (`romevi-quic`'s `endpoint/balance.rs`), the others asleep |
-| `romevi-stream` | One conversation each: a game's requests, its push stream, downloads, a launcher's lease |
+| `romevi-stream` | One conversation each: a game's requests, downloads, a launcher's lease. A push stream is written by its connection's lane (`net/push.rs`, `romevi_quic::Feed`) |
 | `romevi-resources` | Every resource's scripts, one piece at a time |
 
 What holds between them (for a connection's packets, [TRANSPORT.md](TRANSPORT.md)):

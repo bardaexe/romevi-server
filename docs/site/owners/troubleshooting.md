@@ -227,9 +227,9 @@ loading screen then comes down for that screen and does not wait.
 
 **Players past a certain number cannot join, and the log says `could not start a stream's
 thread`.** The system or the container does not let the server start more threads. The server
-uses up to about five threads for each player (one for each of their game's conversations and
-their launcher's lease) and a few of its own; a connection costs none until it opens one. Raise
-the process limit of the container or the user the server runs as to at least five for each
+uses two threads for each player who plays and up to four while their game downloads (one for
+each of their game's conversations and their launcher's lease) and a few of its own; a connection costs none until it opens one. Raise
+the process limit of the container or the user the server runs as to at least four for each
 slot and some room (see [Many players](docker.md#many-players) for Docker, and the Pterodactyl
 page's [If it does not start](pterodactyl.md#if-it-does-not-start)).
 
