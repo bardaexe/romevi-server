@@ -623,6 +623,7 @@ is an argument, or a field (`reporter`) where there may be none.
 | `romevi:streetEntity` | resources | `Streets.OnProposed(fn(player, proposal))` | Asks. `proposal = { model, kind, position }`. |
 | `romevi:vehicleDestroyed` | resources | `Vehicle.OnDestroyed(fn(vehicle))` |  |
 | `romevi:vehiclePlateChanged` | resources | `Vehicle.OnPlateChanged(fn(vehicle, plate, previous))` |  |
+| `romevi:vehicleFilledUp` | resources | `Vehicle.OnFilledUp(fn(vehicle, player, fillUp))` | Protocol 42; `fillUp = { from, to, cost }`. |
 | `romevi:vehicleConditionChanged` | resources | `Vehicle.OnConditionChanged(fn(vehicle, condition, previous))` |  |
 | `romevi:vehicleAlarmChanged` | resources | `Vehicle.OnAlarmChanged(fn(vehicle, on, reason, player))` | `reason` `game`, `resource`, `timeout` or `destroyed`; `player` the one whose game said it. |
 | `romevi:vehicleProposed` | resources | `Vehicle.OnProposed(fn(player, proposal))` | Asks. `proposal = { model, position, heading }`. |
@@ -1032,6 +1033,8 @@ it.
 | `vehicle:SetPlate(text)` | `boolean, reason?` | The plate every game shows: 1 to 8 printable ASCII characters, letters made upper-case. Raises on a text that is not one. |
 | `vehicle:GetDirt()` | `number?` | Its dirt, 0.0 to 1.0 in steps of 0.005: a resource's, or the simulating game's last reading; nil until known. **New.** |
 | `vehicle:SetDirt(level)` | `boolean, reason?` | The dirt every game shows; 0 also washes the splatter off. Raises outside 0 to 1. |
+| `vehicle:GetFuel()` | `number?` | What is in its tank as the server holds it, 0.0 to 1.0 in steps of 0.005; nil until known. **New (protocol 42).** |
+| `vehicle:SetFuel(level)` | `boolean, reason?` | Sets it in every game. Raises outside 0 to 1. **New (protocol 42).** |
 | `vehicle:IsLocked()` | `boolean` | Whether it is locked. |
 | `vehicle:SetLocked(locked)` | `boolean` | Locks or unlocks it: a locked vehicle's seats are refused to anyone outside. |
 | `vehicle:GetRadioStation()` | `integer\|'off'\|'server'\|nil` | The station its radio plays; nil when nothing is known. |
@@ -1057,6 +1060,7 @@ it.
 | `Vehicle.OnLeft(fn)` | `fn(vehicle, player, seat)` | A player left a seat. |
 | `Vehicle.OnPedLeft(fn)` | `fn(vehicle, ped, seat)` | A ped left a seat. |
 | `Vehicle.OnDestroyed(fn)` | `fn(vehicle)` | It was wrecked. |
+| `Vehicle.OnFilledUp(fn)` | `fn(vehicle, player, fillUp)` | A fill-up at a gas station that was paid (`from`, `to`, `cost`); the payment is asked with `Player.OnMoneyChanging`, cause `'purchase'`. **New (protocol 42).** |
 | `Vehicle.OnConditionChanged(fn)` | `fn(vehicle, condition, previous)` | A part broke in the simulating game, or a resource changed them. **New.** |
 | `Vehicle.OnAlarmChanged(fn)` | `fn(vehicle, on, reason, player)` | Its alarm started or ended, and why. **New (protocol 42).** |
 | `Vehicle.OnPlateChanged(fn)` | `fn(vehicle, plate, previous)` | Its plate became known or changed; `previous` is nil the first time. Not for a car of the streets, which arrives with its plate. **New.** |

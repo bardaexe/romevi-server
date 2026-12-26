@@ -2,24 +2,27 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the server keeps of a vehicle for every game to show (protocol 29): its plate, its engine
-//! lock and its dirt; whether it is fireproof (protocol 36), held in place and
+//! lock, its dirt and what is in its tank (protocol 42); whether it is fireproof (protocol 36),
+//! held in place and
 //! invincible (protocol 39).
 
 use crate::app::Hub;
 use crate::world::entities::Refusal;
 use romevi_script::mlua::{self, Lua, Table};
-use romevi_session::entity::{DIRT_STEPS, EntityId, Kind, VehicleDetail};
+use romevi_session::entity::{DIRT_STEPS, EntityId, FUEL_STEPS, Kind, VehicleDetail};
 use romevi_session::handling::Handling;
 use romevi_session::plate::Plate;
 use std::sync::Weak;
 
 use super::super::entity::{GONE, answer, id_of, read, server, set};
 
-/// The plate, the engine lock, the dirt, the fireproofing, being held and being invincible.
+/// The plate, the engine lock, the dirt, the tank, the fireproofing, being held and being
+/// invincible.
 pub(super) fn state(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     plate(lua, table, world)?;
     engine_lock(lua, table, world)?;
     dirt(lua, table, world)?;
+    fuel(lua, table, world)?;
     switches(lua, table, world)?;
     handling(lua, table, world)
 }
@@ -78,6 +81,35 @@ fn dirt(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
         lua.create_function(move |_, (id, level): (i64, f32)| {
             let Some(id) = id_of(id) else { return Ok(GONE) };
             Ok(answer(server(&hub)?.set_vehicle_dirt(id, level)))
+        })?,
+    )
+}
+
+/// `fuel(id)`: what the server holds of the tank (0.0 empty to 1.0 full), or nil;
+/// `setFuel(id, level)`.
+fn fuel(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "fuel",
+        lua.create_function(move |_, id: i64| {
+            Ok(read(&hub, id, &[Kind::Vehicle], |entity| {
+                // In double precision, as the dirt.
+                let steps = entity.detail.vehicle_detail().fuel?;
+                Some(f64::from(steps) / f64::from(FUEL_STEPS))
+            })
+            .flatten())
+        })?,
+    )?;
+    let hub = world.clone();
+    set(
+        lua,
+        table,
+        "setFuel",
+        lua.create_function(move |_, (id, level): (i64, f32)| {
+            let Some(id) = id_of(id) else { return Ok(GONE) };
+            Ok(answer(server(&hub)?.set_vehicle_fuel(id, level)))
         })?,
     )
 }

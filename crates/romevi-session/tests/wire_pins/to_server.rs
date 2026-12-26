@@ -91,6 +91,15 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             entity: 1_048_577,
             on: true,
         },
+        ToServer::FilledUp {
+            entity: 1_048_577,
+            level: 1.0,
+        },
+        ToServer::Fuel {
+            entity: 1_048_577,
+            level: 0.25,
+            litres: 50,
+        },
         ToServer::TaskEnded {
             entity: 1_048_578,
             number: 3,

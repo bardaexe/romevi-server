@@ -12,8 +12,9 @@ use std::time::{Duration, Instant};
 use romevi_session::entity::Kind;
 use romevi_session::entity::{Body, EntityId, ObjectDetail, PedDetail, Role, Take, Task};
 
-use crate::app::Hub;
+use crate::app::{Hub, Requester};
 use crate::world::entities::{Entity, Orphan, Refusal};
+use crate::world::rules::vehicles::fuel::Reading;
 
 impl Hub {
     /// Read an entity.
@@ -137,6 +138,20 @@ impl Hub {
     pub(crate) fn set_vehicle_dirt(&self, id: EntityId, level: f32) -> Result<(), Refusal> {
         let now = Instant::now();
         self.world(|world| world.set_dirt(id, level, now))
+    }
+
+    /// `vehicle:SetFuel`: what is in vehicle `id`'s tank for every game; the views carry it.
+    pub(crate) fn set_vehicle_fuel(&self, id: EntityId, level: f32) -> Result<(), Refusal> {
+        let now = Instant::now();
+        self.world(|world| world.set_fuel(id, level, now))
+    }
+
+    /// `member`'s game read the tank of a vehicle it simulates.
+    pub(crate) fn fuel_read(&self, member: &Requester, reading: Reading) {
+        let fuel_use = self.world_settings().fuel_use;
+        let now = self.moment().now;
+        let decisions = self.world(|world| world.read_fuel(member, reading, fuel_use, now));
+        self.dispatch(decisions);
     }
 
     /// `vehicle:SetAlarm`: start or end vehicle `id`'s alarm in every game; the views carry it.

@@ -152,6 +152,20 @@ pub enum ToServer {
     /// it at the latest after a while of its own.
     #[serde(rename = "vehicle.alarm")]
     Alarm { entity: u32, on: bool },
+    /// The tank of shared vehicle `entity`, which this game simulates, holds `level` of its room
+    /// (0.0 empty to 1.0 full) and takes `litres` when it is empty (protocol 42). The server takes
+    /// a lower level than its own, never a higher one: that is answered with the order `tank`.
+    #[serde(rename = "vehicle.fuel")]
+    Fuel {
+        entity: u32,
+        level: f32,
+        litres: u16,
+    },
+    /// The player filled up shared vehicle `entity`, which this game simulates, to `level`
+    /// (protocol 42). Whether that counts, and what it costs, is the server's to say: the views
+    /// carry the new level, or the order `tank` puts the old one back.
+    #[serde(rename = "vehicle.filled")]
+    FilledUp { entity: u32, level: f32 },
     /// The task numbered `number` of shared ped `entity`, which this game simulates, ended
     /// (reached its point, finished its animation, lost its target).
     #[serde(rename = "ped.task")]

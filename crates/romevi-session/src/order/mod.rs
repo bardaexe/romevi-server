@@ -30,6 +30,8 @@ pub mod particles;
 #[cfg(test)]
 mod particles_tests;
 #[cfg(test)]
+mod tank_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod texture_tests;
@@ -47,8 +49,8 @@ pub use bodies::{
     MAX_ATTRIBUTE_RANK, MAX_HELD_EVENTS, MAX_ITEM_UNLOCKS, MapObjects, MapPart, Money, PassThrough,
     PedLooks, PhoneModels, Pickup, Projectile, Proposal, Refused, Relationships, SceneryHide, Seat,
     SeatOrder, Sits, Spared, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate, StreetAnswer,
-    Streets, TakeWeapon, Teleport, TextureReplacement, TextureReplacements, Unlocks, VehicleLooks,
-    WeaponAttachments, WorldEvents,
+    Streets, TakeWeapon, Tank, Teleport, TextureReplacement, TextureReplacements, Unlocks,
+    VehicleLooks, WeaponAttachments, WorldEvents,
 };
 pub use bodies::{MAX_TEXTURE_NAME, MAX_TEXTURE_REPLACEMENTS};
 pub use map_bounds::{MAX_MAP_BOUNDS, MapBounds, MapBox, is_box};
@@ -190,6 +192,9 @@ pub enum Order {
     /// Whether this player is invincible and frozen, as resources set it (protocol 28): when it
     /// changes, and when the push stream opens while either is on.
     Condition(Condition),
+    /// A shared vehicle's tank holds this much from now on (protocol 42), for the
+    /// game that simulates it: the server took no fill-up, or that game said more than it holds.
+    Tank(Tank),
     /// Which of the game's textures show a streamed one instead (protocol 29): the whole map,
     /// when the push stream opens and when it changes.
     TextureReplacements(TextureReplacements),

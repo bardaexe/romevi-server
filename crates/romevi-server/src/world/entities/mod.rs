@@ -119,6 +119,7 @@ mod registry;
 mod seats;
 pub(crate) mod silence;
 mod simulate;
+pub(crate) mod tanks;
 mod upkeep;
 
 pub(crate) use bounds::ReportRules;

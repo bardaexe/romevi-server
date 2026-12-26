@@ -135,6 +135,8 @@ pub const RECORD: &str = "record";
 /// [`Order::RecordStop`]'s name.
 pub const RECORD_STOP: &str = "recordStop";
 
+/// [`Order::Tank`]'s name.
+pub const TANK: &str = "tank";
 /// [`Order::Condition`]'s name.
 pub const CONDITION: &str = "condition";
 /// [`Order::Fastened`]'s name.
@@ -168,7 +170,7 @@ pub const EVENT_END: &str = "eventEnd";
 pub const EVENT_ENTITIES: &str = "eventEntities";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 70] = [
+pub const NAMES: [&str; 71] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -239,6 +241,7 @@ pub const NAMES: [&str; 70] = [
     EVENT_ANSWER,
     EVENT_END,
     EVENT_ENTITIES,
+    TANK,
 ];
 
 impl Order {
@@ -316,6 +319,7 @@ impl Order {
             Self::EventAnswer(_) => EVENT_ANSWER,
             Self::EventEnd(_) => EVENT_END,
             Self::EventEntities(_) => EVENT_ENTITIES,
+            Self::Tank(_) => TANK,
         }
     }
 }

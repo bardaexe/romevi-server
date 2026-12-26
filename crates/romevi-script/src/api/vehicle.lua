@@ -150,6 +150,17 @@ Vehicle:Method('SetDirt', function(self, level)
     return api.Answer(where, E(where).setDirt(found.id, level))
 end)
 
+-- What is in a vehicle's tank (romevi_session::fuel::FUEL_STEPS): 0.0 empty to 1.0 full.
+reader('GetFuel', 'fuel', nil)
+
+Vehicle:Method('SetFuel', function(self, level)
+    local where = 'vehicle:SetFuel'
+    level = api.Number(where, 1, level, 0, 1, 'level')
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).setFuel(found.id, level))
+end)
+
 -- A vehicle's number plate: a resource's, or the one the game made, read back.
 reader('GetPlate', 'plate', nil)
 
@@ -466,6 +477,12 @@ Vehicle:Hook('OnPlateChanged', { from = function(ref, plate, previous)
     local vehicle = vehicleOf(ref)
     if vehicle == nil or type(plate) ~= 'string' then return end
     return vehicle, plate, previous
+end })
+
+Vehicle:Hook('OnFilledUp', { from = function(ref, player, fillUp)
+    local vehicle, who = vehicleOf(ref), api.Player(player)
+    if vehicle == nil or who == nil or type(fillUp) ~= 'table' then return end
+    return vehicle, who, fillUp
 end })
 
 Vehicle:Hook('OnConditionChanged', { from = function(ref, condition, previous)

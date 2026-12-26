@@ -239,6 +239,15 @@ fn packets_round_trip_in_both_directions() {
             entity: 1 << 20,
             on: true,
         },
+        ToServer::FilledUp {
+            entity: 1 << 20,
+            level: 1.0,
+        },
+        ToServer::Fuel {
+            entity: 1 << 20,
+            level: 0.25,
+            litres: 50,
+        },
         ToServer::TaskEnded {
             entity: 1 << 20,
             number: 3,

@@ -342,6 +342,10 @@ pub mod state;
 /// made or took over and where its people sit. The server answers with `eventAnswer` and
 /// `eventEntities` ([`order::EventEntities`]), ends one with `eventEnd`, and a view marks a running
 /// event's entities ([`entity::EVENT`]).
+/// Protocol 42: the server holds what is in a vehicle's tank ([`entity::VehicleDetail::fuel`]). The
+/// game that simulates the vehicle says its level and what its tank takes (`vehicle.fuel`), and that
+/// it was filled up at a gas station (`vehicle.filled`), never a price; the order `tank`
+/// ([`order::Tank`]) puts the server's level back.
 /// Only a game and a server that are both 42 talk.
 /// Protocol 42: the picture of a recording of the game may be Motion JPEG in the same file (sample entry
 /// `jpeg`, [`mp4::Codec`]), made when the player's PC has no H.264 encoder that works; the server reads
@@ -354,6 +358,7 @@ pub mod dirt;
 pub mod discovery;
 pub mod features;
 pub mod files;
+pub mod fuel;
 pub use files::Files;
 pub mod guard;
 pub mod handling;

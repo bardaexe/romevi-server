@@ -26,14 +26,17 @@
 //!   `from_game` and put to the resources as [`Proposal`]s.
 //!
 //! Here: the balances and their changes (`balances`), the game's reports read as changes
-//! (`from_game`), the owner's settings (`settings`), and how accounts and amounts are written;
+//! (`from_game`), what a fill-up at a gas station costs (`fill_up`), the owner's
+//! settings (`settings`), and how accounts and amounts are written;
 //! the store in the server's database and the console's `money` are the hub's side,
 //! `app/money/`.
 mod balances;
+mod fill_up;
 mod from_game;
 mod settings;
 
 pub(crate) use balances::{Balances, Cause, Change, Changed, Purse, Refusal};
+pub(crate) use fill_up::{FillUp, cost};
 pub(crate) use from_game::game_changes;
 pub(crate) use settings::{FROM_GAME, FromGame, SETTINGS, Settings};
 
@@ -67,6 +70,8 @@ pub(crate) struct Proposal {
     pub cause: Cause,
     /// The street event the cash is from.
     pub event: Option<Gained>,
+    /// The fill-up this is the price of: the tank follows what becomes of it.
+    pub fill_up: Option<FillUp>,
 }
 
 /// Cash from one of the game's street events (`crate::world::events`).

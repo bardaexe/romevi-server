@@ -91,6 +91,7 @@ packet.to_client.order.passThrough	{"t":"order","order":"passThrough","everyone"
 packet.to_client.order.weaponAttachments	{"t":"order","order":"weaponAttachments","players":[[3,1574299245,[257,514]],[4,1574299245,[]]]}
 packet.to_client.order.phoneModels	{"t":"order","order":"phoneModels","players":[[3,2882030697859619060],[4,0]]}
 packet.to_client.order.condition	{"t":"order","order":"condition","flags":3}
+packet.to_client.order.tank	{"t":"order","order":"tank","entity":1048577,"level":0.25}
 packet.to_client.order.voiceEffects	{"t":"order","order":"voiceEffects","effects":[{"id":3,"highpass":350,"lowpass":3000,"drive":35,"noise":8,"squelch":60,"reverb":45,"room":70,"fade":50,"volume":130}]}
 packet.to_client.order.fastened	{"t":"order","order":"fastened","all":[{"subject":2,"target":3,"bone":23553,"offset":[0.0,0.5,0.25],"rotation":[0.0,0.0,180.0],"collision":false}]}
 packet.to_server.nui_callback	{"t":"nui.callback","resource":"hud","name":"close","id":8,"body":{"why":"done"}}
@@ -109,6 +110,8 @@ packet.to_server.dirt	{"t":"vehicle.dirt","entity":1048577,"dirt":0.25}
 packet.to_server.plate	{"t":"vehicle.plate","entity":1048577,"plate":"ROME VI"}
 packet.to_server.condition	{"t":"vehicle.condition","entity":1048577,"doors":2147483650,"tyres":9,"windows":2049,"repairs":3}
 packet.to_server.alarm	{"t":"vehicle.alarm","entity":1048577,"on":true}
+packet.to_server.filled_up	{"t":"vehicle.filled","entity":1048577,"level":1.0}
+packet.to_server.fuel	{"t":"vehicle.fuel","entity":1048577,"level":0.25,"litres":50}
 packet.to_server.task_ended	{"t":"ped.task","entity":1048578,"number":3}
 packet.to_server.ride_seat	{"t":"ped.ride","entity":1048578,"vehicle":1048577,"seat":1}
 packet.to_server.take	{"t":"pickup.take","entity":1048579}

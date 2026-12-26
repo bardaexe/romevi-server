@@ -45,7 +45,7 @@ pub(crate) const PLACES: [(&str, bool); 20] = [
     ("mod_shops", true),
     ("pay_and_spray", true),
     ("car_washes", true),
-    ("gas_stations", true),
+    ("gas_stations", false),
     ("clubs", true),
     ("banks", true),
     ("atms", true),

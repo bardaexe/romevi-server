@@ -5,11 +5,13 @@
 
 use super::packed::{Reader, Writer};
 use crate::Error;
+use crate::entity::FUEL_STEPS;
 
 /// What the server decided of a vehicle, after its seats: the radio's station, a byte of
 /// [`vehicle_part`] bits and one of [`vehicle_more`]'s, then the dirt and the plate when known (protocol 29) and the condition
 /// when it is not whole and never repaired (protocol 34), and how it drives when a resource changed
-/// it (protocol 40); the second byte also says whether its alarm sounds (protocol 42).
+/// it (protocol 40); the second byte also says whether its alarm sounds and whether what is in its
+/// tank follows, last of all (protocol 42).
 pub(super) fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDetail) {
     out.u32(vehicle.radio);
     let mut parts = vehicle_part::EMERGENCY * u8::from(vehicle.emergency);
@@ -30,6 +32,7 @@ pub(super) fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDe
     let changed = vehicle.handling != Default::default();
     let mut more = vehicle_more::HANDLING * u8::from(changed);
     more |= vehicle_more::ALARM * u8::from(vehicle.alarm);
+    more |= vehicle_more::FUEL * u8::from(vehicle.fuel.is_some());
     out.u8(more);
     if let Some(dirt) = vehicle.dirt {
         out.u8(dirt.min(crate::entity::DIRT_STEPS));
@@ -47,10 +50,13 @@ pub(super) fn write_vehicle(out: &mut Writer, vehicle: &crate::entity::VehicleDe
         out.u8(handling.top_speed as u8);
         out.u8(handling.grip as u8);
     }
+    if let Some(fuel) = vehicle.fuel {
+        out.u8(fuel.min(FUEL_STEPS));
+    }
 }
 
-/// [`write_vehicle`]'s inverse; a bit, a dirt, a plate, a condition or a handling that is not
-/// one is a bad frame.
+/// [`write_vehicle`]'s inverse; a bit, a dirt, a plate, a condition, a handling or a level that
+/// is not one is a bad frame.
 pub(super) fn read_vehicle(input: &mut Reader<'_>) -> Result<crate::entity::VehicleDetail, Error> {
     let radio = input.u32()?;
     let parts = input.u8()?;
@@ -87,6 +93,7 @@ pub(super) fn read_vehicle(input: &mut Reader<'_>) -> Result<crate::entity::Vehi
     };
     let condition = super::condition::read(input, parts & vehicle_part::CONDITION != 0)?;
     let handling = read_handling(input, more & vehicle_more::HANDLING != 0)?;
+    let fuel = read_fuel(input, more & vehicle_more::FUEL != 0)?;
     Ok(crate::entity::VehicleDetail {
         radio,
         emergency: parts & vehicle_part::EMERGENCY != 0,
@@ -97,9 +104,22 @@ pub(super) fn read_vehicle(input: &mut Reader<'_>) -> Result<crate::entity::Vehi
         alarm: more & vehicle_more::ALARM != 0,
         handling,
         dirt,
+        fuel,
         plate,
         condition,
     })
+}
+
+/// What is in a vehicle's tank, when it is there.
+fn read_fuel(input: &mut Reader<'_>, there: bool) -> Result<Option<u8>, Error> {
+    if !there {
+        return Ok(None);
+    }
+    let fuel = input.u8()?;
+    if fuel > FUEL_STEPS {
+        return Err(Error::BadFrame);
+    }
+    Ok(Some(fuel))
 }
 
 /// How a vehicle drives, when it is there.
@@ -121,11 +141,13 @@ fn read_handling(input: &mut Reader<'_>, there: bool) -> Result<crate::handling:
 
 /// The bits of a vehicle's second detail byte (protocol 40).
 mod vehicle_more {
-    /// How it drives follows, last of all.
+    /// How it drives follows.
     pub const HANDLING: u8 = 1 << 0;
     /// Its alarm sounds (protocol 42).
     pub const ALARM: u8 = 1 << 1;
-    pub const KNOWN: u8 = HANDLING | ALARM;
+    /// What is in its tank follows, last of all (protocol 42).
+    pub const FUEL: u8 = 1 << 2;
+    pub const KNOWN: u8 = HANDLING | ALARM | FUEL;
 }
 
 /// The bits of a vehicle's detail byte (protocol 29): what follows the radio's station.

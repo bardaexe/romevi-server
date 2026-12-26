@@ -497,7 +497,7 @@ nothing happens there; a resource can still build its own shop in it.
 | [`places.mod_shops = true\|false`](ref:setting/mod_shops) | Car and bike mod shops | `true` | `set mod_shops` |
 | [`places.pay_and_spray = true\|false`](ref:setting/pay_and_spray) | Pay 'n' Spray (respray and repair) | `true` | `set pay_and_spray` |
 | [`places.car_washes = true\|false`](ref:setting/car_washes) | Car washes | `true` | `set car_washes` |
-| [`places.gas_stations = true\|false`](ref:setting/gas_stations) | Gas stations | `true` | `set gas_stations` |
+| [`places.gas_stations = true\|false`](ref:setting/gas_stations) | Gas stations. On, players fill up there and pay `money.fuel_price` (see below) | `false` | `set gas_stations` |
 | [`places.clubs = true\|false`](ref:setting/clubs) | Nightclubs and strip clubs, as places to go | `true` | `set clubs` |
 | [`places.banks = true\|false`](ref:setting/banks) | Bank branches | `true` | `set banks` |
 | [`places.atms = true\|false`](ref:setting/atms) | Cash machines | `true` | `set atms` |
@@ -520,9 +520,9 @@ atms = false
 A change on the console reaches every game within a few seconds.
 
 **Gas stations.** With `places.gas_stations = false` there is no refuelling, no prompt and no payment at the
-game's gas stations; the pumps stay where they are, as props. Until this kind of place opens on
-servers, that is so with the switch on too: nothing at a pump fills a tank yet. See
-[Fuel](#fuel) for what that means for your players' cars.
+game's gas stations; the pumps stay where they are, as props. That is so until you turn it on. On, players
+fill up there and pay your `money.fuel_price` with the money your server keeps ([Fuel](#fuel)). The game
+does not offer its pumps on a server yet, so turning it on changes nothing so far.
 
 **The map works today.** With `world.map_revealed = true` each game uncovers the whole map once the player
 is in the world: it walks the map in the first seconds and lifts the fog wherever it is still
@@ -1062,7 +1062,8 @@ tank. `world.vehicle_fuel_use` says how fast, for every vehicle on your server: 
 amount, `0.5` half of it, `2` twice, up to `10`. At `0` a tank never drops: engines use nothing,
 and a tank that was shot does not run empty either (it still drips, and can still burn).
 
-The game's gas stations do not fill a tank on a server yet, whatever `places.gas_stations` says. So
+Your server holds what is in every tank: it is the same for the next player who drives the car, and no
+player's game can fill one by itself. The game does not offer its gas stations' pumps on a server yet. So
 either let a resource refuel cars (the developer guide shows how, in
 [Vehicles](../developers/vehicles.md#fuel)), or set the use to `0`:
 
@@ -1074,6 +1075,12 @@ vehicle_fuel_use = 0
 
 A change reaches every game within a few seconds. Off your server the game uses fuel as it always
 does. Not checked in the game yet.
+
+Once the game offers its pumps, `places.gas_stations = true` lets players fill up there. Your server
+decides whether the car stands at a gas station, how many litres went in, and the price: the litres times
+`money.fuel_price`. It is paid in cash, then from the bank; whoever has too little gets no fuel. With
+`money.enabled = false`, and for a player without a portal account, it costs nothing. A resource can
+refuse a payment and hear each fill-up.
 
 ### The server's radio station
 
@@ -1146,6 +1153,7 @@ player in the launcher's Developer mode.
 | --- | --- | --- | --- |
 | [`money.start_cash = n`](ref:setting/money_start_cash) | The cash of a portal account your server sees for the first time, 0 to 2147483647 dollars | 0 | `set money_start_cash` |
 | [`money.start_bank = n`](ref:setting/money_start_bank) | Its bank balance, 0 to 2147483647 dollars | 0 | `set money_start_bank` |
+| [`money.fuel_price = n`](ref:setting/fuel_price) | What a litre of fuel costs at the game's gas stations, 0 to 1000 dollars; 0 is free (see [Fuel](#fuel)) | 1 | `set fuel_price` |
 | [`money.from_game = "on"\|"log"\|"spend"\|"off"`](ref:setting/money_from_game) | Whether money the game itself hands out (loot, a pawn shop's pay, a robbery) counts | `"log"` | `set money_from_game` |
   balance your server has (their game is given it back); money the game takes and moves between
 

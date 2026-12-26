@@ -277,6 +277,26 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
 [[class.method]]
+name = "GetFuel"
+summary = "What is in its tank as the server holds it: 0.0 (empty) to 1.0 (full)."
+description = """
+In steps of 0.005. The server holds every tank: it starts with what the game that simulates the car
+first says, falls as that game uses fuel, and rises only by `SetFuel` or a fill-up at a gas station
+that was paid. Nil until it is known, and for a vehicle without a tank."""
+returns = [{ type = "number?" }]
+
+[[class.method]]
+name = "SetFuel"
+summary = "Sets what is in its tank, in every player's game."
+description = """
+From 0.0 (empty) to 1.0 (full). It costs nothing, and `Vehicle.OnFilledUp` does not hear it. This is
+the way to fill a tank: a level set in one player's game with a native is put back to the server's.
+Raises for a level outside 0 to 1."""
+params = [{ name = "level", type = "number", doc = "0.0 (empty) to 1.0 (full)." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
 name = "GetCondition"
 summary = "Its broken parts as the server holds them: doors off, tyres burst, windows gone."
 description = """
@@ -541,6 +561,31 @@ args = [
   { name = "on", type = "boolean" },
   { name = "reason", type = "string" },
   { name = "player", type = "Player?", doc = "The player whose game said it; nil for a resource's or the server's own." },
+]
+
+[[class.hook]]
+name = "OnFilledUp"
+summary = "A player filled a vehicle up at one of the game's gas stations."
+description = """
+After it was paid. The price is the server's: the litres it took, by the levels the server holds and
+the size of the tank, times the owner's `fuel_price`. `Player.OnMoneyChanging` was asked first, with
+the cause `purchase`. A refused payment fills nothing: the tank goes back to what it held, and this
+hook is not heard. It is free, with a cost of 0, for a player without a portal account and on a
+server that keeps no money. Not heard yet: the game does not offer its pumps on a server so far."""
+asks = false
+args = [
+  { name = "vehicle", type = "Vehicle" },
+  { name = "player", type = "Player" },
+  { name = "fillUp", type = "VehicleFillUp" },
+]
+
+[[shape]]
+name = "VehicleFillUp"
+summary = "A fill-up: the tank before and after, and what it cost."
+fields = [
+  { name = "from", type = "number", doc = "How full the tank was: 0 is empty, 1 is full." },
+  { name = "to", type = "number", doc = "How full it is now." },
+  { name = "cost", type = "integer", doc = "What the player paid, in whole dollars, cash and bank together." },
 ]
 
 [[shape]]

@@ -11,6 +11,12 @@ mod condition;
 #[cfg(test)]
 mod condition_tests;
 mod emergency;
+pub(crate) mod fill_up;
+#[cfg(test)]
+mod fill_up_tests;
+pub(crate) mod fuel;
+#[cfg(test)]
+mod fuel_tests;
 pub(crate) mod held;
 mod proposals;
 mod radio;

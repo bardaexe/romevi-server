@@ -321,9 +321,14 @@ fn settings_read_as_the_owner_set_them() {
         Settings {
             start: NONE,
             from_game: FromGame::Log,
-            enabled: true
+            enabled: true,
+            fuel_price: 1.0,
         }
     );
+    for (word, price) in [("0", 0.0), ("2.5", 2.5), ("-1", 1.0), ("NaN", 1.0)] {
+        let set = Settings::from_convars(&convars(&[("fuel_price", word)]));
+        assert_eq!(set.fuel_price, price, "{word}");
+    }
     let set = Settings::from_convars(&convars(&[
         ("money_start_cash", "2147483647"),
         ("money_start_bank", " 500 "),
@@ -520,6 +525,7 @@ fn proposal(change: Change, cause: Cause) -> Proposal {
         change,
         cause,
         event: None,
+        fill_up: None,
     }
 }
 

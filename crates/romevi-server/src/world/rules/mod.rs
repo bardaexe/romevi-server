@@ -59,7 +59,7 @@ pub(crate) mod streets;
 mod sync_tests;
 pub(crate) mod systems;
 mod unlocks;
-mod vehicles;
+pub(crate) mod vehicles;
 
 pub(crate) use happenings::told;
 

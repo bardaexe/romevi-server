@@ -9,8 +9,9 @@
 //! - Otherwise each balance that moved is a change of its own: up is money the game handed out
 //!   ([`Cause::Gain`]), down money it took ([`Cause::Spend`]).
 //!
-//! The game cannot tell a purchase from any other spend yet, so none is read as
-//! [`Cause::Purchase`]. An amount past what a balance holds is asked as it is, and refused by the
+//! The game cannot tell a purchase from any other spend, so none is read as [`Cause::Purchase`]:
+//! that is a price the server set itself (`fill_up`). An amount past what a balance holds
+//! is asked as it is, and refused by the
 //! balances' own rules (`limit`, `not-enough`).
 use super::{Cause, Change, Purse};
 

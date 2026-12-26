@@ -14,15 +14,18 @@ use super::state::{
     CHECK_EVERY, Car, DIRT_EVERY, DIRT_REPORT_STEP, FIREPROOF_AGAIN, REPORT_AGAIN, SETTLE, States,
     Workshop,
 };
+use super::state_fuel::TankReading;
 use super::state_plate::{PLATE_EVERY, PLATE_REBUILD_WAIT, Reading};
 
 /// What the fake game was asked, in order, and what it says.
 #[derive(Debug, Default)]
-struct Fake {
-    calls: Vec<String>,
+pub(super) struct Fake {
+    pub(super) calls: Vec<String>,
     running: bool,
     /// The copy's dirt, as the game reads it.
     dirt: Option<f32>,
+    /// The copy's tank, as the game reads it.
+    pub(super) tank: Option<TankReading>,
     /// The game build has the plate's layout; how often that was asked.
     plates: bool,
     asked_plates: u32,
@@ -80,6 +83,17 @@ impl Workshop for Fake {
 
     fn wash(&mut self, car: u128) {
         self.calls.push(format!("wash {car}"));
+    }
+
+    fn tank(&mut self, _car: u128) -> Option<TankReading> {
+        self.tank
+    }
+
+    fn set_fuel(&mut self, car: u128, level: f32) {
+        self.calls.push(format!("fuel {car} {level}"));
+        if let Some(tank) = &mut self.tank {
+            tank.level = level;
+        }
     }
 
     fn plates_supported(&mut self) -> bool {
@@ -146,7 +160,7 @@ fn id() -> EntityId {
 
 /// A copy of [`id`] as game entity `guid`, with `view` in the views, that this game does not
 /// simulate.
-fn car(guid: u128, view: VehicleDetail) -> Car {
+pub(super) fn car(guid: u128, view: VehicleDetail) -> Car {
     Car {
         id: id(),
         guid,
@@ -156,7 +170,7 @@ fn car(guid: u128, view: VehicleDetail) -> Car {
 }
 
 /// The copy this game simulates.
-fn driven(guid: u128, view: VehicleDetail) -> Car {
+pub(super) fn driven(guid: u128, view: VehicleDetail) -> Car {
     Car {
         simulating: true,
         ..car(guid, view)

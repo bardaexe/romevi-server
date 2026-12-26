@@ -3,10 +3,13 @@
 
 //! Money, the hub's side (`world::money` holds the balances and their rules): the store in the
 //! server's database (`store`), the hub's calls, the players' games (`game`: told the balances,
-//! and what they report of their own money; `event`: cash of the game's street events), and the
-//! console's `money` (`command`).
+//! and what they report of their own money; `event`: cash of the game's street events;
+//! `fill_up`: what a fill-up at a gas station costs), and the console's `money` (`command`).
 mod command;
 mod event;
+mod fill_up;
+#[cfg(test)]
+mod fill_up_tests;
 mod game;
 #[cfg(test)]
 mod game_tests;
@@ -124,7 +127,7 @@ impl Hub {
         };
         let made = if !settings.enabled {
             Err(Refusal::Unsupported)
-        } else if answer.refused || gain_refused {
+        } else if answer.refused || gain_refused || self.fill_up_over(&proposal) {
             Err(Refusal::Refused)
         } else {
             self.change_money(
@@ -151,6 +154,9 @@ impl Hub {
                 why.word()
             );
             self.show_money(&proposal.account);
+        }
+        if let Some(fill) = &proposal.fill_up {
+            self.fill_up_settled(proposal.player, fill, made.is_ok());
         }
         made
     }

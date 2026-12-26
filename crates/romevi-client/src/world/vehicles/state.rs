@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What the server keeps of each shared vehicle for every game to show (protocol 29), put on this
-//! game's copies: the engine lock, the dirt and the number plate (`super::state_plate`). The
+//! game's copies: the engine lock, the dirt, what is in the tank
+//! (`super::state_fuel`) and the number plate (`super::state_plate`). The
 //! decisions alone, over [`Workshop`] (the game's natives,
 //! `state_game`; the tests give a fake).
 //!
@@ -49,6 +50,7 @@ use romevi_session::handling::Handling;
 use romevi_session::packet::ToServer;
 use romevi_session::plate::MAX_PLATE;
 
+use super::state_fuel::{FUEL_EVERY, Fuel, TankReading, fuel};
 use super::state_plate::{NumberPlate, PLATE_EVERY, Reading, plate};
 
 /// How often a locked engine is looked at.
@@ -89,6 +91,10 @@ pub(super) trait Workshop {
     fn set_dirt(&mut self, car: u128, level: f32);
     /// Wash the splatter off the copy.
     fn wash(&mut self, car: u128);
+    /// What the copy's tank holds; none when it has none, or the game does not say.
+    fn tank(&mut self, car: u128) -> Option<TankReading>;
+    /// The copy's tank is `level` full from now on, 0.0 to 1.0.
+    fn set_fuel(&mut self, car: u128, level: f32);
     /// Whether this game build has the plate's layout as the framework reads it; asked once.
     fn plates_supported(&mut self) -> bool;
     /// The copy's plate as the game keeps it; none when it cannot be read.
@@ -124,6 +130,7 @@ struct Kept {
     /// How this game made the copy drive.
     handling: Handling,
     dirt: Dirt,
+    fuel: Fuel,
     plate: NumberPlate,
 }
 
@@ -146,6 +153,7 @@ pub(super) struct States {
     engine_checked: Option<Instant>,
     fireproof_checked: Option<Instant>,
     dirt_checked: Option<Instant>,
+    fuel_checked: Option<Instant>,
     plate_checked: Option<Instant>,
     /// Whether this game build has the plate's layout; asked the first time.
     plates: Option<bool>,
@@ -173,8 +181,8 @@ fn switched(kept: &mut bool, wanted: bool, again: bool) -> Option<bool> {
 
 impl States {
     /// The copies' state looked at: the engine lock every [`CHECK_EVERY`], the dirt every
-    /// [`DIRT_EVERY`], the plate every [`PLATE_EVERY`]. Copies not among `cars` are forgotten.
-    /// What to tell the server, if anything.
+    /// [`DIRT_EVERY`], the tank every [`FUEL_EVERY`], the plate every [`PLATE_EVERY`]. Copies not
+    /// among `cars` are forgotten. What to tell the server, if anything.
     pub(super) fn step(
         &mut self,
         workshop: &mut impl Workshop,
@@ -199,7 +207,7 @@ impl States {
                 self.switches(workshop, car, again);
             }
         }
-        let mut told = Vec::new();
+        let mut told = self.tanks(workshop, cars, now);
         if due(&mut self.dirt_checked, DIRT_EVERY, now) {
             for car in cars {
                 if let Some(kept) = self.cars.get_mut(&car.id) {
@@ -225,6 +233,16 @@ impl States {
             }
         }
         told
+    }
+
+    /// The copies' tanks, every [`FUEL_EVERY`]. What to tell the server, if anything.
+    fn tanks(&mut self, workshop: &mut impl Workshop, cars: &[Car], now: Instant) -> Vec<ToServer> {
+        if !due(&mut self.fuel_checked, FUEL_EVERY, now) {
+            return Vec::new();
+        }
+        cars.iter()
+            .filter_map(|car| fuel(workshop, car, &mut self.cars.get_mut(&car.id)?.fuel, now))
+            .collect()
     }
 
     /// The engine lock of one copy: put on when it becomes locked, watched while it is, and

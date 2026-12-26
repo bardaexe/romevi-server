@@ -383,9 +383,9 @@ example = "0.5"
 [[setting]]
 name = "vehicle_fuel_use"
 summary = "How much fuel vehicles use: 1 is the game's own amount, 0.5 half of it, 2 twice, 0 none. At 0 a tank never drops, and a shot tank does not run empty either."
-description = "For every vehicle, electric ones too, whichever game simulates it; it replaces nothing the player can set. Nothing at the game's gas stations fills a tank on a server yet, so with fuel in use a resource has to. A change reaches every game within a few seconds. Not checked in the game yet."
+description = "For every vehicle, electric ones too, whichever game simulates it; it replaces nothing the player can set. The server holds what is in each tank, and a resource fills one with `vehicle:SetFuel`; players fill up at the game's gas stations while `gas_stations` is on, once the game offers its pumps on a server. A change reaches every game within a few seconds. Not checked in the game yet."
 example = "0"
-see = ["ref:setting/gas_stations"]
+see = ["ref:setting/gas_stations", "ref:method/Vehicle:SetFuel"]
 
 [[setting]]
 name = "hit_rewind_ms"
@@ -755,9 +755,10 @@ example = "off"
 
 [[setting]]
 name = "gas_stations"
-summary = "Gas stations in every player's game: off, no blip, no refuelling, no prompt and no payment there; the pumps stay as props. Not yet active: nothing fills a tank at a gas station on a server either way, until this kind of place opens in a later update."
-example = "off"
-see = ["ref:setting/vehicle_fuel_use"]
+summary = "Gas stations in every player's game: off, no blip, no refuelling, no prompt and no payment there; the pumps stay as props. On, players fill up there and pay your `fuel_price` with the money the server keeps. Off unless you turn it on."
+description = "Not yet active: the game does not offer its pumps on a server so far, so nobody can fill up there either way. The server decides everything about a fill-up itself: whether the vehicle stands at a gas station, how much it took and what it costs."
+example = "on"
+see = ["ref:setting/fuel_price", "ref:setting/vehicle_fuel_use", "ref:hook/Vehicle.OnFilledUp"]
 
 [[setting]]
 name = "clubs"
@@ -1443,6 +1444,13 @@ summary = "Whether your server keeps money: each player's cash and bank."
 description = "Off: no money is given, changed or heard. The money methods answer `false, 'unsupported'`, `player:GetCash()` and `player:GetBank()` give 0, `Player.GetMoney` nil, the money hooks are never heard, the console's `money` says money is off, and new players get no start amounts. The game's cash and bank leave every player's HUD (the game system `money_hud` is off whatever was set). The balances stay in the database as they are, and are back when it is turned on again. For a resource that keeps its own money; turn `banks` and `atms` off with it."
 example = "off"
 see = ["ref:method/Player:AddCash", "ref:setting/money_hud"]
+
+[[setting]]
+name = "fuel_price"
+summary = "What a litre of fuel costs at the game's gas stations, in dollars: 0 to 1000, 0 for free fuel."
+description = "A fill-up costs its litres times this, in whole dollars and at least one: 50 for a usual car's whole tank of 50 litres at 1. It is taken from the player's cash, and what that lacks from their bank; who has too little gets no fuel. Free on a server that keeps no money and for a player without a portal account. For the game's gas stations, while `gas_stations` is on."
+example = "1.5"
+see = ["ref:setting/gas_stations", "ref:hook/Vehicle.OnFilledUp"]
 
 [[setting]]
 name = "interaction_limit"

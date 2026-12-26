@@ -9,10 +9,26 @@ use crate::app::Hub;
 
 impl EntityHooks {
     /// The vehicles' hooks: the vehicle first, then who.
-    pub(super) fn vehicle(&mut self, shared: Option<&Hub>, notice: Notice, player: Json) -> Option<Vec<Json>> {
+    pub(super) fn vehicle(
+        &mut self,
+        shared: Option<&Hub>,
+        notice: Notice,
+        player: Json,
+    ) -> Option<Vec<Json>> {
         Some(match notice {
-            Notice::EnteringVehicle { vehicle, seat } | Notice::LeftVehicle { vehicle, seat } => {
-                vec![self.reference(shared, vehicle)?, player, seat]
+            Notice::EnteringVehicle {
+                vehicle,
+                seat: what,
+            }
+            | Notice::LeftVehicle {
+                vehicle,
+                seat: what,
+            }
+            | Notice::FilledUp {
+                vehicle,
+                fill_up: what,
+            } => {
+                vec![self.reference(shared, vehicle)?, player, what]
             }
             Notice::EnteredVehicle {
                 vehicle,
@@ -27,14 +43,14 @@ impl EntityHooks {
             Notice::VehicleDestroyed { vehicle } => vec![self.reference(shared, vehicle)?],
             Notice::PlateChanged {
                 vehicle,
-                plate,
+                plate: now,
                 previous,
-            } => vec![self.reference(shared, vehicle)?, plate, previous],
-            Notice::ConditionChanged {
+            }
+            | Notice::ConditionChanged {
                 vehicle,
-                condition,
+                condition: now,
                 previous,
-            } => vec![self.reference(shared, vehicle)?, condition, previous],
+            } => vec![self.reference(shared, vehicle)?, now, previous],
             Notice::AlarmChanged {
                 vehicle,
                 on,

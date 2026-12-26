@@ -241,7 +241,7 @@ Settings {
         ),
         (
             "gas_stations",
-            "on",
+            "off",
         ),
         (
             "clubs",

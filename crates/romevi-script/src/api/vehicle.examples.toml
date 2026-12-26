@@ -270,6 +270,26 @@ Command.Register('wash', function(player)
 end)
 '''
 
+[["ref:method/Vehicle:GetFuel"]]
+title = "Say what is left in the tank"
+lua = '''
+Command.Register('fuel', function(player)
+    local vehicle = player and player:GetVehicle()
+    local fuel = vehicle and vehicle:GetFuel()
+    if fuel == nil then return 'Not known' end
+    return ('%d%% left'):format(math.floor(fuel * 100 + 0.5))
+end)
+'''
+
+[["ref:method/Vehicle:SetFuel"]]
+title = "Fill up the car you sit in"
+lua = '''
+Command.Register('refuel', function(player)
+    local vehicle = player and player:GetVehicle()
+    if vehicle then vehicle:SetFuel(1.0) end
+end)
+'''
+
 [["ref:method/Vehicle:IsLocked"]]
 title = "Print whether a new vehicle is locked"
 lua = '''
@@ -490,6 +510,14 @@ title = "Log every plate change"
 lua = '''
 Vehicle.OnPlateChanged(function(vehicle, plate, previous)
     print(('Vehicle %d: plate %s (was %s)'):format(vehicle.Id, plate, previous or 'none'))
+end)
+'''
+
+[["ref:hook/Vehicle.OnFilledUp"]]
+title = "Say what a fill-up cost"
+lua = '''
+Vehicle.OnFilledUp(function(vehicle, player, fillUp)
+    player:Notify(('Filled up to %d%% for $%d'):format(math.floor(fillUp.to * 100), fillUp.cost))
 end)
 '''
 

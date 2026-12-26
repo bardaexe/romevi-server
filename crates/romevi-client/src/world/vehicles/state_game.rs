@@ -20,6 +20,7 @@ use crate::game::{Game, entity as handle, native};
 
 use super::copies::Vehicles;
 use super::state::{Car, Workshop};
+use super::state_fuel::TankReading;
 use super::state_plate::Reading;
 use super::tick::vehicles_of;
 
@@ -84,15 +85,19 @@ impl GameWorkshop<'_, '_> {
         );
     }
 
-    /// The copy's pool handle (entity `+0x9C`) and the component table, to find its plate by.
-    fn plate_place(&self, car: u128) -> Option<(u32, u64)> {
+    /// The copy's pool handle (entity `+0x9C`).
+    fn pool_handle(&self, car: u128) -> Option<u32> {
         let image = self.game.image();
         // SAFETY: the state step runs from the features' tick, inside the framework's script
         // scope on the game's main thread.
         let address = unsafe { romevi_game::hooks::entity_address(image, car) }?;
-        let handle = image.u32(address + pools::field::HANDLE)?;
-        let (_, _, components) = pools::places(image.base);
-        Some((handle, components))
+        image.u32(address + pools::field::HANDLE)
+    }
+
+    /// The copy's pool handle and the component table, to find its plate by.
+    fn plate_place(&self, car: u128) -> Option<(u32, u64)> {
+        let (_, _, components) = pools::places(self.game.image().base);
+        Some((self.pool_handle(car)?, components))
     }
 }
 
@@ -170,6 +175,22 @@ impl Workshop for GameWorkshop<'_, '_> {
             native!("SET_VEHICLE_DIRT_LEVEL"),
             &[self.car(car), json!(level)],
         );
+    }
+
+    fn tank(&mut self, car: u128) -> Option<TankReading> {
+        let handle = self.pool_handle(car)?;
+        // SAFETY: the state step runs from the features' tick, on the game's main thread; the
+        // handle was just read from the copy, which exists.
+        let tank = unsafe { romevi_game::fuel::tank(self.game.image(), handle) }?;
+        Some(TankReading {
+            level: tank.fraction(),
+            // A whole number; past what the type holds it is the most there is.
+            litres: tank.capacity.round() as u16,
+        })
+    }
+
+    fn set_fuel(&mut self, car: u128, level: f32) {
+        super::tank::fill(self.game, car, level);
     }
 
     fn plates_supported(&mut self) -> bool {

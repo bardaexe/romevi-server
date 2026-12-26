@@ -170,6 +170,15 @@ fn resources_lock_engines_set_dirt_and_plates() {
         assert(not pcall(car.SetDirt, car, 1.5))
         assert(not pcall(car.SetDirt, car, 0 / 0))
         assert(not pcall(car.SetDirt, car, 'clean'))
+        -- The tank: nothing known, then a resource's, in steps of 0.005.
+        assert(car:GetFuel() == nil)
+        assert(car:SetFuel(0.35) and car:GetFuel() == 0.35)
+        assert(car:SetFuel(1) and car:GetFuel() == 1.0)
+        assert(car:SetFuel(0) and car:GetFuel() == 0.0)
+        assert(not pcall(car.SetFuel, car, -0.1))
+        assert(not pcall(car.SetFuel, car, 1.5))
+        assert(not pcall(car.SetFuel, car, 0 / 0))
+        assert(not pcall(car.SetFuel, car, 'full'))
         -- The plate: none known, then a resource's, upper-cased; a text that is not one raises.
         assert(car:GetPlate() == nil)
         assert(car:SetPlate('rome vi') and car:GetPlate() == 'ROME VI')
@@ -193,6 +202,8 @@ fn resources_lock_engines_set_dirt_and_plates() {
         assert(not gone and reason == 'gone' and not other:IsEngineLocked())
         gone, reason = other:SetDirt(0.5)
         assert(not gone and reason == 'gone' and other:GetDirt() == nil)
+        gone, reason = other:SetFuel(0.5)
+        assert(not gone and reason == 'gone' and other:GetFuel() == nil)
         gone, reason = other:SetPlate('GONE')
         assert(not gone and reason == 'gone' and other:GetPlate() == nil)
         "#,

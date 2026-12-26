@@ -132,7 +132,7 @@ pub(crate) struct World<L> {
     pub(crate) street_models: BTreeMap<u64, BTreeSet<String>>,
     /// The map's broken and looted objects, and who was told of which.
     pub(crate) map_objects: objects::map::MapObjects,
-    /// The models of the games' own population, by who has them.
+    /// The models of the games' own population, by who has them, and what their tanks take.
     pub(crate) known_models: entities::known_models::KnownModels,
     /// The models resources let games bring in as vehicles, or do not: each resource's word.
     pub(crate) proposal_models: BTreeMap<u64, BTreeMap<String, bool>>,

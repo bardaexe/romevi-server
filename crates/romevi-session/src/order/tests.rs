@@ -762,8 +762,7 @@ fn samples() -> Vec<(Order, Event)> {
             old(
                 AMMO,
                 vec![json!({
-                    "fresh": true,
-                    "weapons": [[0x6370_1876u32, 30]],
+                    "fresh": true, "weapons": [[0x6370_1876u32, 30]],
                     "types": [[0x0BAD_CAFEu32, -12]],
                 })],
             ),
@@ -771,6 +770,7 @@ fn samples() -> Vec<(Order, Event)> {
         super::fastened_tests::sample(),
         super::map_bounds_tests::sample(),
         super::unlocks_tests::sample(),
+        super::tank_tests::sample(),
     ]
 }
 /// The fields of `order` as protocol 18's event `old` carried them: most as its one argument;

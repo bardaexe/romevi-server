@@ -16,7 +16,7 @@ use crate::world::money::{Balances, Cause};
 
 /// A server without a world file and one player of `account` (none: signed in without one),
 /// connected, with a push stream whose orders the receiver gets.
-fn with_player(account: Option<&str>) -> (crate::Server, Requester, PushReceiver) {
+pub(super) fn with_player(account: Option<&str>) -> (crate::Server, Requester, PushReceiver) {
     let server = crate::Server::bind(crate::ServerOptions {
         listen: "127.0.0.1:0".parse().unwrap(),
         capacity: 4,
@@ -64,7 +64,7 @@ fn told(pushed: &PushReceiver) -> Vec<(i64, i64)> {
         .collect()
 }
 
-fn balances(shared: &Hub, account: &str) -> Balances {
+pub(super) fn balances(shared: &Hub, account: &str) -> Balances {
     shared.money().balances(account).unwrap().unwrap()
 }
 

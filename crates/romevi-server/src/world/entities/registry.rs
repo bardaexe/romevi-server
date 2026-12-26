@@ -143,6 +143,7 @@ impl Registry {
                 cell,
                 appearance: Default::default(),
                 dirt_decided: None,
+                tank: Default::default(),
                 lost: Vec::new(),
                 weapon_ammo: BTreeMap::new(),
                 track: Default::default(),

@@ -6,6 +6,7 @@
 //! an ordinary model is known soon after a server's first players; nothing has to be listed.
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::tanks::Tanks;
 use crate::config::{Setting, Takes, Value, place};
 use crate::world::checks::Check;
 
@@ -63,6 +64,8 @@ pub(crate) struct KnownModels {
     seen: BTreeMap<u64, BTreeSet<String>>,
     /// How many models each account is counted for.
     accounts: BTreeMap<String, usize>,
+    /// How much each vehicle's tank takes, as the players' games agree.
+    pub(crate) tanks: Tanks,
 }
 
 impl KnownModels {

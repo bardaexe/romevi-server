@@ -21,6 +21,7 @@
 - Resources can find the parts of cars and people by name, tune one vehicle's power, top speed and grip, open garage doors, gates and vaults for everyone, attach players to things, choose how voices sound, and add pages to the pause menu.
 - Broken and looted objects of the map, torn doors, burst tyres and missing windows are the same in every player's game.
 - Every player sees the same traffic light at a junction at the same moment.
+- The server holds what is in every vehicle's tank: the next driver goes on from the same level, and no player's game can fill one by itself. A resource fills a tank with `vehicle:SetFuel`.
 - You decide whether the items the game lays out can be taken, and whether shops, registers and safes can be robbed.
 - A resource says in its manifest what it wants of players and why: screenshots, recordings, their email address, their about text, files while they play, sites on the web. The launcher asks them once, before they join, and a no keeps nobody out: https://docs.romevi.net/developers/manifest
 - Resources can take screenshots of a player's game and record it with its sound, if the player allowed it. A PC without an H.264 encoder is recorded too, with a smaller picture, and pages can play the file: https://docs.romevi.net/developers/recordings

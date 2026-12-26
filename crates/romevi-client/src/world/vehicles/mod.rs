@@ -72,8 +72,12 @@ mod seat;
 mod shown;
 mod simulated;
 mod state;
+mod state_fuel;
+#[cfg(test)]
+mod state_fuel_tests;
 mod state_game;
 mod state_plate;
+pub(crate) mod tank;
 mod tick;
 mod track;
 mod turn;

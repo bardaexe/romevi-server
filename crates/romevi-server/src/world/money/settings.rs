@@ -12,6 +12,11 @@ const DEFAULT_START: i64 = 0;
 /// Whether the server keeps money when the owner sets nothing.
 const DEFAULT_ENABLED: bool = true;
 
+/// What a litre of fuel costs at the game's gas stations when the owner sets nothing, and the most
+/// it may, in dollars.
+const DEFAULT_FUEL_PRICE: f64 = 1.0;
+const MOST_FUEL_PRICE: f64 = 1000.0;
+
 /// The settings of money.
 pub(crate) const SETTINGS: &[Setting] = &[
     Setting::live(
@@ -42,7 +47,17 @@ pub(crate) const SETTINGS: &[Setting] = &[
         Value::Switch(DEFAULT_ENABLED),
         module_path!(),
     ),
+    Setting::live(
+        FUEL_PRICE,
+        place("money", "fuel_price"),
+        Takes::Number(0.0, MOST_FUEL_PRICE, ""),
+        Value::Number(DEFAULT_FUEL_PRICE),
+        module_path!(),
+    ),
 ];
+
+/// The setting of a litre's price.
+const FUEL_PRICE: &str = "fuel_price";
 
 /// The setting that says whether money the game itself hands out counts.
 pub(crate) const FROM_GAME: &str = "money_from_game";
@@ -85,8 +100,8 @@ fn enabled(convars: &BTreeMap<String, String>) -> bool {
 }
 
 /// What the owner set (`set money_start_cash`, `money_start_bank`, `money_from_game`,
-/// `money_enabled`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// `money_enabled`, `fuel_price`).
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Settings {
     /// What an account the server sees for the first time starts with.
     pub start: Balances,
@@ -94,6 +109,8 @@ pub(crate) struct Settings {
     pub from_game: FromGame,
     /// Whether the server keeps money at all ([`enabled`]).
     pub enabled: bool,
+    /// What a litre of fuel costs at a gas station, in dollars.
+    pub fuel_price: f64,
 }
 
 impl Settings {
@@ -115,6 +132,11 @@ impl Settings {
                 .and_then(|value| FromGame::parse(value))
                 .unwrap_or_default(),
             enabled: enabled(convars),
+            fuel_price: convars
+                .get(FUEL_PRICE)
+                .and_then(|value| value.trim().parse::<f64>().ok())
+                .filter(|price| (0.0..=MOST_FUEL_PRICE).contains(price))
+                .unwrap_or(DEFAULT_FUEL_PRICE),
         }
     }
 }

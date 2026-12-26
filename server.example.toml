@@ -163,7 +163,7 @@ population_crowd = 1
 population_traffic = 1
 
 # How much fuel vehicles use: 1 is the game's own amount, 0 none (tanks stay full), up to 10.
-# The game's gas stations do not fill a tank on a server yet: 0, or a resource that refuels.
+# The game does not offer its pumps on a server yet: 0, or a resource that refuels.
 vehicle_fuel_use = 1
 
 # How long a dead ped or a street wreck stays, and how long a vehicle nobody uses (no player
@@ -248,7 +248,7 @@ bars = true
 mod_shops = true
 pay_and_spray = true
 car_washes = true
-gas_stations = true
+gas_stations = false
 clubs = true
 banks = true
 atms = true
@@ -410,6 +410,8 @@ start_bank = 0
 # "log" (it does, and the log says when no resource agreed to it), "spend" (only when one
 # agrees) or "off".
 # from_game = "log"
+# What a litre of fuel costs at the game's gas stations (places.gas_stations), in dollars.
+# fuel_price = 1.0
 
 # --- Resources --------------------------------------------------------------------------
 

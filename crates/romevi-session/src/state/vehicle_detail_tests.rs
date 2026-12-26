@@ -62,6 +62,8 @@ fn a_vehicle_s_detail_round_trips_in_every_combination() {
                             grip: -100 * i8::from(engine_locked),
                         },
                         dirt,
+                        // What is in its tank (protocol 42), last of all.
+                        fuel: dirt.map(|dirt| DIRT_STEPS - dirt),
                         plate,
                         condition,
                     };
@@ -138,7 +140,7 @@ fn a_vehicle_s_detail_that_is_not_one_is_refused() {
     }
 }
 
-/// How a vehicle drives is last; past its limits, or behind an unknown bit, it is a bad frame.
+/// How a vehicle drives is after its broken parts; past its limits, or behind an unknown bit, it is a bad frame.
 #[test]
 fn how_a_vehicle_drives_is_read_back_and_kept_in_its_limits() {
     let read = |tail: &[u8]| {
@@ -156,7 +158,7 @@ fn how_a_vehicle_drives_is_read_back_and_kept_in_its_limits() {
     };
     assert_eq!(read(&[0, 1, 200, -90i8 as u8, 100]).unwrap(), slower);
     for bad in [
-        &[0, 4][..],
+        &[0, 8][..],
         &[0, 0x80],
         &[0, 1, 50, 0],
         &[0, 1, 201, 0, 0],
@@ -165,6 +167,29 @@ fn how_a_vehicle_drives_is_read_back_and_kept_in_its_limits() {
     ] {
         assert!(read(bad).is_err(), "{bad:?}");
     }
+}
+
+/// What is in a tank (protocol 42) is last; more than a full tank, or none where one was said, is
+/// a bad frame.
+#[test]
+fn a_vehicle_s_tank_is_read_back_and_never_more_than_full() {
+    use crate::entity::FUEL_STEPS;
+    let read = |tail: &[u8]| {
+        let mut bytes = vec![0u8];
+        bytes.extend_from_slice(&crate::radio::OFF.to_le_bytes());
+        bytes.extend_from_slice(tail);
+        let mut entity = car(1.0);
+        super::entities::read_detail(&mut Reader::new(&bytes), &mut entity)
+            .map(|()| entity.detail.vehicle_detail().fuel)
+    };
+    assert_eq!(read(&[0, 0]).unwrap(), None);
+    assert_eq!(read(&[0, 4, 0]).unwrap(), Some(0));
+    assert_eq!(
+        read(&[0, 5, 50, 0, 0, FUEL_STEPS]).unwrap(),
+        Some(FUEL_STEPS)
+    );
+    assert!(read(&[0, 4, FUEL_STEPS + 1]).is_err());
+    assert!(read(&[0, 4]).is_err());
 }
 
 /// A sounding alarm is one bit of the second byte (protocol 42), alone or with how it drives;
@@ -185,7 +210,7 @@ fn a_vehicle_s_alarm_is_a_bit_of_its_second_byte() {
     let with_handling = read(&[0, 3, 200, 0, 0]).unwrap();
     assert!(with_handling.alarm && with_handling.handling.power == 200);
     assert!(!read(&[0, 0]).unwrap().alarm);
-    for unknown in [4u8, 8, 0x40, 0x80] {
+    for unknown in [8u8, 0x10, 0x40, 0x80] {
         assert!(read(&[0, 2 | unknown]).is_err(), "{unknown:#x}");
     }
     // An alarm alone is something decided: the vehicle has a detail.

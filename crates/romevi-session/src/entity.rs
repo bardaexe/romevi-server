@@ -244,7 +244,8 @@ impl ObjectDetail {
 /// ([`crate::radio`], protocol 20), whether it is an emergency vehicle (protocol 27), and its
 /// engine lock, dirt and plate (protocol 29), its broken parts (protocol 34), and whether it is
 /// fireproof (protocol 36), held in place or invincible (protocol 39), how it drives
-/// (protocol 40), and whether its alarm sounds (protocol 42). A vehicle with nothing decided
+/// (protocol 40), and whether its alarm sounds and what is in
+/// its tank (protocol 42). A vehicle with nothing decided
 /// (every field at its default) has [`Detail::None`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VehicleDetail {
@@ -269,6 +270,9 @@ pub struct VehicleDetail {
     pub handling: crate::handling::Handling,
     /// Dirt in steps of 1/[`DIRT_STEPS`] (0 clean, [`DIRT_STEPS`] the most); none: not known yet.
     pub dirt: Option<u8>,
+    /// What is in its tank (protocol 42), in steps of 1/[`FUEL_STEPS`] (0 empty, [`FUEL_STEPS`]
+    /// full); none: not known yet, or it has no tank.
+    pub fuel: Option<u8>,
     /// The plate's text; none: not known yet.
     pub plate: Option<crate::plate::Plate>,
     /// Its broken doors, tyres and windows, and how often it was repaired.
@@ -277,7 +281,7 @@ pub struct VehicleDetail {
 
 impl Default for VehicleDetail {
     /// Nothing decided: the radio unknown, an ordinary car, its engine free, not fireproof, its
-    /// alarm silent, no dirt or plate known, every part whole and never repaired.
+    /// alarm silent, no dirt, fuel or plate known, every part whole and never repaired.
     fn default() -> Self {
         Self {
             radio: crate::radio::UNKNOWN,
@@ -289,6 +293,7 @@ impl Default for VehicleDetail {
             alarm: false,
             handling: crate::handling::Handling::default(),
             dirt: None,
+            fuel: None,
             plate: None,
             condition: crate::condition::VehicleCondition::default(),
         }
@@ -296,6 +301,7 @@ impl Default for VehicleDetail {
 }
 
 pub use crate::dirt::{DIRT_STEPS, dirt_level, dirt_steps};
+pub use crate::fuel::{FUEL_STEPS, fuel_level, fuel_steps};
 
 /// What views carry of an entity beside its body: a vehicle's seats are
 /// ([`PackedEntity::seats`]); its radio, emergency mark, engine lock, alarm, dirt, plate and

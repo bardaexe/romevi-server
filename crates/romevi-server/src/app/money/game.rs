@@ -98,6 +98,7 @@ impl Hub {
                 change,
                 cause,
                 event: None,
+                fill_up: None,
             });
         }
     }

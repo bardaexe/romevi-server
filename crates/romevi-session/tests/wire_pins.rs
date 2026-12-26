@@ -114,6 +114,8 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::Plate { .. } => "plate",
         ToServer::Condition { .. } => "condition",
         ToServer::Alarm { .. } => "alarm",
+        ToServer::FilledUp { .. } => "filled_up",
+        ToServer::Fuel { .. } => "fuel",
         ToServer::TaskEnded { .. } => "task_ended",
         ToServer::RideSeat { .. } => "ride_seat",
         ToServer::Take { .. } => "take",
@@ -545,9 +547,8 @@ fn street_car() -> PackedEntity {
         generation: 4,
         take: romevi_session::entity::Take::NONE,
         seats: vec![],
-        // Its radio: a station's hash (protocol 20); an emergency vehicle (protocol 27); its engine
-        // locked, its dirt and its plate (protocol 29); fireproof (protocol 36); held and
-        // invincible (protocol 39); its alarm sounding (protocol 42).
+        // By protocol: 20 radio, 27 emergency, 29 engine lock, dirt, plate, 34 broken parts,
+        // 36 fireproof, 39 held, invincible, 40 how it drives, 42 alarm, tank, door 31.
         detail: Detail::vehicle(VehicleDetail {
             radio: 0x1234_5678,
             emergency: true,
@@ -556,15 +557,14 @@ fn street_car() -> PackedEntity {
             frozen: true,
             invincible: true,
             alarm: true,
-            // How it drives (protocol 40).
             handling: romevi_session::handling::Handling {
                 power: 50,
                 top_speed: 20,
                 grip: -30,
             },
             dirt: Some(120),
+            fuel: Some(150),
             plate: Some(Plate::new("12ABC345").unwrap()),
-            // Its broken parts (protocol 34), door 31 among them (protocol 42).
             condition: VehicleCondition {
                 doors_off: 0b10 | 1 << 31,
                 tyres_burst: 0b1001,

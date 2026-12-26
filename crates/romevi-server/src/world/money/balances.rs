@@ -31,14 +31,10 @@ impl Purse {
 
 /// Why a balance changed (`Player.OnMoneyChanged`'s `cause`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[allow(
-    dead_code,
-    reason = "the players' games do not tell a purchase from another spend yet"
-)]
 pub(crate) enum Cause {
     /// A resource changed it.
     Script,
-    /// A purchase in the game, as the server accepted it.
+    /// A purchase the server priced itself: a fill-up at a gas station.
     Purchase,
     /// Cash to bank or back, at an ATM or in the app.
     Transfer,
@@ -102,6 +98,8 @@ pub(crate) enum Change {
     Deposit(i64),
     /// The bank to cash.
     Withdraw(i64),
+    /// A price: from the cash, and what that lacks from the bank; all of it or nothing.
+    Pay(i64),
     /// Both balances at once (`Player.SetMoney`).
     Both(Balances),
 }
@@ -165,6 +163,17 @@ impl Change {
                 }
                 old.with(from, old.of(from) - n)
                     .with(to, old.of(to).saturating_add(n))
+            }
+            Self::Pay(price) => {
+                let cash = amount(price)?.min(old.cash);
+                let bank = price - cash;
+                if bank > old.bank {
+                    return Err(Refusal::NotEnough);
+                }
+                Balances {
+                    cash: old.cash - cash,
+                    bank: old.bank - bank,
+                }
             }
             Self::Both(new) => {
                 amount(new.cash)?;

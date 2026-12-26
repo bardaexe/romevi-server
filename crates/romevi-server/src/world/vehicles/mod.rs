@@ -29,15 +29,18 @@
 //! `romevi:vehicleConditionChanged` `{vehicle, condition, previous}` (each `{doorsOff,
 //! tyresBurst, windowsGone}`, lists of part numbers) and `romevi:vehicleAlarmChanged` `{vehicle,
 //! on, reason}` (`reason` `game`, `resource`, `timeout` or `destroyed`; `source` the player whose
-//! game said it, protocol 42).
+//! game said it, protocol 42), and `romevi:vehicleFilledUp` `{vehicle, fillUp: {from, to, cost}}`
+//! (its source the player who filled it up).
 //!
-//! Here: what a game asks that the resources are asked about first ([`Pending`]) and the events
-//! named above (`events`); the `World` methods are `world::rules::vehicles`, and what the registry did
+//! Here: what a game asks that the resources are asked about first ([`Pending`]), the events
+//! named above (`events`), and where the gas stations are (`stations`); the `World` methods
+//! are `world::rules::vehicles`, and what the registry did
 //! is told by `world::rules::told`.
 pub(crate) mod alarms;
 mod events;
 pub(crate) mod looks;
 mod pending;
+pub(crate) mod stations;
 
 pub(crate) use events::{entered, event, leave_order, model_value, seat_order};
 pub(crate) use pending::Pending;
@@ -51,5 +54,6 @@ pub(crate) const REMOVED: &str = "romevi:entityRemoved";
 pub(crate) const SIMULATOR: &str = "romevi:entitySimulatorChanged";
 pub(crate) const DESTROYED: &str = "romevi:vehicleDestroyed";
 pub(crate) const PLATE_CHANGED: &str = "romevi:vehiclePlateChanged";
+pub(crate) const FILLED_UP: &str = "romevi:vehicleFilledUp";
 pub(crate) const CONDITION_CHANGED: &str = "romevi:vehicleConditionChanged";
 pub(crate) const ALARM_CHANGED: &str = "romevi:vehicleAlarmChanged";

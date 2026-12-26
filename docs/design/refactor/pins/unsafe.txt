@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 651, unsafe fn 225, unsafe impl 14
+romevi-client: blocks 652, unsafe fn 225, unsafe impl 14
 romevi-client: SAFETY: COM for this thread, stopped when this goes.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
@@ -605,6 +605,7 @@ romevi-client: SAFETY: the source and names live through the call; out pointers 
 romevi-client: SAFETY: the stage describes its frame as the runtime does.
 romevi-client: SAFETY: the state step runs from the features' tick, inside the framework's script scope on the game's main thread.
 romevi-client: SAFETY: the state step runs from the features' tick, inside the framework's script scope on the game's main thread; the code was checked just above, and the power was written a line ago.
+romevi-client: SAFETY: the state step runs from the features' tick, on the game's main thread; the handle was just read from the copy, which exists.
 romevi-client: SAFETY: the swap chain the caller is presenting, borrowed for the call.
 romevi-client: SAFETY: the switch runs first in the frame, inside the framework's script scope on the game's main thread (`frame/schedule.rs`).
 romevi-client: SAFETY: the switch's world stage runs on the game's main thread, inside the framework's script scope (`frame/schedule.rs`).

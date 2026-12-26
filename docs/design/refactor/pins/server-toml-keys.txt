@@ -69,6 +69,7 @@ hud.money = money_hud: Switch, Live
 include = exec: Files, Start
 money.enabled = money_enabled: Switch, Live
 money.from_game = money_from_game: Choice(["on", "log", "spend", "off"]), Live
+money.fuel_price = fuel_price: Number(0.0, 1000.0, ""), Live
 money.start_bank = money_start_bank: Whole(0, 2147483647, ""), Live
 money.start_cash = money_start_cash: Whole(0, 2147483647, ""), Live
 network.listen = -: Address, Start

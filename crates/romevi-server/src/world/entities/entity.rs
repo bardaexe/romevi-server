@@ -147,6 +147,15 @@ pub(crate) struct Life {
     pub looted: bool,
 }
 
+/// What the server watches of a vehicle's tank beside its level, which is in its detail.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Tank {
+    /// When its level last changed: how much may have been used since then.
+    pub since: Option<Instant>,
+    /// Since when a fill-up waits for its payment.
+    pub filling: Option<Instant>,
+}
+
 /// A pickup's own state.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Pickup {
@@ -194,6 +203,8 @@ pub(crate) struct Entity {
     /// When a resource last set a vehicle's dirt (`World::set_dirt`): its simulator's reading
     /// is not taken for a moment after.
     pub dirt_decided: Option<Instant>,
+    /// A vehicle's tank.
+    pub tank: Tank,
     /// The games that lost it lately, and when (`Registry::lost`).
     pub(super) lost: Vec<(PlayerId, Instant)>,
     /// The rounds left of a vehicle's own weapons, where a resource set a number.
