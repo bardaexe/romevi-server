@@ -12,6 +12,8 @@
 // functions are called through ROME VI's guard under the game's native lock, a fault ending the
 // game as any native's does; the waiting writes are read with the runtime's guarded read; the
 // readback checks, the key ranges, the enable fallback and the release retries are not taken.
+// The drivetrain reading (`drivetrain.rs`, `drivetrain_tests.rs`, `GEARBOX_OF` in `sites.rs`) is
+// ported from FasterMP's pull request 212, as those files' headers say.
 
 //! A driver's controls (steering, throttle, brake, handbrake) as the game resolved them, read
 //! from a car's control component, and written to another car's so its wheels steer and spin as
@@ -26,10 +28,16 @@
 //!
 //! Every function is used only when its first bytes are this build's ([`available`]). Whether the
 //! copies' wheels follow as they should needs checking in game.
+//!
+//! The same vehicles' engine speed and gears are read from their gearbox component
+//! ([`drivetrain`]).
 
 mod calls;
+pub mod drivetrain;
 pub mod sites;
 
+#[cfg(test)]
+mod drivetrain_tests;
 #[cfg(test)]
 mod tests;
 

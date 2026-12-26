@@ -191,6 +191,17 @@ mod tests {
     }
 
     #[test]
+    fn the_drivetrain_reads_the_gearbox_the_workers_look_up() {
+        let (offset, _) = crate::vehicle_input::sites::GEARBOX_OF;
+        assert_eq!(GEARBOX, offset as usize);
+        // `mov eax, [rax + GEARS]`: the gear count both read.
+        let gears = &COUNT_BYTES[count::GEARS];
+        assert_eq!(gears[..2], [0x8B, 0x80]);
+        let at = u32::from_le_bytes(gears[2..].try_into().unwrap());
+        assert_eq!(at as usize, crate::vehicle_input::drivetrain::field::GEARS);
+    }
+
+    #[test]
     fn each_guard_replaces_only_its_workers_entry() {
         for site in gearbox(0x1_4000_0000) {
             assert!(

@@ -26,6 +26,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod drivetrain;
 mod dui;
 mod dui_model;
 mod dui_phone;

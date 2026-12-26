@@ -757,6 +757,74 @@
 ---@field position Vector3 Where it left.
 ---@field velocity Vector3 In metres per second.
 
+---A car's live engine speed and gears in this player's game, for speedometers and the like.
+---
+---No native gives a car's engine speed or the gear it is in, so `Drivetrain.Read` reads them from
+---the car's gearbox as the game has it this frame: what a speedometer or a telemetry page shows.
+---It only reads; nothing about the car changes.
+---
+---It reads cars, quad bikes and motorbikes, the player's own and any other this game has, another
+---player's included. This is new and still needs checking in the game: on a game build whose
+---gearbox is not the one expected, it reads nothing.
+---
+---**Show a speedometer on the resource's page while the player drives**
+---```lua
+---local speedometer = InGameFunction(function()
+---    while true do
+---        local ped = Native.Player.PLAYER_PED_ID()
+---        local read
+---        if Native.Ped.IS_PED_IN_ANY_VEHICLE(ped, false, false, false) then
+---            read = Drivetrain.Read(Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false))
+---        end
+---        Nui.Send(read and { rpm = read.rpm, gear = read.gear } or { off = true })
+---        Thread.Wait(100)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    speedometer:Run(player)
+---end)
+---```
+---
+---See: ref:class/Nui
+---@class Drivetrain
+Drivetrain = {}
+
+---The engine speed and gears of `vehicle` this frame, or nil.
+---
+---`vehicle` is the game's handle of a vehicle, as the natives give it in an in-game function. The
+---answer is a table: `rpm` (the engine's speed as a share of its top speed, 0 to 1), `gear` (the
+---gear it is in: 0 is reverse, 1 and up forward), `nextGear` (the gear it is shifting into, the
+---same as `gear` when it is not shifting) and `gears` (how many forward gears it has).
+---
+---Nil when the vehicle is not a car, a quad bike or a motorbike, has no gearbox (a boat, a
+---bicycle), or on a game build whose gearbox is not the expected one (the game's log says so
+---once). A function may read at most 8 different vehicles a frame; the next raises "call it less
+---often". Reading the same vehicle again in the same frame gives the same answer at no cost.
+---Raises when `vehicle` is not a handle.
+---
+---**Tell the server which gear the player is in**
+---```lua
+---local whichGear = InGameFunction(function()
+---    local ped = Native.Player.PLAYER_PED_ID()
+---    if not Native.Ped.IS_PED_IN_ANY_VEHICLE(ped, false, false, false) then return nil end
+---    local read = Drivetrain.Read(Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false))
+---    if not read then return nil end
+---    if read.gear == 0 then return 'reverse' end
+---    return read.gear .. ' of ' .. read.gears
+---end)
+---
+---Command.Register('gear', function(player)
+---    if not player then return end
+---    whichGear:Run(player):Then(function(gear)
+---        print(player.Name .. ' is in ' .. tostring(gear or 'no car'))
+---    end)
+---end)
+---```
+---@param vehicle any The vehicle's handle, as the natives give it.
+---@return table|nil # `rpm`, `gear`, `nextGear` and `gears`, or nil.
+function Drivetrain.Read(vehicle) end
+
 ---A page of the resource drawn into the world, on flat surfaces such as a sign or a screen.
 ---
 ---A DUI is one of the resource's `dui_pages`, drawn into a picture of its own in this player's game

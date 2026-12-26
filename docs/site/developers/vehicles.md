@@ -910,6 +910,53 @@ end, { params = { { name = 'level', type = 'integer' } } })
 
 Read in the game's code and **not tried in the game yet**: how much each percent is felt.
 
+## Engine speed and gear in a player's game
+
+No native tells a car's engine speed or the gear it is in. Inside an
+[in-game function](in-game-functions.md),
+[`Drivetrain.Read(vehicle)`](ref:function/Drivetrain.Read) reads them from the car's gearbox as that
+player's game has it this frame, for a speedometer, a rev counter or a telemetry page. It takes the
+game's handle of the vehicle, as the natives give it, and answers a table, or nil:
+
+| Field | Meaning |
+| --- | --- |
+| `rpm` | The engine's speed as a share of its top speed, 0 to 1. |
+| `gear` | The gear it is in: 0 is reverse, 1 and up forward. |
+| `nextGear` | The gear it is shifting into; the same as `gear` when it is not shifting. |
+| `gears` | How many forward gears it has. |
+
+This one sends the player's engine speed and gear to the resource's page ten times a second while
+they are in a vehicle:
+
+```lua
+local speedometer = InGameFunction(function()
+    while true do
+        local ped = Native.Player.PLAYER_PED_ID()
+        local read
+        if Native.Ped.IS_PED_IN_ANY_VEHICLE(ped, false, false, false) then
+            read = Drivetrain.Read(Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false))
+        end
+        Nui.Send(read and { rpm = read.rpm, gear = read.gear } or { off = true })
+        Thread.Wait(100)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    speedometer:Run(player)
+end)
+```
+
+- **Cars, quad bikes and motorbikes**, the player's own or any other the game has, another player's
+  included. A boat, a bicycle, an aircraft or anything without a gearbox gives nil.
+- **Read only.** Nothing about the car changes, and no other player is told.
+- **A few a frame.** A function reads at most 8 different vehicles a frame; the next raises "call it
+  less often". The same vehicle read again in the same frame costs nothing.
+- **Off on another game build.** When the game's gearbox is not the one expected, every read gives nil
+  and the player's log says so once.
+
+New, unit-tested and **not tried in the game yet**: how the values follow the engine's sound
+through the gears and in reverse, another player's car, and electric cars.
+
 ## Natives on shared vehicles
 
 A vehicle given to a native in a player's game arrives as that game's own entity for it: see

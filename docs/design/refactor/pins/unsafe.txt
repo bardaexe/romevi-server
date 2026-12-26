@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 652, unsafe fn 225, unsafe impl 14
+romevi-client: blocks 654, unsafe fn 225, unsafe impl 14
 romevi-client: SAFETY: COM for this thread, stopped when this goes.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
@@ -236,6 +236,7 @@ romevi-client: SAFETY: as in `create`.
 romevi-client: SAFETY: as in `read`.
 romevi-client: SAFETY: as in `read`.
 romevi-client: SAFETY: as in `run`: set on this thread only inside `tick`, whose caller promises the scope, and the reference outlives it.
+romevi-client: SAFETY: as in `run`: set on this thread only inside `tick`, whose caller promises the scope, and the reference outlives it.
 romevi-client: SAFETY: as in `tick`.
 romevi-client: SAFETY: as in `tick`.
 romevi-client: SAFETY: as in `value`.
@@ -373,6 +374,7 @@ romevi-client: SAFETY: the arena is page-aligned, readable and writable for its 
 romevi-client: SAFETY: the arena is page-aligned, writable for its size and used by nothing else; the scratch is dropped first.
 romevi-client: SAFETY: the arena's pages and the scratch over them belong to this value alone (nothing else keeps a pointer into them between calls: a call's pointers live for that call only), and the value is only reached under `MEMORY`'s lock. Which OS thread holds the lock does not matter.
 romevi-client: SAFETY: the blob read into a buffer of the size the media type says.
+romevi-client: SAFETY: the bridge answers only inside the frame's in-game functions, on the game's main thread inside the framework's script scope (`ingame::scripts`).
 romevi-client: SAFETY: the bridge answers only inside the frame's in-game functions, on the game's main thread inside the framework's script scope (`ingame::scripts`).
 romevi-client: SAFETY: the buffer has room for `size` bytes, 8-aligned.
 romevi-client: SAFETY: the buffer holds `height` rows of `row` pixels of 4 bytes, mapped while it is read.
@@ -658,7 +660,7 @@ romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: within the samples the caller vouches for.
-romevi-game: blocks 735, unsafe fn 427, unsafe impl 0
+romevi-game: blocks 738, unsafe fn 429, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -1044,6 +1046,8 @@ romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise.
+romevi-game: SAFETY: the caller's promise.
+romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise. A read that faulted left the normal size.
 romevi-game: SAFETY: the caller's promise: an instance holds its network and its record.
 romevi-game: SAFETY: the caller's promise: the game's own handler (or what a runtime put in front of it), which takes the context the game gave.
@@ -1099,6 +1103,7 @@ romevi-game: SAFETY: the caller's promise; the item is used in the same hold of 
 romevi-game: SAFETY: the caller's promise; the list is written with the lock held.
 romevi-game: SAFETY: the caller's promise; the list is written with the lock held.
 romevi-game: SAFETY: the caller's promise; the lock is the one the lookup's callers take.
+romevi-game: SAFETY: the caller's promise; the lookup was checked by `available`.
 romevi-game: SAFETY: the caller's promise; the map's layout above.
 romevi-game: SAFETY: the caller's promise; the native lock is the title's.
 romevi-game: SAFETY: the caller's promise; the native takes one cell, a thread id, and no address.

@@ -8283,6 +8283,16 @@ src/unlocks/table.rs: const SLOT: usize = 16
 src/unlocks/table.rs: const FLAGS_AT: usize = 8
 src/unlocks/table.rs: const MOST_SLOTS: u32 = 1 << 20
 src/unlocks/table.rs: const SLOTS_AT_ONCE: usize = 4096
+src/vehicle_input/drivetrain.rs: 0xA8
+src/vehicle_input/drivetrain.rs: 0xD4
+src/vehicle_input/drivetrain.rs: 0xDC
+src/vehicle_input/drivetrain.rs: 0xE4
+src/vehicle_input/drivetrain.rs: const RPM: usize = 0xA8
+src/vehicle_input/drivetrain.rs: const GEAR: usize = 0xD4
+src/vehicle_input/drivetrain.rs: const NEXT_GEAR: usize = 0xDC
+src/vehicle_input/drivetrain.rs: const GEARS: usize = 0xE4
+src/vehicle_input/drivetrain.rs: const READ: usize = GEARS + 4
+src/vehicle_input/drivetrain.rs: const MOST_GEARS: u32 = 20
 src/vehicle_input/sites.rs: 0x04EC2D10
 src/vehicle_input/sites.rs: 0x89
 src/vehicle_input/sites.rs: 0xC8
@@ -8385,6 +8395,31 @@ src/vehicle_input/sites.rs: 0xC4
 src/vehicle_input/sites.rs: 0xC1
 src/vehicle_input/sites.rs: 0x78
 src/vehicle_input/sites.rs: 0x28
+src/vehicle_input/sites.rs: 0x05056860
+src/vehicle_input/sites.rs: 0x89
+src/vehicle_input/sites.rs: 0xC8
+src/vehicle_input/sites.rs: 0x25
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x3E
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x3D
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x04
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x75
+src/vehicle_input/sites.rs: 0x3A
+src/vehicle_input/sites.rs: 0x81
+src/vehicle_input/sites.rs: 0xE1
+src/vehicle_input/sites.rs: 0xFF
+src/vehicle_input/sites.rs: 0xFF
+src/vehicle_input/sites.rs: 0x01
+src/vehicle_input/sites.rs: 0x00
+src/vehicle_input/sites.rs: 0x0F
+src/vehicle_input/sites.rs: 0xAF
+src/vehicle_input/sites.rs: 0x0D
+src/vehicle_input/sites.rs: 0x69
 src/vehicle_input/sites.rs: 0x20
 src/vehicle_input/sites.rs: 0x30
 src/vehicle_input/sites.rs: 0x9C
@@ -8406,6 +8441,7 @@ src/vehicle_input/sites.rs: const THROTTLE: Site = ( 0x04EC_2D60, [ 0x48, 0x83, 
 src/vehicle_input/sites.rs: const BRAKE: Site = ( 0x04EC_2F00, [ 0x48, 0x83, 0xEC, 0x28, 0x48, 0x8D, 0x54, 0x24, 0x20, 0x49, 0xB8, 0x00, 0x00, 0x00, 0x00, 0x3C, ], )
 src/vehicle_input/sites.rs: const HANDBRAKE: Site = ( 0x04FC_F9D0, [ 0x56, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8D, 0x74, 0x24, 0x28, 0x49, 0xB8, 0x00, 0x00, 0x00, 0x00, ], )
 src/vehicle_input/sites.rs: const STORE: Site = ( 0x0163_1990, [ 0x56, 0x57, 0x48, 0x83, 0xEC, 0x58, 0xC5, 0xF8, 0x29, 0x74, 0x24, 0x40, 0xC4, 0xC1, 0x78, 0x28, ], )
+src/vehicle_input/sites.rs: const GEARBOX_OF: LongSite = ( 0x0505_6860, [ 0x89, 0xC8, 0x25, 0x00, 0x00, 0x3E, 0x00, 0x3D, 0x00, 0x00, 0x04, 0x00, 0x75, 0x3A, 0x81, 0xE1, 0xFF, 0xFF, 0x01, 0x00, 0x0F, 0xAF, 0x0D, 0x69, ], )
 src/vehicle_input/sites.rs: const MODEL_INFO: u64 = 0x20
 src/vehicle_input/sites.rs: const TYPE: u64 = 0x30
 src/vehicle_input/sites.rs: const VEHICLE: u8 = 2

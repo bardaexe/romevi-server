@@ -1,0 +1,51 @@
+# Examples of the entries drivetrain.api.toml describes, keyed by id: `ref:class/<Class>` and
+# `ref:function/<Class>.<Name>`. Each is one table of a `title` and the `lua` of a server
+# script, written as the examples brief says (section 10 of the scripting API's spec).
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/Drivetrain"]]
+title = "Show a speedometer on the resource's page while the player drives"
+lua = '''
+local speedometer = InGameFunction(function()
+    while true do
+        local ped = Native.Player.PLAYER_PED_ID()
+        local read
+        if Native.Ped.IS_PED_IN_ANY_VEHICLE(ped, false, false, false) then
+            read = Drivetrain.Read(Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false))
+        end
+        Nui.Send(read and { rpm = read.rpm, gear = read.gear } or { off = true })
+        Thread.Wait(100)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    speedometer:Run(player)
+end)
+'''
+page = '''
+Nui.onMessage(function(data) {
+    document.body.textContent = data.off ? ''
+        : (data.gear === 0 ? 'R' : data.gear) + '  ' + Math.round(data.rpm * 100) + '%'
+})
+'''
+
+[["ref:function/Drivetrain.Read"]]
+title = "Tell the server which gear the player is in"
+lua = '''
+local whichGear = InGameFunction(function()
+    local ped = Native.Player.PLAYER_PED_ID()
+    if not Native.Ped.IS_PED_IN_ANY_VEHICLE(ped, false, false, false) then return nil end
+    local read = Drivetrain.Read(Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false))
+    if not read then return nil end
+    if read.gear == 0 then return 'reverse' end
+    return read.gear .. ' of ' .. read.gears
+end)
+
+Command.Register('gear', function(player)
+    if not player then return end
+    whichGear:Run(player):Then(function(gear)
+        print(player.Name .. ' is in ' .. tostring(gear or 'no car'))
+    end)
+end)
+'''

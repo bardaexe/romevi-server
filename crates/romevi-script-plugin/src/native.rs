@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Natives, the game's voice and its text on the screen through the host: the game runs them, never
-//! this library.
+//! Natives, the game's voice, its text on the screen and its other in-game calls through the
+//! host: the game runs them, never this library.
 use romevi_script::Game;
 
 /// The host's callback for natives. Operation 1 runs a game native for a resource's script:
@@ -12,8 +12,9 @@ use romevi_script::Game;
 /// failed. Operation 2 calls the game's voice the same way, `hash` saying which call
 /// (`Game::voice`), operation 3 the game's text on the screen (`Game::screen_text`),
 /// operation 4 a game movie (`Game::gfx`, `hash` saying which call of
-/// `romevi_session::gfx::calls`), and operation 5 asks for the map's own props near a place
-/// (`Game::map_props`, `hash` 0); a host without one refuses. It returns the length of the JSON it wrote, or a
+/// `romevi_session::gfx::calls`), operation 5 asks for the map's own props near a place
+/// (`Game::map_props`, `hash` 0), and operation 6 for a car's engine speed and gears
+/// (`Game::drivetrain`, `hash` 0); a host without one refuses. It returns the length of the JSON it wrote, or a
 /// negative number on failure; the output buffer has 64 KiB. It is called synchronously, and
 /// must not call back into this library.
 pub type NativeBridge = unsafe extern "C" fn(u32, u64, *const u8, usize, *mut u8, usize) -> isize;
@@ -28,6 +29,8 @@ const SCREEN_TEXT: u32 = 3;
 const GFX: u32 = 4;
 /// Find the map's own props near a place.
 const MAP_PROPS: u32 = 5;
+/// Read a car's engine speed and gears.
+const DRIVETRAIN: u32 = 6;
 /// The room for a native's answer: the 64 KiB the bridge's contract promises the host.
 const REPLY: usize = 64 * 1024;
 
@@ -128,6 +131,14 @@ impl Game for Bridge {
     ) -> Result<Vec<serde_json::Value>, String> {
         self.results(MAP_PROPS, resource, 0, args)
     }
+
+    fn drivetrain(
+        &self,
+        resource: &str,
+        args: Vec<serde_json::Value>,
+    ) -> Result<Vec<serde_json::Value>, String> {
+        self.results(DRIVETRAIN, resource, 0, args)
+    }
 }
 
 #[cfg(test)]
@@ -170,9 +181,13 @@ mod tests {
             invoke(5),
             Ok(vec![serde_json::json!(1), serde_json::json!(2)])
         );
-        // The map's props go the same way.
+        // The map's props and a car's drivetrain go the same way.
         assert_eq!(
             bridge.map_props("hud", vec![serde_json::json!(1)]),
+            Ok(vec![serde_json::json!(1), serde_json::json!(2)])
+        );
+        assert_eq!(
+            bridge.drivetrain("hud", vec![serde_json::json!("1")]),
             Ok(vec![serde_json::json!(1), serde_json::json!(2)])
         );
     }
