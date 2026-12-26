@@ -221,6 +221,52 @@ The server runs it in a player's game with the players to label, by name
 across and `y * 100` % down. Sending every frame is the most a page takes; a label that may lag
 a little can be sent less often. These natives are not tried in the game yet.
 
+## At one of the map's own props
+
+A page can stand at one of the map's own props: a cash machine, a vending machine, a payphone,
+a screen on a wall. Most of those are parts of the map, not objects a native can find, so an
+in-game function asks for them by their model with
+[`MapProp.FindNear(position, radius, models)`](ref:function/MapProp.FindNear):
+
+```lua
+local AtMachine = InGameFunction(function()
+    local here = Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID(), true)
+    local machines = { 'prop_am_atm_fleeca_01a', 'prop_am_atm_generic_01a' }
+    local machine = MapProp.FindNear(here, 30.0, machines)[1]
+    if not machine then return end
+    local page = Dui.Create('ui/atm.html', { width = 640, height = 480 })
+    page:AddQuad('screen', {
+        position = machine.position + Vector3(0.0, 0.0, 1.9),
+        rotation = machine.rotation,
+        width = 0.6, height = 0.45,
+    })
+    Thread.Wait(10000)
+end)
+```
+
+- `models` is one model or a list of up to 16, by name (as the docs' catalog of objects names
+  them) or by 64-bit key; `radius` is at most 50 metres. Up to 64 props come back, nearest first,
+  each with its `model` (its key), `position` (its origin), `rotation` and `distance`.
+- `rotation` is the prop's pitch, roll and heading, as `dui:AddQuad` takes it. It is nil when the
+  game's transform of the prop did not read as a rotation: then place the page by hand.
+- A function asks at most once a frame; a search every half second is plenty for a player who
+  walks up to something.
+- The map is the same in every player's game: a resource can also find its props once, keep their
+  positions in a table, and use them on the server.
+- Your resource shows its own prompt: read a key with [`Key.WasPressed`](ref:function/Key.WasPressed@ingame)
+  when the player is close, or put an [`Interaction`](ref:class/Interaction) there.
+
+What is still missing: the page is drawn over the game's picture, so the player's own body can be
+covered by it; a page in the world cannot be clicked; the game's pad buttons are not read. Finding
+the map's props is new and still needs checking in the game: on a game build whose search is not
+the one expected, only the game's objects are found, and the game's log says so once.
+
+For a bank of your own at the game's cash machines, turn the game's own machines off with
+`set atms off` in `server.cfg`, so the game's menu does not open under your page. The package's
+example resources include one as `atm-page`: it shows the player's balances above the nearest
+machine, and E and R deposit and withdraw $100 with
+[`player:Deposit`](ref:method/Player:Deposit) and [`player:Withdraw`](ref:method/Player:Withdraw).
+
 ## How it is drawn
 
 - A surface is drawn **over the game's picture**: something that stands between the camera and

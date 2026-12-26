@@ -1,0 +1,41 @@
+# The map's own props near a place, from inside an in-game function (ingame/mapprop.lua): the
+# MapProp group.
+
+[[class]]
+name = "MapProp"
+kind = "group"
+sides = ["ingame"]
+summary = "The map's own props near a place in this player's game, found by their model."
+description = """
+The map's props are the game's own furniture of the world: cash machines, vending machines,
+payphones, signs and the like. Most of them are parts of the map, not objects a native can find,
+so `MapProp.FindNear` asks the game's own search of the map, and the game's objects too, for the
+models a resource names.
+
+The map is the same in every player's game, so a resource can also find a prop once, keep its
+position in a table, and use that on the server. This is new and still needs checking in the
+game: on a game build whose search is not the one expected, it finds nothing.
+"""
+see = ["ref:class/Dui", "ref:function/Map.HideObject"]
+
+[[class.function]]
+name = "FindNear"
+side = "ingame"
+summary = "The props of the given models within `radius` metres of `position`, nearest first."
+description = """
+`models` is one model or a list of 1 to 16, each a model's name or its 64-bit key, as
+`Map.HideObject` takes them. `radius` is more than 0 and at most 50 metres. At most 64 props come
+back, each a table: `model` (its 64-bit key), `position` (its origin, a `Vector3`), `rotation`
+(pitch, roll and heading in degrees, as `dui:AddQuad` takes it, or nil when the game's transform
+of the prop did not read as one) and `distance` (metres from `position`).
+
+A function may ask once a frame; a second call in the same frame raises "call it less often".
+Raises for a wrong argument. An empty list when nothing is near, or on a game build where the
+search is not the expected one (the game's log says so once).
+"""
+params = [
+  { name = "position", type = "Vector3", doc = "Where to look from." },
+  { name = "radius", type = "number", doc = "How far, in metres: more than 0, at most 50." },
+  { name = "models", type = "string|integer|table", doc = "A model's name or 64-bit key, or a list of 1 to 16." },
+]
+returns = [{ type = "table", doc = "The props found, nearest first." }]

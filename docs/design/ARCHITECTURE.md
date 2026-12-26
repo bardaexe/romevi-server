@@ -193,7 +193,8 @@ src/
                 vehicles/ (with looks.rs: resources' vehicle looks), peds/, objects/, streets/,
                 places/, indoors, marks/ (blips and markers), money/
                 (the server's money in the game's own, and the game's own changes reported),
-                interiors, map_parts, scenery/ (the game's own world as resources change it),
+                interiors, map_parts, map_props (the map's own props near a place, for
+                `MapProp.FindNear`), scenery/ (the game's own world as resources change it),
                 roll/ (GPL: the combat roll),
                 condition/ (the local player's invincible and frozen state),
                 occlusion_bake/ (a developer switch: the occlusion map baked from the game's

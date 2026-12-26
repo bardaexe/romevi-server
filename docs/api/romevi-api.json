@@ -23,12 +23,12 @@
   },
   "counts": {
     "aces": 39,
-    "classes": 69,
+    "classes": 70,
     "commands": 42,
     "convars": 173,
     "globals": 2,
     "manifest": 14,
-    "members": 862,
+    "members": 863,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -9179,6 +9179,86 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/api/map.api.toml"
+    },
+    {
+      "id": "ref:class/MapProp",
+      "name": "MapProp",
+      "kind": "group",
+      "sides": [
+        "ingame"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "The map's own props near a place in this player's game, found by their model.",
+      "description": "The map's props are the game's own furniture of the world: cash machines, vending machines,\npayphones, signs and the like. Most of them are parts of the map, not objects a native can find,\nso `MapProp.FindNear` asks the game's own search of the map, and the game's objects too, for the\nmodels a resource names.\n\nThe map is the same in every player's game, so a resource can also find a prop once, keep its\nposition in a table, and use that on the server. This is new and still needs checking in the\ngame: on a game build whose search is not the one expected, it finds nothing.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/MapProp.FindNear",
+          "name": "FindNear",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "The props of the given models within `radius` metres of `position`, nearest first.",
+          "description": "`models` is one model or a list of 1 to 16, each a model's name or its 64-bit key, as\n`Map.HideObject` takes them. `radius` is more than 0 and at most 50 metres. At most 64 props come\nback, each a table: `model` (its 64-bit key), `position` (its origin, a `Vector3`), `rotation`\n(pitch, roll and heading in degrees, as `dui:AddQuad` takes it, or nil when the game's transform\nof the prop did not read as one) and `distance` (metres from `position`).\n\nA function may ask once a frame; a second call in the same frame raises \"call it less often\".\nRaises for a wrong argument. An empty list when nothing is near, or on a game build where the\nsearch is not the expected one (the game's log says so once).",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where to look from."
+            },
+            {
+              "name": "radius",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "How far, in metres: more than 0, at most 50."
+            },
+            {
+              "name": "models",
+              "type": "string|integer|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "A model's name or 64-bit key, or a list of 1 to 16."
+            }
+          ],
+          "returns": [
+            {
+              "type": "table",
+              "doc": "The props found, nearest first."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a page above the nearest rope barrier",
+              "lua": "local showOnBarrier = InGameFunction(function()\n    local here = Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID(), true)\n    local barrier = MapProp.FindNear(here, 20.0, 'prop_am_barrier_rope_01c')[1]\n    if not barrier then return false end\n    local page = Dui.Create('ui/sign.html', { width = 640, height = 480 })\n    page:AddQuad('barrier', {\n        position = barrier.position + Vector3(0.0, 0.0, 1.2),\n        rotation = barrier.rotation,\n        width = 0.4, height = 0.3,\n    })\n    Thread.Wait(10000)\n    return true\nend)\n\nCommand.Register('sign', function(player)\n    if player then showOnBarrier:Run(player) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/mapprop.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [
+        "ref:class/Dui",
+        "ref:function/Map.HideObject"
+      ],
+      "examples": [
+        {
+          "title": "Tell the server where the nearest rope barrier is",
+          "lua": "local findMachine = InGameFunction(function()\n    local here = Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID(), true)\n    local props = MapProp.FindNear(here, 30.0, { 'prop_am_barrier_rope_01c', 'prop_am_gate_compound_02b_l' })\n    if props[1] then Server.Report({ position = props[1].position }) end\nend)\n\nCommand.Register('barrier', function(player)\n    if not player then return end\n    findMachine:Run(player):OnReport(function(data)\n        print(player.Name .. ' has a barrier at ' .. tostring(data.position))\n    end)\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/ingame/mapprop.api.toml"
     },
     {
       "id": "ref:class/Marker",

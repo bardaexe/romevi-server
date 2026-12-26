@@ -100,6 +100,7 @@ Inside an in-game function the globals are these, and nothing else:
 | [`Key.IsDown(key)`](ref:function/Key.IsDown@ingame), [`Key.WasPressed(key)`](ref:function/Key.WasPressed@ingame), [`Key.WasReleased(key)`](ref:function/Key.WasReleased@ingame) | The keyboard and mouse, below. |
 | [`Nui.Send(data)`](ref:function/Nui.Send@ingame), [`Nui.SetFocus(focus, cursor?)`](ref:function/Nui.SetFocus@ingame), [`Nui.OnCallback(name, fn)`](ref:hook/Nui.OnCallback@ingame) | The resource's page in this game, below. |
 | [`Server.Report(data)`](ref:function/Server.Report@ingame), [`Server.OnMessage(fn)`](ref:hook/Server.OnMessage@ingame) | The way to and from the server, below. |
+| [`MapProp.FindNear(position, radius, models)`](ref:function/MapProp.FindNear) | The map's own props of these models near a place, nearest first ([Pages in the world](world-pages.md#at-one-of-the-maps-own-props)). |
 | [`Json`](ref:class/Json), [`Hash`](ref:class/Hash), [`Vector2`](ref:class/Vector2), [`Vector3`](ref:class/Vector3), [`Vector4`](ref:class/Vector4) | As on the server. |
 | [`Resource.Name`](ref:property/Resource.Name) | The resource's name. |
 | [`print`](ref:global/print), and the language's own library | `print` writes to the player's debug log. The library is the server's without `os` ([The language: Pluto](pluto.md#in-game-functions)). |

@@ -20,6 +20,7 @@ pub(crate) mod interiors;
 pub(crate) mod look;
 pub(crate) mod map_objects;
 pub(crate) mod map_parts;
+pub(crate) mod map_props;
 pub(crate) mod marks;
 pub(crate) mod models;
 pub(crate) mod money;

@@ -23,6 +23,8 @@ pub(super) const IN_GAME_FILES: [&str; 5] = [
 pub(super) const IN_GAME_API: &str = include_str!("../ingame/api.lua");
 /// The in-game `Dui` class, after the API's own file.
 pub(super) const IN_GAME_DUI: &str = include_str!("../ingame/dui.lua");
+/// The in-game `MapProp` group, after the API's own file.
+pub(super) const IN_GAME_MAP_PROP: &str = include_str!("../ingame/mapprop.lua");
 
 /// The primitives of a resource's Lua state in a player's game, for the in-game API: what the
 /// helper needs, JSON, hashes and natives' names. `ingame/game.rs` adds the game's own.
@@ -68,7 +70,11 @@ pub(crate) fn load_game(resource: &Resource) -> mlua::Result<()> {
     let files: Vec<(&str, &str)> = IN_GAME_FILES
         .iter()
         .filter_map(|wanted| API_FILES.iter().find(|(name, _)| name == wanted).copied())
-        .chain([("ingame.lua", IN_GAME_API), ("dui.lua", IN_GAME_DUI)])
+        .chain([
+            ("ingame.lua", IN_GAME_API),
+            ("dui.lua", IN_GAME_DUI),
+            ("mapprop.lua", IN_GAME_MAP_PROP),
+        ])
         .collect();
     load_files(resource, &files)
 }

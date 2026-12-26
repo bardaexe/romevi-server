@@ -9,7 +9,8 @@ use romevi_script::Game;
 /// arguments as JSON in the wire form of `romevi_natives`), and the output is its
 /// results as a JSON array, or `{"error": <reason>}` when the game refused or the native
 /// failed. Operation 2 calls the game's voice the same way, `hash` saying which call
-/// (`Game::voice`); a host without it refuses. It returns the length of the JSON it wrote, or a
+/// (`Game::voice`); a host without it refuses. Operation 3 asks for the map's own props near a
+/// place (`Game::map_props`, `hash` 0), the same way. It returns the length of the JSON it wrote, or a
 /// negative number on failure; the output buffer has 64 KiB. It is called synchronously, and
 /// must not call back into this library.
 pub type NativeBridge = unsafe extern "C" fn(u32, u64, *const u8, usize, *mut u8, usize) -> isize;
@@ -18,6 +19,8 @@ pub type NativeBridge = unsafe extern "C" fn(u32, u64, *const u8, usize, *mut u8
 const INVOKE: u32 = 1;
 /// Call the game's voice.
 const VOICE: u32 = 2;
+/// Find the map's own props near a place.
+const MAP_PROPS: u32 = 3;
 /// The room for a native's answer: the 64 KiB the bridge's contract promises the host.
 const REPLY: usize = 64 * 1024;
 
@@ -92,6 +95,14 @@ impl Game for Bridge {
     ) -> Result<Vec<serde_json::Value>, String> {
         self.results(VOICE, resource, which, args)
     }
+
+    fn map_props(
+        &self,
+        resource: &str,
+        args: Vec<serde_json::Value>,
+    ) -> Result<Vec<serde_json::Value>, String> {
+        self.results(MAP_PROPS, resource, 0, args)
+    }
 }
 
 #[cfg(test)]
@@ -132,6 +143,11 @@ mod tests {
         assert_eq!(invoke(4), Err("host native reply is malformed".to_owned()));
         assert_eq!(
             invoke(5),
+            Ok(vec![serde_json::json!(1), serde_json::json!(2)])
+        );
+        // The map's props go the same way.
+        assert_eq!(
+            bridge.map_props("hud", vec![serde_json::json!(1)]),
             Ok(vec![serde_json::json!(1), serde_json::json!(2)])
         );
     }

@@ -203,6 +203,7 @@ run	set once for the game run	romevi-client: static TOLD: std::sync::Once = std:
 run	set once for the game run	romevi-client: static TOLD: std::sync::Once = std::sync::Once::new()
 run	set once for the game run	romevi-client: static TOLD: std::sync::Once = std::sync::Once::new()
 run	the drawing device and the page host	romevi-client: static TOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false)
+run	logged once for the game run	romevi-client: static TOLD_UNSUPPORTED: AtomicBool = AtomicBool::new(false)
 run	the key prompts, the same on every server	romevi-client: static TRACE: AtomicBool = AtomicBool::new(false)
 run	the natives' trace	romevi-client: static TRACE: Trace = Trace { window: Mutex::new((None, 0)), }
 run	the drawing device and the page host	romevi-client: static TRIED: AtomicBool = AtomicBool::new(false)
@@ -332,6 +333,7 @@ run	game knowledge, hooks and the game's own threads	romevi-game: static NEXT_TE
 run	game knowledge, hooks and the game's own threads	romevi-game: static NEXT_VALUE: Next = Next::new()
 run	game knowledge, hooks and the game's own threads	romevi-game: static NOTES: AtomicUsize = AtomicUsize::new(0)
 run	game knowledge, hooks and the game's own threads	romevi-game: static NOTES: Ring<KEPT> = Ring::new()
+run	set once for the game run	romevi-game: static OK: OnceLock<bool> = OnceLock::new()
 run	set once for the game run	romevi-game: static OK: OnceLock<bool> = OnceLock::new()
 run	set once for the game run	romevi-game: static OK: OnceLock<bool> = OnceLock::new()
 run	set once for the game run	romevi-game: static OK: OnceLock<bool> = OnceLock::new()
