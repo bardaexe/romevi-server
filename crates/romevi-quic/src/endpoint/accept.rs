@@ -57,7 +57,8 @@ impl Endpoint {
         }
     }
 
-    /// Gives an accepted connection its first handle.
+    /// Gives an accepted connection its first handle. Datagrams found too early are looked for
+    /// again now: QUIC tells of new ones only while none wait.
     pub(super) fn adopt(&self, state: &mut State, handle: usize) -> Option<Connection> {
         let entry = state.entries.get_mut(&handle)?;
         if let Some(owner) = entry.handle.upgrade() {
@@ -68,6 +69,11 @@ impl Endpoint {
             slot: entry.slot.clone(),
         });
         entry.handle = Arc::downgrade(&owner);
+        if std::mem::take(&mut entry.early_datagrams) {
+            entry.queued_datagrams = true;
+            state.datagrams.push_back(handle);
+            self.shared().datagram_ready.notify_all();
+        }
         Some(Connection(owner))
     }
 }

@@ -97,8 +97,9 @@ fn idle_timeout_fires_with_a_silent_peer() {
     let reason = connection.wait_closed(within(Duration::from_secs(10)));
     let after = start.elapsed();
     assert_eq!(reason, Some(Reason::TimedOut));
+    // The keep-alive after 2 seconds of silence starts the 5 seconds again: 7 is the usual end.
     assert!(
-        after >= Duration::from_millis(4500) && after < Duration::from_secs(7),
+        after >= Duration::from_millis(4500) && after < Duration::from_secs(9),
         "idle timeout after {after:?}"
     );
 }
@@ -439,6 +440,34 @@ fn a_vanished_client_does_not_stop_the_server_socket() {
     );
     drop(doomed);
     assert!(server.connections() >= 1);
+}
+
+/// QUIC tells of a datagram only when none waited before it: one that came before its connection
+/// was accepted must not keep those after it from being heard.
+#[test]
+fn datagrams_from_before_the_accept_are_heard_after_it() {
+    let identity = identity(1);
+    let server = Endpoint::server(loopback(), &identity, Config::server()).unwrap();
+    let address = server.local_addr().unwrap();
+    let (heard, hears) = std::sync::mpsc::channel();
+    let listening = server.clone();
+    std::thread::spawn(move || {
+        while let Ok((_connection, data)) = listening.recv_datagram(None) {
+            let _ = heard.send(data);
+        }
+    });
+    let connection = client()
+        .connect(address, Trust::Key(identity.fingerprint()))
+        .expect("connect");
+    connection.send_datagram(b"before").unwrap();
+    // Long enough for the listener to look at it and find its connection not accepted.
+    assert!(hears.recv_timeout(Duration::from_millis(300)).is_err());
+    let _accepted = server.accept(within(Duration::from_secs(5))).unwrap();
+    connection.send_datagram(b"after").unwrap();
+    for expected in [&b"before"[..], b"after"] {
+        let data = hears.recv_timeout(Duration::from_secs(5)).expect("heard");
+        assert_eq!(data[..], *expected);
+    }
 }
 
 #[test]

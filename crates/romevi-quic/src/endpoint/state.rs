@@ -80,6 +80,8 @@ pub(crate) struct Entry {
     pub(super) timer: Option<Instant>,
     pub(super) dirty: bool,
     pub(super) queued_datagrams: bool,
+    /// Datagrams were found before the application accepted the connection: they still wait.
+    pub(super) early_datagrams: bool,
 }
 
 pub(super) struct Blocked {
@@ -171,6 +173,7 @@ impl Entry {
             timer: None,
             dirty: false,
             queued_datagrams: false,
+            early_datagrams: false,
         }
     }
 }
