@@ -380,6 +380,28 @@ Ped.OnDied(function(ped, death)
 end)
 '''
 
+[["ref:method/Ped:Revive"]]
+title = "Bring a fallen guard back after ten seconds"
+lua = '''
+Ped.OnDied(function(ped)
+    Thread.Create(function()
+        Thread.Wait(10000)
+        local ok, why = ped:Revive(100)
+        print('Guard', ped.Id, ok and 'is back' or why)
+    end)
+end)
+'''
+
+[["ref:hook/Ped.OnRevived"]]
+title = "Send a revived ped back to its post"
+lua = '''
+local post = Vector3(-990.0, -2700.0, 20.0)
+
+Ped.OnRevived(function(ped)
+    ped:GoTo(post)
+end)
+'''
+
 [["ref:hook/Ped.OnTaskEnded"]]
 title = "Print each task that ends"
 lua = '''

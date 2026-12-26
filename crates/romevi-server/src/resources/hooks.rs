@@ -117,6 +117,9 @@ enum Notice {
         task: Json,
         number: Json,
     },
+    PedRevived {
+        ped: Option<u64>,
+    },
     PickingUp {
         pickup: Option<u64>,
     },
@@ -258,6 +261,7 @@ impl Notice {
                 task: body.field("task"),
                 number: body.field("number"),
             },
+            peds::PED_REVIVED => Self::PedRevived { ped },
             _ => return None,
         })
     }
@@ -291,6 +295,7 @@ impl Notice {
             Self::PedDamaged { .. } => "Ped.OnDamaged",
             Self::PedDied { .. } => "Ped.OnDied",
             Self::PedTaskEnded { .. } => "Ped.OnTaskEnded",
+            Self::PedRevived { .. } => "Ped.OnRevived",
             Self::PickingUp { .. } => "Pickup.OnPickingUp",
             Self::PickupCollected { .. } => "Pickup.OnCollected",
             Self::PickupRespawned { .. } => "Pickup.OnRespawned",
@@ -379,9 +384,10 @@ impl EntityHooks {
             | Notice::PlateChanged { .. }
             | Notice::ConditionChanged { .. }
             | Notice::AlarmChanged { .. } => self.vehicle(shared, notice, player)?,
-            Notice::PedDamaged { .. } | Notice::PedDied { .. } | Notice::PedTaskEnded { .. } => {
-                self.ped(shared, notice)?
-            }
+            Notice::PedDamaged { .. }
+            | Notice::PedDied { .. }
+            | Notice::PedTaskEnded { .. }
+            | Notice::PedRevived { .. } => self.ped(shared, notice)?,
             Notice::PickingUp { pickup } | Notice::PickupCollected { pickup } => {
                 vec![self.reference(shared, pickup)?, player]
             }
@@ -497,6 +503,7 @@ impl EntityHooks {
             Notice::PedTaskEnded { ped, task, number } => {
                 vec![self.reference(shared, ped)?, task, number]
             }
+            Notice::PedRevived { ped } => vec![self.reference(shared, ped)?],
             _ => return None,
         })
     }
