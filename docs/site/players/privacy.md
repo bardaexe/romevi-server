@@ -77,8 +77,9 @@ recorded.
 shows it. The launcher says when it last took one.
 
 **Recordings of your microphone.** A server you allow can record it while you play there, and your voice
-can be in its recordings of other players' games; the launcher does not show when. People near you can be heard too.
-Nothing in the game shows that it records.
+can be in its recordings of other players' games; the launcher does not show when. The server can also play
+a recording to other players, who are not told that it is one. People near you can be heard too. Nothing in the game
+shows that it records.
 
 **Recordings of your game's picture and sound.** In them are the game's picture, also what a server puts on
 your in-game phone, the game's sound with what the server's pages play, and the voices of players who allowed

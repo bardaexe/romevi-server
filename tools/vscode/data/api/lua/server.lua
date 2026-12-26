@@ -578,6 +578,7 @@
 ---@field kind 'voice'|'screen' What it is of.
 ---@field bytes integer Its size.
 ---@field seconds number How long it is.
+---@field codec 'opus'|'h264'|'mjpeg'? Its codec: `opus` for a voice; for the screen `h264`, or `mjpeg` (Motion JPEG) when the player's PC had no H.264 encoder. Nil for a screen recording cut off before its first part.
 
 ---What `Recording.GetUsage` gives.
 ---@class RecordingUsage
@@ -664,6 +665,17 @@
 ---@field induction? VehicleInduction Turbo and supercharger levels.
 ---@field intakes? VehicleIntakes Intake and air filter levels.
 ---@field brakes? string[] Brake levels.
+
+---What `VoicePlayback.Play` takes: `players`, or a `position`.
+---@class VoicePlaybackOptions
+---@field players Player[]? These players hear it, wherever they are in the world.
+---@field position Vector3? Without `players`: where it plays from; everyone near hears it there.
+---@field range number? With `position`: how far it carries, 1 to 100 metres; 25 when left out.
+---@field bucket integer? With `position`: the routing bucket it plays in; 0 when left out.
+---@field effect string? A voice effect's name (`Voice.DefineEffect`) it is heard through.
+---@field volume integer? How loud, 0 to 200 percent; 100 when left out.
+---@field recordable boolean? Whether a recording of a listener's game (`player:RecordScreen`) may hold it; no when left out.
+---@field from number? Seconds into the recording to start at; 0 when left out.
 
 ---One category of a model's wardrobe, as `Wardrobe.GetCategories` gives it.
 ---@class WardrobeCategory
@@ -10432,7 +10444,7 @@ function Player_methods:GetAimTarget() end
 ---`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,
 ---`body_loot`, `weapon_drops`, `world_loot`,
 ---`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,
----`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, the unlocks such as
+---`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, `talking_faces`, the unlocks such as
 ---`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type
 ---(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml
 ---and over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this
@@ -11387,9 +11399,14 @@ function Player_methods:RecordVoice(options) end
 ---Windows volume does not change it. When their PC cannot record sound, the picture is recorded without it
 ---`recording.Sound` is false and `recording.SilentReason` says why.
 ---
+---On a PC without a working H.264 encoder (such as a Windows N edition without its media features) the
+---game records Motion JPEG instead, in the same MP4 file and within
+---the same bitrate: a smaller picture (about 320 wide at 800 kbit/s, 640 at 1500), up to 15
+---frames a second, every frame a whole picture. `recording:GetCodec()` and the file's `codec` say
+---which it is. Desktop players (VLC, mpv), ffmpeg and your pages in the game play it; web browsers do not.
+---
 ---The promise resolves with the `Recording` once their game started it. It rejects as
----`RecordVoice` does (with `the player did not allow recording their game`), and with
----`this PC has no video encoder that works` (a Windows without one, some Wine or Proton setups) or when the
+---`RecordVoice` does (with `the player did not allow recording their game`), and when the
 ---game draws in HDR. The bitrate is lowered to the owner's `recordings_max_screen_kbps`.
 ---
 ---What was on the player's screen is personal data: keep it only as long as your server needs it.
@@ -12309,6 +12326,24 @@ function Recording_methods:GetBytes() end
 ---```
 ---@return number
 function Recording_methods:GetSeconds() end
+
+---The codec it is in: `opus` for a voice, `h264` or `mjpeg` for the screen.
+---
+---A screen recording is `h264` from the player's Windows encoder, or `mjpeg` (Motion JPEG) on a PC
+---without a working one. Its game's first part says which, about a second after it started: until
+---then this is nil. Once it ended, it is its file's.
+---
+---**Say when a replay is in the simpler format**
+---```lua
+---local function note(recording, player)
+---    Thread.Wait(2000)
+---    if recording:GetCodec() == 'mjpeg' then
+---        player:Notify('Your PC has no H.264 encoder: your replay is recorded in a simpler format')
+---    end
+---end
+---```
+---@return 'opus'|'h264'|'mjpeg'?
+function Recording_methods:GetCodec() end
 
 ---A recording of a player's microphone or screen, kept by the server as a file of this resource's.
 ---@class romevi.class.Recording
@@ -15407,6 +15442,99 @@ function Voice.GetHeardEffect(listener, speaker, channel) end
 ---@param fn fun(player: Player, talking: boolean) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Voice.OnTalkingChanged(fn) end
+
+---A voice recording of this resource's playing to players.
+---
+---`VoicePlayback.Play` starts one. It plays through the voice relay as a speaker no player is:
+---straight to chosen players wherever they are (as on a channel), or placed in the world and heard
+---by everyone near, faded with distance. A player's mute or volume of another player never reaches
+---it. It ends at the file's end, when stopped, or when its resource stops; `VoicePlayback.OnEnded`
+---says how.
+---
+---Listeners cannot tell it from live speech, and their game shows no sign of it: say in your resource
+---that it is a recording, and never play it as if the player were speaking now.
+---
+---**Play a voicemail to the player it is for**
+---```lua
+---Command.Register('listen', function(player, args)
+---    local ok, playback = pcall(VoicePlayback.Play, args[1], { players = { player } })
+---    if not ok then return 'Cannot play it: ' .. tostring(playback) end
+---    return 'Playing ' .. playback.Name
+---end, { params = { { name = 'name', type = 'string' } } })
+---```
+---@class VoicePlayback
+---@field Id integer Its number on this server.
+---@field Name string The recording it plays (`hello.ogg`).
+---@field Active boolean Whether it is still playing.
+local VoicePlayback_methods = {}
+
+---Stops it: whether it was playing.
+---
+---**Stop a playback after five seconds**
+---```lua
+---local function preview(player, name)
+---    local playback = VoicePlayback.Play(name, { players = { player } })
+---    Thread.Wait(5000)
+---    if playback.Active then playback:Stop() end
+---end
+---```
+---@return boolean
+function VoicePlayback_methods:Stop() end
+
+---A voice recording of this resource's playing to players.
+---@class romevi.class.VoicePlayback
+VoicePlayback = {}
+
+---Whether a value is a `VoicePlayback`.
+---
+---**Stop a playback kept in a table**
+---```lua
+---local playing = {}
+---local function stop(key)
+---    if VoicePlayback.Is(playing[key]) then playing[key]:Stop() end
+---    playing[key] = nil
+---end
+---```
+---@param value any Anything.
+---@return boolean
+function VoicePlayback.Is(value) end
+
+---Plays one of this resource's voice recordings to players, placed in the world or straight to chosen players.
+---
+---Only this resource's own voice recordings (`Recording.List`), from the start or `from` seconds
+---in. It plays in real time, a frame every 40 ms; a listener hears at most 4 playbacks at once, and
+---the server plays at most 16. Raises when the server has no voice, the name is not a voice
+---recording of this resource, the effect is not defined, or too many play.
+---
+---**Play a recording from a radio in the world**
+---```lua
+---Command.Register('radio', function(player, args)
+---    local playback = VoicePlayback.Play(args[1], {
+---        position = player:GetPosition(), range = 15, effect = args[2],
+---    })
+---    return 'Playing on the radio: ' .. playback.Name
+---end, { restricted = true, params = { { name = 'name', type = 'string' }, { name = 'effect', type = 'string' } } })
+---```
+---
+---See: ref:class/Recording, ref:hook/VoicePlayback.OnEnded
+---@param name string The recording's whole name, with its extension (`hello.ogg`).
+---@param options VoicePlaybackOptions
+---@return VoicePlayback
+function VoicePlayback.Play(name, options) end
+
+---One of this resource's playbacks ended.
+---
+---`reason` is `finished` (the file ended), `stopped` (stopped, or the resource stopped) or `missing` (the file could not be read).
+---
+---**Say when a playback ended**
+---```lua
+---VoicePlayback.OnEnded(function(playback, reason)
+---    print(('%s ended (%s)'):format(playback.Name, reason))
+---end)
+---```
+---@param fn fun(playback: VoicePlayback, reason: string) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function VoicePlayback.OnEnded(fn) end
 
 ---What a ped model can wear, by category, the other colours of its pieces, and the game's outfits for it.
 ---

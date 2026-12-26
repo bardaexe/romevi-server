@@ -578,7 +578,7 @@
 ---@field kind 'voice'|'screen' What it is of.
 ---@field bytes integer Its size.
 ---@field seconds number How long it is.
----@field codec 'h264'|'mjpeg'? Its codec: `h264`, or `mjpeg` (Motion JPEG) when the player's PC had no H.264 encoder. Nil for a screen recording cut off before its first part.
+---@field codec 'opus'|'h264'|'mjpeg'? Its codec: `opus` for a voice; for the screen `h264`, or `mjpeg` (Motion JPEG) when the player's PC had no H.264 encoder. Nil for a screen recording cut off before its first part.
 
 ---What `Recording.GetUsage` gives.
 ---@class RecordingUsage
@@ -665,6 +665,17 @@
 ---@field induction? VehicleInduction Turbo and supercharger levels.
 ---@field intakes? VehicleIntakes Intake and air filter levels.
 ---@field brakes? string[] Brake levels.
+
+---What `VoicePlayback.Play` takes: `players`, or a `position`.
+---@class VoicePlaybackOptions
+---@field players Player[]? These players hear it, wherever they are in the world.
+---@field position Vector3? Without `players`: where it plays from; everyone near hears it there.
+---@field range number? With `position`: how far it carries, 1 to 100 metres; 25 when left out.
+---@field bucket integer? With `position`: the routing bucket it plays in; 0 when left out.
+---@field effect string? A voice effect's name (`Voice.DefineEffect`) it is heard through.
+---@field volume integer? How loud, 0 to 200 percent; 100 when left out.
+---@field recordable boolean? Whether a recording of a listener's game (`player:RecordScreen`) may hold it; no when left out.
+---@field from number? Seconds into the recording to start at; 0 when left out.
 
 ---One category of a model's wardrobe, as `Wardrobe.GetCategories` gives it.
 ---@class WardrobeCategory

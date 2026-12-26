@@ -154,7 +154,8 @@ In a recording of the game are:
   microphone they chose.
 
 Not in it are the voices of everyone else (the player goes on hearing them, and nothing in the recording
-says that somebody spoke) and other programs on their PC. An answer given or
+says that somebody spoke), other programs on their PC, and a [voice recording you
+play](voice.md#playing-a-recording), unless you play it with `recordable = true`. An answer given or
 taken back counts from the next moment on, also in the middle of a sentence. For voices to be in it,
 your manifest names `microphone` beside `screen`:
 
@@ -219,6 +220,9 @@ the server first, without loss: `ffmpeg -i replay.mp4 -c copy -movflags +faststa
   1 MiB, to hand on to a page or over [HTTP](http.md) a piece at a time.
 - [`Recording.Delete(name)`](ref:function/Recording.Delete) deletes one (not while it records),
   and [`Recording.GetUsage()`](ref:function/Recording.GetUsage) says how much room they take.
+- [`VoicePlayback.Play(name, options)`](ref:function/VoicePlayback.Play) plays a voice
+  recording to players through voice: a voicemail to the friend it was left for, or a radio
+  message placed in the world ([Playing a recording](voice.md#playing-a-recording)).
 
 The server's owner sets how much your resource may keep
 ([`recordings_max_resource_mb`](ref:setting/recordings_max_resource_mb), 1 GiB unless set; `0`
@@ -229,8 +233,9 @@ itself: your resource does.
 ## Handle it with care
 
 A recording is the player's voice or what their game showed: personal data. Record only what your
-server needs, say why in the manifest and on your server's page, and delete what you no longer need. Your game mode must
-work for a player who allows nothing.
+server needs, say why in the manifest and on your server's page, and delete what you no longer need. When
+you play a voice to others, say that it is a recording: their game does not. Your game mode must work for a player who allows
+nothing.
 
 ## See also
 

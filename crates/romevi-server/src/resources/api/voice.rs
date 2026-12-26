@@ -58,8 +58,12 @@ pub(in crate::resources) fn hooks(
     event: &romevi_session::resource::Event,
 ) {
     const HOOK: &str = "Voice.OnTalkingChanged";
+    const ENDED: &str = "VoicePlayback.OnEnded";
     if event.name == crate::world::voice::TALKING && runtime.listens_to(HOOK) {
         runtime.fire(HOOK, &event.args);
+    }
+    if event.name == crate::world::voice::playback::PLAYBACK_ENDED && runtime.listens_to(ENDED) {
+        runtime.fire(ENDED, &event.args);
     }
 }
 
