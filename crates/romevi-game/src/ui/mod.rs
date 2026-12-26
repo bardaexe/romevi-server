@@ -191,6 +191,13 @@ pub const NOTICE_CARD: Code = Code {
     bytes: "56 48 83 EC 20 BA 0C 00 00 00 48 89 CE E8",
 };
 
+/// The player's text size, from the settings: `fn() -> 1..=4`, as `notice_fit::Rooms::at` takes it.
+pub const TEXT_SIZE: Code = Code {
+    name: "the text size setting",
+    rva: 0x5CA_0B10,
+    bytes: "48 83 EC 28 48 8B 05 ?? ?? ?? ?? 48 8B 48 08 48 8B 01 FF 50 48 8B 80 E4 02 00 00 48 83 C4 28 C3",
+};
+
 // --- Button prompts (`prompt`) -----------------------------------------------------------------
 
 /// A prompt by its handle: `fn(handle) -> prompt`.
@@ -250,7 +257,7 @@ pub const UNLOCK: Code = Code {
 };
 
 /// Every function of the title this module calls, for the check of the image file.
-pub const ALL: [&Code; 17] = [
+pub const ALL: [&Code; 18] = [
     &NOTICE_MANAGER,
     &NOTICE_POST,
     &ALLOCATE,
@@ -260,6 +267,7 @@ pub const ALL: [&Code; 17] = [
     &NOTICE_TIP,
     &NOTICE_TOAST,
     &NOTICE_CARD,
+    &TEXT_SIZE,
     &PROMPT_LOOKUP,
     &PROMPT_SET_TEXT,
     &INTERACTION_SET_TEXT,

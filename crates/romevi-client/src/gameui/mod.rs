@@ -18,6 +18,7 @@
 mod interactions;
 mod menu;
 mod models;
+mod notices;
 pub(crate) mod pause;
 mod runner;
 
@@ -70,8 +71,7 @@ struct State {
     interactions: Interactions,
     models: models::Models,
     menus: Menus,
-    /// The notices posted: the kind asked for, and the game's type and id, to take them down.
-    notices: Vec<(&'static str, u32, u32)>,
+    notices: notices::Notices,
     objective: bool,
     pause: pause::Pause,
 }
@@ -165,7 +165,7 @@ pub(crate) fn tick(
     if std::mem::take(&mut state.reset) {
         state.interactions.clear(&mut backend);
         state.menus.forget(Some(&mut screen as &mut dyn Screen));
-        take_notices_down(game, state, None);
+        state.notices.clear(&mut notices::Live(game), None);
         if std::mem::take(&mut state.objective) {
             objective(game, None);
         }
@@ -215,8 +215,15 @@ pub(crate) fn tick(
                 title,
                 text,
                 ms,
-            } => post_notice(game, state, &kind, &title, &text, ms),
-            ToClient::UiNoticeClear { kind } => take_notices_down(game, state, kind.as_deref()),
+            } => {
+                let seconds = ms.map(|ms| ms as f32 / 1000.0);
+                state
+                    .notices
+                    .show(&mut notices::Live(game), &kind, (&title, &text), seconds);
+            }
+            ToClient::UiNoticeClear { kind } => state
+                .notices
+                .clear(&mut notices::Live(game), kind.as_deref()),
             ToClient::UiObjective { text } => {
                 state.objective = objective(game, text.as_deref()) && text.is_some();
             }
@@ -225,6 +232,13 @@ pub(crate) fn tick(
     }
     let now = Instant::now();
     state.menus.step(&mut screen, now, &mut out);
+    for (title, text) in std::mem::take(&mut screen.cards) {
+        let words = (title.as_str(), text.as_str());
+        state
+            .notices
+            .show(&mut notices::Live(game), "card", words, None);
+    }
+    state.notices.step(&mut notices::Live(game), now);
     state.pause.tick(game, MENU_ACCEPT, now, &mut out);
     let near = Near {
         position: player,
@@ -242,41 +256,6 @@ pub(crate) fn tick(
     }
     state.outbox.extend(out);
     state.models = models;
-}
-
-/// Post a notice the server sent.
-fn post_notice(
-    game: &Game,
-    state: &mut State,
-    kind: &str,
-    title: &str,
-    text: &str,
-    ms: Option<u32>,
-) {
-    let Some(kind) = notice::kind(kind) else {
-        return;
-    };
-    let seconds = ms.map(|ms| ms as f32 / 1000.0);
-    // SAFETY: on the game's thread, in the features' tick.
-    for (ty, id) in unsafe { notice::show(game.image(), kind, title, text, seconds) } {
-        state.notices.retain(|(_, _, old)| *old != id);
-        state.notices.push((kind.name, ty, id));
-        // The newest are kept; the game drops the old ones itself.
-        if state.notices.len() > 32 {
-            state.notices.remove(0);
-        }
-    }
-}
-
-/// Take the notices posted down: of one kind, or all.
-fn take_notices_down(game: &Game, state: &mut State, kind: Option<&str>) {
-    let (down, keep): (Vec<_>, Vec<_>) = std::mem::take(&mut state.notices)
-        .into_iter()
-        .partition(|(name, _, _)| kind.is_none_or(|kind| kind == *name));
-    state.notices = keep;
-    for (_, ty, id) in down {
-        game.run("_CLEAR_MESSAGE_REQUEST", &[json!(ty), json!(id)]);
-    }
 }
 
 /// A text object of lent label `slot`, as natives take it. Its arguments are an empty script
@@ -457,11 +436,16 @@ impl Backend for Live<'_, '_> {
 /// The game's list menu.
 struct List<'g, 'a> {
     game: &'g Game<'a>,
+    /// What a menu says on a card (a title and a text), for the notices.
+    cards: Vec<(String, String)>,
 }
 
 impl<'g, 'a> List<'g, 'a> {
     fn new(game: &'g Game<'a>) -> Self {
-        Self { game }
+        Self {
+            game,
+            cards: Vec::new(),
+        }
     }
 
     fn take_down(&self) {
@@ -573,10 +557,7 @@ impl Screen for List<'_, '_> {
     }
 
     fn card(&mut self, title: &str, text: &str) {
-        if let Some(card) = notice::kind("card") {
-            // SAFETY: on the game's thread, in the features' tick.
-            unsafe { notice::show(self.game.image(), card, title, text, None) };
-        }
+        self.cards.push((title.into(), text.into()));
     }
 }
 

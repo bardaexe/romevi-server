@@ -7,8 +7,12 @@
 //! (`tip`) and the feed's lines (`toast`) wrap a text over as many lines as it takes. The others
 //! have a fixed room and end in "…" or run off the screen: a card has one line for its title and
 //! two for its text, the headline and the banner one line. A text that has no room in the kind asked
-//! for is shown in one that has it, with its title in bold over it. The rooms here are a little
-//! less than what the files give at the game's normal text size, as letters differ in width.
+//! for is shown in one that has it, with its title in bold over it.
+//!
+//! The player's text size changes the rooms. At the normal size they are a little less than what
+//! the files give, as letters differ in width; at the larger ones a little less than what was seen
+//! in the game (2026-12-26), where the help box and the feed's lines end too: a text longer than
+//! that comes in parts, one after the other.
 
 use super::notice::{KINDS, Kind};
 
@@ -16,13 +20,62 @@ use super::notice::{KINDS, Kind};
 /// (`toast_feedcat_skinny`).
 const SKINNY_TOAST: u32 = 0xFDEC_CF42;
 
-/// How many letters have room: a card's title and text, the headline, the banner, and a toast
-/// without a title.
-const CARD_TITLE: usize = 20;
-const CARD_TEXT: usize = 44;
-const HEADLINE: usize = 24;
-const BANNER: usize = 40;
-const SKINNY: usize = 90;
+/// How many letters have room at one text size.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Rooms {
+    card_title: usize,
+    card_text: usize,
+    headline: usize,
+    banner: usize,
+    /// A toast without a title.
+    skinny: usize,
+    /// The help box and a line of the feed; no limit at the normal size.
+    tip: usize,
+    toast: usize,
+}
+
+const NORMAL: Rooms = Rooms {
+    card_title: 20,
+    card_text: 44,
+    headline: 24,
+    banner: 40,
+    skinny: 90,
+    tip: usize::MAX,
+    toast: usize::MAX,
+};
+/// The largest size. Seen there: a card's title of 20 and a headline of 24 whole, a card's text cut
+/// after its first line's 10, a toast after 117 on five lines, a toast without a title after 47 on
+/// two, a help box of 200 whole and the same under a title cut, a banner of 40 whole.
+const EXTRA_LARGE: Rooms = Rooms {
+    card_title: 20,
+    card_text: 10,
+    headline: 24,
+    banner: 40,
+    skinny: 40,
+    tip: 150,
+    toast: 90,
+};
+/// The two sizes between. A help box of 200 under a title was seen whole at the larger; the rest
+/// was not seen, and is as at the largest size, where every text has less room.
+const LARGER: Rooms = Rooms {
+    tip: 220,
+    ..EXTRA_LARGE
+};
+
+impl Rooms {
+    /// The game's normal text size, which it calls small.
+    pub const NORMAL_SIZE: u32 = 1;
+
+    /// The rooms at the text size of the game's settings: small, medium, large and extra large,
+    /// from 1 to 4. The game too takes less for the first and more for the last.
+    pub fn at(size: u32) -> &'static Self {
+        match size {
+            0 | Self::NORMAL_SIZE => &NORMAL,
+            2 | 3 => &LARGER,
+            _ => &EXTRA_LARGE,
+        }
+    }
+}
 
 /// How many letters a player reads in a second, and the time to notice there is something to read.
 const LETTERS_A_SECOND: f32 = 15.0;
@@ -64,7 +117,7 @@ fn named(name: &str) -> &'static Kind {
 }
 
 /// How `title` and `line` are shown when `kind` was asked for; none when there is nothing to show.
-pub fn shown(kind: &'static Kind, title: &str, line: &str) -> Option<Shown> {
+pub fn shown(kind: &'static Kind, title: &str, line: &str, rooms: &Rooms) -> Option<Shown> {
     let (title, line) = (marks(title.trim()), marks(line.trim()));
     if title.is_empty() && line.is_empty() {
         return None;
@@ -72,19 +125,25 @@ pub fn shown(kind: &'static Kind, title: &str, line: &str) -> Option<Shown> {
     let one = if line.is_empty() { &title } else { &line };
     Some(match kind.name {
         "toast" => Shown::new(kind, "", one),
-        "card" if !title.is_empty() && width(&title) <= CARD_TITLE && width(&line) <= CARD_TEXT => {
+        "card"
+            if !title.is_empty()
+                && width(&title) <= rooms.card_title
+                && width(&line) <= rooms.card_text =>
+        {
             Shown::new(kind, &title, &line)
         }
         "banner" => {
             let words = if title.is_empty() { &line } else { &title };
-            if width(words) <= BANNER {
+            if width(words) <= rooms.banner {
                 Shown::new(kind, words, "")
             } else {
                 Shown::new(named("tip"), "", words)
             }
         }
-        "big" if title.is_empty() && width(&line) <= HEADLINE => Shown::new(kind, &line, ""),
-        "big" if !title.is_empty() && width(&title) <= HEADLINE => Shown::new(kind, &title, &line),
+        "big" if title.is_empty() && width(&line) <= rooms.headline => Shown::new(kind, &line, ""),
+        "big" if !title.is_empty() && width(&title) <= rooms.headline => {
+            Shown::new(kind, &title, &line)
+        }
         _ => Shown::new(named("tip"), "", &under(&title, &line)),
     })
 }
@@ -104,10 +163,24 @@ pub fn escaped(text: &str) -> String {
     out
 }
 
+/// `whole` as the notices that hold every word of it: itself, or its parts when its kind has less
+/// room than its text takes.
+pub fn parts(whole: &Shown, rooms: &Rooms) -> Vec<Shown> {
+    let most = match whole.kind.name {
+        "tip" => rooms.tip,
+        "toast" => rooms.toast,
+        _ => return vec![whole.clone()],
+    };
+    pages(&whole.line, most)
+        .iter()
+        .map(|page| Shown::new(whole.kind, "", page))
+        .collect()
+}
+
 /// The same words as toasts one after the other, for a player who turned the game's help off in
 /// their settings: the game refuses a tip then.
-pub fn without_tips(tip: &Shown) -> Vec<Shown> {
-    pages(&tip.line, SKINNY)
+pub fn without_tips(tip: &Shown, rooms: &Rooms) -> Vec<Shown> {
+    pages(&tip.line, rooms.skinny)
         .into_iter()
         .map(|page| Shown {
             category: SKINNY_TOAST,
@@ -116,12 +189,15 @@ pub fn without_tips(tip: &Shown) -> Vec<Shown> {
         .collect()
 }
 
+/// The mark before and after words in bold.
+const BOLD: &str = "~b~";
+
 /// `title` in bold on a line of its own, over `line`.
 fn under(title: &str, line: &str) -> String {
     match (title.is_empty(), line.is_empty()) {
         (true, _) => line.to_owned(),
         (_, true) => title.to_owned(),
-        _ => format!("~b~{title}~b~~n~{line}"),
+        _ => format!("{BOLD}{title}{BOLD}~n~{line}"),
     }
 }
 
@@ -181,14 +257,15 @@ fn room(piece: &str) -> usize {
 /// How many letters' room `text` takes. A line break takes a card's line: what is left of the line
 /// it ends is not known.
 fn width(text: &str) -> usize {
-    const A_LINE: usize = CARD_TEXT / 2;
+    const A_LINE: usize = NORMAL.card_text / 2;
     pieces(text)
         .into_iter()
         .map(|piece| if piece == "~n~" { A_LINE } else { room(piece) })
         .sum()
 }
 
-/// `text` in parts of at most `most` letters' room, cut between words where there is a space.
+/// `text` in parts of at most `most` letters' room, cut between words where there is a space. Words
+/// in bold that a cut goes through are bold in both parts.
 fn pages(text: &str, most: usize) -> Vec<String> {
     let mut pages = Vec::new();
     let mut page: Vec<&str> = Vec::new();
@@ -202,9 +279,15 @@ fn pages(text: &str, most: usize) -> Vec<String> {
         page.push(piece);
     }
     pages.push(page.concat());
+    let mut bold = false;
     pages
         .into_iter()
-        .map(|page| page.trim().to_owned())
+        .map(|page| {
+            let before = if bold { BOLD } else { "" };
+            bold ^= page.matches(BOLD).count() % 2 == 1;
+            let after = if bold { BOLD } else { "" };
+            format!("{before}{}{after}", page.trim())
+        })
         .filter(|page| !page.is_empty())
         .collect()
 }
@@ -219,7 +302,7 @@ mod tests {
     }
 
     fn as_shown(kind: &str, title: &str, line: &str) -> (&'static str, String, String) {
-        let shown = shown(named(kind), title, line).unwrap();
+        let shown = shown(named(kind), title, line, &NORMAL).unwrap();
         (shown.kind.name, shown.title, shown.line)
     }
 
@@ -238,7 +321,7 @@ mod tests {
             as_shown("banner", "Wasted", "You died"),
             ("banner", "Wasted".into(), none())
         );
-        assert!(shown(named("card"), " ", "").is_none());
+        assert!(shown(named("card"), " ", "", &NORMAL).is_none());
     }
 
     #[test]
@@ -290,12 +373,12 @@ mod tests {
 
     #[test]
     fn with_help_off_a_long_tip_is_toasts_that_hold_every_word() {
-        let tip = shown(named("tip"), "Help", &long()).unwrap();
-        let toasts = without_tips(&tip);
+        let tip = shown(named("tip"), "Help", &long(), &NORMAL).unwrap();
+        let toasts = without_tips(&tip, &NORMAL);
         assert!(toasts.len() >= 3);
         for toast in &toasts {
             assert_eq!((toast.kind.name, toast.category), ("card", SKINNY_TOAST));
-            assert!(toast.title.is_empty() && width(&toast.line) <= SKINNY);
+            assert!(toast.title.is_empty() && width(&toast.line) <= NORMAL.skinny);
         }
         let words: Vec<&str> = toasts
             .iter()
@@ -303,12 +386,60 @@ mod tests {
             .collect();
         assert_eq!(words.join(" "), tip.line);
         // One word longer than a toast is cut, not lost.
-        assert_eq!(pages(&"x".repeat(200), SKINNY).concat().len(), 200);
+        assert_eq!(pages(&"x".repeat(200), NORMAL.skinny).concat().len(), 200);
+    }
+
+    #[test]
+    fn at_the_normal_text_size_a_help_box_and_a_toast_are_never_in_parts() {
+        for kind in ["tip", "toast"] {
+            let whole = shown(named(kind), "Help", &long(), Rooms::at(1)).unwrap();
+            let parts = parts(&whole, Rooms::at(1));
+            assert_eq!(parts.len(), 1, "{kind}");
+            assert_eq!(parts[0].line, whole.line, "{kind}");
+        }
+    }
+
+    #[test]
+    fn at_a_larger_text_size_every_word_is_in_a_part_that_has_room() {
+        for (size, tips, toasts) in [(2, 2, 3), (3, 2, 3), (4, 2, 3)] {
+            let rooms = Rooms::at(size);
+            let title = "A title of forty letters over this text.";
+            for (kind, count) in [("tip", tips), ("toast", toasts), ("card", tips)] {
+                let whole = shown(named(kind), title, &long(), rooms).unwrap();
+                let parts = parts(&whole, rooms);
+                assert_eq!(parts.len(), count, "{kind} at {size}");
+                assert!(parts.iter().all(|part| part.kind.name == whole.kind.name));
+                assert!(parts.iter().all(|part| width(&part.line) <= rooms.tip));
+                let all: Vec<&str> = parts.iter().map(|part| part.line.as_str()).collect();
+                assert_eq!(all.join(" "), whole.line, "{kind} at {size}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_card_s_words_become_a_help_box_where_large_letters_leave_no_room() {
+        let words = "Your car was sold for $500.";
+        let kind = |size| {
+            let shown = shown(named("card"), "Garage", words, Rooms::at(size));
+            shown.unwrap().kind.name
+        };
+        assert_eq!([1, 2, 3, 4].map(kind), ["card", "tip", "tip", "tip"]);
+        assert_eq!(Rooms::at(0), Rooms::at(1));
+        assert_eq!(Rooms::at(9), Rooms::at(4));
+    }
+
+    #[test]
+    fn bold_words_that_a_cut_goes_through_are_bold_in_both_parts() {
+        assert_eq!(
+            pages("Go ~b~to the garage~b~ now", 8),
+            ["Go ~b~to~b~", "~b~the~b~", "~b~garage~b~", "now"]
+        );
     }
 
     #[test]
     fn a_long_text_stays_long_enough_to_be_read() {
-        let time = |text: &str| shown(named("tip"), "", text).unwrap().seconds();
+        let tip = |text: &str| shown(named("tip"), "", text, &NORMAL).unwrap();
+        let time = |text: &str| tip(text).seconds();
         assert_eq!(time("Hi"), named("tip").seconds);
         assert!(time(&long()) > 14.0);
     }
