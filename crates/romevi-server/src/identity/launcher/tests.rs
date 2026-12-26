@@ -5,7 +5,6 @@ mod shared_address;
 
 use super::leases::*;
 use super::seal::*;
-use super::*;
 use std::time::{Duration, Instant};
 
 use chacha20poly1305::{ChaCha20Poly1305, Nonce, aead::Aead};
@@ -20,10 +19,7 @@ fn account_server(store: crate::store::accounts::Store) -> crate::Server {
         key: String::new(),
     })
     .unwrap();
-    server.set_accounts(
-        crate::identity::auth::Auth::new(store, crate::identity::auth::portal::testing::keys())
-            .unwrap(),
-    );
+    server.set_accounts(crate::identity::auth::portal::testing::auth(store).unwrap());
     server
 }
 #[test]

@@ -30,11 +30,8 @@ fn a_game_confirms_its_spawn_through_the_service_and_only_with_its_own_token() {
         .set_world(&fixture.0.join("world.sqlite"), None)
         .unwrap();
     server.set_accounts(
-        crate::identity::auth::Auth::new(
-            crate::store::accounts::Store::in_memory(),
-            crate::identity::auth::portal::testing::keys(),
-        )
-        .unwrap(),
+        crate::identity::auth::portal::testing::auth(crate::store::accounts::Store::in_memory())
+            .unwrap(),
     );
     let tickets: Vec<String> = {
         let store = server.shared.accounts.get().unwrap().store();
@@ -178,11 +175,8 @@ fn a_bot_on_a_development_server_is_spawned_and_leaves_nothing_behind() {
     })
     .unwrap();
     server.set_accounts(
-        crate::identity::auth::Auth::new(
-            crate::store::accounts::Store::in_memory(),
-            crate::identity::auth::portal::testing::keys(),
-        )
-        .unwrap(),
+        crate::identity::auth::portal::testing::auth(crate::store::accounts::Store::in_memory())
+            .unwrap(),
     );
     server
         .set_resource_list(

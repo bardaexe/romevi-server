@@ -406,10 +406,7 @@ mod tests {
         let ticket = crate::identity::ticket::Key::stored_in(&store)
             .unwrap()
             .issue(profile, u64::MAX / 2);
-        server.set_accounts(
-            crate::identity::auth::Auth::new(store, crate::identity::auth::portal::testing::keys())
-                .unwrap(),
-        );
+        server.set_accounts(crate::identity::auth::portal::testing::auth(store).unwrap());
         let shared = &server.shared;
         let store = shared.accounts.get().unwrap().store();
         let lease = shared.launchers.issue(Some(profile)).unwrap();

@@ -73,8 +73,10 @@ end)
 | `about` | What they wrote about themselves | The player |
 
 - **Always shared** fields are never refused for a player with a ROME VI account: the player is
-  not asked, and the username and nickname are answered at once, from what the portal proved
-  when the player joined.
+  not asked, and all three are answered at once, from what the portal told your server while the player
+  signed in. A name or a picture they change while they play counts from their next join. A player whose
+  names your server has not heard yet (the portal could not be reached at their sign-in) has them in
+  `refused`.
 - A field the player shares but left empty is `''` (no picture, nothing about themselves).
 - A name that is not one of these fields is an error in your script.
 

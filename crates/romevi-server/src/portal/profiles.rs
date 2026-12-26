@@ -7,7 +7,8 @@
 //! account (their sign-in ticket proved it) with the fields to the portal, with its license
 //! (`POST /api/v1/game/profiles`). The portal answers from the player's decisions for this server,
 //! which their launcher asked them for before they joined; a field they did not decide is refused.
-//! Nobody is asked while playing.
+//! Nobody is asked while playing. The username, the nickname and the picture, which every server gets,
+//! the server knows since the player signed in (`super::players`): they are answered here.
 //!
 //! What cannot be asked is answered at once with every field refused: no portal (no license), a
 //! player without an account, or the portal's refusal.
@@ -15,7 +16,6 @@
 //! Profile values are never logged.
 
 use super::client::{Portal, PortalError};
-use crate::identity::auth::names::unmarked;
 use serde_json::{Map, Value, json};
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -52,8 +52,8 @@ pub(crate) struct Call {
     pub fields: Vec<String>,
     /// The player's portal account; none without a sign-in.
     pub account: Option<String>,
-    /// The values of fields the server already holds (the names a join ticket proved, which
-    /// every server gets): these fields are never asked of the portal.
+    /// The values of fields the server already holds (the names every server gets): these fields are
+    /// never asked of the portal.
     pub known: Map<String, Value>,
 }
 
@@ -87,31 +87,16 @@ pub(crate) struct Broker {
     online: AtomicBool,
 }
 
-/// The names among the fields.
-const NAMES: [&str; 2] = ["username", "nickname"];
+/// The fields the player decides, the only ones the portal is asked for.
+const DECIDED: [&str; 2] = ["email", "about"];
 
-/// The shared fields of a portal answer: strings only, nothing else; the names as a join ticket's are taken ([`unmarked`]).
+/// The shared fields of a portal answer: strings of the fields asked for, nothing else.
 fn shared(value: &Value) -> Map<String, Value> {
-    value
-        .as_object()
-        .map(|profile| {
-            profile
-                .iter()
-                .filter_map(|(field, value)| {
-                    let value = match value {
-                        Value::String(name) if NAMES.contains(&field.as_str()) => {
-                            Value::String(unmarked(name))
-                        }
-                        Value::String(_) => value.clone(),
-                        _ => return None,
-                    };
-                    romevi_script::profiles::FIELDS
-                        .contains(&field.as_str())
-                        .then(|| (field.clone(), value))
-                })
-                .collect()
-        })
-        .unwrap_or_default()
+    let fields = value.as_object().into_iter().flatten();
+    fields
+        .filter(|(field, value)| DECIDED.contains(&field.as_str()) && value.is_string())
+        .map(|(field, value)| (field.clone(), value.clone()))
+        .collect()
 }
 
 /// The answer to `call` when asking the portal failed with `error`, which is logged: every
@@ -150,7 +135,8 @@ impl Broker {
             return;
         };
         let known = std::mem::take(&mut call.known);
-        call.fields.retain(|field| !known.contains_key(field));
+        call.fields
+            .retain(|field| DECIDED.contains(&field.as_str()));
         let answered_here = |book: &mut Book, call: &Call, known: Map<String, Value>| {
             book.done.push(Answer {
                 player: call.player,
@@ -287,7 +273,7 @@ mod tests {
         // No account.
         broker.ask(Call {
             account: None,
-            ..call(2, 11, &["nickname"])
+            ..call(2, 11, &["about"])
         });
         assert_eq!(broker.take_done(), [answer(2, 11, json!({}))]);
     }
@@ -327,30 +313,23 @@ mod tests {
         broker.go_online();
         let portal = Fake::default();
         portal.asks.lock().unwrap().push_back(Ok(json!({
-            "profile": { "nickname": "Leaf", "password": "x", "about": 7 },
+            "profile": { "about": "A card", "password": "x", "email": 7, "nickname": "Other" },
             "refused": ["email"],
             "request": null
         })));
-        broker.ask(call(3, 12, &["nickname", "email"]));
+        broker.ask(call(3, 12, &["nickname", "about", "email"]));
         broker.step(&portal);
         assert_eq!(
             broker.take_done(),
-            [answer(3, 12, json!({ "nickname": "Leaf" }))]
+            [answer(3, 12, json!({ "about": "A card" }))]
         );
         assert_eq!(
             portal.asked.lock().unwrap()[0],
             (
                 "0193b7d2-0000-7000-8000-000000000003".into(),
-                vec!["nickname".into(), "email".into()]
+                vec!["about".into(), "email".into()]
             )
         );
-    }
-
-    #[test]
-    fn a_name_from_the_portal_brings_no_marks_of_the_game() {
-        let profile = json!({ "nickname": "~b~Leaf", "username": "leaf", "about": "3~5" });
-        let taken = json!({ "nickname": "-b-Leaf", "username": "leaf", "about": "3~5" });
-        assert_eq!(Value::Object(shared(&profile)), taken);
     }
 
     #[test]

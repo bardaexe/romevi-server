@@ -125,8 +125,6 @@ fn door() -> Door {
 fn account(claims: Value) -> Account {
     Account {
         id: "a1".into(),
-        name: "One".into(),
-        proved: None,
         test_on: None,
         proof: Proof::of(&claims),
     }

@@ -16,7 +16,7 @@ use super::*;
 use crate::guard::flags::Who;
 use crate::guard::holds::What;
 use crate::guard::orders;
-use crate::identity::auth::{Auth, portal::testing};
+use crate::identity::auth::portal::testing;
 use crate::identity::ticket::Key;
 use crate::store::accounts::Store;
 use crate::world::decisions::Decisions;
@@ -36,7 +36,7 @@ fn playing() -> (Server, PlayerId, u64) {
     let store = Store::in_memory();
     let profile = store.sign_in(ACCOUNT, "One", 1).unwrap().id;
     let ticket = Key::stored_in(&store).unwrap().issue(profile, u64::MAX / 2);
-    server.set_accounts(Auth::new(store, testing::keys()).unwrap());
+    server.set_accounts(testing::auth(store).unwrap());
     let hub = &server.shared;
     let lease = hub.launchers.issue(Some(profile)).unwrap();
     let (id, _, _) = {

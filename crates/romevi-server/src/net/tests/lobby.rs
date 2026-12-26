@@ -169,10 +169,8 @@ fn the_server_keeps_health_and_shows_its_own() {
 #[test]
 fn the_owner_and_listed_accounts_are_admins_and_no_one_else() {
     let server = bind(4);
-    server.set_accounts(
-        auth::Auth::new(accounts::Store::in_memory(), auth::portal::testing::keys())
-            .expect("accounts"),
-    );
+    server
+        .set_accounts(auth::portal::testing::auth(accounts::Store::in_memory()).expect("accounts"));
     let store = server.shared.accounts.get().expect("accounts on").store();
     let key = crate::identity::ticket::Key::stored_in(store).expect("key");
     let join_as = |account: &str| {
@@ -328,10 +326,8 @@ fn a_spawn_ordered_at_join_reaches_a_game_that_reaches_free_roam_later() {
     .unwrap();
     let server = bind(4);
     server.set_world(&root.join("world.sqlite"), None).unwrap();
-    server.set_accounts(
-        auth::Auth::new(accounts::Store::in_memory(), auth::portal::testing::keys())
-            .expect("accounts"),
-    );
+    server
+        .set_accounts(auth::portal::testing::auth(accounts::Store::in_memory()).expect("accounts"));
     let store = server.shared.accounts.get().expect("accounts on").store();
     let profile = store.sign_in("account-9", "Root", 0).expect("profile");
     let ticket = crate::identity::ticket::Key::stored_in(store)
@@ -639,10 +635,8 @@ fn a_sign_in_ticket_puts_the_profile_name_on_the_player() {
     // Without accounts a ticket proves nothing and is not looked at.
     let _early = join(shared, &format!("JOIN {VERSION} guest early - t1.1.1.00"))
         .expect("not checked without accounts");
-    server.set_accounts(
-        auth::Auth::new(accounts::Store::in_memory(), auth::portal::testing::keys())
-            .expect("accounts"),
-    );
+    server
+        .set_accounts(auth::portal::testing::auth(accounts::Store::in_memory()).expect("accounts"));
     let store = shared.accounts.get().expect("accounts on").store();
     let profile = store
         .sign_in("account-autumn", "Autumn Leaf", 0)
@@ -775,10 +769,8 @@ fn a_join_needs_the_key_a_profile_of_its_own_and_room() {
         );
     }
     // One seat a profile.
-    server.set_accounts(
-        auth::Auth::new(accounts::Store::in_memory(), auth::portal::testing::keys())
-            .expect("accounts"),
-    );
+    server
+        .set_accounts(auth::portal::testing::auth(accounts::Store::in_memory()).expect("accounts"));
     let store = shared.accounts.get().expect("accounts on").store();
     let profile = store.sign_in("account-twice", "Twice", 0).expect("profile");
     let ticket = crate::identity::ticket::Key::stored_in(store)

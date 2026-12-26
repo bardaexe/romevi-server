@@ -239,6 +239,7 @@ page's [If it does not start](pterodactyl.md#if-it-does-not-start)).
 | `incompatible session protocol` | Their game build and your server speak different protocols. This server build speaks protocol 42: a protocol 41 game cannot join it, and a protocol 42 game cannot join an older server. Update the server to the newest build, and the players their game build in the launcher; see [Updating](updating.md#which-games-can-join-which-servers) |
 | `This account is banned from this server.` | You banned them |
 | `the sign-in ticket is not valid or has expired` | Their join ticket did not check out. Usually the PC's clock is far off, or they took too long: try again |
+| `This server could not reach the ROME VI portal to learn who you are. Try again in a moment.` | Your server asks the portal for each player's names when they sign in, and got no answer, for a player who was never on your server. Players it knows still come in. Check that the machine reaches `https://portal.romevi.net` |
 | `Keep launcher open to play online.` | They closed the launcher. It must stay open while they play |
 | `Your game did not leave the story for free roam. Restart it from the launcher.` | Their game did not reach free roam within 5 minutes of joining, so the server removed it. Restarting the game usually fixes it |
 | `invalid player name (1–20 letters, digits, hyphens or underscores)` | The name they play under breaks the rule |

@@ -26,12 +26,14 @@ use sha2::Sha256;
 use x25519_dalek::{PublicKey, StaticSecret};
 
 use crate::identity::ticket::Key;
-use crate::store::accounts::Store;
+use crate::store::accounts::{Store, profile_id};
 
+pub mod asking;
 pub(crate) mod door;
 pub mod names;
 pub mod portal;
 pub(crate) mod tests_here;
+pub use asking::Asker;
 pub use names::Names;
 pub use portal::PortalKeys;
 use portal::hex;
@@ -58,7 +60,9 @@ pub struct Auth {
     public: [u8; KEY_LEN],
     portal: PortalKeys,
     server_key: OnceLock<String>,
-    /// The names the accounts that signed in proved.
+    /// Who asks the portal for the names of those who sign in.
+    pub asker: Asker,
+    /// The names of the accounts that signed in.
     pub(crate) names: Names,
     /// What this server asks of their PCs.
     pub(crate) door: door::Door,
@@ -77,6 +81,7 @@ impl Auth {
             public,
             portal,
             server_key: OnceLock::new(),
+            asker: Asker::default(),
             names: Names::default(),
             door: Default::default(),
         })
@@ -162,17 +167,12 @@ impl Auth {
             .portal
             .verify(join_ticket, &self.public_key(), server_key, now)
             .inspect_err(|word| info!("player", "a sign-in was refused: {word}"))?;
-        let kept = self.store.sign_in(&account.id, &account.name, now);
-        let profile = kept.map_err(|error| {
-            error!("player", "could not keep a profile: {error:#}");
-            "server"
-        })?;
-        let banned = self.store.is_banned(profile.id, now);
+        let banned = self.store.is_banned(profile_id(&account.id), now);
         if banned.map_err(|_| "server")? {
             return Err("banned");
         }
         let ends = self.door.admit(&account, now, TICKET_LIFE)?;
-        self.names.signed_in(&account);
+        let profile = self.known(&account, now)?;
         let key = Key::stored_in(&self.store).map_err(|_| "server")?;
         let ticket = key.issue(profile.id, ends);
         let reply = format!("{ticket}\t{}\t-", profile.name);
@@ -219,7 +219,7 @@ mod tests {
     const NONCE: [u8; NONCE_LEN] = [4; 12];
 
     fn auth() -> Auth {
-        Auth::new(Store::in_memory(), testing::keys()).unwrap()
+        testing::auth(Store::in_memory()).unwrap()
     }
 
     /// The key a launcher derives on its own, for a server whose sign-in key is `server`.
@@ -278,6 +278,7 @@ mod tests {
             public: server,
             portal: testing::keys(),
             server_key: OnceLock::new(),
+            asker: Asker::default(),
             names: Names::default(),
             door: Default::default(),
         };

@@ -126,6 +126,9 @@ pub(crate) struct Hub {
     pub(crate) streamed: std::sync::RwLock<Arc<resources::assets::Published>>,
     /// What each player's game last said about the assets.
     pub(crate) asset_states: Mutex<resources::assets::States>,
+    /// The recordings of players under way, once the resources' host made them: what the capture
+    /// streams write to (`net::capture`).
+    pub(crate) recordings: std::sync::OnceLock<resources::recordings::Shared>,
     /// Every connection's asset downloads together (`assets_download_kib_total`).
     pub(crate) asset_pace: Mutex<resources::assets::pacing::Bucket>,
     /// The players' newest body poses and what each game was passed of them. Its lock is taken
@@ -273,7 +276,7 @@ impl Hub {
     /// portal (profiles.rs).
     pub(crate) fn profile_call(&self, player: u64, id: u64, fields: Vec<String>) {
         let account = self.world(|lobby| lobby.seats.get(&PlayerId::new(player))?.account.clone());
-        // The names every server gets, from the player's join ticket.
+        // The names every server gets, as the portal said them when the player signed in.
         let known = account
             .as_deref()
             .and_then(|account| self.accounts.get()?.names.of(account))
