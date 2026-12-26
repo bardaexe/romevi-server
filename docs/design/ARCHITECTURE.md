@@ -451,6 +451,21 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   when the game finds a point of it there), reads it back, and stops it gently; while it plays
   the stand-in is neither walked nor put.
 
+## Ped falls and fight styles (protocol 41)
+
+- `PedDetail` carries `fall` (raised with each fall the server accepted), `fall_ms` and
+  `fight_style`; `romevi_session::entity::fall` has the bounds, `next_fall`, `fall_valid` and
+  `PedSupport`, which a game sends once a session (`ped.support`). The server's rule is
+  `world/rules/ped_falls.rs` (`knock_down`, `ped_support`; the refusals and the get-up
+  allowance in `world/peds/falls.rs`; the time a ped counts as down is `Life::down_until`, the
+  game's word `Seat::ped_support`), the Lua primitives `resources/api/ped/fighting.rs`; the
+  fight style is plain detail (`set_ped`).
+- The game: `world/peds/falls.rs` (the fall's steps, pure, over a `Body` the tests fake),
+  `falls_game.rs` (the natives, and `supported()`), `detail.rs` (`fight_style`). No way of
+  making a ped go limp is checked yet: `falls_game::Live::go_limp` calls nothing, `supported()`
+  is false, and `ped:KnockDown` answers `'unsupported'`. A checked way goes into those two
+  functions alone; the wire and the API stay.
+
 ## Sizes
 
 | What | Aim | Limit |

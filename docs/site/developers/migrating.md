@@ -1,15 +1,29 @@
 ---
-title: Moving to protocol 40
-description: What changed for resource authors in protocols 39 and 40 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
+title: Moving to protocol 41
+description: What changed for resource authors in protocols 39 to 41 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 40
+# Moving to protocol 41
 
-This build of ROME VI speaks protocol 40. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
+This build of ROME VI speaks protocol 41. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
+
+## What protocol 41 adds
+
+Players need a game build of protocol 41.
+
+### Fight styles and falls of shared peds
+
+Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`ped:SetFightStyle`](ref:method/Ped:SetFightStyle), [`ped:GetFightStyle`](ref:method/Ped:GetFightStyle) | New: how a shared ped fights hand to hand, kept by the server and given in every game | Use it instead of setting the style in the simulating game and again at each `Entity.OnSimulatorChanged` ([Fights: styles and falls](peds-and-objects.md#fights-styles-and-falls)) |
+| [`ped:KnockDown`](ref:method/Ped:KnockDown) | New: a shared ped falls and gets up by itself, then goes on with its task. No game build can make the fall yet: it answers `false, 'unsupported'` | Handle the answer; nothing falls until a game build can |
+| The reasons [`'down'`](ref:reason/down), [`'in-vehicle'`](ref:reason/in-vehicle) and [`'unsupported'`](ref:reason/unsupported) | Answers of a ped's method now | Nothing |
 
 ## What protocol 40 adds
 
