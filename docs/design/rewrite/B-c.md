@@ -795,7 +795,7 @@ different one is a refusal.
 
 | Request | Condition | Reply |
 |---|---|---|
-| `{"op":"open","ticket":<server ticket>,"key":<join key>,"features":[...]}` (`"role"` may be present and is ignored) | no lease open on this stream yet | see below |
+| `{"op":"open","ticket":<server ticket>,"key":<join key>}` (`"role"` may be present and is ignored) | no lease open on this stream yet | see below |
 | `{"op":"ping","sequence":<n>}` | `n` a JSON unsigned integer **greater** than the last accepted sequence (0 before any), and a lease open on this stream | `{"sequence":n,"ttl_ms":8000}` plus what `lease_news` adds (`players`, `capacity`, `presence`, `profile_asks`) |
 | `{"op":"close","why":<word>,"code":<n>}` (`why` and `code` optional) | a lease open on this stream | `{"closed":true}`; the lease is removed. `why` (`quit`, `switch`, `single-player`, `crash` with the exit `code`) frees the seat of the lease at once, or on a server that asks for no lease that of its profile. After `start` it frees no seat, and `joins` ends it |
 | `{"op":"start"}` | a lease open on this stream | `{"starting":true}`; the launcher starts the game for this server now: the console says so, and what becomes of it as the lease closes |

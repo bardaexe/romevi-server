@@ -331,6 +331,11 @@ read by `attach/tick.rs`), census, join (`platform/target.rs` replaced, a new `S
 `platform/session.rs`'s holder), arrive (the join hold armed again, `Rule::for_switch`). Any part
 that still holds fails the census, and the launcher restarts the game instead.
 
+A join from single player (`frame/switch/entering/`) has stages of its own: ready, cover, join, story,
+arrive. Only `story`, after the server let the player in, ends the player's own story; a failure before
+it gives the story back (`docs/design/ROMEVI-MOD.md`, "Joining from single player"). What it places in
+the running game is `attach/parts.rs`, the one list a start uses too.
+
 `frame/switch/statics.tsv` names every static of the in-game crates (the statics pin) with what
 a switch does with it: `server` and the part that puts it back, `run` (kept for the game run)
 or `thread`, each with its reason. Its tests fail when a static has no row or a `server` row names

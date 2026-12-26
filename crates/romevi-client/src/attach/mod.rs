@@ -5,6 +5,7 @@
 
 pub mod exports;
 mod input;
+mod parts;
 mod setup;
 mod tick;
 

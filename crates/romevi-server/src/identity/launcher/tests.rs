@@ -162,6 +162,7 @@ fn a_launcher_reads_what_the_server_wants_in_pages_and_keeps_its_lease() {
         wishes: wishes.clone(),
         mark: "0123456789abcdef".into(),
         left_out: 0,
+        needs_start: vec!["type-files"],
     });
 
     let mut launcher = LeaseClient::connect(address, &key, 1);
@@ -169,6 +170,7 @@ fn a_launcher_reads_what_the_server_wants_in_pages_and_keeps_its_lease() {
         launcher.call(serde_json::json!({ "op": "open", "role": "guest", "ticket": ticket }));
     let announced = serde_json::json!({ "count": 5, "mark": "0123456789abcdef" });
     assert_eq!(opened["wishes"], announced);
+    assert_eq!(opened["needs_start"], serde_json::json!(["type-files"]));
     let (mut at, mut told, mut pages) = (serde_json::json!(0), Vec::<Wish>::new(), 0);
     while !at.is_null() {
         let page = launcher.call(serde_json::json!({ "op": "wishes", "at": at }));

@@ -8,13 +8,16 @@
 // Windows functions are declared here rather than taken from a crate, and one patch is written
 // at a time (`PATCHING`). Commit f88ea510 (its pull request 1742) taken in 2026: a thread that
 // refuses to be stopped or read is given up to `ENDING_WAIT_MS` to end before the patch is given
-// up, as one that is just ending refuses while it still reports itself running.
+// up, as one that is just ending refuses while it still reports itself running. Changed for a join
+// from single player: a thread that is inside a call the replaced bytes make, and would come back into
+// them, counts as inside them; a patch refused because of such a thread is tried again.
 
 //! Install title guards while peer threads are stopped. Never overwrite an instruction a
 //! suspended thread is about to resume within.
 //!
 //! Every other thread of the process is opened, then stopped; each one's instruction pointer is
-//! checked to be outside the bytes to write; the bytes there are read again and compared with
+//! checked to be outside the bytes to write, and where those bytes hold a call, each one's stack is
+//! looked through for the way back into them; the bytes there are read again and compared with
 //! what was expected; only then is the jump written, and every thread is let go. All allocation
 //! happens before the threads are stopped: a stopped thread may hold the heap's lock.
 
@@ -46,11 +49,27 @@ const NOT_OPENED: Refused = "peer thread could not be opened";
 const NOT_STOPPED: Refused = "peer thread could not be stopped";
 const CONTEXT_UNREAD: Refused = "peer context could not be read";
 const INSIDE: Refused = "peer is inside the patch site";
+const COMES_BACK: Refused = "peer is on its way back into the patch site";
 /// The reasons that may be gone a moment later.
-const FOR_NOW: [Refused; 4] = [NOT_OPENED, NOT_STOPPED, CONTEXT_UNREAD, INSIDE];
+const FOR_NOW: [Refused; 5] = [NOT_OPENED, NOT_STOPPED, CONTEXT_UNREAD, INSIDE, COMES_BACK];
 /// How often a patch is tried while a thread is in the way or ending, and the time between two tries.
 const TRIES: usize = 50;
 const TRY_AGAIN: std::time::Duration = std::time::Duration::from_millis(1);
+
+/// `call rel32`: its opcode and its length.
+const NEAR_CALL: u8 = 0xE8;
+const NEAR_CALL_LEN: usize = 5;
+
+/// Where a thread could come back into the middle of `code`, which is at `at`: after each near call
+/// that ends before `code` does. A byte that only looks like a call gives an address nothing comes back
+/// to, which does no harm. No place the framework patches holds another kind of call (read with a
+/// disassembler).
+fn ways_back(at: usize, code: &[u8]) -> Vec<usize> {
+    (0..code.len().saturating_sub(NEAR_CALL_LEN))
+        .filter(|&index| code[index] == NEAR_CALL)
+        .map(|index| at + index + NEAR_CALL_LEN)
+        .collect()
+}
 
 /// Writes `bytes` over the code at `at`, which must still be `expected`, while every other
 /// thread is stopped and none of them is inside those bytes. With a thread in the way it is tried again.
@@ -95,7 +114,10 @@ fn still_there(at: usize, expected: &[u8], read: Read<'_>) -> Result<(), Refused
 
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod os {
-    use super::{CONTEXT_UNREAD, INSIDE, NOT_OPENED, NOT_STOPPED, Read, Refused, still_there};
+    use super::{
+        COMES_BACK, CONTEXT_UNREAD, INSIDE, NOT_OPENED, NOT_STOPPED, Read, Refused, still_there,
+        ways_back,
+    };
     use std::ffi::c_void;
 
     type Handle = *mut c_void;
@@ -123,6 +145,11 @@ mod os {
     const CONTEXT_SIZE: usize = 0x4D0;
     const CONTEXT_FLAGS_AT: usize = 0x30;
     const CONTEXT_RIP_AT: usize = 0xF8;
+    /// Where its `Rsp` is.
+    const CONTEXT_RSP_AT: usize = 0x98;
+    /// `MEM_COMMIT`, and the protection of a stack.
+    const COMMITTED: u32 = 0x1000;
+    const PAGE_READWRITE: u32 = 0x04;
 
     /// `THREADENTRY32`.
     #[repr(C)]
@@ -142,6 +169,25 @@ mod os {
     #[repr(C, align(16))]
     struct AlignedContext([u8; CONTEXT_SIZE]);
 
+    impl AlignedContext {
+        fn register(&self, at: usize) -> usize {
+            u64::from_le_bytes(self.0[at..at + 8].try_into().expect("eight bytes")) as usize
+        }
+    }
+
+    /// `MEMORY_BASIC_INFORMATION`.
+    #[repr(C)]
+    struct Region {
+        base: usize,
+        allocation_base: usize,
+        allocation_protect: u32,
+        partition: u16,
+        size: usize,
+        state: u32,
+        protect: u32,
+        kind: u32,
+    }
+
     use crate::guards::kernel::{FlushInstructionCache, GetCurrentProcess, VirtualProtect};
 
     #[link(name = "kernel32")]
@@ -158,6 +204,7 @@ mod os {
         fn ResumeThread(thread: Handle) -> u32;
         fn WaitForSingleObject(handle: Handle, milliseconds: u32) -> u32;
         fn GetThreadContext(thread: Handle, context: *mut AlignedContext) -> i32;
+        fn VirtualQuery(at: *const c_void, region: *mut Region, size: usize) -> usize;
     }
 
     struct Thread {
@@ -237,9 +284,36 @@ mod os {
         Ok(threads)
     }
 
-    /// Stops every peer, and checks none is inside `site`. No allocations or locks from here
-    /// until every peer is resumed by `Threads`' drop.
-    fn stop(threads: &mut Threads, site: std::ops::Range<usize>) -> Result<(), Refused> {
+    /// Whether the stack a stopped thread is on, from `stack_pointer` to its end, holds one of `ways_back`.
+    /// Neither allocates nor takes a lock.
+    pub(super) fn comes_back(stack_pointer: usize, ways_back: &[usize]) -> bool {
+        // SAFETY: an all-integer struct, zeroed.
+        let mut region: Region = unsafe { std::mem::zeroed() };
+        // SAFETY: a query; the region is ours and as large as said.
+        let got = unsafe {
+            VirtualQuery(
+                stack_pointer as *const c_void,
+                &mut region,
+                size_of::<Region>(),
+            )
+        };
+        if got == 0 || region.state != COMMITTED || region.protect != PAGE_READWRITE {
+            return false;
+        }
+        let end = region.base + region.size;
+        (stack_pointer.next_multiple_of(size_of::<usize>())..end)
+            .step_by(size_of::<usize>())
+            // SAFETY: aligned words of a committed, readable stack whose thread is stopped.
+            .any(|at| ways_back.contains(&unsafe { std::ptr::read_volatile(at as *const usize) }))
+    }
+
+    /// Stops every peer, and checks none is inside `site` or comes back into it by one of `ways_back`. No
+    /// allocations or locks from here until every peer is resumed by `Threads`' drop.
+    fn stop(
+        threads: &mut Threads,
+        site: std::ops::Range<usize>,
+        ways_back: &[usize],
+    ) -> Result<(), Refused> {
         for thread in &mut threads.0 {
             // SAFETY: a handle this opened with the right to stop it.
             if unsafe { SuspendThread(thread.handle) } == SUSPEND_FAILED {
@@ -261,10 +335,11 @@ mod os {
                 }
                 return Err(CONTEXT_UNREAD);
             }
-            let rip = &context.0[CONTEXT_RIP_AT..CONTEXT_RIP_AT + 8];
-            let rip = u64::from_le_bytes(rip.try_into().expect("eight bytes")) as usize;
-            if site.contains(&rip) {
+            if site.contains(&context.register(CONTEXT_RIP_AT)) {
                 return Err(INSIDE);
+            }
+            if !ways_back.is_empty() && comes_back(context.register(CONTEXT_RSP_AT), ways_back) {
+                return Err(COMES_BACK);
             }
         }
         Ok(())
@@ -280,8 +355,14 @@ mod os {
         bytes: &[u8],
         read: Read<'_>,
     ) -> Result<(), Refused> {
+        // Only code that changes can be come back into wrongly.
+        let ways_back = ways_back(at as usize, &expected[..expected.len().min(bytes.len())]);
         let mut threads = peers()?;
-        stop(&mut threads, at as usize..at as usize + bytes.len())?;
+        stop(
+            &mut threads,
+            at as usize..at as usize + bytes.len(),
+            &ways_back,
+        )?;
         still_there(at as usize, expected, read)?;
         let mut old = 0;
         // SAFETY: the caller's mapped code, made writable for the copy, then put back.
@@ -407,10 +488,79 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_way_back_is_after_each_call_that_ends_inside_the_bytes() {
+        const AT: usize = 0x1000;
+        // `call; nop; call`: only the first ends before the bytes do.
+        let code = [0xE8, 1, 0, 0, 0, 0x90, 0xE8, 2, 0, 0, 0];
+        assert_eq!(ways_back(AT, &code), [AT + 5]);
+        assert_eq!(ways_back(AT, &code[..5]), [0usize; 0]);
+        assert_eq!(ways_back(AT, &[0x90; 4]), [0usize; 0]);
+    }
+
+    #[test]
+    fn a_way_back_on_a_stack_is_found_and_none_where_there_is_no_stack() {
+        const THERE: usize = 0x7A3B_5C1D_0F2E_4968;
+        let words = std::hint::black_box([0usize, THERE, 0]);
+        let from = words.as_ptr() as usize;
+        assert!(os::comes_back(from, &[THERE]));
+        assert!(!os::comes_back(0, &[THERE]), "no stack there");
+    }
+
+    #[test]
+    fn a_thread_inside_a_call_of_the_bytes_keeps_the_patch_out_until_it_is_back() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static ENTERED: AtomicBool = AtomicBool::new(false);
+        static GO_ON: AtomicBool = AtomicBool::new(false);
+        extern "system" fn waits() {
+            ENTERED.store(true, Ordering::Release);
+            while !GO_ON.load(Ordering::Acquire) {
+                std::hint::spin_loop();
+            }
+        }
+        /// Where the function the code calls is on the page, and the lengths of the parts.
+        const CALLEE: usize = 0x40;
+        // SAFETY: memory of our own, executable, run only as the code written into it.
+        unsafe {
+            let page = kernel::allocate(PAGE, EXECUTE_READWRITE);
+            assert!(!page.is_null());
+            // `sub rsp,28h; call CALLEE; mov eax,1; add rsp,28h; ret`.
+            let mut code = vec![0x48, 0x83, 0xEC, 0x28, 0xE8];
+            code.extend(((CALLEE - 9) as i32).to_le_bytes());
+            code.extend([0xB8, 1, 0, 0, 0, 0x48, 0x83, 0xC4, 0x28, 0xC3]);
+            std::ptr::copy_nonoverlapping(code.as_ptr(), page, code.len());
+            // `jmp [rip]; waits`.
+            let mut callee = vec![0xFF, 0x25, 0, 0, 0, 0];
+            callee.extend((waits as *const () as u64).to_le_bytes());
+            std::ptr::copy_nonoverlapping(callee.as_ptr(), page.add(CALLEE), callee.len());
+            kernel::flush(page, PAGE);
+            let run: extern "system" fn() -> u32 = std::mem::transmute(page);
+            let peer = std::thread::spawn(move || run());
+            while !ENTERED.load(Ordering::Acquire) {
+                std::thread::yield_now();
+            }
+            // The same function giving 2: its call and what follows it change.
+            let mut changed = code.clone();
+            changed[10] = 2;
+            // One try alone, so past `replace`, which tries again; the lock it takes is needed all the
+            // same: without it this and another test's patch stop each other.
+            let tried = {
+                let _one_at_a_time = PATCHING.lock().unwrap_or_else(PoisonError::into_inner);
+                os::replace(page, &code, &changed, &read_own)
+            };
+            assert_eq!(tried, Err(COMES_BACK));
+            GO_ON.store(true, Ordering::Release);
+            assert_eq!(peer.join().unwrap(), 1, "it came back into the old code");
+            replace(page, &code, &changed, &read_own).unwrap();
+            assert_eq!(run(), 2);
+            kernel::free(page);
+        }
+    }
+
+    #[test]
     fn a_thread_counts_as_ended_only_once_it_has_ended() {
         use std::os::windows::io::AsRawHandle;
         /// Waits for the peer to end before the test gives up: enough for a loaded machine.
-        const TRIES: usize = 200;
+        const TRIES: usize = 50;
         let (go, wait) = std::sync::mpsc::channel::<()>();
         let peer = std::thread::spawn(move || {
             let _ = wait.recv();

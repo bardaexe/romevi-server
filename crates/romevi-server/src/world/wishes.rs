@@ -22,6 +22,26 @@ pub(crate) struct Told {
     pub mark: String,
     /// The wishes past the bound, never told and so never allowed.
     pub left_out: usize,
+    /// What a game already running in single player cannot take in ([`needs_start`]).
+    pub needs_start: Vec<&'static str>,
+}
+
+/// The most archetype files (`.ztyp`) a game that runs in single player takes in: it has 7,500 places for
+/// them, sized as it starts, and its own files and the player's story leave about 1,200.
+const MOST_TYPE_FILES: usize = 1_000;
+/// More archetype files than that.
+const TYPE_FILES: &str = "type-files";
+/// Text in the game's own fonts, which are read as the game starts.
+const SCREEN_TEXT: &str = "screen-text";
+
+/// Why a game has to be started for this server and cannot join it as it runs in single player.
+pub(crate) fn needs_start(type_files: usize, screen_text: bool) -> Vec<&'static str> {
+    let whys = [
+        (type_files > MOST_TYPE_FILES, TYPE_FILES),
+        (screen_text, SCREEN_TEXT),
+    ];
+    let holds = |(holds, why): (bool, _)| holds.then_some(why);
+    whys.into_iter().filter_map(holds).collect()
 }
 
 /// One running resource's manifest: its name, `permissions` and `ui_sites`.
@@ -56,12 +76,20 @@ pub(crate) fn told(resources: &[Manifest<'_>], station: &Station) -> Told {
         wishes,
         mark,
         left_out,
+        needs_start: Vec::new(),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_running_game_cannot_take_in_many_type_files_or_the_games_fonts() {
+        assert!(needs_start(MOST_TYPE_FILES, false).is_empty());
+        assert_eq!(needs_start(MOST_TYPE_FILES + 1, false), [TYPE_FILES]);
+        assert_eq!(needs_start(0, true), [SCREEN_TEXT]);
+    }
 
     #[test]
     fn the_radios_site_is_asked_about_with_the_resources_and_the_mark_follows_the_list() {

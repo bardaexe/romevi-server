@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The weapons a server gave stay with it: the next one starts from what it gives itself, and would be
-//! told of the rounds in them as found.
+//! told of the rounds in them as found. The same holds for what the player carries in their story, when they
+//! join a server from it in the running game ([`super::entering`]); the story keeps it, as nothing is saved.
 //!
 //! What the server gave is asked of the inventory, melee weapons too: in a car the ped shows none of it.
 //! What the player found is read at the points a weapon can be at ([`POINTS`]). Each that takes ammunition
@@ -59,7 +60,7 @@ pub(super) fn holds() -> bool {
 
 /// The weapons being taken.
 #[derive(Default)]
-struct Weapons {
+pub(super) struct Weapons {
     began: Option<Instant>,
     /// What the server gave, not asked for yet.
     given: BTreeSet<u32>,
@@ -70,7 +71,7 @@ struct Weapons {
 
 impl Weapons {
     /// One frame at `now`: whether it is done.
-    fn step(&mut self, game: &Game, now: Instant) -> bool {
+    pub(super) fn step(&mut self, game: &Game, now: Instant) -> bool {
         let began = *self.began.get_or_insert(now);
         let Some(handle) = game.ped().as_ref().and_then(guid) else {
             return self.done(began, now);
@@ -91,7 +92,7 @@ impl Weapons {
                 .filter(|weapon| crate::combat::ammo::empty(game, *weapon)),
         );
         for weapon in &new {
-            tracing::info!("switch: the server's weapon {weapon:08X} is taken");
+            tracing::info!("switch: the weapon {weapon:08X} is taken");
         }
         self.taking
             .extend(new.into_iter().map(|weapon| Taking::new(weapon, handle)));
@@ -111,10 +112,7 @@ impl Weapons {
         }
         let late = now.saturating_duration_since(began) >= LIMIT;
         if late {
-            tracing::warn!(
-                "switch: {} of the server's weapons stay, without rounds",
-                self.taking.len()
-            );
+            tracing::warn!("switch: {} weapons stay, without rounds", self.taking.len());
         }
         late
     }

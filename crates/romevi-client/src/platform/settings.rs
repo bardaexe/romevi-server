@@ -14,7 +14,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Feature switches and their defaults.
-pub const SWITCHES: [(&str, &str); 15] = [
+pub const SWITCHES: [(&str, &str); 16] = [
     ("ROMEVI_COOP_GUEST_ACTORS", "1"),
     ("ROMEVI_COOP_FULL_PED", "1"),
     ("ROMEVI_COOP_SCRIPT_THREAD", "1"),
@@ -48,7 +48,13 @@ pub const SWITCHES: [(&str, &str); 15] = [
     // framework's UI hidden until then (`crate::frame::join_hold`); `0` lets the game take its
     // screen down itself, for comparing in the game.
     (JOIN_HOLD, "1"),
+    // A server is joined from single player in the running game (`crate::frame::switch`); `0` always
+    // restarts the game for it, for comparing the two. Not shown to players.
+    (JOIN_IN_PLACE, "1"),
 ];
+
+/// The development switch of joining from single player in the running game: on unless it says `0`.
+pub const JOIN_IN_PLACE: &str = "ROMEVI_JOIN_IN_PLACE";
 
 /// The development switch of the join hold: on unless it says `0`.
 pub const JOIN_HOLD: &str = "ROMEVI_JOIN_HOLD";
@@ -305,10 +311,10 @@ pub fn proximity_voice() -> bool {
 /// The switch that turns voice on at the game's start.
 pub const PROXIMITY_VOICE: &str = "ROMEVI_PROXIMITY_VOICE";
 
-/// Whether this game may switch servers in place: the launcher sets it for every online start. Without
-/// it every switch restarts the game.
+/// Whether this game may switch servers in place: the launcher sets it for every online start, and a
+/// game that joined its server from single player may. Else every switch restarts the game.
 pub fn switch_in_place() -> bool {
-    switch(SWITCH_IN_PLACE)
+    switch(SWITCH_IN_PLACE) || super::host::joined_here()
 }
 
 /// The switch for switching servers in place (`1`).
@@ -383,6 +389,7 @@ mod tests {
         );
         assert_eq!(out[BODY_POSE_HOOKS], "1", "the body pose hooks are on");
         assert_eq!(out[JOIN_HOLD], "1", "the join hold is on");
+        assert_eq!(out[JOIN_IN_PLACE], "1", "a join needs no restart");
         assert_eq!(
             out[PAGES_STRICT_HANDLES], "1",
             "the page host keeps strict handle checks unless turned off"

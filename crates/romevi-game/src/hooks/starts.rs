@@ -146,7 +146,9 @@ extern "C" fn start_by_name(hash: u64, args: u64, entry: u64, r9: u64) -> u64 {
         });
         return 0;
     }
-    if !std::panic::catch_unwind(|| within_limit(name)).unwrap_or(true) {
+    // The player's own story starts what it likes, as often as it likes.
+    let limited = !story::left_alone();
+    if limited && !std::panic::catch_unwind(|| within_limit(name)).unwrap_or(true) {
         tell(0, false);
         let _ = std::panic::catch_unwind(|| note_refusal(name));
         return 0;
@@ -162,7 +164,7 @@ extern "C" fn start_by_name(hash: u64, args: u64, entry: u64, r9: u64) -> u64 {
     thread
 }
 
-/// Replace the call. Only while the runtime is attaching the framework; once. Returns the
+/// Replace the call. Only while patches may be placed (`crate::guards::live`); once. Returns the
 /// runtime's code (0: replaced), or -1 without asking the runtime when the bytes at the site are
 /// not [`CALL`].
 pub fn install(image: &Image) -> i32 {
@@ -180,6 +182,14 @@ pub fn install(image: &Image) -> i32 {
             start_by_name as *const () as u64,
         )
     }
+}
+
+/// Whether the call goes to the hook now: it was put in, and the game's own bytes are not back.
+pub fn installed(image: &Image) -> bool {
+    WORKER_AT.load(Ordering::Acquire) != 0
+        && image
+            .read::<{ CALL.len() }>(image.at(SITE))
+            .is_some_and(|call| call[0] == CALL[0] && call != CALL)
 }
 
 #[cfg(test)]

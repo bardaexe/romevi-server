@@ -19,6 +19,12 @@ use std::time::Instant;
 
 /// The extension of a streamed texture.
 const TEXTURE_EXTENSION: &str = "dds";
+/// How an archetype file's path ends.
+const TYPE_FILE: &str = ".ztyp";
+/// How a script's path ends.
+const SCRIPTS: [&str; 2] = [".lua", ".pluto"];
+/// The in-game class that draws text in the game's own fonts, as a script names it.
+const SCREEN_TEXT: &[u8] = b"ScreenText";
 
 impl Host {
     /// What the owner allows of streamed assets now.
@@ -106,6 +112,23 @@ impl Host {
             .filter(move |bundle| active.contains(&bundle.info.name))
     }
 
+    /// What the running resources have that a game in single player cannot take in as it runs.
+    fn needs_start(&self) -> Vec<&'static str> {
+        let type_files = self
+            .running_bundles()
+            .flat_map(|bundle| &bundle.streamed)
+            .filter(|scanned| scanned.file.path.ends_with(TYPE_FILE))
+            .count();
+        let screen_text = self
+            .running_bundles()
+            .flat_map(|bundle| &bundle.scripts.files)
+            .any(|(path, bytes)| {
+                SCRIPTS.iter().any(|ending| path.ends_with(ending))
+                    && bytes.windows(SCREEN_TEXT.len()).any(|at| at == SCREEN_TEXT)
+            });
+        crate::world::wishes::needs_start(type_files, screen_text)
+    }
+
     /// Tells the players' launchers what the running resources and the radio want of players, when
     /// it changed; a list too long is said once.
     pub(super) fn publish_wishes(&mut self) {
@@ -120,7 +143,8 @@ impl Host {
                 (name, &manifest.permissions[..], &manifest.ui_sites[..])
             })
             .collect();
-        let told = crate::world::wishes::told(&manifests, &shared.radio_station());
+        let mut told = crate::world::wishes::told(&manifests, &shared.radio_station());
+        told.needs_start = self.needs_start();
         let Ok(mut slot) = shared.wishes.write() else {
             return;
         };

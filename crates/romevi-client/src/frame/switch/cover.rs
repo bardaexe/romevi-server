@@ -27,6 +27,19 @@ pub(crate) fn joining(name: &str) -> [String; 2] {
     [format!("Joining {name}"), "Leaving the server".to_owned()]
 }
 
+/// The cover's words while the game joins `name` from single player.
+pub(crate) fn entering(name: &str) -> [String; 2] {
+    [
+        format!("Joining {name}"),
+        "Your story stays at its last save".to_owned(),
+    ]
+}
+
+/// The cover's words when a join from single player did not come about, and why.
+pub(crate) fn back(reason: &str) -> [String; 2] {
+    [reason.to_owned(), "Your story goes on".to_owned()]
+}
+
 /// The cover's words once a switch to `name` failed: the launcher restarts the game.
 pub(crate) fn restarting(name: &str) -> [String; 2] {
     [
@@ -73,10 +86,21 @@ pub(crate) fn fade_in() -> (&'static NamedNative, Vec<Value>) {
     )
 }
 
-/// Raise the cover with `lines`.
-pub(crate) fn raise(game: &Game, lines: [String; 2]) {
+/// Draw the cover with `lines` over the frame, without the game's own fade: from any thread.
+pub(crate) fn draw(lines: [String; 2]) {
     join::set_covered(true);
     crate::pages::notice::cover(lines);
+}
+
+/// Take away what [`draw`] drew.
+pub(crate) fn undraw() {
+    crate::pages::notice::uncover();
+    join::set_covered(false);
+}
+
+/// Raise the cover with `lines`.
+pub(crate) fn raise(game: &Game, lines: [String; 2]) {
+    draw(lines);
     let (native, args) = fade_out();
     game.run(native, &args);
 }
@@ -95,6 +119,5 @@ pub(crate) fn faded(game: &Game) -> bool {
 pub(crate) fn lower(game: &Game) {
     let (native, args) = fade_in();
     game.run(native, &args);
-    crate::pages::notice::uncover();
-    join::set_covered(false);
+    undraw();
 }

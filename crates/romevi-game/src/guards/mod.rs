@@ -48,6 +48,7 @@ mod instances;
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub(crate) mod kernel;
 mod listeners;
+pub mod live;
 mod near_calls;
 mod new_object;
 mod owners;
@@ -86,7 +87,7 @@ const NO_LOCKS: &str = "no memory for its locks";
 const PROBE_ONLY: &str = "only with the development probe's word forced-save";
 
 /// Puts every guard in, over the game the runtime mapped; what came of each, by name, in the
-/// order they were tried. Call once, at attach.
+/// order they were tried. Call once, while patches may be placed ([`live`]).
 pub fn install(image: &Image) -> Vec<(&'static str, Outcome)> {
     let base = image.base as usize;
     let read = |at: usize, out: &mut [u8]| image.read_into(at as u64, out);

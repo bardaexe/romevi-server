@@ -108,6 +108,29 @@ pub fn begun() -> bool {
     BEGUN.load(Ordering::Acquire)
 }
 
+/// The player's own story runs and stays as it is, although the framework's hooks are in: from their
+/// placing for a join from single player until the story is ended for it.
+static LEFT_ALONE: AtomicBool = AtomicBool::new(false);
+
+/// The player's own story is to be left alone (`true`), or ended from now on.
+pub fn leave_alone(alone: bool) {
+    LEFT_ALONE.store(alone, Ordering::Release);
+}
+
+/// Whether the player's own story is left alone.
+pub fn left_alone() -> bool {
+    LEFT_ALONE.load(Ordering::Acquire)
+}
+
+/// One byte, not 0 while a mission is under way: what the native `SET_MISSION_FLAG` writes
+/// (`+0x3E95DD0`). The native's name is inferred, so the byte is only taken as a reason to be careful.
+const MISSION_FLAG: u64 = 0x98F_84A8;
+
+/// Whether the game says that a mission is under way; also when that cannot be read.
+pub fn on_a_mission(image: &Image) -> bool {
+    image.read::<1>(image.at(MISSION_FLAG)) != Some([0])
+}
+
 /// Whether the game may start the script `hash` by name: everything before free roam has
 /// `begun`, afterwards only the story's own script (which also covers the framework's thread, a
 /// copy of it), Photo Mode, and a script a development probe lets start

@@ -9,14 +9,15 @@
 //! stages ([`machine`]): the cover up ([`cover`]), the old session's teardown, the resources'
 //! functions closed, every part of the framework put back ([`inventory`], [`player`]), a fresh
 //! script thread, the census of what is left, the new session, and its spawn under the cover
-//! (the join hold, armed again, lowers it). The way back to single player ([`leaving`]) comes on the
-//! same line and is a restart: the cover goes up and the launcher starts the game again. While the old server is being left the rest of the
-//! frame is skipped. A game that lost its server for good goes the same way back, asked for by the
-//! game ([`drop_from_server`], [`dropped`]). A failure keeps the cover up, tells the launcher why, and the launcher
-//! restarts the game; if the launcher is gone, the game closes as when a session goes offline.
+//! (the join hold, armed again, lowers it). While the old server is being left the rest of the frame is
+//! skipped. The way back to single player ([`leaving`]) comes on the same line and is a restart, and so
+//! does the way in from there ([`entering`]), with stages of its own. A game that lost its server for good
+//! asks for the way back itself ([`drop_from_server`], [`dropped`]). A failure keeps the cover up and the
+//! launcher restarts the game; if it is gone, the game closes as when a session goes offline.
 
 mod cover;
 mod dropped;
+mod entering;
 mod inventory;
 mod leaving;
 mod machine;
@@ -32,13 +33,14 @@ mod statics;
 #[cfg(test)]
 mod tests;
 
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use crate::game::Game;
 use crate::platform::launcher::{SwitchTo, SwitchWay};
 use crate::platform::session::{self, Session};
 
+use entering::{Entering, Place};
 use leaving::Leaving;
 use machine::{Progress, Stage, Under};
 use poll::Order;
@@ -62,10 +64,11 @@ struct Switching {
     failed: Option<(Instant, String)>,
 }
 
-/// What is under way: to another server, or back to single player (the player's wish, or because
-/// the server was lost).
+/// What is under way: to another server, from single player to one, or back to single player (the
+/// player's wish, or because the server was lost).
 enum Way {
     Switch(Box<Switching>),
+    Enter(Box<Entering>),
     Leave(Leaving),
     Dropped(dropped::Dropped),
 }
@@ -73,14 +76,19 @@ enum Way {
 static SWITCHING: Mutex<Option<Way>> = Mutex::new(None);
 
 fn switching() -> MutexGuard<'static, Option<Way>> {
-    SWITCHING
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    SWITCHING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// In single player, from attach on: the launcher is asked for orders without a frame of ours.
-pub(crate) fn listen() {
+/// In single player, from attach on: the launcher is asked for orders without a frame of ours. `place`
+/// puts the framework into the running game once the player joins a server.
+pub(crate) fn listen(place: Place) {
+    entering::place_with(place);
     poll::start();
+}
+
+/// The framework's frame is off for good before the player's own story ended: the game goes on.
+pub(crate) fn frames_ended() {
+    entering::frames_ended();
 }
 
 /// Whether a switch is under way (or failed, or waits for the restart).
@@ -92,6 +100,7 @@ pub(crate) fn under_way() -> bool {
 /// gave and walk it one step. Whether the rest of the frame runs.
 pub(crate) fn tick(game: &Game, owner: u32) -> bool {
     poll::start();
+    entering::tell_saves();
     let mut guard = switching();
     let now = Instant::now();
     if guard.is_none() {
@@ -109,6 +118,10 @@ pub(crate) fn tick(game: &Game, owner: u32) -> bool {
         Some(Way::Dropped(dropped)) => {
             dropped.frame(now).carry_out(guard);
             return false;
+        }
+        Some(Way::Enter(entering)) => {
+            let after = entering.frame(game, now);
+            return after.carry_out(guard);
         }
     };
     if let Some((at, reason)) = switch.failed.clone() {

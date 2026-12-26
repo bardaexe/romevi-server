@@ -18,7 +18,7 @@ mod trial;
 
 pub use give::{tick, waiting};
 pub use orders::orders;
-pub(crate) use shared::gave_anything;
+pub(crate) use shared::{gave_anything, needs_a_restart};
 
 use fetch::{Fetched, Fetcher, Work};
 use romevi_link::{Connection, asset_cache::AssetCache};

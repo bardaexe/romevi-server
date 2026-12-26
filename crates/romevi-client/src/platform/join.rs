@@ -22,6 +22,12 @@ pub(crate) fn begin() {
     LOADING.store(true, Ordering::Release);
 }
 
+/// A join from single player, whose screen is the cover from the start: the join's spawn arrives as after a
+/// switch (placed, landed, then answered).
+pub(crate) fn begin_under_the_cover() {
+    ENABLED.store(true, Ordering::Release);
+}
+
 /// The loading screen came down (or was never held): the UI is shown from now on.
 pub(crate) fn shown() {
     LOADING.store(false, Ordering::Release);

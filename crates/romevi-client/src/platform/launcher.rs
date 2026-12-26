@@ -346,6 +346,9 @@ pub enum Request {
         in_place: bool,
         why: Option<String>,
         in_world: bool,
+        /// The game was started into single player: a server with something only a start takes in needs a
+        /// restart.
+        started_alone: bool,
         /// On a server: whether the game can go back to single player by itself now. Left out in
         /// single player.
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -727,6 +730,7 @@ mod tests {
                 in_place: false,
                 why: Some("streamed".into()),
                 in_world: true,
+                started_alone: false,
                 leave_in_place: Some(false),
                 leave_why: Some("off".into()),
                 connection: Some(ConnectionState::Lost),
@@ -734,7 +738,7 @@ mod tests {
             })
             .unwrap(),
             serde_json::json!({"op": "switch", "protocol": "25", "in_place": false,
-                "why": "streamed", "in_world": true, "leave_in_place": false, "leave_why": "off",
+                "why": "streamed", "in_world": true, "started_alone": false, "leave_in_place": false, "leave_why": "off",
                 "connection": "lost", "seconds_left": 42})
         );
         assert_eq!(
@@ -752,6 +756,7 @@ mod tests {
                 in_place: false,
                 why: Some("single-player".into()),
                 in_world: false,
+                started_alone: true,
                 leave_in_place: None,
                 leave_why: None,
                 connection: None,
@@ -759,7 +764,7 @@ mod tests {
             })
             .unwrap(),
             serde_json::json!({"op": "switch", "protocol": "25", "in_place": false,
-                "why": "single-player", "in_world": false})
+                "why": "single-player", "in_world": false, "started_alone": true})
         );
         assert_eq!(
             serde_json::to_value(Request::SwitchState {

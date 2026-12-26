@@ -30,8 +30,16 @@
 //! (`+0x1CBB980`, kind 0x18) drops one. The player's settings and profile are jobs of their own
 //! (`+0x27D7F00`, `+0x27D7F30`), saved as before.
 //!
+//! **In the running game** (a join from single player) the player's own story is in the save folder,
+//! so more is asked for before anything of it is touched ([`proven`]): the three calls read back as
+//! replaced, the queue itself turns the three kinds away ([`queue`]), and none of the three jobs is
+//! under way. Until the story is touched the player may still go back to it: then their saves go
+//! through again ([`let_through`]).
+//!
 //! Each call's five bytes are checked before it is replaced. The development probe's counting
 //! hooks on the handlers' first bytes stay as they are.
+
+pub mod queue;
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -59,8 +67,16 @@ const MENU_SAVES: u32 = 0;
 /// The answer of a save request that does nothing.
 const NOT_NOW: u64 = 0;
 
-/// The menu's worker in the mapped game, for its loads; 0 before [`install`].
+/// The workers in the mapped game, for what is passed on; 0 before [`install`].
 static MENU_WORKER_AT: AtomicU64 = AtomicU64::new(0);
+static AUTO_SAVE_WORKER_AT: AtomicU64 = AtomicU64::new(0);
+static SCRIPT_SAVE_WORKER_AT: AtomicU64 = AtomicU64::new(0);
+
+/// One byte, not 0 while a story is being loaded (`_SAVEGAME_IS_LOAD_PENDING` reads it).
+const LOAD_PENDING: u64 = 0x9DF_77C0;
+
+/// The player's saves go through, although the calls are replaced ([`let_through`]).
+static LET_THROUGH: AtomicBool = AtomicBool::new(false);
 
 /// Every starter of a story save is refused.
 static REFUSED: AtomicBool = AtomicBool::new(false);
@@ -68,7 +84,58 @@ static REFUSED: AtomicBool = AtomicBool::new(false);
 /// Whether every starter of a story save is refused ([`install`]), the pause menu's among them.
 /// What this game changes in its state is then in no story save.
 pub fn refused() -> bool {
-    REFUSED.load(Ordering::Acquire)
+    REFUSED.load(Ordering::Acquire) && !goes_through()
+}
+
+/// Whether the player's saves go through.
+fn goes_through() -> bool {
+    LET_THROUGH.load(Ordering::Acquire)
+}
+
+/// The player goes on with their own story: their saves go through again, as if nothing were
+/// replaced.
+pub fn let_through() {
+    LET_THROUGH.store(true, Ordering::Release);
+}
+
+/// From now on no story save is written (again).
+pub fn hold_back() {
+    LET_THROUGH.store(false, Ordering::Release);
+}
+
+/// Whether a story is being loaded.
+pub fn load_pending(image: &Image) -> bool {
+    image.read::<1>(image.at(LOAD_PENDING)) != Some([0])
+}
+
+/// Whether no story save can reach the disk from here on, or what speaks against it. To be asked right
+/// before the player's story is touched.
+pub fn proven(image: &Image) -> Result<(), &'static str> {
+    if !refused() {
+        return Err("not every start of a story save is held back");
+    }
+    let replaced = sites()
+        .iter()
+        .all(|(_, call, _, bytes, _)| is_replaced(image.read::<5>(image.at(*call)), bytes));
+    if !replaced {
+        return Err("the game's own call to a story save is back");
+    }
+    if !queue::watched(image) {
+        return Err("the queue of the saves is not watched");
+    }
+    if load_pending(image) {
+        return Err("a story is being loaded");
+    }
+    match queue::under_way(image) {
+        Some(false) => Ok(()),
+        Some(true) => Err("a story save is being written"),
+        None => Err("whether a story save is being written cannot be read"),
+    }
+}
+
+/// Whether the bytes `found` at a call are a call to something else than the game's `own`.
+fn is_replaced(found: Option<[u8; 5]>, own: &[u8; 5]) -> bool {
+    found.is_some_and(|found| found[0] == own[0] && found != *own)
 }
 
 /// Whether nothing of `replaced` was left as the game has it.
@@ -84,15 +151,30 @@ pub fn refused_in_menu() -> Option<Instant> {
     *MENU_REFUSED.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// What the two natives reach instead of their worker.
-extern "C" fn no_save() -> u64 {
-    NOT_NOW
+/// A native's save request: refused, or passed on to its `worker` while the saves go through.
+fn request(worker: &AtomicU64) -> u64 {
+    let worker = worker.load(Ordering::Acquire);
+    if !goes_through() || worker == 0 {
+        return NOT_NOW;
+    }
+    // SAFETY: the game's function this call went to (its call's bytes and target were checked when it
+    // was replaced), which takes nothing, on the thread that made the call.
+    let worker: extern "C" fn() -> u64 = unsafe { std::mem::transmute(worker as usize) };
+    worker()
+}
+
+/// What the two natives reach instead of their workers.
+extern "C" fn no_auto_save() -> u64 {
+    request(&AUTO_SAVE_WORKER_AT)
+}
+extern "C" fn no_script_save() -> u64 {
+    request(&SCRIPT_SAVE_WORKER_AT)
 }
 
 /// What the pause menu reaches instead of its worker: a save does nothing, a load goes on.
 extern "C" fn menu(operation: u32) -> u64 {
     let worker = MENU_WORKER_AT.load(Ordering::Acquire);
-    if operation == MENU_SAVES {
+    if operation == MENU_SAVES && !goes_through() {
         *MENU_REFUSED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
         return NOT_NOW;
     }
@@ -121,21 +203,20 @@ type Site = (&'static str, u64, u64, [u8; 5], u64);
 
 /// The three calls that start a story save.
 fn sites() -> [Site; 3] {
-    let no_save = no_save as *const () as u64;
     [
         (
             "_REQUEST_AUTO_SAVE",
             AUTO_SAVE_CALL,
             AUTO_SAVE_WORKER,
             AUTO_SAVE_BYTES,
-            no_save,
+            no_auto_save as *const () as u64,
         ),
         (
             "_REQUEST_SCRIPT_SAVE",
             SCRIPT_SAVE_CALL,
             SCRIPT_SAVE_WORKER,
             SCRIPT_SAVE_BYTES,
-            no_save,
+            no_script_save as *const () as u64,
         ),
         (
             "the pause menu's save",
@@ -147,11 +228,13 @@ fn sites() -> [Site; 3] {
     ]
 }
 
-/// Replace the three calls. Only while the runtime is attaching the framework; once. What came
+/// Replace the three calls. Only while patches may be placed (`crate::guards::live`); once. What came
 /// of each, by its name.
 pub fn install(image: &Image) -> [(&'static str, Replaced); 3] {
     let host = image.host();
     MENU_WORKER_AT.store(image.at(MENU_WORKER), Ordering::Release);
+    AUTO_SAVE_WORKER_AT.store(image.at(AUTO_SAVE_WORKER), Ordering::Release);
+    SCRIPT_SAVE_WORKER_AT.store(image.at(SCRIPT_SAVE_WORKER), Ordering::Release);
     let replaced = sites().map(|(name, call, worker, bytes, instead)| {
         if image.read::<5>(image.at(call)) != Some(bytes) {
             return (name, Replaced::NotThisBuild);
@@ -208,9 +291,25 @@ mod tests {
         }
     }
 
+    /// One of the natives' workers, marked.
+    extern "C" fn saves() -> u64 {
+        1
+    }
+
     #[test]
-    fn a_save_request_is_answered_not_now() {
-        assert_eq!(no_save(), 0);
+    fn a_save_request_is_answered_not_now_while_the_saves_are_held_back() {
+        assert_eq!((no_auto_save(), no_script_save()), (0, 0));
+        // A worker of its own: the others' tests run beside this one.
+        let worker = AtomicU64::new(saves as *const () as u64);
+        assert_eq!(request(&worker), 0, "held back");
+    }
+
+    #[test]
+    fn a_call_counts_as_replaced_only_when_it_calls_something_else() {
+        assert!(is_replaced(Some([0xE8, 1, 2, 3, 4]), &AUTO_SAVE_BYTES));
+        assert!(!is_replaced(Some(AUTO_SAVE_BYTES), &AUTO_SAVE_BYTES));
+        assert!(!is_replaced(Some([0x90; 5]), &AUTO_SAVE_BYTES));
+        assert!(!is_replaced(None, &AUTO_SAVE_BYTES));
     }
 
     /// Stands in for the game's worker: what it was given, marked.

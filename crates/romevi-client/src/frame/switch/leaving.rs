@@ -37,7 +37,7 @@ pub(super) enum Step {
 }
 
 impl Step {
-    /// Carry it out.
+    /// Carry it out, with the switch's lock let go.
     pub(super) fn carry_out(self) {
         match self {
             Step::Wait => {}

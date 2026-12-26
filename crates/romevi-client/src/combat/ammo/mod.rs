@@ -71,8 +71,8 @@ pub(crate) fn clear() {
     with(|state| *state = State::default());
 }
 
-/// None of the rounds `weapon` takes are left to the player: they were the last server's. Whether it
-/// takes any.
+/// None of the rounds `weapon` takes are left to the player: they were the last server's, or come
+/// from their story. Whether it takes any.
 pub(crate) fn empty(game: &crate::game::Game, weapon: u32) -> bool {
     let mut quiver = game::GameQuiver::new(game);
     let ammo = quiver.type_of(weapon).unwrap_or(0);
