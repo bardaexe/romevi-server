@@ -7,7 +7,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     net::SocketAddr,
-    sync::{Mutex, mpsc},
+    sync::{Mutex, atomic::AtomicBool, mpsc},
     time::Duration,
 };
 
@@ -288,8 +288,29 @@ fn the_lanes_end_with_their_endpoint() {
     }
 }
 
+/// Says so when it is dropped, also when its holder failed.
+struct Done<'a>(&'a AtomicBool);
+
+impl Drop for Done<'_> {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Release);
+    }
+}
+
+/// Runs `body` while every connection of `server` gets another lane of `lanes`, again and again.
+/// The moves end with `body`, also when it fails: a scope waits for all its threads before it
+/// lets a failure out, so they would go on for ever and nobody would hear of the failure.
+fn while_shuffled<T>(server: &Endpoint, lanes: usize, body: impl FnOnce() -> T) -> T {
+    let done = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let _done = Done(&done);
+        scope.spawn(|| shuffle(server, lanes, &done));
+        body()
+    })
+}
+
 /// Gives every connection of `server` another lane of `lanes`, again and again until `done`.
-fn shuffle(server: &Endpoint, lanes: usize, done: &std::sync::atomic::AtomicBool) {
+fn shuffle(server: &Endpoint, lanes: usize, done: &AtomicBool) {
     let mut round = 0;
     while !done.load(Ordering::Acquire) {
         round += 1;
@@ -298,6 +319,18 @@ fn shuffle(server: &Endpoint, lanes: usize, done: &std::sync::atomic::AtomicBool
         }
         std::thread::sleep(Duration::from_millis(1));
     }
+}
+
+#[test]
+fn what_fails_while_connections_move_is_told() {
+    let (told, heard) = mpsc::channel();
+    std::thread::spawn(move || {
+        let (server, _) = server(&MemoryNetwork::new(19));
+        let failing = || while_shuffled(&server, 4, || panic!("told"));
+        let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(failing));
+        told.send(failed.is_err()).unwrap();
+    });
+    assert_eq!(heard.recv_timeout(WAIT), Ok(true));
 }
 
 #[test]
@@ -323,48 +356,48 @@ fn downloads_stay_whole_while_their_connections_move() {
         jitter: Duration::from_millis(2),
         ..Conditions::default()
     });
-    let done = std::sync::atomic::AtomicBool::new(false);
     let byte = |at: usize, of: usize| (at.wrapping_mul(31) + of) as u8;
-    std::thread::scope(|scope| {
-        scope.spawn(|| shuffle(&server, 4, &done));
-        let readers: Vec<_> = connections
-            .iter()
-            .enumerate()
-            .map(|(of, (ours, theirs))| {
-                scope.spawn(move || {
-                    let stream = theirs.open_bi(Some(Instant::now() + WAIT)).unwrap();
-                    let file: Vec<u8> = (0..SIZE).map(|at| byte(at, of)).collect();
-                    stream
-                        .write_all(&file, Some(Instant::now() + 4 * WAIT))
-                        .unwrap();
-                    stream.finish().unwrap();
-                    stream
-                        .wait_finished(Some(Instant::now() + 4 * WAIT))
-                        .unwrap();
-                });
-                scope.spawn(move || {
-                    let stream = ours.accept_bi(Some(Instant::now() + WAIT)).unwrap();
-                    let (mut read, mut room) = (0, vec![0; 64 * 1024]);
-                    loop {
-                        let deadline = Some(Instant::now() + 4 * WAIT);
-                        let count = stream.read(&mut room, deadline).unwrap();
-                        if count == 0 {
-                            return read;
+    let downloads = || {
+        std::thread::scope(|scope| {
+            let readers: Vec<_> = connections
+                .iter()
+                .enumerate()
+                .map(|(of, (ours, theirs))| {
+                    scope.spawn(move || {
+                        let stream = theirs.open_bi(Some(Instant::now() + WAIT)).unwrap();
+                        let file: Vec<u8> = (0..SIZE).map(|at| byte(at, of)).collect();
+                        stream
+                            .write_all(&file, Some(Instant::now() + 4 * WAIT))
+                            .unwrap();
+                        stream.finish().unwrap();
+                        stream
+                            .wait_finished(Some(Instant::now() + 4 * WAIT))
+                            .unwrap();
+                    });
+                    scope.spawn(move || {
+                        let stream = ours.accept_bi(Some(Instant::now() + WAIT)).unwrap();
+                        let (mut read, mut room) = (0, vec![0; 64 * 1024]);
+                        loop {
+                            let deadline = Some(Instant::now() + 4 * WAIT);
+                            let count = stream.read(&mut room, deadline).unwrap();
+                            if count == 0 {
+                                return read;
+                            }
+                            for (at, got) in room[..count].iter().enumerate() {
+                                assert_eq!(*got, byte(read + at, of), "byte {}", read + at);
+                            }
+                            read += count;
+                            ours.send_datagram(b"here").unwrap();
                         }
-                        for (at, got) in room[..count].iter().enumerate() {
-                            assert_eq!(*got, byte(read + at, of), "byte {}", read + at);
-                        }
-                        read += count;
-                        ours.send_datagram(b"here").unwrap();
-                    }
+                    })
                 })
-            })
-            .collect();
-        for reader in readers {
-            assert_eq!(reader.join().unwrap(), SIZE);
-        }
-        done.store(true, Ordering::Release);
-    });
+                .collect();
+            for reader in readers {
+                assert_eq!(reader.join().unwrap(), SIZE);
+            }
+        })
+    };
+    while_shuffled(&server, 4, downloads);
 }
 
 #[test]

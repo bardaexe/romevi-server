@@ -41,3 +41,19 @@ lines_are_cut_into_words_as_server_cfg_files_expect -> (removed: d9c3be2bf: the 
 other_directives_check_their_words -> (removed: d9c3be2bf: the configuration is TOML; there is no line of server.cfg to read any more)
 a_config_line_is_checked_as_the_server_would_read_it -> (removed: d9c3be2bf: the configuration is TOML; there is no line of server.cfg to read any more)
 the_listen_address_is_udp_and_an_old_tcp_line_still_starts_the_server -> (removed: d9c3be2bf: the configuration is TOML; there is no line of server.cfg to read any more)
+the_launchers_prompt_is_shown_once_and_goes_when_it_does -> (removed: c7e0a415c: nothing is asked while they play any more; a player answers before joining)
+an_older_launcher_stops_the_asking_and_a_missed_answer_changes_nothing -> (removed: c7e0a415c: nothing is asked while they play any more; a player answers before joining)
+only_a_sane_prompt_is_shown -> (removed: c7e0a415c: nothing is asked while they play any more; a player answers before joining)
+the_pages_answer_is_taken_here_for_the_prompt_shown_only -> (removed: c7e0a415c: nothing is asked while they play any more; a player answers before joining)
+a_launcher_that_shows_prompts_hears_its_players_profile_asks -> (removed: c7e0a415c: nothing is asked while they play any more; a player answers before joining)
+a_player_being_asked_is_named_to_their_launcher_until_the_portal_settles_it -> (removed: c7e0a415c: nothing is asked while they play any more; a player answers before joining)
+unsettled_requests_are_refused_in_time_and_failures_are_refusals -> (removed: c7e0a415c: nothing is asked while they play any more; a player answers before joining)
+a_kind_with_one_field_shows_the_line_and_one_with_two_shows_both -> a_short_text_is_shown_as_the_kind_that_was_asked_for
+a_notice_stays_its_kinds_time_or_what_was_asked_up_to_thirty_seconds -> a_notice_stays_its_own_time_or_what_was_asked_up_to_thirty_seconds
+stand_ins_walk_near_their_target_and_jump_to_it_when_far -> a_gap_is_caught_up_at_a_bounded_speed_and_only_a_far_one_is_a_jump
+aiming_players_walk_while_aiming -> (removed: b760e8480: a player is followed step by step and not given a walk to a place)
+the_lane_spaces_its_syncs_by_what_it_hears -> the_lane_sends_at_one_pace_until_the_server_is_not_heard
+changes_from_two_connections_at_once_are_each_one_transaction -> changes_from_several_threads_at_once_are_each_whole
+the_notice_counts_down_goes_on_reconnect_and_is_overdue_after_the_window -> the_notice_counts_down_and_goes_on_reconnect_whoever_noticed_the_loss
+the_encoding_reads_back_and_matches_the_program -> the_encoding_reads_back
+at_most_128_leases_live_at_once -> at_most_two_leases_a_player_live_at_once
