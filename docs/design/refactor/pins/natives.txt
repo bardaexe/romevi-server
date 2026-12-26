@@ -197,6 +197,7 @@ src/world/particles/game.rs::end: REMOVE_PARTICLE_FX STOP_PARTICLE_FX_LOOPED
 src/world/peds/copies.rs::damaged: SET_ENTITY_HEALTH/6 SET_PED_ARMOUR/2
 src/world/peds/copies.rs::kill: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_HEALTH/6
 src/world/peds/copies.rs::state: GET_ENTITY_COORDS/2 GET_ENTITY_HEADING GET_ENTITY_SPEED_VECTOR/2 GET_ENTITY_HEALTH IS_PED_DEAD_OR_DYING/2
+src/world/peds/cowering.rs::copy_cowers: CLEAR_PED_TASKS
 src/world/peds/detail.rs::apply: SET_PED_MAX_HEALTH/2 ADD_RELATIONSHIP_GROUP/1 SET_PED_RELATIONSHIP_GROUP_HASH/2 FREEZE_ENTITY_POSITION/2 SET_ENTITY_INVINCIBLE/2
 src/world/peds/falls.rs::out: CLEAR_PED_TASKS_IMMEDIATELY/3
 src/world/peds/records.rs::whole: SET_PED_MAX_HEALTH/2
@@ -207,6 +208,8 @@ src/world/peds/riding.rs::in_a_vehicle: IS_PED_IN_ANY_VEHICLE/4
 src/world/peds/seen.rs::step: SET_ENTITY_VISIBLE/2 RESET_ENTITY_ALPHA/1
 src/world/peds/seen.rs::sits: IS_PED_IN_VEHICLE/6 SET_PED_INTO_VEHICLE/3
 src/world/peds/tasks.rs::start: CLEAR_PED_TASKS/3 TASK_STAND_STILL/2 TASK_WANDER_STANDARD/3 TASK_LEAVE_VEHICLE/6 TASK_COMBAT_PED/6
+src/world/peds/tasks.rs::afraid: TASK_FLEE_PED
+src/world/peds/tasks.rs::cower: TASK_COWER
 src/world/peds/tasks.rs::go_to: TASK_GO_TO_COORD_ANY_MEANS/8
 src/world/peds/tasks.rs::follow: TASK_FOLLOW_TO_OFFSET_OF_ENTITY/12
 src/world/peds/tasks.rs::enter: TASK_ENTER_VEHICLE/7
@@ -297,9 +300,12 @@ src/world/streets/look.rs::proposed_state: GET_ENTITY_COORDS/2 GET_ENTITY_SPEED_
 src/world/streets/tick.rs::framework_known: GET_PLAYERS_LAST_VEHICLE/0
 src/world/systems/bodies.rs::is_down: IS_PED_DEAD_OR_DYING/2 IS_PED_INCAPACITATED
 src/world/systems/bodies.rs::census: _IS_ENTITY_FULLY_LOOTED _SET_ENTITY_FULLY_LOOTED/2
-src/world/systems/body.rs::stamina: _SET_STAMINA_DEPLETION_MULTIPLIER/2 _GET_STAMINA_DEPLETION_MULTIPLIER _SET_STAMINA_DEPLETION_MULTIPLIER/2 _GET_PED_MAX_STAMINA _GET_PED_STAMINA _RESTORE_PED_STAMINA/2
-src/world/systems/body.rs::focus_off: IS_SPECIAL_ABILITY_ENABLED/2 _SPECIAL_ABILITY_SET_DISABLED/3
-src/world/systems/body.rs::leave: _SPECIAL_ABILITY_SET_DISABLED/3
+src/world/systems/body_game.rs::drain: _GET_STAMINA_DEPLETION_MULTIPLIER
+src/world/systems/body_game.rs::set_drain: _SET_STAMINA_DEPLETION_MULTIPLIER/2
+src/world/systems/body_game.rs::stamina: _GET_PED_MAX_STAMINA _GET_PED_STAMINA
+src/world/systems/body_game.rs::restore_stamina: _RESTORE_PED_STAMINA/2
+src/world/systems/body_game.rs::ability_enabled: IS_SPECIAL_ABILITY_ENABLED/2
+src/world/systems/body_game.rs::set_ability_disabled: _SPECIAL_ABILITY_SET_DISABLED/3
 src/world/systems/controls.rs::calls: DISABLE_CONTROL_ACTION
 src/world/systems/doors.rs::lock: _SET_DOOR_FLAG_ENABLED/3
 src/world/systems/effects.rs::tick: IS_ENTITY_DEAD/1

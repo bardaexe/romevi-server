@@ -330,6 +330,8 @@ pub mod state;
 /// opened or closed for its player.
 /// Protocol 42: a resource's page index lists its game movies (`gfx_movies`), and a resource
 /// with game movies and no page has an index of its own.
+/// Protocol 42: a ped's task may be to flee from someone ([`entity::Task::Flee`]) or to cower
+/// ([`entity::Task::Cower`]).
 /// Only a game and a server that are both 42 talk.
 /// Protocol 42: the picture of a recording of the game may be Motion JPEG in the same file (sample entry
 /// `jpeg`, [`mp4::Codec`]), made when the player's PC has no H.264 encoder that works; the server reads

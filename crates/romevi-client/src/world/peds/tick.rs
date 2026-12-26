@@ -500,7 +500,8 @@ fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
     copy.generation = shared.generation;
     let down = copy.seated.is_none()
         && super::falls::follow(game, &mut copy.falls, ped, shared.body.flags);
-    if copy.seated.is_none() && !down && !lies(game, this) {
+    let cowers = !down && super::cowering::copy_cowers(game, copy, this, || far(game, this));
+    if copy.seated.is_none() && !down && !cowers && !lies(game, this) {
         let frozen = this.detail.flags & ped_flag::FROZEN != 0;
         let pose = motion::pose_of(
             shared.body.position,

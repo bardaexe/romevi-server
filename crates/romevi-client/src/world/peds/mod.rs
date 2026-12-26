@@ -22,6 +22,7 @@
 //! - **Animations.** `PLAY_ENTITY_SCRIPTED_ANIM` with the block `romevi_game::spawn` lays out,
 //!   once the dictionary is loaded; it ends when the game no longer runs it, or after its
 //!   duration.
+//! - **Cowering.** The one task every game shows: a copy cowers where it stands (`cowering`).
 //! - **Skins.** A skin a resource gave a ped (the order `pedLooks`) dresses every game's copy of
 //!   it, as other players' stand-ins are dressed in their looks (`skins`).
 //! - **Falls and seats.** Only the game that simulates one says that it fell or left its vehicle; the
@@ -33,6 +34,7 @@
 
 mod anew;
 mod copies;
+mod cowering;
 mod detail;
 mod falls;
 mod leave;
