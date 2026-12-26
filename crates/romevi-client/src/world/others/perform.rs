@@ -111,8 +111,8 @@ fn perform(
         }
         Act::Reload { standing } => reload(game, name, ped, standing),
         Act::Swing => swing(game, name, guid, pose, round),
-        Act::Shoot { aim, first } => {
-            let drawn = shoot(game, ped, pose, aim, round.me);
+        Act::Shoot { aim, first, seated } => {
+            let drawn = shoot(game, ped, pose, (aim, seated), round.me);
             if first {
                 tracing::info!(
                     "{name}: draws its player's shots{}",
@@ -164,12 +164,13 @@ fn fall_limp(game: &Game, name: &str, ped: &Value, acting: &mut Acting) {
 }
 
 /// A shot drawn from the stand-in toward its player's aim point: no damage, and short of the
-/// local player at `me`. Whether one was drawn.
+/// local player at `me` (who may sit in the same car). From a seat (`seated`) it leaves outside
+/// the car. Whether one was drawn.
 fn shoot(
     game: &Game,
     ped: &Value,
     pose: &Transform,
-    aim: Option<[f32; 3]>,
+    (aim, seated): (Option<[f32; 3]>, bool),
     me: Option<[f32; 3]>,
 ) -> bool {
     let Some(weapon) = pose.combat().map(|combat| combat.weapon) else {
@@ -179,7 +180,11 @@ fn shoot(
         .vector(native!("GET_ENTITY_COORDS"), &[ped.clone(), json!(true)])
         .unwrap_or(pose.position());
     let end = acts::shot_end(at, pose.heading(), aim);
-    let from = acts::muzzle(at, pose.heading(), end);
+    let from = if seated {
+        acts::seat_muzzle(at, end)
+    } else {
+        acts::muzzle(at, pose.heading(), end)
+    };
     let Some(to) = acts::spare(from, end, me) else {
         return false;
     };

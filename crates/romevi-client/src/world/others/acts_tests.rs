@@ -110,14 +110,16 @@ fn shots_are_drawn_at_a_limited_rate_and_only_with_a_weapon() {
         acts[0],
         vec![Act::Shoot {
             aim: Some([10.0, 0.0, 1.0]),
-            first: true
+            first: true,
+            seated: false
         }]
     );
     assert_eq!(
         acts[2],
         vec![Act::Shoot {
             aim: Some([10.0, 0.0, 1.0]),
-            first: false
+            first: false,
+            seated: false
         }],
         "the same burst"
     );
@@ -245,9 +247,10 @@ fn reloads_swings_and_crouches_follow_their_flags() {
         action::CROUCHING | action::AIMING,
         Gait::Still
     ));
-    // Dead or in a vehicle: nothing.
+    // Dead: nothing; in a vehicle: none of these (its shots: below).
     assert!(frames(&[still(action::DEAD | action::JUMPING)], frame)[0].is_empty());
-    assert!(frames(&[still(action::IN_VEHICLE | action::SHOOTING)], frame)[0].is_empty());
+    let seated = action::IN_VEHICLE | action::JUMPING | action::RELOADING | action::CROUCHING;
+    assert!(frames(&[still(seated)], frame)[0].is_empty());
 }
 
 #[test]
@@ -293,4 +296,47 @@ fn a_swing_reaches_the_nearest_in_reach_but_itself() {
     assert_eq!(nearest_within([0.0; 3], 1, &targets, 2.0), Some(3));
     assert_eq!(nearest_within([0.0; 3], 1, &targets, 0.5), None);
     assert_eq!(nearest_within([0.0; 3], 1, &[], 2.0), None);
+}
+
+#[test]
+fn a_seated_shooter_draws_only_its_shots_at_the_limited_rate() {
+    let aim = Some([10.0, 0.0, 1.0]);
+    let seated = action::IN_VEHICLE | action::SHOOTING | action::AIMING;
+    // Reloading, in melee and crouched as well: only the shots are drawn, one each SHOT_EVERY.
+    let busy = seated | action::RELOADING | action::MELEE | action::CROUCHING;
+    let firing = pose(Gait::Still, busy, aim);
+    let acts = frames(&[firing, firing, firing], SHOT_EVERY / 2);
+    let shot = |first| Act::Shoot {
+        aim,
+        first,
+        seated: true,
+    };
+    assert_eq!(acts, [vec![shot(true)], vec![], vec![shot(false)]]);
+    // Its player not shooting: nothing; a dead one: nothing either.
+    assert!(frames(&[pose(Gait::Still, action::IN_VEHICLE, aim)], SHOT_EVERY)[0].is_empty());
+    let dead = pose(Gait::Still, seated | action::DEAD, aim);
+    assert!(frames(&[dead], SHOT_EVERY)[0].is_empty());
+    // Not its walk to hold.
+    assert!(!held(&Acting::default(), &firing, Instant::now()));
+}
+
+#[test]
+fn a_seated_shot_leaves_outside_the_car_and_spares_the_local_player() {
+    let at = [0.0, 0.0, 1.0];
+    let from = seat_muzzle(at, [0.0, 10.0, 1.0]);
+    assert!(from[0].abs() < 1e-6 && (from[1] - SEAT_MUZZLE_AHEAD).abs() < 1e-6);
+    // Toward a target above: along the line, in three dimensions.
+    let up = seat_muzzle(at, [0.0, 0.0, 11.0]);
+    assert!((up[2] - (1.0 + SEAT_MUZZLE_AHEAD)).abs() < 1e-6);
+    // A target at the stand-in's own place: a finite point, and no shot drawn from it.
+    let own = seat_muzzle(at, at);
+    assert!(own.iter().all(|value| value.is_finite()));
+    assert_eq!(spare(own, at, None), None);
+    // Aimed past the local player (on the line, in the same car's next seat): cut short or
+    // not drawn at all.
+    let end = [0.0, 30.0, 1.0];
+    let from = seat_muzzle(at, end);
+    let cut = spare(from, end, Some([0.0, 10.0, 1.0])).unwrap();
+    assert!((cut[1] - (10.0 - PLAYER_CLEARANCE)).abs() < 1e-4);
+    assert_eq!(spare(from, end, Some([0.0, 2.5, 1.0])), None);
 }
