@@ -56,6 +56,7 @@ packet.to_client.order.spared	{"t":"order","order":"spared","targets":[2,1000004
 packet.to_client.order.explosion	{"t":"order","order":"explosion","kind":4,"at":[1.0,2.0,3.0],"scale":1.0,"owner":2,"weapon":7,"projectile":9,"vehicle":0}
 packet.to_client.order.projectile	{"t":"order","order":"projectile","id":3,"owner":2,"weapon":7,"at":[0.0,0.0,1.0],"velocity":[40.0,0.0,0.0]}
 packet.to_client.order.fire	{"t":"order","order":"fire","at":[5.0,5.0,5.0],"owner":0,"player":2,"vehicle":0,"weapon":0}
+packet.to_client.order.fireOut	{"t":"order","order":"fireOut","at":[5.0,5.0,5.0],"radius":10.0}
 packet.to_client.order.blastRefused	{"t":"order","order":"blastRefused","claim":"projectile","code":3,"id":1}
 packet.to_client.order.proposal	{"t":"order","order":"proposal","reference":3,"entity":1048576,"code":0}
 packet.to_client.order.seat	{"t":"order","order":"seat","entity":1048577,"seat":-1,"granted":false,"code":2}

@@ -139,6 +139,12 @@ impl Local {
             .any(|copy| distance(copy.now_at(now), at) <= SPREAD_REACH)
     }
 
+    /// Forget the fires and explosions within `radius` of `at`: the server put them out.
+    pub(super) fn forget(&mut self, at: [f32; 3], radius: f32) {
+        self.known
+            .retain(|(place, _, _)| distance(*place, at) > radius);
+    }
+
     pub(super) fn expire(&mut self, now: Instant) {
         self.launches
             .retain(|l| now.saturating_duration_since(l.left) < LAUNCH_LIFE);

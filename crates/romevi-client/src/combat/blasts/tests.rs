@@ -16,13 +16,13 @@ use super::claims::{Sighting, decide, measure, sightings};
 use super::local::Flying;
 use super::local::{ASSUMED_SPEED, CHAIN_TIME, Local};
 use super::orders::{Claim, Order, Pending, claim, claims, clear, hooks_status};
-use romevi_session::order::{BLAST_REFUSED as REFUSED, EXPLOSION, FIRE, PROJECTILE};
+use romevi_session::order::{BLAST_REFUSED as REFUSED, EXPLOSION, FIRE, FIRE_OUT, PROJECTILE};
 
 /// The blasts' order in `order`, read as the session thread reads it.
 fn read(order: &Option<romevi_session::Order>) -> Option<Order> {
     order.as_ref().and_then(super::orders::read)
 }
-use super::tick::{COPY_RANGE, copy_args, explosion_args, vector};
+use super::tick::{COPY_RANGE, burning_args, copy_args, explosion_args, put_out_args, vector};
 
 const ME: u64 = 0x1000;
 const ROCKET: u64 = 0x5000;
@@ -495,9 +495,40 @@ fn the_natives_the_orders_call_take_these_arguments() {
         std::slice::from_ref(&ped),
     );
     check("IS_ENTITY_ON_FIRE", std::slice::from_ref(&ped));
+    check("GET_NUMBER_OF_FIRES_IN_RANGE", &burning_args([1.0; 3]));
+    check("STOP_FIRE_IN_RANGE", &put_out_args([1.0; 3], 10.0));
     check("EXPLODE_VEHICLE", &[ped, json!(false), json!(true)]);
     // The copy flies the way the launch went, at its speed.
     let args = copy_args(&crate::game::entity(1), 7, [0.0; 3], [0.0, 30.0, 40.0]);
     assert_eq!(args[1], vector([0.0, COPY_RANGE * 0.6, COPY_RANGE * 0.8]));
     assert_eq!(args[7], json!(50.0));
+}
+
+#[test]
+fn a_fire_put_out_is_read_within_its_radii_and_forgotten_here() {
+    let order = |body: Value| read(&crate::world::order_from(FIRE_OUT, body));
+    assert_eq!(
+        order(json!({"at": [5, 5, 5], "radius": 10})),
+        Some(Order::FireOut {
+            at: [5.0, 5.0, 5.0],
+            radius: 10.0
+        })
+    );
+    // Held to 0.5 to 100 m; a place or a radius that is not a number is no order.
+    assert_eq!(
+        order(json!({"at": [5, 5, 5], "radius": 500})),
+        Some(Order::FireOut {
+            at: [5.0, 5.0, 5.0],
+            radius: 100.0
+        })
+    );
+    assert_eq!(order(json!({"at": [5, 5], "radius": 10})), None);
+    let now = Instant::now();
+    let mut local = Local::new();
+    local.remember([0.0; 3], false, now);
+    local.remember([50.0, 0.0, 0.0], false, now);
+    local.forget([1.0, 0.0, 0.0], 10.0);
+    assert_eq!(local.fires().collect::<Vec<_>>(), [[50.0, 0.0, 0.0]]);
+    // What it forgot no longer covers a fire seen there.
+    assert!(!local.consequence([0.0; 3], false, now));
 }

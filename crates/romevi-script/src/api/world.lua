@@ -73,10 +73,42 @@ World:Function('CreateExplosion', function(position, explosion, options)
         owner = owner(where, 3, options.owner) })
 end)
 
-World:Function('StartFire', function(position, blamed)
+-- The longest a fire with a duration lasts, in seconds (the server's MAX_FIRE_SECONDS).
+local MAX_FIRE_SECONDS = 600
+local FIRE_OPTIONS = { 'duration' }
+
+-- `options.duration` of World.StartFire: 1 to MAX_FIRE_SECONDS seconds, or nil.
+local function fireDuration(where, options)
+    options = api.Arg(where, 3, options, 'table?', 'options') or {}
+    for key in pairs(options) do
+        if key ~= 'duration' then api.Unknown(where .. ' options', key, FIRE_OPTIONS) end
+    end
+    if options.duration == nil then return nil end
+    local seconds = api.Arg(where, 3, options.duration, 'number', 'options.duration')
+    if seconds ~= seconds or seconds < 1 or seconds > MAX_FIRE_SECONDS then
+        api.Fail('%s: options.duration must be 1 to %d seconds', where, MAX_FIRE_SECONDS)
+    end
+    return seconds + 0.0
+end
+
+-- What the server answers when it keeps no more lasting fires.
+local FIRE_LIMITS = {
+    server = 'the server keeps as many lasting fires as it may (32)',
+    resource = 'this resource keeps as many lasting fires as it may (16)',
+}
+
+World:Function('StartFire', function(position, blamed, options)
     local where = 'World.StartFire'
     local at = place(where, 1, position)
-    return send(where, { blast = 'ignite', at = at, owner = owner(where, 2, blamed) })
+    local by = owner(where, 2, blamed)
+    local seconds = fireDuration(where, options)
+    if seconds == nil then
+        return send(where, { blast = 'ignite', at = at, owner = by })
+    end
+    if not P.startFire then api.Fail('%s: a fire with a duration needs the server', where) end
+    local id, full = P.startFire(at[1], at[2], at[3], by, seconds)
+    if id == nil then api.Fail('%s: %s', where, FIRE_LIMITS[full] or tostring(full)) end
+    return true, id
 end)
 
 World:Function('SetExplosionAllowed', function(explosion, allowed)
@@ -220,6 +252,49 @@ World:Function('ResetMapObjects', function(position, radius, options)
     local at = place(where, 1, position)
     local r = objectRadius(where, 2, radius)
     return P.resetMapObjects(bucket, at[1], at[2], at[3], r)
+end)
+
+-- Lasting fires ----------------------------------------------------------------------------------
+
+-- The nearest and farthest World.StopFiresNear puts fires out, in metres.
+local MIN_FIRE_OUT, MAX_FIRE_OUT = 0.5, 100
+
+local function fireServer(where)
+    if not P.stopFire then api.Fail('%s: lasting fires need the server', where) end
+end
+
+World:Function('StopFire', function(id)
+    local where = 'World.StopFire'
+    fireServer(where)
+    api.Arg(where, 1, id, 'integer', 'id')
+    if id < 1 or id > 0xFFFFFFFF then return false end
+    return P.stopFire(id)
+end)
+
+World:Function('StopFiresNear', function(position, radius, options)
+    local where = 'World.StopFiresNear'
+    fireServer(where)
+    local at = place(where, 1, position)
+    api.Arg(where, 2, radius, 'number', 'radius')
+    if radius ~= radius or radius < MIN_FIRE_OUT or radius > MAX_FIRE_OUT then
+        api.Fail('%s: argument 2 (radius) must be %s to %d m', where, MIN_FIRE_OUT, MAX_FIRE_OUT)
+    end
+    local bucket = bucketOption(where, 3, options)
+    return P.stopFiresNear(at[1], at[2], at[3], radius + 0.0, bucket)
+end)
+
+World:Function('GetFires', function()
+    fireServer('World.GetFires')
+    local list = {}
+    for i, f in ipairs(P.fires()) do
+        list[i] = {
+            id = f.id,
+            position = api.Vector(3, f.x, f.y, f.z),
+            owner = api.Player(f.owner),
+            secondsLeft = f.secondsLeft,
+        }
+    end
+    return list
 end)
 
 -- Hooks ------------------------------------------------------------------------------------------

@@ -193,6 +193,10 @@
 ---@field name string Its whole name.
 ---@field size integer Its size in bytes.
 
+---What `World.StartFire` takes besides the place and the owner.
+---@class FireOptions
+---@field duration? number Seconds it lasts, 1 to 600. Left out, the fire is ordered once and kept 20 seconds.
+
 ---What `Http.Request` sends.
 ---@class HttpRequestOptions
 ---@field url string An `http://` or `https://` address.
@@ -223,6 +227,13 @@
 ---@field offset? Vector3|table On an entity, a player or a model's object: where on it, in metres to its right, its front and up. It turns with it.
 ---@field facing? boolean False shows it without the player turned to it. True if left out: the game's own rule.
 ---@field onFoot? boolean Hidden from players in a vehicle. True if left out.
+
+---One of a resource's lasting fires (`World.GetFires`).
+---@class LastingFire
+---@field id integer Its id, as `World.StartFire` gave it.
+---@field position Vector3 Where it burns.
+---@field owner Player? The player blamed for its damage, while they are on the server.
+---@field secondsLeft number How long until it goes out.
 
 ---An object of the map the server holds as broken or looted (`World.GetMapObjects`).
 ---@class MapObject

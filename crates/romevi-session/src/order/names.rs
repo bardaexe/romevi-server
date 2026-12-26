@@ -31,6 +31,8 @@ pub const EXPLOSION: &str = "explosion";
 pub const PROJECTILE: &str = "projectile";
 /// [`Order::Fire`]'s name.
 pub const FIRE: &str = "fire";
+/// [`Order::FireOut`]'s name.
+pub const FIRE_OUT: &str = "fireOut";
 /// [`Order::BlastRefused`]'s name.
 pub const BLAST_REFUSED: &str = "blastRefused";
 /// [`Order::Proposal`]'s name.
@@ -154,7 +156,7 @@ pub const AMMO: &str = "ammo";
 pub const MODEL: &str = "model";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 65] = [
+pub const NAMES: [&str; 66] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -168,6 +170,7 @@ pub const NAMES: [&str; 65] = [
     EXPLOSION,
     PROJECTILE,
     FIRE,
+    FIRE_OUT,
     BLAST_REFUSED,
     PROPOSAL,
     SEAT,
@@ -239,6 +242,7 @@ impl Order {
             Self::Explosion(_) => EXPLOSION,
             Self::Projectile(_) => PROJECTILE,
             Self::Fire(_) => FIRE,
+            Self::FireOut(_) => FIRE_OUT,
             Self::BlastRefused(_) => BLAST_REFUSED,
             Self::Proposal(_) => PROPOSAL,
             Self::Seat(_) => SEAT,

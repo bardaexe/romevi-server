@@ -17,6 +17,8 @@ mod bodies;
 mod capture_tests;
 #[cfg(test)]
 mod fastened_tests;
+#[cfg(test)]
+mod fire_out_tests;
 mod map_bounds;
 #[cfg(test)]
 mod map_bounds_tests;
@@ -38,12 +40,12 @@ pub use crate::radio::Station;
 pub use crate::voice_effect::VoiceEffects;
 pub use bodies::{
     ATTRIBUTES, Ammo, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused,
-    Carries, Cause, Claim, Condition, Damage, Explosion, Fastened, Fastening, Fire, FlightRecord,
-    GiveWeapon, InteriorSet, LookPreview, Looks, MAX_ATTRIBUTE_RANK, MAX_ITEM_UNLOCKS, MapObjects,
-    MapPart, Money, PassThrough, PedLooks, PhoneModels, Pickup, Projectile, Proposal, Refused,
-    Relationships, SceneryHide, Seat, SeatOrder, Sits, Spared, Spawn, SpawnHeld, SpawnTaken,
-    Spawned, Spectate, StreetAnswer, Streets, TakeWeapon, Teleport, TextureReplacement,
-    TextureReplacements, Unlocks, VehicleLooks, WeaponAttachments,
+    Carries, Cause, Claim, Condition, Damage, Explosion, Fastened, Fastening, Fire, FireOut,
+    FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, MAX_ATTRIBUTE_RANK,
+    MAX_ITEM_UNLOCKS, MapObjects, MapPart, Money, PassThrough, PedLooks, PhoneModels, Pickup,
+    Projectile, Proposal, Refused, Relationships, SceneryHide, Seat, SeatOrder, Sits, Spared,
+    Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate, StreetAnswer, Streets, TakeWeapon, Teleport,
+    TextureReplacement, TextureReplacements, Unlocks, VehicleLooks, WeaponAttachments,
 };
 pub use bodies::{MAX_TEXTURE_NAME, MAX_TEXTURE_REPLACEMENTS};
 pub use map_bounds::{MAX_MAP_BOUNDS, MapBounds, MapBox, is_box};
@@ -87,6 +89,8 @@ pub enum Order {
     Projectile(Projectile),
     /// Start this fire.
     Fire(Fire),
+    /// Put out what burns here: a resource's lasting fire ended.
+    FireOut(FireOut),
     /// An explosion, launch or fire the game claimed that the server did not take.
     BlastRefused(BlastRefused),
     /// The answer to a car the game proposed for the shared world.

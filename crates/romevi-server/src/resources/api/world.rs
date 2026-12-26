@@ -3,9 +3,9 @@
 
 //! The server's half of `World`'s map objects (`romevi-script/src/api/world.lua`): the map's
 //! broken and looted objects the server holds (`crate::world::objects::map`), read, set and put
-//! back by bucket (`P.mapObjects`, `P.setMapObject`, `P.resetMapObjects`). The class checks its
-//! arguments; these trust them. Its explosions are `romevi-script`'s, and its hooks are fired by
-//! `api/player.rs`.
+//! back by bucket (`P.mapObjects`, `P.setMapObject`, `P.resetMapObjects`), and its lasting fires
+//! (`fires`). The class checks its arguments; these trust them. Its explosions are
+//! `romevi-script`'s, and its hooks are fired by `api/player.rs`.
 
 use std::sync::Weak;
 
@@ -18,8 +18,12 @@ use crate::app::Hub;
 /// The arguments of `P.resetMapObjects`: the bucket, then a place and a radius or none.
 type ResetArgs = (u32, Option<f32>, Option<f32>, Option<f32>, Option<f32>);
 
-/// Add the map objects' primitives to a resource's `P`.
-pub(in crate::resources) fn primitives(lua: &Lua, world: Option<&Weak<Hub>>) -> mlua::Result<()> {
+/// Add the map objects' and the lasting fires' primitives to resource `name`'s `P`.
+pub(in crate::resources) fn primitives(
+    name: &str,
+    lua: &Lua,
+    world: Option<&Weak<Hub>>,
+) -> mlua::Result<()> {
     let Some(world) = world else {
         return Ok(());
     };
@@ -27,7 +31,7 @@ pub(in crate::resources) fn primitives(lua: &Lua, world: Option<&Weak<Hub>>) -> 
     table.set("mapObjects", map_objects(lua, world.clone())?)?;
     table.set("setMapObject", set_map_object(lua, world.clone())?)?;
     table.set("resetMapObjects", reset_map_objects(lua, world.clone())?)?;
-    Ok(())
+    fires::primitives(name, lua, &table, world)
 }
 
 /// `mapObjects(bucket, x, y, z, radius)`: `{ { model, x, y, z, state }, ... }`, nearest first.
@@ -82,5 +86,6 @@ fn reset_map_objects(lua: &Lua, hub: Weak<Hub>) -> mlua::Result<mlua::Function> 
     })
 }
 
+mod fires;
 #[cfg(test)]
 mod tests;
