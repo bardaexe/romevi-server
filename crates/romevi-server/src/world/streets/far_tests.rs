@@ -215,6 +215,29 @@ fn a_full_game_near_it_does_not_make_it_change_hands() {
     assert!(street.of(id).0.is_some());
 }
 
+/// A busy game does not hand what is far from it to an idle one that walks to and fro over the line
+/// where it would lose it.
+#[test]
+fn an_idle_game_at_the_far_line_does_not_get_it_again_and_again() {
+    let mut street = Street::new();
+    street.round(&[(1, 60.0)]);
+    for n in 0..4 {
+        street.brings((1, 60.0), n, 100.0 + 3.0 * n as f32);
+    }
+    let id = street.brings((1, 120.0), 9, 140.0);
+    for round in 0..MINUTE {
+        // 146 to 154 m from it.
+        let sway = 4.0 * (round as f32 / 5.0).sin();
+        street.round(&[(1, 50.0), (2, 290.0 + sway)]);
+    }
+    let minute = street.registry.last_minute;
+    assert!(
+        minute.most.is_none_or(|(_, times)| times <= 2),
+        "{minute:?}"
+    );
+    assert!(street.of(id).0.is_some());
+}
+
 /// Players who take turns at the wheel do not make a car go back and forth.
 #[test]
 fn a_new_driver_is_not_counted() {
