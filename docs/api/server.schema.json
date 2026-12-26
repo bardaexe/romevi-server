@@ -1695,6 +1695,72 @@
       },
       "type": "object"
     },
+    "recordings": {
+      "additionalProperties": false,
+      "properties": {
+        "max_at_once": {
+          "default": 32,
+          "description": "The most recordings of players under way at once on the whole server.\n\nConsole: `set recordings_max_at_once`.",
+          "maximum": 4096,
+          "minimum": 1,
+          "type": "integer",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/recordings_max_at_once"
+            }
+          }
+        },
+        "max_minutes": {
+          "default": 10,
+          "description": "The longest one recording of a player runs, in minutes.\n\nConsole: `set recordings_max_minutes`.",
+          "maximum": 60,
+          "minimum": 1,
+          "type": "integer",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/recordings_max_minutes"
+            }
+          }
+        },
+        "max_resource_mb": {
+          "default": 1024,
+          "description": "The most one resource may keep of recordings of players (`player:RecordScreen`), every recording together, in MiB; 0 turns recordings off.\n\nConsole: `set recordings_max_resource_mb`.",
+          "maximum": 1048576,
+          "minimum": 0,
+          "type": "integer",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/recordings_max_resource_mb"
+            }
+          }
+        },
+        "max_screen_kbps": {
+          "default": 1500,
+          "description": "The most kbit/s a screen recording of a player (`player:RecordScreen`) is encoded at, 200 to 4000.\n\nConsole: `set recordings_max_screen_kbps`.",
+          "maximum": 4000,
+          "minimum": 200,
+          "type": "integer",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/recordings_max_screen_kbps"
+            }
+          }
+        },
+        "max_total_mb": {
+          "default": 8192,
+          "description": "The most every resource may keep of recordings of players together, in MiB.\n\nConsole: `set recordings_max_total_mb`.",
+          "maximum": 1048576,
+          "minimum": 1,
+          "type": "integer",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/recordings_max_total_mb"
+            }
+          }
+        }
+      },
+      "type": "object"
+    },
     "resources": {
       "additionalProperties": false,
       "properties": {

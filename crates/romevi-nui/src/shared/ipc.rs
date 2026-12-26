@@ -78,6 +78,9 @@ pub enum ToHost {
     Resize { width: u32, height: u32 },
     /// The pages' sound: a volume from 0 to 1, and whether it is muted ([`crate::audio`]).
     Audio { volume: f32, muted: bool },
+    /// The game is recorded with sound: the pages' goes into the memory (`sound::Memory`) with this
+    /// handle in the host, which the game put there. `None`: not any more.
+    Sound { memory: Option<u64> },
     /// The mouse is here.
     MouseMove { x: f32, y: f32 },
     /// A mouse button (0 left, 1 middle, 2 right) went down or up.

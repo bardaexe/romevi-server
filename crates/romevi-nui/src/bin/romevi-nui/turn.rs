@@ -207,6 +207,7 @@ impl Host {
             ToHost::Audio { volume, muted } => {
                 let _ = self.sound.send(audio::Level { volume, muted });
             }
+            ToHost::Sound { memory } => record_sound(memory),
             ToHost::Resize { width, height } => self.resize(width, height),
             ToHost::MouseMove { x, y } => self.hands.point(&self.canvas.webview, x, y),
             ToHost::MouseButton { button, down } => {
@@ -347,6 +348,7 @@ pub(super) fn tell(host: &mut Host) -> bool {
     host.outbox.extend(
         romevi_nui::h264::notes()
             .into_iter()
+            .chain(romevi_nui::sound_tap::notes())
             .map(|text| FromHost::Log { text }),
     );
     say_all(&std::mem::take(&mut host.outbox))
@@ -439,4 +441,15 @@ pub(super) fn listen(input: File) -> (mpsc::Receiver<Words>, Waker) {
         }
     });
     (messages, waker)
+}
+
+/// The pages' sound goes into the memory with this handle from now on too: a recording of the game
+/// runs. None ends it.
+fn record_sound(memory: Option<u64>) {
+    let memory = memory.and_then(|handle| romevi_nui::sound::Memory::from_handle(handle).ok());
+    #[cfg(feature = "media")]
+    romevi_nui::sound_tap::take(memory);
+    // A host without sound has none to give: the memory goes at once.
+    #[cfg(not(feature = "media"))]
+    drop(memory);
 }

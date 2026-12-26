@@ -309,6 +309,10 @@ impl Hub {
                 self.game_money(member, cash, bank);
                 Ok(())
             }
+            ToServer::VoiceRecordable { on } => {
+                self.voice_talk(|talk| talk.recordable(member.id.get(), member.connection, on));
+                Ok(())
+            }
             ToServer::MapObject(report) => {
                 let moment = self.moment();
                 self.decide(|world| world.map_object_reported(member, report, moment))

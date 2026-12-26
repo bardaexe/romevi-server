@@ -552,6 +552,8 @@ pub(super) fn prepare_media() {
     romevi_nui::h264::register();
     // Ogg sound at the right speed (see romevi_nui::ogg).
     romevi_nui::ogg::register();
+    // Their sound's way into a recording of the game (see romevi_nui::sound_tap).
+    romevi_nui::sound_tap::register();
 }
 
 /// What to do with `request` of the pages `pages` hold.

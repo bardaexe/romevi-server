@@ -57,6 +57,7 @@ fn to_host_name(message: &ToHost) -> &'static str {
         ToHost::Reply { .. } => "reply",
         ToHost::Resize { .. } => "resize",
         ToHost::Audio { .. } => "audio",
+        ToHost::Sound { .. } => "sound",
         ToHost::MouseMove { .. } => "mouse_move",
         ToHost::MouseButton { .. } => "mouse_button",
         ToHost::Wheel { .. } => "wheel",
@@ -139,6 +140,10 @@ fn the_game_and_the_host_s_lines_are_as_pinned() {
             volume: 0.5,
             muted: false,
         },
+        ToHost::Sound {
+            memory: Some(0x1a4),
+        },
+        ToHost::Sound { memory: None },
         ToHost::MouseMove { x: 10.5, y: 20.0 },
         ToHost::MouseButton {
             button: 2,

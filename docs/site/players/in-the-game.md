@@ -121,23 +121,11 @@ go back on its first page to close it. The pause menu and the map close it too.
 
 ## A server's files that arrive while you play
 
-A server can start new resources with their own textures, models and map files while you play.
-Before the game downloads files it does not have yet, it asks: the framework's own page shows the
-server's name, how much there is to download and in how many files, and the server's files in
-all. Choose **Allow once** (downloaded now; asked again the next time something new arrives),
-**Allow for this server** (the launcher remembers it until the server's files grow) or **Not
-now** (nothing is downloaded, you see the game's own things where the server uses its own, and you
-are not asked again until you join the next time).
-The launcher's window shows the same question, marked "Also shown in the game": the first answer,
-in either, settles both. Until you answer, nothing is downloaded, and never more than the size you
-were shown. A server that keeps replacing its files makes the game ask again, also after **Allow for
-this server**, once it sent as much as you allowed.
-
-Nothing is asked when your PC already has every file, when your answer for the server is
-remembered, or when your launcher's **Server assets** setting is **Always** or **Never**
-([Settings](settings.md#storage)). Only your click answers it: nothing a server sends can answer
-for you. **Settings › General › Privacy › Servers' files** in the launcher lists the remembered
-answers, and **Forget** makes the game ask again ([Privacy](privacy.md#a-servers-files)).
+A server can start new resources with their own textures, models and map files while you play. They are
+downloaded at once if you allowed the server that before you joined (**Download files while you play**),
+up to 512 MB a visit. Otherwise they wait: you see the game's own things in their place, and your next join
+asks about them. Nothing asks you while you play
+([What you are asked before you join](joining.md#what-you-are-asked-before-you-join)).
 
 ## The map
 

@@ -92,6 +92,13 @@ impl Context {
     }
 }
 
+/// The phones of a new host, [`install`]ed in its `runtime`.
+pub(in crate::resources) fn installed(runtime: &mut Runtime, world: Option<Weak<Hub>>) -> Phones {
+    let phones = Phones::default();
+    install(runtime, std::sync::Arc::clone(&phones), world);
+    phones
+}
+
 /// `P.phone` for every resource.
 pub(in crate::resources) fn install(
     runtime: &mut Runtime,

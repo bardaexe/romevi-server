@@ -13,12 +13,13 @@
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use romevi_session::permission::{Refusal, SCREENSHOTS, SITE};
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::pages::capture::listed;
 use crate::platform::launcher::{self, Link, Request};
 
 /// How often the launcher is asked: a yes taken back there counts within this.
@@ -154,6 +155,17 @@ fn hear(heard: Result<Value, launcher::Error>) {
     }
 }
 
+/// Tell the launcher which recordings run, when it is due; it says which it lists, and which the
+/// player ended there.
+fn send_running(link: &Link, counter: &AtomicU64) {
+    let Some(running) = listed::due(Instant::now()) else {
+        return;
+    };
+    let n = counter.fetch_add(1, Ordering::AcqRel) + 1;
+    let answer = link.request(n, &Request::CaptureRunning { running });
+    listed::heard(answer, Instant::now());
+}
+
 /// Tell the launcher that a screenshot was taken since it was last told.
 fn send_taken(link: &Link, counter: &AtomicU64) {
     if !std::mem::take(&mut state().took_screenshot) {
@@ -193,10 +205,12 @@ fn run(link: &Link, counter: &AtomicU64, stop: &AtomicBool) {
             if stop.load(Ordering::Relaxed) {
                 break;
             }
+            send_running(link, counter);
             std::thread::sleep(ASK_EVERY / WAIT_STEPS);
         }
     }
     send_taken(link, counter);
+    send_running(link, counter);
     clear();
 }
 

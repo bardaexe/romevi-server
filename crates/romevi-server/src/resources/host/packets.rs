@@ -151,6 +151,11 @@ impl Host {
             ToServer::AssetsState(report) => self.assets_state(source, report),
             ToServer::PhotoPart(part) => self.photo_part(source, &part),
             ToServer::PhotoFailed(failed) => self.photo_failed(source, &failed),
+            ToServer::RecordStarted { id, silent } => {
+                self.record_started(source, id, silent.as_deref());
+            }
+            ToServer::RecordRefused { id, why } => self.record_refused(source, id, &why),
+            ToServer::RecordEnded { id, end } => self.record_ended(source, id, end),
             ToServer::Model(facts) => self.model_told(source, facts),
             ToServer::Check {
                 runtime,
@@ -165,6 +170,7 @@ impl Host {
             | ToServer::Appearance { .. }
             | ToServer::Seat { .. }
             | ToServer::Leave { .. }
+            | ToServer::VoiceRecordable { .. }
             | ToServer::Radio { .. }
             | ToServer::Dirt { .. }
             | ToServer::Condition { .. }

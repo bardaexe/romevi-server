@@ -34,6 +34,14 @@ pub(super) enum Carried {
     Ended(Ended),
 }
 
+/// What came of a word written to the host.
+fn carried(written: std::io::Result<()>) -> Carried {
+    match written {
+        Ok(()) => Carried::On,
+        Err(_) => Carried::Broken,
+    }
+}
+
 /// What a run watches from one turn to the next.
 pub(super) struct Watch {
     /// Whether the host was started with the network.
@@ -175,6 +183,7 @@ impl Nui {
                     return Carried::Broken;
                 }
             }
+            Ok(Out::Sound) => return carried(ipc::write(output, &super::sound::sound_for(host))),
             Ok(Out::Hung {
                 run: hung,
                 resource,

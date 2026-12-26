@@ -7,6 +7,8 @@
 //! passes speech through as it is, for tests and as the default.
 use std::time::Instant;
 
+use crate::microphone::Lost;
+
 /// How the microphone is open for one frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Capturing {
@@ -36,6 +38,32 @@ pub trait CaptureStage: Send {
     fn reset(&mut self);
 }
 
+/// Where a recording of the microphone goes (`player:RecordVoice`): every frame captured while
+/// it is set, scaled by the microphone's volume, whether or not it is also sent live. The
+/// capture worker calls it on its own thread; it must not wait long.
+pub trait RecordSink: Send + Sync {
+    /// Whether the microphone is opened for the recording at `now`. While this is false and the
+    /// player does not talk, the device is closed.
+    fn listens(&self, now: Instant) -> bool;
+
+    /// No more frames come, for `why`.
+    fn lost(&self, why: Lost);
+
+    /// One captured frame of `FRAME_SAMPLES` samples in −1 to 1, taken at `at`.
+    fn frame(&self, at: Instant, samples: &[f32]);
+}
+
+/// Where a recording of the game takes voices from: what the player hears of those who let the server
+/// record them, and what the player says. The voice workers call it on their own threads; it must
+/// neither wait nor fail.
+pub trait HeardSink: Send + Sync {
+    /// One stereo frame as it goes to the speakers at `at`, with only the recordable speakers in it.
+    fn voices(&self, at: Instant, stereo: &[f32]);
+
+    /// One frame of the player's own speech that goes out, taken at `at`, in −1 to 1.
+    fn own(&self, at: Instant, mono: &[f32]);
+}
+
 /// What the game does to voices between the decoder and the speakers.
 pub trait PlaybackStage: Send {
     /// One decoded frame of `speaker`, changed in place.
@@ -56,7 +84,7 @@ pub struct Plain;
 
 /// `samples` scaled by `percent` and kept within −1 to 1 (a sample that is not a number is
 /// silence).
-fn scale(samples: &mut [f32], percent: u16) {
+pub(crate) fn scale(samples: &mut [f32], percent: u16) {
     let gain = f32::from(percent) / PERCENT;
     for sample in samples {
         *sample = if sample.is_finite() {

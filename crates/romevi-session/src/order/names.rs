@@ -123,6 +123,10 @@ pub const SCENERY_HIDE: &str = "sceneryHide";
 
 /// [`Order::Photo`]'s name.
 pub const PHOTO: &str = "photo";
+/// [`Order::Record`]'s name.
+pub const RECORD: &str = "record";
+/// [`Order::RecordStop`]'s name.
+pub const RECORD_STOP: &str = "recordStop";
 
 /// [`Order::Condition`]'s name.
 pub const CONDITION: &str = "condition";
@@ -145,7 +149,7 @@ pub const AMMO: &str = "ammo";
 pub const MODEL: &str = "model";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 61] = [
+pub const NAMES: [&str; 63] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -196,6 +200,8 @@ pub const NAMES: [&str; 61] = [
     MAP_PART,
     SCENERY_HIDE,
     PHOTO,
+    RECORD,
+    RECORD_STOP,
     PED_LOOKS,
     CONDITION,
     TEXTURE_REPLACEMENTS,
@@ -264,6 +270,8 @@ impl Order {
             Self::SceneryHide(_) => SCENERY_HIDE,
             Self::Model(_) => MODEL,
             Self::Photo(_) => PHOTO,
+            Self::Record(_) => RECORD,
+            Self::RecordStop(_) => RECORD_STOP,
             Self::PedLooks(_) => PED_LOOKS,
             Self::Condition(_) => CONDITION,
             Self::TextureReplacements(_) => TEXTURE_REPLACEMENTS,

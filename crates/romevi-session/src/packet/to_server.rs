@@ -321,6 +321,28 @@ pub enum ToServer {
     /// The game could not take a photo the server asked for.
     #[serde(rename = "photo.failed")]
     PhotoFailed(crate::photo::Failed),
+    /// A recording the server ordered (`record`, [`crate::record`]) started: its parts follow on
+    /// the capture stream.
+    #[serde(rename = "record.started")]
+    RecordStarted {
+        id: u64,
+        /// Why a recording of the game that was to have sound has none (this game cannot record it):
+        /// at most [`crate::record::MAX_WHY`] characters. None when the recording is as it was asked for.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        silent: Option<String>,
+    },
+    /// The game would not start a recording the server ordered, and why (the player did not
+    /// allow it, in [`crate::permission::Refusal`]'s words; their voice is off; ...).
+    #[serde(rename = "record.refused")]
+    RecordRefused { id: u64, why: String },
+    /// A recording ended in the game, and why; its last part was sent before this.
+    #[serde(rename = "record.ended")]
+    RecordEnded { id: u64, end: crate::record::End },
+    /// Whether the player lets this server record their voice (their answer about their microphone):
+    /// off until said, and said again on every connection. The server marks the frames of their speech
+    /// it hands on ([`crate::datagram::voice`]).
+    #[serde(rename = "voice.recordable")]
+    VoiceRecordable { on: bool },
     /// What a model the server asked for is ([`crate::model`]).
     #[serde(rename = "model.facts")]
     Model(crate::model::Facts),

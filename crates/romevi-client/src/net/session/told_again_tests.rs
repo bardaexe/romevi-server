@@ -20,6 +20,7 @@ fn told_again(packet: &ToServer) -> Option<&'static str> {
         ToServer::UiSupport(_) => Some("gameui"),
         ToServer::PhoneSupport(_) | ToServer::PhoneState { .. } => Some("world::phone"),
         ToServer::AssetsState(_) => Some("assets"),
+        ToServer::VoiceRecordable { .. } => Some("capture"),
         ToServer::NuiCallback { .. }
         | ToServer::NuiReleased { .. }
         | ToServer::NativeResult { .. }
@@ -61,6 +62,9 @@ fn told_again(packet: &ToServer) -> Option<&'static str> {
         | ToServer::MoneyMoved { .. }
         | ToServer::PhotoPart(_)
         | ToServer::PhotoFailed(_)
+        | ToServer::RecordStarted { .. }
+        | ToServer::RecordRefused { .. }
+        | ToServer::RecordEnded { .. }
         | ToServer::Model(_)
         | ToServer::MapObject(_)
         | ToServer::GuardNote { .. }

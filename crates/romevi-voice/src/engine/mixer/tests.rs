@@ -35,6 +35,7 @@ fn heard(speaker: u64, packet: Packet, heard: Heard) -> Arrival {
             heard,
             volume: FULL,
             effect: NO_EFFECT,
+            recordable: false,
             packet,
         },
     }
@@ -377,4 +378,111 @@ fn an_effect_s_fade_bends_a_near_voice_only() {
     );
     let on_channel = level(3, Heard::Channel, HALF_FADE.id);
     assert_eq!(on_channel, LEVEL * CHANNEL_GAIN);
+}
+
+/// A tone at `step` radians a sample, so that two speakers sound different.
+fn tone(encoder: &mut Encoder, sequence: u32, step: f32) -> Packet {
+    let samples: Vec<f32> = (0..FRAME_SAMPLES)
+        .map(|n| ((sequence as usize * FRAME_SAMPLES + n) as f32 * step).sin() * 0.3)
+        .collect();
+    encoder.encode_float(&samples, sequence).unwrap()
+}
+
+/// `frames` frames of the speakers of `voices` (id, tone, how they are heard), speaking at once, each
+/// recordable in the frames its rule says: what plays and what is recorded.
+fn together(
+    voices: &[(u64, f32, Heard)],
+    recorded: bool,
+    frames: u32,
+    may: impl Fn(u64, u32) -> bool,
+) -> Vec<(Vec<f32>, Vec<f32>)> {
+    let mut mixer = Mixer {
+        recorded,
+        ..Mixer::default()
+    };
+    let counters = Counters::default();
+    let mut encoders: Vec<Encoder> = voices.iter().map(|_| Encoder::new().unwrap()).collect();
+    let (scene, hearings) = (scene(&[]), HashMap::new());
+    (1..=frames)
+        .map(|sequence| {
+            for ((id, step, how), encoder) in voices.iter().zip(&mut encoders) {
+                let mut arrival = heard(*id, tone(encoder, sequence, *step), *how);
+                arrival.received.recordable = may(*id, sequence);
+                mixer.accept(arrival, Instant::now(), &counters).unwrap();
+            }
+            let effects = Table::default();
+            let now = Instant::now();
+            let mixed = mixer.mix(Some(&scene), &hearings, &effects, &mut Plain, now);
+            let mixed = mixed.unwrap();
+            (mixed.stereo, mixed.recorded)
+        })
+        .collect()
+}
+
+const ALLOWED: (u64, f32, Heard) = (1, 0.13, Heard::Channel);
+const REFUSED: (u64, f32, Heard) = (
+    2,
+    0.22,
+    Heard::Near {
+        range: RANGE,
+        at: THERE,
+    },
+);
+
+/// The one that matters: two speak at once, one lets the server record them. The recorded frames are,
+/// sample for sample, those of that one alone, and what plays is what played without a recording.
+#[test]
+fn a_recording_holds_the_one_who_allows_it_and_not_a_sample_of_the_other() {
+    const FRAMES: u32 = 12;
+    let both = together(&[ALLOWED, REFUSED], true, FRAMES, |id, _| id == ALLOWED.0);
+    let alone = together(&[ALLOWED], true, FRAMES, |_, _| true);
+    let unrecorded = together(&[ALLOWED, REFUSED], false, FRAMES, |_, _| false);
+    for ((both, alone), unrecorded) in both.iter().zip(&alone).zip(&unrecorded) {
+        assert!(both.1 == alone.0, "the recording is the allowed one alone");
+        assert!(both.0 != alone.0, "the player hears both");
+        let played = both.0.iter().zip(&unrecorded.0);
+        // The order the speakers are added in may differ, and with it the last bit.
+        assert!(played.into_iter().all(|(a, b)| (a - b).abs() < 1e-6));
+        assert!(unrecorded.1.is_empty(), "nothing is mixed for nobody");
+    }
+}
+
+#[test]
+fn a_yes_given_or_taken_back_counts_from_the_very_frame() {
+    let frames = together(&[ALLOWED], true, 9, |_, sequence| {
+        (4..=6).contains(&sequence)
+    });
+    for (number, (played, recorded)) in frames.iter().enumerate() {
+        if (3..=5).contains(&number) {
+            assert!(recorded == played, "frame {number}");
+        } else {
+            assert!(
+                recorded.iter().all(|sample| *sample == 0.0),
+                "frame {number}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_frame_filled_in_beside_a_refused_one_is_not_recorded() {
+    let mut encoder = Encoder::new().unwrap();
+    let mut mixer = Mixer::default();
+    let counters = Counters::default();
+    // 2 is lost between an allowed frame and one that is not, 5 between two that are.
+    for (sequence, recordable) in [(1, true), (3, false), (4, true), (6, true)] {
+        let mut arrival = arrival(5, tone(&mut encoder, sequence, 0.1));
+        arrival.received.recordable = recordable;
+        mixer.accept(arrival, Instant::now(), &counters).unwrap();
+        let kept: Vec<bool> = mixer.speakers[&5]
+            .frames
+            .iter()
+            .map(|f| f.recordable)
+            .collect();
+        match sequence {
+            3 => assert_eq!(kept, [true, false, false]),
+            6 => assert_eq!(kept, [true, true, true]),
+            _ => {}
+        }
+    }
 }

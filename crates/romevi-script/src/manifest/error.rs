@@ -37,13 +37,6 @@ impl fmt::Display for ManifestError {
 
 impl std::error::Error for ManifestError {}
 
-pub(super) fn note(line: Option<usize>, message: String) -> String {
-    match line {
-        Some(line) => format!("{FILE_BEFORE} line {line}: {message}"),
-        None => format!("{FILE_BEFORE}: {message}"),
-    }
-}
-
 /// An error from running the manifest `file`, as a line and a message.
 pub(super) fn located(error: &mlua::Error, file: &'static str) -> ManifestError {
     let text = match error {

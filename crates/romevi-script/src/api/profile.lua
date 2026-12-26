@@ -29,7 +29,7 @@ Player:Method('GetProfile', function(self, fields)
         local known = false
         for _, field in ipairs(FIELDS) do known = known or field == name end
         if not known then api.Unknown('A profile', name, FIELDS) end
-        if ASKED[name] then P.permitted(where, name) end
+        if ASKED[name] then api.Permitted(where, name) end
         insert(names, name)
     end
     if #names == 0 then

@@ -219,6 +219,13 @@ pub(crate) const PARTS: &[Part] = &[
         leave: |_| crate::pages::permissions::clear(),
         holds: crate::pages::permissions::holds,
     },
+    // The old session ends its recordings, unsent, before it says it ended; this part makes sure that none
+    // goes on into the next server.
+    Part {
+        name: "recordings",
+        leave: |_| crate::capture::clear(),
+        holds: crate::capture::holds,
+    },
     // Resources' texts on the screen: forgotten, the next frame draws none.
     Part {
         name: "screen text",

@@ -178,6 +178,7 @@ impl Session {
         self.stop.store(true, Ordering::Relaxed);
         telemetry.finish();
         permissions.finish();
+        crate::capture::clear();
         crate::voice::left();
         voice.finish();
         let lease = seat.lease.take();

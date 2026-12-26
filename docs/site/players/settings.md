@@ -22,11 +22,6 @@ Open **SETTINGS** in the top bar. The sections are on the left.
   - **What ROME VI records on servers**: **Read** shows the notice you accepted before your
     first join: what the game records while you play on a server, what for, how long it is kept
     and who sees it (see [Privacy](privacy.md#gameplay-telemetry)).
-  - **Sites servers' pages may reach**: the sites on the web you allowed or refused for each
-    server's pages and radio station, from the game's prompt (see
-    [Privacy](privacy.md#sites-on-the-web-a-servers-pages-and-radio-reach)). **Forget** takes an
-    answer back: the server's pages and radio lose the site at once, and the game asks again the
-    next time.
   - **Show what I'm playing on Discord**: your Discord profile shows that the launcher is open, or
     what you play and for how long. On by default.
   - **Show the server on Discord and let friends join**: on a server from the server list, Discord
@@ -35,6 +30,21 @@ Open **SETTINGS** in the top bar. The sections are on the left.
     and pictures. On by default. Off, Discord shows only that you play online.
 - **Updates:** **Check now**, **Update and restart**, **Release notes**, and **Warn before
   updating a project**.
+
+## What servers may do
+
+Under **Settings › General**, and in Home while you play: every answer you gave a server before joining
+([What you are asked before you join](joining.md#what-you-are-asked-before-you-join)), and what servers record
+now.
+
+- **Recordings running now**: which server records your microphone or your game, and since when. **End** ends
+  the recording at once. Nothing in the game shows a recording, so this is where you see it.
+- **Each server**: a switch for every answer. A change counts within seconds, also while you play there. What you
+  allowed **Only this time** says **This visit**, with **Take back**.
+- **Last screenshot**: when the server last took one, or that it never did.
+- **Your email address** and **Your about text** are kept on the portal. Switched off, the server gets them no
+  more, but what it already got cannot be taken back.
+- **Forget this server** removes its answers from your PC, and its next join asks again.
 
 ## Account
 
@@ -102,8 +112,8 @@ game. Choose whether the launcher downloads them before Play:
 
 | Choice | What happens |
 | --- | --- |
-| **Ask** (the default) | Before a server's files are downloaded, the launcher tells you their size and asks: **Allow once**, **Allow for this server**, **Join without them** or **Cancel** ([Joining a server](joining.md#before-a-servers-files-are-downloaded)). |
-| **Always** | Every server's assets are downloaded before the game starts, without asking. |
+| **Ask** (the default) | Before you join, the launcher tells you the size of the files and asks ([Joining a server](joining.md#what-you-are-asked-before-you-join)). |
+| **Always** | Every server's assets are downloaded before the game starts, and while you play, without asking. |
 | **Never** | Nothing is downloaded, and the game takes none from the server. You can still join; you see the game's own things where the server uses its own. |
 
 **Most to keep** (20 GB by default) caps the downloaded files: past it, those used least recently

@@ -31,9 +31,9 @@ mod shared;
 pub mod social;
 pub mod web;
 
-#[cfg(all(windows, feature = "media"))]
-pub use media::h264;
 pub use media::ogg;
+#[cfg(all(windows, feature = "media"))]
+pub use media::{h264, sound_tap};
 #[cfg(windows)]
 pub use shared::shm;
-pub use shared::{audio, ipc, pace};
+pub use shared::{audio, ipc, pace, sound};

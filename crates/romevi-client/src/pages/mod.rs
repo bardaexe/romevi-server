@@ -8,6 +8,7 @@
 //! page is there ([`opening`]), what the player allows the server ([`permissions`]) and the server's
 //! radio station ([`radio`]), and their numbers when asked for ([`stats`]).
 
+pub(crate) mod capture;
 pub mod compose;
 pub(crate) mod dui;
 pub(crate) mod files;
@@ -17,6 +18,7 @@ pub(crate) mod opening;
 pub(crate) mod permissions;
 pub(crate) mod photo;
 pub(crate) mod radio;
+pub(crate) mod screen_grab;
 pub(crate) mod social;
 pub(crate) mod stats;
 pub(crate) mod voice_badge;

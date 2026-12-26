@@ -560,6 +560,26 @@
 ---@field shared table<string, string> Each field the player shares, with its value: `{ username = 'ana' }`.
 ---@field refused string[] Every other field asked for: `{ 'avatar' }`.
 
+---What `player:RecordScreen` takes.
+---@class RecordScreenOptions
+---@field name string? Its file's name without its extension: 1 to 64 of A-Z a-z 0-9 _ -. `screen-<player id>-<unix seconds>` when left out.
+---@field width integer? The most pixels wide, 320 to 1280; 640 when left out. The picture is scaled down by a whole step to fit, keeping its shape.
+---@field fps integer? Frames a second, 5 to 30; 15 when left out.
+---@field kbps integer? The bitrate in kbit/s, 200 to 4000; 800 when left out. Lowered to `recordings_max_screen_kbps`. The sound's 96 kbit/s come on top.
+---@field sound boolean? Whether it has sound; yes when left out.
+
+---A recording on the server.
+---@class RecordingFile
+---@field name string Its whole name, with its extension.
+---@field kind 'screen' What it is of.
+---@field bytes integer Its size.
+---@field seconds number How long it is.
+
+---What `Recording.GetUsage` gives.
+---@class RecordingUsage
+---@field bytes integer The bytes this resource's recordings take, those under way too.
+---@field allowed integer The most they may take (`recordings_max_resource_mb`); 0 when recordings are off.
+
 ---How `ScreenText.Set` shows a text.
 ---@class ScreenTextOptions
 ---@field x? number Across, 0 to 1 from the left: where the first line starts (its middle with `align = 'centre'`, its end with `'right'`). 0.5 when left out.

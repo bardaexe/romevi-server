@@ -126,9 +126,9 @@ pub unsafe fn present(present: *const Present) -> bool {
         // SAFETY: the runtime takes its own reference to a live object of ours.
         unsafe { hand_over(present.keep_context, object) };
     };
-    // A photo for the server first, of the frame as the game drew it.
+    // First what a server gets, of the frame as the game drew it.
     // SAFETY: the caller's contract; nothing is drawn into the back buffer yet.
-    unsafe { super::photo::frame(present, &keep) };
+    unsafe { super::grab::for_the_server(present, &keep) };
     let now = Instant::now();
     let content = Content {
         servers: shown(present.width, present.height),

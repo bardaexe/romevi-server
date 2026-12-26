@@ -234,7 +234,10 @@ mod tests {
 
     fn started(script: &str) -> Runtime {
         let files = BTreeMap::from([
-            ("manifest.lua".to_owned(), b"script 'main.lua'".to_vec()),
+            (
+                "manifest.lua".to_owned(),
+                b"script 'main.lua'\npermissions { email = 'Receipts', about = 'A card' }".to_vec(),
+            ),
             ("main.lua".to_owned(), script.as_bytes().to_vec()),
         ]);
         let bundle = CachedResource {

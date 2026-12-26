@@ -44,6 +44,7 @@ pub(crate) fn pin_voice(pins: &mut Pins) {
             sequence: SEQUENCE,
             volume: voice::DEFAULT_VOLUME,
             effect,
+            recordable: false,
             speech: &SPEECH,
         };
         let bytes = voice::relay(&frame).unwrap();

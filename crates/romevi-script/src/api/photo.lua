@@ -13,7 +13,7 @@ local MIN_WIDTH, MAX_WIDTH, DEFAULT_WIDTH = 64, 1280, 640
 
 Player:Method('TakePhoto', function(self, width)
     local where = 'player:TakePhoto'
-    P.permitted(where, 'screenshots')
+    api.Permitted(where, 'screenshots')
     width = api.Arg(where, 1, width, 'integer?', 'width')
     if width and (width < MIN_WIDTH or width > MAX_WIDTH) then
         api.Fail('%s: argument 1 (width) is %d to %d pixels, not %d', where, MIN_WIDTH, MAX_WIDTH, width)

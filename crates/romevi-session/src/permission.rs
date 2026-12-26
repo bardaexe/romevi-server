@@ -14,12 +14,24 @@ use serde::{Deserialize, Serialize};
 pub const FIELDS: [&str; 2] = ["email", "about"];
 /// A manifest's name for pictures of the player's game (`player:TakePhoto`).
 pub const SCREENSHOTS: &str = "screenshots";
+/// A manifest's name for recordings of the player's voice (`player:RecordVoice`).
+pub const MICROPHONE: &str = "microphone";
+/// A manifest's name for recordings of the player's game (`player:RecordScreen`).
+pub const SCREEN: &str = "screen";
 /// A manifest's name for files the server adds while the player plays.
 pub const LATE_FILES: &str = "late_files";
 /// A manifest's name for the reason of its sites, which `ui_sites` lists.
 pub const SITES: &str = "sites";
 /// Every name a manifest's `permissions` takes, in the order the player is asked.
-pub const NAMES: [&str; 5] = [SCREENSHOTS, "email", "about", LATE_FILES, SITES];
+pub const NAMES: [&str; 7] = [
+    SCREENSHOTS,
+    MICROPHONE,
+    SCREEN,
+    "email",
+    "about",
+    LATE_FILES,
+    SITES,
+];
 /// The kind of a profile field.
 pub const PROFILE: &str = "profile";
 /// The kind of a site on the web that pages or the server's radio reach.

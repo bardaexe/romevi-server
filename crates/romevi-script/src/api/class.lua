@@ -89,6 +89,12 @@ function api.Fail(message, ...)
 end
 local fail = api.Fail
 
+-- Raises unless this resource's manifest names `name` in `permissions` (crates/romevi-script/src/runtime/permitted.rs).
+function api.Permitted(where, name)
+    local why = P.permitted(name)
+    if why then fail('%s: %s', where, why) end
+end
+
 -- The message of an error that ends the thread that raised it with only a line in the debug log
 -- (1.8): the player it waited on left. `error(api.Quiet(why), 0)`.
 function api.Quiet(text) return P.quiet .. tostring(text) end

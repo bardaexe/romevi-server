@@ -124,7 +124,7 @@ impl Server {
         let address = endpoint.local_addr().unwrap_or(options.listen);
         let lobby = Lobby::new();
         let world_changes = std::sync::Arc::clone(&lobby.changes);
-        let shared = Hub {
+        let shared = Arc::new(Hub {
             public_name: Default::default(),
             portal_id: Default::default(),
             account_only: AtomicBool::new(account_only),
@@ -173,16 +173,15 @@ impl Server {
             streamed: Default::default(),
             asset_states: Default::default(),
             asset_pace: Default::default(),
+            recordings: Default::default(),
             scope: Default::default(),
             streams: Default::default(),
             started: Instant::now(),
             address,
             reach: Default::default(),
             owner_relays: Default::default(),
-        };
-        Self {
-            shared: Arc::new(shared),
-        }
+        });
+        Self { shared }
     }
 
     /// Profiles and sign-in. They learn the server's key first, so a ticket made for another

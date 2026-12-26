@@ -36,6 +36,7 @@ mod builtin;
 mod focus;
 mod input;
 mod process;
+mod sound;
 mod talk;
 #[cfg(test)]
 mod tests;
@@ -48,9 +49,10 @@ pub use input::{
     ESCAPE_HOLD, Held, Input, KEY_CODE, KEYBOARD, POINTER, Pad, input, keys_for_functions,
 };
 pub(crate) use input::{
-    LEFT_BUTTON, MIDDLE_BUTTON, NOTCH_PIXELS, RIGHT_BUTTON, keys_of, scrolled, typed,
+    LEFT_BUTTON, MIDDLE_BUTTON, NOTCH_PIXELS, RIGHT_BUTTON, flags, keys_of, scrolled, typed,
 };
 pub(crate) use process::raise_this_thread;
 pub use process::start;
+pub(crate) use sound::record_sound;
 pub use talk::{callbacks, callbacks_waiting, deliver, fail, page, pages, presented, unload};
 pub(crate) use talk::{reshow_with_sites, view, view_close, view_message};
