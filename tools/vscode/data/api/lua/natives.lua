@@ -30052,7 +30052,7 @@ function Native_Player.GET_WANTED_LEVEL_THRESHOLD(wantedLevel) end
 ---@param outData romevi.native.Struct|romevi.native.Out? Any*
 function Native_Player.GIVE_PLAYER_RAGDOLL_CONTROL(player, outData) end
 
----IS_PLAYER_BEING_ARRESTED `0x9C3A7C8B37E7C516`. Name known: guide-order-conflict. [Reference](docs/natives/PLAYER.md)
+---IS_PLAYER_BEING_ARRESTED `0x9C3A7C8B37E7C516`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---@param player romevi.native.Entity Ped
 ---@param atArresting boolean BOOL
 ---@return boolean # BOOL

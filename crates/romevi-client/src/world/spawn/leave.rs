@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::game::{Game, NamedNative, native};
 
-use super::{arrival, police, travel};
+use super::{arrest, arrival, police, travel};
 
 /// The world settings given back: the clock runs on its own again, and what resources set of the weather
 /// is let go. The server's own weather is [`super::weather`]'s.
@@ -23,10 +23,11 @@ pub(super) fn settings_back() -> Vec<(&'static NamedNative, Vec<Value>)> {
 
 /// A trip under way ends where the player is (unfrozen, the focus cleared), the game's own
 /// most wanted level is given back, the world settings are let go, the arrival's fade lifted,
-/// and the orders and the arrival forgotten.
+/// and the orders, the arrival and an arrest followed forgotten.
 pub(crate) fn leave(game: &Game) {
     travel::tick(game, false);
     police::wanted(game, true);
+    arrest::clear();
     for (native, args) in settings_back() {
         game.run(native, &args);
     }

@@ -607,6 +607,7 @@ back or stops.
 | [`game.photo_ops = true\|false`](ref:setting/photo_ops) | The photo ops' icons leave the map | `true` | `set photo_ops` |
 | [`game.police_incidents = true\|false`](ref:setting/police_incidents) | The game is told to start none of its own police incidents, investigations or police that appear on their own | `true` | `set police_incidents` |
 | [`game.police = true\|false`](ref:setting/police) | Off: no player is ever wanted. On: each player's game runs its own police (see below) | `false` | `set police` |
+| [`game.arrest_release = true\|false`](ref:setting/arrest_release) | On: a player who is arrested is let go after 5 seconds. Off: they stay arrested until a resource lets them go | `true` | `set arrest_release` |
 | [`game.robberies = true\|false`](ref:setting/robberies) | The game's own robberies (cash machines, stores, armored cars). Not yet active | `false` | `set robberies` |
 | [`hud.money = true\|false`](ref:setting/money_hud) | The cash and the bank leave the HUD, for a server whose resources show money their own way. Always off with `money.enabled = false` | `true` | `set money_hud` |
 | [`hud.health = true\|false`](ref:setting/health_hud) | The health bar leaves the HUD, for a server whose resources show health their own way | `true` | `set health_hud` |
@@ -752,7 +753,8 @@ doors locked, N asked to open now; N kept locked for the server, of N doors`).
 **Police.** With `game.police = false` (the default) no player is ever wanted: your resources decide what a
 crime costs, if anything. `game.police = true` gives each player's game the game's own wanted level and
 chases back. A car your resources make for a player is a player's own car to that police, never
-a stolen one: driving it is no crime. That police is not shared: other players do not see the officers chasing someone,
+a stolen one: driving it is no crime. An arrested player is let go after 5 seconds, without stars
+(`game.arrest_release`). That police is not shared: other players do not see the officers chasing someone,
 and your server does not know anyone's wanted level, so a resource cannot read or change it. Use
 it for a server where that is good enough; for police that every player sees, build it in a
 resource. `game.police_incidents` is a separate switch: it is about the game's own police life on the

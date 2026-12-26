@@ -587,6 +587,16 @@
     "game": {
       "additionalProperties": false,
       "properties": {
+        "arrest_release": {
+          "default": true,
+          "description": "Whether an arrested player is let go. On (the default): 5 seconds after the arrest they can move again, without stars. Off: they stay arrested until a resource lets them go.\n\nConsole: `set arrest_release`.",
+          "type": "boolean",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/arrest_release"
+            }
+          }
+        },
         "body_loot": {
           "default": true,
           "description": "Searching people who are dead or knocked out, players and the game's own people alike. Off: nobody can, and the game offers no search of them.\n\nConsole: `set body_loot`.",

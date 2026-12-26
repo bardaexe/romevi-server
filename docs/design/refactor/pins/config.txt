@@ -259,6 +259,10 @@ Settings {
             "off",
         ),
         (
+            "arrest_release",
+            "on",
+        ),
+        (
             "robberies",
             "off",
         ),

@@ -249,6 +249,8 @@ photo_ops = true
 police_incidents = true
 # true: each player's game runs its own police, not shared with the others.
 police = false
+# An arrested player is let go after 5 seconds. Off: a resource decides, a jail for example.
+arrest_release = true
 # Not yet active.
 robberies = false
 # The game's scooter rentals, the goods in cars' trunks and its personal vehicles.

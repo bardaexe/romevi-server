@@ -345,6 +345,22 @@ with the natives below.
 - To confirm in the game: whether a broken or looted object that streams out and in comes back
   whole; whether fragment damage alone sets the broken bit on glass cases.
 
+## An arrest
+
+Read in the handlers, and seen in the game on 2026-12-26 with an officer a resource gave
+`TASK_ARREST_PED`, on a server with no story running:
+
+- `IS_PLAYER_BEING_ARRESTED(ped, orOnTheWay)` (`+0x3E8BB00`): the ped is the first argument (two
+  cells), the flag the second. It gives a bit of the ped's state (`+0x4F68B50`: component byte
+  `+0xCCC0`, bit 1), or, with the flag, also whether the ped runs task 0x53. In the game both turned
+  true in the same second, about ten seconds after the order.
+- On foot the arrest cuffs the player (`IS_PED_CUFFED` turns true with it), at the wheel it does not.
+- The game's "Busted" screen then stays until something ends the arrest; the officer going does not.
+- `RESET_PLAYER_ARREST_STATE(ped)` (`+0x3E8F900`) makes the first read false again; the cuffs stay
+  until `UNCUFF_PED`. `CLEAR_PED_TASKS` is not needed for either.
+
+The framework uses it in `crates/romevi-client/src/world/spawn/arrest.rs` (`arrest_release`).
+
 ## What the world gives
 
 Traced for `world_loot` (`romevi_game::world_loot`, `romevi-client/src/world/systems/world_loot.rs`):
