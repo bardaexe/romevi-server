@@ -332,6 +332,11 @@ fn simulate(
     reports: &mut Vec<Report>,
 ) {
     let (shared, ped, dead) = (this.shared, &this.ped, this.dead);
+    // Dead here but alive on the server: its copy is made again this frame ([`revive`]), and
+    // the dead body it leaves is not reported, which would kill it again.
+    if coming_back(copy, this) {
+        return;
+    }
     if copy.generation != shared.generation {
         // Only what the server changed (all of it for a copy new to this game); a ped stays
         // upright, and walks on as this game moves it.
@@ -474,9 +479,16 @@ fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
     }
 }
 
-/// A resource brought it back to life: a new copy.
+/// Whether the copy is shown dead here while the server has the ped alive again: a resource
+/// brought it back.
+fn coming_back(copy: &Copy, this: &Shown) -> bool {
+    copy.dead && !this.dead
+}
+
+/// A resource brought it back to life: a new copy, made alive where the server has it, which
+/// takes up all of the server's state (its health, its task) as a copy new to this game does.
 fn revive(game: &Game, copy: &mut Copy, this: &Shown) {
-    if !this.dead && copy.dead {
+    if coming_back(copy, this) {
         copy.dead = false;
         game.delete(this.guid);
         copy.body = making::Body::Loading {

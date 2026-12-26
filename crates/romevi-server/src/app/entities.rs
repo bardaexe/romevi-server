@@ -334,6 +334,12 @@ impl Hub {
         self.decide(|world| world.set_ped_health(id, health))
     }
 
+    /// `ped:Revive`: a dead ped lives again, with `health` or its maximum.
+    pub(crate) fn revive_ped(&self, id: EntityId, health: Option<f32>) -> Result<(), Refusal> {
+        let now = Instant::now();
+        self.decide(|world| world.revive_ped(id, health, now))
+    }
+
     pub(crate) fn set_ped_armour(&self, id: EntityId, armour: f32) -> Result<(), Refusal> {
         self.world(|world| world.set_ped_armour(id, armour))
     }

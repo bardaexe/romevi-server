@@ -3,7 +3,7 @@
 
 //! Two headless games against a real server on loopback (QUIC) (no resources, so no spawn step): a
 //! resource's ped seen by both, its task, its simulator handed over, a player's hits on it
-//! ordered until it dies, and a pickup taken once.
+//! ordered until it dies, brought back to life, and a pickup taken once.
 
 use std::sync::Arc;
 use std::thread;
@@ -244,6 +244,25 @@ fn two_games_share_a_ped_its_task_its_simulation_its_death_and_a_pickup() {
     // Dead: a hit on it is refused.
     shoot(&mut b);
     assert_eq!(next(&b_stream, "refused")["code"], 3);
+
+    // A resource revives it: every game sees it alive with all its health, under a new
+    // generation; its simulator's report of the dead body before it does not kill it again.
+    shared.revive_ped(guard, None).unwrap();
+    let view = until(&mut a, &[], |view| {
+        entity(view, guard).is_some_and(|copy| copy.body.flags & ped::DEAD == 0)
+    });
+    let copy = entity(&view, guard).unwrap();
+    assert_eq!(copy.body.engine, 200.0);
+    let revived = copy.generation;
+    assert!(revived > generation, "a revive raises the generation");
+    b.sync(&[report(guard, generation, 3.5, 0.0)]);
+    let view = b.sync(&[report(guard, revived, 3.5, 200.0)]);
+    let copy = entity(&view, guard).unwrap();
+    assert_eq!(copy.body.flags & ped::DEAD, 0, "alive in B's view too");
+    let detail = copy.detail.ped().unwrap();
+    assert_eq!(detail.task, Task::Stand);
+    // Once is enough: a living ped is not revived again.
+    assert!(shared.revive_ped(guard, None).is_err());
 
     // An invincible ped refuses every hit.
     let other = shared

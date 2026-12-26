@@ -19,7 +19,7 @@ use crate::world::entities::{Happening, Origin, Refusal, Removal, holder};
 use crate::world::fights;
 use crate::world::peds::{
     Blow, MAX_GROUP_NAME, MAX_GROUPS, MAX_RELATIONS, PED_DAMAGED, TASK_ENDED, created, died_event,
-    source,
+    revived, source,
 };
 use crate::world::roster::{Requester, Sight};
 use crate::world::rules::told;
@@ -353,6 +353,40 @@ impl<L> World<L> {
         if health <= 0.0 && !was {
             decisions.resources.extend(died_event(id, None, 0, 0));
         }
+        Ok(decisions)
+    }
+
+    /// `ped:Revive`: dead ped `id` lives again with `health` (none: its maximum; held to 1 and
+    /// its maximum), no armour and standing, its new task; resources hear `romevi:pedRevived`. A
+    /// living ped is refused: its health is `set_ped_health`'s. Its dead time stops at the next
+    /// maintenance, which counts only the dead.
+    pub(crate) fn revive_ped(
+        &mut self,
+        id: EntityId,
+        health: Option<f32>,
+        now: Instant,
+    ) -> Result<Decisions, Refusal> {
+        let entity = self
+            .entities
+            .get(id)
+            .filter(|entity| entity.kind == Kind::Ped)
+            .ok_or(Refusal::Unknown)?;
+        if !entity.dead() || health.is_some_and(|health| !health.is_finite()) {
+            return Err(Refusal::State);
+        }
+        let (_, max) = entity.health();
+        let health = health.unwrap_or(max).clamp(1.0, max.max(1.0));
+        let changed = Take::parts(take::ENGINE_HEALTH | take::BODY_HEALTH);
+        self.entities.change(id, changed, |body| {
+            body.engine = health;
+            body.body = 0.0;
+            body.flags &= !ped::DEAD;
+        })?;
+        if let Some(entity) = self.entities.get_mut(id) {
+            entity.life.last_hurt = None;
+        }
+        let mut decisions = self.give_task(id, Task::Stand, now)?;
+        decisions.resources.extend(revived(id));
         Ok(decisions)
     }
 

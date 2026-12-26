@@ -83,6 +83,14 @@ setter('SetArmour', 'setArmour', function(where, value)
     return api.Number(where, 1, value, 0, 100, 'armour')
 end)
 reader('IsDead', 'dead', false)
+
+Ped:Method('Revive', function(self, health)
+    local where = 'ped:Revive'
+    if health ~= nil then health = api.Number(where, 1, health, 1, 1000, 'health') end
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).revive(found.id, health))
+end)
 reader('IsInvincible', 'invincible', false)
 setter('SetInvincible', 'setInvincible', boolean('on'))
 reader('IsFrozen', 'pedFrozen', false)
@@ -319,4 +327,8 @@ Ped:Hook('OnTaskEnded', { from = function(ref, task, number)
     local ped = pedOf(ref)
     if ped == nil then return end
     return ped, task, number
+end })
+
+Ped:Hook('OnRevived', { from = function(ref)
+    return pedOf(ref)
 end })

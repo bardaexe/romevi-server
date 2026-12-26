@@ -10,6 +10,10 @@ name = "dead"
 summary = "The player or ped is dead."
 
 [[reason]]
+name = "alive"
+summary = "The ped is not dead, so there is nothing to bring back."
+
+[[reason]]
 name = "not-spawned"
 summary = "The player is not in the world yet, or no longer."
 

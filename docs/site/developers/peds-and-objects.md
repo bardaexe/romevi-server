@@ -54,10 +54,11 @@ game decides how it fights (aim, cover, when to shoot); the server decides what 
 
 | Method | Returns | Meaning |
 | --- | --- | --- |
-| [`ped:GetHealth()`](ref:method/Ped:GetHealth), [`ped:SetHealth(health)`](ref:method/Ped:SetHealth) | `number?`; `boolean, reason?` | Its health, 0 to 1000 and at most its maximum. 0 kills it, and that kill is nobody's. A dead ped stays dead: setting its health answers `false, 'dead'`. |
+| [`ped:GetHealth()`](ref:method/Ped:GetHealth), [`ped:SetHealth(health)`](ref:method/Ped:SetHealth) | `number?`; `boolean, reason?` | Its health, 0 to 1000 and at most its maximum. 0 kills it, and that kill is nobody's. A dead ped stays dead: setting its health answers `false, 'dead'` (bring it back with `ped:Revive`). |
 | [`ped:GetMaxHealth()`](ref:method/Ped:GetMaxHealth), [`ped:SetMaxHealth(max)`](ref:method/Ped:SetMaxHealth) | `number?`; `boolean, reason?` | Its maximum health, 1 to 1000. |
 | [`ped:GetArmour()`](ref:method/Ped:GetArmour), [`ped:SetArmour(armour)`](ref:method/Ped:SetArmour) | `number?`; `boolean, reason?` | Its armour, 0 to 100: the server's, which hits take first. |
 | [`ped:IsDead()`](ref:method/Ped:IsDead) | `boolean` | Whether it is dead or dying. |
+| [`ped:Revive(health?)`](ref:method/Ped:Revive) | `boolean, reason?` | Brings a dead ped back to life, with `health` (1 to 1000; its maximum when left out). A ped that is not dead answers `false, 'alive'`. |
 | [`ped:IsInvincible()`](ref:method/Ped:IsInvincible), [`ped:SetInvincible(on)`](ref:method/Ped:SetInvincible) | `boolean`; `boolean, reason?` | Whether hits leave its health alone. |
 | [`ped:IsFrozen()`](ref:method/Ped:IsFrozen), [`ped:SetFrozen(on)`](ref:method/Ped:SetFrozen) | `boolean`; `boolean, reason?` | Whether it is held in place. |
 | [`ped:GiveWeapon(weapon)`](ref:method/Ped:GiveWeapon) | `boolean, reason?` | Puts a weapon in its hands, by its `WEAPONSPEC_` name or its hash. A ped holds one weapon: this one replaces the one before. |
@@ -67,6 +68,29 @@ game decides how it fights (aim, cover, when to shoot); the server decides what 
 A value out of range is a mistake and raises. A dead ped lies there for
 [`ped_dead_remove_seconds`](ref:setting/ped_dead_remove_seconds) (60 unless the owner changes it;
 `0` for ever), then leaves the world. `ped:SetLifetime('forever')` keeps it.
+
+#### Reviving
+
+[`ped:Revive(health?)`](ref:method/Ped:Revive) brings a dead ped back in every game. It gets up
+where it lies, with the health you give (its maximum when you give none) and no armour, and stands
+still: its task is gone, so give it a new one. Revived, it no longer counts towards
+`ped_dead_remove_seconds`; if it dies again, its time starts again. Its next death is nobody's kill
+until someone hurts it again. [`Ped.OnRevived`](ref:hook/Ped.OnRevived) follows, in every resource.
+Each game that shows the ped makes its copy again, alive, so it stands up at once rather than
+getting up from the ground. Not checked in the game yet.
+
+```lua
+local post = Vector3(-990.0, -2700.0, 20.0)
+
+Ped.OnDied(function(ped)
+    Thread.Create(function()
+        Thread.Wait(10000)
+        if ped:Revive(100) then
+            ped:GoTo(post)
+        end
+    end)
+end)
+```
 
 ### Skins
 
@@ -214,6 +238,7 @@ end)
 | [`Ped.OnDamaged(fn)`](ref:hook/Ped.OnDamaged) | `fn(ped, hit)` | The server lowered its armour or health. `hit` is a [`PedHit`](ref:shape/PedHit). |
 | [`Ped.OnDied(fn)`](ref:hook/Ped.OnDied) | `fn(ped, death)` | It died. `death` is a [`PedDeath`](ref:shape/PedDeath). |
 | [`Ped.OnTaskEnded(fn)`](ref:hook/Ped.OnTaskEnded) | `fn(ped, task, number)` | Its task ended: the task's name and number, as `ped:GetTask()` gives them. |
+| [`Ped.OnRevived(fn)`](ref:hook/Ped.OnRevived) | `fn(ped)` | A resource brought it back to life (`ped:Revive`). |
 
 | Field | `PedHit` | `PedDeath` |
 | --- | --- | --- |

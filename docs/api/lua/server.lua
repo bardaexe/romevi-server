@@ -7,6 +7,7 @@
 
 ---What a method gives with `false` when the world says no.
 ---@alias reason
+---| 'alive' # The ped is not dead, so there is nothing to bring back.
 ---| 'bucket' # The two are in different routing buckets.
 ---| 'dead' # The player or ped is dead.
 ---| 'destroyed' # The vehicle is a wreck, and stays one.
@@ -7316,7 +7317,7 @@ function Ped_methods:GetHealth() end
 
 ---Sets its health; 0 kills it.
 ---
----At most its maximum. A kill this way is nobody's. A dead ped stays dead.
+---At most its maximum. A kill this way is nobody's. A dead ped stays dead: bring it back with `ped:Revive`.
 ---
 ---**Halve a new ped's health**
 ---```lua
@@ -7395,6 +7396,29 @@ function Ped_methods:SetArmour(armour) end
 ---```
 ---@return boolean
 function Ped_methods:IsDead() end
+
+---Brings a dead ped back to life, in every game.
+---
+---It stands up where it lies, with the health given (its maximum when none), no armour and no
+---task: it stands still until you give it one, and `Ped.OnRevived` follows. A ped that is not dead
+---is refused with `'alive'`; its health is `ped:SetHealth`'s. Its next death is nobody's kill until
+---someone hurts it again. Every game that shows it makes its copy again, alive. Not checked in the
+---game yet.
+---
+---**Bring a fallen guard back after ten seconds**
+---```lua
+---Ped.OnDied(function(ped)
+---    Thread.Create(function()
+---        Thread.Wait(10000)
+---        local ok, why = ped:Revive(100)
+---        print('Guard', ped.Id, ok and 'is back' or why)
+---    end)
+---end)
+---```
+---@param health? number 1 to 1000; at most its maximum.
+---@return boolean
+---@return reason?
+function Ped_methods:Revive(health) end
 
 ---Whether hits leave its health alone.
 ---
@@ -7929,6 +7953,20 @@ function Ped.OnDamaged(fn) end
 ---@param fn fun(ped: Ped, death: PedDeath) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Ped.OnDied(fn) end
+
+---A dead ped was brought back to life (`ped:Revive`).
+---
+---**Send a revived ped back to its post**
+---```lua
+---local post = Vector3(-990.0, -2700.0, 20.0)
+---
+---Ped.OnRevived(function(ped)
+---    ped:GoTo(post)
+---end)
+---```
+---@param fn fun(ped: Ped) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Ped.OnRevived(fn) end
 
 ---A ped's task ended.
 ---
