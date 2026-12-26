@@ -33,7 +33,6 @@ Settings {
         parents: {},
         owner: None,
     },
-    event_zones: [],
     convars: [
         (
             "talking_faces",

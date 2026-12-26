@@ -25,16 +25,16 @@
     "aces": 41,
     "classes": 76,
     "commands": 40,
-    "convars": 195,
+    "convars": 196,
     "globals": 2,
     "manifest": 15,
-    "members": 969,
+    "members": 972,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 29,
-    "settings": 224,
-    "shapes": 101
+    "settings": 225,
+    "shapes": 102
   },
   "classes": [
     {
@@ -24796,7 +24796,7 @@
           ],
           "asks": false,
           "summary": "A balance of a player's account changed.",
-          "description": "Heard for each balance that changed: a deposit is two changes, cash and bank. Heard shortly after\nthe change, never in the middle of the call that made it. `change.cause` says why: `script` (a\nresource), `console` (the console's `money`), and from players' games `transfer` (an ATM or the\nbank app), `gain` (money the game handed out) or `spend` (money the game took, a purchase\nincluded). `purchase` is kept for a later update; the games do not report it yet.\nNever heard while the server keeps no money (`set money_enabled off`).",
+          "description": "Heard for each balance that changed: a deposit is two changes, cash and bank. Heard shortly after\nthe change, never in the middle of the call that made it. `change.cause` says why: `script` (a\nresource), `console` (the console's `money`), and from players' games `transfer` (an ATM or the\nbank app), `gain` (money the game handed out) or `spend` (money the game took, a purchase\nin a shop included), or `purchase` (a fill-up at a gas station).\nNever heard while the server keeps no money (`set money_enabled off`).",
           "since": null,
           "see": [],
           "examples": [
@@ -30911,6 +30911,74 @@
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         },
         {
+          "id": "ref:method/Vehicle:GetFuel",
+          "name": "GetFuel",
+          "sides": [
+            "server"
+          ],
+          "summary": "What is in its tank as the server holds it: 0.0 (empty) to 1.0 (full).",
+          "description": "In steps of 0.005. The server holds every tank: it starts with what the game that simulates the car\nfirst says, falls as that game uses fuel, and rises only by `SetFuel` or a fill-up at a gas station\nthat was paid. Nil until it is known, and for a vehicle without a tank.",
+          "params": [],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say what is left in the tank",
+              "lua": "Command.Register('fuel', function(player)\n    local vehicle = player and player:GetVehicle()\n    local fuel = vehicle and vehicle:GetFuel()\n    if fuel == nil then return 'Not known' end\n    return ('%d%% left'):format(math.floor(fuel * 100 + 0.5))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetFuel",
+          "name": "SetFuel",
+          "sides": [
+            "server"
+          ],
+          "summary": "Sets what is in its tank, in every player's game.",
+          "description": "From 0.0 (empty) to 1.0 (full). It costs nothing, and `Vehicle.OnFilledUp` does not hear it. This is\nthe way to fill a tank: a level set in one player's game with a native is put back to the server's.\nRaises for a level outside 0 to 1.",
+          "params": [
+            {
+              "name": "level",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "0.0 (empty) to 1.0 (full)."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Fill up the car you sit in",
+              "lua": "Command.Register('refuel', function(player)\n    local vehicle = player and player:GetVehicle()\n    if vehicle then vehicle:SetFuel(1.0) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
           "id": "ref:method/Vehicle:GetCondition",
           "name": "GetCondition",
           "sides": [
@@ -32016,6 +32084,49 @@
             {
               "title": "Tell a car's owner when its alarm goes off",
               "lua": "Vehicle.OnAlarmChanged(function(vehicle, on, reason, player)\n    if not on or reason ~= 'game' then return end\n    local owner = vehicle:GetCreator()\n    if Player.Is(owner) then\n        owner:Notify('The alarm of your car went off')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:hook/Vehicle.OnFilledUp",
+          "name": "OnFilledUp",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "vehicle",
+              "type": "Vehicle",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "fillUp",
+              "type": "VehicleFillUp",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "A player filled a vehicle up at one of the game's gas stations.",
+          "description": "After it was paid. The price is the server's: the litres it took, by the levels the server holds and\nthe size of the tank, times the owner's `fuel_price`. `Player.OnMoneyChanging` was asked first, with\nthe cause `purchase`. A refused payment fills nothing: the tank goes back to what it held, and this\nhook is not heard. It is free, with a cost of 0, for a player without a portal account and on a\nserver that keeps no money. Not heard yet: the game does not offer its pumps on a server so far.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say what a fill-up cost",
+              "lua": "Vehicle.OnFilledUp(function(vehicle, player, fillUp)\n    player:Notify(('Filled up to %d%% for $%d'):format(math.floor(fillUp.to * 100), fillUp.cost))\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
@@ -39158,6 +39269,35 @@
       "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
     },
     {
+      "id": "ref:shape/VehicleFillUp",
+      "name": "VehicleFillUp",
+      "summary": "A fill-up: the tank before and after, and what it cost.",
+      "description": "",
+      "fields": [
+        {
+          "name": "from",
+          "type": "number",
+          "optional": false,
+          "doc": "How full the tank was: 0 is empty, 1 is full."
+        },
+        {
+          "name": "to",
+          "type": "number",
+          "optional": false,
+          "doc": "How full it is now."
+        },
+        {
+          "name": "cost",
+          "type": "integer",
+          "optional": false,
+          "doc": "What the player paid, in whole dollars, cash and bank together."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+    },
+    {
       "id": "ref:shape/VehicleHandling",
       "name": "VehicleHandling",
       "summary": "How a vehicle drives, in whole percent of what its model does.",
@@ -40124,12 +40264,11 @@
       "name": "add_world_event_free_zone",
       "aliases": [],
       "contexts": [
-        "server.cfg",
         "console",
         "resource"
       ],
       "group": "Settings",
-      "summary": "Keeps a sphere of the map free of the game's street events: none starts in it. Not yet active, as `world_events`.",
+      "summary": "Keep a part of the map free of the game's street events (until restart)",
       "description": "The same name again replaces the zone. Its middle is in metres, its radius 1 to 10,000. Until the\nserver restarts; `world_events.free_zones` in `server.toml` keeps it.",
       "usage": "add_world_event_free_zone <name> <x> <y> <z> <radius>",
       "params": [
@@ -40171,10 +40310,6 @@
       ],
       "options": [],
       "ace": "command.add_world_event_free_zone",
-      "status": "active",
-      "default": null,
-      "live": true,
-      "console": null,
       "example": "add_world_event_free_zone spawn 250.0 -1200.0 8.0 150",
       "see": [
         "ref:setting/world_events.free_zones",
@@ -40892,12 +41027,11 @@
       "name": "remove_world_event_free_zone",
       "aliases": [],
       "contexts": [
-        "server.cfg",
         "console",
         "resource"
       ],
       "group": "Settings",
-      "summary": "Takes back a zone `add_world_event_free_zone` added.",
+      "summary": "Take back a zone added before",
       "description": "Until the server restarts: a zone of a file is back then.",
       "usage": "remove_world_event_free_zone <name>",
       "params": [
@@ -40911,10 +41045,6 @@
       ],
       "options": [],
       "ace": "command.remove_world_event_free_zone",
-      "status": "active",
-      "default": null,
-      "live": true,
-      "console": null,
       "example": "remove_world_event_free_zone spawn",
       "see": [
         "ref:setting/world_events.free_zones"
@@ -42476,6 +42606,33 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/fuel_price",
+      "name": "fuel_price",
+      "table": "money",
+      "key": "fuel_price",
+      "summary": "What a litre of fuel costs at the game's gas stations, in dollars: 0 to 1000, 0 for free fuel.",
+      "description": "A fill-up costs its litres times this, in whole dollars and at least one: 50 for a usual car's whole tank of 50 litres at 1. It is taken from the player's cash, and what that lacks from their bank; who has too little gets no fuel. Free on a server that keeps no money and for a player without a portal account. For the game's gas stations, while `gas_stations` is on.",
+      "type": "number",
+      "file_type": "number",
+      "takes": "a number from 0 to 1000",
+      "range": {
+        "min": 0.0,
+        "max": 1000.0,
+        "unit": null
+      },
+      "default": "1",
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[money]\nfuel_price = 1.5",
+      "console_example": "set fuel_price 1.5",
+      "see": [
+        "ref:setting/gas_stations",
+        "ref:hook/Vehicle.OnFilledUp"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/game_hud",
       "name": "game_hud",
       "table": "hud",
@@ -42522,20 +42679,22 @@
       "name": "gas_stations",
       "table": "places",
       "key": "gas_stations",
-      "summary": "Gas stations in every player's game: off, no blip, no refuelling, no prompt and no payment there; the pumps stay as props. Not yet active: nothing fills a tank at a gas station on a server either way, until this kind of place opens in a later update.",
-      "description": "",
+      "summary": "Gas stations in every player's game: off, no blip, no refuelling, no prompt and no payment there; the pumps stay as props. On, players fill up there and pay your `fuel_price` with the money the server keeps. Off unless you turn it on.",
+      "description": "Not yet active: the game does not offer its pumps on a server so far, so nobody can fill up there either way. The server decides everything about a fill-up itself: whether the vehicle stands at a gas station, how much it took and what it costs.",
       "type": "switch",
       "file_type": "boolean",
       "takes": "`true` or `false` (on the console `on` or `off`)",
       "range": null,
-      "default": "true",
+      "default": "false",
       "live": true,
       "secret": false,
       "convar": true,
-      "example": "[places]\ngas_stations = false",
-      "console_example": "set gas_stations off",
+      "example": "[places]\ngas_stations = true",
+      "console_example": "set gas_stations on",
       "see": [
-        "ref:setting/vehicle_fuel_use"
+        "ref:setting/fuel_price",
+        "ref:setting/vehicle_fuel_use",
+        "ref:hook/Vehicle.OnFilledUp"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -45180,7 +45339,7 @@
       "table": "server",
       "key": "threads",
       "summary": "The most threads that serve the players, 1 to 64; 0, the default, lets the server choose.",
-      "description": "The server starts as many as the machine gives it and uses only as many as the players need: with\nfew players one works and the others sleep, with more it takes one after another, and gives them\nup again when players leave. Set it only to keep processor cores free for something else on the\nsame machine. A container's processor limit is followed without it. It does not touch the\nthreads that read the network, run the resources' scripts and write the disk. Read at start.",
+      "description": "The server may use one less than the machine has processor cores, and uses only as many as the\nplayers need: with few players one works and the others sleep, with more it takes one after another, and gives them\nup again when players leave. Set it only to keep processor cores free for something else on the\nsame machine. A container's processor limit is followed without it. It does not touch the\nthreads that read the network, run the resources' scripts and write the disk. Read at start.",
       "type": "whole",
       "file_type": "integer",
       "takes": "a whole number from 0 to 64",
@@ -45743,7 +45902,7 @@
       "table": "world",
       "key": "vehicle_fuel_use",
       "summary": "How much fuel vehicles use: 1 is the game's own amount, 0.5 half of it, 2 twice, 0 none. At 0 a tank never drops, and a shot tank does not run empty either.",
-      "description": "For every vehicle, electric ones too, whichever game simulates it; it replaces nothing the player can set. Nothing at the game's gas stations fills a tank on a server yet, so with fuel in use a resource has to. A change reaches every game within a few seconds. Not checked in the game yet.",
+      "description": "For every vehicle, electric ones too, whichever game simulates it; it replaces nothing the player can set. The server holds what is in each tank, and a resource fills one with `vehicle:SetFuel`; players fill up at the game's gas stations while `gas_stations` is on, once the game offers its pumps on a server. A change reaches every game within a few seconds. Not checked in the game yet.",
       "type": "number",
       "file_type": "number",
       "takes": "a number from 0 to 10",
@@ -45759,7 +45918,8 @@
       "example": "[world]\nvehicle_fuel_use = 0",
       "console_example": "set vehicle_fuel_use 0",
       "see": [
-        "ref:setting/gas_stations"
+        "ref:setting/gas_stations",
+        "ref:method/Vehicle:SetFuel"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -46856,6 +47016,14 @@
       "setting": "ref:setting/files_max_resource_mb"
     },
     {
+      "id": "ref:convar/fuel_price",
+      "name": "fuel_price",
+      "summary": "What a litre of fuel costs at the game's gas stations, in dollars: 0 to 1000, 0 for free fuel.",
+      "type": "number",
+      "default": "1",
+      "setting": "ref:setting/fuel_price"
+    },
+    {
       "id": "ref:convar/game_hud",
       "name": "game_hud",
       "summary": "The game's own HUD in every player's game. Off: it leaves the screen whole, for a server whose resources draw their own.",
@@ -46874,9 +47042,9 @@
     {
       "id": "ref:convar/gas_stations",
       "name": "gas_stations",
-      "summary": "Gas stations in every player's game: off, no blip, no refuelling, no prompt and no payment there; the pumps stay as props. Not yet active: nothing fills a tank at a gas station on a server either way, until this kind of place opens in a later update.",
+      "summary": "Gas stations in every player's game: off, no blip, no refuelling, no prompt and no payment there; the pumps stay as props. On, players fill up there and pay your `fuel_price` with the money the server keeps. Off unless you turn it on.",
       "type": "switch",
-      "default": "on",
+      "default": "off",
       "setting": "ref:setting/gas_stations"
     },
     {

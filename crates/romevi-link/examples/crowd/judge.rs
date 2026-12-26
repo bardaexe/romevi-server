@@ -174,7 +174,7 @@ fn drawn(watcher: &Watcher) -> BTreeMap<Subject, Frames> {
                 .into_iter()
                 .map(|(id, pose)| (Subject::Player(id), pose.position()));
             let entities = remotes
-                .entities(now)
+                .entities(now, None)
                 .into_iter()
                 .map(|shared| (Subject::Entity(shared.id), shared.body.position));
             for (subject, at) in players.chain(entities) {

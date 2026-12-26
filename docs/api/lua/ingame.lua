@@ -645,6 +645,12 @@
 ---@field tyresBurst? integer[] The wheels whose tyre is burst: 0 to 5.
 ---@field windowsGone? integer[] The windows that are gone: 0 to 11.
 
+---A fill-up: the tank before and after, and what it cost.
+---@class VehicleFillUp
+---@field from number How full the tank was: 0 is empty, 1 is full.
+---@field to number How full it is now.
+---@field cost integer What the player paid, in whole dollars, cash and bank together.
+
 ---How a vehicle drives, in whole percent of what its model does.
 ---@class VehicleHandling
 ---@field power? number How much stronger its engine pulls: 0 to 200. 0 if left out.

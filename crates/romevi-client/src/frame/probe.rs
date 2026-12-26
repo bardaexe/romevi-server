@@ -104,7 +104,7 @@ fn named(hash: u32) -> String {
 }
 
 /// A place, for the log.
-fn place(at: Option<[f32; 3]>) -> String {
+pub(super) fn place(at: Option<[f32; 3]>) -> String {
     at.map_or_else(
         || "an unknown place".to_owned(),
         |[x, y, z]| format!("{x:.1}, {y:.1}, {z:.1}"),

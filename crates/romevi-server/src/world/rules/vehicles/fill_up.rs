@@ -44,7 +44,7 @@ pub(crate) enum Judged {
     /// Not this game's to say, or another one waits for its payment.
     Ignored,
     /// Refused: the server's level goes back into the tank.
-    Refused(Decisions),
+    Refused(Box<Decisions>),
     /// It is to be paid, then settled ([`World::settle_fill`]).
     ToPay(FillUp),
 }
@@ -74,7 +74,7 @@ impl<L> World<L> {
             return Judged::Ignored;
         }
         if !pumps.open || to <= from || !self.beside_a_pump(member.id, id) {
-            return Judged::Refused(self.fuel_again(member.id, id));
+            return Judged::Refused(Box::new(self.fuel_again(member.id, id)));
         }
         let Some(vehicle) = self.entities.get_mut(id) else {
             return Judged::Ignored;

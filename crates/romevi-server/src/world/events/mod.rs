@@ -125,6 +125,8 @@ pub(crate) struct Events {
     looked: Option<Instant>,
     /// The events over lately, which may still pay.
     over: Vec<rewards::Over>,
+    /// What each player's gains from each event come to that wait for the resources' answer.
+    waiting: BTreeMap<(u32, PlayerId), i64>,
     /// The events resources keep from starting, by program, and which resources do.
     refusers: BTreeMap<u32, BTreeSet<String>>,
     /// How many starts were refused, by reason, since the server started.

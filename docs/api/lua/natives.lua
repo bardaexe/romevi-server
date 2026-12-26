@@ -4836,7 +4836,8 @@ function Native_Entity.APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS(entity, forceType, c
 ---
 ---**Attach the player's ped on top of their vehicle**
 ---```lua
------ boneIndex -1 is the vehicle itself. The last argument is the rotation order, 0 to 5: the
+----- boneIndex -1 is the vehicle itself. The rotation is in radians: math.rad(90) is a quarter turn.
+----- The last argument is the rotation order, 0 to 5: the
 ----- game's own scripts pass 2. The four BOOLs set attachment flags (attachFlag 0x10, or 0x20 when only
 ----- the target is a ped; useSoftPinning 0x40, collision 0x200, isPed 0x400).
 ---Command.Register('attachtop', function(player)
@@ -5353,6 +5354,14 @@ function Native_Entity.GET_ENTITY_TYPE(entity) end
 ---@param entity romevi.native.Entity Entity
 ---@return number # float
 function Native_Entity.GET_ENTITY_UPRIGHT_VALUE(entity) end
+
+---GET_ENTITY_VELOCITY `0x27306B56B7FA2D4E`. Name known: traced. [Reference](docs/natives/ENTITY.md)
+---
+---A resource may not give `boneIndex` less than -1 or more than -1: only the velocity of the whole entity is available: give -1.
+---@param entity romevi.native.Entity Entity
+---@param boneIndex integer int
+---@return Vector3 # Vector3
+function Native_Entity.GET_ENTITY_VELOCITY(entity, boneIndex) end
 
 ---GET_IS_ANIMAL `0x0BAB99D665EFF0E3`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---
@@ -6374,14 +6383,6 @@ function Native_Entity.SET_WAIT_FOR_COLLISIONS_BEFORE_PROBE(entity, toggle) end
 ---@param animGroup integer|string Hash
 ---@param blendDelta number float
 function Native_Entity.STOP_ENTITY_ANIM(entity, animation, animGroup, blendDelta) end
-
----GET_ENTITY_VELOCITY `0x27306B56B7FA2D4E`. Name known: traced. [Reference](docs/natives/ENTITY.md)
----
----A resource may not give `boneIndex` less than -1 or more than -1: only the velocity of the whole entity is available: give -1.
----@param entity romevi.native.Entity Entity
----@param boneIndex integer int
----@return Vector3 # Vector3
-function Native_Entity.GET_ENTITY_VELOCITY(entity, boneIndex) end
 
 ---WOULD_ENTITY_BE_OCCLUDED `0x6C00D67ECAB9054D`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---@param modelKey integer|string Hash64
@@ -7891,6 +7892,7 @@ function Native_Entity._WAS_ENTITY_OWNED_BY_ENTITY(entity, owner) end
 ---@field GET_ENTITY_SUBMERGED_LEVEL fun(entity: romevi.native.Entity)
 ---@field GET_ENTITY_TYPE fun(entity: romevi.native.Entity)
 ---@field GET_ENTITY_UPRIGHT_VALUE fun(entity: romevi.native.Entity)
+---@field GET_ENTITY_VELOCITY fun(entity: romevi.native.Entity, boneIndex: integer)
 ---@field GET_IS_ANIMAL fun(entity: romevi.native.Entity)
 ---@field GET_IS_PREDATOR fun(entity: romevi.native.Entity)
 ---@field GET_LAST_ENTITY_TO_DAMAGE_ENTITY fun(entity: romevi.native.Entity)
@@ -7989,7 +7991,6 @@ function Native_Entity._WAS_ENTITY_OWNED_BY_ENTITY(entity, owner) end
 ---@field SET_VEHICLE_AS_NO_LONGER_NEEDED fun(vehicle: romevi.native.Struct|romevi.native.Out?)
 ---@field SET_WAIT_FOR_COLLISIONS_BEFORE_PROBE fun(entity: romevi.native.Entity, toggle: boolean)
 ---@field STOP_ENTITY_ANIM fun(entity: romevi.native.Entity, animation: integer|string, animGroup: integer|string, blendDelta: number)
----@field GET_ENTITY_VELOCITY fun(entity: romevi.native.Entity, boneIndex: integer)
 ---@field WOULD_ENTITY_BE_OCCLUDED fun(modelKey: integer|string, coords: Vector3, unused3: boolean)
 ---@field _ADD_ENTITY_CLEANUP_HANDLE fun(unused0: integer)
 ---@field _ADD_ENTITY_TAG fun(entity: romevi.native.Entity, tag: integer)
@@ -37710,13 +37711,6 @@ function Native_Streaming._UPDATE_SCRIPTED_STREAMING_FRUSTUM(updateFirst, update
 ---@field _UNLOAD_IPL_HASH fun(iplKey: integer)
 ---@field _UPDATE_SCRIPTED_STREAMING_FRUSTUM fun(updateFirst: boolean, updateSecond: boolean, coords: Vector3, vectorB: Vector3, vectorC: Vector3, frustumValue: number)
 
----The game's natives of its SYSTEM namespace.
----@class romevi.native.domain.System
-local Native_System = {}
-
----SYSTEM natives sent to a player's game: nothing comes back.
----@class romevi.native.send.System
-
 ---The game's natives of its TASK namespace.
 ---@class romevi.native.domain.Task
 local Native_Task = {}
@@ -45199,11 +45193,6 @@ function Native_Vehicle.STOP_BRINGING_VEHICLE_TO_HALT(vehicle) end
 ---@param vehicle romevi.native.Entity Vehicle
 function Native_Vehicle.STOP_PLAYBACK_RECORDED_VEHICLE(vehicle) end
 
----_STOP_VEHICLE_ALARM `0x2D3301DFFC5A2B99`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
----@param vehicle romevi.native.Entity Vehicle
----@param toggle boolean BOOL
-function Native_Vehicle._STOP_VEHICLE_ALARM(vehicle, toggle) end
-
 ---TRACK_VEHICLE_VISIBILITY `0x868063AAEC38E430`. Name known: inferred-medium. [Reference](docs/natives/VEHICLE.md)
 ---@param vehicle romevi.native.Entity Vehicle
 function Native_Vehicle.TRACK_VEHICLE_VISIBILITY(vehicle) end
@@ -47398,6 +47387,11 @@ function Native_Vehicle._STOP_ALL_VEHICLE_BEHAVIOURS(vehicle) end
 ---@param vehicle romevi.native.Entity Vehicle
 function Native_Vehicle._STOP_HELI_WAYPOINT_PLAYBACK_OVERRIDE(vehicle) end
 
+---_STOP_VEHICLE_ALARM `0x2D3301DFFC5A2B99`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
+---@param vehicle romevi.native.Entity Vehicle
+---@param toggle boolean BOOL
+function Native_Vehicle._STOP_VEHICLE_ALARM(vehicle, toggle) end
+
 ---_STOP_VEHICLE_CONTROL_INPUT_MODIFIER `0xA6B7FAA17851B238`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param modifier integer int
@@ -47790,7 +47784,6 @@ function Native_Vehicle._UPDATE_KEPT_VEHICLE_STATE(vehicle, state, detailed) end
 ---@field START_VEHICLE_ALARM fun(vehicle: romevi.native.Entity)
 ---@field STOP_BRINGING_VEHICLE_TO_HALT fun(vehicle: romevi.native.Entity)
 ---@field STOP_PLAYBACK_RECORDED_VEHICLE fun(vehicle: romevi.native.Entity)
----@field _STOP_VEHICLE_ALARM fun(vehicle: romevi.native.Entity, toggle: boolean)
 ---@field TRACK_VEHICLE_VISIBILITY fun(vehicle: romevi.native.Entity)
 ---@field VI_APPLY_VEHICLE_LOOK_RECIPE fun(vehicle: romevi.native.Entity, recipeHash: integer|string)
 ---@field VI_CREATE_VEHICLE_ASYNC fun(modelKey: integer|string, populationSet: integer|string, hashList: romevi.native.Out|romevi.native.Struct?, values18And1C: integer, coords: Vector3, headingRadians: number, flags38: integer, flags40: integer, flags48: integer, float50: number, unused58: integer, cancelToken: number|boolean|romevi.native.Handle, taskTypeToken: integer)
@@ -48180,6 +48173,7 @@ function Native_Vehicle._UPDATE_KEPT_VEHICLE_STATE(vehicle, state, detailed) end
 ---@field _START_VEHICLE_CONTROL_INPUT_MODIFIER fun(vehicle: romevi.native.Entity, modifier: integer)
 ---@field _STOP_ALL_VEHICLE_BEHAVIOURS fun(vehicle: romevi.native.Entity)
 ---@field _STOP_HELI_WAYPOINT_PLAYBACK_OVERRIDE fun(vehicle: romevi.native.Entity)
+---@field _STOP_VEHICLE_ALARM fun(vehicle: romevi.native.Entity, toggle: boolean)
 ---@field _STOP_VEHICLE_CONTROL_INPUT_MODIFIER fun(vehicle: romevi.native.Entity, modifier: integer)
 ---@field _STOP_VEHICLE_HORN fun(vehicle: romevi.native.Entity)
 ---@field _STORE_VEHICLE_STATE fun(vehicle: romevi.native.Entity)
@@ -50094,7 +50088,6 @@ function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped, guid) end
 ---@field Shapetest romevi.native.domain.Shapetest
 ---@field Stats romevi.native.domain.Stats
 ---@field Streaming romevi.native.domain.Streaming
----@field System romevi.native.domain.System
 ---@field Task romevi.native.domain.Task
 ---@field Txd romevi.native.domain.Txd
 ---@field Uiapps romevi.native.domain.Uiapps
@@ -50155,7 +50148,6 @@ function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped, guid) end
 ---@field Shapetest romevi.native.send.Shapetest
 ---@field Stats romevi.native.send.Stats
 ---@field Streaming romevi.native.send.Streaming
----@field System romevi.native.send.System
 ---@field Task romevi.native.send.Task
 ---@field Txd romevi.native.send.Txd
 ---@field Uiapps romevi.native.send.Uiapps
@@ -50215,7 +50207,6 @@ function Native_Weapon._TOGGLE_PED_WEAPON_BY_GUID(ped, guid) end
 ---@field Shapetest romevi.native.domain.Shapetest
 ---@field Stats romevi.native.domain.Stats
 ---@field Streaming romevi.native.domain.Streaming
----@field System romevi.native.domain.System
 ---@field Task romevi.native.domain.Task
 ---@field Txd romevi.native.domain.Txd
 ---@field Uiapps romevi.native.domain.Uiapps

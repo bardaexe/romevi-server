@@ -20,7 +20,7 @@ use crate::resources::tests::{Fixture, player, seen};
 use crate::world::Moment;
 use crate::world::decisions::Decisions;
 use crate::world::events::{How, LOOK_EVERY, Start};
-use crate::world::money::{Cause, Change, Gained, Proposal, Purse};
+use crate::world::money::{Answer, Cause, Change, Gained, Proposal, Purse};
 use crate::world::roster::Requester;
 
 const CAR_CRASH: u32 = 0x7270_8A7D;
@@ -261,6 +261,7 @@ fn an_event_s_hooks_come_once_and_in_order() {
         change: Change::Add(Purse::Cash, amount),
         cause: Cause::Gain,
         event: Some(Gained { event, total: 40 }),
+        fill_up: None,
     };
     assert!(!stage.host.money_asked(&gain(25)).refused);
     assert!(
@@ -372,4 +373,32 @@ fn an_event_pays_up_to_the_owner_s_limit() {
     assert_eq!(gain(70), 605, "nothing is left");
     limit("0");
     assert_eq!(gain(1), 605);
+}
+
+#[test]
+fn a_reward_counts_against_the_limit_until_the_resources_answer() {
+    let mut stage = Stage::new();
+    let shared = Arc::clone(&stage.shared);
+    let event = stage.start().0.unwrap();
+    shared.world(|world| assert!(world.world_events.take_part(event, HOST, How::Near)));
+    let limit = i64::try_from(crate::world::events::DEFAULT_REWARD_LIMIT).unwrap();
+    let ask = || shared.event_reward(HOST, limit).unwrap();
+    let settle = |amount: i64, answer: Answer| {
+        let proposal = Proposal {
+            player: HOST.get(),
+            account: "acc1".into(),
+            change: Change::Add(Purse::Cash, amount),
+            cause: Cause::Gain,
+            event: Some(Gained { event, total: 0 }),
+            fill_up: None,
+        };
+        shared.settle_money(proposal, answer).is_ok()
+    };
+    assert_eq!(ask().allowed, limit);
+    assert_eq!(ask().allowed, 0, "the first still waits");
+    assert!(!settle(limit, Answer::REFUSED));
+    assert_eq!(ask().allowed, limit, "given back");
+    assert!(settle(limit, Answer::SILENT));
+    let reward = ask();
+    assert_eq!((reward.total, reward.allowed), (limit, 0));
 }

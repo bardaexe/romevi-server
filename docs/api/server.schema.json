@@ -923,6 +923,18 @@
             }
           }
         },
+        "fuel_price": {
+          "default": 1,
+          "description": "What a litre of fuel costs at the game's gas stations, in dollars: 0 to 1000, 0 for free fuel.\n\nConsole: `set fuel_price`.",
+          "maximum": 1000.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/fuel_price"
+            }
+          }
+        },
         "start_bank": {
           "default": 0,
           "description": "The bank balance, in whole dollars, of a portal account your server sees for the first time.\n\nConsole: `set money_start_bank`.",
@@ -1305,8 +1317,8 @@
           }
         },
         "gas_stations": {
-          "default": true,
-          "description": "Gas stations in every player's game: off, no blip, no refuelling, no prompt and no payment there; the pumps stay as props. Not yet active: nothing fills a tank at a gas station on a server either way, until this kind of place opens in a later update.\n\nConsole: `set gas_stations`.",
+          "default": false,
+          "description": "Gas stations in every player's game: off, no blip, no refuelling, no prompt and no payment there; the pumps stay as props. On, players fill up there and pay your `fuel_price` with the money the server keeps. Off unless you turn it on.\n\nConsole: `set gas_stations`.",
           "type": "boolean",
           "x-taplo": {
             "links": {

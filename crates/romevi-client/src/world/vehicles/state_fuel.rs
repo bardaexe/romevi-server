@@ -72,7 +72,7 @@ fn just_said(
 
 impl Fuel {
     /// The level to put on the copy now, if one: the module's rules.
-    fn to_put(&mut self, car: &Car) -> Option<u8> {
+    fn next_put(&mut self, car: &Car) -> Option<u8> {
         let view = car.view.fuel;
         let changed = std::mem::replace(&mut self.seen, view) != view;
         let taken_over = !std::mem::replace(&mut self.simulated, car.simulating) && car.simulating;
@@ -96,7 +96,7 @@ pub(super) fn fuel(
     kept: &mut Fuel,
     now: Instant,
 ) -> Option<ToServer> {
-    if let Some(level) = kept.to_put(car) {
+    if let Some(level) = kept.next_put(car) {
         workshop.set_fuel(car.guid, fuel_level(level));
         kept.put = Some((level, now));
         kept.read = None;

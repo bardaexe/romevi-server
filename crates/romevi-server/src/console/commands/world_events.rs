@@ -8,7 +8,7 @@ use crate::{
         Hub,
         events::{Added, OWNER},
     },
-    config::{Command, EventZone, MAX_EVENT_ZONES, Param, Runs, Table, When},
+    config::{Command, EventZone, MAX_EVENT_ZONES, Param, Runs, Table},
 };
 use romevi_script::ParamKind;
 
@@ -31,7 +31,6 @@ pub(super) const TABLE: Table = Table {
                 Param::new("z", ParamKind::Number, false, "Its middle"),
                 Param::new("radius", ParamKind::Number, false, "Metres, 1 to 10000"),
             ],
-            when: When::Live,
             runs: Runs::Here,
         },
         Command {
@@ -45,7 +44,6 @@ pub(super) const TABLE: Table = Table {
                 false,
                 "As it was added",
             )],
-            when: When::Live,
             runs: Runs::Here,
         },
     ],

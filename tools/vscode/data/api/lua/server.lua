@@ -645,6 +645,12 @@
 ---@field tyresBurst? integer[] The wheels whose tyre is burst: 0 to 5.
 ---@field windowsGone? integer[] The windows that are gone: 0 to 11.
 
+---A fill-up: the tank before and after, and what it cost.
+---@class VehicleFillUp
+---@field from number How full the tank was: 0 is empty, 1 is full.
+---@field to number How full it is now.
+---@field cost integer What the player paid, in whole dollars, cash and bank together.
+
 ---How a vehicle drives, in whole percent of what its model does.
 ---@class VehicleHandling
 ---@field power? number How much stronger its engine pulls: 0 to 200. 0 if left out.
@@ -12058,7 +12064,7 @@ function Player.OnDataChanged(fn) end
 ---the change, never in the middle of the call that made it. `change.cause` says why: `script` (a
 ---resource), `console` (the console's `money`), and from players' games `transfer` (an ATM or the
 ---bank app), `gain` (money the game handed out) or `spend` (money the game took, a purchase
----included). `purchase` is kept for a later update; the games do not report it yet.
+---in a shop included), or `purchase` (a fill-up at a gas station).
 ---Never heard while the server keeps no money (`set money_enabled off`).
 ---
 ---**Print every change of a player's money**
@@ -14507,6 +14513,42 @@ function Vehicle_methods:GetDirt() end
 ---@return reason?
 function Vehicle_methods:SetDirt(level) end
 
+---What is in its tank as the server holds it: 0.0 (empty) to 1.0 (full).
+---
+---In steps of 0.005. The server holds every tank: it starts with what the game that simulates the car
+---first says, falls as that game uses fuel, and rises only by `SetFuel` or a fill-up at a gas station
+---that was paid. Nil until it is known, and for a vehicle without a tank.
+---
+---**Say what is left in the tank**
+---```lua
+---Command.Register('fuel', function(player)
+---    local vehicle = player and player:GetVehicle()
+---    local fuel = vehicle and vehicle:GetFuel()
+---    if fuel == nil then return 'Not known' end
+---    return ('%d%% left'):format(math.floor(fuel * 100 + 0.5))
+---end)
+---```
+---@return number?
+function Vehicle_methods:GetFuel() end
+
+---Sets what is in its tank, in every player's game.
+---
+---From 0.0 (empty) to 1.0 (full). It costs nothing, and `Vehicle.OnFilledUp` does not hear it. This is
+---the way to fill a tank: a level set in one player's game with a native is put back to the server's.
+---Raises for a level outside 0 to 1.
+---
+---**Fill up the car you sit in**
+---```lua
+---Command.Register('refuel', function(player)
+---    local vehicle = player and player:GetVehicle()
+---    if vehicle then vehicle:SetFuel(1.0) end
+---end)
+---```
+---@param level number 0.0 (empty) to 1.0 (full).
+---@return boolean
+---@return reason?
+function Vehicle_methods:SetFuel(level) end
+
 ---Its broken parts as the server holds them: doors off, tyres burst, windows gone.
 ---
 ---Each list has the game's part numbers in rising order, and is empty when none is broken. A part
@@ -15148,6 +15190,24 @@ function Vehicle.OnConditionChanged(fn) end
 ---@param fn fun(vehicle: Vehicle, on: boolean, reason: string, player: Player?) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Vehicle.OnAlarmChanged(fn) end
+
+---A player filled a vehicle up at one of the game's gas stations.
+---
+---After it was paid. The price is the server's: the litres it took, by the levels the server holds and
+---the size of the tank, times the owner's `fuel_price`. `Player.OnMoneyChanging` was asked first, with
+---the cause `purchase`. A refused payment fills nothing: the tank goes back to what it held, and this
+---hook is not heard. It is free, with a cost of 0, for a player without a portal account and on a
+---server that keeps no money. Not heard yet: the game does not offer its pumps on a server so far.
+---
+---**Say what a fill-up cost**
+---```lua
+---Vehicle.OnFilledUp(function(vehicle, player, fillUp)
+---    player:Notify(('Filled up to %d%% for $%d'):format(math.floor(fillUp.to * 100), fillUp.cost))
+---end)
+---```
+---@param fn fun(vehicle: Vehicle, player: Player, fillUp: VehicleFillUp) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Vehicle.OnFilledUp(fn) end
 
 ---How far each player's voice carries, and channels whose members hear each other anywhere.
 ---

@@ -80,7 +80,9 @@ fn kind(order: &Order) -> Kind {
         | Order::Proposal(_)
         | Order::Seat(_)
         | Order::Pickup(_)
-        | Order::StreetAnswer(_) => Kind::Answers,
+        | Order::StreetAnswer(_)
+        | Order::EventAnswer(_)
+        | Order::EventEntities(_) => Kind::Answers,
         // Carries and attachments are told to every game: see `moved`.
         Order::Carries(_)
         | Order::Fastened(_)
@@ -118,6 +120,9 @@ fn kind(order: &Order) -> Kind {
         | Order::TextureReplacements(_)
         | Order::VoiceEffects(_)
         | Order::ParticlesStop(_)
+        | Order::Tank(_)
+        | Order::WorldEvents(_)
+        | Order::EventEnd(_)
         | Order::Spared(_) => Kind::Nothing,
     }
 }

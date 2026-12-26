@@ -245,6 +245,7 @@ fn a_car_that_turns_across_south_turns_the_short_way() {
             take: crate::entity::Take::ALL,
             seats: vec![],
             street: false,
+            event: false,
             detail: crate::entity::Detail::None,
         };
         remotes.receive(time, f64::from(time), &[], &[car]);
@@ -320,6 +321,7 @@ fn what_this_game_simulates_has_the_server_s_change_together_with_its_order() {
         take: crate::entity::Take::ALL,
         seats: vec![],
         street: false,
+        event: false,
         detail: crate::entity::Detail::None,
     };
     let mut remotes = Remotes::default();
@@ -395,6 +397,7 @@ fn fast_car(x: f32, simulator: u64, generation: u32) -> Shared {
         take: crate::entity::Take::ALL,
         seats: vec![],
         street: false,
+        event: false,
         detail: crate::entity::Detail::None,
     }
 }
