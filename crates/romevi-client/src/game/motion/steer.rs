@@ -24,7 +24,11 @@
 //! More than [`STEP`] off, or its player not on their feet ([`AFLOAT`]), its height is the pose's.
 //!
 //! Standing, the ped is told once to stand. It is not walked the last steps and turned at the
-//! same time: the task and the turn work against each other, and the ped circles its place. A
+//! same time: the task and the turn work against each other, and the ped circles its place. One
+//! that gets faster again after it was told, or does not slow down ([`Stop`]), is stopped outright: held where its player
+//! stands, the game's own stop sometimes runs against that, up to 10 m/s, and trembles by 20 cm for
+//! two seconds, or leaps up to a metre in every sixth frame (measured in the game, 26 December
+//! 2026). A
 //! turn begins past [`TURN_BEGINS`] and goes on to [`TURN_ENDS`], so a heading that wobbles
 //! does not turn it. Headings are radians, as the game's natives give and take them.
 
@@ -62,6 +66,19 @@ const OWN_STEPS: f32 = 1.5;
 const OWN_STEP: f32 = 0.1;
 /// A longer gap is closed this much faster than its player moves, in metres a second.
 const CATCH_UP: f32 = 4.0;
+/// A standing ped's own speed, smoothed over this many seconds, is looked at from this long after
+/// its player stopped...
+const STOP_SMOOTHED: f32 = 0.1;
+const STOP_BEGINS: Duration = Duration::from_millis(150);
+/// ...and one that got this much faster (metres a second) than it was since does not stop by itself.
+/// The game's stops that end by themselves gained up to 1.0 in the recordings, the others 1.7 to 6.
+const STOP_GAINS: f32 = 1.5;
+/// Nor does one that this many seconds after is still this fast (metres a second), or later faster
+/// than what goes down from there by as much a second, to the least. On level ground the others
+/// were at 1.4 at most after a second and still after 1.64, those that fail at 2.3 to 10.
+const STOP_ENDS: f32 = 1.0;
+const STOP_OVER: f32 = 2.0;
+const STOP_OVER_LEAST: f32 = 0.5;
 /// A standing ped is brought to its place smoothed over this many seconds.
 const SETTLES: f32 = 0.1;
 /// A turn is smoothed over this many seconds: two thirds of the way in it.
@@ -93,6 +110,8 @@ const SPRINT_SPEED: f32 = 3.0;
 pub(crate) enum Task {
     /// Stand where it is.
     Stand,
+    /// Stand at once, whatever its legs do: it does not stop by itself.
+    Halt,
     /// Walk (run, sprint) there, facing `heading` at the end.
     Walk {
         to: [f32; 3],
@@ -127,6 +146,72 @@ pub(crate) struct Kept {
     /// The task it was given last, and when; none when something else moved it since.
     task: Option<(Task, Instant)>,
     turning: bool,
+    /// Its stop, while its player stands.
+    stop: Option<Stop>,
+}
+
+/// How a ped whose player stands comes to a stop.
+#[derive(Clone, Copy, Debug)]
+struct Stop {
+    since: Instant,
+    /// How fast it goes by itself (metres a second), and the least of it so far.
+    speed: f32,
+    least: f32,
+}
+
+impl Stop {
+    /// The stop a frame of `dt` seconds later, in which the ped went `went` metres by itself.
+    fn after(before: Option<Self>, went: f32, (dt, now): (f32, Instant)) -> Self {
+        let speed = went / dt.max(f32::EPSILON);
+        let Some(Self {
+            since,
+            speed: was,
+            least,
+        }) = before
+        else {
+            return Self {
+                since: now,
+                speed,
+                least: f32::MAX,
+            };
+        };
+        let speed = was + (speed - was) * share(dt, STOP_SMOOTHED);
+        let begun = now.saturating_duration_since(since) >= STOP_BEGINS;
+        Self {
+            since,
+            speed,
+            least: if begun { least.min(speed) } else { least },
+        }
+    }
+
+    /// Whether at `now` it gets faster instead, or goes on for too long.
+    fn fails(&self, now: Instant) -> bool {
+        let after = now.saturating_duration_since(self.since).as_secs_f32() - STOP_ENDS;
+        let most = (STOP_OVER * (1.0 - after)).max(STOP_OVER_LEAST);
+        self.speed > self.least + STOP_GAINS || after >= 0.0 && self.speed > most
+    }
+}
+
+/// The stop of a ped that is at `at` a frame of `dt` seconds after `before`, if it was told to
+/// stand; or, when it fails, that it is stopped outright.
+fn stopping(
+    before: Option<Kept>,
+    at: [f32; 3],
+    (dt, now): (f32, Instant),
+) -> (Option<Task>, Option<Stop>) {
+    let Some(kept) = before else {
+        return (None, None);
+    };
+    let Some((Task::Stand | Task::Halt, _)) = kept.task else {
+        return (None, None);
+    };
+    let went = (at[0] - kept.place[0]).hypot(at[1] - kept.place[1]);
+    let stop = Stop::after(kept.stop, went, (dt, now));
+    if stop.fails(now) {
+        (Some(Task::Halt), None)
+    } else {
+        (None, Some(stop))
+    }
 }
 
 /// How far `to` is from `from`, the short way round, in radians.
@@ -247,7 +332,7 @@ fn task(pose: &Transform, given: Option<(Task, Instant)>, now: Instant) -> Optio
     };
     let since = now.saturating_duration_since(when);
     let due = match (before, wanted) {
-        (Task::Stand, Task::Stand) => false,
+        (Task::Stand | Task::Halt, Task::Stand) => false,
         (Task::Aim { .. }, Task::Aim { .. }) => since >= TASK_EVERY,
         (
             Task::Walk {
@@ -308,6 +393,7 @@ pub(crate) fn follow(
         ground,
         task: None,
         turning: false,
+        stop: None,
     };
     if !acting {
         let off = facing.map(|facing| turn(facing, pose.heading()));
@@ -327,6 +413,9 @@ pub(crate) fn follow(
         }
         let given = before.and_then(|kept| kept.task);
         step.task = task(pose, given, now);
+        if step.task.is_none() {
+            (step.task, keeps.stop) = stopping(before, at, (dt, now));
+        }
         keeps.task = step.task.map(|task| (task, now)).or(given);
     }
     *kept = Some(keeps);

@@ -283,3 +283,52 @@ fn a_standing_ped_hung_in_the_air_is_brought_down() {
     }
     assert!(z < 0.1, "{z}");
 }
+
+/// How often a ped is stopped outright in the 2 s after its player stopped, going by itself
+/// `speed` metres a second at a time since then.
+fn halts(speed: impl Fn(f32) -> f32) -> usize {
+    let start = Instant::now();
+    let pose = Transform::new([0.0; 3], EAST).unwrap();
+    let frame = Duration::from_millis(30);
+    let (mut kept, mut x, mut since) = (None, 0.0f32, 0u32);
+    (0..66u32)
+        .filter(|n| {
+            let at = ([x, 0.0, 0.0], Some(EAST));
+            let step = follow(at, &pose, &mut kept, false, start + frame * *n);
+            let halted = step.task == Some(Task::Halt);
+            since = if halted { 1000 } else { since + 1 };
+            let own = if since < 1000 {
+                speed(frame.as_secs_f32() * since as f32)
+            } else {
+                0.0
+            };
+            x = step.place.map_or(x, |place| place[0]) + own * frame.as_secs_f32();
+            halted
+        })
+        .count()
+}
+
+#[test]
+fn a_ped_that_does_not_slow_down_when_told_to_stand_is_stopped_outright() {
+    // As measured in the game: from 3.9 to 10 m/s, and from a walk to 5.
+    assert_eq!(halts(|t| (3.9 + 3.5 * t).min(10.0)), 1);
+    assert_eq!(halts(|t| 0.5 + 3.0 * t), 1);
+    // One that runs on as it was, and one that walks on the spot.
+    assert_eq!(halts(|_| 7.0), 1);
+    assert_eq!(halts(|_| 2.9), 1);
+    assert_eq!(halts(|_| 1.5), 1);
+    // A metre at once in every sixth frame.
+    let leaps = |t: f32| {
+        if (t / 0.03).round() as u32 % 6 == 5 {
+            33.0
+        } else {
+            0.0
+        }
+    };
+    assert_eq!(halts(leaps), 1);
+    // A stop after a sprint, one that wavers, and one at rest.
+    assert_eq!(halts(|t| (6.6 - 5.0 * t).max(0.0)), 0);
+    let wavers = |t: f32| (2.9 - 1.9 * t).max(0.0) * (1.0 + (t * 40.0).sin() * 0.3);
+    assert_eq!(halts(wavers), 0);
+    assert_eq!(halts(|_| 0.0), 0);
+}

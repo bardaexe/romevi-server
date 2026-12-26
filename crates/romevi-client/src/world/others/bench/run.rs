@@ -11,7 +11,7 @@ use romevi_session::{PlayerId, Transform};
 
 use super::network::{Chance, HERE, Line};
 use super::path::Path;
-use super::walker::{Ped, Task};
+use super::walker::{Ped, Stops, Task};
 use crate::game::motion::{self, Kept, Task as Told};
 
 /// A game's synchronisation loop, in milliseconds, and how much later its timer may wake it.
@@ -37,6 +37,8 @@ pub(super) struct Setup<'a> {
     pub on_foot: bool,
     /// Whether the game puts the stand-in's feet on the ground (not while it jumps).
     pub settles: bool,
+    /// How the stand-in stops.
+    pub stops: Stops,
 }
 
 /// One frame of this game.
@@ -157,6 +159,12 @@ struct StandIn {
 }
 
 impl StandIn {
+    fn new(stops: Stops) -> Self {
+        let mut new = Self::default();
+        new.ped.stops = stops;
+        new
+    }
+
     /// One frame: moved after `pose`, then the game's own step. Whether it was put by force.
     fn frame(&mut self, pose: &Transform, clock: Instant, dt: f32) -> bool {
         self.brought = false;
@@ -186,6 +194,7 @@ impl StandIn {
                 radius: TARGET_RADIUS,
             }),
             Some(Told::Stand) => self.ped.stand(),
+            Some(Told::Halt) => self.ped.halt(),
             Some(Told::Aim { .. }) | None => {}
         }
         self.ped.frame(dt);
@@ -208,7 +217,7 @@ pub(super) fn run(setup: &Setup) -> Ran {
     let id = PlayerId::new(PLAYER);
     let (mut remotes, mut known) = (Remotes::default(), None);
     let mut waiting = Vec::new();
-    let mut stand_in = StandIn::default();
+    let mut stand_in = StandIn::new(setup.stops);
     let (mut frames, mut taken, mut drawn_at) = (Vec::new(), 0u32, 0.0f64);
     let end = f64::from(setup.path.seconds()) * 1000.0;
     for ms in 0..end as u64 {
