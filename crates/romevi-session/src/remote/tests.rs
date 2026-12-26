@@ -122,7 +122,7 @@ fn entities_glide_between_views_and_decisions_apply_at_once() {
             &[car(n as f32, simulator, 1)],
         );
     }
-    let shown = remotes.entities(210.0);
+    let shown = remotes.entities(210.0, None);
     assert_eq!(shown.len(), 1);
     // Drawn 100 ms behind, between the second and third views...
     assert!((shown[0].body.position[0] - 1.6).abs() < 1e-4);
@@ -130,10 +130,10 @@ fn entities_glide_between_views_and_decisions_apply_at_once() {
     assert_eq!(shown[0].simulator, Some(PlayerId::new(2)));
     // A new generation that put it elsewhere is not blended into.
     remotes.receive(1200, 230.0, &[], &[car(500.0, Some(2), 2)]);
-    assert!((remotes.entities(330.0)[0].body.position[0] - 500.0).abs() < 1e-3);
+    assert!((remotes.entities(330.0, None)[0].body.position[0] - 500.0).abs() < 1e-3);
     // Gone from the view: gone.
     remotes.receive(1250, 280.0, &[], &[]);
-    assert!(remotes.entities(380.0).is_empty());
+    assert!(remotes.entities(380.0, None).is_empty());
 }
 
 #[test]
@@ -248,7 +248,7 @@ fn a_car_that_turns_across_south_turns_the_short_way() {
         };
         remotes.receive(time, f64::from(time), &[], &[car]);
     }
-    let heading = remotes.entities(150.0)[0].body.heading();
+    let heading = remotes.entities(150.0, None)[0].body.heading();
     assert!((heading.abs() - 180.0).abs() < 0.01, "{heading}");
 }
 
@@ -299,4 +299,39 @@ fn the_server_s_clock_now_is_the_newest_view_s_carried_on() {
     let mut wrapping = Remotes::default();
     wrapping.receive(u32::MAX - 9, 0.0, &[], &[]);
     assert_eq!(wrapping.server_now(20.0), Some(10));
+}
+
+#[test]
+fn what_this_game_simulates_has_the_server_s_change_together_with_its_order() {
+    use crate::entity::{ENTITY_BASE, Kind};
+    let (me, other) = (PlayerId::new(1), PlayerId::new(2));
+    let id = EntityId::new(u64::from(ENTITY_BASE)).unwrap();
+    let ped = |x: f32, engine: f32, generation: u32| Shared {
+        id,
+        kind: Kind::Ped,
+        model: 7,
+        body: Body {
+            engine,
+            ..Body::at([x, 0.0, 0.0], 0.0)
+        },
+        simulator: Some(me),
+        generation,
+        take: crate::entity::Take::ALL,
+        seats: vec![],
+        street: false,
+        detail: crate::entity::Detail::None,
+    };
+    let mut remotes = Remotes::default();
+    for n in 0..4u32 {
+        let time = 1000 + n * 50;
+        remotes.receive(time, f64::from(time) - 970.0, &[], &[ped(3.0, 0.0, 1)]);
+    }
+    // A script moves it by a few metres and gives it a health.
+    remotes.receive(1200, 230.0, &[], &[ped(8.0, 120.0, 2)]);
+    let own = &remotes.entities(231.0, Some(me))[0];
+    assert_eq!((own.generation, own.body.position[0]), (2, 8.0));
+    assert_eq!(own.body.engine, 120.0);
+    // Another game draws it from its views, a little late.
+    let drawn = &remotes.entities(231.0, Some(other))[0];
+    assert_eq!((drawn.generation, drawn.body.position[0]), (2, 3.0));
 }

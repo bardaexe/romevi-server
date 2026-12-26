@@ -126,11 +126,12 @@ impl Session {
         match self.lock() {
             Ok(state) => {
                 let status = state.status.clone().unwrap_or(Status::Connecting);
+                let me = online(&status);
                 FrameView {
-                    me: online(&status),
+                    me,
                     status,
                     in_world: state.in_world,
-                    entities: state.remotes.entities(local),
+                    entities: state.remotes.entities(local, me),
                     others: state.remotes.poses(local),
                     server_clock: state.remotes.server_now(local),
                 }
@@ -165,7 +166,10 @@ impl Session {
     #[cfg(test)]
     fn entities_at(&self, local: f64) -> Vec<Shared> {
         self.lock()
-            .map(|state| state.remotes.entities(local))
+            .map(|state| {
+                let me = state.status.as_ref().and_then(online);
+                state.remotes.entities(local, me)
+            })
             .unwrap_or_default()
     }
 

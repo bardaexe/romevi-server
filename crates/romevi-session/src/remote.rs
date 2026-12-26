@@ -220,13 +220,18 @@ impl Remotes {
     }
 
     /// The entities this game knows of, each where it is drawn now; what is decided about them
-    /// (simulator, seats) as the newest view has it.
-    pub fn entities(&self, local: f64) -> Vec<Shared> {
+    /// (simulator, seats) as the newest view has it. One that `me`, this game's player, simulates is not
+    /// drawn from the views: it is as the newest view has it, so that a change the server makes to it is
+    /// there together with the generation that orders it. A little late, the game would take up the state
+    /// from before the change and report the change as done.
+    pub fn entities(&self, local: f64, me: Option<PlayerId>) -> Vec<Shared> {
         let render = self.render_time(local);
         self.entities
             .values()
             .map(|track| {
+                let own = me.is_some() && track.latest.simulator == me;
                 let body = render
+                    .filter(|_| !own)
                     .and_then(|render| body_at(&track.bodies, render))
                     .unwrap_or(track.latest.body);
                 Shared {
