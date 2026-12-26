@@ -52,6 +52,7 @@
 - Every door of a vehicle opens, shuts and comes off the same for everyone.
 - Natives that take a whole number, such as a bone, a count or a hash, no longer refuse it at random.
 - A mistyped name on a player in a script is named in the error, with the name you may have meant.
+- Long notifications were cut for players who use larger text in the game's settings.
 - Headings and rotations are degrees in every function of ROME VI, given and taken, and every game shows what a resource turns as asked. Only the game's own natives count radians.
 - A player whose game takes the server's messages too slowly no longer makes the server use more and more memory.
 
