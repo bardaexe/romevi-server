@@ -1734,7 +1734,7 @@
         },
         "max_resource_mb": {
           "default": 1024,
-          "description": "The most one resource may keep of recordings of players (`player:RecordScreen`), every recording together, in MiB; 0 turns recordings off.\n\nConsole: `set recordings_max_resource_mb`.",
+          "description": "The most one resource may keep of recordings of players (`player:RecordVoice`, `player:RecordScreen`), every recording together, in MiB; 0 turns recordings off.\n\nConsole: `set recordings_max_resource_mb`.",
           "maximum": 1048576,
           "minimum": 0,
           "type": "integer",

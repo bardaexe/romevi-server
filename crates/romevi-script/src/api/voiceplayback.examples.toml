@@ -1,0 +1,55 @@
+# Examples of the entries voiceplayback.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>`. Each is one table of a `title` and the `lua` of a server script,
+# written as the examples brief says (section 10 of the scripting API's spec).
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/VoicePlayback"]]
+title = "Play a voicemail to the player it is for"
+lua = '''
+Command.Register('listen', function(player, args)
+    local ok, playback = pcall(VoicePlayback.Play, args[1], { players = { player } })
+    if not ok then return 'Cannot play it: ' .. tostring(playback) end
+    return 'Playing ' .. playback.Name
+end, { params = { { name = 'name', type = 'string' } } })
+'''
+
+[["ref:function/VoicePlayback.Play"]]
+title = "Play a recording from a radio in the world"
+lua = '''
+Command.Register('radio', function(player, args)
+    local playback = VoicePlayback.Play(args[1], {
+        position = player:GetPosition(), range = 15, effect = args[2],
+    })
+    return 'Playing on the radio: ' .. playback.Name
+end, { restricted = true, params = { { name = 'name', type = 'string' }, { name = 'effect', type = 'string' } } })
+'''
+
+[["ref:hook/VoicePlayback.OnEnded"]]
+title = "Say when a playback ended"
+lua = '''
+VoicePlayback.OnEnded(function(playback, reason)
+    print(('%s ended (%s)'):format(playback.Name, reason))
+end)
+'''
+
+[["ref:function/VoicePlayback.Is"]]
+title = "Stop a playback kept in a table"
+lua = '''
+local playing = {}
+local function stop(key)
+    if VoicePlayback.Is(playing[key]) then playing[key]:Stop() end
+    playing[key] = nil
+end
+'''
+
+[["ref:method/VoicePlayback:Stop"]]
+title = "Stop a playback after five seconds"
+lua = '''
+local function preview(player, name)
+    local playback = VoicePlayback.Play(name, { players = { player } })
+    Thread.Wait(5000)
+    if playback.Active then playback:Stop() end
+end
+'''

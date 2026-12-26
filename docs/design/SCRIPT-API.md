@@ -54,7 +54,7 @@ A resource's script sees three kinds of names, and nothing else that ROME VI add
 
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
-| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `PausePage`, `PauseEntry`, `Area`, `ParticleEffect`, `InGameFunction`, `Recording`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
+| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `PausePage`, `PauseEntry`, `Area`, `ParticleEffect`, `InGameFunction`, `Recording`, `VoicePlayback`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
 | Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `PauseMenu`, `Voice`, `Wardrobe`, `Textures` |
 | Natives | The game's own functions, by domain. | `Native.Ped.NAME(...)`, `player.Native.Ped.NAME(...)` | `Native` |
 
@@ -2118,14 +2118,15 @@ table: `x`, `y`, `size` (the em in pixels of a 1080 high screen), `font` (`regul
 
 ### 3.49 `Recording`
 
-A recording of a player's game, kept by the server as a file of its resource's.
-**New.** `player:RecordScreen({ name, width, fps, kbps, sound })`
+A recording of a player's microphone or screen, kept by the server as a file of its resource's.
+**New.** `player:RecordVoice({ name })` or `player:RecordScreen({ name, width, fps, kbps, sound })`
 asks the player's game, which refuses what they did not allow in their launcher before they joined
 (`permissions` in the manifest); it resolves with the `Recording` once their game started it. Nothing in the
 game shows it: their launcher lists every recording that runs, with a button to end it,
-and none starts before it is listed. Frames are taken only while the player
-is at the game. Files are H.264 and AAC in fragmented MP4, encoded by the player's Windows (the picture Motion
-JPEG in the same file, within the same bitrate, on a PC without an H.264 encoder that works) in
+and none starts before it is listed. The microphone is open, and frames are taken, only while the player
+is at the game. Files are Ogg Opus (voice) or H.264 and AAC in fragmented MP4 (screen, encoded by the
+player's Windows; the picture Motion JPEG in the same file, within the same bitrate, on a PC without an
+H.264 encoder that works) in
 `db/recordings/<resource>/`, valid at every part written, within `recordings_max_resource_mb`,
 `recordings_max_total_mb`, `recordings_max_at_once`, `recordings_max_minutes` and, for the screen's
 bitrate, `recordings_max_screen_kbps`.
@@ -2138,10 +2139,16 @@ bitrate, `recordings_max_screen_kbps`.
 - `Recording.List()`, `Recording.GetInfo(name)`, `Recording.Read(name, offset, length)` (at most
   1 MiB a call), `Recording.Delete(name)`, `Recording.GetUsage()`: the resource's own recordings.
 - `Recording.OnEnded(fn(recording, reason, file))`: `reason` is `stopped`, `player`, `revoked`,
-  `hidden`, `length`, `slow`, `left`, `full` or `failed`.
+  `hidden`, `length`, `slow`, `microphone`, `left`, `full` or `failed`.
 
 It is a class, not a group of `Files`: the server orders, watches and ends a recording, and keeps
 its files apart, with limits of their own.
+
+`VoicePlayback.Play(name, { players | position, range, bucket, effect, volume, from })` plays one
+of the resource's voice recordings through the voice relay, as a speaker no player is (ids from
+`1 << 62`), a frame every 40 ms; `playback:Stop()`, `.Active`, `.Name`;
+`VoicePlayback.OnEnded(fn(playback, reason))` (`finished`, `stopped`, `missing`). At most 16 on
+the server and 4 a listener.
 
 ## 4. Natives
 

@@ -535,3 +535,7 @@ mod start_tests {
         permissions::clear();
     }
 }
+
+#[cfg(all(test, windows))]
+#[path = "running_tests.rs"]
+mod tests;

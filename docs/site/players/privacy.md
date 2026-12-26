@@ -79,8 +79,10 @@ recorded.
 **Screenshots.** A server you allow can take pictures of your game whenever it wants, and nothing in the game
 shows it. The launcher says when it last took one.
 
-**Your microphone.** On a server you allow it to, your voice can be in the recordings of your game and in
-those of other players' games; the launcher does not show when. People near you can be heard too.
+**Recordings of your microphone.** A server you allow can record it while you play there, and your voice
+can be in its recordings of other players' games; the launcher does not show when. The server can also play
+a recording to other players, who are not told that it is one. People near you can be heard too. Nothing in the game
+shows that it records.
 
 **Recordings of your game's picture and sound.** In them are the game's picture, also what a server puts on
 your in-game phone, the game's sound with what the server's pages play, and the voices of players who allowed

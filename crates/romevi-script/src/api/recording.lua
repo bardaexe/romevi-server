@@ -1,7 +1,8 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
 -- SPDX-License-Identifier: MIT
 
--- Recording: a recording of a player's game (player:RecordScreen), kept by the server as a file of this resource's. Their launcher asked them before
+-- Recording: a recording of a player's microphone (player:RecordVoice) or of their game
+-- (player:RecordScreen), kept by the server as a file of this resource's. Their launcher asked them before
 -- they joined, with the reason this resource's manifest gives (`permissions`), and their game records only
 -- while they allow it. The script asks with P.record(player, kind, name[, width, fps, kbps, sound]) and
 -- P.recordStop(id) (classes/recording.rs); the server answers through the internal hooks
@@ -21,7 +22,7 @@ local MOST_READ = 1024 * 1024
 -- A screen recording's picture: its most width in pixels, frames a second and bitrate in kbit/s,
 -- each least and most (romevi_session::screen).
 local WIDTHS, FRAME_RATES, BITRATES = { 320, 1280 }, { 5, 30 }, { 200, 4000 }
-local waiting = {}   -- id -> { promise of RecordScreen, the recording's state }, until it started
+local waiting = {}   -- id -> { promise of RecordVoice, the recording's state }, until it started
 local live = {}      -- id -> Recording, until it ended
 local stops = {}     -- id -> the promise of its Stop
 local justEnded = nil -- { id, recording }: the one Recording.OnEnded is fired for next
@@ -74,9 +75,10 @@ local function run(where, primitive, ...)
     return result
 end
 
+local VOICE_OPTIONS = { 'name' }
 local SCREEN_OPTIONS = { 'name', 'width', 'fps', 'kbps', 'sound' }
 
--- The options of RecordScreen (the names `known`), checked: the name.
+-- The options of RecordVoice or RecordScreen (the names `known`), checked: the name.
 local function options(where, given, known)
     api.Arg(where, 1, given, 'table?', 'options')
     given = given or {}
@@ -107,6 +109,12 @@ local function record(self, where, kind, word, name, ...)
     waiting[id] = { promise = promise, state = { id = id, player = self.Id, kind = word } }
     return promise
 end
+
+Player:Method('RecordVoice', function(self, given)
+    local where = 'player:RecordVoice'
+    api.Permitted(where, 'microphone')
+    return record(self, where, 'microphone', 'voice', options(where, given, VOICE_OPTIONS))
+end)
 
 Player:Method('RecordScreen', function(self, given)
     local where = 'player:RecordScreen'

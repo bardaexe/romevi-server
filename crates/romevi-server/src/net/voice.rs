@@ -25,9 +25,12 @@ use romevi_session::{
     resource::Event,
 };
 
+mod playback;
+mod playing;
 mod relay;
 use crate::world::decisions::Decisions;
 use crate::world::voice::{Talk, effects::Effects};
+pub(crate) use playing::Playing;
 use relay::Presence;
 pub(crate) use relay::Relay;
 
@@ -256,6 +259,13 @@ impl Hub {
             }
         }
         Ok(split(roster))
+    }
+
+    /// The players voice can place, and the number of each one's connection: what a playback is
+    /// heard by (`playing`).
+    fn playback_roster(&self) -> (Vec<Presence>, BTreeMap<u64, u64>) {
+        let lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        split(presences(&lobby))
     }
 }
 

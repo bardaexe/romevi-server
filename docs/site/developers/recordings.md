@@ -1,6 +1,6 @@
 ---
 title: Recordings of players
-description: Record a player's game with player:RecordScreen; the player allows it in their launcher before they join, sees there what runs, and can end it.
+description: Record a player's microphone with player:RecordVoice or their game with player:RecordScreen; the player allows it in their launcher before they join, sees there what runs, and can end it.
 audience: developers
 order: 18
 section: The shared world
@@ -8,25 +8,26 @@ section: The shared world
 
 # Recordings of players
 
-[`player:RecordScreen(options)`](ref:method/Player:RecordScreen) records a player's game, its picture and
-its sound, into a file of your resource's on the server, for as long as your script, the player and the
-server's limits allow. The player decides whether your server may, in their launcher, before they join; their
+[`player:RecordVoice(options)`](ref:method/Player:RecordVoice) records a player's microphone into
+a file of your resource's on the server, for as long as your script, the player and the server's
+limits allow. The player decides whether your server may, in their launcher, before they join; their
 game refuses a recording they did not allow, whatever your server sends. Their launcher lists it for as
-long as it runs. Your manifest names what for, and the player reads it:
+long as it runs. [`player:RecordScreen(options)`](ref:method/Player:RecordScreen) records the player's
+game the same way ([below](#recording-the-game)). Your manifest names what for, and the player reads it:
 
 ```lua
 permissions {
+    microphone = 'Leave a voicemail your friends hear later',
     screen     = 'A replay of your race',
-    microphone = 'Your voice in the replay',
 }
 ```
 
 ```lua
-Command.Register('clip', function(player)
+Command.Register('voicemail', function(player)
     local ok, recording = pcall(function()
-        return player:RecordScreen():Await()
+        return player:RecordVoice():Await()
     end)
-    if not ok then return 'No clip: ' .. tostring(recording) end
+    if not ok then return 'No voicemail: ' .. tostring(recording) end
     Thread.Wait(10000)
     local file = recording:Stop():Await()
     return ('Saved %s: %.0f seconds'):format(file.name, file.seconds)
@@ -38,7 +39,7 @@ end)
 Their launcher asks them once, before they join, together with everything else your server's resources
 want ([Permissions](manifest.md#permissions)). They allow it for your server, for this visit, or not at
 all; a no keeps nobody out. Nothing is asked while they play. A resource whose manifest does not name
-`screen` gets an error at the call.
+`microphone` gets an error at the call.
 
 ## What the player sees and can do
 
@@ -46,8 +47,17 @@ all; a no keeps nobody out. Nothing is asked while they play. A resource whose m
 - Their launcher lists every recording that runs, under **Settings › General › Privacy** (Home opens
   it over the game): your server's name, what is recorded and since when, and a button that ends it. A
   recording starts only once it is listed there.
+- Their microphone is open only while they are at the game: it closes while another window is in front
+  or a loading screen shows, and that time is missing from the file.
+- Only the microphone they chose in the launcher is recorded, or Windows' default if they chose none.
+  Another one is never taken in its place: the recording is refused, or ends (`microphone`). Voice chat
+  goes on with Windows' default then, as always.
+- Their microphone opens for the recording without the talk key. Nothing of it goes to other
+  players: what they hear is still only what the player says with the talk key or the open
+  microphone.
 - A recording ends by itself after the time the server's owner allows (10 minutes unless set).
 - Taking their answer back in the launcher ends a recording within a couple of seconds.
+- A player who turned voice off, or plays on a server without voice, is not recorded.
 
 ## What your script gets
 
@@ -56,16 +66,16 @@ and rejects with why not:
 
 | Reason | What it means |
 | --- | --- |
-| `the player did not allow recording their game` | They said no, or took their yes back |
-| `the player was not asked about recording their game before joining; they are asked at their next join` | Your resource started, or came to name `screen`, after they joined |
-| `the player has no launcher to be asked about recording their game` | There is none (a bot), or it does not answer |
+| `the player did not allow recording their microphone` (or `their game`) | They said no, or took their yes back |
+| `the player was not asked about recording their microphone before joining; they are asked at their next join` | Your resource started, or came to name `microphone`, after they joined |
+| `the player has no launcher to be asked about recording their microphone` | There is none (a bot), or it does not answer |
 | `the player's game did not record: the player's game runs in a safe start, without ROME VI's drawing` | Their last starts failed, so this one leaves out what draws over the game. Once it reached the world, their next start is a normal one |
 
-It also rejects when the name is taken or not a name, recordings
+It also rejects when their voice is off or their microphone is not connected (a voice recording), the name is taken or not a name, recordings
 are off or full on this server, as many are under way as the server allows, the player is being recorded
-already, or their game does not answer within 30 seconds.
+in the same way already, or their game does not answer within 30 seconds.
 
-- `recording.Name` is its file's name (`screen-1-1767225600.mp4` when you give no `name`),
+- `recording.Name` is its file's name (`voice-1-1767225600.ogg` when you give no `name`),
   `recording.Active` whether it still records, and
   [`recording:GetSeconds()`](ref:method/Recording:GetSeconds) and
   [`recording:GetBytes()`](ref:method/Recording:GetBytes) how much it kept.
@@ -82,15 +92,17 @@ already, or their game does not answer within 30 seconds.
 | `hidden` | They were away from the game for ten seconds (another window was in front, the game was minimised) |
 | `length` | It ran as long as the server allows ([`recordings_max_minutes`](ref:setting/recordings_max_minutes)) |
 | `slow` | The player's game could not send it as fast as it recorded |
+| `microphone` | The microphone was unplugged, Windows got a new default one, or the player chose another in the launcher |
 | `left` | The player left the server |
 | `full` | The server's room for recordings is full |
-| `failed` | Something else went wrong (the encoder stopped working, their launcher closed) |
+| `failed` | Something else went wrong (their Windows refuses the microphone, they turned voice off, their launcher closed) |
 
 ## Recording the game
 
 `player:RecordScreen(options)` records the game's picture as the player sees it, without any page
 of your server's or the framework's (as a [screenshot](captures.md) is), and its sound, into an MP4
-file. Its kind is `screen`.
+file. It is allowed, listed and ended as a voice recording is, as its own kind (`screen`): the player
+answers for their game apart from their microphone, and both may run at once.
 
 ```lua
 Command.Register('replay', function(player)
@@ -142,7 +154,8 @@ In a recording of the game are:
   microphone they chose.
 
 Not in it are the voices of everyone else (the player goes on hearing them, and nothing in the recording
-says that somebody spoke) and other programs on their PC. An answer given or
+says that somebody spoke), other programs on their PC, and a [voice recording you
+play](voice.md#playing-a-recording), unless you play it with `recordable = true`. An answer given or
 taken back counts from the next moment on, also in the middle of a sentence. For voices to be in it,
 your manifest names `microphone` beside `screen`:
 
@@ -191,10 +204,12 @@ end)
 
 ## The files
 
-A recording is an MP4 file in your resource's own folder of recordings, apart from its [files](storage.md). Every part written is a whole file, so
-a recording cut off (the player left, the server stopped) still plays.
+A voice recording is an Ogg Opus file (mono, 48 kHz, about 14 MB an hour), a screen recording an
+MP4 file, in your resource's own folder of recordings, apart from its [files](storage.md). Every part written is a whole file, so
+a recording cut off (the player left, the server stopped) still plays. A voice recording plays in a page's
+`<audio>` element and in any desktop player.
 
-In a [page](pages.md) in the game a recording plays from its beginning to its end. It cannot jump there: setting
+In a [page](pages.md) in the game a recording of the game plays from its beginning to its end. It cannot jump there: setting
 `currentTime` stops the picture, and `loop` does not begin again. To show it once more, set the video's `src`
 anew. This holds for H.264 and Motion JPEG. Where a page needs to jump, make a plain MP4 of the file outside
 the server first, without loss: `ffmpeg -i replay.mp4 -c copy -movflags +faststart plain.mp4`.
@@ -205,6 +220,9 @@ the server first, without loss: `ffmpeg -i replay.mp4 -c copy -movflags +faststa
   1 MiB, to hand on to a page or over [HTTP](http.md) a piece at a time.
 - [`Recording.Delete(name)`](ref:function/Recording.Delete) deletes one (not while it records),
   and [`Recording.GetUsage()`](ref:function/Recording.GetUsage) says how much room they take.
+- [`VoicePlayback.Play(name, options)`](ref:function/VoicePlayback.Play) plays a voice
+  recording to players through voice: a voicemail to the friend it was left for, or a radio
+  message placed in the world ([Playing a recording](voice.md#playing-a-recording)).
 
 The server's owner sets how much your resource may keep
 ([`recordings_max_resource_mb`](ref:setting/recordings_max_resource_mb), 1 GiB unless set; `0`
@@ -214,9 +232,10 @@ itself: your resource does.
 
 ## Handle it with care
 
-A recording is what the player's game showed, and may hold voices: personal data. Record only what your
-server needs, say why in the manifest and on your server's page, and delete what you no longer need. Your game mode must
-work for a player who allows nothing.
+A recording is the player's voice or what their game showed: personal data. Record only what your
+server needs, say why in the manifest and on your server's page, and delete what you no longer need. When
+you play a voice to others, say that it is a recording: their game does not. Your game mode must work for a player who allows
+nothing.
 
 ## See also
 

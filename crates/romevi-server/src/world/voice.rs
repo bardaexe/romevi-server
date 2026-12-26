@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 pub(crate) mod effects;
+pub(crate) mod playback;
 
 /// How long after their last frame a speaker still counts as talking: the gaps between words
 /// are not a stop.

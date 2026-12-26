@@ -1498,7 +1498,7 @@ see = ["ref:class/Files", "ref:setting/files_max_resource_mb"]
 
 [[setting]]
 name = "recordings_max_resource_mb"
-summary = "The most one resource may keep of recordings of players (`player:RecordScreen`), every recording together, in MiB; 0 turns recordings off."
+summary = "The most one resource may keep of recordings of players (`player:RecordVoice`, `player:RecordScreen`), every recording together, in MiB; 0 turns recordings off."
 description = """
 A recording that would go over it ends (`full`) and keeps what it had; a new one is refused. Voice
 takes about 14 MB an hour; the screen about 360 MB an hour at 800 kbit/s. Recordings are kept in the data folder's `recordings` folder, apart

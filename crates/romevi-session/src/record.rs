@@ -58,10 +58,11 @@ pub struct Ask {
 }
 
 impl Ask {
-    /// Whether it is one a game takes: a picture within its limits for the game, with sound or not. No
-    /// game records the microphone.
+    /// Whether it is one a game takes: a picture within its limits for the game, with sound or not,
+    /// and neither for a voice.
     pub fn fits(&self) -> bool {
         match (self.kind, self.video) {
+            (Kind::Microphone, None) => !self.sound,
             (Kind::Screen, Some(video)) => video.fits(),
             _ => false,
         }
@@ -72,9 +73,9 @@ impl Ask {
     pub(crate) fn sample() -> Self {
         Self {
             id: 4,
-            kind: Kind::Screen,
-            video: Some(Video::default()),
-            sound: true,
+            kind: Kind::Microphone,
+            video: None,
+            sound: false,
         }
     }
 }
