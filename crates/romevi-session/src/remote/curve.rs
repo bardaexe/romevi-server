@@ -16,8 +16,9 @@
 
 use std::collections::VecDeque;
 
+use super::rotation::blend_rotation;
 use super::{MAX_EXTRAPOLATION, MS_PER_SECOND};
-use crate::entity::{Body, FULL_TURN_DEGREES, HALF_TURN_DEGREES};
+use crate::entity::Body;
 use crate::{Action, Ride, Transform};
 
 /// How far (metres a second) a sample's velocity may be from its segment's chord velocity and
@@ -113,7 +114,7 @@ pub(super) fn body_at(bodies: &VecDeque<(f64, Body)>, time: f64) -> Option<Body>
     };
     Some(Body {
         position: segment.at(t),
-        rotation: std::array::from_fn(|i| lerp_degrees(a.rotation[i], b.rotation[i], t)),
+        rotation: blend_rotation(a.rotation, b.rotation, t),
         velocity: lerp3(a.velocity, b.velocity, t),
         engine: lerp(a.engine, b.engine, t),
         body: lerp(a.body, b.body, t),
@@ -131,12 +132,6 @@ fn lerp3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
         lerp(a[1], b[1], t),
         lerp(a[2], b[2], t),
     ]
-}
-
-/// The shorter way round, in degrees: a body's and a ride's rotation.
-fn lerp_degrees(a: f32, b: f32, t: f32) -> f32 {
-    let delta = (b - a + HALF_TURN_DEGREES).rem_euclid(FULL_TURN_DEGREES) - HALF_TURN_DEGREES;
-    a + delta * t
 }
 
 /// The shorter way round, in radians: a pose's heading.
@@ -213,7 +208,7 @@ fn moved(
                 seconds,
             }
             .at(t),
-            rotation: std::array::from_fn(|i| lerp_degrees(ra.rotation[i], rb.rotation[i], t)),
+            rotation: blend_rotation(ra.rotation, rb.rotation, t),
             velocity: lerp3(ra.velocity, rb.velocity, t),
             ..ra
         }),

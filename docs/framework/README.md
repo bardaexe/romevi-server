@@ -779,7 +779,8 @@ table refuses it (a native with no name there, one known to crash, or one that t
 array), its arguments laid out
 as the script VM lays them out (an entity and a vector two cells each; a pointer parameter only
 ever a string or a buffer made here, never a number the server sent; a number for a one-cell
-`int`, `Any` or handle cut to 32 bits, and refused if it points into memory in use), its
+`int`, `Any` or handle cut to 32 bits, and refused if it points into memory in use, but for an `int`
+the handler reads as a whole number and nothing else, `romevi-natives/data/plain-numbers.tsv`), its
 handler checked to identify itself, and called under a guard (`romevi-game/src/image/guard.rs`). A
 native that faults may hold the game's native lock (`romevi-game/src/image/lock.rs`), and then no native
 could run again and the game would freeze, so after any fault the game ends at once

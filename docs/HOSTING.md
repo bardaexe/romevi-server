@@ -1257,7 +1257,7 @@ end)
   (`Hash64`: `REQUEST_MODEL`, `HAS_MODEL_LOADED` and the other 15) keeps all 64 bits, as
   `GET_ENTITY_MODEL` and `Hash.Model` give it: a Lua integer, often negative. A number that the
   player's game finds pointing into memory in use is refused with an error naming the native,
-  the parameter and your resource.
+  the parameter and your resource, but for an `int` the native only uses as a whole number.
 - **Entities** (`Entity`, `Ped`, `Vehicle`, `Object`) are not numbers in this game. Give a
   `Player`, `Vehicle`, `Ped`, `Object` or `Pickup` and it arrives as that game's own entity for
   it (a player as their ped there); if that game does not have it (out of range, another

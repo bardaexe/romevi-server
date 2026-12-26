@@ -49,8 +49,8 @@ impl Told {
     }
 }
 
-/// Every resource's texts, drawn this frame when `shown` (the player is in the world and no
-/// loading screen hides the UI). Inside the framework's script scope, in its tick.
+/// Every resource's texts, drawn this frame when `shown` (the player is in the world, and no
+/// loading screen and none of the game's menus is up). Inside the framework's script scope, in its tick.
 pub(crate) fn tick(game: &Game, shown: bool) {
     let mut screen = super::screen();
     if !shown || screen.texts.is_empty() {

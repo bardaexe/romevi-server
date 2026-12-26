@@ -93,41 +93,8 @@ local fail = api.Fail
 -- (1.8): the player it waited on left. `error(api.Quiet(why), 0)`.
 function api.Quiet(text) return P.quiet .. tostring(text) end
 
--- Edits from one name to the other: a letter added, removed or changed, or two swapped.
-local function distance(a, b)
-    local la, lb = #a, #b
-    local d = {}
-    for i = 0, la do d[i] = { [0] = i } end
-    for j = 0, lb do d[0][j] = j end
-    for i = 1, la do
-        for j = 1, lb do
-            local cost = (a:byte(i) == b:byte(j)) and 0 or 1
-            local best = d[i - 1][j] + 1
-            if d[i][j - 1] + 1 < best then best = d[i][j - 1] + 1 end
-            if d[i - 1][j - 1] + cost < best then best = d[i - 1][j - 1] + cost end
-            if i > 1 and j > 1 and a:byte(i) == b:byte(j - 1) and a:byte(i - 1) == b:byte(j)
-                and d[i - 2][j - 2] + 1 < best then
-                best = d[i - 2][j - 2] + 1
-            end
-            d[i][j] = best
-        end
-    end
-    return d[la][lb]
-end
-
 -- The name of `names` closest to `name`: the same but for case, or a close spelling.
-function api.Closest(name, names)
-    local lower = name:lower()
-    for _, candidate in ipairs(names) do
-        if candidate:lower() == lower then return candidate end
-    end
-    local best, score = nil, (#name // 3 > 1 and #name // 3 or 1) + 1
-    for _, candidate in ipairs(names) do
-        local d = distance(name, candidate)
-        if d < score then best, score = candidate, d end
-    end
-    return best
-end
+api.Closest = P.closest
 
 local function shown(key)
     if type(key) == 'string' then return "'" .. key .. "'" end

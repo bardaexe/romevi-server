@@ -3,6 +3,8 @@
 
 //! Running one native in the game: checked, laid out in the call memory, called.
 
+use std::sync::LazyLock;
+
 use romevi_game::image::Image;
 use romevi_natives::{Call, Failure, Scratch};
 use serde_json::Value;
@@ -21,6 +23,16 @@ pub(crate) enum Failed {
     Refused(String),
     /// The game's memory for natives is gone: going on would mean dropping calls.
     Fatal(crate::platform::fatal::Ending),
+}
+
+/// Whether the list of the arguments natives read as whole numbers was read from the executable the
+/// framework is made for, the only one it attaches to.
+fn whole_numbers_known() -> bool {
+    static KNOWN: LazyLock<bool> = LazyLock::new(|| {
+        let supported = romevi_game::image::SUPPORTED_BLAKE3.map(|byte| format!("{byte:02x}"));
+        romevi_natives::plain_numbers_build() == supported.concat()
+    });
+    *KNOWN
 }
 
 pub(super) fn ending(
@@ -60,11 +72,12 @@ pub(crate) fn execute_in(
         Err(Failure::Exhausted(exhausted)) => return Err(ending(resource, native, exhausted)),
     };
     // A resource's numbers are looked at here; the framework's own are hashes and counts it wrote itself.
-    let scripts = (resource != FRAMEWORK)
-        .then(|| call.numbers())
-        .into_iter()
-        .flatten();
-    for (index, number) in scripts {
+    let numbers: Vec<(usize, u32)> = match resource {
+        FRAMEWORK => Vec::new(),
+        _ if whole_numbers_known() => call.numbers().collect(),
+        _ => call.every_number().collect(),
+    };
+    for (index, number) in numbers {
         if let Err(in_use) = romevi_game::memory::check(number) {
             let parameter = &native.parameters[index];
             return Err(Failed::Refused(format!(
@@ -284,23 +297,14 @@ mod tests {
         let mut scratch = Scratch::heap(SCRATCH_BYTES);
         // Windows maps its shared user data at 0x7FFE0000; the bits above 32 are cut first.
         let shared = 0x7FFE_0010u64;
-        let asked_with = |number: u64| {
-            vec![
-                json!(null),
-                json!(number),
-                json!(null),
-                json!(false),
-                json!(false),
-            ]
-        };
+        let name = "_CREATE_LOCALIZED_TEXT_FROM_LABEL_WITH_ARG";
+        let asked_with = |number: u64| vec![json!(7), json!(0), json!(number)];
         for number in [shared, shared | 0x7FF6_0000_0000_0000] {
-            let asked = request("SET_ENTITY_HEALTH", asked_with(number));
-            match laid_out(&mut scratch, &asked) {
+            match laid_out(&mut scratch, &request(name, asked_with(number))) {
                 Err(Failed::Refused(error)) => {
                     assert!(
-                        error.starts_with(
-                            "SET_ENTITY_HEALTH: argument 2 (`int healthAmount`) from hud"
-                        ) && error.contains("0x7ffe0010 points into memory in use"),
+                        error.starts_with(&format!("{name}: argument 3 (`Any arg`) from hud"))
+                            && error.contains("0x7ffe0010 points into memory in use"),
                         "{error}"
                     );
                 }
@@ -310,20 +314,20 @@ mod tests {
         // The framework's own number is taken as it is.
         let own = Request {
             resource: Some(FRAMEWORK.into()),
-            ..request("SET_ENTITY_HEALTH", asked_with(shared))
+            ..request(name, asked_with(shared))
         };
         assert!(laid_out(&mut scratch, &own).is_ok());
-        // `Any` too; a string there is ROME VI's own pointer and goes through.
-        let any = romevi_natives::table()
-            .find("_CREATE_LOCALIZED_TEXT_FROM_LABEL_WITH_ARG")
-            .unwrap();
-        let asked = request(any.name, vec![json!(7), json!(0), json!(shared)]);
-        assert!(matches!(
-            laid_out(&mut scratch, &asked),
-            Err(Failed::Refused(error)) if error.contains("argument 3 (`Any arg`) from hud")
-        ));
-        let asked = request(any.name, vec![json!(7), json!(0), json!(250)]);
-        assert!(laid_out(&mut scratch, &asked).is_ok());
+        assert!(laid_out(&mut scratch, &request(name, asked_with(250))).is_ok());
+        // A health is read as a whole number, whatever a script gives, in the supported game.
+        assert!(whole_numbers_known());
+        let health = vec![
+            json!(null),
+            json!(shared),
+            json!(null),
+            json!(false),
+            json!(false),
+        ];
+        assert!(laid_out(&mut scratch, &request("SET_ENTITY_HEALTH", health)).is_ok());
         assert_eq!(scratch.used(), 0);
     }
 

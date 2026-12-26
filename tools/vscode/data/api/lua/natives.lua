@@ -10794,21 +10794,21 @@ function Native_Hud._GET_HOOKED_FISH_STATE(ped, outState) end
 function Native_Hud._GET_STORED_MESSAGES(i0, i1, i2) end
 
 ---_INSERT_LIST_MENU_ITEM `0x3D12B03B73A11760`. Name known: traced. [Reference](docs/natives/HUD.md)
----@param unused0 integer int
+---@param text integer ScrHandle
 ---@param b1 boolean BOOL
 ---@param b2 boolean BOOL
 ---@param b3 boolean BOOL
 ---@param i4 integer int
-function Native_Hud._INSERT_LIST_MENU_ITEM(unused0, b1, b2, b3, i4) end
+function Native_Hud._INSERT_LIST_MENU_ITEM(text, b1, b2, b3, i4) end
 
 ---_INSERT_LIST_MENU_ITEM_WITH_SUBTEXT `0xD508CB8181F36F94`. Name known: traced. [Reference](docs/natives/HUD.md)
----@param unused0 integer int
----@param unused1 integer int
+---@param text integer ScrHandle
+---@param subtext integer ScrHandle
 ---@param b2 boolean BOOL
 ---@param b3 boolean BOOL
 ---@param b4 boolean BOOL
 ---@param i5 integer int
-function Native_Hud._INSERT_LIST_MENU_ITEM_WITH_SUBTEXT(unused0, unused1, b2, b3, b4, i5) end
+function Native_Hud._INSERT_LIST_MENU_ITEM_WITH_SUBTEXT(text, subtext, b2, b3, b4, i5) end
 
 ---_IS_LOCALIZED_TEXT_EMPTY `0x018EAFFAA2C501E5`. Name known: vise:proposed. [Reference](docs/natives/HUD.md)
 ---@param text romevi.native.Out|romevi.native.Struct? Any*
@@ -11487,8 +11487,8 @@ function Native_Hud._UPDATE_LIST_MENU_ITEM_TEXT(any0, i1) end
 ---@field _GET_ENTITY_RENDER_TARGET_ID fun(entity: romevi.native.Entity, i1: integer)
 ---@field _GET_HOOKED_FISH_STATE fun(ped: romevi.native.Entity, outState: romevi.native.Out|romevi.native.Struct?)
 ---@field _GET_STORED_MESSAGES fun(i0: integer, i1: integer, i2: integer)
----@field _INSERT_LIST_MENU_ITEM fun(unused0: integer, b1: boolean, b2: boolean, b3: boolean, i4: integer)
----@field _INSERT_LIST_MENU_ITEM_WITH_SUBTEXT fun(unused0: integer, unused1: integer, b2: boolean, b3: boolean, b4: boolean, i5: integer)
+---@field _INSERT_LIST_MENU_ITEM fun(text: integer, b1: boolean, b2: boolean, b3: boolean, i4: integer)
+---@field _INSERT_LIST_MENU_ITEM_WITH_SUBTEXT fun(text: integer, subtext: integer, b2: boolean, b3: boolean, b4: boolean, i5: integer)
 ---@field _IS_LOCALIZED_TEXT_EMPTY fun(text: romevi.native.Out|romevi.native.Struct?)
 ---@field _IS_UI_MESSAGE_QUEUE_EMPTY fun()
 ---@field _REMOVE_COP_BLIP_FROM_PED fun(unused0: romevi.native.Entity)
@@ -38807,8 +38807,8 @@ function Native_Task.TASK_LEAVE_VEHICLE(ped, vehicle, flags, unkPed, floatAndVal
 
 ---TASK_LOOK_AT_ENTITY `0x794E332BFAC1C285`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---@param entity romevi.native.Entity Entity
----@param unused2 integer int
----@param unused3 integer int
+---@param unused2 integer ScrHandle
+---@param unused3 integer ScrHandle
 ---@param i3 integer int
 ---@param b4 boolean BOOL
 ---@param i5 integer int

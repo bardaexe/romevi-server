@@ -82,6 +82,7 @@ server	others	romevi-client: static KEPT: Mutex<Option<keep::Kept>> = Mutex::new
 server	attributes	romevi-client: static KEPT: Mutex<Option<keep::Ranks>> = Mutex::new(None)
 server	spawn	romevi-client: static KEPT: Mutex<Vec<String>> = Mutex::new(Vec::new())
 run	the key prompts, the same on every server	romevi-client: static KINDS: Mutex<Option<HashMap<u64, Kind>>> = Mutex::new(None)
+run	the game's build, the same on every server	romevi-client: static KNOWN: LazyLock<bool> = LazyLock::new(|| { let supported = romevi_game::image::SUPPORTED_BLAKE3.map(|byte| format!("{byte:02x}")); romevi_natives::plain_numbers_build() == supported.concat() })
 run	set once for the game run	romevi-client: static KNOWN: OnceLock<(bool, bool)> = OnceLock::new()
 server	spawn	romevi-client: static LANDED: AtomicBool = AtomicBool::new(false)
 run	the player's flags, the same on every server	romevi-client: static LAST: Mutex<Option<(Instant, Value)>> = Mutex::new(None)

@@ -10,7 +10,7 @@
 - A weapon a resource takes from a player leaves their weapon wheel too.
 - Some of the game's native functions are no longer available to resources. The reference marks them.
 - Names are no longer drawn over players' heads by the game; a resource can draw its own.
-- `player:Notify` without a `kind` shows the game's help box at the top left. For the line it was before, pass `kind = 'toast'`.
+- `player:Notify` without a `kind` shows the game's help box at the top left. `kind = 'toast'` shows a line at the right.
 - Pages of your resources reach only sites on the internet. A site whose name leads to a player's own PC or home network is refused.
 - Telemetry has no setting any more. Every player reads what is recorded and accepts it before the first server.
 
@@ -34,6 +34,7 @@
 - The server says at start how much network buffer the system gives it, and on Linux how to raise it when it is too small for a busy server.
 - Moving pages are drawn with the game's own frames.
 - Notices are shown whole, up to 200 letters, instead of being cut.
+- When a player's game hangs or loads, the people, vehicles and objects it moved go on in another player's game nearby, or wait where they are.
 - Pages and radio reach a site on the web only with the player's own yes.
 
 **Fixed**
@@ -45,6 +46,9 @@
 - A resource can read its own PNG pictures, for the phone's icons and albums.
 - A resource that stops gives the player back what it changed: they are no longer left invisible, frozen, invincible or with a faded screen.
 - Every door of a vehicle opens, shuts and comes off the same for everyone.
+- Natives that take a whole number, such as a bone, a count or a hash, no longer refuse it at random.
+- A mistyped name on a player in a script is named in the error, with the name you may have meant.
+- Headings and rotations are degrees in every function of ROME VI, given and taken, and every game shows what a resource turns as asked. Only the game's own natives count radians.
 - A player whose game takes the server's messages too slowly no longer makes the server use more and more memory.
 
 Everything in detail: https://docs.romevi.net/owners/updating and, for script developers, https://docs.romevi.net/developers/migrating

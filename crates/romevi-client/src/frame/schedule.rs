@@ -108,8 +108,10 @@ fn close_when_lost(game: &Game, session: &Session, view: &crate::platform::sessi
 /// game's movies (Scaleform), whose draws the game's update gathers after the scripts.
 fn drawn_over(game: &Game, in_world: bool) {
     crate::pages::dui::tick(game);
-    // Resources' texts on the screen, over the world and under the game's movies.
-    let texts_shown = in_world && !crate::platform::join::hides_ui();
+    // Resources' texts on the screen, over the world and under the game's movies. Not over the
+    // game's own menus (its map, a shop's menu), which a text would lie across.
+    let menu = || romevi_game::ui::open_screens::now(game.image()).menu;
+    let texts_shown = in_world && !crate::platform::join::hides_ui() && !menu();
     crate::ingame::screen_text::tick(game, texts_shown);
     // SAFETY: called from `tick`, inside the owner's scope on the game's main thread, after the
     // in-game functions ran.

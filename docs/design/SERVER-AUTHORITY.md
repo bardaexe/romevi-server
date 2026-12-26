@@ -353,6 +353,9 @@ game to simulate it, whatever its kind** (`world/entities/silence.rs`):
    an entity for 3 s (8 s after it was given, while its model may load) and it is taken away.
    A line that loses one datagram in twenty loses five such words in a row once in three
    million; one that stands still for a second is no silence.
+   An overloaded server takes only some of a game's syncs, and the words may be in the others. So
+   time alone does not count: the server has to have taken 60 syncs of that game (3 s of them at
+   the full pace) without a word of the entity, or none of its syncs at all for 3 s.
 2. It goes to the game near it that would have it, with the speed it had. The silent one is passed
    over for 4 s, twice as long each time in a row, at most a minute; its late reports carry an old
    generation and are dropped. So nothing goes back and forth. Until it speaks again it is given

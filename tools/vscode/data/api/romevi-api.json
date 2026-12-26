@@ -81178,8 +81178,8 @@
         "hash": "0x3D12B03B73A11760",
         "params": [
           {
-            "name": "unused0",
-            "type": "int"
+            "name": "text",
+            "type": "ScrHandle"
           },
           {
             "name": "b1",
@@ -81214,12 +81214,12 @@
         "hash": "0xD508CB8181F36F94",
         "params": [
           {
-            "name": "unused0",
-            "type": "int"
+            "name": "text",
+            "type": "ScrHandle"
           },
           {
-            "name": "unused1",
-            "type": "int"
+            "name": "subtext",
+            "type": "ScrHandle"
           },
           {
             "name": "b2",
@@ -149501,7 +149501,7 @@
           },
           {
             "name": "unused4",
-            "type": "int"
+            "type": "Any*"
           },
           {
             "name": "unused5",
@@ -149613,7 +149613,7 @@
           },
           {
             "name": "unused4",
-            "type": "int"
+            "type": "Any*"
           },
           {
             "name": "unused5",
@@ -149665,7 +149665,7 @@
           },
           {
             "name": "unused4",
-            "type": "int"
+            "type": "Any*"
           },
           {
             "name": "unused5",
@@ -165451,11 +165451,11 @@
         "params": [
           {
             "name": "unused0",
-            "type": "int"
+            "type": "Any*"
           },
           {
             "name": "unused1",
-            "type": "int"
+            "type": "Any*"
           },
           {
             "name": "unused2",
@@ -165527,11 +165527,11 @@
         "params": [
           {
             "name": "unused0",
-            "type": "int"
+            "type": "Any*"
           },
           {
             "name": "unused1",
-            "type": "int"
+            "type": "Any*"
           },
           {
             "name": "i2",
@@ -165559,11 +165559,11 @@
         "params": [
           {
             "name": "unused0",
-            "type": "int"
+            "type": "Any*"
           },
           {
             "name": "unused1",
-            "type": "int"
+            "type": "Any*"
           },
           {
             "name": "i2",
@@ -166253,7 +166253,7 @@
         "params": [
           {
             "name": "unused0",
-            "type": "int"
+            "type": "Any*"
           },
           {
             "name": "unused1",
@@ -180470,11 +180470,11 @@
           },
           {
             "name": "unused2",
-            "type": "int"
+            "type": "ScrHandle"
           },
           {
             "name": "unused3",
-            "type": "int"
+            "type": "ScrHandle"
           },
           {
             "name": "i3",

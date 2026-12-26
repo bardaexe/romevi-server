@@ -41,8 +41,8 @@ end)
 | [`ScreenText.RemoveAll()`](ref:function/ScreenText.RemoveAll) | `boolean` | Takes every text of the resource off; another resource's stay. |
 | [`ScreenText.GetWidth(text, options?)`](ref:function/ScreenText.GetWidth) | `number?` | How wide the text would be, 0 to 1 of the screen; nil until the game's fonts are read. |
 
-Texts show while the player is in the world, over it and under the game's own menus; none shows
-under a loading screen. A text belongs to the resource, not to the run that set it: it stays after the function returns,
+Texts show while the player is in the world. They are away while one of the game's own menus is
+open (the pause menu with its map, a shop's menu) and while a loading screen is up. A text belongs to the resource, not to the run that set it: it stays after the function returns,
 until it is removed, the resource stops, or the player leaves the server. Setting the same text
 again every frame changes nothing, so a loop may simply set it each time.
 

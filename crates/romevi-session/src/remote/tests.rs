@@ -335,3 +335,45 @@ fn what_this_game_simulates_has_the_server_s_change_together_with_its_order() {
     let drawn = &remotes.entities(231.0, Some(other))[0];
     assert_eq!((drawn.generation, drawn.body.position[0]), (2, 3.0));
 }
+
+/// A driver at `x`, their car doing `speed` along x.
+fn driving(x: f32, speed: f32) -> Transform {
+    let ride = crate::Ride {
+        position: [x, 0.0, 0.0],
+        rotation: [0.0; 3],
+        velocity: [speed, 0.0, 0.0],
+        model: 1,
+        seat: crate::DRIVER,
+    };
+    let velocity = [speed, 0.0, 0.0];
+    let action = Action {
+        velocity,
+        ..Action::default()
+    };
+    let pose = Transform::new([x, 0.0, 0.0], 0.0).unwrap();
+    let pose = pose.with_action(action).unwrap();
+    pose.with_ride(Some(ride)).unwrap()
+}
+
+#[test]
+fn a_car_put_somewhere_else_with_its_driver_is_there_at_once_and_a_fast_one_drives() {
+    let me = PlayerId::new(9);
+    let place = |remotes: &Remotes, local: f64| {
+        let (_, pose) = remotes.poses(local)[0];
+        pose.ride().unwrap().position[0]
+    };
+    // 60 m/s, a view every 50 ms: 3 m each, drawn in between.
+    let mut remotes = Remotes::default();
+    for n in 0..10u32 {
+        let x = n as f32 * 3.0;
+        let at = n * 50;
+        remotes.receive(at, f64::from(at), &[(me, Some(driving(x, 60.0)))], &[]);
+    }
+    let driven = place(&remotes, 450.0);
+    assert!(driven > 15.0 && driven < 27.0, "{driven}");
+    // Put 300 m on: there with the view that says so, never on the way.
+    remotes.receive(500, 500.0, &[(me, Some(driving(327.0, 0.0)))], &[]);
+    for local in [500.0, 520.0, 550.0, 600.0] {
+        assert_eq!(place(&remotes, local), 327.0, "{local}");
+    }
+}
