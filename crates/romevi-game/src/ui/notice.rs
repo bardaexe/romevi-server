@@ -19,12 +19,14 @@ use std::ffi::CString;
 use std::sync::OnceLock;
 
 use super::code::{self, Code};
-use super::notice_fit::{self, Shown};
+use super::notice_fit::{self, Rooms};
 use super::{
     ALLOCATE, NOTICE_BANNER, NOTICE_BIG, NOTICE_CARD, NOTICE_MANAGER, NOTICE_POST,
-    NOTICE_SET_STRING, NOTICE_TIP, NOTICE_TOAST,
+    NOTICE_SET_STRING, NOTICE_TIP, NOTICE_TOAST, TEXT_SIZE,
 };
 use crate::image::Image;
+
+pub use super::notice_fit::Shown;
 
 /// The record header: category, buttons, two sounds, type, seconds.
 const CATEGORY: usize = 0x34;
@@ -129,43 +131,63 @@ pub fn supported(image: &Image) -> bool {
 
 /// How long a notice is asked to stay: `seconds` when given and sensible, else its own; at most
 /// [`MOST_SECONDS`].
-fn seconds(shown: &Shown, seconds: Option<f32>) -> f32 {
+pub fn stays(shown: &Shown, seconds: Option<f32>) -> f32 {
     seconds
         .filter(|s| s.is_finite() && *s > 0.0)
         .unwrap_or_else(|| shown.seconds())
         .min(MOST_SECONDS)
 }
 
-/// Show `title` and `line` as `kind`, or as the kind that shows them whole: the type and id of each
-/// notice posted, none when the game took none.
+/// What the notices have room for at the text size this player set; the normal size's when the
+/// setting cannot be read.
+///
+/// # Safety
+/// As [`parts`].
+unsafe fn rooms(image: &Image) -> &'static Rooms {
+    let mut size = Rooms::NORMAL_SIZE;
+    if code::holds(image, &TEXT_SIZE) {
+        let read = image.at(TEXT_SIZE.rva) as usize;
+        let mut body = || {
+            // SAFETY: the function was checked against its bytes; it takes nothing and only reads.
+            size = unsafe {
+                let read: unsafe extern "C" fn() -> u32 = std::mem::transmute(read);
+                read()
+            };
+        };
+        // SAFETY: the caller's promise. A read that faulted left the normal size.
+        unsafe { super::under_native_lock(image, "reading the text size", &mut body) };
+    }
+    Rooms::at(size)
+}
+
+/// What shows `title` and `line` whole, as `kind` or as the kind that has room: one notice, or a
+/// long text's parts, to be posted one after the other ([`post`]). None when there is nothing to
+/// show, or this game posts no notices.
 ///
 /// # Safety
 /// On the framework's script thread, inside its scope (the features' tick).
-pub unsafe fn show(
-    image: &Image,
-    kind: &'static Kind,
-    title: &str,
-    line: &str,
-    seconds: Option<f32>,
-) -> Vec<(u32, u32)> {
-    let Some(shown) = notice_fit::shown(kind, title, line) else {
-        return Vec::new();
-    };
+pub unsafe fn parts(image: &Image, kind: &'static Kind, title: &str, line: &str) -> Vec<Shown> {
     if !supported(image) {
         return Vec::new();
     }
     // SAFETY: the caller's promise.
-    let post = |shown: &Shown| unsafe { post(image, shown, self::seconds(shown, seconds)) };
-    if let Some(id) = post(&shown) {
-        return vec![(shown.kind.ty, id)];
-    }
-    if shown.kind.name != "tip" {
+    let rooms = unsafe { rooms(image) };
+    notice_fit::shown(kind, title, line, rooms)
+        .map(|shown| notice_fit::parts(&shown, rooms))
+        .unwrap_or_default()
+}
+
+/// What shows the words of a help box the game refused, as it does while the player turned its help
+/// off; none for another kind.
+///
+/// # Safety
+/// As [`parts`].
+pub unsafe fn instead(image: &Image, refused: &Shown) -> Vec<Shown> {
+    if refused.kind.name != "tip" {
         return Vec::new();
     }
-    notice_fit::without_tips(&shown)
-        .iter()
-        .filter_map(|toast| Some((toast.kind.ty, post(toast)?)))
-        .collect()
+    // SAFETY: the caller's promise.
+    notice_fit::without_tips(refused, unsafe { rooms(image) })
 }
 
 /// `text` as a record's field takes it.
@@ -175,11 +197,15 @@ fn written(text: &str) -> CString {
     CString::new(escaped).unwrap_or_default()
 }
 
-/// Post a notice; its id, or none when the game has no manager or refused it.
+/// Post a notice for `seconds` ([`stays`]): its type and id, or none when the game has no manager
+/// or refused it.
 ///
 /// # Safety
-/// As [`show`]; the game is [`supported`].
-unsafe fn post(image: &Image, shown: &Shown, seconds: f32) -> Option<u32> {
+/// As [`parts`].
+pub unsafe fn post(image: &Image, shown: &Shown, seconds: f32) -> Option<(u32, u32)> {
+    if !supported(image) {
+        return None;
+    }
     let kind = shown.kind;
     let fields = [(kind.title_at, &shown.title), (kind.line_at, &shown.line)];
     let fields = fields.map(|(at, words)| (at, written(words)));
@@ -233,7 +259,7 @@ unsafe fn post(image: &Image, shown: &Shown, seconds: f32) -> Option<u32> {
     };
     // SAFETY: the caller's promise; the body calls only the checked functions.
     let ran = unsafe { super::under_native_lock(image, "posting a notice", &mut body) };
-    (ran && id != 0).then_some(id)
+    (ran && id != 0).then_some((kind.ty, id))
 }
 
 #[cfg(test)]
@@ -256,14 +282,15 @@ mod tests {
 
     #[test]
     fn a_notice_stays_its_own_time_or_what_was_asked_up_to_thirty_seconds() {
-        let tip = notice_fit::shown(kind("tip").unwrap(), "", "Hi").unwrap();
-        assert_eq!(seconds(&tip, None), 7.5);
-        assert_eq!(seconds(&tip, Some(2.0)), 2.0);
-        assert_eq!(seconds(&tip, Some(90.0)), MOST_SECONDS);
-        assert_eq!(seconds(&tip, Some(f32::NAN)), 7.5);
-        assert_eq!(seconds(&tip, Some(-1.0)), 7.5);
-        let long = notice_fit::shown(kind("tip").unwrap(), "", &"word ".repeat(200)).unwrap();
-        assert_eq!(seconds(&long, None), MOST_SECONDS);
+        let tip = notice_fit::shown(kind("tip").unwrap(), "", "Hi", Rooms::at(1)).unwrap();
+        assert_eq!(stays(&tip, None), 7.5);
+        assert_eq!(stays(&tip, Some(2.0)), 2.0);
+        assert_eq!(stays(&tip, Some(90.0)), MOST_SECONDS);
+        assert_eq!(stays(&tip, Some(f32::NAN)), 7.5);
+        assert_eq!(stays(&tip, Some(-1.0)), 7.5);
+        let words = "word ".repeat(200);
+        let long = notice_fit::shown(kind("tip").unwrap(), "", &words, Rooms::at(1)).unwrap();
+        assert_eq!(stays(&long, None), MOST_SECONDS);
     }
 
     #[test]

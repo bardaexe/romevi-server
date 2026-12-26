@@ -275,7 +275,7 @@ A page is a site of its own, drawn over the game. It reaches only its resource's
 sites its manifest names in [`ui_sites`](ref:manifest/ui_sites): none by default. List only the
 `https://` hosts the page needs. A listed site is reached only at addresses on the internet: a
 name that leads to the player's PC, their home network or a reserved address is refused when the
-page connects, on Windows and on Linux and the Steam Deck alike, and pages use no proxy. Each player is asked, once for your server, whether your pages
+page connects, on Windows and on Linux and the Steam Deck (tried on Windows only), and pages use no proxy. Each player is asked, once for your server, whether your pages
 may reach those sites, and only their own click answers: a site they did not allow stays out of
 reach. Its only way to the server is `Nui.call`, answered by your `Nui.OnCallback`. See
 [Pages](pages.md).

@@ -228,6 +228,10 @@ The kinds are the game's own, each in its own place:
 A text is never cut: when a `'card'`, a `'big'` or a `'banner'` has no room for it, the player gets
 it as a `'tip'`. A text is at most 200 letters, and a title at most 60 bytes.
 
+The table is for the game's normal text size. A player can set larger letters in the game's settings,
+and each kind has less room then: a `'card'` comes as a `'tip'` sooner, and a long `'tip'` or
+`'toast'` comes in parts, one after the other. You don't have to do anything for that.
+
 - **A new line** in the text is a new line on the screen.
 - **Letters.** Letters the game's own fonts don't have, such as Hebrew, show as empty boxes.
 - **`<`, `>` and `&`** are shown as they are: a text cannot bring markup of its own.

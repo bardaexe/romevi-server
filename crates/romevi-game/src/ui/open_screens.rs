@@ -7,8 +7,9 @@
 // behind a trait, and only when every address can be read.
 
 //! Which of the game's own screens is open, read from the title: its front end, a pause, the pause
-//! or a shop's menu, or the weapon and radio wheel. The map is not told apart: the game pauses
-//! behind it, so it counts as a menu.
+//! or a shop's menu, or the weapon and radio wheel. The map is not told apart and counts as a menu:
+//! the game pauses behind it, or, on a server, where that pause is refused, the map keeps asking for
+//! it ([`crate::clock::menu_open`]).
 
 use super::pause::apps::{self, PAUSE_MENU, PHASE_SHOWN};
 use super::pause::code::SCREEN_MANAGER;
@@ -67,7 +68,16 @@ fn read(memory: &impl Memory, base: u64) -> Open {
 
 /// What is open now.
 pub fn now(image: &Image) -> Open {
-    read(image, image.at(0))
+    with_the_map(read(image, image.at(0)), crate::clock::menu_open())
+}
+
+/// `open`, with the pause menu or the map (`asks`: it asks for a pause it is refused) as the menu
+/// it is.
+fn with_the_map(open: Open, asks: bool) -> Open {
+    Open {
+        menu: open.menu || asks,
+        wheel: open.wheel && !asks,
+    }
 }
 
 #[cfg(test)]
@@ -146,6 +156,18 @@ mod tests {
         assert_eq!(read(&shop, BASE), MENU);
         let pause = title([(PAUSE_MENU, shown), (WHEEL, IDLE), (SHOP_MENU, IDLE)]);
         assert_eq!(read(&pause, BASE), MENU);
+    }
+
+    #[test]
+    fn a_menu_that_asks_for_a_pause_is_open_and_hides_the_wheel() {
+        let wheel = Open {
+            menu: false,
+            wheel: true,
+        };
+        assert_eq!(with_the_map(NOTHING, true), MENU);
+        assert_eq!(with_the_map(wheel, true), MENU);
+        assert_eq!(with_the_map(wheel, false), wheel);
+        assert_eq!(with_the_map(NOTHING, false), NOTHING);
     }
 
     #[test]

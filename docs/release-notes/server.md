@@ -26,7 +26,10 @@
 - Resources can draw text on each player's screen in the game's own fonts: https://docs.romevi.net/developers/screen-text
 - Resources can play the game's particle effects, once or lasting, for every player near them: https://docs.romevi.net/developers/particle-effects
 - Resources can open, shut, read and take off every door of a vehicle, numbers 0 to 31, not only the first six.
-- You can limit how many connections one address may open at once: `connections_per_address` under `[players]`.
+- A server takes up to 2048 players. In our test with simulated players it kept its full pace with 512; how many yours carries depends on its PC and your resources.
+- Signed-in players count per account, not per address, so any number of them can share one address.
+- You can set how many connections one address may open at once, up to 4160: `connections_per_address` under `[players]`. The log says when that limit turns connections away.
+- Behind a proxy that forwards players from its own addresses, list those: `shared_addresses` under `[players]`.
 
 **Improved**
 - A resource that does not start is listed by `resources` on the console, with its reason.
@@ -34,6 +37,7 @@
 - The server says at start how much network buffer the system gives it, and on Linux how to raise it when it is too small for a busy server.
 - Moving pages are drawn with the game's own frames.
 - Notices are shown whole, up to 200 letters, instead of being cut.
+- A connection that nobody uses is closed after 90 seconds.
 - When a player's game hangs or loads, the people, vehicles and objects it moved go on in another player's game nearby, or wait where they are.
 - Pages and radio reach a site on the web only with the player's own yes.
 
@@ -48,6 +52,7 @@
 - Every door of a vehicle opens, shuts and comes off the same for everyone.
 - Natives that take a whole number, such as a bone, a count or a hash, no longer refuse it at random.
 - A mistyped name on a player in a script is named in the error, with the name you may have meant.
+- Long notifications were cut for players who use larger text in the game's settings.
 - Headings and rotations are degrees in every function of ROME VI, given and taken, and every game shows what a resource turns as asked. Only the game's own natives count radians.
 - A player whose game takes the server's messages too slowly no longer makes the server use more and more memory.
 

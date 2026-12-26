@@ -31,6 +31,25 @@ const SETTLES_WITHIN: f32 = 0.5;
 /// How far one brought somewhere sinks in a frame, in metres.
 const SINKS: f32 = 0.006;
 
+/// The game moves a ped it takes less care of only every so many frames, for all of them at once.
+const SKIPS: u32 = 6;
+
+/// Metres a second gained every second by one that runs against being held, and the most.
+const CLIMBS: f32 = 5.0;
+const CLIMBS_TO: f32 = 10.0;
+
+/// How it stops when told to stand after a run (all three measured in the game).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) enum Stops {
+    /// It slows down.
+    #[default]
+    Slowing,
+    /// It gets faster against being held.
+    Climbing,
+    /// It runs on, and is moved every [`SKIPS`] frames only.
+    Leaping,
+}
+
 /// A walking task.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Task {
@@ -50,6 +69,8 @@ pub(super) struct Ped {
     speed: f32,
     standing: f32,
     task: Option<Task>,
+    pub stops: Stops,
+    skipped: (u32, f32),
 }
 
 /// The short way from `from` to `to`.
@@ -94,11 +115,28 @@ impl Ped {
         }
     }
 
+    /// Stopped outright.
+    pub(super) fn halt(&mut self) {
+        (self.task, self.speed) = (None, 0.0);
+    }
+
     /// One frame of the game, `dt` seconds.
     pub(super) fn frame(&mut self, dt: f32) {
+        let mut dt = dt;
+        if self.stops == Stops::Leaping {
+            self.skipped = (self.skipped.0 + 1, self.skipped.1 + dt);
+            if self.skipped.0 < SKIPS {
+                return;
+            }
+            dt = std::mem::take(&mut self.skipped).1;
+        }
         let Some(task) = self.task else {
             self.standing = 0.0;
-            self.speed = (self.speed - LOSES * dt).max(0.0);
+            self.speed = match self.stops {
+                Stops::Slowing => (self.speed - LOSES * dt).max(0.0),
+                Stops::Climbing if self.speed > 0.0 => (self.speed + CLIMBS * dt).min(CLIMBS_TO),
+                Stops::Climbing | Stops::Leaping => self.speed,
+            };
             self.stride(dt);
             return;
         };

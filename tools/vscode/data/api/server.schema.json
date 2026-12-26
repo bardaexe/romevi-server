@@ -1438,13 +1438,27 @@
         },
         "connections_per_address": {
           "default": 0,
-          "description": "The most connections open at once from one IP address (an IPv6 address counts as its /64 network), 1 to 32; 0, the default, leaves only the server's own limit of 32.\n\nRead when the server starts.",
-          "maximum": 32,
+          "description": "The most connections open at once from one IP address (an IPv6 address counts as its /64 network), 1 to 4160; 0, the default, keeps the server's default of 32.\n\nRead when the server starts.",
+          "maximum": 4160,
           "minimum": 0,
           "type": "integer",
           "x-taplo": {
             "links": {
               "key": "https://docs.romevi.net/reference/setting/sv_connections_per_address"
+            }
+          }
+        },
+        "shared_addresses": {
+          "description": "The addresses or networks of a proxy or DDoS protection service that forwards players from its own addresses: each may hold every slot's connections.\n\nRead when the server starts.",
+          "items": {
+            "pattern": "^\\S+$",
+            "type": "string"
+          },
+          "maxItems": 16,
+          "type": "array",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/sv_shared_addresses"
             }
           }
         }

@@ -121,6 +121,16 @@ fn carry_out(game: &Game, ped: &Value, step: &Step) {
     }
     match step.task {
         None => {}
+        Some(Task::Halt) => {
+            game.run(
+                native!("CLEAR_PED_TASKS_IMMEDIATELY"),
+                &[ped.clone(), json!(false), json!(false)],
+            );
+            game.run(
+                native!("TASK_STAND_STILL"),
+                &[ped.clone(), json!(UNTIL_TOLD)],
+            );
+        }
         Some(Task::Stand) => {
             game.run(
                 native!("TASK_STAND_STILL"),
@@ -190,6 +200,7 @@ impl Step {
             Some(Task::Walk { .. }) => Some("walk"),
             Some(Task::Aim { .. }) => Some("aim"),
             Some(Task::Stand) => Some("stand"),
+            Some(Task::Halt) => Some("halt"),
             None => None,
         }
     }

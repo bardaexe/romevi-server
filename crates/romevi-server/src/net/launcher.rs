@@ -15,9 +15,17 @@ use crate::app::Hub;
 use crate::identity::launcher::PROFILE_ASK;
 use crate::identity::launcher::leases::{LIFE, Owner};
 use crate::identity::launcher::seal::{decode, seal};
+use crate::net::connection::Link;
 
 /// The longest request taken, in bytes, once opened.
 pub(crate) const MAX_REQUEST: usize = 2048;
+
+/// The lease a stream opened, and the profile its ticket proved (none: a launcher that knew
+/// the join key).
+pub(crate) struct Opened {
+    pub(crate) token: String,
+    pub(crate) profile: Option<u64>,
+}
 
 /// Where one lease stream is.
 pub(crate) struct Stream<'a> {
@@ -60,11 +68,13 @@ impl Hub {
         &self,
         wire: Wire<S>,
         first: &str,
+        link: &Link,
     ) -> Result<(), Error> {
         let mut opened = None;
-        let result = self.lease_stream(wire, first, &mut opened);
-        if let Some(token) = opened {
-            self.lease_ended(&token);
+        let result = self.lease_stream(wire, first, &mut opened, link);
+        link.leased.store(false, Ordering::Release);
+        if let Some(opened) = opened {
+            self.lease_ended(&opened.token);
         }
         result
     }
@@ -87,12 +97,14 @@ impl Hub {
     }
     /// One launcher stream, from its first line (`first`) to its end. Each answer is written
     /// before the next request is read. A refusal is the plain `ERROR launcher` and ends the
-    /// stream; so does the end of the stream's lease. `opened` is the lease once it opened.
+    /// stream; so does the end of the stream's lease. `opened` is the lease once it opened;
+    /// one opened for a profile counts `link` toward that profile ([`Link::vouch_for`]).
     pub(crate) fn lease_stream<S: Duplex>(
         &self,
         mut wire: Wire<S>,
         first: &str,
-        opened: &mut Option<String>,
+        opened: &mut Option<Opened>,
+        link: &Link,
     ) -> Result<(), Error> {
         let mut stream = Stream {
             peer: None,
@@ -104,6 +116,14 @@ impl Hub {
             let Ok(answer) = self.lease_answer(&line, &mut stream, opened) else {
                 return wire.write("ERROR launcher");
             };
+            if let Some(Opened {
+                profile: Some(profile),
+                ..
+            }) = opened
+            {
+                link.vouch_for(&self.vouched, *profile);
+            }
+            link.leased.store(stream.lease.is_some(), Ordering::Release);
             wire.write(&answer)?;
             if stream.lease.is_none() {
                 return Ok(());
@@ -117,7 +137,7 @@ impl Hub {
         &'a self,
         line: &str,
         stream: &mut Stream<'a>,
-        opened: &mut Option<String>,
+        opened: &mut Option<Opened>,
     ) -> Result<String, Error> {
         let (theirs, cipher, request) = self.open_launcher(line)?;
         if *stream.peer.get_or_insert(theirs) != theirs {
@@ -157,7 +177,7 @@ impl Hub {
         &'a self,
         request: &Value,
         stream: &mut Stream<'a>,
-        opened: &mut Option<String>,
+        opened: &mut Option<Opened>,
     ) -> Result<Value, Error> {
         let ticket = request["ticket"]
             .as_str()
@@ -187,7 +207,10 @@ impl Hub {
         if features.is_some_and(|list| list.iter().any(|f| f.as_str() == Some(PROFILE_ASK))) {
             self.launchers.allow_prompts(&token);
         }
-        *opened = Some(token.clone());
+        *opened = Some(Opened {
+            token: token.clone(),
+            profile,
+        });
         Ok(json!({
             "lease": token,
             "ttl_ms": ttl_ms(),

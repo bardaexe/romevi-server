@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 27,
-    "settings": 205,
+    "settings": 206,
     "shapes": 92
   },
   "classes": [
@@ -41543,24 +41543,25 @@
       "name": "sv_connections_per_address",
       "table": "players",
       "key": "connections_per_address",
-      "summary": "The most connections open at once from one IP address (an IPv6 address counts as its /64 network), 1 to 32; 0, the default, leaves only the server's own limit of 32.",
-      "description": "Each player's PC holds two connections, the game's and the launcher's, and one more for a moment\nwhile the game reconnects: allow three for each player you expect behind one address. One more\nis refused in the handshake, before it costs the server a thread, and the player's game says the\nserver is full. This PC is never counted; players who come through the owner's relays count by\ntheir own address. Leave it off behind a proxy or a DDoS protection service that forwards\nplayers from its own addresses: every player would look like the same address. Read at start.",
+      "summary": "The most connections open at once from one IP address (an IPv6 address counts as its /64 network), 1 to 4160; 0, the default, keeps the server's default of 32.",
+      "description": "Each player's PC holds two connections, the game's and the launcher's, and one more for a moment\nwhile the game reconnects: allow three for each player you expect behind one address (a\ndormitory, an internet café, a mobile network's shared address, a proxy). One more is refused in\nthe handshake, before it costs the server a thread, and the player's game says the server is\nfull. How fast an address may open connections follows the limit: an address may open all of\nthem within ten seconds, and never fewer than twenty (the default, about two joins a second).\nThis PC is never counted; players who come through the owner's relays count by their own\naddress. A connection that has shown a valid sign-in ticket (its launcher's lease or its\ngame's seat) stops counting toward its address and counts toward its account instead, at\nmost four for one account: on a server with accounts the limit holds only the connections not\nsigned in yet. Raise it no further than the players behind one address need. When the\nlimit turns players away, the log says so once a minute. Read at start.",
       "type": "whole",
       "file_type": "integer",
-      "takes": "a whole number from 0 to 32",
+      "takes": "a whole number from 0 to 4160",
       "range": {
         "min": 0.0,
-        "max": 32.0,
+        "max": 4160.0,
         "unit": null
       },
       "default": "0",
       "live": false,
       "secret": false,
       "convar": false,
-      "example": "[players]\nconnections_per_address = 6",
+      "example": "[players]\nconnections_per_address = 48",
       "console_example": null,
       "see": [
-        "ref:setting/sv_connecting_max"
+        "ref:setting/sv_connecting_max",
+        "ref:setting/sv_shared_addresses"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -41672,6 +41673,28 @@
       "console_example": null,
       "see": [
         "ref:setting/sv_relay"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/sv_shared_addresses",
+      "name": "sv_shared_addresses",
+      "table": "players",
+      "key": "shared_addresses",
+      "summary": "The addresses or networks of a proxy or DDoS protection service that forwards players from its own addresses: each may hold every slot's connections.",
+      "description": "Up to 16 addresses (`203.0.113.7`) or networks (`198.51.100.0/24`, `2001:db8:5::/48`). Each\naddress in the list may hold two connections for each slot of `server.max_players` and 64 for\nthose joining (4160 at 2048 slots), and open all of them within ten seconds, in place of the\nlimit per address; the numbers follow the slots when they change on the console. Inside a listed\nnetwork each address is still counted on its own (an IPv6 address as its /64 network); every\nother address keeps `players.connections_per_address`. A network wider than an IPv4 /16 or an\nIPv6 /32, or an entry that is not an address, stops the server at start. List only addresses the\nservice keeps for itself: the server takes every connection from them as a player's. Not needed\nwhen the protection keeps players' addresses, nor behind the owner's own relays. Read at start.",
+      "type": "list",
+      "file_type": "array",
+      "takes": "a list of up to 16 words in quotes (on the console with spaces between)",
+      "range": null,
+      "default": null,
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[players]\nshared_addresses = [\"203.0.113.7\", \"198.51.100.0/24\"]",
+      "console_example": null,
+      "see": [
+        "ref:setting/sv_connections_per_address"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
