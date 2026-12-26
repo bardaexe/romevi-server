@@ -3,15 +3,20 @@
 
 //! Sight through the hub (`crate::world::sight`): the occluder boxes of server.toml, the console
 //! and the resources, the resources' marks, and what the console's `visibility` prints.
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex};
+
 use romevi_session::PlayerId;
 
 use crate::app::Hub;
+use crate::app::lobby::Seat;
 use crate::config::occluder::OccluderLine;
 use crate::world::rules::sight::{NotHidden, subject_of};
 use crate::world::sight::boxes::Refused;
 use crate::world::sight::pairs::Spent;
 use crate::world::sight::scene::Ground;
 use crate::world::sight::{Occluder, Subject};
+use crate::world::views::Viewer;
 
 /// What a refused box is told as.
 pub(crate) fn refused_word(refused: Refused) -> &'static str {
@@ -174,6 +179,24 @@ impl Hub {
                 "{what} is {verdict} to player {viewer}: not judged (out of range, another bucket, or nothing hides anything)"
             ),
         }
+    }
+
+    /// Who each seated player's game is shown now, by player, as their last view had it: what
+    /// `Player.OnSightGained` and `Player.OnSightLost` are told from (`crate::world::sight::watch`).
+    ///
+    /// The viewers are read once the world's lock is let go: a view being made holds its viewer's
+    /// lock, and nobody else may wait for that. They are the seats' own, not what the push streams
+    /// were told ([`Hub::shown_players`]), which begins anew with every stream.
+    pub(crate) fn sights(&self) -> BTreeMap<PlayerId, BTreeSet<PlayerId>> {
+        let viewers: Vec<_> = self.world(|world| {
+            let viewer = |(id, seat): (&PlayerId, &Seat)| (*id, Arc::clone(&seat.link.viewer));
+            world.seats.iter().map(viewer).collect()
+        });
+        let shown = |(id, viewer): (PlayerId, Arc<Mutex<Viewer>>)| {
+            let viewer = viewer.lock().unwrap_or_else(|e| e.into_inner());
+            (id, viewer.shown().clone())
+        };
+        viewers.into_iter().map(shown).collect()
     }
 
     /// What `visibility` prints: the boxes, what the views found and cost, and the cover checks.

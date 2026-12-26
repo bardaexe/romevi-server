@@ -66,8 +66,7 @@ impl Host {
         player::install(&mut runtime, Arc::clone(&book), world.clone());
         let entity_data = entity::data::Shared::default();
         entity::data::install(&mut runtime, Arc::clone(&entity_data), world.clone());
-        let ui = crate::resources::gameui::Ui::default();
-        crate::resources::gameui::install(&mut runtime, Arc::clone(&ui), world.clone());
+        let ui = crate::resources::gameui::installed(&mut runtime, world.clone());
         let marks = crate::resources::marks::Shared::default();
         crate::resources::marks::install(&mut runtime, Arc::clone(&marks), world.clone());
         let particles = crate::resources::particles::installed(&mut runtime, world.clone());
@@ -104,6 +103,7 @@ impl Host {
             marks,
             marks_maintained: None,
             particles,
+            sight: Default::default(),
             models,
             phones,
             connections: BTreeMap::new(),

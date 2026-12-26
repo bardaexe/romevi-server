@@ -15,6 +15,7 @@ mod objects;
 mod occlusion;
 mod owner_relay;
 mod peds;
+mod sight;
 mod sits;
 mod streets;
 mod streets_load;
