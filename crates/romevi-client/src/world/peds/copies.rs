@@ -44,6 +44,8 @@ pub(super) struct Copy {
     pub(super) task: Option<(u16, Instant, bool)>,
     /// Shown dead here.
     pub(super) dead: bool,
+    /// Dead, and the server shows it alive again since when.
+    pub(super) rising: crate::game::limp::Rising,
     /// The vehicle copy and seat it was put in.
     pub(super) seated: Option<(u128, i8)>,
     /// A copy another game simulates: what is kept to move it from frame to frame.
@@ -54,6 +56,12 @@ pub(super) struct Copy {
     pub(super) riding: Riding,
     /// The skin a resource gave it, as this game's ped is dressed in it.
     pub(super) worn: super::skins::Worn,
+    /// Dead, and given a health by the server: under which generation, and since when.
+    pub(super) reviving: Option<(u32, Instant)>,
+    /// Falling, and leaving its seat (`super::falls`).
+    pub(super) falls: super::falls::Falls,
+    /// Whether it is drawn (`super::seen`).
+    pub(super) seen: super::seen::Seen,
 }
 
 #[derive(Default)]
@@ -108,11 +116,15 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         applied: None,
         task: None,
         dead: false,
+        rising: Default::default(),
         seated: None,
         tasked: None,
         armed: Armed::Unarmed,
         riding: Riding::default(),
         worn: None,
+        reviving: None,
+        falls: Default::default(),
+        seen: Default::default(),
     });
     let adopted = match copy.body {
         making::Body::Loading { .. } | making::Body::Resting(_) => {

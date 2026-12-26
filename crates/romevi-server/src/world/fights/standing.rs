@@ -192,15 +192,18 @@ impl Standing {
         allowance.take((per_second, burst), now)
     }
 
-    /// What others are shown of this player: `pose` with the server's health.
+    /// What others are shown of this player: `pose` with the server's health, and dead when the
+    /// server says so, whatever their game still reports.
     pub(crate) fn apply(&self, pose: Transform) -> Transform {
-        let Some(combat) = pose.combat() else {
-            return pose;
+        let shown = match pose.combat() {
+            Some(combat) => {
+                let health = self.health.map_or(combat.health, |kept| {
+                    kept.round().clamp(0.0, f32::from(u16::MAX)) as u16
+                });
+                pose.with_combat(Some(Combat { health, ..combat }))
+            }
+            None => Ok(pose),
         };
-        let health = self.health.map_or(combat.health, |kept| {
-            kept.round().clamp(0.0, f32::from(u16::MAX)) as u16
-        });
-        let shown = pose.with_combat(Some(Combat { health, ..combat }));
         let shown = if self.declared {
             shown.and_then(|shown| {
                 let mut motion = shown.action();

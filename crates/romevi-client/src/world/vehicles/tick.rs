@@ -216,6 +216,7 @@ fn new_copy(shared: &entity::Shared) -> Copy {
         place: shared.body.position,
         adopted: false,
         simulating: None,
+        taken_over: false,
         generation: 0,
         wrecked: false,
         held: Default::default(),
@@ -262,6 +263,7 @@ fn simulate_or_follow(
                 0,
             );
         }
+        copy.taken_over = simulating && copy.simulating.is_some();
         copy.simulating = Some(simulating);
     }
     if simulating {
@@ -408,6 +410,7 @@ fn proposal_answered(vehicles: &mut Vehicles, reference: u32, entity: Option<Ent
                     place: [0.0; 3],
                     adopted: true,
                     simulating: None,
+                    taken_over: false,
                     generation: 0,
                     wrecked: false,
                     held: Default::default(),

@@ -154,6 +154,9 @@ fn adopt_accepted(
         if listed.contains_key(&id) {
             // This game's own looks as it did.
             streets.dressing.dressed.insert(id, own.guid);
+            if own.kind == Kind::Vehicle {
+                streets.cyclists.of_this_game(id);
+            }
             match own.kind {
                 Kind::Vehicle => crate::world::vehicles::adopt(game, id, own.guid, own.model),
                 _ => crate::world::peds::adopt(game, id, own.guid, own.model),

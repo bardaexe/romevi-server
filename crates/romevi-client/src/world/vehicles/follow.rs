@@ -60,6 +60,7 @@ pub(super) fn follow(game: &Game, vehicle: &Value, copy: &mut Copy, shared: &Sha
         },
         _ => (Mode::Placed, Plan::Placed),
     };
+    let plan = beside(plan, following, seen, wanted, now);
     let off = seen.map_or(f32::NAN, |seen| {
         motion::distance(seen.position, wanted.position)
     });
@@ -109,6 +110,25 @@ pub(super) fn follow(game: &Game, vehicle: &Value, copy: &mut Copy, shared: &Sha
     }
     if let Some(summary) = summary {
         log_summary(shared, &summary, wanted);
+    }
+}
+
+/// `plan`, or put in place: a copy on its wheels beside where its car stands, which the push brings no
+/// nearer (`super::wake`).
+fn beside(
+    plan: Plan,
+    following: &mut Following,
+    seen: Option<Seen>,
+    wanted: &Body,
+    now: Instant,
+) -> Plan {
+    let pushed = matches!(plan, Plan::Ground(Step::Push { .. }));
+    let wheels = following.craft == Some(Craft::Wheels);
+    match seen {
+        Some(seen) if pushed && wheels && following.waking.beside(&seen, wanted, now) => {
+            Plan::Ground(Step::Snap(Snap::Asleep))
+        }
+        _ => plan,
     }
 }
 
@@ -281,7 +301,7 @@ fn log_summary(shared: &Shared, summary: &Summary, wanted: &Body) {
 }
 
 /// The copy as the game has it; none when the game does not answer.
-fn read(game: &Game, vehicle: &Value) -> Option<Seen> {
+pub(super) fn read(game: &Game, vehicle: &Value) -> Option<Seen> {
     let position = game.vector(
         native!("GET_ENTITY_COORDS"),
         &[vehicle.clone(), json!(true)],

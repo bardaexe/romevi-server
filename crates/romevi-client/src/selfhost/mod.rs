@@ -10,7 +10,8 @@
 //! input's gates ([`gate`]). The rest is Windows: `start`, what a runtime needs of its own code
 //! ([`family`]), `attach`, `host` (the table), `present` and `ring` (DXGI), `window` (the window and
 //! the runtime's input imports), `gameinput` (the title's input interface), `look` (what else is in the
-//! game), `companion` (a launcher for a game that another launcher started), `os`.
+//! game), `companion` (a launcher for a game that another launcher started), `unjoined` (a join ROME VI
+//! cannot start for), `os`.
 
 pub mod family;
 pub mod gate;
@@ -34,6 +35,8 @@ mod present;
 mod ring;
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod start;
+#[cfg(all(windows, target_arch = "x86_64"))]
+mod unjoined;
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod window;
 

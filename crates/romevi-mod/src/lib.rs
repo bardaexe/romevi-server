@@ -31,6 +31,8 @@ mod hold;
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod http;
 #[cfg(all(windows, target_arch = "x86_64"))]
+mod join;
+#[cfg(all(windows, target_arch = "x86_64"))]
 mod log;
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod notice;

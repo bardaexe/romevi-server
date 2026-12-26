@@ -122,7 +122,7 @@ fn entities_glide_between_views_and_decisions_apply_at_once() {
             &[car(n as f32, simulator, 1)],
         );
     }
-    let shown = remotes.entities(210.0);
+    let shown = remotes.entities(210.0, None);
     assert_eq!(shown.len(), 1);
     // Drawn 100 ms behind, between the second and third views...
     assert!((shown[0].body.position[0] - 1.6).abs() < 1e-4);
@@ -130,10 +130,10 @@ fn entities_glide_between_views_and_decisions_apply_at_once() {
     assert_eq!(shown[0].simulator, Some(PlayerId::new(2)));
     // A new generation that put it elsewhere is not blended into.
     remotes.receive(1200, 230.0, &[], &[car(500.0, Some(2), 2)]);
-    assert!((remotes.entities(330.0)[0].body.position[0] - 500.0).abs() < 1e-3);
+    assert!((remotes.entities(330.0, None)[0].body.position[0] - 500.0).abs() < 1e-3);
     // Gone from the view: gone.
     remotes.receive(1250, 280.0, &[], &[]);
-    assert!(remotes.entities(380.0).is_empty());
+    assert!(remotes.entities(380.0, None).is_empty());
 }
 
 #[test]
@@ -248,7 +248,7 @@ fn a_car_that_turns_across_south_turns_the_short_way() {
         };
         remotes.receive(time, f64::from(time), &[], &[car]);
     }
-    let heading = remotes.entities(150.0)[0].body.heading();
+    let heading = remotes.entities(150.0, None)[0].body.heading();
     assert!((heading.abs() - 180.0).abs() < 0.01, "{heading}");
 }
 
@@ -301,6 +301,41 @@ fn the_server_s_clock_now_is_the_newest_view_s_carried_on() {
     assert_eq!(wrapping.server_now(20.0), Some(10));
 }
 
+#[test]
+fn what_this_game_simulates_has_the_server_s_change_together_with_its_order() {
+    use crate::entity::{ENTITY_BASE, Kind};
+    let (me, other) = (PlayerId::new(1), PlayerId::new(2));
+    let id = EntityId::new(u64::from(ENTITY_BASE)).unwrap();
+    let ped = |x: f32, engine: f32, generation: u32| Shared {
+        id,
+        kind: Kind::Ped,
+        model: 7,
+        body: Body {
+            engine,
+            ..Body::at([x, 0.0, 0.0], 0.0)
+        },
+        simulator: Some(me),
+        generation,
+        take: crate::entity::Take::ALL,
+        seats: vec![],
+        street: false,
+        detail: crate::entity::Detail::None,
+    };
+    let mut remotes = Remotes::default();
+    for n in 0..4u32 {
+        let time = 1000 + n * 50;
+        remotes.receive(time, f64::from(time) - 970.0, &[], &[ped(3.0, 0.0, 1)]);
+    }
+    // A script moves it by a few metres and gives it a health.
+    remotes.receive(1200, 230.0, &[], &[ped(8.0, 120.0, 2)]);
+    let own = &remotes.entities(231.0, Some(me))[0];
+    assert_eq!((own.generation, own.body.position[0]), (2, 8.0));
+    assert_eq!(own.body.engine, 120.0);
+    // Another game draws it from its views, a little late.
+    let drawn = &remotes.entities(231.0, Some(other))[0];
+    assert_eq!((drawn.generation, drawn.body.position[0]), (2, 3.0));
+}
+
 /// A driver at `x`, their car doing `speed` along x.
 fn driving(x: f32, speed: f32) -> Transform {
     let ride = crate::Ride {
@@ -341,4 +376,79 @@ fn a_car_put_somewhere_else_with_its_driver_is_there_at_once_and_a_fast_one_driv
     for local in [500.0, 520.0, 550.0, 600.0] {
         assert_eq!(place(&remotes, local), 327.0, "{local}");
     }
+}
+
+/// Car `x` along its way at 28 m/s, simulated by player `simulator`.
+fn fast_car(x: f32, simulator: u64, generation: u32) -> Shared {
+    Shared {
+        id: EntityId::new(u64::from(crate::entity::ENTITY_BASE)).unwrap(),
+        kind: crate::entity::Kind::Vehicle,
+        model: 7,
+        body: Body {
+            velocity: [28.0, 0.0, 0.0],
+            engine: 900.0,
+            ..Body::at([x, 0.0, 0.0], 0.0)
+        },
+        simulator: Some(PlayerId::new(simulator)),
+        generation,
+        take: crate::entity::Take::ALL,
+        seats: vec![],
+        street: false,
+        detail: crate::entity::Detail::None,
+    }
+}
+
+/// A car that player 2 drives at 28 m/s, a view every 50 ms until 350 ms; player 1's game shows it.
+fn shown_fast_car() -> Remotes {
+    let mut remotes = Remotes::default();
+    for n in 0..8u32 {
+        let at = n * 50;
+        remotes.receive(at, f64::from(at), &[], &[fast_car(n as f32 * 1.4, 2, 1)]);
+    }
+    remotes
+}
+
+fn mine(remotes: &Remotes, local: f64) -> Body {
+    remotes.entities(local, Some(PlayerId::new(1)))[0].body
+}
+
+#[test]
+fn a_fast_car_given_to_this_game_goes_on_from_where_it_was_drawn() {
+    let mut remotes = shown_fast_car();
+    let drawn = mine(&remotes, 400.0).position[0];
+    remotes.receive(400, 400.0, &[], &[fast_car(11.2, 1, 2)]);
+    let taken = mine(&remotes, 400.0).position[0];
+    assert!((taken - drawn).abs() < 0.1, "{drawn} to {taken}");
+    // A script moves it by 5 m while it is this game's: there at once.
+    remotes.receive(450, 450.0, &[], &[fast_car(17.6, 1, 3)]);
+    assert_eq!(mine(&remotes, 450.0).position[0], 17.6);
+}
+
+#[test]
+fn a_script_s_change_that_comes_with_the_hand_over_is_taken_up() {
+    // A health: the place is the drawn one, the health the script's.
+    let mut remotes = shown_fast_car();
+    let drawn = mine(&remotes, 400.0).position[0];
+    let mut hurt = fast_car(11.2, 1, 2);
+    hurt.body.engine = 300.0;
+    remotes.receive(400, 400.0, &[], &[hurt]);
+    let taken = mine(&remotes, 400.0);
+    assert_eq!(taken.engine, 300.0);
+    assert!((taken.position[0] - drawn).abs() < 0.1);
+    // A move by 5 m: its speed does not explain that gap.
+    let mut remotes = shown_fast_car();
+    remotes.receive(400, 400.0, &[], &[fast_car(16.2, 1, 2)]);
+    assert_eq!(mine(&remotes, 400.0).position[0], 16.2);
+    // Of something that stands, a move by half a metre.
+    let still = |x: f32, simulator: u64, generation: u32| {
+        let mut car = fast_car(x, simulator, generation);
+        car.body.velocity = [0.0; 3];
+        car
+    };
+    let mut remotes = Remotes::default();
+    for n in 0..8u32 {
+        remotes.receive(n * 50, f64::from(n * 50), &[], &[still(3.0, 2, 1)]);
+    }
+    remotes.receive(400, 400.0, &[], &[still(3.5, 1, 2)]);
+    assert_eq!(mine(&remotes, 400.0).position[0], 3.5);
 }

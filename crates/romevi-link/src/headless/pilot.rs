@@ -362,6 +362,7 @@ impl Pilot {
                 position: body.position,
                 heading: body.heading().to_radians(),
                 velocity: body.velocity,
+                doing: Default::default(),
             };
         }
         let pose = self

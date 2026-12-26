@@ -17,13 +17,14 @@ use serde_json::{Value, json};
 use crate::game::arming::{Armed, arm};
 use crate::game::native;
 use crate::game::settling::Settling;
-use crate::game::{Game, entity as handle, making, motion, take_up};
+use crate::game::{Game, entity as handle, limp, making, motion, take_up};
 use crate::platform::telemetry::decision;
 use crate::world::registry;
 
+use super::anew;
 use super::copies::{Copy, PEDS, Peds, kill, publish, record, state};
 use super::detail::apply;
-use super::records::{self, Now};
+use super::records::Now;
 use super::tasks::{ended, start};
 
 /// Once a frame: the copies of `entities` (the shared peds and vehicles near this player), what
@@ -46,17 +47,17 @@ struct Round {
 }
 
 /// One shared ped as the views have it this frame, with its copy's ped in this game.
-struct Shown<'a> {
-    shared: &'a entity::Shared,
-    detail: &'a PedDetail,
-    guid: u128,
-    ped: Value,
+pub(super) struct Shown<'a> {
+    pub(super) shared: &'a entity::Shared,
+    pub(super) detail: &'a PedDetail,
+    pub(super) guid: u128,
+    pub(super) ped: Value,
     /// This game simulates it.
-    simulating: bool,
-    dead: bool,
+    pub(super) simulating: bool,
+    pub(super) dead: bool,
     /// Its ped may have its health written (`crate::game::settling`): not on the frame it was
     /// bound.
-    settled: bool,
+    pub(super) settled: bool,
 }
 
 /// The frame's work of [`tick`], in its steps.
@@ -150,8 +151,7 @@ fn show(
     let copy = copy_of(&mut peds.copies, shared);
     let simulating = me.is_some() && shared.simulator == me;
     let shown = (shared.id, shared.generation, simulating);
-    // Gone from the game: made again next frame, and the server told when this game simulated
-    // it.
+    // Gone from the game: made again next frame; the server is told when this game simulated it.
     if making::lost(game, &copy.body, shown, &mut peds.lost, &mut peds.outgoing) {
         peds.copies.remove(&shared.id);
         return;
@@ -165,6 +165,7 @@ fn show(
         &mut round.starts,
         &|| format!("shared ped {}", shared.id.get()),
     );
+    anew::nobody_else(&mut copy.body, shared);
     let Some(guid) = copy.body.live() else {
         return;
     };
@@ -175,10 +176,9 @@ fn show(
         ped: handle(guid),
         simulating,
         dead: shared.body.flags & ped::DEAD != 0,
-        // `making::lost` found it in the game this frame.
         settled: copy.settling.due(guid, Instant::now(), true),
     };
-    match writable(game, copy, &this) {
+    match anew::usable(game, copy, entities, &this) {
         Now::Write => {}
         Now::Leave => return,
         Now::Remake => return remake(game, peds, shared.id, guid),
@@ -223,23 +223,6 @@ fn held(game: &Game, copy: &Copy, this: &Shown) -> PedDetail {
     detail
 }
 
-/// Whether the copy's ped can be written to (`super::records`); said once when it cannot. One
-/// that was brought back to life is made again: a new ped takes up all the server has of it.
-fn writable(game: &Game, copy: &mut Copy, this: &Shown) -> Now {
-    if copy.dead && !this.dead {
-        return Now::Remake;
-    }
-    let max_health = i64::from(this.detail.max_health);
-    let whole = records::whole(game, this.guid, &this.ped, max_health);
-    if !whole && copy.bare.is_none() {
-        tracing::info!(
-            "shared ped {}: the game keeps no health record for it and makes none now; left alone",
-            this.shared.id.get()
-        );
-    }
-    records::now(whole, &mut copy.bare, Instant::now())
-}
-
 /// A copy this game simulates that rides with a player: seated where the server says, and out
 /// of a vehicle it left it follows its player on foot again (its task starts again).
 fn ride_along(
@@ -277,11 +260,15 @@ fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared
         applied: None,
         task: None,
         dead: false,
+        rising: Default::default(),
         seated: None,
         tasked: None,
         armed: Armed::Unarmed,
         riding: Default::default(),
         worn: None,
+        reviving: None,
+        falls: Default::default(),
+        seen: Default::default(),
     });
     copy.place = shared.body.position;
     if matches!(copy.body, making::Body::Resting(0)) {
@@ -317,6 +304,8 @@ fn hand_over(game: &Game, copy: &mut Copy, this: &Shown) {
             native!("SET_PED_CAN_RAGDOLL"),
             &[ped.clone(), json!(simulating)],
         );
+        limp::hold_on(game, ped, !simulating);
+        copy.falls = Default::default();
         if !simulating && copy.simulating.is_some() {
             // Its task was this game's: the walk takes over.
             game.run(
@@ -357,6 +346,9 @@ fn seat(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown)
                 native!("SET_PED_INTO_VEHICLE"),
                 &[ped.clone(), handle(car), json!(seat)],
             );
+        } else if !simulating && !motion::limp(game, ped) {
+            super::falls::out(game, ped);
+            copy.tasked = None;
         }
         copy.seated = seat;
     }
@@ -384,7 +376,11 @@ fn simulate(
     };
     let placed = Take::parts(take.parts & (take::POSITION | take::HEADING));
     let moves = copy.seated.is_none() && placed != Take::NONE;
-    if copy.generation != shared.generation && !waits(moves, dead, || motion::limp(game, ped)) {
+    let limp = || motion::limp(game, ped);
+    if copy.generation != shared.generation
+        && !anew::may_revive(copy, shared, take)
+        && !waits(moves, dead, limp)
+    {
         if moves {
             take_up::place(game, ped, &shared.body, placed);
         }
@@ -409,6 +405,9 @@ fn simulate(
     {
         // Not healed yet: the health the game shows is not the server's.
         read.engine = shared.body.engine;
+    }
+    if let Some(read) = state.as_mut() {
+        read.flags |= super::falls::told(game, &mut copy.falls, ped, copy.seated);
     }
     follow_task(game, outgoing, copy, me, this, state.as_ref());
     if let Some(state) = state
@@ -468,7 +467,9 @@ fn follow_task(
                 }
             }
             _ => {
-                if start(game, me, this.guid, &detail.task) {
+                if keeps_riding(shared.street, copy.seated.is_some(), &detail.task)
+                    || start(game, me, this.guid, &detail.task)
+                {
                     copy.task = Some((number, Instant::now(), false));
                     record(
                         decision::PED_TASK,
@@ -497,7 +498,9 @@ fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
         );
     }
     copy.generation = shared.generation;
-    if copy.seated.is_none() && !lies(game, this) {
+    let down = copy.seated.is_none()
+        && super::falls::follow(game, &mut copy.falls, ped, shared.body.flags);
+    if copy.seated.is_none() && !down && !lies(game, this) {
         let frozen = this.detail.flags & ped_flag::FROZEN != 0;
         let pose = motion::pose_of(
             shared.body.position,
@@ -523,6 +526,12 @@ fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
         copy.dead = true;
         romevi_game::hooks::ordered(|| kill(game, ped, &Value::Null));
     }
+}
+
+/// Whether someone of the streets in a vehicle is left to what they do there: the server has them
+/// standing, and told to stand a driver would stop the car the streets have just sent on its way.
+fn keeps_riding(street: bool, seated: bool, task: &Task) -> bool {
+    street && seated && matches!(task, Task::Stand)
 }
 
 /// Whether a new generation is not taken up yet: one that `moves` a living ped the game has
@@ -553,7 +562,16 @@ fn far(game: &Game, this: &Shown) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::waits;
+    use super::{keeps_riding, waits};
+    use romevi_session::entity::Task;
+
+    #[test]
+    fn a_street_driver_taken_over_is_not_told_to_stand() {
+        assert!(keeps_riding(true, true, &Task::Stand));
+        assert!(!keeps_riding(true, false, &Task::Stand), "on foot");
+        assert!(!keeps_riding(false, true, &Task::Stand), "a resource's");
+        assert!(!keeps_riding(true, true, &Task::Wander));
+    }
 
     #[test]
     fn only_a_living_limp_ped_that_would_be_moved_waits() {

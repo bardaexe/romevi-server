@@ -13,7 +13,8 @@
 //!    detour fires there once, after all of the runtime's own patching and before any game code, and
 //!    the framework attaches (`attach.rs`).
 //!
-//! If the detour has not fired a minute after the copy was mapped, `framework.log` says so.
+//! If the detour has not fired a minute after the copy was mapped, `framework.log` says so. Where it is
+//! certain that it never will, a game started to join a server closes (`selfhost/unjoined.rs`).
 
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,8 +28,11 @@ use crate::platform::host;
 use crate::selfhost::family::Title;
 use crate::selfhost::os;
 use crate::selfhost::pe::Pe;
+use crate::selfhost::unjoined;
 
 static FIRED: AtomicBool = AtomicBool::new(false);
+/// No detour could be placed: ROME VI does not start in this game.
+static FAILED: AtomicBool = AtomicBool::new(false);
 /// The title was seen mapped: by the loader's word or by looking.
 static MAPPED: AtomicBool = AtomicBool::new(false);
 static ORIGINAL: Mutex<Option<Result<Original, String>>> = Mutex::new(None);
@@ -163,6 +167,10 @@ fn watch() {
         if FIRED.load(Ordering::Acquire) {
             return;
         }
+        if FAILED.load(Ordering::Acquire) {
+            unjoined::close_instead(unjoined::Why::NotStarted);
+            return;
+        }
         let mapped = *MAPPED_AT.lock().unwrap_or_else(|e| e.into_inner());
         if mapped.is_none_or(|at| at.elapsed() <= FIRES_WITHIN) {
             continue;
@@ -184,6 +192,13 @@ fn watch() {
             "ROME VI's trigger never fired: the title was mapped a minute ago and its entry point \
              has not run through the detour ({why}). ROME VI stays off in this game."
         );
+        // Only once the title runs is it certain that it went past ROME VI.
+        while os::has_thread(&host::runtime().title_thread) != Some(true) {
+            std::thread::sleep(WATCH_EVERY);
+        }
+        if !FIRED.load(Ordering::Acquire) {
+            unjoined::close_instead(unjoined::Why::InTheWay);
+        }
         return;
     }
 }
@@ -233,7 +248,8 @@ fn title_mapped(name: &str, base: usize, size: usize) {
             tracing::info!("title {name} mapped at {base:#x}: entry detour placed at {entry:#x}")
         }
         Err(error) => {
-            tracing::error!("title {name} mapped, but ROME VI does not attach: {error}")
+            tracing::error!("title {name} mapped, but ROME VI does not attach: {error}");
+            FAILED.store(true, Ordering::Release);
         }
     }
 }
@@ -282,7 +298,8 @@ unsafe extern "C" fn fired(_registers: *mut Regs) {
         return;
     }
     if std::panic::catch_unwind(attach).is_err() {
-        tracing::error!("ROME VI's self-hosted attach panicked; the game goes on without it");
+        tracing::error!("ROME VI's self-hosted attach panicked");
+        unjoined::close_instead(unjoined::Why::NotStarted);
     }
 }
 

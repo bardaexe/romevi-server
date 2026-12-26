@@ -117,6 +117,8 @@ pub(crate) struct Reported {
     pub(crate) repair: Option<Outside>,
     /// The entity goes to another game: refused [`STRIKES`] times in a row.
     pub(crate) hand_over: bool,
+    /// A ped is out of its seat in the game that simulates it.
+    pub(crate) unseated: bool,
 }
 
 /// How an entity was reported lately, for the bounds.
@@ -178,6 +180,7 @@ impl Entity {
             place: (often || matches!(outside, Outside::Step(_))).then_some(outside),
             repair: None,
             hand_over: refused && often,
+            unseated: false,
         }
     }
 

@@ -14,6 +14,7 @@ use serde_json::Value;
 use crate::game::entity as handle;
 
 use super::cover::{Cleared, Clearing};
+use super::cyclists::Cyclists;
 use super::ghosts::Watch;
 use super::leaving::Leaving;
 use super::orders::Order;
@@ -94,6 +95,8 @@ pub(super) struct Streets {
     pub(super) deletions: Deletions,
     /// Street drivers this game was told to drive about, by generation.
     pub(super) driving: BTreeMap<EntityId, u32>,
+    /// The streets' cyclists, who are never told to drive about (`super::cyclists`).
+    pub(super) cyclists: Cyclists,
     /// Street entities the player dealt with (telemetry, once each).
     pub(super) dealt: BTreeSet<(EntityId, i32)>,
     pub(super) dressing: Dressing,

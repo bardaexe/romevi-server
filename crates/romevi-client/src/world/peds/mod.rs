@@ -24,16 +24,22 @@
 //!   duration.
 //! - **Skins.** A skin a resource gave a ped (the order `pedLooks`) dresses every game's copy of
 //!   it, as other players' stand-ins are dressed in their looks (`skins`).
+//! - **Falls and seats.** Only the game that simulates one says that it fell or left its vehicle; the
+//!   server frees the seat, and the copies elsewhere lie down and get up with it (`falls`). A copy is
+//!   never thrown off a bike by itself.
 //! - **Relationship groups.** The server's table (the order `relationships`) is applied with
 //!   `ADD_RELATIONSHIP_GROUP` for each group, then `SET_RELATIONSHIP_BETWEEN_GROUPS`; every
 //!   game puts other players' stand-ins in the game's `PLAYER` group.
 
+mod anew;
 mod copies;
 mod detail;
+mod falls;
 mod leave;
 mod orders;
 mod records;
 mod riding;
+mod seen;
 mod skins;
 mod tasks;
 mod tick;

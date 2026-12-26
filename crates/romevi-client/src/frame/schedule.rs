@@ -56,19 +56,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // The game's own population, read from its pools.
     let population = crate::game::census::tick(&game, view.in_world, reading.as_ref());
     shared_entities(&game, &view, reading.as_ref(), population.as_ref());
-    // The other players near this one as stand-ins, their bodies as their games drew them.
-    let shown = settings::guests() && view.in_world;
-    crate::world::others::tick(
-        &game,
-        shown,
-        &view.others,
-        &crate::world::others::Seen {
-            population: population.as_ref(),
-            me: reading.as_ref().map(|reading| reading.position),
-            age: &|player| session.sample_age(player),
-            now: Instant::now(),
-        },
-    );
+    other_players(&game, session, &view, reading.as_ref(), population.as_ref());
     voice(&view, reading.as_ref());
     crate::world::body_poses::tick(&game, session, &view, reading.as_ref());
     crate::world::indoors::tick(&game, view.in_world, reading.as_ref());
@@ -183,6 +171,26 @@ fn voice(
     // The recordings the server asked for: the player's answers, and what must end.
     crate::pages::permissions::look(Instant::now());
     crate::capture::frame(Instant::now());
+}
+
+/// The other players near this one as stand-ins, their bodies as their games drew them.
+fn other_players(
+    game: &Game,
+    session: &Session,
+    view: &crate::platform::session::FrameView,
+    reading: Option<&crate::game::local::Reading>,
+    population: Option<&crate::game::census::Population>,
+) {
+    let seen = crate::world::others::Seen {
+        population,
+        me: reading.map(|reading| reading.position),
+        age: &|player| session.sample_age(player),
+        clock: view.server_clock,
+        sampled: &|player| session.sampled_at(player),
+        now: Instant::now(),
+    };
+    let shown = settings::guests() && view.in_world;
+    crate::world::others::tick(game, shown, &view.others, &seen);
 }
 
 /// The shared entities near this player, in their order, after the census's game systems: the

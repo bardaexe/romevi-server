@@ -3,7 +3,7 @@
 
 //! Who sits where: the seats the server gives and takes.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use romevi_session::entity::{EntityId, Kind};
 use romevi_session::{DRIVER, MAX_SEAT, PlayerId};
@@ -24,7 +24,21 @@ pub(super) struct Occupant {
     pub(super) away: Option<Instant>,
 }
 
+/// How long a ped keeps a seat whatever its game reports: a report made before the game had it
+/// there must not take it out.
+const SEAT_SETTLES: Duration = Duration::from_secs(1);
+
 impl Registry {
+    /// Ped `ped` is out of its vehicle in the game that simulates it (thrown off, or got out): its
+    /// seat is free. What it left, when it was seated there for [`SEAT_SETTLES`].
+    pub(crate) fn unseat_ped(&mut self, ped: EntityId, now: Instant) -> Option<(EntityId, i8)> {
+        let since = self.occupants.get(&holder(ped))?.since;
+        if now.saturating_duration_since(since) < SEAT_SETTLES {
+            return None;
+        }
+        self.leave(holder(ped))
+    }
+
     /// Seat ped `ped` in `seat` of vehicle `id` (a resource's order). The seat must be free or
     /// the ped's; a ped in another seat leaves it. A locked vehicle is no matter to a resource.
     /// `now` is when it sits.

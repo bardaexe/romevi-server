@@ -98,6 +98,11 @@ impl Kind {
 pub mod ped {
     /// Dead. The same bit as a vehicle's wreck, and as sticky.
     pub const DEAD: u16 = super::status::DESTROYED;
+    /// Lies limp, knocked down, as its simulating game has it: every copy lies too.
+    pub const LIMP: u16 = 1 << 1;
+    /// Out of the seat the server gave it, as its simulating game has it (thrown off, or got out):
+    /// the server frees the seat. Only in a report.
+    pub const UNSEATED: u16 = 1 << 2;
     /// The most health or armour a ped's body carries.
     pub const MAX_HEALTH: f32 = 1000.0;
     /// A ped's maximum health unless a resource sets another.

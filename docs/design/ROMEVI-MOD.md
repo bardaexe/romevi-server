@@ -109,7 +109,11 @@ seconds, and then the title's own bytes go back. The mapped copy is known by the
 link time; nothing is hashed under the loader's lock.
 
 Without a home, a key or a complete version the game runs as if no mod were there, and `mod.log`
-says why. A released `romevi.dll` carries the launcher's release keys: both repositories test theirs
+says why. A game the launcher started to join a server (`ROMEVI_SERVER`) does not go on into the story then: a
+message says so, and the game closes (`join.rs`). The framework does the same through the launcher when it
+certainly does not start (`selfhost/unjoined.rs`): no detour could be placed, attaching failed, or the title
+runs and went past an overwritten detour. No time limit decides it: from the mapping to the start it took 10
+to 45 seconds in 23 starts, and 358 on a loaded PC. A released `romevi.dll` carries the launcher's release keys: both repositories test theirs
 against one list (`release_keys` in `next-version.json`). `package-local.ps1 -Mod` in the runtime's repository makes a package for this PC: a key of its
 own, a `romevi.dll` that takes that key too, and a version signed with it.
 

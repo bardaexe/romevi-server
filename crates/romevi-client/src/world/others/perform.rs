@@ -16,7 +16,7 @@ use super::acts::{self, Act, Acting, DUCK_FOR};
 use crate::game::arming::{self, Armed};
 use crate::game::motion::vector;
 use crate::game::native;
-use crate::game::{Game, entity};
+use crate::game::{Game, entity, limp};
 
 /// A swing reaches a target this near, in metres.
 pub(super) const MELEE_REACH: f32 = 2.5;
@@ -133,12 +133,7 @@ fn perform(
         }
         Act::FallLimp => fall_limp(game, name, ped, acting),
         Act::GetUp => {
-            // The gentle clearing: the immediate one may free a limp ped's ragdoll while the
-            // game still uses it.
-            game.run(
-                native!("CLEAR_PED_TASKS"),
-                &[ped.clone(), json!(false), json!(false)],
-            );
+            limp::get_up(game, ped);
             tracing::info!("{name}: gets up");
         }
     }
@@ -161,17 +156,10 @@ fn reload(game: &Game, name: &str, ped: &Value, standing: bool) {
 /// player's bump), and is knocked down.
 fn fall_limp(game: &Game, name: &str, ped: &Value, acting: &mut Acting) {
     if !acting.ragdoll_allowed {
-        game.run(
-            native!("SET_PED_CAN_RAGDOLL_FROM_PLAYER_IMPACT"),
-            &[ped.clone(), json!(false)],
-        );
-        game.run(native!("SET_PED_CAN_RAGDOLL"), &[ped.clone(), json!(true)]);
+        limp::allow(game, ped);
         acting.ragdoll_allowed = true;
     }
-    game.run(
-        native!("TASK_KNOCKED_OUT"),
-        &[ped.clone(), json!(0), json!(false)],
-    );
+    limp::fall(game, ped);
     tracing::info!("{name}: falls limp");
 }
 

@@ -165,7 +165,7 @@ fn vehicle_of(entities: &[entity::Shared], player: PlayerId) -> Option<&entity::
 }
 
 /// Whether `ped` is in a vehicle, getting in or out included.
-fn in_a_vehicle(game: &Game, ped: &Value) -> bool {
+pub(super) fn in_a_vehicle(game: &Game, ped: &Value) -> bool {
     game.bool(
         native!("IS_PED_IN_ANY_VEHICLE"),
         &[ped.clone(), json!(false), json!(false), json!(false)],

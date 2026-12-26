@@ -57,6 +57,13 @@ const MS_PER_SECOND: f64 = 1000.0;
 
 /// A speed below which, in metres a second, a sample is at rest: its repeats mean it stood.
 const RESTING: f32 = 0.05;
+/// Something just given to this game is taken for moved by a script when it is farther from where it was
+/// drawn than this many times the way it goes at its speed...
+const GAP_OF_SPEED: f32 = 1.5;
+/// ...and this much, in metres.
+const GAP_AT_REST: f32 = 0.25;
+/// Milliseconds in a second.
+const MILLISECONDS: f64 = 1000.0;
 
 struct Track {
     /// The samples that changed, on the server's clock.
@@ -119,6 +126,30 @@ struct EntityTrack {
     bodies: VecDeque<(f64, Body)>,
     /// The server's time of the newest view that had it.
     heard: f64,
+    /// The generation that gave it to its simulator, and the server's time of the first view that said so.
+    handed: (u32, f64),
+}
+
+impl EntityTrack {
+    /// The body of what this game simulates itself: as the newest view has it. Only when it was just given
+    /// to this game, which until `render` (the server's time this game draws at) catches up has `drawn` it
+    /// a little behind, it goes on from the place and the turn it was drawn at, or it would leap forward by
+    /// what it goes in that time. A gap its speed does not explain is a script's move: that counts at once.
+    fn own(&self, render: f64, drawn: &Body) -> Body {
+        let newest = self.latest.body;
+        let (generation, at) = self.handed;
+        if self.latest.generation != generation || render >= at {
+            return newest;
+        }
+        if !on_its_way(&newest, drawn, self.heard - render) {
+            return newest;
+        }
+        Body {
+            position: drawn.position,
+            rotation: drawn.rotation,
+            ..newest
+        }
+    }
 }
 
 /// The players in range, with their recent samples, and the server's clock as this game sees it.
@@ -202,7 +233,11 @@ impl Remotes {
                     latest: entity.clone(),
                     bodies: VecDeque::new(),
                     heard: at,
+                    handed: (entity.generation, at),
                 });
+            if track.latest.simulator != entity.simulator {
+                track.handed = (entity.generation, at);
+            }
             // A new generation may put it somewhere else at once (a teleport, a new simulator
             // starting from the server's state): its history is not blended into that.
             if track.latest.generation != entity.generation
@@ -221,14 +256,26 @@ impl Remotes {
     }
 
     /// The entities this game knows of, each where it is drawn now; what is decided about them
-    /// (simulator, seats) as the newest view has it.
-    pub fn entities(&self, local: f64) -> Vec<Shared> {
+    /// (simulator, seats) as the newest view has it. One that `me`, this game's player, simulates is not
+    /// drawn from the views: it is as the newest view has it, so that a change the server makes to it is
+    /// there together with the generation that orders it. A little late, the game would take up the state
+    /// from before the change and report the change as done. What `me` was just given goes on from where it
+    /// was drawn ([`EntityTrack::own`]).
+    pub fn entities(&self, local: f64, me: Option<PlayerId>) -> Vec<Shared> {
         let render = self.render_time(local);
         self.entities
             .values()
             .map(|track| {
+                let own = me.is_some() && track.latest.simulator == me;
                 let body = render
-                    .and_then(|render| body_at(&track.bodies, render))
+                    .and_then(|render| {
+                        let drawn = body_at(&track.bodies, render)?;
+                        Some(if own {
+                            track.own(render, &drawn)
+                        } else {
+                            drawn
+                        })
+                    })
                     .unwrap_or(track.latest.body);
                 Shared {
                     body,
@@ -277,6 +324,17 @@ impl Remotes {
     /// report of a shot at them names. None for a player not in range.
     pub fn shown_at_of(&self, id: PlayerId, local: f64) -> Option<u32> {
         self.wrapped(self.render_time_of(self.tracks.get(&id)?, local)?)
+    }
+
+    /// The server's time, in its milliseconds, of the sample whose actions player `id` is shown with
+    /// now (the last one their drawing reached): dead or alive, they were so then. None for a player
+    /// not in range.
+    pub fn sampled_at_of(&self, id: PlayerId, local: f64) -> Option<u32> {
+        let track = self.tracks.get(&id)?;
+        let render = self.render_time_of(track, local)?;
+        let reached = track.samples.partition_point(|(at, _)| *at <= render);
+        let (at, _) = track.samples.get(reached.saturating_sub(1))?;
+        self.wrapped(*at)
     }
 
     /// How far behind the newest state player `id` is drawn now, in milliseconds.
@@ -329,9 +387,22 @@ impl Remotes {
     }
 }
 
+/// Whether the speed of something explains the gap between where it is (`newest`) and where it was or is
+/// drawn, `late` milliseconds behind: it is on its way, and no script moved it.
+pub fn on_its_way(newest: &Body, drawn: &Body, late: f64) -> bool {
+    let fastest = speed(newest.velocity).max(speed(drawn.velocity));
+    let went = fastest * (late / MILLISECONDS) as f32;
+    apart(newest.position, drawn.position) <= went * GAP_OF_SPEED + GAP_AT_REST
+}
+
 /// Farther apart than a vehicle moves between two views.
 fn far(a: [f32; 3], b: [f32; 3]) -> bool {
-    (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f32>() > JUMP * JUMP
+    apart(a, b) > JUMP
+}
+
+/// How far apart two places are, in metres.
+fn apart(a: [f32; 3], b: [f32; 3]) -> f32 {
+    (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f32>().sqrt()
 }
 
 /// Speed in metres a second.

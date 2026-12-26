@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use super::acts::Acting;
 use crate::game::arming::Armed;
+use crate::game::limp::{self, Death};
 use crate::game::making::Body;
 use crate::game::motion::Kept;
 use crate::game::native;
@@ -58,6 +59,8 @@ pub(super) struct StandIn {
     pub(super) owned: bool,
     /// Shown dead, on the server's order or its player's state.
     pub(super) dead: bool,
+    /// When its player died, as far as this game knows.
+    pub(super) death: Death,
     /// Put where its player is once made ([`put`]).
     pub(super) placed: bool,
     /// The copy of its vehicle was a live entity of the game on some frame (as `seen_valid`).
@@ -112,6 +115,7 @@ impl StandIn {
             seated: None,
             owned: false,
             dead: false,
+            death: Death::default(),
             placed: false,
             car_valid: false,
             seen_valid: false,
@@ -227,6 +231,7 @@ pub(super) fn own(game: &Game, ped: &Value) {
     );
     game.run(native!("SET_PED_KEEP_TASK"), &[ped.clone(), json!(true)]);
     game.run(native!("SET_PED_CAN_RAGDOLL"), &[ped.clone(), json!(false)]);
+    limp::hold_on(game, ped, true);
     game.run(
         native!("SET_ENTITY_INVINCIBLE"),
         &[ped.clone(), json!(true)],
@@ -273,6 +278,7 @@ pub(super) fn restart(stand_in: &mut StandIn, ped: Body, making: u32) -> Option<
     stand_in.making = making;
     stand_in.owned = false;
     stand_in.dead = false;
+    stand_in.death = Death::default();
     stand_in.tasked = None;
     stand_in.seated = None;
     stand_in.acting = Acting::default();
