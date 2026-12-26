@@ -10,8 +10,12 @@
 //! in front of it makes the sound 48 kHz stereo floats and looks at each buffer that goes by: while a recording
 //! runs, it is copied into one of the rings the game gave ([`crate::sound`]). What the player hears is
 //! the same buffers, never held up.
+//!
+//! The page's own level (an element's `volume` and `muted`) is applied behind that place: the engine's player
+//! sets it on the real output inside, whatever is around it. So the copy is made as loud as that output is
+//! at the moment ([`loudness`]). The level the game sets for all pages is not in it: that is the session's.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError, RwLock};
 
 use gst::glib;
@@ -30,8 +34,19 @@ const SAMPLE: usize = size_of::<f32>();
 
 /// Where the sound goes while the game is recorded with it.
 static TAKEN_TO: RwLock<Option<Arc<Memory>>> = RwLock::new(None);
-/// The rings a page's sound has now.
-static HELD: [AtomicBool; LANES] = [const { AtomicBool::new(false) }; LANES];
+/// Which sound has each ring: it is written only under its lock.
+static HELD: [Mutex<Holder>; LANES] = [const { Mutex::new(Holder { sound: 0, last: 0 }) }; LANES];
+/// The next sound's number; 0 is nobody.
+static NEXT: AtomicU64 = AtomicU64::new(1);
+/// A sound that gave nothing for this long (it stopped, or is paused) leaves its ring to another, in
+/// [`clock`]'s nanoseconds.
+const LEAVES_AFTER: u64 = 1_000_000_000;
+
+/// The sound that has a ring, and when it last wrote.
+struct Holder {
+    sound: u64,
+    last: u64,
+}
 
 /// The pages' sound goes into `memory` too from now on; none ends it.
 pub fn take(memory: Option<Memory>) {
@@ -114,6 +129,19 @@ fn output() -> Result<gst::Element, glib::BoolError> {
     }
 }
 
+/// How loud `output` plays now, for the page's sound that goes to it: 1 is as it comes. An output without a
+/// level of its own gets the sound at the page's level already.
+fn loudness(output: &gst::Element) -> f32 {
+    let muted = output.has_property_with_type("mute", bool::static_type());
+    if muted && output.property::<bool>("mute") {
+        return 0.0;
+    }
+    if output.has_property_with_type("volume", f64::static_type()) {
+        return output.property::<f64>("volume") as f32;
+    }
+    1.0
+}
+
 /// What the bin takes: any raw sound, which it converts.
 fn any_sound() -> gst::Caps {
     gst::Caps::new_empty_simple("audio/x-raw")
@@ -134,23 +162,39 @@ glib::wrapper! {
         @extends gst::Bin, gst::Element, gst::Object;
 }
 
-/// One page's sound, and the ring it has while it is taken.
-#[derive(Default)]
-struct Lane(Option<usize>);
+/// One page's sound, and the ring it had last while it is taken.
+struct Lane {
+    sound: u64,
+    ring: Option<usize>,
+}
 
 impl Lane {
-    /// The ring this sound goes into: its own, or a free one. None when all are held.
-    fn number(&mut self) -> Option<usize> {
-        if self.0.is_none() {
-            self.0 = HELD
-                .iter()
-                .position(|held| !held.swap(true, Ordering::AcqRel));
+    fn new() -> Self {
+        Self {
+            sound: NEXT.fetch_add(1, Ordering::Relaxed),
+            ring: None,
         }
-        self.0
     }
 
-    /// `bytes` of samples went by.
-    fn went_by(&mut self, bytes: &[u8]) {
+    /// The ring this sound goes into at `now`, held while the answer lives: its own, or one that nobody
+    /// uses. None when all are in use.
+    fn ring(&mut self, now: u64) -> Option<(usize, std::sync::MutexGuard<'static, Holder>)> {
+        let own = self.ring.into_iter();
+        for number in own.chain(0..LANES) {
+            let mut holder = HELD[number].lock().unwrap_or_else(PoisonError::into_inner);
+            let free = holder.sound == 0 || now.saturating_sub(holder.last) > LEAVES_AFTER;
+            if holder.sound == self.sound || free {
+                holder.sound = self.sound;
+                holder.last = now;
+                self.ring = Some(number);
+                return Some((number, holder));
+            }
+        }
+        None
+    }
+
+    /// `bytes` of samples went by, heard at `loudness`.
+    fn went_by(&mut self, bytes: &[u8], loudness: impl FnOnce() -> f32) {
         let memory = TAKEN_TO
             .read()
             .unwrap_or_else(PoisonError::into_inner)
@@ -158,15 +202,21 @@ impl Lane {
         let Some(memory) = memory else {
             return;
         };
-        let Some(number) = self.number() else {
+        let now = clock();
+        let Some((number, _held)) = self.ring(now) else {
+            note("some of it, as more sounds play at once than a recording takes");
             return;
         };
         let (samples, _) = bytes.as_chunks::<SAMPLE>();
         let (frames, _) = samples.as_chunks::<2>();
+        let loudness = loudness();
         // A ring holds a second; a buffer is far shorter, and one that is not is left out there.
-        memory.lanes().rings[number].write(clock(), frames.len(), |place| {
+        memory.lanes().rings[number].write(now, frames.len(), |place| {
             for (frame, pair) in frames.iter().enumerate() {
-                place.add(frame, pair.map(f32::from_le_bytes));
+                place.add(
+                    frame,
+                    pair.map(|sample| f32::from_le_bytes(sample) * loudness),
+                );
             }
         });
     }
@@ -174,8 +224,11 @@ impl Lane {
 
 impl Drop for Lane {
     fn drop(&mut self) {
-        if let Some(number) = self.0 {
-            HELD[number].store(false, Ordering::Release);
+        if let Some(number) = self.ring {
+            let mut holder = HELD[number].lock().unwrap_or_else(PoisonError::into_inner);
+            if holder.sound == self.sound {
+                holder.sound = 0;
+            }
         }
     }
 }
@@ -200,13 +253,14 @@ mod imp {
             let looked = gst::ElementFactory::make("capsfilter")
                 .property("caps", looked_at())
                 .build()?;
+            let real = output()?;
             let row = [
                 made("audioconvert")?,
                 made("audioresample")?,
                 looked.clone(),
                 made("audioconvert")?,
                 made("audioresample")?,
-                output()?,
+                real.clone(),
             ];
             bin.add_many(&row)?;
             gst::Element::link_many(&row)?;
@@ -215,14 +269,15 @@ mod imp {
                     .static_pad(name)
                     .ok_or_else(|| glib::bool_error!("an element without its pad"))
             };
-            let lane = Mutex::new(Lane::default());
+            let lane = Mutex::new(Lane::new());
+            let real = real.downgrade();
             pad(&looked, "src")?.add_probe(gst::PadProbeType::BUFFER, move |_, info| {
                 if let Some(buffer) = info.buffer()
                     && let Ok(bytes) = buffer.map_readable()
                 {
                     lane.lock()
                         .unwrap_or_else(PoisonError::into_inner)
-                        .went_by(&bytes);
+                        .went_by(&bytes, || real.upgrade().as_ref().map_or(1.0, loudness));
                 }
                 gst::PadProbeReturn::Ok
             });

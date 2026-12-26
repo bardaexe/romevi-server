@@ -3,12 +3,13 @@
 
 //! Whether what a page plays reaches a recording of the game: this program starts `romevi-nui.exe` (built
 //! with `media`) as the game does, muted, with a page that plays three tones in the three ways a page
-//! can: an audio file, Web Audio and a video with sound. It takes the pages' sound for a few seconds
-//! (`ToHost::Sound`) and prints how loud each tone is in each ring, each second: nothing before, the
-//! three while it is taken, nothing after.
+//! can: an audio file, Web Audio and a video with sound; and two files more, one at a tenth of its volume and
+//! one muted. It takes the pages' sound for a few seconds (`ToHost::Sound`) and prints how loud each tone is
+//! in each ring, each second: nothing before, the first three while it is taken, the quiet one 20 dB below its
+//! file, the muted one never, and nothing after. After nine seconds the page halves the first file's volume.
 //!
 //! ```text
-//! cargo run -p romevi-nui --example sounds -- <romevi-nui.exe> <tone.ogg> <video.webm>
+//! cargo run -p romevi-nui --example sounds -- <romevi-nui.exe> <tone.ogg> <video.webm> <quiet.ogg> <muted.ogg>
 //! ```
 use romevi_nui::{
     ipc::{self, FromHost, ToHost},
@@ -25,8 +26,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// The tones the page plays: the file's, Web Audio's and the video's.
-const TONES: [f32; 3] = [2500.0, 3100.0, 3900.0];
+/// The tones the page plays: the file's, Web Audio's, the video's, the quiet file's and the muted one's.
+const TONES: [f32; 5] = [2500.0, 3100.0, 3900.0, 1300.0, 1900.0];
 /// Seconds of each part: before the sound is taken, while it is, and after.
 const BEFORE: u64 = 6;
 const TAKEN: u64 = 6;
@@ -35,6 +36,8 @@ const AFTER: u64 = 3;
 const PAGE: &str = r#"<!doctype html><meta charset="utf-8"><body>
 <audio src="tone.ogg" autoplay loop></audio>
 <video src="video.webm" autoplay loop style="width:320px"></video>
+<audio id="quiet" src="quiet.ogg" loop></audio>
+<audio id="muted" src="muted.ogg" loop muted></audio>
 <script>
 const context = new AudioContext();
 const tone = context.createOscillator();
@@ -43,6 +46,11 @@ tone.frequency.value = 3100;
 quiet.gain.value = 0.1;
 tone.connect(quiet).connect(context.destination);
 tone.start();
+const still = document.getElementById('quiet');
+still.volume = 0.1;
+still.play();
+document.getElementById('muted').play();
+setTimeout(() => document.querySelector('audio').volume = 0.5, 9000);
 const elements = ['audio', 'video'].map(kind => document.querySelector(kind));
 const states = () => elements.map(one =>
     (one.error ? 'error ' + one.error.code : one.paused ? 'paused' : 'plays') + ' at ' + one.currentTime.toFixed(1));
@@ -101,10 +109,11 @@ fn second(readers: &mut [Reader], memory: &Memory, number: u64) {
             continue;
         }
         any = true;
-        let [file, web, video] = TONES.map(|hz| level(&left, hz));
+        let levels = TONES.map(|hz| format!("{:>7.1}", level(&left, hz)));
         println!(
-            "{number:>3}  ring {lane}: {:>6} frames, {file:>7.1}  {web:>7.1}  {video:>7.1}, {} left out",
+            "{number:>3}  ring {lane}: {:>6} frames, {}, {} left out",
             left.len(),
+            levels.join("  "),
             ring.dropped()
         );
     }
@@ -115,8 +124,8 @@ fn second(readers: &mut [Reader], memory: &Memory, number: u64) {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let [program, tone, video] = args.as_slice() else {
-        eprintln!("usage: sounds <romevi-nui.exe> <tone.ogg> <video.webm>");
+    let [program, tone, video, quiet, muted] = args.as_slice() else {
+        eprintln!("usage: sounds <romevi-nui.exe> <tone.ogg> <video.webm> <quiet.ogg> <muted.ogg>");
         std::process::exit(2);
     };
     let read = |path: &String| std::fs::read(path).expect("a file cannot be read");
@@ -124,6 +133,8 @@ fn main() {
         ("index.html".to_owned(), PAGE.as_bytes().to_vec()),
         ("tone.ogg".to_owned(), read(tone)),
         ("video.webm".to_owned(), read(video)),
+        ("quiet.ogg".to_owned(), read(quiet)),
+        ("muted.ogg".to_owned(), read(muted)),
     ]);
     let screen = Shared::create().unwrap();
     let options = Options {
@@ -165,8 +176,8 @@ fn main() {
     let rings = &memory.lanes().rings;
     let mut readers: [Reader; LANES] = std::array::from_fn(|lane| Reader::new(&rings[lane]));
     println!(
-        "     in dB: the file's {}, Web Audio's {}, the video's {}",
-        TONES[0], TONES[1], TONES[2]
+        "     in dB: the file's {}, Web Audio's {}, the video's {}, the quiet one's {}, the muted one's {}",
+        TONES[0], TONES[1], TONES[2], TONES[3], TONES[4]
     );
     let started = Instant::now();
     for number in 1..=BEFORE + TAKEN + AFTER {
