@@ -762,15 +762,15 @@
 ---A DUI is one of the resource's `dui_pages`, drawn into a picture of its own in this player's game
 ---and shown on surfaces in the world. The page is a web page like the resource's `ui_page`: it runs
 ---its own scripts and animations, and gets what `dui:Send` sends through `Nui.onMessage`; it knows
----its DUI's number as `Nui.dui`. What it draws only shows; it cannot be clicked yet.
+---its DUI's number as `Nui.dui`. With `dui:SetFocus` the player clicks and types on it where it
+---stands.
 ---
 ---A DUI belongs to the run of the in-game function that made it, and goes when that run ends, or
 ---when the resource stops. A run has at most 4 DUIs at once and a game at most 8, all resources
 ---together; their pictures together hold at most two pictures of 1920 x 1080 pixels.
 ---
----Each player's game draws its own copy of the page. A surface is drawn over the game's picture
----(things in front of it do not hide it yet), up to 60 metres from the camera, and only from its
----front.
+---Each player's game draws its own copy of the page. What stands nearer to the camera hides a
+---surface. It is drawn up to 60 metres from the camera, and only from its front.
 ---
 ---**Show a page on a sign near the spawn for every player who spawns**
 ---```lua
@@ -843,6 +843,68 @@ function Dui_methods:AddQuad(name, options) end
 ---@param data any What to send.
 ---@return boolean # True.
 function Dui_methods:Send(data) end
+
+---Gives the DUI's page the player's keyboard, and with `cursor` the mouse too, which points at the page where it stands in the world; false gives them back to the game.
+---
+---As `Nui.SetFocus` does for the page over the screen. With `cursor` the cursor shows, the camera
+---rests and clicks fire no weapon: moving, clicking, dragging, the wheel and the right button reach
+---the page at the spot under the cursor, also on a page that is turned or seen from the side. Beside
+---the page the mouse does nothing. Without `cursor` only the keyboard is the page's, and the mouse
+---stays the game's.
+---
+---One page has them at a time, over all resources and the pages over the screen: the one given them
+---last, and once it gives them back the one before has them again.
+---
+---The DUI must be on a surface (`dui:AddQuad`); on the phone's screen or a model's own screen it
+---raises. The focus ends by itself when the player holds Escape for 5 seconds, when the player dies,
+---when the page was not in sight or farther than 60 metres for 2 seconds, and with the DUI. After
+---that, wishes for it are not heard until none came for half a second, so call this when a key is
+---pressed, not every frame. Raises when the DUI was deleted.
+---
+---**Give the player the mouse on a screen in the world, on E**
+---```lua
+---local usableScreen = InGameFunction(function(position)
+---    local page = Dui.Create('ui/screen.html')
+---    page:AddQuad('front', { position = position, width = 3.2, height = 1.8 })
+---    while true do
+---        if Key.WasPressed('E') then page:SetFocus(true, true) end
+---        Thread.Wait(0)
+---    end
+---end)
+---
+---usableScreen:RunForAll(Vector3(-990.0, -2700.0, 24.0))
+---```
+---
+---See: ref:method/Dui:HasFocus, ref:function/Nui.SetFocus@ingame
+---@param focus boolean Whether the page has the keyboard.
+---@param cursor? boolean Whether it has the mouse too.
+---@return boolean # True.
+function Dui_methods:SetFocus(focus, cursor) end
+
+---Whether the DUI's page has the player's keyboard now.
+---
+---Read once a frame: true from the frame after `dui:SetFocus(true)`, false once the focus ended, by
+---the script or by itself, and while a page that was given it later has it. Raises when the DUI was
+---deleted.
+---
+---**Tell the page whether the player has the mouse on it**
+---```lua
+---local focusHint = InGameFunction(function(position)
+---    local page = Dui.Create('ui/screen.html')
+---    page:AddQuad('front', { position = position, width = 3.2, height = 1.8 })
+---    while true do
+---        if Key.WasPressed('E') then page:SetFocus(true, true) end
+---        page:Send({ using = page:HasFocus() })
+---        Thread.Wait(0)
+---    end
+---end)
+---
+---focusHint:RunForAll(Vector3(-990.0, -2700.0, 24.0))
+---```
+---
+---See: ref:method/Dui:SetFocus
+---@return boolean
+function Dui_methods:HasFocus() end
 
 ---Shows the DUI on the game phone's own screen from the next time the phone comes out, or gives the screen back.
 ---

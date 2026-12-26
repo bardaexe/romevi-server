@@ -19,6 +19,8 @@ pub(super) struct Duis {
     pub(super) on_phone: Option<u32>,
     /// The DUIs on game models' own screens (`dui:SetOnModelScreen`).
     pub(super) models: ModelClaims,
+    /// The DUI that has the player's keyboard this frame, as the framework said.
+    pub(super) focused: Option<u32>,
 }
 
 /// One DUI: whose it is, the run that made it, and what it holds.
@@ -141,6 +143,23 @@ impl Duis {
             true => Ok(()),
             false => Err("this DUI is not on the phone's screen (dui:SetOnPhone(true))".to_owned()),
         }
+    }
+
+    /// Whether `resource`'s DUI `id` may be given the player's keyboard (`focus`) or give it back,
+    /// or why not: it was deleted, or stands nowhere the mouse could point at.
+    pub(super) fn may_focus(&mut self, resource: &str, id: u32, focus: bool) -> Result<(), String> {
+        let made = self
+            .owned(resource, id)
+            .ok_or_else(|| "this DUI was deleted".to_owned())?;
+        if focus && made.surfaces.is_empty() {
+            return Err(
+                "this DUI is on no surface of the world: put it on one with dui:AddQuad first (a \
+                 page on the phone's or a model's screen cannot have the focus: read the keys \
+                 with Key.WasPressed)"
+                    .to_owned(),
+            );
+        }
+        Ok(())
     }
 
     /// Run `task` of `resource` ended (or every run of it, with `None`): its DUIs go.
@@ -336,6 +355,7 @@ fn install_phone(
         })?,
     )?;
     super::dui_phone::install(lua, primitives, shared, duis, name)?;
+    super::dui_focus::install(lua, primitives, shared, duis, name)?;
     super::dui_model::install(lua, primitives, shared, duis, name)
 }
 

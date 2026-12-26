@@ -72,6 +72,14 @@ pub enum ToHost {
         focus: bool,
         cursor: bool,
     },
+    /// The page of view `view` is given the player's keyboard, and with `cursor` the mouse, or
+    /// gives them back. While it has them, every word of the mouse and the keys below is that
+    /// page's, in its own pixels, and none is the screen's pages'. One view has them at a time.
+    ViewFocus {
+        view: u32,
+        focus: bool,
+        cursor: bool,
+    },
     /// The server's answer to a callback.
     Reply { id: u64, status: u16, body: Value },
     /// The game's picture is this large now.
@@ -83,6 +91,8 @@ pub enum ToHost {
     Sound { memory: Option<u64> },
     /// The mouse is here.
     MouseMove { x: f32, y: f32 },
+    /// The mouse is on the view's page no more: nothing on it is pointed at.
+    MouseLeave,
     /// A mouse button (0 left, 1 middle, 2 right) went down or up.
     MouseButton { button: u8, down: bool },
     /// The wheel turned, in pixels.

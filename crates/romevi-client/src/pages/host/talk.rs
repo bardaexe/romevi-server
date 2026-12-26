@@ -14,6 +14,7 @@ use romevi_session::{
     resource::hash,
 };
 
+use super::holders::Holder;
 use super::process::{Out, Shown, nui};
 
 /// The most page callbacks taken at once.
@@ -44,8 +45,8 @@ pub fn unload(resource: &str) {
     if let Ok(mut pages) = nui.pages.lock() {
         pages.remove(resource);
     }
-    if let Ok(mut focus) = nui.focus.lock() {
-        focus.remove(resource);
+    if let Ok(mut focus) = nui.focus.holders.lock() {
+        focus.take(&Holder::Page(resource.to_owned()));
     }
     nui.refocus();
     nui.send(ToHost::Unload {
@@ -92,9 +93,13 @@ pub(crate) fn view_message(id: u32, resource: String, data: serde_json::Value) {
     }
 }
 
-/// DUI `id` went: the host unloads its page and lets its memory go.
+/// DUI `id` went: the host unloads its page and lets its memory go, and it has no focus.
 pub(crate) fn view_close(id: u32) {
     if let Some(nui) = nui() {
+        if let Ok(mut focus) = nui.focus.holders.lock() {
+            focus.take(&Holder::View(id));
+        }
+        nui.refocus();
         nui.send(ToHost::ViewClose { view: id });
     }
 }
@@ -132,12 +137,13 @@ pub fn deliver(packet: ToClient) -> bool {
             focus,
             cursor,
         } => {
-            if let Ok(mut focused) = nui.focus.lock() {
+            if let Ok(mut focused) = nui.focus.holders.lock() {
+                let page = Holder::Page(resource.clone());
                 if focus {
                     nui.pressed.store(0, Ordering::Release);
-                    focused.insert(resource.clone(), cursor);
+                    focused.give(page, cursor);
                 } else {
-                    focused.remove(&resource);
+                    focused.take(&page);
                 }
             }
             nui.refocus();

@@ -15,7 +15,8 @@ use romevi_session::resource::hash;
 
 use super::builtin::{Builtin, remove_builtin};
 use super::focus::{focused, picture, release_focus, released};
-use super::input::{ESCAPE, EscapeHold, Input, Polled, changes, kept_from_game};
+use super::holders::Holder;
+use super::input::{At, Drawn, ESCAPE, EscapeHold, Input, Polled, changes, kept_from_game};
 use super::process::{Nui, Out, Shown};
 use super::talk::{Waiting, callbacks, callbacks_waiting, pages, unload};
 use super::watchdog::{
@@ -23,7 +24,7 @@ use super::watchdog::{
     answers, judge, rest, restart_for_network, settle, settle_on,
 };
 
-fn input(keys: &[u32], x: i32, y: i32, wheel: i32, flags: u32) -> Input {
+pub(super) fn input(keys: &[u32], x: i32, y: i32, wheel: i32, flags: u32) -> Input {
     Input {
         size: std::mem::size_of::<Input>() as u32,
         version: 1,
@@ -49,7 +50,8 @@ fn pages_get_the_input_only_while_they_have_the_focus() {
             &mut polled,
             &input(&keys[1..], 10, 20, 120, 0),
             &keys[1..],
-            (false, false)
+            (false, false),
+            At::Screen
         ),
         [ToHost::Resize {
             width: 1280,
@@ -62,7 +64,8 @@ fn pages_get_the_input_only_while_they_have_the_focus() {
             &mut polled,
             &input(&keys, 10, 20, 0, 0),
             &keys,
-            (true, false)
+            (true, false),
+            At::Screen
         ),
         [ToHost::Key {
             key: 65,
@@ -76,7 +79,8 @@ fn pages_get_the_input_only_while_they_have_the_focus() {
             &mut polled,
             &input(&keys, 10, 20, -120, 0),
             &keys,
-            (true, true)
+            (true, true),
+            At::Screen
         ),
         [
             ToHost::MouseMove { x: 10.0, y: 20.0 },
@@ -93,7 +97,8 @@ fn pages_get_the_input_only_while_they_have_the_focus() {
             &mut polled,
             &input(&keys, 10, 20, 0, 0),
             &keys,
-            (true, true)
+            (true, true),
+            At::Screen
         )
         .is_empty()
     );
@@ -103,7 +108,8 @@ fn pages_get_the_input_only_while_they_have_the_focus() {
             &mut polled,
             &input(&keys, 11, 20, 0, 2),
             &keys,
-            (true, true)
+            (true, true),
+            At::Screen
         ),
         [
             ToHost::MouseButton {
@@ -119,12 +125,19 @@ fn pages_get_the_input_only_while_they_have_the_focus() {
     );
     // Focus lost: a key still down on the keyboard is not the page's.
     let mut polled = Polled::default();
-    changes(&mut polled, &input(&keys, 1, 1, 0, 0), &keys, (true, true));
+    changes(
+        &mut polled,
+        &input(&keys, 1, 1, 0, 0),
+        &keys,
+        (true, true),
+        At::Screen,
+    );
     let released = changes(
         &mut polled,
         &input(&keys, 1, 1, 0, 0),
         &keys,
         (false, false),
+        At::Screen,
     );
     assert_eq!(released.len(), 2);
     assert!(polled.held.is_empty());
@@ -172,6 +185,7 @@ fn the_key_that_opened_a_page_is_not_typed_into_it() {
             &input(keys, 1, 1, 0, 0),
             keys,
             (keyboard, false),
+            At::Screen,
         );
         words
             .into_iter()
@@ -588,7 +602,7 @@ fn a_builtin_page_lists_its_files_as_a_resource_page_would() {
 }
 
 /// A [`Nui`] without a program, as if its host ran, and the words for it.
-fn stand_in() -> (Nui, mpsc::Receiver<Out>) {
+pub(super) fn stand_in() -> (Nui, mpsc::Receiver<Out>) {
     let (to_host, words) = mpsc::channel();
     let (_called, callbacks) = mpsc::channel();
     let picture = romevi_nui::shm::Shared::create_sized(1, 1).unwrap();
@@ -598,7 +612,7 @@ fn stand_in() -> (Nui, mpsc::Receiver<Out>) {
 }
 
 /// `resource`'s page is there.
-fn arrived(nui: &Nui, resource: &str) {
+pub(super) fn arrived(nui: &Nui, resource: &str) {
     let index = serde_json::json!({ "page": "a.html", "files": [
         { "path": "a.html", "size": 1, "hash": hash(b"a") }
     ] });
@@ -613,15 +627,22 @@ fn arrived(nui: &Nui, resource: &str) {
 }
 
 /// `resource`'s page is given the keyboard and the mouse.
-fn given(nui: &Nui, resource: &str) {
-    nui.focus.lock().unwrap().insert(resource.into(), true);
+pub(super) fn given(nui: &Nui, resource: &str) {
+    let page = Holder::Page(resource.into());
+    nui.focus.holders.lock().unwrap().give(page, true);
     nui.refocus();
 }
 
 /// Who has the input at a poll in which nothing is held.
 fn holder(nui: &Nui) -> u32 {
-    nui.poll(&input(&[], 1, 1, 0, 0), &[], true, Instant::now())
+    nui.poll(&input(&[], 1, 1, 0, 0), &[], OVER, Instant::now())
 }
+
+/// The pages over the screen are drawn.
+const OVER: Drawn = Drawn {
+    screen: true,
+    world: None,
+};
 
 const BOTH: u32 = super::KEYBOARD | super::POINTER;
 
@@ -663,7 +684,7 @@ fn a_host_that_hangs_or_ends_gives_the_player_the_input_back_and_the_server_hear
     nui.answers.store(true, Ordering::Release);
     assert_eq!(holder(&nui), BOTH, "it turns again");
     words.try_iter().count();
-    nui.take_back("its host ended");
+    nui.take_back("its host ended", Instant::now());
     assert_eq!(holder(&nui), 0);
     assert_eq!(*nui.released.lock().unwrap(), ["chat"]);
     let word = words.try_iter().next();
@@ -700,13 +721,13 @@ fn a_page_keeps_its_focus_while_the_player_s_own_overlay_is_open_and_the_server_
     let has_both = super::KEYBOARD | super::POINTER;
     let typed = [u32::from(b'A') | (u32::from('a') << 8), ESCAPE];
     assert_eq!(
-        nui.poll(&input(&typed, 1, 1, 0, 0), &typed, true, start),
+        nui.poll(&input(&typed, 1, 1, 0, 0), &typed, OVER, start),
         has_both
     );
     words.try_iter().count();
     // Open for ten seconds, Escape held all the while: it is not the page's Escape.
     for ms in (8..10_000).step_by(8) {
-        nui.poll(&input(&[], -1, -1, 0, NOT_IN_FRONT), &[], true, at(ms));
+        nui.poll(&input(&[], -1, -1, 0, NOT_IN_FRONT), &[], OVER, at(ms));
     }
     let heard: Vec<ToHost> = words
         .try_iter()
@@ -725,12 +746,12 @@ fn a_page_keeps_its_focus_while_the_player_s_own_overlay_is_open_and_the_server_
     );
     assert_eq!(heard.len(), 2);
     assert!(nui.released.lock().unwrap().is_empty());
-    assert_eq!(nui.focus.lock().unwrap().get("shop"), Some(&true));
+    assert_eq!(nui.focus.holders.lock().unwrap().page("shop"), Some(true));
     // Closed: the page has the input as before.
     let answer = nui.poll(
         &input(&typed[..1], 1, 1, 0, 0),
         &typed[..1],
-        true,
+        OVER,
         at(10_000),
     );
     assert_eq!(answer, has_both);

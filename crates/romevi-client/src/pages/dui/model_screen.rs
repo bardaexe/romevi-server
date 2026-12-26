@@ -28,10 +28,11 @@ fn publish(claims: &BTreeMap<u32, Claim>) {
 }
 
 /// What an in-game function said about a screen of the game's own: a model's
-/// (`dui:SetOnModelScreen`), or the phone's.
+/// (`dui:SetOnModelScreen`), or the phone's; or about who has the player's hands (`dui:SetFocus`).
 pub(crate) fn screen_page(page: Page) {
     match page {
         page @ Page::DuiModelScreen { .. } => model_page(page),
+        Page::DuiFocus { id, focus, cursor } => crate::pages::host::view_focus(id, focus, cursor),
         other => super::phone::phone_page(other),
     }
 }

@@ -16,8 +16,10 @@ pub(super) const WINDOW: u64 = 30;
 /// Presents the pages in the world wait for the first depth before they are drawn without.
 pub(super) const PATIENCE: u64 = 120;
 /// A copy this many presents old is still the current one; an older one only while the camera
-/// stands still (a paused game draws no new depth).
-pub(super) const FRESH: u64 = 8;
+/// stands still (a paused game draws no new depth). With frame generation up to six presents show
+/// one frame of the game: enough for two of those, or the pages would come before everything and go
+/// back again when one frame is late.
+pub(super) const FRESH: u64 = 16;
 /// The most copies kept: the one shown, those of lists on their way, and one to write.
 pub(super) const MOST_SLOTS: usize = 4;
 /// The most lists with a copy that are waited for; more were thrown away unsubmitted.

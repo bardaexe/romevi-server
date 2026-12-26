@@ -25,6 +25,7 @@ use romevi_nui::{
 use romevi_session::packet::ToServer;
 
 use super::builtin::Builtin;
+use super::focus::Focus;
 use super::input::Polled;
 use super::talk::Waiting;
 use super::turn::{Carried, WAIT_FOR_WORDS, WAIT_WHILE_ARRIVING, Watch};
@@ -100,10 +101,8 @@ pub(super) struct Nui {
     pub(super) callbacks: Mutex<mpsc::Receiver<ToServer>>,
     /// How many of them wait, so the session sends them at once instead of at its next turn.
     pub(super) waiting: Waiting,
-    /// Which resources' pages have the focus, and whether with the mouse.
-    pub(super) focus: Mutex<BTreeMap<String, bool>>,
-    pub(super) keys: AtomicBool,
-    pub(super) cursor: AtomicBool,
+    /// Which pages have the keyboard and the mouse.
+    pub(super) focus: Focus,
     /// The host runs and its loop turns: what the pages are given reaches them. While it does not
     /// (starting, hung, gone), no page holds the keyboard or the mouse.
     pub(super) answers: AtomicBool,
@@ -232,9 +231,7 @@ impl Nui {
             to_host: Mutex::new(to_host),
             callbacks: Mutex::new(callbacks),
             waiting: Waiting::default(),
-            focus: Mutex::default(),
-            keys: AtomicBool::new(false),
-            cursor: AtomicBool::new(false),
+            focus: Focus::default(),
             answers: AtomicBool::new(false),
             pressed: AtomicU64::new(0),
             polled: Mutex::default(),

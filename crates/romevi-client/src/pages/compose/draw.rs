@@ -33,8 +33,7 @@ const LATELY: u64 = 4;
 /// The pages are drawn as one triangle that covers the frame.
 const TRIANGLE_VERTICES: u32 = 3;
 
-/// How many frames were presented, for tests.
-#[cfg(test)]
+/// How many frames were presented.
 pub(super) fn frames() -> u64 {
     FRAMES.load(Ordering::Acquire)
 }
@@ -42,7 +41,12 @@ pub(super) fn frames() -> u64 {
 /// Whether the pages were drawn in one of the last few frames.
 pub fn drawn_lately() -> bool {
     let drawn = DRAWN.load(Ordering::Acquire);
-    drawn != 0 && FRAMES.load(Ordering::Acquire).saturating_sub(drawn) <= LATELY
+    drawn != 0 && lately(drawn)
+}
+
+/// Whether frame `frame` is one of the last few.
+pub(super) fn lately(frame: u64) -> bool {
+    frames().saturating_sub(frame) <= LATELY
 }
 
 /// Whether a frame of this size would draw anything, or a photo or a recording of the game waits for it.

@@ -9,7 +9,8 @@
 -- duiDelete(id) -> boolean; duiPhone(id, on); duiPhoneApp(id, app); duiPhoneOpen(id) (ingame/game/
 -- dui_phone.rs); duiModelScreen(id, models, index, used, hold) -> boolean; duiModelScreenNow(id)
 -- -> entity, model, x, y, z, shown, used or nil; duiActionPressed(id, action) -> boolean
--- (ingame/game/dui_model.rs). Each raises with the reason. A DUI goes when the run that made it
+-- (ingame/game/dui_model.rs); duiFocus(id, focus, cursor); duiHasFocus(id) -> boolean
+-- (ingame/game/dui_focus.rs). Each raises with the reason. A DUI goes when the run that made it
 -- ends; P.duiGone(id) then forgets the object.
 local api, P = ...
 local pairs, ipairs, type, tostring, mathtype = pairs, ipairs, type, tostring, math.type
@@ -77,6 +78,19 @@ Dui:Method('Send', function(dui, data)
     local state = alive(dui, 'dui:Send')
     P.duiSend(state.id, P.sending(data, 'dui:Send'))
     return true
+end)
+
+Dui:Method('SetFocus', function(dui, focus, cursor)
+    local where = 'dui:SetFocus'
+    local state = alive(dui, where)
+    focus = api.Arg(where, 1, focus, 'boolean', 'focus')
+    cursor = api.Arg(where, 2, cursor, 'boolean?', 'cursor') == true
+    P.duiFocus(state.id, focus, cursor)
+    return true
+end)
+
+Dui:Method('HasFocus', function(dui)
+    return P.duiHasFocus(alive(dui, 'dui:HasFocus').id)
 end)
 
 Dui:Method('SetOnPhone', function(dui, on)

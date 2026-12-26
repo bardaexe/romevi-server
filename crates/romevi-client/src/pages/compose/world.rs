@@ -5,6 +5,7 @@
 //! part in which they are drawn.
 
 use std::ffi::c_void;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
@@ -14,6 +15,7 @@ use super::device::{BROKEN, COMPOSE, Compose};
 use super::draw::{lent, made_for, unusable};
 use super::quads::Quads;
 use super::{Present, depth};
+use crate::pages::dui::space::View;
 use crate::pages::notice::Place;
 
 /// The pages in the world, as one frame sees them.
@@ -22,6 +24,16 @@ pub(super) struct World {
     pub(super) duis: Vec<crate::pages::dui::Drawn>,
     /// The game's depth of the frame they are seen in; without it they are drawn over the picture.
     pub(super) depth: Option<depth::WorldDepth>,
+}
+
+/// The last frame the pages in the world were gathered for, and what they are seen from in it.
+static SEEN: Mutex<Option<(u64, Option<View>)>> = Mutex::new(None);
+
+/// What the pages in the world are seen from in the frames now: none when none was gathered in
+/// the last few, `Some(None)` when no camera reads yet.
+pub(crate) fn world_seen() -> Option<Option<View>> {
+    let (frame, view) = (*SEEN.lock().unwrap_or_else(|e| e.into_inner()))?;
+    super::draw::lately(frame).then_some(view)
 }
 
 /// The pages in the world for a frame `width` by `height`. Behind what stands nearer they are
@@ -36,6 +48,7 @@ pub(super) fn world(width: u32, height: u32) -> World {
         depth::State::Wait => (None, None),
         depth::State::Over => (now, None),
     };
+    *SEEN.lock().unwrap_or_else(|e| e.into_inner()) = Some((super::draw::frames(), view));
     World {
         duis: crate::pages::dui::drawn(view.as_ref()),
         depth,

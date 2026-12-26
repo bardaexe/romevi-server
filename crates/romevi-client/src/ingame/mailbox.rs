@@ -102,6 +102,7 @@ fn keys() -> Keys {
         pressed: std::mem::take(&mut input.pressed).into_iter().collect(),
         released: std::mem::take(&mut input.released).into_iter().collect(),
         screens: crate::platform::model_screen::screens(),
+        focus: crate::pages::host::focused_view(),
     };
     if crate::platform::settings::keys_log()
         && !(keys.pressed.is_empty() && keys.released.is_empty())
@@ -312,7 +313,8 @@ pub(crate) fn said(packets: Vec<ToServer>, pages: Vec<Page>) {
             page @ (Page::DuiPhone { .. }
             | Page::DuiPhoneApp { .. }
             | Page::DuiPhoneOpen { .. }
-            | Page::DuiModelScreen { .. }) => {
+            | Page::DuiModelScreen { .. }
+            | Page::DuiFocus { .. }) => {
                 crate::pages::dui::model_screen::screen_page(page);
                 continue;
             }

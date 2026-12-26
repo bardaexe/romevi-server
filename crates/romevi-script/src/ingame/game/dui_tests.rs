@@ -348,3 +348,62 @@ fn a_used_screen_holds_the_actions_named_by_the_game_s_names_or_ids() {
         }]
     );
 }
+
+#[test]
+fn a_dui_on_a_surface_takes_the_focus_and_hears_who_has_it() {
+    let mut world = World::new(
+        r#"
+        local Screen = InGameFunction(function()
+            local page = Dui.Create('ui/screen.html')
+            local early, why = pcall(page.SetFocus, page, true, true)
+            page:AddQuad('front', { position = Vector3(0, 0, 0), width = 2, height = 1 })
+            local before = page:HasFocus()
+            page:SetFocus(true, true)
+            while not page:HasFocus() do Thread.Wait(0) end
+            page:SetFocus(false)
+            while page:HasFocus() do Thread.Wait(0) end
+            page:Delete()
+            local late, gone = pcall(page.SetFocus, page, true)
+            return early, tostring(why), before, late, tostring(gone)
+        end)
+        Thread.Create(function() Results = { Screen:Run(1):Await() } end)
+        "#,
+    );
+    world.frames(4);
+    // The framework says which DUI has it: first another one, then this.
+    for focus in [Some(9), Some(9), Some(1), Some(1), None, None] {
+        world.frame(Keys {
+            focus,
+            ..Keys::default()
+        });
+    }
+    world.frames(6);
+    let results: Vec<mlua::Value> = world
+        .global::<Option<mlua::Table>>("Results")
+        .unwrap_or_else(|| panic!("it did not end: {:?} {:?}", world.logs, world.pages))
+        .sequence_values()
+        .collect::<mlua::Result<_>>()
+        .unwrap();
+    let shown: Vec<String> = results.iter().map(|value| format!("{value:?}")).collect();
+    assert_eq!(shown.len(), 5, "{shown:?} {:?}", world.logs);
+    assert!(
+        shown[0] == "Boolean(false)" && shown[1].contains("dui:AddQuad"),
+        "{shown:?}"
+    );
+    assert_eq!(shown[2], "Boolean(false)");
+    assert!(
+        shown[3] == "Boolean(false)" && shown[4].contains("was deleted"),
+        "{shown:?}"
+    );
+    let asked: Vec<&Page> = world
+        .pages
+        .iter()
+        .filter(|page| matches!(page, Page::DuiFocus { .. }))
+        .collect();
+    let word = |focus, cursor| Page::DuiFocus {
+        id: 1,
+        focus,
+        cursor,
+    };
+    assert_eq!(asked, [&word(true, true), &word(false, false)]);
+}

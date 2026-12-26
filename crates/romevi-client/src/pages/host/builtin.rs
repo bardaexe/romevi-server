@@ -8,6 +8,7 @@ use romevi_nui::ipc::ToHost;
 use romevi_session::nui::{UiFile, UiIndex};
 use romevi_session::resource::hash;
 
+use super::holders::Holder;
 use super::process::{Nui, Out, nui, start};
 
 /// A page of the framework's own, not a resource's: its files are in this DLL, and its server
@@ -117,8 +118,8 @@ pub fn remove_builtin(resource: &str) {
     if !removed {
         return;
     }
-    if let Ok(mut focus) = nui.focus.lock() {
-        focus.remove(resource);
+    if let Ok(mut focus) = nui.focus.holders.lock() {
+        focus.take(&Holder::Page(resource.to_owned()));
     }
     nui.refocus();
     nui.send(ToHost::Unload {

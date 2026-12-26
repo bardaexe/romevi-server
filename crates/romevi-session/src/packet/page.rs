@@ -50,6 +50,9 @@ pub struct Keys {
     /// The game models' own screens of this frame.
     #[serde(default, skip_serializing_if = "ModelScreens::is_none")]
     pub screens: ModelScreens,
+    /// The DUI that has the player's keyboard now (`dui:SetFocus`), if one has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub focus: Option<u32>,
 }
 
 /// The game models' own screens as in-game functions see them in one frame. Never on the wire.
@@ -150,4 +153,8 @@ pub enum Page {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         hold: Vec<u32>,
     },
+    /// `dui:SetFocus(focus, cursor)`: the DUI's page is given the player's keyboard, and with
+    /// `cursor` the mouse, which points at the page where it stands in the world; or gives them
+    /// back.
+    DuiFocus { id: u32, focus: bool, cursor: bool },
 }

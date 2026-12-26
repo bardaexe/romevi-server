@@ -13,6 +13,7 @@ use std::{
 use romevi_nui::ipc::ToHost;
 
 use super::process::{Nui, nui};
+use super::world_input::{Pointing, World};
 
 /// What the runtime gives each poll (`romevi_input_v1`).
 #[repr(C)]
@@ -60,16 +61,19 @@ pub const POINTER: u32 = 2;
 #[derive(Default)]
 pub(super) struct Polled {
     pub(super) size: (u32, u32),
-    pointer: (i32, i32),
+    /// Where the mouse was last said to be, in the pixels of the pages that heard it.
+    pub(super) pointer: Option<(f32, f32)>,
     /// The keys and mouse buttons held, with what each key types.
     pub(super) held: BTreeMap<u32, Option<char>>,
     /// Keys that were down before a page had the keyboard ([`kept_from_page`]).
-    before: BTreeSet<u32>,
+    pub(super) before: BTreeSet<u32>,
     /// Keys held while a page had the keyboard ([`kept_from_game`]).
     kept: BTreeSet<u32>,
     /// The keys log said they are kept from the game.
     told_kept: bool,
     escape: EscapeHold,
+    /// The mouse on a page in the world.
+    pub(super) world: Pointing,
 }
 
 /// Escape (its virtual key).
@@ -136,7 +140,7 @@ pub(super) fn kept_from_game(polled: &mut Polled, keyboard: bool, keys: &[u32]) 
     let held: BTreeSet<u32> = keys
         .iter()
         .map(|key| key & KEY_CODE)
-        .filter(|code| !matches!(*code, 0 | LEFT_BUTTON | RIGHT_BUTTON | MIDDLE_BUTTON))
+        .filter(|code| *code != 0 && !is_button(*code))
         .collect();
     if keyboard {
         polled.kept = held;
@@ -163,6 +167,56 @@ fn kept_from_page<'a>(
     before
 }
 
+/// Where the mouse points, for the pages that have it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum At {
+    /// The pages over the screen: where it is on the screen.
+    Screen,
+    /// A page in the world: this pixel of it, or none of it.
+    Page(Option<(f32, f32)>),
+}
+
+/// Whether virtual key `code` is one of the mouse's buttons the pages hear.
+pub(super) fn is_button(code: u32) -> bool {
+    matches!(code, LEFT_BUTTON | RIGHT_BUTTON | MIDDLE_BUTTON)
+}
+
+/// Key or button `code` went down or up, as the host's word.
+pub(super) fn word(code: u32, down: bool, text: Option<char>) -> ToHost {
+    match code {
+        LEFT_BUTTON => ToHost::MouseButton { button: 0, down },
+        MIDDLE_BUTTON => ToHost::MouseButton { button: 1, down },
+        RIGHT_BUTTON => ToHost::MouseButton { button: 2, down },
+        _ => ToHost::Key {
+            key: code,
+            down,
+            text: text.map(String::from),
+        },
+    }
+}
+
+/// The mouse's moves and its wheel, for the pages that have it.
+fn moved(polled: &mut Polled, input: &Input, at: At, out: &mut Vec<ToHost>) {
+    let pointer = match at {
+        At::Screen => (input.x >= 0 && input.y >= 0).then_some((input.x as f32, input.y as f32)),
+        At::Page(point) => point,
+    };
+    if let Some((x, y)) = pointer {
+        if polled.pointer != pointer {
+            polled.pointer = pointer;
+            out.push(ToHost::MouseMove { x, y });
+        }
+    } else if at != At::Screen && polled.pointer.take().is_some() {
+        out.push(ToHost::MouseLeave);
+    }
+    if input.wheel != 0 && (at == At::Screen || pointer.is_some()) {
+        // A notch (120) scrolls a page about a hundred pixels.
+        out.push(ToHost::Wheel {
+            delta: scrolled(input.wheel),
+        });
+    }
+}
+
 /// What changed between two polls, as words for the host. Keys are Windows virtual keys with
 /// the character they type above bit 8; 1, 2 and 4 are the mouse buttons.
 pub(super) fn changes(
@@ -170,6 +224,7 @@ pub(super) fn changes(
     input: &Input,
     keys: &[u32],
     focus: (bool, bool),
+    at: At,
 ) -> Vec<ToHost> {
     let mut out = Vec::new();
     let (keyboard, cursor) = focus;
@@ -182,40 +237,26 @@ pub(super) fn changes(
     }
     // Not in front, or the runtime's own menu is open: the pages get nothing, and let go.
     let blocked = input.flags != 0;
-    if cursor && !blocked && input.x >= 0 && input.y >= 0 && polled.pointer != (input.x, input.y) {
-        polled.pointer = (input.x, input.y);
-        out.push(ToHost::MouseMove {
-            x: input.x as f32,
-            y: input.y as f32,
-        });
+    if cursor && !blocked {
+        moved(polled, input, at, &mut out);
     }
-    if cursor && !blocked && input.wheel != 0 {
-        // A notch (120) scrolls a page about a hundred pixels.
-        out.push(ToHost::Wheel {
-            delta: scrolled(input.wheel),
-        });
+    if let At::Page(point) = at {
+        polled.missed(keys, point.is_some() && !blocked);
     }
     let before = kept_from_page(&mut polled.before, keyboard, keys);
     let mut held = BTreeMap::new();
     if !blocked {
         for key in keys {
             let code = key & KEY_CODE;
-            let button = matches!(code, LEFT_BUTTON | RIGHT_BUTTON | MIDDLE_BUTTON);
-            if (button && cursor) || (!button && keyboard && code != 0 && !before.contains(&code)) {
+            let button = is_button(code);
+            let missed = at != At::Screen && polled.world.missed.contains(&code);
+            if (button && cursor && !missed)
+                || (!button && keyboard && code != 0 && !before.contains(&code))
+            {
                 held.insert(code, typed(*key));
             }
         }
     }
-    let word = |code: u32, down: bool, text: Option<char>| match code {
-        LEFT_BUTTON => ToHost::MouseButton { button: 0, down },
-        MIDDLE_BUTTON => ToHost::MouseButton { button: 1, down },
-        RIGHT_BUTTON => ToHost::MouseButton { button: 2, down },
-        _ => ToHost::Key {
-            key: code,
-            down,
-            text: text.map(String::from),
-        },
-    };
     for (code, text) in &polled.held {
         if !held.contains_key(code) {
             out.push(word(*code, false, *text));
@@ -302,15 +343,27 @@ pub unsafe fn input(input: *const Input) -> u32 {
     nui.poll(
         input,
         keys,
-        crate::pages::compose::drawn_lately(),
+        Drawn {
+            screen: crate::pages::compose::drawn_lately(),
+            world: crate::pages::compose::world_seen(),
+        },
         Instant::now(),
     )
 }
 
+/// Which pages are being drawn at a poll.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Drawn {
+    /// Those over the screen.
+    pub(super) screen: bool,
+    /// Those in the world, and what they are seen from.
+    pub(super) world: Option<World>,
+}
+
 impl Nui {
     /// One poll at `now`: the input to the pages that have the focus, and who has it.
-    /// `drawn`: the pages are being drawn over the game.
-    pub(super) fn poll(&self, input: &Input, keys: &[u32], drawn: bool, now: Instant) -> u32 {
+    /// `drawn`: the pages being drawn into the game's frames.
+    pub(super) fn poll(&self, input: &Input, keys: &[u32], drawn: Drawn, now: Instant) -> u32 {
         let Ok(mut polled) = self.polled.lock() else {
             return 0;
         };
@@ -319,20 +372,29 @@ impl Nui {
         // press reaches the page as any key does.
         let escape = input.flags == 0 && keys.iter().any(|key| key & KEY_CODE == ESCAPE);
         if polled.escape.poll(escape, self.focused(), now) {
-            self.let_go();
+            self.let_go(now);
         }
         // Pages that are not being drawn over the game (none to show, or the runtime cannot draw
         // them) hold nothing, whatever their focus; nor do pages whose host does not take the input
         // (it starts, hangs or is gone).
-        let focus = if drawn && self.answers.load(Ordering::Acquire) {
+        let view = self.focused_view();
+        let drawn_now = match view {
+            Some(_) => drawn.world.is_some(),
+            None => drawn.screen,
+        };
+        let focus = if drawn_now && self.answers.load(Ordering::Acquire) {
             (
-                self.keys.load(Ordering::Acquire),
-                self.cursor.load(Ordering::Acquire),
+                self.focus.keys.load(Ordering::Acquire),
+                self.focus.cursor.load(Ordering::Acquire),
             )
         } else {
             (false, false)
         };
-        for message in changes(&mut polled, input, keys, focus) {
+        let to = view.filter(|_| focus.0).map(|view| (view, focus.1));
+        let mut words = polled.turn_to(to, keys);
+        let at = polled.points_at(input, drawn.world);
+        words.extend(changes(&mut polled, input, keys, focus, at));
+        for message in words {
             if matches!(message, ToHost::Key { down: true, .. }) {
                 self.pressed.fetch_add(1, Ordering::AcqRel);
             }

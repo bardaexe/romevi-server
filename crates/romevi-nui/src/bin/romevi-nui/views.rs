@@ -117,6 +117,8 @@ pub(super) struct View {
     /// When its frames start: at most `fps` a second.
     frames: Rc<Frames>,
     stats: Option<Stats>,
+    /// The player's hands on it, while it has them ([`Views::focus`]).
+    hands: Hands,
 }
 
 impl View {
@@ -179,8 +181,15 @@ impl View {
             scripts,
             frames,
             stats,
+            hands: Hands::new(),
         };
         Ok((number, view))
+    }
+
+    /// Its page is given the keyboard (and with `cursor` the mouse), or gives them back.
+    fn focus(&mut self, focus: bool, cursor: bool) {
+        let name = serde_json::to_string(&self.resource).unwrap_or_else(|_| "\"\"".into());
+        self.run(format!("__nui.focus({name}, {focus}, {cursor})"));
     }
 
     fn run(&mut self, script: String) {
@@ -216,6 +225,8 @@ pub(super) struct Views {
     closing: Vec<(Instant, View)>,
     /// Each resource whose page the host was given.
     origins: BTreeMap<String, Origin>,
+    /// The view that has the player's hands, open or not yet, and whether with the mouse.
+    focused: Option<(u32, bool)>,
     /// The view painting starts at next turn (in turn, by number).
     next: u32,
     /// Whether views say where their pictures' time goes (`ROMEVI_NUI_STATS=1`).
@@ -258,7 +269,10 @@ impl Views {
     /// Keep a view opened, or say why it could not be.
     fn keep(&mut self, opened: Result<(u32, View), String>) {
         match opened {
-            Ok((number, view)) => {
+            Ok((number, mut view)) => {
+                if let Some((_, cursor)) = self.focused.filter(|(view, _)| *view == number) {
+                    view.focus(true, cursor);
+                }
                 self.open.insert(number, view);
             }
             Err(why) => self.notes.push(why),
@@ -291,6 +305,45 @@ impl Views {
             view.run(format!("__nui.remove({quote})"));
             self.closing.push((Instant::now() + CLOSE_GRACE, view));
         }
+    }
+
+    /// [`ToHost::ViewFocus`]: a view is given the player's hands, which leaves any other without
+    /// them, or gives them back.
+    pub(super) fn focus(&mut self, given: &ToHost) {
+        let ToHost::ViewFocus {
+            view: number,
+            focus,
+            cursor,
+        } = *given
+        else {
+            return;
+        };
+        let before = self.focused.map(|(view, _)| view);
+        if !focus && before != Some(number) {
+            return;
+        }
+        if let Some(view) = before
+            .filter(|before| !focus || *before != number)
+            .and_then(|before| self.open.get_mut(&before))
+        {
+            view.focus(false, false);
+        }
+        self.focused = focus.then_some((number, cursor));
+        if focus && let Some(view) = self.open.get_mut(&number) {
+            view.focus(true, cursor);
+        }
+    }
+
+    /// The mouse or a key for the view that has the player's hands. False when none has them. One
+    /// that is not open yet misses it.
+    pub(super) fn input(&mut self, input: &ToHost) -> bool {
+        let Some((number, _)) = self.focused else {
+            return false;
+        };
+        if let Some(view) = self.open.get_mut(&number) {
+            view.hands.take(&view.canvas.webview, input);
+        }
+        true
     }
 
     /// `resource` stopped: its views go, and those waiting for it.

@@ -199,6 +199,7 @@ impl Host {
                 focus,
                 cursor,
             } => self.focus(resource, focus, cursor),
+            ToHost::ViewFocus { .. } => self.views.focus(&message),
             ToHost::Reply { id, status, body } => {
                 if let Some((load, _)) = self.calls.remove(&id) {
                     Self::respond(load, Answer::json(status, &body));
@@ -209,12 +210,11 @@ impl Host {
             }
             ToHost::Sound { memory } => record_sound(memory),
             ToHost::Resize { width, height } => self.resize(width, height),
-            ToHost::MouseMove { x, y } => self.hands.point(&self.canvas.webview, x, y),
-            ToHost::MouseButton { button, down } => {
-                self.hands.button(&self.canvas.webview, button, down);
-            }
-            ToHost::Wheel { delta } => self.hands.wheel(&self.canvas.webview, delta),
-            ToHost::Key { key, down, text } => self.key(key, down, text.as_deref()),
+            input @ (ToHost::MouseMove { .. }
+            | ToHost::MouseLeave
+            | ToHost::MouseButton { .. }
+            | ToHost::Wheel { .. }
+            | ToHost::Key { .. }) => self.input(&input),
             ToHost::Frame { at } => {
                 let at = moment(at);
                 self.frames.presented(at, self.canvas.room());
@@ -237,13 +237,15 @@ impl Host {
         }
     }
 
-    /// A key went down or up over the screen's pages.
-    fn key(&mut self, key: u32, down: bool, text: Option<&str>) {
-        if down {
+    /// The mouse or a key: the view's that has the player's hands, else the screen's pages'.
+    fn input(&mut self, input: &ToHost) {
+        if self.views.input(input) {
+            return;
+        }
+        if matches!(input, ToHost::Key { down: true, .. }) {
             self.presses.pressed();
         }
-        self.hands
-            .key(&self.canvas.webview, key, (down, false), text);
+        self.hands.take(&self.canvas.webview, input);
     }
 
     /// The game's picture is this large now.
@@ -318,6 +320,7 @@ impl Host {
                 let input = matches!(
                     message,
                     ToHost::MouseMove { .. }
+                        | ToHost::MouseLeave
                         | ToHost::MouseButton { .. }
                         | ToHost::Wheel { .. }
                         | ToHost::Key { .. }

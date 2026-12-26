@@ -22,11 +22,13 @@ use romevi_nui::shm::Shared;
 use romevi_session::nui::dui::{MAX_SURFACES, Picture, Quad};
 
 mod camera;
+mod hands;
 pub(crate) mod model_screen;
 mod phone;
 mod seen;
 pub(crate) mod space;
 
+pub(crate) use hands::{Spot, pointed};
 pub(crate) use phone::on_phone;
 pub(crate) use seen::{Drawn, drawn, seen_from};
 
@@ -169,7 +171,7 @@ pub(crate) fn hold(id: u32) -> bool {
         .is_some_and(|dui| !std::mem::replace(&mut dui.held, true))
 }
 
-/// The framework's tick: the camera, read while a DUI has a surface.
+/// The framework's tick: the camera, read while a DUI has a surface, and what ends a DUI's focus.
 pub(crate) fn tick(game: &crate::game::Game) {
     let shown = duis()
         .values()
@@ -181,4 +183,5 @@ pub(crate) fn tick(game: &crate::game::Game) {
     } else {
         camera::forget();
     }
+    hands::tick(game);
 }

@@ -86,6 +86,7 @@ pub(crate) use tally::{Said, taken};
 #[cfg(test)]
 pub(crate) use tests::FRAME_COUNT;
 pub use world::present_world;
+pub(crate) use world::world_seen;
 #[cfg(test)]
 mod opening_tests;
 #[cfg(test)]

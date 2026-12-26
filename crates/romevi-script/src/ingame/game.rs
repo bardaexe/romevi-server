@@ -27,6 +27,7 @@ use std::{
 };
 
 mod dui;
+mod dui_focus;
 mod dui_model;
 mod dui_phone;
 mod gfx;
@@ -459,6 +460,7 @@ impl Runner {
         self.now = now;
         if let Ok(mut duis) = self.duis.lock() {
             duis.models.frame(std::mem::take(&mut keys.screens));
+            duis.focused = keys.focus;
         }
         if let Ok(mut keyboard) = self.keys.lock() {
             keyboard.next(keys);

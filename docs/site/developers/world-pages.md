@@ -42,6 +42,8 @@ files {
 | [`Dui.Create(page, options?)`](ref:function/Dui.Create) | `Dui` | Loads one of the resource's `dui_pages` into a picture of its own. |
 | [`dui:AddQuad(name, options)`](ref:method/Dui:AddQuad) | `boolean` | Shows it on a flat rectangle in the world; the same name again moves that one. |
 | [`dui:Send(data)`](ref:method/Dui:Send) | `boolean` | Sends the page a message: its `Nui.onMessage` handler gets `data`. |
+| [`dui:SetFocus(focus, cursor?)`](ref:method/Dui:SetFocus) | `boolean` | Gives the page the player's keyboard, and with `cursor` the mouse (see [Mouse and keyboard](#mouse-and-keyboard)). |
+| [`dui:HasFocus()`](ref:method/Dui:HasFocus) | `boolean` | Whether the page has them now. |
 | [`dui:Delete()`](ref:method/Dui:Delete) | `boolean` | Removes it from the world and unloads its page. |
 | [`dui.Id`](ref:property/Dui.Id), [`dui.Page`](ref:property/Dui.Page), [`dui.Width`](ref:property/Dui.Width), [`dui.Height`](ref:property/Dui.Height) | | Its number, its page and its size in pixels. |
 
@@ -101,6 +103,82 @@ Nui.onMessage((data) => {
 ```
 
 The package's example resources include this one as `world-clock`.
+
+## Mouse and keyboard
+
+A player can use a page in the world with the mouse and the keyboard, where it stands.
+[`dui:SetFocus(true, true)`](ref:method/Dui:SetFocus) gives it both, as `Nui.SetFocus` does for the
+page over the screen:
+
+```lua
+local Screen = InGameFunction(function(position)
+    local page = Dui.Create('ui/screen.html')
+    page:AddQuad('front', { position = position, width = 3.2, height = 1.8 })
+    Server.OnMessage(function(message)
+        if message.close then page:SetFocus(false) end
+    end)
+    while true do
+        local here = Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID(), true)
+        if Key.WasPressed('H') and (here - position):Length() <= 4.0 then
+            page:SetFocus(true, true)
+        end
+        Thread.Wait(0)
+    end
+end)
+
+local runs = Screen:RunForAll(Vector3(-990.0, -2700.0, 24.0))
+
+-- The page has the keyboard now, so the page says when the player wants to leave.
+Nui.OnCallback('close', function(player)
+    local run = runs:GetTask(player)
+    if run then run:Send({ close = true }) end
+end)
+```
+
+```js
+document.getElementById('buy').addEventListener('click', () => Nui.call('buy'))
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') Nui.call('close')
+})
+```
+
+- **With the cursor** the camera rests, clicks fire no weapon, and the page gets what the mouse does
+  at the spot under the cursor: hovering, clicks, the right button, dragging and the wheel. It is
+  exact on a page that leans, is turned or is seen from the side.
+- **Beside the page** the mouse does nothing: nothing is hovered, and a press there is not the
+  page's. A drag that began on the page goes on at its edge until the button is let go.
+- **Without the cursor** (`dui:SetFocus(true)`) the page has only the keyboard, and the mouse still
+  turns the camera.
+- **The keyboard** is the page's: text goes into its fields, and
+  [`Key.WasPressed`](ref:function/Key.WasPressed@ingame) sees nothing meanwhile. So the page itself
+  needs a way out, as above.
+- **What stands in front of the page does not stop the mouse**, although it hides the page: the
+  player's own body often covers a part of the screen they stand at, and a button there still
+  works. Give a page buttons that light up under the cursor, so that players see where they are.
+- The same page on both sides of a sign is two surfaces, one turned by 180 degrees: the mouse works
+  on the side the player sees.
+- A page on [the phone's screen](#on-the-phones-screen) or on
+  [a model's own screen](#on-a-models-own-screen) cannot have the focus: `dui:SetFocus` raises
+  there. Read the keys in the function and send them to the page.
+
+**One page has the focus at a time**, over all resources and the pages over the screen. The one
+given it last has it, and once that one gives it back, the one before has it again: a chat opened
+while the player uses a screen in the world takes the keyboard, and the screen has it again when the
+chat closes.
+
+**The player always gets out.** The focus ends by itself:
+
+- when the player holds Escape for 5 seconds,
+- when the player dies,
+- when the page was not in sight, or farther than 60 metres, for 2 seconds,
+- when the DUI is deleted, its function's run ends, its resource stops, or the connection is lost.
+
+[`dui:HasFocus()`](ref:method/Dui:HasFocus) says so from the next frame on. After such an end,
+`dui:SetFocus(true)` is not heard until no call came for half a second: call it when the player
+presses a key, not in every frame. How near the player must stand is yours to check, on the server
+too for everything of worth.
+
+The mouse on pages in the world is new and still needs checking in the game.
 
 ## On the phone's screen
 
@@ -294,8 +372,8 @@ A page drawn into the world has the same `Nui` object as the page over the scree
 
 Messages wait for the page, as they do for the page over the screen: what `dui:Send` sends
 before the page listens reaches it once it does. `Nui.call` from a page in the world goes to the
-resource's callbacks, as the page over the screen's calls do. A page in the world cannot be
-clicked or typed into yet.
+resource's callbacks, as the page over the screen's calls do. It hears the mouse and the keyboard as
+any page does while it has the [focus](#mouse-and-keyboard).
 
 ## Text over a place or a player
 
@@ -371,14 +449,14 @@ end)
 - Your resource shows its own prompt: read a key with [`Key.WasPressed`](ref:function/Key.WasPressed@ingame)
   when the player is close, or put an [`Interaction`](ref:class/Interaction) there.
 
-What is still missing: a page in the world cannot be clicked; the game's pad buttons are not read. Finding
-the map's props is new and still needs checking in the game: on a game build whose search is not
+What is still missing: the game's pad buttons are not read. Finding the map's props is new and still needs checking in the game: on a game build whose search is not
 the one expected, only the game's objects are found, and the game's log says so once.
 
 For a bank of your own at the game's cash machines, turn the game's own machines off with
 `atms = false` under `[places]` in `server.toml`, so the game's menu does not open under your page. The package's
 example resources include one as `atm-page`: it shows the player's balances above the nearest
-machine, and E and R deposit and withdraw $100 with
+machine, E and R deposit and withdraw $100, and H gives the player the mouse to click the page's
+buttons, with
 [`player:Deposit`](ref:method/Player:Deposit) and [`player:Withdraw`](ref:method/Player:Withdraw).
 
 ## How it is drawn

@@ -463,9 +463,10 @@ pub(super) fn supervise(
         nui.answers.store(false, Ordering::Release);
         nui.picture.write(1, 1, false, &[0; 4]);
         // Their resources hear it: the pages of the next host start afresh.
-        nui.take_back("their host ended");
+        nui.take_back("their host ended", Instant::now());
         if let Ok(mut polled) = nui.polled.lock() {
             polled.size = (0, 0);
+            polled.world = super::world_input::Pointing::default();
         }
         match ended {
             Ended::Restart => {}

@@ -34,6 +34,7 @@ pub(super) const HOST_FOLDER: &str = "nui";
 
 mod builtin;
 mod focus;
+mod holders;
 mod input;
 mod process;
 mod sound;
@@ -42,9 +43,11 @@ mod talk;
 mod tests;
 mod turn;
 mod watchdog;
+mod world_input;
 
 pub use builtin::{Builtin, is_framework_page, remove_builtin, reshow_builtin};
 pub use focus::{focused, picture, release_focus, released};
+pub(crate) use focus::{focused_view, take_from_views, view_focus};
 pub use input::{
     ESCAPE_HOLD, Held, Input, KEY_CODE, KEYBOARD, POINTER, Pad, input, keys_for_functions,
 };

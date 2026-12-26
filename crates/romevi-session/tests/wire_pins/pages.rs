@@ -23,6 +23,7 @@ pub(crate) fn page_name(page: &Page) -> &'static str {
         Page::DuiPhoneApp { .. } => "dui_phone_app",
         Page::DuiPhoneOpen { .. } => "dui_phone_open",
         Page::DuiModelScreen { .. } => "dui_model_screen",
+        Page::DuiFocus { .. } => "dui_focus",
     }
 }
 
@@ -88,6 +89,11 @@ pub(crate) fn pages() -> Vec<Page> {
             index: Some(0),
             used: true,
             hold: vec![0x4CF8_71D0],
+        },
+        Page::DuiFocus {
+            id: 3,
+            focus: true,
+            cursor: true,
         },
     ]
 }

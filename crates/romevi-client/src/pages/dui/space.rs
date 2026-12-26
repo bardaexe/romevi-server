@@ -19,6 +19,10 @@ pub(super) const FAR: f32 = 10_000.0;
 const SAME_PLACE: f32 = 0.5;
 const SAME_WAY: f32 = 0.999;
 
+/// A page is seen from its edge, and not its front, when the camera is less than this in front of it
+/// (in metres), or a ray comes less than this nearer to it in a metre.
+const EDGE_ON: f32 = 1e-4;
+
 pub(super) type Vector = [f32; 3];
 
 /// How the game's camera numbers are read: in degrees or radians, and whether its field of view
@@ -178,6 +182,62 @@ impl View {
     }
 }
 
+impl View {
+    /// The way from the camera through a point of the picture (`share` of it from its left and
+    /// its top, from 0 to 1): the undoing of [`View::screen`], a metre ahead.
+    fn towards(&self, share: (f32, f32)) -> Vector {
+        let aside = (share.0 * 2.0 - 1.0) * self.half[0];
+        let high = (1.0 - share.1 * 2.0) * self.half[1];
+        along(along(self.forward, self.right, aside), self.up, high)
+    }
+}
+
+/// Where the ray from the camera through a point of the picture meets the plane of a page.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Hit {
+    /// How far ahead of the camera, in metres.
+    pub(crate) ahead: f32,
+    /// Where on the page, as shares of its width from its left and of its height from its top:
+    /// from 0 to 1 on it, past that beside it.
+    pub(crate) at: (f32, f32),
+}
+
+impl Hit {
+    /// Whether it is on the page, and not beside it.
+    pub(crate) fn is_on(&self) -> bool {
+        (0.0..=1.0).contains(&self.at.0) && (0.0..=1.0).contains(&self.at.1)
+    }
+}
+
+/// Where a point of the picture (`share` of it from its left and its top) is on the page on
+/// `quad`. None when only the page's back is seen, or the ray does not meet its plane ahead of the
+/// camera.
+pub(crate) fn hit(view: &View, quad: &Quad, share: (f32, f32)) -> Option<Hit> {
+    let [right, facing, up] = basis(quad.rotation, false);
+    let way = view.towards(share);
+    // How far in front of the page the camera is, and how fast the ray comes nearer to it.
+    let (before, nearing) = (
+        dot(sub(view.position, quad.position), facing),
+        -dot(way, facing),
+    );
+    if before <= EDGE_ON || nearing <= EDGE_ON {
+        return None;
+    }
+    let ahead = before / nearing;
+    if !ahead.is_finite() || ahead < NEAR {
+        return None;
+    }
+    let offset = sub(along(view.position, way, ahead), quad.position);
+    Some(Hit {
+        ahead,
+        // Read from the front, the page's right is the quad's left ([`corners`]).
+        at: (
+            0.5 - dot(offset, right) / quad.width,
+            0.5 - dot(offset, up) / quad.height,
+        ),
+    })
+}
+
 /// The four corners of `quad`, top left, top right, bottom left, bottom right as its page reads,
 /// and the way its page faces.
 pub(super) fn corners(quad: &Quad) -> ([Vector; 4], Vector) {
@@ -266,6 +326,83 @@ mod tests {
             width: 4.0,
             height: 2.0,
         }
+    }
+
+    /// The page's own corners and middle, as shares of it.
+    const PLACES: [(f32, f32); 6] = [
+        (0.0, 0.0),
+        (1.0, 0.0),
+        (0.0, 1.0),
+        (1.0, 1.0),
+        (0.5, 0.5),
+        (0.2, 0.7),
+    ];
+
+    /// Where `at` of the page on `quad` is in the world, from where its corners are drawn.
+    fn place(quad: &Quad, at: (f32, f32)) -> Vector {
+        let ([top_left, top_right, bottom_left, _], _) = corners(quad);
+        let across = along(top_left, sub(top_right, top_left), at.0);
+        along(across, sub(bottom_left, top_left), at.1)
+    }
+
+    #[test]
+    fn a_point_of_the_picture_finds_the_spot_of_the_page_that_is_drawn_there() {
+        // Straight on, from the side, from below, the page leaning and rolled, the camera too.
+        let page = |rotation| Quad {
+            position: [3.0, 10.0, 2.0],
+            rotation,
+            width: 3.2,
+            height: 1.8,
+        };
+        let looks = |position, rotation: Vector| Camera {
+            position,
+            rotation: rotation.map(f32::to_radians),
+            fov: 50.0,
+            convention: Convention::default(),
+        };
+        let cases = [
+            (page([0.0, 0.0, 180.0]), looks([3.0, 5.0, 2.0], [0.0; 3])),
+            (
+                page([0.0, 0.0, 130.0]),
+                looks([-2.0, 4.0, 1.0], [5.0, 0.0, -40.0]),
+            ),
+            (
+                page([-35.0, 20.0, 200.0]),
+                looks([4.0, 4.0, 0.5], [15.0, 10.0, 8.0]),
+            ),
+        ];
+        for (quad, camera) in cases {
+            let view = camera.view(WIDE);
+            for at in PLACES {
+                let shown = view.screen(place(&quad, at)).unwrap();
+                let hit = hit(&view, &quad, shown).unwrap();
+                assert!(
+                    (hit.at.0 - at.0).abs() < 1e-3 && (hit.at.1 - at.1).abs() < 1e-3,
+                    "{at:?} came back as {hit:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn beside_the_page_behind_it_and_behind_the_camera_nothing_is_on_it() {
+        const MIDDLE: (f32, f32) = (0.5, 0.5);
+        let view = camera([0.0, 0.0, 0.0], 0.0).view(WIDE);
+        let front = quad([0.0, 5.0, 0.0], 180.0);
+        let on = hit(&view, &front, MIDDLE).unwrap();
+        assert!(on.is_on() && close(on.ahead, 5.0) && close(on.at.0, 0.5));
+        // Beside it, the place is still told: a drag goes on there.
+        let beside = hit(&view, &front, (0.99, 0.5)).unwrap();
+        assert!(!beside.is_on() && beside.at.0 > 1.0 && close(beside.at.1, 0.5));
+        // Its back is not drawn; the page of a second one, turned half around, is read there.
+        assert_eq!(hit(&view, &quad([0.0, 5.0, 0.0], 0.0), MIDDLE), None);
+        // Behind the camera, whichever way it faces.
+        for heading in [0.0, 180.0] {
+            let behind = quad([0.0, -5.0, 0.0], heading);
+            assert!(hit(&view, &behind, MIDDLE).is_none(), "{heading}");
+        }
+        // Seen exactly from its edge.
+        assert_eq!(hit(&view, &quad([0.0, 5.0, 0.0], 90.0), MIDDLE), None);
     }
 
     #[test]
