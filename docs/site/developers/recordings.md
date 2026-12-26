@@ -59,6 +59,7 @@ and rejects with why not:
 | `the player did not allow recording their game` | They said no, or took their yes back |
 | `the player was not asked about recording their game before joining; they are asked at their next join` | Your resource started, or came to name `screen`, after they joined |
 | `the player has no launcher to be asked about recording their game` | There is none (a bot), or it does not answer |
+| `the player's game did not record: the player's game runs in a safe start, without ROME VI's drawing` | Their last starts failed, so this one leaves out what draws over the game. Once it reached the world, their next start is a normal one |
 
 It also rejects when the name is taken or not a name, recordings
 are off or full on this server, as many are under way as the server allows, the player is being recorded

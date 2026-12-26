@@ -231,6 +231,10 @@ mod tests {
     #[test]
     fn a_recording_asks_for_the_present_when_a_frame_is_due_or_on_its_way() {
         use crate::pages::capture::sight;
+        // A test there turns the drawing off for a while.
+        let _drawing = crate::pages::compose::FRAME_COUNT
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         let _alone = crate::pages::permissions::tests::ALONE
             .lock()
             .unwrap_or_else(PoisonError::into_inner);

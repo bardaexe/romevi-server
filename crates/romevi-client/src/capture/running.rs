@@ -126,7 +126,7 @@ fn refuse(state: &mut State, id: u64, why: &str) {
 pub(crate) fn receive(orders: &[Order]) {
     for order in orders {
         match order {
-            Order::Record(ask) => asked(ask),
+            Order::Record(ask) => asked(ask, crate::pages::compose::takes_nothing()),
             Order::RecordStop(stop) => with(|state| end(state, stop.id, End::Stopped)),
             _ => {}
         }
@@ -134,14 +134,19 @@ pub(crate) fn receive(orders: &[Order]) {
 }
 
 /// An order to record: it starts once the player's launcher says they allow it and lists it
-/// ([`settle`]).
-fn asked(ask: &Ask) {
+/// ([`settle`]). `impossible` is why this game takes no picture at all, if it takes none.
+fn asked(ask: &Ask, impossible: Option<&str>) {
     with(|state| {
         if !ask.fits() {
             return refuse(state, ask.id, "this game does not record that");
         }
         if ask.kind == Kind::Microphone && !crate::voice::running() {
             return refuse(state, ask.id, VOICE_OFF);
+        }
+        if ask.kind == Kind::Screen
+            && let Some(why) = impossible
+        {
+            return refuse(state, ask.id, why);
         }
         let under_way = state
             .running
@@ -416,9 +421,28 @@ pub(crate) fn clear() {
 }
 
 #[cfg(test)]
-mod faces_tests {
+mod start_tests {
     use super::*;
     use crate::pages::permissions::tests::{ALONE, heard};
+
+    #[test]
+    fn a_game_without_its_drawing_refuses_at_once_and_says_why() {
+        let _alone = ALONE.lock().unwrap_or_else(PoisonError::into_inner);
+        with(|state| *state = State::default());
+        let ask = Ask {
+            id: 10,
+            kind: Kind::Screen,
+            video: Some(Default::default()),
+            sound: true,
+        };
+        asked(&ask, Some("no drawing"));
+        let (told, waits) = with(|state| (state.outbox.pop_front(), state.starting.len()));
+        let refused = ToServer::RecordRefused {
+            id: 10,
+            why: "no drawing".to_owned(),
+        };
+        assert_eq!((told, waits), (Some(refused), 0));
+    }
 
     /// A mouth that still moves for speech before the recording is not in its first picture.
     #[test]

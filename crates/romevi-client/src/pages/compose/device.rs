@@ -145,6 +145,21 @@ pub(super) static COMPOSE: Mutex<Vec<Compose>> = Mutex::new(Vec::new());
 /// Set once making the drawing objects failed: not tried again.
 pub(super) static BROKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// Why no frame of the game can be taken in this game run, when none can: a photo and a recording come
+/// from the framework's drawing. In a safe start it is off; it also stays off once it failed.
+pub(crate) fn takes_nothing() -> Option<&'static str> {
+    if !crate::platform::settings::drawing_layer() {
+        return Some(SAFE_START);
+    }
+    BROKEN
+        .load(std::sync::atomic::Ordering::Acquire)
+        .then_some(DRAWING_FAILED)
+}
+
+/// What a script hears for a photo or a recording of a game whose drawing is off or failed.
+const SAFE_START: &str = "the player's game runs in a safe start, without ROME VI's drawing";
+const DRAWING_FAILED: &str = "ROME VI's drawing failed in the player's game";
+
 /// `entry` of `source` (after [`COLOUR`]) compiled for `target`.
 pub(super) fn compile(source: &str, entry: PCSTR, target: PCSTR) -> windows::core::Result<Vec<u8>> {
     let source = [COLOUR, source].concat();
