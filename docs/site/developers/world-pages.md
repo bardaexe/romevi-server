@@ -371,8 +371,7 @@ end)
 - Your resource shows its own prompt: read a key with [`Key.WasPressed`](ref:function/Key.WasPressed@ingame)
   when the player is close, or put an [`Interaction`](ref:class/Interaction) there.
 
-What is still missing: the page is drawn over the game's picture, so the player's own body can be
-covered by it; a page in the world cannot be clicked; the game's pad buttons are not read. Finding
+What is still missing: a page in the world cannot be clicked; the game's pad buttons are not read. Finding
 the map's props is new and still needs checking in the game: on a game build whose search is not
 the one expected, only the game's objects are found, and the game's log says so once.
 
@@ -384,11 +383,22 @@ machine, and E and R deposit and withdraw $100 with
 
 ## How it is drawn
 
-- A surface is drawn **over the game's picture**: something that stands between the camera and
-  the sign does not hide it yet. Place signs where nothing walks in front of them.
+- What stands nearer to the camera **hides** a surface, pixel by pixel: the player, other people,
+  vehicles, walls and props. This is new and still needs checking in the game.
+- See-through things do not hide it: glass, smoke, rain and water in front of a sign look as if
+  they were behind it.
+- Put a sign on a wall at least 2 centimetres in front of it, and a little more for one that is
+  seen from far away, so the wall does not hide parts of it.
+- The page has its own light: it does not get darker at night, and it is not blurred with the
+  game's picture. Make a page for a dark place dark itself.
+- When the game's depth cannot be read, with an unknown game build or graphics setup, the surface
+  is drawn over everything in the world instead. The game's log then has one line that starts with
+  `pages in the world: they are drawn over the picture` and says why.
 - It is drawn from its front only, and up to 60 metres from the camera.
-- The pages over the screen (HUDs, menus) stay on top of the pages in the world.
-- The picture follows the camera a frame late; a fast turn can show the sign trailing by a
+- The pages over the screen (HUDs, menus) stay on top of the pages in the world. The game's own
+  HUD and menus do too where the game hands them over apart from its picture, which depends on the
+  graphics preset, and only in ROME VI's own game build. Elsewhere a page can cover them.
+- The picture can follow the camera a frame late; a fast turn can show the sign trailing by a
   little.
 
 ## Limits

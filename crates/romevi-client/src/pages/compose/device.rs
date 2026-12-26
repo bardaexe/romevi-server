@@ -226,14 +226,15 @@ pub(crate) fn warm() {
 /// The pages' constants: the paper white and whether the frame is HDR10.
 const PAGE_CONSTANTS: u32 = 2;
 
-/// A root signature of the picture's view and `constants` 32-bit constants that `seen_by`
-/// sees.
+/// A root signature of a table of `views` views, the picture's first, and `constants` 32-bit
+/// constants that `seen_by` sees.
 pub(super) fn root_signature(
     device: &ID3D12Device,
+    views: u32,
     constants: u32,
     seen_by: D3D12_SHADER_VISIBILITY,
 ) -> windows::core::Result<ID3D12RootSignature> {
-    let range = picture_range();
+    let range = picture_range(views);
     let parameters = root_parameters(&range, constants, seen_by);
     let sampler = picture_sampler();
     let description = D3D12_ROOT_SIGNATURE_DESC {
@@ -257,8 +258,8 @@ pub(super) fn root_signature(
 
 impl Compose {
     pub(super) fn new(device: &ID3D12Device) -> windows::core::Result<Compose> {
-        let pages = root_signature(device, PAGE_CONSTANTS, D3D12_SHADER_VISIBILITY_PIXEL)?;
-        let shapes = root_signature(device, shapes::CONSTANTS, D3D12_SHADER_VISIBILITY_ALL)?;
+        let pages = root_signature(device, 1, PAGE_CONSTANTS, D3D12_SHADER_VISIBILITY_PIXEL)?;
+        let shapes = root_signature(device, 1, shapes::CONSTANTS, D3D12_SHADER_VISIBILITY_ALL)?;
         let code = code()?;
         // SAFETY: plain object creation.
         unsafe {
@@ -302,11 +303,11 @@ impl Compose {
     }
 }
 
-/// The root signature's one view: the picture.
-fn picture_range() -> D3D12_DESCRIPTOR_RANGE {
+/// The root signature's views: the picture, and what a shader reads beside it.
+fn picture_range(views: u32) -> D3D12_DESCRIPTOR_RANGE {
     D3D12_DESCRIPTOR_RANGE {
         RangeType: D3D12_DESCRIPTOR_RANGE_TYPE_SRV,
-        NumDescriptors: 1,
+        NumDescriptors: views,
         BaseShaderRegister: 0,
         RegisterSpace: 0,
         OffsetInDescriptorsFromTableStart: D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND,

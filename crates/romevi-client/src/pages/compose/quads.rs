@@ -3,53 +3,107 @@
 
 //! The pages in the world (`crate::pages::dui`): each DUI's picture in a texture of its own,
 //! and its surfaces drawn into the frame as quads whose corners the camera gives, blended as the
-//! pages over the screen are, before them.
+//! pages over the screen are, before them. Where the game drew something nearer to the camera
+//! ([`super::depth`]), that stays in front.
 
 use std::collections::BTreeMap;
 use std::ffi::c_void;
 
+use romevi_game::viewport::Eye;
 use windows::Win32::Foundation::RECT;
 use windows::Win32::Graphics::Direct3D::D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP;
 use windows::Win32::Graphics::Direct3D12::*;
-use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT;
+use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT, DXGI_FORMAT_R32_FLOAT};
 use windows::core::{Interface, s};
 
 use super::Present;
-use super::device::{Pipelines, Texture, compile, root_signature};
+use super::depth::WorldDepth;
+use super::device::{Pipelines, Texture, compile, root_signature, transition};
 use super::draw::picture_view;
 use super::upload::{Fill, Uploads, upload};
 use crate::pages::dui::Drawn;
 
-/// A surface's quad: four corners in clip space, as a strip.
+/// A surface's quad: four corners in clip space, as a strip; each pixel as much as the world in
+/// front of it leaves to see.
+///
+/// The game's depth is reversed: 1 at the near distance, 0 at the far one. It is drawn at the
+/// size before the upscaler, moved by a part of a pixel each frame (`jitter`), so four of its
+/// texels are compared and their answers blended: an edge is soft and does not tremble.
 const SHADER: &str = r#"
+Texture2D<float> world : register(t1);
 cbuffer Params : register(b0) {
     float4 corners[4];
     float paper_white_nits;
     uint hdr;
+    float2 frame;
+    float2 jitter;
+    float near_plane;
+    float far_plane;
+    float2 drawn;
+    uint behind;
 };
-Corner corner(uint i : SV_VertexID) {
-    Corner c;
+struct Placed {
+    float4 at : SV_Position;
+    float2 uv : TEXCOORD0;
+    float ahead : TEXCOORD1;
+};
+Placed corner(uint i : SV_VertexID) {
+    Placed c;
     c.uv = float2(float(i & 1), float(i >> 1));
     c.at = corners[i];
+    c.ahead = corners[i].w;
     return c;
 }
-float4 texel(Corner c) : SV_Target {
-    return shade(c.uv, paper_white_nits, hdr);
+float open(int2 texel, float ahead) {
+    int2 inside = clamp(texel, int2(0, 0), int2(drawn) - 1);
+    float stored = world.Load(int3(inside, 0));
+    float there = near_plane * far_plane / (stored * (far_plane - near_plane) + near_plane);
+    return ahead <= there ? 1.0 : 0.0;
+}
+float seen(float2 at, float ahead) {
+    float2 texel = (at / frame + jitter) * drawn - 0.5;
+    int2 first = int2(floor(texel));
+    float2 part = texel - floor(texel);
+    float above = lerp(open(first, ahead), open(first + int2(1, 0), ahead), part.x);
+    float below = lerp(open(first + int2(0, 1), ahead), open(first + int2(1, 1), ahead), part.x);
+    return lerp(above, below, part.y);
+}
+float4 texel(Placed c) : SV_Target {
+    float slope = fwidth(c.ahead);
+    float4 colour = shade(c.uv, paper_white_nits, hdr);
+    if (behind != 0u) {
+        float slack = SLACK_METRES + c.ahead * SLACK_SHARE + slope;
+        colour *= seen(c.at.xy, c.ahead - slack);
+    }
+    return colour;
 }
 "#;
 
-/// The constants of one quad: four corners of four numbers, the paper white, the HDR flag.
-const CONSTANTS: u32 = 18;
+/// How much nearer than a page something must be to hide it, in metres and as a share of the
+/// page's distance: a page right on a wall is not lost in it.
+const SLACK: [(&str, &str); 2] = [("SLACK_METRES", "0.02"), ("SLACK_SHARE", "0.002")];
+
+/// The constants of one quad: four corners of four numbers, the paper white, the HDR flag, and
+/// what the game's depth is read with.
+const CONSTANTS: u32 = 27;
 /// A quad's corners.
 const CORNERS: u32 = 4;
-/// Where the paper white and the HDR flag are among the constants, after the corners.
+/// Where the paper white and the HDR flag are among the constants, after the corners, and the
+/// first of the depth's.
 const PAPER_WHITE_AT: usize = 16;
 const HDR_AT: usize = 17;
-/// Views of the DUIs' pictures in a ring: at most one a DUI a frame, so a slot is used again
-/// only after many frames, long after the list that used it has run.
+const DEPTH_AT: usize = 18;
+/// The views a draw reads: the DUI's picture, and the game's depth.
+const VIEWS_EACH: u32 = 2;
+/// Views of the DUIs' pictures (each with one of the depth) in a ring: at most one a DUI a frame,
+/// so a slot is used again only after many frames, long after the list that used it has run.
 const PICTURE_VIEWS: u32 = 256;
 /// Views of the back buffer in a ring, one a frame.
 const TARGET_VIEWS: u32 = 32;
+
+/// The states the depth's copy rests in and is read in.
+const REST: D3D12_RESOURCE_STATES = D3D12_RESOURCE_STATE_COMMON;
+const READ: D3D12_RESOURCE_STATES = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 
 /// One DUI's texture and the upload buffers it is filled through.
 #[derive(Default)]
@@ -71,7 +125,12 @@ pub(crate) struct Quads {
 
 impl Quads {
     pub(super) fn new(device: &ID3D12Device) -> windows::core::Result<Self> {
-        let root = root_signature(device, CONSTANTS, D3D12_SHADER_VISIBILITY_ALL)?;
+        let root = root_signature(device, VIEWS_EACH, CONSTANTS, D3D12_SHADER_VISIBILITY_ALL)?;
+        let source = SLACK
+            .iter()
+            .fold(SHADER.to_owned(), |source, (name, value)| {
+                source.replace(name, value)
+            });
         let heap = |kind, count, flags| D3D12_DESCRIPTOR_HEAP_DESC {
             Type: kind,
             NumDescriptors: count,
@@ -84,12 +143,12 @@ impl Quads {
                 pipelines: Pipelines {
                     root,
                     made: Vec::new(),
-                    vs: compile(SHADER, s!("corner"), s!("vs_5_1"))?,
-                    ps: compile(SHADER, s!("texel"), s!("ps_5_1"))?,
+                    vs: compile(&source, s!("corner"), s!("vs_5_1"))?,
+                    ps: compile(&source, s!("texel"), s!("ps_5_1"))?,
                 },
                 views: device.CreateDescriptorHeap(&heap(
                     D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
-                    PICTURE_VIEWS,
+                    PICTURE_VIEWS * VIEWS_EACH,
                     D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE,
                 ))?,
                 targets: device.CreateDescriptorHeap(&heap(
@@ -109,10 +168,12 @@ impl Quads {
     }
 
     /// Record the DUIs' draws into `list`: each picture uploaded again when it changed, then its
-    /// surfaces blended over `target`. True when a surface was drawn.
+    /// surfaces blended over `target`, behind what `world` says is nearer. True when a surface was
+    /// drawn.
     ///
     /// # Safety
     /// As `Compose::draw`.
+    #[allow(clippy::too_many_arguments)]
     pub(super) unsafe fn draw(
         &mut self,
         device: &ID3D12Device,
@@ -120,31 +181,37 @@ impl Quads {
         target: &ID3D12Resource,
         present: &Present,
         duis: &[Drawn],
+        world: Option<&WorldDepth>,
         keep: &dyn Fn(*mut c_void),
     ) -> windows::core::Result<bool> {
-        // The textures of DUIs gone; a list still running may read them.
-        let live: Vec<u32> = duis.iter().map(|dui| dui.id).collect();
-        let gone: Vec<u32> = self
-            .held
-            .keys()
-            .filter(|id| !live.contains(id))
-            .copied()
-            .collect();
-        for id in gone {
-            if let Some(texture) = self.held.remove(&id).and_then(|held| held.texture) {
-                keep(texture.resource.as_raw());
-            }
-        }
+        self.forget_gone(duis, keep);
         let format = DXGI_FORMAT(present.format as i32);
         let Some(pipeline) = self.pipelines.get(device, format) else {
             return Ok(false);
         };
+        let shows = duis.iter().any(|dui| !dui.quads.is_empty());
+        let world = world.filter(|_| shows);
+        let turn = |before, after| {
+            if let Some(world) = world {
+                // SAFETY: an open list; the depth's copy rests in the common state.
+                unsafe { list.ResourceBarrier(&[transition(&world.texture, before, after)]) };
+            }
+        };
+        if let Some(world) = world {
+            keep(world.texture.as_raw());
+        }
+        turn(REST, READ);
         let mut target_view = None;
-        let mut drawn = false;
+        let mut drawn = Ok(false);
         for dui in duis.iter().filter(|dui| !dui.quads.is_empty()) {
             // SAFETY: the caller's contract.
-            let Some(resource) = (unsafe { self.picture(device, list, dui, keep)? }) else {
-                continue;
+            let resource = match unsafe { self.picture(device, list, dui, keep) } {
+                Ok(Some(resource)) => resource,
+                Ok(None) => continue,
+                Err(error) => {
+                    drawn = Err(error);
+                    break;
+                }
             };
             let target_cpu = match target_view {
                 Some(view) => view,
@@ -162,14 +229,32 @@ impl Quads {
                     list,
                     (&pipeline, target_cpu),
                     present,
-                    &resource,
+                    (&resource, world),
                     dui,
                 );
             }
             keep(resource.as_raw());
-            drawn = true;
+            drawn = Ok(true);
         }
-        Ok(drawn)
+        turn(READ, REST);
+        drawn
+    }
+
+    /// Let go of the textures of DUIs that are not in `duis` any more.
+    fn forget_gone(&mut self, duis: &[Drawn], keep: &dyn Fn(*mut c_void)) {
+        // The textures of DUIs gone; a list still running may read them.
+        let live: Vec<u32> = duis.iter().map(|dui| dui.id).collect();
+        let gone: Vec<u32> = self
+            .held
+            .keys()
+            .filter(|id| !live.contains(id))
+            .copied()
+            .collect();
+        for id in gone {
+            if let Some(texture) = self.held.remove(&id).and_then(|held| held.texture) {
+                keep(texture.resource.as_raw());
+            }
+        }
     }
 
     /// DUI `dui`'s texture, filled again when its host wrote a new picture; none before its
@@ -243,7 +328,7 @@ impl Quads {
         list: &ID3D12GraphicsCommandList,
         (pipeline, target): (&ID3D12PipelineState, D3D12_CPU_DESCRIPTOR_HANDLE),
         present: &Present,
-        resource: &ID3D12Resource,
+        (resource, world): (&ID3D12Resource, Option<&WorldDepth>),
         dui: &Drawn,
     ) {
         let slot = self.next_view % PICTURE_VIEWS;
@@ -256,15 +341,23 @@ impl Quads {
         };
         // SAFETY: slots of our own heaps; live objects; an open list.
         unsafe {
-            let view_cpu = D3D12_CPU_DESCRIPTOR_HANDLE {
+            let first = slot * VIEWS_EACH * self.view_step;
+            let view_cpu = |view: u32| D3D12_CPU_DESCRIPTOR_HANDLE {
                 ptr: self.views.GetCPUDescriptorHandleForHeapStart().ptr
-                    + (slot * self.view_step) as usize,
+                    + (first + view * self.view_step) as usize,
             };
             let view_gpu = D3D12_GPU_DESCRIPTOR_HANDLE {
-                ptr: self.views.GetGPUDescriptorHandleForHeapStart().ptr
-                    + u64::from(slot * self.view_step),
+                ptr: self.views.GetGPUDescriptorHandleForHeapStart().ptr + u64::from(first),
             };
-            device.CreateShaderResourceView(resource, Some(&picture_view()), view_cpu);
+            device.CreateShaderResourceView(resource, Some(&picture_view()), view_cpu(0));
+            // With no depth, a view of nothing: the shader does not read it then.
+            let mut depth = picture_view();
+            depth.Format = world.map_or(DXGI_FORMAT_R32_FLOAT, |world| world.format);
+            device.CreateShaderResourceView(
+                world.map(|world| &world.texture),
+                Some(&depth),
+                view_cpu(1),
+            );
             list.SetDescriptorHeaps(&[Some(self.views.clone())]);
             list.SetGraphicsRootSignature(&self.pipelines.root);
             list.SetPipelineState(pipeline);
@@ -281,7 +374,7 @@ impl Quads {
             list.RSSetScissorRects(&[whole]);
             list.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
             for corners in &dui.quads {
-                let constants = constants(corners, present);
+                let constants = constants(corners, present, world);
                 list.SetGraphicsRoot32BitConstants(1, CONSTANTS, constants.as_ptr().cast(), 0);
                 list.DrawInstanced(CORNERS, 1, 0, 0);
             }
@@ -289,13 +382,39 @@ impl Quads {
     }
 }
 
-/// A quad's constants: its corners, then the frame's paper white and HDR flag.
-fn constants(corners: &[[f32; 4]; 4], present: &Present) -> [u32; CONSTANTS as usize] {
+/// A quad's constants: its corners, the frame's paper white and HDR flag, and how the game's
+/// depth is read.
+fn constants(
+    corners: &[[f32; 4]; 4],
+    present: &Present,
+    world: Option<&WorldDepth>,
+) -> [u32; CONSTANTS as usize] {
     let mut constants = [0u32; CONSTANTS as usize];
     for (to, value) in constants.iter_mut().zip(corners.iter().flatten()) {
         *to = value.to_bits();
     }
     constants[PAPER_WHITE_AT] = present.paper_white.to_bits();
     constants[HDR_AT] = u32::from(present.color == 1);
+    if let Some(world) = world {
+        constants[DEPTH_AT..].copy_from_slice(&depth_constants(&world.eye, present));
+    }
     constants
+}
+
+/// How a pixel of the frame finds its place in the game's depth, and what is there in metres.
+fn depth_constants(eye: &Eye, present: &Present) -> [u32; CONSTANTS as usize - DEPTH_AT] {
+    // From halves of the picture, right and up, to shares of it, right and down.
+    let [right, up] = eye.jitter;
+    let [width, height] = eye.size.map(|side| side as f32);
+    [
+        (present.width as f32).to_bits(),
+        (present.height as f32).to_bits(),
+        (right / 2.0).to_bits(),
+        (-up / 2.0).to_bits(),
+        eye.near.to_bits(),
+        eye.far.to_bits(),
+        width.to_bits(),
+        height.to_bits(),
+        1,
+    ]
 }

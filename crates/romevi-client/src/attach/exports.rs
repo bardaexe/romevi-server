@@ -67,6 +67,17 @@ pub unsafe extern "C" fn romevi_present_v1(present: *const crate::pages::compose
     let _ = std::panic::catch_unwind(|| unsafe { crate::pages::compose::present(present) });
 }
 
+/// The game's picture of the world is in the back buffer, its HUD and menus not yet: the pages in
+/// the world are drawn now, under those. Optional for a runtime; `romevi_present_v1` follows for
+/// the same frame, and draws them itself when this was not called.
+///
+/// # Safety
+/// As [`romevi_present_v1`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn romevi_present_world_v1(present: *const crate::pages::compose::Present) {
+    let _ = std::panic::catch_unwind(|| unsafe { crate::pages::compose::present_world(present) });
+}
+
 /// The runtime hands over its table: check the game, fill in the environment, install the frame
 /// driver. Hooks can only be installed during this call.
 ///

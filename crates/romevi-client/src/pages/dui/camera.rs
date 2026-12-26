@@ -1,9 +1,11 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The camera the game drew its last frame from, read on the game's thread once a frame while
-//! a DUI has a surface, for the frame's draw ([`super::draw`]). Which units the numbers are in
-//! is checked against the game's own projection once (`GET_SCREEN_COORD_FROM_WORLD_COORD`).
+//! The camera the game drew its last frame from, as its natives give it: read on the game's
+//! thread once a frame while a DUI has a surface. It is what a frame is drawn with only where the
+//! game's own viewport record does not read (`romevi_game::viewport`), which needs no reading of
+//! units. Here they are checked against the game's own projection once
+//! (`GET_SCREEN_COORD_FROM_WORLD_COORD`).
 
 use std::sync::Mutex;
 
@@ -81,6 +83,28 @@ pub(crate) fn read(game: &Game, aspect: Option<f32>) {
     *CAMERA.lock().unwrap_or_else(|e| e.into_inner()) = Some(camera);
 }
 
+/// Say what the last try was, for whoever looks for the reason.
+fn given_up(camera: &Camera, point: [f32; 3], answered: bool) {
+    let Camera {
+        position,
+        rotation,
+        fov,
+        ..
+    } = camera;
+    tracing::warn!(
+        "pages in the world: the camera could not be checked against the game's own \
+         projection; where its viewport record does not read, DUIs are drawn as the \
+         camera's numbers are expected to be (the last try: camera at {position:.2?}, \
+         rotation {rotation:.4?}, field of view {fov:.2}, test point {point:.2?}, the game \
+         {})",
+        if answered {
+            "said it is not on the screen"
+        } else {
+            "gave no answer"
+        }
+    );
+}
+
 /// Compare each convention's answer for a test point with the game's, and keep the first that
 /// matches; said in the log once.
 fn settle(game: &Game, check: &mut Check, camera: &mut Camera, aspect: f32) {
@@ -105,10 +129,7 @@ fn settle(game: &Game, check: &mut Check, camera: &mut Camera, aspect: f32) {
     let Some(game_says) = on_screen else {
         if check.tries >= MAX_TRIES {
             check.settled = Some(Convention::default());
-            tracing::warn!(
-                "pages in the world: the camera could not be checked against the game's own \
-                 projection; DUIs are drawn as the camera's numbers are expected to be"
-            );
+            given_up(camera, point, answer.is_some());
         }
         return;
     };
@@ -117,7 +138,7 @@ fn settle(game: &Game, check: &mut Check, camera: &mut Camera, aspect: f32) {
             convention: *convention,
             ..*camera
         };
-        tried.screen(point, aspect).is_some_and(|(x, y)| {
+        tried.view(aspect).screen(point).is_some_and(|(x, y)| {
             (x - game_says.0).abs() < MATCHES && (y - game_says.1).abs() < MATCHES
         })
     });

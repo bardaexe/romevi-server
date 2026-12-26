@@ -197,6 +197,14 @@ let go before the fence behind it has passed (`selfhost/ring.rs`). `SetColorSpac
 the output is HDR10; the paper white is the runtime's (`LARP_HDR_PAPER_WHITE`, else `hdr_paper_white`
 in its `settings.ini`, else 150 nits).
 
+**Pages in the world.** What the game drew nearer hides them, by a copy of the game's own depth
+(`compose/depth/`). It follows two methods of the graphics device, `Barrier` of the command lists and
+`ExecuteCommandLists` of the queues, from the first page in the world on, so it needs nothing of the
+runtime but that it takes the game's depth in and out of drawing with enhanced barriers (VODKA and the
+runtimes of its family do). Without them the pages are drawn over the picture and the log says so. The
+game's HUD lies under these pages here: only ROME VI's own runtime calls `romevi_present_world_v1`,
+before it lays the HUD over the picture.
+
 **How smooth pages are.** A page's picture is made in another process, and a page that moves is as
 smooth as the game when every presented frame shows it one even step further. So the engine's frames
 start with the frames the game presents, whoever makes those: while something on a page moves its host

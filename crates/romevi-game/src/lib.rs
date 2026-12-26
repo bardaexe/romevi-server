@@ -48,6 +48,7 @@ pub mod texture_store;
 pub mod ui;
 pub mod unlocks;
 pub mod vehicle_input;
+pub mod viewport;
 pub mod wasted_screen;
 
 pub use entities::{map_objects, ped_records, player, pools, script_pools, spawn, world_loot};

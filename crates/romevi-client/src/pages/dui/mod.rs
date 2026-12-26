@@ -7,9 +7,10 @@
 //! In-game functions make them (`Dui.Create` and the rest, `romevi_session::packet::Page`'s
 //! `Dui*` words); this module keeps them: each DUI's shared memory (made here at its size and
 //! handed to the host, `crate::pages::host`), its surfaces, and the camera the game draws from
-//! ([`camera`], read in the framework's tick). `crate::pages::compose` draws the surfaces into
-//! each frame, before the pages over the screen, so those stay on top. A surface is drawn over
-//! the game's picture: what stands in front of it does not hide it yet. One DUI may be on the
+//! (`romevi_game::viewport`; [`camera`], read in the framework's tick, where that does not
+//! read). `crate::pages::compose` draws the surfaces into each frame, before the pages over the
+//! screen, so those stay on top, and leaves out what something nearer to the camera hides
+//! (`crate::pages::compose::depth`). One DUI may be on the
 //! game phone's own screen instead ([`phone()`], drawn by `crate::pages::compose::phone_screen`),
 //! and DUIs on game models' own screens ([`model_screen`]).
 
@@ -23,9 +24,11 @@ use romevi_session::nui::dui::{MAX_SURFACES, Picture, Quad};
 mod camera;
 pub(crate) mod model_screen;
 mod phone;
+mod seen;
 pub(crate) mod space;
 
 pub(crate) use phone::on_phone;
+pub(crate) use seen::{Drawn, drawn, seen_from};
 
 /// A DUI's shared memory: the host writes its picture, the drawing thread reads it.
 pub(crate) struct Memory(pub(crate) Shared);
@@ -171,40 +174,11 @@ pub(crate) fn tick(game: &crate::game::Game) {
     let shown = duis()
         .values()
         .any(|dui| !dui.held && !dui.surfaces.is_empty());
+    crate::pages::compose::follow_depth(shown);
     if shown {
         let aspect = f32::from_bits(ASPECT.load(Ordering::Acquire));
         camera::read(game, (aspect > 0.0).then_some(aspect));
     } else {
         camera::forget();
     }
-}
-
-/// One DUI to draw this frame: its number, its memory, and its surfaces' corners in clip space
-/// (none when none shows).
-pub(crate) struct Drawn {
-    pub(crate) id: u32,
-    pub(crate) memory: Arc<Memory>,
-    pub(crate) quads: Vec<[[f32; 4]; 4]>,
-}
-
-/// The DUIs to keep pictures of in a frame `width` by `height`, with the surfaces the camera
-/// sees.
-pub(crate) fn drawn(width: u32, height: u32) -> Vec<Drawn> {
-    let aspect = width as f32 / height.max(1) as f32;
-    ASPECT.store(aspect.to_bits(), Ordering::Release);
-    let camera = camera::camera();
-    duis()
-        .iter()
-        .filter(|(_, dui)| !dui.held)
-        .map(|(id, dui)| Drawn {
-            id: *id,
-            memory: Arc::clone(&dui.memory),
-            quads: camera.map_or_else(Vec::new, |camera| {
-                dui.surfaces
-                    .values()
-                    .filter_map(|quad| space::project(&camera, quad, aspect))
-                    .collect()
-            }),
-        })
-        .collect()
 }

@@ -32,22 +32,22 @@ use crate::pages::social::{SHOWN_IN_TESTS, Shown};
 use crate::pages::voice_badge::Badge;
 
 /// The frame's sides, in pixels, and the bytes of a row read back.
-const SIDE: u32 = 256;
+pub(super) const SIDE: u32 = 256;
 const PITCH: u32 = SIDE * 4;
 /// The places looked at: the middles of the frame's four quarters, from the top.
 const LOOKS: usize = 4;
-type Looks = [[u8; 4]; LOOKS];
+pub(super) type Looks = [[u8; 4]; LOOKS];
 /// Colours, as the frame's pixels are: blue, green, red, alpha.
-const BLUE: [u8; 4] = [255, 0, 0, 255];
+pub(super) const BLUE: [u8; 4] = [255, 0, 0, 255];
 const GREEN: [u8; 4] = [0, 255, 0, 255];
-const RED: [u8; 4] = [0, 0, 255, 255];
+pub(super) const RED: [u8; 4] = [0, 0, 255, 255];
 
 /// A software device with one frame, which the game drew all blue.
-struct Stage {
-    device: ID3D12Device,
-    queue: ID3D12CommandQueue,
+pub(super) struct Stage {
+    pub(super) device: ID3D12Device,
+    pub(super) queue: ID3D12CommandQueue,
     allocator: ID3D12CommandAllocator,
-    target: ID3D12Resource,
+    pub(super) target: ID3D12Resource,
     views: ID3D12DescriptorHeap,
     readback: ID3D12Resource,
     fence: ID3D12Fence,
@@ -90,7 +90,7 @@ pub(crate) fn one_software_device() -> std::sync::MutexGuard<'static, ()> {
 }
 
 impl Stage {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let sample = DXGI_SAMPLE_DESC {
             Count: 1,
             Quality: 0,
@@ -169,7 +169,7 @@ impl Stage {
 
     /// The game's frame, all blue, then what `draw` records into it: what `draw` said, and
     /// the pixels at the left of its quarters.
-    fn frame(
+    pub(super) fn frame(
         &mut self,
         draw: impl FnOnce(&Self, &Present, &ID3D12GraphicsCommandList) -> bool,
     ) -> (bool, Looks) {
