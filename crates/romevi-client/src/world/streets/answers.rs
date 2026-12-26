@@ -18,7 +18,7 @@ use crate::platform::telemetry::{self, Entity, Record, act, decision};
 use crate::world::registry;
 
 use super::cover::{Clearing, Lane, hold};
-use super::cyclists::{get_off, is_bicycle, walk_on};
+use super::cyclists::{is_bicycle, ride_or_walk, walk_on};
 use super::deletions::{delete, deletes, waits_for_copy};
 use super::leaving::{Leaving, leave};
 use super::state::{Proposed, Streets, guid};
@@ -202,11 +202,11 @@ pub(super) fn drive(
             if !game.bool(native!("IS_PED_IN_VEHICLE"), &arguments) {
                 continue;
             }
-            let of_another = streets.cyclists.gets_off(car.id);
-            if !is_bicycle(game, car.model) {
+            if is_bicycle(game, car.model) {
+                let cyclists = &mut streets.cyclists;
+                ride_or_walk(game, cyclists, (driver, ped), (car.id, vehicle));
+            } else {
                 wander(game, ped, vehicle);
-            } else if of_another {
-                get_off(game, &mut streets.cyclists, driver, (ped, vehicle));
             }
         }
         driving.insert(driver, car.generation);

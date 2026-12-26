@@ -25,26 +25,32 @@ const WANDER_FLAGS: i32 = 10;
 /// What a game knows of the cyclists.
 #[derive(Default)]
 pub(super) struct Cyclists {
-    /// Bicycles another game simulated, by shared entity.
-    others: BTreeSet<EntityId>,
+    /// Vehicles of this game's own population that no other game has simulated, by shared entity: whoever
+    /// rides one still does what the game gave them to do.
+    own: BTreeSet<EntityId>,
     /// Riders told to get off, and when: they walk on once they stand.
     off: BTreeMap<EntityId, Instant>,
 }
 
 impl Cyclists {
-    /// `bicycle` is simulated by another game now.
-    pub(super) fn of_another(&mut self, bicycle: EntityId) {
-        self.others.insert(bicycle);
+    /// The server took `vehicle` of this game's own population.
+    pub(super) fn of_this_game(&mut self, vehicle: EntityId) {
+        self.own.insert(vehicle);
     }
 
-    /// Whether the rider of `bicycle`, which this game simulates, gets off: another game had it.
-    pub(super) fn gets_off(&mut self, bicycle: EntityId) -> bool {
-        self.others.remove(&bicycle)
+    /// `vehicle` is simulated by another game now: what its driver did here is over.
+    pub(super) fn of_another(&mut self, vehicle: EntityId) {
+        self.own.remove(&vehicle);
+    }
+
+    /// Whether the rider of `bicycle`, which this game simulates, gets off: they are not of this game.
+    fn gets_off(&self, bicycle: EntityId) -> bool {
+        !self.own.contains(&bicycle)
     }
 
     /// Only what is still `listed` is kept.
     pub(super) fn keep(&mut self, listed: impl Fn(&EntityId) -> bool) {
-        self.others.retain(&listed);
+        self.own.retain(&listed);
         self.off.retain(|rider, _| listed(rider));
     }
 
@@ -58,6 +64,18 @@ impl Cyclists {
     }
 }
 
+/// The cyclist `rider` (this game's `ped`) on `bicycle` (this game's `guid`), whom this game simulates now.
+pub(super) fn ride_or_walk(
+    game: &Game,
+    cyclists: &mut Cyclists,
+    (rider, ped): (EntityId, u128),
+    (bicycle, guid): (EntityId, u128),
+) {
+    if cyclists.gets_off(bicycle) {
+        get_off(game, cyclists, rider, (ped, guid));
+    }
+}
+
 /// Whether a copy of `model` is a bicycle.
 pub(super) fn is_bicycle(game: &Game, model: u64) -> bool {
     game.bool(
@@ -67,12 +85,7 @@ pub(super) fn is_bicycle(game: &Game, model: u64) -> bool {
 }
 
 /// `rider` (this game's `ped`) gets off their bicycle (this game's `bicycle`).
-pub(super) fn get_off(
-    game: &Game,
-    cyclists: &mut Cyclists,
-    rider: EntityId,
-    (ped, bicycle): (u128, u128),
-) {
+fn get_off(game: &Game, cyclists: &mut Cyclists, rider: EntityId, (ped, bicycle): (u128, u128)) {
     let none = || json!(0);
     let arguments = [handle(ped), handle(bicycle), none(), none(), none(), none()];
     game.run(native!("TASK_LEAVE_VEHICLE"), &arguments);
@@ -107,15 +120,16 @@ mod tests {
     }
 
     #[test]
-    fn only_a_cyclist_taken_over_gets_off_and_only_once() {
+    fn only_a_cyclist_of_another_game_gets_off() {
         let mut cyclists = Cyclists::default();
-        assert!(!cyclists.gets_off(id(1)), "this game's own rides on");
-        cyclists.of_another(id(1));
-        assert!(cyclists.gets_off(id(1)));
-        assert!(!cyclists.gets_off(id(1)));
+        assert!(cyclists.gets_off(id(1)), "given to this game at once");
+        cyclists.of_this_game(id(2));
+        assert!(!cyclists.gets_off(id(2)), "this game's own rides on");
         cyclists.of_another(id(2));
+        assert!(cyclists.gets_off(id(2)), "back from another game");
+        cyclists.of_this_game(id(3));
         cyclists.keep(|_| false);
-        assert!(!cyclists.gets_off(id(2)), "gone meanwhile");
+        assert!(cyclists.own.is_empty(), "gone meanwhile");
     }
 
     #[test]
