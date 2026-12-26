@@ -33,6 +33,7 @@ use crate::{
 
 mod capture;
 mod mixer;
+mod output;
 mod receive;
 
 /// One captured or played frame.

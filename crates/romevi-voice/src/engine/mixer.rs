@@ -5,7 +5,8 @@
 //! audible speaker into one stereo frame: a voice near the player placed where the game shows
 //! its speaker (or where the server says they are) and faded out at its range, a voice on a
 //! channel at full volume in the middle; each through the effect the server names, as loud as
-//! the server and this game's scripts say, and none a script muted here.
+//! the server and this game's scripts say, and none a script muted here. While the game is recorded, a
+//! second frame beside it holds only the speakers who let the server record them.
 use std::{
     collections::{HashMap, VecDeque},
     sync::mpsc::{Receiver, RecvTimeoutError},
@@ -13,7 +14,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use super::{STALE, TICK, Worker};
+use super::{STALE, TICK, Worker, output::Output};
 use crate::{
     FRAME_SAMPLES, VoiceError,
     codec::{Decoder, EVEN_CURVE, gains_curved},
@@ -51,6 +52,14 @@ pub(crate) struct Arrival {
     pub(crate) received: Received,
 }
 
+/// A decoded frame waiting to be played.
+struct Queued {
+    /// When its packet arrived.
+    at: Instant,
+    samples: Vec<f32>,
+    recordable: bool,
+}
+
 struct Speaker {
     decoder: Decoder,
     last: Option<u32>,
@@ -62,16 +71,23 @@ struct Speaker {
     volume: u8,
     /// The effect their last packet is heard through, by id.
     effect: u8,
-    /// Decoded frames and when their packets arrived, oldest first.
-    frames: VecDeque<(Instant, Vec<f32>)>,
+    /// Whether their last packet, and the last frame played, may be recorded.
+    recordable: bool,
+    played_recordable: bool,
+    /// Decoded frames, oldest first.
+    frames: VecDeque<Queued>,
 }
 
 impl Speaker {
-    fn queue(&mut self, at: Instant, frame: Vec<f32>) {
+    fn queue(&mut self, at: Instant, samples: Vec<f32>, recordable: bool) {
         if self.frames.len() >= JITTER_FRAMES {
             self.frames.pop_front();
         }
-        self.frames.push_back((at, frame));
+        self.frames.push_back(Queued {
+            at,
+            samples,
+            recordable,
+        });
     }
 
     /// How loud they are on each side, as `hearing` and `scene` have it, their voice near
@@ -120,6 +136,9 @@ fn add(stereo: &mut [f32], samples: &[f32], [left, right]: [f32; 2]) {
 /// only an effect's tail is left).
 pub(crate) struct Mixed {
     pub(crate) stereo: Vec<f32>,
+    /// The same with only the speakers who let the server record them; empty while the game is not
+    /// recorded ([`Mixer::recorded`]).
+    pub(crate) recorded: Vec<f32>,
     pub(crate) speakers: Vec<u64>,
 }
 
@@ -127,6 +146,8 @@ pub(crate) struct Mixer {
     speakers: HashMap<u64, Speaker>,
     /// The voices heard through an effect.
     chains: Chains,
+    /// The game is recorded: a second frame is mixed beside the one that plays.
+    pub(crate) recorded: bool,
 }
 
 impl Default for Mixer {
@@ -135,6 +156,7 @@ impl Default for Mixer {
         Self {
             speakers: HashMap::new(),
             chains: Chains::new(MAX_SPEAKERS),
+            recorded: false,
         }
     }
 }
@@ -163,6 +185,7 @@ impl Mixer {
             heard,
             volume,
             effect,
+            recordable,
             packet,
         } = arrival.received;
         if !self.speakers.contains_key(&speaker) {
@@ -177,6 +200,8 @@ impl Mixer {
                 heard,
                 volume,
                 effect,
+                recordable,
+                played_recordable: false,
                 frames: VecDeque::new(),
             };
             self.speakers.insert(speaker, fresh);
@@ -195,7 +220,8 @@ impl Mixer {
             .map_or(0, |last| sequence.wrapping_sub(last).wrapping_sub(1));
         if missing == 1 {
             let filled = state.decoder.conceal()?;
-            state.queue(arrival.at, filled);
+            // Made from the frames on both its sides: recorded only if both may be.
+            state.queue(arrival.at, filled, state.recordable && recordable);
             Counters::add(&counters.concealed);
         } else if missing > RESET_AFTER_MISSING {
             state.decoder.reset()?;
@@ -206,8 +232,9 @@ impl Mixer {
         state.heard = heard;
         state.volume = volume;
         state.effect = effect;
+        state.recordable = recordable;
         let frame = state.decoder.decode(&packet)?;
-        state.queue(arrival.at, frame);
+        state.queue(arrival.at, frame, recordable);
         Ok(())
     }
 
@@ -269,12 +296,13 @@ impl Mixer {
         };
         self.forget_silent(now, stage);
         let mut stereo = vec![0.0f32; FRAME_SAMPLES * 2];
+        let mut recorded = vec![0.0f32; if self.recorded { FRAME_SAMPLES * 2 } else { 0 }];
         let mut speakers = Vec::new();
         let mut audible = false;
         for (id, speaker) in &mut self.speakers {
             speaker
                 .frames
-                .retain(|(at, _)| now.saturating_duration_since(*at) < STALE);
+                .retain(|frame| now.saturating_duration_since(frame.at) < STALE);
             let frame = speaker.frames.pop_front();
             if frame.is_none() && !self.chains.holds(*id) {
                 continue;
@@ -286,46 +314,38 @@ impl Mixer {
                 self.chains.release(*id);
                 continue;
             };
-            if let Some((_, mut frame)) = frame {
-                stage.speaker(*id, &mut frame);
-                self.chains.speak(*id, effect, &mut frame);
+            if let Some(Queued {
+                mut samples,
+                recordable,
+                ..
+            }) = frame
+            {
+                stage.speaker(*id, &mut samples);
+                self.chains.speak(*id, effect, &mut samples);
                 speakers.push(*id);
-                add(&mut stereo, &frame, sides);
+                add(&mut stereo, &samples, sides);
+                speaker.played_recordable = recordable;
+                if recordable {
+                    add(&mut recorded, &samples, sides);
+                }
                 audible = true;
             } else if let Some(tail) = self
                 .chains
                 .tail(*id, now.saturating_duration_since(speaker.arrived))
             {
                 add(&mut stereo, tail, sides);
+                if speaker.played_recordable {
+                    add(&mut recorded, tail, sides);
+                }
                 audible = true;
             }
         }
-        audible.then_some(Mixed { stereo, speakers })
+        audible.then_some(Mixed {
+            stereo,
+            recorded,
+            speakers,
+        })
     }
-}
-
-/// The open speakers and the device the player had chosen when they opened.
-struct Output {
-    device: Speakers,
-    chosen: Option<Choice>,
-}
-
-/// Plays `stereo` on the speakers `chosen`, opening them (again) when they are not open or the
-/// player chose others since; why not, as a line for the player.
-fn emit(output: &mut Option<Output>, chosen: Option<Choice>, stereo: &[f32]) -> Result<(), String> {
-    if output.as_ref().is_some_and(|open| open.chosen != chosen) {
-        *output = None;
-    }
-    let open = match output {
-        Some(open) => open,
-        None => match Speakers::open(chosen.as_ref()) {
-            Ok(device) => output.insert(Output { device, chosen }),
-            Err(error) => return Err(format!("Voice cannot play: {error}.")),
-        },
-    };
-    open.device
-        .play(stereo)
-        .map_err(|error| format!("Voice playback stopped: {error}."))
 }
 
 pub(super) fn play(
@@ -334,7 +354,7 @@ pub(super) fn play(
     mut stage: Box<dyn PlaybackStage>,
 ) {
     let mut mixer = Mixer::default();
-    let mut output: Option<Output> = None;
+    let mut output = Output::default();
     let mut last_audible = Instant::now();
     let counters = worker.voice.counting();
     while !worker.stopping() {
@@ -345,10 +365,12 @@ pub(super) fn play(
         let scene = worker.voice.fresh_scene(now);
         let hearings = worker.voice.hearings();
         let effects = worker.voice.effects();
+        let sink = worker.voice.heard_sink();
+        mixer.recorded = sink.is_some();
         let mixed = mixer.mix(scene.as_deref(), &hearings, &effects, stage.as_mut(), now);
         let Some(mut mixed) = mixed else {
             if now.saturating_duration_since(last_audible) >= CLOSE_AFTER {
-                output = None;
+                output.close();
             }
             continue;
         };
@@ -358,11 +380,15 @@ pub(super) fn play(
         }
         let settings = worker.voice.settings().0;
         stage.output(&mut mixed.stereo, settings.volume_percent);
-        if let Err(message) = emit(&mut output, settings.output, &mixed.stereo) {
-            if !worker.stopping() {
-                worker.say(message);
-            }
-            return;
+        if let Some(sink) = sink {
+            stage.output(&mut mixed.recorded, settings.volume_percent);
+            sink.voices(now, &mixed.recorded);
+        }
+        let open = |chosen: Option<&Choice>| Speakers::open(chosen);
+        if let Some(message) = output.play(settings.output, &mixed.stereo, now, open)
+            && !worker.stopping()
+        {
+            worker.say(message);
         }
     }
 }
