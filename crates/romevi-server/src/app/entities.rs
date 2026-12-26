@@ -101,7 +101,9 @@ impl Hub {
         id: EntityId,
         handling: romevi_session::handling::Handling,
     ) -> Result<(), Refusal> {
-        self.world(|world| world.set_handling(id, handling))
+        self.world(|world| world.set_handling(id, handling))?;
+        self.observe_held();
+        Ok(())
     }
 
     /// `vehicle:SetPlate`: vehicle `id`'s plate for every game; the views carry it, and the
