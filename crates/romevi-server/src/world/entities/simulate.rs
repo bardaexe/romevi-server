@@ -417,10 +417,11 @@ impl<'a> Choice<'a> {
         match self.stays(entity, keep, &candidates, |id| self.room(id, unit)) {
             Some(current) => {
                 // One a game is near enough to keep is spread only to others as near: the farther one would
-                // lose it to the nearer at once, and get it back the next round.
+                // lose it to the nearer at once, and get it back the next round. One far from its game is not
+                // spread to a game that would lose it a few steps on.
                 let reach = match self.keeper(entity, keep) {
                     Some(_) => keep,
-                    None => SIMULATE_RADIUS,
+                    None => SIMULATE_RADIUS - NEARER_BY,
                 };
                 let others = within(&candidates, reach);
                 if self.spread_moves < SPREAD_PER_ROUND
