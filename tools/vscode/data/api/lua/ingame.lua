@@ -904,6 +904,83 @@ function Dui_methods:SetPhoneApp(app) end
 ---@return boolean # True.
 function Dui_methods:OpenPhoneApp() end
 
+---Shows the DUI on the screen the game draws on its props of these models (a cash machine's glass, say), from the next time the game puts one up, or gives the screens back.
+---
+---Many of the game's props draw a screen of their own while the game uses them: the glass of a cash
+---machine during a visit, for one. Name the models (one, or a list of up to 8; names or 64-bit
+---keys, `Hash.Model(name)`), and from the next time the game puts such a screen on a prop of one of
+---them, the screen shows this DUI instead of what the game draws there. The game's own walk-up,
+---camera, hand and way out stay as they are, so the game's cash machines need `atms` on. `index`
+---picks one of the prop's screens (the game's index of it, any by default).
+---
+---The DUI's size is the page's: the screen is stretched to it. A cash machine's screen was seen
+---square, 1024 by 1024, on a glass about 4:3, so a page of 1024 by 768 or 1280 by 960 fits it. A
+---model is one DUI's at a time: another DUI of the same resource takes it over, another
+---resource's raises; a game has at most 4 DUIs on models' screens. `nil`, deleting the DUI or the
+---end of its run gives the screens back from the next time. Raises when the DUI was deleted or is
+---on the phone's screen. Answers false where pages cannot go on models' screens in this game
+---(another game build; the game's log says why). With the developer switch `ROMEVI_SCREENS_TRACE=1`
+---the game's log names every screen the game puts on a prop, with the prop's model and place: how
+---to find which models carry one. New, Windows only, and still needs checking in the game.
+---
+---**Put a page on the glass of a cash machine while the player uses it**
+---```lua
+----- Your machines' models: the game's log names each screen's prop (ROMEVI_SCREENS_TRACE=1).
+---local MACHINES = { 'prop_am_barrier_rope_01c' }
+---
+---local bankScreen = InGameFunction(function(models)
+---    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })
+---    if not glass:SetOnModelScreen(models) then return end
+---    while true do
+---        local screen = glass:GetModelScreen()
+---        glass:Send({ open = screen ~= nil and screen.shown })
+---        Thread.Wait(250)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    bankScreen:Run(player, MACHINES)
+---end)
+---```
+---
+---See: ref:method/Dui:GetModelScreen
+---@param models (string|integer|(string|integer)[])? The models, by name or 64-bit key; nil gives the screens back.
+---@param options? table `index`: the prop's screen, 0 or more (any when not given).
+---@return boolean # True; false where this game cannot show pages on models' screens.
+function Dui_methods:SetOnModelScreen(models, options) end
+
+---The screen of a prop this DUI is on now, while the game has one up.
+---
+---Read once a frame: `entity` is the prop (a handle for natives), `model` its model key as `'0x'`
+---and 16 hex digits, `position` where it stands, and `shown` whether the screen shows the page yet.
+---`shown` stays false when the game's own picture is still on the glass: the page was not put on
+---it this time (another screen of the same size was up, or the game made its view of the screen
+---in a way the framework did not follow); the game's log says which. Nil while no such screen is
+---up. Raises when the DUI was deleted.
+---
+---**Tell the page where the machine it is on stands**
+---```lua
+---local glassInfo = InGameFunction(function(models)
+---    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })
+---    glass:SetOnModelScreen(models)
+---    while true do
+---        local screen = glass:GetModelScreen()
+---        if screen ~= nil then
+---            glass:Send({ model = screen.model, x = screen.position.x, y = screen.position.y })
+---        end
+---        Thread.Wait(500)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    glassInfo:Run(player, { 'prop_am_barrier_rope_01c' })
+---end)
+---```
+---
+---See: ref:method/Dui:SetOnModelScreen
+---@return table? # `{ entity, model, position, shown }`, or nil.
+function Dui_methods:GetModelScreen() end
+
 ---Removes the DUI from the world and unloads its page.
 ---
 ---**Show a sign for ten seconds, then remove it**
@@ -1396,6 +1473,75 @@ function Key.WasPressed(key) end
 ---@param key string|integer The key.
 ---@return boolean
 function Key.WasReleased(key) end
+
+---The map's own props near a place in this player's game, found by their model.
+---
+---The map's props are the game's own furniture of the world: cash machines, vending machines,
+---payphones, signs and the like. Most of them are parts of the map, not objects a native can find,
+---so `MapProp.FindNear` asks the game's own search of the map, and the game's objects too, for the
+---models a resource names.
+---
+---The map is the same in every player's game, so a resource can also find a prop once, keep its
+---position in a table, and use that on the server. This is new and still needs checking in the
+---game: on a game build whose search is not the one expected, it finds nothing.
+---
+---**Tell the server where the nearest rope barrier is**
+---```lua
+---local findMachine = InGameFunction(function()
+---    local here = Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID(), true)
+---    local props = MapProp.FindNear(here, 30.0, { 'prop_am_barrier_rope_01c', 'prop_am_gate_compound_02b_l' })
+---    if props[1] then Server.Report({ position = props[1].position }) end
+---end)
+---
+---Command.Register('barrier', function(player)
+---    if not player then return end
+---    findMachine:Run(player):OnReport(function(data)
+---        print(player.Name .. ' has a barrier at ' .. tostring(data.position))
+---    end)
+---end)
+---```
+---
+---See: ref:class/Dui, ref:function/Map.HideObject
+---@class MapProp
+MapProp = {}
+
+---The props of the given models within `radius` metres of `position`, nearest first.
+---
+---`models` is one model or a list of 1 to 16, each a model's name or its 64-bit key, as
+---`Map.HideObject` takes them. `radius` is more than 0 and at most 50 metres. At most 64 props come
+---back, each a table: `model` (its 64-bit key), `position` (its origin, a `Vector3`), `rotation`
+---(pitch, roll and heading in degrees, as `dui:AddQuad` takes it, or nil when the game's transform
+---of the prop did not read as one) and `distance` (metres from `position`).
+---
+---A function may ask once a frame; a second call in the same frame raises "call it less often".
+---Raises for a wrong argument. An empty list when nothing is near, or on a game build where the
+---search is not the expected one (the game's log says so once).
+---
+---**Show a page above the nearest rope barrier**
+---```lua
+---local showOnBarrier = InGameFunction(function()
+---    local here = Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID(), true)
+---    local barrier = MapProp.FindNear(here, 20.0, 'prop_am_barrier_rope_01c')[1]
+---    if not barrier then return false end
+---    local page = Dui.Create('ui/sign.html', { width = 640, height = 480 })
+---    page:AddQuad('barrier', {
+---        position = barrier.position + Vector3(0.0, 0.0, 1.2),
+---        rotation = barrier.rotation,
+---        width = 0.4, height = 0.3,
+---    })
+---    Thread.Wait(10000)
+---    return true
+---end)
+---
+---Command.Register('sign', function(player)
+---    if player then showOnBarrier:Run(player) end
+---end)
+---```
+---@param position Vector3 Where to look from.
+---@param radius number How far, in metres: more than 0, at most 50.
+---@param models string|integer|table A model's name or 64-bit key, or a list of 1 to 16.
+---@return table # The props found, nearest first.
+function MapProp.FindNear(position, radius, models) end
 
 ---The game's own functions, by domain: `Native.<Domain>.<NAME>(...)`.
 ---

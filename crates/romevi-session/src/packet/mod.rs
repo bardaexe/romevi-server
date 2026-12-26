@@ -19,7 +19,7 @@ mod to_client;
 mod to_server;
 
 pub use codec::{kind, lines};
-pub use page::{Function, Keys, Page};
+pub use page::{Function, Keys, ModelScreen, ModelScreens, Page};
 pub use to_client::ToClient;
 pub use to_server::{
     Ambient, Appearance, Hit, MAX_APPEARANCES, MAX_CHECK_FINDINGS, MAX_CHECK_TEXT, MAX_DIRT,

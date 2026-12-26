@@ -35,6 +35,7 @@ world = ["platform", "game", "world", "combat", "gameui"]
 # (`map_objects::tick`), so the frame's order (pinned) does not change, and share the objects'
 # orders, requests and clearing.
 "world/models" = ["platform", "game", "assets"]
+"world/model_screens" = ["platform", "game"]
 "world/objects" = ["platform", "game", "world/registry", "assets", "world/map_objects"]
 "world/map_objects" = ["platform", "game"]
 # Exception: the street population adopts the game's own cars and peds as shared vehicles and

@@ -37,6 +37,7 @@ pub mod pose;
 pub mod probe;
 pub mod prompts;
 pub mod reduced_damage;
+pub mod render_targets;
 pub mod respawn;
 pub mod roll;
 pub mod saves;

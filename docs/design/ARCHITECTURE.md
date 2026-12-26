@@ -194,6 +194,8 @@ src/
   selfhost/     the framework in another game runtime, as a mod
   platform/     settings.rs (every environment read), storage, log, fatal, launcher, session
                 (what the frame and the session thread share), telemetry (the records),
+                phone_screen and model_screen (what the drawing, the world and the pages share
+                about the game's own screens),
                 target (the server the game is for, replaced by a switch), recycle,
                 recorder/ (the flight recorder: ring.rs pure, file.rs the CSV)
   frame/        schedule.rs (the per-frame order, in one place), free_roam, probe, telemetry,
@@ -211,13 +213,16 @@ src/
                 (the server's money in the game's own, and the game's own changes reported),
                 interiors, map_parts, map_props (the map's own props near a place, for
                 `MapProp.FindNear`), scenery/ (the game's own world as resources change it),
+                 model_screens/ (the game's script render targets matched to DUIs claimed for
+                 models: `follow.rs` plain state, `game.rs` the game behind a trait),
                 roll/ (GPL: the combat roll),
                 condition/ (the local player's invincible and frozen state),
                 occlusion_bake/ (a developer switch: the occlusion map baked from the game's
                 rays, `bake.rs` and `store.rs` plain code, `probe.rs` the game's rays)
   combat/       fight, hits, aim (what the local player aims at, for the server), blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
-  pages/        host/, compose/, files, notice, permissions (what the launcher says the player allows), voice_badge (the voice's sign),
+  pages/        host/, compose/ (with screen_swap: the device's view hook the phone's and the models'
+                screens share), dui/, files, notice, permissions (what the launcher says the player allows), voice_badge (the voice's sign),
                 social/ (the player's own overlay: rule.rs, hands.rs and pad.rs plain code,
                 link.rs the launcher and the host's links; see "The player's own overlay")
                 capture/ (the player's consent to captures, its prompt, the launcher's list of recordings),

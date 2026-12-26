@@ -8,7 +8,7 @@
 //! [`requests`], [`reports`], [`clear`], [`moved`], [`features`], [`answers`]): each lists the
 //! features it reaches, in the order they always ran.
 
-use romevi_session::{Order, order::Spawned};
+use romevi_session::{Order, action::DEAD, order::Spawned};
 
 pub(crate) mod animations;
 pub(crate) mod attachments;
@@ -23,6 +23,7 @@ pub(crate) mod map_objects;
 pub(crate) mod map_parts;
 pub(crate) mod map_props;
 pub(crate) mod marks;
+pub(crate) mod model_screens;
 pub(crate) mod models;
 pub(crate) mod money;
 pub(crate) mod objects;
@@ -76,8 +77,7 @@ pub(crate) unsafe fn tick(
     attributes::tick(&game);
     spectate::tick(&game, in_world);
     sitting::tick(&game, in_world, reading);
-    let alive = reading.is_some_and(|r| r.flags & romevi_session::action::DEAD == 0);
-    let watching = in_world && spawn::landed() && alive;
+    let watching = in_world && spawn::landed() && reading.is_some_and(|r| r.flags & DEAD == 0);
     money::tick(&game, watching, look::body_changes());
     crate::combat::ammo::tick(&game, watching);
     phone::model::tick(&game, view.me, in_world);

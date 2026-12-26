@@ -206,7 +206,7 @@ fn other_players(
 
 /// The shared entities near this player, in their order, after the census's game systems: the
 /// streets first (what this game's population gave is adopted before copies are made), then
-/// vehicles, peds and objects.
+/// vehicles, peds and objects, and the screens on the game's models.
 fn shared_entities(
     game: &Game,
     view: &crate::platform::session::FrameView,
@@ -220,4 +220,6 @@ fn shared_entities(
     crate::world::vehicles::tick(game, me, view.in_world, &view.entities, reading);
     crate::world::peds::tick(game, me, view.in_world, &view.entities);
     crate::world::objects::tick(game, me, view.in_world, &view.entities, reading);
+    // The game's script render targets: which of its models' screens show a resource's page.
+    crate::world::model_screens::tick(game);
 }
