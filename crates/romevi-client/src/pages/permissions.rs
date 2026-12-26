@@ -11,7 +11,7 @@
 //! counts any more until it answers again ([`look`]). A game whose launcher does not know the
 //! question does not join ([`are_told`]).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -25,8 +25,8 @@ use crate::platform::launcher::{self, Link, Request};
 
 /// How often the launcher is asked: a yes taken back there counts within this.
 const ASK_EVERY: Duration = Duration::from_secs(2);
-/// How often the launcher is told of a screenshot at the end, when it does not answer.
-const LAST_TRIES: usize = 3;
+/// The most servers whose last screenshot waits for the launcher.
+const MOST_WAITING: usize = 16;
 /// The steps each wait of [`ASK_EVERY`] is cut into, to see a stop sooner.
 const WAIT_STEPS: u32 = 10;
 
@@ -47,8 +47,8 @@ struct State {
     answered: BTreeSet<Wish>,
     /// When the launcher last said it, since the game came to the server.
     heard: Option<Instant>,
-    /// The screenshots taken that the launcher has not answered to yet.
-    screenshots: u32,
+    /// What the launcher knows this server by.
+    key: String,
 }
 
 impl State {
@@ -72,8 +72,18 @@ static STATE: Mutex<State> = Mutex::new(State {
     allowed: BTreeSet::new(),
     answered: BTreeSet::new(),
     heard: None,
-    screenshots: 0,
+    key: String::new(),
 });
+
+/// When each server last took a screenshot, by the launcher's key for it, until the launcher answered: kept
+/// when the game leaves that server, as it says whose it was.
+static TAKEN: Mutex<BTreeMap<String, Instant>> = Mutex::new(BTreeMap::new());
+/// A thread tells the launcher of what was left when the game left a server.
+static TELLS_LATER: AtomicBool = AtomicBool::new(false);
+
+fn taken() -> std::sync::MutexGuard<'static, BTreeMap<String, Instant>> {
+    TAKEN.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 fn state() -> std::sync::MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(PoisonError::into_inner)
@@ -114,7 +124,15 @@ fn standing_at(kind: &str, now: Instant) -> Standing {
 
 /// A screenshot was taken for this server: the launcher is told, and says when the last one was.
 pub(crate) fn took_screenshot() {
-    state().screenshots += 1;
+    took_at(Instant::now());
+}
+
+fn took_at(now: Instant) {
+    let key = state().key.clone();
+    let mut taken = taken();
+    if taken.len() < MOST_WAITING || taken.contains_key(&key) {
+        taken.insert(key, now);
+    }
 }
 
 /// Of `sites`, those the player allowed for this server.
@@ -142,13 +160,14 @@ pub(crate) fn clear() {
 
 /// Whether anything a server was allowed is held.
 pub(crate) fn holds() -> bool {
-    let state = state();
-    state.heard.is_some() || state.screenshots > 0
+    state().heard.is_some()
 }
 
 /// What the launcher said to `permissions`.
 #[derive(Debug, Default, Deserialize)]
 struct Heard {
+    #[serde(default)]
+    key: String,
     #[serde(default)]
     allowed: BTreeSet<Wish>,
     #[serde(default)]
@@ -166,6 +185,7 @@ fn hear(heard: Result<Value, launcher::Error>, at: Instant) {
         state.allowed = now.allowed;
         state.answered = now.answered;
         state.heard = Some(at);
+        state.key = now.key;
         before != state.sites()
     };
     if sites_changed {
@@ -208,27 +228,50 @@ fn send_running(link: &Link, counter: &AtomicU64) {
     listed::heard(answer, Instant::now());
 }
 
-/// Tell the launcher that a screenshot was taken, until it answered: whether nothing is left to tell.
+/// Tell the launcher of the screenshots it has not answered to yet: whether none is left.
 fn send_taken(link: &Link, counter: &AtomicU64) -> bool {
-    tell_taken(|| {
+    tell_taken(Instant::now(), |server, ago| {
         let n = counter.fetch_add(1, Ordering::AcqRel) + 1;
-        link.request(n, &Request::CaptureTaken)
+        link.request(n, &Request::CaptureTaken { server, ago })
     })
 }
 
-fn tell_taken(tell: impl FnOnce() -> Result<Value, launcher::Error>) -> bool {
-    let taken = state().screenshots;
-    if taken == 0 {
-        return true;
+fn tell_taken(
+    now: Instant,
+    mut tell: impl FnMut(String, u64) -> Result<Value, launcher::Error>,
+) -> bool {
+    let waiting = taken().clone();
+    for (server, at) in waiting {
+        let ago = now.saturating_duration_since(at).as_secs();
+        if let Err(error) = tell(server.clone(), ago) {
+            tracing::warn!("permissions: the launcher was not told of a screenshot ({error})");
+            return false;
+        }
+        // One taken meanwhile is told next.
+        let mut taken = taken();
+        if taken.get(&server) == Some(&at) {
+            taken.remove(&server);
+        }
     }
-    if let Err(error) = tell() {
-        tracing::warn!("permissions: the launcher was not told of a screenshot ({error})");
-        return false;
+    taken().is_empty()
+}
+
+/// Goes on telling the launcher, after the game left the server, on a thread of its own until it answered.
+fn send_taken_later(link: Link, counter: Arc<AtomicU64>) {
+    if TELLS_LATER.swap(true, Ordering::AcqRel) {
+        return;
     }
-    // One taken meanwhile is told next.
-    let mut state = state();
-    state.screenshots = state.screenshots.saturating_sub(taken);
-    state.screenshots == 0
+    let told = std::thread::Builder::new()
+        .name("romevi-screenshot-notice".into())
+        .spawn(move || {
+            while !send_taken(&link, &counter) {
+                std::thread::sleep(ASK_EVERY);
+            }
+            TELLS_LATER.store(false, Ordering::Release);
+        });
+    if told.is_err() {
+        TELLS_LATER.store(false, Ordering::Release);
+    }
 }
 
 /// Whether this game's launcher knows the question, asked before a join: false only when it refuses
@@ -245,32 +288,31 @@ pub(crate) fn start(link: Link, counter: Arc<AtomicU64>) -> Stop {
     let flag = stop.clone();
     let worker = std::thread::Builder::new()
         .name("romevi-permissions".into())
-        .spawn(move || run(&link, &counter, &flag))
+        .spawn(move || run(link, counter, &flag))
         .ok();
     Stop { stop, worker }
 }
 
-fn run(link: &Link, counter: &AtomicU64, stop: &AtomicBool) {
+fn run(link: Link, counter: Arc<AtomicU64>, stop: &AtomicBool) {
     while !stop.load(Ordering::Relaxed) {
         let n = counter.fetch_add(1, Ordering::AcqRel) + 1;
         hear(link.request(n, &Request::Permissions), Instant::now());
-        send_taken(link, counter);
+        send_taken(&link, &counter);
         for _ in 0..WAIT_STEPS {
             if stop.load(Ordering::Relaxed) {
                 break;
             }
-            send_running(link, counter);
+            send_running(&link, &counter);
             std::thread::sleep(ASK_EVERY / WAIT_STEPS);
         }
     }
-    for _ in 0..LAST_TRIES {
-        if send_taken(link, counter) {
-            break;
-        }
-        std::thread::sleep(ASK_EVERY / WAIT_STEPS);
-    }
-    send_running(link, counter);
+    send_running(&link, &counter);
     clear();
+    // One without a key would be put down to the next server.
+    taken().remove("");
+    if !taken().is_empty() {
+        send_taken_later(link, counter);
+    }
 }
 
 /// Ends the asking when finished or dropped.
@@ -344,21 +386,36 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_screenshot_is_told_until_the_launcher_answered() {
+    fn a_screenshot_is_told_with_its_server_until_the_launcher_answered() {
         let _alone = alone();
-        assert!(tell_taken(|| panic!("nothing to tell")));
-        took_screenshot();
-        for _ in 0..2 {
-            assert!(!tell_taken(|| Err(launcher::Error::Protocol)));
-            assert!(holds(), "it is not forgotten");
-        }
-        // Another is taken while the launcher answers.
-        assert!(!tell_taken(|| {
-            took_screenshot();
+        taken().clear();
+        let start = Instant::now();
+        assert!(tell_taken(start, |_, _| panic!("nothing to tell")));
+        let on = |key: &str| hear(Ok(json!({ "key": key })), Instant::now());
+        on("first");
+        took_at(start);
+        assert!(!tell_taken(start, |_, _| Err(launcher::Error::Protocol)));
+        // The player goes on to another server, which takes one too; then the launcher answers again.
+        clear();
+        assert!(!holds(), "nothing of the first server counts for the next");
+        on("second");
+        let later = start + Duration::from_secs(60);
+        took_at(later);
+        let mut told = Vec::new();
+        assert!(tell_taken(later, |server, ago| {
+            told.push((server, ago));
             Ok(Value::Null)
         }));
-        assert!(tell_taken(|| Ok(Value::Null)));
-        assert!(!holds());
+        assert_eq!(told, [("first".to_owned(), 60), ("second".to_owned(), 0)]);
+        // Another is taken while the launcher answers.
+        took_at(later);
+        let after = later + Duration::from_secs(1);
+        assert!(!tell_taken(after, |_, _| {
+            took_at(after);
+            Ok(Value::Null)
+        }));
+        assert!(tell_taken(after, |_, _| Ok(Value::Null)));
+        clear();
     }
 
     #[test]

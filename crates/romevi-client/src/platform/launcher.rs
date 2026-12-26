@@ -310,16 +310,17 @@ pub enum Request {
     /// the same.
     Offline { reason: String },
     /// What the player allows this server now, as the launcher asked them before the join: answered
-    /// `{server, allowed, answered, late_files_left}`, `allowed` and `answered` lists of a `kind` and,
+    /// `{server, key, allowed, answered, late_files_left}`, `key` what the launcher knows this server by, `allowed` and `answered` lists of a `kind` and,
     /// for a site, `what` (`crate::pages::permissions`). A game whose launcher refuses it does not join.
     Permissions,
     /// Every recording of the player that runs now (none: the last one ended), whatever the player
     /// answered: the launcher's Settings › Privacy lists them. Answered `{listed, end}`, the ids it
     /// lists and those the player ended there (`crate::pages::capture::listed`).
     CaptureRunning { running: Vec<RunningCapture> },
-    /// This server took a screenshot of the player's game just now: the launcher's Settings ›
-    /// Privacy says when the last one was.
-    CaptureTaken,
+    /// The server the launcher knows as `server` (`key` in its answer to [`Request::Permissions`]) took a
+    /// screenshot of the player's game `ago` seconds ago: the launcher's Settings › Privacy says when the
+    /// last one was. It may be told after the game left that server.
+    CaptureTaken { server: String, ago: u64 },
     /// Whether the game may take the server's files as they are now: `total` bytes in all, `missing`
     /// of them still to come in `files` files, after `loaded` bytes since it came to this server.
     /// Answered `{decision}`: "allow" or "refuse", from what the player allowed before the join
