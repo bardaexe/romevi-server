@@ -154,6 +154,11 @@ pub(crate) mod tests {
         heard(Ok(json!({ "listed": [id] })), now);
     }
 
+    /// As if the player ended recording `id` in the launcher.
+    pub(crate) fn ended_now(id: u64, now: Instant) {
+        heard(Ok(json!({ "listed": [id], "end": [id] })), now);
+    }
+
     fn alone() -> std::sync::MutexGuard<'static, ()> {
         let alone = crate::pages::permissions::tests::ALONE
             .lock()

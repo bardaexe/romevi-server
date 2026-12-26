@@ -568,10 +568,14 @@
 ---@field kbps integer? The bitrate in kbit/s, 200 to 4000; 800 when left out. Lowered to `recordings_max_screen_kbps`. The sound's 96 kbit/s come on top.
 ---@field sound boolean? Whether it has sound; yes when left out.
 
+---What `player:RecordVoice` takes.
+---@class RecordVoiceOptions
+---@field name string? Its file's name without its extension: 1 to 64 of A-Z a-z 0-9 _ -. `voice-<player id>-<unix seconds>` when left out.
+
 ---A recording on the server.
 ---@class RecordingFile
 ---@field name string Its whole name, with its extension.
----@field kind 'screen' What it is of.
+---@field kind 'voice'|'screen' What it is of.
 ---@field bytes integer Its size.
 ---@field seconds number How long it is.
 ---@field codec 'h264'|'mjpeg'? Its codec: `h264`, or `mjpeg` (Motion JPEG) when the player's PC had no H.264 encoder. Nil for a screen recording cut off before its first part.

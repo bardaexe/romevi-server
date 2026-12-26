@@ -76,16 +76,9 @@ fn the_hello_names_this_protocol() {
 fn an_order_and_its_end_go_by_their_words() {
     let ask = Ask::sample();
     let wire = serde_json::to_value(ask).unwrap();
-    assert_eq!(wire["kind"], "screen");
+    assert_eq!(wire["kind"], "microphone");
     assert_eq!(serde_json::from_value::<Ask>(wire).unwrap(), ask);
     assert!(ask.fits());
-    let voice = Ask {
-        kind: Kind::Microphone,
-        video: None,
-        sound: false,
-        ..ask
-    };
-    assert!(!voice.fits(), "no game records the microphone");
     for end in [
         End::Stopped,
         End::Player,
@@ -105,7 +98,6 @@ fn a_screen_recording_says_its_picture_and_only_it_does() {
     let screen = Ask {
         kind: Kind::Screen,
         video: Some(Video::default()),
-        sound: false,
         ..Ask::sample()
     };
     let wire = serde_json::to_value(screen).unwrap();
@@ -119,9 +111,8 @@ fn a_screen_recording_says_its_picture_and_only_it_does() {
     };
     assert!(heard.fits());
     let voice_with_sound = Ask {
-        kind: Kind::Microphone,
-        video: None,
-        ..heard
+        sound: true,
+        ..Ask::sample()
     };
     assert!(!voice_with_sound.fits(), "a voice is the sound itself");
     let without = Ask {
@@ -138,12 +129,12 @@ fn a_screen_recording_says_its_picture_and_only_it_does() {
     };
     assert!(!too_wide.fits());
     let voice_with_picture = Ask {
-        kind: Kind::Microphone,
-        ..screen
+        video: Some(Video::default()),
+        ..Ask::sample()
     };
     assert!(!voice_with_picture.fits());
     assert!(
-        serde_json::to_value(without)
+        serde_json::to_value(Ask::sample())
             .unwrap()
             .get("video")
             .is_none()

@@ -2,12 +2,12 @@
 name = "Recording"
 kind = "class"
 sides = ["server"]
-summary = "A recording of a player's game, kept by the server as a file of this resource's."
+summary = "A recording of a player's microphone or screen, kept by the server as a file of this resource's."
 description = """
-`player:RecordScreen` makes one, if the player allowed it in their launcher
+`player:RecordVoice` or `player:RecordScreen` makes one, if the player allowed it in their launcher
 before they joined. Nothing in the game shows that it records; their launcher lists it for as long as it
 runs, with a button to end it. It records for as long as the script, the player and the server's limits
-allow, into an MP4 file in this resource's recordings
+allow, into an Ogg Opus file (voice) or an MP4 file (screen) in this resource's recordings
 on the server (`Recording.List`). Each part written is a whole file, so a
 recording cut off (the player left, the server stopped) still plays.
 
@@ -69,13 +69,13 @@ summary = "The player it records; nil once they left."
 
 [[class.property]]
 name = "Kind"
-type = "'screen'"
-summary = "What it records: `'screen'`, the game's picture and sound."
+type = "'voice'|'screen'"
+summary = "What it records: `'voice'`, the player's microphone, or `'screen'`, the game's picture and sound."
 
 [[class.property]]
 name = "Name"
 type = "string"
-summary = "Its file's whole name, with its extension (`race.mp4`)."
+summary = "Its file's whole name, with its extension (`hello.ogg`)."
 
 [[class.property]]
 name = "Sound"
@@ -110,13 +110,13 @@ returns = [{ type = "number" }]
 
 [[class.method]]
 name = "GetCodec"
-summary = "The codec it is in: `h264` or `mjpeg` for the screen."
+summary = "The codec it is in: `opus` for a voice, `h264` or `mjpeg` for the screen."
 description = """
 A screen recording is `h264` from the player's Windows encoder, or `mjpeg` (Motion JPEG) on a PC
 without a working one. Its game's first part says which, about a second after it started: until
 then this is nil. Once it ended, it is its file's.
 """
-returns = [{ type = "'h264'|'mjpeg'?" }]
+returns = [{ type = "'opus'|'h264'|'mjpeg'?" }]
 
 [[class.hook]]
 name = "OnEnded"
@@ -125,7 +125,8 @@ description = """
 `reason` is `stopped` (the script or the resource stopped it), `player` (they ended it in their launcher),
 `revoked` (they took their yes back in the launcher), `hidden` (another window was in
 front for ten seconds), `length` (it ran as long as the server allows),
-`slow` (their game could not send it fast enough), `left` (they left the server), `full` (the server's room for recordings is full) or `failed`.
+`slow` (their game could not send it fast enough), `microphone` (the microphone was unplugged, or
+another took its place), `left` (they left the server), `full` (the server's room for recordings is full) or `failed`.
 """
 asks = false
 args = [
@@ -136,6 +137,35 @@ args = [
 
 [[extend]]
 class = "Player"
+
+[[extend.method]]
+name = "RecordVoice"
+summary = "Records the player's microphone into a file of this resource's, once they allow it in their game."
+description = """
+The resource's manifest names `microphone` in `permissions`, with the reason the player reads in their
+launcher before they join; without it the call is an error. Nobody is asked while playing.
+
+The promise resolves with the `Recording` once their game started it. It rejects with why:
+`the player did not allow recording their microphone`, `the player was not asked about recording their
+microphone before joining; they are asked at their next join`, `the player has no launcher to be asked
+about recording their microphone`, their voice is off, the name is taken or not a name, recordings are off
+or full on this server, as many are under way as the server allows, the player is being recorded already,
+or their game did not answer within 30 seconds. Their microphone opens without the talk key, and nothing of
+it is sent live.
+
+A recording is the player's voice: personal data. Keep it only as long as your server needs it,
+and never play it to others as if they were speaking now.
+"""
+params = [{ name = "options", type = "RecordVoiceOptions?" }]
+returns = [{ type = "Promise", doc = "Resolves with a `Recording`." }]
+see = ["ref:class/Recording"]
+
+[[shape]]
+name = "RecordVoiceOptions"
+summary = "What `player:RecordVoice` takes."
+fields = [
+  { name = "name", type = "string?", doc = "Its file's name without its extension: 1 to 64 of A-Z a-z 0-9 _ -. `voice-<player id>-<unix seconds>` when left out." },
+]
 
 [[extend.method]]
 name = "RecordScreen"
@@ -160,12 +190,8 @@ the same bitrate: a smaller picture (about 320 wide at 800 kbit/s, 640 at 1500),
 frames a second, every frame a whole picture. `recording:GetCodec()` and the file's `codec` say
 which it is. Desktop players (VLC, mpv), ffmpeg and your pages in the game play it; web browsers do not.
 
-The promise resolves with the `Recording` once their game started it. It rejects with why:
-`the player did not allow recording their game`, `the player was not asked about recording their
-game before joining; they are asked at their next join`, `the player has no launcher to be asked
-about recording their game`, the name is taken or not a name, recordings are off
-or full on this server, as many are under way as the server allows, the player is being recorded already,
-or their game did not answer within 30 seconds; also when the
+The promise resolves with the `Recording` once their game started it. It rejects as
+`RecordVoice` does (with `the player did not allow recording their game`), and when the
 game draws in HDR. The bitrate is lowered to the owner's `recordings_max_screen_kbps`.
 
 What was on the player's screen is personal data: keep it only as long as your server needs it.
@@ -190,10 +216,10 @@ name = "RecordingFile"
 summary = "A recording on the server."
 fields = [
   { name = "name", type = "string", doc = "Its whole name, with its extension." },
-  { name = "kind", type = "'screen'", doc = "What it is of." },
+  { name = "kind", type = "'voice'|'screen'", doc = "What it is of." },
   { name = "bytes", type = "integer", doc = "Its size." },
   { name = "seconds", type = "number", doc = "How long it is." },
-  { name = "codec", type = "'h264'|'mjpeg'?", doc = "Its codec: `h264`, or `mjpeg` (Motion JPEG) when the player's PC had no H.264 encoder. Nil for a screen recording cut off before its first part." },
+  { name = "codec", type = "'opus'|'h264'|'mjpeg'?", doc = "Its codec: `opus` for a voice; for the screen `h264`, or `mjpeg` (Motion JPEG) when the player's PC had no H.264 encoder. Nil for a screen recording cut off before its first part." },
 ]
 
 [[shape]]

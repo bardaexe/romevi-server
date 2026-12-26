@@ -305,7 +305,7 @@ already kept stay as they were.
 
 ## Recordings of players
 
-A resource may record a player's game ([Recordings of
+A resource may record a player's microphone or game ([Recordings of
 players](../developers/recordings.md)), if that player allowed it in their launcher before they joined. The
 recordings are kept in `db/recordings/`, one folder per resource, apart from its files. Voice
 takes about 14 MB an hour; the game's picture and sound about 400 MB an hour at 800 kbit/s and 720 MB at 1500.

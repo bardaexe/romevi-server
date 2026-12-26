@@ -116,6 +116,14 @@ impl Upload {
         }
     }
 
+    /// Every byte of recording `id` that waits.
+    #[cfg(all(test, windows))]
+    pub(super) fn queued(&self, id: u64) -> Vec<u8> {
+        let queue = self.lock();
+        let parts = queue.parts.iter().filter(|(of, _)| *of == id);
+        parts.flat_map(|(_, bytes)| bytes.iter().copied()).collect()
+    }
+
     /// The link went with its connection (the stream failed): a new one is asked for.
     fn lose_link(&self) {
         self.lock().link = None;

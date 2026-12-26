@@ -568,13 +568,16 @@
 ---@field kbps integer? The bitrate in kbit/s, 200 to 4000; 800 when left out. Lowered to `recordings_max_screen_kbps`. The sound's 96 kbit/s come on top.
 ---@field sound boolean? Whether it has sound; yes when left out.
 
+---What `player:RecordVoice` takes.
+---@class RecordVoiceOptions
+---@field name string? Its file's name without its extension: 1 to 64 of A-Z a-z 0-9 _ -. `voice-<player id>-<unix seconds>` when left out.
+
 ---A recording on the server.
 ---@class RecordingFile
 ---@field name string Its whole name, with its extension.
----@field kind 'screen' What it is of.
+---@field kind 'voice'|'screen' What it is of.
 ---@field bytes integer Its size.
 ---@field seconds number How long it is.
----@field codec 'h264'|'mjpeg'? Its codec: `h264`, or `mjpeg` (Motion JPEG) when the player's PC had no H.264 encoder. Nil for a screen recording cut off before its first part.
 
 ---What `Recording.GetUsage` gives.
 ---@class RecordingUsage
@@ -10429,7 +10432,7 @@ function Player_methods:GetAimTarget() end
 ---`police`, `robberies`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,
 ---`body_loot`, `weapon_drops`, `world_loot`,
 ---`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,
----`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, `talking_faces`, the unlocks such as
+---`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, the unlocks such as
 ---`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type
 ---(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml
 ---and over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this
@@ -11333,6 +11336,42 @@ function Player_methods:TakePhoto(width) end
 ---@return Promise # Resolves with a `Profile`.
 function Player_methods:GetProfile(fields) end
 
+---Records the player's microphone into a file of this resource's, once they allow it in their game.
+---
+---The resource's manifest names `microphone` in `permissions`, with the reason the player reads in their
+---launcher before they join; without it the call is an error. Nobody is asked while playing.
+---
+---The promise resolves with the `Recording` once their game started it. It rejects with why:
+---`the player did not allow recording their microphone`, `the player was not asked about recording their
+---microphone before joining; they are asked at their next join`, `the player has no launcher to be asked
+---about recording their microphone`, their voice is off, the name is taken or not a name, recordings are off
+---or full on this server, as many are under way as the server allows, the player is being recorded already,
+---or their game did not answer within 30 seconds. Their microphone opens without the talk key, and nothing of
+---it is sent live.
+---
+---A recording is the player's voice: personal data. Keep it only as long as your server needs it,
+---and never play it to others as if they were speaking now.
+---
+---**Record a player for ten seconds**
+---```lua
+---Command.Register('record', function(_, args)
+---    local player = Player.Get(args[1])
+---    if not player then return 'No such player' end
+---    local ok, recording = pcall(function()
+---        return player:RecordVoice({ name = 'report-' .. player.Id }):Await()
+---    end)
+---    if not ok then return 'Not recorded: ' .. tostring(recording) end
+---    Thread.Wait(10000)
+---    local file = recording:Stop():Await()
+---    return ('%s: %d bytes'):format(file.name, file.bytes)
+---end, { restricted = true, params = { { name = 'id', type = 'integer' } } })
+---```
+---
+---See: ref:class/Recording
+---@param options RecordVoiceOptions?
+---@return Promise # Resolves with a `Recording`.
+function Player_methods:RecordVoice(options) end
+
 ---Records the player's game into an MP4 file of this resource's, if they allowed it before they joined.
 ---
 ---The resource's manifest names `screen` in `permissions`, with the reason the player reads in their
@@ -11348,18 +11387,9 @@ function Player_methods:GetProfile(fields) end
 ---Windows volume does not change it. When their PC cannot record sound, the picture is recorded without it
 ---`recording.Sound` is false and `recording.SilentReason` says why.
 ---
----On a PC without a working H.264 encoder (such as a Windows N edition without its media features) the
----game records Motion JPEG instead, in the same MP4 file and within
----the same bitrate: a smaller picture (about 320 wide at 800 kbit/s, 640 at 1500), up to 15
----frames a second, every frame a whole picture. `recording:GetCodec()` and the file's `codec` say
----which it is. Desktop players (VLC, mpv), ffmpeg and your pages in the game play it; web browsers do not.
----
----The promise resolves with the `Recording` once their game started it. It rejects with why:
----`the player did not allow recording their game`, `the player was not asked about recording their
----game before joining; they are asked at their next join`, `the player has no launcher to be asked
----about recording their game`, the name is taken or not a name, recordings are off
----or full on this server, as many are under way as the server allows, the player is being recorded already,
----or their game did not answer within 30 seconds; also when the
+---The promise resolves with the `Recording` once their game started it. It rejects as
+---`RecordVoice` does (with `the player did not allow recording their game`), and with
+---`this PC has no video encoder that works` (a Windows without one, some Wine or Proton setups) or when the
 ---game draws in HDR. The bitrate is lowered to the owner's `recordings_max_screen_kbps`.
 ---
 ---What was on the player's screen is personal data: keep it only as long as your server needs it.
@@ -12201,12 +12231,12 @@ function Promise.First(promises) end
 ---@return Promise
 function Promise.Map(items, fn) end
 
----A recording of a player's game, kept by the server as a file of this resource's.
+---A recording of a player's microphone or screen, kept by the server as a file of this resource's.
 ---
----`player:RecordScreen` makes one, if the player allowed it in their launcher
+---`player:RecordVoice` or `player:RecordScreen` makes one, if the player allowed it in their launcher
 ---before they joined. Nothing in the game shows that it records; their launcher lists it for as long as it
 ---runs, with a button to end it. It records for as long as the script, the player and the server's limits
----allow, into an MP4 file in this resource's recordings
+---allow, into an Ogg Opus file (voice) or an MP4 file (screen) in this resource's recordings
 ---on the server (`Recording.List`). Each part written is a whole file, so a
 ---recording cut off (the player left, the server stopped) still plays.
 ---
@@ -12215,13 +12245,13 @@ function Promise.Map(items, fn) end
 ---enough; when the player leaves; when the resource stops; or when the server's room for
 ---recordings is full. `Recording.OnEnded` says how.
 ---
----**Keep ten seconds of a player's game**
+---**Leave a voicemail of ten seconds**
 ---```lua
----Command.Register('clip', function(player)
+---Command.Register('voicemail', function(player)
 ---    local ok, recording = pcall(function()
----        return player:RecordScreen():Await()
+---        return player:RecordVoice():Await()
 ---    end)
----    if not ok then return 'No clip: ' .. tostring(recording) end
+---    if not ok then return 'No voicemail: ' .. tostring(recording) end
 ---    Thread.Wait(10000)
 ---    local file = recording:Stop():Await()
 ---    return ('Saved %s: %.0f seconds'):format(file.name, file.seconds)
@@ -12230,8 +12260,8 @@ function Promise.Map(items, fn) end
 ---@class Recording
 ---@field Id integer Its number on this server.
 ---@field Player Player? The player it records; nil once they left.
----@field Kind 'screen' What it records: `'screen'`, the game's picture and sound.
----@field Name string Its file's whole name, with its extension (`race.mp4`).
+---@field Kind 'voice'|'screen' What it records: `'voice'`, the player's microphone, or `'screen'`, the game's picture and sound.
+---@field Name string Its file's whole name, with its extension (`hello.ogg`).
 ---@field Sound boolean Whether it has sound: always for a voice; for the game's picture, unless the script wanted none or their PC cannot record it (`recording.SilentReason`).
 ---@field SilentReason string? Why a recording of the game has no sound though the script wanted it, in the words of the player's game; nil otherwise.
 ---@field Active boolean Whether it is still recording.
@@ -12280,25 +12310,7 @@ function Recording_methods:GetBytes() end
 ---@return number
 function Recording_methods:GetSeconds() end
 
----The codec it is in: `h264` or `mjpeg` for the screen.
----
----A screen recording is `h264` from the player's Windows encoder, or `mjpeg` (Motion JPEG) on a PC
----without a working one. Its game's first part says which, about a second after it started: until
----then this is nil. Once it ended, it is its file's.
----
----**Say when a replay is in the simpler format**
----```lua
----local function note(recording, player)
----    Thread.Wait(2000)
----    if recording:GetCodec() == 'mjpeg' then
----        player:Notify('Your PC has no H.264 encoder: your replay is recorded in a simpler format')
----    end
----end
----```
----@return 'h264'|'mjpeg'?
-function Recording_methods:GetCodec() end
-
----A recording of a player's game, kept by the server as a file of this resource's.
+---A recording of a player's microphone or screen, kept by the server as a file of this resource's.
 ---@class romevi.class.Recording
 Recording = {}
 
@@ -12399,7 +12411,8 @@ function Recording.GetUsage() end
 ---`reason` is `stopped` (the script or the resource stopped it), `player` (they ended it in their launcher),
 ---`revoked` (they took their yes back in the launcher), `hidden` (another window was in
 ---front for ten seconds), `length` (it ran as long as the server allows),
----`slow` (their game could not send it fast enough), `left` (they left the server), `full` (the server's room for recordings is full) or `failed`.
+---`slow` (their game could not send it fast enough), `microphone` (the microphone was unplugged, or
+---another took its place), `left` (they left the server), `full` (the server's room for recordings is full) or `failed`.
 ---
 ---**Say why a recording ended**
 ---```lua

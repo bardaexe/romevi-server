@@ -47,7 +47,7 @@ const SCRIPT: &str = r#"
     end)
     Command.Register('go', function()
         local ok, recording = pcall(function()
-            return Player.Get(3):RecordScreen({ name = 'hello' }):Await()
+            return Player.Get(3):RecordVoice({ name = 'hello' }):Await()
         end)
         if not ok then return print('no: ' .. tostring(recording)) end
         current = recording
@@ -89,13 +89,13 @@ fn a_recording_starts_stops_and_ends_with_its_file() {
     assert_eq!(name, "hello");
     runtime.fire(
         "romevi:recordStarted",
-        &[json!(id), json!("hello.mp4"), json!(true)],
+        &[json!(id), json!("hello.ogg"), json!(true)],
     );
     tick(&mut runtime, 10);
     let (_, stopped, printed) = drained(&mut runtime);
-    assert_eq!(printed, ["started hello.mp4 screen true"]);
+    assert_eq!(printed, ["started hello.ogg voice true"]);
     assert_eq!(stopped, [id]);
-    let file = json!({ "name": "hello.mp4", "kind": "screen", "bytes": 120, "seconds": 2.0 });
+    let file = json!({ "name": "hello.ogg", "kind": "voice", "bytes": 120, "seconds": 2.0 });
     runtime.fire(
         "romevi:recordEnded",
         &[json!(id), json!("stopped"), file.clone()],
@@ -104,11 +104,11 @@ fn a_recording_starts_stops_and_ends_with_its_file() {
     tick(&mut runtime, 20);
     let (_, _, printed) = drained(&mut runtime);
     assert!(
-        printed.contains(&"stopped hello.mp4 120".to_owned()),
+        printed.contains(&"stopped hello.ogg 120".to_owned()),
         "{printed:?}"
     );
     assert!(
-        printed.contains(&"ended hello.mp4 stopped hello.mp4 false".to_owned()),
+        printed.contains(&"ended hello.ogg stopped hello.ogg false".to_owned()),
         "{printed:?}"
     );
 }
@@ -131,7 +131,7 @@ fn a_refusal_rejects_and_another_resources_recording_is_not_heard() {
 #[test]
 fn unknown_options_and_an_unnamed_permission_are_errors_of_the_script() {
     let script = "Command.Register('go', function()
-        print(pcall(function() Player.Get(3):RecordScreen({ title = 'x' }) end))
+        print(pcall(function() Player.Get(3):RecordVoice({ title = 'x' }) end))
     end)";
     let mut runtime = started(script);
     runtime.command(0, "go", true).unwrap();
@@ -143,7 +143,7 @@ fn unknown_options_and_an_unnamed_permission_are_errors_of_the_script() {
     let mut runtime = started_with(b"script 'main.lua'", script);
     runtime.command(0, "go", true).unwrap();
     let (asked, _, printed) = drained(&mut runtime);
-    let why = "voicemail does not name `screen` in its manifest's `permissions`";
+    let why = "voicemail does not name `microphone` in its manifest's `permissions`";
     assert!(asked.is_empty() && printed[0].contains(why), "{printed:?}");
 }
 
@@ -151,8 +151,10 @@ fn unknown_options_and_an_unnamed_permission_are_errors_of_the_script() {
 fn a_screen_recording_asks_with_its_picture_and_checks_its_numbers() {
     let script = "Command.Register('go', function()
             Player.Get(3):RecordScreen({ name = 'race', width = 1280, fps = 30 })
+            Player.Get(3):RecordVoice()
             Player.Get(3):RecordScreen({ name = 'still', sound = false })
             print(pcall(function() Player.Get(3):RecordScreen({ fps = 60 }) end))
+            print(pcall(function() Player.Get(3):RecordVoice({ fps = 30 }) end))
         end)";
     let mut runtime = started(script);
     runtime.command(0, "go", true).unwrap();
@@ -176,10 +178,12 @@ fn a_screen_recording_asks_with_its_picture_and_checks_its_numbers() {
         videos,
         [
             ("race".to_owned(), Some(picture), true),
+            (String::new(), None, false),
             ("still".to_owned(), Some(Default::default()), false),
         ]
     );
     assert!(printed[0].contains("fps is 5 to 30"), "{printed:?}");
+    assert!(printed[1].contains("fps"), "{printed:?}");
 }
 
 #[test]

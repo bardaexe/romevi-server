@@ -140,7 +140,7 @@ ui_sites { 'https://example.com' }
 | Name | What the player allows |
 | --- | --- |
 | `screenshots` | Pictures of their game, for [`player:TakePhoto`](captures.md) |
-| `microphone` | Their voice in recordings of the game, theirs and those of others who hear them ([its sound](recordings.md#its-sound)) |
+| `microphone` | Recordings of their voice, for [`player:RecordVoice`](recordings.md) |
 | `screen` | Recordings of their game, for [`player:RecordScreen`](recordings.md#recording-the-game) |
 | `email`, `about` | These fields of their ROME VI profile, for [`player:GetProfile`](player-profiles.md) |
 | `late_files` | Files your server adds while they play are downloaded at once; otherwise they wait for their next join |

@@ -6,17 +6,33 @@
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
 
 [["ref:class/Recording"]]
-title = "Keep ten seconds of a player's game"
+title = "Leave a voicemail of ten seconds"
 lua = '''
-Command.Register('clip', function(player)
+Command.Register('voicemail', function(player)
     local ok, recording = pcall(function()
-        return player:RecordScreen():Await()
+        return player:RecordVoice():Await()
     end)
-    if not ok then return 'No clip: ' .. tostring(recording) end
+    if not ok then return 'No voicemail: ' .. tostring(recording) end
     Thread.Wait(10000)
     local file = recording:Stop():Await()
     return ('Saved %s: %.0f seconds'):format(file.name, file.seconds)
 end)
+'''
+
+[["ref:method/Player:RecordVoice"]]
+title = "Record a player for ten seconds"
+lua = '''
+Command.Register('record', function(_, args)
+    local player = Player.Get(args[1])
+    if not player then return 'No such player' end
+    local ok, recording = pcall(function()
+        return player:RecordVoice({ name = 'report-' .. player.Id }):Await()
+    end)
+    if not ok then return 'Not recorded: ' .. tostring(recording) end
+    Thread.Wait(10000)
+    local file = recording:Stop():Await()
+    return ('%s: %d bytes'):format(file.name, file.bytes)
+end, { restricted = true, params = { { name = 'id', type = 'integer' } } })
 '''
 
 [["ref:method/Player:RecordScreen"]]
