@@ -186,7 +186,9 @@ help box of 200 letters just whole on twelve lines, under a title cut; a toast c
 letters; a card's text cut after its first line; a skinny toast after two lines (47 letters);
 a banner of 40 whole. At large the help
 box of 200 under a title was whole. Medium was not seen; it has large's rooms. A tip or toast over
-its room is posted in parts.
+its room comes in parts, each posted once the one before it is gone (`gameui/notices.rs`): posted
+together, the ticker showed them at once with the last on top, and the skinny toasts after the first
+never came.
 
 The game's own scripts give these fields words with its marks in them (`~b~`, `~n~`,
 `~INPUT_...~`), so ours may have them; any other `~` becomes a dash. Conditions in the game's files

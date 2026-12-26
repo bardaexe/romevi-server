@@ -54,7 +54,6 @@ src/game/natives/execute.rs::execute: PLAYER_PED_ID
 src/game/ped_flags.rs::get: GET_PED_CONFIG_FLAG/2
 src/game/ped_flags.rs::set: SET_PED_CONFIG_FLAG/3
 src/game/take_up.rs::place: SET_ENTITY_COORDS_NO_OFFSET/7 SET_ENTITY_ROTATION/5 SET_ENTITY_HEADING/2 SET_ENTITY_VELOCITY/2
-src/gameui/mod.rs::take_notices_down: _CLEAR_MESSAGE_REQUEST/2
 src/gameui/mod.rs::text_of: _CREATE_LOCALIZED_TEXT/3
 src/gameui/mod.rs::objective: _UILOG_CLEAR_CACHED_OBJECTIVE/0 UILOG_SET_CACHED_OBJECTIVE _UILOG_PRINT_CACHED_OBJECTIVE/1
 src/gameui/mod.rs::locate: GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS/3
@@ -67,6 +66,7 @@ src/gameui/mod.rs::show: _INSERT_LIST_MENU_ITEM_WITH_SUBTEXT _INSERT_LIST_MENU_I
 src/gameui/mod.rs::highlight: _SET_ENTITY_LIST_MENU_HIGHLIGHT/1
 src/gameui/mod.rs::pressed: IS_CONTROL_JUST_PRESSED/2
 src/gameui/mod.rs::hold_controls: DISABLE_CONTROL_ACTION/3
+src/gameui/notices.rs::clear: _CLEAR_MESSAGE_REQUEST/2
 src/gameui/pause/mod.rs::events: IS_CONTROL_JUST_PRESSED/2
 src/gameui/pause/settings.rs::close: _CLOSE_ALL_UIAPPS/0
 src/ingame/scripts.rs::take_back_fades: _REVOKE_SCREEN_FADE_OUT
