@@ -55,6 +55,7 @@ pub(crate) fn run(options: BotOptions) -> Result<()> {
     for (index, name) in names.into_iter().enumerate() {
         let plan = plan_for(&base, index)?;
         let (stop, address, voice) = (Arc::clone(&stop), options.server, voice.clone());
+        let recordable = options.recordable;
         let files = (options.record_streets.clone(), options.play_streets.clone());
         threads.push(std::thread::spawn(move || {
             let pilot = Pilot::new(plan, start);
@@ -62,7 +63,13 @@ pub(crate) fn run(options: BotOptions) -> Result<()> {
                 Some(fire) => pilot.shooting(fire),
                 None => pilot,
             };
-            let result = one(address, &name, (pilot, voice), files, (until, &stop));
+            let result = one(
+                address,
+                &name,
+                (pilot, voice, recordable),
+                files,
+                (until, &stop),
+            );
             if let Err(error) = &result {
                 eprintln!("{name}: {error:#}");
             }
@@ -148,11 +155,11 @@ fn plan_for(base: &Plan, index: usize) -> Result<Plan> {
 }
 
 /// One bot: joined, stepped every [`TICK`] until `until` (from its start) or `stop`; with
-/// a `voice`, it says that ([`Tone`]).
+/// a `voice`, it says that ([`Tone`]), and with `recordable` that its voice may be recorded.
 fn one(
     address: SocketAddr,
     name: &str,
-    (pilot, voice): (Pilot, Option<Source>),
+    (pilot, voice, recordable): (Pilot, Option<Source>, bool),
     (record, play): (Option<PathBuf>, Option<PathBuf>),
     (until, stop): (Option<Duration>, &AtomicBool),
 ) -> Result<()> {
@@ -168,6 +175,9 @@ fn one(
         None => None,
     };
     let mut bot = Bot::enter(connection, pilot).map_err(refused)?;
+    if recordable {
+        bot.allow_voice_recording().map_err(refused)?;
+    }
     if let Some(streets) = streets {
         bot.play(streets);
     }

@@ -107,6 +107,7 @@ romevi-server bot --walk
 | `--every <seconds>` | With `--shoot`: the time between two shots, 0.05 to 3600. Default 1 |
 | `--tone` | Speak a beep on the bot's voice, half a second on and half off, so you can test hearing voice alone: stand near the bot and you hear it from where it stands. The server needs voice (`radius` under `[voice]`) |
 | `--speech <file.wav>` | Speak a sound file on the bot's voice, over and over with a second's pause, so you can hear alone how speech sounds near, on a channel or through a voice effect. A mono 16-bit WAV file at 48,000 samples a second, up to 16 MiB. Not together with `--tone` |
+| `--recordable` | With `--tone` or `--speech`: the bot says that its voice may be recorded, as the game of a player who allowed it does. Without it, the bot's voice is left out of the [recordings](../developers/recordings.md) your resources make of a player's game |
 
 With none of `--walk`, `--path` or `--vehicle`, a bot stands where it was put. Each bot prints
 what happens to it: when it joined and its player id, where it was spawned, the seat it got or
