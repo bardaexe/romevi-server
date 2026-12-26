@@ -23,7 +23,8 @@
 //!   nor what is simulated with it: another game near does, or nobody and it stays where it is. A
 //!   vehicle a player drives stays with that player's game.
 //! - **Peds** are simulated by a nearby game: their simulator keeps them while within
-//!   [`PED_KEEP`], then the nearest player within [`SIMULATE_RADIUS`] takes them. A ped in a
+//!   [`PED_KEEP`], and farther on, up to [`SIMULATE_RADIUS`], until another is within it and nearer by
+//!   [`NEARER_BY`]; then the nearest player within [`SIMULATE_RADIUS`] takes them. A ped in a
 //!   vehicle is simulated with it: by the vehicle's player driver, or, when a ped drives, the
 //!   vehicle goes with its driver. Seats hold peds by their entity id.
 //! - **Objects**: a physical prop is simulated as a vehicle nobody drives; a frozen prop, a
@@ -52,7 +53,7 @@
 //!   made, in a cell the server gave that game to populate ([`Origin::Street`]). Their
 //!   simulator is kept as any entity's, but one is handed to a game near it that simulates
 //!   [`SPREAD_MARGIN`] fewer (under its limits, [`SPREAD_PER_ROUND`] a round), so a crowd's
-//!   streets are spread over its games; one whose simulator is gone goes to the least-loaded
+//!   streets are spread over its games, those within keeping distance only to others as near; one whose simulator is gone goes to the least-loaded
 //!   game near it, the cell's populator when as loaded. Nobody near them for
 //!   [`cells::GRACE`]: they leave the world. A
 //!   player who takes the wheel of one makes it theirs, as a car they brought in.
@@ -110,6 +111,7 @@ pub(crate) mod cells;
 mod door_moves;
 mod entity;
 mod grid;
+pub(crate) mod hands;
 pub(crate) mod known_models;
 pub(crate) mod limits;
 pub(crate) mod lost;
@@ -153,6 +155,9 @@ pub(crate) const DEFAULT_DEAD: Duration = Duration::from_secs(60);
 pub(crate) const MAINTAIN_EVERY: Duration = Duration::from_millis(100);
 /// A ped's simulating player keeps it while this near; farther, the nearest player takes it.
 pub(crate) const PED_KEEP: f32 = 80.0;
+/// Another game takes over what its simulator is too far from only when nearer by this many metres, so
+/// that two games at about the same distance do not take it from each other.
+pub(crate) const NEARER_BY: f32 = 20.0;
 /// The most entities one resource has in the world at once, unless the owner sets
 /// `resource_entity_limit`; and the most peds (`resource_ped_limit`).
 pub(crate) const DEFAULT_RESOURCE_LIMIT: usize = 1024;

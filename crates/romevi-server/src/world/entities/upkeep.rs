@@ -92,6 +92,10 @@ impl Registry {
         }
         hushed.extend(happenings[handed..].iter().cloned());
         self.index(&hushed);
+        if let Some(minute) = self.hands.count(&hushed, now) {
+            minute.say();
+            self.last_minute = minute;
+        }
         for (id, reason) in removed {
             happenings.extend(self.take_out(id, reason));
         }

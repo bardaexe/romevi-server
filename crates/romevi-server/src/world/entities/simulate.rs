@@ -370,29 +370,61 @@ impl<'a> Choice<'a> {
         })
     }
 
-    /// Any entity but the streets' own: its simulator keeps it while within `keep`; then the
-    /// nearest player within SIMULATE_RADIUS takes it.
+    /// `entity`'s simulator while it stays the one to have it: within `keep`, or farther (up to
+    /// SIMULATE_RADIUS) until another, one of `near`, is within `keep` and nearer by [`NEARER_BY`], and may
+    /// take it (`takes`). Chosen anew each round, one far from every game went back and forth between
+    /// them, ten times a second.
+    fn stays(
+        &self,
+        entity: &Entity,
+        keep: f32,
+        near: &[(PlayerId, f32)],
+        takes: impl Fn(PlayerId) -> bool,
+    ) -> Option<PlayerId> {
+        self.keeper(entity, keep).or_else(|| {
+            // Asked of the holder itself, not of `near`: that leaves out a game that has yet to say its first
+            // word, and two such games would take it from each other each round and never come to speak.
+            let holder = self.keeper(entity, SIMULATE_RADIUS)?;
+            let away = self.distance_of(holder, entity)?;
+            let nearer = |(id, distance): &(PlayerId, f32)| {
+                *id != holder && *distance <= keep && distance + NEARER_BY <= away && takes(*id)
+            };
+            (!near.iter().any(nearer)).then_some(holder)
+        })
+    }
+
+    /// Any entity but the streets' own: its simulator keeps it while within `keep`, or while none is
+    /// clearly nearer ([`Choice::stays`]); then the nearest player within SIMULATE_RADIUS takes it.
     fn rule(&self, entity: &Entity, keep: f32) -> Option<PlayerId> {
         self.keeper(entity, keep).or_else(|| {
-            self.near(entity, SIMULATE_RADIUS)
-                .into_iter()
-                .min_by(|a, b| a.1.total_cmp(&b.1))
-                .map(|(id, _)| id)
+            let near = self.near(entity, SIMULATE_RADIUS);
+            self.stays(entity, keep, &near, |_| true).or_else(|| {
+                near.iter()
+                    .min_by(|a, b| a.1.total_cmp(&b.1))
+                    .map(|(id, _)| *id)
+            })
         })
     }
 
     /// The streets' own (with what goes with them, `unit`): kept as any entity, but handed to a
     /// nearby game that simulates SPREAD_MARGIN fewer, within its limits, so that a crowd's
     /// streets are spread over its games instead of all in the one that populates them. One
-    /// whose simulator is gone goes to the least-loaded game near it (the cell's populator
-    /// when as loaded, then the nearest).
+    /// whose simulator is gone or too far goes to the least-loaded game within `keep`, or else near
+    /// it (the cell's populator when as loaded, then the nearest).
     fn spread(&mut self, entity: &Entity, keep: f32, unit: &[Lane]) -> Option<PlayerId> {
         let populator = self.registry.streets.populator(entity.bucket, entity.cell);
         let candidates = self.near(entity, SIMULATE_RADIUS);
-        match self.keeper(entity, keep) {
+        match self.stays(entity, keep, &candidates, |id| self.room(id, unit)) {
             Some(current) => {
+                // One a game is near enough to keep is spread only to others as near: the farther one would
+                // lose it to the nearer at once, and get it back the next round.
+                let reach = match self.keeper(entity, keep) {
+                    Some(_) => keep,
+                    None => SIMULATE_RADIUS,
+                };
+                let others = within(&candidates, reach);
                 if self.spread_moves < SPREAD_PER_ROUND
-                    && let Some(other) = self.lightest(&candidates, populator, unit, Some(current))
+                    && let Some(other) = self.lightest(&others, populator, unit, Some(current))
                     && self.load(other).all + SPREAD_MARGIN <= self.load(current).all
                 {
                     self.spread_moves += 1;
@@ -403,7 +435,8 @@ impl<'a> Choice<'a> {
             }
             // Every game near is at its limit: the nearest, as before the limits.
             None => self
-                .lightest(&candidates, populator, unit, None)
+                .lightest(&within(&candidates, keep), populator, unit, None)
+                .or_else(|| self.lightest(&candidates, populator, unit, None))
                 .or_else(|| {
                     candidates
                         .iter()
@@ -448,6 +481,13 @@ impl<'a> Choice<'a> {
                 .iter()
                 .all(|lane| load.of(*lane) < self.limits.of(*lane).1)
     }
+}
+
+/// Those of `candidates` within `distance`.
+fn within(candidates: &[(PlayerId, f32)], distance: f32) -> Vec<(PlayerId, f32)> {
+    let mut within = candidates.to_vec();
+    within.retain(|(_, away)| *away <= distance);
+    within
 }
 
 /// What a game's report `body` of a ped keeps of what the server had (`kept`): health and armour

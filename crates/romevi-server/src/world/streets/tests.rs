@@ -14,7 +14,7 @@ use crate::world::entities::{Happening, Origin, Presence, Refusal, Registry};
 use crate::world::entities::cells::GRACE;
 use crate::world::entities::{Lifetimes, Removal};
 
-const LIMITS: Limits = Limits {
+pub(super) const LIMITS: Limits = Limits {
     cell_peds: 4,
     cell_vehicles: 2,
     cell_parked: 2,
@@ -24,7 +24,7 @@ const LIMITS: Limits = Limits {
     closed: false,
 };
 
-fn at(id: u64, x: f32, y: f32) -> Presence {
+pub(super) fn at(id: u64, x: f32, y: f32) -> Presence {
     Presence {
         id: PlayerId::new(id),
         position: Some([x, y, 0.0]),
@@ -32,7 +32,7 @@ fn at(id: u64, x: f32, y: f32) -> Presence {
     }
 }
 
-fn ped(reference: u32, x: f32, y: f32) -> Ambient {
+pub(super) fn ped(reference: u32, x: f32, y: f32) -> Ambient {
     Ambient {
         reference,
         kind: Kind::Ped.code(),
@@ -48,7 +48,7 @@ fn ped(reference: u32, x: f32, y: f32) -> Ambient {
     }
 }
 
-fn car(reference: u32, x: f32, y: f32) -> Ambient {
+pub(super) fn car(reference: u32, x: f32, y: f32) -> Ambient {
     Ambient {
         kind: Kind::Vehicle.code(),
         model: 0xC0FFEE,
@@ -58,7 +58,7 @@ fn car(reference: u32, x: f32, y: f32) -> Ambient {
     }
 }
 
-fn lifetimes() -> Lifetimes {
+pub(super) fn lifetimes() -> Lifetimes {
     Lifetimes {
         streets: LIMITS,
         ..Lifetimes::default()
@@ -66,7 +66,7 @@ fn lifetimes() -> Lifetimes {
 }
 
 /// `settle` at the time it is called.
-fn settle(
+pub(super) fn settle(
     registry: &mut Registry,
     player: PlayerId,
     at: Option<[f32; 3]>,

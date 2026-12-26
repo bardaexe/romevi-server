@@ -59,6 +59,8 @@
 //! `world::rules::streets`, and the resources are asked in `app/questions.rs`.
 #[cfg(test)]
 mod driverless_tests;
+#[cfg(test)]
+mod far_tests;
 mod settle;
 #[cfg(test)]
 mod tests;
