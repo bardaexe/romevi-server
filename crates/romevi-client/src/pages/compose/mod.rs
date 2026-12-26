@@ -12,7 +12,9 @@
 //! The picture comes from `romevi-nui.exe` through shared memory (`crate::pages::host`).
 //!
 //! The pages in the world (`crate::pages::dui`) are drawn here too, under the pages over the
-//! screen ([`quads`]). The framework's own notice (`crate::pages::notice`, such as the reconnect
+//! screen ([`quads`]), behind what the game drew nearer to the camera ([`depth`]); a runtime
+//! that calls `romevi_present_world_v1` before it lays the game's HUD over the picture has them
+//! under that too. The framework's own notice (`crate::pages::notice`, such as the reconnect
 //! countdown) is drawn here too, over the pages, with the same pipeline into a panel of the frame. It needs no pages'
 //! host: it shows when no page exists and when the host is down. So is the voice's sign
 //! (`crate::pages::voice_badge`), over everything in its corner. A DUI on the game phone's own
@@ -57,6 +59,7 @@ pub(super) const VERSION: u32 = 1;
 const _: () = assert!(std::mem::size_of::<Present>() == 72);
 
 mod badge;
+mod depth;
 mod device;
 mod draw;
 mod grab;
@@ -72,7 +75,9 @@ mod tally;
 #[cfg(test)]
 mod tests;
 mod upload;
+mod world;
 
+pub(crate) use depth::want as follow_depth;
 pub(crate) use device::{takes_nothing, transition, warm};
 pub use draw::{drawn_lately, missed, present, skip, wanted};
 pub(crate) use tally::behind;
@@ -80,6 +85,8 @@ pub(crate) use tally::behind;
 pub(crate) use tally::{Said, taken};
 #[cfg(test)]
 pub(crate) use tests::FRAME_COUNT;
+pub use world::present_world;
+pub(crate) use world::world_seen;
 #[cfg(test)]
 mod opening_tests;
 #[cfg(test)]

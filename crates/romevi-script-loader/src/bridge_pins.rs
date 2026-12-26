@@ -103,6 +103,7 @@ fn the_requests_are_as_pinned_and_the_runtime_s_reply_reads() {
         pressed: vec![87],
         released: vec![4],
         screens: Default::default(),
+        focus: Some(3),
     };
     let body = serde_json::json!({"why": "done"});
     let requests = [

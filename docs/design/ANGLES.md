@@ -21,7 +21,7 @@ cosine without a conversion. "Seen" means it was also seen in play.
 | `GET_ENTITY_ROTATION` (`+0x1B4F1D0`) | radians | read; seen: vehicles' headings within pi and along their way, 0.04 rad off (23 samples) | handed on as "degrees" to the server, the views and `entity:GetRotation` | converted (`angles::rotation`) |
 | `SET_ENTITY_ROTATION` (`+0x1B3AEA0`) | radians | read | given what a body had: right for what a game reported, wrong for what a script set | converted (`angles::turn`) |
 | `GET_GAMEPLAY_CAM_ROT` (`+0x1B4F1D0`) | radians | read | taken for degrees: aim points and the voice listener looked almost north | converted (`angles::camera`) |
-| `GET_FINAL_RENDERED_CAM_ROT` (`+0x1B4F1D0`) | radians | read; world pages also check it against the game's own projection | the check aimed its test point by degrees and fell back to degrees | radians first and as the fallback |
+| `GET_FINAL_RENDERED_CAM_ROT` (`+0x1B4F1D0`) | radians | read; world pages use it only where the game's viewport record does not read (`romevi_game::viewport`), and check it against the game's own projection | the check aimed its test point by degrees and fell back to degrees | radians first and as the fallback |
 | `GET_FINAL_RENDERED_CAM_FOV`, `SET_CAM_FOV` (`+0x5DAD420`) | degrees | read: kept within 1 to 130 | degrees | unchanged |
 | `SET_CAM_ROT` (`+0x1B3AEA0`) | radians | read; found in the game by FasterMP | only ever 0 | unchanged |
 | `SET_ENTITY_ANGULAR_VELOCITY` | radians a second | not read to the end: handed to the physics, whose unit it is | radians a second | unchanged |

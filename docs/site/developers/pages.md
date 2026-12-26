@@ -201,6 +201,8 @@ When a page lets go of the keyboard while a key is still down (it closed on Esca
 game gets the keyboard back once that key is let go, so the key is not taken again by the game
 (Escape would open its pause menu). Keys pressed meanwhile reach the game then.
 
+A page [in the world](world-pages.md#mouse-and-keyboard) can have the focus too, by the same rules.
+
 ## From an in-game function
 
 A page can also be driven from inside the game, without the server: an

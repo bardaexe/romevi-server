@@ -54,11 +54,13 @@ fn to_host_name(message: &ToHost) -> &'static str {
         ToHost::View { .. } => "view",
         ToHost::ViewClose { .. } => "view_close",
         ToHost::Focus { .. } => "focus",
+        ToHost::ViewFocus { .. } => "view_focus",
         ToHost::Reply { .. } => "reply",
         ToHost::Resize { .. } => "resize",
         ToHost::Audio { .. } => "audio",
         ToHost::Sound { .. } => "sound",
         ToHost::MouseMove { .. } => "mouse_move",
+        ToHost::MouseLeave => "mouse_leave",
         ToHost::MouseButton { .. } => "mouse_button",
         ToHost::Wheel { .. } => "wheel",
         ToHost::Key { .. } => "key",
@@ -127,6 +129,11 @@ fn the_game_and_the_host_s_lines_are_as_pinned() {
             focus: true,
             cursor: false,
         },
+        ToHost::ViewFocus {
+            view: 2,
+            focus: true,
+            cursor: true,
+        },
         ToHost::Reply {
             id: 4,
             status: 200,
@@ -145,6 +152,7 @@ fn the_game_and_the_host_s_lines_are_as_pinned() {
         },
         ToHost::Sound { memory: None },
         ToHost::MouseMove { x: 10.5, y: 20.0 },
+        ToHost::MouseLeave,
         ToHost::MouseButton {
             button: 2,
             down: true,

@@ -7,12 +7,14 @@ to_host.message.2	{"t":"message","resource":"hud","data":{"clock":"12:00"},"view
 to_host.view	{"t":"view","view":2,"resource":"hud","page":"ui/screen.html","width":1280,"height":720,"transparent":false,"fps":30,"frame":420}
 to_host.view_close	{"t":"view_close","view":2}
 to_host.focus	{"t":"focus","resource":"hud","focus":true,"cursor":false}
+to_host.view_focus	{"t":"view_focus","view":2,"focus":true,"cursor":true}
 to_host.reply	{"t":"reply","id":4,"status":200,"body":[1,2]}
 to_host.resize	{"t":"resize","width":1920,"height":1080}
 to_host.audio	{"t":"audio","volume":0.5,"muted":false}
 to_host.sound	{"t":"sound","memory":420}
 to_host.sound.2	{"t":"sound","memory":null}
 to_host.mouse_move	{"t":"mouse_move","x":10.5,"y":20.0}
+to_host.mouse_leave	{"t":"mouse_leave"}
 to_host.mouse_button	{"t":"mouse_button","button":2,"down":true}
 to_host.wheel	{"t":"wheel","delta":-120.0}
 to_host.key	{"t":"key","key":65,"down":true,"text":"a"}

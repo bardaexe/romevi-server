@@ -9,7 +9,8 @@ use std::ffi::c_void;
 use std::mem::{align_of, offset_of, size_of};
 
 use romevi_client::attach::{
-    romevi_attach_host_v1, romevi_input_v1, romevi_present_v1, romevi_storage_context_v1,
+    romevi_attach_host_v1, romevi_input_v1, romevi_present_v1, romevi_present_world_v1,
+    romevi_storage_context_v1,
 };
 use romevi_client::compose::Present;
 use romevi_client::nui::{Input, KEYBOARD, POINTER};
@@ -63,5 +64,6 @@ fn the_exports_keep_their_signatures() {
     let _: unsafe extern "C" fn(u32, *const u8, usize) -> i32 = romevi_storage_context_v1;
     let _: unsafe extern "C" fn(*const Input) -> u32 = romevi_input_v1;
     let _: unsafe extern "C" fn(*const Present) = romevi_present_v1;
+    let _: unsafe extern "C" fn(*const Present) = romevi_present_world_v1;
     let _: unsafe extern "C" fn(*const romevi_abi::HostV1) -> i32 = romevi_attach_host_v1;
 }

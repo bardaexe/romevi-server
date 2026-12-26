@@ -70,6 +70,37 @@ Player.OnSpawned(function(player)
 end)
 '''
 
+[["ref:method/Dui:SetFocus"]]
+title = "Give the player the mouse on a screen in the world, on E"
+lua = '''
+local usableScreen = InGameFunction(function(position)
+    local page = Dui.Create('ui/screen.html')
+    page:AddQuad('front', { position = position, width = 3.2, height = 1.8 })
+    while true do
+        if Key.WasPressed('E') then page:SetFocus(true, true) end
+        Thread.Wait(0)
+    end
+end)
+
+usableScreen:RunForAll(Vector3(-990.0, -2700.0, 24.0))
+'''
+
+[["ref:method/Dui:HasFocus"]]
+title = "Tell the page whether the player has the mouse on it"
+lua = '''
+local focusHint = InGameFunction(function(position)
+    local page = Dui.Create('ui/screen.html')
+    page:AddQuad('front', { position = position, width = 3.2, height = 1.8 })
+    while true do
+        if Key.WasPressed('E') then page:SetFocus(true, true) end
+        page:Send({ using = page:HasFocus() })
+        Thread.Wait(0)
+    end
+end)
+
+focusHint:RunForAll(Vector3(-990.0, -2700.0, 24.0))
+'''
+
 [["ref:method/Dui:Send"]]
 title = "Show the game's timer on a sign, updated every second"
 lua = '''

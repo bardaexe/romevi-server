@@ -8428,6 +8428,23 @@ src/vehicle_input/sites.rs: const BRAKE_KEY: u32 = 0x0E83_633C
 src/vehicle_input/sites.rs: const HANDBRAKE_KEY: u32 = 0x281E_61A5
 src/vehicle_input/sites.rs: const BIKE_TYPE: u8 = 7
 src/vehicle_input/sites.rs: const ROAD_CLASS_MOST: u8 = 6
+src/viewport.rs: 0xA94BBB0
+src/viewport.rs: 0x730
+src/viewport.rs: 0xA210D14
+src/viewport.rs: 0x80
+src/viewport.rs: 0xC0
+src/viewport.rs: 0x6D0
+src/viewport.rs: 0x720
+src/viewport.rs: const TABLE: u64 = 0xA94_BBB0
+src/viewport.rs: const RECORD: u64 = 0x730
+src/viewport.rs: const RECORDS: u32 = 4
+src/viewport.rs: const DRAWN: u64 = 0xA21_0D14
+src/viewport.rs: const PROJECTION: usize = 0x80
+src/viewport.rs: const CAMERA: usize = 0xC0
+src/viewport.rs: const DISTANCES: usize = 0x6D0
+src/viewport.rs: const SIZE: usize = 0x720
+src/viewport.rs: const AXES_TOLERANCE: f32 = 0.01
+src/viewport.rs: const MOST_SIDE: u32 = 16_384
 src/wasted_screen.rs: 0x43C3890
 src/wasted_screen.rs: 0x8B
 src/wasted_screen.rs: 0x51

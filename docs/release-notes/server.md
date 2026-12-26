@@ -34,6 +34,7 @@
 - Resources can play the game's particle effects, once or lasting, for every player near them: https://docs.romevi.net/developers/particle-effects
 - Resources can draw the game's own kind of interface movies (`.gfx`): https://docs.romevi.net/developers/game-movies
 - Resources can show a page on the screen of one of the game's own props, such as a cash machine, and let a player use it there. In-game functions find such props by model.
+- Players can use a page that stands in the world with the mouse and the keyboard, as a page on the screen: https://docs.romevi.net/developers/world-pages
 - A resource's fire can burn for a set time and be put out, and players who arrive later see it.
 - Resources can bring a dead ped back to life, make peds flee or cower, sound a car's alarm, and open or lock single items for one player.
 - Resources hear when a player comes into another player's view and when they leave it.

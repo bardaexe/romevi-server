@@ -15,10 +15,10 @@ use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::core::Interface;
 
 use super::device::{BROKEN, COMPOSE, Compose, Texture, VIEWS};
-use super::quads::Quads;
 use super::tally::{self, Seen, What};
 use super::upload::{Fill, copy_rows, take, upload};
-use super::{Present, VERSION};
+use super::world::{self, World, world};
+use super::{Present, VERSION, depth};
 use crate::pages::notice::Place;
 
 /// When the pages were last drawn (a frame count, 0: never): input goes to the pages only while
@@ -33,8 +33,7 @@ const LATELY: u64 = 4;
 /// The pages are drawn as one triangle that covers the frame.
 const TRIANGLE_VERTICES: u32 = 3;
 
-/// How many frames were presented, for tests.
-#[cfg(test)]
+/// How many frames were presented.
 pub(super) fn frames() -> u64 {
     FRAMES.load(Ordering::Acquire)
 }
@@ -42,7 +41,12 @@ pub(super) fn frames() -> u64 {
 /// Whether the pages were drawn in one of the last few frames.
 pub fn drawn_lately() -> bool {
     let drawn = DRAWN.load(Ordering::Acquire);
-    drawn != 0 && FRAMES.load(Ordering::Acquire).saturating_sub(drawn) <= LATELY
+    drawn != 0 && lately(drawn)
+}
+
+/// Whether frame `frame` is one of the last few.
+pub(super) fn lately(frame: u64) -> bool {
+    frames().saturating_sub(frame) <= LATELY
 }
 
 /// Whether a frame of this size would draw anything, or a photo or a recording of the game waits for it.
@@ -58,12 +62,12 @@ pub fn wanted(width: u32, height: u32) -> bool {
     {
         return true;
     }
-    shown(width, height).is_some_and(|shown| {
+    shown(width, height, true).is_some_and(|shown| {
         let page = shown.picture.is_some_and(|picture| {
             crate::pages::host::focused() || picture.peek().is_none_or(|peek| peek.visible)
         });
         page || shown.notice.is_some()
-            || !shown.duis.is_empty()
+            || shown.world.is_some_and(|world| !world.duis.is_empty())
             || shown.badge.is_some()
             || shown.phone.is_some()
     })
@@ -106,6 +110,7 @@ fn next_frame() -> Option<u64> {
     }
     crate::pages::stats::presented();
     tally::next(Instant::now());
+    depth::presented();
     // The hosts begin their next pictures with it.
     crate::pages::host::presented();
     crate::pages::social::presented();
@@ -136,9 +141,10 @@ pub unsafe fn present(present: *const Present) -> bool {
     // First what a server gets, of the frame as the game drew it.
     // SAFETY: the caller's contract; nothing is drawn into the back buffer yet.
     unsafe { super::grab::for_the_server(present, &keep) };
+    let world_drawn = world::take_drawn();
     let now = Instant::now();
     let content = Content {
-        servers: shown(present.width, present.height),
+        servers: shown(present.width, present.height, !world_drawn),
         opening: crate::pages::social::opening(now),
         overlay: crate::pages::social::shown(),
         now: Some(now),
@@ -244,9 +250,10 @@ impl Compose {
         // SAFETY: the caller's contract.
         unsafe { super::phone_screen::frame(device, list, content.phone.as_deref(), keep) };
         // The pages in the world first: the pages over the screen stay on top of them.
-        // SAFETY: as above.
-        let mut drawn =
-            unsafe { self.draw_quads(device, list, target, present, &content.duis, keep) };
+        let mut drawn = content.world.is_some_and(|world| {
+            // SAFETY: as above.
+            unsafe { self.draw_quads(device, list, target, present, &world, keep) }
+        });
         if let Some(picture) = content.picture {
             let focused = crate::pages::host::focused();
             // SAFETY: as above.
@@ -289,15 +296,17 @@ pub(super) unsafe fn lent(
 pub(super) struct Shown<'a> {
     pub(super) picture: Option<&'a romevi_nui::shm::Shared>,
     pub(super) notice: Option<crate::pages::notice::Shown>,
-    pub(super) duis: Vec<crate::pages::dui::Drawn>,
+    /// The pages in the world; none when they are in the picture already ([`present_world`]).
+    pub(super) world: Option<World>,
     pub(super) badge: Option<crate::pages::voice_badge::Badge>,
     pub(super) phone: Option<std::sync::Arc<crate::pages::dui::Memory>>,
 }
 
 /// What this frame shows, or nothing (then a page on the phone's screen is let go). Over the
 /// join's loading screen only the notice of a server's hold (a queue, a check), nothing else of
-/// the framework's; under a switch's cover only the cover.
-fn shown(width: u32, height: u32) -> Option<Shown<'static>> {
+/// the framework's; under a switch's cover only the cover. The pages in the world only when they
+/// are still to be drawn (`with_world`).
+fn shown(width: u32, height: u32, with_world: bool) -> Option<Shown<'static>> {
     let notice = crate::pages::notice::shown(std::time::Instant::now());
     let covered = notice
         .as_ref()
@@ -315,49 +324,20 @@ fn shown(width: u32, height: u32) -> Option<Shown<'static>> {
         Shown {
             picture: crate::pages::host::picture(),
             notice,
-            duis: crate::pages::dui::drawn(width, height),
+            world: with_world.then(|| world(width, height)),
             badge: crate::pages::voice_badge::current(),
             phone: crate::pages::dui::on_phone(),
         }
     };
-    let nothing = shown.picture.is_none() && shown.notice.is_none() && shown.duis.is_empty();
+    let no_world = shown
+        .world
+        .as_ref()
+        .is_none_or(|world| world.duis.is_empty());
+    let nothing = shown.picture.is_none() && shown.notice.is_none() && no_world;
     (!nothing || shown.badge.is_some() || shown.phone.is_some()).then_some(shown)
 }
 
 impl Compose {
-    /// Record the pages in the world into `list`, their drawing objects made the first time
-    /// one has a picture to show. True when a surface was drawn.
-    ///
-    /// # Safety
-    /// As [`Compose::draw`].
-    unsafe fn draw_quads(
-        &mut self,
-        device: &ID3D12Device,
-        list: &ID3D12GraphicsCommandList,
-        target: &ID3D12Resource,
-        present: &Present,
-        duis: &[crate::pages::dui::Drawn],
-        keep: &dyn Fn(*mut c_void),
-    ) -> bool {
-        if duis.is_empty() && self.quads.is_none() {
-            return false;
-        }
-        let quads = self.quads.get_or_insert_with(|| {
-            Quads::new(device).map_err(|error| {
-                tracing::warn!("pages in the world cannot be drawn: {error}");
-                error.to_string()
-            })
-        });
-        let Ok(quads) = quads else {
-            return false;
-        };
-        // SAFETY: the caller's contract.
-        unsafe { quads.draw(device, list, target, present, duis, keep) }.unwrap_or_else(|error| {
-            tracing::warn!("pages in the world: a frame was not drawn: {error}");
-            false
-        })
-    }
-
     /// Record the pages' draw into `list`: fill the texture again if the picture changed, then
     /// blend it over all of `target`. `keep` is given what the list reads that this does not
     /// hold on to itself.
@@ -570,7 +550,7 @@ impl Compose {
     }
 }
 
-fn unusable(present: &Present) -> bool {
+pub(super) fn unusable(present: &Present) -> bool {
     (present.size as usize) < std::mem::size_of::<Present>()
         || present.version != VERSION
         || present.device.is_null()
@@ -584,7 +564,10 @@ fn unusable(present: &Present) -> bool {
 /// The drawing objects for `device`, made the first time; none when they cannot be made (and never
 /// are tried again). Those of another device stay: lists the graphics card has not run yet read
 /// them, and nobody here knows when it has.
-fn made_for<'a>(all: &'a mut Vec<Compose>, device: &ID3D12Device) -> Option<&'a mut Compose> {
+pub(super) fn made_for<'a>(
+    all: &'a mut Vec<Compose>,
+    device: &ID3D12Device,
+) -> Option<&'a mut Compose> {
     let raw = device.as_raw() as usize;
     let at = match all.iter().position(|compose| compose.device == raw) {
         Some(at) => at,

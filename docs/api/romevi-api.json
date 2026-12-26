@@ -28,7 +28,7 @@
     "convars": 196,
     "globals": 2,
     "manifest": 15,
-    "members": 972,
+    "members": 974,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -4374,7 +4374,7 @@
       "extends": null,
       "global": true,
       "summary": "A page of the resource drawn into the world, on flat surfaces such as a sign or a screen.",
-      "description": "A DUI is one of the resource's `dui_pages`, drawn into a picture of its own in this player's game\nand shown on surfaces in the world. The page is a web page like the resource's `ui_page`: it runs\nits own scripts and animations, and gets what `dui:Send` sends through `Nui.onMessage`; it knows\nits DUI's number as `Nui.dui`. What it draws only shows; it cannot be clicked yet.\n\nA DUI belongs to the run of the in-game function that made it, and goes when that run ends, or\nwhen the resource stops. A run has at most 4 DUIs at once and a game at most 8, all resources\ntogether; their pictures together hold at most two pictures of 1920 x 1080 pixels.\n\nEach player's game draws its own copy of the page. A surface is drawn over the game's picture\n(things in front of it do not hide it yet), up to 60 metres from the camera, and only from its\nfront.",
+      "description": "A DUI is one of the resource's `dui_pages`, drawn into a picture of its own in this player's game\nand shown on surfaces in the world. The page is a web page like the resource's `ui_page`: it runs\nits own scripts and animations, and gets what `dui:Send` sends through `Nui.onMessage`; it knows\nits DUI's number as `Nui.dui`. With `dui:SetFocus` the player clicks and types on it where it\nstands.\n\nA DUI belongs to the run of the in-game function that made it, and goes when that run ends, or\nwhen the resource stops. A run has at most 4 DUIs at once and a game at most 8, all resources\ntogether; their pictures together hold at most two pictures of 1920 x 1080 pixels.\n\nEach player's game draws its own copy of the page. What stands nearer to the camera hides a\nsurface. It is drawn up to 60 metres from the camera, and only from its front.",
       "call": null,
       "operators": [],
       "properties": [
@@ -4589,6 +4589,80 @@
               "title": "Show the game's timer on a sign, updated every second",
               "lua": "local showClock = InGameFunction(function()\n    local clock = Dui.Create('ui/clock.html', { width = 512, height = 256 })\n    clock:AddQuad('clock', { position = Vector3(-990.0, -2700.0, 22.0), width = 2.0, height = 1.0 })\n    while true do\n        clock:Send({ seconds = Timer.Now() // 1000 })\n        Thread.Wait(1000)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    showClock:Run(player)\nend)\n",
               "page": "Nui.onMessage(function(data) {\n    document.body.textContent = data.seconds + ' s'\n})\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:SetFocus",
+          "name": "SetFocus",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Gives the DUI's page the player's keyboard, and with `cursor` the mouse too, which points at the page where it stands in the world; false gives them back to the game.",
+          "description": "As `Nui.SetFocus` does for the page over the screen. With `cursor` the cursor shows, the camera\nrests and clicks fire no weapon: moving, clicking, dragging, the wheel and the right button reach\nthe page at the spot under the cursor, also on a page that is turned or seen from the side. Beside\nthe page the mouse does nothing. Without `cursor` only the keyboard is the page's, and the mouse\nstays the game's.\n\nOne page has them at a time, over all resources and the pages over the screen: the one given them\nlast, and once it gives them back the one before has them again.\n\nThe DUI must be on a surface (`dui:AddQuad`); on the phone's screen or a model's own screen it\nraises. The focus ends by itself when the player holds Escape for 5 seconds, when the player dies,\nwhen the page was not in sight or farther than 60 metres for 2 seconds, and with the DUI. After\nthat, wishes for it are not heard until none came for half a second, so call this when a key is\npressed, not every frame. Raises when the DUI was deleted.",
+          "params": [
+            {
+              "name": "focus",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "Whether the page has the keyboard."
+            },
+            {
+              "name": "cursor",
+              "type": "boolean",
+              "optional": true,
+              "variadic": false,
+              "doc": "Whether it has the mouse too."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Dui:HasFocus",
+            "ref:function/Nui.SetFocus@ingame"
+          ],
+          "examples": [
+            {
+              "title": "Give the player the mouse on a screen in the world, on E",
+              "lua": "local usableScreen = InGameFunction(function(position)\n    local page = Dui.Create('ui/screen.html')\n    page:AddQuad('front', { position = position, width = 3.2, height = 1.8 })\n    while true do\n        if Key.WasPressed('E') then page:SetFocus(true, true) end\n        Thread.Wait(0)\n    end\nend)\n\nusableScreen:RunForAll(Vector3(-990.0, -2700.0, 24.0))\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:HasFocus",
+          "name": "HasFocus",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Whether the DUI's page has the player's keyboard now.",
+          "description": "Read once a frame: true from the frame after `dui:SetFocus(true)`, false once the focus ended, by\nthe script or by itself, and while a page that was given it later has it. Raises when the DUI was\ndeleted.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Dui:SetFocus"
+          ],
+          "examples": [
+            {
+              "title": "Tell the page whether the player has the mouse on it",
+              "lua": "local focusHint = InGameFunction(function(position)\n    local page = Dui.Create('ui/screen.html')\n    page:AddQuad('front', { position = position, width = 3.2, height = 1.8 })\n    while true do\n        if Key.WasPressed('E') then page:SetFocus(true, true) end\n        page:Send({ using = page:HasFocus() })\n        Thread.Wait(0)\n    end\nend)\n\nfocusHint:RunForAll(Vector3(-990.0, -2700.0, 24.0))\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"

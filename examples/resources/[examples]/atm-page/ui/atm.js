@@ -11,3 +11,12 @@ Nui.onMessage((data) => {
   document.getElementById('bank').textContent = dollars(data.bank);
   document.getElementById('note').textContent = data.note || '';
 });
+
+// With H the player has the mouse on the page: its buttons do what E and R do. The page has the
+// keyboard then too, and H or Escape gives everything back to the game.
+for (const button of document.querySelectorAll('button')) {
+  button.addEventListener('click', () => Nui.call('press', button.dataset.action));
+}
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' || event.code === 'KeyH') Nui.call('leave');
+});

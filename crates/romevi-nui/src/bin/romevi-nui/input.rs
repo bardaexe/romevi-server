@@ -3,11 +3,12 @@
 
 //! The game's mouse and keys as the engine's.
 
+use romevi_nui::ipc::ToHost;
 use romevi_nui::keys::{self, LETTER_A, LETTER_Z};
 use servo::{
     Code, DevicePoint, InputEvent, Key, KeyState, KeyboardEvent, Location, Modifiers, MouseButton,
-    MouseButtonAction, MouseButtonEvent, MouseMoveEvent, NamedKey, WebView, WheelDelta, WheelEvent,
-    WheelMode,
+    MouseButtonAction, MouseButtonEvent, MouseLeftViewportEvent, MouseMoveEvent, NamedKey, WebView,
+    WheelDelta, WheelEvent, WheelMode,
 };
 
 /// The player's hands on a web view: where the pointer is, and the modifiers held.
@@ -24,12 +25,33 @@ impl Hands {
         }
     }
 
+    /// One of the game's words of the mouse or the keys, for this web view.
+    pub(super) fn take(&mut self, webview: &WebView, input: &ToHost) {
+        match input {
+            ToHost::MouseMove { x, y } => self.point(webview, *x, *y),
+            ToHost::MouseLeave => self.leave(webview),
+            ToHost::MouseButton { button, down } => self.button(webview, *button, *down),
+            ToHost::Wheel { delta } => self.wheel(webview, *delta),
+            ToHost::Key { key, down, text } => {
+                self.key(webview, *key, (*down, false), text.as_deref());
+            }
+            _ => {}
+        }
+    }
+
     /// The pointer is at `x`, `y` of the picture.
     pub(super) fn point(&mut self, webview: &WebView, x: f32, y: f32) {
         self.pointer = DevicePoint::new(x, y);
         webview.notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(
             self.pointer.into(),
         )));
+    }
+
+    /// The pointer left the picture.
+    pub(super) fn leave(&self, webview: &WebView) {
+        webview.notify_input_event(InputEvent::MouseLeftViewport(
+            MouseLeftViewportEvent::default(),
+        ));
     }
 
     /// A mouse button (0 left, 1 middle, 2 right) went down or up.
