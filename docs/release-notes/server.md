@@ -1,6 +1,6 @@
 **Before you update**
 - The configuration is TOML now: `server.toml`, `permissions.toml` and `secrets.toml` instead of `.cfg` files. The new server does not read a `.cfg` file and does not start without the new ones: `romevi-server init` writes them, and https://docs.romevi.net/owners/server-toml lists every setting.
-- This build speaks protocol 42. A game of an older version cannot join it, and a newer game cannot join an older server.
+- This build speaks protocol 42. A game or a launcher of an older version cannot join it, and a newer game cannot join an older server.
 - Keep a copy of your server's folder before the first start.
 - On Windows the server needs the Visual C++ runtime: https://docs.romevi.net/owners/install
 
@@ -12,6 +12,7 @@
 - Names are no longer drawn over players' heads by the game; a resource can draw its own.
 - `player:Notify` without a `kind` shows the game's help box at the top left. `kind = 'toast'` shows a line at the right.
 - Pages of your resources reach only sites on the internet. A site whose name leads to a player's own PC or home network is refused.
+- The server asks the portal for its players' names and pictures. Nothing a player's PC says of them counts.
 - Telemetry has no setting any more. Every player reads what is recorded and accepts it before the first server.
 
 **New**
@@ -21,6 +22,8 @@
 - Broken and looted objects of the map, torn doors, burst tyres and missing windows are the same in every player's game.
 - Every player sees the same traffic light at a junction at the same moment.
 - You decide whether the items the game lays out can be taken, and whether shops, registers and safes can be robbed.
+- A resource says in its manifest what it wants of players and why: screenshots, recordings, their email address, their about text, files while they play, sites on the web. The launcher asks them once, before they join, and a no keeps nobody out: https://docs.romevi.net/developers/manifest
+- Resources can take screenshots of a player's game and record it with its sound, if the player allowed it: https://docs.romevi.net/developers/recordings
 - Bots for testing, with health and armour: they take hits, die, and shoot at a player with the weapon a resource gives them.
 - A relay for servers that cannot open a port, and a container image.
 - A resource can keep a blip's icon on the big map however far out a player zooms.
