@@ -4,6 +4,8 @@
 //! The blips and markers against fakes of the game's natives: what each order makes the frame do.
 
 use std::collections::BTreeMap;
+use std::sync::LazyLock;
+use std::time::{Duration, Instant};
 
 use romevi_session::Order;
 use romevi_session::order::marks::{self, Blip, Marker};
@@ -11,6 +13,7 @@ use romevi_session::order::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, 
 
 use super::Marks;
 use super::blips::{Map, PER_FRAME};
+use super::glide::JUMP;
 use super::markers::{self as drawn, Draw};
 
 /// The game's blips and markers by hand, and every call made, in order.
@@ -91,6 +94,12 @@ impl Draw for Fake {
     }
 }
 
+/// The clock the tests' frames start at.
+fn start() -> Instant {
+    static START: LazyLock<Instant> = LazyLock::new(Instant::now);
+    *START
+}
+
 fn blip(id: u32, x: f32) -> Blip {
     Blip {
         id,
@@ -137,11 +146,11 @@ fn mark(resource: &str, markers: Vec<Marker>) -> Order {
 fn a_blip_put_twice_is_made_once_and_a_change_is_only_the_change() {
     let (mut marks, mut game) = (Marks::default(), Fake::default());
     marks.take(&put("shops", vec![blip(1, 10.0)]));
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     assert_eq!(game.calls(), ["add 1 at 10"]);
     marks.take(&put("shops", vec![blip(1, 10.0)]));
-    marks.blips.frame(&mut game, true);
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
+    marks.blips.frame(&mut game, true, start());
     assert!(game.calls().is_empty());
     // An icon, a scale and flashing; then a move.
     let mut changed = blip(1, 10.0);
@@ -149,21 +158,21 @@ fn a_blip_put_twice_is_made_once_and_a_change_is_only_the_change() {
     changed.scale = 2.0;
     changed.flashing = true;
     marks.take(&put("shops", vec![changed.clone()]));
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     assert_eq!(game.calls(), ["sprite 1 77", "scale 1 2", "flash 1 true"]);
     changed.position[0] = 30.0;
     changed.flashing = false;
     marks.take(&put("shops", vec![changed.clone()]));
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     assert_eq!(game.calls(), ["place 1 at 30", "flash 1 false"]);
     // An icon cannot be taken off, nor a point become an area: the blip is made again.
     changed.sprite = None;
     marks.take(&put("shops", vec![changed.clone()]));
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     assert_eq!(game.calls(), ["remove 1", "add 2 at 30", "scale 2 2"]);
     changed.radius = Some(80.0);
     marks.take(&put("shops", vec![changed]));
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     assert_eq!(game.calls(), ["remove 2", "area 3 at 30 r80", "scale 3 2"]);
 }
 
@@ -174,25 +183,25 @@ fn a_drop_of_an_unknown_blip_is_ignored_and_a_clear_takes_only_its_resources() {
     marks.take(&put("jobs", vec![blip(3, 3.0)]));
     marks.take(&mark("shops", vec![marker(1, 1.0)]));
     marks.take(&mark("jobs", vec![marker(2, 2.0)]));
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     marks.markers.frame(&mut game, Some([0.0; 3]));
     assert_eq!(game.calls().len(), 5);
     assert_eq!(marks.blips.counts(), (3, 3));
     assert_eq!(marks.markers.counts(), (2, 2));
     marks.take(&Order::BlipDrop(BlipDrop { ids: vec![99] }));
     marks.take(&Order::MarkerDrop(MarkerDrop { ids: vec![99] }));
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     assert!(game.calls().is_empty());
     marks.take(&Order::MarksClear(MarksClear {
         resource: Some("shops".into()),
     }));
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     marks.markers.frame(&mut game, Some([0.0; 3]));
     assert_eq!(game.calls(), ["remove 1", "remove 2", "unmark 4"]);
     assert_eq!(marks.blips.counts(), (1, 1));
     assert_eq!(marks.markers.counts(), (1, 1));
     marks.take(&Order::MarksClear(MarksClear { resource: None }));
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     marks.markers.frame(&mut game, Some([0.0; 3]));
     assert_eq!(game.calls(), ["remove 3", "unmark 5"]);
 }
@@ -203,18 +212,18 @@ fn a_following_blip_rides_its_copy_and_else_where_the_server_says() {
     let mut follows = blip(1, 5.0);
     follows.entity = Some(1_048_600);
     marks.take(&put("valet", vec![follows]));
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     assert_eq!(game.calls(), ["add 1 at 5"]);
     marks.take(&Order::BlipMove(BlipMove {
         blips: vec![(1, [500.0, 0.0, 0.0])],
     }));
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     assert_eq!(game.calls(), ["place 1 at 500"]);
     // A copy close by: the blip goes where it is, once it moved half a metre.
     let target = (None, Some(1_048_600));
     for x in [20.0, 20.2, 21.0] {
         game.targets.insert(target, [x, 0.0, 0.0]);
-        marks.blips.frame(&mut game, true);
+        marks.blips.frame(&mut game, true, start());
     }
     assert_eq!(game.calls(), ["place 1 at 20", "place 1 at 21"]);
 }
@@ -223,16 +232,16 @@ fn a_following_blip_rides_its_copy_and_else_where_the_server_says() {
 fn out_of_the_world_nothing_shows_and_a_lost_blip_is_made_again() {
     let (mut marks, mut game) = (Marks::default(), Fake::default());
     marks.take(&put("shops", vec![blip(1, 1.0)]));
-    marks.blips.frame(&mut game, false);
+    marks.blips.frame(&mut game, false, start());
     assert!(game.calls().is_empty());
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     assert_eq!(game.calls(), ["add 1 at 1"]);
-    marks.blips.frame(&mut game, false);
+    marks.blips.frame(&mut game, false, start());
     assert_eq!(game.calls(), ["remove 1"]);
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     assert_eq!(game.calls(), ["add 2 at 1"]);
     game.live.clear();
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     assert_eq!(game.calls(), ["add 3 at 1"]);
     marks.take(&mark("shops", vec![marker(1, 1.0)]));
     marks.markers.frame(&mut game, Some([0.0; 3]));
@@ -247,10 +256,10 @@ fn at_most_a_few_blips_are_made_a_frame() {
         "shops",
         (1..=40).map(|id| blip(id, id as f32)).collect(),
     ));
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     assert_eq!(game.calls().len(), PER_FRAME);
-    marks.blips.frame(&mut game, true);
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
+    marks.blips.frame(&mut game, true, start());
     assert_eq!(game.calls().len(), 40 - PER_FRAME);
     assert_eq!(game.live.len(), 40);
 }
@@ -315,29 +324,29 @@ fn a_blip_s_colour_and_label_are_given_once_and_a_label_taken_away_makes_it_agai
     named.colour = Some(7);
     named.label = Some("Bank".into());
     marks.take(&put("shops", vec![named.clone()]));
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     // The label is given last.
     assert_eq!(game.calls(), ["add 1 at 10", "colour 1 7", "label 1 Bank"]);
     marks.take(&put("shops", vec![named.clone()]));
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     assert!(game.calls().is_empty());
     // A colour change is the colour alone; its own colour again is asked for.
     named.colour = Some(9);
     marks.take(&put("shops", vec![named.clone()]));
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     assert_eq!(game.calls(), ["colour 1 9"]);
     named.colour = None;
     marks.take(&put("shops", vec![named.clone()]));
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     assert_eq!(game.calls(), ["colour 1 own"]);
     named.label = Some("Bank (robbed)".into());
     marks.take(&put("shops", vec![named.clone()]));
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     assert_eq!(game.calls(), ["label 1 Bank (robbed)"]);
     // Without a label, the game's blip is made again, nameless.
     named.label = None;
     marks.take(&put("shops", vec![named.clone()]));
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     assert_eq!(game.calls(), ["remove 1", "add 2 at 10"]);
 }
 
@@ -348,10 +357,87 @@ fn a_lost_blip_made_again_gets_its_colour_and_label_again() {
     named.colour = Some(7);
     named.label = Some("Bank".into());
     marks.take(&put("shops", vec![named]));
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     game.calls();
     // The game lost it.
     game.live.clear();
-    marks.blips.frame(&mut game, true);
+    marks.blips.frame(&mut game, true, start());
     assert_eq!(game.calls(), ["add 2 at 10", "colour 2 7", "label 2 Bank"]);
+}
+
+/// A game's frame time at sixty frames a second.
+const FRAME: Duration = Duration::from_micros(16_667);
+
+/// The server tells where blip 1's target is.
+fn tell(marks: &mut Marks, x: f32) {
+    marks.take(&Order::BlipMove(BlipMove {
+        blips: vec![(1, [x, 0.0, 0.0])],
+    }));
+}
+
+/// A following blip at 0 whose target has no copy here, told it is at 0.
+fn far_blip() -> (Marks, Fake) {
+    let (mut marks, mut game) = (Marks::default(), Fake::default());
+    let mut follows = blip(1, 0.0);
+    follows.player = Some(7);
+    marks.take(&put("race", vec![follows]));
+    tell(&mut marks, 0.0);
+    marks.blips.frame(&mut game, true, start());
+    assert_eq!(game.calls(), ["add 1 at 0"]);
+    (marks, game)
+}
+
+/// Where the game placed blip 1, in order, over `frames` frames from `from`.
+fn placed(marks: &mut Marks, game: &mut Fake, from: Instant, frames: u32) -> Vec<f32> {
+    (0..frames)
+        .flat_map(|frame| {
+            marks.blips.frame(game, true, from + FRAME * frame);
+            game.calls()
+        })
+        .map(|call| call["place 1 at ".len()..].parse().unwrap())
+        .collect()
+}
+
+#[test]
+fn a_far_blip_glides_to_the_place_told_in_small_steps() {
+    let (mut marks, mut game) = far_blip();
+    let told = start() + Duration::from_secs(1);
+    tell(&mut marks, 30.0);
+    let places = placed(&mut marks, &mut game, told, 120);
+    assert!(places.len() > 10, "{places:?}");
+    let mut last = 0.0;
+    for place in &places {
+        assert!(place - last <= 2.0, "a step from {last} to {place}");
+        last = *place;
+    }
+    assert_eq!(last, 30.0);
+    // Told nothing more, it stays where it got to.
+    let later = told + FRAME * 120;
+    assert!(placed(&mut marks, &mut game, later, 60).is_empty());
+}
+
+#[test]
+fn a_far_blip_told_a_place_far_off_is_put_there_at_once() {
+    let (mut marks, mut game) = far_blip();
+    tell(&mut marks, JUMP * 5.0);
+    let places = placed(&mut marks, &mut game, start() + Duration::from_secs(1), 30);
+    assert_eq!(places, [JUMP * 5.0]);
+}
+
+#[test]
+fn a_blip_whose_target_has_a_copy_ignores_the_glide() {
+    let (mut marks, mut game) = far_blip();
+    tell(&mut marks, 30.0);
+    game.targets.insert((Some(7), None), [12.0, 0.0, 0.0]);
+    let copied = start() + Duration::from_secs(1);
+    let places = placed(&mut marks, &mut game, copied, 30);
+    assert_eq!(places, [12.0]);
+    // The copy gone, the blip glides on from the copy's place to the place told.
+    game.targets.clear();
+    let places = placed(&mut marks, &mut game, copied + FRAME * 30, 60);
+    assert!(
+        places.first().is_some_and(|first| first - 12.0 <= 2.0),
+        "{places:?}"
+    );
+    assert_eq!(places.last(), Some(&30.0));
 }

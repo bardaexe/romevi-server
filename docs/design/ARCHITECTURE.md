@@ -418,7 +418,7 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   (`resources/marks.rs`), refreshes players from the hub, sends `blipPut`, `blipMove`,
   `blipDrop`, `markerPut`, `markerDrop`, `marksClear` through the push stream and fires
   `Marker.OnEntered`/`OnLeft`. The game (`world/marks/`) keeps blips (`blips.rs`, at most 16
-  made a frame) and the 16 nearest markers within 75 m (`markers.rs`, made with
+  made a frame; a far target's blip glides between the places told, `glide.rs`) and the 16 nearest markers within 75 m (`markers.rs`, made with
   `_CREATE_MARKER` from an object built in `game.rs`).
 - **Population refused at the source (an experiment).** `romevi_game::hooks::population`
   replaces the two calls of the game's ped creator and the vehicle creator's "may be made" call,
