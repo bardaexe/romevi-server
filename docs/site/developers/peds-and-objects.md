@@ -387,6 +387,8 @@ end)
 - **People in a fastened vehicle stay in it**, and whoever sits at its wheel drives nothing.
 - A towed car hangs stiffly at the offset: it does not swing or roll on its wheels.
 - The bones of a model by name: [Bones and sizes](#bones-and-sizes).
+- **The rotation is in degrees**, as everywhere in ROME VI. A script that runs the native
+  `ATTACH_ENTITY_TO_ENTITY` itself gives it radians ([Natives](natives.md)).
 - **Not tried in the game yet**: how a towed car looks on a slope.
 
 ## Pickups
