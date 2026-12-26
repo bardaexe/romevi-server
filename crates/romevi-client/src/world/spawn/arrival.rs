@@ -3,16 +3,18 @@
 
 //! The first spawn of a session arrives: held still on the spawn until the ground around the
 //! player reads as loaded (`super::trip::Trip::arrive`), so the player never stands somewhere
-//! else first or falls through the map.
+//! else first or falls through the map. So does a later spawn (a respawn) far from where the
+//! player is ([`super::trip::far`]): its ground is most likely not loaded either.
 //!
 //! - **Under the loading screen**: the join's spawn while the game's loading screen is still held
 //!   (`crate::platform::join::loading`). Its answer to the server waits until the screen came
 //!   down, so what resources do on spawn happens in view.
 //! - **Under a fade**: a first spawn after the loading screen came down (a spawn a resource held,
-//!   or a game that reconnected): the screen goes black (`_INITIATE_SCREEN_FADE_OUT`, as the
-//!   game's own scripts call it) until it lands, then fades back.
+//!   or a game that reconnected), and a far respawn: the screen goes black
+//!   (`_INITIATE_SCREEN_FADE_OUT`, as the game's own scripts call it) until it lands, then fades
+//!   back.
 //!
-//! Later spawns (respawns) are placed at once, as before; without the join hold
+//! A respawn near the player is placed at once; without the join hold
 //! (`ROMEVI_JOIN_HOLD=0`) every spawn is. The fade is the framework's own request: it never goes
 //! through resources' fade bookkeeping, and it never outlives its spawn ([`clear`], leaving the
 //! world).
@@ -68,14 +70,21 @@ static REVOKE: AtomicBool = AtomicBool::new(false);
 /// Answers kept until the player sees the world.
 static KEPT: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-/// How the next spawn arrives.
-pub(super) fn how() -> How {
-    if !join::enabled() || FIRST_DONE.load(Ordering::Acquire) {
-        How::Plain
-    } else if join::loading() {
-        How::UnderScreen
-    } else {
-        How::UnderFade
+/// How the next spawn arrives; `far`: its place is far from where the player is.
+pub(super) fn how(far: bool) -> How {
+    let first = !FIRST_DONE.load(Ordering::Acquire);
+    arrives(join::enabled(), first, join::loading(), far)
+}
+
+/// [`how`]'s rule: whether arrivals are held at all, whether this is the session's first spawn,
+/// whether the loading screen is up, and whether its place is far.
+fn arrives(hold: bool, first: bool, loading: bool, far: bool) -> How {
+    match (first, loading) {
+        _ if !hold => How::Plain,
+        (true, true) => How::UnderScreen,
+        (true, false) => How::UnderFade,
+        (false, _) if far => How::UnderFade,
+        (false, _) => How::Plain,
     }
 }
 
@@ -195,6 +204,20 @@ pub(super) fn clear() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_first_spawn_and_a_far_respawn_are_held_and_a_near_one_is_placed_at_once() {
+        for far in [true, false] {
+            assert_eq!(arrives(true, true, true, far), How::UnderScreen);
+            assert_eq!(arrives(true, true, false, far), How::UnderFade);
+        }
+        assert_eq!(arrives(true, false, false, true), How::UnderFade);
+        assert_eq!(arrives(true, false, false, false), How::Plain);
+        // Without the join hold every spawn is placed at once.
+        for (first, far) in [(true, true), (true, false), (false, true), (false, false)] {
+            assert_eq!(arrives(false, first, false, far), How::Plain);
+        }
+    }
 
     #[test]
     fn the_fade_owner_is_the_framework_s_name_hash() {

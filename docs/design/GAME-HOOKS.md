@@ -348,8 +348,11 @@ UI until then.
 The join spawn is placed under the held screen and held there (`FREEZE_ENTITY_POSITION`,
 `REQUEST_COLLISION_AT_COORD`) until `HAS_COLLISION_LOADED_AROUND_ENTITY` reads true for 500 ms or
 5 s pass (`world/spawn/arrival.rs`); a first spawn after the screen is down (a held spawn, a
-reconnect) does the same under the framework's own fade (`_INITIATE_SCREEN_FADE_OUT`, owner
-`romevi_join_arrival`, kind 21). The spawn's answer goes to the server once the player sees the
+reconnect) and a respawn 150 m or more away do the same under the framework's own fade (`_INITIATE_SCREEN_FADE_OUT`, owner
+`romevi_join_arrival`, kind 21). The read (`+0x2084750`) takes the body's own place in that moment and
+asks the collision store about it, as `HAS_COLLISION_LOADED_AROUND_POSITION` does (`+0x5254E00`), so it
+never answers for the place the player came from. Whether it reads true where the map has no
+collision at all (the open sea, far out) needs checking in the game; if not, 5 s end it. The spawn's answer goes to the server once the player sees the
 world. `framework.log` has `join: the loading screen comes down ... after the game asked (look
 ..., spawn ..., landing ...)`, a WARN naming what was awaited when the limit ended it, and whether
 `_IS_CUTSCENE_PLAYING` read true then (logged only: its meaning is traced but not checked).

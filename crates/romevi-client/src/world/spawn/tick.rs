@@ -216,12 +216,12 @@ pub unsafe fn tick(image: &Image, in_world: bool) {
     }
     let mut batch = batch.into_iter();
     while let Some(order) = batch.next() {
-        let arriving = matches!(order, Order::Spawn { .. }) && arrival::how() != How::Plain;
+        let how = how(&game, &order);
         // SAFETY: the caller's promise, passed on.
-        let done = unsafe { carry_out(image, &game, &order, arriving) };
+        let done = unsafe { carry_out(image, &game, &order, how) };
         match (done, order) {
             // Arriving: answered once it landed (`arrival`).
-            (Ok(()), Order::Spawn { .. }) if arriving => {
+            (Ok(()), Order::Spawn { .. }) if how != How::Plain => {
                 decided(crate::platform::telemetry::decision::RESPAWN);
             }
             (Ok(()), Order::Spawn { token, .. }) => {
@@ -246,16 +246,24 @@ pub unsafe fn tick(image: &Image, in_world: bool) {
     }
 }
 
-/// Carry out one order on the player's ped; `arriving`: a spawn that arrives ([`arrive`]).
+/// How `order` arrives: a spawn as [`arrival::how`] says, from where the player is now (far when
+/// the game does not say); anything else is carried out at once.
+fn how(game: &Game, order: &Order) -> How {
+    let Order::Spawn { position, .. } = order else {
+        return How::Plain;
+    };
+    let from = game
+        .ped()
+        .and_then(|ped| super::travel::whereabouts(game, &ped));
+    let to = position.map(|value| value as f32);
+    arrival::how(from.is_none_or(|from| super::trip::far(from, to)))
+}
+
+/// Carry out one order on the player's ped; `how`: how a spawn arrives ([`arrive`]).
 ///
 /// # Safety
 /// As [`tick`].
-unsafe fn carry_out(
-    image: &Image,
-    game: &Game,
-    order: &Order,
-    arriving: bool,
-) -> Result<(), String> {
+unsafe fn carry_out(image: &Image, game: &Game, order: &Order, how: How) -> Result<(), String> {
     // SAFETY: the caller's promise.
     let ped = unsafe { crate::game::natives::run(image, native!("PLAYER_PED_ID"), &[]) }.and_then(
         |results| {
@@ -278,7 +286,9 @@ unsafe fn carry_out(
         Order::TakeWeapon { weapon } => take(&ped, *weapon),
         Order::Teleport { position } => super::travel::start(game, &ped, *position),
         // SAFETY: as above.
-        Order::Spawn { .. } if arriving => unsafe { arrive(image, game, &ped, order) },
+        Order::Spawn { .. } if how != How::Plain => unsafe {
+            arrive(image, game, &ped, order, how == How::UnderFade)
+        },
         _ => {
             if matches!(order, Order::Spawn { .. }) {
                 super::travel::end(game, "a spawn");
@@ -292,12 +302,18 @@ unsafe fn carry_out(
     }
 }
 
-/// Carry out a spawn that arrives ([`arrival`]): back to life, the screen faded when the
-/// loading screen is down already, held at the spawn until landed, then turned to its heading.
+/// Carry out a spawn that arrives ([`arrival`]): back to life, the screen black if `fade`, held at
+/// the spawn until landed, and turned to its heading.
 ///
 /// # Safety
 /// As [`tick`].
-unsafe fn arrive(image: &Image, game: &Game, ped: &Value, order: &Order) -> Result<(), String> {
+unsafe fn arrive(
+    image: &Image,
+    game: &Game,
+    ped: &Value,
+    order: &Order,
+    fade: bool,
+) -> Result<(), String> {
     let Order::Spawn {
         position,
         heading,
@@ -310,7 +326,8 @@ unsafe fn arrive(image: &Image, game: &Game, ped: &Value, order: &Order) -> Resu
     unsafe {
         crate::game::natives::run(image, native!("RESURRECT_PED"), std::slice::from_ref(ped))
     }?;
-    let fade = arrival::how() == How::UnderFade;
+    // A trip under way lets go first: it may lift a fade of its own, not this spawn's.
+    super::travel::end(game, "a spawn");
     if fade {
         arrival::fade_out(game);
     }
