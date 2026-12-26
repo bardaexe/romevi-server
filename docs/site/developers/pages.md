@@ -264,7 +264,7 @@ ui_sites {
 - A listed site is reached only at addresses on the internet. If its name leads to the player's
   PC, their home network or a reserved address, the connection is refused when it is made (the
   page sees a network error, and the player's debug log counts the refused connections), on
-  Windows and on Linux and the Steam Deck alike. Pages connect directly, never
+  Windows and on Linux and the Steam Deck (tried on Windows only). Pages connect directly, never
   through a proxy; a VPN works as for any other program.
 - While no page of a running resource lists a site the player allowed, the page program connects
   nowhere at all.
