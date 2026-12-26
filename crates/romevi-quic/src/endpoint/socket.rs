@@ -1,183 +1,189 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The socket: sending, sending again what would block, receiving, rebinding, and the timers.
+//! The socket: sending from whatever thread, receiving and finding whose each packet is, what
+//! waits for room, and rebinding.
 
 use std::{
     io,
     net::{IpAddr, SocketAddr},
+    sync::{Arc, atomic::Ordering},
     time::{Duration, Instant},
 };
 
 use bytes::BytesMut;
-use quinn_proto::{DatagramEvent, EcnCodepoint, Transmit};
+use quinn_proto::{ConnectionEvent, DatagramEvent, EcnCodepoint, Transmit};
 
 use crate::config::Direct;
-use crate::link::{Packet, Received};
+use crate::link::{Link, Packet, Received};
 use crate::stun;
 
 use super::address;
-use super::state::{Blocked, State};
+use super::state::{Routing, Shared, Slot};
 use super::{BESIDE_KEPT, BESIDE_LARGEST, BLOCKED_RETRY, LINK, RECEIVE_BATCH, RECEIVE_PASSES};
 
-impl State {
-    pub(super) fn rebind(&mut self, now: Instant) -> io::Result<()> {
-        self.last_rebind = Some(now);
-        self.rebind_due = false;
+/// A connection a packet was for, with the packet; none for one that just came in.
+pub(super) type Found = (Arc<Slot>, Option<ConnectionEvent>);
+
+/// What the socket's thread keeps from pass to pass.
+#[derive(Default)]
+pub(super) struct Reading {
+    received: Vec<Received>,
+    found: Vec<Found>,
+    /// The last pass stopped reading before the socket was empty (or failed): read again after
+    /// this long.
+    unread: Option<Duration>,
+}
+
+impl Shared {
+    pub(super) fn rebind(&self) -> io::Result<()> {
+        self.rebind_due.store(false, Ordering::Release);
         self.link.rebind(&self.registry, LINK)?;
         // Anything held for the old socket goes out on the new one.
-        let handles: Vec<usize> = self.entries.keys().copied().collect();
-        for handle in handles {
-            if let Some(entry) = self.entries.get_mut(&handle) {
+        for slot in self.slots() {
+            if let Some(entry) = slot.entry.lock().as_mut() {
                 entry.conn.local_address_changed();
             }
-            self.mark(handle);
+            self.want(&slot);
         }
         Ok(())
     }
 
-    /// How long the I/O thread may sleep.
-    pub(super) fn timeout(&self, now: Instant) -> Option<Duration> {
-        let mut next = self.timers.first().map(|(at, _)| *at);
-        if let Some(delivery) = self.link.next_delivery() {
-            next = Some(next.map_or(delivery, |at| at.min(delivery)));
-        }
-        if !self.dirty.is_empty() {
+    /// How long the socket's thread may sleep.
+    pub(super) fn timeout(&self, reading: &Reading, now: Instant) -> Option<Duration> {
+        if !self.own.waiting.lock().is_empty() {
             return Some(Duration::ZERO);
         }
-        if let Some(after) = self.unread {
-            next = Some(next.map_or(now + after, |at| at.min(now + after)));
-        }
-        if self.blocked.is_some() {
-            let soon = now + BLOCKED_RETRY;
-            next = Some(next.map_or(soon, |at| at.min(soon)));
-        }
-        next.map(|at| at.saturating_duration_since(now))
+        let blocked = !self.blocked.lock().is_empty();
+        [
+            self.own.deadline(),
+            self.link.next_delivery(),
+            reading.unread.map(|after| now + after),
+            blocked.then(|| now + BLOCKED_RETRY),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
+        .map(|at| at.saturating_duration_since(now))
     }
 
-    pub(super) fn send(&mut self, packet: &Packet<'_>) -> io::Result<()> {
+    /// Sends a packet; the error is that the socket has no room now. A packet lost any other
+    /// way is one QUIC sends again.
+    pub(super) fn send(&self, packet: &Packet<'_>) -> io::Result<()> {
         match self.link.send(packet) {
             Ok(()) => Ok(()),
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => Err(error),
             Err(error) => {
-                // A lost packet; QUIC sends it again. A client whose network changed moves to a
-                // new socket so its connections migrate.
-                if !self.server
-                    && matches!(
-                        error.kind(),
-                        io::ErrorKind::NetworkUnreachable
-                            | io::ErrorKind::HostUnreachable
-                            | io::ErrorKind::NetworkDown
-                            | io::ErrorKind::AddrNotAvailable
-                    )
-                {
-                    self.rebind_due = true;
+                // A client whose network changed moves to a new socket so its connections
+                // migrate.
+                let changed = matches!(
+                    error.kind(),
+                    io::ErrorKind::NetworkUnreachable
+                        | io::ErrorKind::HostUnreachable
+                        | io::ErrorKind::NetworkDown
+                        | io::ErrorKind::AddrNotAvailable
+                );
+                if !self.server && changed {
+                    self.rebind_due.store(true, Ordering::Release);
                 }
                 Ok(())
             }
         }
     }
 
-    /// Sends what QUIC made; `verified` when it belongs to a connection whose handshake
-    /// finished (a relay's limits trust those). False when the socket is full.
-    #[cfg_attr(not(feature = "server"), allow(unused_variables))]
-    pub(super) fn send_transmit(&mut self, transmit: &Transmit, verified: bool) -> bool {
-        if self.blocked.is_some() {
-            // The socket is full; this packet is lost and QUIC recovers it.
-            return false;
-        }
+    /// Sends what a connection made (`data`); `verified` when its handshake finished (a
+    /// relay's limits trust those). False when the socket has no room.
+    pub(super) fn send_transmit(&self, transmit: &Transmit, data: &[u8], verified: bool) -> bool {
         #[cfg(feature = "server")]
-        if self.tunnel_out(transmit, verified) {
+        if self.tunnel_out(transmit, data, verified) {
             return true;
         }
-        let data = std::mem::take(&mut self.transmit);
-        let packet = Packet {
-            destination: transmit.destination,
-            source: transmit.src_ip,
-            ecn: transmit.ecn.map(|ecn| ecn as u8),
-            contents: &data[..transmit.size],
-            segment_size: transmit.segment_size,
-        };
-        let sent = match self.send(&packet) {
-            Ok(()) => true,
-            Err(_) => {
-                self.blocked = Some(Blocked {
-                    data: data[..transmit.size].to_vec(),
-                    destination: transmit.destination,
-                    source: transmit.src_ip,
-                    ecn: packet.ecn,
-                    segment_size: transmit.segment_size,
-                });
-                false
-            }
-        };
-        self.transmit = data;
-        sent
+        #[cfg(not(feature = "server"))]
+        let _ = verified;
+        self.send(&packet(transmit, data)).is_ok()
     }
 
-    /// Hear of writability only while a send waits for room. Should the registration fail,
-    /// the blocked send is still tried again every [`BLOCKED_RETRY`].
-    pub(super) fn watch_writable(&mut self) {
-        let wanted = self.blocked.is_some();
+    /// Hears of writability only while a send waits for room. Should the registration fail,
+    /// the waiting are still tried again every [`BLOCKED_RETRY`].
+    pub(super) fn watch_writable(&self) {
+        let wanted = !self.blocked.lock().is_empty();
         let _ = self.link.watch_writable(&self.registry, LINK, wanted);
     }
 
-    pub(super) fn retry_blocked(&mut self) {
-        let Some(blocked) = self.blocked.take() else {
-            return;
-        };
-        let packet = Packet {
-            destination: blocked.destination,
-            source: blocked.source,
-            ecn: blocked.ecn,
-            contents: &blocked.data,
-            segment_size: blocked.segment_size,
-        };
-        if self.send(&packet).is_err() {
-            self.blocked = Some(blocked);
-            return;
-        }
-        for handle in std::mem::take(&mut self.starved) {
-            self.mark(handle);
+    /// Everyone who waited for room on the socket is served: it may have some again.
+    pub(super) fn retry_blocked(&self) {
+        let blocked = std::mem::take(&mut *self.blocked.lock());
+        for slot in blocked {
+            self.want_here(&slot);
         }
     }
 
-    /// Reads a few batches; if the socket may hold more, the next pass comes at once (timers
-    /// and sends are not starved by a flood). After a receive error it comes soon, since the
-    /// socket's readiness may not be armed again.
-    pub(super) fn receive(&mut self, now: Instant) {
-        let mut received = std::mem::take(&mut self.received);
-        self.unread = None;
+    /// Reads a few batches and puts each packet into its connection's inbox; if the socket may
+    /// hold more, the next pass comes at once (timers and sends are not starved by a flood).
+    /// After a receive error it comes soon, since the socket's readiness may not be armed again.
+    pub(super) fn receive(&self, reading: &mut Reading) {
+        reading.unread = Some(Duration::ZERO);
         for _ in 0..RECEIVE_PASSES {
-            received.clear();
-            let result = self.link.recv(&mut received, RECEIVE_BATCH);
-            for datagram in received.drain(..) {
-                self.datagram(now, datagram);
+            reading.received.clear();
+            let result = self.link.recv(&mut reading.received, RECEIVE_BATCH);
+            let now = Instant::now();
+            if !reading.received.is_empty() {
+                let mut routing = self.routing.lock();
+                for datagram in reading.received.drain(..) {
+                    routing.datagram(&*self.link, now, datagram, &mut reading.found);
+                }
+                let beside = !routing.beside.is_empty() || routing.heard_pong();
+                drop(routing);
+                if beside {
+                    self.beside_ready.notify_all();
+                }
+            }
+            for (slot, packet) in reading.found.drain(..) {
+                if let Some(packet) = packet {
+                    slot.post(now, packet);
+                }
+                self.want_here(&slot);
             }
             match result {
                 Ok(true) => {
-                    self.received = received;
+                    reading.unread = None;
                     return;
                 }
                 Ok(false) => {}
                 Err(_) => {
-                    self.unread = Some(BLOCKED_RETRY);
-                    self.received = received;
+                    reading.unread = Some(BLOCKED_RETRY);
                     return;
                 }
             }
         }
-        self.unread = Some(Duration::ZERO);
-        self.received = received;
     }
+}
 
+/// `transmit`, whose bytes are `data`, for the socket.
+fn packet<'a>(transmit: &Transmit, data: &'a [u8]) -> Packet<'a> {
+    Packet {
+        destination: transmit.destination,
+        source: transmit.src_ip,
+        ecn: transmit.ecn.map(|ecn| ecn as u8),
+        contents: data,
+        segment_size: transmit.segment_size,
+    }
+}
+
+impl Routing {
     /// One datagram in, in this order: a relay's frame is opened; another datagram beside QUIC
     /// is kept for reading; a QUIC datagram from an address routed through a relay is dropped
     /// (it never arrives directly, so nobody can cut a player off by spoofing it); a source
     /// [`Direct`] keeps out is dropped; the rest is QUIC's.
-    pub(super) fn datagram(&mut self, now: Instant, datagram: Received) {
+    fn datagram(
+        &mut self,
+        link: &dyn Link,
+        now: Instant,
+        datagram: Received,
+        found: &mut Vec<Found>,
+    ) {
         #[cfg(feature = "server")]
-        let Some(datagram) = self.tunnel_in(now, datagram) else {
+        let Some(datagram) = self.tunnel_in(link, now, datagram, found) else {
             return;
         };
         let direct = self.admits_direct(&datagram.source);
@@ -198,14 +204,8 @@ impl State {
             self.strangers_dropped += 1;
             return;
         }
-        let ecn = datagram.ecn;
-        self.quic(
-            now,
-            datagram.source,
-            datagram.destination,
-            ecn,
-            datagram.data,
-        );
+        let from = (datagram.source, datagram.destination, datagram.ecn);
+        self.quic(link, now, from, datagram.data, found);
     }
 
     /// Whether `source` may reach this endpoint directly ([`Direct`]).
@@ -215,41 +215,47 @@ impl State {
             || self.direct_peers.contains(source)
     }
 
-    /// A QUIC datagram from `source` (a player's own address, also one a relay vouched for).
+    /// A QUIC datagram from `source` (a player's own address, also one a relay vouched for),
+    /// which came to `destination`: the connection it is for goes into `found` with it.
     pub(super) fn quic(
         &mut self,
+        link: &dyn Link,
         now: Instant,
-        source: SocketAddr,
-        destination: Option<IpAddr>,
-        ecn: Option<u8>,
+        (source, destination, ecn): (SocketAddr, Option<IpAddr>, Option<u8>),
         data: BytesMut,
+        found: &mut Vec<Found>,
     ) {
-        let mut buffer = std::mem::take(&mut self.transmit);
-        buffer.clear();
-        let event = self.endpoint.handle(
-            now,
-            source,
-            destination,
-            ecn.and_then(EcnCodepoint::from_bits),
-            data,
-            &mut buffer,
-        );
-        self.transmit = buffer;
+        let mut answer = std::mem::take(&mut self.answer);
+        answer.clear();
+        let ecn = ecn.and_then(EcnCodepoint::from_bits);
+        let event = self
+            .endpoint
+            .handle(now, source, destination, ecn, data, &mut answer);
         match event {
             Some(DatagramEvent::ConnectionEvent(handle, event)) => {
-                if let Some(entry) = self.entries.get_mut(&handle.0) {
-                    entry.conn.handle_event(event);
-                    #[cfg(feature = "server")]
-                    self.to_lane(handle.0, now);
-                    self.mark(handle.0);
+                if let Some(routed) = self.connections.get(&handle.0) {
+                    found.push((Arc::clone(&routed.slot), Some(event)));
                 }
             }
-            Some(DatagramEvent::NewConnection(incoming)) => self.incoming(now, incoming),
-            Some(DatagramEvent::Response(transmit)) => {
-                self.send_transmit(&transmit, false);
+            Some(DatagramEvent::NewConnection(incoming)) => {
+                let came = self.incoming(link, now, incoming, &mut answer);
+                found.extend(came.map(|slot| (slot, None)));
             }
+            Some(DatagramEvent::Response(transmit)) => self.respond(link, &transmit, &answer),
             None => {}
         }
+        self.answer = answer;
+    }
+
+    /// Sends what the endpoint itself answers (a Retry, a refusal, a reset). One the socket has
+    /// no room for is lost, and the peer asks again.
+    pub(super) fn respond(&mut self, link: &dyn Link, transmit: &Transmit, answer: &[u8]) {
+        let data = &answer[..transmit.size];
+        #[cfg(feature = "server")]
+        if self.tunnel_out(link, transmit, data, false) {
+            return;
+        }
+        let _ = link.send(&packet(transmit, data));
     }
 
     /// A datagram beside QUIC: a knock only had to pass the router and is dropped; anything
@@ -263,6 +269,13 @@ impl State {
         }
         self.beside
             .push_back((datagram.source, datagram.data.to_vec()));
-        self.notify_beside = true;
+    }
+
+    /// Whether a pong of a relay came and was not read yet.
+    fn heard_pong(&self) -> bool {
+        #[cfg(feature = "server")]
+        return self.tunnels.has_pong();
+        #[cfg(not(feature = "server"))]
+        false
     }
 }

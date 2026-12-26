@@ -181,12 +181,12 @@ or `crate::resources`: time is an argument, which also keeps the tests free of r
 
 | Thread | Its work |
 |---|---|
-| `romevi-quic` | The socket: every packet in and out, its encryption, the connections' timers |
-| `romevi-lane-<n>` | The games' datagrams: syncs and their views, body poses, speech. One less than the processors, at least one (`app/threads.rs`), each serving its own connections; the lowest at work first, one more before those are busy or when packets had to wait, the players shared evenly among them (`romevi-quic`'s `endpoint/balance.rs`), the others asleep |
+| `romevi-quic` | The socket: reads every packet and finds whose it is; takes in new connections; relays' frames |
+| `romevi-lane-<n>` | The connections that came in: their packets opened and sealed, their timers, and what the games send as datagrams (syncs and their views, body poses, speech). One less than the processors, at least one (`app/threads.rs`), each serving its own connections; the lowest at work first, one more before those are busy or when packets had to wait, the players shared evenly among them (`romevi-quic`'s `endpoint/balance.rs`), the others asleep |
 | `romevi-stream` | One conversation each: a game's requests, its push stream, downloads, a launcher's lease |
 | `romevi-resources` | Every resource's scripts, one piece at a time |
 
-What holds between them:
+What holds between them (for a connection's packets, [TRANSPORT.md](TRANSPORT.md)):
 
 - **One connection's datagrams are handled in the order they came, by one lane at a time**, also
   while the connection is given to another lane. Between two connections there is no order.
@@ -207,7 +207,8 @@ The world and its seats sit under one lock, taken only through `hub.world`. Whil
 thread may take a seat's viewer lock (a sync makes its view under the viewer's own lock after the
 world's is let go), the seats' links', the launchers' or the removals' lock, and read the convars
 or the permissions; never the other way round. The push streams' lock is never taken under the
-world's: `hub.dispatch` runs after it is let go.
+world's: `hub.dispatch` runs after it is let go. A connection's lock (in `romevi-quic`) may be taken
+under any of the server's: nothing under it calls the server.
 
 ## romevi-client
 

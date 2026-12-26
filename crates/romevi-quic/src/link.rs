@@ -8,7 +8,7 @@ use std::{
     collections::{BinaryHeap, HashMap},
     io::{self, IoSliceMut},
     net::{IpAddr, SocketAddr},
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, PoisonError, RwLock, RwLockReadGuard},
     time::{Duration, Instant},
 };
 
@@ -35,17 +35,16 @@ pub(crate) struct Received {
     pub(crate) data: BytesMut,
 }
 
-/// The socket under an endpoint. Called only with the endpoint's mutex held.
-pub(crate) trait Link: Send {
+/// The socket under an endpoint. Any thread sends; one thread receives.
+pub(crate) trait Link: Send + Sync {
     fn local_addr(&self) -> io::Result<SocketAddr>;
     /// Makes readiness (or a delivery) wake the I/O thread.
-    fn register(&mut self, registry: &Registry, token: Token, waker: &Arc<Waker>)
-    -> io::Result<()>;
+    fn register(&self, registry: &Registry, token: Token, waker: &Arc<Waker>) -> io::Result<()>;
     /// `WouldBlock` means "try again when writable"; any other error is a lost packet.
-    fn send(&mut self, packet: &Packet<'_>) -> io::Result<()>;
+    fn send(&self, packet: &Packet<'_>) -> io::Result<()>;
     /// Appends what has arrived (at most about `limit` datagrams); true when nothing more is
     /// waiting.
-    fn recv(&mut self, out: &mut Vec<Received>, limit: usize) -> io::Result<bool>;
+    fn recv(&self, out: &mut Vec<Received>, limit: usize) -> io::Result<bool>;
     /// Datagrams one `send` may carry (segmentation offload).
     fn max_segments(&self) -> usize {
         1
@@ -59,7 +58,7 @@ pub(crate) trait Link: Send {
         None
     }
     /// Takes a new local address (a new socket); the old one is dropped.
-    fn rebind(&mut self, registry: &Registry, token: Token) -> io::Result<()>;
+    fn rebind(&self, registry: &Registry, token: Token) -> io::Result<()>;
 
     /// The buffers the system gave the socket; none for a link without one.
     fn buffers(&self) -> Option<SocketBuffers> {
@@ -67,17 +66,25 @@ pub(crate) trait Link: Send {
     }
     /// Whether the I/O thread wants to hear that the socket became writable: only while a
     /// send waits for room. A link with no readiness of its own has nothing to do.
-    fn watch_writable(&mut self, _registry: &Registry, _token: Token, _on: bool) -> io::Result<()> {
+    fn watch_writable(&self, _registry: &Registry, _token: Token, _on: bool) -> io::Result<()> {
         Ok(())
     }
 }
 
 /// A real UDP socket: mio for readiness, quinn-udp for ECN, packet info and offload.
 pub(crate) struct UdpLink {
+    /// Read to send and to receive, side by side; written only when the socket is replaced or
+    /// registered for something else.
+    bound: RwLock<Bound>,
+    /// Room for what one receive call takes.
+    buffers: Mutex<Vec<u8>>,
+    slot: usize,
+}
+
+/// The socket and what goes with it.
+struct Bound {
     socket: mio::net::UdpSocket,
     state: quinn_udp::UdpSocketState,
-    buffers: Vec<u8>,
-    slot: usize,
     /// The room the system gave the socket, read back after asking for [`ASKED_BUFFER`].
     given: SocketBuffers,
     /// Registered for writability as well as reads. Only while a send is blocked: a UDP socket
@@ -113,8 +120,8 @@ const SPLITMIX_SECOND: u64 = 0x94d0_49bb_1331_11eb;
 /// The bits of an `f64`'s significand: a draw keeps this many of its top bits.
 const F64_SIGNIFICAND_BITS: u32 = 53;
 
-impl UdpLink {
-    pub(crate) fn bind(address: SocketAddr) -> io::Result<Self> {
+impl Bound {
+    fn new(address: SocketAddr) -> io::Result<Self> {
         let socket = std::net::UdpSocket::bind(address)?;
         let state = quinn_udp::UdpSocketState::new((&socket).into())?;
         // Best effort: a busy server and a fast download both want room in the kernel. What
@@ -122,34 +129,44 @@ impl UdpLink {
         let _ = state.set_recv_buffer_size((&socket).into(), ASKED_BUFFER);
         let _ = state.set_send_buffer_size((&socket).into(), ASKED_BUFFER);
         let given = SocketBuffers::read(&state, &socket);
-        let slot = usize::from(MAX_UDP_PAYLOAD) * state.gro_segments().max(1);
-        let slot = slot.max(MIN_RECEIVE_SLOT);
         Ok(Self {
             socket: mio::net::UdpSocket::from_std(socket),
-            buffers: vec![0; slot * quinn_udp::BATCH_SIZE],
             state,
-            slot,
             given,
             writable: false,
         })
     }
 }
 
+impl UdpLink {
+    pub(crate) fn bind(address: SocketAddr) -> io::Result<Self> {
+        let bound = Bound::new(address)?;
+        let slot = usize::from(MAX_UDP_PAYLOAD) * bound.state.gro_segments().max(1);
+        let slot = slot.max(MIN_RECEIVE_SLOT);
+        Ok(Self {
+            bound: RwLock::new(bound),
+            buffers: Mutex::new(vec![0; slot * quinn_udp::BATCH_SIZE]),
+            slot,
+        })
+    }
+
+    fn bound(&self) -> RwLockReadGuard<'_, Bound> {
+        self.bound.read().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
 impl Link for UdpLink {
     fn local_addr(&self) -> io::Result<SocketAddr> {
-        self.socket.local_addr()
+        self.bound().socket.local_addr()
     }
 
-    fn register(
-        &mut self,
-        registry: &Registry,
-        token: Token,
-        _waker: &Arc<Waker>,
-    ) -> io::Result<()> {
-        registry.register(&mut self.socket, token, interest(self.writable))
+    fn register(&self, registry: &Registry, token: Token, _waker: &Arc<Waker>) -> io::Result<()> {
+        let mut bound = self.bound.write().unwrap_or_else(PoisonError::into_inner);
+        let interest = interest(bound.writable);
+        registry.register(&mut bound.socket, token, interest)
     }
 
-    fn send(&mut self, packet: &Packet<'_>) -> io::Result<()> {
+    fn send(&self, packet: &Packet<'_>) -> io::Result<()> {
         let transmit = quinn_udp::Transmit {
             destination: packet.destination,
             ecn: packet.ecn.and_then(quinn_udp::EcnCodepoint::from_bits),
@@ -157,20 +174,20 @@ impl Link for UdpLink {
             segment_size: packet.segment_size,
             src_ip: packet.source,
         };
-        let (socket, state) = (&self.socket, &self.state);
+        let bound = self.bound();
+        let (socket, state) = (&bound.socket, &bound.state);
         socket.try_io(|| state.try_send(socket.into(), &transmit))
     }
 
-    fn recv(&mut self, out: &mut Vec<Received>, limit: usize) -> io::Result<bool> {
+    fn recv(&self, out: &mut Vec<Received>, limit: usize) -> io::Result<bool> {
+        let bound = self.bound();
+        let (socket, state) = (&bound.socket, &bound.state);
+        let mut buffers = self.buffers.lock().unwrap_or_else(PoisonError::into_inner);
         let mut received = 0;
         while received < limit {
             let mut meta = [quinn_udp::RecvMeta::default(); quinn_udp::BATCH_SIZE];
-            let mut slices: Vec<IoSliceMut<'_>> = self
-                .buffers
-                .chunks_mut(self.slot)
-                .map(IoSliceMut::new)
-                .collect();
-            let (socket, state) = (&self.socket, &self.state);
+            let mut slices: Vec<IoSliceMut<'_>> =
+                buffers.chunks_mut(self.slot).map(IoSliceMut::new).collect();
             match socket.try_io(|| state.recv(socket.into(), &mut slices, &mut meta)) {
                 Ok(count) => {
                     for (meta, slice) in meta.iter().zip(slices.iter()).take(count) {
@@ -201,31 +218,36 @@ impl Link for UdpLink {
     }
 
     fn max_segments(&self) -> usize {
-        self.state.max_gso_segments().max(1)
+        self.bound().state.max_gso_segments().max(1)
     }
 
     fn may_fragment(&self) -> bool {
-        self.state.may_fragment()
+        self.bound().state.may_fragment()
     }
 
     fn buffers(&self) -> Option<SocketBuffers> {
-        Some(self.given)
+        Some(self.bound().given)
     }
 
-    fn rebind(&mut self, registry: &Registry, token: Token) -> io::Result<()> {
-        let old = self.socket.local_addr()?;
-        let mut fresh = Self::bind(SocketAddr::new(old.ip(), 0))?;
-        registry.register(&mut fresh.socket, token, interest(fresh.writable))?;
-        let _ = registry.deregister(&mut self.socket);
-        *self = fresh;
+    fn rebind(&self, registry: &Registry, token: Token) -> io::Result<()> {
+        let old = self.local_addr()?;
+        let mut fresh = Bound::new(SocketAddr::new(old.ip(), 0))?;
+        let interest = interest(fresh.writable);
+        registry.register(&mut fresh.socket, token, interest)?;
+        let mut bound = self.bound.write().unwrap_or_else(PoisonError::into_inner);
+        let _ = registry.deregister(&mut bound.socket);
+        *bound = fresh;
         Ok(())
     }
 
-    fn watch_writable(&mut self, registry: &Registry, token: Token, on: bool) -> io::Result<()> {
-        if on != self.writable {
-            registry.reregister(&mut self.socket, token, interest(on))?;
-            self.writable = on;
+    fn watch_writable(&self, registry: &Registry, token: Token, on: bool) -> io::Result<()> {
+        // Asked on every pass of the I/O thread, and almost always as it is already.
+        if self.bound().writable == on {
+            return Ok(());
         }
+        let mut bound = self.bound.write().unwrap_or_else(PoisonError::into_inner);
+        registry.reregister(&mut bound.socket, token, interest(on))?;
+        bound.writable = on;
         Ok(())
     }
 }
@@ -365,7 +387,7 @@ impl MemoryNetwork {
         let address = self.lock().claim(address);
         MemoryLink {
             network: self.clone(),
-            address,
+            address: Mutex::new(address),
         }
     }
 
@@ -443,47 +465,52 @@ impl Network {
 /// One address on a [`MemoryNetwork`]. Give it to an endpoint constructor.
 pub struct MemoryLink {
     network: MemoryNetwork,
-    address: SocketAddr,
+    /// Changes when it is rebound.
+    address: Mutex<SocketAddr>,
 }
 
 impl MemoryLink {
     /// This link's address.
     pub fn address(&self) -> SocketAddr {
-        self.address
+        *self.address.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
 impl Drop for MemoryLink {
     fn drop(&mut self) {
-        self.network.lock().nodes.remove(&self.address);
+        let address = self.address();
+        self.network.lock().nodes.remove(&address);
     }
 }
 
 impl Link for MemoryLink {
     fn local_addr(&self) -> io::Result<SocketAddr> {
-        Ok(self.address)
+        Ok(self.address())
     }
 
-    fn register(&mut self, _: &Registry, _: Token, waker: &Arc<Waker>) -> io::Result<()> {
+    fn register(&self, _: &Registry, _: Token, waker: &Arc<Waker>) -> io::Result<()> {
+        let address = self.address();
         let mut network = self.network.lock();
-        network.nodes.entry(self.address).or_default().waker = Some(waker.clone());
+        network.nodes.entry(address).or_default().waker = Some(waker.clone());
         Ok(())
     }
 
-    fn send(&mut self, packet: &Packet<'_>) -> io::Result<()> {
+    fn send(&self, packet: &Packet<'_>) -> io::Result<()> {
+        let address = self.address();
         let mut network = self.network.lock();
         let size = packet.segment_size.unwrap_or(packet.contents.len()).max(1);
         for datagram in packet.contents.chunks(size) {
-            network.deliver(self.address, packet.destination, datagram);
+            network.deliver(address, packet.destination, datagram);
         }
         drop(network);
         self.network.arrived.notify_all();
         Ok(())
     }
 
-    fn recv(&mut self, out: &mut Vec<Received>, limit: usize) -> io::Result<bool> {
+    fn recv(&self, out: &mut Vec<Received>, limit: usize) -> io::Result<bool> {
+        let address = self.address();
         let mut network = self.network.lock();
-        let Some(node) = network.nodes.get_mut(&self.address) else {
+        let Some(node) = network.nodes.get_mut(&address) else {
             return Ok(true);
         };
         let now = Instant::now();
@@ -492,7 +519,7 @@ impl Link for MemoryLink {
             let delivery = node.queue.pop().expect("peeked");
             out.push(Received {
                 source: delivery.source,
-                destination: Some(self.address.ip()),
+                destination: Some(address.ip()),
                 ecn: None,
                 data: BytesMut::from(&delivery.data[..]),
             });
@@ -506,16 +533,17 @@ impl Link for MemoryLink {
     }
 
     fn next_delivery(&self) -> Option<Instant> {
+        let address = self.address();
         let network = self.network.lock();
         network
             .nodes
-            .get(&self.address)
+            .get(&address)
             .and_then(|node| node.queue.peek().map(|next| next.due))
     }
 
-    fn rebind(&mut self, _: &Registry, _: Token) -> io::Result<()> {
+    fn rebind(&self, _: &Registry, _: Token) -> io::Result<()> {
+        let old = self.address();
         let mut network = self.network.lock();
-        let old = self.address;
         let node = network.nodes.remove(&old).unwrap_or_default();
         let fresh = network.claim(SocketAddr::new(old.ip(), 0));
         // Datagrams already on their way to the old address are lost, as on a real network.
@@ -526,7 +554,8 @@ impl Link for MemoryLink {
                 queue: BinaryHeap::new(),
             },
         );
-        self.address = fresh;
+        drop(network);
+        *self.address.lock().unwrap_or_else(PoisonError::into_inner) = fresh;
         Ok(())
     }
 }

@@ -465,16 +465,17 @@ world's lock (one sync at a time holds it: at 128 players it was held 8 to 14 % 
 
 ## Processor cores
 
-The server spreads the answers to its players over the machine's processor cores by itself. With
+The server spreads its work for the players over the machine's processor cores by itself: what
+each player is shown of the others, and the encryption of everything they send and receive. With
 few players one thread does all of it and the others sleep; as players come and stand together,
 the server wakes one after another, and lets them sleep again when players leave. There is
 nothing to set for that. It uses one core less than the machine has for this, so that scripts and
 the console always have room; a container's processor limit counts as the machine's.
 
-Two things stay on one thread each: the network (every packet of every player, with its
-encryption) and the resources' scripts. `status` on the console shows how busy they are, and how
-many of the others are at work: see
-[Is the server keeping up?](console.md#is-the-server-keeping-up).
+One thing stays on one thread: the resources' scripts, which never run at the same time as each
+other. A resource that keeps that thread busy slows every resource down, however many cores there
+are. `status` on the console shows how busy it is, and how many of the players' threads are at
+work: see [Is the server keeping up?](console.md#is-the-server-keeping-up).
 
 If other programs need the machine too, limit the server:
 

@@ -234,22 +234,17 @@ impl Connection {
     /// Opens a bidirectional stream, waiting while the peer's stream limit is reached. The peer
     /// sees the stream when the first byte is written.
     pub fn open_bi(&self, deadline: Option<Instant>) -> io::Result<Stream> {
-        let id = self
-            .endpoint()
-            .wait(self.slot(), deadline, |state, handle| {
-                let entry = state.entry(handle)?;
-                Ok(entry.conn.streams().open(Dir::Bi))
-            })?;
+        let id = self.endpoint().wait(self.slot(), deadline, |entry| {
+            Ok(entry.conn.streams().open(Dir::Bi))
+        })?;
         Ok(Stream::new(self.clone(), id))
     }
 
     /// Takes the next stream the peer opened, waiting for one.
     pub fn accept_bi(&self, deadline: Option<Instant>) -> io::Result<Stream> {
-        let id = self
-            .endpoint()
-            .wait(self.slot(), deadline, |state, handle| {
-                Ok(state.entry(handle)?.incoming.pop_front())
-            })?;
+        let id = self.endpoint().wait(self.slot(), deadline, |entry| {
+            Ok(entry.incoming.pop_front())
+        })?;
         Ok(Stream::new(self.clone(), id))
     }
 
@@ -257,14 +252,14 @@ impl Connection {
     /// are dropped, so stale state never queues.
     pub fn send_datagram(&self, data: &[u8]) -> io::Result<()> {
         let data = Bytes::copy_from_slice(data);
-        self.endpoint().wait(self.slot(), None, |state, handle| {
-            let entry = state.entry(handle)?;
-            if let Some(reason) = handle.closed.get() {
+        let slot = self.slot();
+        self.endpoint().wait(slot, None, |entry| {
+            if let Some(reason) = slot.closed.get() {
                 return Err(reason.clone().into());
             }
             match entry.conn.datagrams().send(data.clone(), true) {
                 Ok(()) => {
-                    state.touch(handle.handle);
+                    entry.touch();
                     Ok(Some(()))
                 }
                 Err(SendDatagramError::Blocked(_)) => Ok(None),
@@ -275,10 +270,9 @@ impl Connection {
 
     /// The next received datagram, waiting for one.
     pub fn recv_datagram(&self, deadline: Option<Instant>) -> io::Result<Bytes> {
-        self.endpoint()
-            .wait(self.slot(), deadline, |state, handle| {
-                Ok(state.entry(handle)?.conn.datagrams().recv())
-            })
+        self.endpoint().wait(self.slot(), deadline, |entry| {
+            Ok(entry.conn.datagrams().recv())
+        })
     }
 
     /// The next received datagram if one is waiting.
@@ -333,7 +327,7 @@ impl Connection {
     pub fn wait_closed(&self, deadline: Option<Instant>) -> Option<Reason> {
         let _ = self
             .endpoint()
-            .wait::<()>(self.slot(), deadline, |_, _| Ok(None));
+            .wait::<()>(self.slot(), deadline, |_| Ok(None));
         self.closed()
     }
 

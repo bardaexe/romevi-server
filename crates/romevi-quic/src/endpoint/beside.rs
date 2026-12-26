@@ -17,7 +17,7 @@ use crate::{
     trust::provider,
 };
 
-use super::{Endpoint, commands::wait_on, deadline_passed, lock};
+use super::{Endpoint, deadline_passed};
 
 /// How soon an unanswered STUN request is sent again (RFC 8489 section 6.2.1's first wait).
 const STUN_AGAIN: Duration = Duration::from_millis(500);
@@ -39,25 +39,25 @@ impl Endpoint {
             contents: datagram,
             segment_size: None,
         };
-        lock(&self.shared().state).send(&packet)
+        self.shared().send(&packet)
     }
 
     /// The next datagram beside QUIC that arrived (not a knock), with its sender, waiting until
     /// `deadline` at most.
     pub fn recv_beside(&self, deadline: Option<Instant>) -> io::Result<(SocketAddr, Vec<u8>)> {
         let shared = self.shared();
-        let mut state = lock(&shared.state);
+        let mut routing = shared.routing.lock();
         loop {
-            if let Some(datagram) = state.beside.pop_front() {
+            if let Some(datagram) = routing.beside.pop_front() {
                 return Ok(datagram);
             }
-            if state.stopped {
+            if shared.is_stopped() {
                 return Err(io::Error::new(
                     io::ErrorKind::NotConnected,
                     "the endpoint stopped",
                 ));
             }
-            state = wait_on(&shared.beside_ready, state, deadline)?;
+            routing = routing.wait(&shared.beside_ready, deadline)?;
         }
     }
 

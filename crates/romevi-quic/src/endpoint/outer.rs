@@ -9,12 +9,12 @@
 use std::{io, net::SocketAddr};
 
 use crate::{
-    link::{Packet, Received},
+    link::{Link, Packet, Received},
     tunnel::{self, Delivered, Frame, Keys, Kind, Window},
 };
 
-use super::state::State;
-use super::{Endpoint, lock};
+use super::Endpoint;
+use super::state::Routing;
 
 /// What the relay's side does with a packet the server sent to a player.
 type Handler = Box<dyn FnMut(Delivered<'_>) + Send>;
@@ -30,9 +30,9 @@ pub(super) struct Outer {
     handler: Handler,
 }
 
-impl State {
+impl Routing {
     /// A frame that may be from the server.
-    pub(super) fn outer_frame(&mut self, datagram: Received) {
+    pub(super) fn outer_frame(&mut self, link: &dyn Link, datagram: Received) {
         let source = datagram.source;
         let mut data = datagram.data;
         let tunnels = &mut self.tunnels;
@@ -78,7 +78,7 @@ impl State {
                     contents: &tunnels.sealed,
                     segment_size: None,
                 };
-                let _ = self.link.send(&packet);
+                let _ = link.send(&packet);
             }
             _ => {}
         }
@@ -87,7 +87,7 @@ impl State {
 
 impl Endpoint {
     /// Serves the relay's side of a tunnel to the game server at `server` (as this endpoint
-    /// sees it): its frames' packets go to `handler`, on the I/O thread with the endpoint locked
+    /// sees it): its frames' packets go to `handler`, on the I/O thread with the endpoint's routing locked
     /// (so the handler must not call this endpoint). Replaces a tunnel served before.
     pub fn tunnel_serve(
         &self,
@@ -95,7 +95,7 @@ impl Endpoint {
         keys: Keys,
         handler: impl FnMut(Delivered<'_>) + Send + 'static,
     ) {
-        lock(&self.shared().state).tunnels.outer = Some(Outer {
+        self.shared().routing.lock().tunnels.outer = Some(Outer {
             server,
             keys,
             sent: 0,
@@ -106,20 +106,20 @@ impl Endpoint {
 
     /// Stops serving the tunnel: the server's frames are dropped from now on.
     pub fn tunnel_stop(&self) {
-        lock(&self.shared().state).tunnels.outer = None;
+        self.shared().routing.lock().tunnels.outer = None;
     }
 
     /// Where the served tunnel's server is now (it follows the server's address).
     pub fn tunnel_server(&self) -> Option<SocketAddr> {
-        let state = lock(&self.shared().state);
-        state.tunnels.outer.as_ref().map(|outer| outer.server)
+        let routing = self.shared().routing.lock();
+        routing.tunnels.outer.as_ref().map(|outer| outer.server)
     }
 
     /// Seals a player's packet and sends it to the served tunnel's server.
     pub fn tunnel_send(&self, player: SocketAddr, packet: &[u8]) -> io::Result<()> {
-        let mut state = lock(&self.shared().state);
-        let state = &mut *state;
-        let tunnels = &mut state.tunnels;
+        let shared = self.shared();
+        let mut routing = shared.routing.lock();
+        let tunnels = &mut routing.tunnels;
         let outer = tunnels
             .outer
             .as_mut()
@@ -144,6 +144,6 @@ impl Endpoint {
             contents: &tunnels.sealed,
             segment_size: None,
         };
-        state.link.send(&datagram)
+        shared.link.send(&datagram)
     }
 }

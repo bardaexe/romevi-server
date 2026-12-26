@@ -11,35 +11,27 @@ use std::{
 
 use quinn_proto::{ConnectionHandle, Incoming};
 
-use crate::{
-    Limits,
-    connection::{Connection, Handle},
-    trust::Seen,
-};
+use crate::{Limits, connection::Connection, link::Link, trust::Seen};
 
 use super::per_ip::Allowance;
-use super::state::{Entry, Slot, State};
-use super::{Endpoint, address, lock};
+use super::state::{Routed, Routing, Slot};
+use super::{Endpoint, address};
 
 impl Endpoint {
-    pub(super) fn insert(
+    /// The first handle of a connection this endpoint dialled.
+    pub(super) fn dialled(
         &self,
-        state: &mut State,
-        handle: ConnectionHandle,
-        conn: quinn_proto::Connection,
-        seen: Option<Arc<Mutex<Seen>>>,
-        counted_ip: Option<IpAddr>,
+        routing: &mut Routing,
+        (handle, conn): (ConnectionHandle, quinn_proto::Connection),
+        seen: Arc<Mutex<Seen>>,
     ) -> Connection {
-        let slot = Slot::new(handle.0);
-        let owner = Arc::new(Handle {
-            endpoint: self.clone(),
-            slot: slot.clone(),
-        });
-        state
-            .entries
-            .insert(handle.0, Entry::new(conn, slot, seen, counted_ip));
-        state.entries.get_mut(&handle.0).expect("inserted").handle = Arc::downgrade(&owner);
-        Connection(owner)
+        let slot = Slot::new(handle.0, conn, Some(seen), 0);
+        let routed = Routed {
+            slot: Arc::clone(&slot),
+            counted_ip: None,
+        };
+        routing.connections.insert(handle.0, routed);
+        slot.adopt(self)
     }
 
     /// The connection of `slot` stops counting toward its address's limit of connections open
@@ -47,59 +39,48 @@ impl Endpoint {
     /// Once is enough; nothing for a connection that is not counted (a client's, loopback's)
     /// or that ended.
     pub(crate) fn vouch(&self, slot: &Arc<Slot>) {
-        let mut state = lock(&self.shared().state);
-        let counted = state
-            .entry(slot)
-            .ok()
-            .and_then(|entry| entry.counted_ip.take());
+        let mut routing = self.shared().routing.lock();
+        let counted = routing
+            .connections
+            .get_mut(&slot.handle)
+            .filter(|routed| Arc::ptr_eq(&routed.slot, slot))
+            .and_then(|routed| routed.counted_ip.take());
         if let Some(ip) = counted {
-            state.forget_ip(ip);
+            routing.forget_ip(ip);
         }
-    }
-
-    /// Gives an accepted connection its first handle.
-    pub(super) fn adopt(&self, state: &mut State, handle: usize) -> Option<Connection> {
-        let entry = state.entries.get_mut(&handle)?;
-        if let Some(owner) = entry.handle.upgrade() {
-            return Some(Connection(owner));
-        }
-        let owner = Arc::new(Handle {
-            endpoint: self.clone(),
-            slot: entry.slot.clone(),
-        });
-        entry.handle = Arc::downgrade(&owner);
-        Some(Connection(owner))
     }
 }
 
-impl State {
-    pub(super) fn incoming(&mut self, now: Instant, incoming: Incoming) {
+impl Routing {
+    /// A connection comes in: refused, asked to prove its address (`answer` is room for that),
+    /// or taken, and then it is to be served.
+    pub(super) fn incoming(
+        &mut self,
+        link: &dyn Link,
+        now: Instant,
+        incoming: Incoming,
+        answer: &mut Vec<u8>,
+    ) -> Option<Arc<Slot>> {
         let limits = &self.config.limits;
         let (max_connections, retry_loopback) = (limits.max_connections, limits.retry_loopback);
         let exempt_loopback = limits.exempt_loopback;
         let source = incoming.remote_address().ip().to_canonical();
         let loopback = source.is_loopback();
         let ip = address::counted(source);
-        if !self.server || self.closing || self.entries.len() >= max_connections {
-            return self.refuse(incoming);
+        answer.clear();
+        if !self.server || self.closing || self.connections.len() >= max_connections {
+            self.refuse(link, incoming, answer);
+            return None;
         }
         if !incoming.remote_address_validated()
             && incoming.may_retry()
             && (!loopback || retry_loopback)
         {
-            let mut buffer = std::mem::take(&mut self.transmit);
-            buffer.clear();
-            match self.endpoint.retry(incoming, &mut buffer) {
-                Ok(transmit) => {
-                    self.transmit = buffer;
-                    self.send_transmit(&transmit, false);
-                }
-                Err(error) => {
-                    self.transmit = buffer;
-                    self.endpoint.ignore(error.into_incoming());
-                }
+            match self.endpoint.retry(incoming, answer) {
+                Ok(transmit) => self.respond(link, &transmit, answer),
+                Err(error) => self.endpoint.ignore(error.into_incoming()),
             }
-            return;
+            return None;
         }
         let counted_ip = if loopback && exempt_loopback {
             None
@@ -107,31 +88,27 @@ impl State {
             Some(ip)
         } else {
             self.refused_per_ip += 1;
-            return self.refuse(incoming);
+            self.refuse(link, incoming, answer);
+            return None;
         };
-        let mut buffer = std::mem::take(&mut self.transmit);
-        buffer.clear();
-        match self.endpoint.accept(incoming, now, &mut buffer, None) {
+        match self.endpoint.accept(incoming, now, answer, None) {
             Ok((handle, conn)) => {
-                self.transmit = buffer;
-                let slot = Slot::new(handle.0);
-                #[cfg_attr(not(feature = "server"), allow(unused_mut))]
-                let mut entry = Entry::new(conn, slot, None, counted_ip);
-                #[cfg(feature = "server")]
-                {
-                    entry.served.lane = self.first_lane;
-                }
-                self.entries.insert(handle.0, entry);
-                self.mark(handle.0);
+                let slot = Slot::new(handle.0, conn, None, self.first_lane);
+                let routed = Routed {
+                    slot: Arc::clone(&slot),
+                    counted_ip,
+                };
+                self.connections.insert(handle.0, routed);
+                Some(slot)
             }
             Err(error) => {
-                self.transmit = buffer;
                 if let Some(ip) = counted_ip {
                     self.forget_ip(ip);
                 }
                 if let Some(transmit) = error.response {
-                    self.send_transmit(&transmit, false);
+                    self.respond(link, &transmit, answer);
                 }
+                None
             }
         }
     }
@@ -143,12 +120,9 @@ impl State {
         self.per_ip.entry(ip).or_default().admit(allowance, now)
     }
 
-    pub(super) fn refuse(&mut self, incoming: Incoming) {
-        let mut buffer = std::mem::take(&mut self.transmit);
-        buffer.clear();
-        let transmit = self.endpoint.refuse(incoming, &mut buffer);
-        self.transmit = buffer;
-        self.send_transmit(&transmit, false);
+    fn refuse(&mut self, link: &dyn Link, incoming: Incoming, answer: &mut Vec<u8>) {
+        let transmit = self.endpoint.refuse(incoming, answer);
+        self.respond(link, &transmit, answer);
     }
 
     pub(super) fn forget_ip(&mut self, ip: IpAddr) {
@@ -156,20 +130,6 @@ impl State {
             per_ip.connections = per_ip.connections.saturating_sub(1);
             if per_ip.connections == 0 && per_ip.handshakes.is_empty() {
                 self.per_ip.remove(&ip);
-            }
-        }
-    }
-
-    pub(super) fn expire(&mut self, now: Instant) {
-        while let Some(&(at, handle)) = self.timers.first() {
-            if at > now {
-                break;
-            }
-            self.timers.pop_first();
-            if let Some(entry) = self.entries.get_mut(&handle) {
-                entry.timer = None;
-                entry.conn.handle_timeout(now);
-                self.mark(handle);
             }
         }
     }

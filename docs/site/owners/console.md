@@ -108,7 +108,7 @@ left out.
 romevi › status
   ...
   syncs       48210 answered · 41 µs each, 9 µs under the world's lock · 31 B in, 412 B out each · 19.8 a second per player
-  threads     transport 24 % · scripts 6 % · requests 1 % of a core
+  threads     transport 9 % · scripts 6 % · requests 1 % of a core
   lanes       2 of 7 at work: 33 % · 31 %
   sent        21.3 MB, 9.8 kB/s on average · players 17.1 MB · entities 2.9 MB · pushes 1.1 MB · session 120.4 kB · files 96.0 kB
   received    1.6 MB, 740 B/s on average · players 1.5 MB · pushes 3.1 kB · session 61.2 kB · files 2.0 kB
@@ -142,21 +142,20 @@ Three lines of `status` say it, all for the last second:
   answered. A game sends 20 a second. While this stays near 20 the server keeps up; when it falls
   with many players on, everyone's movement gets coarser.
 - **`threads`**: how busy the server's main threads are, each in percent of one processor core.
-- **`lanes`**: the threads that answer the players: how many are at work of those the server may
+- **`lanes`**: the threads that serve the players: how many are at work of those the server may
   use, and how busy each is. The server puts one more to work long before the others are busy, so
   that nobody waits when the machine has something else to do for a moment, and lets it rest again
   when there is less to do.
 
 | Thread | Its work |
 | --- | --- |
-| `transport` | Every packet of every player, in and out, with its encryption |
+| `transport` | Reading every packet from the network and handing it to its player's lane |
 | `scripts` | Every resource's scripts. `resources` says which one takes how much |
 | `requests` | Joining, pages' messages and the games' other requests, on many threads together |
 
 One thread can use one core and no more, so a line near 100 % is what holds the server back, even
 when the machine has other cores free. `scripts` near 100 % is a resource's doing: find it with
-`resources`. `transport` near 100 % is the number of players: a faster core helps, more cores do
-not. When **every** lane is at work and near 100 %, the machine has too few cores for the players
+`resources`. When **every** lane is at work and near 100 %, the machine has too few cores for the players
 standing together (or `server.threads` is set too low).
 
 `views left out` after the lanes counts how often a lane found several updates of one player

@@ -64,52 +64,50 @@ impl Stream {
             return Ok(0);
         }
         let id = self.id;
-        let read =
-            self.connection
-                .endpoint()
-                .wait(self.connection.slot(), deadline, |state, slot| {
-                    let entry = state.entry(slot)?;
-                    let mut stream = entry.conn.recv_stream(id);
-                    let mut chunks = match stream.read(true) {
-                        Ok(chunks) => chunks,
-                        // Read to the end and freed already.
-                        Err(ReadableError::ClosedStream) => return Ok(Some(0)),
-                        Err(error) => return Err(io::Error::other(error)),
-                    };
-                    let mut filled = 0;
-                    let mut end = false;
-                    let mut failure = None;
-                    while filled < buf.len() {
-                        match chunks.next(buf.len() - filled) {
-                            Ok(Some(chunk)) => {
-                                buf[filled..filled + chunk.bytes.len()]
-                                    .copy_from_slice(&chunk.bytes);
-                                filled += chunk.bytes.len();
-                            }
-                            Ok(None) => {
-                                end = true;
-                                break;
-                            }
-                            Err(ReadError::Blocked) => break,
-                            Err(ReadError::Reset(code)) => {
-                                failure = Some(stream_error("reset by the peer", code));
-                                break;
-                            }
+        let read = self
+            .connection
+            .endpoint()
+            .wait(self.connection.slot(), deadline, |entry| {
+                let mut stream = entry.conn.recv_stream(id);
+                let mut chunks = match stream.read(true) {
+                    Ok(chunks) => chunks,
+                    // Read to the end and freed already.
+                    Err(ReadableError::ClosedStream) => return Ok(Some(0)),
+                    Err(error) => return Err(io::Error::other(error)),
+                };
+                let mut filled = 0;
+                let mut end = false;
+                let mut failure = None;
+                while filled < buf.len() {
+                    match chunks.next(buf.len() - filled) {
+                        Ok(Some(chunk)) => {
+                            buf[filled..filled + chunk.bytes.len()].copy_from_slice(&chunk.bytes);
+                            filled += chunk.bytes.len();
+                        }
+                        Ok(None) => {
+                            end = true;
+                            break;
+                        }
+                        Err(ReadError::Blocked) => break,
+                        Err(ReadError::Reset(code)) => {
+                            failure = Some(stream_error("reset by the peer", code));
+                            break;
                         }
                     }
-                    if chunks.finalize().should_transmit() {
-                        state.touch(slot.handle);
-                    }
-                    if filled > 0 {
-                        Ok(Some(filled))
-                    } else if end {
-                        Ok(Some(0))
-                    } else if let Some(failure) = failure {
-                        Err(failure)
-                    } else {
-                        Ok(None)
-                    }
-                })?;
+                }
+                if chunks.finalize().should_transmit() {
+                    entry.touch();
+                }
+                if filled > 0 {
+                    Ok(Some(filled))
+                } else if end {
+                    Ok(Some(0))
+                } else if let Some(failure) = failure {
+                    Err(failure)
+                } else {
+                    Ok(None)
+                }
+            })?;
         if read == 0 {
             self.ended.store(true, Ordering::Release);
         }
@@ -121,29 +119,24 @@ impl Stream {
         if data.is_empty() {
             return Ok(0);
         }
-        let id = self.id;
-        self.connection
-            .endpoint()
-            .wait(self.connection.slot(), deadline, |state, slot| {
-                if let Some(reason) = slot.closed.get() {
-                    return Err(reason.clone().into());
+        let (id, slot) = (self.id, self.connection.slot());
+        self.connection.endpoint().wait(slot, deadline, |entry| {
+            if let Some(reason) = slot.closed.get() {
+                return Err(reason.clone().into());
+            }
+            match entry.conn.send_stream(id).write(data) {
+                Ok(written) => {
+                    entry.touch();
+                    Ok(Some(written))
                 }
-                let entry = state.entry(slot)?;
-                match entry.conn.send_stream(id).write(data) {
-                    Ok(written) => {
-                        state.touch(slot.handle);
-                        Ok(Some(written))
-                    }
-                    Err(WriteError::Blocked) => Ok(None),
-                    Err(WriteError::Stopped(code)) => {
-                        Err(stream_error("stopped by the peer", code))
-                    }
-                    Err(WriteError::ClosedStream) => Err(io::Error::new(
-                        io::ErrorKind::BrokenPipe,
-                        "the stream is finished",
-                    )),
-                }
-            })
+                Err(WriteError::Blocked) => Ok(None),
+                Err(WriteError::Stopped(code)) => Err(stream_error("stopped by the peer", code)),
+                Err(WriteError::ClosedStream) => Err(io::Error::new(
+                    io::ErrorKind::BrokenPipe,
+                    "the stream is finished",
+                )),
+            }
+        })
     }
 
     /// Writes all of `data` before the deadline.
@@ -163,11 +156,10 @@ impl Stream {
         let id = self.id;
         self.connection
             .endpoint()
-            .wait(self.connection.slot(), None, |state, slot| {
-                let entry = state.entry(slot)?;
+            .wait(self.connection.slot(), None, |entry| {
                 match entry.conn.send_stream(id).finish() {
                     Ok(()) => {
-                        state.touch(slot.handle);
+                        entry.touch();
                         Ok(Some(()))
                     }
                     Err(FinishError::Stopped(code)) => {
@@ -184,8 +176,7 @@ impl Stream {
         let id = self.id;
         self.connection
             .endpoint()
-            .wait(self.connection.slot(), deadline, |state, slot| {
-                let entry = state.entry(slot)?;
+            .wait(self.connection.slot(), deadline, |entry| {
                 Ok(entry.acknowledged.remove(&id).then_some(()))
             })
     }
@@ -197,10 +188,9 @@ impl Stream {
         let _ = self
             .connection
             .endpoint()
-            .wait(self.connection.slot(), None, |state, slot| {
-                let entry = state.entry(slot)?;
+            .wait(self.connection.slot(), None, |entry| {
                 let _ = entry.conn.send_stream(id).reset(VarInt::from_u32(code));
-                state.touch(slot.handle);
+                entry.touch();
                 Ok(Some(()))
             });
     }
@@ -212,10 +202,9 @@ impl Stream {
         let _ = self
             .connection
             .endpoint()
-            .wait(self.connection.slot(), None, |state, slot| {
-                let entry = state.entry(slot)?;
+            .wait(self.connection.slot(), None, |entry| {
                 let _ = entry.conn.recv_stream(id).stop(VarInt::from_u32(code));
-                state.touch(slot.handle);
+                entry.touch();
                 Ok(Some(()))
             });
         // A read of this stream waiting on another thread ends now (it reads the end).
@@ -228,12 +217,8 @@ impl Stream {
         let _ = self
             .connection
             .endpoint()
-            .wait(self.connection.slot(), None, |state, slot| {
-                let _ = state
-                    .entry(slot)?
-                    .conn
-                    .send_stream(id)
-                    .set_priority(priority);
+            .wait(self.connection.slot(), None, |entry| {
+                let _ = entry.conn.send_stream(id).set_priority(priority);
                 Ok(Some(()))
             });
     }
@@ -304,23 +289,19 @@ impl Drop for Stream {
         if !finish && !stop {
             return;
         }
-        let id = self.id;
-        let _ = self
-            .connection
-            .endpoint()
-            .wait(self.connection.slot(), None, |state, slot| {
-                if slot.closed.get().is_some() {
-                    return Ok(Some(()));
-                }
-                let entry = state.entry(slot)?;
-                if finish {
-                    let _ = entry.conn.send_stream(id).finish();
-                }
-                if stop {
-                    let _ = entry.conn.recv_stream(id).stop(VarInt::from_u32(0));
-                }
-                state.touch(slot.handle);
-                Ok(Some(()))
-            });
+        let (id, slot) = (self.id, self.connection.slot());
+        let _ = self.connection.endpoint().wait(slot, None, |entry| {
+            if slot.closed.get().is_some() {
+                return Ok(Some(()));
+            }
+            if finish {
+                let _ = entry.conn.send_stream(id).finish();
+            }
+            if stop {
+                let _ = entry.conn.recv_stream(id).stop(VarInt::from_u32(0));
+            }
+            entry.touch();
+            Ok(Some(()))
+        });
     }
 }
