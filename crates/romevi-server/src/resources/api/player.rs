@@ -35,28 +35,6 @@ use std::{
     time::Instant,
 };
 
-/// `setPlayerHealth` carried out: whether the health was set, or why not (`gone`, `dead`).
-fn set_health(shared: &crate::app::Hub, player: u64, health: f32) -> (bool, Option<&'static str>) {
-    let player = romevi_session::PlayerId::new(player);
-    let made = shared.decide(|world| world.set_player_health(player, health, Instant::now()));
-    refused_as(made)
-}
-
-/// `setPlayerArmour` carried out: whether the armour was set, or why not (`gone`, `dead`).
-fn set_armour(shared: &crate::app::Hub, player: u64, armour: f32) -> (bool, Option<&'static str>) {
-    let player = romevi_session::PlayerId::new(player);
-    refused_as(shared.decide(|world| world.set_player_armour(player, armour)))
-}
-
-/// A world's answer to a resource's health or armour, as the script hears it.
-fn refused_as(made: Result<(), &'static str>) -> (bool, Option<&'static str>) {
-    match made {
-        Ok(()) => (true, None),
-        Err("no such player") => (false, Some("gone")),
-        Err(_) => (false, Some("dead")),
-    }
-}
-
 mod aim;
 #[cfg(test)]
 mod aim_tests;
@@ -93,6 +71,7 @@ mod health_tests;
 pub(in crate::resources) mod look;
 pub(in crate::resources) use attachments::attachments_of;
 pub(in crate::resources) use look::{LOOK_MADE, with_looks};
+mod health;
 mod holds;
 #[cfg(test)]
 mod holds_tests;
@@ -113,6 +92,7 @@ mod scenery;
 #[cfg(test)]
 mod scenery_tests;
 pub(in crate::resources) mod screens;
+use health::{set_armour, set_health};
 pub(in crate::resources) use money::{money_asked, money_changed};
 #[cfg(test)]
 mod combat_tests;
