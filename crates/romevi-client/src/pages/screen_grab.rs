@@ -128,6 +128,25 @@ pub(crate) fn want(every: Option<Duration>) {
     });
 }
 
+/// Whether the present at `now` has work for a recording: a frame is due, or a copy made before waits to be
+/// handed over.
+pub(crate) fn needs_a_present(now: Instant) -> bool {
+    with(|state| {
+        let Some(every) = state.every else {
+            return false;
+        };
+        let room = state.in_flight + state.ready.len() < GRAB_BUFFERS;
+        let a_frame =
+            room && due(state.last, every, now) && crate::pages::capture::sight::at_the_game(now);
+        a_frame || state.in_flight > 0
+    })
+}
+
+/// Whether a recording waits for frames at `now`, from a player who is at the game.
+pub(crate) fn frames_must_come(now: Instant) -> bool {
+    with(|state| state.every.is_some()) && crate::pages::capture::sight::at_the_game(now)
+}
+
 /// For the drawing, at a present of `shown` at `now`: whether to copy a frame, and the buffer of
 /// at least `bytes` to copy it into, if one is free.
 pub(crate) fn wanted(shown: Shown, bytes: u64, now: Instant) -> Option<Option<ID3D12Resource>> {
@@ -207,6 +226,42 @@ pub(crate) fn give_back(frame: Grabbed) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// As a mod the framework is in a present only when something says so.
+    #[test]
+    fn a_recording_asks_for_the_present_when_a_frame_is_due_or_on_its_way() {
+        use crate::pages::capture::sight;
+        let _alone = crate::pages::permissions::tests::ALONE
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let start = Instant::now();
+        let every = Duration::from_millis(66);
+        want(None);
+        sight::polled(true, start);
+        assert!(
+            !needs_a_present(start) && !frames_must_come(start),
+            "nobody records"
+        );
+        want(Some(every));
+        assert!(needs_a_present(start) && frames_must_come(start));
+        assert!(
+            crate::pages::compose::wanted(1280, 720),
+            "the drawing asks for the present"
+        );
+        let shown = Shown {
+            width: 1280,
+            height: 720,
+            hdr: false,
+        };
+        assert!(wanted(shown, 1, start).is_some(), "the copy begins");
+        // The next frame is not due yet, but the copy has to be handed over.
+        assert!(needs_a_present(start + every / 2));
+        copied(Err("no".to_owned()));
+        assert!(!needs_a_present(start + every / 2));
+        sight::polled(false, start);
+        assert!(!needs_a_present(start + every * 2) && !frames_must_come(start));
+        want(None);
+    }
 
     #[test]
     fn a_frame_is_due_once_its_interval_has_passed() {

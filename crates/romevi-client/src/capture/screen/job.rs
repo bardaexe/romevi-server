@@ -23,6 +23,8 @@ use crate::pages::screen_grab;
 const IDLE: Duration = Duration::from_millis(200);
 /// An encoder fed all this while that gives nothing ends the recording.
 pub(super) const SILENT: Duration = Duration::from_secs(3);
+/// A recording ends when no picture came for this long although the player is at the game.
+pub(super) const NO_PICTURE: Duration = Duration::from_secs(5);
 /// Why a recording ends whose parts wait too long.
 const SLOW: &str = "its upload could not keep up";
 /// Nanoseconds a second.
@@ -91,6 +93,7 @@ impl Job {
         let mut begun = None;
         let mut end = 0;
         let mut heard = Instant::now();
+        let mut pictured = Instant::now();
         while !self.shared.stop.load(Ordering::Acquire) {
             self.shared.alive(Instant::now());
             if !self.hear(writer, sound) {
@@ -102,10 +105,17 @@ impl Job {
                     self.shared.broke(End::Failed, &why);
                     break;
                 }
-                // No frame (the player is away): no answer to wait for either.
-                heard = Instant::now();
+                // No frame: no answer of the encoder's to wait for either.
+                let now = Instant::now();
+                heard = now;
+                if without_picture(&mut pictured, now, screen_grab::frames_must_come(now)) {
+                    self.shared
+                        .broke(End::Failed, "the game's picture does not come");
+                    break;
+                }
                 continue;
             };
+            pictured = Instant::now();
             let (width, height) = self.size;
             let picture = frame.read(|view| convert::nv12(view, width, height));
             if let Some(sound) = sound {
@@ -180,6 +190,15 @@ impl Job {
             .into_iter()
             .all(|part| self.upload.push(self.id, part))
     }
+}
+
+/// Whether pictures that `must_come` have not for [`NO_PICTURE`], the last at `pictured`: none is waited for
+/// while the player is away.
+pub(super) fn without_picture(pictured: &mut Instant, now: Instant, must_come: bool) -> bool {
+    if !must_come {
+        *pictured = now;
+    }
+    now.saturating_duration_since(*pictured) >= NO_PICTURE
 }
 
 /// Ticks of [`TIMESCALE`] from `begun` to `at`.

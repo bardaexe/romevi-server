@@ -324,10 +324,12 @@ pub(crate) fn frame(now: Instant) {
             let broken = upload.as_ref().and_then(|upload| upload.broken(*id));
             let kind = running.source.kind();
             let standing = permissions::standing(kind.name());
+            // A launcher that says nothing any more allows nothing any more.
+            let unsaid = (standing == Standing::Unknown).then_some(End::Failed);
             let moment = Now {
                 at: now,
                 at_the_game,
-                launcher: listed::over(*id, now),
+                launcher: listed::over(*id, now).or(unsaid),
                 still_allowed: !matches!(standing, Standing::Refused(_)),
                 voice_on: kind != Kind::Microphone || voice_on,
                 upload: broken.or(running.source.broken(now)),

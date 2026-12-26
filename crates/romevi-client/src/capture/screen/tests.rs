@@ -228,3 +228,28 @@ fn what_a_screen_recording_costs() {
         std::fs::write(folder.join(format!("screen-{}.mp4", size.0)), made.file).unwrap();
     }
 }
+
+#[test]
+fn a_recording_without_a_picture_ends_unless_the_player_is_away() {
+    let start = Instant::now();
+    let mut pictured = start;
+    let late = start + job::NO_PICTURE;
+    assert!(!job::without_picture(
+        &mut pictured,
+        late - Duration::from_millis(1),
+        true
+    ));
+    assert!(
+        !job::without_picture(&mut pictured, late, false),
+        "away: nothing is waited for"
+    );
+    assert!(
+        !job::without_picture(&mut pictured, late, true),
+        "back: counted from here"
+    );
+    assert!(job::without_picture(
+        &mut pictured,
+        late + job::NO_PICTURE,
+        true
+    ));
+}

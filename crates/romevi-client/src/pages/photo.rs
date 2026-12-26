@@ -14,6 +14,7 @@
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use romevi_session::Order;
 use romevi_session::packet::ToServer;
@@ -52,6 +53,8 @@ pub(crate) enum Layout {
 struct State {
     /// Orders not yet taken.
     waiting: VecDeque<Ask>,
+    /// Since when they wait for the launcher to say whether they are allowed.
+    unsaid: Option<Instant>,
     /// The photo being taken or encoded.
     taking: Option<Ask>,
     /// What goes to the server, oldest first.
@@ -60,6 +63,7 @@ struct State {
 
 static STATE: Mutex<State> = Mutex::new(State {
     waiting: VecDeque::new(),
+    unsaid: None,
     taking: None,
     outbox: VecDeque::new(),
 });
@@ -87,6 +91,7 @@ pub(crate) fn receive(orders: &[Order]) {
 /// not one that waits for its frame, was just taken or is being sent.
 pub(crate) fn taken_back(refusal: Refusal) {
     with(|state| {
+        state.unsaid = None;
         let mut gone: Vec<u64> = state.waiting.drain(..).map(|ask| ask.id).collect();
         // The one under way ends once it is encoded.
         gone.extend(state.taking.take().map(|ask| ask.id));
@@ -123,15 +128,32 @@ pub(crate) fn next() -> Option<Ask> {
     })
 }
 
+/// How long a photo waits for a launcher that has not said whether it is allowed: one that comes much
+/// later nobody expects any more.
+const LAUNCHER_PATIENCE: Duration = Duration::from_secs(10);
+
 /// Whether [`next`] would give a photo to take. Orders the player does not allow are refused here; while
-/// the launcher has not said, they wait.
+/// the launcher has not said, they wait for [`LAUNCHER_PATIENCE`].
 pub(crate) fn waiting() -> bool {
+    waiting_at(Instant::now())
+}
+
+fn waiting_at(now: Instant) -> bool {
     if !with(|state| state.taking.is_none() && !state.waiting.is_empty()) {
         return false;
     }
     match permissions::standing(SCREENSHOTS) {
-        Standing::Allowed => true,
-        Standing::Unknown => false,
+        Standing::Allowed => {
+            with(|state| state.unsaid = None);
+            true
+        }
+        Standing::Unknown => {
+            let since = with(|state| *state.unsaid.get_or_insert(now));
+            if now.saturating_duration_since(since) >= LAUNCHER_PATIENCE {
+                taken_back(Refusal::NoLauncher);
+            }
+            false
+        }
         Standing::Refused(why) => {
             taken_back(why);
             false
@@ -342,6 +364,14 @@ mod tests {
         assert!(!waiting() && requests().is_empty());
         permissions::tests::heard(&[], &[]);
         refused(&requests(), &[5], Refusal::NotAsked);
+        // A launcher that never says it: the photo is not taken much later.
+        permissions::clear();
+        receive(&[order(6)]);
+        let start = Instant::now();
+        assert!(!waiting_at(start) && !waiting_at(start + LAUNCHER_PATIENCE / 2));
+        assert!(with(|state| state.outbox.is_empty()));
+        assert!(!waiting_at(start + LAUNCHER_PATIENCE));
+        refused(&requests(), &[6], Refusal::NoLauncher);
         clear();
         permissions::clear();
     }
