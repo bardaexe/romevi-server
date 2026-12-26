@@ -26,7 +26,7 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | `romevi-quic` | QUIC transport, and (with its `server` feature) the sealed tunnel of an owner's relay | none |
 | `romevi-relay` | The relay an owner hosts (`romevi-relay` program): the players' port, the link to its game server, the flow table; the link's server side and the secret, which the server uses | `romevi-quic` |
 | `romevi-session` | The protocol as plain types and codecs. No sockets, no threads, no statics | none |
-| `romevi-natives` | The natives table (`data/natives.tsv`), name search, argument checks, call layout; which kind of item each of the game's unlock ids is (`data/unlock-kinds.bin`, `unlocks`) | `romevi-session` (the wire form of an entity or player argument, `native_args`) |
+| `romevi-natives` | The natives table (`data/natives.tsv`), name search, argument checks, call layout; which arguments are whole numbers (`data/plain-numbers.tsv`, written by `tools/natives/plain_numbers.py`); which kind of item each of the game's unlock ids is (`data/unlock-kinds.bin`, `unlocks`) | `romevi-session` (the wire form of an entity or player argument, `native_args`) |
 | `romevi-link` | The protocol over QUIC: the game's connection, push stream, files stream, inspect, the in-memory pipe, the headless player (`headless/`: route, path, pilot, bot) | `romevi-session`, `romevi-quic` |
 | `romevi-voice` | Proximity voice | `romevi-session` (the `VOICE` datagram lane) |
 | `romevi-prompts` | Key prompts (GPL) | none |

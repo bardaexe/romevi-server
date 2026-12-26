@@ -75,7 +75,7 @@ fn read_line(line: &'static str, bad: &dyn Fn(&str) -> String) -> Result<Native,
     }
     let hash = u64::from_str_radix(hash, 16).map_err(|_| bad("the hash"))?;
     let offset = u64::from_str_radix(offset, 16).map_err(|_| bad("the handler"))?;
-    let parameters = parameters
+    let mut parameters = parameters
         .split(',')
         .filter(|p| !p.is_empty())
         .map(|parameter| {
@@ -89,7 +89,6 @@ fn read_line(line: &'static str, bad: &dyn Fn(&str) -> String) -> Result<Native,
         })
         .collect::<Option<Vec<Parameter>>>()
         .ok_or_else(|| bad("a parameter"))?;
-    let mut parameters = parameters;
     give_layouts(&mut parameters, layouts, bad)?;
     let pools = pool_handles(&parameters, pool_column, bad)?;
     let (kind, cells) = match returns.split_once('/') {
@@ -115,6 +114,7 @@ fn read_line(line: &'static str, bad: &dyn Fn(&str) -> String) -> Result<Native,
         aliases,
         denied: flags == "deny",
         framework_only: flags == "framework-only",
+        plain_cells: 0,
         pools,
     })
 }
@@ -205,7 +205,9 @@ pub(super) static SOURCE: &str = include_str!("../data/natives.tsv");
 static TABLE: LazyLock<Table> = LazyLock::new(|| {
     #[cfg(test)]
     PARSES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    Table::parse(SOURCE).expect("the built-in native table")
+    let mut table = Table::parse(SOURCE).expect("the built-in native table");
+    super::plain::mark(&mut table.natives, super::plain::SOURCE);
+    table
 });
 
 /// How often [`TABLE`] was parsed: once at most.

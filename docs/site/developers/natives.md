@@ -373,8 +373,8 @@ errors you may see:
   `local request, part = Native.Misc._GET_APPEARANCE_OF_OUTFIT_COLLECTION(collection)`, then
   `Native.Misc._HAS_OUTFIT_REQUEST_LOADED(request, part)`.
 - **A number that points into memory in use is refused**, with an error naming the native, the
-  parameter and your resource. The game keeps the memory a 32-bit number could reach empty, so a
-  number cannot be aimed at memory.
+  parameter and your resource. An `int` that the native only uses as a whole number, such as a
+  bone, a count or a hash, is never refused for it.
 - **Pointers.** Where a native takes a pointer, give `Native.Out(kind)`, a `Native.Struct` or,
   for a GUID, its handle. Never a number. A field of a struct that holds an address stays
   empty: a struct cannot carry an address either, and what comes back never shows one.

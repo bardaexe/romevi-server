@@ -1466,8 +1466,8 @@ C6FC12853E50A12C	44BE5C0	HUD	_GET_CAR_AUTOPILOT_STATE	traced	int	vehicle:Vehicle
 C0DFB7B3685F237B	44BE730	HUD	_GET_HOOKED_FISH_STATE	traced	BOOL	ped:Ped,outState:int*			
 6F0BCBDE39C5E783	44BF670	HUD	_GET_STORED_MESSAGES	traced	Any	i0:int,i1:int,i2:int			
 F5680C120E9A5A0A	44BF610	HUD	_GET_STORED_MESSAGE_COUNT	traced	Hash	i0:int		deny	
-3D12B03B73A11760	44BFD00	HUD	_INSERT_LIST_MENU_ITEM	traced	void	unused0:int,b1:BOOL,b2:BOOL,b3:BOOL,i4:int			
-D508CB8181F36F94	44BFBC0	HUD	_INSERT_LIST_MENU_ITEM_WITH_SUBTEXT	traced	void	unused0:int,unused1:int,b2:BOOL,b3:BOOL,b4:BOOL,i5:int			
+3D12B03B73A11760	44BFD00	HUD	_INSERT_LIST_MENU_ITEM	traced	void	text:ScrHandle,b1:BOOL,b2:BOOL,b3:BOOL,i4:int			
+D508CB8181F36F94	44BFBC0	HUD	_INSERT_LIST_MENU_ITEM_WITH_SUBTEXT	traced	void	text:ScrHandle,subtext:ScrHandle,b2:BOOL,b3:BOOL,b4:BOOL,i5:int			
 018EAFFAA2C501E5	3758A20	HUD	_IS_LOCALIZED_TEXT_EMPTY	vise:proposed	BOOL	text:Any*			
 3F6D1CC3BE72B720	44C0B60	HUD	_IS_UI_MESSAGE_QUEUE_EMPTY	traced	BOOL				
 C3D88B09FDB62E69	44C1670	HUD	_PLAY_HUD_MESSAGE_00	vise:proposed	Hash	message:Any*		deny	
@@ -4227,10 +4227,10 @@ CD4EDA6803090AFB	44FBF20	PLAYER	_ADD_INTERACTION_GROUP_FLAG	traced	void	interact
 A484B343073ABC02	44FBFC0	PLAYER	_ADD_INTERACTION_OPTION	traced	int	interactionGroup:int,option:Hash				interactionGroup=handles
 48226A6B6C29437C	44FBF70	PLAYER	_ADD_INTERACTION_OPTION_FLAG	traced	void	interaction:int,flag:Hash				interaction=handles
 B18B4F1089F9F7DD	44FC270	PLAYER	_ADD_PLAYER_DISCOVERABLE_SUPPRESSION	vise:proposed	void	player:int,any1:Any,i2:int	_ADD_TO_PLAYER_LIST		
-B7A6FCE3C95BF442	44FDD70	PLAYER	_ADD_PLAYER_INTERACTIVE_FOCUS_AREA_AT_COORDS	traced	void	player:int,coords:Vector3,hash2:Hash,unused4:int,unused5:Any*,vec5:Vector3,entity:Entity,i7:int,f8:float		deny	
+B7A6FCE3C95BF442	44FDD70	PLAYER	_ADD_PLAYER_INTERACTIVE_FOCUS_AREA_AT_COORDS	traced	void	player:int,coords:Vector3,hash2:Hash,unused4:Any*,unused5:Any*,vec5:Vector3,entity:Entity,i7:int,f8:float		deny	
 53B7109E57A7520A	44FDEF0	PLAYER	_ADD_PLAYER_INTERACTIVE_FOCUS_AREA_ON_ENTITY	traced	void	player:int,entity:Entity,hash2:Hash,unused4:Any*,unused5:Any*,b5:BOOL,vec6:Vector3,entity2:Entity,i8:int,f9:float,vec10:Vector3		deny	
-1F402CF6851761F3	44FDA50	PLAYER	_ADD_PLAYER_INTERACTIVE_FOCUS_PRESET_AT_COORDS	traced	void	player:int,coords:Vector3,hash2:Hash,unused4:int,unused5:Any*,vec5:Vector3,entity:Entity,i7:int,f8:float		deny	
-1C4C804DE367770C	44FDBD0	PLAYER	_ADD_PLAYER_INTERACTIVE_FOCUS_PRESET_ON_ENTITY	traced	void	player:int,entity:Entity,hash2:Hash,unused4:int,unused5:Any*,b5:BOOL,vec6:Vector3,entity2:Entity,i8:int,f9:float,vec10:Vector3		deny	
+1F402CF6851761F3	44FDA50	PLAYER	_ADD_PLAYER_INTERACTIVE_FOCUS_PRESET_AT_COORDS	traced	void	player:int,coords:Vector3,hash2:Hash,unused4:Any*,unused5:Any*,vec5:Vector3,entity:Entity,i7:int,f8:float		deny	
+1C4C804DE367770C	44FDBD0	PLAYER	_ADD_PLAYER_INTERACTIVE_FOCUS_PRESET_ON_ENTITY	traced	void	player:int,entity:Entity,hash2:Hash,unused4:Any*,unused5:Any*,b5:BOOL,vec6:Vector3,entity2:Entity,i8:int,f9:float,vec10:Vector3		deny	
 B2320252A44A6C95	44FE090	PLAYER	_ADD_PLAYER_INTERACTIVE_FOCUS_TARGET_AT_COORDS	traced	void	player:int,coords:Vector3,i2:int,vec3:Vector3,entity:Entity,i5:int,f6:float			
 1D5E427E8092F3F2	44FE130	PLAYER	_ADD_PLAYER_INTERACTIVE_FOCUS_TARGET_ON_ENTITY	traced	void	player:int,entity:Entity,i2:int,vec3:Vector3,entity2:Entity,i5:int			
 7242767019B55A14	44FC0D0	PLAYER	_ADD_RELATIONSHIP_EVENT	traced	void	event:int			
@@ -4888,11 +4888,11 @@ B485741871C710D6	4A8C9D0	SCRIPT	_RECORD_SCRIPT_INSTANCE_OUTCOME	traced	void	inst
 C602C2023F669712	4A8CAA0	SCRIPT	_REFRESH_SCRIPT_INSTANCE_TIMER	traced	void	instance:int,b1:BOOL				instance=instances
 34A1259D3B92244B	3CD5730	SCRIPT	_REGISTER_GAMEMODE_CALLBACK	vise:proposed	void	callback:Any*		deny	
 AD59FE9380432403	3CD5780	SCRIPT	_REGISTER_GLOBAL_CALLBACK	traced	void	callback:Hash64		deny	
-23C6CA4EAF1F38F6	450B160	SCRIPT	_REGISTER_GLOBAL_SAVE_DATA	traced	void	unused0:int,unused1:int,unused2:Any*		deny	
+23C6CA4EAF1F38F6	450B160	SCRIPT	_REGISTER_GLOBAL_SAVE_DATA	traced	void	unused0:Any*,unused1:Any*,unused2:Any*		deny	
 BAEC6F3F2E276FB6	4460C20	SCRIPT	_REGISTER_HASH_CALLBACK	vise:proposed	void	hash:int,callback:Any		deny	
 06553FFF8EA70F66	450B2E0	SCRIPT	_REGISTER_SAVE_DATA_CALLBACK	vise:proposed	void	callback:Any*,i1:int		deny	
-10440F8E0FE74B32	450B390	SCRIPT	_REGISTER_SAVE_DATA_STRUCT	traced	void	unused0:int,unused1:int,i2:int,unused3:Any*		deny	
-4EA87858C27B335A	450B510	SCRIPT	_REGISTER_SAVE_DATA_WRAPPED	traced	void	unused0:int,unused1:int,i2:int,unused3:Any*		deny	
+10440F8E0FE74B32	450B390	SCRIPT	_REGISTER_SAVE_DATA_STRUCT	traced	void	unused0:Any*,unused1:Any*,i2:int,unused3:Any*		deny	
+4EA87858C27B335A	450B510	SCRIPT	_REGISTER_SAVE_DATA_WRAPPED	traced	void	unused0:Any*,unused1:Any*,i2:int,unused3:Any*		deny	
 50F5DDF10038C824	29CC570	SCRIPT	_REGISTER_SCRIPT_EVENT_HANDLER	traced	void	ref0:Any*		deny	
 7F60561B4C0BEB25	3E8ED90	SCRIPT	_REGISTER_SCRIPT_TIMER	traced	Hash	i0:int,ref1:Any*,durationMs:int,i3:int		deny	
 C1D326E309B1F532	4461230	SCRIPT	_REQUEST_SCRIPT_WITH_NAME_HASH_ASYNC	vise:proposed	Any	nameHash:int,cancelToken:Any,taskTypeToken:int			
@@ -4922,7 +4922,7 @@ BD005E57FD17BD69	3E924C0	SCRIPT	_SIGNAL_SCRIPT_SHUTDOWN_COMPLETE	traced	void
 C148E39994ED217E	29CC5D0	SCRIPT	_START_WATCHING_SCRIPT_ITEM	traced	void	slot:int,i1:int			
 6E17E8E6D54EB2D2	3E92610	SCRIPT	_STOP_SCRIPT_TIMER	traced	void	timer:int*			
 36A8BA7B778D681D	29CC620	SCRIPT	_STOP_WATCHING_SCRIPT_ITEM	traced	void	slot:int,i1:int			
-E220C2324E227F3C	4465310	SCRIPT	_SUBMIT_SCRIPT_EVENT	traced	void	unused0:int,unused1:Any*,unused2:int		deny	
+E220C2324E227F3C	4465310	SCRIPT	_SUBMIT_SCRIPT_EVENT	traced	void	unused0:Any*,unused1:Any*,unused2:int		deny	
 9B712EB409038D31	4465250	SCRIPT	_SUBMIT_SCRIPT_EVENT_TO_THREAD	vise:proposed	void	any0:Any,any1:Any*,i2:int		deny	
 E39FA1BCB7FD8F66	44653D0	SCRIPT	_SYNC_GET_DATA_AS_OBJECT_OF_TYPE	vise:proposed	BOOL	i0:int,any1:Any,ref2:Any*	_TAG_GET_DATA_OF_TYPE		
 ED88418E78E0E0C3	44656E0	SCRIPT	_SYNC_GET_DATA_LIST	traced	BOOL	estate:int,i1:int,ref2:Any*,any3:Any*			
@@ -5449,7 +5449,7 @@ F5B6A5D706FBD80F	44C7010	TASK	TASK_KNOCKED_OUT	traced	void	ped:Ped,duration:int,
 CC398F7355E68EE2	44C7070	TASK	TASK_LEAD_AND_CONVERSE	cross-title-identity	void	entity:Entity,ped:Ped,routeHashAndMode:Hash64,unused08:Any,coords:Vector3,waypointRecordingAnd24:Hash64,value28AndFloat2C:Hash64,flag30AndValue34:Hash64,flags38:Hash64,float40AndEntity44:Hash64,entity48:Hash64,entity50:Hash64,unused58:Any,vector60:Vector3,f70:float,unused78:Any,b18:BOOL,f19:float,f20:float,angle:float,f22:float,f23:float			
 C090DDB8AFB2AB20	44C7440	TASK	TASK_LEAVE_ANY_VEHICLE	traced	void	ped:Ped,delayTime:int,flags:int			
 5B6F41FD2C24319E	44C74A0	TASK	TASK_LEAVE_VEHICLE	traced	void	ped:Ped,vehicle:Vehicle,flags:int,unkPed:Ped,floatAndValue:Hash64,delayTime:int			
-794E332BFAC1C285	44C7530	TASK	TASK_LOOK_AT_ENTITY	traced	void	entity:Entity,unused2:int,unused3:int,i3:int,b4:BOOL,i5:int,unused7:int			
+794E332BFAC1C285	44C7530	TASK	TASK_LOOK_AT_ENTITY	traced	void	entity:Entity,unused2:ScrHandle,unused3:ScrHandle,i3:int,b4:BOOL,i5:int,unused7:int			
 4C72E4F5B7D3662F	44C7610	TASK	TASK_MELEE	traced	int	settings:Any*			settings=in48
 5B775F9D69A86E56	4BFA0F0	TASK	TASK_OPEN_VEHICLE_DOOR	traced	void	ped:Ped,vehicle:Vehicle,timeOut:int,seat:int,speed:float			
 68117E542D0E3AC3	44C7670	TASK	TASK_PARACHUTE	xbox-abi-reviewed	void	ped:Ped,unusedFlag1:BOOL,unusedFlag2:BOOL			

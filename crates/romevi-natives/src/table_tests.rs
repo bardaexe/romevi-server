@@ -426,7 +426,8 @@ fn domain_fields(domain: &Domain) -> (&str, &str, &[usize]) {
 fn the_loaded_table_equals_a_fresh_parse() {
     load();
     let loaded = table();
-    let fresh = table::Table::parse(table::SOURCE).unwrap();
+    let mut fresh = table::Table::parse(table::SOURCE).unwrap();
+    plain::mark(&mut fresh.natives, plain::SOURCE);
     assert_eq!(loaded.natives, fresh.natives);
     assert_eq!(loaded.by_hash, fresh.by_hash);
     assert_eq!(loaded.by_name, fresh.by_name);

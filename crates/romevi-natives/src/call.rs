@@ -84,8 +84,10 @@ pub struct Call<'a> {
     pub(super) results: NonNull<u64>,
     /// The argument cells filled.
     pub(super) count: usize,
-    /// A bit per argument cell that holds a number a script gave.
+    /// A bit per argument cell that holds a number a script gave, and of those the ones the handler
+    /// reads as whole numbers and nothing else ([`crate::plain`]).
     pub(super) numbers: u64,
+    pub(super) plain: u64,
     /// The buffers the native writes into, and what was asked of each, in parameter order.
     pub(super) outs: [Option<Buffer>; MAX_OUTS],
 }
@@ -149,8 +151,20 @@ impl Call<'_> {
 
     /// The numbers a script gave for one-cell `int`, `Any` and handle parameters, as the
     /// native gets them: the parameter's index (from 0) and its 32 bits. Strings and buffers
-    /// ROME VI made are not among them; nor are hashes, model keys and entities.
+    /// ROME VI made are not among them; nor are hashes, model keys, entities, and an `int` the
+    /// handler reads as a whole number and nothing else ([`Native::reads_plain_number`]).
     pub fn numbers(&self) -> impl Iterator<Item = (usize, u32)> + '_ {
+        self.numbers_in(self.numbers & !self.plain)
+    }
+
+    /// [`Call::numbers`] and the whole numbers with them: for a game the list of those was not read
+    /// from ([`crate::plain_numbers_build`]).
+    pub fn every_number(&self) -> impl Iterator<Item = (usize, u32)> + '_ {
+        self.numbers_in(self.numbers)
+    }
+
+    /// The numbers of the cells `marked`.
+    fn numbers_in(&self, marked: u64) -> impl Iterator<Item = (usize, u32)> + '_ {
         let cells = self.cells();
         let mut cell = 0;
         self.native
@@ -160,7 +174,7 @@ impl Call<'_> {
             .filter_map(move |(index, parameter)| {
                 let at = cell;
                 cell += parameter.kind.cells();
-                (self.numbers & (1 << at) != 0).then(|| (index, cells[at] as u32))
+                (marked & (1 << at) != 0).then(|| (index, cells[at] as u32))
             })
     }
 
@@ -215,6 +229,7 @@ pub fn marshal<'a>(
         results: unsafe { cells.add(CALL_CELLS) },
         count: 0,
         numbers: 0,
+        plain: 0,
         outs: [None; MAX_OUTS],
     };
     for (index, (parameter, value)) in native.parameters.iter().zip(args).enumerate() {
@@ -233,25 +248,7 @@ fn push_argument(
 ) -> Result<(), Failure> {
     let wrong = || Failure::Refused(mistake(native, index, "another kind of value"));
     match parameter.kind {
-        Kind::Int | Kind::Int32 => match value {
-            // A pool handle is a whole number only.
-            Value::String(text)
-                if parameter.written == "Any" && !native.takes_pool_handle(index) =>
-            {
-                let address = text_address(call, wrong, text, Kind::Text)?;
-                call.push(address);
-            }
-            Value::Number(number)
-                if parameter.written == "Any"
-                    && whole(value).is_none()
-                    && !native.takes_pool_handle(index) =>
-            {
-                let number = number.as_f64().ok_or_else(wrong)?;
-                call.push_number((number as f32).to_bits());
-            }
-            Value::Number(_) => call.push_number(whole(value).ok_or_else(wrong)? as u32),
-            _ => return Err(wrong()),
-        },
+        Kind::Int | Kind::Int32 => push_whole(call, native, index, parameter, value)?,
         Kind::Hash64 => call.push(
             match value {
                 Value::String(_) if parameter.takes_model() => model(value),
@@ -291,6 +288,41 @@ fn push_argument(
             let address = pointer_address(call, native, index, declared, value)?;
             call.push(address);
         }
+    }
+    Ok(())
+}
+
+/// Lays out argument `index` of `native`, an `int`, an `Any` or a handle: one cell.
+fn push_whole(
+    call: &mut Call<'_>,
+    native: &Native,
+    index: usize,
+    parameter: &Parameter,
+    value: &Value,
+) -> Result<(), Failure> {
+    let wrong = || Failure::Refused(mistake(native, index, "another kind of value"));
+    match value {
+        // A pool handle is a whole number only.
+        Value::String(text) if parameter.written == "Any" && !native.takes_pool_handle(index) => {
+            let address = text_address(call, wrong, text, Kind::Text)?;
+            call.push(address);
+        }
+        Value::Number(number)
+            if parameter.written == "Any"
+                && whole(value).is_none()
+                && !native.takes_pool_handle(index) =>
+        {
+            let number = number.as_f64().ok_or_else(wrong)?;
+            call.push_number((number as f32).to_bits());
+        }
+        Value::Number(_) => {
+            let number = whole(value).ok_or_else(wrong)? as u32;
+            if native.reads_plain_number(index) {
+                call.plain |= 1 << call.count;
+            }
+            call.push_number(number);
+        }
+        _ => return Err(wrong()),
     }
     Ok(())
 }
