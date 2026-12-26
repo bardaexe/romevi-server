@@ -260,6 +260,17 @@ Player.OnMoneyChanging(function(player, change)
 end)
 ```
 
+### While a page has the machine
+
+A resource can put its own page on the glass of the game's cash machines while players use them
+(see "A screen the player uses" in [Pages in the world](world-pages.md)). While a player's
+screen shows such a page, the game's own menu still runs under it, unseen: so every transfer the
+player's game makes by itself in that time is refused at once, without asking
+`Player.OnMoneyChanging`, and the game is given the server's balances back. Gains and spends are
+asked as always. The page moves money with the server's methods instead:
+[`player:Deposit`](ref:method/Player:Deposit) and `player:Withdraw`, called from the page's
+`Nui.call` handlers on the server.
+
 ## Running your own money
 
 A server whose resources keep money their own way (per character, in several currencies, shown

@@ -86,6 +86,8 @@ pub(crate) fn pages() -> Vec<Page> {
             id: 3,
             models: vec![0x1111_2222_3333_4444],
             index: Some(0),
+            used: true,
+            hold: vec![0x4CF8_71D0],
         },
     ]
 }

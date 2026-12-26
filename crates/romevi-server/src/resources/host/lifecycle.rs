@@ -415,6 +415,7 @@ impl Host {
     pub(super) fn stopped(&self, name: &str) {
         crate::resources::api::phone::lock(&self.phones).stopped(name);
         player::stopped(&self.book, name);
+        player::screens::stopped(&self.book, name);
         crate::resources::gameui::lock(&self.ui)
             .registry
             .stopped(name);

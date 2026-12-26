@@ -292,5 +292,11 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             resource: "hud".into(),
             effects: 3,
         },
+        ToServer::ScreenUsed {
+            resource: "bank".into(),
+            model: 0x1111_2222_3333_4444,
+            position: [10.0, 20.0, 30.0],
+            on: true,
+        },
     ]
 }

@@ -128,6 +128,7 @@ src/world/marks/game.rs::target: GET_ENTITY_COORDS/2
 src/world/marks/game.rs::make: _CREATE_MARKER
 src/world/marks/game.rs::remove: _REMOVE_MARKER/1
 src/world/model_screens/game.rs::model_and_place: GET_ENTITY_MODEL GET_ENTITY_COORDS/2
+src/world/model_screens/game.rs::take_action: IS_CONTROL_JUST_PRESSED/2 DISABLE_CONTROL_ACTION/3
 src/world/models.rs::tick: REQUEST_MODEL/2 HAS_MODEL_LOADED SET_MODEL_AS_NO_LONGER_NEEDED
 src/world/objects/copies.rs::state: GET_ENTITY_COORDS/2 GET_ENTITY_ROTATION/2 GET_ENTITY_SPEED_VECTOR/2
 src/world/objects/copies.rs::made: SET_ENTITY_AS_MISSION_ENTITY/3

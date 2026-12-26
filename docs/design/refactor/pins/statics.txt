@@ -65,6 +65,7 @@ romevi-client: static IMAGE: Cell<*const Image> = const { Cell::new(std::ptr::nu
 romevi-client: static INBOX: Mutex<Inbox> = Mutex::new(Inbox { become_look: None, preview: None, answers: Vec::new(), })
 romevi-client: static INCOMING: Mutex<Vec<Arrived>> = Mutex::new(Vec::new())
 romevi-client: static INPUT: Mutex<Option<Input>> = Mutex::new(None)
+romevi-client: static INPUT_BLOCKED: AtomicBool = AtomicBool::new(false)
 romevi-client: static INTERIORS: Mutex<Option<Interiors>> = Mutex::new(None)
 romevi-client: static KEPT: Mutex<Kept<Original>> = Mutex::new(Kept::new())
 romevi-client: static KEPT: Mutex<Kept> = Mutex::new(Kept { parts: BTreeMap::new(), next: 0, })

@@ -217,6 +217,55 @@ BankScreen:RunForAll()
 The model names above are props of the game's cash machines as the docs' catalog lists them;
 whether each carries the screen has to be seen in the game.
 
+### A screen the player uses
+
+A cash machine's screen is up only while the player uses the machine, and the game's own menu
+still runs behind the page. With `use = true` the framework treats the screen being up as a visit:
+
+- The visit opens when the page is on the glass (`shown`), not when the game's own picture
+  stayed there. It ends when the game takes the screen down, or when the player walks more than
+  5 metres away for 3 seconds. `dui:GetModelScreen().used` is true meanwhile.
+- The player's server hears it: [`Player.OnModelScreenOpened`](ref:hook/Player.OnModelScreenOpened)
+  and `Player.OnModelScreenClosed`, and [`player:GetModelScreen()`](ref:method/Player:GetModelScreen)
+  while it lasts. The server takes it only for a resource that runs and has `dui_pages`, for a
+  machine within 10 metres of the player, one screen a player at a time, and at most for 10
+  minutes.
+- While it lasts, a transfer the game's hidden menu makes is refused: move money with
+  `player:Deposit` and `player:Withdraw` from the page's `Nui.call` handlers on the server.
+- `hold` names up to 16 of the game's actions (`'INPUT_...'` or their ids) that are the page's
+  during the visit: the game does not act on them, and
+  [`dui:WasActionPressed(action)`](ref:method/Dui:WasActionPressed) says when one went down. The
+  first half second of a visit counts no press (the one that started it). Not while the game's
+  menu or a page has the keyboard. Never hold the player's movement. Which actions a machine's
+  menu answers to still needs finding in the game; the keyboard always comes through
+  `Key.WasPressed`.
+
+```lua
+local Bank = InGameFunction(function(machines)
+    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })
+    glass:SetOnModelScreen(machines, { use = true })
+    while true do
+        local screen = glass:GetModelScreen()
+        if screen ~= nil and screen.used then
+            for _, key in ipairs({ 'UP', 'DOWN', 'RETURN' }) do
+                if Key.WasPressed(key) then glass:Send({ key = key }) end
+            end
+        end
+        Thread.Wait(0)
+    end
+end)
+
+Bank:RunForAll({ 'prop_am_atm_03a', 'prop_am_atm_05a' })
+
+Nui.OnCallback('deposit', function(player, data)
+    if player:GetModelScreen() == nil then return { ok = false } end
+    return { ok = player:Deposit(math.tointeger(tonumber(data.amount)) or 0) }
+end)
+```
+
+The package's example resources include a whole bank page as `atm-screen`. A screen the player
+uses is new and still needs checking in the game.
+
 ### Finding the models that carry a screen
 
 Start the game with the developer switch `ROMEVI_SCREENS_TRACE=1` (in the launcher's developer

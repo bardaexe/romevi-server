@@ -7,8 +7,9 @@
 -- The game's primitives (ingame/game/dui.rs): duiCreate(page, width, height, transparent, fps)
 -- -> id; duiQuad(id, name, x, y, z, pitch, roll, heading, width, height); duiSend(id, data);
 -- duiDelete(id) -> boolean; duiPhone(id, on); duiPhoneApp(id, app); duiPhoneOpen(id) (ingame/game/
--- dui_phone.rs); duiModelScreen(id, models, index) -> boolean; duiModelScreenNow(id) -> entity,
--- model, x, y, z, shown or nil (ingame/game/dui_model.rs). Each raises with the reason. A DUI goes when the run that made it
+-- dui_phone.rs); duiModelScreen(id, models, index, used, hold) -> boolean; duiModelScreenNow(id)
+-- -> entity, model, x, y, z, shown, used or nil; duiActionPressed(id, action) -> boolean
+-- (ingame/game/dui_model.rs). Each raises with the reason. A DUI goes when the run that made it
 -- ends; P.duiGone(id) then forgets the object.
 local api, P = ...
 local pairs, ipairs, type, tostring, mathtype = pairs, ipairs, type, tostring, math.type
@@ -105,10 +106,24 @@ local function modelKey(where, model)
         where, tostring(model))
 end
 
+-- A game action by its name (`'INPUT_FRONTEND_ACCEPT'`, hashed as the game's control table names
+-- it) or its 32-bit id.
+local function action(where, index, value)
+    if type(value) == 'string' and value ~= '' then return Hash.Of(value) end
+    if mathtype(value) == 'integer' then return value & 0xFFFFFFFF end
+    api.Fail("%s: argument %d (action) must be a game action's name ('INPUT_...') or its id, not %s",
+        where, index, tostring(value))
+end
+
 Dui:Method('SetOnModelScreen', function(dui, models, given)
     local where = 'dui:SetOnModelScreen'
     local state = alive(dui, where)
-    given = options(where, 2, given, { 'index' })
+    given = options(where, 2, given, { 'index', 'use', 'hold' })
+    local used = api.Arg(where, 2, given.use, 'boolean?', 'use') == true
+    local hold = {}
+    for i, name in ipairs(api.Arg(where, 2, given.hold, 'table?', 'hold') or {}) do
+        hold[i] = action(where, 2, name)
+    end
     local index = api.Arg(where, 2, given.index, 'integer?', 'index')
     if index ~= nil and index < 0 then
         api.Fail('%s: options.index must be 0 or more, not %d', where, index)
@@ -121,18 +136,24 @@ Dui:Method('SetOnModelScreen', function(dui, models, given)
             api.Fail('%s: argument 1 (models) names no model: give nil to give the screens back', where)
         end
     end
-    return P.duiModelScreen(state.id, keys, index)
+    return P.duiModelScreen(state.id, keys, index, used, hold)
+end)
+
+Dui:Method('WasActionPressed', function(dui, name)
+    local where = 'dui:WasActionPressed'
+    return P.duiActionPressed(alive(dui, where).id, action(where, 1, name))
 end)
 
 Dui:Method('GetModelScreen', function(dui)
     local state = alive(dui, 'dui:GetModelScreen')
-    local entity, model, x, y, z, shown = P.duiModelScreenNow(state.id)
+    local entity, model, x, y, z, shown, used = P.duiModelScreenNow(state.id)
     if entity == nil then return nil end
     return {
         entity = P.inward({ ['romevi:handle'] = entity }),
         model = model,
         position = api.Vector(3, x, y, z),
         shown = shown,
+        used = used,
     }
 end)
 

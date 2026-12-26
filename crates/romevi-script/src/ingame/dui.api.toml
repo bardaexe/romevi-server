@@ -156,13 +156,34 @@ on the phone's screen. Answers false where pages cannot go on models' screens in
 (another game build; the game's log says why). With the developer switch `ROMEVI_SCREENS_TRACE=1`
 the game's log names every screen the game puts on a prop, with the prop's model and place: how
 to find which models carry one. New, Windows only, and still needs checking in the game.
+
+With `use = true` the screen being up means the player is using the prop: their server hears it
+(`Player.OnModelScreenOpened`, `player:GetModelScreen`), and while it lasts refuses the transfers
+the game's own menu under the page makes. The actions in `hold` are held from the game each
+frame of the visit, and `dui:WasActionPressed` reads them; the keyboard still comes through
+`Key.WasPressed`. Never hold the player's movement. Which actions a prop's menu answers to needs
+finding in the game.
 """
 params = [
   { name = "models", type = "(string|integer|(string|integer)[])?", doc = "The models, by name or 64-bit key; nil gives the screens back." },
-  { name = "options", type = "table", optional = true, doc = "`index`: the prop's screen, 0 or more (any when not given)." },
+  { name = "options", type = "table", optional = true, doc = "`index`: the prop's screen, 0 or more (any when not given); `use`: the screen being up means the player uses the prop (a cash machine's visit); `hold`: with `use`, up to 16 of the game's actions (`'INPUT_...'` names or ids) that are the page's while they do." },
 ]
 returns = [{ type = "boolean", doc = "True; false where this game cannot show pages on models' screens." }]
 see = ["ref:method/Dui:GetModelScreen"]
+
+[[class.method]]
+name = "WasActionPressed"
+side = "ingame"
+summary = "Whether one of the game's actions this DUI holds on a used screen went down this frame."
+description = """
+Only for an action in the `hold` of `dui:SetOnModelScreen(models, { use = true, hold = ... })`,
+while the player uses the screen (`dui:GetModelScreen().used`). The press that started the visit
+does not count. Whether the game still says a held action went down needs checking in the game;
+the keyboard always comes through `Key.WasPressed`. Raises when the DUI was deleted.
+"""
+params = [{ name = "action", type = "string|integer", doc = "The game's action, by its name (`'INPUT_...'`) or its id." }]
+returns = [{ type = "boolean" }]
+see = ["ref:method/Dui:SetOnModelScreen"]
 
 [[class.method]]
 name = "GetModelScreen"
@@ -174,9 +195,10 @@ and 16 hex digits, `position` where it stands, and `shown` whether the screen sh
 `shown` stays false when the game's own picture is still on the glass: the page was not put on
 it this time (another screen of the same size was up, or the game made its view of the screen
 in a way the framework did not follow); the game's log says which. Nil while no such screen is
-up. Raises when the DUI was deleted.
+up. `used` is true while the player uses it (a claim with `use`, shown). Raises when the DUI was
+deleted.
 """
-returns = [{ type = "table?", doc = "`{ entity, model, position, shown }`, or nil." }]
+returns = [{ type = "table?", doc = "`{ entity, model, position, shown, used }`, or nil." }]
 see = ["ref:method/Dui:SetOnModelScreen"]
 
 [[class.method]]

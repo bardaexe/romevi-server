@@ -8,17 +8,26 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use romevi_game::render_targets::{self, Event};
-use romevi_session::packet::{ModelScreen, ModelScreens};
+use romevi_session::packet::{ModelScreen, ModelScreens, ToServer};
 
 use super::follow::{self, Note, On, Targets, claimed};
 use super::game::Look;
+use super::used::{Change, Up, Visits};
 use crate::game::Game;
 use crate::platform::model_screen;
 use crate::platform::settings;
 
-/// The targets followed, and when this game run's clock started.
+/// The most reports kept for the server between two of its sends.
+const MOST_REPORTS: usize = 8;
+
+/// The targets followed, the visit to a used screen, and when this game run's clock started.
 struct Followed {
     targets: Targets,
+    visits: Visits,
+    /// The held actions that went down this frame.
+    presses: Vec<u32>,
+    /// What the server is to be told.
+    outbox: Vec<ToServer>,
     started: Instant,
     /// Events the queue dropped, as last logged.
     dropped: u32,
@@ -31,8 +40,17 @@ pub(super) fn forget() {
     *FOLLOWED.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
-/// One frame: the game's events read and matched, the targets and screens handed on.
-pub(crate) fn tick(game: &Game) {
+/// What the server is to be told: the visits that opened and closed.
+pub(crate) fn requests() -> Vec<ToServer> {
+    let mut slot = FOLLOWED.lock().unwrap_or_else(|e| e.into_inner());
+    slot.as_mut()
+        .map(|followed| std::mem::take(&mut followed.outbox))
+        .unwrap_or_default()
+}
+
+/// One frame: the game's events read and matched, the visit followed, the targets and screens
+/// handed on. `player`: where the local player stands.
+pub(crate) fn tick(game: &Game, player: Option<[f32; 3]>) {
     if !model_screen::supported() {
         return;
     }
@@ -42,6 +60,9 @@ pub(crate) fn tick(game: &Game) {
     let mut slot = FOLLOWED.lock().unwrap_or_else(|e| e.into_inner());
     let followed = slot.get_or_insert_with(|| Followed {
         targets: Targets::default(),
+        visits: Visits::default(),
+        presses: Vec::new(),
+        outbox: Vec::new(),
         started: Instant::now(),
         dropped: 0,
     });
@@ -65,8 +86,83 @@ pub(crate) fn tick(game: &Game) {
         );
         followed.dropped = dropped;
     }
+    visit(game, followed, &claims, now, player);
     model_screen::set_targets(followed.targets.shared());
-    model_screen::set_screens(screens(&followed.targets));
+    model_screen::set_screens(screens(followed));
+}
+
+/// The used claim's target shown now, if any.
+fn used_up(targets: &Targets, claims: &[model_screen::Claim]) -> Option<Up> {
+    targets.live.iter().find_map(|target| {
+        let follow::State::Shown(on) = target.state else {
+            return None;
+        };
+        let claim = claims
+            .iter()
+            .find(|claim| claim.dui == on.dui && claim.used)?;
+        Some(Up {
+            target: target.id,
+            dui: on.dui,
+            resource: claim.resource.clone(),
+            model: on.model,
+            position: on.position,
+        })
+    })
+}
+
+/// The visit followed: the server told when it opens and closes, the claim's actions held and
+/// their presses kept while it is open.
+fn visit(
+    game: &dyn Look,
+    followed: &mut Followed,
+    claims: &[model_screen::Claim],
+    now: Duration,
+    player: Option<[f32; 3]>,
+) {
+    let up = used_up(&followed.targets, claims);
+    if let Some(change) = followed.visits.step(now, up, player) {
+        report(followed, change);
+    }
+    followed.presses.clear();
+    let Some(open) = followed.visits.open() else {
+        return;
+    };
+    if !followed.visits.holds(model_screen::input_blocked()) {
+        return;
+    }
+    let delivers = followed.visits.delivers(now);
+    let held = claims
+        .iter()
+        .find(|claim| claim.dui == open.up.dui)
+        .map(|claim| claim.hold.clone())
+        .unwrap_or_default();
+    for action in held {
+        if game.take_action(action) && delivers {
+            followed.presses.push(action);
+        }
+    }
+}
+
+/// A visit that opened or closed, for the server and the log.
+fn report(followed: &mut Followed, change: Change) {
+    let (up, on) = match change {
+        Change::Opened(up) => (up, true),
+        Change::Closed(up) => (up, false),
+    };
+    tracing::info!(
+        "model screens: the player {} the screen on a {:#x} (DUI {})",
+        if on { "uses" } else { "left" },
+        up.model,
+        up.dui
+    );
+    if followed.outbox.len() < MOST_REPORTS {
+        followed.outbox.push(ToServer::ScreenUsed {
+            resource: up.resource,
+            model: up.model,
+            position: up.position,
+            on,
+        });
+    }
 }
 
 /// One event taken into `targets`; what changed.
@@ -137,8 +233,10 @@ fn log(note: Note) {
 }
 
 /// The screens up now, for the in-game functions.
-fn screens(targets: &Targets) -> ModelScreens {
-    let up = targets
+fn screens(followed: &Followed) -> ModelScreens {
+    let visiting = followed.visits.open().map(|visit| visit.up.target);
+    let up = followed
+        .targets
         .live
         .iter()
         .filter_map(|target| {
@@ -149,6 +247,12 @@ fn screens(targets: &Targets) -> ModelScreens {
                 model: on.model,
                 position: on.position,
                 shown: matches!(target.state, follow::State::Shown(_)),
+                used: visiting == Some(target.id),
+                presses: if visiting == Some(target.id) {
+                    followed.presses.clone()
+                } else {
+                    Vec::new()
+                },
             })
         })
         .collect();

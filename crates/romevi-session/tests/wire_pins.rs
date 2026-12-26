@@ -152,6 +152,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::MapObject(_) => "map_object",
         ToServer::GuardNote { .. } => "guard_note",
         ToServer::ScriptEffect { .. } => "script_effect",
+        ToServer::ScreenUsed { .. } => "screen_used",
     }
 }
 

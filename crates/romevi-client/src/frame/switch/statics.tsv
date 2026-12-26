@@ -50,6 +50,7 @@ run	free roam begins once; the next session is told at once	romevi-client: stati
 server	resources	romevi-client: static FUNCTIONS: Mutex<Functions> = Mutex::new(Functions::new())
 run	the session holder: a switch swaps what it holds	romevi-client: static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0)
 server	spawn	romevi-client: static GIVING: Mutex<Option<(Creation, u32, Value)>> = Mutex::new(None)
+run	the input poll's, the same on every server	romevi-client: static INPUT_BLOCKED: AtomicBool = AtomicBool::new(false)
 run	set once for the game run	romevi-client: static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new()
 server	model screens	romevi-client: static SHARED: Mutex<Option<Shared>> = Mutex::new(None)
 run	set once for the game run	romevi-client: static SUPPORTED: AtomicBool = AtomicBool::new(false)

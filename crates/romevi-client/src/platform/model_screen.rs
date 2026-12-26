@@ -16,12 +16,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use romevi_session::packet::ModelScreens;
 
-/// A DUI claimed for models: at the entity's target `index`, any when none.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// A DUI claimed for models: at the entity's target `index`, any when none; its resource;
+/// whether the screen being up means the player uses the thing (`used`), and the game's actions
+/// that are the page's while they do (`hold`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Claim {
     pub(crate) dui: u32,
     pub(crate) models: Vec<u64>,
     pub(crate) index: Option<u32>,
+    pub(crate) resource: String,
+    pub(crate) used: bool,
+    pub(crate) hold: Vec<u32>,
 }
 
 /// One of the game's live script render targets, as the drawing matches its textures: its id,
@@ -49,6 +54,9 @@ static SHARED: Mutex<Option<Shared>> = Mutex::new(None);
 static SUPPORTED: AtomicBool = AtomicBool::new(false);
 /// Whether any target is live: the view hook's quick answer.
 static ANY_TARGET: AtomicBool = AtomicBool::new(false);
+/// Whether the input is not the game's now: the game is not in front, its menu is open, or a
+/// page has the keyboard (the input poll's word).
+static INPUT_BLOCKED: AtomicBool = AtomicBool::new(false);
 
 fn with<T>(f: impl FnOnce(&mut Shared) -> T) -> T {
     let mut shared = SHARED.lock().unwrap_or_else(|e| e.into_inner());
@@ -112,6 +120,15 @@ pub(crate) fn screens() -> ModelScreens {
         supported: supported(),
         up: shared.screens.up.clone(),
     })
+}
+
+/// The input poll's word: whether the input is not the game's now.
+pub(crate) fn set_input_blocked(blocked: bool) {
+    INPUT_BLOCKED.store(blocked, Ordering::Release);
+}
+
+pub(crate) fn input_blocked() -> bool {
+    INPUT_BLOCKED.load(Ordering::Acquire)
 }
 
 /// Whether anything of a server's is held: a claim.

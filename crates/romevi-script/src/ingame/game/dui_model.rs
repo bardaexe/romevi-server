@@ -7,7 +7,7 @@
 
 use super::*;
 use mlua::IntoLuaMulti;
-use romevi_session::nui::dui::{MAX_MODEL_SCREENS, MODELS_PER_SCREEN};
+use romevi_session::nui::dui::{HOLD_MOST, MAX_MODEL_SCREENS, MODELS_PER_SCREEN};
 use romevi_session::packet::{ModelScreen, ModelScreens};
 
 /// The models each DUI on a model screen is claimed for, and the frame's screens.
@@ -98,10 +98,23 @@ impl Duis {
 }
 
 /// What `duiModelScreenNow` gives: the entity, its model as `0x` and 16 hex digits, where it
-/// stands, and whether the screen shows the DUI.
-type Up = (String, String, f32, f32, f32, bool);
+/// stands, whether the screen shows the DUI, and whether the player uses it.
+type Up = (String, String, f32, f32, f32, bool, bool);
 
-/// `duiModelScreen(id, models, index)` and `duiModelScreenNow(id)` for resource `name`.
+/// What `duiModelScreen` takes after the DUI: the models, the index, `use` and `hold`.
+type Claimed = (Vec<i64>, Option<u32>, bool, Vec<i64>);
+
+/// Why `hold` cannot be held for a claim with `used`, or nothing.
+fn hold_problem(used: bool, hold: &[i64]) -> Option<String> {
+    if !used && !hold.is_empty() {
+        return Some("options.hold needs options.use".to_owned());
+    }
+    (hold.len() > HOLD_MOST)
+        .then(|| format!("at most {HOLD_MOST} actions are held, not {}", hold.len()))
+}
+
+/// `duiModelScreen(id, models, index, used, hold)`, `duiModelScreenNow(id)` and
+/// `duiActionPressed(id, action)` for resource `name`.
 pub(super) fn install(
     lua: &mlua::Lua,
     primitives: &mlua::Table,
@@ -113,13 +126,26 @@ pub(super) fn install(
     primitives.set(
         "duiModelScreen",
         lua.create_function(
-            move |_, (id, models, index): (u32, Vec<i64>, Option<u32>)| {
+            move |_, (id, (models, index, used, hold)): (u32, Claimed)| {
+                let refused =
+                    |why: String| mlua::Error::runtime(format!("dui:SetOnModelScreen: {why}"));
+                if let Some(why) = hold_problem(used, &hold) {
+                    return Err(refused(why));
+                }
                 let models: Vec<u64> = models.into_iter().map(|model| model as u64).collect();
                 let works = locked(&registry)?
                     .model_screen(&owner, id, models.clone())
-                    .map_err(|why| mlua::Error::runtime(format!("dui:SetOnModelScreen: {why}")))?;
+                    .map_err(refused)?;
                 if works {
-                    say(&out, Page::DuiModelScreen { id, models, index })?;
+                    let hold = hold.into_iter().map(|action| action as u32).collect();
+                    let page = Page::DuiModelScreen {
+                        id,
+                        models,
+                        index,
+                        used,
+                        hold,
+                    };
+                    say(&out, page)?;
                 }
                 Ok(works)
             },
@@ -146,8 +172,35 @@ pub(super) fn install(
                 y,
                 z,
                 screen.shown,
+                screen.used,
             );
             up.into_lua_multi(lua)
+        })?,
+    )?;
+    install_pressed(lua, primitives, duis, name)
+}
+
+/// `duiActionPressed(id, action)` for resource `name`.
+fn install_pressed(
+    lua: &mlua::Lua,
+    primitives: &mlua::Table,
+    duis: &Arc<Mutex<Duis>>,
+    name: &str,
+) -> mlua::Result<()> {
+    let (registry, owner) = (Arc::clone(duis), name.to_owned());
+    primitives.set(
+        "duiActionPressed",
+        lua.create_function(move |_, (id, action): (u32, i64)| {
+            let duis = locked(&registry)?;
+            if !duis.is_owned(&owner, id) {
+                return Err(mlua::Error::runtime(
+                    "dui:WasActionPressed: this DUI was deleted",
+                ));
+            }
+            Ok(duis
+                .models
+                .up(id)
+                .is_some_and(|screen| screen.presses.contains(&(action as u32))))
         })?,
     )
 }
@@ -196,6 +249,18 @@ mod tests {
     }
 
     #[test]
+    fn actions_are_held_only_for_a_used_screen_and_a_few_at_once() {
+        assert_eq!(hold_problem(false, &[]), None);
+        assert_eq!(hold_problem(true, &[1, 2]), None);
+        assert!(hold_problem(false, &[1]).unwrap().contains("use"));
+        let many: Vec<i64> = (0..=HOLD_MOST as i64).collect();
+        assert!(hold_problem(true, &many).unwrap().contains("at most"));
+        // An action's name hashes as the game's control table names it (`INPUT_PHONE`, as the
+        // framework's own game systems hold it).
+        assert_eq!(romevi_natives::joaat("INPUT_PHONE"), 0x4CF8_71D0);
+    }
+
+    #[test]
     fn the_frame_s_screens_are_found_by_dui() {
         let mut claims = ModelClaims::default();
         let screen = ModelScreen {
@@ -204,6 +269,8 @@ mod tests {
             model: BANK,
             position: [1.0, 2.0, 3.0],
             shown: true,
+            used: false,
+            presses: Vec::new(),
         };
         claims.frame(ModelScreens {
             supported: true,

@@ -944,6 +944,32 @@ Player.OnMoneyChanged(function(player, change)
 end)
 '''
 
+[["ref:hook/Player.OnModelScreenOpened"]]
+title = "Tell the bank's page a player's balances when they start using its screen"
+lua = '''
+Player.OnModelScreenOpened(function(player, screen)
+    if screen.resource ~= Resource.Name then return end
+    print(player.Name, 'uses the screen at', screen.position, player:GetCash(), player:GetBank())
+end)
+'''
+
+[["ref:hook/Player.OnModelScreenClosed"]]
+title = "Say when a player leaves the bank's screen"
+lua = '''
+Player.OnModelScreenClosed(function(player, screen)
+    print(player.Name, 'left the screen of', screen.model)
+end)
+'''
+
+[["ref:method/Player:GetModelScreen"]]
+title = "Answer a page's call only while its player uses the screen"
+lua = '''
+Nui.OnCallback('withdraw', function(player, data)
+    if player:GetModelScreen() == nil then return { ok = false } end
+    return { ok = player:Withdraw(tonumber(data.amount) or 0) }
+end)
+'''
+
 [["ref:hook/Player.OnMoneyChanging"]]
 title = "Refuse money the game hands out above $10000 at once"
 lua = '''

@@ -38,12 +38,20 @@ pub(crate) fn screen_page(page: Page) {
 
 /// `dui:SetOnModelScreen`: DUI `id`'s claim.
 fn model_page(page: Page) {
-    let Page::DuiModelScreen { id, models, index } = page else {
+    let Page::DuiModelScreen {
+        id,
+        models,
+        index,
+        used,
+        hold,
+    } = page
+    else {
         return;
     };
     let mut claims = claims();
     claims.remove(&id);
-    if !models.is_empty() && duis().contains_key(&id) {
+    let resource = duis().get(&id).map(|dui| dui.resource.clone());
+    if let Some(resource) = resource.filter(|_| !models.is_empty()) {
         // A model is one DUI's: it leaves the others.
         for claim in claims.values_mut() {
             claim.models.retain(|model| !models.contains(model));
@@ -56,6 +64,9 @@ fn model_page(page: Page) {
                     dui: id,
                     models,
                     index,
+                    resource,
+                    used,
+                    hold,
                 },
             );
         }

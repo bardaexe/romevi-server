@@ -75,6 +75,8 @@ src/
     entities/  views/  fights/ (aim.rs: what resources hear of shots and aim)  blasts/
     vehicles/  peds/  objects/  streets/  buckets/
     gameui/  money/  looks/ (who each player is drawn as, and the spawn hold)
+    screens/          the game models' screens players use (`screen.used`): checked, their
+                      hooks, a transfer refused while one is open (the host's book keeps it)
     marks/            resources' blips and markers: who sees which, who is inside a marker
                       (pure; the host's `resources/marks.rs` and `host/marks.rs` carry it out)
     sight/            what a player can see: occluder boxes and the baked occlusion map
@@ -197,7 +199,8 @@ src/
                 (the server's money in the game's own, and the game's own changes reported),
                 interiors, map_parts, scenery/ (the game's own world as resources change it),
                 model_screens/ (the game's script render targets matched to DUIs claimed for
-                models: `follow.rs` plain state, `game.rs` the game behind a trait),
+                models: `follow.rs` plain state, `used.rs` a visit to a used screen, `game.rs`
+                the game behind a trait),
                 roll/ (GPL: the combat roll),
                 condition/ (the local player's invincible and frozen state),
                 occlusion_bake/ (a developer switch: the occlusion map baked from the game's
