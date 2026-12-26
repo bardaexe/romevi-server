@@ -263,9 +263,12 @@ src/world/streets/look.rs::proposed_state: GET_ENTITY_COORDS/2 GET_ENTITY_ROTATI
 src/world/streets/tick.rs::framework_known: GET_PLAYERS_LAST_VEHICLE/0
 src/world/systems/bodies.rs::is_down: IS_PED_DEAD_OR_DYING/2 IS_PED_INCAPACITATED
 src/world/systems/bodies.rs::census: _IS_ENTITY_FULLY_LOOTED _SET_ENTITY_FULLY_LOOTED/2
-src/world/systems/body.rs::stamina: _SET_STAMINA_DEPLETION_MULTIPLIER/2 _GET_STAMINA_DEPLETION_MULTIPLIER _SET_STAMINA_DEPLETION_MULTIPLIER/2 _GET_PED_MAX_STAMINA _GET_PED_STAMINA _RESTORE_PED_STAMINA/2
-src/world/systems/body.rs::focus_off: IS_SPECIAL_ABILITY_ENABLED/2 _SPECIAL_ABILITY_SET_DISABLED/3
-src/world/systems/body.rs::leave: _SPECIAL_ABILITY_SET_DISABLED/3
+src/world/systems/body_game.rs::drain: _GET_STAMINA_DEPLETION_MULTIPLIER
+src/world/systems/body_game.rs::set_drain: _SET_STAMINA_DEPLETION_MULTIPLIER/2
+src/world/systems/body_game.rs::stamina: _GET_PED_MAX_STAMINA _GET_PED_STAMINA
+src/world/systems/body_game.rs::restore_stamina: _RESTORE_PED_STAMINA/2
+src/world/systems/body_game.rs::ability_enabled: IS_SPECIAL_ABILITY_ENABLED/2
+src/world/systems/body_game.rs::set_ability_disabled: _SPECIAL_ABILITY_SET_DISABLED/3
 src/world/systems/controls.rs::calls: DISABLE_CONTROL_ACTION
 src/world/systems/doors.rs::lock: _SET_DOOR_FLAG_ENABLED/3
 src/world/systems/effects.rs::tick: IS_ENTITY_DEAD/1
