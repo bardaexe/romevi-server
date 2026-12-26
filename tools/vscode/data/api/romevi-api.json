@@ -23,18 +23,18 @@
   },
   "counts": {
     "aces": 39,
-    "classes": 73,
+    "classes": 74,
     "commands": 38,
     "convars": 186,
     "globals": 2,
     "manifest": 15,
-    "members": 927,
+    "members": 939,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 29,
     "settings": 213,
-    "shapes": 95
+    "shapes": 97
   },
   "classes": [
     {
@@ -4686,6 +4686,116 @@
             {
               "title": "Let the player open the stock camera from a page on the phone's screen",
               "lua": "local cameraButton = InGameFunction(function()\n    local screen = Dui.Create('ui/camera.html', { width = 512, height = 1024 })\n    screen:SetOnPhone(true)\n    screen:SetPhoneApp('camera')\n    screen:Send({ hint = 'Press Enter for the camera' })\n    screen:OpenPhoneApp()\n    Thread.Wait(60000)\nend)\n\nPlayer.OnSpawned(function(player)\n    cameraButton:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:SetOnModelScreen",
+          "name": "SetOnModelScreen",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Shows the DUI on the screen the game draws on its props of these models (a cash machine's glass, say), from the next time the game puts one up, or gives the screens back.",
+          "description": "Many of the game's props draw a screen of their own while the game uses them: the glass of a cash\nmachine during a visit, for one. Name the models (one, or a list of up to 8; names or 64-bit\nkeys, `Hash.Model(name)`), and from the next time the game puts such a screen on a prop of one of\nthem, the screen shows this DUI instead of what the game draws there. The game's own walk-up,\ncamera, hand and way out stay as they are, so the game's cash machines need `atms` on. `index`\npicks one of the prop's screens (the game's index of it, any by default).\n\nThe DUI's size is the page's: the screen is stretched to it. A cash machine's screen was seen\nsquare, 1024 by 1024, on a glass about 4:3, so a page of 1024 by 768 or 1280 by 960 fits it. A\nmodel is one DUI's at a time: another DUI of the same resource takes it over, another\nresource's raises; a game has at most 4 DUIs on models' screens. `nil`, deleting the DUI or the\nend of its run gives the screens back from the next time. Raises when the DUI was deleted or is\non the phone's screen. Answers false where pages cannot go on models' screens in this game\n(another game build, as the game's log says, or a game in a safe start, which draws no pages). With the developer switch `ROMEVI_SCREENS_TRACE=1`\nthe game's log names every screen the game puts on a prop, with the prop's model and place: how\nto find which models carry one. New, Windows only, and still needs checking in the game.\n\nWith `use = true` the screen being up means the player is using the prop: their server hears it\n(`Player.OnModelScreenOpened`, `player:GetModelScreen`), and while it lasts refuses the transfers\nthe game's own menu under the page makes. The actions in `hold` are held from the game each\nframe of the visit, and `dui:WasActionPressed` reads them; the keyboard still comes through\n`Key.WasPressed`. Never hold the player's movement. Which actions a prop's menu answers to needs\nfinding in the game.",
+          "params": [
+            {
+              "name": "models",
+              "type": "(string|integer|(string|integer)[])?",
+              "optional": false,
+              "variadic": false,
+              "doc": "The models, by name or 64-bit key; nil gives the screens back."
+            },
+            {
+              "name": "options",
+              "type": "table",
+              "optional": true,
+              "variadic": false,
+              "doc": "`index`: the prop's screen, 0 or more (any when not given); `use`: the screen being up means the player uses the prop (a cash machine's visit); `hold`: with `use`, up to 16 of the game's actions (`'INPUT_...'` names or ids) that are the page's while they do."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True; false where this game cannot show pages on models' screens."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Dui:GetModelScreen"
+          ],
+          "examples": [
+            {
+              "title": "Put a page on the glass of a cash machine while the player uses it",
+              "lua": "-- Your machines' models: the game's log names each screen's prop (ROMEVI_SCREENS_TRACE=1).\nlocal MACHINES = { 'prop_am_barrier_rope_01c' }\n\nlocal bankScreen = InGameFunction(function(models)\n    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })\n    if not glass:SetOnModelScreen(models) then return end\n    while true do\n        local screen = glass:GetModelScreen()\n        glass:Send({ open = screen ~= nil and screen.shown })\n        Thread.Wait(250)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    bankScreen:Run(player, MACHINES)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:WasActionPressed",
+          "name": "WasActionPressed",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Whether one of the game's actions this DUI holds on a used screen went down this frame.",
+          "description": "Only for an action in the `hold` of `dui:SetOnModelScreen(models, { use = true, hold = ... })`,\nwhile the player uses the screen (`dui:GetModelScreen().used`). The press that started the visit\ndoes not count. Whether the game still says a held action went down needs checking in the game;\nthe keyboard always comes through `Key.WasPressed`. Raises when the DUI was deleted.",
+          "params": [
+            {
+              "name": "action",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The game's action, by its name (`'INPUT_...'`) or its id."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Dui:SetOnModelScreen"
+          ],
+          "examples": [
+            {
+              "title": "Pass a held action of the game on to the page on a used screen",
+              "lua": "local usedScreen = InGameFunction(function(models, action)\n    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })\n    glass:SetOnModelScreen(models, { use = true, hold = { action } })\n    while true do\n        if glass:WasActionPressed(action) then glass:Send({ accept = true }) end\n        Thread.Wait(0)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    usedScreen:Run(player, { 'prop_am_barrier_rope_01c' }, 'INPUT_PHONE')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
+        },
+        {
+          "id": "ref:method/Dui:GetModelScreen",
+          "name": "GetModelScreen",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "The screen of a prop this DUI is on now, while the game has one up.",
+          "description": "Read once a frame: `entity` is the prop (a handle for natives), `model` its model key as `'0x'`\nand 16 hex digits, `position` where it stands, and `shown` whether the screen shows the page yet.\n`shown` stays false when the game's own picture is still on the glass: the page was not put on\nit this time (another screen of the same size was up, or the game made its view of the screen\nin a way the framework did not follow); the game's log says which. Nil while no such screen is\nup. `used` is true while the player uses it (a claim with `use`, shown). Raises when the DUI was\ndeleted.",
+          "params": [],
+          "returns": [
+            {
+              "type": "table?",
+              "doc": "`{ entity, model, position, shown, used }`, or nil."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Dui:SetOnModelScreen"
+          ],
+          "examples": [
+            {
+              "title": "Tell the page where the machine it is on stands",
+              "lua": "local glassInfo = InGameFunction(function(models)\n    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })\n    glass:SetOnModelScreen(models)\n    while true do\n        local screen = glass:GetModelScreen()\n        if screen ~= nil then\n            glass:Send({ model = screen.model, x = screen.position.x, y = screen.position.y })\n        end\n        Thread.Wait(500)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    glassInfo:Run(player, { 'prop_am_barrier_rope_01c' })\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/ingame/dui.api.toml"
@@ -9756,6 +9866,86 @@
         }
       ],
       "defined_in": "crates/romevi-script/src/api/map.api.toml"
+    },
+    {
+      "id": "ref:class/MapProp",
+      "name": "MapProp",
+      "kind": "group",
+      "sides": [
+        "ingame"
+      ],
+      "extends": null,
+      "global": true,
+      "summary": "The map's own props near a place in this player's game, found by their model.",
+      "description": "The map's props are the game's own furniture of the world: cash machines, vending machines,\npayphones, signs and the like. Most of them are parts of the map, not objects a native can find,\nso `MapProp.FindNear` asks the game's own search of the map, and the game's objects too, for the\nmodels a resource names.\n\nThe map is the same in every player's game, so a resource can also find a prop once, keep its\nposition in a table, and use that on the server. This is new and still needs checking in the\ngame: on a game build whose search is not the one expected, it finds nothing.",
+      "call": null,
+      "operators": [],
+      "properties": [],
+      "functions": [
+        {
+          "id": "ref:function/MapProp.FindNear",
+          "name": "FindNear",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "The props of the given models within `radius` metres of `position`, nearest first.",
+          "description": "`models` is one model or a list of 1 to 16, each a model's name or its 64-bit key, as\n`Map.HideObject` takes them. `radius` is more than 0 and at most 50 metres. At most 64 props come\nback, each a table: `model` (its 64-bit key), `position` (its origin, a `Vector3`), `rotation`\n(pitch, roll and heading in degrees, as `dui:AddQuad` takes it, or nil when the game's transform\nof the prop did not read as one) and `distance` (metres from `position`).\n\nA function may ask once a frame; a second call in the same frame raises \"call it less often\".\nRaises for a wrong argument. An empty list when nothing is near, or on a game build where the\nsearch is not the expected one (the game's log says so once).",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where to look from."
+            },
+            {
+              "name": "radius",
+              "type": "number",
+              "optional": false,
+              "variadic": false,
+              "doc": "How far, in metres: more than 0, at most 50."
+            },
+            {
+              "name": "models",
+              "type": "string|integer|table",
+              "optional": false,
+              "variadic": false,
+              "doc": "A model's name or 64-bit key, or a list of 1 to 16."
+            }
+          ],
+          "returns": [
+            {
+              "type": "table",
+              "doc": "The props found, nearest first."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show a page above the nearest rope barrier",
+              "lua": "local showOnBarrier = InGameFunction(function()\n    local here = Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID(), true)\n    local barrier = MapProp.FindNear(here, 20.0, 'prop_am_barrier_rope_01c')[1]\n    if not barrier then return false end\n    local page = Dui.Create('ui/sign.html', { width = 640, height = 480 })\n    page:AddQuad('barrier', {\n        position = barrier.position + Vector3(0.0, 0.0, 1.2),\n        rotation = barrier.rotation,\n        width = 0.4, height = 0.3,\n    })\n    Thread.Wait(10000)\n    return true\nend)\n\nCommand.Register('sign', function(player)\n    if player then showOnBarrier:Run(player) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/ingame/mapprop.api.toml"
+        }
+      ],
+      "methods": [],
+      "hooks": [],
+      "since": null,
+      "see": [
+        "ref:class/Dui",
+        "ref:function/Map.HideObject"
+      ],
+      "examples": [
+        {
+          "title": "Tell the server where the nearest rope barrier is",
+          "lua": "local findMachine = InGameFunction(function()\n    local here = Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID(), true)\n    local props = MapProp.FindNear(here, 30.0, { 'prop_am_barrier_rope_01c', 'prop_am_gate_compound_02b_l' })\n    if props[1] then Server.Report({ position = props[1].position }) end\nend)\n\nCommand.Register('barrier', function(player)\n    if not player then return end\n    findMachine:Run(player):OnReport(function(data)\n        print(player.Name .. ' has a barrier at ' .. tostring(data.position))\n    end)\nend)\n"
+        }
+      ],
+      "defined_in": "crates/romevi-script/src/ingame/mapprop.api.toml"
     },
     {
       "id": "ref:class/Marker",
@@ -21259,6 +21449,36 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:GetModelScreen",
+          "name": "GetModelScreen",
+          "sides": [
+            "server"
+          ],
+          "summary": "The game model's screen they use now, with a resource's page on it.",
+          "description": "A screen opens when their game shows the page of an in-game function's DUI on a prop's screen\nit is using (`dui:SetOnModelScreen(models, { use = true })`), and the server took it: the resource\nruns and has `dui_pages`, and the prop is within 10 metres of where the server has the living\nplayer. It closes when the game says so or goes silent about it for 15 seconds, when they die, go\nmore than 15 metres away, reconnect or leave, and when the resource stops.\nWhile it is open, a transfer the game itself makes (an ATM's own menu under the page) is refused\nwithout asking `Player.OnMoneyChanging`: do the page's deposits with `player:Deposit` and\n`player:Withdraw`. A player has one open at a time.\n\nThat a screen is open, `model` and `position` are the word of the player's game; the server knows\nonly that the place is near the player. Where it matters that a machine stands there, compare\n`position` with a list of your own.",
+          "params": [],
+          "returns": [
+            {
+              "type": "table?",
+              "doc": "`{ resource, model, position }` (the model as `'0x'` and 16 hex digits), or nil."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:hook/Player.OnModelScreenOpened",
+            "ref:method/Dui:SetOnModelScreen"
+          ],
+          "examples": [
+            {
+              "title": "Answer a page's call only while its player uses the screen",
+              "lua": "Nui.OnCallback('withdraw', function(player, data)\n    if player:GetModelScreen() == nil then return { ok = false } end\n    return { ok = player:Withdraw(tonumber(data.amount) or 0) }\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:GetTeam",
           "name": "GetTeam",
           "sides": [
@@ -24551,6 +24771,82 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:hook/Player.OnModelScreenOpened",
+          "name": "OnModelScreenOpened",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "screen",
+              "type": "table",
+              "optional": false,
+              "variadic": false,
+              "doc": "`{ resource, model, position }`."
+            }
+          ],
+          "asks": false,
+          "summary": "A player started using a game model's screen that shows a resource's page.",
+          "description": "Heard when their game shows an in-game function's page on a prop's screen it is using\n(`dui:SetOnModelScreen` with `use`), and the server took it (`player:GetModelScreen` says when).\n`screen.resource` is the resource whose page it is, `screen.model` the prop's model, and\n`screen.position` where it stands. The game's own transfers are refused until it closes.",
+          "since": null,
+          "see": [
+            "ref:method/Player:GetModelScreen"
+          ],
+          "examples": [
+            {
+              "title": "Tell the bank's page a player's balances when they start using its screen",
+              "lua": "Player.OnModelScreenOpened(function(player, screen)\n    if screen.resource ~= Resource.Name then return end\n    print(player.Name, 'uses the screen at', screen.position, player:GetCash(), player:GetBank())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnModelScreenClosed",
+          "name": "OnModelScreenClosed",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "screen",
+              "type": "table",
+              "optional": false,
+              "variadic": false,
+              "doc": "`{ resource, model, position }`."
+            }
+          ],
+          "asks": false,
+          "summary": "A player stopped using a game model's screen that showed a resource's page.",
+          "description": "Heard when their game says the visit ended or goes silent about it, when they die, go away,\nreconnect or leave, and when the resource stops. `screen` is the one `Player.OnModelScreenOpened` gave.",
+          "since": null,
+          "see": [
+            "ref:method/Player:GetModelScreen"
+          ],
+          "examples": [
+            {
+              "title": "Say when a player leaves the bank's screen",
+              "lua": "Player.OnModelScreenClosed(function(player, screen)\n    print(player.Name, 'left the screen of', screen.model)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:hook/Player.OnMoneyChanging",
           "name": "OnMoneyChanging",
           "sides": [
@@ -24659,6 +24955,84 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnSightGained",
+          "name": "OnSightGained",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "viewer",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player who sees."
+            },
+            {
+              "name": "target",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player who came into view."
+            }
+          ],
+          "asks": false,
+          "summary": "A player came into another player's view: the server now shows them to that player's game.",
+          "description": "Each direction is its own: `viewer` seeing `target` says nothing of `target` seeing `viewer`.\nPlayers only; ask about an entity with `player:CanSee`. The server looks every 250 ms, and only\nwhile a running resource listens to this hook or `Player.OnSightLost`. The first look after a\nhandler appears fires nothing: a resource that needs who is in view already reads it with\n`Player.All()` and `player:CanSee`. A player who came and went between two looks is not told,\nand nothing is heard when either player leaves the server (`Player.OnLeft` is).",
+          "since": null,
+          "see": [
+            "ref:method/Player:CanSee",
+            "ref:hook/Player.OnSightLost"
+          ],
+          "examples": [
+            {
+              "title": "Count how many players each player can see",
+              "lua": "local inSight = {}\n\n-- The first look fires nothing: start from who is in view already.\nfor _, viewer in ipairs(Player.All()) do\n    inSight[viewer.Id] = 0\n    for _, target in ipairs(Player.All()) do\n        if target ~= viewer and viewer:CanSee(target) then inSight[viewer.Id] = inSight[viewer.Id] + 1 end\n    end\nend\n\nPlayer.OnSightGained(function(viewer, target)\n    inSight[viewer.Id] = (inSight[viewer.Id] or 0) + 1\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnSightLost",
+          "name": "OnSightLost",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "viewer",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player who no longer sees."
+            },
+            {
+              "name": "target",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player who left their view."
+            }
+          ],
+          "asks": false,
+          "summary": "A player left another player's view: the server no longer shows them to that player's game.",
+          "description": "Out of range, in another bucket, behind cover or hidden. Each direction is its own, and the\nserver looks every 250 ms while a running resource listens to this hook or\n`Player.OnSightGained`; the first look fires nothing. Not heard when either player leaves the\nserver: `Player.OnLeft` is.",
+          "since": null,
+          "see": [
+            "ref:method/Player:CanSee",
+            "ref:hook/Player.OnSightGained"
+          ],
+          "examples": [
+            {
+              "title": "Tell a hunter when their quarry slips out of view",
+              "lua": "Player.OnSightLost(function(viewer, target)\n    if viewer:GetData('quarry') == target.Id then\n        print(viewer.Name, 'lost sight of', target.Name)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
         }
       ],
       "since": null,
@@ -46662,9 +47036,9 @@
   "natives": {
     "source": "crates/romevi-natives/data/natives.tsv",
     "count": 6829,
-    "callable": 6475,
+    "callable": 6491,
     "fully_documented_rule": "The name is `traced`, `corroborated`, `verified-high` or `verified-medium`, the native runs (named, not refused), and every parameter and the result have a known type (no `Any`) and a real name (not a placeholder such as `p3`, `any0`, `b1` or `entity2`).",
-    "fully_documented": 4059,
+    "fully_documented": 4068,
     "refused_names": [
       {
         "name": "GET_VEHICLE_COLOURS",
@@ -49987,7 +50361,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "limit": "A resource may not give `i1` less than -1 or more than -1: a member takes the first free place in the group: give -1.",
         "fully_documented": false,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
@@ -64350,8 +64725,9 @@
         "returns": "Vector3",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
-        "fully_documented": false,
+        "refused": null,
+        "limit": "A resource may not give `boneIndex` less than -1 or more than -1: only the velocity of the whole entity is available: give -1.",
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -73206,8 +73582,9 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
-        "fully_documented": false,
+        "refused": null,
+        "limit": "A resource may not give `expressionType` less than 0 or more than 5: a material has six expression types.",
+        "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
       },
@@ -73238,7 +73615,8 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "limit": "A resource may not give `i1` less than 0 or more than 5: a material has six expression types.",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -80185,7 +80563,7 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -83161,7 +83539,8 @@
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "limit": "A resource may not give `i0` less than 0 or more than 5: the game keeps six counts of stored messages.",
         "fully_documented": false,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -88178,8 +88557,9 @@
         "returns": "int",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
-        "fully_documented": false,
+        "refused": null,
+        "limit": "A resource may not give `collection` less than 0 or more than 14: the game keeps 15 of these collections.",
+        "fully_documented": true,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
       },
@@ -104655,8 +105035,9 @@
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
-        "fully_documented": false,
+        "refused": null,
+        "limit": "A resource may not give `ball` less than 0 or more than 15: a pool table has 16 balls.",
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -104679,8 +105060,9 @@
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
-        "fully_documented": false,
+        "refused": null,
+        "limit": "A resource may not give `ball` less than 0 or more than 15: a pool table has 16 balls.",
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -104735,7 +105117,8 @@
         "returns": "Hash",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "limit": "A resource may not give `ball` less than 0 or more than 15: a pool table has 16 balls.",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -107530,8 +107913,9 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
-        "fully_documented": false,
+        "refused": null,
+        "limit": "A resource may not give `stateFlag` less than 0 or more than 31: a content location keeps its state flags in 32 bits.",
+        "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
       },
@@ -113310,7 +113694,8 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "limit": "A resource may not give `i1` less than 0 or more than 31: a spawn point keeps these flags in 32 bits.",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -125523,8 +125908,9 @@
         "returns": "Ped",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
-        "fully_documented": false,
+        "refused": null,
+        "limit": "A resource may not give `memberNumber` less than 0 or more than 18: a group of people has room for 19 members.",
+        "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
       },
@@ -155486,8 +155872,9 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
-        "fully_documented": false,
+        "refused": null,
+        "limit": "A resource may not give `flag` less than 0 or more than 63: a player has 64 of these flags.",
+        "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
       },
@@ -167065,7 +167452,8 @@
         "returns": "BOOL",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
+        "refused": null,
+        "limit": "A resource may not give `entrance` less than 0 or more than 22: a junction has at most 23 entrances.",
         "structs": [
           {
             "parameter": "outInfo",
@@ -211166,8 +211554,9 @@
         "returns": "void",
         "confidence": "traced",
         "aliases": [],
-        "refused": "crash",
-        "fully_documented": false,
+        "refused": null,
+        "limit": "A resource may not give `preset` less than -1 or more than 3: the game has the tyre presets 0 to 3, and -1 for none.",
+        "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
       },
