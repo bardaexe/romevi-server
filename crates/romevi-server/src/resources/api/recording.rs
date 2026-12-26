@@ -7,7 +7,7 @@
 //! class raises with it.
 
 use crate::resources::recordings::{Shared, lock};
-use crate::store::recordings::Info;
+use crate::store::recordings::{Info, Shelf};
 use romevi_script::{
     Runtime,
     mlua::{self, IntoLuaMulti, Lua},
@@ -27,8 +27,23 @@ fn answer<T: IntoLuaMulti>(
     shared: &Shared,
     work: impl FnOnce(&mut crate::resources::recordings::Table) -> anyhow::Result<T>,
 ) -> mlua::Result<mlua::MultiValue> {
-    let done = work(&mut lock(shared)).map_err(|why| format!("{why:#}"));
-    match done {
+    let done = work(&mut lock(shared));
+    answered(lua, done)
+}
+
+/// Runs `work` on the files alone, as a primitive answers: the games' recordings come in meanwhile, as the
+/// table is not held.
+fn answer_from_files<T: IntoLuaMulti>(
+    lua: &Lua,
+    shared: &Shared,
+    work: impl FnOnce(&Shelf) -> anyhow::Result<T>,
+) -> mlua::Result<mlua::MultiValue> {
+    let shelf = lock(shared).shelf().clone();
+    answered(lua, work(&shelf))
+}
+
+fn answered<T: IntoLuaMulti>(lua: &Lua, done: anyhow::Result<T>) -> mlua::Result<mlua::MultiValue> {
+    match done.map_err(|why| format!("{why:#}")) {
         Ok(value) => (true, value).into_lua_multi(lua),
         Err(why) => (false, why).into_lua_multi(lua),
     }
@@ -52,9 +67,9 @@ fn primitives(lua: &Lua, resource: &str, shared: &Shared) -> mlua::Result<()> {
     table.set(
         "recordingsList",
         lua.create_function(move |lua, ()| {
-            answer(lua, &kept, |table| {
+            answer_from_files(lua, &kept, |shelf| {
                 let list = lua.create_table()?;
-                for info in table.shelf().list(&owner)? {
+                for info in shelf.list(&owner)? {
                     list.push(file_table(lua, &info)?)?;
                 }
                 Ok(list)
@@ -65,11 +80,9 @@ fn primitives(lua: &Lua, resource: &str, shared: &Shared) -> mlua::Result<()> {
     table.set(
         "recordingsInfo",
         lua.create_function(move |lua, name: String| {
-            answer(lua, &kept, |table| {
-                match table.shelf().info(&owner, &name)? {
-                    Some(info) => Ok(mlua::Value::Table(file_table(lua, &info)?)),
-                    None => Ok(mlua::Value::Nil),
-                }
+            answer_from_files(lua, &kept, |shelf| match shelf.info(&owner, &name)? {
+                Some(info) => Ok(mlua::Value::Table(file_table(lua, &info)?)),
+                None => Ok(mlua::Value::Nil),
             })
         })?,
     )?;
@@ -77,10 +90,8 @@ fn primitives(lua: &Lua, resource: &str, shared: &Shared) -> mlua::Result<()> {
     table.set(
         "recordingsRead",
         lua.create_function(move |lua, (name, offset, length): (String, u64, usize)| {
-            answer(lua, &kept, |table| {
-                let bytes = table
-                    .shelf()
-                    .read(&owner, &name, offset, length.min(MOST_READ))?;
+            answer_from_files(lua, &kept, |shelf| {
+                let bytes = shelf.read(&owner, &name, offset, length.min(MOST_READ))?;
                 Ok(lua.create_string(bytes)?)
             })
         })?,

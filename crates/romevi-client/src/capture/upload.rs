@@ -126,12 +126,14 @@ impl Upload {
     }
 }
 
-/// Sends the parts `upload` gets until it is closed.
-pub(crate) fn start(upload: Arc<Upload>) -> Option<std::thread::JoinHandle<()>> {
-    std::thread::Builder::new()
+/// Sends the parts `upload` gets until it is closed, on a thread of its own.
+pub(crate) fn start(upload: Arc<Upload>) {
+    let started = std::thread::Builder::new()
         .name("romevi-capture-upload".into())
-        .spawn(move || run(&upload))
-        .ok()
+        .spawn(move || run(&upload));
+    if let Err(error) = started {
+        tracing::warn!("capture: the recordings' upload could not start: {error}");
+    }
 }
 
 fn run(upload: &Upload) {

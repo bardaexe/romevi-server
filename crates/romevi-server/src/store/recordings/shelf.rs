@@ -5,25 +5,35 @@
 
 use super::{Format, Info, MAX_NAME, PART, Writer, valid_name};
 use anyhow::{Context, bail};
+use std::collections::HashMap;
 use std::fs;
 use std::io::{ErrorKind, Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// The bytes read from a voice recording's end to find how long it is: more than one Ogg page.
 const TAIL: u64 = 128 * 1024;
 /// Samples a second of a voice recording (Opus, RFC 7845).
 const OPUS_RATE: f64 = 48_000.0;
 
-/// Every resource's recordings.
+/// The most files whose length is remembered; past it all are forgotten and read again as asked for.
+const MOST_REMEMBERED: usize = 65_536;
+
+/// Every resource's recordings. A clone is the same shelf.
 #[derive(Clone, Debug)]
 pub(crate) struct Shelf {
     root: PathBuf,
+    /// The bytes and the seconds of each file whose end was read once.
+    lengths: Arc<Mutex<HashMap<PathBuf, (u64, f64)>>>,
 }
 
 impl Shelf {
     /// The shelf in `root` (`db/recordings`); folders are made when first written.
     pub(crate) fn new(root: PathBuf) -> Self {
-        Self { root }
+        Self {
+            root,
+            lengths: Arc::default(),
+        }
     }
 
     /// Resource `resource`'s folder.
@@ -48,6 +58,35 @@ impl Shelf {
             Ok(meta) if meta.file_type().is_symlink() => bail!("`{whole}`: a link is not followed"),
             _ => Ok(path),
         }
+    }
+
+    /// Whether `resource` has a recording `name` of `format` already, or one under way.
+    pub(crate) fn is_taken(&self, resource: &str, name: &str, format: Format) -> bool {
+        let whole = format!("{name}.{}", format.extension());
+        self.file(resource, &whole).is_ok_and(|done| {
+            let part = done.with_file_name(format!("{whole}{PART}"));
+            [done, part].iter().any(|path| exists(path).unwrap_or(true))
+        })
+    }
+
+    /// The seconds the recording at `path`, `bytes` long, lasts: read from its end once.
+    fn seconds(&self, path: &Path, bytes: u64, format: Format) -> f64 {
+        let remembered = || self.lengths.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((of, seconds)) = remembered().get(path).copied()
+            && of == bytes
+        {
+            return seconds;
+        }
+        let seconds = match format {
+            Format::Voice => seconds_of(path, bytes),
+            Format::Screen => super::length::screen_seconds(path),
+        };
+        let mut lengths = remembered();
+        if lengths.len() >= MOST_REMEMBERED {
+            lengths.clear();
+        }
+        lengths.insert(path.to_owned(), (bytes, seconds));
+        seconds
     }
 
     /// Start recording `name` (checked) of `resource` as `format`: none of that name may exist
@@ -132,10 +171,7 @@ impl Shelf {
             name: whole.to_owned(),
             format,
             bytes: meta.len(),
-            seconds: match format {
-                Format::Voice => seconds_of(&path, meta.len()),
-                Format::Screen => super::length::screen_seconds(&path),
-            },
+            seconds: self.seconds(&path, meta.len(), format),
         }))
     }
 
@@ -158,6 +194,10 @@ impl Shelf {
     /// Delete recording `whole` of `resource`: whether there was one.
     pub(crate) fn delete(&self, resource: &str, whole: &str) -> anyhow::Result<bool> {
         let path = self.file(resource, whole)?;
+        self.lengths
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&path);
         match fs::remove_file(&path) {
             Ok(()) => Ok(true),
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),

@@ -100,8 +100,8 @@ struct State {
     recordable: bool,
     /// What goes to the server, oldest first.
     outbox: VecDeque<ToServer>,
-    /// The upload of the session, and its thread.
-    upload: Option<(Arc<Upload>, Option<std::thread::JoinHandle<()>>)>,
+    /// The upload of the session; its thread ends once it is closed.
+    upload: Option<Arc<Upload>>,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -276,10 +276,10 @@ fn commence(state: &mut State, starting: Starting, now: Instant) {
 
 /// The session's upload, its thread started on first use.
 fn session_upload(state: &mut State) -> Arc<Upload> {
-    let (upload, _) = state.upload.get_or_insert_with(|| {
+    let upload = state.upload.get_or_insert_with(|| {
         let upload = Arc::new(Upload::default());
-        let thread = upload::start(Arc::clone(&upload));
-        (upload, thread)
+        upload::start(Arc::clone(&upload));
+        upload
     });
     Arc::clone(upload)
 }
@@ -296,7 +296,7 @@ fn end(state: &mut State, id: u64, why: End) {
         return;
     };
     running.source.finish();
-    if let Some((upload, _)) = &state.upload {
+    if let Some(upload) = &state.upload {
         upload.forget(id);
     }
     tracing::info!("capture: recording {id} ended ({})", why.word());
@@ -316,7 +316,7 @@ pub(crate) fn frame(now: Instant) {
     with(|state| {
         super::screen::own_voice(own_allowed());
         settle(state, now);
-        let upload = state.upload.as_ref().map(|(upload, _)| Arc::clone(upload));
+        let upload = state.upload.clone();
         let at_the_game = sight::at_the_game(now);
         let voice_on = crate::voice::running();
         let mut ending = Vec::new();
@@ -346,7 +346,7 @@ pub(crate) fn frame(now: Instant) {
 /// link, when it needs one (`link` makes it from the session's connection).
 pub(crate) fn requests(link: impl FnOnce() -> CaptureLink) -> Vec<ToServer> {
     with(|state| {
-        if let Some((upload, _)) = &state.upload
+        if let Some(upload) = &state.upload
             && upload.wants_link()
         {
             upload.give_link(link());
@@ -384,10 +384,8 @@ pub(crate) fn clear() {
         listed::unlist(id);
         running.source.finish();
     }
-    if let Some((upload, thread)) = state.upload {
+    // Its thread may still wait for the server to take a part: nobody waits for that.
+    if let Some(upload) = state.upload {
         upload.close();
-        if let Some(thread) = thread {
-            let _ = thread.join();
-        }
     }
 }

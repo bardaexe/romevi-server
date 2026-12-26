@@ -131,3 +131,33 @@ fn names_that_mean_something_else_are_refused() {
     assert!(shelf.read("voicemail", "a.txt", 0, 1).is_err());
     assert!(shelf.read("voicemail", "../a.ogg", 0, 1).is_err());
 }
+
+#[test]
+fn a_files_length_is_read_once_and_again_when_it_is_another_file() {
+    let base = Base::new();
+    let shelf = base.shelf();
+    let keep = |samples: &[u64]| {
+        let mut writer = shelf.begin("voicemail", "hello", Format::Voice).unwrap();
+        for samples in samples {
+            writer.append(&page(*samples)).unwrap();
+        }
+        assert!(writer.finish());
+    };
+    let seconds = || {
+        shelf
+            .info("voicemail", "hello.ogg")
+            .unwrap()
+            .unwrap()
+            .seconds
+    };
+    keep(&[48_000]);
+    assert_eq!(seconds(), 1.0);
+    // The same number of bytes that say something else: the first reading counts.
+    std::fs::write(base.0.join("voicemail/hello.ogg"), page(96_000)).unwrap();
+    assert_eq!(seconds(), 1.0);
+    assert!(shelf.is_taken("voicemail", "hello", Format::Voice));
+    assert!(shelf.delete("voicemail", "hello.ogg").unwrap());
+    assert!(!shelf.is_taken("voicemail", "hello", Format::Voice));
+    keep(&[96_000]);
+    assert_eq!(seconds(), 2.0);
+}

@@ -314,3 +314,22 @@ fn a_screen_recording_keeps_whole_boxes_and_its_header_first() {
     assert_eq!((*reason, file.name.as_str()), ("failed", "race.mp4"));
     assert_eq!((file.format.word(), file.seconds), ("screen", 1.0));
 }
+
+#[test]
+fn one_without_a_name_takes_the_first_free_one_and_says_why_it_may_not_start() {
+    let mut base = Base::new(&[]);
+    let table = &mut base.1;
+    let start = Instant::now();
+    let names = || ["a", "b"].map(str::to_owned).into_iter();
+    table.begin((1, 7, VOICE), "voicemail", "a", start).unwrap();
+    assert_eq!(
+        table.begin_unnamed((2, 7, VOICE), "voicemail", names(), start),
+        Err(rules::PLAYER_BUSY.to_owned())
+    );
+    assert_eq!(
+        table.begin_unnamed((2, 8, VOICE), "voicemail", names(), start),
+        Ok("b.ogg".to_owned())
+    );
+    let why = table.begin_unnamed((3, 9, VOICE), "voicemail", names(), start);
+    assert_eq!(why, Err("no name was free for the recording".to_owned()));
+}

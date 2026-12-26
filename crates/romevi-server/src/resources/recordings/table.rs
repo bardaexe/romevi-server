@@ -129,6 +129,20 @@ impl Table {
         Ok(whole)
     }
 
+    /// The same for a script that gave no name: with the first of `names` that is free.
+    pub(crate) fn begin_unnamed(
+        &mut self,
+        (id, player, of): (u64, u64, Of),
+        resource: &str,
+        mut names: impl Iterator<Item = String>,
+        now: Instant,
+    ) -> Result<String, String> {
+        let name = names
+            .find(|name| !self.shelf.is_taken(resource, name, of.format()))
+            .ok_or("no name was free for the recording")?;
+        self.begin((id, player, of), resource, &name, now)
+    }
+
     /// The order could not reach the game: the recording goes.
     pub(crate) fn not_ordered(&mut self, id: u64) {
         if let Some(live) = self.live.remove(&id) {
