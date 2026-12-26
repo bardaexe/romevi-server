@@ -60,6 +60,9 @@ pub(crate) struct State {
     pub players: Arc<[ScriptPlayer]>,
     /// The runtime's clock at the last tick.
     pub now: Duration,
+    /// The server's clock that every player's game shares (`Timer.ServerNow`), as the host
+    /// gave it; without one, the runtime's own clock.
+    pub server_clock: Option<ServerClock>,
     /// Commands: handler, and whether they are restricted.
     pub commands: BTreeMap<String, (Function, bool)>,
     /// Descriptions of the described commands.
@@ -105,6 +108,10 @@ impl State {
     }
 }
 
+/// The server's clock in milliseconds, wrapping at 2^32: what its views carry to every game, so
+/// `Timer.ServerNow` gives the same number on the server and in every player's game.
+pub type ServerClock = Arc<dyn Fn() -> u32 + Send + Sync>;
+
 /// What the server adds to every resource it starts ([`Runtime::configure`]).
 pub(super) type Initializer = Box<dyn Fn(&str, &mlua::Lua) -> mlua::Result<()> + Send + Sync>;
 
@@ -137,6 +144,8 @@ pub struct Runtime {
     pub(super) outgoing: VecDeque<Outbound>,
     /// The player list as last given, for resources that start later.
     pub(super) players: Mutex<Arc<[ScriptPlayer]>>,
+    /// The server's clock, as [`Runtime::use_server_clock`] gave it.
+    pub(super) server_clock: Option<ServerClock>,
 }
 
 impl Default for Runtime {
@@ -164,7 +173,14 @@ impl Runtime {
             cursor: 0,
             outgoing: VecDeque::new(),
             players: Mutex::new(Arc::default()),
+            server_clock: None,
         }
+    }
+
+    /// The server's clock for `Timer.ServerNow`, in milliseconds wrapping at 2^32, read at each
+    /// call. Before any start; without one it gives the runtime's own clock, wrapped alike.
+    pub fn use_server_clock(&mut self, clock: impl Fn() -> u32 + Send + Sync + 'static) {
+        self.server_clock = Some(Arc::new(clock));
     }
     /// Share `convars` with whoever else sets them (the server console). Before any start.
     pub fn use_convars(&mut self, convars: Convars) {

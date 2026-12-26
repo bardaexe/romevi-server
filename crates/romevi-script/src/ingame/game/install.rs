@@ -25,7 +25,28 @@ impl Runner {
         self.voice(primitives, resource, name)?;
         self.screen_text(primitives, resource, name)?;
         self.map_props(primitives, resource, name)?;
+        self.shared_clock(primitives, resource)?;
         self.reports_and_messages(primitives, shared, resource)
+    }
+
+    /// The server's clock for the frames from now on, as the game reckons it (none before its
+    /// first view): what `Timer.ServerNow` gives.
+    pub fn server_clock(&mut self, at: Option<u32>) {
+        if let Ok(mut clock) = self.server_clock.lock() {
+            *clock = at;
+        }
+    }
+
+    /// `serverNow()`: the server's clock as the frame gave it, or nil.
+    fn shared_clock(&self, primitives: &mlua::Table, resource: &Resource) -> mlua::Result<()> {
+        let clock = Arc::clone(&self.server_clock);
+        primitives.set(
+            "serverNow",
+            resource
+                .vm
+                .lua
+                .create_function(move |_, ()| Ok(*locked(&clock)?))?,
+        )
     }
 
     /// `voiceLocal(call, player, value?)`: one of the game's voice calls about `player` (the

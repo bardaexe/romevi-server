@@ -1,16 +1,17 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
 -- SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
--- The scripting API inside an in-game function (5.2): Native, Thread.Wait, Timer.Now, Key,
--- Nui, Server.Report and Server.OnMessage, and Resource.Name, beside Json, Hash and the vectors
--- (their own files, which the server runs too). It runs in each resource's Lua state in a
--- player's game, after class.lua and those files; classes/ingamefunction.rs (`load_game`) runs it.
+-- The scripting API inside an in-game function (5.2): Native, Thread.Wait, Timer.Now and
+-- Timer.ServerNow, Key, Nui, Server.Report and Server.OnMessage, and Resource.Name, beside Json,
+-- Hash and the vectors (their own files, which the server runs too). It runs in each resource's
+-- Lua state in a player's game, after class.lua and those files; classes/ingamefunction.rs
+-- (`load_game`) runs it.
 --
 -- The game's primitives (ingame/game.rs): structGet(hex, size, offset, kind) -> value or nil,
 -- why (Native.Struct's Get); nativeInvoke(hash, ...) -> true, results... or
 -- false, why; keyCode(key) -> code or nil, why; keyState(which, code); report(data) -> boolean;
--- currentTask(); onMessage(task, fn); nuiSend(data); nuiFocus(focus, cursor);
--- nuiCallback(name, fn). The runner calls P.inward and P.outward on what crosses (5.4), and
+-- currentTask(); onMessage(task, fn); serverNow() -> integer or nil; nuiSend(data);
+-- nuiFocus(focus, cursor); nuiCallback(name, fn). The runner calls P.inward and P.outward on what crosses (5.4), and
 -- P.runEnded(task) when a run ends.
 local api, P = ...
 local type, select, next, ipairs, tostring, setmetatable, rawequal, error = type, select, next,
@@ -303,9 +304,10 @@ Thread:Function('Wait', function(ms)
     api.Wait(ms, 'Thread.Wait')
 end)
 
--- A class on the server; in a game it has only Now.
+-- A class on the server; in a game it has only Now and ServerNow.
 local Timer = api.Class('Timer', { var = 'timer' })
 Timer:Function('Now', function() return P.now() end)
+Timer:Function('ServerNow', function() return P.serverNow() end)
 
 local Resource = api.Group('Resource')
 Resource:Property('Name', function() return P.name end)

@@ -28,7 +28,7 @@
     "convars": 196,
     "globals": 2,
     "manifest": 15,
-    "members": 972,
+    "members": 973,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -28410,7 +28410,7 @@
       "extends": null,
       "global": true,
       "summary": "Calls a function after a delay, or every so often.",
-      "description": "The function runs as a thread. A timer counts as one of the resource's threads, of which it has\nat most 128.\n\nIn an in-game function only `Timer.Now` is there.",
+      "description": "The function runs as a thread. A timer counts as one of the resource's threads, of which it has\nat most 128.\n\nIn an in-game function only `Timer.Now` and `Timer.ServerNow` are there.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -28558,6 +28558,34 @@
             {
               "title": "Print how long the server has run",
               "lua": "Command.Register('uptime', function()\n    print('Up for', Timer.Now(), 'ms')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/timer.api.toml"
+        },
+        {
+          "id": "ref:function/Timer.ServerNow",
+          "name": "ServerNow",
+          "sides": [
+            "server",
+            "ingame"
+          ],
+          "summary": "The server's clock in milliseconds, the same on the server and in every player's game.",
+          "description": "It counts from 0 when the server starts and starts again at 0 after 4,294,967,296 ms (about\n49.7 days of running), on both sides alike, so compare two readings by their difference.\n\nIn an in-game function it is the server's clock as this game reckons it from what the server\nsends: within a few milliseconds of the server's on an even line (a line slower one way than the\nother shifts it by half the difference), the same for every frame's code, never running\nbackwards, and `nil` until the game has heard from the server's world. A countdown, a cooldown\nor \"the race starts at\" agrees everywhere when both sides use it. `Timer.Now` keeps its own\nmeaning: in a game it is the game's own timer.",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": "On the server always a number; in a game nil until the first view."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Start a countdown at the same moment on every screen",
+              "lua": "local countdown = InGameFunction(function(startAt)\n    while Timer.ServerNow() == nil or Timer.ServerNow() - startAt < 0 do\n        Thread.Wait(0)\n    end\n    print('Go!')\nend)\n\nCommand.Register('race', function()\n    countdown:RunForAll(Timer.ServerNow() + 5000)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/timer.api.toml"

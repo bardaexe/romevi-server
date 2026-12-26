@@ -49,7 +49,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     // SAFETY: as above. The server's streamed assets that arrived go to the game.
     unsafe { crate::assets::tick(image) };
     // SAFETY: as above.
-    unsafe { crate::ingame::scripts::tick(image) };
+    unsafe { crate::ingame::scripts::tick(image, view.shared_clock) };
     let me = view.me;
     // The shared entities near this player: vehicles (copies, what this game simulates,
     // seats), then peds (which sit in the vehicles' copies) and objects.

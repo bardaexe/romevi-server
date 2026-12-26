@@ -35,6 +35,9 @@ pub(crate) enum Request<'a> {
     },
     Frame {
         milliseconds: u64,
+        /// The server's clock as scripts read it; left out before the first view.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        server_clock: Option<u32>,
         keys: &'a Keys,
     },
     Callback {

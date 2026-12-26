@@ -49,6 +49,9 @@ impl Session {
         let Some(newest) = updates.last().map(|update| update.revision) else {
             return;
         };
+        if let Some(round_trip) = connection.round_trip() {
+            self.round_trip(round_trip);
+        }
         if let Ok(mut state) = self.state.lock() {
             let now = clock();
             for update in &updates {

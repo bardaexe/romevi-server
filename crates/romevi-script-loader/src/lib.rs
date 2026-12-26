@@ -128,10 +128,20 @@ impl Plugin {
         self.exchange(&Request::Cancel { resource, task })
     }
 
-    /// One frame, `now` after the runtime was loaded, with the keys of the frame.
-    pub fn frame(&mut self, now: std::time::Duration, keys: &Keys) -> Result<Output, Error> {
+    /// One frame, `now` after the runtime was loaded, with the keys of the frame and the
+    /// server's clock as scripts read it (`Timer.ServerNow`; none before the first view).
+    pub fn frame(
+        &mut self,
+        now: std::time::Duration,
+        keys: &Keys,
+        server_clock: Option<u32>,
+    ) -> Result<Output, Error> {
         let milliseconds = u64::try_from(now.as_millis()).map_err(|_| Error::Abi)?;
-        self.exchange(&Request::Frame { milliseconds, keys })
+        self.exchange(&Request::Frame {
+            milliseconds,
+            server_clock,
+            keys,
+        })
     }
 
     pub fn callback(&mut self, callback: &Callback) -> Result<Output, Error> {
@@ -246,10 +256,20 @@ mod tests {
         let keys = Keys::default();
         let frame = json(&Request::Frame {
             milliseconds: 16,
+            server_clock: None,
             keys: &keys,
         });
         assert!(
             frame.starts_with(r#"{"op":"frame","milliseconds":16,"keys":{"#),
+            "{frame}"
+        );
+        let frame = json(&Request::Frame {
+            milliseconds: 16,
+            server_clock: Some(4_000),
+            keys: &keys,
+        });
+        assert!(
+            frame.starts_with(r#"{"op":"frame","milliseconds":16,"server_clock":4000,"keys":{"#),
             "{frame}"
         );
         assert_eq!(

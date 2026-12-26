@@ -13625,7 +13625,7 @@ function Thread.Wait(ms) end
 ---The function runs as a thread. A timer counts as one of the resource's threads, of which it has
 ---at most 128.
 ---
----In an in-game function only `Timer.Now` is there.
+---In an in-game function only `Timer.Now` and `Timer.ServerNow` are there.
 ---
 ---**Say hello once after two seconds**
 ---```lua
@@ -13725,6 +13725,34 @@ function Timer.Every(ms, fn) end
 ---```
 ---@return integer
 function Timer.Now() end
+
+---The server's clock in milliseconds, the same on the server and in every player's game.
+---
+---It counts from 0 when the server starts and starts again at 0 after 4,294,967,296 ms (about
+---49.7 days of running), on both sides alike, so compare two readings by their difference.
+---
+---In an in-game function it is the server's clock as this game reckons it from what the server
+---sends: within a few milliseconds of the server's on an even line (a line slower one way than the
+---other shifts it by half the difference), the same for every frame's code, never running
+---backwards, and `nil` until the game has heard from the server's world. A countdown, a cooldown
+---or "the race starts at" agrees everywhere when both sides use it. `Timer.Now` keeps its own
+---meaning: in a game it is the game's own timer.
+---
+---**Start a countdown at the same moment on every screen**
+---```lua
+---local countdown = InGameFunction(function(startAt)
+---    while Timer.ServerNow() == nil or Timer.ServerNow() - startAt < 0 do
+---        Thread.Wait(0)
+---    end
+---    print('Go!')
+---end)
+---
+---Command.Register('race', function()
+---    countdown:RunForAll(Timer.ServerNow() + 5000)
+---end)
+---```
+---@return integer? # On the server always a number; in a game nil until the first view.
+function Timer.ServerNow() end
 
 ---2 numbers: x, y.
 ---

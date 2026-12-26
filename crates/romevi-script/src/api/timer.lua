@@ -20,6 +20,7 @@ end
 Timer:Function('After', function(ms, fn) return make('Timer.After', ms, fn, false) end)
 Timer:Function('Every', function(ms, fn) return make('Timer.Every', ms, fn, true) end)
 Timer:Function('Now', function() return P.now() end)
+Timer:Function('ServerNow', function() return P.serverNow() end)
 
 Timer:Method('Cancel', function(self) return P.cancelTimer(api.Data(self).id) end)
 Timer:Method('IsActive', function(self) return P.timerActive(api.Data(self).id) end)

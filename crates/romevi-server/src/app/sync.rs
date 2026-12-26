@@ -67,10 +67,16 @@ struct Taken {
     sample: Option<crate::guard::samples::Sample>,
 }
 
+/// The server's clock, in milliseconds since `started` (wrapping at 2^32): what views carry, and
+/// what `Timer.ServerNow` gives resources.
+pub(crate) fn clock_since(started: Instant) -> u32 {
+    started.elapsed().as_millis() as u32
+}
+
 impl Hub {
     /// The server's clock, in milliseconds since it started (wrapping): what views carry.
     pub(crate) fn clock(&self) -> u32 {
-        self.started.elapsed().as_millis() as u32
+        clock_since(self.started)
     }
 
     /// A game's sync (its player's state, as bytes), not over a datagram: for the tests.

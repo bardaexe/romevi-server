@@ -31,11 +31,12 @@ thread_local! {
     static IMAGE: Cell<*const Image> = const { Cell::new(std::ptr::null()) };
 }
 
-/// Run the Lua frame of in-game functions. Once per frame, from the features' tick.
+/// Run the Lua frame of in-game functions. Once per frame, from the features' tick, with the
+/// server's clock as scripts read it (`Timer.ServerNow`; none before the first view).
 ///
 /// # Safety
 /// Inside the framework's script scope (from `Owner::tick`), in the framework's tick.
-pub unsafe fn tick(image: &Image) {
+pub unsafe fn tick(image: &Image, server_clock: Option<u32>) {
     let mut frame = crate::ingame::mailbox::frame();
     // SAFETY: the caller's promise for the thread and scope.
     unsafe { take_back_fades(image, &frame) };
@@ -51,7 +52,13 @@ pub unsafe fn tick(image: &Image) {
     }
     let turn = turn(&FUNCTIONS, frame.reset, |functions| {
         IMAGE.set(image);
-        let turn = functions.turn(Some(bridge), frame.packets, frame.functions, &frame.keys);
+        let turn = functions.turn(
+            Some(bridge),
+            frame.packets,
+            frame.functions,
+            &frame.keys,
+            server_clock,
+        );
         IMAGE.set(std::ptr::null());
         turn
     });

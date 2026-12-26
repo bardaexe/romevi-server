@@ -815,6 +815,8 @@ fn in_game_functions_call_each_other_by_their_global_names() {
     );
 }
 
+#[path = "clock_tests.rs"]
+mod clock_tests;
 #[path = "dui_tests.rs"]
 mod dui_tests;
 #[path = "gfx_tests.rs"]

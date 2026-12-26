@@ -201,7 +201,7 @@ fn listen_and_spawn(resource: &Resource, primitives: &Table) -> mlua::Result<()>
     Ok(())
 }
 
-/// `timer`, `cancelTimer`, `timerActive` and `now`.
+/// `timer`, `cancelTimer`, `timerActive`, `now` and `serverNow`.
 fn timer_calls(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let state = Arc::clone(&resource.state);
@@ -248,6 +248,18 @@ fn timer_calls(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
         "now",
         lua.create_function(move |_, ()| {
             i64::try_from(lock(&state)?.now.as_millis()).map_err(mlua::Error::external)
+        })?,
+    )?;
+    let state = Arc::clone(&resource.state);
+    primitives.set(
+        "serverNow",
+        lua.create_function(move |_, ()| {
+            let (clock, now) = {
+                let state = lock(&state)?;
+                (state.server_clock.clone(), state.now)
+            };
+            // The host's clock is read outside the resource's lock; the runtime's own wraps alike.
+            Ok(clock.map_or(now.as_millis() as u32, |clock| clock()))
         })?,
     )?;
     Ok(())

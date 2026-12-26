@@ -14,9 +14,9 @@
 //!
 //! In the game (`game.rs`), the function runs as a thread of the resource's own Lua state there,
 //! with the in-game API (docs/design/SCRIPT-API.md, 5.2; `ingame/api.lua`): `Native`,
-//! `Thread.Wait`, `Timer.Now`, `Key`, `Nui`, `Server.Report` and `Server.OnMessage`, `Json`,
-//! `Hash`, the vectors and `Resource.Name`, and the resource's other in-game functions by the
-//! globals that hold them. Nothing else: no events, no files, no network, nothing of another
+//! `Thread.Wait`, `Timer.Now`, `Timer.ServerNow`, `Key`, `Nui`, `Server.Report` and
+//! `Server.OnMessage`, `Json`, `Hash`, the vectors and `Resource.Name`, and the resource's other
+//! in-game functions by the globals that hold them. Nothing else: no events, no files, no network, nothing of another
 //! resource. What crosses either way is the scripting API's values (5.4).
 //!
 //! The packets are `fn.*` of `romevi_session::packet` (added in protocol 13).
