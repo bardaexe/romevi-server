@@ -82,6 +82,7 @@ mod tick;
 mod track;
 mod turn;
 mod wake;
+mod ways_game;
 
 #[cfg(test)]
 mod alarm_tests;

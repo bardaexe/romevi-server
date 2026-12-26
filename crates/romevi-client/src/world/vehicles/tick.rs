@@ -18,7 +18,6 @@ use crate::game::local::Reading;
 use crate::game::native;
 use crate::game::{Game, entity as handle, making};
 use crate::platform::telemetry::{self, Entity, Record, decision};
-use crate::world::registry;
 
 use super::body::{record, wreck};
 use super::copies::{Copy, Following, VEHICLES, Vehicles, guid, publish};
@@ -28,6 +27,7 @@ use super::orders::Order;
 use super::orders::{KEPT, LEAVE_AT_ONCE, leave_flags};
 use super::seat::seat;
 use super::simulated::simulate;
+use super::ways_game::seat_riders;
 
 /// A car of the player's own let go of this shortly before the player changed routing bucket
 /// left their view because of the change: it goes.
@@ -324,34 +324,6 @@ fn own_script(copy: &mut Copy, shared: &entity::Shared, simulating: bool) {
     }
     if copy.scripted && simulating {
         copy.simulating = Some(true);
-    }
-}
-
-/// The other players in it: their stand-ins seated in the copy (`seated`: where they sat last
-/// frame), and listed in `riders`.
-fn seat_riders(
-    game: &Game,
-    seated: &BTreeMap<PlayerId, (u128, i8)>,
-    me: Option<PlayerId>,
-    shared: &entity::Shared,
-    guid: u128,
-    vehicle: &Value,
-    riders: &mut BTreeMap<PlayerId, (u128, i8)>,
-) {
-    for (seat, player) in &shared.seats {
-        if Some(*player) == me {
-            continue;
-        }
-        let Some(stand_in) = registry::stand_in(*player) else {
-            continue;
-        };
-        if seated.get(player) != Some(&(guid, *seat)) {
-            game.run(
-                native!("SET_PED_INTO_VEHICLE"),
-                &[handle(stand_in), vehicle.clone(), json!(seat)],
-            );
-        }
-        riders.insert(*player, (guid, *seat));
     }
 }
 
