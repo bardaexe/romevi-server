@@ -248,6 +248,7 @@ fn what_was_changed_is_kept_per_character() {
         drain: Some(1.0),
         disabled: [true, false],
         logged: Some(false),
+        leaving: None,
     };
     // The same character keeps what was changed on it.
     assert_eq!(body::record_for(Some(kept.clone()), &ped), kept);
