@@ -122,6 +122,8 @@ pub(crate) struct Entry {
     pub(super) timer: Option<(Instant, Option<usize>)>,
     /// It stands in the routing's queue of connections with datagrams (no lanes).
     pub(super) queued_datagrams: bool,
+    /// Datagrams were found before the application accepted the connection: they still wait.
+    pub(super) early_datagrams: bool,
     /// The datagrams a lane took from its packets and did not hand on yet.
     pub(super) received: Received,
     /// The packet the socket had no room for: it goes first.
@@ -312,6 +314,7 @@ impl Entry {
             seen,
             timer: None,
             queued_datagrams: false,
+            early_datagrams: false,
             received: Received::default(),
             unsent: None,
             touched: false,

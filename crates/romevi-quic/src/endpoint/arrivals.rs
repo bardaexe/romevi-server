@@ -71,7 +71,9 @@ impl Endpoint {
         match arrived {
             Arrived::Connected(slot) => {
                 slot.entry.lock().as_ref()?;
-                Some(Arrival::Connected(slot.adopt(self)))
+                let connection = slot.adopt(self);
+                self.shared().look_for_datagrams(&slot);
+                Some(Arrival::Connected(connection))
             }
             Arrived::Stream(slot) => {
                 let id = slot.entry.lock().as_mut()?.incoming.pop_front()?;

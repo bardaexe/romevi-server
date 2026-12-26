@@ -271,11 +271,28 @@ impl Worker<'_> {
     /// Datagrams came and no lane takes them: [`super::Endpoint::recv_datagram`] may.
     fn has_datagrams(&self, slot: &Arc<Slot>, entry: &mut Entry) {
         if self.lane.is_none() && !entry.queued_datagrams {
-            entry.queued_datagrams = true;
-            let mut routing = self.shared.routing.lock();
-            routing.datagrams.push_back(Arc::clone(slot));
-            drop(routing);
-            self.shared.datagram_ready.notify_all();
+            self.shared.queue_datagrams(slot, entry);
         }
+    }
+}
+
+impl Shared {
+    /// The connection was just accepted: datagrams found too early are looked for again now,
+    /// since QUIC tells of new ones only while none wait.
+    pub(super) fn look_for_datagrams(&self, slot: &Arc<Slot>) {
+        if let Some(entry) = slot.entry.lock().as_mut()
+            && std::mem::take(&mut entry.early_datagrams)
+        {
+            self.queue_datagrams(slot, entry);
+        }
+    }
+
+    /// [`super::Endpoint::recv_datagram`] looks at the connection soon.
+    fn queue_datagrams(&self, slot: &Arc<Slot>, entry: &mut Entry) {
+        entry.queued_datagrams = true;
+        let mut routing = self.routing.lock();
+        routing.datagrams.push_back(Arc::clone(slot));
+        drop(routing);
+        self.datagram_ready.notify_all();
     }
 }

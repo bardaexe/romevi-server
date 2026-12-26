@@ -163,7 +163,9 @@ impl Endpoint {
             drop(routing);
             // One that ended meanwhile is nobody's.
             if slot.entry.lock().is_some() {
-                return Ok(slot.adopt(self));
+                let connection = slot.adopt(self);
+                self.shared().look_for_datagrams(&slot);
+                return Ok(connection);
             }
         }
     }
@@ -194,15 +196,20 @@ impl Endpoint {
     /// A datagram of `slot`, which stood in the queue of those that have some: it stands there
     /// again when it gave one, as there may be more.
     fn take_datagram(&self, slot: &Arc<Slot>) -> Option<(Connection, Bytes)> {
-        let owner = slot.owned();
-        let mut guard = slot.entry.lock();
-        let entry = guard.as_mut()?;
-        let datagram = match owner.is_some() {
-            true => entry.conn.datagrams().recv(),
-            false => None,
+        let (owner, datagram) = {
+            let mut guard = slot.entry.lock();
+            let entry = guard.as_mut()?;
+            // Asked with the lock held: whoever accepts the connection after this finds it not
+            // queued ([`Shared::look_for_datagrams`]). Let go of without it: it may be the last.
+            let owner = slot.owned();
+            let datagram = match owner.is_some() {
+                true => entry.conn.datagrams().recv(),
+                false => None,
+            };
+            entry.queued_datagrams = datagram.is_some();
+            entry.early_datagrams = owner.is_none();
+            (owner, datagram)
         };
-        entry.queued_datagrams = datagram.is_some();
-        drop(guard);
         let received = owner.zip(datagram)?;
         let mut routing = self.shared().routing.lock();
         routing.datagrams.push_back(Arc::clone(slot));
