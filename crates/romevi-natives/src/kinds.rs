@@ -115,7 +115,7 @@ pub struct Native {
     pub result: Option<Kind>,
     pub result_cells: usize,
     pub aliases: Vec<&'static str>,
-    /// Never callable: it crashes the game.
+    /// Never callable.
     pub denied: bool,
     /// Refused to resources (flag `framework-only`): only ROME VI's framework calls it, on
     /// its raw path, which reads no refusal.
@@ -135,7 +135,7 @@ impl Native {
     }
 
     /// Why a resource's call of this native never runs, if it does not: only natives
-    /// registered in the table under a name do, the ones known to crash the game are out, and
+    /// registered in the table under a name do, the ones marked as denied are out, and
     /// so are the ones only the framework calls ([`framework_only`](Self::framework_only)).
     pub fn refusal(&self) -> Option<String> {
         if self.framework_only && !self.denied && self.named() {
@@ -152,7 +152,7 @@ impl Native {
     /// [`refusal`](Self::refusal), except that a `framework-only` native runs.
     pub fn framework_refusal(&self) -> Option<String> {
         if self.denied {
-            Some(format!("{} is refused: it crashes the game", self.name))
+            Some(format!("{} is refused: it is not available", self.name))
         } else if !self.named() {
             Some(format!(
                 "native 0x{:016X} is refused: it has no name in ROME VI's table, and only named natives run",

@@ -61,18 +61,8 @@ front always tells them apart.
   name stops working, and the release notes list it; the old name stays findable in search.
 - A native's older names (aliases) are for search only. They cannot be called.
 - A native without a name cannot be called (none today: the last were given names that say what
-  they do, and their reference entries say `traced-descriptive`). 65 are refused: the two that
-  crash the game on purpose; four that take a script array, which a script cannot give
-  (`_REMOVE_CONFLICTING_OUTFIT_COLLECTION_ITEMS`, `_GET_ALL_TYPES_OF_KIT`,
-  `_GET_INCLUDED_KITS_FOR_MODEL`, `_ITEMDATABASE_DOES_ITEM_HAVE_ANY_TAG`); eleven outfit and kit natives that need a game script's own
-  data; 24 that read through an address stored inside what they are given (the
-  `_ANIMSCRIPT_` setters, ten `_PLAY_HUD_MESSAGE_` natives, `_MODIFY_MARKER`,
-  `START_NEW_SCRIPT_WITH_NAME_HASH`, `_CREATE_ROAD_SPAWN_SEARCH` and a few others), which a
-  resource cannot give either; and 24 that write at an index into a list whose length the game
-  only knows while it runs (the managed light setters, `SET_ANIM_FILTER`,
-  `_CLEAR_AMBIENT_SPAWN_GROUP_ENTRY` and the three natives that clear several flags at once).
-  Others are not available to resources.
-  Each one's reference entry says it is refused.
+  they do, and their reference entries say `traced-descriptive`). Some are not available to
+  resources: each one's reference entry says so.
 - A name that is built at run time is indexed, and what that gives is called as usual:
   `Native.Ped[name]` in an in-game function, `player.Native.Ped[name]` on the server.
 - A wrong name is an error that helps: `Native.Ped has no SET_PED_ARMOR. Did you mean
@@ -368,10 +358,9 @@ round trip.
 
 None of these natives is tried in the game yet.
 
-## Numbers, memory and why some calls are refused
+## Numbers, memory and refused calls
 
-A script never hands the game an address. These rules make sure of it, and they explain the
-errors you may see:
+These rules say what a native takes from a resource, and explain the errors you may see:
 
 - **Numbers are 32 bits.** For an `int` or an `Any` the game keeps the low 32 bits and drops the
   rest (`-1` is still `-1`).
@@ -400,29 +389,23 @@ errors you may see:
 - **Pointers.** Where a native takes a pointer, give `Native.Out(kind)`, a `Native.Struct` or,
   for a GUID, its handle. Never a number. A field of a struct that holds an address stays
   empty: a struct cannot carry an address either, and what comes back never shows one.
-- **A size is held to the buffer.** Where a native writes as many bytes as a size argument
-  says, the size is limited to what the call gives it:
+- **A size is held to the buffer.** A size argument is at most the size of the buffer it goes with:
   [`_STRING_TO_TEXT_LABEL`](ref:native/_STRING_TO_TEXT_LABEL)'s `bufferSize` is 1 to 512, and
   anything else is refused naming the native and the value.
-- **An index is held to its array.** Some natives hand the game a slot, a flag or a table entry
-  that the game uses without checking it, so a value past the end would reach memory that is not
-  part of the array. Those values are refused, naming the native and the value, and each
-  native's reference says its range. Among them: a special ability `slot` is 0 or 1; a vehicle's
+- **An index is held to its range.** A slot, a flag or a table entry outside its range is refused,
+  naming the native and the value, and each native's reference says the range. Among them: a special ability `slot` is 0 or 1; a vehicle's
   `timeoutIndex` 0 to 3 and `windowIndex` 0 to 11; an event tracker `slot` 0 to 3 and its
   `eventType` 0 to 700; `_PED_SET_RECEIVED_EVENT`'s `event` 0 to 291; the ped, vehicle,
   scenario, transport and object flag natives' `flag` to the size of their flag set (31, 63,
   96, 127 or 255); a weapon `attachPoint` at most 63; a Bink movie at least -1; the
   `player` of `RESET_PLAYER_INPUT_GAIT` and `_RESET_PLAYER_HEALTH_RECHARGE` 0, the game's own.
   `_CLEAR_PED_MELEE_ACTION_DISABLE_FLAGS`, `_CLEAR_PED_TARGET_ACTION_DISABLE_MULTIPLE_FLAGS` and
-  `_SET_PED_TARGET_ACTION_DISABLE_MASK` are refused outright: they take every flag of an array
-  unchecked. Use the one-flag natives instead.
+  `_SET_PED_TARGET_ACTION_DISABLE_MASK` are not available to resources. Use the one-flag natives instead.
 - **Lists in the game's own form are refused.** Natives that take a list as the game's script
-  arrays hold it (its length, the size of each item, then the items) read as many items as the
-  list says, so a list made by a resource could send the game anywhere in memory. They are
-  refused, among them the vehicle tag checks (`_DOES_VEHICLE_HAVE_ALL_TAGS`,
+  arrays hold it are not available to resources, among them the vehicle tag checks (`_DOES_VEHICLE_HAVE_ALL_TAGS`,
   `_DOES_VEHICLE_HAVE_ANY_TAG`), `_REMOVE_WEAPON_OBJECT_COMPONENTS`, the
   `_ENABLE_PED_CONVERSE_` area and volume lists and the texture dictionary requests that take a
-  list. So are 61 natives that add to a list the caller already holds in the game's form, or
+  list. Nor are 61 natives that add to a list the caller already holds in the game's form, or
   reuse it, instead of making a new one: the vehicle and weapon item listings
   (`_GET_MOD_ITEMS_ON_VEHICLE`, `_GET_ALL_VEHICLE_TAGS`, `_GET_AMMO_TYPES_FOR_WEAPON_ITEM` and their
   kin), `_GET_RADAR_BLIPS_BY_CATEGORY`, the rope lists, the photo and inbox lists and a few
@@ -439,16 +422,14 @@ errors you may see:
   resources".
 - **A handle must be one the game gave.** Volumes, item sets, prompts, interactions, cover
   points, scenario blocking areas, looped particle effects, shape tests, interiors, script
-  instances, localized texts and the other numbered handles are found by the game in its own
-  lists without a check of their own, so before the call each is held to the game's list: a
-  number that is not such a handle is refused, with an error naming the native, the value and
-  the list, and the native does not run. 0 and -1 still mean "none" where the native takes them
+  instances, localized texts and the other numbered handles are held to the game's own lists before
+  the call: a number that is not such a handle is refused, with an error naming the native, the
+  value and the list, and the native does not run. 0 and -1 still mean "none" where the native takes them
   (volumes, item sets, prompts and the other handles of the shared list); for interiors, script
   instances and texts -1 is refused. A handle whose object is gone is not an error: the native
   finds nothing, as before, so testing an old handle keeps working.
-  [`_SET_INSTANCE_PARENT`](ref:native/_SET_INSTANCE_PARENT) checks nothing itself, so both its
-  handles must name live script instances. Each native's reference says which of its
-  parameters take such a handle.
+  Both handles of [`_SET_INSTANCE_PARENT`](ref:native/_SET_INSTANCE_PARENT) must name live script
+  instances. Each native's reference says which of its parameters take such a handle.
 - **Time never runs slow.** [`SET_TIME_SCALE`](ref:native/SET_TIME_SCALE) with a value below
   `1.0` is refused, with an error naming the native, the value and your resource: every player
   shares one world, and slow motion in one game would slow the cars and people that game runs for
@@ -457,10 +438,9 @@ errors you may see:
   pause menu and the map do not pause the world.
 - **Some natives take only the player's own person.**
   [`GET_VEHICLE_PED_IS_ENTERING`](ref:native/GET_VEHICLE_PED_IS_ENTERING) and
-  [`IS_PED_GETTING_INTO_A_VEHICLE`](ref:native/IS_PED_GETTING_INTO_A_VEHICLE) fault inside the game
-  when asked about anyone else (another player or a person of the street), and the game would
-  stand still soon after. A call with someone else is refused, with an error naming the native and
-  your resource. Ask them about `PLAYER_PED_ID()` only.
+  [`IS_PED_GETTING_INTO_A_VEHICLE`](ref:native/IS_PED_GETTING_INTO_A_VEHICLE)
+  answer about the player's own person only. A call with someone else (another player or a person
+  of the street) is refused, with an error naming the native and your resource. Ask them about `PLAYER_PED_ID()` only.
 - **Nine natives take only an entity of their kind that is there.** It must be what they are for,
   and in that player's game: `FORCE_PED_TO_OPEN_PARACHUTE`,
   `IS_USING_SLIPSTREAM`, `KNOCK_PED_OFF_VEHICLE`, `REPORT_POLICE_SPOTTED_PLAYER` and
@@ -492,8 +472,7 @@ would freeze. So after any fault inside a native the game ends at once:
 
 So test a native you have not used before on your own game first, with the arguments the
 reference gives, and check what a native returns before you hand it to the next. Not everything
-is caught: a native that never returns, overflows the stack or damages the game's memory without
-faulting is not.
+is caught.
 
 `GET_CLOSEST_VEHICLE` is safe to call: the game's own version of it faults near a vehicle without
 seats, and ROME VI repairs that in the game.

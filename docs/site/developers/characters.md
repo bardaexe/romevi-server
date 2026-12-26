@@ -323,8 +323,7 @@ everyone sees, and what is kept, is the skin.
 
 The game's own kit listing natives (`_GET_KIT_ENTRIES_FOR_MODEL`, `_GET_INCLUDED_KITS_FOR_MODEL`,
 `_GET_ALL_TYPES_OF_KIT`, `_INVENTORY_GET_KIT_ITEM_DATA_AT_INDEX`) hand over arrays that only the
-game's own scripts can read, and some crash the game when a resource calls them: they are
-refused. [`Wardrobe`](#listing-what-a-person-can-wear) lists a model's wardrobe instead.
+game's own scripts can read: they are not available to resources. [`Wardrobe`](#listing-what-a-person-can-wear) lists a model's wardrobe instead.
 `_GET_KIT_TYPE(piece)` and `_IS_KIT_MANAGED(piece)` read one piece and are safe; what their
 answers mean is not yet confirmed in the game.
 

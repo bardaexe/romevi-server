@@ -103,7 +103,7 @@ function Native_Aitransport.SET_TRANSPORT_ACCESSIBLE_SEAT_FLAGS(entity, seatFlag
 
 ---SET_TRANSPORT_CONFIG_FLAG `0xD9CCAFF54577E7DE`. Name known: traced. [Reference](docs/natives/AITRANSPORT.md)
 ---
----A resource may not give `flagId` less than 0 or more than 96: a transport has 97 config flags, and the game writes the one given without checking it.
+---A resource may not give `flagId` less than 0 or more than 96: a transport has 97 config flags.
 ---@param transportEntity romevi.native.Entity Entity
 ---@param flagId integer int
 ---@param value boolean BOOL
@@ -693,7 +693,7 @@ function Native_Audio.SET_ANIMAL_MOOD(ped, mood) end
 
 ---SET_AUDIO_FLAG `0x0B980F3A6C922340`. Name known: traced. [Reference](docs/natives/AUDIO.md)
 ---
----A resource may not give `flag` less than 0: the game only checks that an audio flag is not too high, and writes the bit of a negative one far outside its flags.
+---A resource may not give `flag` less than 0: audio flags count from 0.
 ---@param flag integer int
 ---@param toggle boolean BOOL
 function Native_Audio.SET_AUDIO_FLAG(flag, toggle) end
@@ -4832,7 +4832,7 @@ function Native_Entity.APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS(entity, forceType, c
 
 ---ATTACH_ENTITY_TO_ENTITY `0x54F86920946442C7`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---
----A resource may not give `rotationOrder` less than 0 or more than 5: there are six rotation orders, and the game reads the one given from its table without checking it.
+---A resource may not give `rotationOrder` less than 0 or more than 5: there are six rotation orders.
 ---
 ---**Attach the player's ped on top of their vehicle**
 ---```lua
@@ -5019,7 +5019,7 @@ function Native_Entity.GET_CAM_SPLINE_NODE_INDEX(cam) end
 
 ---GET_CAM_SPLINE_NODE_PHASE `0xCACA84DF879BF2D4`. Name known: vise:named. [Reference](docs/natives/ENTITY.md)
 ---
----A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.
+---A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.
 ---@param binkMovie integer int
 ---@return number # float
 function Native_Entity.GET_CAM_SPLINE_NODE_PHASE(binkMovie) end
@@ -5952,21 +5952,21 @@ function Native_Entity.SCRIPT_OVERRIDE_ENTITY_LOOT_TABLE_PERMANENT(entity, lootT
 
 ---SET_BINK_MOVIE_AUDIO_FRONTEND `0xAC491CAF5FD9421C`. Name known: vise:named. [Reference](docs/natives/ENTITY.md)
 ---
----A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.
+---A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.
 ---@param binkMovie integer int
 ---@param toggle boolean BOOL
 function Native_Entity.SET_BINK_MOVIE_AUDIO_FRONTEND(binkMovie, toggle) end
 
 ---SET_BINK_MOVIE_TIME `0x68E60CFD8037E898`. Name known: vise:named. [Reference](docs/natives/ENTITY.md)
 ---
----A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.
+---A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.
 ---@param binkMovie integer int
 ---@param time number float
 function Native_Entity.SET_BINK_MOVIE_TIME(binkMovie, time) end
 
 ---SET_BINK_MOVIE_VOLUME `0x1EB7555E83290BD6`. Name known: vise:named. [Reference](docs/natives/ENTITY.md)
 ---
----A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.
+---A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.
 ---@param binkMovie integer int
 ---@param volume number float
 function Native_Entity.SET_BINK_MOVIE_VOLUME(binkMovie, volume) end
@@ -6427,14 +6427,14 @@ function Native_Entity._ARE_TASKS_OF_COMPOUND_ACTIVE(compound) end
 
 ---_ATTACH_BINK_MOVIE_TO_ENTITY `0x9260B80BE1CB2C3A`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---
----A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.
+---A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.
 ---@param binkMovie integer int
 ---@param entity romevi.native.Entity Entity
 function Native_Entity._ATTACH_BINK_MOVIE_TO_ENTITY(binkMovie, entity) end
 
 ---_ATTACH_BINK_MOVIE_TO_ENTITY_RENDER_TARGET `0x48A2E72C85A0662A`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---
----A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.
+---A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.
 ---@param binkMovie integer int
 ---@param entity romevi.native.Entity Entity
 ---@param renderTarget integer|string Hash
@@ -6606,7 +6606,7 @@ function Native_Entity._GET_ARE_ANY_ENTITY_LIGHTS_ON(entity) end
 
 ---_GET_BINK_MOVIE_LOAD_STATE `0x0435B9DE747F9CE2`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---
----A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.
+---A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.
 ---@param binkMovie integer int
 ---@return integer # int
 function Native_Entity._GET_BINK_MOVIE_LOAD_STATE(binkMovie) end
@@ -7367,7 +7367,7 @@ function Native_Entity._SET_ANIMPOSTFX_TRANSITION_PARAMS(effect, floats1, floats
 
 ---_SET_ATMOSPHERE_TIMECYCLE_PARAM `0x547E6D1C1BBD6D88`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---
----A resource may not give `index` less than 0 or more than 3: the parameter is a vector of four floats, and the game writes the one given into a copy on its own stack without checking it.
+---A resource may not give `index` less than 0 or more than 3: the parameter is a vector of four floats.
 ---@param layer integer|string Hash
 ---@param index integer int
 ---@param value number float
@@ -7375,7 +7375,7 @@ function Native_Entity._SET_ATMOSPHERE_TIMECYCLE_PARAM(layer, index, value) end
 
 ---_SET_ATTRIBUTE_FLAG_OF_COMPOUND `0xE34666972583A6E1`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---
----A resource may not give `flag` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 31: each flag set of a compound has 32 flags.
 ---@param compound integer|string Hash
 ---@param flag integer int
 ---@param toggle boolean BOOL
@@ -7433,7 +7433,7 @@ function Native_Entity._SET_ENTITY_AS_MISSION_ENTITY_DEFERRED(entity, bScriptHos
 
 ---_SET_ENTITY_BEHAVIOUR_FLAG `0xF3A1FCE55EB613D3`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---
----A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.
 ---@param entity romevi.native.Entity Entity
 ---@param flag integer int
 ---@param toggle boolean BOOL
@@ -7441,7 +7441,7 @@ function Native_Entity._SET_ENTITY_BEHAVIOUR_FLAG(entity, flag, toggle) end
 
 ---_SET_ENTITY_BINK_MOVIE_AUDIO `0xF8D32A3691B174F6`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---
----A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.
+---A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.
 ---@param binkMovie integer int
 ---@param entity romevi.native.Entity Entity
 ---@param volume number float
@@ -8372,7 +8372,7 @@ function Native_Event._DOES_EVENT_TRACKERS_EXIST_FOR_PED(ped) end
 
 ---_DOES_EVENT_TRACKER_EXIST_FOR_PED `0x2AD891B27C2BC0F0`. Name known: traced. [Reference](docs/natives/EVENT.md)
 ---
----A resource may not give `slot` less than 0 or more than 3: a ped keeps four event trackers, and the game reads the one given without checking it.
+---A resource may not give `slot` less than 0 or more than 3: a ped keeps four event trackers.
 ---@param ped romevi.native.Entity Ped
 ---@param slot integer int
 ---@return boolean # BOOL
@@ -8453,14 +8453,14 @@ function Native_Event._EVENT_FLUSH_PED_RESPONSE_EVENT_TRACKER(ped) end
 
 ---_EVENT_FLUSH_TRACKER_FOR_PED `0xFF97598CE5A3A2CA`. Name known: traced. [Reference](docs/natives/EVENT.md)
 ---
----A resource may not give `slot` less than 0 or more than 3: a ped keeps four event trackers, and the game reads the one given without checking it.
+---A resource may not give `slot` less than 0 or more than 3: a ped keeps four event trackers.
 ---@param ped romevi.native.Entity Ped
 ---@param slot integer int
 function Native_Event._EVENT_FLUSH_TRACKER_FOR_PED(ped, slot) end
 
 ---_EVENT_GET_SOURCE_ENTITY_FROM_EVENT `0x315A427E7DD5FFE4`. Name known: traced. [Reference](docs/natives/EVENT.md)
 ---
----A resource may not give `eventType` less than 0 or more than 700: a tracker keeps 701 event types in each of its two tables, and the game reads the one given without checking it. A resource may not give `half` less than 0 or more than 1: a tracker keeps 701 event types in each of its two tables, and the game reads the one given without checking it. A resource may not give `slot` less than 0 or more than 3: a ped keeps four event trackers, and the game reads the one given without checking it.
+---A resource may not give `eventType` less than 0 or more than 700: a tracker keeps 701 event types in each of its two tables. A resource may not give `half` less than 0 or more than 1: a tracker keeps 701 event types in each of its two tables. A resource may not give `slot` less than 0 or more than 3: a ped keeps four event trackers.
 ---@param entity romevi.native.Entity Ped
 ---@param eventType integer int
 ---@param half integer int
@@ -8470,7 +8470,7 @@ function Native_Event._EVENT_GET_SOURCE_ENTITY_FROM_EVENT(entity, eventType, hal
 
 ---_EVENT_GET_TIME_SINCE_EVENT `0x916B012A395823AB`. Name known: traced. [Reference](docs/natives/EVENT.md)
 ---
----A resource may not give `eventType` less than 0 or more than 700: a tracker keeps 701 event types in each of its two tables, and the game reads the one given without checking it. A resource may not give `half` less than 0 or more than 1: a tracker keeps 701 event types in each of its two tables, and the game reads the one given without checking it. A resource may not give `slot` less than 0 or more than 3: a ped keeps four event trackers, and the game reads the one given without checking it.
+---A resource may not give `eventType` less than 0 or more than 700: a tracker keeps 701 event types in each of its two tables. A resource may not give `half` less than 0 or more than 1: a tracker keeps 701 event types in each of its two tables. A resource may not give `slot` less than 0 or more than 3: a ped keeps four event trackers.
 ---@param entity romevi.native.Entity Ped
 ---@param eventType integer int
 ---@param half integer int
@@ -8480,7 +8480,7 @@ function Native_Event._EVENT_GET_TIME_SINCE_EVENT(entity, eventType, half, slot)
 
 ---_EVENT_HAS_PED_TRACKED_EVENT_WITHIN_TIME `0x220A0FCDC8825C4C`. Name known: traced. [Reference](docs/natives/EVENT.md)
 ---
----A resource may not give `eventType` less than 0 or more than 700: a tracker keeps 701 event types in each of its two tables, and the game reads the one given without checking it. A resource may not give `half` less than 0 or more than 1: a tracker keeps 701 event types in each of its two tables, and the game reads the one given without checking it.
+---A resource may not give `eventType` less than 0 or more than 700: a tracker keeps 701 event types in each of its two tables. A resource may not give `half` less than 0 or more than 1: a tracker keeps 701 event types in each of its two tables.
 ---@param ped romevi.native.Entity Ped
 ---@param eventType integer int
 ---@param time number float
@@ -8513,7 +8513,7 @@ function Native_Event._FIRE_GAME_EVENT_WITH_PARAMS(progressType, unused1, entity
 
 ---_SET_EVENT_TRACKER_FOR_PED `0xC2C39DAF44E1BE22`. Name known: traced. [Reference](docs/natives/EVENT.md)
 ---
----A resource may not give `slot` less than 0 or more than 3: a ped keeps four event trackers, and the game reads the one given without checking it.
+---A resource may not give `slot` less than 0 or more than 3: a ped keeps four event trackers.
 ---@param ped romevi.native.Entity Ped
 ---@param eventName integer|string Hash
 ---@param slot integer int
@@ -8913,7 +8913,7 @@ function Native_Graphics.DOES_VEHICLE_HAVE_CREW_EMBLEM(vehicle, unused2) end
 
 ---DRAW_BINK_MOVIE `0xC55C0C33D58CEC75`. Name known: inferred-high. [Reference](docs/natives/GRAPHICS.md)
 ---
----A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.
+---A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.
 ---@param binkMovie integer int
 ---@param x number float
 ---@param y number float
@@ -9100,7 +9100,7 @@ function Native_Graphics.GET_USINGSEETHROUGH() end
 
 ---PLAY_BINK_MOVIE `0xA5016779EEC949E3`. Name known: vise:named. [Reference](docs/natives/GRAPHICS.md)
 ---
----A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.
+---A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.
 ---@param binkMovie integer int
 function Native_Graphics.PLAY_BINK_MOVIE(binkMovie) end
 
@@ -9342,7 +9342,7 @@ function Native_Graphics.START_PETROL_TRAIL_DECALS(decal, trailValue) end
 
 ---STOP_BINK_MOVIE `0x2A7CF556B27DD496`. Name known: vise:named. [Reference](docs/natives/GRAPHICS.md)
 ---
----A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.
+---A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.
 ---@param binkMovie integer int
 function Native_Graphics.STOP_BINK_MOVIE(binkMovie) end
 
@@ -9815,7 +9815,7 @@ function Native_Graphics._OVERRIDE_PROP_VISIBILITY_GROUP_ITEM(group, item, visib
 
 ---_PAUSE_BINK_MOVIE `0xC8E7BC3D89BC19D4`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
 ---
----A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.
+---A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.
 ---@param binkMovie integer int
 function Native_Graphics._PAUSE_BINK_MOVIE(binkMovie) end
 
@@ -9830,7 +9830,7 @@ function Native_Graphics._PREPARE_MOVIE_GROUP(movieGroup) end
 
 ---_QUEUE_BINK_MOVIE_DISPLAY_MEDIA `0xE0FCB7D6D18D9593`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
 ---
----A resource may not give `displaySlot` less than 0 or more than 7: there are eight movie display slots, and the game writes the one given without checking it.
+---A resource may not give `displaySlot` less than 0 or more than 7: there are eight movie display slots.
 ---@param displaySlot integer int
 ---@param movieHash integer int
 ---@param mediaValue8 integer int
@@ -10062,7 +10062,7 @@ function Native_Graphics._SET_SCRIPT_SEARCH_RANGE(range) end
 
 ---_SET_SCRIPT_STATE_BIT_OF_COMPOUND `0xBA025254EF860BBA`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
 ---
----A resource may not give `bit` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.
+---A resource may not give `bit` less than 0 or more than 31: each flag set of a compound has 32 flags.
 ---@param compound integer|string Hash
 ---@param bit integer int
 ---@param toggle boolean BOOL
@@ -10104,7 +10104,7 @@ function Native_Graphics._SET_SIGN_TEXT_LABEL(entity, textSlot, textLabel) end
 
 ---_SET_STATE_FLAG_OF_COMPOUND `0x36F111084DF563F4`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
 ---
----A resource may not give `flag` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 31: each flag set of a compound has 32 flags.
 ---@param compound integer|string Hash
 ---@param flag integer int
 ---@param toggle boolean BOOL
@@ -10285,7 +10285,7 @@ function Native_Graphics._TRIGGER_PARTICLE_FX_NON_LOOPED_AT_COORD(effectName, co
 
 ---_UPDATE_BINK_MOVIE_ON_ENTITY `0xB385BE27CFC70B7A`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
 ---
----A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.
+---A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.
 ---@param entity romevi.native.Entity Entity
 ---@param renderTargetIndex integer int
 ---@param binkMovie integer int
@@ -10294,7 +10294,7 @@ function Native_Graphics._UPDATE_BINK_MOVIE_ON_ENTITY(entity, renderTargetIndex,
 
 ---_UPDATE_BINK_MOVIE_ON_MAP_ENTITY `0xE309B60C1D5C5EFE`. Name known: traced. [Reference](docs/natives/GRAPHICS.md)
 ---
----A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.
+---A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.
 ---@param pinId integer int
 ---@param renderTargetIndex integer int
 ---@param binkMovie integer int
@@ -10303,7 +10303,7 @@ function Native_Graphics._UPDATE_BINK_MOVIE_ON_MAP_ENTITY(pinId, renderTargetInd
 
 ---_UPDATE_BINK_MOVIE_ON_MODEL `0x8355B9036B837360`. Name known: vise:proposed. [Reference](docs/natives/GRAPHICS.md)
 ---
----A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.
+---A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.
 ---@param model integer Hash64
 ---@param renderTargetIndex integer int
 ---@param binkMovie integer int
@@ -11368,7 +11368,7 @@ function Native_Hud._UI_PROMPT_SET_ALLOWED_ACTION(prompt, action) end
 
 ---_UI_PROMPT_SET_ATTRIBUTE `0x1D1E7FC0A9F1892A`. Name known: traced. [Reference](docs/natives/HUD.md)
 ---
----A resource may not give `attribute` less than 0 or more than 127: a prompt has 128 attribute bits, and the game changes the one given without checking it. `prompt` takes a handle the game gave: any other number is refused.
+---A resource may not give `attribute` less than 0 or more than 127: a prompt has 128 attributes. `prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param attribute integer int
 ---@param enabled boolean BOOL
@@ -11506,7 +11506,7 @@ function Native_Hud._UI_PROMPT_SET_TRANSPORT_MODE(prompt, mode) end
 
 ---_UI_PROMPT_SET_TYPE `0x6406DC4E0B5A3BAF`. Name known: traced. [Reference](docs/natives/HUD.md)
 ---
----A resource may not give `type` less than 0 or more than 31: a prompt's types are one 32-bit word, and the game sets the bit given without checking it. `prompt` takes a handle the game gave: any other number is refused.
+---A resource may not give `type` less than 0 or more than 31: a prompt has 32 types. `prompt` takes a handle the game gave: any other number is refused.
 ---@param prompt integer Prompt
 ---@param type integer int
 function Native_Hud._UI_PROMPT_SET_TYPE(prompt, type) end
@@ -12290,7 +12290,7 @@ function Native_Inventory._INVENTORY_EQUIP_ITEM_WITH_GUID(inventoryId, guid, bEq
 
 ---_INVENTORY_FIND_GUID_AT_SLOT `0x1CBF7518D855D957`. Name known: traced. [Reference](docs/natives/INVENTORY.md)
 ---
----A resource may not give `slotId` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.
+---A resource may not give `slotId` less than 0: the index counts from 0.
 ---@param inventoryId integer int
 ---@param slotId integer int
 ---@param outGuid romevi.native.Out|romevi.native.Struct? InventoryGuid*
@@ -13062,7 +13062,7 @@ function Native_Itemdatabase._ITEMDATABASE_GET_ITEM_SHOP_OVERRIDES_COUNT(key, un
 
 ---_ITEMDATABASE_GET_ITEM_SHOP_OVERRIDE_INFO `0xF1F90ECDD790EABF`. Name known: vise:proposed. [Reference](docs/natives/ITEMDATABASE.md)
 ---
----A resource may not give `index` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.
+---A resource may not give `index` less than 0: the index counts from 0.
 ---@param key integer|string Hash
 ---@param index integer int
 ---@param outInfo romevi.native.Out|romevi.native.Struct? Any*
@@ -15353,7 +15353,7 @@ function Native_Misc._CLEAR_EXTRA_CONTENT_LOCATION_TAGS(location) end
 
 ---_CLEAR_GLOBAL_SCRIPT_SET `0xA5DA8EB6B033F543`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---
----A resource may not give `scriptSet` less than 0 or more than 6: there are seven global script sets, and the game clears the one given, calling through what it holds, without checking it.
+---A resource may not give `scriptSet` less than 0 or more than 6: there are seven global script sets.
 ---@param scriptSet integer int
 function Native_Misc._CLEAR_GLOBAL_SCRIPT_SET(scriptSet) end
 
@@ -15404,7 +15404,7 @@ function Native_Misc._CLEAR_STORED_CHARACTER_ITEM_IN_SLOT(character, slot) end
 
 ---_CLEAR_TAG_BIT_OF_LOCATION_GROUP `0xB2BE85D00ECEEAB4`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---
----A resource may not give `tagBit` less than 0 or more than 63: a location group has 64 tag bits, and the game changes the one given without checking it.
+---A resource may not give `tagBit` less than 0 or more than 63: a location group has 64 tag bits.
 ---@param locationGroup integer int
 ---@param tagBit integer int
 function Native_Misc._CLEAR_TAG_BIT_OF_LOCATION_GROUP(locationGroup, tagBit) end
@@ -15608,7 +15608,7 @@ function Native_Misc._DISABLE_ALL_FLOORS_OF_ELEVATOR(elevator) end
 
 ---_DISABLE_FLOOR_OF_ELEVATOR `0x9742203B2FF3D67C`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---
----A resource may not give `floor` less than 0 or more than 31: an elevator's floors are a bit set the game sizes at run time, and it changes the bit given without checking it; the first 32 are always there.
+---A resource may not give `floor` less than 0 or more than 31: a script may name an elevator's first 32 floors.
 ---@param elevator integer int
 ---@param floor integer int
 function Native_Misc._DISABLE_FLOOR_OF_ELEVATOR(elevator, floor) end
@@ -15668,14 +15668,14 @@ function Native_Misc._ENABLE_ALL_FLOORS_OF_ELEVATOR(elevator) end
 
 ---_ENABLE_FLOOR_OF_ELEVATOR `0x912443527F91A3A9`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---
----A resource may not give `floor` less than 0 or more than 31: an elevator's floors are a bit set the game sizes at run time, and it changes the bit given without checking it; the first 32 are always there.
+---A resource may not give `floor` less than 0 or more than 31: a script may name an elevator's first 32 floors.
 ---@param elevator integer int
 ---@param floor integer int
 function Native_Misc._ENABLE_FLOOR_OF_ELEVATOR(elevator, floor) end
 
 ---_EVALUATE_EASING_CURVE `0x9A87E367ADB62BA4`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---
----A resource may not give `curve` less than 0 or more than 41: there are 42 easing curves, and the game calls the code of the one given without checking it.
+---A resource may not give `curve` less than 0 or more than 41: there are 42 easing curves.
 ---@param curve integer int
 ---@param time number float
 ---@return number # float
@@ -15683,7 +15683,7 @@ function Native_Misc._EVALUATE_EASING_CURVE(curve, time) end
 
 ---_EVALUATE_EASING_CURVE_LERP `0x1D77FD96640D7676`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---
----A resource may not give `curve` less than 0 or more than 41: there are 42 easing curves, and the game calls the code of the one given without checking it.
+---A resource may not give `curve` less than 0 or more than 41: there are 42 easing curves.
 ---@param curve integer int
 ---@param time number float
 ---@param from number float
@@ -15693,7 +15693,7 @@ function Native_Misc._EVALUATE_EASING_CURVE_LERP(curve, time, from, to) end
 
 ---_EVALUATE_EASING_CURVE_MAP_RANGE `0x4957A61D1C70F2DF`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---
----A resource may not give `curve` less than 0 or more than 41: there are 42 easing curves, and the game calls the code of the one given without checking it.
+---A resource may not give `curve` less than 0 or more than 41: there are 42 easing curves.
 ---@param curve integer int
 ---@param value number float
 ---@param inFrom number float
@@ -17188,7 +17188,7 @@ function Native_Misc._IS_SCRIPT_AREA_EVENT_TRIGGER_ACTIVE(scriptArea, trigger) e
 
 ---_IS_SCRIPT_STATE_BIT_OF_COMPOUND_SET `0xF526872B6EA7D86B`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---
----A resource may not give `bit` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.
+---A resource may not give `bit` less than 0 or more than 31: each flag set of a compound has 32 flags.
 ---@param compound integer|string Hash
 ---@param bit integer int
 ---@return boolean # BOOL
@@ -17200,7 +17200,7 @@ function Native_Misc._IS_STARTUP_SEQUENCE_PENDING() end
 
 ---_IS_STATE_FLAG_OF_COMPOUND_SET `0xCF5DB566FA7A2231`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---
----A resource may not give `flag` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 31: each flag set of a compound has 32 flags.
 ---@param compound integer|string Hash
 ---@param flag integer int
 ---@return boolean # BOOL
@@ -17358,7 +17358,7 @@ function Native_Misc._LOG_VIBE_OVER(data) end
 
 ---_MARK_CONTENT_LOCATION_GROUP_FLAG `0x46CAAF7F04EBA75E`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---
----A resource may not give `flag` less than 0 or more than 63: a content location group has 64 flag bits, and the game changes the one given without checking it.
+---A resource may not give `flag` less than 0 or more than 63: a content location group has 64 flags.
 ---@param group integer int
 ---@param flag integer int
 function Native_Misc._MARK_CONTENT_LOCATION_GROUP_FLAG(group, flag) end
@@ -17482,7 +17482,7 @@ function Native_Misc._QUATERNION_INVERSE_ROTATE_VECTOR(quaternion, vector) end
 
 ---_QUATERNION_LOOK_AT `0x61E0D6465AD78AFB`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---
----A resource may not give `forwardAxis` less than 0 or more than 5: the game reads the axis from a table of six without checking it. A resource may not give `upAxis` less than 0 or more than 5: the game reads the axis from a table of six without checking it.
+---A resource may not give `forwardAxis` less than 0 or more than 5: there are six axes. A resource may not give `upAxis` less than 0 or more than 5: there are six axes.
 ---@param target Vector3 Vector3
 ---@param position Vector3 Vector3
 ---@param forwardAxis integer int
@@ -17493,7 +17493,7 @@ function Native_Misc._QUATERNION_LOOK_AT(target, position, forwardAxis, upAxis, 
 
 ---_QUATERNION_LOOK_AT_UP_FROM_QUATERNION `0x7640533B8ABF1655`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---
----A resource may not give `forwardAxis` less than 0 or more than 5: the game reads the axis from a table of six without checking it. A resource may not give `quaternionAxis` less than 0 or more than 5: the game reads the axis from a table of six without checking it. A resource may not give `upAxis` less than 0 or more than 5: the game reads the axis from a table of six without checking it.
+---A resource may not give `forwardAxis` less than 0 or more than 5: there are six axes. A resource may not give `quaternionAxis` less than 0 or more than 5: there are six axes. A resource may not give `upAxis` less than 0 or more than 5: there are six axes.
 ---@param target Vector3 Vector3
 ---@param quaternion Vector3 Vector3
 ---@param position Vector3 Vector3
@@ -17827,7 +17827,7 @@ function Native_Misc._SET_LOOTED_FLAGS_OF_COMPOUND(compound, flags) end
 
 ---_SET_MAP_LOCATION_FLAG_OF_COMPOUND `0xA07CFB5742F38176`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---
----A resource may not give `flagIndex` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.
+---A resource may not give `flagIndex` less than 0 or more than 31: each flag set of a compound has 32 flags.
 ---@param compound integer|string Hash
 ---@param flagIndex integer int
 ---@param toggle boolean BOOL
@@ -17847,7 +17847,7 @@ function Native_Misc._SET_POOL_AIMING_ENABLED(table, enabled) end
 
 ---_SET_POOL_BALL_POSITION `0x70B8F3167CBC667E`. Name known: vise:proposed. [Reference](docs/natives/MISC.md)
 ---
----A resource may not give `ball` less than 0 or more than 15: a pool table has sixteen balls, and the game writes the one given without checking it.
+---A resource may not give `ball` less than 0 or more than 15: a pool table has sixteen balls.
 ---@param table integer int
 ---@param ball integer int
 ---@param positionXY integer Hash64
@@ -17865,7 +17865,7 @@ function Native_Misc._SET_POOL_CUE_STRIKE_OFFSET(table, offsetXY) end
 
 ---_SET_POOL_TABLE_BALL_OBJECT `0x031736BF9126F80D`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---
----A resource may not give `ball` less than 0 or more than 15: a pool table has sixteen balls, and the game writes the one given without checking it.
+---A resource may not give `ball` less than 0 or more than 15: a pool table has sixteen balls.
 ---@param object romevi.native.Entity Object
 ---@param ball integer int
 ---@param table integer int
@@ -17959,7 +17959,7 @@ function Native_Misc._SET_SUPPRESSED_ESTATE_FLAGS(flags, toggle) end
 
 ---_SET_TAG_BIT_OF_LOCATION_GROUP `0x627AE424B521075B`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---
----A resource may not give `tagBit` less than 0 or more than 63: a location group has 64 tag bits, and the game changes the one given without checking it.
+---A resource may not give `tagBit` less than 0 or more than 63: a location group has 64 tag bits.
 ---@param locationGroup integer int
 ---@param tagBit integer int
 function Native_Misc._SET_TAG_BIT_OF_LOCATION_GROUP(locationGroup, tagBit) end
@@ -18108,7 +18108,7 @@ function Native_Misc._STOP_SIMULATING_POOL_TABLE(table) end
 
 ---_STRING_TO_TEXT_LABEL `0x05F33D59170214EA`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---
----A resource may not give `bufferSize` less than 1 or more than 512: the game writes that many bytes into the buffer it is given.
+---A resource may not give `bufferSize` less than 1 or more than 512: a text label's buffer holds 1 to 512 bytes.
 ---
 ---**Copy a string into a text label**
 ---```lua
@@ -18508,7 +18508,7 @@ function Native_Misc._UNLOCK_TIME_SCALE() end
 
 ---_UNMARK_CONTENT_LOCATION_GROUP_FLAG `0xAE2AA13AB3174218`. Name known: traced. [Reference](docs/natives/MISC.md)
 ---
----A resource may not give `flag` less than 0 or more than 63: a content location group has 64 flag bits, and the game changes the one given without checking it.
+---A resource may not give `flag` less than 0 or more than 63: a content location group has 64 flags.
 ---@param group integer int
 ---@param flag integer int
 function Native_Misc._UNMARK_CONTENT_LOCATION_GROUP_FLAG(group, flag) end
@@ -20243,7 +20243,7 @@ function Native_Object.CREATE_PICKUP(pickupHash, coords, flags, pickupValue102, 
 
 ---CREATE_PICKUP_ROTATE `0x81F5674876E7FB8D`. Name known: cross-title-identity. [Reference](docs/natives/OBJECT.md)
 ---
----A resource may not give `rotationOrder` less than 0 or more than 5: there are six rotation orders, and the game reads the one given from its table without checking it.
+---A resource may not give `rotationOrder` less than 0 or more than 5: there are six rotation orders.
 ---@param pickupHash integer|string Hash
 ---@param coords Vector3 Vector3
 ---@param rotation Vector3 Vector3
@@ -20692,7 +20692,7 @@ function Native_Object._CLEAR_DOOR_FLAGS_REQUEST(door, highPriority) end
 
 ---_CLEAR_EXTRA_OBJECT_FLAG `0x93AB182059BE0264`. Name known: traced. [Reference](docs/natives/OBJECT.md)
 ---
----A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.
 ---@param entity romevi.native.Entity Entity
 ---@param flag integer int
 ---@return boolean # BOOL
@@ -20744,7 +20744,7 @@ function Native_Object._CREATE_PICKUP_OBJECT_ASYNC(pickupDefinitionKey, unused08
 
 ---_DAMAGE_OBJECT_FRAGMENT_BY_INDEX `0x406466F555530CC3`. Name known: traced. [Reference](docs/natives/OBJECT.md)
 ---
----A resource may not give `index` less than 0: the game only checks that the fragment is below the object's count, and a negative one reads far past its fragments.
+---A resource may not give `index` less than 0: fragments count from 0.
 ---@param object romevi.native.Entity Object
 ---@param index integer int
 function Native_Object._DAMAGE_OBJECT_FRAGMENT_BY_INDEX(object, index) end
@@ -21182,7 +21182,7 @@ function Native_Object._SC_INBOX_MESSAGE_HAS_REWARD(entity) end
 
 ---_SC_INBOX_RETRIEVE_MESSAGE_AT_INDEX `0x5A8349804CB73DEB`. Name known: traced. [Reference](docs/natives/OBJECT.md)
 ---
----A resource may not give `index` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.
+---A resource may not give `index` less than 0: the index counts from 0.
 ---@param inbox integer|string Hash
 ---@param index integer int
 ---@param outMessage romevi.native.Out|romevi.native.Struct? Any*
@@ -21288,7 +21288,7 @@ function Native_Object._SET_ENTITY_PICKUP_REGISTERED(entity, toggle) end
 
 ---_SET_EXTRA_OBJECT_FLAG `0xCE912BD152B1B563`. Name known: traced. [Reference](docs/natives/OBJECT.md)
 ---
----A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.
 ---@param entity romevi.native.Entity Entity
 ---@param flag integer int
 ---@return boolean # BOOL
@@ -22694,7 +22694,7 @@ function Native_Ped.CLEAR_PED_ENV_DIRT(ped) end
 
 ---CLEAR_PED_TARGET_ACTION_DISABLE_FLAG `0xE938BD84E5FBA373`. Name known: vise:named. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `flag` less than 0 or more than 63: the ped's flag set ends there, and the game changes the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 63: the ped's flag set ends there.
 ---@param ped romevi.native.Entity Ped
 ---@param flag integer int
 function Native_Ped.CLEAR_PED_TARGET_ACTION_DISABLE_FLAG(ped, flag) end
@@ -23345,7 +23345,7 @@ function Native_Ped.GET_SEAT_PED_IS_USING(ped) end
 
 ---GET_VEHICLE_PED_IS_ENTERING `0x27C85A0306D96E51`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may give it only the player's own person: the game faults when asked about anyone else.
+---A resource may give it only the player's own person: it answers about nobody else.
 ---@param ped romevi.native.Entity Ped
 ---@param anyStage boolean BOOL
 ---@return romevi.native.Handle? # Vehicle
@@ -23654,7 +23654,7 @@ function Native_Ped.IS_PED_GESTURING(ped) end
 
 ---IS_PED_GETTING_INTO_A_VEHICLE `0xA8DDB87144F9D4D4`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may give it only the player's own person: the game faults when asked about anyone else.
+---A resource may give it only the player's own person: it answers about nobody else.
 ---
 ---**Print whether the player's ped is getting into a vehicle**
 ---```lua
@@ -24765,7 +24765,7 @@ function Native_Ped.SET_PED_KEEP_TASK(ped, toggle) end
 
 ---SET_PED_LASSO_HOGTIE_FLAG `0xF3E72068519FFBED`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `flagId` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.
+---A resource may not give `flagId` less than 0 or more than 31: there are 32 of these flags.
 ---@param ped romevi.native.Entity Ped
 ---@param flagId integer int
 ---@param value boolean BOOL
@@ -25014,7 +25014,7 @@ function Native_Ped.SET_PED_SWEAT(ped, sweat) end
 
 ---SET_PED_TARGET_ACTION_DISABLE_FLAG `0x66E4AFB22913D6D9`. Name known: vise:named. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `flag` less than 0 or more than 63: the ped's flag set ends there, and the game changes the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 63: the ped's flag set ends there.
 ---@param ped romevi.native.Entity Ped
 ---@param flag integer int
 function Native_Ped.SET_PED_TARGET_ACTION_DISABLE_FLAG(ped, flag) end
@@ -25142,7 +25142,7 @@ function Native_Ped.SPAWNPOINTS_GET_NUM_SEARCH_RESULTS() end
 
 ---SPAWNPOINTS_GET_SEARCH_RESULT `0x380A916FD7F381C5`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `index` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.
+---A resource may not give `index` less than 0: the index counts from 0.
 ---
 ---**Print the first spawn point the search found**
 ---```lua
@@ -25245,7 +25245,7 @@ function Native_Ped.VI_IS_PED_USABLE(ped, allowFlags) end
 
 ---VI_SET_PED_VITAL `0xC3357AF4A6E5DEC9`. Name known: verified-descriptive. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `index` less than 0: the game only checks that the index is not too high, and changes an entry before the array for a negative one.
+---A resource may not give `index` less than 0: the index counts from 0.
 ---@param ped romevi.native.Entity Ped
 ---@param value number float
 ---@param index integer int
@@ -25399,7 +25399,7 @@ function Native_Ped._ARE_PED_AWARE_OF_ENTITY(entity, targetEntity) end
 
 ---_ATTACH_VOLUME_TO_ENTITY `0x7587D23F83FF303B`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `rotationOrder` less than 0 or more than 5: there are six rotation orders, and the game reads the one given from its table without checking it. `volume` takes a handle the game gave: any other number is refused.
+---A resource may not give `rotationOrder` less than 0 or more than 5: there are six rotation orders. `volume` takes a handle the game gave: any other number is refused.
 ---@param volume integer Volume
 ---@param entity romevi.native.Entity Entity
 ---@param offset Vector3 Vector3
@@ -25574,14 +25574,14 @@ function Native_Ped._CLEAR_PED_MELEE_ACTION(ped, action) end
 
 ---_CLEAR_PED_MELEE_ACTION_DISABLE_FLAG `0x5117488EEC420EA9`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `flag` less than 0 or more than 127: the ped's flag set ends there, and the game changes the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 127: the ped's flag set ends there.
 ---@param ped romevi.native.Entity Ped
 ---@param flag integer int
 function Native_Ped._CLEAR_PED_MELEE_ACTION_DISABLE_FLAG(ped, flag) end
 
 ---_CLEAR_PED_MELEE_RESPONSE_FLAG `0xCF589DFC76C97EBE`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `flag` less than 0 or more than 63: the ped's flag set ends there, and the game changes the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 63: the ped's flag set ends there.
 ---@param ped romevi.native.Entity Ped
 ---@param flag integer int
 function Native_Ped._CLEAR_PED_MELEE_RESPONSE_FLAG(ped, flag) end
@@ -25881,7 +25881,7 @@ function Native_Ped._FORCE_PED_DEATH(ped, pedKiller, weapon) end
 
 ---_FORCE_SET_PED_ARMOUR_ON_BODY_PART `0xD4074D363491668F`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `bodyPart` less than 0: the game only checks that the index is not too high, and changes an entry before the array for a negative one.
+---A resource may not give `bodyPart` less than 0: the index counts from 0.
 ---@param ped romevi.native.Entity Ped
 ---@param armour number float
 ---@param bodyPart integer int
@@ -26022,7 +26022,7 @@ function Native_Ped._GET_HAS_ENTITY_DAMAGED_ENTITY(entity, damagedEntity) end
 
 ---_GET_HAS_PED_EVENT_MEMORY `0x9F5C423BCDBE8347`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `event` less than 0 or more than 116: a ped's event memory holds at most 117 event types, and the game reads the one given without checking it.
+---A resource may not give `event` less than 0 or more than 116: a ped's event memory holds at most 117 event types.
 ---@param ped romevi.native.Entity Ped
 ---@param event integer int
 ---@return boolean # BOOL
@@ -26229,7 +26229,7 @@ function Native_Ped._GET_PED_FALL_HEIGHT_THRESHOLD(ped) end
 
 ---_GET_PED_FLAG `0x25561F473062A7F5`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.
 ---@param ped romevi.native.Entity Ped
 ---@param flag integer int
 ---@return boolean # BOOL
@@ -26237,7 +26237,7 @@ function Native_Ped._GET_PED_FLAG(ped, flag) end
 
 ---_GET_PED_GAMEPLAY_RESPONSE_FLAG `0xA037B6BDB9712179`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.
 ---@param ped romevi.native.Entity Ped
 ---@param flag integer int
 ---@return boolean # BOOL
@@ -26268,7 +26268,7 @@ function Native_Ped._GET_PED_HAS_CARRIED_ENTITY_OF_TYPE(ped, type) end
 
 ---_GET_PED_HAS_EVENT_MEMORY_WITHIN_TIME `0x8576510E08CD8533`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `event` less than 0 or more than 116: a ped's event memory holds at most 117 event types, and the game reads the one given without checking it.
+---A resource may not give `event` less than 0 or more than 116: a ped's event memory holds at most 117 event types.
 ---@param ped romevi.native.Entity Ped
 ---@param event integer int
 ---@param durationMs integer int
@@ -26622,7 +26622,7 @@ function Native_Ped._IN_DOWNED_MOTION_STATE(ped) end
 
 ---_IS_AI_DECISION_FLAG_SET `0xA5A0127C4208D043`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `flag` less than 0 or more than 127: the game sets the bit given in a 128-bit set on its own stack without checking it.
+---A resource may not give `flag` less than 0 or more than 127: the set has 128 bits.
 ---@param ped romevi.native.Entity Ped
 ---@param flag integer int
 ---@return boolean # BOOL
@@ -26783,7 +26783,7 @@ function Native_Ped._IS_PED_LYING_DOWN(ped) end
 
 ---_IS_PED_MELEE_FLAG_SET `0x103436A0113B31BA`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `flag` less than 0 or more than 63: the ped's flag set ends there, and the game changes the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 63: the ped's flag set ends there.
 ---@param ped romevi.native.Entity Ped
 ---@param flag integer int
 ---@return boolean # BOOL
@@ -27024,7 +27024,7 @@ function Native_Ped._PED_SET_INTERACTED_WITH_PLAYER(ped, entryIndex, flag) end
 
 ---_PED_SET_RECEIVED_EVENT `0xFE37866B9CC07C4C`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `event` less than 0 or more than 291: a ped keeps 292 received event types, and the game writes the one given without checking it.
+---A resource may not give `event` less than 0 or more than 291: a ped keeps 292 received event types.
 ---@param ped romevi.native.Entity Ped
 ---@param event integer int
 function Native_Ped._PED_SET_RECEIVED_EVENT(ped, event) end
@@ -27549,7 +27549,7 @@ function Native_Ped._SET_ATTENTION_TARGETS_FOR_PED(ped, targets) end
 
 ---_SET_BIT_IN_PED_HEALTH_CONFIG_FLAGS `0x97A08EC5E58CA267`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `bit` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.
+---A resource may not give `bit` less than 0 or more than 31: there are 32 of these flags.
 ---@param ped romevi.native.Entity Ped
 ---@param bit integer int
 ---@param toggle boolean BOOL
@@ -28016,7 +28016,7 @@ function Native_Ped._SET_PED_FORCE_AIM(ped, toggle) end
 
 ---_SET_PED_GAMEPLAY_FLAG `0x1EA21DD31BB8EA95`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.
 ---@param ped romevi.native.Entity Ped
 ---@param flag integer int
 ---@param toggle boolean BOOL
@@ -28025,7 +28025,7 @@ function Native_Ped._SET_PED_GAMEPLAY_FLAG(ped, flag, toggle, secondSet) end
 
 ---_SET_PED_GAMEPLAY_RESPONSE_FLAG `0x1E9DC3DD4AF70C88`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.
 ---@param ped romevi.native.Entity Ped
 ---@param flag integer int
 ---@param toggle boolean BOOL
@@ -28137,7 +28137,7 @@ function Native_Ped._SET_PED_MELEE_ACTION(ped, actionHash) end
 
 ---_SET_PED_MELEE_ACTION_DISABLE_FLAG `0x934298353F8068EE`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `flag` less than 0 or more than 127: the ped's flag set ends there, and the game changes the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 127: the ped's flag set ends there.
 ---@param ped romevi.native.Entity Ped
 ---@param flag integer int
 function Native_Ped._SET_PED_MELEE_ACTION_DISABLE_FLAG(ped, flag) end
@@ -28163,7 +28163,7 @@ function Native_Ped._SET_PED_MELEE_ONLY(ped, toggle) end
 
 ---_SET_PED_MELEE_REACTION_FLAG `0xA57AD1B55EB4E1D8`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `flag` less than 0 or more than 63: the ped's flag set ends there, and the game changes the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 63: the ped's flag set ends there.
 ---@param ped romevi.native.Entity Ped
 ---@param flag integer int
 function Native_Ped._SET_PED_MELEE_REACTION_FLAG(ped, flag) end
@@ -28503,7 +28503,7 @@ function Native_Ped._SUPPRESS_PED_EVENT_GROUP(ped, eventGroup) end
 
 ---_SUPPRESS_PED_EVENT_TYPE `0xEB91589DF2AD15B8`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `eventType` less than 0 or more than 127: the game sets the bit given in a 128-bit set on its own stack without checking it.
+---A resource may not give `eventType` less than 0 or more than 127: the set has 128 bits.
 ---@param ped romevi.native.Entity Ped
 ---@param eventType integer int
 function Native_Ped._SUPPRESS_PED_EVENT_TYPE(ped, eventType) end
@@ -28537,7 +28537,7 @@ function Native_Ped._UNBLOCK_PED_EVENT_GROUP(ped, eventGroup) end
 
 ---_UNBLOCK_PED_EVENT_TYPE `0x14D76F7A8AFEFF04`. Name known: traced. [Reference](docs/natives/PED.md)
 ---
----A resource may not give `eventType` less than 0 or more than 127: the game sets the bit given in a 128-bit set on its own stack without checking it.
+---A resource may not give `eventType` less than 0 or more than 127: the set has 128 bits.
 ---@param ped romevi.native.Entity Ped
 ---@param eventType integer int
 function Native_Ped._UNBLOCK_PED_EVENT_TYPE(ped, eventType) end
@@ -30064,7 +30064,7 @@ function Native_Physics._ROPE_SET_ENTITY_ATTACHMENTS_ENABLED(entity, toggle) end
 
 ---_ROPE_SET_LENGTH `0x1201450B0E4B25BA`. Name known: traced. [Reference](docs/natives/PHYSICS.md)
 ---
----A resource may not give `end` less than 0 or more than 1: a rope has two ends, and the game writes the one given without checking it.
+---A resource may not give `end` less than 0 or more than 1: a rope has two ends.
 ---
 ---`length`: A struct the native reads: fill up to 0x24 bytes with `Native.Struct`.
 ---@param entity romevi.native.Entity Entity
@@ -30397,7 +30397,7 @@ function Native_Player.IS_PLAYER_WANTED_LEVEL_GREATER(player, wantedLevel) end
 
 ---IS_SPECIAL_ABILITY_ACTIVE `0x82569A0F4E9DDC34`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.
+---A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.
 ---@param player romevi.native.Entity Ped
 ---@param slot integer int
 ---@return boolean # BOOL
@@ -30405,7 +30405,7 @@ function Native_Player.IS_SPECIAL_ABILITY_ACTIVE(player, slot) end
 
 ---IS_SPECIAL_ABILITY_ENABLED `0xA062B76B21937A68`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.
+---A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.
 ---@param player romevi.native.Entity Ped
 ---@param slot integer int
 ---@return boolean # BOOL
@@ -30573,7 +30573,7 @@ function Native_Player.SET_PLAYER_CAN_LEAVE_PARACHUTE_SMOKE_TRAIL(player, toggle
 
 ---SET_PLAYER_CONTROL `0xD9EE36D7A7D55161`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----A resource may not give `index` less than 0 or more than 8: a story character has nine request slots, and the game calls code through the table entry of the slot given without checking it.
+---A resource may not give `index` less than 0 or more than 8: a story character has nine request slots.
 ---@param player integer int
 ---@param index integer int
 ---@param flags integer int
@@ -30694,7 +30694,7 @@ function Native_Player.UPDATE_PLAYER_TELEPORT(player, unused1) end
 
 ---VI_CHARGE_SPECIAL_ABILITY `0x8C63A2329E25363C`. Name known: inferred-medium. [Reference](docs/natives/PLAYER.md)
 ---
----A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.
+---A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.
 ---@param ped romevi.native.Entity Ped
 ---@param slot integer int
 ---@param amount number float
@@ -30704,7 +30704,7 @@ function Native_Player.VI_CHARGE_SPECIAL_ABILITY(ped, slot, amount, flagA, flagB
 
 ---VI_FILL_PLAYER_SPECIAL_ABILITY_PART `0xFBAEC2554BC03245`. Name known: inferred-medium. [Reference](docs/natives/PLAYER.md)
 ---
----A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.
+---A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.
 ---@param ped romevi.native.Entity Ped
 ---@param slot integer int
 ---@param part integer int
@@ -30721,7 +30721,7 @@ function Native_Player.VI_GET_PLAYER_CHARACTER_HASH(playerIndex) end
 
 ---VI_GET_PLAYER_SPECIAL_ABILITY_AMOUNT `0xCB46515410D66217`. Name known: inferred-medium. [Reference](docs/natives/PLAYER.md)
 ---
----A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.
+---A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.
 ---@param ped romevi.native.Entity Ped
 ---@param slot integer int
 ---@return number # float
@@ -30738,7 +30738,7 @@ function Native_Player.VI_RAISE_PLAYER_WANTED_LEVEL(player, level) end
 
 ---VI_RESET_PLAYER_SPECIAL_ABILITY `0x5C6F8422C801AE63`. Name known: inferred-medium. [Reference](docs/natives/PLAYER.md)
 ---
----A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.
+---A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.
 ---@param ped romevi.native.Entity Ped
 ---@param slot integer int
 function Native_Player.VI_RESET_PLAYER_SPECIAL_ABILITY(ped, slot) end
@@ -31021,7 +31021,7 @@ function Native_Player._CLEAR_PLAYER_ACTION_PROMPT_KEY_COUNT(action) end
 
 ---_CLEAR_PLAYER_ACTION_PROMPT_KIND_BLOCKED `0xFD4934121AAD0D2C`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----A resource may not give `promptKind` less than 0 or more than 31: the blocked prompt kinds are one 32-bit word, and the game changes the bit given without checking it.
+---A resource may not give `promptKind` less than 0 or more than 31: there are 32 prompt kinds.
 ---@param promptKind integer int
 function Native_Player._CLEAR_PLAYER_ACTION_PROMPT_KIND_BLOCKED(promptKind) end
 
@@ -31055,7 +31055,7 @@ function Native_Player._CLEAR_PLAYER_BEHAVIOUR_OVERRIDE_CONTROL() end
 
 ---_CLEAR_PLAYER_CHARACTER_STATE_REQUEST `0xCCFB5B184D9361EA`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----A resource may not give `slot` less than 0 or more than 8: a story character has nine request slots, and the game calls code through the table entry of the slot given without checking it.
+---A resource may not give `slot` less than 0 or more than 8: a story character has nine request slots.
 ---@param storyCharacter integer|string Hash
 ---@param slot integer int
 ---@param flags integer int
@@ -31063,14 +31063,14 @@ function Native_Player._CLEAR_PLAYER_CHARACTER_STATE_REQUEST(storyCharacter, slo
 
 ---_CLEAR_PLAYER_CHARACTER_STATE_REQUEST_FOR_ALL `0x7BAA80094083D246`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----A resource may not give `slot` less than 0 or more than 8: a story character has nine request slots, and the game calls code through the table entry of the slot given without checking it.
+---A resource may not give `slot` less than 0 or more than 8: a story character has nine request slots.
 ---@param slot integer int
 ---@param flags integer int
 function Native_Player._CLEAR_PLAYER_CHARACTER_STATE_REQUEST_FOR_ALL(slot, flags) end
 
 ---_CLEAR_PLAYER_CHARACTER_STATE_REQUEST_SLOT `0xBDC33D7F6BA9DD3A`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----A resource may not give `slot` less than 0 or more than 8: a story character has nine request slots, and the game calls code through the table entry of the slot given without checking it.
+---A resource may not give `slot` less than 0 or more than 8: a story character has nine request slots.
 ---@param storyCharacter integer|string Hash
 ---@param slot integer int
 function Native_Player._CLEAR_PLAYER_CHARACTER_STATE_REQUEST_SLOT(storyCharacter, slot) end
@@ -31124,7 +31124,7 @@ function Native_Player._ENABLE_FIGHT_ACTION_FLAGS(flags) end
 
 ---_GET_CHARACTER_STAT_VALUE `0x5BEA2E0B99571F5A`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----A resource may not give `stat` less than 0: the game only checks that a stat is not too high, and reaches a negative one before its stats.
+---A resource may not give `stat` less than 0: stats count from 0.
 ---@param character integer|string Hash
 ---@param stat integer int
 ---@return integer # int
@@ -31863,7 +31863,7 @@ function Native_Player._MARK_DISCOVERABLE_KNOWN(player, kind, discoveryHash) end
 
 ---_MODIFY_INFINITE_TRAIL_VISION `0x4FA3C27CD75EC409`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.
+---A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.
 ---@param player romevi.native.Entity Ped
 ---@param slot integer int
 ---@param toggle boolean BOOL
@@ -32462,7 +32462,7 @@ function Native_Player._SET_CAN_LAW_ARREST_PED(ped, toggle) end
 
 ---_SET_CHARACTER_STAT_VALUE `0xC9441974E6FA0BD7`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----A resource may not give `stat` less than 0: the game only checks that a stat is not too high, and reaches a negative one before its stats.
+---A resource may not give `stat` less than 0: stats count from 0.
 ---@param character integer|string Hash
 ---@param stat integer int
 ---@param value integer int
@@ -32790,7 +32790,7 @@ function Native_Player._SET_PLAYER_ACTION_PROMPT_KEY_RHYTHM_PARAMS(action, value
 
 ---_SET_PLAYER_ACTION_PROMPT_KIND_BLOCKED `0x35C0E668B47569B5`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----A resource may not give `promptKind` less than 0 or more than 31: the blocked prompt kinds are one 32-bit word, and the game changes the bit given without checking it.
+---A resource may not give `promptKind` less than 0 or more than 31: there are 32 prompt kinds.
 ---@param promptKind integer int
 function Native_Player._SET_PLAYER_ACTION_PROMPT_KIND_BLOCKED(promptKind) end
 
@@ -32900,7 +32900,7 @@ function Native_Player._SET_PLAYER_COOPERATE_PROMPT_THIS_FRAME(player, coords, f
 
 ---_SET_PLAYER_DEAD_EYE_AURA_BY_HASH `0xD7A5B49889717E51`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.
+---A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.
 ---@param player romevi.native.Entity Ped
 ---@param slot integer int
 ---@param auraHash integer|string Hash
@@ -32961,7 +32961,7 @@ function Native_Player._SET_PLAYER_SPECIAL_ABILITY_BOOST_ACTIVE(ped, active, opt
 
 ---_SET_PLAYER_SPECIAL_ABILITY_METER `0x74C5D2DAF356C98E`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.
+---A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.
 ---@param ped romevi.native.Entity Ped
 ---@param slot integer int
 ---@param fraction number float
@@ -32969,7 +32969,7 @@ function Native_Player._SET_PLAYER_SPECIAL_ABILITY_METER(ped, slot, fraction) en
 
 ---_SET_PLAYER_SPECIAL_ABILITY_PARAMS `0xF6D6BFE6D03EA251`. Name known: vise:proposed. [Reference](docs/natives/PLAYER.md)
 ---
----A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.
+---A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.
 ---
 ---`params`: A struct the native reads: fill up to 0x10 bytes with `Native.Struct`. The field at 0x0 holds an address and stays empty.
 ---@param ped romevi.native.Entity Ped
@@ -33125,14 +33125,14 @@ function Native_Player._SNAP_OBJECT_JOINT_TO_RATIO(entity, joint, ratio) end
 
 ---_SPECIAL_ABILITY_SET_ACTIVATE `0xD4EA5753445EBFF9`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.
+---A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.
 ---@param player romevi.native.Entity Ped
 ---@param slot integer int
 function Native_Player._SPECIAL_ABILITY_SET_ACTIVATE(player, slot) end
 
 ---_SPECIAL_ABILITY_SET_DISABLED `0x10FE878A519C8447`. Name known: traced. [Reference](docs/natives/PLAYER.md)
 ---
----A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.
+---A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.
 ---@param player romevi.native.Entity Ped
 ---@param slot integer int
 ---@param disabled boolean BOOL
@@ -34412,7 +34412,7 @@ function Native_Propset._GET_ENTITIES_FROM_PROP_SET(propSet, itemSet, model, inc
 
 ---_GET_VEHICLE_PROP_SET `0x9FD7FC1A31D53290`. Name known: traced. [Reference](docs/natives/PROPSET.md)
 ---
----A resource may not give `scope` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.
+---A resource may not give `scope` less than 0: the index counts from 0.
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param scope integer int
 ---@return romevi.native.Handle? # Entity
@@ -35032,7 +35032,7 @@ function Native_Script._START_SCRIPT_TIMER(clock, durationMs, cancelToken, taskT
 
 ---_START_WATCHING_SCRIPT_ITEM `0xC148E39994ED217E`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
 ---
----A resource may not give `slot` less than 0: the game only checks that the slot is not too high, and walks an entry before its ten slots for a negative one.
+---A resource may not give `slot` less than 0: slots count from 0.
 ---@param slot integer int
 ---@param item integer int
 function Native_Script._START_WATCHING_SCRIPT_ITEM(slot, item) end
@@ -35045,7 +35045,7 @@ function Native_Script._STOP_SCRIPT_TIMER(timer) end
 
 ---_STOP_WATCHING_SCRIPT_ITEM `0x36A8BA7B778D681D`. Name known: traced. [Reference](docs/natives/SCRIPT.md)
 ---
----A resource may not give `slot` less than 0: the game only checks that the slot is not too high, and walks an entry before its ten slots for a negative one.
+---A resource may not give `slot` less than 0: slots count from 0.
 ---@param slot integer int
 ---@param item integer int
 function Native_Script._STOP_WATCHING_SCRIPT_ITEM(slot, item) end
@@ -37324,7 +37324,7 @@ function Native_Streaming._HAS_ANY_ACTIVE_PROP_CLAIM(entity) end
 
 ---_HAS_PED_ROBBERY_SITE_FLAG `0x3666A6F0D1E16AE4`. Name known: traced. [Reference](docs/natives/STREAMING.md)
 ---
----A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.
 ---@param ped romevi.native.Entity Ped
 ---@param nameHash integer|string Hash
 ---@param flag integer int
@@ -40415,7 +40415,7 @@ function Native_Task._GET_IS_UI_FEED_SETTING_ENABLED() end
 
 ---_GET_IS_UI_LIST_MENU_ITEM_ENABLED `0xD3F95347D3DD9734`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---
----A resource may not give `menuItem` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.
+---A resource may not give `menuItem` less than 0: the index counts from 0.
 ---@param menuItem integer int
 ---@return boolean # BOOL
 function Native_Task._GET_IS_UI_LIST_MENU_ITEM_ENABLED(menuItem) end
@@ -40445,7 +40445,7 @@ function Native_Task._GET_LOOK_AT_STATE(ped) end
 
 ---_GET_MESSAGE_REQUEST_STATUS `0x333B03B7D4BE2E66`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---
----A resource may not give `messageType` less than 0 or more than 13: the game keeps 14 HUD message types, and reads the one given without checking it.
+---A resource may not give `messageType` less than 0 or more than 13: the game keeps 14 HUD message types.
 ---@param messageType integer int
 ---@param requestId integer int
 ---@return integer # Hash
@@ -40725,7 +40725,7 @@ function Native_Task._IS_SCENARIO_ASSET_VALID(scenarioType) end
 
 ---_IS_SCENARIO_INFO_FLAG_SET `0xCAE602E79CABC8C5`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---
----A resource may not give `flag` less than 0 or more than 255: the scenario's flag set ends there, and the game reaches the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 255: the scenario's flag set ends there.
 ---@param scenarioPoint romevi.native.Entity Entity
 ---@param flag integer int
 ---@return boolean # BOOL
@@ -40744,7 +40744,7 @@ function Native_Task._IS_SCENARIO_POINT_ACTIVE(scenarioPoint) end
 
 ---_IS_SCENARIO_POINT_FLAG_SET `0xD047F9AF7A963C72`. Name known: guide. [Reference](docs/natives/TASK.md)
 ---
----A resource may not give `flag` less than 0 or more than 255: the scenario's flag set ends there, and the game reaches the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 255: the scenario's flag set ends there.
 ---@param scenarioPoint romevi.native.Entity Entity
 ---@param flag integer int
 ---@return boolean # BOOL
@@ -41084,7 +41084,7 @@ function Native_Task._SET_SCENARIO_POINT_ALLOW_ATTRACTION(scenarioPoint, toggle)
 
 ---_SET_SCENARIO_POINT_FLAG `0x3DEEA2CBA50E6493`. Name known: traced. [Reference](docs/natives/TASK.md)
 ---
----A resource may not give `flag` less than 0 or more than 255: the scenario's flag set ends there, and the game reaches the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 255: the scenario's flag set ends there.
 ---@param scenarioPoint romevi.native.Entity Entity
 ---@param flag integer int
 ---@param value boolean BOOL
@@ -43709,7 +43709,7 @@ function Native_Vehicle.IS_VEHICLE_STUCK_TIMER_UP(vehicle, stuckType, ms) end
 
 ---IS_VEHICLE_TYRE_BURST `0x0522993D57192214`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---
----A resource may not give `wheelIndex` less than 0 or more than 7: a vehicle has eight wheels, and the game reads the wheel's bone from a table of eight without checking it.
+---A resource may not give `wheelIndex` less than 0 or more than 7: a vehicle has eight wheels.
 ---
 ---**Check whether the car's front left tyre is burst**
 ---```lua
@@ -43738,7 +43738,7 @@ function Native_Vehicle.IS_VEHICLE_WHEEL_DESTROYED(vehicle, outWheel) end
 
 ---IS_VEHICLE_WINDOW_INTACT `0xC1FA4ED3F186EF59`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---
----A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows, and the game reads the window's bone from a table without checking the index.
+---A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows.
 ---
 ---**Check whether the car's front left window is whole**
 ---```lua
@@ -43805,7 +43805,7 @@ function Native_Vehicle.REMOVE_VEHICLE_UPSIDEDOWN_CHECK(vehicle) end
 
 ---REMOVE_VEHICLE_WINDOW `0xEA0D220E8BA0EA5D`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---
----A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows, and the game reads the window's bone from a table without checking the index.
+---A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows.
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param windowIndex integer int
 function Native_Vehicle.REMOVE_VEHICLE_WINDOW(vehicle, windowIndex) end
@@ -43858,7 +43858,7 @@ function Native_Vehicle.RETURN_TRAIN_INFO_FROM_HANDLE(vehicle, setup, flags) end
 
 ---ROLL_DOWN_WINDOW `0x295C2A6C00FD3840`. Name known: inferred-medium. [Reference](docs/natives/VEHICLE.md)
 ---
----A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows, and the game reads the window's bone from a table without checking the index.
+---A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows.
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param windowIndex integer int
 function Native_Vehicle.ROLL_DOWN_WINDOW(vehicle, windowIndex) end
@@ -43869,7 +43869,7 @@ function Native_Vehicle.ROLL_DOWN_WINDOWS(vehicle) end
 
 ---ROLL_UP_WINDOW `0xDA11EA31D6B94BA3`. Name known: inferred-medium. [Reference](docs/natives/VEHICLE.md)
 ---
----A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows, and the game reads the window's bone from a table without checking the index.
+---A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows.
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param windowIndex integer int
 function Native_Vehicle.ROLL_UP_WINDOW(vehicle, windowIndex) end
@@ -45070,7 +45070,7 @@ function Native_Vehicle.SET_VEHICLE_TYRES_CAN_BURST(vehicle, toggle) end
 
 ---SET_VEHICLE_TYRE_BURST `0x7EBEF0D1E7E88C8D`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---
----A resource may not give `wheelIndex` less than 0 or more than 7: a vehicle has eight wheels, and the game reads the wheel's bone from a table of eight without checking it.
+---A resource may not give `wheelIndex` less than 0 or more than 7: a vehicle has eight wheels.
 ---
 ---**Burst the car's front left tyre**
 ---```lua
@@ -45089,7 +45089,7 @@ function Native_Vehicle.SET_VEHICLE_TYRE_BURST(vehicle, wheelIndex, onRim, damag
 
 ---SET_VEHICLE_TYRE_FIXED `0xE96DF8FD94B93678`. Name known: inferred-medium. [Reference](docs/natives/VEHICLE.md)
 ---
----A resource may not give `wheelIndex` less than 0 or more than 7: a vehicle has eight wheels, and the game reads the wheel's bone from a table of eight without checking it.
+---A resource may not give `wheelIndex` less than 0 or more than 7: a vehicle has eight wheels.
 ---
 ---**Fix the car's front left tyre**
 ---```lua
@@ -45167,7 +45167,7 @@ function Native_Vehicle.SKIP_TIME_IN_PLAYBACK_RECORDED_VEHICLE(vehicle, time) en
 
 ---SMASH_VEHICLE_WINDOW `0x6E20D1C36CF323AE`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---
----A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows, and the game reads the window's bone from a table without checking the index.
+---A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows.
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param windowIndex integer int
 function Native_Vehicle.SMASH_VEHICLE_WINDOW(vehicle, windowIndex) end
@@ -45376,14 +45376,14 @@ function Native_Vehicle._CLEANUP_BAKED_VEHICLE_SETUP(presetHash) end
 
 ---_CLEAR_AI_VEHICLE_FLAG `0xBFF4BED033D87F63`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---
----A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param flag integer int
 function Native_Vehicle._CLEAR_AI_VEHICLE_FLAG(vehicle, flag) end
 
 ---_CLEAR_ALLOW_VEHICLE_FLAG `0xC94FBBCAD4B9A1F2`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---
----A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param flag integer int
 function Native_Vehicle._CLEAR_ALLOW_VEHICLE_FLAG(vehicle, flag) end
@@ -45448,7 +45448,7 @@ function Native_Vehicle._DETACH_VEHICLE_FROM_ANY_CARRIER(vehicle) end
 
 ---_DISABLE_VEHICLE_BEHAVIOUR_FLAG `0xDCDA5E7A5BF07361`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---
----A resource may not give `flag` less than 0 or more than 31: a vehicle's behaviour flags are one 32-bit word, and the game clears the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 31: a vehicle has 32 behaviour flags.
 ---@param entity romevi.native.Entity Entity
 ---@param flag integer int
 function Native_Vehicle._DISABLE_VEHICLE_BEHAVIOUR_FLAG(entity, flag) end
@@ -45496,7 +45496,7 @@ function Native_Vehicle._DOES_VEHICLE_HAVE_DOOR(vehicle, doorId) end
 
 ---_EJECT_VEHICLE_WINDOW `0x68DE53D66EC185BE`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---
----A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows, and the game reads the window's bone from a table without checking the index.
+---A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows.
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param windowIndex integer int
 function Native_Vehicle._EJECT_VEHICLE_WINDOW(vehicle, windowIndex) end
@@ -45801,7 +45801,7 @@ function Native_Vehicle._GET_TRAIN_CARRIAGE_TRAILER_NUMBER(train) end
 
 ---_GET_TRAIN_MODEL_FROM_TRAIN_CONFIG_BY_CAR_INDEX `0x60660F2A720A095E`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---
----A resource may not give `trainCarIndex` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.
+---A resource may not give `trainCarIndex` less than 0: the index counts from 0.
 ---@param trainConfig integer|string Hash
 ---@param trainCarIndex integer int
 ---@return integer # Hash
@@ -46390,7 +46390,7 @@ function Native_Vehicle._REGISTER_VEHICLE_AI_FLAG(vehicle, toggle) end
 
 ---_REGISTER_VEHICLE_STUCK_TIMEOUT `0x1AD3930C68CFA872`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---
----A resource may not give `timeoutIndex` less than 0 or more than 3: a vehicle keeps four stuck timeouts, and the game writes the one given without checking it.
+---A resource may not give `timeoutIndex` less than 0 or more than 3: a vehicle keeps four stuck timeouts.
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param timeoutIndex integer int
 ---@param timeout integer int
@@ -46493,14 +46493,14 @@ function Native_Vehicle._SET_ALL_VEHICLE_GENERATORS_DISABLED_FOR_VOLUME(volume, 
 
 ---_SET_AMBIENT_VEHICLE_AI_FLAG `0xAA47986C76046EAA`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---
----A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param flag integer int
 function Native_Vehicle._SET_AMBIENT_VEHICLE_AI_FLAG(vehicle, flag) end
 
 ---_SET_AMBIENT_VEHICLE_BEHAVIOUR_FLAG `0x9329D1192BF3BB2D`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---
----A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param flag integer int
 function Native_Vehicle._SET_AMBIENT_VEHICLE_BEHAVIOUR_FLAG(vehicle, flag) end
@@ -46894,7 +46894,7 @@ function Native_Vehicle._SET_SCRIPTED_VEHICLE_DRIVER_FLAG(vehicle, toggle) end
 
 ---_SET_SCRIPT_GLOBAL_FLAG `0xB4856771BA4C94BC`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---
----A resource may not give `flag` less than 0 or more than 63: there are 64 script global flags, and the game changes the one given without checking it.
+---A resource may not give `flag` less than 0 or more than 63: there are 64 script global flags.
 ---@param flag integer int
 ---@param toggle boolean BOOL
 function Native_Vehicle._SET_SCRIPT_GLOBAL_FLAG(flag, toggle) end
@@ -46930,7 +46930,7 @@ function Native_Vehicle._SET_SPORTS_PED_ENABLED(ped, toggle) end
 
 ---_SET_SPORTS_PED_FLAG `0xE56DFA02B0C7B1A4`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---
----A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.
+---A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.
 ---@param ped romevi.native.Entity Ped
 ---@param flag integer int
 ---@param toggle boolean BOOL
@@ -47473,7 +47473,7 @@ function Native_Vehicle._UNREGISTER_ALL_VEHICLE_STUCK_TIMEOUTS(vehicle) end
 
 ---_UNREGISTER_VEHICLE_STUCK_TIMEOUT `0x3662484A019EC053`. Name known: traced. [Reference](docs/natives/VEHICLE.md)
 ---
----A resource may not give `timeoutIndex` less than 0 or more than 3: a vehicle keeps four stuck timeouts, and the game writes the one given without checking it.
+---A resource may not give `timeoutIndex` less than 0 or more than 3: a vehicle keeps four stuck timeouts.
 ---@param vehicle romevi.native.Entity Vehicle
 ---@param timeoutIndex integer int
 function Native_Vehicle._UNREGISTER_VEHICLE_STUCK_TIMEOUT(vehicle, timeoutIndex) end
@@ -48770,7 +48770,7 @@ function Native_Weapon.GET_CURRENT_PED_VEHICLE_WEAPON(ped, weaponHash) end
 
 ---GET_CURRENT_PED_WEAPON `0x465FE2ABC5781BB4`. Name known: xbox-behaviour-reviewed. [Reference](docs/natives/WEAPON.md)
 ---
----A resource may not give `attachPoint` more than 63: the game's check of the attach point wraps past 63, and the point then indexes a table unchecked.
+---A resource may not give `attachPoint` more than 63: the attach points end at 63.
 ---@param ped romevi.native.Entity Ped
 ---@param outWeaponKey romevi.native.Out|romevi.native.Struct? Hash32*
 ---@param attachPoint integer int
@@ -48780,7 +48780,7 @@ function Native_Weapon.GET_CURRENT_PED_WEAPON(ped, outWeaponKey, attachPoint, al
 
 ---GET_CURRENT_PED_WEAPON_ENTITY_INDEX `0x650F4A03C4C6F56C`. Name known: xbox-behaviour-reviewed. [Reference](docs/natives/WEAPON.md)
 ---
----A resource may not give `attachPoint` more than 63: the game's check of the attach point wraps past 63, and the point then indexes a table unchecked.
+---A resource may not give `attachPoint` more than 63: the attach points end at 63.
 ---@param ped romevi.native.Entity Ped
 ---@param attachPoint integer int
 ---@return romevi.native.Handle? # Entity
@@ -49594,7 +49594,7 @@ function Native_Weapon._IS_PED_CURRENT_WEAPON_HOLSTERED(ped) end
 
 ---_IS_PED_HOLDING_WEAPON_AT_ATTACH_POINT `0xF7B925104D03C73F`. Name known: traced. [Reference](docs/natives/WEAPON.md)
 ---
----A resource may not give `attachPoint` more than 63: the game's check of the attach point wraps past 63, and the point then indexes a table unchecked.
+---A resource may not give `attachPoint` more than 63: the attach points end at 63.
 ---@param ped romevi.native.Entity Ped
 ---@param attachPoint integer int
 ---@return boolean # BOOL

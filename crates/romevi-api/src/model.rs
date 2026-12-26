@@ -376,7 +376,7 @@ pub struct Native {
     /// The source's own word for how the name is known.
     pub confidence: String,
     pub aliases: Vec<String>,
-    /// Why a resource's call never runs (`crash`: it crashes the game; `framework`: only ROME
+    /// Why a resource's call never runs (`crash`: it is not available; `framework`: only ROME
     /// VI's framework calls it; `unnamed`), or none.
     pub refused: Option<String>,
     /// What a resource may give it, in a sentence, for the natives that have a rule: the least

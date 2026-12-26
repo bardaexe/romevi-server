@@ -11,12 +11,9 @@
 //! session is up (`romevi_game::clock`), and a resource's call that asks for less is refused
 //! here, on the server when the script calls and again in the game before the call is laid out.
 //!
-//! A native that writes as many bytes as an argument says into a buffer it is given has that
-//! argument held to the buffer's size ([`OUT_BYTES`]).
-//!
-//! A native that hands the game an index it uses unchecked (a slot, a flag bit, a table entry)
-//! has that index held to the array's real size ([`INDEX_LIMITS`], [`ARRAY_LIMITS`]), and one the
-//! game bounds only from above with a signed compare is held to at least 0 ([`SIGNED_LIMITS`]).
+//! A size that goes with a buffer is held to the buffer's size ([`OUT_BYTES`]), an index (a slot, a
+//! flag bit, a table entry) to what there is ([`INDEX_LIMITS`], [`ARRAY_LIMITS`]), and one that
+//! only counts from 0 to at least 0 ([`SIGNED_LIMITS`]).
 
 mod arrays;
 mod indexes;
@@ -73,7 +70,7 @@ pub const LIMITS: &[Limit] = &[
         parameter: 2,
         minimum: Some(LEAST_BUFFER),
         maximum: Some(OUT_BYTES as f64),
-        why: "the game writes that many bytes into the buffer it is given",
+        why: "a text label's buffer holds 1 to 512 bytes",
     },
     Limit {
         native: "SET_VEHICLE_DIRT_LEVEL",

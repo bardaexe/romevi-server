@@ -48989,7 +48989,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flagId` less than 0 or more than 96: a transport has 97 config flags, and the game writes the one given without checking it.",
+        "limit": "A resource may not give `flagId` less than 0 or more than 96: a transport has 97 config flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/AITRANSPORT.md",
         "examples": []
@@ -51550,7 +51550,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0: the game only checks that an audio flag is not too high, and writes the bit of a negative one far outside its flags.",
+        "limit": "A resource may not give `flag` less than 0: audio flags count from 0.",
         "fully_documented": true,
         "docs_page": "docs/natives/AUDIO.md",
         "examples": []
@@ -66351,7 +66351,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `rotationOrder` less than 0 or more than 5: there are six rotation orders, and the game reads the one given from its table without checking it.",
+        "limit": "A resource may not give `rotationOrder` less than 0 or more than 5: there are six rotation orders.",
         "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": [
@@ -66409,7 +66409,7 @@
               {
                 "offset": 76,
                 "kind": "int",
-                "note": "the rotation order of the vector at 0x28, 0 to 5: the game reads it from a table of six without checking it"
+                "note": "the rotation order of the vector at 0x28, 0 to 5"
               },
               {
                 "offset": 80,
@@ -66828,7 +66828,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
+        "limit": "A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -69041,7 +69041,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
+        "limit": "A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -69066,7 +69066,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
+        "limit": "A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -69091,7 +69091,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
+        "limit": "A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.",
         "fully_documented": false,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -70525,7 +70525,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
+        "limit": "A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.",
         "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -70554,7 +70554,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
+        "limit": "A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.",
         "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -71329,7 +71329,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
+        "limit": "A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.",
         "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -74824,7 +74824,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `index` less than 0 or more than 3: the parameter is a vector of four floats, and the game writes the one given into a copy on its own stack without checking it.",
+        "limit": "A resource may not give `index` less than 0 or more than 3: the parameter is a vector of four floats.",
         "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -74853,7 +74853,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 31: each flag set of a compound has 32 flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -75114,7 +75114,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -75147,7 +75147,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
+        "limit": "A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.",
         "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []
@@ -77669,7 +77669,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `slot` less than 0 or more than 3: a ped keeps four event trackers, and the game reads the one given without checking it.",
+        "limit": "A resource may not give `slot` less than 0 or more than 3: a ped keeps four event trackers.",
         "fully_documented": true,
         "docs_page": "docs/natives/EVENT.md",
         "examples": []
@@ -78031,7 +78031,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `slot` less than 0 or more than 3: a ped keeps four event trackers, and the game reads the one given without checking it.",
+        "limit": "A resource may not give `slot` less than 0 or more than 3: a ped keeps four event trackers.",
         "fully_documented": true,
         "docs_page": "docs/natives/EVENT.md",
         "examples": []
@@ -78064,7 +78064,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `eventType` less than 0 or more than 700: a tracker keeps 701 event types in each of its two tables, and the game reads the one given without checking it. A resource may not give `half` less than 0 or more than 1: a tracker keeps 701 event types in each of its two tables, and the game reads the one given without checking it. A resource may not give `slot` less than 0 or more than 3: a ped keeps four event trackers, and the game reads the one given without checking it.",
+        "limit": "A resource may not give `eventType` less than 0 or more than 700: a tracker keeps 701 event types in each of its two tables. A resource may not give `half` less than 0 or more than 1: a tracker keeps 701 event types in each of its two tables. A resource may not give `slot` less than 0 or more than 3: a ped keeps four event trackers.",
         "fully_documented": true,
         "docs_page": "docs/natives/EVENT.md",
         "examples": []
@@ -78097,7 +78097,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `eventType` less than 0 or more than 700: a tracker keeps 701 event types in each of its two tables, and the game reads the one given without checking it. A resource may not give `half` less than 0 or more than 1: a tracker keeps 701 event types in each of its two tables, and the game reads the one given without checking it. A resource may not give `slot` less than 0 or more than 3: a ped keeps four event trackers, and the game reads the one given without checking it.",
+        "limit": "A resource may not give `eventType` less than 0 or more than 700: a tracker keeps 701 event types in each of its two tables. A resource may not give `half` less than 0 or more than 1: a tracker keeps 701 event types in each of its two tables. A resource may not give `slot` less than 0 or more than 3: a ped keeps four event trackers.",
         "fully_documented": true,
         "docs_page": "docs/natives/EVENT.md",
         "examples": []
@@ -78130,7 +78130,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `eventType` less than 0 or more than 700: a tracker keeps 701 event types in each of its two tables, and the game reads the one given without checking it. A resource may not give `half` less than 0 or more than 1: a tracker keeps 701 event types in each of its two tables, and the game reads the one given without checking it.",
+        "limit": "A resource may not give `eventType` less than 0 or more than 700: a tracker keeps 701 event types in each of its two tables. A resource may not give `half` less than 0 or more than 1: a tracker keeps 701 event types in each of its two tables.",
         "fully_documented": true,
         "docs_page": "docs/natives/EVENT.md",
         "examples": []
@@ -78263,7 +78263,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `slot` less than 0 or more than 3: a ped keeps four event trackers, and the game reads the one given without checking it.",
+        "limit": "A resource may not give `slot` less than 0 or more than 3: a ped keeps four event trackers.",
         "fully_documented": true,
         "docs_page": "docs/natives/EVENT.md",
         "examples": []
@@ -79444,7 +79444,7 @@
           "DRAW_RECT_RT"
         ],
         "refused": null,
-        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
+        "limit": "A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.",
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -79971,7 +79971,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
+        "limit": "A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.",
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -80832,7 +80832,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
+        "limit": "A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.",
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -83216,7 +83216,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
+        "limit": "A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -83303,7 +83303,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `displaySlot` less than 0 or more than 7: there are eight movie display slots, and the game writes the one given without checking it.",
+        "limit": "A resource may not give `displaySlot` less than 0 or more than 7: there are eight movie display slots.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -84401,7 +84401,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `bit` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.",
+        "limit": "A resource may not give `bit` less than 0 or more than 31: each flag set of a compound has 32 flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -84590,7 +84590,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 31: each flag set of a compound has 32 flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -85428,7 +85428,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
+        "limit": "A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -85457,7 +85457,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
+        "limit": "A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.",
         "fully_documented": true,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -85486,7 +85486,7 @@
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `binkMovie` less than -1: the game reads the movie from a table and lets values below -1 through.",
+        "limit": "A resource may not give `binkMovie` less than -1: movies count from 0, and -1 is none.",
         "fully_documented": false,
         "docs_page": "docs/natives/GRAPHICS.md",
         "examples": []
@@ -89221,7 +89221,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `attribute` less than 0 or more than 127: a prompt has 128 attribute bits, and the game changes the one given without checking it. `prompt` takes a handle the game gave: any other number is refused.",
+        "limit": "A resource may not give `attribute` less than 0 or more than 127: a prompt has 128 attributes. `prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -89710,7 +89710,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `type` less than 0 or more than 31: a prompt's types are one 32-bit word, and the game sets the bit given without checking it. `prompt` takes a handle the game gave: any other number is refused.",
+        "limit": "A resource may not give `type` less than 0 or more than 31: a prompt has 32 types. `prompt` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/HUD.md",
         "examples": []
@@ -91808,7 +91808,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `slotId` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.",
+        "limit": "A resource may not give `slotId` less than 0: the index counts from 0.",
         "fully_documented": true,
         "docs_page": "docs/natives/INVENTORY.md",
         "examples": []
@@ -95811,7 +95811,7 @@
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `index` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.",
+        "limit": "A resource may not give `index` less than 0: the index counts from 0.",
         "structs": [
           {
             "parameter": "outInfo",
@@ -103826,7 +103826,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `scriptSet` less than 0 or more than 6: there are seven global script sets, and the game clears the one given, calling through what it holds, without checking it.",
+        "limit": "A resource may not give `scriptSet` less than 0 or more than 6: there are seven global script sets.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -104072,7 +104072,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `tagBit` less than 0 or more than 63: a location group has 64 tag bits, and the game changes the one given without checking it.",
+        "limit": "A resource may not give `tagBit` less than 0 or more than 63: a location group has 64 tag bits.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -105012,7 +105012,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `floor` less than 0 or more than 31: an elevator's floors are a bit set the game sizes at run time, and it changes the bit given without checking it; the first 32 are always there.",
+        "limit": "A resource may not give `floor` less than 0 or more than 31: a script may name an elevator's first 32 floors.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -105253,7 +105253,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `floor` less than 0 or more than 31: an elevator's floors are a bit set the game sizes at run time, and it changes the bit given without checking it; the first 32 are always there.",
+        "limit": "A resource may not give `floor` less than 0 or more than 31: a script may name an elevator's first 32 floors.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -105278,7 +105278,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `curve` less than 0 or more than 41: there are 42 easing curves, and the game calls the code of the one given without checking it.",
+        "limit": "A resource may not give `curve` less than 0 or more than 41: there are 42 easing curves.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -105311,7 +105311,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `curve` less than 0 or more than 41: there are 42 easing curves, and the game calls the code of the one given without checking it.",
+        "limit": "A resource may not give `curve` less than 0 or more than 41: there are 42 easing curves.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -105352,7 +105352,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `curve` less than 0 or more than 41: there are 42 easing curves, and the game calls the code of the one given without checking it.",
+        "limit": "A resource may not give `curve` less than 0 or more than 41: there are 42 easing curves.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -112372,7 +112372,7 @@
           "_IS_SCRIPT_FLAG_OF_COMPOUND_SET"
         ],
         "refused": null,
-        "limit": "A resource may not give `bit` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.",
+        "limit": "A resource may not give `bit` less than 0 or more than 31: each flag set of a compound has 32 flags.",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -112412,7 +112412,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 31: each flag set of a compound has 32 flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -113066,7 +113066,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 63: a content location group has 64 flag bits, and the game changes the one given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 63: a content location group has 64 flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -113639,7 +113639,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `forwardAxis` less than 0 or more than 5: the game reads the axis from a table of six without checking it. A resource may not give `upAxis` less than 0 or more than 5: the game reads the axis from a table of six without checking it.",
+        "limit": "A resource may not give `forwardAxis` less than 0 or more than 5: there are six axes. A resource may not give `upAxis` less than 0 or more than 5: there are six axes.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -113680,7 +113680,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `forwardAxis` less than 0 or more than 5: the game reads the axis from a table of six without checking it. A resource may not give `quaternionAxis` less than 0 or more than 5: the game reads the axis from a table of six without checking it. A resource may not give `upAxis` less than 0 or more than 5: the game reads the axis from a table of six without checking it.",
+        "limit": "A resource may not give `forwardAxis` less than 0 or more than 5: there are six axes. A resource may not give `quaternionAxis` less than 0 or more than 5: there are six axes. A resource may not give `upAxis` less than 0 or more than 5: there are six axes.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -115223,7 +115223,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flagIndex` less than 0 or more than 31: each flag set of a compound is one 32-bit word, and the game changes the bit given without checking it.",
+        "limit": "A resource may not give `flagIndex` less than 0 or more than 31: each flag set of a compound has 32 flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -115311,7 +115311,7 @@
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `ball` less than 0 or more than 15: a pool table has sixteen balls, and the game writes the one given without checking it.",
+        "limit": "A resource may not give `ball` less than 0 or more than 15: a pool table has sixteen balls.",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -115388,7 +115388,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `ball` less than 0 or more than 15: a pool table has sixteen balls, and the game writes the one given without checking it.",
+        "limit": "A resource may not give `ball` less than 0 or more than 15: a pool table has sixteen balls.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -115840,7 +115840,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `tagBit` less than 0 or more than 63: a location group has 64 tag bits, and the game changes the one given without checking it.",
+        "limit": "A resource may not give `tagBit` less than 0 or more than 63: a location group has 64 tag bits.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -116535,7 +116535,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `bufferSize` less than 1 or more than 512: the game writes that many bytes into the buffer it is given.",
+        "limit": "A resource may not give `bufferSize` less than 1 or more than 512: a text label's buffer holds 1 to 512 bytes.",
         "fully_documented": false,
         "docs_page": "docs/natives/MISC.md",
         "examples": [
@@ -118587,7 +118587,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 63: a content location group has 64 flag bits, and the game changes the one given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 63: a content location group has 64 flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/MISC.md",
         "examples": []
@@ -122353,7 +122353,7 @@
         "confidence": "cross-title-identity",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `rotationOrder` less than 0 or more than 5: there are six rotation orders, and the game reads the one given from its table without checking it.",
+        "limit": "A resource may not give `rotationOrder` less than 0 or more than 5: there are six rotation orders.",
         "fully_documented": false,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
@@ -123675,7 +123675,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
@@ -123886,7 +123886,7 @@
           "_DAMAGE_OBJECT_FRAGMENT_CHILD"
         ],
         "refused": null,
-        "limit": "A resource may not give `index` less than 0: the game only checks that the fragment is below the object's count, and a negative one reads far past its fragments.",
+        "limit": "A resource may not give `index` less than 0: fragments count from 0.",
         "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
@@ -125653,7 +125653,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `index` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.",
+        "limit": "A resource may not give `index` less than 0: the index counts from 0.",
         "structs": [
           {
             "parameter": "outMessage",
@@ -126255,7 +126255,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/OBJECT.md",
         "examples": []
@@ -130547,7 +130547,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 63: the ped's flag set ends there, and the game changes the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 63: the ped's flag set ends there.",
         "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -132325,7 +132325,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may give it only the player's own person: the game faults when asked about anyone else.",
+        "limit": "A resource may give it only the player's own person: it answers about nobody else.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -133073,7 +133073,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may give it only the player's own person: the game faults when asked about anyone else.",
+        "limit": "A resource may give it only the player's own person: it answers about nobody else.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": [
@@ -136416,7 +136416,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flagId` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.",
+        "limit": "A resource may not give `flagId` less than 0 or more than 31: there are 32 of these flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -137087,7 +137087,7 @@
         "confidence": "vise:named",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 63: the ped's flag set ends there, and the game changes the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 63: the ped's flag set ends there.",
         "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -137474,7 +137474,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `index` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.",
+        "limit": "A resource may not give `index` less than 0: the index counts from 0.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": [
@@ -137812,7 +137812,7 @@
           "_SET_PED_ARMOUR_ZONE_HEALTH"
         ],
         "refused": null,
-        "limit": "A resource may not give `index` less than 0: the game only checks that the index is not too high, and changes an entry before the array for a negative one.",
+        "limit": "A resource may not give `index` less than 0: the index counts from 0.",
         "fully_documented": false,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -138444,7 +138444,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `rotationOrder` less than 0 or more than 5: there are six rotation orders, and the game reads the one given from its table without checking it. `volume` takes a handle the game gave: any other number is refused.",
+        "limit": "A resource may not give `rotationOrder` less than 0 or more than 5: there are six rotation orders. `volume` takes a handle the game gave: any other number is refused.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -139250,7 +139250,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 127: the ped's flag set ends there, and the game changes the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 127: the ped's flag set ends there.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -139299,7 +139299,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 63: the ped's flag set ends there, and the game changes the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 63: the ped's flag set ends there.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -140704,7 +140704,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `bodyPart` less than 0: the game only checks that the index is not too high, and changes an entry before the array for a negative one.",
+        "limit": "A resource may not give `bodyPart` less than 0: the index counts from 0.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -141360,7 +141360,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `event` less than 0 or more than 116: a ped's event memory holds at most 117 event types, and the game reads the one given without checking it.",
+        "limit": "A resource may not give `event` less than 0 or more than 116: a ped's event memory holds at most 117 event types.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -142153,7 +142153,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -142178,7 +142178,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -142301,7 +142301,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `event` less than 0 or more than 116: a ped's event memory holds at most 117 event types, and the game reads the one given without checking it.",
+        "limit": "A resource may not give `event` less than 0 or more than 116: a ped's event memory holds at most 117 event types.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -143760,7 +143760,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 127: the game sets the bit given in a 128-bit set on its own stack without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 127: the set has 128 bits.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -144403,7 +144403,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 63: the ped's flag set ends there, and the game changes the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 63: the ped's flag set ends there.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -145362,7 +145362,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `event` less than 0 or more than 291: a ped keeps 292 received event types, and the game writes the one given without checking it.",
+        "limit": "A resource may not give `event` less than 0 or more than 291: a ped keeps 292 received event types.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -148118,7 +148118,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `bit` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.",
+        "limit": "A resource may not give `bit` less than 0 or more than 31: there are 32 of these flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -150333,7 +150333,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -150366,7 +150366,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -150871,7 +150871,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 127: the ped's flag set ends there, and the game changes the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 127: the ped's flag set ends there.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -151001,7 +151001,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 63: the ped's flag set ends there, and the game changes the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 63: the ped's flag set ends there.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -152628,7 +152628,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `eventType` less than 0 or more than 127: the game sets the bit given in a 128-bit set on its own stack without checking it.",
+        "limit": "A resource may not give `eventType` less than 0 or more than 127: the set has 128 bits.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -152777,7 +152777,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `eventType` less than 0 or more than 127: the game sets the bit given in a 128-bit set on its own stack without checking it.",
+        "limit": "A resource may not give `eventType` less than 0 or more than 127: the set has 128 bits.",
         "fully_documented": true,
         "docs_page": "docs/natives/PED.md",
         "examples": []
@@ -155470,7 +155470,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `end` less than 0 or more than 1: a rope has two ends, and the game writes the one given without checking it.",
+        "limit": "A resource may not give `end` less than 0 or more than 1: a rope has two ends.",
         "structs": [
           {
             "parameter": "length",
@@ -156403,7 +156403,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.",
+        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -156428,7 +156428,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.",
+        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -156947,7 +156947,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `index` less than 0 or more than 8: a story character has nine request slots, and the game calls code through the table entry of the slot given without checking it.",
+        "limit": "A resource may not give `index` less than 0 or more than 8: a story character has nine request slots.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -157476,7 +157476,7 @@
           "_CHANGE_PED_SPECIAL_ABILITY_METER"
         ],
         "refused": null,
-        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.",
+        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -157507,7 +157507,7 @@
           "_RESET_PLAYER_SPECIAL_ABILITY_PART"
         ],
         "refused": null,
-        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.",
+        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -157573,7 +157573,7 @@
           "_GET_PLAYER_SPECIAL_ABILITY_METER"
         ],
         "refused": null,
-        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.",
+        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -157644,7 +157644,7 @@
           "_RESET_PLAYER_SPECIAL_ABILITY"
         ],
         "refused": null,
-        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.",
+        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.",
         "fully_documented": false,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -159060,7 +159060,7 @@
           "_CLEAR_PLAYER_INTERACTION_SCRIPT_FLAG"
         ],
         "refused": null,
-        "limit": "A resource may not give `promptKind` less than 0 or more than 31: the blocked prompt kinds are one 32-bit word, and the game changes the bit given without checking it.",
+        "limit": "A resource may not give `promptKind` less than 0 or more than 31: there are 32 prompt kinds.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -159209,7 +159209,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `slot` less than 0 or more than 8: a story character has nine request slots, and the game calls code through the table entry of the slot given without checking it.",
+        "limit": "A resource may not give `slot` less than 0 or more than 8: a story character has nine request slots.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -159234,7 +159234,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `slot` less than 0 or more than 8: a story character has nine request slots, and the game calls code through the table entry of the slot given without checking it.",
+        "limit": "A resource may not give `slot` less than 0 or more than 8: a story character has nine request slots.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -159259,7 +159259,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `slot` less than 0 or more than 8: a story character has nine request slots, and the game calls code through the table entry of the slot given without checking it.",
+        "limit": "A resource may not give `slot` less than 0 or more than 8: a story character has nine request slots.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -159516,7 +159516,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `stat` less than 0: the game only checks that a stat is not too high, and reaches a negative one before its stats.",
+        "limit": "A resource may not give `stat` less than 0: stats count from 0.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -162502,7 +162502,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.",
+        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -165855,7 +165855,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `stat` less than 0: the game only checks that a stat is not too high, and reaches a negative one before its stats.",
+        "limit": "A resource may not give `stat` less than 0: stats count from 0.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -167584,7 +167584,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `promptKind` less than 0 or more than 31: the blocked prompt kinds are one 32-bit word, and the game changes the bit given without checking it.",
+        "limit": "A resource may not give `promptKind` less than 0 or more than 31: there are 32 prompt kinds.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -168033,7 +168033,7 @@
           "_OVERRIDE_SPECIAL_FOCUS_PRESET_FOR_PED"
         ],
         "refused": null,
-        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.",
+        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -168312,7 +168312,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.",
+        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -168342,7 +168342,7 @@
         "confidence": "vise:proposed",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.",
+        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.",
         "structs": [
           {
             "parameter": "params",
@@ -169335,7 +169335,7 @@
           "_SPECIAL_ABILITY_ACTIVATE"
         ],
         "refused": null,
-        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.",
+        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -169366,7 +169366,7 @@
           "_SPECIAL_ABILITY_DEACTIVATE"
         ],
         "refused": null,
-        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots, and the game calls the ability it finds in the one given without checking it.",
+        "limit": "A resource may not give `slot` less than 0 or more than 1: a ped has two special ability slots.",
         "fully_documented": true,
         "docs_page": "docs/natives/PLAYER.md",
         "examples": []
@@ -172339,7 +172339,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `scope` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.",
+        "limit": "A resource may not give `scope` less than 0: the index counts from 0.",
         "fully_documented": true,
         "docs_page": "docs/natives/PROPSET.md",
         "examples": []
@@ -175345,7 +175345,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `slot` less than 0: the game only checks that the slot is not too high, and walks an entry before its ten slots for a negative one.",
+        "limit": "A resource may not give `slot` less than 0: slots count from 0.",
         "fully_documented": true,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
@@ -175391,7 +175391,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `slot` less than 0: the game only checks that the slot is not too high, and walks an entry before its ten slots for a negative one.",
+        "limit": "A resource may not give `slot` less than 0: slots count from 0.",
         "fully_documented": true,
         "docs_page": "docs/natives/SCRIPT.md",
         "examples": []
@@ -183944,7 +183944,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/STREAMING.md",
         "examples": []
@@ -195537,7 +195537,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `menuItem` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.",
+        "limit": "A resource may not give `menuItem` less than 0: the index counts from 0.",
         "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -195684,7 +195684,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `messageType` less than 0 or more than 13: the game keeps 14 HUD message types, and reads the one given without checking it.",
+        "limit": "A resource may not give `messageType` less than 0 or more than 13: the game keeps 14 HUD message types.",
         "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -196856,7 +196856,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 255: the scenario's flag set ends there, and the game reaches the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 255: the scenario's flag set ends there.",
         "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -196925,7 +196925,7 @@
         "confidence": "guide",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 255: the scenario's flag set ends there, and the game reaches the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 255: the scenario's flag set ends there.",
         "fully_documented": false,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -198487,7 +198487,7 @@
           "_TASK_SET_SCENARIO_POINT_FLAG"
         ],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 255: the scenario's flag set ends there, and the game reaches the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 255: the scenario's flag set ends there.",
         "fully_documented": true,
         "docs_page": "docs/natives/TASK.md",
         "examples": []
@@ -207052,7 +207052,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `wheelIndex` less than 0 or more than 7: a vehicle has eight wheels, and the game reads the wheel's bone from a table of eight without checking it.",
+        "limit": "A resource may not give `wheelIndex` less than 0 or more than 7: a vehicle has eight wheels.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": [
@@ -207128,7 +207128,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows, and the game reads the window's bone from a table without checking the index.",
+        "limit": "A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": [
@@ -207353,7 +207353,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows, and the game reads the window's bone from a table without checking the index.",
+        "limit": "A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -207508,7 +207508,7 @@
         "confidence": "inferred-medium",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows, and the game reads the window's bone from a table without checking the index.",
+        "limit": "A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows.",
         "fully_documented": false,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -207553,7 +207553,7 @@
         "confidence": "inferred-medium",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows, and the game reads the window's bone from a table without checking the index.",
+        "limit": "A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows.",
         "fully_documented": false,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -211276,7 +211276,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `wheelIndex` less than 0 or more than 7: a vehicle has eight wheels, and the game reads the wheel's bone from a table of eight without checking it.",
+        "limit": "A resource may not give `wheelIndex` less than 0 or more than 7: a vehicle has eight wheels.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": [
@@ -211306,7 +211306,7 @@
         "confidence": "inferred-medium",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `wheelIndex` less than 0 or more than 7: a vehicle has eight wheels, and the game reads the wheel's bone from a table of eight without checking it.",
+        "limit": "A resource may not give `wheelIndex` less than 0 or more than 7: a vehicle has eight wheels.",
         "fully_documented": false,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": [
@@ -211523,7 +211523,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows, and the game reads the window's bone from a table without checking the index.",
+        "limit": "A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -212455,7 +212455,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -212480,7 +212480,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -212782,7 +212782,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 31: a vehicle's behaviour flags are one 32-bit word, and the game clears the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 31: a vehicle has 32 behaviour flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -213087,7 +213087,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows, and the game reads the window's bone from a table without checking the index.",
+        "limit": "A resource may not give `windowIndex` less than 0 or more than 11: a vehicle has 12 windows.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -214726,7 +214726,7 @@
           "_GET_BOXCAR_MODEL_FROM_TRAIN_CONFIG"
         ],
         "refused": null,
-        "limit": "A resource may not give `trainCarIndex` less than 0: the game only checks that the index is not too high, and reads before or far past its array for a negative one.",
+        "limit": "A resource may not give `trainCarIndex` less than 0: the index counts from 0.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -217270,7 +217270,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `timeoutIndex` less than 0 or more than 3: a vehicle keeps four stuck timeouts, and the game writes the one given without checking it.",
+        "limit": "A resource may not give `timeoutIndex` less than 0 or more than 3: a vehicle keeps four stuck timeouts.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -217714,7 +217714,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -217739,7 +217739,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -219534,7 +219534,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 63: there are 64 script global flags, and the game changes the one given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 63: there are 64 script global flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -219739,7 +219739,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `flag` less than 0 or more than 31: the flags are one 32-bit word, and the game reaches the bit given without checking it.",
+        "limit": "A resource may not give `flag` less than 0 or more than 31: there are 32 of these flags.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -222244,7 +222244,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `timeoutIndex` less than 0 or more than 3: a vehicle keeps four stuck timeouts, and the game writes the one given without checking it.",
+        "limit": "A resource may not give `timeoutIndex` less than 0 or more than 3: a vehicle keeps four stuck timeouts.",
         "fully_documented": true,
         "docs_page": "docs/natives/VEHICLE.md",
         "examples": []
@@ -223927,7 +223927,7 @@
         "confidence": "xbox-behaviour-reviewed",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `attachPoint` more than 63: the game's check of the attach point wraps past 63, and the point then indexes a table unchecked.",
+        "limit": "A resource may not give `attachPoint` more than 63: the attach points end at 63.",
         "fully_documented": false,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
@@ -223952,7 +223952,7 @@
         "confidence": "xbox-behaviour-reviewed",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `attachPoint` more than 63: the game's check of the attach point wraps past 63, and the point then indexes a table unchecked.",
+        "limit": "A resource may not give `attachPoint` more than 63: the attach points end at 63.",
         "fully_documented": false,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []
@@ -226876,7 +226876,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `attachPoint` more than 63: the game's check of the attach point wraps past 63, and the point then indexes a table unchecked.",
+        "limit": "A resource may not give `attachPoint` more than 63: the attach points end at 63.",
         "fully_documented": true,
         "docs_page": "docs/natives/WEAPON.md",
         "examples": []

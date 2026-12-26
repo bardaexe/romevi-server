@@ -1,12 +1,9 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Indexes a native hands to the game unchecked: a slot, a flag or a table entry that the game
-//! uses to reach into a fixed array or bit set of its own with no compare before it. A value past
-//! the end would make the game write, read or call through memory the resource chooses, so each
-//! is held to the array's real size, read from the game's own code (a range check elsewhere, the
-//! code that clears the whole array, or the next field of the same object). The evidence per
-//! family is in `docs/design/NATIVES-TRACED.md`, batch 39.
+//! Indexes with a fixed count: a slot, a flag or a table entry of the game's own. Each is held to
+//! the array's real size, read from the game's own code. The evidence per family is in
+//! `docs/design/NATIVES-TRACED.md`, batch 39.
 
 use super::Limit;
 
@@ -30,44 +27,37 @@ pub(super) const fn index(
 /// two-entry array at `+0x70` of the ability component (`+0x504FD60`); the other natives read
 /// the slot's object from that array and call it with no check.
 const ABILITY_SLOTS: f64 = 2.0;
-const ABILITY: &str = "a ped has two special ability slots, and the game calls the ability it \
-                       finds in the one given without checking it";
+const ABILITY: &str = "a ped has two special ability slots";
 
 /// A vehicle's stuck timeouts: `_UNREGISTER_ALL_VEHICLE_STUCK_TIMEOUTS` clears the whole array at
 /// `+0x230` with one 16-byte store (`+0x4A98F6D`).
 const STUCK_TIMEOUTS: f64 = 4.0;
-const STUCK: &str = "a vehicle keeps four stuck timeouts, and the game writes the one given \
-                     without checking it";
+const STUCK: &str = "a vehicle keeps four stuck timeouts";
 
 /// A ped's event trackers: the slots at `+0xBF0` of the event component, copied whole as one
 /// 32-byte block (`+0x271498A`).
 const EVENT_TRACKERS: f64 = 4.0;
-const TRACKER: &str = "a ped keeps four event trackers, and the game reads the one given \
-                       without checking it";
+const TRACKER: &str = "a ped keeps four event trackers";
 
 /// Event types in a tracker: `+0x1BA8DC4` fills 701 entries of 20 bytes in each half of the
 /// record, and `+0x271A260` reads `half * 0x36D0 + type * 20 + 4` with no check.
 const TRACKED_EVENTS: f64 = 701.0;
 const TRACKER_HALVES: f64 = 2.0;
-const TRACKED: &str = "a tracker keeps 701 event types in each of its two tables, and the game \
-                       reads the one given without checking it";
+const TRACKED: &str = "a tracker keeps 701 event types in each of its two tables";
 
 /// Received event types: `_GET_HAS_PED_RECEIVED_EVENT` refuses an event above `0x123`
 /// (`+0x4BEB42E`) before it reads the array at `+0x10` that the setter writes (`+0x5478AF2`).
 const RECEIVED_EVENTS: f64 = 292.0;
-const RECEIVED: &str = "a ped keeps 292 received event types, and the game writes the one given \
-                        without checking it";
+const RECEIVED: &str = "a ped keeps 292 received event types";
 
 /// Event memory: 12-byte entries at `+0x4D0` of the same component, whose next field is at
 /// `+0xA50`.
 const EVENT_MEMORIES: f64 = 117.0;
-const MEMORY: &str = "a ped's event memory holds at most 117 event types, and the game reads \
-                      the one given without checking it";
+const MEMORY: &str = "a ped's event memory holds at most 117 event types";
 
 /// Event type sets the game builds on its stack: 16 bytes zeroed at `[rsp + 0x20]`.
 const STACK_EVENT_BITS: f64 = 128.0;
-const STACK: &str = "the game sets the bit given in a 128-bit set on its own stack without \
-                     checking it";
+const STACK: &str = "the set has 128 bits";
 
 /// Melee action disable flags at `+0x610` of the melee component, up to the next set at `+0x620`.
 const MELEE_ACTION_BITS: f64 = 128.0;
@@ -75,63 +65,55 @@ const MELEE_ACTION_BITS: f64 = 128.0;
 const TARGET_ACTION_BITS: f64 = 64.0;
 /// Melee reaction flags at `+0x628`, up to the next set at `+0x630`.
 const MELEE_FLAG_BITS: f64 = 64.0;
-const MELEE: &str = "the ped's flag set ends there, and the game changes the bit given without \
-                     checking it";
+const MELEE: &str = "the ped's flag set ends there";
 
 /// Flag sets of one 32-bit word: the game reads or clears the word whole and the next field
 /// follows it (hogtie `+0x162C`, health config `+0x1C4`, ambient vehicle `+4`/`+8`, extra object
 /// entries `+0x18`, entity behaviour `+0x10`, sports ped `+0x5C`, ped gameplay `+0x2F0`/`+0x2F4`,
 /// gameplay responses `+0x2F8`/`+0x2FC`, robbery sites `+0x18`).
 const WORD_BITS: f64 = 32.0;
-const WORD: &str = "the flags are one 32-bit word, and the game reaches the bit given without \
-                    checking it";
+const WORD: &str = "there are 32 of these flags";
 
 /// Scenario point flags at `+0x50` (next field `+0x70`) and scenario info flags at `+0x28` (next
 /// field `+0x48`).
 const SCENARIO_BITS: f64 = 256.0;
-const SCENARIO: &str = "the scenario's flag set ends there, and the game reaches the bit given \
-                        without checking it";
+const SCENARIO: &str = "the scenario's flag set ends there";
 
 /// Transport config flags: `GET_TRANSPORT_CONFIG_FLAG` refuses a flag above `0x60`
 /// (`+0x5E8FE77`) before reading the same set at `+0x10`.
 const TRANSPORT_FLAGS: f64 = 97.0;
-const TRANSPORT: &str = "a transport has 97 config flags, and the game writes the one given \
-                         without checking it";
+const TRANSPORT: &str = "a transport has 97 config flags";
 
 /// Vehicle windows: the table of window bones at `+0x66CEA70` has 12 entries.
 const WINDOWS: f64 = 12.0;
-const WINDOW: &str = "a vehicle has 12 windows, and the game reads the window's bone from a \
-                      table without checking the index";
+const WINDOW: &str = "a vehicle has 12 windows";
 
 /// A vehicle's wheels: the wheel is taken as a byte and indexes the eight bone ids at
 /// `+0x66CEA50` with no compare (`+0x4AA6BD9` for the burst test, `+0x4A9BE67` and `+0x4A9BDC0`
 /// for the setters, batch 54).
 const WHEELS: f64 = 8.0;
-const WHEEL: &str = "a vehicle has eight wheels, and the game reads the wheel's bone from a \
-                     table of eight without checking it";
+const WHEEL: &str = "a vehicle has eight wheels";
 
 /// Weapon attach points: the game checks the point against the 64-bit mask `0x60F`, a check
 /// that wraps past 63 and then lets the point index a table and follow what it finds.
 const ATTACH_POINT_LAST: f64 = 63.0;
-const ATTACH: &str = "the game's check of the attach point wraps past 63, and the point then \
-                      indexes a table unchecked";
+const ATTACH: &str = "the attach points end at 63";
 
 /// Bink movies: `+0xDC57F0` refuses above 7 and takes -1 as none, but lets lower values through.
 const NO_MOVIE: f64 = -1.0;
-const BINK: &str = "the game reads the movie from a table and lets values below -1 through";
+const BINK: &str = "movies count from 0, and -1 is none";
 
 /// HUD message types: the message store (`+0x1390610`) keeps two dword arrays per type, at
 /// `+0x250` and `+0x288`, and `+0x1390620` reads both at the type given with no check. The
 /// first array ends where the second begins: 14 types (the `_PLAY_HUD_MESSAGE_NN` natives use
 /// 0 to 12).
 const MESSAGE_TYPES: f64 = 14.0;
-const MESSAGE: &str = "the game keeps 14 HUD message types, and reads the one given without \
-                       checking it";
+const MESSAGE: &str = "the game keeps 14 HUD message types";
 
 /// Axes of the look-at natives: `+0x540E340` and `+0x540E410` read a 16-byte vector from the
 /// six-entry table at `+0x6727B70` (+X, +Y, +Z, -X, -Y, -Z) at the byte given, with no check.
 const AXES: f64 = 6.0;
-const AXIS: &str = "the game reads the axis from a table of six without checking it";
+const AXIS: &str = "there are six axes";
 
 /// A vehicle's seats as scripts number them: -2 (any free seat), -1 (the driver's) and the
 /// passengers' from 0. The seat component keeps sixteen (`+0x84 + seat * 4`, the driver's

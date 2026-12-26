@@ -33,8 +33,8 @@ player's answer is to leave, and leaving is always possible.
 | It cannot | Because |
 | --- | --- |
 | Run its own machine code in the game | Natives are looked up by name in a table; scripts run in a sandbox; pages run in a separate program |
-| Call a native the reference does not name | Natives without a name, the two known to crash the game and one that takes a script array cannot be called; there is no call by hash |
-| Hand the game a memory address | Numbers are cut to 32 bits, the game keeps the memory a 32-bit number could reach empty, and a native's arguments are checked against its signature (see [Natives](natives.md)) |
+| Call a native the reference does not name | Natives without a name and those the reference says are not available to resources cannot be called; there is no call by hash |
+| Hand the game a memory address | Numbers are cut to 32 bits, and a native's arguments are checked against its signature (see [Natives](natives.md)) |
 | Read or write the player's files, start programs, open connections from a script | The sandbox has no `io`, `os`, `debug`, `package`, `load` and the rest, and those libraries are not in the program at all |
 | Freeze the game or eat its memory from a script | 16 MiB a resource, 100,000 instructions between two waits, 2 ms a frame for all in-game functions together |
 | Let one resource read another's state | One state per resource; a page is a site of its own |

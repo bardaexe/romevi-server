@@ -19,8 +19,8 @@ pub const OWN_PED_ONLY: &[&str] = &[
     "IS_PED_GETTING_INTO_A_VEHICLE",
 ];
 
-/// Why, in words for the script's author and the reference.
-const WHY: &str = "the game faults when asked about anyone else";
+/// The rule, in words for the script's author and the reference.
+const WHY: &str = "it answers about nobody else";
 
 impl Native {
     /// Whether a resource may give this native only the player's own person.

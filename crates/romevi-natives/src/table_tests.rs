@@ -25,7 +25,7 @@ fn the_scripting_api_calls_a_native_by_its_domain_and_one_name() {
             "GET_ENTITY_COORDS is in Native.Entity",
         ),
         ("Ped", "SetPedArmour", "the native's name is SET_PED_ARMOUR"),
-        ("Debug", "VI_CRASH_NOW_INT", "crashes the game"),
+        ("Debug", "VI_CRASH_NOW_INT", "is not available"),
         (
             "PED",
             "SET_PED_ARMOUR",
