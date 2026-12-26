@@ -16,6 +16,7 @@ use crate::{
     codec::Encoder,
     microphone::{Microphones, OpenMicrophone, Opened},
     packet::Packet,
+    speech::has_voice,
     stages::{CaptureStage, Capturing},
     state::{Choice, Counters, level},
 };
@@ -155,6 +156,9 @@ fn hand_on<T: Transport>(
     record_frame(worker, at, &frame, how, named);
     let sink = worker.voice.own_sink(named);
     let said = |taken: Instant, samples: &[f32]| {
+        if has_voice(samples) {
+            worker.voice.own_voice(at);
+        }
         if let Some(sink) = &sink {
             sink.own(taken, samples);
             worker.voice.own_kept(at);

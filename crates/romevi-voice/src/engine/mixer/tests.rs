@@ -57,6 +57,15 @@ impl PlaybackStage for Noting {
     fn output(&mut self, _stereo: &mut [f32], _volume_percent: u16) {}
 }
 
+/// A frame of silence of `speaker`, not recorded.
+fn silent(speaker: u64) -> Spoken {
+    Spoken {
+        speaker,
+        recorded: false,
+        voice: false,
+    }
+}
+
 /// A scene with the listener at the origin facing north and `speakers` placed.
 fn scene(speakers: &[(u64, [f32; 3])]) -> Scene {
     Scene {
@@ -154,7 +163,7 @@ fn the_scene_places_and_gates_every_voice() {
     assert_eq!(mixed.stereo.len(), FRAME_SAMPLES * 2);
     let mut speakers = mixed.speakers;
     speakers.sort_unstable();
-    assert_eq!(speakers, [(1, false), (2, false)]);
+    assert_eq!(speakers, [silent(1), silent(2)]);
     // Nothing left to play.
     assert!(mix(&mut mixer, now).is_none());
 
@@ -211,7 +220,7 @@ fn a_muted_or_silenced_voice_is_not_played() {
     let mixed = mixer
         .mix(Some(&near), &muted, &Table::default(), &mut Plain, now)
         .unwrap();
-    assert_eq!(mixed.speakers, [(2, false)]);
+    assert_eq!(mixed.speakers, [silent(2)]);
     // The server turned speaker 2 down to nothing for this listener.
     give(&mut mixer, 2, 2, 0);
     assert!(
@@ -331,10 +340,7 @@ fn a_tail_plays_once_the_voice_stopped_and_ends() {
     let nowhere = scene(&[]);
     let effects = table(&[CLICKS]);
     bench.give(1, 1, Heard::Channel, CLICKS.id);
-    assert_eq!(
-        bench.mix(&nowhere, &effects).unwrap().speakers,
-        [(1, false)]
-    );
+    assert_eq!(bench.mix(&nowhere, &effects).unwrap().speakers, [silent(1)]);
     assert!(bench.mixer.has_frames(), "the burst is still to come");
     assert!(bench.mix(&nowhere, &effects).is_none());
     bench.now += STOPPED_AFTER;

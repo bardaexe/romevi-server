@@ -36,6 +36,7 @@ it, so nobody sees a mouth move whose voice they do not hear.
 
 - The clip is short and starts again while the player talks: a mouth may move for up to a second and a
   half after they stopped.
+- A player who holds the talk key without speaking moves no mouth. Loud noise from their microphone does.
 - The dead do not talk, and a face your resource animates with `PLAY_FACIAL_ANIM` is left alone for ten
   seconds.
 - While your resource [records a player's game](recordings.md#recording-the-game), that game moves only the
