@@ -283,7 +283,10 @@ While it is off:
 - The game's cash and bank leave every player's HUD: the game system `money_hud` is off whatever
   the owner or [`player:SetGameSystem`](ref:method/Player:SetGameSystem) set. The places the
   owner leaves on (banks, cash machines, shops) still run the game's own money, which is why the
-  example turns `banks` and `atms` off with it.
+  example turns `banks` and `atms` off with it. With `atms off` the game's cash machines lose
+  their icons and are meant to close (that the machine can then not be used is still being
+  checked in the game); a resource that runs its own bank can put a page of its own at the
+  machines instead ([Pages in the world](world-pages.md)).
 - The console's `money` answers "Money is off on this server (set money_enabled on)."
 
 A resource reads the switch with

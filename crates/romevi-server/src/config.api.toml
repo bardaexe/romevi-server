@@ -876,8 +876,10 @@ example = "off"
 
 [[setting]]
 name = "atms"
-summary = "Cash machines in every player's game: off, no blip and nothing happens there. Off takes their icons off the map; the rest is not yet active: it takes effect when this kind of place opens in a later update."
+summary = "Cash machines in every player's game. On: the game's own machines work with your server's money, and each transfer asks `Player.OnMoneyChanging`. Off: no icon, and the machine is meant to be closed."
+description = "Off takes the machines' icons off the map. That the machine itself can then not be used is still to be checked in the game. With `atms off` a resource can put a page of its own at the machines instead."
 example = "off"
+see = ["ref:hook/Player.OnMoneyChanging"]
 
 [[setting]]
 name = "safehouses"

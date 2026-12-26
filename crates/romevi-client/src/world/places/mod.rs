@@ -29,7 +29,9 @@
 //!   property, the activities' locations and basketball courts, collectibles, stunt jumps, photo
 //!   ops, personal vehicles: [`categories::GOVERNED`]) is held by the framework's own thread too, once, inside its
 //!   own scope, and released once when a switch turns on again ([`own`]). The story's release
-//!   leaves the framework's holds alone; one no longer listed is made again.
+//!   leaves the framework's holds alone; one no longer listed is made again. All of this reads a
+//!   listed category as held off the map; whether the game means that, or the category switched
+//!   on, is one constant ([`categories::LISTED_MEANS`]), to be settled in the game.
 //! - **The places, activities and street events** are logged as they arrive; each place type
 //!   takes effect when it is released.
 //!

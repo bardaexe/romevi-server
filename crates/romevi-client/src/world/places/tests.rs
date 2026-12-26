@@ -10,7 +10,8 @@ use serde_json::{Value, json};
 
 use super::categories::{
     ACTIVITY_LOCATION, ACTIVITY_LOCATIONS, ATMS, BASKETBALL, COLLECTIBLES, Decision, GOVERNED,
-    PHOTO_OPS, PLAYER_VEHICLES, REAL_ESTATE, RENTALS, SHOP_TYPES, SHOPS, STUNTS, decide, kept,
+    LISTED_MEANS, Listed, PHOTO_OPS, PLAYER_VEHICLES, REAL_ESTATE, RENTALS, SHOP_TYPES, SHOPS,
+    STUNTS, decide, decide_as, kept, kept_as,
 };
 use super::fog::{
     FOG_EVERY, IS_REVEALED, Progress, REVEAL, Reveal, Step, Walk, fog_due, reveal_step,
@@ -470,4 +471,79 @@ fn the_framework_s_holds_are_set_aside_from_the_story_s() {
     );
     // Real estate only the framework holds: not the story's. Cash machines the story holds too.
     assert_eq!(held, [ATMS, 0xC8D9_5C91]);
+}
+
+#[test]
+fn until_the_game_shows_otherwise_a_listed_category_is_held() {
+    assert_eq!(LISTED_MEANS, Listed::Held);
+    let off = places(&[]);
+    let on = places(&["atms"]);
+    assert_eq!(decide(ATMS, &off), decide_as(Listed::Held, ATMS, &off));
+    assert_eq!(decide(ATMS, &on), decide_as(Listed::Held, ATMS, &on));
+    assert_eq!(kept(&off), kept_as(Listed::Held, &off));
+}
+
+#[test]
+fn each_reading_of_a_listed_category_turns_the_switch_its_own_way() {
+    // (meaning, atms on, the story's entry, the framework's own entry wanted)
+    let table = [
+        (Listed::Held, true, Decision::Release, false),
+        (Listed::Held, false, Decision::Keep("atms off"), true),
+        (
+            Listed::Enabled,
+            true,
+            Decision::Keep("a switch of it is on"),
+            true,
+        ),
+        (Listed::Enabled, false, Decision::Release, false),
+    ];
+    for (meaning, atms, story, own) in table {
+        let features = if atms { places(&["atms"]) } else { places(&[]) };
+        assert_eq!(
+            decide_as(meaning, ATMS, &features),
+            story,
+            "{meaning:?}, atms {atms}"
+        );
+        assert_eq!(
+            kept_as(meaning, &features).contains(&ATMS),
+            own,
+            "{meaning:?}, atms {atms}"
+        );
+        assert_eq!(meaning.listed_wanted(atms), own);
+    }
+}
+
+#[test]
+fn a_category_with_no_switch_is_released_only_when_listed_means_held() {
+    let off = places(&[]);
+    for unnamed in [0x255E_422A, 0xC8D9_5C91] {
+        assert_eq!(decide_as(Listed::Held, unnamed, &off), Decision::Release);
+        assert_eq!(
+            decide_as(Listed::Enabled, unnamed, &off),
+            Decision::Keep("it has no switch")
+        );
+        assert!(!kept_as(Listed::Enabled, &off).contains(&unnamed));
+    }
+}
+
+#[test]
+fn when_listed_means_switched_on_every_governed_switch_turns_round() {
+    let off = places(&[]);
+    let shop = places(&["gun_shops"]);
+    assert_eq!(decide_as(Listed::Enabled, SHOPS, &off), Decision::Release);
+    assert_eq!(
+        decide_as(Listed::Enabled, SHOPS, &shop),
+        Decision::Keep("a switch of it is on")
+    );
+    assert!(kept_as(Listed::Enabled, &shop).contains(&SHOPS));
+    assert!(!kept_as(Listed::Enabled, &off).contains(&SHOPS));
+    // Every governed category is either the story's to keep or the framework's to list, never
+    // both ways at once: the two readings want exactly opposite lists.
+    for governed in &GOVERNED {
+        for features in [&off, &shop] {
+            let held = kept_as(Listed::Held, features).contains(&governed.category);
+            let enabled = kept_as(Listed::Enabled, features).contains(&governed.category);
+            assert_ne!(held, enabled, "{:08X}", governed.category);
+        }
+    }
 }
