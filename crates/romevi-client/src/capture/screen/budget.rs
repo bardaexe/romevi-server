@@ -13,8 +13,8 @@ use romevi_session::screen::{FALLBACK_FRAME_RATE_MOST, WIDTHS};
 /// Bytes a kbit/s is a second.
 const BYTES_PER_KBIT: u64 = 1000 / 8;
 /// About how many bytes a pixel takes at the lowest quality, as a fraction: measured on moving
-/// synthetic pictures at 640x360 (12.6 to 15.5 KB a frame at the lowest qualities). Needs an
-/// in-game check on game pictures.
+/// synthetic pictures at 640x360 (12.6 to 15.5 KB a frame at the lowest qualities). On pictures of the
+/// game the widths it gives left 12 to 15 frames a second at 800 kbit/s, and 8 to 13 at 1500.
 const ESTIMATED_BYTES_PER_PIXEL: (u64, u64) = (7, 100);
 /// The frames a second the picture's width is chosen to keep at its lowest quality: fewer look
 /// like a slide show.

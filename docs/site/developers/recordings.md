@@ -168,7 +168,9 @@ log says so for each recording.
 - It keeps to the same bitrate, so the server's limits and the player's upload hold as for H.264.
   Motion JPEG takes many times H.264's bytes for the same picture, so the game gives up, in order,
   picture size (once, at the start), quality, then frames: at 800 kbit/s about 320 pixels wide,
-  at 1500 about 640, never more than 15 frames a second. A resource that wants a sharper fallback
+  at 1500 about 640, never more than 15 frames a second. Measured on pictures of the game: at 800 kbit/s
+  12 to 15 frames a second, coarse but with everything to be recognised; at 1500 a clear picture with 8 to
+  13; at 4000 the same size with 15. A resource that wants a sharper fallback
   asks a higher `kbps` (and the owner allows it with `recordings_max_screen_kbps`).
 - [`recording:GetCodec()`](ref:method/Recording:GetCodec) says `'h264'` or `'mjpeg'` once the
   first part arrived (about a second in; nil before), and the file's `codec` says it afterwards.
