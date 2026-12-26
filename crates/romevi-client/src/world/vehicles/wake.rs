@@ -5,13 +5,14 @@
 //! stops simulating: the velocity it is given is read back as nothing, and it sets off only once
 //! its driver is going fast enough for something else to wake it, late and behind. A copy dead
 //! still while its driver moves off along its nose, and is not slowing, is woken with a speed
-//! along its nose. Pure: the clock is passed in.
+//! along its nose. One whose car stands somewhere else (a script moved it by a few metres) is put
+//! there: no push would bring it. Pure: the clock is passed in.
 
 use std::time::{Duration, Instant};
 
 use romevi_session::entity::Body;
 
-use super::push::Seen;
+use super::push::{AT_REST, REST_DISTANCE, Seen};
 
 /// A copy slower than this across, in metres a second, is dead still: asleep, as the game left
 /// it. A copy awake and setting off, or braking, reads more.
@@ -27,6 +28,13 @@ pub(super) const SETTLING: Duration = Duration::from_secs(1);
 /// A copy is woken at most this often.
 pub(super) const WAKE_EVERY: Duration = Duration::from_millis(500);
 
+/// A copy asleep beside the place its car stands at is put there after this long: one that is
+/// pushed there closes the gap before. After a try that did not hold (something of this game stands
+/// there and pushes it out again) it waits twice as long...
+pub(super) const ASLEEP_BESIDE: Duration = Duration::from_secs(1);
+/// ...and after this many it stays beside it, until its car stands somewhere else.
+pub(super) const MOST_TRIES: u32 = 3;
+
 /// What a copy keeps for its waking between frames.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Waking {
@@ -36,6 +44,11 @@ pub(super) struct Waking {
     pub(super) woken: Option<Instant>,
     /// Its driver's speed across last frame, in metres a second.
     pub(super) driver_speed: f32,
+    /// Since when it has been asleep beside its place.
+    pub(super) beside: Option<Instant>,
+    /// How often it was put where its car stands, and where that was.
+    pub(super) tries: u32,
+    pub(super) put_at: [f32; 3],
 }
 
 /// The speed along its nose (backward negative) that wakes `seen`, asleep while its driver
@@ -54,6 +67,32 @@ pub(super) fn speed(seen: &Seen, wanted: &Body, driver_before: f32) -> Option<f3
 }
 
 impl Waking {
+    /// Whether the copy `seen` is to be put where its car stands (`wanted`): it has slept beside that
+    /// place for [`ASLEEP_BESIDE`], or longer after tries that did not hold.
+    pub(super) fn beside(&mut self, seen: &Seen, wanted: &Body, now: Instant) -> bool {
+        let across = |v: [f32; 3]| v[0].hypot(v[1]);
+        let off = |from: [f32; 3]| across(std::array::from_fn(|i| wanted.position[i] - from[i]));
+        if off(self.put_at) > REST_DISTANCE {
+            self.tries = 0;
+        }
+        let sleeps = across(seen.velocity) < ASLEEP_SPEED
+            && across(wanted.velocity) < AT_REST
+            && off(seen.position) > REST_DISTANCE
+            && self.tries < MOST_TRIES;
+        if !sleeps {
+            self.beside = None;
+            return false;
+        }
+        let since = *self.beside.get_or_insert(now);
+        let due = now.saturating_duration_since(since) >= ASLEEP_BESIDE * (1 << self.tries);
+        if due {
+            self.beside = None;
+            self.tries += 1;
+            self.put_at = wanted.position;
+        }
+        due
+    }
+
     /// This frame's speed to wake the copy with, if it is to be woken: as [`speed`] says, once
     /// it has settled and not again within [`WAKE_EVERY`]. Notes the driver's speed for the next
     /// frame either way.

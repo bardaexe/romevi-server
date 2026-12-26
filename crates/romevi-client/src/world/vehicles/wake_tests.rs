@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use romevi_session::entity::Body;
 
 use super::push::Seen;
-use super::wake::{self, MOVE_OFF_SPEED, SETTLING, WAKE_EVERY, Waking};
+use super::wake::{self, ASLEEP_BESIDE, MOST_TRIES, MOVE_OFF_SPEED, SETTLING, WAKE_EVERY, Waking};
 
 /// A copy at rest facing `degrees` (0: north), as the game gives a rotation.
 fn asleep(degrees: f32) -> Seen {
@@ -78,4 +78,67 @@ fn a_new_copy_settles_first_and_is_woken_at_most_every_half_second() {
     assert_eq!(waking.step(&north, &going, at(soon)), None);
     let later = settled + WAKE_EVERY.as_secs_f32();
     assert_eq!(waking.step(&north, &going, at(later)), Some(2.0));
+}
+
+/// The car standing at `x`.
+fn stands_at(x: f32) -> Body {
+    Body::at([x, 0.0, 0.0], 0.0)
+}
+
+#[test]
+fn a_copy_asleep_where_its_car_no_longer_stands_is_put_there() {
+    let start = Instant::now();
+    let at = |share: f32| start + ASLEEP_BESIDE.mul_f32(share);
+    let mut waking = Waking::default();
+    assert!(!waking.beside(&asleep(0.0), &stands_at(5.0), start));
+    assert!(!waking.beside(&asleep(0.0), &stands_at(5.0), at(0.5)));
+    assert!(waking.beside(&asleep(0.0), &stands_at(5.0), at(1.0)));
+    assert!(
+        !waking.beside(&asleep(0.0), &stands_at(5.0), at(1.1)),
+        "once"
+    );
+}
+
+#[test]
+fn one_that_is_pushed_there_or_near_enough_or_driven_is_not() {
+    let start = Instant::now();
+    let later = start + ASLEEP_BESIDE * 2;
+    let mut rolling = asleep(0.0);
+    rolling.velocity = [2.0, 0.0, 0.0];
+    let mut going = stands_at(5.0);
+    going.velocity = [3.0, 0.0, 0.0];
+    for (seen, wanted) in [
+        (rolling, stands_at(5.0)),
+        (asleep(0.0), stands_at(0.2)),
+        (asleep(0.0), going),
+    ] {
+        let mut waking = Waking::default();
+        assert!(!waking.beside(&seen, &wanted, start));
+        assert!(!waking.beside(&seen, &wanted, later));
+    }
+    // Pushed for a moment in between: counted anew.
+    let mut waking = Waking::default();
+    assert!(!waking.beside(&asleep(0.0), &stands_at(5.0), start));
+    assert!(!waking.beside(&rolling, &stands_at(5.0), start + ASLEEP_BESIDE / 2));
+    assert!(!waking.beside(&asleep(0.0), &stands_at(5.0), start + ASLEEP_BESIDE));
+}
+
+#[test]
+fn a_copy_that_something_pushes_out_again_does_not_hop() {
+    let start = Instant::now();
+    let mut waking = Waking::default();
+    // Pushed out each time, it sleeps beside the place again: looked at ten times a second for a minute.
+    let mut puts = |place: f32, from: u32| -> Vec<u32> {
+        (from..from + 600)
+            .filter(|tenth| {
+                let now = start + Duration::from_millis(u64::from(*tenth) * 100);
+                waking.beside(&asleep(0.0), &stands_at(place), now)
+            })
+            .collect()
+    };
+    let first = puts(5.0, 0);
+    assert_eq!(first.len(), MOST_TRIES as usize, "{first:?}");
+    assert!(first[2] - first[1] > first[1] - first[0], "{first:?}");
+    // Its car stands somewhere else: tried anew.
+    assert_eq!(puts(9.0, 600).len(), MOST_TRIES as usize);
 }
