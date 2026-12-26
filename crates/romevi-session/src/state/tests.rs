@@ -460,6 +460,8 @@ fn peds_and_objects_carry_their_detail_and_a_change_of_task_costs_only_the_detai
         Task::Combat { target: base + 5 },
         Task::turn(-90.0).unwrap(),
         Task::Ride { player: 4 },
+        Task::Flee { target: base + 5 },
+        Task::Cower,
     ];
     for task in tasks {
         let first = View {
@@ -868,4 +870,22 @@ fn a_turn_is_kept_within_a_whole_turn_and_a_ride_is_with_a_player() {
     );
     assert!(Task::Ride { player: 3 }.moves() && Task::Wander.moves());
     assert!(!Task::Stand.moves() && !Task::turn(0.0).unwrap().moves());
+}
+
+#[test]
+fn a_flight_is_from_someone_and_cowering_needs_nothing() {
+    use crate::entity::Task;
+    assert!(Task::Flee { target: 3 }.valid());
+    assert!(!Task::Flee { target: 0 }.valid());
+    assert!(Task::Cower.valid());
+    assert_eq!(
+        (Task::Flee { target: 3 }.code(), Task::Cower.code()),
+        (10, 11)
+    );
+    assert_eq!(
+        (Task::Flee { target: 3 }.name(), Task::Cower.name()),
+        ("flee", "cower")
+    );
+    // A place a resource gives ends a flight (it runs on its own), not cowering.
+    assert!(Task::Flee { target: 3 }.moves() && !Task::Cower.moves());
 }

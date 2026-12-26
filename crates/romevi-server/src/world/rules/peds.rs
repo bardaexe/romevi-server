@@ -235,6 +235,9 @@ impl<L> World<L> {
         if self.entities.get(id).map(|e| e.kind) != Some(Kind::Ped) {
             return Err(Refusal::Unknown);
         }
+        if let Some(refusal) = self.task_refused(id, &task) {
+            return Err(refusal);
+        }
         let happenings = self.task_seat(id, &task, now)?;
         self.entities.set_detail(id, |detail| {
             if let Detail::Ped(ped) = detail {
@@ -284,23 +287,47 @@ impl<L> World<L> {
                     });
                 }
             }
-            Task::Combat { target } | Task::Follow { target, .. }
-                if *target == u64::from(id.get()) =>
-            {
-                return Err(Refusal::State);
-            }
-            // Whom it fights, follows or rides with is in its routing bucket.
-            Task::Combat { target }
-            | Task::Follow { target, .. }
-            | Task::Ride { player: target }
-                if self.entities.bucket_of(PlayerId::new(*target))
-                    != self.entities.get(id).map_or(0, |e| e.bucket) =>
-            {
-                return Err(Refusal::Bucket);
-            }
             _ => {}
         }
         Ok(happenings)
+    }
+
+    /// Why ped `id` may not take `task` as it stands: on foot only, not after or away from
+    /// itself, and whom it is about is there and in its routing bucket.
+    fn task_refused(&self, id: EntityId, task: &Task) -> Option<Refusal> {
+        let target = match task {
+            Task::Combat { target }
+            | Task::Follow { target, .. }
+            | Task::Flee { target }
+            | Task::Ride { player: target } => Some(*target),
+            _ => None,
+        };
+        let on_foot_only = matches!(task, Task::Flee { .. } | Task::Cower);
+        if on_foot_only && self.entities.seat_of(holder(id)).is_some() {
+            return Some(Refusal::InVehicle);
+        }
+        let target = target?;
+        if target == u64::from(id.get()) {
+            return Some(Refusal::State);
+        }
+        if matches!(task, Task::Flee { .. }) && !self.someone(target) {
+            return Some(Refusal::Unknown);
+        }
+        // Whom it fights, follows, flees from or rides with is in its routing bucket.
+        (self.entities.bucket_of(PlayerId::new(target))
+            != self.entities.get(id).map_or(0, |e| e.bucket))
+        .then_some(Refusal::Bucket)
+    }
+
+    /// Whether `target` is a player in the server or a ped of the world.
+    fn someone(&self, target: u64) -> bool {
+        match EntityId::new(target) {
+            Some(entity) => self
+                .entities
+                .get(entity)
+                .is_some_and(|entity| entity.kind == Kind::Ped),
+            None => self.players.contains_key(&PlayerId::new(target)),
+        }
     }
 
     /// `ped:PutInVehicle`: in the seat at once (whoever had it is refused, as with a task), and

@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "40",
+  "protocol": "47",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,7 +28,7 @@
     "convars": 173,
     "globals": 2,
     "manifest": 14,
-    "members": 862,
+    "members": 864,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -14072,7 +14072,7 @@
       "extends": "Entity",
       "global": true,
       "summary": "A shared ped the server keeps: its health, armour, weapon and task.",
-      "description": "An `Entity`. The server decides what happens to it; the game of the player who simulates it\nshows it and carries out its orders.\n\nA ped has one task at a time: a new order replaces the one before. Each order returns `true`, or\n`false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone\nelse's, `'bucket'` when its target is in another routing bucket.",
+      "description": "An `Entity`. The server decides what happens to it; the game of the player who simulates it\nshows it and carries out its orders.\n\nA ped has one task at a time: a new order replaces the one before. Each order returns `true`, or\n`false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone\nelse's, `'bucket'` when its target is in another routing bucket, `'in-vehicle'` when it sits in a\nvehicle and the order is one on foot.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -15517,6 +15517,85 @@
           "defined_in": "crates/romevi-script/src/api/ped.api.toml"
         },
         {
+          "id": "ref:method/Ped:Flee",
+          "name": "Flee",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it to run away from a player or another ped, on foot, until another order.",
+          "description": "Its game picks the way. The one it flees from must be in the server (a player) or the world (a\nped) and in the ped's routing bucket. Refused while the ped sits in a vehicle. A place given to it\n(`SetPosition`) ends the flight: it stands there.",
+          "params": [
+            {
+              "name": "target",
+              "type": "Player|Ped|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "A player or a ped, or its id."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "bucket",
+            "in-vehicle"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Order a new ped to run away from the player",
+              "lua": "Command.Register('scare', function(player)\n    if not player then return end\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    local fled, reason = ped:Flee(player)\n    if not fled then print('the ped did not flee: ' .. reason) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:Cower",
+          "name": "Cower",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it to crouch where it stands, afraid, until another order.",
+          "description": "Refused while the ped sits in a vehicle.",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "in-vehicle"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Order a new ped to cower where it stands",
+              "lua": "Command.Register('cower', function(player)\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    ped:Cower()\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
           "id": "ref:method/Ped:ClearTask",
           "name": "ClearTask",
           "sides": [
@@ -15557,7 +15636,7 @@
             "server"
           ],
           "summary": "Its task: its name, its number and whether it ended.",
-          "description": "The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,\n`'animation'`, `'combat'`, `'turn'` or `'ride'`; the number counts the orders it was given. Nil\nbefore its first order.",
+          "description": "The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,\n`'animation'`, `'combat'`, `'turn'`, `'ride'`, `'flee'` or `'cower'`; the number counts the orders\nit was given. Nil before its first order.",
           "params": [],
           "returns": [
             {
@@ -35626,7 +35705,7 @@
     {
       "id": "ref:reason/in-vehicle",
       "name": "in-vehicle",
-      "summary": "The player sits in a vehicle.",
+      "summary": "The player or ped sits in a vehicle.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {

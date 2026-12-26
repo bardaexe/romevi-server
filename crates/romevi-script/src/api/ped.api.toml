@@ -10,7 +10,8 @@ shows it and carries out its orders.
 
 A ped has one task at a time: a new order replaces the one before. Each order returns `true`, or
 `false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone
-else's, `'bucket'` when its target is in another routing bucket.
+else's, `'bucket'` when its target is in another routing bucket, `'in-vehicle'` when it sits in a
+vehicle and the order is one on foot.
 """
 
 [[class.function]]
@@ -301,6 +302,24 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone", "dead", "bucket"]
 
 [[class.method]]
+name = "Flee"
+summary = "Orders it to run away from a player or another ped, on foot, until another order."
+description = """
+Its game picks the way. The one it flees from must be in the server (a player) or the world (a
+ped) and in the ped's routing bucket. Refused while the ped sits in a vehicle. A place given to it
+(`SetPosition`) ends the flight: it stands there."""
+params = [{ name = "target", type = "Player|Ped|integer", doc = "A player or a ped, or its id." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead", "bucket", "in-vehicle"]
+
+[[class.method]]
+name = "Cower"
+summary = "Orders it to crouch where it stands, afraid, until another order."
+description = "Refused while the ped sits in a vehicle."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead", "in-vehicle"]
+
+[[class.method]]
 name = "ClearTask"
 summary = "Orders it to stop what it does."
 returns = [{ type = "boolean" }, { type = "reason?" }]
@@ -311,8 +330,8 @@ name = "GetTask"
 summary = "Its task: its name, its number and whether it ended."
 description = """
 The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,
-`'animation'`, `'combat'`, `'turn'` or `'ride'`; the number counts the orders it was given. Nil
-before its first order.
+`'animation'`, `'combat'`, `'turn'`, `'ride'`, `'flee'` or `'cower'`; the number counts the orders
+it was given. Nil before its first order.
 """
 returns = [
   { type = "string?", doc = "The task's name." },

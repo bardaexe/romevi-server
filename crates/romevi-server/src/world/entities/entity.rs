@@ -86,6 +86,8 @@ pub(crate) enum Refusal {
     Attached = 17,
     /// A model the server does not know (`known_models`).
     Model = 18,
+    /// The ped sits in a vehicle, and the task is one on foot.
+    InVehicle = 19,
 }
 
 /// Why an entity left the world.
