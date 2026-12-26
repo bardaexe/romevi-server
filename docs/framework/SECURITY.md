@@ -90,10 +90,9 @@ the resource that asked. A number that passed points at free or reserved-but-emp
 a native that reads or writes through it faults, and the guard ends the call
 (`romevi-game/tests/low_memory.rs` checks numbers a MiB apart through the whole range).
 
-An `int` the native's handler only uses as a whole number, such as a bone, a count or a hash, is
-not checked. Which those are was read from the handlers' own code by
-`tools/natives/plain_numbers.py` (`romevi-natives/data/plain-numbers.tsv`); the list holds only for
-the executable it was read from.
+Which `int` a native's handler only uses as a whole number, such as a bone, a count or a hash, was
+read from the handlers' own code by `tools/natives/plain_numbers.py`
+(`romevi-natives/data/plain-numbers.tsv`); the list holds only for the executable it was read from.
 
 The low 4 GiB used to be reserved, no-access, when the framework attached, so that nothing
 could ever be mapped there. The game allocates below 4 GiB itself: with all of it taken it
