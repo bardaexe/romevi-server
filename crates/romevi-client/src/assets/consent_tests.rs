@@ -42,7 +42,7 @@ impl Launcher for Fake {
 fn settled(fake: &mut Fake, mut during: impl FnMut(usize)) -> Option<bool> {
     let stop = AtomicBool::new(false);
     let mut naps = 0;
-    settle(fake, true, &QUESTION, &stop, &mut || {
+    settle(fake, &QUESTION, &stop, &mut || {
         naps += 1;
         during(naps);
     })
@@ -57,18 +57,6 @@ fn the_launchers_answer_settles_it_at_once() {
 }
 
 #[test]
-fn an_older_launcher_leaves_the_download_as_it_was() {
-    let mut older = Fake::new(&[Heard::Older]);
-    assert_eq!(settled(&mut older, |_| panic!("no wait")), Some(true));
-    // The game was started to take none, and that launcher has nothing else to say.
-    let stop = AtomicBool::new(false);
-    let none = settle(&mut older, false, &QUESTION, &stop, &mut || {
-        panic!("no wait")
-    });
-    assert_eq!(none, Some(false));
-}
-
-#[test]
 fn a_launcher_that_did_not_answer_is_asked_again() {
     let mut fake = Fake::new(&[Heard::Unheard, Heard::Allow]);
     let mut naps = 0;
@@ -80,7 +68,7 @@ fn a_launcher_that_did_not_answer_is_asked_again() {
 fn a_stop_ends_the_wait_and_downloads_nothing() {
     let mut fake = Fake::new(&[Heard::Unheard]);
     let stop = AtomicBool::new(false);
-    let result = settle(&mut fake, true, &QUESTION, &stop, &mut || {
+    let result = settle(&mut fake, &QUESTION, &stop, &mut || {
         stop.store(true, Ordering::Relaxed)
     });
     assert_eq!(result, None);
@@ -109,13 +97,9 @@ fn the_launchers_words_mean_what_they_say() {
     assert_eq!(heard(Ok(json!({ "decision": "maybe" }))), Heard::Unheard);
     assert_eq!(heard(Ok(json!(null))), Heard::Unheard);
     assert_eq!(
-        heard(Err(launcher::Error::Refused(UNKNOWN_REQUEST.into()))),
-        Heard::Older
-    );
-    assert_eq!(
         heard(Err(launcher::Error::Refused("not now".into()))),
         Heard::Unheard,
-        "no yes: a refusal for another reason is asked again"
+        "no yes: asked again"
     );
     assert_eq!(heard(Err(launcher::Error::Protocol)), Heard::Unheard);
 }

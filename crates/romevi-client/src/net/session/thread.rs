@@ -30,6 +30,9 @@ const PING_EVERY: Duration = Duration::from_secs(2);
 /// What a player sees when the launcher gave no key for a server on another PC.
 pub(super) const UPDATE_LAUNCHER: &str = "Update the ROME VI launcher to join this server.";
 
+/// What a player sees when the launcher does not say what they allow a server.
+pub(crate) const UPDATE_TO_PLAY: &str = "Update the ROME VI launcher to play on servers.";
+
 /// What a player sees when the session thread failed.
 pub(super) const FAILED: &str = "ROME VI's connection to the server failed.";
 
@@ -127,6 +130,9 @@ impl Session {
         // Requests to the launcher are numbered, and the numbers only go up for the game run.
         let counter = launcher::counter();
         super::other_runtime::only_mod(&link, &counter)?;
+        if !crate::pages::permissions::are_told(&link, &counter) {
+            return Err(UPDATE_TO_PLAY.to_string());
+        }
         let mut seat = Seat {
             link: link.clone(),
             counter: counter.clone(),

@@ -20,17 +20,13 @@ pub use give::{tick, waiting};
 pub use orders::orders;
 pub(crate) use shared::gave_anything;
 
-use fetch::{Consent, Fetched, Fetcher, Work};
+use fetch::{Fetched, Fetcher, Work};
 use romevi_link::{Connection, asset_cache::AssetCache};
 use romevi_session::assets::state::Report;
 use romevi_session::{Error, packet::ToServer};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-/// The player's choice for streamed assets (`never` refuses them).
-const CONSENT: &str = "ROMEVI_ASSETS";
-/// The word of [`CONSENT`] that refuses them.
-const NEVER: &str = "never";
 /// How long after the asset files stream ended it is opened again.
 const OPEN_AGAIN: Duration = Duration::from_secs(5);
 /// The least time between two reports that keep the same state.
@@ -90,15 +86,7 @@ impl Assets {
             .and_then(|cache| {
                 let dir = crate::platform::settings::path(place::ASSETS_DIR);
                 let mount = place::Mount::new(home, dir, place::drive())?;
-                let consent = match crate::platform::settings::text(CONSENT) {
-                    Some(word) if word.eq_ignore_ascii_case(NEVER) => Consent::Declined,
-                    _ => Consent::Allowed,
-                };
-                Ok(Work {
-                    cache,
-                    mount,
-                    consent,
-                })
+                Ok(Work { cache, mount })
             });
         let work = match work {
             Ok(work) => work,

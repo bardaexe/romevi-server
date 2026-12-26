@@ -1,0 +1,189 @@
+[[class]]
+name = "Recording"
+kind = "class"
+sides = ["server"]
+summary = "A recording of a player's game, kept by the server as a file of this resource's."
+description = """
+`player:RecordScreen` makes one, if the player allowed it in their launcher
+before they joined. Nothing in the game shows that it records; their launcher lists it for as long as it
+runs, with a button to end it. It records for as long as the script, the player and the server's limits
+allow, into an MP4 file in this resource's recordings
+on the server (`Recording.List`). Each part written is a whole file, so a
+recording cut off (the player left, the server stopped) still plays.
+
+A recording ends when the script stops it, the player ends it in their launcher, takes their yes back
+in the launcher, or minimises the game for long; when the player's game cannot send it fast
+enough; when the player leaves; when the resource stops; or when the server's room for
+recordings is full. `Recording.OnEnded` says how.
+"""
+
+[[class.function]]
+name = "Is"
+summary = "Whether a value is a `Recording`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "List"
+summary = "This resource's recordings on the server, by name (not those under way)."
+returns = [{ type = "RecordingFile[]" }]
+
+[[class.function]]
+name = "GetInfo"
+summary = "One of this resource's recordings, or nil when there is none of that name."
+params = [{ name = "name", type = "string", doc = "Its whole name, with its extension (`hello.ogg`)." }]
+returns = [{ type = "RecordingFile?" }]
+
+[[class.function]]
+name = "Read"
+summary = "A piece of one of this resource's recordings, to hand on (to a page, over HTTP)."
+description = "At most 1 MiB a call; an empty string past the end. Raises when there is no such recording."
+params = [
+  { name = "name", type = "string", doc = "Its whole name, with its extension." },
+  { name = "offset", type = "integer?", doc = "The first byte, from 0; 0 when left out." },
+  { name = "length", type = "integer?", doc = "How many bytes, 1 to 1048576; 1 MiB when left out." },
+]
+returns = [{ type = "string", doc = "The bytes." }]
+
+[[class.function]]
+name = "Delete"
+summary = "Deletes one of this resource's recordings: whether there was one."
+description = "A recording under way cannot be deleted: stop it first."
+params = [{ name = "name", type = "string", doc = "Its whole name, with its extension." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "GetUsage"
+summary = "How much this resource's recordings take on the server, and how much they may."
+returns = [{ type = "RecordingUsage" }]
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "Its number on this server."
+
+[[class.property]]
+name = "Player"
+type = "Player?"
+summary = "The player it records; nil once they left."
+
+[[class.property]]
+name = "Kind"
+type = "'screen'"
+summary = "What it records: `'screen'`, the game's picture and sound."
+
+[[class.property]]
+name = "Name"
+type = "string"
+summary = "Its file's whole name, with its extension (`race.mp4`)."
+
+[[class.property]]
+name = "Sound"
+type = "boolean"
+summary = "Whether it has sound: always for a voice; for the game's picture, unless the script wanted none or their PC cannot record it (`recording.SilentReason`)."
+
+[[class.property]]
+name = "SilentReason"
+type = "string?"
+summary = "Why a recording of the game has no sound though the script wanted it, in the words of the player's game; nil otherwise."
+
+[[class.property]]
+name = "Active"
+type = "boolean"
+summary = "Whether it is still recording."
+
+[[class.method]]
+name = "Stop"
+summary = "Ends it: a promise of its file once the player's game sent the rest."
+description = "Rejects with `nothing was recorded` when no frame was kept. On a recording that ended already, settles at once."
+returns = [{ type = "Promise", doc = "Resolves with a `RecordingFile`." }]
+
+[[class.method]]
+name = "GetBytes"
+summary = "How many bytes it has kept so far."
+returns = [{ type = "integer" }]
+
+[[class.method]]
+name = "GetSeconds"
+summary = "How many seconds it has kept so far."
+returns = [{ type = "number" }]
+
+[[class.hook]]
+name = "OnEnded"
+summary = "One of this resource's recordings ended."
+description = """
+`reason` is `stopped` (the script or the resource stopped it), `player` (they ended it in their launcher),
+`revoked` (they took their yes back in the launcher), `hidden` (another window was in
+front for ten seconds), `length` (it ran as long as the server allows),
+`slow` (their game could not send it fast enough), `left` (they left the server), `full` (the server's room for recordings is full) or `failed`.
+"""
+asks = false
+args = [
+  { name = "recording", type = "Recording" },
+  { name = "reason", type = "string" },
+  { name = "file", type = "RecordingFile?", doc = "Its file; nil when nothing was kept." },
+]
+
+[[extend]]
+class = "Player"
+
+[[extend.method]]
+name = "RecordScreen"
+summary = "Records the player's game into an MP4 file of this resource's, if they allowed it before they joined."
+description = """
+The resource's manifest names `screen` in `permissions`, with the reason the player reads in their
+launcher before they join; without it the call is an error. It records the game's picture as they see it, without any
+page of the server's or the framework's. A frame is
+taken only while they are at the game. The player's own Windows encodes it
+as H.264 and AAC (about 400 MB an hour at 800 kbit/s with sound); every part written ends a whole
+fragment, so a recording cut off still plays.
+
+Its sound is the game's, what the server's pages play, the player's own voice while they talk, if they
+allowed `microphone` here, and the voices they hear of players who allowed it. The voices of everyone
+else are left out: the player goes on hearing them. Sounds of other programs are not in it, and their
+Windows volume does not change it. When their PC cannot record sound, the picture is recorded without it
+`recording.Sound` is false and `recording.SilentReason` says why.
+
+The promise resolves with the `Recording` once their game started it. It rejects with why:
+`the player did not allow recording their game`, `the player was not asked about recording their
+game before joining; they are asked at their next join`, `the player has no launcher to be asked
+about recording their game`, the name is taken or not a name, recordings are off
+or full on this server, as many are under way as the server allows, the player is being recorded already,
+or their game did not answer within 30 seconds; also with
+`this PC has no video encoder that works` (a Windows without one, some Wine or Proton setups) or when the
+game draws in HDR. The bitrate is lowered to the owner's `recordings_max_screen_kbps`.
+
+What was on the player's screen is personal data: keep it only as long as your server needs it.
+"""
+params = [{ name = "options", type = "RecordScreenOptions?" }]
+returns = [{ type = "Promise", doc = "Resolves with a `Recording`." }]
+see = ["ref:class/Recording", "ref:setting/recordings_max_screen_kbps"]
+
+[[shape]]
+name = "RecordScreenOptions"
+summary = "What `player:RecordScreen` takes."
+fields = [
+  { name = "name", type = "string?", doc = "Its file's name without its extension: 1 to 64 of A-Z a-z 0-9 _ -. `screen-<player id>-<unix seconds>` when left out." },
+  { name = "width", type = "integer?", doc = "The most pixels wide, 320 to 1280; 640 when left out. The picture is scaled down by a whole step to fit, keeping its shape." },
+  { name = "fps", type = "integer?", doc = "Frames a second, 5 to 30; 15 when left out." },
+  { name = "kbps", type = "integer?", doc = "The bitrate in kbit/s, 200 to 4000; 800 when left out. Lowered to `recordings_max_screen_kbps`. The sound's 96 kbit/s come on top." },
+  { name = "sound", type = "boolean?", doc = "Whether it has sound; yes when left out." },
+]
+
+[[shape]]
+name = "RecordingFile"
+summary = "A recording on the server."
+fields = [
+  { name = "name", type = "string", doc = "Its whole name, with its extension." },
+  { name = "kind", type = "'screen'", doc = "What it is of." },
+  { name = "bytes", type = "integer", doc = "Its size." },
+  { name = "seconds", type = "number", doc = "How long it is." },
+]
+
+[[shape]]
+name = "RecordingUsage"
+summary = "What `Recording.GetUsage` gives."
+fields = [
+  { name = "bytes", type = "integer", doc = "The bytes this resource's recordings take, those under way too." },
+  { name = "allowed", type = "integer", doc = "The most they may take (`recordings_max_resource_mb`); 0 when recordings are off." },
+]

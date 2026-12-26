@@ -303,6 +303,32 @@ max_resource_mb = 1024
 A write past a limit fails in the resource's script, which is told which limit; the files
 already kept stay as they were.
 
+## Recordings of players
+
+A resource may record a player's game ([Recordings of
+players](../developers/recordings.md)), if that player allowed it in their launcher before they joined. The
+recordings are kept in `db/recordings/`, one folder per resource, apart from its files. Voice
+takes about 14 MB an hour; the game's picture and sound about 400 MB an hour at 800 kbit/s and 720 MB at 1500.
+These limits hold:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| [`recordings_max_resource_mb`](ref:setting/recordings_max_resource_mb) | `1024` | The most one resource keeps, every recording together, in MiB; `0` turns recordings off. |
+| [`recordings_max_total_mb`](ref:setting/recordings_max_total_mb) | `8192` | The most every resource keeps together, in MiB. |
+| [`recordings_max_at_once`](ref:setting/recordings_max_at_once) | `32` | The most recordings under way on the whole server. |
+| [`recordings_max_minutes`](ref:setting/recordings_max_minutes) | `10` | The longest one recording runs, in minutes (at most 60). |
+| [`recordings_max_screen_kbps`](ref:setting/recordings_max_screen_kbps) | `1500` | The most kbit/s a screen recording is encoded at, 200 to 4000; a script that asks for more gets this. |
+
+```toml
+[recordings]
+max_resource_mb = 0
+```
+
+A recording that would pass a limit ends and keeps what it had, and a new one is refused. A
+recording cut off (the server stopped, the player left) is still a file that plays: the server
+keeps it as it was at its next start. Nothing deletes a recording by itself. Recordings are players' voices: delete those your server no
+longer needs, and say on your server's page what you record and why.
+
 ## Next
 
 - [Permissions](permissions.md): who may run which command.

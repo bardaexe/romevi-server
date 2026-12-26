@@ -1,0 +1,391 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The recordings under way and the orders that wait to start: what [`super`] describes, carried out.
+
+use std::collections::{BTreeMap, VecDeque};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use romevi_link::CaptureLink;
+use romevi_session::Order;
+use romevi_session::capture::Kind;
+use romevi_session::packet::ToServer;
+use romevi_session::permission::Refusal;
+use romevi_session::record::{Ask, End, MAX_WHY};
+
+use super::life::{Life, Now};
+use super::screen::Recorder;
+use super::upload::{self, Upload};
+use super::voice;
+use crate::pages::capture::{listed, sight};
+use crate::pages::permissions::{self, Standing};
+
+/// How long the launcher has to say what is allowed, and to list a recording, before it is refused.
+const PATIENCE: Duration = Duration::from_secs(10);
+/// Why a recording is refused when the launcher does not list it.
+const NOT_LISTED: &str = "the player's launcher did not list the recording";
+/// Why a recording of the voice is refused.
+const VOICE_OFF: &str = "the player's voice is off";
+/// Why it is when the microphone the player chose (or Windows' default, if they chose none) is not
+/// there: no other one is taken in its place.
+const NO_MICROPHONE: &str = "the player's microphone is not connected";
+
+/// What a recording under way records.
+enum Source {
+    Voice(Arc<voice::Clip>),
+    Screen(Recorder),
+}
+
+impl Source {
+    fn kind(&self) -> Kind {
+        match self {
+            Source::Voice(_) => Kind::Microphone,
+            Source::Screen(_) => Kind::Screen,
+        }
+    }
+
+    /// How it went wrong by `now`, if it did.
+    fn broken(&self, now: Instant) -> Option<End> {
+        match self {
+            Source::Voice(clip) => clip.broken(),
+            Source::Screen(recorder) => recorder.broken(now),
+        }
+    }
+
+    /// It ends: its last parts are queued.
+    fn finish(self) {
+        match self {
+            Source::Voice(clip) => {
+                crate::voice::record_to(None);
+                clip.finish();
+            }
+            Source::Screen(recorder) => recorder.finish(),
+        }
+    }
+}
+
+/// A recording that has not started: the launcher has not said yet that it is allowed or does not
+/// list it yet, or its encoder is being tried, beside the game.
+struct Starting {
+    ask: Ask,
+    since: Instant,
+    /// Of a recording of the game, once the player allows it.
+    recorder: Option<Recorder>,
+}
+
+impl Starting {
+    /// It does not start: an encoder being tried and a microphone looked for are let go.
+    fn give_up(self) {
+        if self.ask.kind == Kind::Microphone {
+            crate::voice::record_to(None);
+        }
+        if let Some(recorder) = self.recorder {
+            recorder.finish();
+        }
+    }
+}
+
+/// One recording under way.
+struct Running {
+    life: Life,
+    source: Source,
+}
+
+#[derive(Default)]
+struct State {
+    starting: Vec<Starting>,
+    running: BTreeMap<u64, Running>,
+    /// The server was told on this connection that the player's voice may be recorded.
+    recordable: bool,
+    /// What goes to the server, oldest first.
+    outbox: VecDeque<ToServer>,
+    /// The upload of the session, and its thread.
+    upload: Option<(Arc<Upload>, Option<std::thread::JoinHandle<()>>)>,
+}
+
+static STATE: Mutex<Option<State>> = Mutex::new(None);
+
+fn with<T>(work: impl FnOnce(&mut State) -> T) -> T {
+    let mut state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
+    work(state.get_or_insert_with(State::default))
+}
+
+fn refuse(state: &mut State, id: u64, why: &str) {
+    tracing::info!("capture: the server's recording {id} was not made: {why}");
+    state.outbox.push_back(ToServer::RecordRefused {
+        id,
+        why: why.chars().take(MAX_WHY).collect(),
+    });
+}
+
+/// The server's recording orders, from the session thread.
+pub(crate) fn receive(orders: &[Order]) {
+    for order in orders {
+        match order {
+            Order::Record(ask) => asked(ask),
+            Order::RecordStop(stop) => with(|state| end(state, stop.id, End::Stopped)),
+            _ => {}
+        }
+    }
+}
+
+/// An order to record: it starts once the player's launcher says they allow it and lists it
+/// ([`settle`]).
+fn asked(ask: &Ask) {
+    with(|state| {
+        if !ask.fits() {
+            return refuse(state, ask.id, "this game does not record that");
+        }
+        if ask.kind == Kind::Microphone && !crate::voice::running() {
+            return refuse(state, ask.id, VOICE_OFF);
+        }
+        let under_way = state
+            .running
+            .values()
+            .map(|running| running.source.kind())
+            .chain(state.starting.iter().map(|starting| starting.ask.kind));
+        if under_way.into_iter().any(|kind| kind == ask.kind) {
+            return refuse(state, ask.id, "the player is being recorded so already");
+        }
+        state.starting.push(Starting {
+            ask: *ask,
+            since: Instant::now(),
+            recorder: None,
+        });
+    });
+}
+
+/// Where a recording that has not started is.
+enum Step {
+    Waits,
+    Starts,
+    Fails(String),
+}
+
+/// What becomes of `starting` at `now`: the player allows it, its encoder proves itself, then their
+/// launcher lists it. The game waits for none of it.
+fn step(starting: &mut Starting, upload: &Arc<Upload>, now: Instant) -> Step {
+    let Ask {
+        id,
+        kind,
+        video,
+        sound,
+    } = starting.ask;
+    let late = now.saturating_duration_since(starting.since) >= PATIENCE;
+    match permissions::standing(kind.name()) {
+        Standing::Refused(why) => return Step::Fails(why.words(kind.words())),
+        Standing::Unknown if late => {
+            return Step::Fails(Refusal::NoLauncher.words(kind.words()));
+        }
+        Standing::Unknown => return Step::Waits,
+        Standing::Allowed => {}
+    }
+    if kind == Kind::Microphone {
+        if !crate::voice::running() {
+            return Step::Fails(VOICE_OFF.to_owned());
+        }
+        match crate::voice::recording_microphone() {
+            Some(true) => {}
+            None if !late => return Step::Waits,
+            Some(false) | None => return Step::Fails(NO_MICROPHONE.to_owned()),
+        }
+    }
+    if let Some(video) = video {
+        let recorder = match &starting.recorder {
+            Some(recorder) => recorder,
+            None => match Recorder::start(id, video, sound, Arc::clone(upload)) {
+                Ok(recorder) => starting.recorder.insert(recorder),
+                Err(why) => return Step::Fails(why),
+            },
+        };
+        match recorder.ready() {
+            Some(Ok(_)) => {}
+            Some(Err(why)) => return Step::Fails(why),
+            None if late => {
+                return Step::Fails("the video encoder did not start in time".to_owned());
+            }
+            None => return Step::Waits,
+        }
+    }
+    if listed::shown(id) {
+        Step::Starts
+    } else if late {
+        Step::Fails(NOT_LISTED.to_owned())
+    } else {
+        listed::list(id, kind, now);
+        Step::Waits
+    }
+}
+
+/// The recordings that have not started: those that may now do, and those that cannot are refused.
+fn settle(state: &mut State, now: Instant) {
+    if state.starting.is_empty() {
+        return;
+    }
+    let upload = session_upload(state);
+    for mut starting in std::mem::take(&mut state.starting) {
+        let id = starting.ask.id;
+        match step(&mut starting, &upload, now) {
+            Step::Waits => state.starting.push(starting),
+            Step::Starts => commence(state, starting, now),
+            Step::Fails(why) => {
+                listed::unlist(id);
+                starting.give_up();
+                refuse(state, id, &why);
+            }
+        }
+    }
+}
+
+/// `starting` records from `now` on, and the server is told.
+fn commence(state: &mut State, starting: Starting, now: Instant) {
+    let ask = starting.ask;
+    let mut silent = None;
+    let source = match starting.recorder {
+        Some(recorder) => {
+            silent = recorder.ready().and_then(Result::ok).flatten();
+            recorder.go();
+            Source::Screen(recorder)
+        }
+        None => {
+            let upload = session_upload(state);
+            let Some(clip) = voice::Clip::start(ask.id, upload) else {
+                listed::unlist(ask.id);
+                crate::voice::record_to(None);
+                return refuse(state, ask.id, "the recording could not be made");
+            };
+            crate::voice::record_to(Some(clip.clone()));
+            Source::Voice(clip)
+        }
+    };
+    let life = Life {
+        started: now,
+        seen: now,
+    };
+    state.running.insert(ask.id, Running { life, source });
+    tracing::info!("capture: recording {} of the {}", ask.id, ask.kind.name());
+    if let Some(why) = &silent {
+        tracing::info!("capture: recording {} has no sound: {why}", ask.id);
+    }
+    state.outbox.push_back(ToServer::RecordStarted {
+        id: ask.id,
+        silent: silent.map(|why| why.chars().take(MAX_WHY).collect()),
+    });
+}
+
+/// The session's upload, its thread started on first use.
+fn session_upload(state: &mut State) -> Arc<Upload> {
+    let (upload, _) = state.upload.get_or_insert_with(|| {
+        let upload = Arc::new(Upload::default());
+        let thread = upload::start(Arc::clone(&upload));
+        (upload, thread)
+    });
+    Arc::clone(upload)
+}
+
+/// Recording `id` ends, for `why`; the server is told.
+fn end(state: &mut State, id: u64, why: End) {
+    listed::unlist(id);
+    if let Some(at) = state.starting.iter().position(|one| one.ask.id == id) {
+        let starting = state.starting.swap_remove(at);
+        starting.give_up();
+        return refuse(state, id, "it was stopped before it started");
+    }
+    let Some(running) = state.running.remove(&id) else {
+        return;
+    };
+    running.source.finish();
+    if let Some((upload, _)) = &state.upload {
+        upload.forget(id);
+    }
+    tracing::info!("capture: recording {id} ended ({})", why.word());
+    state
+        .outbox
+        .push_back(ToServer::RecordEnded { id, end: why });
+}
+
+/// Whether the player allows this server their microphone: their own voice is then in recordings of
+/// their game, and in those of others who hear them.
+fn own_allowed() -> bool {
+    permissions::standing(Kind::Microphone.name()) == Standing::Allowed
+}
+
+/// One frame at `now`: the recordings that may start, and those that must end.
+pub(crate) fn frame(now: Instant) {
+    with(|state| {
+        super::screen::own_voice(own_allowed());
+        settle(state, now);
+        let upload = state.upload.as_ref().map(|(upload, _)| Arc::clone(upload));
+        let at_the_game = sight::at_the_game(now);
+        let voice_on = crate::voice::running();
+        let mut ending = Vec::new();
+        for (id, running) in &mut state.running {
+            let broken = upload.as_ref().and_then(|upload| upload.broken(*id));
+            let kind = running.source.kind();
+            let standing = permissions::standing(kind.name());
+            let moment = Now {
+                at: now,
+                at_the_game,
+                launcher: listed::over(*id, now),
+                still_allowed: !matches!(standing, Standing::Refused(_)),
+                voice_on: kind != Kind::Microphone || voice_on,
+                upload: broken.or(running.source.broken(now)),
+            };
+            ending.extend(running.life.ends(&moment).map(|why| (*id, why)));
+        }
+        for (id, why) in ending {
+            end(state, id, why);
+        }
+    });
+}
+
+/// What goes to the server now: the recordings started, refused and ended; and the upload's
+/// link, when it needs one (`link` makes it from the session's connection).
+pub(crate) fn requests(link: impl FnOnce() -> CaptureLink) -> Vec<ToServer> {
+    with(|state| {
+        if let Some((upload, _)) = &state.upload
+            && upload.wants_link()
+        {
+            upload.give_link(link());
+        }
+        // Off until said: a yes, and one taken back.
+        let on = own_allowed();
+        if std::mem::replace(&mut state.recordable, on) != on {
+            state.outbox.push_back(ToServer::VoiceRecordable { on });
+        }
+        state.outbox.drain(..).collect()
+    })
+}
+
+/// Whether anything is recorded for a server, or about to be.
+pub(crate) fn holds() -> bool {
+    let state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
+    state
+        .as_ref()
+        .is_some_and(|state| !state.starting.is_empty() || !state.running.is_empty())
+}
+
+/// The session ended (or its seat was taken back): every recording ends, unsent, and the
+/// upload stops.
+pub(crate) fn clear() {
+    super::screen::own_voice(false);
+    let state = STATE.lock().unwrap_or_else(PoisonError::into_inner).take();
+    let Some(state) = state else {
+        return;
+    };
+    for starting in state.starting {
+        listed::unlist(starting.ask.id);
+        starting.give_up();
+    }
+    for (id, running) in state.running {
+        listed::unlist(id);
+        running.source.finish();
+    }
+    if let Some((upload, thread)) = state.upload {
+        upload.close();
+        if let Some(thread) = thread {
+            let _ = thread.join();
+        }
+    }
+}

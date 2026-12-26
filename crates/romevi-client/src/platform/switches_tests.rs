@@ -12,7 +12,6 @@ use super::{GAME_HOOKS, SWITCHES};
 
 /// Features a player has: on unless the variable says otherwise.
 const ON: [&str; 13] = [
-    "ROMEVI_ASSETS",
     "ROMEVI_BODY_POSE_HOOKS",
     "ROMEVI_COOP_GUEST_ACTORS",
     GAME_HOOKS,

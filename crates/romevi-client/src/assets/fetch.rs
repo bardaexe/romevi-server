@@ -27,14 +27,6 @@ const PROGRESS_EVERY: Duration = Duration::from_millis(500);
 /// How long the thread sleeps between looks at its stop flag while it waits.
 const NAP: Duration = Duration::from_millis(100);
 
-/// What the game was started with (`ROMEVI_ASSETS`: `never`, else downloads are allowed). It
-/// decides without a launcher to ask, or with an older one ([`super::consent`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Consent {
-    Allowed,
-    Declined,
-}
-
 /// What the thread brought.
 #[derive(Debug)]
 pub enum Fetched {
@@ -60,7 +52,6 @@ pub struct Fetcher {
 pub struct Work {
     pub cache: AssetCache,
     pub mount: Mount,
-    pub consent: Consent,
 }
 
 impl Fetcher {
@@ -176,15 +167,18 @@ fn run<S: Duplex>(
 /// launcher, the state staying `downloading` at the bytes there meanwhile. `Err(None)`: the thread
 /// was stopped.
 fn allowed(
-    before: bool,
     ask: &mut Option<Box<dyn Launcher>>,
     fetch: &AssetFetch,
     send: &mpsc::Sender<Fetched>,
     stop: &AtomicBool,
 ) -> Result<bool, Option<Failure>> {
     let (bytes, total) = fetch.progress();
-    let Some(launcher) = ask.as_mut().filter(|_| total > 0) else {
-        return Ok(before);
+    if total == 0 {
+        return Ok(true);
+    }
+    // No launcher, nobody allowed anything.
+    let Some(launcher) = ask.as_mut() else {
+        return Ok(false);
     };
     if bytes < total {
         let _ = send.send(Fetched::Progress(bytes, total));
@@ -197,7 +191,7 @@ fn allowed(
         loaded: consent::loaded_here(),
     };
     let mut nap = || std::thread::sleep(NAP);
-    consent::settle(launcher.as_mut(), before, &question, stop, &mut nap).ok_or(None)
+    consent::settle(launcher.as_mut(), &question, stop, &mut nap).ok_or(None)
 }
 
 /// Download and place what `index` needs: `Err(Some)` refused here, `Err(None)` the stream
@@ -220,8 +214,7 @@ fn one_index<S: Duplex>(
         .collect();
     let _ = send.send(Fetched::Listed(listed, index.size()));
     let mut fetch = AssetFetch::new(index, &mut work.cache);
-    let before = work.consent == Consent::Allowed;
-    if !allowed(before, ask, &fetch, send, stop)? {
+    if !allowed(ask, &fetch, send, stop)? {
         return Err(Some(Failure::Declined));
     }
     let mut said = Instant::now();

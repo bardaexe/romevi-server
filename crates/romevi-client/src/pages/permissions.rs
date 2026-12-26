@@ -7,7 +7,8 @@
 //! (`romevi_session::permission`), and keeps the answers on their PC. The game asks the launcher
 //! every [`ASK_EVERY`] what is allowed now (`permissions`) and refuses everything else without a
 //! question: nothing a server sends allows anything here. An answer taken back in the launcher
-//! counts at the next ask. An older launcher, or none, allows nothing.
+//! counts at the next ask. A game whose launcher does not know the question does not join
+//! ([`are_told`]).
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -40,8 +41,8 @@ struct State {
     allowed: BTreeSet<Wish>,
     /// What they answered at all, a no too.
     answered: BTreeSet<Wish>,
-    /// The launcher answers these questions, or said that it does not; none before it said either.
-    answers: Option<bool>,
+    /// The launcher said it since the game came to the server.
+    heard: bool,
     /// A screenshot was taken that the launcher was not told of yet.
     took_screenshot: bool,
 }
@@ -49,7 +50,7 @@ struct State {
 static STATE: Mutex<State> = Mutex::new(State {
     allowed: BTreeSet::new(),
     answered: BTreeSet::new(),
-    answers: None,
+    heard: false,
     took_screenshot: false,
 });
 
@@ -76,11 +77,12 @@ pub(crate) fn standing(kind: &str) -> Standing {
     if state.allowed.contains(&wish) {
         return Standing::Allowed;
     }
-    match state.answers {
-        None => Standing::Unknown,
-        Some(false) => Standing::Refused(Refusal::CannotAsk),
-        Some(true) if state.answered.contains(&wish) => Standing::Refused(Refusal::NotAllowed),
-        Some(true) => Standing::Refused(Refusal::NotAsked),
+    if !state.heard {
+        Standing::Unknown
+    } else if state.answered.contains(&wish) {
+        Standing::Refused(Refusal::NotAllowed)
+    } else {
+        Standing::Refused(Refusal::NotAsked)
     }
 }
 
@@ -113,7 +115,7 @@ pub(crate) fn clear() {
 /// Whether anything a server was allowed is held.
 pub(crate) fn holds() -> bool {
     let state = state();
-    state.answers.is_some() || state.took_screenshot
+    state.heard || state.took_screenshot
 }
 
 /// What the launcher said to `permissions`.
@@ -128,14 +130,8 @@ struct Heard {
 /// Take the launcher's answer; one it did not give this time changes nothing. The sites a server's
 /// pages reach follow at once, and photos not sent yet are dropped when they are allowed no more.
 fn hear(heard: Result<Value, launcher::Error>) {
-    let (now, answers) = match heard {
-        Ok(value) => (serde_json::from_value(value).unwrap_or_default(), true),
-        Err(launcher::Error::Refused(why)) => {
-            tracing::debug!("permissions: this launcher allows a server nothing ({why})");
-            (Heard::default(), false)
-        }
-        Err(_) => return,
-    };
+    let Ok(value) = heard else { return };
+    let now: Heard = serde_json::from_value(value).unwrap_or_default();
     let sites = |all: &BTreeSet<Wish>| -> Vec<Wish> {
         all.iter()
             .filter(|wish| wish.kind == SITE)
@@ -147,7 +143,7 @@ fn hear(heard: Result<Value, launcher::Error>) {
         let changed = sites(&state.allowed) != sites(&now.allowed);
         state.allowed = now.allowed;
         state.answered = now.answered;
-        state.answers = Some(answers);
+        state.heard = true;
         changed
     };
     if sites_changed {
@@ -167,6 +163,14 @@ fn send_taken(link: &Link, counter: &AtomicU64) {
     if let Err(error) = link.request(n, &Request::CaptureTaken) {
         tracing::warn!("permissions: the launcher was not told of a screenshot ({error})");
     }
+}
+
+/// Whether this game's launcher knows the question, asked before a join: false only when it refuses
+/// it. What it says is of no server yet, and is not taken.
+pub(crate) fn are_told(link: &Link, counter: &AtomicU64) -> bool {
+    let n = counter.fetch_add(1, Ordering::AcqRel) + 1;
+    let answer = link.request(n, &Request::Permissions);
+    !matches!(answer, Err(launcher::Error::Refused(_)))
 }
 
 /// Asks the launcher what is allowed while the game is on the server; [`Stop`] ends it.
@@ -256,9 +260,6 @@ pub(crate) mod tests {
             json!({ "allowed": [{ "kind": "site" }], "answered": [] }),
         ));
         assert!(sites(&listed).is_empty(), "taken back");
-        hear(map_only());
-        hear(Err(launcher::Error::Refused("unknown request".into())));
-        assert!(sites(&listed).is_empty(), "an older launcher");
         // The switch to another server.
         hear(map_only());
         clear();
@@ -279,8 +280,6 @@ pub(crate) mod tests {
         );
         heard(&[], &[]);
         assert_eq!(standing(SCREENSHOTS), Standing::Refused(Refusal::NotAsked));
-        hear(Err(launcher::Error::Refused("unknown request".into())));
-        assert_eq!(standing(SCREENSHOTS), Standing::Refused(Refusal::CannotAsk));
         clear();
     }
 }

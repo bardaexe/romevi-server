@@ -41,7 +41,7 @@ not sent yet is dropped. The promise then rejects with one of these:
 | --- | --- |
 | `the player did not allow screenshots` | They said no, or took their yes back |
 | `the player was not asked about screenshots before joining; they are asked at their next join` | Your resource started, or came to name `screenshots`, after they joined |
-| `the player's launcher cannot be asked about screenshots` | Their launcher is too old, or there is none (a bot) |
+| `the player has no launcher to be asked about screenshots` | There is none (a bot), or it does not answer |
 
 A resource whose manifest does not name `screenshots` gets an error at the call.
 

@@ -13,7 +13,8 @@ If they allow it, the player's game takes the frame as the game drew it, before 
 the server's or of ROME VI's is drawn on it, scaled down to at most `width` pixels wide, and
 sends it. The promise resolves with a `Photo`. It rejects with why: `the player did not allow
 screenshots`, `the player was not asked about screenshots before joining; they are asked at their next
-join`, `the player's launcher cannot be asked about screenshots`, the game could not read its frame (an HDR
+join`, `the player has no launcher to be asked about
+screenshots`, the game could not read its frame (an HDR
 picture), or the game did not send the screenshot within 30 seconds.
 
 The screenshot is personal data: what is on the player's screen. Keep it only as long as your

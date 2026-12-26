@@ -8,10 +8,6 @@
 //! than the player agreed to). It answers "allow" or "refuse" from what the player allowed before the
 //! join; the game asks nobody. Files refused wait for the player's next join. Until the launcher
 //! answered, nothing is fetched and the game's state stays `downloading` at the bytes it has.
-//!
-//! An older launcher refuses the request, and a game may run without one: then `ROMEVI_ASSETS`
-//! decides, as it did before (`never`: none). With a launcher that answers it does not count: it is of
-//! the game's start, and the player may be on another server by now, with another answer.
 
 use crate::platform::launcher::{self, Link, Request};
 use serde::Deserialize;
@@ -23,9 +19,6 @@ use std::sync::{
 
 /// The thread's naps between two asks of a launcher that did not answer.
 const NAPS_PER_ASK: u32 = 20;
-/// How a launcher refuses a request it does not know, the first released one included. Any other
-/// refusal is no word on the files: nothing is downloaded for it.
-const UNKNOWN_REQUEST: &str = "The launcher did not understand the game.";
 /// What is to be downloaded: the bytes of every file the server streams now, the bytes
 /// this game lacks, and in how many files.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,8 +35,6 @@ pub struct Question {
 pub enum Heard {
     Allow,
     Refuse,
-    /// An older launcher, which does not know the request.
-    Older,
     /// Not answered this time: asked again.
     Unheard,
 }
@@ -72,11 +63,9 @@ pub fn loaded_here() -> u64 {
 }
 
 /// Whether the files of `question` may be downloaded: the launcher's answer, asked again while it
-/// gives none; `nap` waits a little between looks. `before`: what holds with an older launcher.
-/// None when `stop` ended the wait.
+/// gives none; `nap` waits a little between looks. None when `stop` ended the wait.
 pub fn settle(
     launcher: &mut dyn Launcher,
-    before: bool,
     question: &Question,
     stop: &AtomicBool,
     nap: &mut dyn FnMut(),
@@ -86,7 +75,6 @@ pub fn settle(
         if naps.is_multiple_of(NAPS_PER_ASK) {
             match launcher.consent(question) {
                 Heard::Allow => return Some(true),
-                Heard::Older => return Some(before),
                 Heard::Refuse => return Some(false),
                 Heard::Unheard => {}
             }
@@ -141,7 +129,6 @@ fn heard(reply: Result<Value, launcher::Error>) -> Heard {
             },
             Err(_) => Heard::Unheard,
         },
-        Err(launcher::Error::Refused(words)) if words == UNKNOWN_REQUEST => Heard::Older,
         Err(_) => Heard::Unheard,
     }
 }

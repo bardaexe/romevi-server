@@ -156,8 +156,8 @@ pub enum Refusal {
     NotAllowed,
     /// Nobody asked them: the server came to want it after they joined.
     NotAsked,
-    /// Their launcher does not ask (an older one), or there is none.
-    CannotAsk,
+    /// There is no launcher to ask them (a bot), or it does not answer.
+    NoLauncher,
 }
 
 impl Refusal {
@@ -168,13 +168,13 @@ impl Refusal {
             Refusal::NotAsked => format!(
                 "the player was not asked about {what} before joining; they are asked at their next join"
             ),
-            Refusal::CannotAsk => format!("the player's launcher cannot be asked about {what}"),
+            Refusal::NoLauncher => format!("the player has no launcher to be asked about {what}"),
         }
     }
 
     /// Whether `why`, from a game, is one of these about `what`: a script hears it as it is.
     pub fn is(why: &str, what: &str) -> bool {
-        [Self::NotAllowed, Self::NotAsked, Self::CannotAsk]
+        [Self::NotAllowed, Self::NotAsked, Self::NoLauncher]
             .iter()
             .any(|refusal| refusal.words(what) == why)
     }
