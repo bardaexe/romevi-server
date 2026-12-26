@@ -46,9 +46,9 @@ pub(super) struct Job {
 impl Job {
     /// The whole recording, on its thread, with the encoder `make` gives.
     ///
-    /// The encoders are tried as any thread of the game works, which takes them well under a second: on a busy
-    /// PC a thread that yields does not get there in time. From the first picture on it yields. One
-    /// given up meanwhile goes no further.
+    /// It works as any thread of the game does. It has little to do, but that in time: one that yielded got no
+    /// processor for seconds on a busy PC, and the sound had holes. A recording given up while the encoders are
+    /// tried goes no further.
     pub(super) fn run(self, make: Make) {
         let given_up = || self.shared.stop.load(Ordering::Acquire);
         let (mut encoder, size) = choice::choose(make, self.shown, self.video);
@@ -70,7 +70,6 @@ impl Job {
             return;
         }
         self.shared.answer(Ok(silent));
-        yield_to_the_game();
         let mut writer = match encoder.codec() {
             Codec::H264 => Writer::h264(wide, high),
             Codec::Jpeg => Writer::jpeg(wide, high),
@@ -219,13 +218,4 @@ pub(super) fn without_picture(pictured: &mut Instant, now: Instant, must_come: b
 fn ticks_since(begun: Instant, at: Instant) -> u64 {
     let nanos = at.saturating_duration_since(begun).as_nanos();
     u64::try_from(nanos * u128::from(TIMESCALE) / NANOS).unwrap_or(u64::MAX)
-}
-
-/// This thread works only on what the game leaves of the processor.
-fn yield_to_the_game() {
-    use windows::Win32::System::Threading::{
-        GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL,
-    };
-    // SAFETY: this thread's own handle, which needs no closing.
-    let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL) };
 }
