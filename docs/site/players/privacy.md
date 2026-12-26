@@ -61,6 +61,9 @@ anything, the game checks that the server is the one the ROME VI portal lists, b
 key; a server that cannot prove it gets nothing, not even your sign-in. The server you play on
 sees your IP address, as any server you connect to does.
 
+When you leave a server, it learns how: that you quit, went to another server or to single player, or
+that your game crashed, with the error code.
+
 ## What a server may do
 
 A server gets your picture, your username and your nickname when you join. Everything else it has to ask

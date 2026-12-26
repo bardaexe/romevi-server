@@ -931,8 +931,7 @@ See [Characters and clothing](characters.md).
 
 To act on every player who is gone for good, look for anything but `'reconnected'`, as the example
 below does. The reason is what the player's own game or launcher says: good for a message or a
-statistic, never proof of anything. An older launcher does not say it, so a player of one who left
-can still be heard as `'disconnected'`.
+statistic, never proof of anything.
 
 A player who switches to another server from the launcher is heard as `'left'`, once,
 when their game leaves. Nothing of your resource survives in their game, whether the launcher
