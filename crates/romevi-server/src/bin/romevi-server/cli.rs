@@ -142,6 +142,10 @@ pub(crate) struct BotOptions {
     /// WAV at 48,000 samples a second (the server needs radius under [voice])
     #[arg(long, value_name = "FILE.WAV", conflicts_with = "tone")]
     pub(crate) speech: Option<PathBuf>,
+    /// With --tone or --speech: say that the bot's voice may be recorded, as the game of a player who
+    /// allowed it does, so that it is in recordings of players who hear it
+    #[arg(long)]
+    pub(crate) recordable: bool,
     /// Write down the people and cars of the streets another player's game shares near the bot
     #[arg(long, value_name = "FILE")]
     pub(crate) record_streets: Option<PathBuf>,
@@ -269,6 +273,7 @@ mod tests {
             Some(Command::Bot(options)) => {
                 assert_eq!(options.server.to_string(), "127.0.0.1:46060");
                 assert_eq!((options.name.as_str(), options.count), ("bot", 1));
+                assert!(!options.recordable, "only when it is asked for");
                 assert!(!options.walk && options.path.is_none() && options.vehicle.is_none());
             }
             other => panic!("{other:?}"),

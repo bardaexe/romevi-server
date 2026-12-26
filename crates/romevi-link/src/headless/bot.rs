@@ -7,7 +7,7 @@
 use super::pilot::Pilot;
 use super::streets::{Recording, Streets};
 use crate::{Connection, Listener};
-use romevi_session::packet::ToClient;
+use romevi_session::packet::{ToClient, ToServer};
 use romevi_session::{Error, PlayerId, Pushed, Update};
 use std::time::Duration;
 
@@ -47,6 +47,12 @@ impl Bot {
             streets: None,
             recording: None,
         })
+    }
+
+    /// Say that this bot's voice may be recorded, as the game of a player who allowed it does.
+    pub fn allow_voice_recording(&mut self) -> Result<(), Error> {
+        self.connection
+            .push(&ToServer::VoiceRecordable { on: true })
     }
 
     /// Play `streets` back as this bot's own from the first step on.

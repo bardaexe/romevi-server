@@ -89,6 +89,25 @@ fn a_bot_joins_walks_its_loop_and_is_seen() {
 }
 
 #[test]
+fn only_a_bot_that_says_so_may_have_its_voice_recorded() {
+    let network = MemoryNetwork::new(12);
+    let (server, _) = serve(&network);
+    server.shared.set_voice_radius(20.0).unwrap();
+    let mut asked = join(&network, &server, 50000, Plan::Stand, [0.0; 3]);
+    let other = join(&network, &server, 50001, Plan::Stand, [1.0, 0.0, 0.0]);
+    let may_record = |id: PlayerId| {
+        let connection = server.shared.world(|world| world.seats[&id].connection);
+        server
+            .shared
+            .voice_talk(|talk| talk.may_record(id.get(), connection))
+    };
+    assert_eq!(may_record(asked.player_id()), Some(false), "not by itself");
+    asked.allow_voice_recording().unwrap();
+    assert_eq!(may_record(asked.player_id()), Some(true));
+    assert_eq!(may_record(other.player_id()), Some(false));
+}
+
+#[test]
 fn a_bot_replays_a_recorded_path() {
     let network = MemoryNetwork::new(2);
     let (server, _) = serve(&network);
