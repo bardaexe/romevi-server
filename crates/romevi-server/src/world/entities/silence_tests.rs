@@ -12,7 +12,7 @@ use romevi_session::entity::{Detail, Take, object_flag, status, take};
 use romevi_session::inputs::Inputs;
 use romevi_session::{DRIVER, PlayerId};
 
-use super::silence::{PASSED_OVER, TAKING_UP, UNREPORTED};
+use super::silence::{ENOUGH_SYNCS, PASSED_OVER, TAKING_UP, UNREPORTED};
 use super::*;
 
 const A: PlayerId = PlayerId::new(1);
@@ -390,4 +390,60 @@ fn the_streets_are_not_spread_to_a_game_that_was_silent() {
         world.round();
     }
     assert!(held(&world, B) >= 2, "{}", held(&world, B));
+}
+
+/// A game's syncs, twenty a second.
+const SYNC: Duration = Duration::from_millis(50);
+/// A game says how a still entity is in every tenth sync.
+const SAID_EVERY: u32 = 10;
+
+#[test]
+fn a_server_that_takes_a_part_of_the_syncs_takes_no_game_for_silent() {
+    for kind in every_kind() {
+        let mut world = World::new(&[there(A, 5.0), there(B, 20.0)]);
+        let id = world.make(kind);
+        world.round();
+        assert_eq!(world.holder(id), Some(A), "{kind:?}");
+        // One in six gets through, in no order: more than three seconds pass without a word.
+        let (mut chance, mut last, mut longest) = (7u32, world.now, Duration::ZERO);
+        for sent in 0..6000u32 {
+            world.now += SYNC;
+            chance = chance.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            if (chance >> 16).is_multiple_of(6) {
+                world.registry.synced(A, world.now);
+                if sent.is_multiple_of(SAID_EVERY) {
+                    longest = longest.max(world.now - last);
+                    last = world.now;
+                    assert!(world.says(A, id, 0.0), "{kind:?} after {sent}");
+                }
+            }
+            world.round();
+            assert_eq!(world.holder(id), Some(A), "{kind:?} after {sent}");
+        }
+        assert!(longest > UNREPORTED * 2, "{longest:?}");
+    }
+}
+
+#[test]
+fn a_game_whose_syncs_leave_one_out_loses_it_and_so_does_one_that_ends() {
+    for kind in every_kind() {
+        for ends in [false, true] {
+            let mut world = World::new(&[there(A, 5.0), there(B, 20.0)]);
+            let id = world.make(kind);
+            world.round();
+            world.registry.synced(A, world.now);
+            assert!(world.says(A, id, 0.0), "{kind:?}");
+            let mut syncs = 0;
+            while world.holder(id) == Some(A) {
+                world.now += SYNC;
+                syncs += 1;
+                assert!(syncs <= ENOUGH_SYNCS + 2, "{kind:?}, ends: {ends}");
+                if !ends {
+                    world.registry.synced(A, world.now);
+                }
+                world.round();
+            }
+            assert_eq!(world.holder(id), Some(B), "{kind:?}, ends: {ends}");
+        }
+    }
 }

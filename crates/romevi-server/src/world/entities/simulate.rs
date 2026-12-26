@@ -108,7 +108,8 @@ impl Registry {
             return Reported::default();
         }
         entity.reported = Some(sequence);
-        entity.watch.heard(player, receipt.now);
+        let syncs = self.syncs.count(Some(player));
+        entity.watch.heard(player, receipt.now, syncs);
         self.quiet.heard(player);
         // Its game took this generation up: what it reports from now on has every change in it.
         entity.take = Take::NONE;

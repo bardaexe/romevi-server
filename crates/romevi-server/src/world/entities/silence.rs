@@ -11,6 +11,8 @@
 //!    not (`romevi_session::control::Deltas`). No word of any of a unit for [`UNREPORTED`] (or for
 //!    [`TAKING_UP`] after it was given, while its model loads) means that its game hangs, loads or
 //!    leaves it out, though its player is still there.
+//!    An overloaded server takes only some of a game's syncs, and the word may be in the others:
+//!    it has to have taken [`ENOUGH_SYNCS`] without one, or none at all for as long.
 //! 2. **Taken away.** The unit goes to the game near it that would have it, as always. The silent
 //!    game is passed over ([`PASSED_OVER`], twice as long each time in a row), so nothing goes back
 //!    and forth; its late reports carry an old generation and count for nothing. While another is
@@ -27,6 +29,7 @@
 //! A vehicle a player drives is never given to another: the driver's game is the only one that
 //! knows the wheel. It stands still until that game is heard again.
 
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use romevi_session::PlayerId;
@@ -40,6 +43,10 @@ use super::*;
 pub(crate) const UNREPORTED: Duration = Duration::from_secs(3);
 /// The same for the first word after it was given: the game may have to load its model.
 pub(crate) const TAKING_UP: Duration = Duration::from_secs(8);
+/// The syncs of its game that say nothing of an entity before the game is silent about it. A word is
+/// in every tenth, so of any sixty taken none has it once in five hundred times; a game that is
+/// heard well sends as many in [`UNREPORTED`].
+pub(crate) const ENOUGH_SYNCS: u32 = 60;
 /// A silent game is not given the entity again for this long; twice as long each time in a row...
 pub(crate) const PASSED_OVER: Duration = Duration::from_secs(4);
 /// ...and at most this long.
@@ -121,11 +128,48 @@ impl Quiet {
     }
 }
 
+/// The syncs taken of one game: how many, and when the last was.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Taken {
+    count: u32,
+    last: Instant,
+}
+
+/// The syncs taken of each game.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Syncs(BTreeMap<PlayerId, Taken>);
+
+impl Syncs {
+    fn of(&self, player: PlayerId) -> Option<Taken> {
+        self.0.get(&player).copied()
+    }
+
+    /// How many were taken of `player`'s game.
+    pub(super) fn count(&self, player: Option<PlayerId>) -> u32 {
+        player
+            .and_then(|player| self.of(player))
+            .map_or(0, |taken| taken.count)
+    }
+
+    /// Those whose player is gone are forgotten.
+    fn keep(&mut self, players: &[Presence]) {
+        self.0
+            .retain(|id, _| players.iter().any(|player| player.id == *id));
+    }
+}
+
+/// When an entity's game was heard of it, and how many of its syncs were taken by then.
+#[derive(Clone, Copy, Debug)]
+struct Word {
+    at: Instant,
+    syncs: u32,
+}
+
 /// How an entity's simulating game is heard, and what waits meanwhile.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Watch {
     /// When its game last said how it is, or when it was given to it.
-    heard: Option<Instant>,
+    heard: Option<Word>,
     /// Its game said something of it since it was given.
     reported: bool,
     passed: Vec<Passed>,
@@ -133,9 +177,9 @@ pub(super) struct Watch {
 }
 
 impl Watch {
-    /// Its simulator's game said how it is.
-    pub(super) fn heard(&mut self, player: PlayerId, now: Instant) {
-        (self.heard, self.reported) = (Some(now), true);
+    /// Its simulator's game, of which `syncs` were taken, said how it is.
+    pub(super) fn heard(&mut self, player: PlayerId, at: Instant, syncs: u32) {
+        (self.heard, self.reported) = (Some(Word { at, syncs }), true);
         self.passed.retain(|passed| passed.by != player);
     }
 
@@ -144,22 +188,29 @@ impl Watch {
         (self.heard, self.reported) = (None, false);
     }
 
-    /// A game has it: it is listened for from `now`, if it was not yet.
-    pub(super) fn begin(&mut self, now: Instant) {
-        self.heard.get_or_insert(now);
+    /// A game has it, of which `syncs` were taken: it is listened for from `at`, if it was not yet.
+    pub(super) fn begin(&mut self, at: Instant, syncs: u32) {
+        self.heard.get_or_insert(Word { at, syncs });
     }
 
     /// What was heard before counts for nothing: it is listened for from `now`.
     fn begin_anew(&mut self, now: Instant) {
-        if self.heard.is_some() {
-            self.heard = Some(now);
+        if let Some(heard) = &mut self.heard {
+            heard.at = now;
         }
     }
 
-    fn silent(&self, now: Instant) -> bool {
+    /// Whether its game, of which `taken` were taken, is silent about it.
+    fn silent(&self, now: Instant, taken: Option<Taken>) -> bool {
         let limit = if self.reported { UNREPORTED } else { TAKING_UP };
-        self.heard
-            .is_some_and(|heard| now.saturating_duration_since(heard) > limit)
+        let longer = |since, than| now.saturating_duration_since(since) > than;
+        self.heard.is_some_and(|heard| {
+            longer(heard.at, limit)
+                && taken.is_none_or(|taken| {
+                    longer(taken.last, UNREPORTED)
+                        || taken.count.wrapping_sub(heard.syncs) >= ENOUGH_SYNCS
+                })
+        })
     }
 
     /// Whether `player`'s game is passed over at `now`.
@@ -200,6 +251,15 @@ impl Entity {
 }
 
 impl Registry {
+    /// A sync of `player`'s game was taken at `now`, before its reports are read.
+    pub(crate) fn synced(&mut self, player: PlayerId, now: Instant) {
+        let taken = self.syncs.0.entry(player).or_insert(Taken {
+            count: 0,
+            last: now,
+        });
+        (taken.count, taken.last) = (taken.count.wrapping_add(1), now);
+    }
+
     /// Whether the server stood still until `now` (a suspended machine, a stalled disk). The first
     /// sync read after that brings a round before the others are read, and every other game would
     /// look silent.
@@ -217,6 +277,7 @@ impl Registry {
         players: &[Presence],
     ) -> Vec<Happening> {
         self.quiet.keep(players);
+        self.syncs.keep(players);
         let held_up = self.held_up(now);
         self.last_round = Some(now);
         let mut silent = Vec::new();
@@ -230,8 +291,8 @@ impl Registry {
                 .retain(|passed| now.saturating_duration_since(passed.until) < FORGOTTEN);
             match entity.simulator {
                 Some(player) => {
-                    entity.watch.begin(now);
-                    if entity.watch.silent(now) {
+                    entity.watch.begin(now, self.syncs.count(Some(player)));
+                    if entity.watch.silent(now, self.syncs.of(player)) {
                         silent.push((entity.id, player));
                     }
                 }
@@ -249,11 +310,12 @@ impl Registry {
     /// car it reports is where the car is.
     fn silenced(&mut self, id: EntityId, player: PlayerId, now: Instant) -> Vec<Happening> {
         let unit = self.unit_of(id);
+        let taken = self.syncs.of(player);
         let theirs = |entity: &&Entity| entity.simulator == Some(player);
         let members = || unit.iter().filter_map(|member| self.entities.get(member));
         if members()
             .filter(theirs)
-            .any(|entity| !entity.watch.silent(now))
+            .any(|entity| !entity.watch.silent(now, taken))
         {
             return Vec::new();
         }

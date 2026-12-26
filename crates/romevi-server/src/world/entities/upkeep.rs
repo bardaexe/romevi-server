@@ -83,7 +83,8 @@ impl Registry {
                     happenings.push(handover);
                 }
             }
-            entity.watch.begin(now);
+            let syncs = self.syncs.count(entity.simulator);
+            entity.watch.begin(now, syncs);
             entity.wait();
             if let Some(reason) = round.age(entity, at, &mut happenings) {
                 removed.push((entity.id, reason));
