@@ -82,8 +82,11 @@ pub mod action {
         crate::phone::CAMERA,
         crate::phone::CLOSING_FROM_CAMERA,
     ];
-    /// Every flag this protocol knows; others are dropped when a sample is read.
-    pub const KNOWN: u16 = (1 << 15) - 1;
+    /// On the game's own way into a vehicle's seat (without [`IN_VEHICLE`]) or out of it (with
+    /// [`IN_VEHICLE`]), from when the way starts (protocol 49). The last free bit of the flags.
+    pub const BOARDING: u16 = 1 << 15;
+    /// Every flag this protocol knows: all sixteen bits are taken (protocol 49).
+    pub const KNOWN: u16 = u16::MAX;
 
     /// The [`PHONE`] bits for the game's phone state `state` (none for a state that does not
     /// travel, the phone away among them).

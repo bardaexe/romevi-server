@@ -346,11 +346,14 @@ pub mod state;
 /// game that simulates the vehicle says its level and what its tank takes (`vehicle.fuel`), and that
 /// it was filled up at a gas station (`vehicle.filled`), never a price; the order `tank`
 /// ([`order::Tank`]) puts the server's level back.
-/// Only a game and a server that are both 42 talk.
 /// Protocol 42: the picture of a recording of the game may be Motion JPEG in the same file (sample entry
 /// `jpeg`, [`mp4::Codec`]), made when the player's PC has no H.264 encoder that works; the server reads
 /// the codec from its first part.
-pub const VERSION: &str = "42";
+/// Protocol 49: a player's action flags say when they are on the game's own way into a vehicle's
+/// seat or out of it ([`action::BOARDING`], the last free bit), so the others' games play the way
+/// on their stand-ins.
+/// Only a game and a server that are both 49 talk.
+pub const VERSION: &str = "49";
 pub mod capture;
 pub mod condition;
 pub mod datagram;

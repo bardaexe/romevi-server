@@ -58,17 +58,21 @@ fn a_sample_survives_packing_within_its_quantum() {
 }
 
 #[test]
-fn crouching_travels_and_flags_past_it_are_dropped() {
-    let beyond = action::KNOWN + 1;
-    let crouched = Transform::new([0.0; 3], 0.0)
-        .unwrap()
-        .with_action(Action {
-            flags: action::CROUCHING | beyond,
+fn crouching_and_the_way_into_or_out_of_a_vehicle_travel() {
+    // Every bit of the flags is known: none is dropped (protocol 49).
+    assert_eq!(action::KNOWN, u16::MAX);
+    for flags in [
+        action::CROUCHING | action::BOARDING,
+        action::IN_VEHICLE | action::BOARDING,
+    ] {
+        let action = Action {
+            flags,
             ..Action::default()
-        })
-        .unwrap();
-    let back = Packed::pack(crouched).unpack().unwrap();
-    assert_eq!(back.action().flags, action::CROUCHING);
+        };
+        let pose = Transform::new([0.0; 3], 0.0).unwrap().with_action(action);
+        let back = Packed::pack(pose.unwrap()).unpack().unwrap();
+        assert_eq!(back.action().flags, flags);
+    }
 }
 
 #[test]
