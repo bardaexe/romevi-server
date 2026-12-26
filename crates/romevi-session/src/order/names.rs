@@ -155,8 +155,20 @@ pub const AMMO: &str = "ammo";
 /// [`Order::Model`]'s name.
 pub const MODEL: &str = "model";
 
+/// [`Order::WorldEvents`]'s name.
+pub const WORLD_EVENTS: &str = "worldEvents";
+
+/// [`Order::EventAnswer`]'s name.
+pub const EVENT_ANSWER: &str = "eventAnswer";
+
+/// [`Order::EventEnd`]'s name.
+pub const EVENT_END: &str = "eventEnd";
+
+/// [`Order::EventEntities`]'s name.
+pub const EVENT_ENTITIES: &str = "eventEntities";
+
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 66] = [
+pub const NAMES: [&str; 70] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -223,6 +235,10 @@ pub const NAMES: [&str; 66] = [
     PARTICLES_PUT,
     PARTICLES_STOP,
     UNLOCKS,
+    WORLD_EVENTS,
+    EVENT_ANSWER,
+    EVENT_END,
+    EVENT_ENTITIES,
 ];
 
 impl Order {
@@ -296,6 +312,10 @@ impl Order {
             Self::ParticlesPut(_) => PARTICLES_PUT,
             Self::ParticlesStop(_) => PARTICLES_STOP,
             Self::Unlocks(_) => UNLOCKS,
+            Self::WorldEvents(_) => WORLD_EVENTS,
+            Self::EventAnswer(_) => EVENT_ANSWER,
+            Self::EventEnd(_) => EVENT_END,
+            Self::EventEntities(_) => EVENT_ENTITIES,
         }
     }
 }

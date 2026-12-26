@@ -14,6 +14,8 @@ use romevi_session::entity::{
 use romevi_session::packet::ToServer;
 use serde_json::{Value, json};
 
+use romevi_game::script::events;
+
 use crate::game::arming::{Armed, arm};
 use crate::game::native;
 use crate::game::settling::Settling;
@@ -25,6 +27,7 @@ use super::anew;
 use super::copies::{Copy, PEDS, Peds, kill, publish, record, state};
 use super::detail::apply;
 use super::records::Now;
+use super::scripted;
 use super::tasks::{ended, start};
 
 /// Once a frame: the copies of `entities` (the shared peds and vehicles near this player), what
@@ -82,10 +85,11 @@ fn advance(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[entity::S
     peds.reports = round.reports;
 }
 
-/// Every copy goes: the session ended, or the player is not in the server's world.
+/// Every copy goes: the session ended, or the player is not in the server's world. What an
+/// event's script moves is the script's to remove.
 pub(super) fn drop_copies(game: &Game, peds: &mut Peds) {
     for (_, copy) in std::mem::take(&mut peds.copies) {
-        if let Some(guid) = copy.body.live() {
+        if let Some(guid) = copy.body.live().filter(|_| !copy.scripted) {
             game.delete(guid);
         }
     }
@@ -131,6 +135,7 @@ fn drop_gone(game: &Game, peds: &mut Peds, entities: &[entity::Shared]) {
     for id in gone {
         if let Some(copy) = peds.copies.remove(&id)
             && let Some(guid) = copy.body.live()
+            && !(copy.scripted && events::hosted().is_some())
         {
             game.delete(guid);
         }
@@ -169,6 +174,9 @@ fn show(
     let Some(guid) = copy.body.live() else {
         return;
     };
+    if scripted::moves(copy, shared, simulating) {
+        return scripted::follow(game, copy, (shared, detail, guid), &mut round.reports);
+    }
     let this = Shown {
         shared,
         detail,
@@ -247,7 +255,10 @@ fn remake(game: &Game, peds: &mut Peds, id: EntityId, guid: u128) {
 }
 
 /// The copy of `shared`, made a new one (its model loading) when there is none or it rests.
-fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared) -> &'a mut Copy {
+pub(super) fn copy_of<'a>(
+    copies: &'a mut BTreeMap<EntityId, Copy>,
+    shared: &entity::Shared,
+) -> &'a mut Copy {
     let copy = copies.entry(shared.id).or_insert_with(|| Copy {
         model: shared.model,
         body: making::Body::loading(shared.model),
@@ -265,6 +276,7 @@ fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared
         tasked: None,
         beside: false,
         armed: Armed::Unarmed,
+        scripted: false,
         riding: Default::default(),
         worn: None,
         reviving: None,
@@ -356,10 +368,8 @@ fn seat(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown)
     }
 }
 
-/// A copy this game simulates: a new generation put and healed once (healed once its ped may be
-/// written to), its death shown, its task followed, its state read back for the report. One that
-/// moves a limp ped is taken up once the ped is up ([`waits`]), and reported as the generation
-/// before until then, which the server drops.
+/// A copy this game simulates: a new generation taken up ([`renew`]), its task followed, its state
+/// read back for the report.
 fn simulate(
     game: &Game,
     outgoing: &mut Vec<ToServer>,
@@ -368,6 +378,16 @@ fn simulate(
     this: &Shown,
     reports: &mut Vec<Report>,
 ) {
+    renew(game, copy, this);
+    let state = read_back(game, copy, this);
+    follow_task(game, outgoing, copy, me, this, state.as_ref());
+    report(copy, this.shared.id, state, reports);
+}
+
+/// A new generation put and healed once (healed once its ped may be written to), its death shown. One
+/// that moves a limp ped is taken up once the ped is up ([`waits`]), and reported as the generation
+/// before until then, which the server drops.
+pub(super) fn renew(game: &Game, copy: &mut Copy, this: &Shown) {
     let (shared, ped, dead) = (this.shared, &this.ped, this.dead);
     // Only what the server changed (all of it for a copy new to this game); a ped stays
     // upright, and walks on as this game moves it.
@@ -401,22 +421,26 @@ fn simulate(
         copy.dead = true;
         romevi_game::hooks::ordered(|| kill(game, ped, &Value::Null));
     }
-    let mut state = state(game, ped, &shared.body);
-    if copy.heal.has(take::ENGINE_HEALTH)
-        && let Some(read) = state.as_mut()
-    {
-        // Not healed yet: the health the game shows is not the server's.
-        read.engine = shared.body.engine;
+}
+
+/// The state of a copy this game simulates, read for the report. Not healed yet: the health the game
+/// shows is not the server's.
+pub(super) fn read_back(game: &Game, copy: &mut Copy, this: &Shown) -> Option<State> {
+    let mut state = state(game, &this.ped, &this.shared.body)?;
+    if copy.heal.has(take::ENGINE_HEALTH) {
+        state.engine = this.shared.body.engine;
     }
-    if let Some(read) = state.as_mut() {
-        read.flags |= super::falls::told(game, &mut copy.falls, ped, copy.seated);
-    }
-    follow_task(game, outgoing, copy, me, this, state.as_ref());
+    state.flags |= super::falls::told(game, &mut copy.falls, &this.ped, copy.seated);
+    Some(state)
+}
+
+/// What the copy of shared ped `id` says to the server of its `state`.
+pub(super) fn report(copy: &Copy, id: EntityId, state: Option<State>, reports: &mut Vec<Report>) {
     if let Some(state) = state
         && let Ok(body) = PackedBody::pack(&state)
     {
         reports.push(Report {
-            id: shared.id,
+            id,
             generation: copy.generation,
             body,
         });

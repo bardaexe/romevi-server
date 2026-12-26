@@ -32,8 +32,9 @@ pub(super) fn simulate(
     let condition = shared.detail.vehicle_detail().condition;
     let known = copy.doors.of_vehicle(game, vehicle, condition.repairs, now);
     let there = known.unwrap_or(0) & !condition.doors_off;
-    // Held still while no game simulated it.
-    if copy.generation != shared.generation && !shared.detail.vehicle_detail().frozen {
+    // Held still while no game simulated it; what an event's script brought in is the script's.
+    let anew = copy.generation != shared.generation && !(copy.scripted && copy.generation == 0);
+    if anew && !shared.detail.vehicle_detail().frozen {
         let_go(game, vehicle);
     }
     let over = std::mem::take(&mut copy.taken_over);
@@ -85,8 +86,8 @@ fn to_take(copy: &mut Copy, shared: &entity::Shared) -> Option<Take> {
     let new = copy.generation != shared.generation;
     let take = match copy.generation {
         _ if !new => None,
-        // The car this game brought in is as it is.
-        0 if copy.adopted => None,
+        // The car this game brought in is as it is, and so is what an event's script made.
+        0 if copy.adopted || copy.scripted => None,
         // A copy new to this game starts from the whole of the server's state.
         0 => Some(Take::ALL),
         _ => Some(shared.take),

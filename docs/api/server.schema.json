@@ -2611,14 +2611,154 @@
               "key": "https://docs.romevi.net/reference/setting/weather_change_seconds"
             }
           }
+        }
+      },
+      "type": "object"
+    },
+    "world_events": {
+      "additionalProperties": false,
+      "properties": {
+        "ambient": {
+          "default": true,
+          "description": "What the people and drivers on the streets do by themselves: run across the road, drive recklessly, commit crimes, be chased by police. Not yet active: the game does this whatever this says.\n\nConsole: `set world_events_ambient`.",
+          "type": "boolean",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/world_events_ambient"
+            }
+          }
         },
-        "world_events": {
+        "cooldown": {
+          "default": 180,
+          "description": "How many seconds pass before the same player's game may run another street event. Not yet active, as `world_events`.\n\nConsole: `set world_event_cooldown`.",
+          "maximum": 3600,
+          "minimum": 0,
+          "type": "integer",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/world_event_cooldown"
+            }
+          }
+        },
+        "crimes": {
+          "default": true,
+          "description": "Street events that are crimes: muggings, robberies of passers-by, carjackings, gang attacks. Not yet active, as `world_events`.\n\nConsole: `set world_events_crimes`.",
+          "type": "boolean",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/world_events_crimes"
+            }
+          }
+        },
+        "enabled": {
           "default": false,
-          "description": "The game's random street events in every player's game. Off by default. Not yet active.\n\nConsole: `set world_events`.",
+          "description": "The game's own street events (muggings, accidents, strangers with a problem) in the shared world. Off by default. Not yet active: no event starts whatever this says.\n\nConsole: `set world_events`.",
           "type": "boolean",
           "x-taplo": {
             "links": {
               "key": "https://docs.romevi.net/reference/setting/world_events"
+            }
+          }
+        },
+        "encounters": {
+          "default": true,
+          "description": "Street events with strangers, accidents and oddities. Not yet active, as `world_events`.\n\nConsole: `set world_events_encounters`.",
+          "type": "boolean",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/world_events_encounters"
+            }
+          }
+        },
+        "entities": {
+          "default": 24,
+          "description": "How many shared people, vehicles and things one street event may hold. Not yet active, as `world_events`.\n\nConsole: `set world_event_entities`.",
+          "maximum": 64,
+          "minimum": 1,
+          "type": "integer",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/world_event_entities"
+            }
+          }
+        },
+        "free_zones": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "center": {
+                "description": "The zone's middle: [x, y, z].",
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              },
+              "radius": {
+                "description": "How far the zone reaches from its middle, in metres.",
+                "maximum": 10000.0,
+                "minimum": 1.0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "center",
+              "radius"
+            ],
+            "type": "object"
+          },
+          "description": "Parts of the map free of the game's street events, each a table with a name: none starts in it. Not yet active, as `world_events`.",
+          "type": "object",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/world_events.free_zones"
+            }
+          }
+        },
+        "limit": {
+          "default": 8,
+          "description": "How many street events run at once in one routing bucket. 0: none. Not yet active, as `world_events`.\n\nConsole: `set world_event_limit`.",
+          "maximum": 64,
+          "minimum": 0,
+          "type": "integer",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/world_event_limit"
+            }
+          }
+        },
+        "police": {
+          "default": true,
+          "description": "Street events with police in them. They have officers of their own, so they are there with `police` off too. Not yet active, as `world_events`.\n\nConsole: `set world_events_police`.",
+          "type": "boolean",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/world_events_police"
+            }
+          }
+        },
+        "reward_limit": {
+          "default": 10000,
+          "description": "How much cash one player may gain from one street event. 0: events pay nothing. Not yet active, as `world_events`.\n\nConsole: `set world_event_reward_limit`.",
+          "maximum": 2147483647,
+          "minimum": 0,
+          "type": "integer",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/world_event_reward_limit"
+            }
+          }
+        },
+        "spacing": {
+          "default": 200,
+          "description": "How many metres lie between two running street events. Not yet active, as `world_events`.\n\nConsole: `set world_event_spacing`.",
+          "maximum": 1000,
+          "minimum": 50,
+          "type": "integer",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/world_event_spacing"
             }
           }
         }

@@ -104,6 +104,7 @@ fn a_bucket_change_leaves_the_player_s_cars_in_the_old_bucket() {
         held: Default::default(),
         doors: Default::default(),
         following: Following::default(),
+        scripted: false,
     };
     let then = Instant::now();
     let now = then + Duration::from_secs(60);
@@ -137,6 +138,7 @@ fn shared(n: u32, kind: Kind) -> Shared {
         take: romevi_session::entity::Take::ALL,
         seats: Vec::new(),
         street: false,
+        event: false,
         detail: Detail::None,
     }
 }

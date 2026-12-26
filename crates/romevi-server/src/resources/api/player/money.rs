@@ -170,13 +170,13 @@ pub(in crate::resources) fn money_changed(
 }
 
 /// `Player.OnMoneyChanging`, once for each balance that goes from `old` to `new`: whether a
-/// handler refused, and whether one agreed. Every handler runs, also after one refused.
+/// handler refused, and whether one agreed. Every handler runs, also after one refused. `event` is
+/// the street event the cash is from.
 pub(in crate::resources) fn money_asked(
     runtime: &mut Runtime,
-    player: u64,
-    old: crate::world::money::Balances,
-    new: crate::world::money::Balances,
-    cause: crate::world::money::Cause,
+    proposal: &crate::world::money::Proposal,
+    (old, new): (crate::world::money::Balances, crate::world::money::Balances),
+    event: Option<&crate::app::events::Named>,
 ) -> Answer {
     let mut answer = Answer::SILENT;
     for purse in [
@@ -184,8 +184,12 @@ pub(in crate::resources) fn money_asked(
         crate::world::money::Purse::Bank,
     ] {
         if old.of(purse) != new.of(purse) {
-            let change = money_change(purse, old.of(purse), new.of(purse), cause);
-            let said = runtime.ask("Player.OnMoneyChanging", &[json!(player), change]);
+            let mut change = money_change(purse, old.of(purse), new.of(purse), proposal.cause);
+            if let Some(event) = event {
+                change["event"] = crate::resources::api::worldevent::described(event);
+            }
+            let args = [json!(proposal.player), change];
+            let said = runtime.ask("Player.OnMoneyChanging", &args);
             answer.refused |= said.refused;
             answer.agreed |= said.agreed;
         }

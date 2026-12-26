@@ -55,7 +55,7 @@ use pages::{page_name, pages};
 mod to_server;
 #[path = "wire_pins/voice.rs"]
 mod voice;
-use to_server::to_server;
+use to_server::{event_report_name, to_server};
 
 const GOLDEN: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -159,6 +159,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::GuardNote { .. } => "guard_note",
         ToServer::ScriptEffect { .. } => "script_effect",
         ToServer::ScreenUsed { .. } => "screen_used",
+        ToServer::EventReport(report) => event_report_name(report),
     }
 }
 

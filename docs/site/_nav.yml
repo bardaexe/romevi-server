@@ -21,6 +21,7 @@
         - owners/resources.md
         - owners/permissions.md
         - owners/characters.md
+        - owners/world-events.md
         - owners/visibility.md
         - owners/anti-cheat.md
     - title: Running a server
@@ -85,6 +86,7 @@
         - developers/explosions-and-fire.md
         - developers/particle-effects.md
         - developers/streets.md
+        - developers/world-events.md
         - developers/routing-buckets.md
         - developers/blips-and-markers.md
         - developers/voice.md

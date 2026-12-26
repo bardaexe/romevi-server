@@ -16,7 +16,6 @@ pub mod crashes;
 pub mod doors;
 pub mod effects;
 pub mod entities;
-pub mod event_probe;
 pub mod every_style;
 pub mod fuel;
 pub mod gas_probe;

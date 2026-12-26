@@ -3,7 +3,7 @@
 
 //! What the files of a configuration say, one statement at a time, in the order it counts:
 //! what the server takes at start, and what the console's `exec` takes on a running server.
-use super::{occluder::OccluderLine, problems::Spot, registry::Setting};
+use super::{EventZone, occluder::OccluderLine, problems::Spot, registry::Setting};
 use romevi_script::ace::Change;
 use std::{collections::BTreeMap, net::SocketAddr, rc::Rc};
 
@@ -33,6 +33,7 @@ pub(crate) enum Says {
     Start(String),
     Permission(Change),
     Occluder(OccluderLine),
+    EventZone(EventZone),
 }
 
 impl Says {
@@ -45,6 +46,7 @@ impl Says {
             Self::Slots(_) => Some("server.max_players".to_owned()),
             Self::Listen(_) => Some("network.listen".to_owned()),
             Self::Occluder(line) => Some(format!("visibility.occluders.{}", line.name)),
+            Self::EventZone(zone) => Some(format!("world_events.free_zones.{}", zone.name)),
             Self::BlockedName(_) | Self::Start(_) | Self::Permission(_) => None,
         }
     }

@@ -382,8 +382,49 @@ pub enum ToServer {
         position: [f32; 3],
         on: bool,
     },
+    /// What this game says of the game's own street events (protocol 42).
+    #[serde(rename = "event.report")]
+    EventReport(EventReport),
 }
 
+/// What a game says of the game's own street events: whether it can host them, and the one it
+/// hosts.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "what", rename_all = "camelCase")]
+pub enum EventReport {
+    /// Whether this game can run them at all: sent once a session. Not on a build the framework
+    /// does not know.
+    Support { supported: bool },
+    /// This game started event `program` at its place `entry`, as the order `worldEvents` let
+    /// it. `reference` is the game's own number for it, which the answer (order `eventAnswer`)
+    /// names.
+    Started {
+        reference: u32,
+        program: u32,
+        entry: u32,
+    },
+    /// The script of the event numbered `reference` came to its end in this game.
+    Ended { reference: u32 },
+    /// What the script of event `event` (the server's id) made in this game since the last one:
+    /// at most [`MAX_EVENT_PROPOSALS`] people, vehicles and things, as the streets' proposals
+    /// are. `claims` are shared entities of the streets the script took over. The server
+    /// answers with the order `eventEntities`.
+    Share {
+        event: u32,
+        entities: Vec<Ambient>,
+        #[serde(default)]
+        claims: Vec<u32>,
+    },
+    /// Which of the event's people got into or out of a vehicle: `(ped, vehicle, seat)`, the
+    /// vehicle 0 for one on foot now.
+    Seats {
+        event: u32,
+        seats: Vec<(u32, u32, i8)>,
+    },
+}
+
+/// The most entities, claims or seats one report of an event carries.
+pub const MAX_EVENT_PROPOSALS: usize = 16;
 /// The most ambient entities one `street.propose` carries.
 pub const MAX_STREET_PROPOSALS: usize = 32;
 

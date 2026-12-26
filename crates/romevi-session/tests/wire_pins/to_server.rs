@@ -3,6 +3,8 @@
 
 //! The sample of every packet a game sends the server (`packet.to_server.<name>`).
 
+use romevi_session::packet::EventReport;
+
 use super::*;
 
 /// One of each packet, in the order they are pinned.
@@ -320,5 +322,44 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             position: [10.0, 20.0, 30.0],
             on: true,
         },
+        ToServer::EventReport(EventReport::Support { supported: true }),
+        ToServer::EventReport(EventReport::Started {
+            reference: 3,
+            program: 1_920_960_125,
+            entry: 1_342_418_883,
+        }),
+        ToServer::EventReport(EventReport::Ended { reference: 3 }),
+        ToServer::EventReport(EventReport::Share {
+            event: 12,
+            entities: vec![Ambient {
+                reference: 4,
+                kind: Kind::Object.code(),
+                model: 0xBA6,
+                position: [1.5, 2.0, 3.0],
+                rotation: [0.0; 3],
+                velocity: [0.0; 3],
+                engine: 0.0,
+                body: 0.0,
+                flags: 0,
+                seat: None,
+                appearance: Appearance::default(),
+            }],
+            claims: vec![77],
+        }),
+        ToServer::EventReport(EventReport::Seats {
+            event: 12,
+            seats: vec![(78, 79, DRIVER), (80, 0, DRIVER)],
+        }),
     ]
+}
+
+/// The name a report of a street event is pinned by.
+pub(crate) fn event_report_name(report: &EventReport) -> &'static str {
+    match report {
+        EventReport::Support { .. } => "event_report_support",
+        EventReport::Started { .. } => "event_report_started",
+        EventReport::Ended { .. } => "event_report_ended",
+        EventReport::Share { .. } => "event_report_share",
+        EventReport::Seats { .. } => "event_report_seats",
+    }
 }

@@ -20,6 +20,7 @@ pub(crate) mod collisions;
 pub(crate) mod decisions;
 pub(crate) mod departures;
 pub(crate) mod entities;
+pub(crate) mod events;
 pub(crate) mod fastenings;
 pub(crate) mod features;
 pub(crate) mod fights;
@@ -123,6 +124,10 @@ pub(crate) struct World<L> {
     pub(crate) textures: textures::Textures,
     /// The players resources fastened to a player or an entity.
     pub(crate) fastenings: fastenings::Fastenings,
+    /// The game's own street events that run, and the games that may host.
+    pub(crate) world_events: events::Events,
+    /// Where no street event of the game may start, as the owner said.
+    pub(crate) event_zones: events::Zones,
     /// The models resources keep out of the streets, and which resources keep each out.
     pub(crate) street_models: BTreeMap<u64, BTreeSet<String>>,
     /// The map's broken and looted objects, and who was told of which.
@@ -175,6 +180,8 @@ impl<L> World<L> {
             sits: sits::Sits::default(),
             textures: textures::Textures::default(),
             fastenings: fastenings::Fastenings::default(),
+            world_events: events::Events::default(),
+            event_zones: events::Zones::default(),
             street_models: BTreeMap::new(),
             map_objects: objects::map::MapObjects::default(),
             known_models: entities::known_models::KnownModels::default(),

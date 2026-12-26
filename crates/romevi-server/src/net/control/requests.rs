@@ -312,6 +312,7 @@ impl Hub {
                 self.game_money(member, cash, bank);
                 Ok(())
             }
+            ToServer::EventReport(report) => self.event_report(member, &report),
             ToServer::VoiceRecordable { on } => {
                 self.voice_talk(|talk| talk.recordable(member.id.get(), member.connection, on));
                 Ok(())

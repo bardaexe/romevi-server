@@ -275,6 +275,7 @@ pub(super) fn status(shared: &Hub) {
     }
     say_buckets(&seats.buckets);
     say_resources(shared);
+    say_events(shared);
     say(&format!(
         "  voice       {}",
         shared
@@ -356,6 +357,14 @@ fn say_buckets(buckets: &[(u32, usize)]) {
         buckets.len(),
         listed.join(", ")
     ));
+}
+
+/// The game's own street events: what runs, what was refused, who cannot host.
+fn say_events(shared: &Hub) {
+    for (index, line) in shared.event_lines().iter().enumerate() {
+        let title = if index == 0 { "events" } else { "" };
+        say(&format!("  {title:<11} {line}"));
+    }
 }
 
 /// How many resources run and how many failed.

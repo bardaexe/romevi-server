@@ -8,13 +8,14 @@
 //! [`requests`], [`reports`], [`clear`], [`moved`], [`features`], [`answers`]): each lists the
 //! features it reaches, in the order they always ran.
 
-use romevi_session::{Order, action::DEAD, order::Spawned};
+use romevi_session::{action::DEAD, order::Spawned};
 
 pub(crate) mod animations;
 pub(crate) mod attachments;
 pub(crate) mod attributes;
 pub(crate) mod body_poses;
 pub(crate) mod condition;
+pub(crate) mod events;
 pub(crate) mod indoors;
 pub(crate) mod interiors;
 pub(crate) mod look;
@@ -33,6 +34,7 @@ pub(crate) mod particles;
 pub(crate) mod peds;
 pub(crate) mod phone;
 pub(crate) mod places;
+mod received;
 pub(crate) mod registry;
 mod requests;
 pub(crate) mod roll;
@@ -45,6 +47,7 @@ pub(crate) mod systems;
 pub(crate) mod talking;
 pub(crate) mod vehicles;
 
+pub(crate) use received::{features, orders};
 pub(crate) use requests::{reports, requests};
 // The frame's steps keep their names (`frame/schedule.rs`, pinned).
 pub(crate) use spawn::environment;
@@ -52,8 +55,8 @@ pub(crate) use spawn::environment;
 /// Once a frame, each feature's step in the order below: the server's orders for the local player
 /// first, then what resources gave the players and the shared world, the money, the ammunition
 /// (`crate::combat::ammo::tick`) and the phone model while the player is landed and alive, the
-/// game's own map, and at last who is fastened to what (`others::fastened::tick`). A bake
-/// ([`occlusion_bake::tick`]) is a developer's.
+/// game's own map, its street events ([`events::tick`]), and at last who is fastened to what
+/// (`others::fastened::tick`). A bake ([`occlusion_bake::tick`]) is a developer's.
 ///
 /// # Safety
 /// As [`spawn::tick`]: inside the framework's script scope, on the game's main thread.
@@ -86,39 +89,8 @@ pub(crate) unsafe fn tick(
     condition::tick(&game, reading, in_world);
     models::tick(&game);
     occlusion_bake::tick(&game);
+    events::tick(&game, in_world);
     others::fastened::tick(&game, view.me, reading, in_world);
-}
-
-/// The server's orders in `events`, read by each feature that takes some, in this order (the
-/// fight's and the blasts' among them: `crate::combat`).
-pub(crate) fn orders(received: &[Order]) {
-    spawn::orders(received);
-    look::orders(received);
-    others::orders(received);
-    crate::combat::fight::orders(received);
-    vehicles::orders(received);
-    vehicles::look::orders(received);
-    marks::orders(received);
-    particles::orders(received);
-    peds::orders(received);
-    objects::orders(received);
-    streets::orders(received);
-    crate::combat::blasts::orders(received);
-    phone::orders(received);
-    phone::model::orders(received);
-    animations::orders(received);
-    interiors::orders(received);
-    attachments::orders(received);
-    attributes::orders(received);
-    spectate::orders(received);
-    others::sit::orders(received);
-    money::orders(received);
-    map_parts::orders(received);
-    map_bounds::orders(received);
-    scenery::orders(received);
-    condition::orders(received);
-    models::orders(received);
-    systems::orders(received);
 }
 
 /// A seat taken back starts outside the world again: everything the server ordered before is
@@ -161,6 +133,7 @@ pub(crate) fn clear() {
     scenery::clear();
     condition::clear();
     models::clear();
+    events::clear();
 }
 
 /// The player is in another routing bucket: what the game brought into the old one stays there.
@@ -168,17 +141,6 @@ pub(crate) fn moved() {
     vehicles::moved();
     streets::moved();
     map_objects::moved();
-}
-
-/// What exists in this game (the map, the places), from `events`: kept for the main thread
-/// ([`places`]).
-pub(crate) fn features(received: &[Order]) {
-    let before = crate::platform::features::current();
-    if let Err(error) = crate::platform::features::receive(received) {
-        tracing::warn!("the server's features were not understood: {error}");
-    }
-    let after = crate::platform::features::current();
-    places::received(before.as_ref(), after.as_ref());
 }
 
 /// The answers to the server's spawn orders this game carried out.
@@ -189,7 +151,7 @@ pub(crate) fn answers() -> Vec<Spawned> {
 /// For tests: the order named `name` with `fields`, read as the session thread reads the
 /// server's packet; none when it is no order.
 #[cfg(test)]
-pub(crate) fn order_from(name: &str, fields: serde_json::Value) -> Option<Order> {
+pub(crate) fn order_from(name: &str, fields: serde_json::Value) -> Option<romevi_session::Order> {
     let serde_json::Value::Object(mut fields) = fields else {
         return None;
     };

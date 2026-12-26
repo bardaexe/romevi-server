@@ -196,9 +196,31 @@ weather_change_seconds = 0
 
 # The whole map uncovered (no fog). The game's own "Explore Leonida" entry is always removed.
 map_revealed = true
-# The game's activities (gym, golf, races, ...) and its random street events.
+# The game's activities (gym, golf, races, ...).
 activities = false
-world_events = false
+
+[world_events]
+# The game's own street events (muggings, accidents, strangers). Not yet active: none starts yet.
+enabled = false
+# Each kind, on or off: crimes, encounters with strangers and accidents, and events with police.
+# ambient: what people and drivers on the streets do by themselves.
+crimes = true
+encounters = true
+police = true
+ambient = true
+# How many run at once in one routing bucket, the metres between two, the seconds before the same
+# player's game may run another, the people, vehicles and things one may hold, and the dollars one
+# player may gain from one.
+limit = 8
+spacing = 200
+cooldown = 180
+entities = 24
+reward_limit = 10000
+
+# Parts of the map free of street events, each with a name of yours: remove the # to use it.
+# [world_events.free_zones.spawn]
+# center = [250.0, -1200.0, 8.0]
+# radius = 150
 
 [streets]
 # Shared streets: what a 128 m cell holds (scaled by the population settings above), and the

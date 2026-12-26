@@ -49,6 +49,8 @@ pub(super) enum Request {
     Harms(Vec<crate::world::decisions::Harm>),
     /// A flag of the anti-cheat: `AntiCheat.OnFlag`, then what the owner set.
     Flagged(crate::guard::flagged::Flagged),
+    /// A street event a player's game began.
+    Event(crate::world::rules::events::EventAsked),
     /// A player connecting, by arrival number: `Player.OnConnecting`.
     Arrive(u64),
     /// A console line.
@@ -236,6 +238,12 @@ impl Service {
     /// settled once they answered. False when no more can wait.
     pub(crate) fn ammo(&self, gain: crate::world::ammo::Gain) -> bool {
         self.requests.put(Request::Ammo(gain)).is_ok()
+    }
+
+    /// Ask the resources whether a street event may start (`WorldEvent.OnStarting`); it is settled
+    /// once they answered. False when no more can wait.
+    pub(crate) fn event(&self, asked: crate::world::rules::events::EventAsked) -> bool {
+        self.requests.put(Request::Event(asked)).is_ok()
     }
 
     /// Ask the resources about damage to players (`Player.OnDamaged`); what they allow is dealt

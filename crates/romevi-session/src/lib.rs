@@ -336,6 +336,12 @@ pub mod state;
 /// ([`order::FireOut`]) puts out what burns at a place.
 /// Protocol 42: a game says when its player starts and stops using a game model's screen that shows
 /// a resource's page (`screen.used`, [`packet::ToServer::ScreenUsed`]).
+/// Protocol 42: the game's own street events. The order `worldEvents` ([`order::WorldEvents`]) tells a
+/// game whether it may host one now and which places are taken; the game says in `event.report`
+/// ([`packet::EventReport`]) whether it can host, what it started, what is over, what the event's script
+/// made or took over and where its people sit. The server answers with `eventAnswer` and
+/// `eventEntities` ([`order::EventEntities`]), ends one with `eventEnd`, and a view marks a running
+/// event's entities ([`entity::EVENT`]).
 /// Only a game and a server that are both 42 talk.
 /// Protocol 42: the picture of a recording of the game may be Motion JPEG in the same file (sample entry
 /// `jpeg`, [`mp4::Codec`]), made when the player's PC has no H.264 encoder that works; the server reads

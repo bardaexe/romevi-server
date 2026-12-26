@@ -202,6 +202,8 @@ impl<L> World<L> {
         told(happenings, &mut decisions);
         self.system_rules_stopped(name, &mut decisions);
         decisions.unlocks.extend(self.item_rules.stopped(name));
+        self.world_events.stopped(name);
+        self.event_zones.stopped(name);
         self.stop_carries_of(name, &mut decisions);
         self.lasting_fires_stopped(name, &mut decisions);
         decisions

@@ -11,8 +11,8 @@
 //! - `saves`: the game's save requests are counted (`_REQUEST_AUTO_SAVE`, `_REQUEST_SCRIPT_SAVE`:
 //!   their native handlers get a logging hook at attach, which only counts), and with them
 //!   `_QUEUE_SAVEGAME_OPERATION`, the third way a script asks for a save;
-//! - `events`: the game's own street events of a reviewed list may run in free roam, one at a
-//!   time ([`crate::event_probe`]). Implies `starts`;
+//! - `events`: the game's own street events nobody has tried on a server yet may be hosted too
+//!   ([`crate::script::events`]), when the server allows this game to host. Implies `starts`;
 //! - `gas-stations`: the game's shop service may run in free roam for gas stations, and for no
 //!   other place ([`crate::gas_probe`]). Implies `starts`;
 //! - `nostarthook`: the hook on the script starts is left out, as on a build it does not know;
@@ -56,7 +56,7 @@ pub const SAVE_PROLOGUE: [u8; 6] = [0x56, 0x57, 0x48, 0x83, 0xEC, 0x28];
 pub struct Probe {
     pub starts: bool,
     pub saves: bool,
-    /// The game's street events may run (`crate::event_probe`).
+    /// Street events not tried yet may be hosted too (`crate::script::events`).
     pub events: bool,
     /// The game's gas stations may run (`crate::gas_probe`).
     pub gas_stations: bool,
@@ -161,7 +161,7 @@ pub fn allows(hash: u32) -> bool {
     current().is_some_and(|p| p.allowed.contains(&hash))
 }
 
-/// Whether the probe lets the game's street events run.
+/// Whether the probe lets street events nobody tried yet be hosted.
 pub fn events() -> bool {
     current().is_some_and(|p| p.events)
 }
@@ -209,7 +209,6 @@ pub fn started(start: Start) {
     if !current().is_some_and(|p| p.starts) {
         return;
     }
-    crate::event_probe::started(&start);
     crate::gas_probe::started(start.hash, start.thread);
     let mut starts = starts_lock();
     if starts.queue.len() < MAX_STARTS {

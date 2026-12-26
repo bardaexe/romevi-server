@@ -12,6 +12,8 @@ use romevi_session::PlayerId;
 use romevi_session::entity::{self, EntityId, Report, status};
 use serde_json::{Value, json};
 
+use romevi_game::script::events;
+
 use crate::game::local::Reading;
 use crate::game::native;
 use crate::game::{Game, entity as handle, making};
@@ -114,7 +116,7 @@ pub(super) fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
         if let Some(guid) = copy.body.live() {
             if copy.adopted {
                 vehicles.kept.insert(guid);
-            } else {
+            } else if !copy.scripted {
                 game.delete(guid);
             }
         }
@@ -153,7 +155,7 @@ fn drop_gone(game: &Game, vehicles: &mut Vehicles, entities: &[entity::Shared]) 
                     vehicles.released.pop_front();
                 }
                 vehicles.released.push_back((guid, Instant::now()));
-            } else {
+            } else if !(copy.scripted && events::hosted().is_some()) {
                 game.delete(guid);
             }
         }
@@ -210,7 +212,7 @@ fn show(
 }
 
 /// A new copy of `shared`, its model loading.
-fn new_copy(shared: &entity::Shared) -> Copy {
+pub(super) fn new_copy(shared: &entity::Shared) -> Copy {
     Copy {
         model: shared.model,
         body: making::Body::loading(shared.model),
@@ -223,6 +225,7 @@ fn new_copy(shared: &entity::Shared) -> Copy {
         held: Default::default(),
         doors: Default::default(),
         following: Following::default(),
+        scripted: false,
     }
 }
 
@@ -237,6 +240,7 @@ fn simulate_or_follow(
     simulating: bool,
     reports: &mut Vec<Report>,
 ) {
+    own_script(copy, shared, simulating);
     if copy.simulating != Some(simulating) {
         game.run(
             native!("SET_ENTITY_AS_MISSION_ENTITY"),
@@ -306,6 +310,19 @@ fn show_or_wreck(
             &shared.body,
             now,
         );
+    }
+}
+
+/// A copy the script of the street event this game hosts moves is handed over by nobody: nothing of it
+/// is set, only read. Once the event is over, the copy is this game's to simulate like any other
+/// from where it stands.
+fn own_script(copy: &mut Copy, shared: &entity::Shared, simulating: bool) {
+    if copy.scripted && !shared.event {
+        copy.scripted = false;
+        copy.simulating = None;
+    }
+    if copy.scripted && simulating {
+        copy.simulating = Some(true);
     }
 }
 
@@ -417,6 +434,7 @@ fn proposal_answered(vehicles: &mut Vehicles, reference: u32, entity: Option<Ent
                     held: Default::default(),
                     doors: Default::default(),
                     following: Following::default(),
+                    scripted: false,
                 },
             );
             record(decision::VEHICLE_ACCEPTED, id, 0.0, 0);

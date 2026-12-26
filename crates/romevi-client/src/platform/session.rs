@@ -456,6 +456,7 @@ pub(crate) mod tests {
             take: romevi_session::entity::Take::ALL,
             seats: Vec::new(),
             street: false,
+            event: false,
             detail: Detail::None,
         }
     }

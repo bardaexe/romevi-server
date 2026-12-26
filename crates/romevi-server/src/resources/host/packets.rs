@@ -99,21 +99,10 @@ impl Host {
                 body,
             } => self.nui_callback(source, &resource, &name, id, &body)?,
             ToServer::NuiReleased { resource } => self.nui_released(source, &resource),
-            // Only an answer a script waits for, from the game it asked, is taken: a game
-            // cannot make one up, answer for another player, or answer twice.
-            ToServer::NativeResult { id, error, results } => {
-                self.native_answered(source, id, error.as_deref(), &results);
-            }
-            // Likewise a run's end: only for a run of this player's game that is going.
-            ToServer::Done { task, results } => {
-                self.run_over(source, task);
-                self.runtime.function_done(source, task, &results);
-            }
-            ToServer::Failed { task, error } => {
-                self.run_over(source, task);
-                self.runtime.function_failed(source, task, &error);
-            }
-            ToServer::Report { task, data } => self.report(source, task, &data),
+            packet @ (ToServer::NativeResult { .. }
+            | ToServer::Done { .. }
+            | ToServer::Failed { .. }
+            | ToServer::Report { .. }) => self.take_run(source, packet),
             ToServer::Ended {
                 reason,
                 resource,
@@ -194,6 +183,7 @@ impl Host {
             | ToServer::Hooks { .. }
             | ToServer::MoneyMoved { .. }
             | ToServer::MapObject(_)
+            | ToServer::EventReport(_)
             | ToServer::GuardNote { .. }
             | ToServer::ScriptEffect { .. }
             | ToServer::AmmoType { .. }
@@ -228,6 +218,28 @@ impl Host {
             if found.is_empty() { "" } else { ", with " },
             found.join(", ")
         );
+    }
+
+    /// What a native or a run of an in-game function gave back in `source`'s game.
+    fn take_run(&mut self, source: u64, packet: ToServer) {
+        match packet {
+            // Only an answer a script waits for, from the game it asked, is taken: a game
+            // cannot make one up, answer for another player, or answer twice.
+            ToServer::NativeResult { id, error, results } => {
+                self.native_answered(source, id, error.as_deref(), &results);
+            }
+            // Likewise a run's end: only for a run of this player's game that is going.
+            ToServer::Done { task, results } => {
+                self.run_over(source, task);
+                self.runtime.function_done(source, task, &results);
+            }
+            ToServer::Failed { task, error } => {
+                self.run_over(source, task);
+                self.runtime.function_failed(source, task, &error);
+            }
+            ToServer::Report { task, data } => self.report(source, task, &data),
+            _ => {}
+        }
     }
 
     /// The answer of `source`'s game to a native a script waits for.

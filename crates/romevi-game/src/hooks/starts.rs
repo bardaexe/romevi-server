@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Script starts by name: once free roam has begun, the game may start no script but the story's
-//! own and the pause menu's Photo Mode (`story::start_allowed`).
+//! own, the pause menu's Photo Mode and a street event this game may host
+//! (`story::start_allowed`, `crate::script::events`).
 //!
 //! Every start of a script by its name hash goes through one call: `START_NEW_SCRIPT_WITH_NAME_HASH`
 //! (`+0x3DDF420`) calls the worker [`WORKER`] at [`SITE`] (`E8 40 00 00 00`) with the name hash in
@@ -28,6 +29,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::Instant;
 
 use crate::image::Image;
+use crate::script::events;
 use crate::story;
 
 use super::start_limit::{Refusals, StartLimit, Told};
@@ -117,20 +119,20 @@ pub fn refused_count() -> u64 {
 
 /// What the call at [`SITE`] reaches instead of the worker.
 extern "C" fn start_by_name(hash: u64, args: u64, entry: u64, r9: u64) -> u64 {
-    // The name hash is `ecx`: the upper half of the register is not part of it.
-    let name = hash as u32;
+    // The name hash is `ecx` and the entry key `r8d`: the upper halves are not part of them.
+    let (name, place) = (hash as u32, entry as u32);
     let begun = story::begun();
     // One program runs every kind of shop: only its argument says it is a gas station.
     let gas_station =
         || std::panic::catch_unwind(|| crate::gas_probe::may_start(name, args)).unwrap_or(false);
-    let allowed = story::start_allowed(name, begun) || gas_station();
+    let allowed = story::start_allowed(name, place, begun) || gas_station();
     // Only with the development probe on (`crate::probe`): every start in free roam, for the log.
     let tell = |thread: u32, allowed: bool| {
         if begun {
             let _ = std::panic::catch_unwind(|| {
                 crate::probe::started(crate::probe::Start {
                     hash: name,
-                    entry: entry as u32,
+                    entry: place,
                     argument: args,
                     allowed,
                     thread,
@@ -160,6 +162,9 @@ extern "C" fn start_by_name(hash: u64, args: u64, entry: u64, r9: u64) -> u64 {
         let worker: Start = std::mem::transmute(worker as usize);
         worker(hash, args, entry, r9)
     };
+    if begun {
+        let _ = std::panic::catch_unwind(|| events::started(name, place, thread as u32));
+    }
     tell(thread as u32, true);
     thread
 }

@@ -28,6 +28,10 @@ packet.to_client.order.spawn	{"t":"order","order":"spawn","x":1.25,"y":-2.5,"z":
 packet.to_client.order.spawnTaken	{"t":"order","order":"spawnTaken","token":"abababababababababababababababab"}
 packet.to_client.order.spawnHeld	{"t":"order","order":"spawnHeld","held":true}
 packet.to_client.order.unlocks	{"t":"order","order":"unlocks","on":[4063782428],"off":[7]}
+packet.to_client.order.worldEvents	{"t":"order","order":"worldEvents","mayHost":true,"held":[[1920960125,1342418883]],"entities":24}
+packet.to_client.order.eventAnswer	{"t":"order","order":"eventAnswer","reference":3,"code":6}
+packet.to_client.order.eventEntities	{"t":"order","order":"eventEntities","event":12,"accepted":[[1,1048576]],"refused":[[2,5]]}
+packet.to_client.order.eventEnd	{"t":"order","order":"eventEnd","event":12,"reason":"cancelled"}
 packet.to_client.order.carries	{"t":"order","order":"carries","pairs":[[2,5]]}
 packet.to_client.order.spectate	{"t":"order","order":"spectate","on":true,"at":[10.0,-20.5,31.0],"player":3,"entity":0}
 packet.to_client.order.sits	{"t":"order","order":"sits","players":[[3,{"scenario":195939070,"at":[1.5,-2.0,30.25],"heading":90.0}],[4,null]]}
@@ -150,6 +154,11 @@ packet.to_server.map_object	{"t":"map.object","model":17297481743799992047,"posi
 packet.to_server.guard_note	{"t":"guard.note","data":"AQID"}
 packet.to_server.script_effect	{"t":"script.effect","resource":"hud","effects":3}
 packet.to_server.screen_used	{"t":"screen.used","resource":"bank","model":1229801703532086340,"position":[10.0,20.0,30.0],"on":true}
+packet.to_server.event_report_support	{"t":"event.report","what":"support","supported":true}
+packet.to_server.event_report_started	{"t":"event.report","what":"started","reference":3,"program":1920960125,"entry":1342418883}
+packet.to_server.event_report_ended	{"t":"event.report","what":"ended","reference":3}
+packet.to_server.event_report_share	{"t":"event.report","what":"share","event":12,"entities":[{"reference":4,"kind":3,"model":2982,"position":[1.5,2.0,3.0],"rotation":[0.0,0.0,0.0],"velocity":[0.0,0.0,0.0],"engine":0.0,"body":0.0,"flags":0}],"claims":[77]}
+packet.to_server.event_report_seats	{"t":"event.report","what":"seats","event":12,"seats":[[78,79,-1],[80,0,-1]]}
 page.message	{"t":"message","resource":"hud","data":{"show":true}}
 page.focus	{"t":"focus","resource":"hud","focus":true,"cursor":true}
 page.reply	{"t":"reply","id":4,"status":404,"body":null}

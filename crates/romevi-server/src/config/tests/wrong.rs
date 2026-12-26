@@ -182,6 +182,22 @@ fn the_owner_s_own_tables_say_what_they_take() {
             "2:1: a box is a table of its own: [visibility.occluders.wall], with center and size",
         ),
         (
+            "[world_events.free_zones]\nspawn = 5",
+            "2:1: a zone is a table of its own: [world_events.free_zones.spawn], with center and radius",
+        ),
+        (
+            "[world_events.free_zones.spawn]\ncenter = [1, 2, 3]",
+            "1:1: the zone spawn needs radius too",
+        ),
+        (
+            "[world_events.free_zones.spawn]\ncenter = [1, 2, 3]\nradius = \"far\"",
+            "3:10: a zone's radius takes a number of metres",
+        ),
+        (
+            "[world_events.free_zones.spawn]\ncenter = [1, 2, 3]\nradius = 0.5",
+            "1:1: the radius must be 1 to 10000 metres",
+        ),
+        (
             "[variables]\npopulation_crowd = 2",
             "2:1: population_crowd is the server's own setting, not a variable; write population_crowd under [world]",
         ),

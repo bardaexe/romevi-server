@@ -85,7 +85,7 @@ pub(crate) const SETTINGS: [Setting; SWITCHES] = {
         at += 1;
     }
     list[1 + PLACES.len()] = switch(ACTIVITIES, place(WORLD, ACTIVITIES.0));
-    list[2 + PLACES.len()] = switch(WORLD_EVENTS, place(WORLD, WORLD_EVENTS.0));
+    list[2 + PLACES.len()] = switch(WORLD_EVENTS, place(EVENTS_TABLE, "enabled"));
     let mut system = 0;
     while system < SYSTEMS.len() {
         list[OTHER_SWITCHES + PLACES.len() + system] =
@@ -98,6 +98,7 @@ pub(crate) const SETTINGS: [Setting; SWITCHES] = {
 /// The tables of server.toml this module's switches are in.
 const WORLD: &str = "world";
 const PLACES_TABLE: &str = "places";
+const EVENTS_TABLE: &str = "world_events";
 /// The table of a game system no rule of [`system_place`] puts elsewhere.
 const GAME: &str = "game";
 
@@ -112,10 +113,11 @@ const SYSTEM_PLACES: [(&str, Place); 8] = [
     ("minimap_auto_hide", place("hud", "minimap_auto_hide")),
     ("talking_faces", place("voice", "talking_faces")),
 ];
-/// The ends and the beginning of a game system's name that say its table.
+/// The ends and the beginnings of a game system's name that say its table.
 const HUD_SUFFIX: &str = "_hud";
 const PROMPT_SUFFIX: &str = "_prompt";
 const UNLOCK_PREFIX: &str = "unlock_";
+const EVENT_PREFIX: &str = "world_events_";
 
 /// Where server.toml has game system `name`. The list of systems is shared with the game, which
 /// knows no files, so the place comes from the name: a new system is in `[game]` by itself.
@@ -135,6 +137,9 @@ const fn system_place(name: &'static str) -> Place {
     }
     if let Some(rest) = after_prefix(name, UNLOCK_PREFIX) {
         return place("unlocks", rest);
+    }
+    if let Some(rest) = after_prefix(name, EVENT_PREFIX) {
+        return place(EVENTS_TABLE, rest);
     }
     place(GAME, name)
 }

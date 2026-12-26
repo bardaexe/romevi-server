@@ -81,6 +81,12 @@ pub(crate) const PARTS: &[Part] = &[
         leave: |_| world::streets::leave(),
         holds: world::streets::holds,
     },
+    // A hosted event's script ends in the frames after: free roam sees to it.
+    Part {
+        name: "street events",
+        leave: world::events::leave,
+        holds: world::events::holds,
+    },
     // The game's own UI resources opened: its clear and a closing tick are its undo. Its state
     // is behind GPL code this switch does not change, so nothing is read back.
     Part {

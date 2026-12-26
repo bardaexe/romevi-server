@@ -8,7 +8,7 @@
 //! with the variables, which resources read. Values are never written to the log or to a
 //! message: one may be a key or a password.
 use super::{
-    Setting, Settings,
+    MAX_EVENT_ZONES, Setting, Settings,
     keys::MAX_BLOCKED_NAMES,
     statement::{Says, Statement},
 };
@@ -70,6 +70,13 @@ impl Settings {
             Says::Occluder(line) => {
                 self.occluders.retain(|known| known.name != line.name);
                 self.occluders.push(line);
+            }
+            Says::EventZone(zone) => {
+                self.event_zones.retain(|known| known.name != zone.name);
+                if self.event_zones.len() >= MAX_EVENT_ZONES {
+                    bail!("at most {MAX_EVENT_ZONES} zones free of street events");
+                }
+                self.event_zones.push(zone);
             }
         }
         Ok(())

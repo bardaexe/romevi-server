@@ -327,42 +327,20 @@ impl Look<'_> {
         seat: Option<(u32, i8)>,
     ) -> Option<u32> {
         let game = self.game;
-        let entity = handle_value(value);
-        let one = std::slice::from_ref(&entity);
-        let model = game.int(native!("GET_ENTITY_MODEL"), one).unwrap_or(0) as u64;
-        if model == 0 {
-            return None;
-        }
-        let Body {
-            position,
-            rotation,
-            velocity,
-            engine,
-            body,
-            flags,
-            ..
-        } = proposed_state(game, kind, &entity)?;
+        let model = game
+            .int(native!("GET_ENTITY_MODEL"), &[handle_value(value)])
+            .unwrap_or(0) as u64;
         let streets = &mut *self.streets;
         let plates = kind == Kind::Vehicle
             && *streets
                 .plates
                 .get_or_insert_with(|| number_plate::supported(game.image()));
-        let appearance = appearance(game, kind, &entity, plates.then_some(found.handle));
-        streets.references = streets.references.wrapping_add(1).max(1);
-        let reference = streets.references;
-        proposals.push(Ambient {
-            reference,
-            kind: kind.code(),
-            model,
-            position,
-            rotation,
-            velocity,
-            engine,
-            body,
-            flags,
-            seat,
-            appearance,
-        });
+        let plate = plates.then_some(found.handle);
+        let reference = streets.references.wrapping_add(1).max(1);
+        let proposal = described(game, (kind, model), (value, plate), reference, seat)?;
+        streets.references = reference;
+        let flags = proposal.flags;
+        proposals.push(proposal);
         streets.proposed.insert(
             reference,
             Proposed {
@@ -421,6 +399,44 @@ impl Look<'_> {
             delete(self.game, self.streets, ped.handle, value, self.now);
         }
     }
+}
+
+/// This game's own `guid`, of `kind` and `model`, as a proposal describes it: none when its state
+/// cannot be read or it has no model. `plate` is the pool handle of a vehicle whose number plate
+/// is read with it.
+pub(crate) fn described(
+    game: &Game,
+    (kind, model): (Kind, u64),
+    (guid, plate): (u128, Option<u32>),
+    reference: u32,
+    seat: Option<(u32, i8)>,
+) -> Option<Ambient> {
+    if model == 0 {
+        return None;
+    }
+    let entity = handle_value(guid);
+    let Body {
+        position,
+        rotation,
+        velocity,
+        engine,
+        body,
+        flags,
+        ..
+    } = proposed_state(game, kind, &entity)?;
+    Some(Ambient {
+        reference,
+        kind: kind.code(),
+        model,
+        position,
+        rotation,
+        velocity,
+        engine,
+        body,
+        flags,
+        seat,
+        appearance: appearance(game, kind, &entity, plate),
+    })
 }
 
 /// The state a proposal carries: a vehicle's own (parked when it is), a ped's place and health.

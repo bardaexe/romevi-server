@@ -14,6 +14,7 @@ use std::{
     path::{Path, PathBuf},
 };
 mod document;
+mod event_zone;
 mod files;
 pub mod keys;
 pub mod occluder;
@@ -27,6 +28,10 @@ mod text;
 pub mod typed;
 mod values;
 mod walk;
+pub(crate) use event_zone::MAX_EVENT_ZONES;
+pub use event_zone::{
+    EventZone, MAX_RADIUS as MAX_EVENT_ZONE_RADIUS, MIN_RADIUS as MIN_EVENT_ZONE_RADIUS,
+};
 pub use files::SECRETS_FILE;
 pub(crate) use files::{Reading, find, read};
 pub use keys::{FileKey, KEYS, Shape};
@@ -97,6 +102,8 @@ pub struct Settings {
     pub files: Vec<String>,
     /// `visibility.occluders`: boxes that block sight, by name, in file order.
     pub occluders: Vec<occluder::OccluderLine>,
+    /// `world_events.free_zones`: where none of the game's street events starts, by name.
+    pub event_zones: Vec<EventZone>,
 }
 
 impl Settings {

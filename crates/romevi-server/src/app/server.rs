@@ -381,6 +381,13 @@ impl Server {
             .set_owner(owner);
     }
 
+    /// The zones server.toml keeps free of the game's street events.
+    pub fn set_event_zones(&self, zones: Vec<crate::config::EventZone>) {
+        for zone in zones {
+            self.shared.add_event_zone(crate::app::events::OWNER, zone);
+        }
+    }
+
     /// The ACEs and principals server.toml set up; the owner stays as it was.
     pub fn set_permissions(&self, permissions: romevi_script::ace::Permissions) {
         self.shared

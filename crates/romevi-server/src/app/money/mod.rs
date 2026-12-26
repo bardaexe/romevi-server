@@ -3,8 +3,10 @@
 
 //! Money, the hub's side (`world::money` holds the balances and their rules): the store in the
 //! server's database (`store`), the hub's calls, the players' games (`game`: told the balances,
-//! and what they report of their own money), and the console's `money` (`command`).
+//! and what they report of their own money; `event`: cash of the game's street events), and the
+//! console's `money` (`command`).
 mod command;
+mod event;
 mod game;
 #[cfg(test)]
 mod game_tests;
@@ -19,8 +21,8 @@ use crate::app::Hub;
 use crate::world::checks::Check;
 use crate::world::decisions::Decisions;
 use crate::world::money::{
-    Answer, Balances, Cause, Change, FROM_GAME, FromGame, Proposal, Refusal, Settings, account_key,
-    dollars,
+    Answer, Balances, Cause, Change, FROM_GAME, FromGame, Proposal, Purse, Refusal, Settings,
+    account_key, dollars,
 };
 use romevi_session::PlayerId;
 
@@ -86,6 +88,9 @@ impl Hub {
             let _ = self.settle_money(proposal, Answer::REFUSED);
             return;
         }
+        let Some(proposal) = self.of_event(proposal) else {
+            return;
+        };
         match self.resources.get() {
             Some(service) => {
                 if let Err(proposal) = service.money(proposal) {
@@ -131,6 +136,11 @@ impl Hub {
         };
         if made.is_ok() && unasked && settings.from_game == FromGame::Log {
             self.say_gain(&proposal);
+        }
+        if let (Ok(_), Some(gained), Change::Add(_, amount)) =
+            (&made, proposal.event, proposal.change)
+        {
+            self.event_paid(gained.event, PlayerId::new(proposal.player), amount);
         }
         if let Err(why) = made {
             debug!(

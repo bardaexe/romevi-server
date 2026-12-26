@@ -263,6 +263,7 @@ romevi-client: SAFETY: from the features' tick, inside the framework's script sc
 romevi-client: SAFETY: from the features' tick, inside the framework's script scope on the game's main thread; `found` is live (this census found it).
 romevi-client: SAFETY: from the features' tick, on the game's main thread, where its scripts run.
 romevi-client: SAFETY: from the frame driver, after the game's script scheduler.
+romevi-client: SAFETY: from the frame tick, inside the framework's script scope on the game's main thread.
 romevi-client: SAFETY: from the frame tick, inside the framework's script scope on the game's main thread; `found` is live (this census found it).
 romevi-client: SAFETY: from the frame's census step, inside the framework's script scope on the game's main thread; `found` is live (this census found it).
 romevi-client: SAFETY: from the frame's census step, inside the framework's script scope on the game's main thread; `found` is live (this census found it).
@@ -300,7 +301,6 @@ romevi-client: SAFETY: on the framework's script thread, inside its scope (the f
 romevi-client: SAFETY: on the game's main thread, from the frame tick, as `GameWallet` is made.
 romevi-client: SAFETY: on the game's main thread, from the frame tick, as `Game` is.
 romevi-client: SAFETY: on the game's main thread, from the frame tick, as `Game` is.
-romevi-client: SAFETY: on the game's main thread, from the frame tick.
 romevi-client: SAFETY: on the game's main thread, from the frame tick.
 romevi-client: SAFETY: on the game's main thread; the census just found this vehicle.
 romevi-client: SAFETY: on the game's thread, in the features' tick.

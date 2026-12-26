@@ -17,8 +17,6 @@ src/combat/shown.rs::set_health: SET_ENTITY_HEALTH/6
 src/combat/shown.rs::set_armour: SET_PED_ARMOUR/2
 src/combat/shown.rs::dying: IS_PED_DEAD_OR_DYING/2
 src/combat/shown.rs::show_on_stand_in: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_INVINCIBLE/2
-src/frame/event_probe.rs::time_scale: _GET_SCRIPT_TIME_SCALE/0
-src/frame/event_probe.rs::owned: GET_ENTITY_SCRIPT/1
 src/frame/join_hold/mod.rs::facts: GET_IS_LOADING_SCREEN_ACTIVE/0
 src/frame/join_hold/mod.rs::release: SHUTDOWN_LOADING_SCREEN/0 _IS_CUTSCENE_PLAYING/0
 src/frame/player_group.rs::keep_player_group: GET_PED_RELATIONSHIP_GROUP_HASH SET_PED_RELATIONSHIP_GROUP_HASH/2
@@ -120,6 +118,9 @@ src/world/body_poses/show.rs::play: REQUEST_ANIM_DICT HAS_ANIM_DICT_LOADED/1 PLA
 src/world/body_poses/show.rs::stop_clip: STOP_ANIM_TASK/5
 src/world/condition/game.rs::invincible: SET_ENTITY_INVINCIBLE/2 PLAYER_ID/0 SET_PLAYER_INVINCIBLE/2
 src/world/condition/game.rs::freeze: FREEZE_ENTITY_POSITION/2
+src/world/events/share.rs::owned: GET_ENTITY_SCRIPT/1
+src/world/events/share.rs::proposals: GET_ENTITY_MODEL/1
+src/world/events/share.rs::seat_of: IS_PED_IN_ANY_VEHICLE/4 GET_VEHICLE_PED_IS_USING/2 GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS GET_PED_IN_VEHICLE_SEAT/2
 src/world/interiors.rs::apply: GET_INTERIOR_AT_COORDS/1 IS_VALID_INTERIOR IS_INTERIOR_READY IS_INTERIOR_ENTITY_SET_ACTIVE/2 ACTIVATE_INTERIOR_ENTITY_SET/4 DEACTIVATE_INTERIOR_ENTITY_SET/3
 src/world/look/own.rs::player_place: GET_ENTITY_COORDS/2 GET_ENTITY_HEADING
 src/world/look/own.rs::making: SET_ENTITY_AS_MISSION_ENTITY/3 SET_ENTITY_VISIBLE/2 FREEZE_ENTITY_POSITION/2 SET_ENTITY_COLLISION/4
@@ -300,7 +301,7 @@ src/world/streets/look.rs::value: IS_ENTITY_A_MISSION_ENTITY IS_PED_A_PLAYER
 src/world/streets/look.rs::occupants: GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS GET_PED_IN_VEHICLE_SEAT/2 IS_ENTITY_A_MISSION_ENTITY/1 IS_PED_A_PLAYER/1
 src/world/streets/look.rs::empty_and_moving: GET_ENTITY_SPEED
 src/world/streets/look.rs::discover_peds: IS_PED_IN_ANY_VEHICLE/5
-src/world/streets/look.rs::propose: GET_ENTITY_MODEL
+src/world/streets/look.rs::propose: GET_ENTITY_MODEL/1
 src/world/streets/look.rs::sweep: IS_PED_IN_ANY_VEHICLE/5
 src/world/streets/look.rs::proposed_state: GET_ENTITY_COORDS/2 GET_ENTITY_SPEED_VECTOR/2 GET_ENTITY_HEALTH
 src/world/streets/tick.rs::framework_known: GET_PLAYERS_LAST_VEHICLE/0

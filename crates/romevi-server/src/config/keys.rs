@@ -26,6 +26,8 @@ pub enum Shape {
     Resources,
     /// `visibility.occluders`: a table for each box.
     Occluders,
+    /// `world_events.free_zones`: a table for each zone.
+    EventZones,
     /// `permissions`: a table for each principal.
     Permissions,
     /// `variables`: any key, for resources.
@@ -59,7 +61,7 @@ impl FileKey {
     pub fn is_table(&self) -> bool {
         matches!(
             self.shape,
-            Shape::Occluders | Shape::Permissions | Shape::Variables
+            Shape::Occluders | Shape::EventZones | Shape::Permissions | Shape::Variables
         )
     }
 }
@@ -82,6 +84,9 @@ pub const OCCLUDER_KEYS: [&str; 3] = [CENTER, SIZE, HEADING];
 pub(super) const CENTER: &str = "center";
 pub(super) const SIZE: &str = "size";
 pub(super) const HEADING: &str = "heading";
+/// The keys of a zone's table under `world_events.free_zones`.
+pub const EVENT_ZONE_KEYS: [&str; 2] = [CENTER, RADIUS];
+pub(super) const RADIUS: &str = "radius";
 
 /// Every key of the reader's own, in the starter's order.
 pub const KEYS: &[FileKey] = &[
@@ -131,6 +136,13 @@ pub const KEYS: &[FileKey] = &[
         place: place("visibility", "occluders"),
         shape: Shape::Occluders,
         console: Some("occluder"),
+        default: Value::Unset,
+        when: When::Live,
+    },
+    FileKey {
+        place: place("world_events", "free_zones"),
+        shape: Shape::EventZones,
+        console: Some("add_world_event_free_zone"),
         default: Value::Unset,
         when: When::Live,
     },

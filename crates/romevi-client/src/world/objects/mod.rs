@@ -27,7 +27,7 @@ mod held_tests;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use copies::locked_doors;
+pub(crate) use copies::{leave_to_script, locked_doors};
 pub(crate) use leave::{holds, leave};
 pub(crate) use orders::{clear, orders, reports, requests};
 pub(crate) use tick::tick;

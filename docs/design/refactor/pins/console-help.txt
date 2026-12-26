@@ -45,6 +45,8 @@ Settings
   sv_maxclients [slots]               Player slots, or change them
   set [variable] [value...]           List variables and settings, show one, or set it
   unset <variable>                    Remove a variable
+  add_world_event_free_zone <name> <x> <y> <z> <radius>  Keep a part of the map free of the game's street events (until restart)
+  remove_world_event_free_zone <name>  Take back a zone added before
 
 Visibility
   occluder <name> <x> <y> <z> <sizeX> <sizeY> <sizeZ> [heading]  A box that blocks sight and cover, in every bucket; the same name replaces it
@@ -237,6 +239,20 @@ unset <variable>
   Remove a variable
   variable      A variable set before
 
+# help add_world_event_free_zone
+add_world_event_free_zone <name> <x> <y> <z> <radius>
+  Keep a part of the map free of the game's street events (until restart)
+  name          Your name for the zone
+  x             Its middle
+  y             Its middle
+  z             Its middle
+  radius        Metres, 1 to 10000
+
+# help remove_world_event_free_zone
+remove_world_event_free_zone <name>
+  Take back a zone added before
+  name          As it was added
+
 # help occluder
 occluder <name> <x> <y> <z> <sizeX> <sizeY> <sizeZ> [heading]
   A box that blocks sight and cover, in every bucket; the same name replaces it
@@ -304,6 +320,8 @@ sv_hostname | Settings |  | here
 sv_maxclients | Settings |  | here
 set | Settings | setr sets | here
 unset | Settings |  | here
+add_world_event_free_zone | Settings |  | here
+remove_world_event_free_zone | Settings |  | here
 occluder | Visibility |  | here
 occluder_remove | Visibility |  | here
 visibility | Visibility |  | here

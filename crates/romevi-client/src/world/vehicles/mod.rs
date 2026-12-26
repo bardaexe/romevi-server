@@ -103,7 +103,7 @@ mod tests;
 mod wake_tests;
 
 pub(crate) use body::{parked, state};
-pub(crate) use copies::{adopt, telemetry_entity};
+pub(crate) use copies::{adopt, leave_to_script, telemetry_entity};
 pub(crate) use leave::{holds, leave};
 pub(crate) use orders::{clear, moved, orders, reports, requests};
 pub(crate) use tick::tick;

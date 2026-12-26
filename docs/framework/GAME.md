@@ -194,7 +194,8 @@ way to single player starts the game anew, where nothing is changed. Read in the
 seen in the running game.
 
 From the first plan on, the game may start no script by name but `story000` (which also covers
-the framework's own start of its copy). Every start by name goes through one call:
+the framework's own start of its copy), the pause menu's Photo Mode and the one street event this
+game may host ("Street events" below). Every start by name goes through one call:
 `START_NEW_SCRIPT_WITH_NAME_HASH` (`+0x3DDF420`) calls its worker `+0x3DDF4F0` at `+0x3DDF4AB`
 (`E8 40 00 00 00`; name hash in `ecx`, the boxed arguments in `rdx`, the entry key in `r8d`;
 the new thread's id in `eax`). That call is the worker's only reference in the image.
@@ -234,6 +235,31 @@ another group. A body a script gives the player (a new model) can start in anoth
 nobody can be hit or shot, and the enter button takes a back seat instead of the driver's. The log
 says `local player: relationship group XXXXXXXX set back to PLAYER` the first time, then each time
 the count doubles.
+
+## Street events
+
+The game's own street events are script programs with one entry for each of their places. The
+game's chooser runs inside `story000` and asks to start them through the start hook by itself, as
+often as every frame. `romevi-game/src/script/events.rs` answers from a table of reviewed programs
+(`tools/events/events.tsv`) and from what the server said last (`romevi-client/src/world/events/`,
+the orders `worldEvents`, `eventAnswer` and `eventEnd`): this game may host, the kind is on, the
+place is free. One event is hosted at a time. The start hook notes the thread; the frame tells the
+server (`event.report`), watches the thread and says when it is gone. A refused or
+ended event is no longer kept, so free roam's own pass asks its thread to exit and ends it after
+its 10 s. The log says `world events: hosting ...`, `... is told to leave (...)` and `... is over`.
+No program is on yet: those nobody has tried start only with `events` in `ROMEVI_WORLD_PROBE`.
+
+What the script makes is found at the census of the pools: peds, vehicles and objects (pool kind 4)
+near the player that are not of the ambient population and whose `GET_ENTITY_SCRIPT` is the event's
+program (`world/events/share.rs`). Two censuses must find one before it is proposed (`Share` in
+`event.report`), and its shared copy is then the script's own entity. While the event runs the
+framework only reads it for the reports: it sets no task, seat, health, freeze or place, and does
+not make it the framework's mission entity (`leave_to_script` of the peds, vehicles and objects).
+Which of its people sit where is told when it changes (`Seats`). After the event the framework
+takes them over from where they stand.
+
+When the start hook is not in (another build), the game says so in `event.report` and
+hosts nothing.
 
 ## Game systems, and the place categories the framework holds
 

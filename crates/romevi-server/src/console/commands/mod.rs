@@ -25,6 +25,7 @@ mod server;
 mod settings;
 mod traffic;
 mod visibility;
+mod world_events;
 
 use exec::exec;
 use permissions::{list_aces, list_principals, permission, test_ace};
@@ -46,6 +47,7 @@ pub static REGISTRY: Registry = Registry {
         resources::TABLE,
         reach::TABLE,
         settings::TABLE,
+        world_events::TABLE,
         visibility::TABLE,
         anticheat::TABLE,
     ],
@@ -123,6 +125,8 @@ pub(super) fn run(shared: &Arc<Hub>, name: &str, args: &[&str]) -> Flow {
         "relays" => reach::relays(shared),
         "sv_hostname" => hostname(shared, &args.join(" ")),
         "sv_maxclients" => slots(shared, args.first().copied()),
+        "add_world_event_free_zone" => world_events::add_zone(shared, args),
+        "remove_world_event_free_zone" => world_events::remove_zone(shared, args[0]),
         "set" => set(
             shared,
             args.first().copied(),

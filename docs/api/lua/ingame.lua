@@ -325,6 +325,7 @@
 ---@field old integer Before the change.
 ---@field new integer After the change.
 ---@field cause 'script'|'purchase'|'transfer'|'gain'|'spend'|'console' Why it changed.
+---@field event WorldEvent? In `Player.OnMoneyChanging`, for cash from one of the game's street events: which one.
 
 ---What `player:Notify` takes.
 ---@class NoticeOptions
@@ -711,6 +712,17 @@
 ---The options of `Wardrobe.GetPieces`.
 ---@class WardrobePieceOptions
 ---@field own? boolean The model's own pieces only, without the styles of other people.
+
+---One event `WorldEvent.GetNames` lists.
+---@class WorldEventName
+---@field name string The game's own name.
+---@field kind string What it is about, as `event.Kind`.
+---@field available boolean Whether it may run on this version of the server.
+
+---What `WorldEvent.OnRewarding` hands over.
+---@class WorldEventReward
+---@field amount integer The dollars about to be paid.
+---@field total integer What the player gained from the event before.
 
 ---What `World.OnExplosion` hands over.
 ---@class WorldExplosion

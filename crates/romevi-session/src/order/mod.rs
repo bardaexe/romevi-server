@@ -16,6 +16,8 @@ mod bodies;
 #[cfg(test)]
 mod capture_tests;
 #[cfg(test)]
+mod event_tests;
+#[cfg(test)]
 mod fastened_tests;
 #[cfg(test)]
 mod fire_out_tests;
@@ -40,12 +42,13 @@ pub use crate::radio::Station;
 pub use crate::voice_effect::VoiceEffects;
 pub use bodies::{
     ATTRIBUTES, Ammo, Animation, Appearances, Armour, AttributeRanks, Become, BlastRefused,
-    Carries, Cause, Claim, Condition, Damage, Explosion, Fastened, Fastening, Fire, FireOut,
-    FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks, MAX_ATTRIBUTE_RANK,
-    MAX_ITEM_UNLOCKS, MapObjects, MapPart, Money, PassThrough, PedLooks, PhoneModels, Pickup,
-    Projectile, Proposal, Refused, Relationships, SceneryHide, Seat, SeatOrder, Sits, Spared,
-    Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate, StreetAnswer, Streets, TakeWeapon, Teleport,
-    TextureReplacement, TextureReplacements, Unlocks, VehicleLooks, WeaponAttachments,
+    Carries, Cause, Claim, Condition, Damage, EventAnswer, EventEnd, EventEntities, Explosion,
+    Fastened, Fastening, Fire, FireOut, FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks,
+    MAX_ATTRIBUTE_RANK, MAX_HELD_EVENTS, MAX_ITEM_UNLOCKS, MapObjects, MapPart, Money, PassThrough,
+    PedLooks, PhoneModels, Pickup, Projectile, Proposal, Refused, Relationships, SceneryHide, Seat,
+    SeatOrder, Sits, Spared, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate, StreetAnswer,
+    Streets, TakeWeapon, Teleport, TextureReplacement, TextureReplacements, Unlocks, VehicleLooks,
+    WeaponAttachments, WorldEvents,
 };
 pub use bodies::{MAX_TEXTURE_NAME, MAX_TEXTURE_REPLACEMENTS};
 pub use map_bounds::{MAX_MAP_BOUNDS, MapBounds, MapBox, is_box};
@@ -220,4 +223,13 @@ pub enum Order {
     /// The single items resources opened or closed for this player (protocol 42): when the
     /// push stream opens and there are any, and when they change.
     Unlocks(Unlocks),
+    /// Whether this game may host one of the game's own street events now, and which places are
+    /// taken (protocol 42): when it changes.
+    WorldEvents(WorldEvents),
+    /// The answer to an event this game started (protocol 42).
+    EventAnswer(EventAnswer),
+    /// The server ends an event this game hosts (protocol 42).
+    EventEnd(EventEnd),
+    /// Which of an event's entities the server took (protocol 42).
+    EventEntities(EventEntities),
 }

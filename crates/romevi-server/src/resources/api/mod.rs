@@ -43,3 +43,4 @@ pub(super) mod voice;
 pub(super) mod voiceplayback;
 pub(super) mod wardrobe;
 pub(super) mod world;
+pub(super) mod worldevent;

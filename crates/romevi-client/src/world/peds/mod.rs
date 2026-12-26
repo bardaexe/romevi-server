@@ -41,6 +41,7 @@ mod leave;
 mod orders;
 mod records;
 mod riding;
+mod scripted;
 mod seen;
 mod shown;
 mod skins;
@@ -50,7 +51,7 @@ mod tick;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use copies::{adopt, damaged};
+pub(crate) use copies::{adopt, damaged, leave_to_script};
 pub(crate) use leave::{holds, leave};
 pub(crate) use orders::{clear, orders, reports, requests};
 pub(crate) use tick::tick;

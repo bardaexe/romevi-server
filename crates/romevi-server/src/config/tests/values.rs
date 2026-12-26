@@ -120,6 +120,22 @@ fn boxes_that_block_sight_are_tables_with_a_name() {
 }
 
 #[test]
+fn zones_free_of_street_events_are_tables_with_a_name() {
+    let settings = read_one(
+        "[world_events]\nenabled = true\n\
+         [world_events.free_zones.spawn]\ncenter = [250, -1200.5, 8]\nradius = 150\n\
+         [world_events.free_zones.\"market:1\"]\ncenter = [0, 0, 0]\nradius = 1",
+    );
+    let [spawn, market] = &settings.event_zones[..] else {
+        panic!("{:?}", settings.event_zones);
+    };
+    assert_eq!((spawn.name.as_str(), spawn.radius), ("spawn", 150.0));
+    assert_eq!(spawn.centre, [250.0, -1200.5, 8.0]);
+    assert_eq!(market.name, "market:1");
+    assert_eq!(value(&settings, "world_events"), Some("on"));
+}
+
+#[test]
 fn variables_are_the_owner_s_own_names() {
     let settings = read_one(
         "[variables]\nlocale = \"en\"\n\"ox:locale\" = \"en\"\nmotd = \"\"\n\

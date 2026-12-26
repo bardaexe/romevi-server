@@ -5,7 +5,6 @@
 
 mod clock;
 mod engine_watch;
-mod event_probe;
 mod free_roam;
 pub(crate) mod game_entry;
 pub(crate) mod game_settings;

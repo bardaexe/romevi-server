@@ -7,6 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
+use romevi_game::script::events;
 use romevi_game::spawn::Progress;
 use romevi_session::PlayerId;
 use romevi_session::entity::{
@@ -77,12 +78,14 @@ fn advance(
         };
         let copy = copy_of(&mut objects.copies, shared, detail);
         make(game, copy, shared, &mut starts);
+        // What an event's script made is the script's to freeze and hide, as long as it runs.
+        copy.scripted &= shared.event;
         // Held in place too while it waits for a game to simulate it.
         let mut shown = *detail;
         if crate::world::registry::waits(shared) {
             shown.flags |= object_flag::FROZEN;
         }
-        if copy.applied.as_ref() != Some(&shown) && apply(game, copy, &shown) {
+        if !copy.scripted && copy.applied.as_ref() != Some(&shown) && apply(game, copy, &shown) {
             copy.applied = Some(shown);
         }
         match copy.body {
@@ -106,7 +109,9 @@ fn advance(
 /// Every copy goes: the session ended, or the player is not in the server's world.
 pub(super) fn drop_copies(game: &Game, objects: &mut Objects) {
     for (_, copy) in std::mem::take(&mut objects.copies) {
-        give_up(game, copy);
+        if !copy.scripted {
+            give_up(game, copy);
+        }
     }
     objects.reports.clear();
     objects.claimed = None;
@@ -146,7 +151,9 @@ fn drop_gone(game: &Game, objects: &mut Objects, entities: &[entity::Shared]) {
         .copied()
         .collect();
     for id in gone {
-        if let Some(copy) = objects.copies.remove(&id) {
+        if let Some(copy) = objects.copies.remove(&id)
+            && !(copy.scripted && events::hosted().is_some())
+        {
             give_up(game, copy);
         }
     }
@@ -154,7 +161,7 @@ fn drop_gone(game: &Game, objects: &mut Objects, entities: &[entity::Shared]) {
 
 /// The copy of `shared`, a new one when there is none: a door is the game's own, a prop's model
 /// loads first.
-fn copy_of<'a>(
+pub(super) fn copy_of<'a>(
     copies: &'a mut BTreeMap<EntityId, Copy>,
     shared: &entity::Shared,
     detail: &ObjectDetail,
@@ -170,6 +177,7 @@ fn copy_of<'a>(
         applied: None,
         open: false,
         door: Default::default(),
+        scripted: false,
     })
 }
 
@@ -248,6 +256,10 @@ fn simulate_or_follow(
         copy.simulating = Some(simulating);
     }
     if simulating {
+        // The script's own is where it is when the server takes it.
+        if copy.scripted && copy.generation == 0 {
+            copy.generation = shared.generation;
+        }
         if copy.generation != shared.generation {
             // Only what the server changed, its pitch and roll included; all of it for a copy
             // new to this game.

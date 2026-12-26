@@ -9,8 +9,8 @@ use anyhow::Context;
 use romevi_relay::config::{KEYS as RELAY_KEYS, MAX_LIMIT, Takes as RelayTakes};
 use romevi_server::{
     config::{
-        FileKey, Setting, Shape, Takes, When,
-        keys::{MAX_BLOCKED_NAME, MAX_NAME, OCCLUDER_KEYS, PRINCIPAL_KEYS},
+        FileKey, MAX_EVENT_ZONE_RADIUS, MIN_EVENT_ZONE_RADIUS, Setting, Shape, Takes, When,
+        keys::{EVENT_ZONE_KEYS, MAX_BLOCKED_NAME, MAX_NAME, OCCLUDER_KEYS, PRINCIPAL_KEYS},
         typed::written,
     },
     console::REGISTRY,
@@ -185,6 +185,7 @@ fn key_schema(key: &FileKey) -> Value {
         }),
         Shape::Resources => json!({ "type": "array", "items": { "type": "string" } }),
         Shape::Occluders => json!({ "type": "object", "additionalProperties": occluder() }),
+        Shape::EventZones => json!({ "type": "object", "additionalProperties": event_zone() }),
         Shape::Permissions => json!({
             "type": "object",
             "additionalProperties": { "$ref": PRINCIPAL },
@@ -219,6 +220,27 @@ fn occluder() -> Value {
             },
         },
         "required": [center, size],
+        "additionalProperties": false,
+    })
+}
+
+/// A zone free of the game's street events.
+fn event_zone() -> Value {
+    let [center, radius] = EVENT_ZONE_KEYS;
+    let mut middle = numbers(3, 3);
+    middle["description"] = "The zone's middle: [x, y, z].".into();
+    json!({
+        "type": "object",
+        "properties": {
+            center: middle,
+            radius: {
+                "type": "number",
+                "minimum": MIN_EVENT_ZONE_RADIUS,
+                "maximum": MAX_EVENT_ZONE_RADIUS,
+                "description": "How far the zone reaches from its middle, in metres.",
+            },
+        },
+        "required": [center, radius],
         "additionalProperties": false,
     })
 }

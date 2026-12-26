@@ -334,6 +334,7 @@ fn shape_text(shape: Shape) -> Taken {
             "a list of resources and `\"[category]\"` folders",
         ),
         Shape::Occluders => Taken::new("table", "table", "a table for each box, by its name"),
+        Shape::EventZones => Taken::new("table", "table", "a table for each zone, by its name"),
         Shape::Permissions => Taken::new("table", "table", "a table for each principal"),
         Shape::Variables => Taken::new(
             "table",

@@ -102,6 +102,9 @@ mod leaving_tests;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use appearance::looks_as_it_does;
 pub(crate) use leave::{holds, leave};
+pub(crate) use look::described;
 pub(crate) use orders::{clear, moved, orders, requests};
-pub(crate) use tick::tick;
+pub(crate) use state::guid as guid_of;
+pub(crate) use tick::{framework_known, tick};

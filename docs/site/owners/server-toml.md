@@ -505,7 +505,7 @@ nothing happens there; a resource can still build its own shop in it.
 | [`places.garages = true\|false`](ref:setting/garages) | Garages | `true` | `set garages` |
 | [`places.real_estate = true\|false`](ref:setting/real_estate) | Property for sale | `false` | `set real_estate` |
 | [`world.activities = true\|false`](ref:setting/activities) | The game's activities: gym, golf, races, shooting range and the like | `false` | `set activities` |
-| [`world.world_events = true\|false`](ref:setting/world_events) | The game's random street events | `false` | `set world_events` |
+| [`world_events.enabled = true\|false`](ref:setting/world_events) | The game's own street events: muggings, accidents, strangers with a problem. Their kinds, limits and free zones are in [Street events of the game](world-events.md). Not yet active | `false` | `set world_events` |
 
 ```toml
 [world]

@@ -10,8 +10,12 @@ use super::{
     settings::{put_variable, set_slots},
 };
 use crate::{
-    app::{Hub, catalog::State},
-    config::{self, Says, Setting},
+    app::{
+        Hub,
+        catalog::State,
+        events::{Added, OWNER},
+    },
+    config::{self, MAX_EVENT_ZONES, Says, Setting},
     log,
 };
 use std::{path::Path, sync::Arc};
@@ -22,6 +26,7 @@ struct Applied {
     settings: usize,
     permissions: usize,
     occluders: usize,
+    zones: usize,
     started: usize,
     /// The names of what is read when the server starts only, each once.
     at_start: Vec<&'static str>,
@@ -114,6 +119,15 @@ impl Applied {
                 self.occluders += 1;
                 Ok(())
             }
+            Says::EventZone(zone) => {
+                if shared.add_event_zone(OWNER, zone) == Added::Full {
+                    return Err(format!(
+                        "at most {MAX_EVENT_ZONES} zones free of street events"
+                    ));
+                }
+                self.zones += 1;
+                Ok(())
+            }
             Says::Start(name) => {
                 self.start(shared, &name);
                 Ok(())
@@ -183,6 +197,7 @@ impl Applied {
             (self.settings, "setting", "changed"),
             (self.permissions, "permission", "added"),
             (self.occluders, "box", "put up"),
+            (self.zones, "zone", "kept free"),
             (self.started, "start", "asked for"),
         ];
         let said: Vec<String> = counts

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The values of the reader's own keys (`keys`): the name, the slots and the address of the
-//! server, its lists, its occluder boxes and the variables for resources.
+//! server, its lists, its occluder boxes and the variables for resources (the zones free of street
+//! events: `event_zone`).
 use super::{
     keys::{CENTER, FileKey, HEADING, OCCLUDER_KEYS, SIZE, Shape},
     occluder::OccluderLine,
@@ -37,7 +38,7 @@ impl Walk<'_> {
                 }
                 Ok(Says::Start(name.to_owned()))
             }),
-            Shape::Occluders | Shape::Permissions | Shape::Variables => {
+            Shape::Occluders | Shape::EventZones | Shape::Permissions | Shape::Variables => {
                 let DeValue::Table(table) = value.get_ref() else {
                     let found = typed::kind(value.get_ref());
                     let message = format!("[{}] is a table, not {found}", key.place);
@@ -54,10 +55,10 @@ impl Walk<'_> {
             return self.principals("", spot, table);
         }
         for entry in entries(table) {
-            if shape == Shape::Occluders {
-                self.occluder(&entry);
-            } else {
-                self.variable(&entry);
+            match shape {
+                Shape::Occluders => self.occluder(&entry),
+                Shape::EventZones => self.event_zone(&entry),
+                _ => self.variable(&entry),
             }
         }
     }
