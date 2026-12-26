@@ -10,6 +10,8 @@ to_host.focus	{"t":"focus","resource":"hud","focus":true,"cursor":false}
 to_host.reply	{"t":"reply","id":4,"status":200,"body":[1,2]}
 to_host.resize	{"t":"resize","width":1920,"height":1080}
 to_host.audio	{"t":"audio","volume":0.5,"muted":false}
+to_host.sound	{"t":"sound","memory":420}
+to_host.sound.2	{"t":"sound","memory":null}
 to_host.mouse_move	{"t":"mouse_move","x":10.5,"y":20.0}
 to_host.mouse_button	{"t":"mouse_button","button":2,"down":true}
 to_host.wheel	{"t":"wheel","delta":-120.0}

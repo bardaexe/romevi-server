@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 use super::*;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 const HELD: Talk = Talk {
     key_held: true,
@@ -215,4 +216,75 @@ fn the_effects_are_replaced_whole_and_forgotten() {
     assert_eq!(voice.effects().count(), 1);
     voice.forget_effects();
     assert_eq!(voice.effects().count(), 0);
+}
+
+/// A recording that keeps nothing: whether it listens, and whether it was told of a failure.
+#[derive(Default)]
+struct Nowhere {
+    deaf: AtomicBool,
+    lost: AtomicBool,
+}
+
+impl RecordSink for Nowhere {
+    fn listens(&self, _now: Instant) -> bool {
+        !self.deaf.load(Ordering::Relaxed)
+    }
+
+    fn lost(&self, _why: Lost) {
+        self.lost.store(true, Ordering::Relaxed);
+    }
+
+    fn frame(&self, _at: Instant, _samples: &[f32]) {}
+}
+
+#[test]
+fn a_recording_opens_the_microphone_without_sending_anything_live() {
+    let voice = Voice::new();
+    let run = voice.started("talk".into());
+    let start = Instant::now();
+    voice.set_talk(RELEASED, start);
+    assert!(voice.capturing(start).is_none());
+    let sink = Arc::new(Nowhere::default());
+    voice.set_recording(Some(sink.clone()));
+    let how = voice.capturing(start).unwrap();
+    assert!(
+        !how.key_held && !how.open_microphone,
+        "nothing goes out live"
+    );
+    let mut sent = 0;
+    crate::stages::CaptureStage::frame(
+        &mut crate::stages::Plain,
+        start,
+        vec![0.5; crate::FRAME_SAMPLES],
+        &how,
+        &mut |_, _| sent += 1,
+    );
+    assert_eq!(sent, 0);
+    // Away from the game, the key does not talk, and the recording still listens.
+    voice.set_talk(
+        Talk {
+            key_held: true,
+            in_front: false,
+        },
+        start,
+    );
+    assert!(!voice.capturing(start).unwrap().key_held);
+    // With the key held in front, it talks too.
+    voice.set_talk(HELD, start);
+    assert!(voice.capturing(start).unwrap().key_held);
+    // While it does not listen (its sign is out of sight), the microphone closes.
+    voice.set_talk(RELEASED, start);
+    sink.deaf.store(true, Ordering::Relaxed);
+    assert!(voice.capturing(start).is_none());
+    sink.deaf.store(false, Ordering::Relaxed);
+    // A microphone that does not open is told to it.
+    voice.capture_failed(run, "refused".into());
+    assert!(sink.lost.load(Ordering::Relaxed));
+    voice.set_recording(None);
+    voice.set_talk(RELEASED, start);
+    assert!(voice.capturing(start).is_none());
+    // Voice off: no recording either.
+    voice.set_recording(Some(Arc::new(Nowhere::default())));
+    voice.stopped();
+    assert!(voice.capturing(start).is_none());
 }

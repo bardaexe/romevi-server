@@ -81,7 +81,8 @@ const OFF: &str = "off";
 const TEXTS: [&str; 3] = ["description", "author", "version"];
 
 /// Every key a manifest has.
-pub const KEYS: [&str; 22] = [
+pub const KEYS: [&str; 23] = [
+    "permissions",
     "replace",
     "data_files",
     "data_file",

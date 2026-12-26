@@ -11,8 +11,7 @@ use std::path::Path;
 use super::{GAME_HOOKS, SWITCHES};
 
 /// Features a player has: on unless the variable says otherwise.
-const ON: [&str; 13] = [
-    "ROMEVI_ASSETS",
+const ON: [&str; 12] = [
     "ROMEVI_BODY_POSE_HOOKS",
     "ROMEVI_COOP_GUEST_ACTORS",
     GAME_HOOKS,
@@ -86,11 +85,12 @@ const UNREAD: [&str; 5] = [
 ];
 
 /// Only tests name them.
-const TESTS: [&str; 6] = [
+const TESTS: [&str; 7] = [
     "ROMEVI_GAME_IMAGE",
     "ROMEVI_LAUNCHER_TEST_SECRET",
     "ROMEVI_LIVE_SERVER",
     "ROMEVI_NUI_TEST_SETTING",
+    "ROMEVI_SCREEN_OUT",
     "ROMEVI_TEST_FOLDER",
     "ROMEVI_TEST_STAND_IN",
 ];

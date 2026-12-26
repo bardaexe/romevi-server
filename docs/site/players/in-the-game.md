@@ -119,6 +119,14 @@ sound and work as the game's own: the use key you set, the menu keys to move, ch
 While such a menu is open, attacking, aiming, the phone and getting into a vehicle do nothing;
 go back on its first page to close it. The pause menu and the map close it too.
 
+## A server's files that arrive while you play
+
+A server can start new resources with their own textures, models and map files while you play. They are
+downloaded at once if you allowed the server that before you joined (**Download files while you play**),
+up to 512 MB a visit. Otherwise they wait: you see the game's own things in their place, and your next join
+asks about them. Nothing asks you while you play
+([What you are asked before you join](joining.md#what-you-are-asked-before-you-join)).
+
 ## The map
 
 On most servers the whole map is uncovered from the start: no fog on the radar or on the pause

@@ -142,7 +142,10 @@ fn an_interrupted_download_resumes_where_it_stopped() {
     // The second asks from the end of what arrived.
     let (mut files, side) = serve(&index, served, 8);
     let mut fetch = AssetFetch::new(&index, &mut cache);
+    // What the player is told counts the part that is here.
+    assert_eq!(fetch.missing(), (ASSET_CHUNK as u64 * 2, 1));
     fetch.run(&mut cache, &mut files).unwrap();
+    assert_eq!(fetch.received(), ASSET_CHUNK as u64 * 2);
     drop(files);
     let asked = side.join().unwrap();
     assert_eq!(
@@ -154,7 +157,31 @@ fn an_interrupted_download_resumes_where_it_stopped() {
 }
 
 #[test]
-fn files_that_do_not_match_their_hash_are_refused_three_times_then_the_fetch_stops() {
+fn a_file_with_a_wrong_hash_is_not_asked_for_again_beyond_what_was_agreed() {
+    let root = home("agreed");
+    let (good, real) = (b"a good file".to_vec(), b"the real file".to_vec());
+    let index = index_of(&[("a.ztd", &real), ("b.ztd", &good)]);
+    let served = BTreeMap::from([
+        (hash(&real), b"a forged file".to_vec()),
+        (hash(&good), good.clone()),
+    ]);
+    let (mut files, side) = serve(&index, served, 8);
+    let mut cache = AssetCache::new(&root).unwrap();
+    let mut fetch = AssetFetch::new(&index, &mut cache);
+    let (agreed, _) = fetch.missing();
+    assert!(matches!(
+        fetch.run(&mut cache, &mut files),
+        Err(FetchError::Hashes)
+    ));
+    assert_eq!(fetch.received(), agreed, "every file once");
+    assert!(cache.has(&hash(&good), good.len() as u64));
+    drop(files);
+    side.join().unwrap();
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn files_that_do_not_match_their_hash_are_refused_and_the_fetch_fails() {
     let root = home("wrong");
     let real = b"the real file".to_vec();
     let index = index_of(&[("a.ztd", &real)]);

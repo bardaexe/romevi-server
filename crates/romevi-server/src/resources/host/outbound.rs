@@ -68,6 +68,7 @@ impl Host {
         self.publish_presence();
         self.publish_pages();
         self.publish_assets();
+        self.publish_wishes();
         std::mem::take(&mut self.actions)
     }
 
@@ -181,6 +182,15 @@ impl Host {
             Outbound::Photo {
                 player, id, width, ..
             } => self.photo(player, id, width),
+            Outbound::Record {
+                player,
+                id,
+                resource,
+                name,
+                video,
+                sound,
+            } => self.record((player, id), resource, name, (video, sound)),
+            Outbound::RecordStop { id, resource } => self.record_stop(&resource, id),
         }
     }
 

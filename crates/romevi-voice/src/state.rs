@@ -15,7 +15,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{effects::Table, stages::Capturing};
+use crate::{
+    effects::Table,
+    microphone::{Kept, Lost},
+    stages::{Capturing, HeardSink, RecordSink},
+};
 use romevi_session::datagram::voice::{DEFAULT_VOLUME, MAX_VOLUME};
 
 /// How long a scene counts once set: after this the workers act as if there were none.
@@ -263,6 +267,14 @@ struct Inner {
     /// Counts starts and stops, so a worker still winding down after a stop cannot change
     /// what the next run shows.
     run: u64,
+    /// Where a recording of the microphone goes, while one is under way.
+    recording: Option<Arc<dyn RecordSink>>,
+    /// The microphone that recording keeps to.
+    recording_from: Kept,
+    /// Where a recording of the game takes voices from, while one with sound is under way.
+    heard_sink: Option<Arc<dyn HeardSink>>,
+    /// The microphone the player's own voice comes from in that recording.
+    own_from: Kept,
 }
 
 /// The state the game and the voice workers share.
@@ -453,14 +465,101 @@ impl Voice {
         let inner = self.lock();
         let talk = inner.talk;
         let open = inner.settings.mode == Mode::OpenMicrophone && inner.badge_shown;
-        let wanted =
-            inner.status.enabled && talk.in_front && leased(&inner, now) && (talk.key_held || open);
-        wanted.then(|| Capturing {
-            key_held: talk.key_held,
-            open_microphone: open,
+        let live = inner.status.enabled && talk.in_front && leased(&inner, now);
+        let wanted = live && (talk.key_held || open);
+        // A recording keeps the microphone open without the key while it listens, and sends
+        // nothing live.
+        let recording = inner.status.enabled
+            && inner
+                .recording
+                .as_ref()
+                .is_some_and(|sink| sink.listens(now));
+        (wanted || recording).then(|| Capturing {
+            key_held: wanted && talk.key_held,
+            open_microphone: wanted && open,
             noise_suppression: inner.settings.noise_suppression,
             microphone_percent: inner.settings.microphone_percent,
         })
+    }
+
+    /// Whether the microphone a recording would take is there (the one the player chose, else
+    /// Windows' default); none until the capture worker said so, a moment after the first call.
+    /// Nothing is opened. The recording set next ([`Self::set_recording`]) keeps to it.
+    pub fn recording_microphone(&self) -> Option<bool> {
+        let mut inner = self.lock();
+        if inner.recording_from == Kept::Open {
+            inner.recording_from = Kept::Asked;
+        }
+        match &inner.recording_from {
+            Kept::One(there) => Some(there.is_some()),
+            Kept::Open | Kept::Asked => None,
+        }
+    }
+
+    /// Whether the capture worker is asked which microphone a recording would take.
+    pub(crate) fn microphone_asked(&self) -> bool {
+        self.lock().recording_from == Kept::Asked
+    }
+
+    /// The capture worker's answer.
+    pub(crate) fn microphone_named(&self, named: Option<String>) {
+        let mut inner = self.lock();
+        if inner.recording_from == Kept::Asked {
+            inner.recording_from = Kept::One(named);
+        }
+    }
+
+    /// Where a recording of the microphone goes from now on; none ends it. The microphone is open
+    /// while it listens (and voice is on), whether or not the player talks.
+    pub fn set_recording(&self, sink: Option<Arc<dyn RecordSink>>) {
+        let mut inner = self.lock();
+        if sink.is_none() {
+            inner.recording_from = Kept::Open;
+        }
+        inner.recording = sink;
+    }
+
+    /// Whether anything is recorded that the player's microphone may be in: the capture worker
+    /// then says which one it is with every frame.
+    pub(crate) fn records(&self) -> bool {
+        let inner = self.lock();
+        inner.recording.is_some() || inner.heard_sink.is_some()
+    }
+
+    /// Where a recording of the microphone `named` goes now, if one is under way. When it is not
+    /// that recording's own microphone (none: a stand-in for it, or it is not there), the
+    /// recording is lost.
+    pub(crate) fn recording_from(&self, named: Option<&str>) -> Option<Arc<dyn RecordSink>> {
+        let mut inner = self.lock();
+        let sink = inner.recording.clone()?;
+        if inner.recording_from.takes(named) {
+            return Some(sink);
+        }
+        inner.recording = None;
+        drop(inner);
+        sink.lost(Lost::Microphone);
+        None
+    }
+
+    /// Where a recording of the game gets the voices from now on; none ends it. What the player hears and
+    /// sends does not change with it.
+    pub fn set_heard_sink(&self, sink: Option<Arc<dyn HeardSink>>) {
+        let mut inner = self.lock();
+        inner.own_from = Kept::Open;
+        inner.heard_sink = sink;
+    }
+
+    /// Where the player's own voice from the microphone `named` goes for a recording of the game,
+    /// if one is under way and that is the player's own microphone.
+    pub(crate) fn own_sink(&self, named: Option<&str>) -> Option<Arc<dyn HeardSink>> {
+        let mut inner = self.lock();
+        let sink = inner.heard_sink.clone()?;
+        inner.own_from.takes(named).then_some(sink)
+    }
+
+    /// Where the voices go for a recording of the game, if one is under way.
+    pub(crate) fn heard_sink(&self) -> Option<Arc<dyn HeardSink>> {
+        self.lock().heard_sink.clone()
     }
 
     /// One captured frame at peak `level`: whether speech `went` out with it.
@@ -489,6 +588,9 @@ impl Voice {
             inner.status.capture = Capture::Unavailable;
             inner.status.transmitting = false;
             inner.status.message = message;
+            if let Some(sink) = inner.recording.take() {
+                sink.lost(Lost::Failed);
+            }
         }
     }
 

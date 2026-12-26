@@ -244,6 +244,7 @@ fn speech_needs_voice_a_seat_with_a_position_and_a_well_formed_frame() {
         sequence: 1,
         volume: voice::DEFAULT_VOLUME,
         effect: romevi_session::voice_effect::NO_EFFECT,
+        recordable: false,
         speech: b"opus",
     })
     .unwrap();

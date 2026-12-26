@@ -19,7 +19,10 @@ use std::{
 
 fn bundle(name: &str, script: &str) -> CachedResource {
     let files = BTreeMap::from([
-        ("manifest.lua".to_owned(), b"script 'main.lua'".to_vec()),
+        (
+            "manifest.lua".to_owned(),
+            b"script 'main.lua'\npermissions { email = 'Receipts', about = 'A card' }".to_vec(),
+        ),
         ("main.lua".to_owned(), script.as_bytes().to_vec()),
     ]);
     CachedResource {
@@ -241,7 +244,7 @@ fn a_profile_is_a_promise_of_what_is_shared_and_refused() {
     let errors = printed(&runtime.drain());
     let expected = [
         "A profile has no 'emial'. Did you mean 'email'?",
-        "player:GetProfile: ask for one or more of avatar, username, nickname, email, about, screenshots",
+        "player:GetProfile: ask for one or more of avatar, username, nickname, email, about",
         "player:GetProfile: argument 1 (fields) must be a list of field names, such as { 'username' }, not number",
         "Player.GetProfile: call it on a player, with a colon: player:GetProfile(...)",
         "Player.GetProfile: call it on a player, with a colon: player:GetProfile(...)",

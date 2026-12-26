@@ -34,9 +34,13 @@ pub struct Manifest {
     /// With a page: every `files` entry as written, patterns included; the server expands them.
     #[serde(default)]
     pub ui_files: Vec<String>,
-    /// With a page: the sites on the web it may reach, as `nui::check_site` keeps them.
+    /// The sites on the web its pages may reach, as `nui::check_site` keeps them.
     #[serde(default)]
     pub ui_sites: Vec<String>,
+    /// What it wants of players, a name of `permission::NAMES` each, and the reason they read
+    /// before they join.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub permissions: Vec<(String, String)>,
     #[serde(default)]
     pub description: Option<String>,
     #[serde(default)]
@@ -61,6 +65,11 @@ pub struct Manifest {
 }
 
 impl Manifest {
+    /// Whether it names `name` in `permissions`.
+    pub fn wants(&self, name: &str) -> bool {
+        self.permissions.iter().any(|(named, _)| named == name)
+    }
+
     /// The manifest `manifest.lua` holding `bytes`.
     pub fn parse(bytes: &[u8]) -> Result<Self, ManifestError> {
         Self::parse_file(FILE_BEFORE, bytes)
@@ -107,14 +116,7 @@ impl Manifest {
                 if let Some(refusal) = reading.page_only.take() {
                     return Err(Read::Manifest(refusal));
                 }
-                if !reading.sites.is_empty() {
-                    reading.notes.push(note(
-                        reading.sites_at,
-                        "`ui_sites` does nothing without `ui_page` or `dui_pages`; ignored"
-                            .to_owned(),
-                    ));
-                }
-                (None, Vec::new(), Vec::new())
+                (None, Vec::new(), reading.sites)
             }
         };
         let [scripts, files, dependencies, replace, maps] =
@@ -146,6 +148,7 @@ impl Manifest {
             gfx_movies: reading.gfx_movies,
             ui_files,
             ui_sites,
+            permissions: reading.permissions,
             description: text("description"),
             author: text("author"),
             version: text("version"),

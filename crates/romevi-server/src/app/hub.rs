@@ -120,10 +120,15 @@ pub(crate) struct Hub {
     pub(crate) profiles: profiles::Broker,
     /// The running pages' files by hash: what `BLOB` serves.
     pub(crate) blobs: std::sync::RwLock<Arc<BTreeMap<String, Arc<Vec<u8>>>>>,
+    /// What the server wants of players, for their launchers to ask before a join.
+    pub(crate) wishes: std::sync::RwLock<Arc<crate::world::wishes::Told>>,
     /// The running resources' streamed assets: what `ASSETS` and `ASSET` serve.
     pub(crate) streamed: std::sync::RwLock<Arc<resources::assets::Published>>,
     /// What each player's game last said about the assets.
     pub(crate) asset_states: Mutex<resources::assets::States>,
+    /// The recordings of players under way, once the resources' host made them: what the capture
+    /// streams write to (`net::capture`).
+    pub(crate) recordings: std::sync::OnceLock<resources::recordings::Shared>,
     /// Every connection's asset downloads together (`assets_download_kib_total`).
     pub(crate) asset_pace: Mutex<resources::assets::pacing::Bucket>,
     /// The players' newest body poses and what each game was passed of them. Its lock is taken
@@ -267,17 +272,11 @@ impl Hub {
             .member(&self.principals(id, seat), romevi_script::ace::ADMINS)
     }
 
-    /// A script's `GetPlayerProfile` call for `player`: their portal account, and whether their
-    /// launcher shows prompts, go with it to the portal (profiles.rs).
+    /// A script's `player:GetProfile` call for `player`: their portal account goes with it to the
+    /// portal (profiles.rs).
     pub(crate) fn profile_call(&self, player: u64, id: u64, fields: Vec<String>) {
-        let (account, lease) = self
-            .world(|lobby| {
-                let seat = lobby.seats.get(&PlayerId::new(player))?;
-                Some((seat.account.clone(), seat.link.launcher.clone()))
-            })
-            .unwrap_or_default();
-        let prompt = lease.is_some_and(|token| self.launchers.prompts(&token));
-        // The names every server gets, from the player's join ticket.
+        let account = self.world(|lobby| lobby.seats.get(&PlayerId::new(player))?.account.clone());
+        // The names every server gets, as the portal said them when the player signed in.
         let known = account
             .as_deref()
             .and_then(|account| self.accounts.get()?.names.of(account))
@@ -288,7 +287,6 @@ impl Hub {
             id,
             fields,
             account,
-            prompt,
             known,
         });
     }

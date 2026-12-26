@@ -140,6 +140,7 @@ impl Life {
             Ok(()) if self.engine.is_none() => {
                 let options = Options {
                     transport: &CARRIER,
+                    microphones: romevi_voice::microphone::of_windows(),
                     capture: Box::new(speech::Capture::default()),
                     playback: Box::new(speech::Playback::default()),
                 };

@@ -38,6 +38,8 @@ pub(super) enum Out {
     /// host running, or, when it lists sites and that host was started without the network,
     /// by the next one, started once the pages stop arriving ([`super::watchdog::Arrivals`]).
     Page(String),
+    /// The game is recorded with sound, or not any more ([`super::sound`]).
+    Sound,
     /// A file host `run` asked for, read here. One for an earlier host is dropped.
     File {
         run: u64,
@@ -67,9 +69,9 @@ pub(super) struct Shown {
 
 impl Shown {
     /// The sites its page may reach: those of its list the player allowed for this server
-    /// (`crate::pages::site_consent`).
+    /// (`crate::pages::permissions`).
     pub(super) fn sites(&self) -> Vec<String> {
-        crate::pages::site_consent::allowed(&self.page.resource, &self.page.index.sites)
+        crate::pages::permissions::sites(&self.page.index.sites)
     }
 
     /// What the host is told of it: its index with only the sites it may reach. Its version
@@ -370,6 +372,9 @@ impl Nui {
                 ipc::write(output, &view)?;
             }
         }
+        if super::sound::wanted() {
+            ipc::write(output, &super::sound::sound_for(host))?;
+        }
         Ok(())
     }
 }
@@ -536,7 +541,7 @@ fn listen(
 /// out, or memory that cannot be handed (said in the log).
 pub(super) fn view_for(host: &launch::Host, id: u32) -> Option<ToHost> {
     let (resource, page, picture, memory) = crate::pages::dui::view(id)?;
-    match host.hand(&memory.0) {
+    match host.hand(memory.0.handle()) {
         Ok(frame) => Some(ToHost::View {
             view: id,
             resource,

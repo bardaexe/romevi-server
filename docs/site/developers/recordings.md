@@ -1,0 +1,187 @@
+---
+title: Recordings of players
+description: Record a player's game with player:RecordScreen; the player allows it in their launcher before they join, sees there what runs, and can end it.
+audience: developers
+order: 18
+section: The shared world
+---
+
+# Recordings of players
+
+[`player:RecordScreen(options)`](ref:method/Player:RecordScreen) records a player's game, its picture and
+its sound, into a file of your resource's on the server, for as long as your script, the player and the
+server's limits allow. The player decides whether your server may, in their launcher, before they join; their
+game refuses a recording they did not allow, whatever your server sends. Their launcher lists it for as
+long as it runs. Your manifest names what for, and the player reads it:
+
+```lua
+permissions {
+    screen     = 'A replay of your race',
+    microphone = 'Your voice in the replay',
+}
+```
+
+```lua
+Command.Register('clip', function(player)
+    local ok, recording = pcall(function()
+        return player:RecordScreen():Await()
+    end)
+    if not ok then return 'No clip: ' .. tostring(recording) end
+    Thread.Wait(10000)
+    local file = recording:Stop():Await()
+    return ('Saved %s: %.0f seconds'):format(file.name, file.seconds)
+end)
+```
+
+## What the player decides, and when
+
+Their launcher asks them once, before they join, together with everything else your server's resources
+want ([Permissions](manifest.md#permissions)). They allow it for your server, for this visit, or not at
+all; a no keeps nobody out. Nothing is asked while they play. A resource whose manifest does not name
+`screen` gets an error at the call.
+
+## What the player sees and can do
+
+- Nothing in the game shows that it records; their launcher said so when it asked.
+- Their launcher lists every recording that runs, under **Settings › General › Privacy** (Home opens
+  it over the game): your server's name, what is recorded and since when, and a button that ends it. A
+  recording starts only once it is listed there.
+- A recording ends by itself after the time the server's owner allows (10 minutes unless set).
+- Taking their answer back in the launcher ends a recording within a couple of seconds.
+
+## What your script gets
+
+The promise resolves with a [`Recording`](ref:class/Recording) once the player's game started it,
+and rejects with why not:
+
+| Reason | What it means |
+| --- | --- |
+| `the player did not allow recording their game` | They said no, or took their yes back |
+| `the player was not asked about recording their game before joining; they are asked at their next join` | Your resource started, or came to name `screen`, after they joined |
+| `the player has no launcher to be asked about recording their game` | There is none (a bot), or it does not answer |
+
+It also rejects when the name is taken or not a name, recordings
+are off or full on this server, as many are under way as the server allows, the player is being recorded
+already, or their game does not answer within 30 seconds.
+
+- `recording.Name` is its file's name (`screen-1-1767225600.mp4` when you give no `name`),
+  `recording.Active` whether it still records, and
+  [`recording:GetSeconds()`](ref:method/Recording:GetSeconds) and
+  [`recording:GetBytes()`](ref:method/Recording:GetBytes) how much it kept.
+- [`recording:Stop()`](ref:method/Recording:Stop) ends it and resolves with its
+  [`RecordingFile`](ref:shape/RecordingFile) (`name`, `kind`, `bytes`, `seconds`) once the rest
+  came.
+- [`Recording.OnEnded`](ref:hook/Recording.OnEnded) says how each one ended:
+
+| Reason | What happened |
+| --- | --- |
+| `stopped` | Your script stopped it, or your resource stopped |
+| `player` | The player ended it in their launcher |
+| `revoked` | The player took their answer back in the launcher |
+| `hidden` | They were away from the game for ten seconds (another window was in front, the game was minimised) |
+| `length` | It ran as long as the server allows ([`recordings_max_minutes`](ref:setting/recordings_max_minutes)) |
+| `slow` | The player's game could not send it as fast as it recorded |
+| `left` | The player left the server |
+| `full` | The server's room for recordings is full |
+| `failed` | Something else went wrong (the encoder stopped working, their launcher closed) |
+
+## Recording the game
+
+`player:RecordScreen(options)` records the game's picture as the player sees it, without any page
+of your server's or the framework's (as a [screenshot](captures.md) is), and its sound, into an MP4
+file. Its kind is `screen`.
+
+```lua
+Command.Register('replay', function(player)
+    local ok, recording = pcall(function()
+        return player:RecordScreen({ fps = 30 }):Await()
+    end)
+    if not ok then return 'No replay: ' .. tostring(recording) end
+    Thread.Wait(60000)
+    local file = recording:Stop():Await()
+    return ('Saved %s: %.0f seconds, %d bytes'):format(file.name, file.seconds, file.bytes)
+end)
+```
+
+| Option | Default | What it is |
+| --- | --- | --- |
+| `name` | `screen-<player id>-<unix seconds>` | The file's name, without `.mp4` |
+| `width` | `640` | The most pixels wide, 320 to 1280: the picture is scaled down by a whole step to fit, keeping its shape |
+| `fps` | `15` | Frames a second, 5 to 30 |
+| `kbps` | `800` | The bitrate in kbit/s, 200 to 4000; the server lowers it to [`recordings_max_screen_kbps`](ref:setting/recordings_max_screen_kbps) (1500 unless set). The sound's 96 kbit/s come on top |
+| `sound` | `true` | Whether it has [sound](#its-sound) |
+
+- Frames are taken only while the player is at the game: none while another window is in front, and
+  after ten seconds of that the recording ends (`hidden`).
+- A page you show on the player's in-game phone is part of the game's picture, so it is in the
+  recording. Pages over the game are not.
+- The player's own Windows encodes it (H.264) on the processor, whatever their graphics card. The
+  encoder is tried before the recording starts: a PC without one that works (such as a Windows N
+  edition without its media features) refuses with `this PC has no video encoder
+  that works`, and one that stops working later ends the recording (`failed`). The game goes on either
+  way. A game drawn in HDR is refused too, as for screenshots. Tested on Windows 11 with an NVIDIA
+  card only; recordings of the game were never tried on Linux (Wine or Proton).
+- `recording.Kind` is `'screen'`. Its file is H.264 and AAC in fragmented MP4, about 400 MB an hour at
+  800 kbit/s and 1.8 GB at 4000. A key frame comes every two seconds, and every part written
+  ends a whole fragment, so a recording cut off still plays up to its last second. It plays in a
+  desktop player and in a browser; in a page it plays where the player's Windows can decode
+  H.264.
+- The player's game sends it as fast as it records, at the lowest priority of their connection.
+  A connection too slow for the bitrate ends it (`slow`).
+
+### Its sound
+
+In a recording of the game are:
+
+- the game's own sound, as the player's settings in the game make it;
+- what your server's pages play, although their picture is not in it;
+- the voices the player hears of **players who allowed your server to record their microphone**, as the
+  player hears them: from where they stand, through their effect, as loud as they set them;
+- the player's own voice while they talk, if they allowed their microphone too, and only from the
+  microphone they chose.
+
+Not in it are the voices of everyone else (the player goes on hearing them, and nothing in the recording
+says that somebody spoke) and other programs on their PC. An answer given or
+taken back counts from the next moment on, also in the middle of a sentence. For voices to be in it,
+your manifest names `microphone` beside `screen`:
+
+```lua
+permissions {
+    screen     = 'A replay of your race',
+    microphone = 'Your voice in the replay',
+}
+```
+
+- Their Windows volume does not change it, and neither does muting the game in Windows.
+- While the player is not at the game, there is no sound in it either: that time is silent.
+- `recording.Sound` says whether it has sound. When the player's PC cannot record it, the picture is
+  recorded without, and `recording.SilentReason` says why. `sound = false` leaves it out.
+
+## The files
+
+A recording is an MP4 file in your resource's own folder of recordings, apart from its [files](storage.md). Every part written is a whole file, so
+a recording cut off (the player left, the server stopped) still plays.
+
+- [`Recording.List()`](ref:function/Recording.List) and
+  [`Recording.GetInfo(name)`](ref:function/Recording.GetInfo) say what is kept.
+- [`Recording.Read(name, offset, length)`](ref:function/Recording.Read) gives a piece of at most
+  1 MiB, to hand on to a page or over [HTTP](http.md) a piece at a time.
+- [`Recording.Delete(name)`](ref:function/Recording.Delete) deletes one (not while it records),
+  and [`Recording.GetUsage()`](ref:function/Recording.GetUsage) says how much room they take.
+
+The server's owner sets how much your resource may keep
+([`recordings_max_resource_mb`](ref:setting/recordings_max_resource_mb), 1 GiB unless set; `0`
+turns recordings off), how much every resource keeps together, how many recordings may run at
+once, how long one runs and the most bitrate of a screen recording. Nothing deletes a recording by
+itself: your resource does.
+
+## Handle it with care
+
+A recording is what the player's game showed, and may hold voices: personal data. Record only what your
+server needs, say why in the manifest and on your server's page, and delete what you no longer need. Your game mode must
+work for a player who allows nothing.
+
+## See also
+
+- [Screenshots of players](captures.md): asked and shown the same way.
+- [Voice](voice.md): how players talk on your server.

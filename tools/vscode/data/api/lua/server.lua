@@ -560,6 +560,26 @@
 ---@field shared table<string, string> Each field the player shares, with its value: `{ username = 'ana' }`.
 ---@field refused string[] Every other field asked for: `{ 'avatar' }`.
 
+---What `player:RecordScreen` takes.
+---@class RecordScreenOptions
+---@field name string? Its file's name without its extension: 1 to 64 of A-Z a-z 0-9 _ -. `screen-<player id>-<unix seconds>` when left out.
+---@field width integer? The most pixels wide, 320 to 1280; 640 when left out. The picture is scaled down by a whole step to fit, keeping its shape.
+---@field fps integer? Frames a second, 5 to 30; 15 when left out.
+---@field kbps integer? The bitrate in kbit/s, 200 to 4000; 800 when left out. Lowered to `recordings_max_screen_kbps`. The sound's 96 kbit/s come on top.
+---@field sound boolean? Whether it has sound; yes when left out.
+
+---A recording on the server.
+---@class RecordingFile
+---@field name string Its whole name, with its extension.
+---@field kind 'screen' What it is of.
+---@field bytes integer Its size.
+---@field seconds number How long it is.
+
+---What `Recording.GetUsage` gives.
+---@class RecordingUsage
+---@field bytes integer The bytes this resource's recordings take, those under way too.
+---@field allowed integer The most they may take (`recordings_max_resource_mb`); 0 when recordings are off.
+
 ---How `ScreenText.Set` shows a text.
 ---@class ScreenTextOptions
 ---@field x? number Across, 0 to 1 from the left: where the first line starts (its middle with `align = 'centre'`, its end with `'right'`). 0.5 when left out.
@@ -11247,23 +11267,24 @@ function Player_methods:SetSeesAll(enabled) end
 ---@return boolean
 function Player_methods:GetSeesAll() end
 
----A photo of the player's game, as a PNG; only while the player shares screenshots with this server.
+---A screenshot of the player's game, as a PNG; only when the player allowed it before they joined.
 ---
----`screenshots` is a permission of the player's ROME VI profile, decided like the profile's other
----fields: every call asks the player's decision first, as `player:GetProfile('screenshots')` does.
----A player who has not decided yet is asked in their launcher and in their game (two minutes to
----answer); a player who refuses, or has no ROME VI account, gets no photo taken.
+---The resource's manifest names `screenshots` in `permissions`, with the reason the player reads in their
+---launcher before they join; without it the call is an error. Nobody is asked while playing, and nothing in
+---the game shows a screenshot being taken; the player's launcher tells when the last one was.
 ---
----Once it is shared, the player's game takes the frame as the game drew it, before any page or menu
----of the server's or of ROME VI's is drawn on it, scaled down to at most `width` pixels wide. The
----promise resolves with a `Photo`. It rejects with why: `the player does not share screenshots with
----this server`, the portal could not be reached, the game could not read its frame (an HDR
----picture), or the game did not send the photo within 30 seconds.
+---If they allow it, the player's game takes the frame as the game drew it, before any page or menu of
+---the server's or of ROME VI's is drawn on it, scaled down to at most `width` pixels wide, and
+---sends it. The promise resolves with a `Photo`. It rejects with why: `the player did not allow
+---screenshots`, `the player was not asked about screenshots before joining; they are asked at their next
+---join`, `the player has no launcher to be asked about
+---screenshots`, the game could not read its frame (an HDR
+---picture), or the game did not send the screenshot within 30 seconds.
 ---
----The photo is personal data: what is on the player's screen. Keep it only as long as your server
----needs it.
+---The screenshot is personal data: what is on the player's screen. Keep it only as long as your
+---server needs it.
 ---
----**Take a small photo of a player's game for a report**
+---**Take a small screenshot of a player's game for a report**
 ---```lua
 ---Command.Register('photo', function(_, args)
 ---    local player = Player.Get(args[1])
@@ -11274,24 +11295,24 @@ function Player_methods:GetSeesAll() end
 ---end, { restricted = true, params = { { name = 'id', type = 'integer' } } })
 ---```
 ---
----See: ref:method/Player:GetProfile, ref:shape/Photo
----@param width integer? The widest the photo is, 64 to 1280 pixels; 640 when left out. A wider frame is scaled down to fit.
+---See: ref:manifest/permissions, ref:shape/Photo
+---@param width integer? The widest the screenshot is, 64 to 1280 pixels; 640 when left out. A wider frame is scaled down to fit.
 ---@return Promise # Resolves with a `Photo`.
 function Player_methods:TakePhoto(width) end
 
 ---Asks the portal for some fields of the player's ROME VI profile; the player decides what this server gets.
 ---
 ---The fields are `avatar` (an `https://` address of their picture), `username`, `nickname`, `email`
----and `about`, and the permission `screenshots` (shared, it is `''`: `player:TakePhoto` may take
----photos of the player's game). The values come from the ROME VI portal, never from the player's
+---and `about`. The values come from the ROME VI portal, never from the player's
 ---PC.
 ---
 ---Every server gets a player's `avatar`, `username` and `nickname`: the player cannot refuse them,
 ---and they are answered at once. A player who chose no nickname, or has no picture, has `''`.
 ---
----The player decides the other fields for this server: a field they have not decided yet is asked
----in their launcher and in their game, at most once per field in a play session, and they have two
----minutes to answer; a field they do not answer is refused. A shared field they left empty is `''`,
+---The player decides `email` and `about` before they join, in their launcher; the resource's manifest names
+---the field in `permissions` with the reason they read, and asking for one it does not name is an error in
+---the script. A field they did not allow, or were not asked about, is refused; nobody is asked while
+---playing. A shared field they left empty is `''`,
 ---and `email` is shared only while it is verified on the portal.
 ---
 ---The promise resolves with a `Profile`. A player without a ROME VI account, or a server without a
@@ -11307,9 +11328,53 @@ function Player_methods:TakePhoto(width) end
 ---```
 ---
 ---See: ref:shape/Profile
----@param fields ('avatar'|'username'|'nickname'|'email'|'about'|'screenshots')[] The fields wanted; one name alone is taken too.
+---@param fields ('avatar'|'username'|'nickname'|'email'|'about')[] The fields wanted; one name alone is taken too.
 ---@return Promise # Resolves with a `Profile`.
 function Player_methods:GetProfile(fields) end
+
+---Records the player's game into an MP4 file of this resource's, if they allowed it before they joined.
+---
+---The resource's manifest names `screen` in `permissions`, with the reason the player reads in their
+---launcher before they join; without it the call is an error. It records the game's picture as they see it, without any
+---page of the server's or the framework's. A frame is
+---taken only while they are at the game. The player's own Windows encodes it
+---as H.264 and AAC (about 400 MB an hour at 800 kbit/s with sound); every part written ends a whole
+---fragment, so a recording cut off still plays.
+---
+---Its sound is the game's, what the server's pages play, the player's own voice while they talk, if they
+---allowed `microphone` here, and the voices they hear of players who allowed it. The voices of everyone
+---else are left out: the player goes on hearing them. Sounds of other programs are not in it, and their
+---Windows volume does not change it. When their PC cannot record sound, the picture is recorded without it
+---`recording.Sound` is false and `recording.SilentReason` says why.
+---
+---The promise resolves with the `Recording` once their game started it. It rejects with why:
+---`the player did not allow recording their game`, `the player was not asked about recording their
+---game before joining; they are asked at their next join`, `the player has no launcher to be asked
+---about recording their game`, the name is taken or not a name, recordings are off
+---or full on this server, as many are under way as the server allows, the player is being recorded already,
+---or their game did not answer within 30 seconds; also with
+---`this PC has no video encoder that works` (a Windows without one, some Wine or Proton setups) or when the
+---game draws in HDR. The bitrate is lowered to the owner's `recordings_max_screen_kbps`.
+---
+---What was on the player's screen is personal data: keep it only as long as your server needs it.
+---
+---**Record a minute of a player's race**
+---```lua
+---Command.Register('replay', function(player)
+---    local ok, recording = pcall(function()
+---        return player:RecordScreen({ fps = 30 }):Await()
+---    end)
+---    if not ok then return 'No replay: ' .. tostring(recording) end
+---    Thread.Wait(60000)
+---    local file = recording:Stop():Await()
+---    return ('Saved %s: %.0f seconds, %d bytes'):format(file.name, file.seconds, file.bytes)
+---end)
+---```
+---
+---See: ref:class/Recording, ref:setting/recordings_max_screen_kbps
+---@param options RecordScreenOptions?
+---@return Promise # Resolves with a `Recording`.
+function Player_methods:RecordScreen(options) end
 
 ---A player connected to the server.
 ---@class romevi.class.Player
@@ -12129,6 +12194,198 @@ function Promise.First(promises) end
 ---@param fn fun(item: any): any
 ---@return Promise
 function Promise.Map(items, fn) end
+
+---A recording of a player's game, kept by the server as a file of this resource's.
+---
+---`player:RecordScreen` makes one, if the player allowed it in their launcher
+---before they joined. Nothing in the game shows that it records; their launcher lists it for as long as it
+---runs, with a button to end it. It records for as long as the script, the player and the server's limits
+---allow, into an MP4 file in this resource's recordings
+---on the server (`Recording.List`). Each part written is a whole file, so a
+---recording cut off (the player left, the server stopped) still plays.
+---
+---A recording ends when the script stops it, the player ends it in their launcher, takes their yes back
+---in the launcher, or minimises the game for long; when the player's game cannot send it fast
+---enough; when the player leaves; when the resource stops; or when the server's room for
+---recordings is full. `Recording.OnEnded` says how.
+---
+---**Keep ten seconds of a player's game**
+---```lua
+---Command.Register('clip', function(player)
+---    local ok, recording = pcall(function()
+---        return player:RecordScreen():Await()
+---    end)
+---    if not ok then return 'No clip: ' .. tostring(recording) end
+---    Thread.Wait(10000)
+---    local file = recording:Stop():Await()
+---    return ('Saved %s: %.0f seconds'):format(file.name, file.seconds)
+---end)
+---```
+---@class Recording
+---@field Id integer Its number on this server.
+---@field Player Player? The player it records; nil once they left.
+---@field Kind 'screen' What it records: `'screen'`, the game's picture and sound.
+---@field Name string Its file's whole name, with its extension (`race.mp4`).
+---@field Sound boolean Whether it has sound: always for a voice; for the game's picture, unless the script wanted none or their PC cannot record it (`recording.SilentReason`).
+---@field SilentReason string? Why a recording of the game has no sound though the script wanted it, in the words of the player's game; nil otherwise.
+---@field Active boolean Whether it is still recording.
+local Recording_methods = {}
+
+---Ends it: a promise of its file once the player's game sent the rest.
+---
+---Rejects with `nothing was recorded` when no frame was kept. On a recording that ended already, settles at once.
+---
+---**Stop a recording and keep its file's name**
+---```lua
+---local function finish(recording, notes)
+---    local ok, file = pcall(function() return recording:Stop():Await() end)
+---    if ok then notes[#notes + 1] = file.name end
+---    return ok
+---end
+---```
+---@return Promise # Resolves with a `RecordingFile`.
+function Recording_methods:Stop() end
+
+---How many bytes it has kept so far.
+---
+---**Stop a recording past a size**
+---```lua
+---local function watch(recording)
+---    while recording.Active do
+---        if recording:GetBytes() > 1024 * 1024 then recording:Stop() end
+---        Thread.Wait(1000)
+---    end
+---end
+---```
+---@return integer
+function Recording_methods:GetBytes() end
+
+---How many seconds it has kept so far.
+---
+---**Stop a recording after a minute**
+---```lua
+---local function limit(recording)
+---    while recording.Active and recording:GetSeconds() < 60 do
+---        Thread.Wait(1000)
+---    end
+---    if recording.Active then recording:Stop() end
+---end
+---```
+---@return number
+function Recording_methods:GetSeconds() end
+
+---A recording of a player's game, kept by the server as a file of this resource's.
+---@class romevi.class.Recording
+Recording = {}
+
+---Whether a value is a `Recording`.
+---
+---**Check a value before stopping it**
+---```lua
+---local recordings = {}
+---local function stop(id)
+---    local value = recordings[id]
+---    if Recording.Is(value) and value.Active then value:Stop() end
+---    recordings[id] = nil
+---end
+---```
+---@param value any Anything.
+---@return boolean
+function Recording.Is(value) end
+
+---This resource's recordings on the server, by name (not those under way).
+---
+---**List this resource's recordings**
+---```lua
+---Command.Register('recordings', function()
+---    local lines = {}
+---    for _, file in ipairs(Recording.List()) do
+---        lines[#lines + 1] = ('%s %.0fs %d bytes'):format(file.name, file.seconds, file.bytes)
+---    end
+---    return #lines > 0 and table.concat(lines, '\n') or 'None yet'
+---end, { restricted = true })
+---```
+---@return RecordingFile[]
+function Recording.List() end
+
+---One of this resource's recordings, or nil when there is none of that name.
+---
+---**Say how long a recording is**
+---```lua
+---Command.Register('recording-info', function(_, args)
+---    local file = Recording.GetInfo(args[1])
+---    if not file then return 'No such recording' end
+---    return ('%s: %.1f seconds, %d bytes'):format(file.name, file.seconds, file.bytes)
+---end, { restricted = true, params = { { name = 'name', type = 'string' } } })
+---```
+---@param name string Its whole name, with its extension (`hello.ogg`).
+---@return RecordingFile?
+function Recording.GetInfo(name) end
+
+---A piece of one of this resource's recordings, to hand on (to a page, over HTTP).
+---
+---At most 1 MiB a call; an empty string past the end. Raises when there is no such recording.
+---
+---**Count a recording's bytes, a piece at a time**
+---```lua
+---Command.Register('recording-size', function(_, args)
+---    local offset = 0
+---    while true do
+---        local piece = Recording.Read(args[1], offset, 65536)
+---        if #piece == 0 then break end
+---        offset = offset + #piece
+---    end
+---    return ('%d bytes'):format(offset)
+---end, { restricted = true, params = { { name = 'name', type = 'string' } } })
+---```
+---@param name string Its whole name, with its extension.
+---@param offset integer? The first byte, from 0; 0 when left out.
+---@param length integer? How many bytes, 1 to 1048576; 1 MiB when left out.
+---@return string # The bytes.
+function Recording.Read(name, offset, length) end
+
+---Deletes one of this resource's recordings: whether there was one.
+---
+---A recording under way cannot be deleted: stop it first.
+---
+---**Delete a recording**
+---```lua
+---Command.Register('recording-delete', function(_, args)
+---    return Recording.Delete(args[1]) and 'Deleted' or 'No such recording'
+---end, { restricted = true, params = { { name = 'name', type = 'string' } } })
+---```
+---@param name string Its whole name, with its extension.
+---@return boolean
+function Recording.Delete(name) end
+
+---How much this resource's recordings take on the server, and how much they may.
+---
+---**Say how much room the recordings take**
+---```lua
+---Command.Register('recording-room', function()
+---    local usage = Recording.GetUsage()
+---    return ('%d of %d bytes'):format(usage.bytes, usage.allowed)
+---end, { restricted = true })
+---```
+---@return RecordingUsage
+function Recording.GetUsage() end
+
+---One of this resource's recordings ended.
+---
+---`reason` is `stopped` (the script or the resource stopped it), `player` (they ended it in their launcher),
+---`revoked` (they took their yes back in the launcher), `hidden` (another window was in
+---front for ten seconds), `length` (it ran as long as the server allows),
+---`slow` (their game could not send it fast enough), `left` (they left the server), `full` (the server's room for recordings is full) or `failed`.
+---
+---**Say why a recording ended**
+---```lua
+---Recording.OnEnded(function(recording, reason, file)
+---    print(('%s ended (%s), %s'):format(recording.Name, reason, file and (file.bytes .. ' bytes') or 'nothing kept'))
+---end)
+---```
+---@param fn fun(recording: Recording, reason: string, file: RecordingFile?) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Recording.OnEnded(fn) end
 
 ---How groups of peds feel about each other.
 ---

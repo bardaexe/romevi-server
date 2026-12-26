@@ -7,7 +7,7 @@
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
 
 [["ref:method/Player:TakePhoto"]]
-title = "Take a small photo of a player's game for a report"
+title = "Take a small screenshot of a player's game for a report"
 lua = '''
 Command.Register('photo', function(_, args)
     local player = Player.Get(args[1])

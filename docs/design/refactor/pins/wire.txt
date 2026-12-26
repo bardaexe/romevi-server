@@ -35,6 +35,8 @@ packet.to_client.order.money	{"t":"order","order":"money","cash":1500,"bank":200
 packet.to_client.order.mapPart	{"t":"order","order":"mapPart","part":15180641337967018013,"shown":false}
 packet.to_client.order.sceneryHide	{"t":"order","order":"sceneryHide","model":3013873767313607485,"at":[-990.25,-2700.0,20.5],"hidden":true}
 packet.to_client.order.photo	{"t":"order","order":"photo","id":7,"width":640}
+packet.to_client.order.record	{"t":"order","order":"record","id":4,"kind":"screen","video":{"width":640,"fps":15,"kbps":800},"sound":true}
+packet.to_client.order.recordStop	{"t":"order","order":"recordStop","id":4}
 packet.to_client.order.model	{"t":"order","order":"model","model":81985529216486895}
 packet.to_client.order.particlePlay	{"t":"order","order":"particlePlay","asset":1511787822,"name":195939070,"position":[1.0,-2.5,30.25],"rotation":[0.0,0.0,90.0],"look":{"scale":2.0,"alpha":0.5,"tint":[1.0,0.0,0.0]}}
 packet.to_client.order.particlesPut	{"t":"order","order":"particlesPut","effects":[{"id":3,"asset":1511787822,"name":195939070,"position":[0.0,0.0,1.0],"rotation":[0.0,0.0,0.0],"entity":1048576,"look":{"scale":1.0,"alpha":1.0}}]}
@@ -136,6 +138,10 @@ packet.to_server.ammo_report	{"t":"ammo.report","ammo":195939070,"rounds":0}
 packet.to_server.money_moved	{"t":"money.moved","cash":-250,"bank":250}
 packet.to_server.photo_part	{"t":"photo.part","id":7,"index":0,"count":1,"width":640,"height":360,"png":"iVBORw0KGgo="}
 packet.to_server.photo_failed	{"t":"photo.failed","id":8,"why":"the game draws in HDR"}
+packet.to_server.record_started	{"t":"record.started","id":4,"silent":"no encoder"}
+packet.to_server.record_refused	{"t":"record.refused","id":5,"why":"the player did not allow it"}
+packet.to_server.record_ended	{"t":"record.ended","id":4,"end":"player"}
+packet.to_server.voice_recordable	{"t":"voice.recordable","on":true}
 packet.to_server.map_object	{"t":"map.object","model":17297481743799992047,"position":[12.5,-40.25,30.0],"state":2}
 packet.to_server.guard_note	{"t":"guard.note","data":"AQID"}
 packet.to_server.script_effect	{"t":"script.effect","resource":"hud","effects":3}

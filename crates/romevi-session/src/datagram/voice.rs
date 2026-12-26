@@ -10,7 +10,9 @@
 //!
 //! ```text
 //! [8..16]  speaker   u64 little-endian, the player who spoke
-//! [16]     how       0 = near (positioned, fading out at the range), 1 = on a channel
+//! [16]     how       0 = near (positioned, fading out at the range), 1 = on a channel; and bit 7
+//!                    (0x80) when the speaker lets this server record their voice: only then may a
+//!                    recording of the listener's game hold this frame
 //! [17..21] range     f32 little-endian, metres: how far the voice carries (0 on a channel)
 //! [21..33] at        3 × f32 little-endian, metres: where the speaker is (0 on a channel)
 //! [33]     volume    0 to 200: how loud this listener hears this speaker, in percent, as a
@@ -54,6 +56,8 @@ pub const MAX_SPEECH: usize = CHUNK - RELAYED_HEADER;
 const NEAR: u8 = 0;
 /// `how`: heard on a channel.
 const CHANNEL: u8 = 1;
+/// The bit of `how` that says the speaker lets the server record their voice.
+const RECORDABLE: u8 = 0x80;
 /// Where the payload's parts start: the way it is heard, the range, the place, the volume.
 const HOW_AT: usize = 8;
 const RANGE_AT: usize = 9;
@@ -82,6 +86,8 @@ pub struct Relayed<'a> {
     /// The id of the effect this listener hears this frame through (1 to [`MAX_EFFECTS`]), or
     /// [`NO_EFFECT`](crate::voice_effect::NO_EFFECT).
     pub effect: u8,
+    /// The speaker lets this server record their voice.
+    pub recordable: bool,
     pub speech: &'a [u8],
 }
 
@@ -128,7 +134,11 @@ pub fn relay(frame: &Relayed<'_>) -> Result<Vec<u8>, Error> {
     };
     let mut payload = Vec::with_capacity(RELAYED_HEADER + frame.speech.len());
     payload.extend_from_slice(&frame.speaker.to_le_bytes());
-    payload.push(how);
+    payload.push(if frame.recordable {
+        how | RECORDABLE
+    } else {
+        how
+    });
     payload.extend_from_slice(&range.to_le_bytes());
     for axis in at {
         payload.extend_from_slice(&axis.to_le_bytes());
@@ -160,7 +170,8 @@ pub fn relayed(bytes: &[u8]) -> Result<Relayed<'_>, Error> {
     };
     let range = float(RANGE_AT)?;
     let at = [float(PLACE_AT)?, float(PLACE_AT + 4)?, float(PLACE_AT + 8)?];
-    let heard = match payload[HOW_AT] {
+    let recordable = payload[HOW_AT] & RECORDABLE != 0;
+    let heard = match payload[HOW_AT] & !RECORDABLE {
         NEAR if usable(range, at) => Heard::Near { range, at },
         CHANNEL => Heard::Channel,
         _ => return Err(Error::BadFrame),
@@ -175,6 +186,7 @@ pub fn relayed(bytes: &[u8]) -> Result<Relayed<'_>, Error> {
         sequence: packet.sequence,
         volume,
         effect,
+        recordable,
         speech: &payload[RELAYED_HEADER..],
     })
 }
@@ -211,6 +223,7 @@ mod tests {
             sequence: 7,
             volume: 150,
             effect: NO_EFFECT,
+            recordable: false,
             speech: b"opus",
         };
         let down = relay(&near).unwrap();
@@ -244,6 +257,7 @@ mod tests {
             sequence: 1,
             volume: DEFAULT_VOLUME,
             effect: NO_EFFECT,
+            recordable: false,
             speech: &most,
         };
         let down = relay(&frame(Heard::Channel)).unwrap();
@@ -289,5 +303,27 @@ mod tests {
             })
             .is_err()
         );
+    }
+
+    #[test]
+    fn a_frame_says_whether_its_speaker_may_be_recorded_however_it_is_heard() {
+        let near = Heard::Near {
+            range: 8.5,
+            at: [1.0, 2.0, 3.0],
+        };
+        for heard in [near, Heard::Channel] {
+            for recordable in [false, true] {
+                let frame = Relayed {
+                    speaker: 3,
+                    heard,
+                    sequence: 7,
+                    volume: 100,
+                    effect: NO_EFFECT,
+                    recordable,
+                    speech: b"opus",
+                };
+                assert_eq!(relayed(&relay(&frame).unwrap()).unwrap(), frame);
+            }
+        }
     }
 }

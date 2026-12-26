@@ -6,7 +6,7 @@
 
 use super::*;
 use mlua::{Lua, Value};
-use romevi_session::{gfx, nui};
+use romevi_session::{gfx, nui, permission};
 use std::sync::Arc;
 
 /// The key functions, and an error for every other name the manifest reads.
@@ -18,6 +18,7 @@ pub(super) fn install(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
     install_dui_pages(lua, reading)?;
     install_gfx_movies(lua, reading)?;
     install_sites(lua, reading)?;
+    install_permissions(lua, reading)?;
     super::streamed::install_data_files(lua, reading)?;
     refuse_unknown(lua, reading)
 }
@@ -195,7 +196,7 @@ fn install_dui_pages(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
 /// `ui_sites` and `ui_site`: the sites the page may reach.
 fn install_sites(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
     for name in ["ui_sites", "ui_site"] {
-        key(lua, reading, name, move |reading, at, value| {
+        key(lua, reading, name, move |reading, _, value| {
             let given = match value {
                 Value::String(site) => vec![site.to_string_lossy()],
                 Value::Table(table) => {
@@ -233,9 +234,6 @@ fn install_sites(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
                     nui::MAX_SITES
                 )));
             }
-            if reading.sites_at.is_none() {
-                reading.sites_at = at;
-            }
             for site in sites {
                 if !reading.sites.contains(&site) {
                     reading.sites.push(site);
@@ -245,6 +243,57 @@ fn install_sites(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
         })?;
     }
     Ok(())
+}
+
+/// `permissions`: what the resource wants of players, each name with the reason they read.
+fn install_permissions(lua: &Lua, reading: &Shared) -> mlua::Result<()> {
+    key(lua, reading, "permissions", |reading, _, value| {
+        let Value::Table(table) = value else {
+            return Ok(Err(format!(
+                "`permissions` takes a table ({{ email = 'We send your receipts there' }}), not {}",
+                kind(value)
+            )));
+        };
+        let mut given = Vec::new();
+        for pair in table.pairs::<Value, Value>() {
+            let (Value::String(name), reason) = pair? else {
+                return Ok(Err(
+                    "`permissions` gives each name its reason: { email = 'We send your receipts there' }"
+                        .to_owned(),
+                ));
+            };
+            let name = name.to_string_lossy();
+            if !permission::NAMES.contains(&name.as_str()) {
+                let names = permission::NAMES;
+                return Ok(Err(match near(&name, names) {
+                    Some(close) => {
+                        format!("`permissions` has no `{name}` (did you mean `{close}`?)")
+                    }
+                    None => format!("`permissions` has no `{name}`; it has {}", names.join(", ")),
+                }));
+            }
+            let reason = match &reason {
+                Value::String(reason) => reason.to_string_lossy(),
+                _ => String::new(),
+            };
+            let Some(reason) = permission::checked_reason(&reason) else {
+                return Ok(Err(format!(
+                    "in `permissions`, `{name}` needs its reason in quotes, for the players to read: \
+                     one line of 1 to {} characters",
+                    permission::MAX_REASON
+                )));
+            };
+            given.push((name, reason.to_owned()));
+        }
+        given.sort();
+        for (name, reason) in given {
+            if reading.permissions.iter().any(|(known, _)| *known == name) {
+                return Ok(Err(format!("`permissions` names `{name}` twice")));
+            }
+            reading.permissions.push((name, reason));
+        }
+        Ok(Ok(()))
+    })
 }
 
 /// Every other name the manifest reads: an error that names it, and the closest key.

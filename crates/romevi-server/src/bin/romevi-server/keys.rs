@@ -4,7 +4,9 @@
 //! The profile store and the keys kept in it: the server key and the sign-in key.
 use anyhow::{Context, Result};
 use romevi_server::identity::auth::{Auth, PortalKeys, portal::DEFAULT_PORTAL};
+use romevi_server::portal::players::PublicProfiles;
 use std::path::Path;
+use std::sync::Arc;
 
 /// The profile store with sign-in. `blocked`: the extra name words of server.toml. Without a portal
 /// (the tools that only read the store) no portal keys are fetched.
@@ -16,7 +18,12 @@ pub(crate) fn open_accounts(path: &Path, blocked: &[String], portal: Option<&str
         Some(url) => PortalKeys::online(url, &store),
         None => PortalKeys::fixed(DEFAULT_PORTAL, Vec::new()),
     };
-    Auth::new(store, keys)
+    let auth = Auth::new(store, keys)?;
+    if let Some(url) = portal {
+        // Until the license is in use, and without one.
+        auth.asker.ask_of(Arc::new(PublicProfiles::of(url)));
+    }
+    Ok(auth)
 }
 
 /// The server's identity: its key, kept in the profile store, and a certificate made from it.

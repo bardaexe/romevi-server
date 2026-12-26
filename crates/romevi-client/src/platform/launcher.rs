@@ -264,6 +264,16 @@ fn refusal(reply: Reply) -> Error {
     }
 }
 
+/// One recording that runs, as the launcher is told of it ([`Request::CaptureRunning`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct RunningCapture {
+    pub id: u64,
+    /// What it records (`romevi_session::capture::Kind::name`).
+    pub kind: String,
+    /// How long it has run.
+    pub seconds: u64,
+}
+
 /// What the game asks of the launcher.
 #[derive(Debug, Serialize)]
 #[serde(tag = "op", rename_all = "kebab-case")]
@@ -299,28 +309,28 @@ pub enum Request {
     /// The game's last request. An older launcher does not know it and refuses; the game closes all
     /// the same.
     Offline { reason: String },
-    /// The profile prompt the player is being asked now (`GetPlayerProfile`, the server's
-    /// `romevi-server` `profiles.rs`), with the words to show it in, in the launcher's language:
-    /// answered `{prompt: null}` or `{prompt: {...}}` (`crate::pages::profile_prompt`). An older
-    /// launcher does not know it and refuses.
-    ProfilePrompt,
-    /// The player's answer to prompt `id`, given in the game: the fields shared, "Don't ask
-    /// again for this server", or closed without an answer (`dismiss`). The launcher sends it
-    /// to the portal and closes its own prompt.
-    ProfileAnswer {
-        id: String,
-        share: Vec<String>,
-        never_ask: bool,
-        dismiss: bool,
+    /// What the player allows this server now, as the launcher asked them before the join: answered
+    /// `{server, key, allowed, answered, late_files_left}`, `key` what the launcher knows this server by, `allowed` and `answered` lists of a `kind` and,
+    /// for a site, `what` (`crate::pages::permissions`). A game whose launcher refuses it does not join.
+    Permissions,
+    /// Every recording of the player that runs now (none: the last one ended), whatever the player
+    /// answered: the launcher's Settings › Privacy lists them. Answered `{listed, end}`, the ids it
+    /// lists and those the player ended there (`crate::pages::capture::listed`).
+    CaptureRunning { running: Vec<RunningCapture> },
+    /// The server the launcher knows as `server` (`key` in its answer to [`Request::Permissions`]) took a
+    /// screenshot of the player's game `ago` seconds ago: the launcher's Settings › Privacy says when the
+    /// last one was. It may be told after the game left that server.
+    CaptureTaken { server: String, ago: u64 },
+    /// Whether the game may take the server's files as they are now: `total` bytes in all, `missing`
+    /// of them still to come in `files` files, after `loaded` bytes since it came to this server.
+    /// Answered `{decision}`: "allow" or "refuse", from what the player allowed before the join
+    /// (`crate::assets::consent`).
+    AssetsConsent {
+        total: u64,
+        missing: u64,
+        files: usize,
+        loaded: u64,
     },
-    /// The player's answers about this server's pages reaching sites on the web (the
-    /// launcher's Settings › Privacy keeps them): answered `{server, allowed, refused}`, the
-    /// server's name and the sites (`https://host`) the player allowed and refused for it
-    /// (`crate::pages::site_consent`). An older launcher does not know it and refuses.
-    SiteConsent,
-    /// The player's answer about one site, given in the game: whether this server's pages may
-    /// reach it.
-    SiteAnswer { site: String, allow: bool },
     /// The server is reached through its router ([`Joined::punch`]): this is where the game's
     /// new socket is seen from outside (`ip:port`), for the launcher to give the portal, which
     /// has the server knock on it. Answered once the server has been asked. An older launcher
@@ -708,19 +718,8 @@ mod tests {
             serde_json::json!({"op": "voice-settings"})
         );
         assert_eq!(
-            serde_json::to_value(Request::ProfilePrompt).unwrap(),
-            serde_json::json!({"op": "profile-prompt"})
-        );
-        assert_eq!(
-            serde_json::to_value(Request::ProfileAnswer {
-                id: "0193b7d2-aaaa-7000-8000-000000000001".into(),
-                share: vec!["nickname".into()],
-                never_ask: false,
-                dismiss: false,
-            })
-            .unwrap(),
-            serde_json::json!({"op": "profile-answer", "id": "0193b7d2-aaaa-7000-8000-000000000001",
-                "share": ["nickname"], "never_ask": false, "dismiss": false})
+            serde_json::to_value(Request::Permissions).unwrap(),
+            serde_json::json!({"op": "permissions"})
         );
         assert_eq!(
             serde_json::to_value(Request::Switch {

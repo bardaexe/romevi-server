@@ -33,8 +33,10 @@ use std::{
 };
 
 mod capacity;
+mod capture;
 mod expiry;
 mod lobby;
+mod names;
 mod quic;
 mod slow_disk;
 mod slow_games;

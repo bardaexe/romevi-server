@@ -27,12 +27,14 @@ use std::{
 use crate::{
     VoiceError,
     client::{Client, Transport},
+    microphone::Microphones,
     stages::{CaptureStage, PlaybackStage},
     state::Voice,
 };
 
 mod capture;
 mod mixer;
+mod output;
 mod receive;
 
 /// One captured or played frame.
@@ -49,6 +51,8 @@ static RUNNING: AtomicBool = AtomicBool::new(false);
 pub struct Options<T> {
     /// The `VOICE` lane of the game's connection to the server.
     pub transport: T,
+    /// The PC's microphones ([`crate::microphone::of_windows`]).
+    pub microphones: Box<dyn Microphones>,
     /// What the game does to speech between the microphone and the encoder.
     pub capture: Box<dyn CaptureStage>,
     /// What the game does to voices between the decoder and the speakers.
@@ -89,6 +93,7 @@ pub fn start<T: Transport>(voice: Arc<Voice>, options: Options<T>) -> Result<Han
     }
     let Options {
         transport,
+        mut microphones,
         capture,
         playback,
     } = options;
@@ -108,7 +113,7 @@ pub fn start<T: Transport>(voice: Arc<Voice>, options: Options<T>) -> Result<Han
     })?;
     let sender = client.clone();
     spawn("voice capture", &handle.worker, move |w| {
-        capture::record(&w, &sender, capture)
+        capture::record(&w, &sender, capture, microphones.as_mut())
     })?;
     spawn("voice receive", &handle.worker, move |w| {
         receive::exchange(&w, &client, &incoming)

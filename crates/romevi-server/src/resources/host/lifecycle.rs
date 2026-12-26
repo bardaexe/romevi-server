@@ -60,8 +60,8 @@ impl Host {
         storage::install(&mut runtime, storage::open(&database)?, world.clone());
         let data = database.parent().unwrap_or(std::path::Path::new("."));
         files::install(&mut runtime, data.join(files::FOLDER));
-        // Everything is installed before a resource starts: scripts see it from their first
-        // line.
+        let recordings = super::recordings::shared(&mut runtime, data, world.as_ref());
+        // Everything is installed before a resource starts: scripts see it from the first line.
         let book = player::Players::default();
         player::install(&mut runtime, Arc::clone(&book), world.clone());
         let entity_data = entity::data::Shared::default();
@@ -72,8 +72,7 @@ impl Host {
         crate::resources::marks::install(&mut runtime, Arc::clone(&marks), world.clone());
         let particles = crate::resources::particles::installed(&mut runtime, world.clone());
         let models = crate::resources::models::installed(&mut runtime);
-        let phones = crate::resources::api::phone::Phones::default();
-        crate::resources::api::phone::install(&mut runtime, Arc::clone(&phones), world.clone());
+        let phones = crate::resources::api::phone::installed(&mut runtime, world.clone());
         let mut host = Self {
             world,
             entries: entry::Entries::default(),
@@ -109,6 +108,7 @@ impl Host {
             phones,
             connections: BTreeMap::new(),
             photos: BTreeMap::new(),
+            recordings,
             answers: BTreeMap::new(),
             script_time: Default::default(),
             #[cfg(test)]
@@ -420,6 +420,7 @@ impl Host {
     /// the players at once: a game keeps the page of a resource that starts again with the same
     /// files, and would keep its hold on them.
     pub(super) fn stopped(&mut self, name: &str) {
+        self.recordings_stopped(name);
         self.runtime.drop_focus(name);
         let paged = |bundle: &Bundle| {
             bundle.info.name == name && bundle.ui.as_ref().is_some_and(|ui| ui.index.page.is_some())

@@ -14,6 +14,8 @@
 
 mod bodies;
 #[cfg(test)]
+mod capture_tests;
+#[cfg(test)]
 mod fastened_tests;
 pub mod marks;
 mod names;
@@ -165,6 +167,10 @@ pub enum Order {
     SceneryHide(SceneryHide),
     /// Take a photo of the game's frame and send it back (protocol 27, [`crate::photo`]).
     Photo(crate::photo::Ask),
+    /// Record the player, once they allow it (protocol 42, [`crate::record`]).
+    Record(crate::record::Ask),
+    /// End a recording (protocol 42).
+    RecordStop(crate::record::Stop),
     /// What shared peds are drawn as (protocol 28): all of them when the push stream opens, one
     /// when it changes or goes.
     PedLooks(PedLooks),

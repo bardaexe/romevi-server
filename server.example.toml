@@ -433,6 +433,17 @@ max_file_mb = 4
 max_resource_mb = 256
 max_count = 1000
 
+[recordings]
+# Resources' recordings of players, which each player allows before joining, kept in
+# db/recordings/<resource>/: the most one resource keeps (MiB; 0 turns recordings off), the most
+# every resource keeps together (MiB), how many run at once, the longest one (minutes, at most 60),
+# and the most a recording of the game's picture is encoded at (kbit/s, 200 to 4000).
+max_resource_mb = 1024
+max_total_mb = 8192
+max_at_once = 32
+max_minutes = 10
+max_screen_kbps = 1500
+
 [variables]
 # Settings of your resources, which they read with Server.GetSetting; each resource's guide names
 # its own. A table groups them: price below is garage.price. A password goes in secrets.toml,

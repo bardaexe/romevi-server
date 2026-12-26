@@ -32,6 +32,7 @@ pub(super) mod ped;
 pub(super) mod phone;
 pub(super) mod pickup;
 pub(super) mod player;
+pub(super) mod recording;
 pub(super) mod relationshipgroup;
 pub(super) mod server;
 pub(super) mod storage;

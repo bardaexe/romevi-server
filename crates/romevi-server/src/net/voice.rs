@@ -132,12 +132,13 @@ impl Hub {
         let (sequence, speech) = voice::spoken(packet)?;
         let (roster, connections) = self.voice_roster(member.id, member.connection)?;
         let speaker = member.id.get();
-        let (listeners, started): (Vec<Listener>, bool) = {
+        let (listeners, started, recordable): (Vec<Listener>, bool, bool) = {
             let mut relay = relay.lock().unwrap_or_else(|e| e.into_inner());
             let heard = relay
                 .route(speaker, sequence, &roster, now)
                 .map_err(|_| Error::Rate)?;
             let started = relay.talk.heard(speaker, now);
+            let recordable = relay.talk.may_record(speaker, member.connection);
             let listeners = heard
                 .into_iter()
                 .map(|(id, heard)| Listener {
@@ -147,7 +148,7 @@ impl Hub {
                     effect: relay.effect(id, speaker, &heard),
                 })
                 .collect();
-            (listeners, started)
+            (listeners, started, recordable)
         };
         if started {
             self.tell_talking(&[(speaker, true)]);
@@ -163,6 +164,7 @@ impl Hub {
                 sequence,
                 volume: listener.volume,
                 effect: listener.effect,
+                recordable,
                 speech,
             };
             out.push((connection, voice::relay(&frame)?));
@@ -240,23 +242,7 @@ impl Hub {
                 seat.profile,
                 lobby.players.contains_key(&id),
             );
-            let world = lobby.world_epoch;
-            let roster: Vec<(Presence, u64)> = lobby
-                .seats
-                .iter()
-                .filter(|(_, seat)| seat.left.is_none() && seat.loaded == Some(world))
-                .filter_map(|(player, seat)| {
-                    let pose = lobby.players.get(player)?.motion?.transform?;
-                    let presence = Presence {
-                        id: player.get(),
-                        position: pose.position(),
-                        world,
-                        bucket: lobby.entities.routing.bucket_of(*player),
-                    };
-                    Some((presence, seat.connection))
-                })
-                .collect();
-            (roster, lease)
+            (presences(&lobby), lease)
         };
         // The lease is checked outside the lobby's lock, as the other handlers do.
         if self.require_launcher.load(Ordering::Acquire) {
@@ -269,10 +255,36 @@ impl Hub {
                 return Err(Error::Launcher);
             }
         }
-        let connections = roster
-            .iter()
-            .map(|(presence, connection)| (presence.id, *connection))
-            .collect();
-        Ok((roster.into_iter().map(|(p, _)| p).collect(), connections))
+        Ok(split(roster))
     }
+}
+
+/// The players voice can place: seated, loaded in the current world, with a position the server
+/// accepted, in id order; each with the number of their connection.
+fn presences(lobby: &crate::app::Lobby) -> Vec<(Presence, u64)> {
+    let world = lobby.world_epoch;
+    lobby
+        .seats
+        .iter()
+        .filter(|(_, seat)| seat.left.is_none() && seat.loaded == Some(world))
+        .filter_map(|(player, seat)| {
+            let pose = lobby.players.get(player)?.motion?.transform?;
+            let presence = Presence {
+                id: player.get(),
+                position: pose.position(),
+                world,
+                bucket: lobby.entities.routing.bucket_of(*player),
+            };
+            Some((presence, seat.connection))
+        })
+        .collect()
+}
+
+/// The roster and each player's connection, apart.
+fn split(roster: Vec<(Presence, u64)>) -> (Vec<Presence>, BTreeMap<u64, u64>) {
+    let connections = roster
+        .iter()
+        .map(|(presence, connection)| (presence.id, *connection))
+        .collect();
+    (roster.into_iter().map(|(p, _)| p).collect(), connections)
 }

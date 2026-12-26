@@ -156,11 +156,8 @@ fn account_server() -> Server {
     })
     .unwrap();
     server.set_accounts(
-        crate::identity::auth::Auth::new(
-            crate::store::accounts::Store::in_memory(),
-            crate::identity::auth::portal::testing::keys(),
-        )
-        .unwrap(),
+        crate::identity::auth::portal::testing::auth(crate::store::accounts::Store::in_memory())
+            .unwrap(),
     );
     server.serve_in_background();
     server

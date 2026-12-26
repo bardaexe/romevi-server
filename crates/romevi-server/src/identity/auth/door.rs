@@ -182,8 +182,7 @@ impl Door {
             Ok(Entry::Pass(until)) => {
                 info!(
                     "player",
-                    "{} (portal account {}) comes in with a pass of ROME VI's until {}: their PC could not be proven, and nothing says that is their doing",
-                    account.name,
+                    "portal account {} comes in with a pass of ROME VI's until {}: their PC could not be proven, and nothing says that is their doing",
                     account.id,
                     spoken(until)
                 );
@@ -198,8 +197,7 @@ impl Door {
                 passes.remove(&account.id);
                 info!(
                     "player",
-                    "{} (portal account {}) was not let in: this server asks for a proven PC",
-                    account.name,
+                    "portal account {} was not let in: this server asks for a proven PC",
                     account.id
                 );
                 Err(word)

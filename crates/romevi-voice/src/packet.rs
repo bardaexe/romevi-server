@@ -47,6 +47,8 @@ pub struct Received {
     /// The id of the effect this listener hears it through (`romevi_session::voice_effect`), or
     /// `NO_EFFECT`.
     pub effect: u8,
+    /// The speaker lets the server record their voice.
+    pub recordable: bool,
     pub packet: Packet,
 }
 

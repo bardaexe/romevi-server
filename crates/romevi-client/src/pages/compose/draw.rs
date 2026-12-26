@@ -45,13 +45,13 @@ pub fn drawn_lately() -> bool {
     drawn != 0 && FRAMES.load(Ordering::Acquire).saturating_sub(drawn) <= LATELY
 }
 
-/// Whether a frame of this size would draw anything, or a photo of it is waited for. As a mod the
-/// framework records nothing at all without it, and calls [`skip`].
+/// Whether a frame of this size would draw anything, or a photo or a recording of the game waits for it.
+/// As a mod the framework records nothing at all without it, and calls [`skip`].
 pub fn wanted(width: u32, height: u32) -> bool {
     if !crate::platform::settings::drawing_layer() || BROKEN.load(Ordering::Acquire) {
         return false;
     }
-    if super::photo::wanted()
+    if waited_for(Instant::now())
         || crate::pages::social::shown().is_some()
         || crate::pages::social::opening(Instant::now()).is_some()
     {
@@ -66,6 +66,11 @@ pub fn wanted(width: u32, height: u32) -> bool {
             || shown.badge.is_some()
             || shown.phone.is_some()
     })
+}
+
+/// Whether a photo or a recording of the game waits for the present at `now`, whatever is drawn over it.
+fn waited_for(now: Instant) -> bool {
+    super::photo::wanted() || crate::pages::screen_grab::needs_a_present(now)
 }
 
 /// A frame presented without [`present`]: counted as `present` counts it.
@@ -126,9 +131,9 @@ pub unsafe fn present(present: *const Present) -> bool {
         // SAFETY: the runtime takes its own reference to a live object of ours.
         unsafe { hand_over(present.keep_context, object) };
     };
-    // A photo for the server first, of the frame as the game drew it.
+    // First what a server gets, of the frame as the game drew it.
     // SAFETY: the caller's contract; nothing is drawn into the back buffer yet.
-    unsafe { super::photo::frame(present, &keep) };
+    unsafe { super::grab::for_the_server(present, &keep) };
     let now = Instant::now();
     let content = Content {
         servers: shown(present.width, present.height),

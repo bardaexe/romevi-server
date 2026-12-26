@@ -37,8 +37,6 @@ const MAX_SEEN: usize = 16384;
 const MAX_LIFETIME: u64 = 600;
 /// The longest account id and ticket id, in characters.
 const MAX_ID: usize = 64;
-/// The longest display name, in characters.
-const MAX_NAME: usize = 100;
 /// An Ed25519 public key, in bytes.
 const PUBLIC_KEY_LEN: usize = 32;
 /// How long fetching the portal's key set may take.
@@ -53,10 +51,6 @@ type Fetch = Box<dyn Fn() -> anyhow::Result<Vec<(String, [u8; PUBLIC_KEY_LEN])>>
 pub struct Account {
     /// The portal's account id.
     pub id: String,
-    /// The display name (the nickname, else the username).
-    pub name: String,
-    /// The names every server gets (`names`), when the ticket carries a username.
-    pub proved: Option<super::names::Proved>,
     /// The server (its portal id) this is a session of ROME VI's own tests on, when the ticket
     /// says so.
     pub(crate) test_on: Option<String>,
@@ -284,16 +278,12 @@ impl PortalKeys {
     }
 }
 
-/// The account a ticket's `claims` name, and the ticket's id (`jti`).
+/// The account a ticket's `claims` name, and the ticket's id (`jti`). Nothing else it may say of the
+/// player is read: their names come from the portal itself (`super::asking`).
 fn account_of(claims: &Value) -> Result<(Account, &str), &'static str> {
     let id = claims["sub"]
         .as_str()
         .filter(|s| plain(s, MAX_ID))
-        .ok_or("ticket")?;
-    let name = claims["nickname"]
-        .as_str()
-        .filter(|s| !s.trim().is_empty() && plain(s, MAX_NAME))
-        .or_else(|| claims["name"].as_str().filter(|s| plain(s, MAX_NAME)))
         .ok_or("ticket")?;
     let jti = claims["jti"]
         .as_str()
@@ -301,8 +291,6 @@ fn account_of(claims: &Value) -> Result<(Account, &str), &'static str> {
         .ok_or("ticket")?;
     let account = Account {
         id: id.to_owned(),
-        name: super::names::unmarked(name),
-        proved: super::names::proved(claims),
         test_on: (claims["project_test"] == Value::Bool(true))
             .then(|| claims["server"].as_str().map(str::to_owned))
             .flatten(),
@@ -400,9 +388,35 @@ pub(crate) mod testing {
         format!("{input}.{}", URL_SAFE_NO_PAD.encode(signature.to_bytes()))
     }
 
+    /// What the portal says of whoever is asked for.
+    struct Everybody;
+
+    impl crate::identity::auth::asking::Source for Everybody {
+        fn names(
+            &self,
+            accounts: &[String],
+        ) -> Result<crate::identity::auth::asking::Found, String> {
+            let names = crate::identity::auth::names::Proved {
+                username: "autumn".into(),
+                nickname: "Autumn Leaf".into(),
+                avatar: None,
+            };
+            Ok(accounts
+                .iter()
+                .map(|account| (account.clone(), names.clone()))
+                .collect())
+        }
+    }
+
+    /// Sign-in with [`keys`] and a portal that knows everybody.
+    pub fn auth(store: Store) -> anyhow::Result<crate::identity::auth::Auth> {
+        let auth = crate::identity::auth::Auth::new(store, keys())?;
+        auth.asker.ask_of(std::sync::Arc::new(Everybody));
+        Ok(auth)
+    }
+
     pub fn claims(audience: &str, now: u64, jti: &str) -> Value {
-        serde_json::json!({ "iss": ISSUER, "aud": audience, "sub": ACCOUNT, "name": "autumn", "nickname": "Autumn Leaf",
-            "roles": [], "trusted": true, "iat": now, "exp": now + 60, "jti": jti })
+        serde_json::json!({ "iss": ISSUER, "aud": audience, "sub": ACCOUNT, "iat": now, "exp": now + 60, "jti": jti })
     }
 }
 
@@ -424,24 +438,39 @@ mod tests {
                 test_on: None,
                 proof: Default::default(),
                 id: ACCOUNT.into(),
-                name: "Autumn Leaf".into(),
-                proved: Some(super::super::names::Proved {
-                    username: "autumn".into(),
-                    nickname: "Autumn Leaf".into(),
-                    avatar: None,
-                }),
             }
         );
         assert_eq!(keys.verify(&ticket, AUD, None, 1011), Err("replayed"));
     }
 
+    /// What the portal once signed into tickets, or a changed launcher would like to: the account alone
+    /// is read when the portal signed it, and nothing at all when it did not.
     #[test]
-    fn the_name_a_player_joins_with_brings_no_marks_of_the_game() {
+    fn what_a_ticket_says_of_the_player_beside_who_they_are_counts_for_nothing() {
+        let extras = [
+            ("name", "admin"),
+            ("nickname", "Admin"),
+            ("preferred_username", "admin"),
+            ("picture", "https://evil.example/a.png"),
+            ("roles", "staff"),
+            ("trusted", "yes"),
+            ("email", "a@b.c"),
+            ("about", "Me"),
+        ];
         let keys = keys();
-        let mut claims = claims(AUD, 1000, "one");
-        claims["nickname"] = "~b~Leaf".into();
-        let account = keys.verify(&ticket(&claims), AUD, None, 1010).unwrap();
-        assert_eq!(account.name, "-b-Leaf");
+        let plain = keys.verify(&ticket(&claims(AUD, 1000, "plain")), AUD, None, 1000);
+        for (field, value) in extras {
+            let mut signed = claims(AUD, 1000, field);
+            signed[field] = value.into();
+            let account = keys.verify(&ticket(&signed), AUD, None, 1000);
+            assert_eq!(account, plain, "{field}");
+            // The same claim put in after the portal signed.
+            let honest = ticket(&claims(AUD, 1000, "honest"));
+            let mut parts: Vec<String> = honest.split('.').map(str::to_owned).collect();
+            parts[1] = URL_SAFE_NO_PAD.encode(signed.to_string());
+            let forged = keys.verify(&parts.join("."), AUD, None, 1000);
+            assert_eq!(forged, Err("signature"), "{field}");
+        }
     }
 
     #[test]

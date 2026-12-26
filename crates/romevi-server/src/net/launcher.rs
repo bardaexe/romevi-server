@@ -12,7 +12,6 @@ use romevi_session::{Duplex, Error, VERSION, Wire};
 use serde_json::{Value, json};
 
 use crate::app::Hub;
-use crate::identity::launcher::PROFILE_ASK;
 use crate::identity::launcher::leases::{LIFE, Owner};
 use crate::identity::launcher::seal::{decode, seal};
 use crate::net::connection::Link;
@@ -163,6 +162,7 @@ impl Hub {
                     Err(error) => return Err(error),
                 }
             }
+            Some("wishes") if stream.lease.is_some() => self.wishes_from(&request),
             Some("close") if stream.lease.is_some() => {
                 stream.lease = None;
                 json!({ "closed": true })
@@ -170,6 +170,23 @@ impl Hub {
             _ => return Err(Error::Launcher),
         };
         seal(&cipher, &reply)
+    }
+
+    /// What the server wants of players, as last gathered (`world::wishes`).
+    fn wishes(&self) -> std::sync::Arc<crate::world::wishes::Told> {
+        let told = self.wishes.read().unwrap_or_else(|e| e.into_inner());
+        std::sync::Arc::clone(&told)
+    }
+
+    /// `wishes`: the page of the server's wishes that starts `at` a place, and where the next one
+    /// starts. The mark tells a launcher that reads several pages whether they are of one list. A
+    /// lease is neither renewed nor ended by it.
+    fn wishes_from(&self, request: &Value) -> Value {
+        let told = self.wishes();
+        let at = request["at"].as_u64().unwrap_or(0);
+        let at = usize::try_from(at).unwrap_or(usize::MAX);
+        let (page, next) = romevi_session::permission::page(&told.wishes, at);
+        json!({ "mark": told.mark, "wishes": page, "next": next })
     }
 
     /// `open`: a lease for the ticket's profile, or for a launcher that knows the join key.
@@ -203,18 +220,16 @@ impl Hub {
             registry: &self.launchers,
             token: token.clone(),
         });
-        let features = request["features"].as_array();
-        if features.is_some_and(|list| list.iter().any(|f| f.as_str() == Some(PROFILE_ASK))) {
-            self.launchers.allow_prompts(&token);
-        }
         *opened = Some(Opened {
             token: token.clone(),
             profile,
         });
+        let wishes = self.wishes();
         Ok(json!({
             "lease": token,
             "ttl_ms": ttl_ms(),
             "protocol": VERSION.parse::<u64>().unwrap_or(0),
+            "wishes": { "count": wishes.wishes.len(), "mark": wishes.mark },
         }))
     }
 
@@ -246,18 +261,8 @@ impl Hub {
     }
 
     /// What the launcher shows on the player's Discord (its discord.rs): the player count, the
-    /// slots, and the presence the resources set for the lease's player. For a launcher that
-    /// shows profile prompts, the portal's requests its player is being asked about now
-    /// (`profile_asks`, ids it reads from the portal); none listed: none open.
+    /// slots, and the presence the resources set for the lease's player.
     pub(crate) fn lease_news(&self, token: &str, reply: &mut Value) {
-        if let Some(player) = self.launchers.bound(token)
-            && self.launchers.prompts(token)
-        {
-            let asks = self.profiles.asks_for(player.get());
-            if !asks.is_empty() {
-                reply["profile_asks"] = asks.into();
-            }
-        }
         if let Ok(info) = self.public_info() {
             reply["players"] = info.players.into();
             reply["capacity"] = info.capacity.into();

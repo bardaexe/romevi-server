@@ -5,7 +5,8 @@
 //!
 //! One profile per portal account, made on its first sign-in. The file also keeps the keys that
 //! must outlive a restart: the ticket key (server tickets), the sign-in key (`AUTH`), the
-//! server's QUIC identity, and the portal's published keys. Only one process may have the file
+//! server's QUIC identity, and the portal's published keys; and the names the portal said of each
+//! account, for a sign-in while it cannot be reached. Only one process may have the file
 //! open at a time.
 //!
 //! Every method is one transaction: a change is seen by all once the method returns, and changes
@@ -28,6 +29,8 @@ pub(super) const PROFILES: TableDefinition<u64, &str> = TableDefinition::new("pr
 const NAMES: TableDefinition<&str, u64> = TableDefinition::new("names");
 /// Older servers' Story co-op progress: removed when the file opens.
 const CREWS: TableDefinition<&str, &str> = TableDefinition::new("crews");
+/// Account id -> its names, as the portal last said them (in the sign-in's own words).
+const PORTAL_NAMES: TableDefinition<&str, &str> = TableDefinition::new("portal_names");
 /// The server's keys, by name.
 const META: TableDefinition<&str, &[u8]> = TableDefinition::new("meta");
 const TICKET_KEY: &str = "ticket_key";
@@ -183,6 +186,7 @@ impl Store {
         let txn = self.db.begin_write()?;
         txn.open_table(PROFILES)?;
         txn.open_table(NAMES)?;
+        txn.open_table(PORTAL_NAMES)?;
         bans::ready(&txn)?;
         {
             let mut meta = txn.open_table(META)?;
@@ -276,6 +280,32 @@ impl Store {
         };
         txn.commit()?;
         Ok(profile)
+    }
+
+    /// Player `account` signs in without names, while the portal cannot be reached: their profile, if they
+    /// have one here.
+    pub(crate) fn sign_in_again(&self, account: &str, now: u64) -> anyhow::Result<Option<Profile>> {
+        match self.profile(profile_id(account))? {
+            Some(known) if known.account == account => {
+                self.sign_in(account, &known.name, now).map(Some)
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// Keeps the names the portal said of `account`, for a sign-in while it cannot be reached.
+    pub(crate) fn keep_names(&self, account: &str, names: &str) -> anyhow::Result<()> {
+        let txn = self.db.begin_write()?;
+        txn.open_table(PORTAL_NAMES)?.insert(account, names)?;
+        txn.commit()?;
+        Ok(())
+    }
+
+    /// The names the portal last said of `account`, if it ever did.
+    pub(crate) fn names_of(&self, account: &str) -> anyhow::Result<Option<String>> {
+        let txn = self.db.begin_read()?;
+        let names = txn.open_table(PORTAL_NAMES)?;
+        Ok(names.get(account)?.map(|names| names.value().to_owned()))
     }
 
     /// The default name for `display`, numbered until no one has it, taken for `id`.

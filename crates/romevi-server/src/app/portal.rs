@@ -134,10 +134,15 @@ fn stop_for(server: &Weak<Hub>, portal: &Portal, error: &PortalError) -> ! {
 }
 
 impl Server {
-    /// Scripts' `GetPlayerProfile` calls go to `portal` from now on (this module), on a worker
-    /// of their own until this server is dropped.
+    /// Scripts' `player:GetProfile` calls go to `portal` from now on (this module), on a worker
+    /// of their own until this server is dropped; and so do the questions who signs in.
     pub(crate) fn ask_profiles_of(&self, portal: Arc<Portal>) -> std::io::Result<()> {
         self.shared.profiles.go_online();
+        if let Some(accounts) = self.shared.accounts.get() {
+            accounts
+                .asker
+                .ask_of(Arc::clone(&portal) as Arc<dyn crate::identity::auth::asking::Source>);
+        }
         let weak = Arc::downgrade(&self.shared);
         thread::Builder::new()
             .name("romevi-profiles".into())
@@ -145,7 +150,7 @@ impl Server {
                 loop {
                     thread::sleep(PROFILES_STEP_EVERY);
                     let Some(shared) = weak.upgrade() else { break };
-                    shared.profiles.step(&*portal, Instant::now());
+                    shared.profiles.step(&*portal);
                 }
             })?;
         Ok(())

@@ -9,9 +9,8 @@
 //! to nothing [`HEARD_WITHIN`] away; with no such car near, it is stopped.
 //!
 //! The stream's site is a site on the web like those a server's pages list: it is reached only
-//! once the player allowed it for this server (`crate::pages::site_consent`, the same prompt and
-//! the same answers the launcher keeps). Until then, and after a no, the station is silent, as
-//! one that does not answer; a station on a site not asked about yet is asked about.
+//! once the player allowed it for this server (`crate::pages::permissions`). Until then, and after a
+//! no, the station is silent, as one that does not answer.
 //!
 //! The player may turn it off (`ROMEVI_SERVER_RADIO=0`): the game's radio of such cars stays off
 //! and nothing is fetched.
@@ -70,16 +69,9 @@ fn sites() -> Vec<String> {
     permitted(site).into_iter().collect()
 }
 
-/// The stream's `site`, if the player allowed it for this server; it is listed for the player
-/// to be asked about, and with none on the air nothing is.
+/// The stream's `site`, if the player allowed it for this server.
 fn permitted(site: Option<String>) -> Option<String> {
-    let Some(site) = site else {
-        crate::pages::site_consent::forget(RESOURCE);
-        return None;
-    };
-    crate::pages::site_consent::allowed(RESOURCE, std::slice::from_ref(&site))
-        .into_iter()
-        .find(|allowed| *allowed == site)
+    crate::pages::permissions::sites(&[site?]).pop()
 }
 
 /// The server's station orders of one synchronisation (the session thread): the last one is
@@ -111,7 +103,6 @@ pub(crate) fn receive(orders: &[Order]) {
 /// The session ended: the station stops, and the next server says again.
 pub(crate) fn clear() {
     let shown = held().take().and_then(|state| state.shown);
-    crate::pages::site_consent::forget(RESOURCE);
     if shown.is_some() {
         remove_builtin(RESOURCE);
     }
@@ -248,7 +239,7 @@ mod tests {
                 url: url.into(),
             })
         };
-        let _alone = crate::pages::site_consent::tests::ALONE
+        let _alone = crate::pages::permissions::tests::ALONE
             .lock()
             .unwrap_or_else(|e| e.into_inner());
         let on_air = || held().as_ref().and_then(|state| state.station.site());

@@ -386,7 +386,7 @@ impl Portal {
     }
 }
 
-fn reply(
+pub(super) fn reply(
     response: Result<ureq::http::Response<ureq::Body>, ureq::Error>,
 ) -> Result<Value, PortalError> {
     let mut response = response.map_err(|e| PortalError::Unavailable(e.to_string()))?;

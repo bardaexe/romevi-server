@@ -68,6 +68,7 @@ impl Runtime {
     ) -> mlua::Result<()> {
         let name = bundle.info.name.as_str();
         self.install_classes(resource, bundle)?;
+        super::permitted::install(resource, manifest)?;
         crate::classes::load(resource)?;
         let ran = install_require(resource, name, bundle, manifest)?;
         let scripts = manifest

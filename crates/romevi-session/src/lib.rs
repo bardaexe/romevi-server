@@ -314,8 +314,16 @@ pub mod state;
 /// simulates is every half second even when it did not change ([`control::Deltas`]).
 /// Protocol 42: a vehicle's doors are thirty-two bits, not six, in its body, in what a simulating
 /// game takes up and in its broken parts ([`entity::door`], [`condition::DOORS`]).
+/// Protocol 42: a resource records the player's microphone if they allowed it before they joined
+/// ([`record`]): the orders `record` and `recordStop`, the game's `record.started`, `record.refused` and
+/// `record.ended`, and the capture stream (`CAPTURE <version>`) that carries the recordings.
+/// Protocol 42: a resource records the player's game the same way: the order `record` carries the
+/// picture's width, frames a second and bitrate ([`screen::Video`]), the recording is a fragmented MP4
+/// file ([`mp4`]), and a part of a recording may be as large as a frame's raw bytes
+/// ([`record::PART_MAX`]).
 /// Only a game and a server that are both 42 talk.
 pub const VERSION: &str = "42";
+pub mod capture;
 pub mod condition;
 pub mod datagram;
 pub mod dirt;
@@ -329,6 +337,7 @@ pub mod held_door;
 pub mod look;
 pub mod map_object;
 pub mod model;
+pub mod mp4;
 pub mod native_args;
 pub use look::{LOOK_HEIGHTS, Look};
 pub mod vehicle_look;
@@ -339,11 +348,13 @@ pub mod order;
 pub mod weapon_attachments;
 pub use order::Order;
 pub mod packet;
+pub mod permission;
 pub mod phone;
 pub mod photo;
 pub mod plate;
 pub mod push;
 pub mod radio;
+pub mod screen;
 pub mod sit;
 pub mod voice_effect;
 pub use push::Pushed;
@@ -360,6 +371,7 @@ mod control;
 pub mod error;
 mod ids;
 mod limits;
+pub mod record;
 mod validate;
 
 pub use control::{

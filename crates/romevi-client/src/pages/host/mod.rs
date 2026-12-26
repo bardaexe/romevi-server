@@ -23,8 +23,8 @@
 //! the network a page's sites need is started again once for all of them (`watchdog::Arrivals`). One
 //! host runs at a time.
 //!
-//! The framework has pages of its own too ([`Builtin`]: the profile prompt,
-//! `crate::pages::profile_prompt`), shown the same way, whose files are in this DLL.
+//! The framework has pages of its own too ([`Builtin`]: the server's radio,
+//! `crate::pages::radio`), shown the same way, whose files are in this DLL.
 
 /// The host program, in `nui\` beside the DLL with the libraries and plugins it loads (an older
 /// package has it beside the DLL).
@@ -36,21 +36,23 @@ mod builtin;
 mod focus;
 mod input;
 mod process;
+mod sound;
 mod talk;
 #[cfg(test)]
 mod tests;
 mod turn;
 mod watchdog;
 
-pub use builtin::{Builtin, is_framework_page, remove_builtin, reshow_builtin, show_builtin};
+pub use builtin::{Builtin, is_framework_page, remove_builtin, reshow_builtin};
 pub use focus::{focused, picture, release_focus, released};
 pub use input::{
     ESCAPE_HOLD, Held, Input, KEY_CODE, KEYBOARD, POINTER, Pad, input, keys_for_functions,
 };
 pub(crate) use input::{
-    LEFT_BUTTON, MIDDLE_BUTTON, NOTCH_PIXELS, RIGHT_BUTTON, keys_of, scrolled, typed,
+    LEFT_BUTTON, MIDDLE_BUTTON, NOTCH_PIXELS, RIGHT_BUTTON, flags, keys_of, scrolled, typed,
 };
 pub(crate) use process::raise_this_thread;
 pub use process::start;
+pub(crate) use sound::record_sound;
 pub use talk::{callbacks, callbacks_waiting, deliver, fail, page, pages, presented, unload};
 pub(crate) use talk::{reshow_with_sites, view, view_close, view_message};

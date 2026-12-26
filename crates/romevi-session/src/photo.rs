@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Photos of a player's game (protocol 27): a resource asks for one (`player:TakePhoto`), only
-//! of a player who shares `screenshots` with the server, and gets the game's frame as a PNG.
+//! Photos of a player's game (protocol 27): a resource asks for one (`player:TakePhoto`) and
+//! gets the game's frame as a PNG, if the player allows the server screenshots ([`crate::permission`]).
 //!
 //! The server orders it ([`Ask`], the order `photo`); the game takes the frame as the game drew
 //! it, before any page of the server's or the framework's is drawn on it, scaled down to at most

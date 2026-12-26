@@ -3,25 +3,28 @@
 
 //! Photos of this game's frame for the server (`romevi_session::photo`, `player:TakePhoto`).
 //!
-//! The game takes none yet: every order is answered with a refusal ([`receive`]), until the player is
-//! asked in the game. What follows is what an order goes through then.
-//!
-//! The order waits here; the pages' drawing (`crate::pages::compose`) takes the next
+//! The game takes one only while the player allows this server screenshots, as their launcher asked
+//! them before the join (`crate::pages::permissions`), and refuses it otherwise, whatever the server
+//! says. The order waits here ([`receive`]); the pages' drawing (`crate::pages::compose`) takes the next
 //! frame as the game drew it, before anything of the server's or the framework's is drawn on
 //! it, and hands the pixels back once the copy has run ([`captured`]). They are made RGBA and
 //! scaled down to the width asked for ([`scaled`]), encoded as PNG off the game's threads, and
 //! sent in parts ([`requests`], a few each time the session sends). One photo at a time; the
-//! next order waits for it. Every photo taken is written in `framework.log`.
+//! next order waits for it. Every photo taken is written in `framework.log`, and the launcher is told.
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use romevi_session::Order;
 use romevi_session::packet::ToServer;
+use romevi_session::permission::{Refusal, SCREENSHOTS};
 use romevi_session::photo::{self, Ask, Failed, MAX_WHY};
 
-/// What the server hears of every order.
-const NOT_YET: &str = "this version of the game takes no photos";
+use crate::pages::permissions::{self, Standing};
+
+/// The most orders kept waiting; past it, the newest is refused.
+const MOST_WAITING: usize = 16;
 /// The most parts sent each time the session sends (about 1 MiB of PNG).
 const PARTS_PER_SEND: usize = 8;
 /// A pixel of a photo: RGBA, a byte each.
@@ -50,6 +53,8 @@ pub(crate) enum Layout {
 struct State {
     /// Orders not yet taken.
     waiting: VecDeque<Ask>,
+    /// Since when they wait for the launcher to say whether they are allowed.
+    unsaid: Option<Instant>,
     /// The photo being taken or encoded.
     taking: Option<Ask>,
     /// What goes to the server, oldest first.
@@ -58,6 +63,7 @@ struct State {
 
 static STATE: Mutex<State> = Mutex::new(State {
     waiting: VecDeque::new(),
+    unsaid: None,
     taking: None,
     outbox: VecDeque::new(),
 });
@@ -66,19 +72,41 @@ fn with<T>(work: impl FnOnce(&mut State) -> T) -> T {
     work(&mut STATE.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
-/// The server's photo orders, from the session's thread: each is refused.
+/// The server's photo orders, from the session's thread: they wait for a frame ([`next`]).
 pub(crate) fn receive(orders: &[Order]) {
     for order in orders {
         if let Order::Photo(ask) = order {
-            with(|state| fail(state, ask.id, NOT_YET));
+            with(|state| {
+                if state.waiting.len() < MOST_WAITING {
+                    state.waiting.push_back(ask.clone());
+                } else {
+                    fail(state, ask.id, "too many photos were asked for at once");
+                }
+            });
         }
     }
 }
 
-/// `ask` as if it were allowed: it waits for the frame.
-#[cfg(test)]
-pub(crate) fn allowed(ask: Ask) {
-    with(|state| state.waiting.push_back(ask));
+/// The player does not allow screenshots, for `refusal`: no photo of this server's goes out any more,
+/// not one that waits for its frame, was just taken or is being sent.
+pub(crate) fn taken_back(refusal: Refusal) {
+    with(|state| {
+        state.unsaid = None;
+        let mut gone: Vec<u64> = state.waiting.drain(..).map(|ask| ask.id).collect();
+        // The one under way ends once it is encoded.
+        gone.extend(state.taking.take().map(|ask| ask.id));
+        let sending = |said: &ToServer| match said {
+            ToServer::PhotoPart(part) => Some(part.id),
+            _ => None,
+        };
+        gone.extend(state.outbox.iter().filter_map(sending));
+        state.outbox.retain(|said| sending(said).is_none());
+        gone.sort_unstable();
+        gone.dedup();
+        for id in gone {
+            fail(state, id, &refusal.words(SCREENSHOTS));
+        }
+    });
 }
 
 fn fail(state: &mut State, id: u64, why: &str) {
@@ -88,21 +116,49 @@ fn fail(state: &mut State, id: u64, why: &str) {
     }));
 }
 
-/// For the pages' drawing, at a present: the photo to take now, if one waits and none is under
-/// way. It is under way until [`captured`] or [`failed`].
+/// For the pages' drawing, at a present: the photo to take now, if one waits, the player allows it
+/// and none is under way. It is under way until [`captured`] or [`failed`].
 pub(crate) fn next() -> Option<Ask> {
+    if !waiting() {
+        return None;
+    }
     with(|state| {
-        if state.taking.is_some() {
-            return None;
-        }
         state.taking = state.waiting.pop_front();
         state.taking.clone()
     })
 }
 
-/// Whether [`next`] would give a photo to take.
+/// How long a photo waits for a launcher that has not said whether it is allowed: one that comes much
+/// later nobody expects any more.
+const LAUNCHER_PATIENCE: Duration = Duration::from_secs(10);
+
+/// Whether [`next`] would give a photo to take. Orders the player does not allow are refused here; while
+/// the launcher has not said, they wait for [`LAUNCHER_PATIENCE`].
 pub(crate) fn waiting() -> bool {
-    with(|state| state.taking.is_none() && !state.waiting.is_empty())
+    waiting_at(Instant::now())
+}
+
+fn waiting_at(now: Instant) -> bool {
+    if !with(|state| state.taking.is_none() && !state.waiting.is_empty()) {
+        return false;
+    }
+    match permissions::standing(SCREENSHOTS) {
+        Standing::Allowed => {
+            with(|state| state.unsaid = None);
+            true
+        }
+        Standing::Unknown => {
+            let since = with(|state| *state.unsaid.get_or_insert(now));
+            if now.saturating_duration_since(since) >= LAUNCHER_PATIENCE {
+                taken_back(Refusal::NoLauncher);
+            }
+            false
+        }
+        Standing::Refused(why) => {
+            taken_back(why);
+            false
+        }
+    }
 }
 
 /// The photo under way could not be taken.
@@ -148,6 +204,15 @@ fn encoded(ask: &Ask, frame: &Frame) {
                 ask.id
             );
             with(|state| {
+                // Taken back meanwhile.
+                if state
+                    .taking
+                    .as_ref()
+                    .is_none_or(|taking| taking.id != ask.id)
+                {
+                    return;
+                }
+                permissions::took_screenshot();
                 state
                     .outbox
                     .extend(parts.into_iter().map(ToServer::PhotoPart));
@@ -177,7 +242,8 @@ pub(crate) fn scaled(frame: &Frame, most_width: u32) -> (u32, u32, Vec<u8>) {
     (width, height, rgba)
 }
 
-fn rgba_of(layout: Layout, pixel: &[u8]) -> [u8; PIXEL_BYTES] {
+/// One pixel of the back buffer, laid out as `layout`, as RGBA.
+pub(crate) fn rgba_of(layout: Layout, pixel: &[u8]) -> [u8; PIXEL_BYTES] {
     match layout {
         Layout::Rgba8 => [pixel[0], pixel[1], pixel[2], OPAQUE],
         Layout::Bgra8 => [pixel[2], pixel[1], pixel[0], OPAQUE],
@@ -256,29 +322,82 @@ mod tests {
         assert_eq!(&rgba[..4], [0xFF, 0x80, 0, OPAQUE]);
     }
 
-    #[test]
-    fn every_order_is_refused_and_no_frame_is_taken() {
-        let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    fn order(id: u64) -> Order {
+        Order::Photo(Ask { id, width: 64 })
+    }
+
+    fn picture() -> Frame {
+        frame(Layout::Rgba8, [5, 5, 5, 0], 128, 72)
+    }
+
+    /// Holds the orders and what is allowed for one test, the screenshots `allowed` or refused.
+    fn alone(allowed: bool) -> [std::sync::MutexGuard<'static, ()>; 2] {
+        let one = [&SERIAL, &permissions::tests::ALONE]
+            .map(|lock| lock.lock().unwrap_or_else(|e| e.into_inner()));
         clear();
-        receive(&[3, 4].map(|id| Order::Photo(Ask { id, width: 64 })));
-        assert!(!waiting() && next().is_none(), "no frame is looked at");
-        let sent = requests();
-        assert_eq!(sent.len(), 2);
-        for (said, id) in sent.iter().zip([3, 4]) {
-            assert!(matches!(said, ToServer::PhotoFailed(f) if f.id == id && f.why == NOT_YET));
+        permissions::clear();
+        let kinds: &[&str] = if allowed { &[SCREENSHOTS] } else { &[] };
+        permissions::tests::heard(kinds, &[SCREENSHOTS]);
+        one
+    }
+
+    fn refused(sent: &[ToServer], ids: &[u64], why: Refusal) {
+        assert_eq!(sent.len(), ids.len(), "{sent:?}");
+        for (said, id) in sent.iter().zip(ids) {
+            assert!(
+                matches!(said, ToServer::PhotoFailed(f)
+                    if f.id == *id && f.why == why.words(SCREENSHOTS)),
+                "{said:?}"
+            );
         }
+    }
+
+    #[test]
+    fn a_photo_the_player_does_not_allow_is_refused_and_no_frame_is_taken() {
+        let _alone = alone(false);
+        receive(&[order(3), order(4)]);
+        assert!(!waiting() && next().is_none(), "no frame is looked at");
+        refused(&requests(), &[3, 4], Refusal::NotAllowed);
+        // The game just came to the server: the order waits for the launcher's word.
+        permissions::clear();
+        receive(&[order(5)]);
+        assert!(!waiting() && requests().is_empty());
+        permissions::tests::heard(&[], &[]);
+        refused(&requests(), &[5], Refusal::NotAsked);
+        // A launcher that never says it: the photo is not taken much later.
+        permissions::clear();
+        receive(&[order(6)]);
+        let start = Instant::now();
+        assert!(!waiting_at(start) && !waiting_at(start + LAUNCHER_PATIENCE / 2));
+        assert!(with(|state| state.outbox.is_empty()));
+        assert!(!waiting_at(start + LAUNCHER_PATIENCE));
+        refused(&requests(), &[6], Refusal::NoLauncher);
         clear();
+        permissions::clear();
+    }
+
+    #[test]
+    fn a_yes_taken_back_stops_every_photo_not_sent_yet() {
+        let _alone = alone(true);
+        receive(&[order(1), order(2), order(3)]);
+        encoded(&next().unwrap(), &picture());
+        let second = next().unwrap();
+        // One is ready to go, one is being taken, one waits for a frame.
+        permissions::tests::heard(&[], &[SCREENSHOTS]);
+        encoded(&second, &picture());
+        assert!(next().is_none());
+        refused(&requests(), &[1, 2, 3], Refusal::NotAllowed);
+        clear();
+        permissions::clear();
     }
 
     #[test]
     fn one_photo_at_a_time_goes_out_as_a_png_in_parts() {
-        let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-        clear();
-        allowed(Ask { id: 1, width: 64 });
-        allowed(Ask { id: 2, width: 64 });
+        let _alone = alone(true);
+        receive(&[order(1), order(2)]);
         let first = next().unwrap();
         assert!(next().is_none(), "one at a time");
-        encoded(&first, &frame(Layout::Rgba8, [5, 5, 5, 0], 128, 72));
+        encoded(&first, &picture());
         let sent = requests();
         let ToServer::PhotoPart(part) = &sent[0] else {
             panic!("not a part: {sent:?}");
@@ -288,5 +407,6 @@ mod tests {
         failed(2, "the game draws in HDR");
         assert!(matches!(&requests()[..], [ToServer::PhotoFailed(f)] if f.id == 2));
         clear();
+        permissions::clear();
     }
 }

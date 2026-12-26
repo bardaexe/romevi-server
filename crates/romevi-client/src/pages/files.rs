@@ -220,11 +220,8 @@ fn push_callbacks(connection: &mut Connection) -> Result<(), Error> {
         let ToServer::NuiCallback { id, .. } = &callback else {
             continue;
         };
-        // One that code in this game took is answered here, as is the profile prompt's.
-        if crate::pages::profile_prompt::take_callback(&callback)
-            || crate::pages::site_consent::take_callback(&callback)
-            || crate::ingame::mailbox::take_callback(&callback)
-        {
+        // One that code in this game took is answered here.
+        if crate::ingame::mailbox::take_callback(&callback) {
             continue;
         }
         let id = *id;

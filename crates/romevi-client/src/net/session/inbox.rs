@@ -246,6 +246,7 @@ pub(super) fn turn(
         }
     }
     send_photos(connection)?;
+    send_recordings(connection)?;
     // Each answer to a spawn on its own: one the server refuses does not take the others along.
     for answer in crate::world::answers() {
         match connection.push(&romevi_session::packet::ToServer::Spawned(answer)) {
@@ -268,6 +269,8 @@ fn hand_out(orders: &[Order]) {
     crate::voice::receive_effects(orders);
     // Photos of the frame the server asked for, once the player shares screenshots with it.
     crate::pages::photo::receive(orders);
+    // Recordings the server asked for, once the player allowed them.
+    crate::capture::receive(orders);
     crate::world::orders(orders);
     // The server's map of textures replaced in this game.
     crate::assets::orders(orders);
@@ -284,6 +287,22 @@ fn send_photos(connection: &mut Connection) -> Result<(), String> {
         Err(error) if final_error(&error) => Err(error.to_string()),
         Err(error) => {
             tracing::warn!("sending a photo: {error}");
+            Ok(())
+        }
+    }
+}
+
+/// What the game says of the recordings the server asked for: started, refused, ended.
+fn send_recordings(connection: &mut Connection) -> Result<(), String> {
+    let told = crate::capture::requests(|| connection.capture_link());
+    if told.is_empty() {
+        return Ok(());
+    }
+    match connection.push_all(&told) {
+        Ok(_) => Ok(()),
+        Err(error) if final_error(&error) => Err(error.to_string()),
+        Err(error) => {
+            tracing::warn!("telling the server of a recording: {error}");
             Ok(())
         }
     }

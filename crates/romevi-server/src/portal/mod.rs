@@ -13,6 +13,7 @@ mod assets;
 mod client;
 pub(crate) mod lease;
 mod occlusion;
+pub mod players;
 pub(crate) mod profiles;
 mod reach;
 

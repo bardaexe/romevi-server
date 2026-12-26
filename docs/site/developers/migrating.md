@@ -31,6 +31,12 @@ radians ([Natives](natives.md)). A plain `player:Notify` shows the game's help b
 
 | Where | What changed | What you do |
 | --- | --- | --- |
+| The manifest key [`permissions`](ref:manifest/permissions) | New: a resource names what it wants of players, with a reason. Players are asked once, in their launcher, before they join; nothing is asked while they play | Name `email` and `about` there if your scripts ask for them ([Permissions](manifest.md#permissions)) |
+| [`player:TakePhoto`](ref:method/Player:TakePhoto) | Needs `permissions { screenshots = '...' }`; the player allows it in their launcher before they join. A refusal reads `the player did not allow screenshots` | Name it, with the reason ([Screenshots of players](captures.md)) |
+| [`player:RecordScreen`](ref:method/Player:RecordScreen), [`Recording`](ref:class/Recording) | New: a recording of a player's game into an MP4 file of your resource's, if the player allowed it before they joined | Use it for replays and reports ([Recordings of players](recordings.md#recording-the-game)) |
+| [`player:GetProfile`](ref:method/Player:GetProfile) | `screenshots` is no field any more: naming it is an error | Take it out |
+| [`player:GetProfile`](ref:method/Player:GetProfile) of `email` or `about` | An error in the script when the manifest does not name the field; a player who was not asked is answered at once, as refused | The same |
+| [`ui_sites`](ref:manifest/ui_sites) | Counts without a page too; each site is asked about before the join | Give the reason with `permissions { sites = '...' }` |
 | [`Blip.Create`](ref:function/Blip.Create), [`blip:SetSeenAtEveryZoom`](ref:method/Blip:SetSeenAtEveryZoom) | New: the option `everyZoom` keeps a blip's icon on the big map however far out the player zooms | Use it for the few places players must always find ([Blips and markers](blips-and-markers.md)) |
 | [`Fight.SetFriendlyFire`](ref:function/Fight.SetFriendlyFire), [`player:SetInvincible`](ref:method/Player:SetInvincible) | The shooter's game shows no hit marker on whoever they cannot hurt | Nothing ([Hit markers](fights.md#hit-markers)) |
 | [`vehicle:IsDoorOpen`](ref:method/Vehicle:IsDoorOpen), [`vehicle:SetDoorOpen`](ref:method/Vehicle:SetDoorOpen), [`vehicle:GetOpenDoors`](ref:method/Vehicle:GetOpenDoors), `doorsOff` of [`VehicleCondition`](ref:shape/VehicleCondition) | Door numbers go to 31, not 5: every door of a vehicle is the same for everyone. 6 and up no longer raise, and both lists can name them | Nothing, unless you count on the six doors ([Doors](vehicles.md#doors)) |
@@ -642,8 +648,7 @@ stops working.
 
 | Where | What changed | What you do |
 | --- | --- | --- |
-| [`player:TakePhoto`](ref:method/Player:TakePhoto) | New: a photo of the player's game as a PNG, only while they share `screenshots` with your server | Use it where your server needs to see a player's screen ([Photos of the player's game](player-profiles.md#photos-of-the-players-game)) |
-| [`player:GetProfile`](ref:method/Player:GetProfile) | The field `screenshots`: the permission `player:TakePhoto` needs | Ask it when you want to know the player's decision without taking a photo |
+| [`player:TakePhoto`](ref:method/Player:TakePhoto) | New: a photo of the player's game as a PNG, if the player allows it | Use it where your server needs to see a player's screen ([Screenshots of players](captures.md)) |
 | [`player:GetProfile`](ref:method/Player:GetProfile) | `avatar`, `username` and `nickname` are always shared: a player can no longer refuse them | Nothing; code that handled their refusal still works, it is no longer needed |
 
 ### Letting players in

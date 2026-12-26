@@ -65,7 +65,8 @@ src/
                       typed.rs (TOML values to a setting's text and back), statement.rs (what
                       the files say, one thing at a time), values.rs (what a start keeps),
                       problems.rs
-  store/              what is on disk: accounts, bans, names, world, scripts (the money store
+  store/              what is on disk: accounts, bans, names, world, scripts, resources'
+                      files and recordings of players (the money store
                       stays in app/money: it keeps world::money's types, and store may not
                       use world). Read and changed in memory; writer.rs puts it on the disk
                       behind, for profile_file.rs (redb) and world_file.rs (SQLite)
@@ -110,13 +111,14 @@ src/
   update/             newer server builds: the portal's newest, checked, staged in
                       `updates/` beside the program and put in place at the next start
   resources/          the script host: service.rs (the thread), host/, catalog, entry,
+                      recordings/ (the recordings of players under way, shared with net),
                       api/ (one file per class, named as the class), hooks.rs, listing.rs
                       (what it publishes for the console), push_queue.rs (what waits for
                       each push stream, bounded; `net/push.rs` writes it)
   net/                connections and streams: accept, connection, control/ (join.rs,
                       held.rs: a join waiting for the resources, its HELD lines), push,
-                      files, datagrams, voice, discovery, load, reach and owner_relay
-                      (their settings; `owner_relay` is the owner's relays, apart from
+                      files, capture (the recordings' parts), datagrams, voice, discovery,
+                      load, reach and owner_relay (their settings; `owner_relay` is the owner's relays, apart from
                       voice's relay)
   console/            editor, completion, painting, commands/
   app/                the composition root: server.rs, hub.rs (what every thread shares),
@@ -140,7 +142,8 @@ hub.dispatch(decisions);
 ```
 
 A setting is declared by the module that owns it as a `config::Setting` value (the world's
-parts, listed once in `world/settings.rs`; voice; the license lease; the log's level in
+parts, listed once in `world/settings.rs`; voice; resources' recordings; the license lease;
+the log's level in
 `config/registry.rs`), and `app/registry.rs` names each module's list once. A command is one
 `config::Command` in the table of its group under `console/commands/`. `console::REGISTRY` puts
 the tables, the settings and the file's other keys (`config::KEYS`) in the one `config::Registry`;
@@ -213,9 +216,17 @@ src/
                 rays, `bake.rs` and `store.rs` plain code, `probe.rs` the game's rays)
   combat/       fight, hits, aim (what the local player aims at, for the server), blasts/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
-  pages/        host/, compose/, files, notice, profile_prompt, voice_badge (the voice's sign),
+  pages/        host/, compose/, files, notice, permissions (what the launcher says the player allows), voice_badge (the voice's sign),
                 social/ (the player's own overlay: rule.rs, hands.rs and pad.rs plain code,
                 link.rs the launcher and the host's links; see "The player's own overlay")
+                capture/ (the player's consent to captures, its prompt, the launcher's list of recordings),
+                screen_grab (a screen recording's frames, copied at the present by compose/grab)
+  capture/      recordings of the player for the server: the orders, each recording's life,
+                the microphone's clip, screen/ (the screen's frames made NV12, Windows' H.264
+                encoder, the recording's thread), the capture stream's upload; screen/sound/
+                (the recording's sound: slots and pass stand in three methods of Windows' own
+                spatial sound classes while a recording runs, the one place the framework changes a
+                table of Windows'; voices, the pages' rings, timeline, Windows' AAC encoder)
   voice/        proximity voice in this game: run (the settings thread and the engine's life),
                 carrier (the seat's voice lane), talk (the key), scene, settings, report,
                 effects (the server's table of voice effects, for the engine),
@@ -237,7 +248,8 @@ src/
 | `ingame` | `platform`, `game`, `world::registry`, `voice` (its in-game calls) (exception: the mailbox answers pages through `pages::host`) |
 | `gameui`, `prompts` | `platform`, `game`, `world::registry` (exception: `gameui/mod.rs`, GPL, asks `prompts::native_ui`) |
 | `pages` | `platform`, `ingame`, `prompts` (exception: `files.rs` routes the server's pushes to the `natives` queue and to `gameui`) |
-| `net` | `platform`, and the `mod.rs` of `world`, `combat`, `pages`, `gameui`, `voice`, `assets` |
+| `capture` | `platform`, `pages`, `voice` |
+| `net` | `platform`, and the `mod.rs` of `world`, `combat`, `pages`, `gameui`, `voice`, `assets`, `capture` |
 | `frame` | everything above |
 | `attach` | everything |
 | `selfhost` | `platform`, `pages`, `attach`: what ROME VI's own game client does for the framework, done by itself in another runtime (`docs/design/ROMEVI-MOD.md`) |

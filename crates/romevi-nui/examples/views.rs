@@ -211,7 +211,7 @@ fn round(
     let mut memories = Vec::new();
     for (number, view) in asked.iter().enumerate() {
         let memory = Shared::create_sized(view.size.0, view.size.1).unwrap();
-        let frame = host.hand(&memory).unwrap();
+        let frame = host.hand(memory.handle()).unwrap();
         ipc::write(
             &mut output,
             &ToHost::View {

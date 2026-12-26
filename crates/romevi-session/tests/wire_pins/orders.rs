@@ -106,6 +106,13 @@ pub(crate) fn orders() -> Vec<Order> {
             hidden: true,
         }),
         Order::Photo(romevi_session::photo::Ask { id: 7, width: 640 }),
+        Order::Record(romevi_session::record::Ask {
+            id: 4,
+            kind: romevi_session::capture::Kind::Screen,
+            video: Some(romevi_session::screen::Video::default()),
+            sound: true,
+        }),
+        Order::RecordStop(romevi_session::record::Stop { id: 4 }),
         Order::Model(romevi_session::model::Ask {
             model: 0x0123_4567_89AB_CDEF,
         }),

@@ -11,6 +11,8 @@
 //! - each input poll says whether the talk key is held ([`keys`]);
 //! - each frame says where everyone is and gets the sign to show ([`frame`], [`badge_shown`]);
 //! - an in-game function changes how this game plays another player ([`local`]);
+//! - a recording of the microphone gets every frame while it runs ([`record_to`]), and one of the game
+//!   the voices that may be in it ([`heard_by`]);
 //! - the server's voice effects go to the engine as they come ([`receive_effects`]).
 //!
 //! The speech chain itself (noise suppression, levelling, the open microphone's gate) is
@@ -40,7 +42,7 @@ pub(crate) use run::start;
 pub(crate) use scene::Listener;
 
 /// The voice the game, its input poll and the voice's workers share.
-static VOICE: LazyLock<Arc<Voice>> = LazyLock::new(|| Arc::new(Voice::new()));
+pub(crate) static VOICE: LazyLock<Arc<Voice>> = LazyLock::new(|| Arc::new(Voice::new()));
 /// The seat's voice lane.
 static CARRIER: carrier::Carrier = carrier::Carrier::new();
 /// The talk key, as the settings say.
@@ -106,6 +108,29 @@ pub(crate) fn badge_shown(shown: bool) {
     if PAUSED.swap(paused, Ordering::Relaxed) != paused && paused {
         tracing::info!("voice: open microphone paused (its sign cannot be drawn)");
     }
+}
+
+/// Whether voice runs now (the server has it and the player turned it on): a recording of the
+/// microphone is made only then.
+pub(crate) fn running() -> bool {
+    VOICE.status().enabled
+}
+
+/// Whether the microphone the player chose (or Windows' default, if they chose none) is there for a
+/// recording; none until the voice looked, a moment after the first call.
+pub(crate) fn recording_microphone() -> Option<bool> {
+    VOICE.recording_microphone()
+}
+
+/// Where a recording of the microphone goes from now on (`crate::capture`); none ends it.
+pub(crate) fn record_to(sink: Option<Arc<dyn romevi_voice::stages::RecordSink>>) {
+    VOICE.set_recording(sink);
+}
+
+/// Where a recording of the game gets the voices from now on: what the player hears of those who let
+/// the server record them, and what the player says; none ends it.
+pub(crate) fn heard_by(sink: Option<Arc<dyn romevi_voice::stages::HeardSink>>) {
+    VOICE.set_heard_sink(sink);
 }
 
 /// One of the game's voice calls an in-game function makes about another player

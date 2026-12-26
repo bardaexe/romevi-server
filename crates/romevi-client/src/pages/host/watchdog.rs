@@ -388,7 +388,7 @@ pub(super) fn rest(
     backlog.retain(|out| !matches!(out, Out::Say(message) if is_input(message)));
     let keep = |out: Out, backlog: &mut VecDeque<Out>| match out {
         // In `Nui::pages` (or the DUIs) already: the next start shows it.
-        Out::Page(_) | Out::View(_) | Out::File { .. } | Out::Hung { .. } => {}
+        Out::Page(_) | Out::View(_) | Out::Sound | Out::File { .. } | Out::Hung { .. } => {}
         Out::Say(message) if is_input(&message) => {}
         other => backlog.push_back(other),
     };

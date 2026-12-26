@@ -7,7 +7,7 @@ use super::{AttributeRanks, Cause, Order};
 use serde_json::json;
 
 /// How many variants [`Order`] has.
-pub(super) const VARIANTS: usize = 62;
+pub(super) const VARIANTS: usize = 64;
 
 /// Every variant once: a new one does not compile until it has a sample (`tests.rs`).
 pub(super) fn covered(order: &Order) -> usize {
@@ -74,6 +74,8 @@ pub(super) fn covered(order: &Order) -> usize {
         Order::ParticlePlay(_) => 59,
         Order::ParticlesPut(_) => 60,
         Order::ParticlesStop(_) => 61,
+        Order::Record(_) => 62,
+        Order::RecordStop(_) => 63,
     }
 }
 

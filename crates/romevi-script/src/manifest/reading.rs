@@ -28,9 +28,10 @@ pub(super) struct Reading {
     pub(super) dui_pages: Vec<String>,
     /// `gfx_movies`, checked, each once.
     pub(super) gfx_movies: Vec<String>,
-    /// `ui_sites`, checked, and the line of the first.
+    /// `ui_sites`, checked.
     pub(super) sites: Vec<String>,
-    pub(super) sites_at: Option<usize>,
+    /// `permissions`: each name once, with its reason.
+    pub(super) permissions: Vec<(String, String)>,
     /// The first `files` entry only a page may have (a pattern, an image...): refused at
     /// the end unless the manifest has `ui_page` or `dui_pages`.
     pub(super) page_only: Option<ManifestError>,

@@ -37,8 +37,9 @@ Each record is kept with the time, the server and your game's version, and names
 accounts of other players it involves. It is linked to your ROME VI account. Your chat, what you type and your voice are not part of it.
 
 **Your voice.** On servers with voice, your game sends your voice to the server you play on
-while you talk, and that server hands it on at once to the players who hear you. Nothing records
-it: not your game, not the server, not ROME VI. The game's log notes only that voice started or
+while you talk, and that server hands it on at once to the players who hear you. ROME VI never
+records it, and a server can only if you allowed it to record your microphone
+([What a server may do](#what-a-server-may-do)). The game's log notes only that voice started or
 stopped and how many pieces of sound it sent and received, never your devices' names or what was
 said.
 
@@ -60,21 +61,47 @@ anything, the game checks that the server is the one the ROME VI portal lists, b
 key; a server that cannot prove it gets nothing, not even your sign-in. The server you play on
 sees your IP address, as any server you connect to does.
 
-## Sites on the web a server's pages and radio reach
+## What a server may do
 
-A server's pages (its menus, HUDs and phone apps) load from the server alone, unless they list
-sites on the web, and a server's own radio station plays from a site on the web. The first time a
-server's pages list a site, or its station plays from one, the game asks you whether it may be
-reached: the prompt names the server and the sites, and you tick the ones you allow. Those sites
-would see your IP address and anything the pages send them. Until you allow a site, the pages
-cannot reach it and the station is silent, and **Allow none** keeps them all out. Closing the
-prompt asks again the next time you join.
+A server gets your picture, your username and your nickname when you join. Everything else it has to ask
+for, and the launcher asks you before you join, each thing on its own
+([Joining a server](joining.md#what-you-are-asked-before-you-join)). You can join without allowing any of it.
+Only your own click answers: nothing a server sends can answer for you.
 
-Only your click on that prompt answers it: nothing a server sends can answer for you, and the
-server is never told what you chose. Your answers are kept on your PC by the launcher, for each
-server. **Settings › General › Privacy › Sites servers' pages may reach** lists them, and
-**Forget** takes one back; a server's pages and radio then lose that site at once, and you are asked again
-the next time.
+**Your answers** are kept on your PC by the launcher, for each server or for one visit, as you choose. Your
+answers about your email address and your about text are kept on the portal, which holds both. A server that
+asks for something learns whether it gets it, and while you play there it is told whether your voice may be
+recorded.
+
+**Screenshots.** A server you allow can take pictures of your game whenever it wants, and nothing in the game
+shows it. The launcher says when it last took one.
+
+**Your microphone.** On a server you allow it to, your voice can be in the recordings of your game and in
+those of other players' games; the launcher does not show when. People near you can be heard too.
+
+**Recordings of your game's picture and sound.** In them are the game's picture, also what a server puts on
+your in-game phone, the game's sound with what the server's pages play, and the voices of players who allowed
+this server to record their microphone, yours included. Not in them are the voices of everyone else, the
+picture of pages a server shows over your game, Home, and other programs on your PC. Nothing in the game shows
+that it records.
+
+Screenshots and recordings go to that server, not to ROME VI. Its owner is responsible for them and decides
+how long they are kept.
+
+**Your email address and your about text.** The portal sends them to the server, never your PC, and only
+while you play there; your email address only once you confirmed it.
+
+**Sites on the web.** A server's pages (its menus, HUDs and phone apps) and its radio load from the server
+alone, unless it lists sites on the web. A site you allow sees your IP address and what the pages send it.
+One you do not allow cannot be reached.
+
+**Files.** A server's textures, models and map files come to your PC as you allow, within the size you
+were shown. The server learns whether your game has them.
+
+**Changing an answer.** **Settings › General › Privacy** in the launcher, and Home in the game, list every
+server with your answers and the recordings that run now, each with **End**
+([What servers may do](settings.md#what-servers-may-do)). A change counts within seconds, also while you
+play. It does not take back what a server already has: a screenshot, a recording, your email address.
 
 ## The community benchmark
 

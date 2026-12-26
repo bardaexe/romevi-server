@@ -21,16 +21,8 @@ use std::{
     time::Duration,
 };
 
-/// The fields a script may ask for, in the order answers list them. `screenshots` is a
-/// permission, not a value: shared, it is `''`, and `player:TakePhoto` may take photos.
-pub const FIELDS: [&str; 6] = [
-    "avatar",
-    "username",
-    "nickname",
-    "email",
-    "about",
-    "screenshots",
-];
+/// The fields a script may ask for, in the order answers list them.
+pub const FIELDS: [&str; 5] = ["avatar", "username", "nickname", "email", "about"];
 /// How long a call may wait before it is answered with everything refused: the player's two
 /// minutes, and the server's last look at the portal.
 pub(crate) const PATIENCE: Duration = Duration::from_secs(150);
@@ -242,7 +234,10 @@ mod tests {
 
     fn started(script: &str) -> Runtime {
         let files = BTreeMap::from([
-            ("manifest.lua".to_owned(), b"script 'main.lua'".to_vec()),
+            (
+                "manifest.lua".to_owned(),
+                b"script 'main.lua'\npermissions { email = 'Receipts', about = 'A card' }".to_vec(),
+            ),
             ("main.lua".to_owned(), script.as_bytes().to_vec()),
         ]);
         let bundle = CachedResource {

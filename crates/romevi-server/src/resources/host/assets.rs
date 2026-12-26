@@ -106,6 +106,39 @@ impl Host {
             .filter(move |bundle| active.contains(&bundle.info.name))
     }
 
+    /// Tells the players' launchers what the running resources and the radio want of players, when
+    /// it changed; a list too long is said once.
+    pub(super) fn publish_wishes(&mut self) {
+        let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) else {
+            return;
+        };
+        let manifests: Vec<crate::world::wishes::Manifest<'_>> = self
+            .running_bundles()
+            .map(|bundle| {
+                let manifest = &bundle.manifest;
+                let name = bundle.info.name.as_str();
+                (name, &manifest.permissions[..], &manifest.ui_sites[..])
+            })
+            .collect();
+        let told = crate::world::wishes::told(&manifests, &shared.radio_station());
+        let Ok(mut slot) = shared.wishes.write() else {
+            return;
+        };
+        if **slot == told {
+            return;
+        }
+        if told.left_out > 0 {
+            warn!(
+                "resource",
+                "the resources want {} permissions and sites more than the {} players are asked \
+                 about; those are never allowed",
+                told.left_out,
+                romevi_session::permission::MAX_WISHES
+            );
+        }
+        *slot = Arc::new(told);
+    }
+
     /// Hands the running resources' assets to the connections (which serve `ASSETS` and
     /// `ASSET`) when they changed; every game says where it is again.
     pub(super) fn publish_assets(&mut self) {

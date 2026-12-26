@@ -30,6 +30,9 @@ const PING_EVERY: Duration = Duration::from_secs(2);
 /// What a player sees when the launcher gave no key for a server on another PC.
 pub(super) const UPDATE_LAUNCHER: &str = "Update the ROME VI launcher to join this server.";
 
+/// What a player sees when the launcher does not say what they allow a server.
+pub(crate) const UPDATE_TO_PLAY: &str = "Update the ROME VI launcher to play on servers.";
+
 /// What a player sees when the session thread failed.
 pub(super) const FAILED: &str = "ROME VI's connection to the server failed.";
 
@@ -127,6 +130,9 @@ impl Session {
         // Requests to the launcher are numbered, and the numbers only go up for the game run.
         let counter = launcher::counter();
         super::other_runtime::only_mod(&link, &counter)?;
+        if !crate::pages::permissions::are_told(&link, &counter) {
+            return Err(UPDATE_TO_PLAY.to_string());
+        }
         let mut seat = Seat {
             link: link.clone(),
             counter: counter.clone(),
@@ -158,9 +164,8 @@ impl Session {
         let telemetry = crate::net::telemetry::start(link.clone(), counter.clone());
         // Voice, as the player set it in the launcher and while the server hands it on.
         let voice = crate::voice::start(link.clone(), counter.clone());
-        // Profile prompts as the launcher shows them; the sites the player lets pages reach.
-        let prompts = crate::pages::profile_prompt::start(link.clone(), counter.clone());
-        let sites = crate::pages::site_consent::start(link.clone(), counter.clone());
+        // What the player allows this server, as the launcher asked them before the join.
+        let permissions = crate::pages::permissions::start(link.clone(), counter.clone());
         let mut pages =
             crate::pages::files::Pages::new(settings::home().as_deref(), &address.to_string());
         crate::platform::log::register_logger();
@@ -172,8 +177,8 @@ impl Session {
         pages.close();
         self.stop.store(true, Ordering::Relaxed);
         telemetry.finish();
-        prompts.finish();
-        sites.finish();
+        permissions.finish();
+        crate::capture::clear();
         crate::voice::left();
         voice.finish();
         let lease = seat.lease.take();

@@ -27,19 +27,16 @@ pub(crate) struct Lease {
     pub(crate) bound: Option<PlayerId>,
     /// The account was banned since it opened.
     pub(crate) banned: bool,
-    /// Its launcher shows profile prompts.
-    pub(crate) prompts: bool,
 }
 
 impl Lease {
-    /// A new lease for `profile`, not yet bound, with no prompts.
+    /// A new lease for `profile`, not yet bound.
     fn new(profile: Option<u64>, expires: Instant) -> Self {
         Self {
             profile,
             expires,
             bound: None,
             banned: false,
-            prompts: false,
         }
     }
 
@@ -93,22 +90,6 @@ impl Registry {
         })
     }
 
-    /// The lease's launcher shows profile prompts.
-    pub(crate) fn allow_prompts(&self, token: &str) {
-        if let Ok(mut leases) = self.0.lock()
-            && let Some(lease) = leases.get_mut(token)
-        {
-            lease.prompts = true;
-        }
-    }
-    /// Whether the launcher holding the lease `token` shows profile prompts.
-    pub(crate) fn prompts(&self, token: &str) -> bool {
-        self.0.lock().is_ok_and(|leases| {
-            leases
-                .get(token)
-                .is_some_and(|lease| lease.prompts && lease.expires > Instant::now())
-        })
-    }
     /// The player the lease's game joined as, once it did.
     pub(crate) fn bound(&self, token: &str) -> Option<PlayerId> {
         self.0.lock().ok()?.get(token)?.bound

@@ -129,17 +129,17 @@ impl Host {
         }
     }
 
-    /// `memory` handed to the host: the number of its handle there, for
-    /// [`ToHost::View`](crate::ipc::ToHost::View). The host closes it when the view goes; it
-    /// goes with the host otherwise.
-    pub fn hand(&self, memory: &Shared) -> Result<u64, String> {
+    /// The memory with handle `memory` handed to the host: the number of its handle there, for
+    /// [`ToHost::View`](crate::ipc::ToHost::View) or [`ToHost::Sound`](crate::ipc::ToHost::Sound).
+    /// The host closes it when the view or the recording goes; it goes with the host otherwise.
+    pub fn hand(&self, memory: HANDLE) -> Result<u64, String> {
         let mut theirs = HANDLE::default();
         // SAFETY: duplicates a handle of this process into the host's, whose process handle is
         // ours (with every access, as made); the host owns the copy.
         unsafe {
             DuplicateHandle(
                 GetCurrentProcess(),
-                memory.handle(),
+                memory,
                 handle(&self.process),
                 &mut theirs,
                 0,
@@ -147,7 +147,7 @@ impl Host {
                 DUPLICATE_SAME_ACCESS,
             )
         }
-        .map_err(|e| error("a view's memory", e))?;
+        .map_err(|e| error("memory for the host", e))?;
         Ok(theirs.0 as usize as u64)
     }
 

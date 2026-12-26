@@ -3,7 +3,8 @@
 
 //! The capture worker: the microphone is open only while [`Voice`](crate::state::Voice) says it
 //! should be. Each frame goes through the game's capture stage; what the stage lets out is
-//! encoded and sent from here at once.
+//! encoded and sent from here at once. A recording gets a frame only from its own microphone
+//! ([`crate::microphone`]); voice chat goes on without it.
 use std::{
     thread,
     time::{Duration, Instant},
@@ -13,7 +14,7 @@ use super::{STALE, Worker};
 use crate::{
     client::{Client, Transport},
     codec::Encoder,
-    device::Microphone,
+    microphone::{Microphones, OpenMicrophone, Opened},
     packet::Packet,
     stages::{CaptureStage, Capturing},
     state::{Choice, Counters, level},
@@ -28,8 +29,26 @@ const SAMPLE_FULL_SCALE: f32 = 32_768.0;
 
 /// The open microphone and the device the player had chosen when it opened.
 struct Open {
-    device: Microphone,
+    device: Box<dyn OpenMicrophone>,
     chosen: Option<Choice>,
+}
+
+impl Open {
+    /// Which microphone this is now, as one of the player's own choice; none when it only stands
+    /// in for that.
+    fn named(&self, microphones: &mut dyn Microphones) -> Option<String> {
+        match self.device.opened() {
+            Opened::Chosen(name) => Some(name.clone()),
+            Opened::Default => microphones.named(None),
+            Opened::StandIn => None,
+        }
+    }
+}
+
+/// Whether what is said may go to other players now: else the microphone is open for a recording
+/// alone.
+fn live(how: &Capturing) -> bool {
+    how.key_held || how.open_microphone
 }
 
 /// Every frame sent takes the next number, whether or not it reaches the server. A datagram's
@@ -48,6 +67,7 @@ pub(super) fn record<T: Transport>(
     worker: &Worker,
     client: &Client<T>,
     mut stage: Box<dyn CaptureStage>,
+    microphones: &mut dyn Microphones,
 ) {
     let mut encoder = match Encoder::new() {
         Ok(encoder) => encoder,
@@ -63,6 +83,7 @@ pub(super) fn record<T: Transport>(
     let mut last: Option<Capturing> = None;
     while !worker.stopping() {
         let now = Instant::now();
+        say_which(worker, microphones);
         let how = worker.voice.capturing(now).filter(|_| failed.is_none());
         let Some(how) = how else {
             if open.take().is_some() || last.take().is_some() {
@@ -79,8 +100,16 @@ pub(super) fn record<T: Transport>(
             stage.reset();
         }
         last = Some(how);
-        let frame = match read(worker, &mut open) {
+        if !live(&how) && !may_open(worker, open.as_ref(), microphones) {
+            continue;
+        }
+        let frame = match read(worker, &mut open, live(&how), microphones) {
             Ok(frame) => frame,
+            Err(_) if !still_there(worker, microphones) && !live(&how) => {
+                open = None;
+                stage.reset();
+                continue;
+            }
             Err(message) => {
                 fail(worker, message);
                 open = None;
@@ -95,11 +124,71 @@ pub(super) fn record<T: Transport>(
         let Some(how) = worker.voice.capturing(at) else {
             continue;
         };
-        let peak = level(&frame);
-        let packets = step(stage.as_mut(), at, frame, &how, &mut encoder, &mut numbers);
-        let went = !packets.is_empty();
-        send(worker, client, &packets, at);
-        worker.voice.sending(worker.run, peak, went);
+        let named = match &open {
+            Some(open) if worker.voice.records() => open.named(microphones),
+            _ => None,
+        };
+        let heard = (at, frame, named.as_deref());
+        let chain = (&mut encoder, &mut numbers);
+        hand_on(worker, client, stage.as_mut(), heard, &how, chain);
+    }
+}
+
+/// Answers which microphone a recording would take, if that is asked. Nothing is opened for it.
+fn say_which(worker: &Worker, microphones: &mut dyn Microphones) {
+    if worker.voice.microphone_asked() {
+        let named = microphones.named(worker.voice.settings().0.input.as_ref());
+        worker.voice.microphone_named(named);
+    }
+}
+
+/// `frame` of the microphone `named`, captured at `at`: it goes to the recording under way, and
+/// what the stage lets out into one of the game and to the other players.
+fn hand_on<T: Transport>(
+    worker: &Worker,
+    client: &Client<T>,
+    stage: &mut dyn CaptureStage,
+    (at, frame, named): (Instant, Vec<f32>, Option<&str>),
+    how: &Capturing,
+    chain: (&mut Encoder, &mut Numbers),
+) {
+    record_frame(worker, at, &frame, how, named);
+    let sink = worker.voice.own_sink(named);
+    let said = |taken: Instant, samples: &[f32]| {
+        if let Some(sink) = &sink {
+            sink.own(taken, samples);
+        }
+    };
+    let peak = level(&frame);
+    let packets = step(stage, at, frame, how, chain, &said);
+    let went = !packets.is_empty();
+    send(worker, client, &packets, at);
+    worker.voice.sending(worker.run, peak, went);
+}
+
+/// Whether the microphone may be opened (or stay open) for a recording alone: the one the player
+/// chose has to be the recording's own, else the recording is lost before anything is opened.
+fn may_open(worker: &Worker, open: Option<&Open>, microphones: &mut dyn Microphones) -> bool {
+    let chosen = worker.voice.settings().0.input;
+    if open.is_some_and(|open| open.chosen == chosen) {
+        return true;
+    }
+    still_there(worker, microphones)
+}
+
+/// Whether the recording under way still has its own microphone; when not, it is lost for that.
+fn still_there(worker: &Worker, microphones: &mut dyn Microphones) -> bool {
+    let named = microphones.named(worker.voice.settings().0.input.as_ref());
+    worker.voice.recording_from(named.as_deref()).is_some()
+}
+
+/// Hands `frame` of the microphone `named`, scaled by the microphone's volume, to the recording
+/// under way, if any.
+fn record_frame(worker: &Worker, at: Instant, frame: &[f32], how: &Capturing, named: Option<&str>) {
+    if let Some(sink) = worker.voice.recording_from(named) {
+        let mut scaled = frame.to_vec();
+        crate::stages::scale(&mut scaled, how.microphone_percent);
+        sink.frame(at, &scaled);
     }
 }
 
@@ -110,15 +199,21 @@ fn fail(worker: &Worker, message: String) {
 }
 
 /// The next frame of the microphone, in −1 to 1; it is opened (again) when it is not open or
-/// the player chose another since.
-fn read(worker: &Worker, open: &mut Option<Open>) -> Result<Vec<f32>, String> {
+/// the player chose another since; Windows' default in place of the chosen one if `stand_in`
+/// allows it.
+fn read(
+    worker: &Worker,
+    open: &mut Option<Open>,
+    stand_in: bool,
+    microphones: &mut dyn Microphones,
+) -> Result<Vec<f32>, String> {
     let chosen = worker.voice.settings().0.input;
     if open.as_ref().is_some_and(|open| open.chosen != chosen) {
         *open = None;
     }
     let microphone = match open {
         Some(open) => open,
-        None => match Microphone::open(chosen.as_ref()) {
+        None => match microphones.open(chosen.as_ref(), stand_in) {
             Ok(device) => open.insert(Open { device, chosen }),
             Err(error) => return Err(format!("The microphone did not open: {error}.")),
         },
@@ -133,14 +228,15 @@ fn read(worker: &Worker, open: &mut Option<Open>) -> Result<Vec<f32>, String> {
 }
 
 /// One captured frame through the stage: the packets that go out now, oldest first. A frame
-/// the stage held back for longer than [`STALE`] is dropped; one that does not encode is lost.
+/// the stage held back for longer than [`STALE`] is dropped; one that does not encode is lost. `said`
+/// hears each frame that goes out.
 fn step(
     stage: &mut dyn CaptureStage,
     at: Instant,
     frame: Vec<f32>,
     how: &Capturing,
-    encoder: &mut Encoder,
-    numbers: &mut Numbers,
+    (encoder, numbers): (&mut Encoder, &mut Numbers),
+    said: &dyn Fn(Instant, &[f32]),
 ) -> Vec<Packet> {
     let mut packets = Vec::new();
     stage.frame(at, frame, how, &mut |taken, samples| {
@@ -148,7 +244,10 @@ fn step(
             return;
         }
         match encoder.encode_float(samples, numbers.next()) {
-            Ok(packet) => packets.push(packet),
+            Ok(packet) => {
+                said(taken, samples);
+                packets.push(packet);
+            }
             Err(error) => tracing::debug!("voice: a frame did not encode: {error}"),
         }
     });
@@ -169,6 +268,10 @@ fn send<T: Transport>(worker: &Worker, client: &Client<T>, packets: &[Packet], a
         }
     }
 }
+
+#[cfg(test)]
+#[path = "capture_tests.rs"]
+mod recording_tests;
 
 #[cfg(test)]
 mod tests {
@@ -216,8 +319,8 @@ mod tests {
             at,
             frame.clone(),
             &KEY,
-            &mut encoder,
-            &mut numbers,
+            (&mut encoder, &mut numbers),
+            &|_, _| (),
         );
         assert_eq!(packets.len(), 1);
         assert_eq!(packets[0].sequence(), u32::MAX);
@@ -229,8 +332,8 @@ mod tests {
             at,
             frame.clone(),
             &KEY,
-            &mut encoder,
-            &mut numbers,
+            (&mut encoder, &mut numbers),
+            &|_, _| (),
         );
         assert_eq!(packets[0].sequence(), 1);
         // Without the key, the plain stage sends nothing.
@@ -238,7 +341,17 @@ mod tests {
             key_held: false,
             ..KEY
         };
-        assert!(step(&mut Plain, at, frame, &open, &mut encoder, &mut numbers).is_empty());
+        assert!(
+            step(
+                &mut Plain,
+                at,
+                frame,
+                &open,
+                (&mut encoder, &mut numbers),
+                &|_, _| ()
+            )
+            .is_empty()
+        );
     }
 
     #[test]
@@ -253,8 +366,8 @@ mod tests {
             start,
             frame.clone(),
             &KEY,
-            &mut encoder,
-            &mut numbers,
+            (&mut encoder, &mut numbers),
+            &|_, _| (),
         );
         assert_eq!(first.len(), 1);
         // Held back for less than STALE: both go, the older first.
@@ -264,14 +377,21 @@ mod tests {
             soon,
             frame.clone(),
             &KEY,
-            &mut encoder,
-            &mut numbers,
+            (&mut encoder, &mut numbers),
+            &|_, _| (),
         );
         assert_eq!(both.len(), 2);
         assert!(both[0].sequence() < both[1].sequence());
         // Held back for STALE: only the new one goes.
         let later = soon + STALE;
-        let one = step(&mut late, later, frame, &KEY, &mut encoder, &mut numbers);
+        let one = step(
+            &mut late,
+            later,
+            frame,
+            &KEY,
+            (&mut encoder, &mut numbers),
+            &|_, _| (),
+        );
         assert_eq!(one.len(), 1);
     }
 }

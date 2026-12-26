@@ -22,7 +22,6 @@
 //! and video (feature `media`) play in the host's process, at the level the game sets ([`audio`]);
 //! H.264 video is decoded by Windows' own decoder (`h264`), and Ogg goes through a fix for
 //! GStreamer's Ogg demuxer ([`ogg`]).
-pub mod consent;
 pub mod guard;
 pub mod keys;
 #[cfg(windows)]
@@ -32,9 +31,9 @@ mod shared;
 pub mod social;
 pub mod web;
 
-#[cfg(all(windows, feature = "media"))]
-pub use media::h264;
 pub use media::ogg;
+#[cfg(all(windows, feature = "media"))]
+pub use media::{h264, sound_tap};
 #[cfg(windows)]
 pub use shared::shm;
-pub use shared::{audio, ipc, pace};
+pub use shared::{audio, ipc, pace, sound};

@@ -10,6 +10,7 @@ use std::sync::Arc;
 use base64::Engine;
 use romevi_nui::shm::Shared;
 use romevi_nui::social::{PICTURE_CLOSED, PICTURE_OPEN};
+use romevi_session::Order;
 use romevi_session::packet::ToServer;
 use romevi_session::photo::Ask;
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
@@ -384,26 +385,42 @@ fn a_toast_is_never_shown_as_the_overlay_nor_the_overlay_as_a_toast() {
     assert_eq!((drawn, rows), (false, [BLUE; LOOKS]));
 }
 
+/// How long a photo may take on a busy PC.
+const PHOTO_PATIENCE: std::time::Duration = std::time::Duration::from_secs(60);
+
 /// The whole way of a photo a server asks for, through the runtime's own call of each frame.
 #[test]
 fn a_server_s_photo_of_a_frame_with_the_overlay_open_does_not_show_it() {
     let _frames = FRAME_COUNT.lock().unwrap_or_else(|e| e.into_inner());
     let _photos = photo::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let _allowed = crate::pages::permissions::tests::ALONE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     photo::clear();
+    // A launcher that goes on answering: a yes counts for a few seconds only.
+    let launcher_answers = || {
+        let screenshots = [romevi_session::permission::SCREENSHOTS];
+        crate::pages::permissions::tests::heard(&screenshots, &screenshots);
+    };
     let _one = one_software_device();
     let mut stage = Stage::new();
     let overlay = shown(picture(PICTURE_OPEN, GREEN, GREEN), 1.0);
     *SHOWN_IN_TESTS.lock().unwrap() = Some(overlay);
-    photo::allowed(Ask { id: 7, width: 64 });
+    launcher_answers();
+    photo::receive(&[Order::Photo(Ask { id: 7, width: 64 })]);
     // SAFETY: the stage describes its frame as the runtime does.
     let mut frame = || stage.frame(|_, described, _| unsafe { present(described) });
     let (drawn, rows) = frame();
     assert!(drawn);
     assert_eq!(rows, [GREEN; LOOKS], "the player sees the overlay");
     // The frame after: the copy has run, and is read.
+    launcher_answers();
     frame();
     *SHOWN_IN_TESTS.lock().unwrap() = None;
+    let end = std::time::Instant::now() + PHOTO_PATIENCE;
     let part = loop {
+        assert!(std::time::Instant::now() < end, "no photo came");
+        launcher_answers();
         match photo::requests().pop() {
             Some(ToServer::PhotoPart(part)) => break part,
             Some(other) => panic!("no photo: {other:?}"),
@@ -412,6 +429,7 @@ fn a_server_s_photo_of_a_frame_with_the_overlay_open_does_not_show_it() {
         }
     };
     photo::clear();
+    crate::pages::permissions::clear();
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(&part.png)
         .unwrap();

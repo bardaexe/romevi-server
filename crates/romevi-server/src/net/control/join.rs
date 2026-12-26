@@ -114,12 +114,13 @@ impl Hub {
                 return Err(Error::Launcher);
             }
         }
-        let shown = signed
-            .as_ref()
-            .map(|(_, name, _)| name.as_str())
-            .filter(|name| validate_name(name).is_ok())
-            .unwrap_or(asked.name)
-            .to_owned();
+        // The name the game sends counts only where nobody signs in: a development server's bots.
+        let shown = match &signed {
+            Some((_, name, _)) => name,
+            None => asked.name,
+        };
+        validate_name(shown).map_err(|_| Error::Name)?;
+        let shown = shown.to_owned();
         Ok(Newcomer {
             name: shown,
             account: signed.map(|(_, _, account)| account),

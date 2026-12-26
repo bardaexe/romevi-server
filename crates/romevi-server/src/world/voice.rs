@@ -98,6 +98,9 @@ pub(crate) struct Talk {
     channel_volumes: BTreeMap<(u64, String), u8>,
     /// Who is talking: when the relay last took a frame of theirs.
     talking: BTreeMap<u64, Instant>,
+    /// Who lets the server record their voice, and the connection their game said it on: on any other
+    /// it does not count.
+    recordable: BTreeMap<u64, u64>,
     /// The voice effects, and where each applies.
     pub(crate) effects: effects::Effects,
 }
@@ -373,8 +376,24 @@ impl Talk {
         self.talking.keys().copied().collect()
     }
 
+    /// Player `id`'s game said on `connection` whether their voice may be recorded.
+    pub(crate) fn recordable(&mut self, id: u64, connection: u64, on: bool) {
+        if on {
+            self.recordable.insert(id, connection);
+        } else {
+            self.recordable.remove(&id);
+        }
+    }
+
+    /// Whether what player `id` says on `connection` may be recorded: only while their game says so
+    /// there, so a game that comes back on a new connection has to say it anew.
+    pub(crate) fn may_record(&self, id: u64, connection: u64) -> bool {
+        self.recordable.get(&id) == Some(&connection)
+    }
+
     /// Player `id` left the server: everything about them goes.
     pub(crate) fn forget(&mut self, id: u64) {
+        self.recordable.remove(&id);
         self.hearing
             .retain(|(listener, speaker), _| *listener != id && *speaker != id);
         self.channel_volumes
@@ -386,6 +405,29 @@ impl Talk {
             members.remove(&id);
             !members.is_empty()
         });
+    }
+}
+
+#[cfg(test)]
+mod recordable_tests {
+    use super::Talk;
+
+    #[test]
+    fn a_voice_may_be_recorded_only_on_the_connection_that_said_so() {
+        let mut talk = Talk::default();
+        assert!(!talk.may_record(7, 1), "nobody until said");
+        talk.recordable(7, 1, true);
+        assert!(talk.may_record(7, 1) && !talk.may_record(8, 1));
+        assert!(
+            !talk.may_record(7, 2),
+            "the game came back: not until said anew"
+        );
+        talk.recordable(7, 2, true);
+        talk.recordable(7, 2, false);
+        assert!(!talk.may_record(7, 2), "taken back");
+        talk.recordable(7, 2, true);
+        talk.forget(7);
+        assert!(!talk.may_record(7, 2), "gone with the player");
     }
 }
 

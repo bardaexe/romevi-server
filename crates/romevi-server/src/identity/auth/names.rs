@@ -1,18 +1,18 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The names a join ticket proves: the part of a player's ROME VI profile every server gets.
+//! The part of a player's ROME VI profile every server gets: their username, nickname and picture. The
+//! player cannot refuse them (`player:GetProfile` answers them without asking).
 //!
-//! A player's username, nickname and picture are always shared with the servers they play on:
-//! the player cannot refuse them (`player:GetProfile` answers them without asking). The portal
-//! signs the username (`preferred_username`, else `name`) and the nickname into every join
-//! ticket, and the picture's address (`picture`) when it puts one there. The server keeps the
-//! names of the accounts that signed in since it started ([`Names`]), in memory only, so a
-//! script's call is answered from them.
+//! The portal says them, asked by the server itself while the player signs in
+//! (`super::asking`), never the player's PC. Every one goes through [`from_portal`]. The
+//! server keeps those of the accounts that signed in since it started ([`Names`]), so a script's call
+//! is answered from them, and the profile store keeps them for a sign-in while the portal is down.
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::portal::Account;
@@ -25,14 +25,15 @@ const MAX_NAME: usize = 100;
 /// The longest picture address taken, in bytes.
 const MAX_AVATAR: usize = 2048;
 
-/// The public part of a profile a ticket proved.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+/// The public part of a profile, as the portal said it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Proved {
     /// The portal username.
     pub username: String,
     /// The nickname the player chose; `''` when they chose none.
     pub nickname: String,
-    /// An `https://` address of their picture, when the ticket carries one.
+    /// An `https://` address of their picture; none when they have none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub avatar: Option<String>,
 }
 
@@ -43,33 +44,37 @@ fn plain(text: &str, max: usize) -> bool {
 
 /// A name of the portal's as this server uses it: the game reads its own marks between two `~`
 /// (`~b~`, a key's picture), so each is a `-`, as in a notice, and scripts can put the name in a text.
-pub(crate) fn unmarked(name: &str) -> String {
+fn unmarked(name: &str) -> String {
     name.replace('~', "-")
 }
 
-/// What a ticket's `claims` prove; none without a username.
-pub(crate) fn proved(claims: &Value) -> Option<Proved> {
-    let username = ["preferred_username", "name"]
-        .iter()
-        .find_map(|claim| claims[*claim].as_str().filter(|s| plain(s, MAX_NAME)))?;
-    let nickname = claims["nickname"]
-        .as_str()
-        .filter(|s| plain(s, MAX_NAME))
-        .unwrap_or_default();
-    let avatar = claims["picture"]
+/// The names in `said`, an answer of the portal's whose picture is in its field `picture`: the one way a
+/// name of the portal's comes in. None without a username that can be shown.
+pub(crate) fn from_portal(said: &Value, picture: &str) -> Option<Proved> {
+    let name = |field: &str| said[field].as_str().filter(|name| plain(name, MAX_NAME));
+    let avatar = said[picture]
         .as_str()
         .filter(|s| s.starts_with("https://") && s.len() <= MAX_AVATAR && plain(s, MAX_AVATAR))
         .map(str::to_owned);
     Some(Proved {
-        username: unmarked(username),
-        nickname: unmarked(nickname),
+        username: unmarked(name("username")?),
+        nickname: unmarked(name("nickname").unwrap_or_default()),
         avatar,
     })
 }
 
 impl Proved {
-    /// The values of `fields` this holds, by field name: the username, the nickname, and the
-    /// picture when it is known.
+    /// The name the player is shown by, before the server's own rules: the nickname, else the username.
+    pub fn display(&self) -> &str {
+        if self.nickname.trim().is_empty() {
+            &self.username
+        } else {
+            &self.nickname
+        }
+    }
+
+    /// The values of `fields` this holds, by field name: the username, the nickname and the picture,
+    /// each `''` when there is none.
     pub fn values(&self, fields: &[String]) -> serde_json::Map<String, Value> {
         fields
             .iter()
@@ -77,7 +82,7 @@ impl Proved {
                 let value = match field.as_str() {
                     "username" => self.username.clone(),
                     "nickname" => self.nickname.clone(),
-                    "avatar" => self.avatar.clone()?,
+                    "avatar" => self.avatar.clone().unwrap_or_default(),
                     _ => return None,
                 };
                 Some((field.clone(), Value::String(value)))
@@ -95,15 +100,16 @@ pub struct Names {
 }
 
 impl Names {
-    /// `account` signed in: the names its ticket proved, and whether it is here for a test.
-    pub(crate) fn signed_in(&self, account: &Account) {
-        if let Some(proved) = account.proved.clone() {
-            self.keep(&account.id, proved);
+    /// `account` signed in: its names, when the portal ever said them here, and whether it is here for a
+    /// test.
+    pub(crate) fn signed_in(&self, account: &Account, names: Option<Proved>) {
+        if let Some(names) = names {
+            self.keep(&account.id, names);
         }
         self.tests.signed_in(&account.id, account.test_on.clone());
     }
 
-    /// Account `account` signed in, proving `proved`.
+    /// Account `account` signed in with the names `proved`.
     pub(crate) fn keep(&self, account: &str, proved: Proved) {
         let Ok(mut kept) = self.kept.lock() else {
             return;
@@ -118,7 +124,7 @@ impl Names {
         }
     }
 
-    /// What account `account` proved when it signed in last, if it did since the start.
+    /// The names of account `account` when it signed in last, if it did since the start.
     pub fn of(&self, account: &str) -> Option<Proved> {
         self.kept.lock().ok()?.0.get(account).cloned()
     }
@@ -130,35 +136,37 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn a_ticket_proves_the_username_the_nickname_and_a_safe_picture() {
-        let claims = json!({ "name": "autumn", "nickname": "Autumn Leaf",
+    fn the_portals_answer_gives_the_username_the_nickname_and_a_safe_picture() {
+        let said = json!({ "username": "autumn", "nickname": "Autumn Leaf",
             "picture": "https://portal.example/a/1.png" });
-        let first = proved(&claims).unwrap();
-        assert_eq!(first.username, "autumn");
-        assert_eq!(first.nickname, "Autumn Leaf");
+        let first = from_portal(&said, "picture").unwrap();
+        assert_eq!(
+            (first.username.as_str(), first.display()),
+            ("autumn", "Autumn Leaf")
+        );
         assert_eq!(
             first.avatar.as_deref(),
             Some("https://portal.example/a/1.png")
         );
-        // A preferred username comes first; a picture that is not https is not taken.
-        let claims = json!({ "preferred_username": "leaf", "name": "Leaf L.",
-            "picture": "http://portal.example/a.png" });
-        let second = proved(&claims).unwrap();
-        assert_eq!(
-            (second.username.as_str(), second.nickname.as_str()),
-            ("leaf", "")
-        );
-        assert_eq!(second.avatar, None);
-        assert!(proved(&json!({ "nickname": "x" })).is_none());
+        let said = json!({ "username": "leaf", "nickname": "a\nb", "picture": "http://portal.example/a.png" });
+        let second = from_portal(&said, "picture").unwrap();
+        assert_eq!((second.nickname.as_str(), second.display()), ("", "leaf"));
+        assert_eq!(second.avatar, None, "not https");
+        for nameless in [
+            json!({ "nickname": "x" }),
+            json!({ "username": "" }),
+            json!(null),
+        ] {
+            assert_eq!(from_portal(&nameless, "picture"), None);
+        }
     }
 
     #[test]
     fn a_name_brings_no_marks_of_the_game() {
-        let claims = json!({ "name": "leaf", "nickname": "~b~Leaf ~INPUT_SPRINT~ ~" });
-        assert_eq!(
-            proved(&claims).unwrap().nickname,
-            "-b-Leaf -INPUT_SPRINT- -"
-        );
+        let said = json!({ "username": "~b~leaf", "nickname": "~b~Leaf ~INPUT_SPRINT~ ~" });
+        let names = from_portal(&said, "picture").unwrap();
+        assert_eq!(names.nickname, "-b-Leaf -INPUT_SPRINT- -");
+        assert_eq!(names.username, "-b-leaf");
     }
 
     #[test]
@@ -171,7 +179,7 @@ mod tests {
         let fields = ["avatar", "username", "nickname", "email"].map(String::from);
         assert_eq!(
             Value::Object(proved.values(&fields)),
-            json!({ "username": "autumn", "nickname": "" })
+            json!({ "username": "autumn", "nickname": "", "avatar": "" })
         );
     }
 

@@ -84,11 +84,28 @@ Each entry is `https://` and a host name, with a port if not 443; `https://*.exa
 example.com and every name under it. No path, no `http://`, no address in digits, nothing on the
 player's own network. A request anywhere else fails as if the site were down.
 
-Each player decides: their game asks them once whether this server's pages may reach the sites
-listed, and a site they have not allowed (or refused) fails as if it were down. They can take a
-yes back in the launcher.
+Each player decides before they join: their launcher asks them about the sites listed, and a site they
+have not allowed fails as if it were down. They can take a yes back in the launcher.
 """
 example = "ui_sites { 'https://example.com' }"
+see = ["ref:manifest/permissions"]
+
+[[manifest]]
+name = "permissions"
+takes = "table"
+summary = "What the resource wants of players, each name with the reason they read before they join."
+description = """
+The names are `screenshots` (`player:TakePhoto`), `microphone` (their voice in
+recordings of the game), `screen` (`player:RecordScreen`), `email` and `about` (fields of their profile, for `player:GetProfile`), `late_files`
+(files the server adds while they play are downloaded at once) and `sites` (only the reason for the
+sites of `ui_sites`). A reason is one line of 1 to 120 characters.
+
+Each player's launcher asks them once, before they join, and they can allow each thing or not. Nothing is
+asked while they play. The resource gets only what its own manifest names: asking for something else is an
+error in the script. What a resource names while players are on is asked about at their next join.
+"""
+example = "permissions { email = 'We send your receipts there' }"
+see = ["ref:manifest/ui_sites", "ref:method/Player:GetProfile"]
 
 [[manifest]]
 name = "description"

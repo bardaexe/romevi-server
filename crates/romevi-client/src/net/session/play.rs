@@ -170,6 +170,7 @@ impl Session {
         crate::world::clear();
         crate::pages::radio::clear();
         crate::pages::photo::clear();
+        crate::capture::clear();
         // Joined again, the connection is a new one, with a new voice lane.
         self.seated(connection);
         Ok(())

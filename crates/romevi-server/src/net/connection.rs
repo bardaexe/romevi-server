@@ -25,10 +25,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Streams served at once (a thread each): a player's control, push and files streams, its voice
-/// and its launcher's lease, at the most players the protocol carries, and room for those
-/// joining or looking. (Connections are capped by the transport: `romevi_quic::Limits`.)
-pub(crate) const MAX_STREAM_WORKERS: usize = 5 * romevi_session::PLAYER_CEILING + 64;
+/// Streams served at once (a thread each): a player's control, push and files streams, its voice,
+/// its launcher's lease and its capture stream, at the most players the protocol carries, and
+/// room for those joining or looking. (Connections are capped by the transport:
+/// `romevi_quic::Limits`.) A capture stream is open only while one of its player's recordings
+/// is under way.
+pub(crate) const MAX_STREAM_WORKERS: usize = 6 * romevi_session::PLAYER_CEILING + 64;
 
 /// Connections open at once beyond two for each player (its game's and its launcher's): games
 /// joining, launchers asking for leases, listings and lookups.
@@ -57,6 +59,8 @@ pub(crate) struct Link {
     pub(crate) files: AtomicBool,
     /// Whether its asset files stream (`FILES <version> assets`) is open.
     pub(crate) asset_files: AtomicBool,
+    /// Whether its capture stream (`CAPTURE <version>`) is open.
+    pub(crate) capture: AtomicBool,
     /// Its count toward its player's profile, once it showed a valid ticket and the transport
     /// stopped counting it toward its address ([`Link::vouch_for`]).
     pub(crate) vouch: Mutex<Option<Vouch>>,
@@ -96,6 +100,7 @@ impl Link {
             control: AtomicBool::new(false),
             files: AtomicBool::new(false),
             asset_files: AtomicBool::new(false),
+            capture: AtomicBool::new(false),
             vouch: Mutex::new(None),
             leased: AtomicBool::new(false),
             streams: AtomicUsize::new(0),
@@ -368,6 +373,7 @@ impl Hub {
             Some("LISTEN") => self.serve_listen(wire, hello, link),
             Some("FILES") => self.serve_files(wire, hello, link),
             Some("ASSETFILES") => self.serve_asset_files(wire, hello),
+            Some("CAPTURE") => self.serve_capture(wire, hello, link),
             Some("INSPECT") => {
                 let answer = self.authenticate(hello).and_then(|()| self.state(None));
                 match answer {

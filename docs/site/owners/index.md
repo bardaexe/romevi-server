@@ -91,7 +91,9 @@ servers, and they never touch the player's single-player saves.
 ## Players, accounts and the launcher
 
 Every player signs in with a ROME VI portal account, through the launcher. The launcher asks
-the portal for a short-lived join ticket for your server, and your server checks it. Your
+the portal for a short-lived join ticket for your server, and your server checks it. The ticket
+says only which account it is: your server asks the portal itself for the player's username, nickname
+and picture, so it must reach `https://portal.romevi.net` while it runs. Your
 server never sees a password. There is no shared server password: if your server is listed,
 any signed-in player can join while there is room.
 

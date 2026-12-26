@@ -8,6 +8,7 @@
 pub use romevi_abi as abi;
 mod assets;
 pub mod attach;
+mod capture;
 mod combat;
 mod frame;
 mod game;

@@ -33,6 +33,7 @@ pub(crate) mod particles;
 pub(crate) mod peds;
 pub(crate) mod phone;
 pub(crate) mod radio;
+pub(crate) mod recordings;
 pub(crate) mod respawns;
 pub(crate) mod roster;
 pub(crate) mod routing;
@@ -48,6 +49,7 @@ pub(crate) mod textures;
 pub(crate) mod vehicles;
 pub(crate) mod views;
 pub(crate) mod voice;
+pub(crate) mod wishes;
 pub(crate) use service::{Service, Settings};
 #[cfg(test)]
 pub(crate) use settings::setting;

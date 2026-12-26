@@ -5,6 +5,7 @@
 //! in-game functions and voice. What the overlay has, none of them hears of: to them the player
 //! is in another window.
 
+use crate::pages::capture::sight;
 use crate::pages::host::{self, Input, KEYBOARD, POINTER};
 use crate::pages::social::{self, Share};
 
@@ -21,6 +22,10 @@ const CURSOR_SHIFT: u32 = 8;
 pub(super) unsafe fn poll(input: *const Input) -> u32 {
     // SAFETY: the caller's contract.
     unsafe {
+        if let Some(flags) = host::flags(input) {
+            let at_the_game = flags & NOT_IN_FRONT == 0 && !crate::platform::join::hides_ui();
+            sight::polled(at_the_game, std::time::Instant::now());
+        }
         let share = social::poll(input);
         shared(input, share)
     }

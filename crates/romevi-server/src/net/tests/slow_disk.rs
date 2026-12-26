@@ -21,8 +21,7 @@ fn a_disk_that_stands_still_holds_up_no_player_and_loses_nothing() {
     .unwrap();
     server.set_world(&world.0, None).unwrap();
     let profiles = accounts::Store::on_disk(&disk);
-    server
-        .set_accounts(auth::Auth::new(profiles, auth::portal::testing::keys()).expect("accounts"));
+    server.set_accounts(auth::portal::testing::auth(profiles).expect("accounts"));
     server.serve_in_background();
     let address = server.local_addr().unwrap();
     let shared = &server.shared;

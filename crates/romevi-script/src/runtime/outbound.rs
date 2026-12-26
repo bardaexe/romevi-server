@@ -166,14 +166,28 @@ pub enum Outbound {
         fields: Vec<String>,
         resource: String,
     },
-    /// `player:TakePhoto`, once the player shares `screenshots`: ask their game for a photo at
-    /// most `width` wide; [`Runtime::photo_result`] takes it.
+    /// `player:TakePhoto`: ask their game for a photo at most `width` wide;
+    /// [`Runtime::photo_result`] takes it.
     Photo {
         player: u64,
         id: u64,
         width: u32,
         resource: String,
     },
+    /// `player:RecordVoice` and `player:RecordScreen`: record player `player`'s microphone (no `video`)
+    /// or their game (its picture) as recording `id` of `resource`, named `name` (empty: the server names
+    /// it).
+    Record {
+        player: u64,
+        id: u64,
+        resource: String,
+        name: String,
+        video: Option<romevi_session::screen::Video>,
+        /// Whether a recording of the game has its sound.
+        sound: bool,
+    },
+    /// `recording:Stop`: end recording `id` of `resource`.
+    RecordStop { id: u64, resource: String },
 }
 
 /// The game an in-game function runs in.
