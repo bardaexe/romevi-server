@@ -83,8 +83,13 @@ pub(crate) struct Hub {
     pub(crate) endpoint: Endpoint,
     /// The server's key: its certificate's fingerprint.
     pub(crate) server_key: Fingerprint,
-    /// The connections that hold seats.
-    pub(crate) links: Mutex<Links>,
+    /// The connections that hold seats: read for every datagram, changed as players come and go.
+    pub(crate) links: std::sync::RwLock<Links>,
+    /// The order in which the syncs' decisions are carried out.
+    pub(crate) turnstile: super::turnstile::Turnstile,
+    /// The most threads that answer the players (`server.threads`); 0: as the
+    /// processors allow (`threads::lanes`).
+    pub(crate) threads: AtomicUsize,
     /// The connections counted by their player's profile instead of their address.
     pub(crate) vouched: crate::net::vouched::Vouched,
     /// Streams being served now.

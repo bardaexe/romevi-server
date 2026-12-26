@@ -445,7 +445,7 @@ fn a_dropped_game_takes_its_seat_back_and_a_moved_one_keeps_it() {
         !server
             .shared
             .links
-            .lock()
+            .read()
             .unwrap()
             .by_number
             .contains_key(&old)

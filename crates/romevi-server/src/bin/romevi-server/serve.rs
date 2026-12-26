@@ -251,6 +251,7 @@ pub(crate) fn configure(
     // As soon as server.toml is read, before the resources start and the server is listed.
     server.limit_connections_per_address(&settings.convars);
     server.share_addresses(&settings.convars)?;
+    server.set_threads(&settings.convars);
     server.hide_variables(&settings.secret_variables);
     server.set_convars(std::mem::take(&mut settings.convars));
     server.set_occluders(&settings.occluders);

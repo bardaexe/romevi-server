@@ -163,8 +163,9 @@ impl Endpoint {
         }
     }
 
-    /// The next datagram from any connection (server's state thread), waiting for one.
-    /// Datagrams of connections not yet accepted are left for later.
+    /// The next datagram from any connection, waiting for one. Datagrams of connections not
+    /// yet accepted are left for later. A server takes them with
+    /// `Endpoint::serve_datagrams` instead.
     pub fn recv_datagram(&self, deadline: Option<Instant>) -> io::Result<(Connection, Bytes)> {
         let shared = self.shared();
         let mut state = lock(&shared.state);

@@ -149,6 +149,7 @@ impl State {
                 }
                 Event::Stream(_) => {}
                 Event::DatagramReceived => {
+                    // On the lanes they were taken as they came (`State::to_lane`).
                     if !entry.queued_datagrams {
                         entry.queued_datagrams = true;
                         self.datagrams.push_back(handle);

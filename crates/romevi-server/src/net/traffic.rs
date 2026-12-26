@@ -4,9 +4,9 @@
 //! The bytes the server sent and received, by what they carried ([`Lane`]), for `status`.
 //!
 //! Counted where they go out and come in: a stream's bytes in its [`Metered`] wrapper, by the
-//! lane its first line named; the views' datagrams where the state thread sends them, split into
-//! the players' part and the entities' part where the view is made; the body poses where the
-//! state thread takes and passes them on; speech where it comes in and where it is handed on.
+//! lane its first line named; the views' datagrams where a lane sends them, split into the
+//! players' part and the entities' part where the view is made; the body poses where a lane
+//! takes and passes them on; speech where it comes in and where it is handed on.
 //! Each count is one relaxed atomic add: nothing waits for it.
 use std::{
     io::{self, Read, Write},

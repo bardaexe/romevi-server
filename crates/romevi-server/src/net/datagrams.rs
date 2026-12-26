@@ -1,30 +1,32 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Players' state and speech as QUIC datagrams: the `romevi-state` thread takes each datagram
-//! from the endpoint, answers a game's sync ([`Hub::sync`]) and sends the view back in up to nine
-//! parts, then the other players' body poses due with it, one datagram each; a game's own body
-//! pose is kept for the others ([`Hub::body_pose_arrived`]); each frame of speech is handed on to
-//! those who hear it (`crate::net::voice`). The connection is the seat (bound when `JOIN` or
-//! `RESUME` succeeded on it); TLS authenticates every datagram and QUIC stops replays, so only
-//! the sequence is checked here.
-use crate::app::{Arrival, Hub, Requester};
+//! Players' state and speech as QUIC datagrams. The server's lanes (threads `romevi-lane-<n>`,
+//! `romevi_quic::Endpoint::serve_datagrams`) take them, each lane those of its own players and
+//! one player's in the order they came: the syncs waiting in a lane's turn are answered
+//! together ([`Hub::answer_syncs`]), each view sent back in up to nine parts, then the other
+//! players' body poses due with it, one datagram each; a game's own body pose is kept for the
+//! others ([`Hub::body_pose_arrived`]); each frame of speech is handed on to those who hear it
+//! (`crate::net::voice`). The connection is the seat (bound when `JOIN` or `RESUME` succeeded
+//! on it); TLS authenticates every datagram and QUIC stops replays, so only the sequence is
+//! checked here.
+use crate::app::{Arrival, Hub, Outcome, Requester, Waiting, threads};
 use crate::net::traffic::Lane;
+use romevi_quic::Datagram;
 use romevi_session::{
     Error,
     datagram::{self, Answer, Pace, SPACING, TAKEN_EARLY, voice},
 };
 use std::{
-    sync::Arc,
-    thread,
-    time::{Duration, Instant},
+    sync::{Arc, atomic::Ordering},
+    time::Instant,
 };
 /// The largest sync a game sends: a full sample, its header and its reports.
 const MAX_SYNC: usize = 64
     + romevi_session::state::MAX_ENTRY
     + romevi_session::state::MAX_REPORTS * romevi_session::state::MAX_REPORT_BYTES;
-/// How long the state thread waits for a datagram before it looks whether the server is gone.
-const POLL: Duration = Duration::from_secs(1);
+/// What the lanes' threads are called; each has its number after it.
+const LANE: &str = "romevi-lane";
 
 /// A seat's syncs: the newest sequence taken, and the pace they are taken at.
 pub(crate) struct Peer {
@@ -58,94 +60,110 @@ impl Peer {
 #[cfg(test)]
 mod tests;
 
-/// Starts the `romevi-state` thread: it answers the games' syncs until the endpoint closes or
-/// the server is gone.
+/// Starts the lanes: they answer the games' syncs until the endpoint closes.
 pub(crate) fn start(shared: &Arc<Hub>) -> std::io::Result<()> {
-    let endpoint = shared.endpoint.clone();
-    let server = Arc::downgrade(shared);
-    thread::Builder::new()
-        .name("romevi-state".into())
-        .spawn(move || {
-            let mut buffers = Buffers::default();
-            loop {
-                let (connection, bytes) = match endpoint.recv_datagram(Some(Instant::now() + POLL))
-                {
-                    Ok(received) => received,
-                    Err(error)
-                        if error.kind() == std::io::ErrorKind::TimedOut
-                            && romevi_quic::Reason::of(&error).is_none() =>
-                    {
-                        if server.strong_count() == 0 {
-                            return;
-                        }
-                        continue;
-                    }
-                    Err(_) => return,
-                };
-                let Some(shared) = server.upgrade() else {
-                    return;
-                };
-                let began = Instant::now();
-                shared.take_datagram(&connection, &bytes, &mut buffers);
-                shared.load.answers.worked(began, Instant::now());
+    let set = Some(shared.threads.load(Ordering::Acquire)).filter(|threads| *threads > 0);
+    let processors = threads::processors();
+    let lanes = threads::lanes(set, processors);
+    info!(
+        "server",
+        "up to {lanes} threads answer the players, as many as they need at a time ({})",
+        match set {
+            Some(_) => "server.threads in server.toml".to_owned(),
+            None => format!("this machine gives the server {processors} processors, one is kept for everything else"),
+        }
+    );
+    shared.endpoint.serve_datagrams((lanes, LANE), |_| {
+        let server = Arc::downgrade(shared);
+        let mut buffers = Buffers::default();
+        move |turn: &[Datagram]| {
+            if let Some(shared) = server.upgrade() {
+                shared.take_datagrams(turn, &mut buffers);
             }
-        })?;
-    Ok(())
+        }
+    })
 }
 
-/// What one thread writes its answers into, kept from answer to answer.
+/// What one lane writes its answers into, kept from answer to answer.
 #[derive(Default)]
 struct Buffers {
     /// Every answer's datagrams.
     answer: Answer,
-    poses: Vec<Vec<u8>>,
+}
+
+/// A sync that came as a datagram: which one of the turn's, and its number.
+struct Sync<'a> {
+    datagram: &'a Datagram,
+    sequence: u32,
 }
 
 impl Hub {
-    /// One datagram that came on `connection`: a sync is answered, a body pose kept for the
-    /// others, a frame of speech handed on. One of a connection without a seat is dropped.
-    fn take_datagram(
+    /// The datagrams of one lane's turn, those of each connection in the order they came: the
+    /// syncs are answered together, a body pose is kept for the others, a frame of speech
+    /// handed on. One of a connection without a seat is dropped.
+    fn take_datagrams(&self, turn: &[Datagram], buffers: &mut Buffers) {
+        let (mut syncs, mut waiting) = (Vec::new(), Vec::new());
+        for datagram in turn {
+            let Some((id, connection)) = self.seat_of(&datagram.connection) else {
+                continue;
+            };
+            let member = Requester { id, connection };
+            let (bytes, at) = (&datagram.bytes[..], datagram.at);
+            if voice::is_voice(bytes) {
+                self.traffic.received(Lane::Voice, bytes.len());
+                self.hand_on_voice(&member, bytes, at);
+            } else if bytes.first() == Some(&datagram::BODY_POSE) {
+                self.traffic.received(Lane::BodyPoses, bytes.len());
+                let _ = self.body_pose_arrived(&member, bytes, at);
+            } else {
+                self.traffic.received(Lane::Players, bytes.len());
+                if let Ok((sequence, bytes)) = sync_in(bytes) {
+                    syncs.push(Sync { datagram, sequence });
+                    waiting.push(Waiting {
+                        member,
+                        bytes,
+                        arrival: Some(Arrival { sequence, at }),
+                    });
+                }
+            }
+        }
+        if waiting.is_empty() {
+            return;
+        }
+        let outcomes = self.answer_syncs(&waiting);
+        for ((sync, waiting), outcome) in syncs.iter().zip(&waiting).zip(outcomes) {
+            if let Ok(Outcome::Answered(answered)) = outcome {
+                self.send_answer(sync, (&waiting.member, &answered), &mut buffers.answer);
+            }
+        }
+    }
+
+    /// Sends the view that answers `sync`, and the body poses due with it.
+    fn send_answer(
         &self,
-        connection: &romevi_quic::Connection,
-        bytes: &[u8],
-        buffers: &mut Buffers,
+        sync: &Sync<'_>,
+        (member, answered): (&Requester, &crate::app::Answered),
+        answer: &mut Answer,
     ) {
-        let Some((id, number)) = self.seat_of(connection) else {
-            return;
-        };
-        let member = Requester {
-            id,
-            connection: number,
-        };
-        if voice::is_voice(bytes) {
-            self.traffic.received(Lane::Voice, bytes.len());
-            self.hand_on_voice(&member, bytes, Instant::now());
-            return;
-        }
-        if bytes.first() == Some(&datagram::BODY_POSE) {
-            self.traffic.received(Lane::BodyPoses, bytes.len());
-            let _ = self.body_pose_arrived(&member, bytes, Instant::now());
-            return;
-        }
-        self.traffic.received(Lane::Players, bytes.len());
-        let Buffers { answer, poses } = buffers;
-        if self
-            .answer_datagram(&member, bytes, Instant::now(), (&mut *answer, &mut *poses))
-            .is_err()
+        let (connection, now) = (&sync.datagram.connection, Instant::now());
+        if answered.view.len() > romevi_session::FRAME_LIMIT
+            || answer
+                .write(datagram::MOTION, sync.sequence, &answered.view)
+                .is_err()
         {
             return;
         }
-        self.observe_link(id, Instant::now(), || connection.rtt());
+        self.observe_link(member.id, now, || connection.rtt());
         for part in answer.parts() {
             if connection.send_datagram(part).is_err() {
-                break;
+                return;
             }
             // The view's bytes are counted where it is made; here its datagram's header.
             self.traffic.sent(Lane::Players, datagram::HEADER);
         }
-        for pose in poses.drain(..) {
+        for pose in self.body_poses_due(member.id, &answered.nearby, now) {
             if connection.send_datagram(&pose).is_err() {
-                break;
+                return;
             }
             self.traffic.sent(Lane::BodyPoses, pose.len());
         }
@@ -162,7 +180,7 @@ impl Hub {
         };
         // Sent outside the lock of the connections, as every other send.
         let sends: Vec<(romevi_quic::Connection, Vec<u8>)> = {
-            let links = self.links.lock().unwrap_or_else(|e| e.into_inner());
+            let links = self.links.read().unwrap_or_else(|e| e.into_inner());
             frames
                 .into_iter()
                 .filter_map(|(number, frame)| Some((links.by_number.get(&number)?.clone(), frame)))
@@ -176,43 +194,8 @@ impl Hub {
         }
     }
 
-    /// A datagram of `member`'s connection: a sync, answered with the member's view in parts,
-    /// written into `answer` in place of the last answer's, and the body poses due with it put
-    /// into `poses` (one datagram each).
-    pub(crate) fn answer_datagram(
-        &self,
-        member: &Requester,
-        bytes: &[u8],
-        now: Instant,
-        (answer, poses): (&mut Answer, &mut Vec<Vec<u8>>),
-    ) -> Result<(), Error> {
-        let packet = datagram::decode(bytes)?;
-        if packet.lane != datagram::MOTION
-            || packet.response
-            || packet.count != 1
-            || packet.part != 0
-            || packet.payload.is_empty()
-            || packet.payload.len() > MAX_SYNC
-        {
-            return Err(Error::BadFrame);
-        }
-        // The sequence and the launcher lease are looked at in the sync's own lock.
-        let arrival = Arrival {
-            sequence: packet.sequence,
-            at: now,
-        };
-        let answered = self.sync_arrived(member, packet.payload, Some(arrival))?;
-        if answered.view.len() > romevi_session::FRAME_LIMIT {
-            return Err(Error::BadFrame);
-        }
-        answer.write(packet.lane, packet.sequence, &answered.view)?;
-        poses.clear();
-        poses.extend(self.body_poses_due(member.id, &answered.nearby, now));
-        Ok(())
-    }
-
-    /// [`Hub::answer_datagram`] into an answer of its own, each datagram its own bytes: for the
-    /// tests.
+    /// A sync's datagram of `member`'s connection, answered: its view in parts, then the body
+    /// poses due with it, each datagram its own bytes: for the tests.
     #[cfg(test)]
     pub(crate) fn datagram_answer(
         &self,
@@ -220,9 +203,33 @@ impl Hub {
         bytes: &[u8],
         now: Instant,
     ) -> Result<Vec<Vec<u8>>, Error> {
+        let (sequence, bytes) = sync_in(bytes)?;
+        let waiting = Waiting {
+            member: *member,
+            bytes,
+            arrival: Some(Arrival { sequence, at: now }),
+        };
+        let Outcome::Answered(answered) = self.answer_syncs(&[waiting]).remove(0)? else {
+            unreachable!("one alone is the newest");
+        };
         let mut answer = Answer::default();
-        let mut poses = Vec::new();
-        self.answer_datagram(member, bytes, now, (&mut answer, &mut poses))?;
+        answer.write(datagram::MOTION, sequence, &answered.view)?;
+        let poses = self.body_poses_due(member.id, &answered.nearby, now);
         Ok(answer.parts().map(<[u8]>::to_vec).chain(poses).collect())
     }
+}
+
+/// The sync in a datagram: its number and its bytes; anything else is refused.
+fn sync_in(bytes: &[u8]) -> Result<(u32, &[u8]), Error> {
+    let packet = datagram::decode(bytes)?;
+    if packet.lane != datagram::MOTION
+        || packet.response
+        || packet.count != 1
+        || packet.part != 0
+        || packet.payload.is_empty()
+        || packet.payload.len() > MAX_SYNC
+    {
+        return Err(Error::BadFrame);
+    }
+    Ok((packet.sequence, packet.payload))
 }

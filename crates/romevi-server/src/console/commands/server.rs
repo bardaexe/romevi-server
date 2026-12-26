@@ -331,12 +331,34 @@ fn say_threads(shared: &Hub) {
     let load = &shared.load;
     let shares = [
         ("transport", shared.endpoint.work()),
-        ("answers", &load.answers),
         ("scripts", &load.scripts),
         ("requests", &load.requests),
     ]
     .map(|(name, work)| format!("{name} {:.0} %", work.share(now) * PERCENT));
     say(&format!("  threads     {} of a core", shares.join(" · ")));
+    say_lanes(shared);
+}
+
+/// The lanes that answer the players: how many are at work of those there are, how busy each is
+/// in percent of one core, and the views left out because a lane was behind.
+fn say_lanes(shared: &Hub) {
+    let lanes = shared.endpoint.lanes();
+    let awake: Vec<String> = lanes
+        .iter()
+        .filter(|lane| lane.connections > 0)
+        .map(|lane| format!("{:.0} %", lane.share * PERCENT))
+        .collect();
+    let left_out = match shared.load.superseded.load(Ordering::Relaxed) {
+        0 => String::new(),
+        views => format!(" · {views} views left out, a newer one was due"),
+    };
+    say(&format!(
+        "  lanes       {} of {} at work{}{}{left_out}",
+        awake.len(),
+        lanes.len(),
+        if awake.is_empty() { "" } else { ": " },
+        awake.join(" · ")
+    ));
 }
 
 /// How long a sync takes on average, how much it carries and how many each player gets a second

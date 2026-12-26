@@ -22,9 +22,13 @@ use mio::Token;
 mod accept;
 mod address;
 mod arrivals;
+#[cfg(feature = "server")]
+mod balance;
 mod beside;
 mod commands;
 mod drive;
+#[cfg(feature = "server")]
+mod lanes;
 #[cfg(feature = "server")]
 mod outer;
 mod per_ip;
@@ -33,8 +37,14 @@ mod start;
 mod state;
 #[cfg(feature = "server")]
 mod tunnel;
+#[cfg(feature = "server")]
+mod turn;
 
 pub use arrivals::Arrival;
+#[cfg(feature = "server")]
+pub use balance::LaneLoad;
+#[cfg(feature = "server")]
+pub use lanes::Datagram;
 pub(crate) use state::Slot;
 use state::{Command, Shared};
 

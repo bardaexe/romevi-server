@@ -263,7 +263,7 @@ impl Hub {
     pub(crate) fn bind(&self, link: &Link, id: PlayerId, connection: u64) {
         *link.seat.lock().unwrap_or_else(|e| e.into_inner()) = Some((id, connection));
         if let Some(quic) = &link.quic {
-            let mut links = self.links.lock().unwrap_or_else(|e| e.into_inner());
+            let mut links = self.links.write().unwrap_or_else(|e| e.into_inner());
             links.seats.insert(quic.id(), (id, connection));
             links.by_number.insert(connection, quic.clone());
         }
@@ -281,7 +281,7 @@ impl Hub {
 
     /// The connection numbered `connection` no longer acts for a seat.
     pub(crate) fn unbind(&self, connection: u64) {
-        let mut links = self.links.lock().unwrap_or_else(|e| e.into_inner());
+        let mut links = self.links.write().unwrap_or_else(|e| e.into_inner());
         if let Some(quic) = links.by_number.remove(&connection) {
             links.seats.remove(&quic.id());
         }
@@ -297,7 +297,7 @@ impl Hub {
     /// escaped as an `ERROR` line's text is).
     pub(crate) fn hang_up_saying(&self, connection: u64, close: Close, text: Option<&str>) {
         let quic = {
-            let mut links = self.links.lock().unwrap_or_else(|e| e.into_inner());
+            let mut links = self.links.write().unwrap_or_else(|e| e.into_inner());
             let quic = links.by_number.remove(&connection);
             if let Some(quic) = &quic {
                 links.seats.remove(&quic.id());
@@ -316,7 +316,7 @@ impl Hub {
     /// The seat a connection's datagrams act for.
     pub(crate) fn seat_of(&self, quic: &romevi_quic::Connection) -> Option<(PlayerId, u64)> {
         self.links
-            .lock()
+            .read()
             .unwrap_or_else(|e| e.into_inner())
             .seats
             .get(&quic.id())
@@ -337,7 +337,7 @@ impl Hub {
         })?;
         let quic = self
             .links
-            .lock()
+            .read()
             .unwrap_or_else(|e| e.into_inner())
             .by_number
             .get(&connection)

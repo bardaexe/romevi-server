@@ -1895,6 +1895,18 @@
             }
           }
         },
+        "threads": {
+          "default": 0,
+          "description": "The most threads that serve the players, 1 to 64; 0, the default, lets the server choose.\n\nRead when the server starts.",
+          "maximum": 64,
+          "minimum": 0,
+          "type": "integer",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/sv_threads"
+            }
+          }
+        },
         "verbosity": {
           "default": "info",
           "description": "How much the log shows, from the start.\n\nConsole: `set verbosity`.",

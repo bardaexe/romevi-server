@@ -115,8 +115,13 @@ impl State {
             Ok((handle, conn)) => {
                 self.transmit = buffer;
                 let slot = Slot::new(handle.0);
-                self.entries
-                    .insert(handle.0, Entry::new(conn, slot, None, counted_ip));
+                #[cfg_attr(not(feature = "server"), allow(unused_mut))]
+                let mut entry = Entry::new(conn, slot, None, counted_ip);
+                #[cfg(feature = "server")]
+                {
+                    entry.served.lane = self.first_lane;
+                }
+                self.entries.insert(handle.0, entry);
                 self.mark(handle.0);
             }
             Err(error) => {

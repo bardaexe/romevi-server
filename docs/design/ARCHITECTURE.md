@@ -177,6 +177,30 @@ those and never each other (`roster` uses `fights` too, for a player's standing)
 `Mutex`, `RwLock`, `thread`, `mpsc`, `Instant::now`, `SystemTime::now`, `crate::net`, `crate::app`
 or `crate::resources`: time is an argument, which also keeps the tests free of real time.
 
+### Threads
+
+| Thread | Its work |
+|---|---|
+| `romevi-quic` | The socket: every packet in and out, its encryption, the connections' timers |
+| `romevi-lane-<n>` | The games' datagrams: syncs and their views, body poses, speech. One less than the processors, at least one (`app/threads.rs`), each serving its own connections; the lowest at work first, one more before those are busy or when packets had to wait, the players shared evenly among them (`romevi-quic`'s `endpoint/balance.rs`), the others asleep |
+| `romevi-stream` | One conversation each: a game's requests, its push stream, downloads, a launcher's lease |
+| `romevi-resources` | Every resource's scripts, one piece at a time |
+
+What holds between them:
+
+- **One connection's datagrams are handled in the order they came, by one lane at a time**, also
+  while the connection is given to another lane. Between two connections there is no order.
+- **A lane takes the world's lock once per turn** for all the syncs waiting in it: each is taken
+  (its number, its lease, its state, in one hold), then what the views are made of is read. All
+  poses of a view are from that one moment and none is newer than the view's time. The views
+  are made after the lock is let go.
+- **Of several syncs of one player waiting in a turn each is taken, and the newest answered.**
+- **What syncs decided is carried out in the order it was decided under the lock**
+  (`app/turnstile.rs`), so orders reach a game's push stream in that order. What other threads
+  decide is not in that order.
+- **When something came is read at the socket** and judges a sync's pace and how far its player
+  went; how long it waited for a lane does not count.
+
 ### Locks
 
 The world and its seats sit under one lock, taken only through `hub.world`. While it is held a

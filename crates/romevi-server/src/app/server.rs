@@ -23,7 +23,7 @@ use std::{
     net::SocketAddr,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -122,9 +122,7 @@ impl Server {
         server_key: Fingerprint,
     ) -> Self {
         let address = endpoint.local_addr().unwrap_or(options.listen);
-        let lobby = Lobby::new();
-        let world_changes = std::sync::Arc::clone(&lobby.changes);
-        let playing = std::sync::Arc::clone(&lobby.playing);
+        let (lobby, world_changes, playing) = watched_lobby();
         let shared = Arc::new(Hub {
             public_name: Default::default(),
             portal_id: Default::default(),
@@ -153,6 +151,8 @@ impl Server {
             endpoint,
             server_key,
             links: Default::default(),
+            turnstile: Default::default(),
+            threads: Default::default(),
             vouched: Default::default(),
             stream_workers: AtomicUsize::new(0),
             arrivals: Default::default(),
@@ -277,6 +277,13 @@ impl Server {
         }
     }
 
+    /// Applies `server.threads` of server.toml: the most threads that answer the players.
+    /// Before the server serves.
+    pub fn set_threads(&self, variables: &[(String, String)]) {
+        let set = crate::app::threads::read(variables).unwrap_or_default();
+        self.shared.threads.store(set, Ordering::Release);
+    }
+
     /// Applies `players.shared_addresses` of server.toml: the addresses listed may each
     /// hold the connections of every slot. A value the setting does not take stops the start.
     pub fn share_addresses(&self, variables: &[(String, String)]) -> anyhow::Result<()> {
@@ -319,10 +326,18 @@ impl Server {
     /// Serve connections on threads of their own (tests).
     #[cfg(test)]
     pub(crate) fn serve_in_background(&self) {
-        datagrams::start(&self.shared).expect("the state thread");
+        datagrams::start(&self.shared).expect("the lanes");
         let shared = Arc::clone(&self.shared);
         thread::spawn(move || accept(&shared));
     }
+}
+
+/// A new lobby, and what of it is read without its lock: its count of changes and the number of
+/// players connected.
+fn watched_lobby() -> (Lobby, Arc<AtomicU64>, Arc<AtomicUsize>) {
+    let lobby = Lobby::new();
+    let (changes, playing) = (Arc::clone(&lobby.changes), Arc::clone(&lobby.playing));
+    (lobby, changes, playing)
 }
 
 /// The transport as a server uses it: room for [`MOST_CONNECTIONS`]. `direct`: who may reach

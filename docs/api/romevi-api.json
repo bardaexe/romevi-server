@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 27,
-    "settings": 211,
+    "settings": 212,
     "shapes": 95
   },
   "classes": [
@@ -42451,6 +42451,32 @@
       "console_example": null,
       "see": [
         "ref:setting/sv_upnp"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/sv_threads",
+      "name": "sv_threads",
+      "table": "server",
+      "key": "threads",
+      "summary": "The most threads that serve the players, 1 to 64; 0, the default, lets the server choose.",
+      "description": "The server starts as many as the machine gives it and uses only as many as the players need: with\nfew players one works and the others sleep, with more it takes one after another, and gives them\nup again when players leave. Set it only to keep processor cores free for something else on the\nsame machine. A container's processor limit is followed without it. It does not touch the\nthreads that read the network, run the resources' scripts and write the disk. Read at start.",
+      "type": "whole",
+      "file_type": "integer",
+      "takes": "a whole number from 0 to 64",
+      "range": {
+        "min": 0.0,
+        "max": 64.0,
+        "unit": null
+      },
+      "default": "0",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[server]\nthreads = 4",
+      "console_example": null,
+      "see": [
+        "ref:setting/sv_maxclients"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },

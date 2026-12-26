@@ -226,6 +226,19 @@ summary = "How far voices carry, in metres. Voice is off when it is not set."
 example = "30"
 
 [[setting]]
+name = "sv_threads"
+summary = "The most threads that serve the players, 1 to 64; 0, the default, lets the server choose."
+description = """
+The server may use one less than the machine has processor cores, and uses only as many as the
+players need: with few players one works and the others sleep, with more it takes one after another, and gives them
+up again when players leave. Set it only to keep processor cores free for something else on the
+same machine. A container's processor limit is followed without it. It does not touch the
+threads that read the network, run the resources' scripts and write the disk. Read at start.
+"""
+example = "4"
+see = ["ref:setting/sv_maxclients"]
+
+[[setting]]
 name = "sv_connecting_max"
 summary = "The most players resources may hold while they connect (a check, a queue)."
 description = """

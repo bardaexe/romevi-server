@@ -58,6 +58,30 @@ pub(crate) struct Harm {
 }
 
 impl Decisions {
+    /// Whether nothing was decided.
+    pub(crate) fn is_empty(&self) -> bool {
+        let Self {
+            orders,
+            everyone,
+            resources,
+            worlds,
+            harms,
+            findings,
+            models,
+            gains,
+            pouches,
+        } = self;
+        orders.is_empty()
+            && everyone.is_empty()
+            && resources.is_empty()
+            && worlds.is_empty()
+            && harms.is_empty()
+            && findings.is_empty()
+            && models.is_empty()
+            && gains.is_empty()
+            && pouches.is_empty()
+    }
+
     /// Add `other`'s decisions after these.
     pub(crate) fn extend(&mut self, other: Decisions) {
         let Decisions {

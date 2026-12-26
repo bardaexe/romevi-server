@@ -239,6 +239,8 @@ impl State {
             Some(DatagramEvent::ConnectionEvent(handle, event)) => {
                 if let Some(entry) = self.entries.get_mut(&handle.0) {
                     entry.conn.handle_event(event);
+                    #[cfg(feature = "server")]
+                    self.to_lane(handle.0, now);
                     self.mark(handle.0);
                 }
             }

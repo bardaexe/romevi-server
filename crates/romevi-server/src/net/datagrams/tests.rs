@@ -9,6 +9,7 @@ use romevi_session::{
     datagram::{MOTION, Packet},
     state::Sync,
 };
+use std::{thread, time::Duration};
 
 fn server() -> Server {
     let server = Server::bind(ServerOptions {
@@ -36,7 +37,7 @@ fn sync(sequence: u32) -> Vec<u8> {
     .encode(None)
 }
 
-/// The seat a game holds, as the state thread names it.
+/// The seat a game holds, as the lanes name it.
 fn member(server: &Server, game: &Connection) -> Requester {
     let lobby = server.shared.lobby.lock().unwrap();
     Requester {
@@ -118,7 +119,7 @@ fn only_one_newer_sync_at_a_time_and_only_syncs_are_taken() {
     let (first, _second) = pair(&server);
     let member = member(&server, &first);
     let shared = &server.shared;
-    // Past the syncs the state thread took for the game itself.
+    // Past the syncs the lanes took for the game itself.
     let start = Instant::now() + Duration::from_secs(1);
     let answer = |bytes: &[u8], at: Duration| shared.datagram_answer(&member, bytes, start + at);
     let parts = answer(&packet(1000, &sync(1000)), Duration::ZERO).unwrap();
@@ -219,4 +220,97 @@ fn a_view_comes_in_numbered_parts() {
         assert_eq!(usize::from(read.part), index);
         assert_eq!(usize::from(read.count), parts.len());
     }
+}
+
+/// The view in `outcome`; none when a newer sync had it.
+fn view(outcome: Result<Outcome, Error>) -> Option<Vec<u8>> {
+    match outcome.expect("taken") {
+        Outcome::Answered(answered) => Some(answered.view),
+        Outcome::Superseded => None,
+    }
+}
+
+#[test]
+fn a_turn_takes_the_lock_once_and_answers_only_the_newest_of_a_players_syncs() {
+    use crate::app::hub::world_locks;
+    let server = server();
+    let (first, second) = pair(&server);
+    let (one, two) = (member(&server, &first), member(&server, &second));
+    let shared = &server.shared;
+    let start = Instant::now() + Duration::from_secs(1);
+    // The lane was behind: three of the first player's wait, and one of the second's between.
+    let syncs = [
+        (one, 1000, sync_at(1000, 0.5)),
+        (one, 1001, sync_at(1001, 1.0)),
+        (two, 1000, sync_at(1000, 2.0)),
+        (one, 1002, sync_at(1002, 1.5)),
+    ];
+    let waiting: Vec<Waiting> = syncs
+        .iter()
+        .zip(0..)
+        .map(|((member, sequence, bytes), n)| Waiting {
+            member: *member,
+            bytes,
+            arrival: Some(Arrival {
+                sequence: *sequence,
+                at: start + SPACING * n,
+            }),
+        })
+        .collect();
+    let (locks, syncs_before) = (world_locks(), shared.load.read()[0]);
+    let left_out = || shared.load.superseded.load(Ordering::Relaxed);
+    let left_out_before = left_out();
+    let views: Vec<_> = shared
+        .answer_syncs(&waiting)
+        .into_iter()
+        .map(view)
+        .collect();
+    assert_eq!(world_locks() - locks, 1, "one hold for all");
+    assert_eq!(shared.load.read()[0] - syncs_before, 4);
+    let answered: Vec<bool> = views.iter().map(Option::is_some).collect();
+    assert_eq!(answered, [false, false, true, true]);
+    assert_eq!(left_out() - left_out_before, 2);
+    // All three were taken: the newest pose is kept, and the second player's view, read after
+    // all were taken, has it.
+    let pose = shared.world(|world| world.pose(one.id)).unwrap();
+    assert_eq!(pose.position()[0], 1.5);
+    let mut known = romevi_session::Deltas::default();
+    let seen = known.view(views[2].as_ref().unwrap()).unwrap();
+    let (_, shown) = seen.players.iter().find(|(id, _)| *id == one.id).unwrap();
+    assert_eq!(shown.unwrap().position()[0], 1.5);
+    // An older one that comes later is still refused, and the next still fits what was
+    // confirmed.
+    let late = packet(1001, &sync_at(1001, 9.0));
+    assert!(matches!(
+        shared.datagram_answer(&one, &late, start + SPACING * 9),
+        Err(Error::Rate)
+    ));
+    let next = packet(1003, &sync_at(1003, 2.0));
+    assert!(
+        shared
+            .datagram_answer(&one, &next, start + SPACING * 10)
+            .is_ok()
+    );
+}
+
+#[test]
+fn a_refused_sync_in_a_turn_takes_none_of_the_others_along() {
+    let server = server();
+    let (first, second) = pair(&server);
+    let (one, two) = (member(&server, &first), member(&server, &second));
+    let shared = &server.shared;
+    let at = Instant::now() + Duration::from_secs(1);
+    let gone = Requester {
+        connection: one.connection + 1000,
+        ..one
+    };
+    let bytes = sync(1000);
+    let waiting = [gone, one, two].map(|member| Waiting {
+        member,
+        bytes: &bytes,
+        arrival: Some(Arrival { sequence: 1000, at }),
+    });
+    let mut outcomes = shared.answer_syncs(&waiting).into_iter();
+    assert!(matches!(outcomes.next(), Some(Err(Error::Key))));
+    assert!(outcomes.all(|outcome| view(outcome).is_some()));
 }

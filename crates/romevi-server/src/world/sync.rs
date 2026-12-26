@@ -28,7 +28,18 @@ use crate::world::spectators::Feed;
 use crate::world::views::{self, Candidate, LEAVE_RADIUS, Seen, Viewer};
 use crate::world::{Moment, World, motion};
 
-/// What a sync leaves once the world took it.
+/// What the world made of a sync it took.
+pub(crate) struct Applied {
+    /// What happened to the entities, told.
+    pub(crate) decisions: Decisions,
+    /// The player died, as their game reported.
+    pub(crate) death: Option<Death>,
+    /// Whether the player sees the world: what [`World::view_parts`] asks.
+    pub(crate) seeing: bool,
+}
+
+/// A sync taken and its view's parts read at once: for the tests of the rules.
+#[cfg(test)]
 pub(crate) struct Synced {
     /// What happened to the entities, told.
     pub(crate) decisions: Decisions,
@@ -117,12 +128,9 @@ impl ViewParts {
     }
 }
 
+#[cfg(test)]
 impl<L> World<L> {
-    /// Take `sync` from player `id`'s game: only after the game reported the current world in
-    /// free roam (and, on a server that spawns, after its spawn) is its state taken and others
-    /// shown to it; a sample the motion checks refuse is not stored, and what the owner's `rules`
-    /// find is said. `lifetimes` (the owner's
-    /// settings) is read only when the entities' upkeep is due. The seat must be there.
+    /// [`World::apply_sync`] for a sync that came just now, and its view's parts.
     pub(crate) fn take_sync(
         &mut self,
         id: PlayerId,
@@ -131,6 +139,29 @@ impl<L> World<L> {
         rules: SyncRules,
         lifetimes: impl FnOnce() -> Lifetimes,
     ) -> Result<Synced, Error> {
+        let applied = self.apply_sync(id, (sync, moment.now), moment, rules, lifetimes)?;
+        Ok(Synced {
+            decisions: applied.decisions,
+            death: applied.death,
+            view: self.view_parts(id, applied.seeing, moment),
+        })
+    }
+}
+
+impl<L> World<L> {
+    /// Take `sync`, which came at `came`, from player `id`'s game: only after the game reported the current world in
+    /// free roam (and, on a server that spawns, after its spawn) is its state taken and others
+    /// shown to it; a sample the motion checks refuse is not stored, and what the owner's `rules`
+    /// find is said. `lifetimes` (the owner's
+    /// settings) is read only when the entities' upkeep is due. The seat must be there.
+    pub(crate) fn apply_sync(
+        &mut self,
+        id: PlayerId,
+        (sync, came): (&Sync, Instant),
+        moment: Moment,
+        rules: SyncRules,
+        lifetimes: impl FnOnce() -> Lifetimes,
+    ) -> Result<Applied, Error> {
         let epoch = self.world_epoch;
         let seat = self.seats.get_mut(&id).ok_or(Error::Key)?;
         seat.heard = Some(moment.now);
@@ -139,14 +170,13 @@ impl<L> World<L> {
         let current = sync.epoch == epoch;
         let seeing = in_world && current;
         let mut decisions = Decisions::default();
-        let far =
-            seeing && self.silent_travel(id, sync, (rules.silence, moment.now), &mut decisions);
+        let far = seeing && self.silent_travel(id, sync, (rules.silence, came), &mut decisions);
         let health = HealthRules {
             check: self.health_check(id, sync, (rules.health, moment.now), &mut decisions),
             ..rules.health
         };
         let (mut happenings, death) =
-            self.take_motion(id, sync, (seeing && !far, moment), health)?;
+            self.take_motion(id, (sync, came), (seeing && !far, moment), health)?;
         if seeing {
             let reports = (sync, rules.entities);
             happenings.extend(self.take_reports(id, reports, moment, &mut decisions));
@@ -172,10 +202,10 @@ impl<L> World<L> {
         }
         self.follow_sit(id, &mut decisions);
         self.forget_gone(&mut decisions);
-        Ok(Synced {
+        Ok(Applied {
             decisions,
             death,
-            view: self.view_parts(id, seeing, moment),
+            seeing,
         })
     }
 
@@ -206,7 +236,7 @@ impl<L> World<L> {
     fn take_motion(
         &mut self,
         id: PlayerId,
-        sync: &Sync,
+        (sync, came): (&Sync, Instant),
         (taken, moment): (bool, Moment),
         health: HealthRules,
     ) -> Result<(Vec<Happening>, Option<Death>), Error> {
@@ -239,7 +269,7 @@ impl<L> World<L> {
             seat.motion.restart();
         }
         // The checker remembers what it accepts: it is asked only when all else holds.
-        let accepted = newer && taken && seat.motion.accept_at(transform, moment.now, faster);
+        let accepted = newer && taken && seat.motion.accept_at(transform, came, faster);
         let mut happenings = Vec::new();
         let mut death = None;
         if accepted {
@@ -369,12 +399,7 @@ impl<L> World<L> {
     /// ([`crate::world::motion::IdlePose`]). A spectator's view is made from their feed, and
     /// nobody is shown a spectator's parked body. The other players are those of the viewer's
     /// bucket the grid finds near the view, in id order.
-    pub(in crate::world) fn view_parts(
-        &self,
-        id: PlayerId,
-        seeing: bool,
-        moment: Moment,
-    ) -> ViewParts {
+    pub(crate) fn view_parts(&self, id: PlayerId, seeing: bool, moment: Moment) -> ViewParts {
         let at = if seeing { self.viewpoint(id) } else { None };
         let bucket = self.entities.routing.bucket_of(id);
         let (me, eye_of, followed) = self.sight_of(id, at);

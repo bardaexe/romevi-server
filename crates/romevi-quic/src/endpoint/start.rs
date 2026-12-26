@@ -94,6 +94,8 @@ impl Endpoint {
             datagram_ready: Condvar::new(),
             beside_ready: Condvar::new(),
             work: Meter::default(),
+            #[cfg(feature = "server")]
+            lanes: std::sync::OnceLock::new(),
         });
         let thread = {
             let shared = shared.clone();
@@ -156,6 +158,10 @@ fn fresh_state(
         starved: Vec::new(),
         accepted: VecDeque::new(),
         datagrams: VecDeque::new(),
+        #[cfg(feature = "server")]
+        lanes: Vec::new(),
+        #[cfg(feature = "server")]
+        first_lane: 0,
         per_ip: HashMap::new(),
         blocked: None,
         unread: None,
@@ -220,6 +226,8 @@ pub(super) fn run(shared: Arc<Shared>, mut poll: Poll) {
         let accept = std::mem::take(&mut state.notify_accept);
         let datagrams = std::mem::take(&mut state.notify_datagrams);
         let beside = std::mem::take(&mut state.notify_beside);
+        #[cfg(feature = "server")]
+        shared.wake_lanes(&mut state);
         if stop {
             state.stopped = true;
             for entry in state.entries.values() {
@@ -232,6 +240,10 @@ pub(super) fn run(shared: Arc<Shared>, mut poll: Poll) {
         }
         if datagrams || stop {
             shared.datagram_ready.notify_all();
+        }
+        #[cfg(feature = "server")]
+        if stop {
+            shared.wake_every_lane();
         }
         if beside || stop {
             shared.beside_ready.notify_all();
@@ -255,6 +267,8 @@ fn poll_failed(shared: &Shared) {
     shared.accept_ready.notify_all();
     shared.datagram_ready.notify_all();
     shared.beside_ready.notify_all();
+    #[cfg(feature = "server")]
+    shared.wake_every_lane();
 }
 
 /// Carries out the handles' commands; whether one asked the endpoint to stop.

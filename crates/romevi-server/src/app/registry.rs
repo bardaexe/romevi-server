@@ -6,8 +6,8 @@
 use crate::config::Setting;
 
 /// The settings of the server: the world's, voice's, connecting players', reach's, the limit per
-/// address, the shared addresses, the owner's relays', streamed assets', resources' files and
-/// recordings, the license key, the anti-cheat, updates and the log's level.
+/// address, the shared addresses, the threads', the owner's relays', streamed assets', resources'
+/// files and recordings, the license key, the anti-cheat, updates and the log's level.
 pub(crate) const SETTINGS: &[&[Setting]] = &[
     &crate::world::SETTINGS,
     crate::net::voice::SETTINGS,
@@ -16,6 +16,7 @@ pub(crate) const SETTINGS: &[&[Setting]] = &[
     crate::net::address_limit::SETTINGS,
     crate::net::shared_addresses::SETTINGS,
     crate::app::occlusion::SETTINGS,
+    crate::app::threads::SETTINGS,
     crate::net::owner_relay::SETTINGS,
     crate::resources::assets::SETTINGS,
     crate::store::files::SETTINGS,

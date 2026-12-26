@@ -40,6 +40,9 @@ pub(crate) struct Shared {
     pub(super) beside_ready: Condvar,
     /// The I/O thread's working time: from taking the state's lock to going to sleep.
     pub(super) work: Meter,
+    /// The threads that take the connections' datagrams, once they were started.
+    #[cfg(feature = "server")]
+    pub(super) lanes: OnceLock<super::lanes::Lanes>,
 }
 
 pub(super) enum Command {
@@ -83,6 +86,9 @@ pub(crate) struct Entry {
     pub(super) timer: Option<Instant>,
     pub(super) dirty: bool,
     pub(super) queued_datagrams: bool,
+    /// Its place on the lanes ([`super::Endpoint::serve_datagrams`]).
+    #[cfg(feature = "server")]
+    pub(super) served: super::lanes::Served,
 }
 
 pub(super) struct Blocked {
@@ -109,6 +115,12 @@ pub(crate) struct State {
     /// Connections and streams are queued as arrivals, not for `accept` and `accept_bi`.
     pub(super) by_arrival: bool,
     pub(super) datagrams: VecDeque<usize>,
+    /// The connections waiting for each lane.
+    #[cfg(feature = "server")]
+    pub(super) lanes: Vec<super::lanes::Queue>,
+    /// The lane a connection that comes in now goes to.
+    #[cfg(feature = "server")]
+    pub(super) first_lane: usize,
     pub(super) per_ip: HashMap<IpAddr, super::per_ip::PerIp>,
     pub(super) blocked: Option<Blocked>,
     /// The last pass stopped reading before the socket was empty (or failed): read again after
@@ -174,6 +186,8 @@ impl Entry {
             timer: None,
             dirty: false,
             queued_datagrams: false,
+            #[cfg(feature = "server")]
+            served: super::lanes::Served::default(),
         }
     }
 }

@@ -273,6 +273,7 @@ connect, the round trip, the players through it and what it refused.
 | Key | What it does | Console |
 | --- | --- | --- |
 | [`server.max_players = n`](ref:setting/sv_maxclients) | Player slots, 1 to 2048. 8 when not set | `sv_maxclients` |
+| [`server.threads = n`](ref:setting/sv_threads) | The most threads that serve the players, 1 to 64. 0 when not set: the server chooses, and uses only as many as the players need. See [Processor cores](#processor-cores) | restart |
 | [`voice.radius = m`](ref:setting/voice_radius) | How far proximity voice carries, 1 to 100 metres. Off when not set. Resources may give players other ranges and voice channels | `set voice_radius` |
 | [`players.connecting_max = n`](ref:setting/sv_connecting_max) | The most players resources may hold while they connect (a check, a queue), 0 to 2048. 128 when not set; 0 turns holding off. One more is not held | `set sv_connecting_max` |
 | [`players.connections_per_address = n`](ref:setting/sv_connections_per_address) | The most connections open at once from one IP address, 1 to 4160. 0 when not set: then the default of 32 holds. Each player's PC holds two (the game's and the launcher's) | restart |
@@ -462,10 +463,25 @@ What one player receives levels off near 22 KB/s however many are near. The cons
 `status` shows what synchronisation costs on your own server, and how much of it holds the
 world's lock (one sync at a time holds it: at 128 players it was held 8 to 14 % of the time).
 
-Servers above 128 players have not been measured yet. Every player's sync still takes that one
-lock, so going by the figures at 128, the lock would be busy all of the time somewhere between
-about 900 and 1600 players: `server.max_players` accepts up to 2048, but watch `status` as a server
-grows past a few hundred.
+## Processor cores
+
+The server spreads the answers to its players over the machine's processor cores by itself. With
+few players one thread does all of it and the others sleep; as players come and stand together,
+the server wakes one after another, and lets them sleep again when players leave. There is
+nothing to set for that. It uses one core less than the machine has for this, so that scripts and
+the console always have room; a container's processor limit counts as the machine's.
+
+Two things stay on one thread each: the network (every packet of every player, with its
+encryption) and the resources' scripts. `status` on the console shows how busy they are, and how
+many of the others are at work: see
+[Is the server keeping up?](console.md#is-the-server-keeping-up).
+
+If other programs need the machine too, limit the server:
+
+```toml
+[server]
+threads = 4
+```
 
 ## Map and places
 
