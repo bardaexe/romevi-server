@@ -57,6 +57,7 @@ mod draw;
 mod phone_screen;
 mod photo;
 mod quads;
+mod screen_swap;
 #[cfg(test)]
 mod tests;
 mod upload;
