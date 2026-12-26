@@ -35,7 +35,7 @@ summary = "It is too far away."
 
 [[reason]]
 name = "in-vehicle"
-summary = "The player sits in a vehicle."
+summary = "The player or ped sits in a vehicle."
 
 [[reason]]
 name = "bucket"

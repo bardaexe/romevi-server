@@ -501,6 +501,14 @@ fn ped() -> PackedEntity {
     }
 }
 
+/// The ped's detail, whatever its task.
+fn ped_detail() -> PedDetail {
+    match ped().detail {
+        Detail::Ped(detail) => detail,
+        _ => unreachable!("a ped"),
+    }
+}
+
 fn door() -> PackedEntity {
     PackedEntity {
         kind: Kind::Object.code(),
@@ -673,6 +681,28 @@ fn pin_state(pins: &mut Pins) -> Vec<u8> {
     let detail_bytes = detail.encode(Some(&seen));
     assert_eq!(View::decode(&detail_bytes, lookup).unwrap(), detail);
     pins.bytes("state.view.detail", &detail_bytes);
+    // Two peds, one fleeing from a player and one cowering (protocol 47).
+    let afraid = |task: Task| PackedEntity {
+        detail: Detail::Ped(PedDetail {
+            task,
+            task_number: 4,
+            ..ped_detail()
+        }),
+        ..ped()
+    };
+    let tasks = View {
+        number: 4,
+        base: 0,
+        players: vec![],
+        entities: vec![
+            (id(6), Some(afraid(Task::Flee { target: 3 }))),
+            (id(7), Some(afraid(Task::Cower))),
+        ],
+        ..view.clone()
+    };
+    let tasks_bytes = tasks.encode(None);
+    assert_eq!(View::decode(&tasks_bytes, |_| None).unwrap(), tasks);
+    pins.bytes("state.view.flee_cower", &tasks_bytes);
     full_bytes
 }
 

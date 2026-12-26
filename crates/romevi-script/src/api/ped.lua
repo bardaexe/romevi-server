@@ -278,6 +278,18 @@ Ped:Method('Attack', function(self, target)
     return order(self, where, 'combat', target)
 end)
 
+Ped:Method('Flee', function(self, target)
+    local where = 'ped:Flee'
+    if type(target) == 'table' and api.Is(target, 'Vehicle') then
+        api.Fail('%s: argument 1 (target) must be a Player or a Ped, or its id', where)
+    end
+    target = api.TargetId(where, 1, target)
+    if target == self.Id then api.Fail('%s: a ped does not flee from itself', where) end
+    return order(self, where, 'flee', target)
+end)
+
+Ped:Method('Cower', function(self) return order(self, 'ped:Cower', 'cower') end)
+
 Ped:Method('GetTask', function(self)
     local found = api.State(self)
     if not found then return nil end

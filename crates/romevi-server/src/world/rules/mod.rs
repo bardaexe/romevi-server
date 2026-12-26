@@ -28,6 +28,8 @@ mod models;
 mod models_tests;
 mod objects;
 mod ped_looks;
+#[cfg(test)]
+mod ped_tasks_tests;
 pub(crate) mod peds;
 mod respawns;
 #[cfg(test)]

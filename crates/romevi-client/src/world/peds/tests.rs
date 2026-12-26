@@ -32,3 +32,33 @@ fn the_relationship_table_is_read_and_nothing_else() {
     );
     assert_eq!(read_relations(&other), None);
 }
+
+#[test]
+fn a_flight_and_cowering_are_called_with_the_game_s_plain_arguments() {
+    use super::tasks::{cower_arguments, flee_arguments};
+    let (ped, other) = (crate::game::entity(7), crate::game::entity(9));
+    assert_eq!(
+        flee_arguments(ped.clone(), other.clone()),
+        [ped.clone(), other, json!(0), json!(0)]
+    );
+    // From nobody in particular: the null ped is two cells of 0.
+    assert_eq!(
+        cower_arguments(ped.clone()),
+        [ped, json!(-1), serde_json::Value::Null, json!(0)]
+    );
+    let table = romevi_natives::table();
+    for (name, arguments) in [
+        (
+            "TASK_FLEE_PED",
+            flee_arguments(crate::game::entity(7), crate::game::entity(9)).to_vec(),
+        ),
+        (
+            "TASK_COWER",
+            cower_arguments(crate::game::entity(7)).to_vec(),
+        ),
+    ] {
+        let native = table.find(name).expect("in the natives table");
+        romevi_natives::prepare(native, &arguments)
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+    }
+}

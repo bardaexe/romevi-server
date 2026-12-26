@@ -344,6 +344,26 @@ Command.Register('attackme', function(player)
 end)
 '''
 
+[["ref:method/Ped:Flee"]]
+title = "Order a new ped to run away from the player"
+lua = '''
+Command.Register('scare', function(player)
+    if not player then return end
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    local fled, reason = ped:Flee(player)
+    if not fled then print('the ped did not flee: ' .. reason) end
+end)
+'''
+
+[["ref:method/Ped:Cower"]]
+title = "Order a new ped to cower where it stands"
+lua = '''
+Command.Register('cower', function(player)
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    ped:Cower()
+end)
+'''
+
 [["ref:method/Ped:ClearTask"]]
 title = "Order a wandering ped to stop"
 lua = '''

@@ -58,6 +58,10 @@ pub enum Task {
     /// Go with a player (their id): follow them on foot, ride in a free seat of the vehicle they
     /// are in (the server gives the seat), get out when they do.
     Ride { player: u64 },
+    /// Run away from a player (their id) or a ped (its id), on foot, until another task.
+    Flee { target: u64 },
+    /// Crouch where it stands, afraid, until another task.
+    Cower,
 }
 
 impl Task {
@@ -73,6 +77,8 @@ impl Task {
             Self::Combat { .. } => 7,
             Self::Turn { .. } => 8,
             Self::Ride { .. } => 9,
+            Self::Flee { .. } => 10,
+            Self::Cower => 11,
         }
     }
 
@@ -89,6 +95,8 @@ impl Task {
             Self::Combat { .. } => "combat",
             Self::Turn { .. } => "turn",
             Self::Ride { .. } => "ride",
+            Self::Flee { .. } => "flee",
+            Self::Cower => "cower",
         }
     }
 
@@ -116,12 +124,16 @@ impl Task {
         })
     }
 
-    /// Whether the task moves the ped about on its own: walking somewhere, after someone or
-    /// about. A place a resource gives it ends such a task.
+    /// Whether the task moves the ped about on its own: walking somewhere, after someone, away
+    /// from someone or about. A place a resource gives it ends such a task.
     pub const fn moves(&self) -> bool {
         matches!(
             self,
-            Self::Wander | Self::GoTo { .. } | Self::Follow { .. } | Self::Ride { .. }
+            Self::Wander
+                | Self::GoTo { .. }
+                | Self::Follow { .. }
+                | Self::Ride { .. }
+                | Self::Flee { .. }
         )
     }
 
@@ -129,7 +141,9 @@ impl Task {
     pub fn valid(&self) -> bool {
         match self {
             Self::GoTo { to, .. } => on_map(to.map(f32::from_bits)),
-            Self::Follow { target, .. } | Self::Combat { target } => *target != 0,
+            Self::Follow { target, .. } | Self::Combat { target } | Self::Flee { target } => {
+                *target != 0
+            }
             Self::Turn { heading } => f32::from_bits(*heading).is_finite(),
             // A player's id, never an entity's.
             Self::Ride { player } => *player != 0 && *player < u64::from(ENTITY_BASE),
@@ -145,7 +159,7 @@ impl Task {
                     && animation_text(name)
                     && (*blend_in_ms).max(*blend_out_ms) <= crate::clip::MAX_BLEND_MS
             }
-            Self::Stand | Self::Wander | Self::LeaveVehicle { .. } => true,
+            Self::Stand | Self::Wander | Self::Cower | Self::LeaveVehicle { .. } => true,
         }
     }
 }

@@ -109,7 +109,8 @@ A ped has one task at a time: a new order replaces the one before. The game of t
 simulates the ped carries it out. Each order returns `true`, or `false, reason`:
 [`'dead'`](ref:reason/dead) for a dead ped, [`'taken'`](ref:reason/taken) when the seat it was
 told to take is someone else's, [`'bucket'`](ref:reason/bucket) when its target is in another
-routing bucket.
+routing bucket, [`'in-vehicle'`](ref:reason/in-vehicle) when it sits in a vehicle and the order
+is one on foot.
 
 | Order | The ped |
 | --- | --- |
@@ -124,18 +125,26 @@ routing bucket.
 | [`ped:RideWith(player)`](ref:method/Ped:RideWith) | Goes with a player until another order: after them on foot, and along in a free passenger seat of the vehicle they are in; it gets out when they do. |
 | [`ped:PlayAnimation(dictionary, name, options?)`](ref:method/Ped:PlayAnimation) | Plays an animation clip, by the game's dictionary and clip names. |
 | [`ped:Attack(target)`](ref:method/Ped:Attack) | Fights a player or another ped. |
+| [`ped:Flee(target)`](ref:method/Ped:Flee) | Runs away from a player or another ped, on foot, until another order. [`'gone'`](ref:reason/gone) when nobody by that id is here. |
+| [`ped:Cower()`](ref:method/Ped:Cower) | Crouches where it stands, afraid, until another order. |
 | [`ped:ClearTask()`](ref:method/Ped:ClearTask) | Stops what it does: it stands still. |
 | [`ped:GetTask()`](ref:method/Ped:GetTask) | Returns its task's name, its number, and whether it ended; nil before its first order. |
 
 The task names are `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`,
-`'leaveVehicle'`, `'animation'`, `'combat'`, `'turn'` and `'ride'`. The number counts the orders the ped was given,
-so a handler can tell this order from the one before.
+`'leaveVehicle'`, `'animation'`, `'combat'`, `'turn'`, `'ride'`, `'flee'` and `'cower'`. The
+number counts the orders the ped was given, so a handler can tell this order from the one before.
 
 Tasks that end (going to a point, getting in or out, an animation, a turn) raise
-[`Ped.OnTaskEnded`](ref:hook/Ped.OnTaskEnded). Standing, wandering, following, riding and
-fighting go on until another order. [`entity:SetPosition`](ref:method/Entity:SetPosition) on a ped
-that wanders, goes somewhere, follows or rides ends that order: the ped stands where it was put,
-so a resource can place it exactly (on a seat for a sitting clip, at a counter).
+[`Ped.OnTaskEnded`](ref:hook/Ped.OnTaskEnded). Standing, wandering, following, riding,
+fighting, fleeing and cowering go on until another order.
+[`entity:SetPosition`](ref:method/Entity:SetPosition) on a ped that wanders, goes somewhere,
+follows, rides or flees ends that order: the ped stands where it was put, so a resource can place
+it exactly (on a seat for a sitting clip, at a counter).
+
+A ped that flees or cowers needs its feet on the ground: in a vehicle the order answers
+`false, 'in-vehicle'`; get it out first ([`ped:LeaveVehicle`](ref:method/Ped:LeaveVehicle)).
+Hands up is an animation of the game's: `ped:PlayAnimation('gameplay@interaction_ped@surrender@idle',
+'idle', { flags = 1 })` holds them up until another order (not checked in the game yet).
 
 A riding ped's seat is the server's: the game that simulates the ped finds a free passenger seat
 in the player's vehicle, the server gives it, and every game shows the ped there. A vehicle with

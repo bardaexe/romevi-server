@@ -322,6 +322,17 @@ fn argument_text(args: &[Value], i: usize) -> String {
     }
 }
 
+/// The task named `name` that is about someone, `target` (a player's id or a ped's): fighting
+/// them, riding with them or fleeing from them.
+fn toward(name: &str, target: u64) -> Option<Task> {
+    match name {
+        "combat" => Some(Task::Combat { target }),
+        "ride" => Some(Task::Ride { player: target }),
+        "flee" => Some(Task::Flee { target }),
+        _ => None,
+    }
+}
+
 /// `task(ped, name, ...)`: an order. The ped must be alive.
 fn ordering(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     let hub = world.clone();
@@ -372,13 +383,9 @@ fn ordering(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
                         blend_in_ms: number(6) as u16,
                         blend_out_ms: number(7) as u16,
                     }),
-                    "combat" => Some(Task::Combat {
-                        target: number(0) as u64,
-                    }),
+                    "combat" | "ride" | "flee" => toward(&name, number(0) as u64),
                     "turn" => Task::turn(number(0) as f32),
-                    "ride" => Some(Task::Ride {
-                        player: number(0) as u64,
-                    }),
+                    "cower" => Some(Task::Cower),
                     _ => return Err(mlua::Error::runtime("no such task")),
                 };
                 let Some(task) = task else {
