@@ -47,7 +47,7 @@ struct Wish {
 struct State {
     /// What the player allows now.
     allowed: BTreeSet<Wish>,
-    /// What they answered at all, a no too.
+    /// What they answered at all since the game came to the server: a no too, and what they took back.
     answered: BTreeSet<Wish>,
     /// When the launcher last said it, since the game came to the server.
     heard: Option<Instant>,
@@ -187,7 +187,7 @@ fn hear(heard: Result<Value, launcher::Error>, at: Instant) {
         let mut state = state();
         let before = state.sites();
         state.allowed = now.allowed;
-        state.answered = now.answered;
+        state.answered.extend(now.answered);
         state.heard = Some(at);
         state.key = now.key;
         before != state.sites()
@@ -210,7 +210,6 @@ pub(crate) fn look(now: Instant) {
         }
         let had = !state.sites().is_empty();
         state.allowed.clear();
-        state.answered.clear();
         state.heard = None;
         had
     };
@@ -486,6 +485,11 @@ pub(crate) mod tests {
             standing(SCREENSHOTS),
             Standing::Refused(Refusal::NotAllowed)
         );
+        // "Only this time" taken back: the launcher keeps nothing of it, but they were asked.
+        heard(&[], &[]);
+        let not_allowed = Standing::Refused(Refusal::NotAllowed);
+        assert_eq!(standing(SCREENSHOTS), not_allowed);
+        clear();
         heard(&[], &[]);
         assert_eq!(standing(SCREENSHOTS), Standing::Refused(Refusal::NotAsked));
         clear();
