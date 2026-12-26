@@ -35,6 +35,22 @@ struct Mailbox {
     effects: super::effects::Said,
 }
 
+impl Mailbox {
+    /// Whose the page's calls are after `page`: this game's code's, or the server's.
+    fn heed(&mut self, page: &Page) {
+        match page {
+            Page::Callback { resource, name } => {
+                self.local.insert((resource.clone(), name.clone()));
+            }
+            Page::CallbackEnd { resource, name } => {
+                self.local.remove(&(resource.clone(), name.clone()));
+            }
+            Page::Release { resource } => self.local.retain(|(owner, _)| owner != resource),
+            _ => {}
+        }
+    }
+}
+
 static MAILBOX: Mutex<Option<Mailbox>> = Mutex::new(None);
 
 fn with<T>(f: impl FnOnce(&mut Mailbox) -> T) -> Option<T> {
@@ -259,15 +275,7 @@ pub(crate) fn said(packets: Vec<ToServer>, pages: Vec<Page>) {
             push_answer(mailbox, packet);
         }
         for page in &pages {
-            match page {
-                Page::Callback { resource, name } => {
-                    mailbox.local.insert((resource.clone(), name.clone()));
-                }
-                Page::Release { resource } => {
-                    mailbox.local.retain(|(owner, _)| owner != resource);
-                }
-                _ => {}
-            }
+            mailbox.heed(page);
         }
     });
     for page in pages {
@@ -283,7 +291,7 @@ pub(crate) fn said(packets: Vec<ToServer>, pages: Vec<Page>) {
                 cursor,
             },
             Page::Reply { id, status, body } => ToClient::NuiReply { id, status, body },
-            Page::Callback { .. } => continue,
+            Page::Callback { .. } | Page::CallbackEnd { .. } => continue,
             // The resource's DUIs go with its code.
             Page::Release { resource } => {
                 crate::pages::dui::release(&resource);
@@ -367,6 +375,14 @@ mod tests {
             }],
         );
         assert!(take_callback(&call("close")));
+        assert!(!take_callback(&call("other")));
+        // The run that took `other` ends: only that name goes back to the server.
+        let named = |name: &str| (String::from("hud"), String::from(name));
+        let (resource, name) = named("other");
+        said(vec![], vec![Page::Callback { resource, name }]);
+        assert!(with(|mailbox| mailbox.local.contains(&named("other"))).unwrap());
+        let (resource, name) = named("other");
+        said(vec![], vec![Page::CallbackEnd { resource, name }]);
         assert!(!take_callback(&call("other")));
         let frame = frame();
         assert_eq!(frame.functions.len(), 1);

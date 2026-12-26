@@ -104,9 +104,9 @@ struct Shared {
     handlers: BTreeMap<u64, Function>,
     packets: Vec<ToServer>,
     pages: Vec<Page>,
-    /// `Nui.OnCallback` in the game, by name, with the run that registered it (its
-    /// `Server.Report` goes to that run's task while the run is going).
-    callbacks: BTreeMap<String, (Function, Option<u64>)>,
+    /// `Nui.OnCallback` in the game, by name, until the last run that answers the name ends
+    /// (`api.lua` knows the runs and says which one a handler acts for).
+    callbacks: BTreeMap<String, Function>,
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> mlua::Result<std::sync::MutexGuard<'_, T>> {
@@ -403,7 +403,7 @@ impl Runner {
             .lock()
             .ok()
             .and_then(|shared| shared.callbacks.get(name).cloned());
-        let Some((handler, owner)) = handler else {
+        let Some(handler) = handler else {
             self.turn.pages.push(Page::Reply {
                 id,
                 status: crate::runtime::STATUS_NOT_FOUND,
@@ -429,7 +429,6 @@ impl Runner {
             })?;
             let thread = lua.create_thread(handler)?;
             let args = MultiValue::from_iter([to_lua(lua, body)?, Value::Function(reply)]);
-            space.set_current(owner.filter(|task| space.runs.contains_key(task)));
             let result = space.resource.vm.resume(&thread, args);
             space.set_current(None);
             result?;

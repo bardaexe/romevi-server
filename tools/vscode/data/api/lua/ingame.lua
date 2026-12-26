@@ -1831,7 +1831,8 @@ function Nui.SetFocus(focus, cursor) end
 ---Answers the page's `Nui.call(name, data)` in this game: what the handler returns is the answer.
 ---
 ---The first handler for a name answers, as JSON. A handler cannot wait. A resource takes at most 64
----names in one game; names are 1 to 64 characters.
+---names in one game; names are 1 to 64 characters. The handler goes when the run that
+---registered it ends.
 ---
 ---**Answer the page's call inside the player's game**
 ---```lua

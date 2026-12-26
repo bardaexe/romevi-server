@@ -114,6 +114,8 @@ pub enum Page {
     /// `RegisterNUICallback(name, ...)` in the game: the page's calls to `name` are this game's
     /// to answer, not the server's.
     Callback { resource: String, name: String },
+    /// The last run that answered `name` ended: the page's calls to it are the server's again.
+    CallbackEnd { resource: String, name: String },
     /// The resource's code in this game is gone: its page's calls go to the server again, and
     /// its DUIs go.
     Release { resource: String },

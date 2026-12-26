@@ -14,6 +14,7 @@ pub(crate) fn page_name(page: &Page) -> &'static str {
         Page::Focus { .. } => "focus",
         Page::Reply { .. } => "reply",
         Page::Callback { .. } => "callback",
+        Page::CallbackEnd { .. } => "callback_end",
         Page::Release { .. } => "release",
         Page::DuiCreate { .. } => "dui_create",
         Page::DuiSurface { .. } => "dui_surface",

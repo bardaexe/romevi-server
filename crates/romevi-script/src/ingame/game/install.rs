@@ -255,7 +255,17 @@ pub(super) fn install_page(
             })
         })?,
     )?;
-    let (registry, resource) = (Arc::clone(shared), owner);
+    install_callbacks(lua, primitives, shared, owner)
+}
+
+/// The primitives of `Nui.OnCallback`: a name taken and given back, and the run a handler acts for.
+fn install_callbacks(
+    lua: &mlua::Lua,
+    primitives: &mlua::Table,
+    shared: &Arc<Mutex<Shared>>,
+    owner: String,
+) -> mlua::Result<()> {
+    let (registry, resource) = (Arc::clone(shared), owner.clone());
     primitives.set(
         "nuiCallback",
         lua.create_function(move |_, (name, handler): (String, Function)| {
@@ -266,17 +276,35 @@ pub(super) fn install_page(
                     "a resource takes at most {MAX_CALLBACKS} page callbacks in the game"
                 )));
             }
-            let owner = shared.current;
-            if shared
-                .callbacks
-                .insert(name.clone(), (handler, owner))
-                .is_none()
-            {
+            if shared.callbacks.insert(name.clone(), handler).is_none() {
                 shared.pages.push(Page::Callback {
                     resource: resource.clone(),
                     name,
                 });
             }
+            Ok(())
+        })?,
+    )?;
+    let registry = Arc::clone(shared);
+    primitives.set(
+        "nuiCallbackEnd",
+        lua.create_function(move |_, name: String| {
+            let mut shared = locked(&registry)?;
+            if shared.callbacks.remove(&name).is_some() {
+                // Past the frame's bound too: a name left behind would never reach the server.
+                shared.pages.push(Page::CallbackEnd {
+                    resource: owner.clone(),
+                    name,
+                });
+            }
+            Ok(())
+        })?,
+    )?;
+    let acting = Arc::clone(shared);
+    primitives.set(
+        "actAs",
+        lua.create_function(move |_, task: u64| {
+            locked(&acting)?.current = Some(task);
             Ok(())
         })?,
     )

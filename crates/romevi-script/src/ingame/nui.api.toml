@@ -26,7 +26,8 @@ side = "ingame"
 summary = "Answers the page's `Nui.call(name, data)` in this game: what the handler returns is the answer."
 description = """
 The first handler for a name answers, as JSON. A handler cannot wait. A resource takes at most 64
-names in one game; names are 1 to 64 characters.
+names in one game; names are 1 to 64 characters. The handler goes when the run that
+registered it ends.
 """
 asks = false
 params = [{ name = "name", type = "string", doc = "The callback's name." }]

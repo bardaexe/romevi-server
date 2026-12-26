@@ -10,12 +10,12 @@
 -- why (Native.Struct's Get); nativeInvoke(hash, ...) -> true, results... or
 -- false, why; keyCode(key) -> code or nil, why; keyState(which, code); report(data) -> boolean;
 -- currentTask(); onMessage(task, fn); nuiSend(data); nuiFocus(focus, cursor);
--- nuiCallback(name, fn). The runner calls P.inward and P.outward on what crosses (5.4), and
--- P.runEnded(task) when a run ends.
+-- nuiCallback(name, fn); nuiCallbackEnd(name); actAs(task). The runner calls P.inward and
+-- P.outward on what crosses (5.4), and P.runEnded(task) when a run ends.
 local api, P = ...
 local type, select, next, ipairs, tostring, setmetatable, rawequal, error = type, select, next,
     ipairs, tostring, setmetatable, rawequal, error
-local pack, unpack, mathtype = table.pack, table.unpack, math.type
+local pack, unpack, remove, mathtype = table.pack, table.unpack, table.remove, math.type
 
 -- Handles: the game's own values for its entities, one per entity, so that == works.
 local HANDLE = { __name = 'handle' }
@@ -357,8 +357,11 @@ Server:Hook('OnMessage', {
     end,
 })
 
+local endCallbacks -- (task): below, with the page's calls
+
 function P.runEnded(task)
     api.UnlistenAll('Server.OnMessage ' .. tostring(task))
+    endCallbacks(task)
 end
 
 -- Nui (3.26) -------------------------------------------------------------------------------
@@ -375,23 +378,58 @@ Nui:Function('SetFocus', function(focus, cursor)
     P.nuiFocus(focus, cursor == true)
 end)
 
--- The page's call `name`: the first handler's answer.
+-- The page's calls: name -> the runs that answer it, the first one first. Each run has handlers
+-- of its own for a name, so that they go when it ends.
+local answering = {}
+
+local function callbackKey(task, name) return task .. ' ' .. name end
+
+-- The page's call `name`: the first handler's answer, given as the run that registered it.
 local function answer(name, body, reply)
-    local spec = P.hooks['Nui.OnCallback ' .. name]
-    for _, entry in ipairs(spec and spec.entries or {}) do
-        if not entry.removed then
-            reply(outward(entry.fn(inward(body, 0)), 'Nui.OnCallback', 0, {}))
-            return
+    for _, task in ipairs(answering[name] or {}) do
+        local spec = P.hooks['Nui.OnCallback ' .. callbackKey(task, name)]
+        for _, entry in ipairs(spec and spec.entries or {}) do
+            if not entry.removed then
+                P.actAs(task)
+                reply(outward(entry.fn(inward(body, 0)), 'Nui.OnCallback', 0, {}))
+                return
+            end
         end
     end
     reply(nil)
 end
 
+-- Run `task` is over: its handlers go, and a name nobody here answers any more is the server's.
+function endCallbacks(task)
+    local over = {}
+    for name, tasks in next, answering do
+        for i, one in ipairs(tasks) do
+            if one == task then
+                remove(tasks, i)
+                api.UnlistenAll('Nui.OnCallback ' .. callbackKey(task, name))
+                if #tasks == 0 then over[#over + 1] = name end
+                break
+            end
+        end
+    end
+    for _, name in ipairs(over) do
+        answering[name] = nil
+        P.nuiCallbackEnd(name)
+    end
+end
+
 Nui:Hook('OnCallback', {
     key = function(name)
         api.Arg('Nui.OnCallback', 1, name, 'string', 'name')
+        local task = current('Nui.OnCallback')
         P.nuiCallback(name, function(body, reply) answer(name, body, reply) end)
-        return name
+        local tasks = answering[name] or {}
+        answering[name] = tasks
+        for _, one in ipairs(tasks) do
+            if one == task then return callbackKey(task, name) end
+        end
+        tasks[#tasks + 1] = task
+        return callbackKey(task, name)
     end,
 })
 

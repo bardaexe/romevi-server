@@ -12246,7 +12246,7 @@
           ],
           "asks": false,
           "summary": "Answers the page's `Nui.call(name, data)` in this game: what the handler returns is the answer.",
-          "description": "The first handler for a name answers, as JSON. A handler cannot wait. A resource takes at most 64\nnames in one game; names are 1 to 64 characters.",
+          "description": "The first handler for a name answers, as JSON. A handler cannot wait. A resource takes at most 64\nnames in one game; names are 1 to 64 characters. The handler goes when the run that\nregistered it ends.",
           "since": null,
           "see": [],
           "examples": [

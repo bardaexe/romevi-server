@@ -296,6 +296,63 @@ fn helpers_page_keys_and_a_key_watched_on_the_server() {
     assert!(!world.game.takes("hud", "close"));
 }
 
+/// A run's `Nui.OnCallback` goes when the run ends: the next run's handler answers then, as that
+/// run, and a name nobody answers is the server's again.
+#[test]
+fn a_page_callback_goes_with_the_run_that_registered_it() {
+    let mut world = World::new(
+        r#"
+        Reports = {}
+        Hud = InGameFunction(function(n)
+            Nui.OnCallback('close', function() Server.Report(n) return { run = n } end)
+            while true do Thread.Wait(0) end
+        end)
+        function Start(n)
+            local run = Hud:Run(1, n)
+            run:OnReport(function(heard) Reports[#Reports + 1] = n * 10 + heard end)
+            return run
+        end
+        First, Second = Start(1), Start(2)
+        Timer.After(100, function() First:Cancel() end)
+        Timer.After(200, function() Second:Cancel() end)
+        Timer.After(300, function() Third = Start(3) end)
+        "#,
+    );
+    let ended = Page::CallbackEnd {
+        resource: "hud".into(),
+        name: "close".into(),
+    };
+    let answers = |world: &World, id: u64, run: u64| {
+        world.pages.contains(&Page::Reply {
+            id,
+            status: 200,
+            body: json!({"run": run}),
+        })
+    };
+    // Both go on: the first one answers.
+    world.frames(3);
+    world.game.callback("hud", "close", 1, &json!({}));
+    world.frames(5);
+    assert!(answers(&world, 1, 1));
+    // The first one is over: the second one's handler is left, and reports as the second run.
+    world.frames(1);
+    assert!(!world.pages.contains(&ended));
+    world.game.callback("hud", "close", 2, &json!({}));
+    world.frames(3);
+    assert!(answers(&world, 2, 2));
+    assert_eq!(world.global::<Vec<i64>>("Reports"), [11, 22]);
+    // Nobody answers any more: the server has the name again.
+    world.frames(5);
+    assert!(world.pages.contains(&ended));
+    assert!(!world.game.takes("hud", "close"));
+    // A new run answers for itself, not the old one.
+    world.frames(6);
+    assert!(world.game.takes("hud", "close"));
+    world.game.callback("hud", "close", 3, &json!({}));
+    world.frames(1);
+    assert!(answers(&world, 3, 3));
+}
+
 #[test]
 fn a_run_for_everyone_reaches_players_who_join_later_and_leaving_fails_a_run() {
     let mut world = World::new(
