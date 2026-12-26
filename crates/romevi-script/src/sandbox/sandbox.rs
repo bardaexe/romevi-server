@@ -356,12 +356,21 @@ fn install_hook(lua: &Lua, budget: &Arc<AtomicUsize>) -> mlua::Result<()> {
 }
 
 /// Give the API's code its own `xpcall` ([`API_XPCALL`]), and the `setmetatable` every script has
-/// (it leaves a `__gc` out: `romevi_pluto::count_loops`).
+/// (it leaves a `__gc` out: `romevi_pluto::count_loops`), and the search for the name a script
+/// meant ([`super::closest`]).
 pub(crate) fn give_api_functions(lua: &Lua, primitives: &mlua::Table) -> mlua::Result<()> {
     let xpcall: mlua::Function = lua.named_registry_value(API_XPCALL)?;
     let setmetatable: mlua::Function = lua.globals().get("setmetatable")?;
     primitives.set("xpcall", xpcall)?;
-    primitives.set("setmetatable", setmetatable)
+    primitives.set("setmetatable", setmetatable)?;
+    primitives.set(
+        "closest",
+        lua.create_function(|_, (name, names): (mlua::String, Vec<String>)| {
+            // A name that is no text (any bytes make a key) was never one of them.
+            let name = name.to_string_lossy();
+            Ok(super::closest::closest(&name, &names).map(str::to_owned))
+        })?,
+    )
 }
 
 #[cfg(test)]

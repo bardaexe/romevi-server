@@ -7,6 +7,7 @@
 
 mod allowed;
 mod busy;
+mod closest;
 pub(crate) mod failure;
 #[doc(hidden)]
 pub mod lex;

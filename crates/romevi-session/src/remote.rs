@@ -14,7 +14,7 @@
 //! stood at the last view before. When updates stop a player is carried on along their last
 //! velocity, slowing, for at most [`MAX_EXTRAPOLATION`], then held still. When a sample shows
 //! they went elsewhere, what is drawn goes over to it (`catch_up`) and does not jump; only a
-//! teleport does. The moment a player is drawn
+//! teleport does, on foot or with the vehicle. The moment a player is drawn
 //! at, in the server's milliseconds, is what a game names when it reports a shot at them
 //! ([`Remotes::shown_at_of`]): the server judges the hit against where the target was then.
 //!
@@ -30,6 +30,7 @@ use crate::{PlayerId, Transform};
 mod catch_up;
 mod curve;
 mod delay;
+mod rotation;
 #[cfg(test)]
 mod tests;
 mod timing;
