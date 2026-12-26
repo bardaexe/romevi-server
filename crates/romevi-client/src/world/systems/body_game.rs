@@ -62,4 +62,10 @@ impl Character for GameCharacter<'_, '_> {
             &[ped.clone(), json!(slot), json!(disabled)],
         )
     }
+
+    fn exists(&mut self, ped: &Value) -> bool {
+        ped.as_str()
+            .and_then(|guid| u128::from_str_radix(guid, 16).ok())
+            .is_some_and(|guid| self.game.valid(guid))
+    }
 }

@@ -62,6 +62,8 @@ mod unlocks;
 mod wasted;
 
 #[cfg(test)]
+mod body_tests;
+#[cfg(test)]
 mod radio_tests;
 #[cfg(test)]
 mod screen_tests;
@@ -187,18 +189,20 @@ pub(crate) fn leave(game: &Game) {
 }
 
 /// Once a frame while the world is put back: the bodies closed to a search are opened again, the
-/// story's doors and the radio get their locks back, and a movie the game did not take back is tried again.
+/// story's doors and the radio get their locks back, and a movie, the stamina drain or focus the
+/// game did not take back is tried again.
 pub(crate) fn give_back(game: &Game) {
+    body::give_back(game);
     bodies::give_back(game);
     doors::give_back(game);
     radio::give_back(game, Instant::now());
     screens::tick(game, None, Instant::now());
 }
 
-/// Whether a body is still closed to a search, a story door or the radio without a lock or a
-/// movie off the screen.
+/// Whether a body is still closed to a search, a story door or the radio without a lock, a
+/// movie off the screen, or the character without its stamina drain or focus.
 pub(crate) fn giving_back() -> bool {
-    bodies::holds() || doors::holds() || radio::holds() || screens::holds()
+    body::holds() || bodies::holds() || doors::holds() || radio::holds() || screens::holds()
 }
 
 /// Whether a system is still switched off for a server.
