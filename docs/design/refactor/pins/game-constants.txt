@@ -5171,6 +5171,9 @@ src/map.rs: const ENTRY_BYTES: usize = 12
 src/map.rs: const ENTRY_SLOT: usize = 4
 src/map.rs: const ENTRY_NEXT: usize = 8
 src/map.rs: const OPERAND_AT: usize = 6
+src/map_props.rs: const AXIS_TOLERANCE: f32 = 0.01
+src/map_props.rs: const SAME_PLACE: f32 = 0.05
+src/map_props.rs: const STRAIGHT_UP: f32 = 1e-4
 src/money/sites.rs: 0x02EDE700
 src/money/sites.rs: 0x03338D40
 src/money/sites.rs: 0x02EB7360
@@ -6633,6 +6636,41 @@ src/ui/list_menu.rs: const ANY_TABLE: u64 = 0xFFFF_FFFF_0000_0000
 src/ui/list_menu.rs: const MENU_LABELS: usize = POOL.len() - 1
 src/ui/list_menu.rs: const OBJECTIVE_LABEL: usize = POOL.len() - 1
 src/ui/list_menu.rs: const MOST_WORDS: usize = 120
+src/ui/map_parts.rs: 0x637630
+src/ui/map_parts.rs: 0x637640
+src/ui/map_parts.rs: 0x2761CE0
+src/ui/map_parts.rs: 0xAAD4060
+src/ui/map_parts.rs: 0x1012
+src/ui/map_parts.rs: 0x20
+src/ui/map_parts.rs: 0x100000000
+src/ui/map_parts.rs: 0x20
+src/ui/map_parts.rs: 0x60
+src/ui/map_parts.rs: 0x38
+src/ui/map_parts.rs: 0x90
+src/ui/map_parts.rs: 0x60
+src/ui/map_parts.rs: 0x70
+src/ui/map_parts.rs: 0x80
+src/ui/map_parts.rs: 0xF0
+src/ui/map_parts.rs: const QUERY: Code = Code { name: "the map's spatial query", rva: 0x63_7630, bytes: "E9 0B 00 00 00 CC", }
+src/ui/map_parts.rs: const QUERY_BODY: Code = Code { name: "the map's spatial query's body", rva: 0x63_7640, bytes: "56 57 53 48 83 EC 50", }
+src/ui/map_parts.rs: const HIDE_CALLBACK: Code = Code { name: "the model hide's part callback", rva: 0x276_1CE0, bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 28 48 85 C9", }
+src/ui/map_parts.rs: const QUERY_TABLE: u64 = 0xAAD_4060
+src/ui/map_parts.rs: const QUERY_KINDS: u32 = 0x1012
+src/ui/map_parts.rs: const QUERY_FIRST: u32 = 3
+src/ui/map_parts.rs: const QUERY_SECOND: u32 = 3
+src/ui/map_parts.rs: const QUERY_THIRD: u32 = 2
+src/ui/map_parts.rs: const QUERY_FOURTH: u32 = 0x20
+src/ui/map_parts.rs: const SHAPE_LAST: u64 = 0x1_0000_0000
+src/ui/map_parts.rs: const SHAPE_REST: usize = 8
+src/ui/map_parts.rs: const MOST: usize = 4096
+src/ui/map_parts.rs: const MOST_RADIUS: f32 = 50.0
+src/ui/map_parts.rs: const ARCHETYPE: u64 = 0x20
+src/ui/map_parts.rs: const MODEL_KEY: u64 = 0x60
+src/ui/map_parts.rs: const TRANSFORM: u64 = 0x38
+src/ui/map_parts.rs: const PLACE_IN_TRANSFORM: u64 = 0x90
+src/ui/map_parts.rs: const PLACE_POINTER: u64 = 0xF0
+src/ui/map_parts.rs: const NEAR_ZERO: f32 = 0.01
+src/ui/map_parts.rs: const PLACE_SLACK: f32 = 300.0
 src/ui/mod.rs: 0x1390610
 src/ui/mod.rs: 0x1CA1CD0
 src/ui/mod.rs: 0x4F97130

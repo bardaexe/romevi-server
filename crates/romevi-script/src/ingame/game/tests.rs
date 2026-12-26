@@ -50,6 +50,20 @@ impl Game for FakeGame {
             _ => vec![],
         })
     }
+
+    fn map_props(
+        &self,
+        _: &str,
+        args: Vec<serde_json::Value>,
+    ) -> Result<Vec<serde_json::Value>, String> {
+        if let Ok(mut calls) = self.calls.lock() {
+            calls.push(("mapProps".to_owned(), args));
+        }
+        Ok(vec![
+            json!({"model": 7, "position": [1.0, 2.0, 3.0], "rotation": [0.0, 0.0, 90.0], "distance": 1.5}),
+            json!({"model": -2, "position": [4.0, 5.0, 6.0], "distance": 2.5}),
+        ])
+    }
 }
 
 /// The weapon GUID `_GET_PED_EQUIPPED_WEAPON_GUID` writes.
@@ -879,5 +893,7 @@ fn an_outfit_item_above_2_53_reaches_the_game_unchanged_from_an_in_game_function
 
 #[path = "dui_tests.rs"]
 mod dui_tests;
+#[path = "mapprop_tests.rs"]
+mod mapprop_tests;
 #[path = "struct_tests.rs"]
 mod struct_tests;

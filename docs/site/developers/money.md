@@ -286,6 +286,10 @@ While it is off:
   example turns `banks` and `atms` off with it.
 - The console's `money` answers "Money is off on this server (set money_enabled on)."
 
+A resource that runs its own bank can still use the game's cash machines as its own: with
+`atms off`, it finds them with `MapProp.FindNear` and puts its page there
+([Pages in the world](world-pages.md#at-one-of-the-maps-own-props)).
+
 A resource reads the switch with
 [`Server.GetSetting('money_enabled', true)`](ref:function/Server.GetSetting) and keeps its own
 money with [`Storage`](ref:class/Storage), [`Database`](ref:class/Database) or

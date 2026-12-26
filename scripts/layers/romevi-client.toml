@@ -48,6 +48,7 @@ world = ["platform", "game", "world", "combat", "gameui"]
 "world/indoors" = ["platform", "game", "world/registry", "world/interiors"]
 "world/interiors" = ["platform", "game"]
 "world/map_parts" = ["platform", "game"]
+"world/map_props" = ["platform", "game"]
 "world/scenery" = ["platform", "game"]
 "world/animations" = ["platform", "game", "world/registry"]
 "world/attachments" = ["platform", "game", "world/registry"]
@@ -63,7 +64,9 @@ combat = ["platform", "game", "world/registry", "world/others", "world/peds"]
 # Exception: a page's callback taken by an in-game function is answered to the page by the
 # mailbox (`pages::host::deliver`, `pages::host::fail`).
 # The in-game `Voice` calls go to the game's voice (`voice::local`), through the runtime's bridge.
-ingame = ["platform", "game", "world/registry", "pages", "voice!"]
+# `MapProp.FindNear` in an in-game function asks the map's props (`world::map_props::near`)
+# through the runtime's bridge, as the voice's calls do.
+ingame = ["platform", "game", "world/registry", "pages", "voice!", "world/map_props"]
 # Exception: gameui/mod.rs (GPL, not edited) asks the key prompts whether the game's own UI is
 # up (`prompts::native_ui`).
 gameui = ["platform", "game", "world/registry", "prompts"]

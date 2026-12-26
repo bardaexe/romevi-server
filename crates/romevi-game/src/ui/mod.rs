@@ -4,7 +4,9 @@
 //! The game's own UI, for server resources: world interactions, button prompts, the list menu
 //! and HUD notices (`docs/design/GAME-UI.md`). What is here touches the title directly: the
 //! functions the natives cannot reach (free words in a prompt, an interaction and a menu row, a
-//! notice's record), each checked against its bytes ([`code`]) before its first call.
+//! notice's record), each checked against its bytes ([`code`]) before its first call. The map's
+//! own parts near a place ([`map_parts`], ported from FasterMP) are here too, for a resource's
+//! own prompt and page at one: the same checks, the same lock.
 //!
 //! Every function here runs on the framework's script thread, inside its scope (the features'
 //! tick), and under the lock the game's own callers take: the script native lock for what a
@@ -20,6 +22,7 @@
 pub mod code;
 pub mod interaction;
 pub mod list_menu;
+pub mod map_parts;
 pub mod notice;
 pub mod pause;
 pub mod prompt;

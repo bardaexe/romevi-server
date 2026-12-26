@@ -199,6 +199,19 @@ pub trait Game: Send + Sync {
         let _ = (resource, which, args);
         Err("this game has no voice".to_owned())
     }
+
+    /// The map's own props near a place (`MapProp.FindNear` in an in-game function of
+    /// `resource`): `args` are the place's x, y and z, the radius and the list of model keys;
+    /// the answer is one object per prop (`model`, `position`, `rotation` or null, `distance`),
+    /// nearest first, or why not. A game without it refuses.
+    fn map_props(
+        &self,
+        resource: &str,
+        args: Vec<serde_json::Value>,
+    ) -> Result<Vec<serde_json::Value>, String> {
+        let _ = (resource, args);
+        Err("this game cannot look for the map's props".to_owned())
+    }
 }
 
 impl Runtime {

@@ -26,6 +26,7 @@ pub mod hooks;
 pub mod hud;
 pub mod image;
 pub mod map;
+pub mod map_props;
 pub mod money;
 pub mod natives;
 pub mod outfit;

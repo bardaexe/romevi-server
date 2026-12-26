@@ -64,6 +64,7 @@ fn every_example_resource_starts_without_an_error_or_a_warning() {
         [
             "arena",
             "armory",
+            "atm-page",
             "chat",
             "coffee-shop",
             "compatible",

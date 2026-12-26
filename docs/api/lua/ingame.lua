@@ -1126,6 +1126,75 @@ function Key.WasPressed(key) end
 ---@return boolean
 function Key.WasReleased(key) end
 
+---The map's own props near a place in this player's game, found by their model.
+---
+---The map's props are the game's own furniture of the world: cash machines, vending machines,
+---payphones, signs and the like. Most of them are parts of the map, not objects a native can find,
+---so `MapProp.FindNear` asks the game's own search of the map, and the game's objects too, for the
+---models a resource names.
+---
+---The map is the same in every player's game, so a resource can also find a prop once, keep its
+---position in a table, and use that on the server. This is new and still needs checking in the
+---game: on a game build whose search is not the one expected, it finds nothing.
+---
+---**Tell the server where the nearest rope barrier is**
+---```lua
+---local findMachine = InGameFunction(function()
+---    local here = Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID(), true)
+---    local props = MapProp.FindNear(here, 30.0, { 'prop_am_barrier_rope_01c', 'prop_am_gate_compound_02b_l' })
+---    if props[1] then Server.Report({ position = props[1].position }) end
+---end)
+---
+---Command.Register('barrier', function(player)
+---    if not player then return end
+---    findMachine:Run(player):OnReport(function(data)
+---        print(player.Name .. ' has a barrier at ' .. tostring(data.position))
+---    end)
+---end)
+---```
+---
+---See: ref:class/Dui, ref:function/Map.HideObject
+---@class MapProp
+MapProp = {}
+
+---The props of the given models within `radius` metres of `position`, nearest first.
+---
+---`models` is one model or a list of 1 to 16, each a model's name or its 64-bit key, as
+---`Map.HideObject` takes them. `radius` is more than 0 and at most 50 metres. At most 64 props come
+---back, each a table: `model` (its 64-bit key), `position` (its origin, a `Vector3`), `rotation`
+---(pitch, roll and heading in degrees, as `dui:AddQuad` takes it, or nil when the game's transform
+---of the prop did not read as one) and `distance` (metres from `position`).
+---
+---A function may ask once a frame; a second call in the same frame raises "call it less often".
+---Raises for a wrong argument. An empty list when nothing is near, or on a game build where the
+---search is not the expected one (the game's log says so once).
+---
+---**Show a page above the nearest rope barrier**
+---```lua
+---local showOnBarrier = InGameFunction(function()
+---    local here = Native.Entity.GET_ENTITY_COORDS(Native.Player.PLAYER_PED_ID(), true)
+---    local barrier = MapProp.FindNear(here, 20.0, 'prop_am_barrier_rope_01c')[1]
+---    if not barrier then return false end
+---    local page = Dui.Create('ui/sign.html', { width = 640, height = 480 })
+---    page:AddQuad('barrier', {
+---        position = barrier.position + Vector3(0.0, 0.0, 1.2),
+---        rotation = barrier.rotation,
+---        width = 0.4, height = 0.3,
+---    })
+---    Thread.Wait(10000)
+---    return true
+---end)
+---
+---Command.Register('sign', function(player)
+---    if player then showOnBarrier:Run(player) end
+---end)
+---```
+---@param position Vector3 Where to look from.
+---@param radius number How far, in metres: more than 0, at most 50.
+---@param models string|integer|table A model's name or 64-bit key, or a list of 1 to 16.
+---@return table # The props found, nearest first.
+function MapProp.FindNear(position, radius, models) end
+
 ---The game's own functions, by domain: `Native.<Domain>.<NAME>(...)`.
 ---
 ---A native is one of the game's script functions, called by the game's name for it in one of 58

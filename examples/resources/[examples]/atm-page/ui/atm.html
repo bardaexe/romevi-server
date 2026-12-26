@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- Copyright (c) 2026 ROME VI and the ROME VI contributors. -->
+<!-- SPDX-License-Identifier: MIT -->
+
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>atm-page</title>
+  <link rel="stylesheet" href="atm.css">
+</head>
+<body>
+  <!-- Drawn into a 640 x 480 picture above a cash machine; the in-game function sends the
+       balances the server keeps. -->
+  <main>
+    <h1>Bank</h1>
+    <p>Cash <strong id="cash">-</strong></p>
+    <p>Bank <strong id="bank">-</strong></p>
+    <p id="note"></p>
+    <footer><kbd>E</kbd> deposit $100 · <kbd>R</kbd> withdraw $100</footer>
+  </main>
+  <script src="atm.js"></script>
+</body>
+</html>

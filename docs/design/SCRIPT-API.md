@@ -2241,6 +2241,7 @@ Inside an in-game function the globals are these, and nothing else:
 | `Key.IsDown(key)`, `Key.WasPressed(key)`, `Key.WasReleased(key)` | The keyboard and mouse (3.28). |
 | `Nui.Send(data)`, `Nui.SetFocus(focus, cursor?)`, `Nui.OnCallback(name, fn)` | The resource's page in this game (3.26). |
 | `Server.Report(data)`, `Server.OnMessage(fn)` | The way to and from the server (5.3). |
+| `MapProp.FindNear(position, radius, models)` | The map's own props of these models near a place, nearest first, at most once a frame. |
 | `Json`, `Hash`, `Vector2`, `Vector3`, `Vector4` | As on the server. |
 | `Resource.Name` | The resource's name. |
 | `print`, and Lua's own library | `print` writes to the player's debug log. |
