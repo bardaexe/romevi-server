@@ -77,12 +77,13 @@ messages, the server list, settings and support.
 
 1. Press **Home**, choose **Servers** and press **Join**. Before your first server you read
    [what is recorded while you play on servers](privacy.md#gameplay-telemetry), and accept it or not.
-2. The game restarts into the server. ROME VI asks before it does: **save your story first**, as
-   what is not saved is lost.
+2. ROME VI asks before your story ends: **save your story first**, as what is not saved is lost.
+   Most joins go straight into the server. Some restart the game, and the question says so: see
+   [Joining from single player](joining.md#joining-from-single-player).
 3. **Leave the server** in the same place brings you back: the game starts again as you started it,
    with your story and your mods.
 
-On a server a save folder of its own is used. Your story's saves are not touched.
+Your story's saves are not touched: nothing is written to them while you are on a server.
 
 **Other mods.** On a server ROME VI is the only mod, so that everyone plays the same game. In VODKA
 0.9.2 it can restart the game without your other mods and bring them back afterwards. In the other

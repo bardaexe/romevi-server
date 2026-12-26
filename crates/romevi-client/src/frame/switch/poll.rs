@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use crate::platform::host::{self, Role};
 use crate::platform::launcher::{
-    self, ConnectionState, Error, LeaveTo, Link, Request, SwitchAnswer, SwitchTo,
+    self, ConnectionState, Error, LeaveTo, Link, Request, SwitchAnswer, SwitchTo, SwitchWay,
 };
 use crate::platform::session::{Session, Status};
 
@@ -28,8 +28,6 @@ const LOST_AFTER: u32 = 5;
 pub(crate) const WHY_OFF: &str = "off";
 pub(crate) const WHY_STREAMED: &str = "streamed";
 pub(crate) const WHY_SWITCHING: &str = "switching";
-/// No server's world was entered in this game run: a join starts the game again.
-const WHY_SINGLE_PLAYER: &str = "single-player";
 
 /// What the launcher orders.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -109,7 +107,8 @@ pub(crate) fn launcher_gone() -> bool {
 /// What the game can do now: in place or not, and why not; `switching`: a switch is under way.
 pub(crate) fn ability(switching: bool) -> (bool, Option<String>) {
     let why = if single_player() {
-        Some(WHY_SINGLE_PLAYER)
+        let why = super::entering::why_not();
+        why.or(switching.then_some(WHY_SWITCHING))
     } else if !crate::platform::settings::switch_in_place() {
         Some(WHY_OFF)
     } else if crate::assets::gave_anything() {
@@ -120,6 +119,32 @@ pub(crate) fn ability(switching: bool) -> (bool, Option<String>) {
         None
     };
     (why.is_none(), why.map(str::to_owned))
+}
+
+/// Whether the game takes `to` in place: the launcher asked for that and the game can now. A
+/// restart is the launcher's to carry out.
+pub(super) fn accepted(to: &SwitchTo) -> bool {
+    if to.way != SwitchWay::InPlace {
+        tracing::info!("switch: to {} by a restart (the launcher's)", to.name);
+        return false;
+    }
+    // None is under way: the caller holds the switch's lock and found it empty.
+    let (in_place, why) = ability(false);
+    if !in_place {
+        let why = why.unwrap_or_default();
+        tracing::warn!(
+            "switch: to {} asked in place, but the game cannot ({why})",
+            to.name
+        );
+        tell(
+            to.id,
+            super::machine::FAILED,
+            Some(format!("not in place: {why}")),
+        );
+        return false;
+    }
+    tracing::info!("switch: to {} ({}) in place", to.name, to.address);
+    true
 }
 
 /// How the game is connected to its server at `now`, as the launcher shows it, and while the
@@ -158,6 +183,7 @@ fn run() {
             }
         }
         ask_home(next());
+        super::entering::watch();
         let (in_place, why) = ability(super::under_way());
         let session = crate::platform::session::current();
         let in_world = session.as_ref().is_some_and(|session| session.in_world());
@@ -170,6 +196,7 @@ fn run() {
             in_place,
             why,
             in_world,
+            started_alone: crate::platform::host::started_alone(),
             // Until going back in the running game is proven, the launcher restarts it.
             leave_in_place: (!single_player()).then_some(false),
             leave_why: (!single_player()).then(|| WHY_OFF.to_owned()),
@@ -226,10 +253,8 @@ fn offered(value: serde_json::Value) {
     let Some(order) = switch.or(answer.leave.map(Order::Leave)) else {
         return;
     };
-    // No frame of the framework's runs in single player: the launcher restarts the game.
     if single_player() {
-        tracing::info!("switch: from single player by a restart (the launcher's)");
-        return;
+        return from_single_player(order);
     }
     // The frame takes the switch's lock before this one: asked first, apart, never inside it.
     if super::under_way() && !waits_for_an_order() {
@@ -239,6 +264,35 @@ fn offered(value: serde_json::Value) {
         && pending.is_none()
     {
         *pending = Some(order);
+    }
+}
+
+/// An order in single player: a server to join, in the running game when it can. No frame of the
+/// framework's runs there, so it begins here.
+fn from_single_player(order: Order) {
+    let Order::Switch(to) = order else {
+        return;
+    };
+    if super::under_way() {
+        return;
+    }
+    if to.way == SwitchWay::Restart {
+        tracing::info!("join: to {} by a restart (the launcher's)", to.name);
+        return;
+    }
+    match super::entering::why_not() {
+        None => super::entering::start(to),
+        Some(why) => {
+            tracing::warn!(
+                "join: to {} asked in place, but the game cannot ({why})",
+                to.name
+            );
+            tell(
+                to.id,
+                super::machine::FAILED,
+                Some(format!("not in place: {why}")),
+            );
+        }
     }
 }
 

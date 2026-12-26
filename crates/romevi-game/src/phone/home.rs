@@ -485,6 +485,17 @@ fn fill(home: usize) {
     mark_borrowed(&read_grid(home).unwrap_or_default(), &apps);
 }
 
+/// The home whose grid is the list `field`, when the game registered it before the detours were in (a
+/// join from single player): known by its class, as [`REGISTER`] knows it.
+fn adopt(field: usize) -> Option<usize> {
+    let home = field.checked_sub(FIELD_GRID)?;
+    let object = home.checked_sub(OBJECT_FIELDS)?;
+    (class_of(object) == Some(HOME_CLASS)).then(|| {
+        HOME.store(home, Ordering::Release);
+        home
+    })
+}
+
 fn after(which: usize, cell: usize) {
     match which {
         REGISTER => {
@@ -521,7 +532,10 @@ fn after(which: usize, cell: usize) {
             }
         }
         CLEARED => {
-            let (Some(home), Some([field])) = (home(), args::<1>(cell)) else {
+            let Some([field]) = args::<1>(cell) else {
+                return;
+            };
+            let Some(home) = home().or_else(|| adopt(field as usize)) else {
                 return;
             };
             if field as usize == home + FIELD_GRID {

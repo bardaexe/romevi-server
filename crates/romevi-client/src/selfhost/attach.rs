@@ -29,7 +29,7 @@ pub(super) fn attach(title: &Title) {
     }
     save_scope(role);
     let table = super::host::table(title.base as u64, title.size as u64, title.blake3);
-    let code = super::host::registering(|| crate::attach::attach_from(&table));
+    let code = romevi_game::guards::live::at_start(|| crate::attach::attach_from(&table));
     if code != 0 {
         tracing::error!("ROME VI did not attach to the title (code {code})");
         unjoined::close_instead(unjoined::Why::NotStarted);

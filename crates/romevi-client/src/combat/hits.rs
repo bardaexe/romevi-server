@@ -67,7 +67,8 @@ const BLAST_WEAPONS: [&str; 4] = [
 /// The stand-ins and shared peds as last seen: address to the player's or the ped's server id.
 pub(super) static STAND_INS: Mutex<BTreeMap<u64, u64>> = Mutex::new(BTreeMap::new());
 
-/// Install and turn on the hooks, with the fight's policy. From attach only.
+/// Install the hooks with the fight's policy, and turn them on, but while the player's own story still
+/// runs: there they pass every call on, unseen, until [`turn_on`]. From attach only.
 pub(crate) fn install(image: &Image) {
     match hooks::install(image) {
         Ok(report) => {
@@ -83,14 +84,28 @@ pub(crate) fn install(image: &Image) {
                     .map(|name| romevi_natives::joaat(name))
                     .collect();
             });
-            hooks::enable(true);
+            let on = !romevi_game::story::left_alone();
+            hooks::enable(on);
             tracing::info!(
-                "game hooks on: {} patched, {} refused",
+                "game hooks {}: {} patched, {} refused",
+                if on {
+                    "on"
+                } else {
+                    "in, and off until the story ends"
+                },
                 report.patched,
                 report.refused.len()
             );
         }
         Err(error) => tracing::warn!("game hooks not installed: {error}"),
+    }
+}
+
+/// The player's own story has ended for a server: the installed hooks act from now on.
+pub(crate) fn turn_on() {
+    if hooks::installed() {
+        hooks::enable(true);
+        tracing::info!("game hooks on");
     }
 }
 

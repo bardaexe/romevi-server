@@ -7,13 +7,15 @@ runtime of the larp family as a mod, and then does for itself what the client di
 - **Started from ROME VI's launcher, nothing is different.** The client attaches the framework first
   and wins; nothing described here runs.
 - **In single player the mod changes nothing.** Not one patch is placed in the game and no script
-  thread starts. Only the player's own overlay is there, once a launcher answers for it.
+  thread starts. Only the player's own overlay is there, once a launcher answers for it. The patches come
+  when the player joins a server, and pass everything on until the server let them in.
 - **Online it is the only mod.** With another mod in the game it does not join, and says which.
 - **No other mod's file is ever changed, moved or deleted.**
 
-Joining a server from single player and coming back to it is not built yet. Today a run joins only
-when it was started into a server (`ROMEVI_SERVER`) with its saves inside ROME VI's home
-(`LARP_DATA_DIR`): it never writes to the player's own.
+A run started into a server (`ROMEVI_SERVER`) joins only with its saves inside ROME VI's home
+(`LARP_DATA_DIR`). A run in single player has the player's own story in its save folder: it joins in the
+running game, with every write to a story held back ("Joining from single player"). Coming back to single
+player is a restart.
 
 ## The files
 
@@ -315,6 +317,94 @@ starts one only when the player presses the key.
 - **What else is in the game** (`self-check`) is told as soon as the link is there, and again when it
   changes; it is looked at every 10 seconds.
 - A title that starts itself again keeps its link's secret (`ROMEVI_KEPT_LINK`) and says it when it asks.
+
+## Joining from single player
+
+In the running game, without a restart (`frame/switch/entering`). **Built and unit-tested; what of it was
+seen in the game is said at the end of this section.**
+
+**What each change of the game's code needs.** `attach/parts.rs` is the list; nothing is placed but through
+it and the frame driver.
+
+| Part | Kind of change | In the running game |
+| --- | --- | --- |
+| Saves: the three starts of a story save | calls replaced | placed first, and read back |
+| Saves: the queue of the storage jobs (`+0x1BFA970`) | a function's entry | placed for this join alone, a second lock |
+| Crash guards | code replaced by a jump | placed. Ten of them replace a call too: a thread inside that call would come back into the new bytes, so the stacks are looked through for it |
+| The shared clock, the HUD's render phase, body poses, the phone model, the pause menu, the phone, the screens of props | functions' entries, two table entries | placed; each passes everything on until a server says otherwise |
+| Script starts, unlocks, weapon drops, fuel, reduced damage, shot cameras, settings rows, `GET_CLOSEST_VEHICLE`, the phone's events, the game hooks | calls replaced | placed; the same |
+| The frame driver | a call replaced | placed last |
+| The held loading screen | two calls replaced | not placed: the game takes its screen down once in a run, long ago. The switch's cover is the screen |
+| Text in the game's fonts | a function's entry | not placed: the game opened its fonts long ago. A server that uses it asks for a restart |
+| The key prompts | a data pointer and an entry | not placed: the game hands its icon movie over once, as it starts. The runtime's own prompts stay |
+| Pages, input, the overlay | the runtime's and Windows' interfaces | there since the start, passing everything on |
+
+**How a patch is placed while the game runs** (`romevi_game::guards::live`, `patch`): the new code is written
+to memory of its own first. Then every other thread of the process is stopped; if one of them is inside the
+bytes, or would come back into them, all go on and it is tried again a millisecond later, up to 50 times.
+The bytes are compared once more, written, and the threads go on. Nothing is allocated and no lock taken in
+between.
+
+**What cannot be done in the running game**, so that the join is a restart: other mods that are loaded; an
+asset of the game's own that a server replaces and the game holds already; switches a runtime reads once at
+its start (a runtime's own Discord presence stays too); a mission under way; a story that is still loading; a
+game in which a part could not be placed once; a server with something a game takes in only while it starts.
+The server says the last on the launcher's lease (`needs_start`, `world/wishes.rs`): `type-files`, more than
+1,000 archetype files, as the game sizes its table of them while it starts and about 1,200 places are left in
+a story; `screen-text`, a script that names `ScreenText`, as the fonts are read when the game opens them. The
+game says that it was started into single player (`started_alone`), and the launcher asks for the restart in
+its window before the join.
+
+**The player's story.** The save folder is the player's own, so before anything of the story is touched
+(`romevi_game::saves::proven`):
+
+1. the three calls that start a story save read back as replaced;
+2. the one queue every storage job goes through turns the kinds 0xB (the pause menu's save), 0xC (a script's)
+   and 0x10 (the game's own) away, as if it were full, whoever puts them in. Every other job passes: the
+   player's settings are saved as always;
+3. none of these three jobs waits or runs, and no story is being loaded.
+
+All three are asked again in the frame the server let the player in, right before the story ends. The game
+keeps them until it closes. Which kinds of job came is told in `framework.log` (`saves: ... of kind ...`).
+
+**The stages.** Each is told in `framework.log` with its time (`join in place: <stage> done (<ms>)`).
+
+| Stage | What | When it fails |
+| --- | --- | --- |
+| before | On the launcher's line: the game's menu is closed (the player is asked to, 30 s), the cover is drawn, the parts are placed | The story goes on; a restart into the server |
+| ready | The framework's script thread runs; the player has been in control for half a second: no scene, mission, menu or loading | The story goes on, the player reads why; no restart |
+| cover | The screen is black; the saves are proven | The story goes on; a restart |
+| join | The session; the server lets the player in (a queue is waited for) | The story goes on, the player reads the server's reason; no restart |
+| story | **From here on the story is over.** Its scripts are asked to leave and ended (free roam), the player's ped and the screen are made plain, and the weapons they carry are taken with their rounds | A restart into the server |
+| arrive | The look, the spawn, the ground; the cover comes down | A restart into the server |
+
+The game hooks, whose policy withholds damage as soon as it is set, are placed switched off and turned on in
+the stage `story`.
+
+While the story still runs its scripts start as they like, and its holds on places are not touched
+(`romevi_game::story::left_alone`). When it goes on after all, its saves go through again, the framework's
+script thread ends and its frame rests.
+
+The launcher hears `covered`, `left`, `cleared`, `joining`, `done`, and `failed` (it restarts the game) or
+`refused` (the player is in their story and reads why). Before, on each `switch` poll, it hears whether the
+game can (`in_place`) and why not: `off`, `mods`, `mission`, `starting`, `saves-folder`, `game`.
+
+It says that it can only once nothing has spoken against it for ten seconds: in the scene that opens the
+story all signs were seen right for a second and wrong again. Every change of them is in `framework.log`
+(`join in place: the game says ...`).
+
+`ROMEVI_JOIN_IN_PLACE=0`, a development switch, always takes the restart.
+
+**What of a running story differs from a start into a server:** the story's scripts are more than the
+opening's; its marks on the map, its people and cars may still be there when its scripts have left; a
+weapon without ammunition that the player carries stays with them (it may be no weapon at all); the time and the
+weather are the story's until the server's come; the places it unlocked are open.
+
+**To be seen in the game**, in this order: the log's times of each part and stage; the story's save files
+byte for byte the same after the server and after closing the game; no mark, person or script of the story
+left on the server; the phone's apps and the pause menu's pages there; a join refused by the server, and one
+from a scene, that go back to the story, which then saves again; a second join in the same run; a join in a
+mission that asks for the restart; no story weapon or round on the server.
 
 ## Leaving a server
 

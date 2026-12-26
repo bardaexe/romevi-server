@@ -257,6 +257,7 @@ impl Hub {
             "ttl_ms": ttl_ms(),
             "protocol": VERSION.parse::<u64>().unwrap_or(0),
             "wishes": { "count": wishes.wishes.len(), "mark": wishes.mark },
+            "needs_start": wishes.needs_start,
         }))
     }
 

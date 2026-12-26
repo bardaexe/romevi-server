@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use romevi_abi::runtimes::{Description, Runtime, own_client};
@@ -65,8 +65,36 @@ pub fn role(other: bool, server: Option<&str>, saves: Option<&Path>, home: Optio
     }
 }
 
+/// The player's story was ended for a server in the running game (`crate::frame::switch`).
+static JOINED_HERE: AtomicBool = AtomicBool::new(false);
+
+/// This run, begun in single player, is on a server from now on: until the game ends, as only a new
+/// start brings the story back.
+pub fn join_here() {
+    JOINED_HERE.store(true, Ordering::Release);
+}
+
+/// Whether this run was begun in single player and is on a server now.
+pub fn joined_here() -> bool {
+    JOINED_HERE.load(Ordering::Acquire)
+}
+
+/// Whether this game was started into single player, wherever it is now: some of what a server may have is
+/// taken in only by a game that starts for it.
+pub fn started_alone() -> bool {
+    started_as() == Role::Idle
+}
+
 /// The role of this game run.
 pub fn current() -> Role {
+    if joined_here() {
+        return Role::Online;
+    }
+    started_as()
+}
+
+/// The role this game run was started in.
+fn started_as() -> Role {
     role(
         other_runtime().is_some(),
         settings::server().as_deref(),

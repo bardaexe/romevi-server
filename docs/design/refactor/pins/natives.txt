@@ -25,6 +25,7 @@ src/frame/player_group.rs::keep_player_group: GET_PED_RELATIONSHIP_GROUP_HASH SE
 src/frame/switch/cover.rs::fade_out: _INITIATE_SCREEN_FADE_OUT
 src/frame/switch/cover.rs::fade_in: _REVOKE_SCREEN_FADE_OUT
 src/frame/switch/cover.rs::faded: IS_SCREEN_FADED_OUT/0
+src/frame/switch/entering/ready.rs::ask: _IS_CUTSCENE_PLAYING/0
 src/frame/switch/player.rs::ped_back: _REMOVE_ALL_PED_AMMO SET_PED_ARMOUR CLEAR_PLAYER_WANTED_LEVEL CLEAR_PED_TASKS_IMMEDIATELY CLEAR_PED_BLOOD_DAMAGE DETACH_ENTITY SET_ENTITY_HEALTH
 src/frame/switch/player.rs::screen_back: RENDER_SCRIPT_CAMS ANIMPOSTFX_STOP_ALL CLEAR_TIMECYCLE_MODIFIER SET_TIME_SCALE CLEAR_FOCUS CLEAR_GPS_PLAYER_WAYPOINT
 src/frame/switch/player.rs::leave: GET_ENTITY_MAX_HEALTH/2

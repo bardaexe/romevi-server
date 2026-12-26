@@ -22,6 +22,10 @@
 //! [`chain_detour`]): the entry holds either the title's own first bytes, or a jump the runtime
 //! wrote (`E9 rel32`, or `FF 25 00000000` and an address). The framework then runs first and goes
 //! on where that jump went; any other bytes are refused and left as they are.
+//!
+//! "No thread runs yet" in the promises below is the start's. A join from single player places the same
+//! patches in the running game: then the bytes are written with every other thread stopped and none of
+//! them inside or on its way back into them ([`crate::guards::live`]).
 
 pub use romevi_abi::{Before, Regs};
 
@@ -38,6 +42,8 @@ pub enum Error {
     Reach,
     #[error("the code's protection could not be changed")]
     Protect,
+    #[error("the code could not be changed in the running game: {0}")]
+    Running(&'static str),
     #[error("hooks need Windows on x86-64")]
     Unsupported,
 }
@@ -147,11 +153,16 @@ mod os {
         Ok(page as usize)
     }
 
-    /// Write `bytes` over the code at `at`.
+    /// Write `bytes` over the code at `at`. In the running game with every other thread stopped
+    /// ([`crate::guards::live`]).
     ///
     /// # Safety
-    /// `at..at + bytes.len()` is mapped code no thread is running.
+    /// `at..at + bytes.len()` is mapped code, and `bytes` leaves code there that every thread may run.
     pub unsafe fn write_code(at: usize, bytes: &[u8]) -> Result<(), Error> {
+        if crate::guards::live::game_runs() {
+            // SAFETY: the caller's promise.
+            return unsafe { crate::guards::live::write(at, bytes) }.map_err(Error::Running);
+        }
         let mut old = 0;
         // SAFETY: the caller's range.
         if unsafe {

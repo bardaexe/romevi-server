@@ -11,12 +11,14 @@ use std::path::Path;
 use super::{GAME_HOOKS, SWITCHES};
 
 /// Features a player has: on unless the variable says otherwise.
-const ON: [&str; 12] = [
+const ON: [&str; 13] = [
     "ROMEVI_BODY_POSE_HOOKS",
     "ROMEVI_COOP_GUEST_ACTORS",
     GAME_HOOKS,
     "ROMEVI_GAME_PHONE",
     "ROMEVI_JOIN_HOLD",
+    // A server is joined from single player without a restart.
+    "ROMEVI_JOIN_IN_PLACE",
     "ROMEVI_KEY_PROMPTS",
     "ROMEVI_NUI_H264",
     "ROMEVI_DRAWING_LAYER",

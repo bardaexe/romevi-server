@@ -216,6 +216,25 @@ its spawn. Some switches still restart the game:
   game to join *name*", and the launcher restarts it);
 - the switch did not finish in time.
 
+## Joining from single player
+
+With ROME VI in your game as a mod, you can join a server while you play your story: open ROME VI (**Home**),
+pick a server and press **Join**. The screen goes black with "Joining *name*", your story ends, and the server
+shows once you stand at its spawn. The game does not restart.
+
+Your story stays as you last saved it: nothing is written to it on a server. What it has not saved is lost,
+so save before you join.
+
+Some joins still restart the game. The question then says **Restart and join**:
+
+- other mods are in the game: on servers ROME VI is the only one;
+- you are in a mission, or your story is still loading;
+- the game has already loaded something the server replaces;
+- the server has something the game only loads while it starts: more than 1,000 map type files, or text on the
+  screen in the game's own fonts. The window before the join says so.
+
+If the server does not let you in, or a scene is playing, your story goes on and the game says why.
+
 ## Leaving
 
 Open ROME VI over the game and press **Leave the server**, or quit the game. A game you started from

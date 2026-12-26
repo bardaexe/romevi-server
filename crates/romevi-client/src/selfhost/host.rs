@@ -3,20 +3,19 @@
 
 //! The host table when no runtime gives one: the framework fills the same [`HostV1`] itself,
 //! so the features see no difference. `read` is a checked read in this process; `hook`,
-//! `redirect` and `replace` are `romevi_game::callhook`, refused outside the title's image and
-//! outside the attach (as the runtime refuses them); `native_ui` reads the title's own screens.
+//! `redirect` and `replace` are `romevi_game::callhook`, refused outside the title's image and at any
+//! time but two (`romevi_game::guards::live`): the attach, and a join from single player; `native_ui`
+//! reads the title's own screens.
 
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use romevi_abi::{Before, HOST_VERSION, HostV1};
+use romevi_game::guards::live;
 use romevi_game::image::Image;
 use romevi_game::ui::open_screens;
 
 /// The title's image, for the bounds of the patching calls.
 static REGION: OnceLock<(u64, u64)> = OnceLock::new();
-/// Only while attaching may hooks be placed.
-static REGISTERING: AtomicBool = AtomicBool::new(false);
 
 /// The table for the title mapped at `base` (`size` bytes) whose original has `blake3`.
 pub fn table(base: u64, size: u64, blake3: [u8; 32]) -> HostV1 {
@@ -33,14 +32,6 @@ pub fn table(base: u64, size: u64, blake3: [u8; 32]) -> HostV1 {
         replace,
         native_ui,
     }
-}
-
-/// Run `attach` with the patching calls allowed.
-pub fn registering<R>(attach: impl FnOnce() -> R) -> R {
-    REGISTERING.store(true, Ordering::Release);
-    let result = attach();
-    REGISTERING.store(false, Ordering::Release);
-    result
 }
 
 fn inside(address: u64, length: usize) -> Option<usize> {
@@ -65,7 +56,7 @@ unsafe extern "C" fn read(address: u64, out: *const u8, length: usize) -> u32 {
 }
 
 unsafe extern "C" fn hook(address: u64, expected: *const u8, length: usize, before: Before) -> i32 {
-    if !REGISTERING.load(Ordering::Acquire) || expected.is_null() || !(5..=64).contains(&length) {
+    if !live::may_place() || expected.is_null() || !(5..=64).contains(&length) {
         return -1;
     }
     let Some(address) = inside(address, length) else {
@@ -73,7 +64,7 @@ unsafe extern "C" fn hook(address: u64, expected: *const u8, length: usize, befo
     };
     // SAFETY: the caller's expected bytes.
     let prologue = unsafe { std::slice::from_raw_parts(expected, length) };
-    // SAFETY: the title's code, checked byte for byte; no title code runs during the attach.
+    // SAFETY: the title's code, checked byte for byte; no thread runs it while it is written.
     match unsafe { romevi_game::callhook::hook_entry(address, prologue, before) } {
         Ok(()) => 0,
         Err(_) => -1,
@@ -81,7 +72,7 @@ unsafe extern "C" fn hook(address: u64, expected: *const u8, length: usize, befo
 }
 
 unsafe extern "C" fn redirect(site: u64, target: u64, before: Before) -> i32 {
-    if !REGISTERING.load(Ordering::Acquire) {
+    if !live::may_place() {
         return -1;
     }
     let (Some(site), Some(target)) = (inside(site, 5), inside(target, 1)) else {
@@ -95,7 +86,7 @@ unsafe extern "C" fn redirect(site: u64, target: u64, before: Before) -> i32 {
 }
 
 unsafe extern "C" fn replace(site: u64, target: u64, replacement: u64) -> i32 {
-    if !REGISTERING.load(Ordering::Acquire) {
+    if !live::may_place() {
         return -1;
     }
     let (Some(site), Some(target), Ok(replacement)) = (
@@ -161,11 +152,11 @@ mod tests {
         assert_eq!(unsafe { (host.read)(0x10, out.as_mut_ptr(), 6) }, 0);
         // SAFETY: as above.
         assert_eq!(unsafe { (host.read)(base, out.as_mut_ptr(), 2 << 20) }, 0);
-        // Patching only while attaching, and only inside the image: nothing here is patched,
+        // Patching only while it may be placed, and only inside the image: nothing here is patched,
         // the call at the start does not call itself and the target is outside.
         // SAFETY: refused before any byte is written.
         assert_eq!(unsafe { (host.redirect)(base, base, nothing) }, -1);
-        registering(|| {
+        live::at_start(|| {
             // SAFETY: refused: not a call to `base + 0x100`, which is outside anyway.
             assert_eq!(unsafe { (host.redirect)(base, base + 0x100, nothing) }, -1);
             // SAFETY: refused: outside the image.
