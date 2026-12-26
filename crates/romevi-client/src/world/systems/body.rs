@@ -20,9 +20,10 @@
 use std::sync::Mutex;
 
 use romevi_session::features::Features;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use crate::game::{Game, native};
+use super::body_game::GameCharacter;
+use crate::game::Game;
 
 /// The drain that keeps stamina from running out.
 pub(super) const NO_DRAIN: f32 = 0.0;
@@ -71,49 +72,81 @@ pub(super) fn record_for(kept: Option<Changed>, ped: &Value) -> Changed {
     }
 }
 
+/// The game's calls on the local character, as the step makes them; the tests give a fake.
+pub(super) trait Character {
+    /// The local player's ped.
+    fn ped(&mut self) -> Option<Value>;
+    /// The character's stamina drain.
+    fn drain(&mut self, ped: &Value) -> Option<f32>;
+    /// Set the character's stamina drain; whether the game took it.
+    fn set_drain(&mut self, ped: &Value, drain: f32) -> bool;
+    /// The character's stamina and its maximum.
+    fn stamina(&mut self, ped: &Value) -> (Option<f32>, Option<f32>);
+    fn restore_stamina(&mut self, ped: &Value, amount: f32);
+    fn ability_enabled(&mut self, ped: &Value, slot: i64) -> bool;
+    /// Disable or enable one ability slot; whether the game took it.
+    fn set_ability_disabled(&mut self, ped: &Value, slot: i64, disabled: bool) -> bool;
+}
+
 /// Stamina as the switch says: no drain and full, or the drain given back.
-fn stamina(game: &Game, changed: &mut Changed, on: bool) {
+fn stamina(character: &mut impl Character, changed: &mut Changed, on: bool) {
     let ped = changed.ped.clone();
     if on {
         if let Some(drain) = changed.drain.take() {
-            game.run(
-                native!("_SET_STAMINA_DEPLETION_MULTIPLIER"),
-                &[ped, json!(drain)],
-            );
+            character.set_drain(&ped, drain);
         }
         return;
     }
-    let drain = game.float(
-        native!("_GET_STAMINA_DEPLETION_MULTIPLIER"),
-        std::slice::from_ref(&ped),
-    );
-    if let Some(drain) = drain.filter(|drain| drain.is_finite() && *drain != NO_DRAIN)
-        && game.run(
-            native!("_SET_STAMINA_DEPLETION_MULTIPLIER"),
-            &[ped.clone(), json!(NO_DRAIN)],
-        )
+    if let Some(drain) = character
+        .drain(&ped)
+        .filter(|drain| drain.is_finite() && *drain != NO_DRAIN)
+        && character.set_drain(&ped, NO_DRAIN)
     {
         changed.drain.get_or_insert(drain);
     }
-    let maximum = game.float(native!("_GET_PED_MAX_STAMINA"), std::slice::from_ref(&ped));
-    let value = game.float(native!("_GET_PED_STAMINA"), std::slice::from_ref(&ped));
+    let (value, maximum) = character.stamina(&ped);
     if let Some(amount) = maximum.zip(value).and_then(|(max, now)| refill(max, now)) {
-        game.run(native!("_RESTORE_PED_STAMINA"), &[ped, json!(amount)]);
+        character.restore_stamina(&ped, amount);
     }
 }
 
 /// Focus off: each slot the game has enabled is disabled.
-fn focus_off(game: &Game, changed: &mut Changed) {
+fn focus_off(character: &mut impl Character, changed: &mut Changed) {
     let ped = changed.ped.clone();
     for (slot, disabled) in ABILITY_SLOTS.iter().zip(changed.disabled.iter_mut()) {
-        if game.bool(
-            native!("IS_SPECIAL_ABILITY_ENABLED"),
-            &[ped.clone(), json!(slot)],
-        ) && game.run(
-            native!("_SPECIAL_ABILITY_SET_DISABLED"),
-            &[ped.clone(), json!(slot), json!(true)],
-        ) {
+        if character.ability_enabled(&ped, *slot)
+            && character.set_ability_disabled(&ped, *slot, true)
+        {
             *disabled = true;
+        }
+    }
+}
+
+/// One frame of the step on what is `kept`: the character's stamina as the switch says, and
+/// focus off.
+pub(super) fn step(character: &mut impl Character, kept: &mut Option<Changed>, stamina_on: bool) {
+    let Some(ped) = character.ped() else {
+        return;
+    };
+    let mut changed = record_for(kept.take(), &ped);
+    stamina(character, &mut changed, stamina_on);
+    focus_off(character, &mut changed);
+    if changed.logged != Some(stamina_on) {
+        tracing::info!("{}", line(stamina_on));
+        changed.logged = Some(stamina_on);
+    }
+    *kept = Some(changed);
+}
+
+/// Leaving the server, on what is `kept`: the drain given back and the disabled slots enabled.
+pub(super) fn left(character: &mut impl Character, kept: &mut Option<Changed>) {
+    let Some(mut changed) = kept.take() else {
+        return;
+    };
+    stamina(character, &mut changed, true);
+    for (slot, disabled) in ABILITY_SLOTS.iter().zip(changed.disabled) {
+        if disabled {
+            character.set_ability_disabled(&changed.ped, *slot, false);
         }
     }
 }
@@ -124,17 +157,7 @@ pub(super) fn tick(game: &Game, features: &Features) {
     let Ok(mut kept) = CHANGED.lock() else {
         return;
     };
-    let Some(ped) = game.ped() else {
-        return;
-    };
-    let mut changed = record_for(kept.take(), &ped);
-    stamina(game, &mut changed, stamina_on);
-    focus_off(game, &mut changed);
-    if changed.logged != Some(stamina_on) {
-        tracing::info!("{}", line(stamina_on));
-        changed.logged = Some(stamina_on);
-    }
-    *kept = Some(changed);
+    step(&mut GameCharacter { game }, &mut kept, stamina_on);
 }
 
 /// Leaving the server for another (a switch): the character's stamina drain is given back,
@@ -143,18 +166,7 @@ pub(super) fn leave(game: &Game) {
     let Ok(mut kept) = CHANGED.lock() else {
         return;
     };
-    let Some(mut changed) = kept.take() else {
-        return;
-    };
-    stamina(game, &mut changed, true);
-    for (slot, disabled) in ABILITY_SLOTS.iter().zip(changed.disabled) {
-        if disabled {
-            game.run(
-                native!("_SPECIAL_ABILITY_SET_DISABLED"),
-                &[changed.ped.clone(), json!(slot), json!(false)],
-            );
-        }
-    }
+    left(&mut GameCharacter { game }, &mut kept);
 }
 
 /// Whether this game changed the character for a server.

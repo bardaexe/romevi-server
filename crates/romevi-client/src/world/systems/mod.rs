@@ -46,6 +46,7 @@
 
 mod bodies;
 mod body;
+mod body_game;
 mod controls;
 mod doors;
 mod effects;
