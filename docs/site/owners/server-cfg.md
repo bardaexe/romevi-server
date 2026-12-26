@@ -971,7 +971,7 @@ resources. See [Resources](resources.md) and [Permissions](permissions.md).
 | [`recordings_max_resource_mb`](ref:setting/recordings_max_resource_mb) | `1024` | The most one resource keeps of recordings of players, in MiB; `0` turns recordings off |
 | [`recordings_max_total_mb`](ref:setting/recordings_max_total_mb) | `8192` | The most every resource keeps together, in MiB |
 | [`recordings_max_at_once`](ref:setting/recordings_max_at_once) | `32` | The most recordings under way at once |
-| [`recordings_max_screen_kbps`](ref:setting/recordings_max_screen_kbps) | `1500` | The most kbit/s a screen recording is encoded at, 200 to 4000 (about 680 MB an hour at 1500) |
+| [`recordings_max_screen_kbps`](ref:setting/recordings_max_screen_kbps) | `1500` | The most kbit/s a screen recording is encoded at, 200 to 4000 (about 680 MB an hour at 1500); a recording made without an H.264 encoder keeps to it with a smaller picture |
 
 A player is recorded only once they allowed it in their game, and sees a sign while it records.
 See [Resources](resources.md#recordings-of-players).

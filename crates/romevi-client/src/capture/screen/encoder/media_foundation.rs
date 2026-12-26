@@ -11,7 +11,7 @@
 //! small enough that no frame outgrows a part of the capture stream ([`BUFFER_BITS`]).
 //!
 //! Needs an in-game check: that the encoder is found and starts on Windows 10 and 11 (Intel,
-//! AMD and NVIDIA), and that Wine or Proton without one refuse the recording with its reason.
+//! AMD and NVIDIA), and that Wine or Proton without one fall back to Motion JPEG with its reason.
 
 use std::mem::ManuallyDrop;
 

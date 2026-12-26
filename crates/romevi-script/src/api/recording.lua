@@ -8,7 +8,8 @@
 -- answers through the internal hooks romevi:recordStarted (id, name), romevi:recordRefused (id,
 -- why) and romevi:recordEnded (id, reason, file), then fires Recording.OnEnded. The files are
 -- the server's: P.recordingsList(), P.recordingsInfo(name), P.recordingsRead(name, offset,
--- length), P.recordingsDelete(name), P.recordingsUsage() and P.recordingProgress(id), each
+-- length), P.recordingsDelete(name), P.recordingsUsage() and P.recordingProgress(id) (bytes,
+-- seconds and the codec a screen recording's first part named), each
 -- giving true and the result, or false and why (crates/romevi-server/src/resources/api/recording.rs).
 local api, P = ...
 local type, pairs, ipairs = type, pairs, ipairs
@@ -172,6 +173,20 @@ end)
 Recording:Method('GetSeconds', function(self)
     local _, seconds = progress(self)
     return seconds
+end)
+
+-- The codec it is in: 'opus' for the voice; for the screen what its first part named ('h264',
+-- or 'mjpeg' on a PC without an H.264 encoder), nil until that part arrived, then its file's.
+Recording:Method('GetCodec', function(self)
+    local state = api.Data(self)
+    if state.kind == 'voice' then return 'opus' end
+    if state.active and P.recordingProgress then
+        local ok, bytes, _, codec = P.recordingProgress(state.id)
+        if ok and bytes then return codec end
+    end
+    local file = state.file
+    if file then return file.codec end
+    return nil
 end)
 
 Recording:Function('List', function()

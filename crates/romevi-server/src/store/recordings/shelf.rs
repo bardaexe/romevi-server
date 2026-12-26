@@ -136,6 +136,10 @@ impl Shelf {
                 Format::Voice => seconds_of(&path, meta.len()),
                 Format::Screen => super::length::screen_seconds(&path),
             },
+            codec: match format {
+                Format::Voice => Some(super::Codec::Opus),
+                Format::Screen => super::codec::screen_codec(&path),
+            },
         }))
     }
 

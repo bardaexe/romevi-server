@@ -5572,6 +5572,7 @@ dependencies = [
  "ureq",
  "windows",
  "zstd",
+ "zune-jpeg",
 ]
 
 [[package]]

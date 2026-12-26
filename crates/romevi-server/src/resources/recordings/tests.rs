@@ -6,6 +6,7 @@
 use super::table::NOT_ANSWERED;
 use super::*;
 use crate::world::recordings as rules;
+use romevi_session::mp4::Codec;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -72,7 +73,7 @@ fn a_recording_keeps_its_parts_once_started_and_ends_after_its_grace() {
     assert_eq!(table.part(8, 1, &page(48_000), start), Kept::Unknown);
     assert_eq!(
         table.progress("voicemail", 1),
-        Some((page(0).len() as u64, 1.0))
+        Some((page(0).len() as u64, 1.0, None))
     );
     assert!(table.under_way("voicemail", "hi.ogg"));
     table.ended(7, 1, "player", start);
@@ -196,7 +197,7 @@ fn a_stop_a_game_does_not_answer_and_a_resource_that_stops_end_it() {
 /// A screen recording's parts: its header, then a fragment of a second.
 fn screen_parts() -> Vec<Vec<u8>> {
     use romevi_session::mp4::{Sample, Writer};
-    let mut writer = Writer::new(320, 180);
+    let mut writer = Writer::h264(320, 180);
     let key = vec![
         0, 0, 1, 0x67, 66, 0, 30, 1, 0, 0, 1, 0x68, 0xCE, 0, 0, 1, 0x65, 9,
     ];
@@ -234,10 +235,13 @@ fn a_screen_recording_keeps_whole_boxes_and_its_header_first() {
         .begin((1, 7, screen), "replays", "race", start)
         .unwrap();
     table.started(7, 1);
-    assert_eq!(table.part(7, 1, &parts[0], start), Kept::Yes);
+    assert_eq!(table.part(7, 1, &parts[0], start), Kept::First(Codec::H264));
     assert_eq!(table.part(7, 1, &parts[1], start), Kept::Yes);
     let bytes = (parts[0].len() + parts[1].len()) as u64;
-    assert_eq!(table.progress("replays", 1), Some((bytes, 1.0)));
+    assert_eq!(
+        table.progress("replays", 1),
+        Some((bytes, 1.0, Some(Codec::H264)))
+    );
     assert_eq!(table.part(7, 1, &page(10), start), Kept::Ended, "not MP4");
     let (stops, _) = table.due(start);
     assert_eq!(stops, [(7, 1)]);
@@ -254,4 +258,62 @@ fn a_screen_recording_keeps_whole_boxes_and_its_header_first() {
     };
     assert_eq!((*reason, file.name.as_str()), ("failed", "race.mp4"));
     assert_eq!((file.format.word(), file.seconds), ("screen", 1.0));
+    assert_eq!(file.codec, Some(crate::store::recordings::Codec::H264));
+}
+
+/// A Motion JPEG recording's parts: its header, then a fragment of a second of two pictures.
+fn jpeg_parts() -> Vec<Vec<u8>> {
+    use romevi_session::mp4::{Sample, Writer};
+    let mut writer = Writer::jpeg(320, 180);
+    let half = u64::from(romevi_session::screen::TIMESCALE / 2);
+    for frame in 0..2 {
+        let picture = vec![0xFF, 0xD8, 9, 9, 0xFF, 0xD9];
+        writer
+            .push(Sample {
+                stream: picture,
+                at: frame * half,
+            })
+            .unwrap();
+    }
+    writer.finish(romevi_session::screen::TIMESCALE / 2)
+}
+
+#[test]
+fn a_motion_jpeg_recording_names_its_codec_and_keeps_whole_pictures() {
+    let mut base = Base::new(&[]);
+    let table = &mut base.1;
+    let start = Instant::now();
+    let screen = Of::Screen(romevi_session::screen::Video::default());
+    table
+        .begin((1, 7, screen), "replays", "race", start)
+        .unwrap();
+    table.started(7, 1);
+    let parts = jpeg_parts();
+    assert_eq!(
+        table.progress("replays", 1).unwrap().2,
+        None,
+        "not known yet"
+    );
+    assert_eq!(table.part(7, 1, &parts[0], start), Kept::First(Codec::Jpeg));
+    assert_eq!(table.part(7, 1, &parts[1], start), Kept::Yes);
+    assert_eq!(table.progress("replays", 1).unwrap().2, Some(Codec::Jpeg));
+    let mut broken = parts[1].clone();
+    let last = broken.len() - 1;
+    broken[last] = 0;
+    assert_eq!(
+        table.part(7, 1, &broken, start),
+        Kept::Ended,
+        "a cut picture"
+    );
+    let (_, done) = table.due(start + ENDING_GRACE);
+    let [
+        Done::Ended {
+            file: Some(file), ..
+        },
+    ] = done.as_slice()
+    else {
+        panic!("{done:?}");
+    };
+    assert_eq!(file.codec, Some(crate::store::recordings::Codec::Mjpeg));
+    assert_eq!(file.seconds, 1.0);
 }

@@ -1607,7 +1607,9 @@ summary = "The most kbit/s a screen recording of a player (`player:RecordScreen`
 description = """
 A script that asks for more gets this. The server reads a screen recording from the player's
 connection at most half as fast again as its bitrate, so it also bounds what a recording costs the
-player's upload. About 680 MB an hour at the default.
+player's upload. About 680 MB an hour at the default. A recording made on a PC without an H.264
+encoder (Motion JPEG) keeps to the same bitrate with a smaller picture, a lower quality and fewer
+frames.
 """
 example = "1500"
 see = ["ref:class/Recording", "ref:setting/recordings_max_resource_mb"]

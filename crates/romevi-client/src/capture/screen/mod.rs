@@ -4,10 +4,14 @@
 //! A recording of the game's picture (`player:RecordScreen`): the frames as the game drew them,
 //! without any page of the server's or of ours (`crate::pages::screen_grab`), taken only while
 //! the captures' sign was drawn lately (`crate::pages::capture::sign::seen`), made NV12
-//! ([`convert`]), encoded by Windows' H.264 encoder ([`encoder`]) and written as fragmented MP4
-//! (`romevi_session::mp4`), whose parts go to the upload as they are made. All of it runs on the
-//! recording's own thread; the present only copies the frames. No sound.
+//! ([`convert`]), encoded by Windows' H.264 encoder or, on a PC without a working one, by the
+//! game's own Motion JPEG encoder within the same bitrate ([`encoder`], [`choice`], [`budget`]),
+//! and written as fragmented MP4 (`romevi_session::mp4`), whose parts go to the upload as they
+//! are made. All of it runs on the recording's own thread; the present only copies the frames.
+//! No sound.
 
+mod budget;
+mod choice;
 mod convert;
 mod encoder;
 mod job;
@@ -54,20 +58,19 @@ pub(crate) struct Recorder {
 
 impl Recorder {
     /// Recording `id` of the screen with `video`'s picture, its parts to `upload`; or why it
-    /// cannot be made (the game shows no picture yet, it draws in HDR, no encoder).
+    /// cannot be made (the game shows no picture yet, it draws in HDR).
     pub(crate) fn start(id: u64, video: Video, upload: Arc<Upload>) -> Result<Self, String> {
         let shown = screen_grab::shown().ok_or("the game shows no picture yet")?;
         if shown.hdr {
             return Err("the game draws in HDR, which cannot be recorded".to_owned());
         }
-        let (width, height) = convert::recorded_size(shown.width, shown.height, video.width);
         let shared = Arc::new(Shared::default());
         let (started, answer) = mpsc::channel();
         let theirs = Arc::clone(&shared);
         let job = Job {
             id,
             video,
-            size: (width, height),
+            shown: (shown.width, shown.height),
             upload,
             shared: theirs,
         };
@@ -83,10 +86,7 @@ impl Recorder {
             thread: Some(thread),
         };
         match made {
-            Ok(()) => {
-                screen_grab::want(Some(Duration::from_secs(1) / video.fps.max(1)));
-                Ok(recorder)
-            }
+            Ok(()) => Ok(recorder),
             Err(why) => {
                 recorder.finish();
                 Err(why)
@@ -103,12 +103,13 @@ impl Recorder {
             .unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The recording ends: the frames stop, and its last parts are queued.
+    /// The recording ends: its last parts are queued, and the frames stop (after its thread,
+    /// which asks for them).
     pub(crate) fn finish(mut self) {
-        screen_grab::want(None);
         self.shared.stop.store(true, Ordering::Release);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
+        screen_grab::want(None);
     }
 }

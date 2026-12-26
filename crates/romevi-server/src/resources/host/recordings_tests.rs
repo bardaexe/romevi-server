@@ -32,7 +32,7 @@ fn a_recording_is_ordered_from_the_game_and_ends_when_it_says() {
     host.record_started(1, 40);
     assert_eq!(
         lock(&host.recordings).progress("voicemail", 40),
-        Some((0, 0.0))
+        Some((0, 0.0, None))
     );
     host.record_stop("voicemail", 40);
     assert!(host.queues[&1].contains(&Order::RecordStop(Stop { id: 40 })));

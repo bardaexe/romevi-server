@@ -142,6 +142,9 @@ Things that differ under Proton or Wine:
 
 - Pages that play MP4 video may show no picture: Proton and Wine often lack Windows' H.264
   decoder. Servers that use WebM video are not affected.
+- Screen recordings a server asks for (once you allow them) are made in a simpler format, Motion
+  JPEG, because Proton and Wine often lack Windows' H.264 encoder: the picture is smaller, and
+  your upload is used no more than on Windows.
 - Some of Windows' extra protections around server pages are not there; ROME VI's own rules still
   apply.
 

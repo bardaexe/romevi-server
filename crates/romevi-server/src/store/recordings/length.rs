@@ -72,7 +72,7 @@ mod tests {
 
     #[test]
     fn a_files_length_is_where_its_last_whole_fragment_ends() {
-        let mut writer = Writer::new(320, 180);
+        let mut writer = Writer::h264(320, 180);
         for frame in 0..45u64 {
             let sample = Sample {
                 stream: unit(frame % 30 == 0),

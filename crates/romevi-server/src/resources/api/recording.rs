@@ -7,7 +7,7 @@
 //! class raises with it.
 
 use crate::resources::recordings::{Shared, lock};
-use crate::store::recordings::Info;
+use crate::store::recordings::{Codec, Info};
 use romevi_script::{
     Runtime,
     mlua::{self, IntoLuaMulti, Lua},
@@ -41,6 +41,7 @@ pub(in crate::resources) fn file_table(lua: &Lua, info: &Info) -> mlua::Result<m
     entry.set("kind", info.format.word())?;
     entry.set("bytes", info.bytes)?;
     entry.set("seconds", info.seconds)?;
+    entry.set("codec", info.codec.map(|codec| codec.word()))?;
     Ok(entry)
 }
 
@@ -120,7 +121,10 @@ fn more(lua: &Lua, table: &mlua::Table, resource: &str, shared: &Shared) -> mlua
         lua.create_function(move |lua, id: u64| {
             let progress = lock(&kept).progress(&owner, id);
             match progress {
-                Some((bytes, seconds)) => (true, bytes, seconds).into_lua_multi(lua),
+                Some((bytes, seconds, codec)) => {
+                    let codec = codec.map(|codec| Codec::of_screen(codec).word());
+                    (true, bytes, seconds, codec).into_lua_multi(lua)
+                }
                 None => (true, mlua::Value::Nil).into_lua_multi(lua),
             }
         })?,

@@ -1,16 +1,23 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A recording's first part: `ftyp` and `moov`, one H.264 video track whose samples all come in
-//! fragments (ISO/IEC 14496-12, 8.2 to 8.8; the sample entry by ISO/IEC 14496-15, 5.4).
+//! A recording's first part: `ftyp` and `moov`, one video track whose samples all come in
+//! fragments (ISO/IEC 14496-12, 8.2 to 8.8). Its sample entry is H.264's (`avc1` with its `avcC`,
+//! ISO/IEC 14496-15, 5.4) or Motion JPEG's (`jpeg`, the same visual sample entry with no child
+//! box: each sample is a whole JPEG picture that says everything about itself).
 
 use super::{Body, TRACK, full, kinds, plain};
 use crate::screen::TIMESCALE;
 
-/// The brands the file says it follows: the base format with fragments (`iso6`), H.264 in it.
+/// The brands the file says it follows: the base format with fragments (`iso6`), and H.264 in
+/// it when it is ([`AVC_BRAND`]).
 const MAJOR_BRAND: [u8; 4] = *b"isom";
 const MINOR_VERSION: u32 = 0x200;
-const COMPATIBLE: [[u8; 4]; 4] = [*b"isom", *b"iso6", *b"avc1", *b"mp41"];
+const COMPATIBLE: [[u8; 4]; 3] = [*b"isom", *b"iso6", *b"mp41"];
+/// The brand of a file with H.264 in it, after the base format's two.
+const AVC_BRAND: [u8; 4] = *b"avc1";
+/// Where [`AVC_BRAND`] goes among the compatible brands.
+const AVC_BRAND_AT: usize = 2;
 /// The movie's own timescale: its header says no length (fragments do), so any will do.
 const MOVIE_TIMESCALE: u32 = 1000;
 /// 1.0 as 16.16 fixed point (the movie's rate), and as 8.8 (its volume).
@@ -35,14 +42,27 @@ const NO_COLOUR_TABLE: u16 = 0xFFFF;
 /// The handler's name, ended by a zero.
 const HANDLER_NAME: &[u8] = b"Video\0";
 
-/// `ftyp` and `moov` for a `width` by `height` picture, with the `avcC` body `configuration`.
-pub(super) fn header(width: u16, height: u16, configuration: &[u8]) -> Vec<u8> {
+/// The sample entry of a recording's track.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Entry<'a> {
+    /// H.264, with the `avcC` body (the encoder's parameter sets).
+    Avc(&'a [u8]),
+    /// Motion JPEG.
+    Jpeg,
+}
+
+/// `ftyp` and `moov` for a `width` by `height` picture with the sample entry `entry`.
+pub(super) fn header(width: u16, height: u16, entry: Entry<'_>) -> Vec<u8> {
+    let mut compatible = COMPATIBLE.to_vec();
+    if let Entry::Avc(_) = entry {
+        compatible.insert(AVC_BRAND_AT, AVC_BRAND);
+    }
     let mut brands = Body::default().bytes(&MAJOR_BRAND).u32(MINOR_VERSION);
-    for brand in COMPATIBLE {
+    for brand in compatible {
         brands = brands.bytes(&brand);
     }
     let mut bytes = plain(kinds::FTYP, &brands.0);
-    let movie = [mvhd(), trak(width, height, configuration), mvex()].concat();
+    let movie = [mvhd(), trak(width, height, entry), mvex()].concat();
     bytes.extend_from_slice(&plain(kinds::MOOV, &movie));
     bytes
 }
@@ -66,7 +86,7 @@ fn mvhd() -> Vec<u8> {
     full(*b"mvhd", 0, 0, &body.0)
 }
 
-fn trak(width: u16, height: u16, configuration: &[u8]) -> Vec<u8> {
+fn trak(width: u16, height: u16, entry: Entry<'_>) -> Vec<u8> {
     let body = Body::default()
         .u32(0) // created
         .u32(0) // modified
@@ -82,13 +102,10 @@ fn trak(width: u16, height: u16, configuration: &[u8]) -> Vec<u8> {
         .u32(u32::from(width) << 16)
         .u32(u32::from(height) << 16);
     let tkhd = full(*b"tkhd", 0, TRACK_ENABLED_IN_MOVIE, &body.0);
-    plain(
-        *b"trak",
-        &[tkhd, mdia(width, height, configuration)].concat(),
-    )
+    plain(kinds::TRAK, &[tkhd, mdia(width, height, entry)].concat())
 }
 
-fn mdia(width: u16, height: u16, configuration: &[u8]) -> Vec<u8> {
+fn mdia(width: u16, height: u16, entry: Entry<'_>) -> Vec<u8> {
     let mdhd = Body::default()
         .u32(0)
         .u32(0)
@@ -108,20 +125,20 @@ fn mdia(width: u16, height: u16, configuration: &[u8]) -> Vec<u8> {
     let minf = [
         full(*b"vmhd", 0, ALWAYS_ONE, &vmhd.0),
         dinf,
-        stbl(width, height, configuration),
+        stbl(width, height, entry),
     ]
     .concat();
     let parts = [
         full(*b"mdhd", 0, 0, &mdhd.0),
         full(*b"hdlr", 0, 0, &hdlr.0),
-        plain(*b"minf", &minf),
+        plain(kinds::MINF, &minf),
     ];
-    plain(*b"mdia", &parts.concat())
+    plain(kinds::MDIA, &parts.concat())
 }
 
 /// The sample table: the sample entry, and no samples (they are in the fragments).
-fn stbl(width: u16, height: u16, configuration: &[u8]) -> Vec<u8> {
-    let entry = Body::default()
+fn stbl(width: u16, height: u16, entry: Entry<'_>) -> Vec<u8> {
+    let visual = Body::default()
         .zeros(6)
         .u16(1) // data reference
         .zeros(16)
@@ -133,10 +150,20 @@ fn stbl(width: u16, height: u16, configuration: &[u8]) -> Vec<u8> {
         .u16(1) // frames a sample
         .zeros(COMPRESSOR_NAME)
         .u16(COLOUR_DEPTH)
-        .u16(NO_COLOUR_TABLE)
-        .bytes(&plain(*b"avcC", configuration));
-    let avc1 = plain(*b"avc1", &entry.0);
-    let stsd = full(*b"stsd", 0, 0, &Body::default().u32(1).bytes(&avc1).0);
+        .u16(NO_COLOUR_TABLE);
+    let sample_entry = match entry {
+        Entry::Avc(configuration) => plain(
+            kinds::AVC1,
+            &visual.bytes(&plain(*b"avcC", configuration)).0,
+        ),
+        Entry::Jpeg => plain(kinds::JPEG, &visual.0),
+    };
+    let stsd = full(
+        kinds::STSD,
+        0,
+        0,
+        &Body::default().u32(1).bytes(&sample_entry).0,
+    );
     let none = Body::default().u32(0).0;
     let stsz = Body::default().u32(0).u32(0).0;
     let parts = [
@@ -146,7 +173,7 @@ fn stbl(width: u16, height: u16, configuration: &[u8]) -> Vec<u8> {
         full(*b"stsz", 0, 0, &stsz),
         full(*b"stco", 0, 0, &none),
     ];
-    plain(*b"stbl", &parts.concat())
+    plain(kinds::STBL, &parts.concat())
 }
 
 /// That the samples are in fragments, with no defaults (each fragment says its own).

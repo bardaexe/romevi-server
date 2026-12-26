@@ -8,8 +8,16 @@ section: Moving over
 
 # Moving to protocol 43
 
-This build of ROME VI speaks protocol 44. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
+This build of ROME VI speaks protocol 47. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
+
+## What protocol 47 adds
+
+Players need a game build of protocol 47. Nothing you have stops working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:RecordScreen`](ref:method/Player:RecordScreen) | A player whose PC has no working H.264 encoder (Wine, Proton, a Windows N edition) is recorded in Motion JPEG instead of being refused; [`recording:GetCodec()`](ref:method/Recording:GetCodec) and the file's `codec` say which | Nothing; convert a Motion JPEG file before you hand it to a web browser ([Recordings of players](recordings.md#without-an-h264-encoder)) |
 
 ## What protocol 44 adds
 

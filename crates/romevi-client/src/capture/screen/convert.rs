@@ -3,21 +3,60 @@
 
 //! A frame of the game's picture as the encoder takes it: scaled to the recording's size by
 //! taking the nearest pixel, and made NV12 (a plane of luma, then one of interleaved blue and red
-//! chroma at half the size each way), in BT.601's limited range.
+//! chroma at half the size each way), in BT.601's limited range for H.264 or JFIF's full range
+//! for JPEG ([`Range`]).
 
 use crate::pages::photo::rgba_of;
 use crate::pages::screen_grab::View;
 
 /// A pixel of the back buffers read: four bytes.
 const PIXEL_BYTES: usize = 4;
-/// BT.601 limited range, in 8-bit fixed point (ITU-R BT.601, the usual integer form): luma's
-/// weights of red, green and blue, and its offset.
-const Y_WEIGHTS: [i32; 3] = [66, 129, 25];
-const Y_OFFSET: i32 = 16;
-/// Blue chroma's weights, and red chroma's; both are offset by half the range.
-const U_WEIGHTS: [i32; 3] = [-38, -74, 112];
-const V_WEIGHTS: [i32; 3] = [112, -94, -18];
+/// Chroma is offset by half the range, in both ranges.
 const CHROMA_OFFSET: i32 = 128;
+
+/// The weights of red, green and blue in luma and in blue and red chroma, in 8-bit fixed point,
+/// and luma's offset.
+struct Weights {
+    luma: [i32; 3],
+    luma_offset: i32,
+    blue: [i32; 3],
+    red: [i32; 3],
+}
+
+/// BT.601 limited range (ITU-R BT.601, the usual integer form): luma 16 to 235, what an H.264
+/// decoder expects.
+const VIDEO_WEIGHTS: Weights = Weights {
+    luma: [66, 129, 25],
+    luma_offset: 16,
+    blue: [-38, -74, 112],
+    red: [112, -94, -18],
+};
+
+/// JFIF's full range (BT.601's weights over 0 to 255): what a JPEG decoder expects.
+const FULL_WEIGHTS: Weights = Weights {
+    luma: [77, 150, 29],
+    luma_offset: 0,
+    blue: [-43, -85, 128],
+    red: [128, -107, -21],
+};
+
+/// The range a picture is made in, for the encoder that takes it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Range {
+    /// Limited (studio) range, for H.264.
+    Video,
+    /// Full range, for JPEG.
+    Full,
+}
+
+impl Range {
+    fn weights(self) -> &'static Weights {
+        match self {
+            Range::Video => &VIDEO_WEIGHTS,
+            Range::Full => &FULL_WEIGHTS,
+        }
+    }
+}
 /// The fixed point's rounding and shift.
 const ROUND: i32 = 128;
 const SHIFT: u32 = 8;
@@ -50,8 +89,9 @@ fn nearest(view: &View<'_>, (x, y): (u32, u32), (width, height): (u32, u32)) -> 
     }
 }
 
-/// `view` as a `width` by `height` NV12 picture (both even).
-pub(crate) fn nv12(view: &View<'_>, width: u32, height: u32) -> Vec<u8> {
+/// `view` as a `width` by `height` NV12 picture (both even) in `range`.
+pub(crate) fn nv12(view: &View<'_>, width: u32, height: u32, range: Range) -> Vec<u8> {
+    let weights = range.weights();
     let size = (width, height);
     let (columns, rows) = (width as usize, height as usize);
     let mut bytes = vec![0u8; columns * rows * 3 / 2];
@@ -59,11 +99,12 @@ pub(crate) fn nv12(view: &View<'_>, width: u32, height: u32) -> Vec<u8> {
     for y in 0..height {
         for x in 0..width {
             let rgb = nearest(view, (x, y), size);
-            luma[y as usize * columns + x as usize] = clamp(weigh(Y_WEIGHTS, rgb) + Y_OFFSET);
+            luma[y as usize * columns + x as usize] =
+                clamp(weigh(weights.luma, rgb) + weights.luma_offset);
             if x % 2 == 0 && y % 2 == 0 {
                 let at = (y as usize / 2) * columns + x as usize;
-                chroma[at] = clamp(weigh(U_WEIGHTS, rgb) + CHROMA_OFFSET);
-                chroma[at + 1] = clamp(weigh(V_WEIGHTS, rgb) + CHROMA_OFFSET);
+                chroma[at] = clamp(weigh(weights.blue, rgb) + CHROMA_OFFSET);
+                chroma[at + 1] = clamp(weigh(weights.red, rgb) + CHROMA_OFFSET);
             }
         }
     }
@@ -75,6 +116,9 @@ mod tests {
     use super::*;
     use crate::pages::photo::Layout;
 
+    /// The bytes of a row of the pictures read here.
+    const PITCH: usize = 256;
+
     #[test]
     fn a_picture_is_scaled_by_whole_steps_and_kept_even() {
         assert_eq!(recorded_size(1920, 1080, 640), (640, 360));
@@ -83,26 +127,43 @@ mod tests {
         assert_eq!(recorded_size(3, 3, 640), (2, 2));
     }
 
-    #[test]
-    fn colours_become_bt601_luma_and_chroma() {
-        // Two pixels wide, two high: white on the left, red on the right (BGRA).
-        let pitch = 256;
+    /// Two pixels wide, two high: white on the left, red on the right (BGRA).
+    fn white_and_red() -> Vec<u8> {
+        let pitch = PITCH;
         let mut rows = vec![0u8; pitch * 2];
         for y in 0..2 {
             rows[y * pitch..y * pitch + 4].copy_from_slice(&[255, 255, 255, 0]);
             rows[y * pitch + 4..y * pitch + 8].copy_from_slice(&[0, 0, 255, 0]);
         }
-        let view = View {
+        rows
+    }
+
+    fn view(rows: &[u8]) -> View<'_> {
+        View {
             width: 2,
             height: 2,
-            pitch,
+            pitch: PITCH,
             layout: Layout::Bgra8,
-            rows: &rows,
-        };
-        let picture = nv12(&view, 2, 2);
+            rows,
+        }
+    }
+
+    #[test]
+    fn colours_become_bt601_luma_and_chroma() {
+        let rows = white_and_red();
+        let picture = nv12(&view(&rows), 2, 2, Range::Video);
         assert_eq!(picture.len(), 6);
         // White is 235 in luma, red 82; the chroma is the top-left pixel's: white's, neutral.
         assert_eq!(&picture[..4], [235, 82, 235, 82]);
+        assert_eq!(&picture[4..], [128, 128]);
+    }
+
+    #[test]
+    fn full_range_makes_white_255_and_grey_neutral() {
+        let rows = white_and_red();
+        let picture = nv12(&view(&rows), 2, 2, Range::Full);
+        // White is 255 in luma, red 77 (its weight); white's chroma is neutral.
+        assert_eq!(&picture[..4], [255, 77, 255, 77]);
         assert_eq!(&picture[4..], [128, 128]);
     }
 }

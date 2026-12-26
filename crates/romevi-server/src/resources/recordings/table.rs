@@ -6,6 +6,7 @@
 use super::{Done, ENDING_GRACE, Kept, Of, START_PATIENCE, STOP_PATIENCE, parts, settings};
 use crate::store::recordings::{Shelf, Writer};
 use crate::world::recordings::{self as rules, Limits, Use};
+use romevi_session::mp4::Codec;
 use std::collections::BTreeMap;
 use std::time::Instant;
 
@@ -24,6 +25,8 @@ struct Live {
     /// How far it reaches, as its last part said (a voice recording's Ogg granule, a screen
     /// recording's ticks).
     reached: u64,
+    /// The codec a screen recording's first part named.
+    codec: Option<Codec>,
     /// It is ending: why, and since when.
     ending: Option<(&'static str, Instant)>,
     /// The server asked the game to stop it, at this time; the game's end is waited for.
@@ -115,6 +118,7 @@ impl Table {
                 asked: now,
                 started: false,
                 reached: 0,
+                codec: None,
                 ending: None,
                 stop_asked: None,
                 tell_stop: false,
@@ -209,18 +213,20 @@ impl Table {
             return Kept::Unknown;
         }
         let used = self.used(&live.resource.clone());
-        let checked = parts::check(live.of, bytes, live.writer.bytes() == 0);
-        let (reason, reached) = match checked {
+        let checked = parts::check(live.of, bytes, live.writer.bytes() == 0, live.codec);
+        let (reason, checked) = match checked {
             None => ("failed", None),
             Some(_) if !rules::may_keep(&limits, &used, bytes.len() as u64) => ("full", None),
-            Some(reached) => ("", reached),
+            Some(checked) => ("", Some(checked)),
         };
         let Some(live) = self.live.get_mut(&id) else {
             return Kept::Unknown;
         };
-        if reason.is_empty() && live.writer.append(bytes).is_ok() {
-            live.reached = reached.unwrap_or(live.reached);
-            return Kept::Yes;
+        let appended = checked.is_some() && live.writer.append(bytes).is_ok();
+        if let (true, Some(checked)) = (appended, checked) {
+            live.reached = checked.reached.unwrap_or(live.reached);
+            live.codec = checked.codec.or(live.codec);
+            return checked.codec.map_or(Kept::Yes, Kept::First);
         }
         let reason = if reason.is_empty() { "failed" } else { reason };
         if live.ending.is_none() {
@@ -230,13 +236,15 @@ impl Table {
         Kept::Ended
     }
 
-    /// The bytes and the seconds recording `id` of `resource` has kept so far, if under way.
-    pub(crate) fn progress(&self, resource: &str, id: u64) -> Option<(u64, f64)> {
+    /// The bytes and the seconds recording `id` of `resource` has kept so far, and the codec a
+    /// screen recording's first part named, if under way.
+    pub(crate) fn progress(&self, resource: &str, id: u64) -> Option<(u64, f64, Option<Codec>)> {
         let live = self
             .live
             .get(&id)
             .filter(|live| live.resource == resource)?;
-        Some((live.writer.bytes(), parts::seconds(live.of, live.reached)))
+        let seconds = parts::seconds(live.of, live.reached);
+        Some((live.writer.bytes(), seconds, live.codec))
     }
 
     /// The most bytes a second `player`'s capture stream is read at: what their recordings under

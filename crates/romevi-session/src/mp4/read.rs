@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The server's side: whether a part of a screen recording is what a game writes (whole boxes,
-//! in the order [`super`] says), and how far into the recording it reaches.
+//! in the order [`super`] says), how far into the recording it reaches, and which codec its
+//! first part names.
 
 use super::fragment::{FIRST_SAMPLE_FLAGS, SAMPLE_DURATIONS, SAMPLE_FLAGS, SAMPLE_SIZES};
-use super::{HEAD, kinds};
+use super::{Codec, HEAD, kinds};
 
 /// The bytes of a full box's version and flags.
 const VERSION_AND_FLAGS: usize = 4;
@@ -33,7 +34,7 @@ pub fn head(bytes: &[u8]) -> Option<([u8; 4], usize)> {
 }
 
 /// The boxes `bytes` are, one after another and exactly: each one's type and body.
-fn boxes(mut bytes: &[u8]) -> Option<Vec<([u8; 4], &[u8])>> {
+pub(super) fn boxes(mut bytes: &[u8]) -> Option<Vec<([u8; 4], &[u8])>> {
     let mut found = Vec::new();
     while !bytes.is_empty() {
         let (kind, size) = head(bytes)?;
@@ -67,6 +68,40 @@ pub fn part_facts(bytes: &[u8], first: bool) -> Option<Facts> {
     Some(facts)
 }
 
+/// The codec a recording's first part names: the type of the first sample entry of its track
+/// (`moov` > `trak` > `mdia` > `minf` > `stbl` > `stsd`). None when the part has no such entry
+/// or it is of a codec a recording is never in.
+pub fn codec(first_part: &[u8]) -> Option<Codec> {
+    let found = boxes(first_part)?;
+    let mut body = found
+        .iter()
+        .find(|(kind, _)| *kind == kinds::MOOV)
+        .map(|(_, body)| *body)?;
+    for wanted in [
+        kinds::TRAK,
+        kinds::MDIA,
+        kinds::MINF,
+        kinds::STBL,
+        kinds::STSD,
+    ] {
+        body = child(body, wanted)?;
+    }
+    // A full box's version and flags, the number of entries, then the entries.
+    let entries = body.get(VERSION_AND_FLAGS + FIELD..)?;
+    let (entry, _) = head(entries)?;
+    [Codec::H264, Codec::Jpeg]
+        .into_iter()
+        .find(|codec| codec.entry() == entry)
+}
+
+/// The body of the first box of `wanted` among those `body` is made of.
+pub(super) fn child(body: &[u8], wanted: [u8; 4]) -> Option<&[u8]> {
+    boxes(body)?
+        .into_iter()
+        .find(|(kind, _)| *kind == wanted)
+        .map(|(_, body)| body)
+}
+
 /// Where the fragment whose whole `moof` box is `moof` ends, in ticks: when it starts and how
 /// long its samples last. None when it does not say both.
 pub fn fragment_end(moof: &[u8]) -> Option<u64> {
@@ -77,18 +112,10 @@ pub fn fragment_end(moof: &[u8]) -> Option<u64> {
 }
 
 fn moof_end(body: &[u8]) -> Option<u64> {
-    let (_, traf) = boxes(body)?
-        .into_iter()
-        .find(|(kind, _)| *kind == kinds::TRAF)?;
-    let inside = boxes(traf)?;
-    let find = |wanted: [u8; 4]| {
-        inside
-            .iter()
-            .find(|(kind, _)| *kind == wanted)
-            .map(|(_, body)| *body)
-    };
-    let start = decode_time(find(kinds::TFDT)?)?;
-    start.checked_add(durations(find(kinds::TRUN)?)?)
+    let traf = child(body, kinds::TRAF)?;
+    let start = decode_time(child(traf, kinds::TFDT)?)?;
+    let durations = trun_column(child(traf, kinds::TRUN)?, SAMPLE_DURATIONS)?;
+    start.checked_add(durations.into_iter().map(u64::from).sum())
 }
 
 /// A `tfdt`'s decode time.
@@ -104,10 +131,12 @@ fn decode_time(body: &[u8]) -> Option<u64> {
     }
 }
 
-/// The ticks a `trun`'s samples last together; none when it does not say each one's.
-fn durations(body: &[u8]) -> Option<u64> {
+/// One field of every sample a `trun` (the body `body`) lists: `field` is its flag
+/// ([`SAMPLE_DURATIONS`], [`SAMPLE_SIZES`]). None when the `trun` does not give it for each
+/// sample, or its table is not as long as it says.
+pub(super) fn trun_column(body: &[u8], field: u32) -> Option<Vec<u32>> {
     let flags = u32::from_be_bytes([0, *body.get(1)?, *body.get(2)?, *body.get(3)?]);
-    if flags & SAMPLE_DURATIONS == 0 {
+    if flags & field == 0 {
         return None;
     }
     let mut at = VERSION_AND_FLAGS;
@@ -118,29 +147,29 @@ fn durations(body: &[u8]) -> Option<u64> {
             at += FIELD;
         }
     }
-    let each = [
+    // Each sample's fields come in this order, those its flags name.
+    let present: Vec<u32> = [
         SAMPLE_DURATIONS,
         SAMPLE_SIZES,
         SAMPLE_FLAGS,
         SAMPLE_COMPOSITION,
     ]
-    .iter()
-    .filter(|field| flags & **field != 0)
-    .count()
-        * FIELD;
+    .into_iter()
+    .filter(|each| flags & each != 0)
+    .collect();
+    let column = present.iter().position(|each| *each == field)? * FIELD;
+    let each = present.len() * FIELD;
     let table = body.get(at..)?;
     let count = usize::try_from(count).ok()?;
     if table.len() != count.checked_mul(each)? {
         return None;
     }
-    // The duration is the first field of each sample.
-    let total = table
+    let values = table
         .chunks_exact(each)
         .map(|sample| {
-            u64::from(u32::from_be_bytes([
-                sample[0], sample[1], sample[2], sample[3],
-            ]))
+            let value = &sample[column..column + FIELD];
+            u32::from_be_bytes([value[0], value[1], value[2], value[3]])
         })
-        .sum();
-    Some(total)
+        .collect();
+    Some(values)
 }

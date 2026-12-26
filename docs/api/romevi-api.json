@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "44",
+  "protocol": "47",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,7 +28,7 @@
     "convars": 177,
     "globals": 2,
     "manifest": 14,
-    "members": 879,
+    "members": 880,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -22682,7 +22682,7 @@
             "server"
           ],
           "summary": "Records the player's screen into an MP4 file of this resource's, once they allow it in their game.",
-          "description": "Asked of the player as `RecordVoice` is, as its own kind (`screen`): the player answers for their\nscreen apart from their microphone. It records the game's picture as they see it, without any\npage of the server's or the framework's and without sound, while a `REC SCREEN` sign shows over\ntheir game; a frame is kept only while that sign was drawn. The player's own Windows encodes it\nas H.264 (about 360 MB an hour at 800 kbit/s); every part written ends a whole fragment, so a\nrecording cut off still plays.\n\nThe promise resolves with the `Recording` once their game started it. It rejects as\n`RecordVoice` does (with `the player did not allow recording their screen`), and with\n`this PC has no video encoder` (a Windows without one, some Wine or Proton setups) or when the\ngame draws in HDR. The bitrate is lowered to the owner's `recordings_max_screen_kbps`.\n\nWhat was on the player's screen is personal data: keep it only as long as your server needs it.",
+          "description": "Asked of the player as `RecordVoice` is, as its own kind (`screen`): the player answers for their\nscreen apart from their microphone. It records the game's picture as they see it, without any\npage of the server's or the framework's and without sound, while a `REC SCREEN` sign shows over\ntheir game; a frame is kept only while that sign was drawn. The player's own Windows encodes it\nas H.264 (about 360 MB an hour at 800 kbit/s); every part written ends a whole fragment, so a\nrecording cut off still plays.\n\nOn a PC without a working H.264 encoder (a Windows N edition without its media features, many\nWine or Proton setups) the game records Motion JPEG instead, in the same MP4 file and within\nthe same bitrate: a smaller picture (about 320 wide at 800 kbit/s, 640 at 1500), up to 15\nframes a second, every frame a whole picture. `recording:GetCodec()` and the file's `codec` say\nwhich it is. Desktop players (VLC, mpv) and ffmpeg play it; web browsers do not.\n\nThe promise resolves with the `Recording` once their game started it. It rejects as\n`RecordVoice` does (with `the player did not allow recording their screen`), and when the game\ndraws in HDR. The bitrate is lowered to the owner's `recordings_max_screen_kbps`.\n\nWhat was on the player's screen is personal data: keep it only as long as your server needs it.",
           "params": [
             {
               "name": "options",
@@ -24705,6 +24705,33 @@
             {
               "title": "Stop a recording after a minute",
               "lua": "local function limit(recording)\n    while recording.Active and recording:GetSeconds() < 60 do\n        Thread.Wait(1000)\n    end\n    if recording.Active then recording:Stop() end\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/recording.api.toml"
+        },
+        {
+          "id": "ref:method/Recording:GetCodec",
+          "name": "GetCodec",
+          "sides": [
+            "server"
+          ],
+          "summary": "The codec it is in: `opus` for the voice; `h264` or `mjpeg` for the screen.",
+          "description": "A screen recording is `h264` from the player's Windows encoder, or `mjpeg` (Motion JPEG) on a PC\nwithout a working one. Its game's first part says which, about a second after it started: until\nthen this is nil. Once it ended, it is its file's.",
+          "params": [],
+          "returns": [
+            {
+              "type": "'opus'|'h264'|'mjpeg'?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say when a replay is in the simpler format",
+              "lua": "local function note(recording, player)\n    Thread.Wait(2000)\n    if recording:GetCodec() == 'mjpeg' then\n        player:Notify('Your PC has no H.264 encoder: your replay is recorded in a simpler format')\n    end\nend\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/recording.api.toml"
@@ -35626,6 +35653,12 @@
           "type": "number",
           "optional": false,
           "doc": "How long it is."
+        },
+        {
+          "name": "codec",
+          "type": "'opus'|'h264'|'mjpeg'?",
+          "optional": false,
+          "doc": "Its codec: `opus` for the voice; `h264`, or `mjpeg` (Motion JPEG) when the player's PC had no H.264 encoder. Nil for a screen recording cut off before its first part."
         }
       ],
       "since": null,
@@ -40726,7 +40759,7 @@
       "id": "ref:setting/recordings_max_screen_kbps",
       "name": "recordings_max_screen_kbps",
       "summary": "The most kbit/s a screen recording of a player (`player:RecordScreen`) is encoded at, 200 to 4000.",
-      "description": "A script that asks for more gets this. The server reads a screen recording from the player's\nconnection at most half as fast again as its bitrate, so it also bounds what a recording costs the\nplayer's upload. About 680 MB an hour at the default.",
+      "description": "A script that asks for more gets this. The server reads a screen recording from the player's\nconnection at most half as fast again as its bitrate, so it also bounds what a recording costs the\nplayer's upload. About 680 MB an hour at the default. A recording made on a PC without an H.264\nencoder (Motion JPEG) keeps to the same bitrate with a smaller picture, a lower quality and fewer\nframes.",
       "type": "whole",
       "takes": "a whole number from 200 to 4000 kbit/s",
       "range": {

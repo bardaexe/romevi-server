@@ -1,8 +1,9 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A screen recording's thread ([`super`]): the encoder made, then each frame grabbed read,
-//! encoded and written, and at the end what the encoder held and the last fragment.
+//! A screen recording's thread ([`super`]): the encoder chosen ([`super::choice`]), then each
+//! frame grabbed read, encoded and written, and at the end what the encoder held and the last
+//! fragment.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -13,7 +14,7 @@ use romevi_session::mp4::{Sample, TooLarge, Writer};
 use romevi_session::record::End;
 use romevi_session::screen::{TIMESCALE, Video};
 
-use super::encoder::{self, VideoEncoder};
+use super::choice::{self, Chosen};
 use super::{Shared, convert};
 use crate::capture::upload::Upload;
 use crate::pages::screen_grab::{self, Grabbed};
@@ -27,30 +28,23 @@ const NANOS: u128 = 1_000_000_000;
 pub(super) struct Job {
     pub(super) id: u64,
     pub(super) video: Video,
-    pub(super) size: (u32, u32),
+    /// The size of the game's picture.
+    pub(super) shown: (u32, u32),
     pub(super) upload: Arc<Upload>,
     pub(super) shared: Arc<Shared>,
 }
 
 impl Job {
     pub(super) fn run(self, started: &mpsc::Sender<Result<(), String>>) {
-        let (width, height) = self.size;
-        let mut encoder = match encoder::windows(width, height, self.video) {
-            Ok(encoder) => encoder,
+        let mut chosen = match choice::first(self.shown, self.video) {
+            Ok(chosen) => chosen,
             Err(why) => {
                 let _ = started.send(Err(why));
                 return;
             }
         };
+        let mut wanted = self.want(&chosen, None);
         let _ = started.send(Ok(()));
-        let sizes = (u16::try_from(width), u16::try_from(height));
-        let (Ok(wide), Ok(high)) = sizes else {
-            return self.shared.broke(End::Failed, "the picture is too large");
-        };
-        let mut writer = Writer::new(wide, high);
-        if let Some(header) = encoder.header() {
-            writer.learn(&header);
-        }
         let begun = Instant::now();
         while !self.shared.stop.load(Ordering::Acquire) {
             let Some(frame) = screen_grab::take(IDLE) else {
@@ -59,40 +53,60 @@ impl Job {
                 }
                 continue;
             };
-            if let Err((end, why)) = self.frame(encoder.as_mut(), &mut writer, frame, begun) {
+            if let Err((end, why)) = self.frame(&mut chosen, frame, begun) {
                 self.shared.broke(end, &why);
                 break;
             }
+            wanted = self.want(&chosen, Some(wanted));
         }
-        let last = encoder.end();
-        let _ = self.write(&mut writer, last);
-        let parts = writer.finish(self.video.ticks_per_frame());
+        let last = chosen.encoder.end();
+        let _ = self.write(&mut chosen.writer, last);
+        let last_ticks = ticks_of(self.interval(&chosen));
+        let parts = chosen.writer.finish(last_ticks);
         self.send(parts);
+    }
+
+    /// How often `chosen`'s encoder wants a frame.
+    fn interval(&self, chosen: &Chosen) -> Duration {
+        chosen
+            .encoder
+            .interval()
+            .unwrap_or(Duration::from_secs(1) / self.video.fps.max(1))
+    }
+
+    /// Asks the grabs for frames as often as `chosen` wants them, when that is not `asked`
+    /// already: what is asked now.
+    fn want(&self, chosen: &Chosen, asked: Option<Duration>) -> Duration {
+        let every = self.interval(chosen);
+        if asked != Some(every) {
+            screen_grab::want(Some(every));
+        }
+        every
     }
 
     /// One frame grabbed: encoded and written, if the sign showed when it was taken.
     fn frame(
         &self,
-        encoder: &mut dyn VideoEncoder,
-        writer: &mut Writer,
+        chosen: &mut Chosen,
         frame: Grabbed,
         begun: Instant,
     ) -> Result<(), (End, String)> {
         let seen = crate::pages::capture::sign::seen(frame.at);
-        let (width, height) = self.size;
-        let picture = seen.then(|| frame.read(|view| convert::nv12(view, width, height)));
+        let ((width, height), range) = (chosen.size, chosen.encoder.range());
+        let picture = seen.then(|| frame.read(|view| convert::nv12(view, width, height, range)));
         let at = ticks_since(begun, frame.at);
         screen_grab::give_back(frame);
         let Some(picture) = picture else {
             return Ok(());
         };
         let picture = picture.map_err(|why| (End::Failed, why))?;
-        let samples = encoder
-            .frame(&picture, at)
+        let given = chosen.encoder.frame(&picture, at);
+        let samples = chosen
+            .frames(given, self.shown, self.video)
             .map_err(|why| (End::Failed, why))?;
-        self.write(writer, samples)
+        self.write(&mut chosen.writer, samples)
             .map_err(|_| (End::Failed, "a frame was larger than a part".to_owned()))?;
-        if self.send(writer.take()) {
+        if self.send(chosen.writer.take()) {
             Ok(())
         } else {
             Err((End::Slow, "its upload could not keep up".to_owned()))
@@ -117,4 +131,9 @@ impl Job {
 fn ticks_since(begun: Instant, at: Instant) -> u64 {
     let nanos = at.saturating_duration_since(begun).as_nanos();
     u64::try_from(nanos * u128::from(TIMESCALE) / NANOS).unwrap_or(u64::MAX)
+}
+
+/// `interval` in ticks of [`TIMESCALE`].
+fn ticks_of(interval: Duration) -> u32 {
+    u32::try_from(interval.as_nanos() * u128::from(TIMESCALE) / NANOS).unwrap_or(u32::MAX)
 }

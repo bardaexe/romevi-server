@@ -13,10 +13,11 @@ use windows::Win32::Media::MediaFoundation::{
     MFT_OUTPUT_DATA_BUFFER,
 };
 
+use super::super::convert::Range;
 use super::VideoEncoder;
 use super::media_foundation::{Encoder, ticks_of, units_of};
 use super::platform::Platform;
-use romevi_session::mp4::Sample;
+use romevi_session::mp4::{Codec, Sample};
 
 /// The most samples taken out after one in: more means the encoder is not doing what it says.
 const MOST_OUT: usize = 64;
@@ -130,6 +131,14 @@ fn restate(encoder: &mut Encoder) -> Result<(), String> {
 }
 
 impl VideoEncoder for Encoder {
+    fn codec(&self) -> Codec {
+        Codec::H264
+    }
+
+    fn range(&self) -> Range {
+        Range::Video
+    }
+
     fn header(&self) -> Option<Vec<u8>> {
         self.header.clone()
     }

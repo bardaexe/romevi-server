@@ -71,6 +71,11 @@ windows = { workspace = true, features = [
     "Win32_System_Threading",
 ] }
 
+[dev-dependencies]
+# Decodes what the screen recording's own JPEG encoder writes, in its tests (MIT OR Apache-2.0
+# OR Zlib; already in the lock file).
+zune-jpeg = "0.5"
+
 [target.'cfg(windows)'.dev-dependencies]
 windows = { workspace = true, features = ["Win32_Graphics_Dxgi", "Win32_Security", "Win32_System_Threading"] }
 

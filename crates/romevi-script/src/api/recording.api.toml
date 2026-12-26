@@ -99,6 +99,16 @@ name = "GetSeconds"
 summary = "How many seconds it has kept so far."
 returns = [{ type = "number" }]
 
+[[class.method]]
+name = "GetCodec"
+summary = "The codec it is in: `opus` for the voice; `h264` or `mjpeg` for the screen."
+description = """
+A screen recording is `h264` from the player's Windows encoder, or `mjpeg` (Motion JPEG) on a PC
+without a working one. Its game's first part says which, about a second after it started: until
+then this is nil. Once it ended, it is its file's.
+"""
+returns = [{ type = "'opus'|'h264'|'mjpeg'?" }]
+
 [[class.hook]]
 name = "OnEnded"
 summary = "One of this resource's recordings ended."
@@ -161,10 +171,15 @@ their game; a frame is kept only while that sign was drawn. The player's own Win
 as H.264 (about 360 MB an hour at 800 kbit/s); every part written ends a whole fragment, so a
 recording cut off still plays.
 
+On a PC without a working H.264 encoder (a Windows N edition without its media features, many
+Wine or Proton setups) the game records Motion JPEG instead, in the same MP4 file and within
+the same bitrate: a smaller picture (about 320 wide at 800 kbit/s, 640 at 1500), up to 15
+frames a second, every frame a whole picture. `recording:GetCodec()` and the file's `codec` say
+which it is. Desktop players (VLC, mpv) and ffmpeg play it; web browsers do not.
+
 The promise resolves with the `Recording` once their game started it. It rejects as
-`RecordVoice` does (with `the player did not allow recording their screen`), and with
-`this PC has no video encoder` (a Windows without one, some Wine or Proton setups) or when the
-game draws in HDR. The bitrate is lowered to the owner's `recordings_max_screen_kbps`.
+`RecordVoice` does (with `the player did not allow recording their screen`), and when the game
+draws in HDR. The bitrate is lowered to the owner's `recordings_max_screen_kbps`.
 
 What was on the player's screen is personal data: keep it only as long as your server needs it.
 """
@@ -191,6 +206,7 @@ fields = [
   { name = "kind", type = "'voice'|'screen'", doc = "What it is of." },
   { name = "bytes", type = "integer", doc = "Its size." },
   { name = "seconds", type = "number", doc = "How long it is." },
+  { name = "codec", type = "'opus'|'h264'|'mjpeg'?", doc = "Its codec: `opus` for the voice; `h264`, or `mjpeg` (Motion JPEG) when the player's PC had no H.264 encoder. Nil for a screen recording cut off before its first part." },
 ]
 
 [[shape]]

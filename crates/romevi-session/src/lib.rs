@@ -311,8 +311,11 @@ pub mod state;
 /// carries the picture's width, frames a second and bitrate ([`screen::Video`]), the recording
 /// is a fragmented MP4 file ([`mp4`]), and a part of a recording may be as large as a frame's
 /// raw bytes ([`record::PART_MAX`]).
-/// Only a game and a server that are both 44 talk.
-pub const VERSION: &str = "44";
+/// Protocol 47: a screen recording may be Motion JPEG in the same fragmented MP4 file (sample
+/// entry `jpeg`, [`mp4::Codec`]), made when the player's PC has no working H.264 encoder; the
+/// server reads the codec from the recording's first part.
+/// Only a game and a server that are both 47 talk.
+pub const VERSION: &str = "47";
 pub mod capture;
 pub mod condition;
 pub mod datagram;

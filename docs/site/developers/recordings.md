@@ -105,9 +105,8 @@ end)
 
 - A frame is taken only while the REC sign was drawn; while the game is minimised nothing is
   recorded, and after ten seconds the recording ends (`hidden`).
-- The player's own Windows encodes it (H.264): a PC whose Windows has no video encoder (an N
-  edition without its media features, some Wine or Proton setups) refuses with `this PC has no
-  video encoder`. A game drawn in HDR is refused too, as for screenshots.
+- The player's own Windows encodes it (H.264). A game drawn in HDR is refused, as for
+  screenshots.
 - `recording.Kind` is `'screen'`. Its file is H.264 in fragmented MP4, about 360 MB an hour at
   800 kbit/s and 1.8 GB at 4000. A key frame comes every two seconds, and every part written
   ends a whole fragment, so a recording cut off still plays up to its last second. It plays in a
@@ -115,6 +114,35 @@ end)
   H.264.
 - The player's game sends it as fast as it records, at the lowest priority of their connection.
   A connection too slow for the bitrate ends it (`slow`).
+
+### Without an H.264 encoder
+
+Some PCs have no working H.264 encoder: a Windows N edition without its media features, and many
+Wine or Proton setups. There the player's game records **Motion JPEG** instead of refusing: every
+frame a whole JPEG picture, in the same fragmented MP4 file with the same name. It happens when
+Windows' encoder cannot be made, and also when it starts but errs or gives nothing for three
+seconds before the file's first part was written; the server's log says so for each recording.
+
+- It keeps to the same bitrate, so the server's limits and the player's upload hold as for H.264.
+  Motion JPEG takes many times H.264's bytes for the same picture, so the game gives up, in order,
+  picture size (once, at the start), quality, then frames: at 800 kbit/s about 320 pixels wide,
+  at 1500 about 640, never more than 15 frames a second. A resource that wants a sharper fallback
+  asks a higher `kbps` (and the owner allows it with `recordings_max_screen_kbps`).
+- [`recording:GetCodec()`](ref:method/Recording:GetCodec) says `'h264'` or `'mjpeg'` once the
+  first part arrived (about a second in; nil before), and the file's `codec` says it afterwards.
+  A voice recording's codec is `'opus'`.
+- Every frame is a key frame, so a player can seek to any frame.
+- It plays in desktop players (VLC, mpv) and ffmpeg, but not in a web browser. The server keeps
+  the file as the player's game made it; to hand it to a browser, convert it outside the server,
+  for example `ffmpeg -i replay.mp4 -c:v libvpx-vp9 replay.webm`.
+
+```lua
+Recording.OnEnded(function(recording, reason, file)
+    if file and file.codec == 'mjpeg' then
+        print(('%s was recorded without an H.264 encoder: convert it for a browser'):format(file.name))
+    end
+end)
+```
 
 ## The files
 

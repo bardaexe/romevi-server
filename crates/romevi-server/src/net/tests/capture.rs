@@ -103,10 +103,57 @@ fn a_capture_stream_keeps_only_the_seats_ordered_recordings() {
     assert_eq!(
         lock(&shared)
             .progress("voicemail", 5)
-            .map(|(bytes, _)| bytes),
+            .map(|(bytes, _, _)| bytes),
         Some(part.len() as u64),
         "the part of the ordered recording only"
     );
     let (stops, _) = lock(&shared).due(now);
     assert_eq!(stops, [(id, 5)], "the broken part ended it");
+}
+
+#[test]
+fn a_motion_jpeg_screen_recording_is_kept_end_to_end() {
+    use romevi_session::mp4::{Codec, Sample, Writer};
+    let server = server();
+    let link = Arc::new(Link::new(None));
+    let (mut session, _playing) = open(&server, &link);
+    session
+        .write(&format!("JOIN {VERSION} {PLAYER_ROLE} alpha -"))
+        .unwrap();
+    let joined = session.read().unwrap();
+    let id: u64 = joined.split_whitespace().nth(1).unwrap().parse().unwrap();
+    let folder =
+        Folder(std::env::temp_dir().join(format!("romevi-capture-jpeg-{}", std::process::id())));
+    let table = Table::new(folder.0.clone(), Default::default());
+    let shared = Arc::new(Mutex::new(table));
+    assert!(server.shared.recordings.set(Arc::clone(&shared)).is_ok());
+    let screen = Of::Screen(romevi_session::screen::Video::default());
+    lock(&shared)
+        .begin((9, id, screen), "replays", "race", Instant::now())
+        .unwrap();
+    lock(&shared).started(id, 9);
+    let mut writer = Writer::jpeg(320, 180);
+    for frame in 0..3 {
+        let picture = vec![0xFF, 0xD8, 1, 2, 3, 0xFF, 0xD9];
+        writer
+            .push(Sample {
+                stream: picture,
+                at: frame * 6000,
+            })
+            .unwrap();
+    }
+    let parts = writer.finish(6000);
+    let (mut capture, side) = open(&server, &link);
+    capture.write(&format!("CAPTURE {VERSION}")).unwrap();
+    assert_eq!(capture.read().unwrap(), "CAPTURE");
+    for part in &parts {
+        capture
+            .write_with_bytes(&format!("PART 9 {}", part.len()), part)
+            .unwrap();
+    }
+    drop(capture);
+    assert!(side.join().unwrap().is_err(), "the stream ended");
+    let progress = lock(&shared).progress("replays", 9).unwrap();
+    let bytes: usize = parts.iter().map(Vec::len).sum();
+    assert_eq!((progress.0, progress.2), (bytes as u64, Some(Codec::Jpeg)));
 }

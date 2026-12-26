@@ -171,3 +171,39 @@ fn a_screen_recording_asks_with_its_picture_and_checks_its_numbers() {
     assert!(printed[0].contains("fps is 5 to 30"), "{printed:?}");
     assert!(printed[1].contains("fps"), "{printed:?}");
 }
+
+#[test]
+fn the_codec_is_opus_for_the_voice_and_the_files_for_the_screen() {
+    let script = r#"
+        Command.Register('go', function()
+            local voice = Player.Get(3):RecordVoice():Await()
+            print('voice ' .. tostring(voice:GetCodec()))
+        end)
+        Command.Register('screen', function()
+            local screen = Player.Get(3):RecordScreen():Await()
+            print('before ' .. tostring(screen:GetCodec()))
+            local file = screen:Stop():Await()
+            print('after ' .. tostring(screen:GetCodec()) .. ' ' .. tostring(file.codec))
+        end)
+    "#;
+    let mut runtime = started(script);
+    runtime.command(0, "go", true).unwrap();
+    runtime.command(0, "screen", true).unwrap();
+    let (asked, _, _) = drained(&mut runtime);
+    let (voice, screen) = (asked[0].0, asked[1].0);
+    runtime.fire("romevi:recordStarted", &[json!(voice), json!("v.ogg")]);
+    runtime.fire("romevi:recordStarted", &[json!(screen), json!("s.mp4")]);
+    tick(&mut runtime, 10);
+    let (_, _, printed) = drained(&mut runtime);
+    assert!(printed.contains(&"voice opus".to_owned()), "{printed:?}");
+    assert!(printed.contains(&"before nil".to_owned()), "{printed:?}");
+    let file =
+        json!({ "name": "s.mp4", "kind": "screen", "bytes": 9, "seconds": 1.0, "codec": "mjpeg" });
+    runtime.fire(
+        "romevi:recordEnded",
+        &[json!(screen), json!("stopped"), file],
+    );
+    tick(&mut runtime, 10);
+    let (_, _, printed) = drained(&mut runtime);
+    assert_eq!(printed, ["after mjpeg mjpeg"]);
+}

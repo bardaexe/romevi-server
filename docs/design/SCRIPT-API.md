@@ -2065,14 +2065,17 @@ kbps })` asks the player's game, which asks the player on a prompt
 of its own (the answer kept by their launcher, never told the server) and refuses what they did
 not allow; it resolves with the `Recording` once their game started it. A `REC MIC` or `REC SCREEN`
 sign shows over their game while it records, naming the stop key (F10, held a second). Files are
-Ogg Opus (voice) or H.264 in fragmented MP4 (screen, encoded by the player's Windows, no sound) in
+Ogg Opus (voice) or H.264 in fragmented MP4 (screen, encoded by the player's Windows, no sound;
+Motion JPEG in the same file, within the same bitrate, on a PC without a working H.264 encoder) in
 `db/recordings/<resource>/`, valid at every part written, within `recordings_max_resource_mb`,
 `recordings_max_total_mb`, `recordings_max_at_once` and, for the screen's bitrate,
 `recordings_max_screen_kbps`.
 
 - `recording.Id`, `.Player`, `.Kind` (`'voice'` or `'screen'`), `.Name` (`hello.ogg`), `.Active`;
   `recording:Stop()` (a promise of its `RecordingFile`), `recording:GetBytes()`,
-  `recording:GetSeconds()`.
+  `recording:GetSeconds()`, `recording:GetCodec()` (`'opus'`, `'h264'` or `'mjpeg'`; nil for a
+  screen recording until its first part arrived). A `RecordingFile` has `name`, `kind`, `bytes`,
+  `seconds` and `codec`.
 - `Recording.List()`, `Recording.GetInfo(name)`, `Recording.Read(name, offset, length)` (at most
   1 MiB a call), `Recording.Delete(name)`, `Recording.GetUsage()`: the resource's own recordings.
 - `Recording.OnEnded(fn(recording, reason, file))`: `reason` is `stopped`, `player`, `revoked`,

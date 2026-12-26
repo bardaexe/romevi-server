@@ -114,7 +114,7 @@ fn the_configuration_carries_the_parameter_sets_and_highs_extension() {
 
 #[test]
 fn a_recording_starts_at_its_first_key_frame_and_every_part_is_checked_good() {
-    let mut writer = Writer::new(640, 360);
+    let mut writer = Writer::h264(640, 360);
     writer.push(sample(false, 100, 0)).unwrap();
     assert!(writer.take().is_empty(), "nothing before a key frame");
     for frame in 1..=70 {
@@ -139,7 +139,7 @@ fn a_recording_starts_at_its_first_key_frame_and_every_part_is_checked_good() {
 
 #[test]
 fn large_frames_make_more_fragments_and_one_too_large_is_refused() {
-    let mut writer = Writer::new(1280, 720);
+    let mut writer = Writer::h264(1280, 720);
     let big = PART_MAX / 3;
     for frame in 0..10 {
         writer.push(sample(frame == 0, big, frame)).unwrap();
@@ -150,13 +150,13 @@ fn large_frames_make_more_fragments_and_one_too_large_is_refused() {
         assert!(part.len() <= PART_MAX);
         assert!(part_facts(part, false).is_some());
     }
-    let mut writer = Writer::new(1280, 720);
+    let mut writer = Writer::h264(1280, 720);
     assert_eq!(writer.push(sample(true, PART_MAX, 0)), Err(TooLarge));
 }
 
 #[test]
 fn a_cut_box_or_boxes_out_of_order_are_refused() {
-    let mut writer = Writer::new(640, 360);
+    let mut writer = Writer::h264(640, 360);
     writer.push(sample(true, 100, 0)).unwrap();
     let mut parts = writer.finish(FRAME as u32);
     let fragment = parts.pop().unwrap();
@@ -175,4 +175,150 @@ fn a_cut_box_or_boxes_out_of_order_are_refused() {
         part_facts(&zero, false).is_none(),
         "a box to the end of the file"
     );
+}
+
+/// A stand-in JPEG picture of `size` bytes: its first and last markers, filler between.
+fn picture(size: usize) -> Vec<u8> {
+    let mut bytes = vec![0xFF, 0xD8];
+    bytes.extend(std::iter::repeat_n(0x5A, size.saturating_sub(4)));
+    bytes.extend_from_slice(&[0xFF, 0xD9]);
+    bytes
+}
+
+fn jpeg_sample(size: usize, frame: u64) -> Sample {
+    Sample {
+        stream: picture(size),
+        at: frame * FRAME,
+    }
+}
+
+#[test]
+fn a_jpeg_header_names_its_entry_and_leaves_the_avc_brand_out() {
+    let mut writer = Writer::jpeg(320, 180);
+    assert_eq!(writer.codec(), Codec::Jpeg);
+    assert!(!writer.started());
+    writer.push(jpeg_sample(40, 0)).unwrap();
+    assert!(writer.started(), "every picture is a key frame");
+    let parts = writer.finish(FRAME as u32);
+    let header = &parts[0];
+    let expected_ftyp: Vec<u8> = [
+        &[0, 0, 0, 28][..],
+        b"ftyp",
+        b"isom",
+        &[0, 0, 2, 0],
+        b"isom",
+        b"iso6",
+        b"mp41",
+    ]
+    .concat();
+    assert_eq!(&header[..28], &expected_ftyp[..]);
+    assert!(!header.windows(4).any(|kind| kind == b"avc1"));
+    assert!(!header.windows(4).any(|kind| kind == b"avcC"));
+    assert_eq!(codec(header), Some(Codec::Jpeg));
+    assert_eq!(part_facts(header, true), Some(Facts { end: None }));
+    assert!(jpeg_samples(&parts[1]));
+}
+
+#[test]
+fn an_h264_header_keeps_its_brands_and_names_its_codec() {
+    let mut writer = Writer::h264(320, 180);
+    writer.push(sample(true, 10, 0)).unwrap();
+    let header = writer.take().remove(0);
+    let brands: Vec<u8> = [&b"isom"[..], b"iso6", b"avc1", b"mp41"].concat();
+    assert_eq!(&header[16..32], &brands[..]);
+    assert_eq!(codec(&header), Some(Codec::H264));
+    let mut renamed = header.clone();
+    // The sample entry's type, after the brands of `ftyp`.
+    let entry = 32
+        + header[32..]
+            .windows(4)
+            .position(|kind| kind == b"avc1")
+            .unwrap();
+    renamed[entry..entry + 4].copy_from_slice(b"hev1");
+    assert_eq!(codec(&renamed), None, "an entry a recording is never in");
+    assert_eq!(codec(&[]), None);
+    assert_eq!(Codec::H264.word(), "h264");
+    assert_eq!(Codec::Jpeg.word(), "mjpeg");
+}
+
+#[test]
+fn jpeg_frames_share_fragments_cut_by_time_and_size() {
+    let mut writer = Writer::jpeg(320, 180);
+    for frame in 0..45 {
+        writer.push(jpeg_sample(200, frame)).unwrap();
+    }
+    let mut parts = writer.take();
+    parts.extend(writer.finish(FRAME as u32));
+    let ends: Vec<u64> = parts[1..]
+        .iter()
+        .map(|part| part_facts(part, false).and_then(|facts| facts.end).unwrap())
+        .collect();
+    // A second a fragment (30 frames), not one a frame though each is a key frame.
+    assert_eq!(ends, vec![30 * FRAME, 45 * FRAME]);
+    assert!(parts[1..].iter().all(|part| jpeg_samples(part)));
+    let mut writer = Writer::jpeg(1280, 720);
+    for frame in 0..10 {
+        writer.push(jpeg_sample(PART_MAX / 3, frame)).unwrap();
+    }
+    let parts = writer.finish(FRAME as u32);
+    assert!(parts.len() > 4, "split where the next would not fit");
+    for part in &parts[1..] {
+        assert!(part.len() <= PART_MAX);
+        assert!(part_facts(part, false).is_some());
+        assert!(jpeg_samples(part));
+    }
+    let mut writer = Writer::jpeg(1280, 720);
+    assert_eq!(writer.push(jpeg_sample(PART_MAX, 0)), Err(TooLarge));
+}
+
+#[test]
+fn a_sample_that_is_no_whole_picture_is_left_out() {
+    let mut writer = Writer::jpeg(320, 180);
+    let mut cut = picture(50);
+    cut.pop();
+    writer.push(Sample { stream: cut, at: 0 }).unwrap();
+    writer
+        .push(Sample {
+            stream: unit(true, 50),
+            at: FRAME,
+        })
+        .unwrap();
+    assert!(
+        !writer.started(),
+        "nothing written for frames that are not pictures"
+    );
+    assert!(writer.finish(FRAME as u32).is_empty());
+}
+
+#[test]
+fn jpeg_samples_refuse_broken_pictures_and_sizes_that_do_not_add_up() {
+    let mut writer = Writer::jpeg(320, 180);
+    for frame in 0..3 {
+        writer.push(jpeg_sample(60, frame)).unwrap();
+    }
+    let parts = writer.finish(FRAME as u32);
+    let fragment = parts[1].clone();
+    assert!(jpeg_samples(&fragment));
+    assert!(jpeg_samples(&[parts[0].clone(), fragment.clone()].concat()));
+    let moof = head(&fragment).unwrap().1;
+    // The first picture's start marker, then the last one's end marker, broken.
+    let mut no_start = fragment.clone();
+    no_start[moof + HEAD + 1] = 0x00;
+    assert!(!jpeg_samples(&no_start));
+    let mut no_end = fragment.clone();
+    let last = no_end.len() - 1;
+    no_end[last] = 0x00;
+    assert!(!jpeg_samples(&no_end));
+    // An mdat a byte longer than the sizes say.
+    let mut longer = fragment.clone();
+    longer.push(0xD9);
+    let size = u32::from_be_bytes(longer[moof..moof + 4].try_into().unwrap()) + 1;
+    longer[moof..moof + 4].copy_from_slice(&size.to_be_bytes());
+    assert!(part_facts(&longer, false).is_some(), "the boxes are whole");
+    assert!(!jpeg_samples(&longer));
+    // An H.264 fragment's samples are no pictures.
+    let mut avc = Writer::h264(320, 180);
+    avc.push(sample(true, 10, 0)).unwrap();
+    let avc_parts = avc.finish(FRAME as u32);
+    assert!(!jpeg_samples(&avc_parts[1]));
 }

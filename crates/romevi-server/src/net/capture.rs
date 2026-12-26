@@ -16,6 +16,7 @@ use crate::{
     },
     resources::service::{AssetPace, RecordingKept, lock_recordings},
 };
+use romevi_session::mp4::Codec;
 use romevi_session::record::{OPENED, is_hello, parse_part};
 use romevi_session::{Duplex, Error, Wire};
 use std::{sync::atomic::Ordering, time::Instant};
@@ -60,8 +61,10 @@ impl Hub {
                 let kept = table.part(player, recording, &bytes, Instant::now());
                 (kept, table.rate_of(player))
             };
-            if kept == RecordingKept::Ended {
-                log_ended(player, recording);
+            match kept {
+                RecordingKept::Ended => log_ended(player, recording),
+                RecordingKept::First(Codec::Jpeg) => log_jpeg(player, recording),
+                _ => {}
             }
             pace.set_rate(rate);
             // Read the next part only once this one's share of the rate has passed.
@@ -78,5 +81,13 @@ fn log_ended(player: u64, recording: u64) {
     crate::info!(
         "recordings",
         "recording {recording} of player {player} ended: a part could not be kept"
+    );
+}
+
+/// Says in the log that a screen recording is Motion JPEG (its first part named it).
+fn log_jpeg(player: u64, recording: u64) {
+    crate::info!(
+        "recordings",
+        "recording {recording} of player {player} is Motion JPEG: their PC has no H.264 encoder"
     );
 }

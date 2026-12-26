@@ -3,7 +3,7 @@
 
 //! Recordings on a real folder: names, the `.part` file and its rename, counts, range reads.
 
-use super::{Format, Shelf, valid_name};
+use super::{Codec, Format, Shelf, valid_name};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -70,6 +70,7 @@ fn a_recording_is_written_as_a_part_and_renamed_at_its_end() {
         ("hello.ogg", Format::Voice)
     );
     assert_eq!(listed[0].seconds, 2.0);
+    assert_eq!(listed[0].codec, Some(Codec::Opus));
     assert_eq!(shelf.used_by_all(), listed[0].bytes);
     assert!(
         shelf.begin("voicemail", "hello", Format::Voice).is_err(),
@@ -114,6 +115,62 @@ fn recordings_left_under_way_are_renamed_in_at_the_next_start() {
     assert_eq!(shelf.recover(), 1);
     assert_eq!(shelf.list("voicemail").unwrap()[0].name, "cut.ogg");
     assert_eq!(shelf.recover(), 0);
+}
+
+/// A screen recording's file in `codec`: its header, then a fragment of one picture.
+fn screen_file(codec: romevi_session::mp4::Codec) -> Vec<u8> {
+    use romevi_session::mp4::{Codec as Track, Sample, Writer};
+    let (mut writer, stream) = match codec {
+        Track::H264 => (
+            Writer::h264(320, 180),
+            vec![
+                0, 0, 1, 0x67, 66, 0, 30, 1, 0, 0, 1, 0x68, 0xCE, 0, 0, 1, 0x65, 9,
+            ],
+        ),
+        Track::Jpeg => (Writer::jpeg(320, 180), vec![0xFF, 0xD8, 9, 0xFF, 0xD9]),
+    };
+    writer.push(Sample { stream, at: 0 }).unwrap();
+    writer.finish(romevi_session::screen::TIMESCALE).concat()
+}
+
+#[test]
+fn a_screen_recordings_codec_is_read_from_its_file_also_after_a_recovery() {
+    let base = Base::new();
+    let shelf = base.shelf();
+    let codecs = [
+        ("h264", romevi_session::mp4::Codec::H264, Codec::H264),
+        ("mjpeg", romevi_session::mp4::Codec::Jpeg, Codec::Mjpeg),
+    ];
+    for (name, track, _) in codecs {
+        let mut writer = shelf.begin("replays", name, Format::Screen).unwrap();
+        writer.append(&screen_file(track)).unwrap();
+        if track == romevi_session::mp4::Codec::H264 {
+            assert!(writer.finish());
+        } else {
+            drop(writer);
+        }
+    }
+    assert_eq!(shelf.recover(), 1);
+    let listed = shelf.list("replays").unwrap();
+    let found: Vec<_> = listed
+        .iter()
+        .map(|info| (info.name.as_str(), info.codec))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("h264.mp4", Some(Codec::H264)),
+            ("mjpeg.mp4", Some(Codec::Mjpeg))
+        ]
+    );
+    assert!(listed.iter().all(|info| info.seconds == 1.0));
+    let mut writer = shelf.begin("replays", "cut", Format::Screen).unwrap();
+    writer.append(b"not a header").unwrap();
+    assert!(writer.finish());
+    assert_eq!(
+        shelf.info("replays", "cut.mp4").unwrap().unwrap().codec,
+        None
+    );
 }
 
 #[test]

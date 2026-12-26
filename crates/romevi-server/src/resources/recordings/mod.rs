@@ -57,6 +57,8 @@ pub(crate) enum Done {
 pub(crate) enum Kept {
     /// Kept.
     Yes,
+    /// Kept: the first part of a screen recording, which names its codec.
+    First(romevi_session::mp4::Codec),
     /// Not of a recording this seat has under way: dropped.
     Unknown,
     /// Refused, and the recording ends (its room is full, the part is broken, the disk failed).
