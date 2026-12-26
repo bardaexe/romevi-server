@@ -57441,7 +57441,7 @@
         "examples": [
           {
             "title": "Set the game clock to 14 December 2026",
-            "lua": "Command.Register('set-clock-date', function(player)\n    if not player then return end\n    player.Native.Clock.SET_CLOCK_DATE(14, 12, 2026)\nend)\n"
+            "lua": "Command.Register('set-clock-date', function(player)\n    if not player then return end\n    -- The game counts the months from 0: 11 is December.\n    player.Native.Clock.SET_CLOCK_DATE(14, 11, 2026)\nend)\n"
           }
         ]
       },

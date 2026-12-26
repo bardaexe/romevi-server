@@ -7,11 +7,11 @@
 // behind a trait, and only when every address can be read.
 
 //! Which of the game's own screens is open, read from the title: its front end, a pause, the pause
-//! or a shop's menu, or the weapon and radio wheel. The map is not told apart and counts as a menu:
-//! the game pauses behind it, or, on a server, where that pause is refused, the map keeps asking for
-//! it ([`crate::clock::menu_open`]).
+//! or a shop's menu, one of the pause menu's pages, or the weapon and radio wheel. The map is one of
+//! those pages and counts as a menu; on a server the game does not pause behind it, so the pause
+//! alone does not tell it.
 
-use super::pause::apps::{self, PAUSE_MENU, PHASE_SHOWN};
+use super::pause::apps::{self, PAGES, PAUSE_MENU, PHASE_SHOWN};
 use super::pause::code::SCREEN_MANAGER;
 use super::pause::memory::Memory;
 use crate::image::Image;
@@ -40,16 +40,24 @@ pub struct Open {
     pub wheel: bool,
 }
 
+/// The screen's app when it is on screen and not hidden, and what is still under way on it.
+fn up(memory: &impl Memory, manager: u64, screen: u32) -> Option<u16> {
+    let app = apps::find(memory, manager, screen)?;
+    let flags = memory.u32(app.at + FLAGS)?;
+    let under_way = memory.u16(app.at + UNDER_WAY)?;
+    let seen = flags & KEPT_VISIBLE != 0 || flags & HIDDEN == 0;
+    (app.phase == PHASE_SHOWN && seen).then_some(under_way)
+}
+
+/// Whether the screen is up and stands.
 fn shown(memory: &impl Memory, manager: u64, screen: u32) -> bool {
-    let Some(app) = apps::find(memory, manager, screen) else {
-        return false;
-    };
-    let (Some(flags), Some(under_way)) =
-        (memory.u32(app.at + FLAGS), memory.u16(app.at + UNDER_WAY))
-    else {
-        return false;
-    };
-    app.phase == PHASE_SHOWN && under_way == 0 && (flags & KEPT_VISIBLE != 0 || flags & HIDDEN == 0)
+    up(memory, manager, screen) == Some(0)
+}
+
+/// Whether the pause menu or one of its pages is up, also while something on it is still under way:
+/// the menu has a page lying over it or just closing, the map loads as it is moved.
+fn page_up(memory: &impl Memory, manager: u64, page: u32) -> bool {
+    up(memory, manager, page).is_some()
 }
 
 fn read(memory: &impl Memory, base: u64) -> Open {
@@ -59,7 +67,11 @@ fn read(memory: &impl Memory, base: u64) -> Open {
     let world = memory.pointer(base + LOCAL_PLAYER).is_some();
     let manager = memory.pointer(base + SCREEN_MANAGER);
     let on_screen = |screen| manager.is_some_and(|manager| shown(memory, manager, screen));
-    let menu = paused || !world || on_screen(PAUSE_MENU) || on_screen(SHOP_MENU);
+    let page = || {
+        let up = |page| manager.is_some_and(|manager| page_up(memory, manager, page));
+        up(PAUSE_MENU) || PAGES.into_iter().any(up)
+    };
+    let menu = paused || !world || on_screen(SHOP_MENU) || page();
     Open {
         menu,
         wheel: !menu && on_screen(WHEEL),
@@ -68,16 +80,7 @@ fn read(memory: &impl Memory, base: u64) -> Open {
 
 /// What is open now.
 pub fn now(image: &Image) -> Open {
-    with_the_map(read(image, image.at(0)), crate::clock::menu_open())
-}
-
-/// `open`, with the pause menu or the map (`asks`: it asks for a pause it is refused) as the menu
-/// it is.
-fn with_the_map(open: Open, asks: bool) -> Open {
-    Open {
-        menu: open.menu || asks,
-        wheel: open.wheel && !asks,
-    }
+    read(image, image.at(0))
 }
 
 #[cfg(test)]
@@ -93,7 +96,7 @@ mod tests {
     const IDLE: u8 = apps::PHASE_IDLE;
 
     /// The title in play, with these screens and their phases, sorted by hash as the game has them.
-    fn title(screens: [(u32, u8); 3]) -> Made {
+    fn title<const SCREENS: usize>(screens: [(u32, u8); SCREENS]) -> Made {
         let mut memory = Made::default();
         for at in PAUSES {
             memory.put(BASE + at, &[0]);
@@ -159,22 +162,26 @@ mod tests {
     }
 
     #[test]
-    fn a_menu_that_asks_for_a_pause_is_open_and_hides_the_wheel() {
-        let wheel = Open {
-            menu: false,
-            wheel: true,
-        };
-        assert_eq!(with_the_map(NOTHING, true), MENU);
-        assert_eq!(with_the_map(wheel, true), MENU);
-        assert_eq!(with_the_map(wheel, false), wheel);
-        assert_eq!(with_the_map(NOTHING, false), NOTHING);
+    fn the_pause_menu_and_each_of_its_pages_are_a_menu_while_nothing_pauses() {
+        for page in PAGES.into_iter().chain([PAUSE_MENU]) {
+            let up = title([(page, PHASE_SHOWN)]);
+            assert_eq!(read(&up, BASE), MENU, "{page:#x}");
+            let gone = title([(page, IDLE)]);
+            assert_eq!(read(&gone, BASE), NOTHING, "{page:#x}");
+            let mut loading = title([(page, PHASE_SHOWN)]);
+            loading.put_u16(APPS + UNDER_WAY, 1);
+            assert_eq!(read(&loading, BASE), MENU, "{page:#x} while it loads");
+        }
     }
 
     #[test]
     fn a_screen_that_is_hidden_or_still_moving_is_not_open() {
-        let mut memory = title([(PAUSE_MENU, PHASE_SHOWN), (WHEEL, IDLE), (SHOP_MENU, IDLE)]);
-        memory.put_u32(APPS + FLAGS, HIDDEN);
-        assert_eq!(read(&memory, BASE), NOTHING);
+        for screen in [PAUSE_MENU, SHOP_MENU] {
+            let mut memory = title([(screen, PHASE_SHOWN)]);
+            memory.put_u32(APPS + FLAGS, HIDDEN);
+            assert_eq!(read(&memory, BASE), NOTHING, "{screen:#x}");
+        }
+        let mut memory = title([(SHOP_MENU, PHASE_SHOWN)]);
         memory.put_u32(APPS + FLAGS, HIDDEN | KEPT_VISIBLE);
         assert_eq!(read(&memory, BASE), MENU);
         memory.put_u16(APPS + UNDER_WAY, 1);

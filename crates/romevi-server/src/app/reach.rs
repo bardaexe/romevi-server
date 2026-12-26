@@ -18,11 +18,15 @@
 //!   come through a relay only: the outside address and the punches are not needed and do not
 //!   start, and the heartbeat names the relay instead.
 use std::{
-    net::SocketAddr,
+    net::{IpAddr, SocketAddr},
     sync::{Arc, Mutex, OnceLock, RwLock, Weak},
     thread,
     time::{Duration, Instant},
 };
+
+mod between;
+
+use between::{Between, WHAT_WORKS};
 
 use crate::{
     Server,
@@ -111,6 +115,11 @@ impl RouterPort {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).port
     }
 
+    /// The router's own address outside, when it said it.
+    fn outside(&self) -> Option<IpAddr> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).outside
+    }
+
     /// Takes the forward back (unless it was there before the server).
     pub fn close(&self) {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).close();
@@ -133,6 +142,12 @@ pub fn forward_port(port: u16) -> Option<RouterPort> {
                 "reach",
                 "the router forwards UDP port {}{outside} to this server (UPnP)", mapping.port
             );
+            if let Some(between) = Between::of(mapping.outside, None) {
+                warn!(
+                    "reach",
+                    "that does not open the port to the internet: {between}"
+                );
+            }
             Some(RouterPort(Arc::new(Mutex::new(mapping))))
         }
         Err(problem) => {
@@ -277,15 +292,30 @@ fn note_outside(hub: &Hub, seen: Option<Outside>, failed_before: &mut bool) {
         return;
     }
     *outside = Some(seen);
+    let router = hub.reach.router.get().and_then(RouterPort::outside);
+    let between = Between::of(router, Some(seen.address.ip()));
     if seen.steady {
         info!(
             "reach",
             "outside at {}: players from the server list get through the router", seen.address
         );
+        // Told at the start already when the router's own address said it.
+        if let Some(between @ Between::Elsewhere { .. }) = between {
+            warn!(
+                "reach",
+                "players who join by the address do not get in: {between}"
+            );
+        }
+    } else if let Some(between) = between {
+        warn!(
+            "reach",
+            "players from the internet do not get in: the router shows this server at another port to each address ({}), and {between}",
+            seen.address
+        );
     } else {
         warn!(
             "reach",
-            "the router shows this server at another port to each address ({}): players get in only if the port is forwarded (by hand, or with upnp = true under [network])",
+            "the router shows this server at another port to each address ({}): players get in only if the port is forwarded (by hand, or with upnp = true under [network]); where the internet provider shares one address among customers no port can be forwarded, and {WHAT_WORKS}",
             seen.address
         );
     }
@@ -343,22 +373,22 @@ impl Hub {
             Some(None) => "home network: no free port".to_owned(),
             None => "home network off".to_owned(),
         };
+        let seen = *self.reach.outside.read().unwrap_or_else(|e| e.into_inner());
         let router = self.reach.router.get().map_or_else(
             || "UPnP off".to_owned(),
-            |router| format!("UPnP port {}", router.port()),
+            |router| {
+                let between = Between::of(router.outside(), seen.map(|seen| seen.address.ip()));
+                let between = between.map_or_else(String::new, |it| format!(" ({})", it.short()));
+                format!("UPnP port {}{between}", router.port())
+            },
         );
-        let outside = self
-            .reach
-            .outside
-            .read()
-            .unwrap_or_else(|e| e.into_inner())
-            .map_or_else(
-                || "outside unknown".to_owned(),
-                |outside| match outside.steady {
-                    true => format!("outside {} (punchable)", outside.address),
-                    false => format!("outside {} (the port changes)", outside.address),
-                },
-            );
+        let outside = seen.map_or_else(
+            || "outside unknown".to_owned(),
+            |outside| match outside.steady {
+                true => format!("outside {} (punchable)", outside.address),
+                false => format!("outside {} (the port changes)", outside.address),
+            },
+        );
         match self.relays_line() {
             Some(relays) => format!("{lan} · {router} · {relays}"),
             None => format!("{lan} · {router} · {outside}"),

@@ -8,14 +8,14 @@ section: Configuration
 
 # Anti-cheat
 
-Two things keep a server fair. The first is always there: **the server's own rules**. Your server
-decides damage, health, seats, pickups and money itself and refuses what a game may not say, so
-much of what a cheat wants is simply not possible. The second is the **anti-cheat**: a program
-of its own that ROME VI ships beside the server and that looks for players who cheat.
+What keeps your server fair is **the server's own rules**: it decides damage, health, seats, pickups
+and money itself and refuses what a game may not say, so much of what a cheat wants is simply not
+possible.
 
-> The anti-cheat program is not part of the server's package yet. Until it is, the log says at
-> start `This server runs without anti-cheat detection: only the server's own rules apply.` The
-> flags, the settings and the commands below work already, for what your resources report.
+> **ROME VI's anti-cheat program is not part of this version.** Nothing looks for players who cheat,
+> on the server or on a player's PC, and the log says so at start: `This server runs without
+> anti-cheat detection: only the server's own rules apply.` The flags, the settings and the commands
+> below work for what your own resources report.
 
 ## Flags
 
@@ -38,7 +38,7 @@ cheat's author learns most from being told what gave them away.
 
 ## Recording first
 
-By default the server only **records** (`anticheat_mode record`): what the anti-cheat says is
+By default the server only **records** (`anticheat_mode record`): what your resources report is
 kept, and raises no flag, tells no resource and removes nobody. Switch to `live` when you want
 flags to count:
 
@@ -46,10 +46,6 @@ flags to count:
 [anticheat]
 mode = "live"
 ```
-
-There is no setting that turns the anti-cheat, its records or its reports to ROME VI off, and
-none that lets a game without its checks into your server. A ban by ROME VI holds on every
-server; yours cannot lift it.
 
 ## Settings
 
@@ -95,16 +91,7 @@ something the server cannot see it did should say so with `AntiCheat.Exempt`; th
 [developers' page](../developers/anti-cheat.md) shows how. A resource that exempts everyone all
 the time stands out in `anticheat`.
 
-## If it stops
+## What is kept
 
-The anti-cheat runs in a process of its own beside the server. If it ends, your server goes on with
-its own rules, says so in the log, and starts it again: after one second, then after longer and
-longer waits of up to five minutes. You need to do nothing. `status` and `anticheat` say how it
-stands.
-
-## What it uses and keeps
-
-It is told what your server sees anyway: how players move, shoot, drive and are hurt, the packets
-of their games, how their connections do, and what your resources did to them. No chat, no voice,
-nothing a page or a script says, and no address. Your server keeps the flags, and for 90 days the
-records behind them, in `db/world.sqlite`.
+Your server keeps the flags, and for 90 days the records behind them, in `db/world.sqlite`. Nothing of
+them is sent to ROME VI.

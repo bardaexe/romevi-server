@@ -174,3 +174,16 @@ fn no_router_answering_is_said_so() {
         Problem::NoRouter
     );
 }
+
+#[test]
+fn a_closed_port_does_not_end_the_search() {
+    // Windows tells of a closed port as a failed read of the next answer.
+    let closed = UdpSocket::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let wait = Duration::from_millis(200);
+    let started = std::time::Instant::now();
+    assert_eq!(open(46060, closed, wait).unwrap_err(), Problem::NoRouter);
+    assert!(started.elapsed() >= wait, "it gave up before its time");
+}

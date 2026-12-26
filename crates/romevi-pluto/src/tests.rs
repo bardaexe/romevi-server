@@ -180,3 +180,75 @@ fn a_keyword_is_a_field_after_safe_navigation_without_a_warning() {
     lua.load("local class = 1 return class").exec().unwrap();
     assert!(warnings.lock().unwrap().contains("non-portable name"));
 }
+
+#[test]
+fn a_compiled_file_is_the_function_its_source_gives() {
+    let _alone = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(|held| held.into_inner());
+    let source = "local first, second = ...
+        shared = (shared ?? 0) + first
+        class Point
+            x = 7
+        end
+        local long = ('text'):rep(3) .. [[ a constant longer than the forty bytes of a short string ]]
+        return function() return shared, second, new Point().x, #long, 0.5, math.maxinteger end";
+    let compiled = Compiled::new(source, "=api/test.lua").unwrap();
+    // Many states, in either mode, each with globals of its own.
+    for compatible in [false, true, false] {
+        let lua = state();
+        set_compatible(&lua, compatible).unwrap();
+        lua.gc_stop();
+        let of = |function: mlua::Function| {
+            let inner: mlua::Function = function.call((2, "b")).unwrap();
+            lua.gc_collect().unwrap();
+            inner.call::<(i64, String, i64, i64, f64, i64)>(()).unwrap()
+        };
+        let (shared, second, x, length, half, most) = of(compiled.function(&lua).unwrap());
+        assert_eq!((shared, second.as_str(), x), (2, "b", 7));
+        assert_eq!((half, most), (0.5, i64::MAX));
+        assert!(length > 40);
+        // A second one in the same state sees the first one's global.
+        assert_eq!(of(compiled.function(&lua).unwrap()).0, 4);
+        assert_eq!(lua.globals().get::<i64>("shared").unwrap(), 4);
+    }
+    assert!(Compiled::new("local x = = 1", "=api/test.lua").is_err());
+}
+
+#[test]
+fn an_error_in_a_compiled_file_names_its_file_and_line() {
+    let _alone = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(|held| held.into_inner());
+    let source = "local nothing\n\nreturn nothing.field";
+    let compiled = Compiled::new(source, "=api/test.lua").unwrap();
+    let lua = state();
+    let text = lua.load(source).set_name("=api/test.lua").exec();
+    let loaded = compiled.function(&lua).unwrap().call::<()>(());
+    let message = |result: mlua::Result<()>| {
+        let error = result.unwrap_err().to_string();
+        error.lines().next().unwrap().to_owned()
+    };
+    let loaded = message(loaded);
+    assert_eq!(loaded, message(text));
+    assert!(
+        loaded.contains("api/test.lua:3:") && loaded.contains("'nothing'"),
+        "{loaded}"
+    );
+}
+
+#[test]
+fn a_state_still_refuses_bytecode() {
+    let _alone = ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(|held| held.into_inner());
+    let lua = state();
+    // A compiled file was loaded there before: that opens nothing to a script.
+    let compiled = Compiled::new("return 1", "=api/test.lua").unwrap();
+    assert_eq!(compiled.function(&lua).unwrap().call::<i64>(()).unwrap(), 1);
+    let chunk = lua.load("return 1").into_function().unwrap().dump(false);
+    assert!(chunk.starts_with(b"\x1bLua"));
+    for mode in [mlua::ChunkMode::Binary, mlua::ChunkMode::Text] {
+        assert!(lua.load(&chunk[..]).set_mode(mode).into_function().is_err());
+    }
+}

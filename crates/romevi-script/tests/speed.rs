@@ -102,6 +102,13 @@ fn speed_report() {
     );
 
     println!("--- through the API");
+    // What each case below holds too: the API is loaded for every resource.
+    let start = through_the_api("print('done')");
+    println!(
+        "{:<28} {:>9.1} ms",
+        "a resource starts",
+        start.as_secs_f64() * 1000.0
+    );
     let calls = through_the_api(&format!(
         "Thread.Create(function()
             for i = 1, {PRIMITIVE_CALLS} do

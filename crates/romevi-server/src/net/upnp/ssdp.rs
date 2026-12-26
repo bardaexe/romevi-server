@@ -37,6 +37,15 @@ const DESCRIPTION_WITHIN: Duration = Duration::from_secs(3);
 /// The `http://` that starts every address a router gives.
 const HTTP: &str = "http://";
 
+/// How long to wait after a failed read, so that one which fails again and again costs nothing.
+const AFTER_A_FAILED_READ: Duration = Duration::from_millis(10);
+
+/// Whether a read ended because nothing came in its time.
+fn is_wait_over(error: &std::io::Error) -> bool {
+    use std::io::ErrorKind;
+    matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut)
+}
+
 /// The first router that answers a search sent to `search`, within `wait`: its control address
 /// and service.
 pub(crate) fn find(search: SocketAddr, wait: Duration) -> Option<Router> {
@@ -53,8 +62,15 @@ pub(crate) fn find(search: SocketAddr, wait: Duration) -> Option<Router> {
         socket
             .set_read_timeout(Some(left.max(Duration::from_millis(1))))
             .ok()?;
-        let Ok((read, from)) = socket.recv_from(&mut buffer) else {
-            return None;
+        let (read, from) = match socket.recv_from(&mut buffer) {
+            Ok(received) => received,
+            Err(error) if is_wait_over(&error) => return None,
+            // A closed port that answered the search, which Windows reports as a failed read: the
+            // router may still answer.
+            Err(_) => {
+                std::thread::sleep(AFTER_A_FAILED_READ);
+                continue;
+            }
         };
         let Some(location) = location(&buffer[..read], from.ip()) else {
             continue;

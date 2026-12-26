@@ -3797,7 +3797,8 @@ function Native_Clock.PAUSE_CLOCK(toggle, unused) end
 ---```lua
 ---Command.Register('set-clock-date', function(player)
 ---    if not player then return end
----    player.Native.Clock.SET_CLOCK_DATE(14, 12, 2026)
+---    -- The game counts the months from 0: 11 is December.
+---    player.Native.Clock.SET_CLOCK_DATE(14, 11, 2026)
 ---end)
 ---```
 ---@param day integer int

@@ -21,7 +21,8 @@
 - Broken and looted objects of the map, torn doors, burst tyres and missing windows are the same in every player's game.
 - Every player sees the same traffic light at a junction at the same moment.
 - You decide whether the items the game lays out can be taken, and whether shops, registers and safes can be robbed.
-- Bots for testing, a relay for servers that cannot open a port, and a container image.
+- Bots for testing, with health and armour: they take hits, die, and shoot at a player with the weapon a resource gives them.
+- A relay for servers that cannot open a port, and a container image.
 - A resource can keep a blip's icon on the big map however far out a player zooms.
 - Resources can draw text on each player's screen in the game's own fonts: https://docs.romevi.net/developers/screen-text
 - Resources can play the game's particle effects, once or lasting, for every player near them: https://docs.romevi.net/developers/particle-effects
@@ -33,8 +34,10 @@
 
 **Improved**
 - A resource that does not start is listed by `resources` on the console, with its reason.
+- Resources start faster: the server prepares its own script files once instead of for every resource.
 - The server window says when a message from a player's game could not be understood.
 - The server says at start how much network buffer the system gives it, and on Linux how to raise it when it is too small for a busy server.
+- The server says when your internet provider shares one address among its customers, so that no port can be opened, and what works then.
 - Moving pages are drawn with the game's own frames.
 - Notices are shown whole, up to 200 letters, instead of being cut.
 - A connection that nobody uses is closed after 90 seconds.
@@ -55,5 +58,7 @@
 - Long notifications were cut for players who use larger text in the game's settings.
 - Headings and rotations are degrees in every function of ROME VI, given and taken, and every game shows what a resource turns as asked. Only the game's own natives count radians.
 - A player whose game takes the server's messages too slowly no longer makes the server use more and more memory.
+- With UPnP on, the server on Windows no longer gives up the search for your router too early.
+- On Linux, a power cut while the server installs a new build no longer leaves its folder without the program.
 
 Everything in detail: https://docs.romevi.net/owners/updating and, for script developers, https://docs.romevi.net/developers/migrating

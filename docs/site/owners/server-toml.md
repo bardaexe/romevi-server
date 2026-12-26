@@ -207,6 +207,16 @@ the next few are tried; the server list uses the port the router gave. The log s
 was already there (made by hand) is used and left in place. UPnP is off unless you turn it on:
 a server never opens your router by itself.
 
+**When no port can be opened.** Some internet providers share one public address among several
+customers (often called carrier-grade NAT; the router's own address outside then lies between
+`100.64.0.0` and `100.127.255.255`). A port forwarded in such a router, by hand or by UPnP, is not
+open to the internet. With `network.upnp = true` the log says so when the router tells its
+address outside: `that does not open the port to the internet: your internet provider shares one
+public address among several customers`. The same shows when another router stands before yours;
+then the port has to be forwarded on that one too. What works behind a shared address: players
+from the server list, as long as `reach` says `(punchable)`, [your own relay](relay.md), or a
+virtual network with your friends. Some providers give you an address of your own if you ask.
+
 **No forwarded port at all (hole punching).** Most home routers let a datagram in only from an
 address the PC inside sent to first. Every 20 seconds the server asks two STUN servers, one
 after the other, where your router puts it outside (`stun.cloudflare.com` and
@@ -990,8 +1000,8 @@ size = [40, 30, 15]
 | [`anticheat.trust_strong = ["names"]`](ref:setting/anticheat_trust_strong) | Resources whose reports may make a player `suspect` | none | `set anticheat_trust_strong` |
 | [`anticheat.trust_proof = ["names"]`](ref:setting/anticheat_trust_proof) | Resources whose reports may make a player `confirmed` | none | `set anticheat_trust_proof` |
 
-The [Anti-cheat](anti-cheat.md) page says what flags are and what to do with them. No setting turns
-the anti-cheat off.
+The [Anti-cheat](anti-cheat.md) page says what flags are and what to do with them. ROME VI's own
+anti-cheat program is not part of this version: the settings are for what your resources report.
 
 ```toml
 [anticheat]

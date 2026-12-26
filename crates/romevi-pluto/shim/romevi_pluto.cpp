@@ -11,6 +11,12 @@
 #include "lauxlib.h"
 #include "lualib.h"
 #include "lstate.h"
+#include "lfunc.h"
+#include "lgc.h"
+#include "lapi.h"
+#include "ltable.h"
+#include "lundump.h"
+#include "lzio.h"
 
 #include <atomic>
 #include <cstdio>
@@ -299,6 +305,47 @@ extern "C" void romevi_pluto_count_loops (lua_State *L) {
 // Pluto's compatible mode for the whole state: its new keywords are plain names.
 extern "C" void romevi_pluto_set_compatible (lua_State *L, int compatible) {
   G(L)->setCompatibilityMode(compatible != 0);
+}
+
+// ---- ROME VI's own compiled files ----
+
+// A chunk in memory, handed to Pluto's reader in one piece.
+struct Chunk {
+  const char *bytes;
+  size_t size;
+};
+
+static const char *read_chunk (lua_State *L, void *data, size_t *size) {
+  (void)L;
+  Chunk *chunk = static_cast<Chunk *>(data);
+  *size = chunk->size;
+  chunk->size = 0;
+  return *size == 0 ? nullptr : chunk->bytes;
+}
+
+// Pushes the function of a binary chunk this process made from its own source (`Compiled` in
+// src/lib.rs). Pluto's loader refuses every binary chunk (`PLUTO_DISABLE_COMPILED`), and goes on
+// doing so: this calls the step behind that refusal, as `f_parser` in ldo.cpp would, and nothing a
+// script can reach leads here. A damaged chunk could do anything, so never give it bytes from
+// elsewhere.
+extern "C" void romevi_pluto_load_compiled (lua_State *L, const char *bytes, size_t size, const char *name) {
+  luaL_checkstack(L, 4, nullptr);
+  Chunk chunk { bytes, size };
+  ZIO stream;
+  luaZ_init(L, &stream, read_chunk, &chunk);
+  if (zgetc(&stream) != LUA_SIGNATURE[0])
+    luaL_error(L, "not a compiled file");
+  Table *anchor = luaH_new(L);  /* holds what is loaded until the function does */
+  sethvalue2s(L, L->top.p, anchor);
+  api_incr_top(L);
+  LClosure *function = luaU_undump(L, &stream, anchor, name, 0);
+  setclLvalue2s(L, L->top.p, function);
+  api_incr_top(L);
+  luaF_initupvals(L, function);
+  lua_remove(L, -2);
+  lua_pushglobaltable(L);  /* its first upvalue is the globals, as `lua_load` sets it */
+  if (lua_setupvalue(L, -2, 1) == nullptr)
+    lua_pop(L, 1);
 }
 
 // The blocks Pluto's C++ code holds on the C++ heap, outside the state's memory limit. The
