@@ -98,6 +98,7 @@ fn a_bucket_change_leaves_the_player_s_cars_in_the_old_bucket() {
         place: [0.0; 3],
         adopted,
         simulating: Some(true),
+        taken_over: false,
         generation: 1,
         wrecked: false,
         held: Default::default(),

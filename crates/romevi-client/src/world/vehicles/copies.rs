@@ -35,6 +35,8 @@ pub(super) struct Copy {
     pub(super) adopted: bool,
     /// This game simulates it.
     pub(super) simulating: Option<bool>,
+    /// This game was just given it by another, and has not taken up its state yet.
+    pub(super) taken_over: bool,
     /// The generation this game took up.
     pub(super) generation: u32,
     /// Shown as a wreck here.
@@ -163,6 +165,7 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         place: [0.0; 3],
         adopted: false,
         simulating: None,
+        taken_over: false,
         generation: 0,
         wrecked: false,
         held: HeldDoors::default(),

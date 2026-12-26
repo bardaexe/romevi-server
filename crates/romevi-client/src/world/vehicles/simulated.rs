@@ -6,7 +6,8 @@
 
 use std::time::Instant;
 
-use romevi_session::entity::{self, PackedBody, Report, Take, door};
+use romevi_session::entity::{self, Body, PackedBody, Report, Take, door, take};
+use romevi_session::remote::{self, INTERPOLATION_DELAY};
 use serde_json::Value;
 
 use crate::game::Game;
@@ -35,7 +36,11 @@ pub(super) fn simulate(
     if copy.generation != shared.generation && !shared.detail.vehicle_detail().frozen {
         let_go(game, vehicle);
     }
+    let over = std::mem::take(&mut copy.taken_over);
     if let Some(mut take) = to_take(copy, shared) {
+        if over && goes_on(game, vehicle, &shared.body) {
+            take.parts &= !(take::POSITION | take::HEADING | take::TILT);
+        }
         take.doors &= there;
         let swinging = take_up(game, vehicle, (&shared.body, take), there);
         copy.held.hold(swinging, shared.body.doors, now);
@@ -58,6 +63,19 @@ pub(super) fn simulate(
             body,
         });
     }
+}
+
+/// Whether the copy goes on from where it is when this game gets it: its speed explains how far it is
+/// from there (a copy follows a little behind). Put there, a fast car would leap forward.
+fn goes_on(game: &Game, vehicle: &Value, wanted: &Body) -> bool {
+    super::follow::read(game, vehicle).is_some_and(|seen| {
+        let copy = Body {
+            position: seen.position,
+            velocity: seen.velocity,
+            ..*wanted
+        };
+        remote::on_its_way(wanted, &copy, INTERPOLATION_DELAY)
+    })
 }
 
 /// What `copy` takes up of the server's state now, if anything: what a new generation names, and the

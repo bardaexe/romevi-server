@@ -99,28 +99,47 @@ fn a_copy_asleep_where_its_car_no_longer_stands_is_put_there() {
     );
 }
 
+/// `asleep`, at `x`.
+fn copy_at(x: f32) -> Seen {
+    Seen {
+        position: [x, 0.0, 0.0],
+        ..asleep(0.0)
+    }
+}
+
 #[test]
 fn one_that_is_pushed_there_or_near_enough_or_driven_is_not() {
     let start = Instant::now();
-    let later = start + ASLEEP_BESIDE * 2;
-    let mut rolling = asleep(0.0);
-    rolling.velocity = [2.0, 0.0, 0.0];
     let mut going = stands_at(5.0);
     going.velocity = [3.0, 0.0, 0.0];
-    for (seen, wanted) in [
-        (rolling, stands_at(5.0)),
-        (asleep(0.0), stands_at(0.2)),
-        (asleep(0.0), going),
-    ] {
+    for wanted in [stands_at(0.2), going] {
         let mut waking = Waking::default();
-        assert!(!waking.beside(&seen, &wanted, start));
-        assert!(!waking.beside(&seen, &wanted, later));
+        assert!(!waking.beside(&asleep(0.0), &wanted, start));
+        assert!(!waking.beside(&asleep(0.0), &wanted, start + ASLEEP_BESIDE * 2));
     }
-    // Pushed for a moment in between: counted anew.
+    // The push closes half the gap each half second, looked at ten times a second.
     let mut waking = Waking::default();
-    assert!(!waking.beside(&asleep(0.0), &stands_at(5.0), start));
-    assert!(!waking.beside(&rolling, &stands_at(5.0), start + ASLEEP_BESIDE / 2));
-    assert!(!waking.beside(&asleep(0.0), &stands_at(5.0), start + ASLEEP_BESIDE));
+    for tenth in 0..60u32 {
+        let x = 5.0 - 5.0 * 0.5f32.powf(tenth as f32 / 5.0);
+        let now = start + Duration::from_millis(u64::from(tenth) * 100);
+        assert!(!waking.beside(&copy_at(x), &stands_at(5.0), now), "{x}");
+    }
+}
+
+#[test]
+fn one_that_moves_a_little_and_is_caught_is_put_there() {
+    let start = Instant::now();
+    let mut waking = Waking::default();
+    let puts: Vec<u32> = (0..40)
+        .filter(|tenth| {
+            // A metre in the first second, then no further, though its speed reads as pushed.
+            let mut copy = copy_at((*tenth as f32 / 10.0).min(1.0));
+            copy.velocity = [2.0, 0.0, 0.0];
+            let now = start + Duration::from_millis(u64::from(*tenth) * 100);
+            waking.beside(&copy, &stands_at(5.0), now)
+        })
+        .collect();
+    assert!(puts.first().is_some_and(|first| *first <= 21), "{puts:?}");
 }
 
 #[test]

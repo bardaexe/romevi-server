@@ -141,9 +141,7 @@ impl EntityTrack {
         if self.latest.generation != generation || render >= at {
             return newest;
         }
-        let fastest = speed(newest.velocity).max(speed(drawn.velocity));
-        let went = fastest * ((self.heard - render) / MILLISECONDS) as f32;
-        if apart(newest.position, drawn.position) > went * GAP_OF_SPEED + GAP_AT_REST {
+        if !on_its_way(&newest, drawn, self.heard - render) {
             return newest;
         }
         Body {
@@ -387,6 +385,14 @@ impl Remotes {
             Some((raw, at)) => at + f64::from(time.wrapping_sub(raw) as i32),
         }
     }
+}
+
+/// Whether the speed of something explains the gap between where it is (`newest`) and where it was or is
+/// drawn, `late` milliseconds behind: it is on its way, and no script moved it.
+pub fn on_its_way(newest: &Body, drawn: &Body, late: f64) -> bool {
+    let fastest = speed(newest.velocity).max(speed(drawn.velocity));
+    let went = fastest * (late / MILLISECONDS) as f32;
+    apart(newest.position, drawn.position) <= went * GAP_OF_SPEED + GAP_AT_REST
 }
 
 /// Farther apart than a vehicle moves between two views.

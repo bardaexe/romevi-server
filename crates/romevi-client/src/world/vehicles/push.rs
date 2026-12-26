@@ -71,7 +71,7 @@ pub(crate) enum Snap {
     Far,
     /// Through the road.
     Under,
-    /// Asleep beside its place, where no velocity moves it (`super::wake`).
+    /// Beside its place, where no velocity brings it nearer: asleep or caught (`super::wake`).
     Asleep,
 }
 
@@ -80,7 +80,7 @@ impl Snap {
         match self {
             Self::Far => "far off",
             Self::Under => "under the road",
-            Self::Asleep => "asleep beside its place",
+            Self::Asleep => "beside its place, and no nearer",
         }
     }
 }

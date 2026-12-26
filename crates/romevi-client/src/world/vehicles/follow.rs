@@ -113,7 +113,8 @@ pub(super) fn follow(game: &Game, vehicle: &Value, copy: &mut Copy, shared: &Sha
     }
 }
 
-/// `plan`, or put in place: a copy asleep on its wheels beside where its car stands (`super::wake`).
+/// `plan`, or put in place: a copy on its wheels beside where its car stands, which the push brings no
+/// nearer (`super::wake`).
 fn beside(
     plan: Plan,
     following: &mut Following,
@@ -300,7 +301,7 @@ fn log_summary(shared: &Shared, summary: &Summary, wanted: &Body) {
 }
 
 /// The copy as the game has it; none when the game does not answer.
-fn read(game: &Game, vehicle: &Value) -> Option<Seen> {
+pub(super) fn read(game: &Game, vehicle: &Value) -> Option<Seen> {
     let position = game.vector(
         native!("GET_ENTITY_COORDS"),
         &[vehicle.clone(), json!(true)],
