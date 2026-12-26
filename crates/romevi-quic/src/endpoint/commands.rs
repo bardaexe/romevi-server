@@ -169,6 +169,7 @@ impl Endpoint {
                 };
                 entry.queued_datagrams = false;
                 let Some(owner) = entry.handle.upgrade() else {
+                    entry.early_datagrams = true;
                     continue;
                 };
                 if let Some(data) = entry.conn.datagrams().recv() {
