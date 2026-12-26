@@ -454,6 +454,7 @@ server	body poses	romevi-game: static WRITTEN: Mutex<Vec<(u64, Instant)>> = Mute
 run	the game's swap chains, as a mod	romevi-client: static CHAINS: Mutex<Chains> = Mutex::new(Chains { all: BTreeMap::new(), last: 0, })
 run	how the framework hosts itself, as a mod	romevi-client: static CREATE: AtomicUsize = AtomicUsize::new(0)
 run	the cursor the pages ask for, set each frame	romevi-client: static CURSOR: AtomicU32 = AtomicU32::new(0)
+run	how the framework hosts itself, as a mod	romevi-client: static FAILED: AtomicBool = AtomicBool::new(false)
 run	how the framework hosts itself, as a mod	romevi-client: static FIRED: AtomicBool = AtomicBool::new(false)
 run	how the framework hosts itself, as a mod	romevi-client: static GET: OnceLock<usize> = OnceLock::new()
 run	what the pages hold, set each frame	romevi-client: static HELD: AtomicU32 = AtomicU32::new(0)

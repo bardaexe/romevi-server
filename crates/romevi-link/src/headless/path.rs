@@ -329,7 +329,7 @@ mod tests {
         assert_eq!(error("0,0,0,0,0\nseconds,x,y,z,heading").line, 2);
         assert_eq!(
             error("0,0,0,0,0\n1,0,0,0,0\nnope").to_string(),
-            "line 3: a line has 5 columns: seconds,x,y,z,heading"
+            "line 3: a line has 5 columns, seconds,x,y,z,heading, and may have a sixth, what it does"
         );
     }
 }

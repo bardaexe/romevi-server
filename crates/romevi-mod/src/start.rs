@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use romevi_abi::runtimes;
 
 use crate::package::Package;
-use crate::{hold, home, log, manifest, os, package, update};
+use crate::{hold, home, join, log, manifest, os, package, update};
 
 /// DLL_PROCESS_ATTACH
 const LOADED: u32 = 1;
@@ -51,10 +51,14 @@ unsafe extern "system" fn DllMain(module: *mut c_void, reason: u32, _: *mut c_vo
             .name("romevi-mod".into())
             .spawn(move || {
                 let ran = std::panic::catch_unwind(|| run(held));
-                hold::release();
-                if let Err(why) = ran.unwrap_or(Err("it failed".into())) {
+                let ran = ran.unwrap_or(Err("it failed".into()));
+                if let Err(why) = &ran {
                     log::line(&format!("ROME VI stays off in this game: {why}"));
                 }
+                if !matches!(ran, Ok(true)) && join::asked() {
+                    join::close_instead(ran.is_ok());
+                }
+                hold::release();
             });
         if started.is_err() {
             hold::release();
@@ -63,7 +67,8 @@ unsafe extern "system" fn DllMain(module: *mut c_void, reason: u32, _: *mut c_vo
     1
 }
 
-fn run(held: bool) -> Result<(), String> {
+/// Whether ROME VI is in the game; not when no complete version is there.
+fn run(held: bool) -> Result<bool, String> {
     let folder = |name: &str| std::env::var_os(name).map(PathBuf::from);
     let home = home::home(folder(home::HOME_VARIABLE), folder("LOCALAPPDATA"))
         .ok_or("this Windows user has no folder for programs' data")?;
@@ -92,10 +97,14 @@ fn run(held: bool) -> Result<(), String> {
             "ROME VI stays off in this game: no complete version in {}",
             home.display()
         ));
+        // Whatever is downloaded now comes too late for a join.
+        if join::asked() {
+            return Ok(false);
+        }
         // The title waits for nothing that takes long.
         hold::release();
         update::without_a_version(&home, &versions);
-        return Ok(());
+        return Ok(false);
     };
     let data = home.join(FRAMEWORK_HOME);
     std::fs::create_dir_all(&data).map_err(|error| error.to_string())?;
@@ -106,7 +115,7 @@ fn run(held: bool) -> Result<(), String> {
     }
     host(&package, held)?;
     update::beside(&home, &package);
-    Ok(())
+    Ok(true)
 }
 
 /// Load the framework and let it host itself, then check what it starts later.

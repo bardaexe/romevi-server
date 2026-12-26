@@ -5,6 +5,7 @@
 //! table, the title's input import and the look at what else is in the game.
 
 use super::family::{self, Title};
+use super::unjoined;
 use crate::platform::host::{self, Role};
 use crate::platform::storage;
 
@@ -18,16 +19,20 @@ pub(super) fn attach(title: &Title) {
     match role {
         Role::Online => tracing::info!("this run was started into a server"),
         Role::Idle => tracing::info!("single player: nothing of the game is changed"),
-        Role::Refused => tracing::warn!(
-            "a server was chosen, but this run would write to the player's own saves: it does not \
-             join, and nothing of the game is changed"
-        ),
+        Role::Refused => {
+            tracing::warn!(
+                "a server was chosen, but this run would write to the player's own saves: it does \
+                 not join, and nothing of the game is changed"
+            );
+            unjoined::close_instead(unjoined::Why::OwnSaves);
+        }
     }
     save_scope(role);
     let table = super::host::table(title.base as u64, title.size as u64, title.blake3);
     let code = super::host::registering(|| crate::attach::attach_from(&table));
     if code != 0 {
         tracing::error!("ROME VI did not attach to the title (code {code})");
+        unjoined::close_instead(unjoined::Why::NotStarted);
         return;
     }
     let Some(runtime) = host::other_runtime() else {

@@ -62,6 +62,18 @@ pub fn waiting() -> Words {
     )
 }
 
+/// A game that was started to join a server closes again. `files`: its files are what is wrong, which an
+/// ordinary start puts right.
+pub fn not_joined(files: bool) -> Words {
+    let line = if files {
+        "Some of ROME VI's files are missing or damaged. The game closes now. \
+         Start it once without joining: ROME VI repairs itself. Then join again."
+    } else {
+        "ROME VI could not start in the game. The game closes now. Try to join again."
+    };
+    words("ROME VI could not join the server", line)
+}
+
 pub fn none_yet() -> Words {
     words(
         "ROME VI was not installed",
