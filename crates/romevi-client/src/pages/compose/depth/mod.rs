@@ -31,6 +31,7 @@ use crate::pages::dui::space::View;
 mod follow;
 mod hook;
 mod shape;
+mod tables;
 #[cfg(test)]
 mod tests;
 

@@ -201,7 +201,11 @@ in its `settings.ini`, else 150 nits).
 (`compose/depth/`). It follows two methods of the graphics device, `Barrier` of the command lists and
 `ExecuteCommandLists` of the queues, from the first page in the world on, so it needs nothing of the
 runtime but that it takes the game's depth in and out of drawing with enhanced barriers (VODKA and the
-runtimes of its family do). Without them the pages are drawn over the picture and the log says so. The
+runtimes of its family do). A command list that is
+open has a table of methods of its own, in the list itself, which D3D12Core fills when it is first
+opened: so the methods are followed in every table of D3D12Core that names them and, at each
+submission, in the submitted lists' own (`depth/tables.rs`). Without such barriers the pages are drawn
+over the picture and the log says so, with what was heard. The
 game's HUD lies under these pages here: only ROME VI's own runtime calls `romevi_present_world_v1`,
 before it lays the HUD over the picture.
 

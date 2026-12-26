@@ -211,7 +211,7 @@ impl Follow {
             self.told = Some(false);
             tracing::warn!(
                 "pages in the world: they are drawn over the picture, also over what stands in \
-                 front of them: {}",
+                 front of them: {} ({:?})",
                 if self.refused {
                     "the graphics device could not be followed"
                 } else if self.ready.is_some() {
@@ -220,7 +220,8 @@ impl Follow {
                     "the game's depth picture could not be copied"
                 } else {
                     "no depth picture of the world was found"
-                }
+                },
+                *super::hook::heard()
             );
         }
         State::Over

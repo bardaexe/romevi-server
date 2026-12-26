@@ -356,8 +356,12 @@ fn a_page_in_the_world_is_behind_what_is_nearer() {
         );
         false
     });
+    // The frame's list was made before the device was followed, and opened after.
+    let reopened = hook::heard().calls;
+    assert!(reopened > 0, "a list opened again is not heard");
     // Seen for a while, it is the one followed.
     ran.push(the_game_draws(&stage, &source, 5.0, 50.0, eye(0.0)));
+    assert!(hook::heard().calls > reopened, "a new list is not heard");
     for _ in 0..WINDOW {
         presented();
     }

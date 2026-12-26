@@ -137,8 +137,8 @@ impl Compose {
             return false;
         };
         if !duis.is_empty() {
-            // SAFETY: the caller's list, of the device the game's lists are made on.
-            unsafe { depth::install(device, list) };
+            // SAFETY: the device the game's lists are made on.
+            unsafe { depth::install(device) };
         }
         let depth = world.depth.as_ref();
         // SAFETY: the caller's contract.

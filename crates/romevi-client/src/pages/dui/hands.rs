@@ -90,14 +90,68 @@ impl Unseen {
 
 static UNSEEN: Mutex<Unseen> = Mutex::new(Unseen(None));
 
+/// The game shows its idle camera, which looks away from the page, when the player did nothing for
+/// about 45 seconds (seen in the game), and what a page takes is nothing to it. So this often it is
+/// told of a move, too small and short to be seen: looking about does not count for it.
+const STIR_EVERY: Duration = Duration::from_secs(20);
+/// `INPUT_MOVE_UD`: walk forward (below 0) or back.
+const MOVE_FORWARD: u32 = 0xFDA8_3190;
+/// How far the stick is moved for it, of 1: the idle camera ends, and the player does not step.
+/// Forward, for should the player turn, it is to where the camera looks: to the page.
+const STIR: f32 = -0.002;
+
+/// The moves the game is told of while a page in the world has the focus.
+#[derive(Default)]
+struct Stirred {
+    last: Option<Instant>,
+    /// The stick is still to be let go: while the player's own input is held back, nothing else
+    /// takes the value away again.
+    held: bool,
+}
+
+impl Stirred {
+    /// Where the stick is put in the frame at `now`, if anywhere.
+    fn stick(&mut self, now: Instant) -> Option<f32> {
+        if std::mem::take(&mut self.held) {
+            return Some(0.0);
+        }
+        let due = self
+            .last
+            .is_none_or(|last| now.saturating_duration_since(last) >= STIR_EVERY);
+        due.then(|| {
+            *self = Self {
+                last: Some(now),
+                held: true,
+            };
+            STIR
+        })
+    }
+}
+
+static STIRRED: Mutex<Stirred> = Mutex::new(Stirred {
+    last: None,
+    held: false,
+});
+
 /// Once a frame: a page in the world that has the focus loses it when the player dies, and when it
 /// is out of sight or too far away to be drawn.
 pub(super) fn tick(game: &Game) {
     let mut unseen = UNSEEN.lock().unwrap_or_else(|e| e.into_inner());
     let Some(id) = crate::pages::host::focused_view() else {
         unseen.0 = None;
+        *STIRRED.lock().unwrap_or_else(|e| e.into_inner()) = Stirred::default();
         return;
     };
+    let stick = STIRRED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .stick(Instant::now());
+    if let Some(stick) = stick {
+        game.run(
+            native!("SET_CONTROL_VALUE_NEXT_FRAME"),
+            &[json!(0), json!(MOVE_FORWARD), json!(stick)],
+        );
+    }
     let view = crate::pages::compose::world_seen().flatten();
     let seen = view.is_some_and(|view| duis().get(&id).is_some_and(|dui| dui.shows(&view)));
     let why = if unseen.too_long(seen, Instant::now()) {
@@ -190,6 +244,20 @@ mod tests {
         let away = page(&[("front", quad(100.0, 180.0))]);
         assert_eq!(away.spot(&view(), MIDDLE, None), None);
         assert!(both.shows(&view()) && !away.shows(&view()));
+    }
+
+    #[test]
+    fn the_game_hears_of_a_move_at_once_and_then_now_and_again() {
+        assert_eq!(MOVE_FORWARD, romevi_natives::joaat("INPUT_MOVE_UD"));
+        let start = Instant::now();
+        let mut stirred = Stirred::default();
+        assert_eq!(stirred.stick(start), Some(STIR));
+        // Let go in the next frame, once.
+        assert_eq!(stirred.stick(start), Some(0.0));
+        assert_eq!(stirred.stick(start + STIR_EVERY / 2), None);
+        assert_eq!(stirred.stick(start + STIR_EVERY), Some(STIR));
+        assert_eq!(stirred.stick(start + STIR_EVERY), Some(0.0));
+        assert_eq!(stirred.stick(start + STIR_EVERY), None);
     }
 
     #[test]

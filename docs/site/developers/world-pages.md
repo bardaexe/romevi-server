@@ -178,7 +178,8 @@ chat closes.
 presses a key, not in every frame. How near the player must stand is yours to check, on the server
 too for everything of worth.
 
-The mouse on pages in the world is new and still needs checking in the game.
+While a page has the focus, the game's idle camera, which circles a player who does nothing, stays
+away, so the page is not lost from sight.
 
 ## On the phone's screen
 
@@ -462,7 +463,7 @@ buttons, with
 ## How it is drawn
 
 - What stands nearer to the camera **hides** a surface, pixel by pixel: the player, other people,
-  vehicles, walls and props. This is new and still needs checking in the game.
+  vehicles, walls and props.
 - See-through things do not hide it: glass, smoke, rain and water in front of a sign look as if
   they were behind it.
 - Put a sign on a wall at least 2 centimetres in front of it, and a little more for one that is

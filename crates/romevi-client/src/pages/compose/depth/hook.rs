@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Where the game is done drawing into a depth picture: two methods of Direct3D 12 followed
-//! once a page is in the world. `ID3D12GraphicsCommandList7::Barrier`, by which every runtime
-//! says that a texture goes from drawing to being read, gets the copy right behind it in the same
-//! list; `ID3D12CommandQueue::ExecuteCommandLists` says when that list is on its way.
+//! ([`tables`]) once a page is in the world. `ID3D12GraphicsCommandList7::Barrier`, by which every
+//! runtime says that a texture goes from drawing to being read, gets the copy right behind it in the
+//! same list; `ID3D12CommandQueue::ExecuteCommandLists` says when that list is on its way.
 
 use std::ffi::c_void;
 use std::mem::offset_of;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use romevi_game::image::Image;
 use romevi_game::viewport::{self, Eye};
@@ -19,7 +20,7 @@ use windows::core::{IUnknown, Interface};
 use super::super::device::transition;
 use super::follow::{Follow, Place, Slot};
 use super::shape::Shape;
-use super::{WANTED, follow};
+use super::{WANTED, follow, tables};
 
 /// `Barrier(list, count, groups)` and `ExecuteCommandLists(queue, count, lists)`.
 type Barrier = unsafe extern "system" fn(*mut c_void, u32, *const D3D12_BARRIER_GROUP);
@@ -28,6 +29,8 @@ type Execute = unsafe extern "system" fn(*mut c_void, u32, *const *mut c_void);
 /// The two methods before ours, 0 until followed.
 static BARRIER: AtomicUsize = AtomicUsize::new(0);
 static EXECUTE: AtomicUsize = AtomicUsize::new(0);
+/// Where lists have a table of their own, once followed.
+static OWN: OnceLock<tables::Own> = OnceLock::new();
 /// Whether following was tried (once a game run).
 static TRIED: AtomicBool = AtomicBool::new(false);
 /// Whether a list with a copy waits to be submitted.
@@ -39,16 +42,13 @@ const ALL: u32 = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
 /// Follow the methods of every list and queue of `device`'s kind, once a game run.
 ///
 /// # Safety
-/// `device` and `list` are live, and the game's own lists are made on the same device.
-pub(in crate::pages::compose) unsafe fn install(
-    device: &ID3D12Device,
-    list: &ID3D12GraphicsCommandList,
-) {
+/// `device` is live, and the game's own lists are made on the same device.
+pub(in crate::pages::compose) unsafe fn install(device: &ID3D12Device) {
     if TRIED.swap(true, Ordering::AcqRel) {
         return;
     }
-    // SAFETY: the caller's objects.
-    if let Err(error) = unsafe { follow_methods(device, list) } {
+    // SAFETY: the caller's object.
+    if let Err(error) = unsafe { follow_methods(device) } {
         tracing::warn!("pages in the world: the graphics device cannot be followed: {error}");
         super::follow().refused = true;
     }
@@ -56,20 +56,30 @@ pub(in crate::pages::compose) unsafe fn install(
 
 /// # Safety
 /// As [`install`].
-unsafe fn follow_methods(
-    device: &ID3D12Device,
-    list: &ID3D12GraphicsCommandList,
-) -> Result<(), String> {
+unsafe fn follow_methods(device: &ID3D12Device) -> Result<(), String> {
+    let said = |error: windows::core::Error| error.to_string();
+    // SAFETY: a queue and a closed list, made only to read their method tables.
+    let (queue, list) = unsafe {
+        let queue: ID3D12CommandQueue = device
+            .CreateCommandQueue(&D3D12_COMMAND_QUEUE_DESC {
+                Type: D3D12_COMMAND_LIST_TYPE_DIRECT,
+                ..Default::default()
+            })
+            .map_err(said)?;
+        let allocator: ID3D12CommandAllocator = device
+            .CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT)
+            .map_err(said)?;
+        let list: ID3D12GraphicsCommandList = device
+            .CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, &allocator, None)
+            .map_err(said)?;
+        if let Some(own) = tables::Own::of(list.as_raw()) {
+            let _ = OWN.set(own);
+        }
+        list.Close().map_err(said)?;
+        (queue, list)
+    };
     let list: ID3D12GraphicsCommandList7 =
         list.cast().map_err(|_| "no enhanced barriers".to_owned())?;
-    // SAFETY: a queue made only to read its method table, which all queues share.
-    let queue: ID3D12CommandQueue = unsafe {
-        device.CreateCommandQueue(&D3D12_COMMAND_QUEUE_DESC {
-            Type: D3D12_COMMAND_LIST_TYPE_DIRECT,
-            ..Default::default()
-        })
-    }
-    .map_err(|error| error.to_string())?;
     // SAFETY: live objects and the places of these methods in their tables. The queue first: a copy
     // is recorded only where its list will be heard of.
     unsafe {
@@ -88,26 +98,69 @@ unsafe fn follow_methods(
     }
 }
 
-/// Put `ours` in the method table of `object`, at `offset` bytes; what was there goes in
-/// `original`.
+/// Put `ours` in place of the method at `offset` bytes of `object`'s table, in every table of
+/// Direct3D's that names it ([`tables`]); the method goes in `original`.
 ///
 /// # Safety
-/// `object` is a live COM object whose table has a method of `ours`' kind at `offset`.
+/// `object` is a live COM object, no open list, whose table has a method of `ours`' kind at
+/// `offset`.
 unsafe fn swap(
     object: *mut c_void,
     offset: usize,
     original: &AtomicUsize,
     ours: usize,
 ) -> Result<(), String> {
-    // SAFETY: a COM object starts with the address of its table.
-    let slot = unsafe { *(object as *const usize) } + offset;
-    // SAFETY: the table's slot, read before ours goes in so a call sees the method there.
-    original.store(unsafe { *(slot as *const usize) }, Ordering::Release);
-    // SAFETY: an aligned slot of a table; one pointer-sized write.
-    let was = unsafe { romevi_game::callhook::write_slot(slot, ours) }
-        .map_err(|error| error.to_string())?;
-    original.store(was, Ordering::Release);
+    // SAFETY: the caller's contract.
+    let (method, places) = unsafe { tables::named(object, offset) }?;
+    // Before ours goes in, so that a call sees the method there.
+    original.store(method, Ordering::Release);
+    for place in places {
+        // SAFETY: an aligned slot of a table; one pointer-sized write.
+        unsafe { romevi_game::callhook::write_slot(place, ours) }
+            .map_err(|error| error.to_string())?;
+    }
     Ok(())
+}
+
+/// What was heard since a page came into the world, for the log's word on why there is no depth.
+static HEARD: Mutex<Heard> = Mutex::new(Heard::new());
+
+/// See [`HEARD`].
+#[derive(Debug)]
+pub(super) struct Heard {
+    /// Calls of the method followed.
+    pub(super) calls: u64,
+    /// Depth pictures taken in or out of drawing.
+    drawn: u64,
+    /// Those while the game's camera did not read.
+    no_camera: u64,
+    /// The first few that are not of the world's size, and the size wanted.
+    others: Vec<(u64, u32, i32, [u32; 2])>,
+}
+
+impl Heard {
+    /// The most `others` kept.
+    const OTHERS: usize = 8;
+
+    const fn new() -> Self {
+        Self {
+            calls: 0,
+            drawn: 0,
+            no_camera: 0,
+            others: Vec::new(),
+        }
+    }
+
+    fn other(&mut self, desc: &D3D12_RESOURCE_DESC, wanted: [u32; 2]) {
+        let other = (desc.Width, desc.Height, desc.Format.0, wanted);
+        if self.others.len() < Self::OTHERS && !self.others.contains(&other) {
+            self.others.push(other);
+        }
+    }
+}
+
+pub(super) fn heard() -> MutexGuard<'static, Heard> {
+    HEARD.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 /// Every `Barrier` of every list: as asked, then a copy of the world's depth where the game is
@@ -124,6 +177,7 @@ unsafe extern "system" fn on_barrier(
     if !WANTED.load(Ordering::Acquire) || groups.is_null() {
         return;
     }
+    heard().calls += 1;
     // SAFETY: the caller's `count` groups, which the call before took.
     let groups = unsafe { std::slice::from_raw_parts(groups, count as usize) };
     for group in groups {
@@ -140,6 +194,8 @@ unsafe extern "system" fn on_barrier(
                 // A panic must not leave through the game's code; the page is without depth.
                 let _ = std::panic::catch_unwind(|| {
                     let eye = Image::get().and_then(viewport::drawn);
+                    heard().drawn += 1;
+                    heard().no_camera += u64::from(eye.is_none());
                     // SAFETY: an open list that has just taken this barrier.
                     eye.map(|eye| unsafe { used(list, barrier, eye) })
                 });
@@ -159,6 +215,7 @@ pub(super) unsafe fn used(list: *mut c_void, barrier: &D3D12_TEXTURE_BARRIER, ey
     // SAFETY: a live resource's description.
     let desc = unsafe { resource.GetDesc() };
     let Some(shape) = Shape::of(&desc, eye.size) else {
+        heard().other(&desc, eye.size);
         return;
     };
     let mut follow = follow();
@@ -348,6 +405,18 @@ unsafe fn texture_like(
 unsafe extern "system" fn on_execute(queue: *mut c_void, count: u32, lists: *const *mut c_void) {
     // SAFETY: set before the slot was changed; the method that was there.
     let original: Execute = unsafe { std::mem::transmute(EXECUTE.load(Ordering::Acquire)) };
+    if let Some(own) = OWN.get().filter(|_| !lists.is_null()) {
+        let method = BARRIER.load(Ordering::Acquire);
+        let ours = on_barrier as *const () as usize;
+        let offset = offset_of!(ID3D12GraphicsCommandList7_Vtbl, Barrier);
+        // SAFETY: the caller's `count` lists, closed; 0 is before the method is known.
+        for list in unsafe { std::slice::from_raw_parts(lists, count as usize) } {
+            if method != 0 && !list.is_null() {
+                // SAFETY: a live list the game opens again only after this submission.
+                unsafe { own.follow(*list, offset, method, ours) };
+            }
+        }
+    }
     // Named before the call: a list may be gone once it is submitted.
     let named: Vec<usize> = if PENDING.load(Ordering::Acquire) && !lists.is_null() {
         // SAFETY: the caller's `count` lists.
