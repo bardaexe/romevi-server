@@ -129,7 +129,6 @@ src/clock/lights.rs: const DISPLACEMENT_AT: usize = 2
 src/clock/lights.rs: const READ_END: usize = 6
 src/clock/lights.rs: const NEAR_TRIES: usize = 1024
 src/clock/lights.rs: const ALLOCATION_STEP: usize = 0x1_0000
-src/clock/mod.rs: const MENU_ASKS_FOR: Duration = Duration::from_millis(400)
 src/clock/mod.rs: const PAGE: usize = 4096
 src/clock/pause.rs: 0x22269B0
 src/clock/pause.rs: 0x56
@@ -7180,6 +7179,10 @@ src/ui/open_screens.rs: const HIDDEN: u32 = 1
 src/ui/open_screens.rs: const KEPT_VISIBLE: u32 = 2
 src/ui/pause/apps.rs: 0x01C46AD2
 src/ui/pause/apps.rs: 0x72417E17
+src/ui/pause/apps.rs: 0x8646B488
+src/ui/pause/apps.rs: 0x40F57733
+src/ui/pause/apps.rs: 0xD18A333E
+src/ui/pause/apps.rs: 0xB16658E1
 src/ui/pause/apps.rs: 0x20
 src/ui/pause/apps.rs: 0x28
 src/ui/pause/apps.rs: 0x3A

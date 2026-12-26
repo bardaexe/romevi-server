@@ -16,8 +16,11 @@ use crate::image::Image;
 
 /// The pause menu's app: `pause_menu`.
 pub const PAUSE_MENU: u32 = 0x01C4_6AD2;
-/// The Settings screen's app. (Its name is not known; the hash is the one its row opens.)
+/// The Settings screen's app: `settings_menu`.
 pub const SETTINGS: u32 = 0x7241_7E17;
+/// The pages the pause menu opens, each an app of its own: `map`, `progress`, `help_menu`, and one
+/// whose name is not known. While one is up, the pause menu's own app is not on screen.
+pub const PAGES: [u32; 5] = [0x8646_B488, 0x40F5_7733, 0xD18A_333E, 0xB166_58E1, SETTINGS];
 
 /// The manager's table of apps, and how many it holds (16 bits).
 const TABLE: u64 = 0x20;

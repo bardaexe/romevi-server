@@ -34,9 +34,7 @@ pub mod slow_time;
 #[cfg(test)]
 mod tests;
 
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
 
 use crate::image::Image;
 
@@ -108,30 +106,6 @@ pub fn active() -> (bool, bool) {
 /// `title+0x… (kind N)`, with `, refused` inside the brackets for one the hook refused.
 pub fn pause_calls(image: &Image) -> Vec<String> {
     pause::new_calls(image.base as usize)
-}
-
-/// A menu refused its token counts as open for this long after it last asked: longer than a slow
-/// frame, so what is hidden under it does not flash up.
-const MENU_ASKS_FOR: Duration = Duration::from_millis(400);
-
-/// When a menu was last seen asking for a pause token it was refused.
-static MENU_ASKED: Mutex<Option<Instant>> = Mutex::new(None);
-
-/// Whether the pause menu or the map is open while the clock is shared: refused their token, they
-/// ask for it again as long as they are open. The map is told by nothing else then, as the pause
-/// it would have made is refused.
-pub fn menu_open() -> bool {
-    let now = Instant::now();
-    let mut asked = MENU_ASKED.lock().unwrap_or_else(|e| e.into_inner());
-    if pause::asked() {
-        *asked = Some(now);
-    }
-    still_open(*asked, now)
-}
-
-/// Whether a menu that last asked at `asked` counts as open at `now`.
-fn still_open(asked: Option<Instant>, now: Instant) -> bool {
-    asked.is_some_and(|at| now.saturating_duration_since(at) < MENU_ASKS_FOR)
 }
 
 /// Whether a slow-motion source was kept at full speed since the last time this was asked.
