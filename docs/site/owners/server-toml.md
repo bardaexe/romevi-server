@@ -265,7 +265,8 @@ connect, the round trip, the players through it and what it refused.
 | [`server.max_players = n`](ref:setting/sv_maxclients) | Player slots, 1 to 2048. 8 when not set | `sv_maxclients` |
 | [`voice.radius = m`](ref:setting/voice_radius) | How far proximity voice carries, 1 to 100 metres. Off when not set. Resources may give players other ranges and voice channels | `set voice_radius` |
 | [`players.connecting_max = n`](ref:setting/sv_connecting_max) | The most players resources may hold while they connect (a check, a queue), 0 to 2048. 128 when not set; 0 turns holding off. One more is not held | `set sv_connecting_max` |
-| [`players.connections_per_address = n`](ref:setting/sv_connections_per_address) | The most connections open at once from one IP address, 0 to 32. 0 (off) when not set: then the server's own limit of 32 holds. Each player's PC holds two (the game's and the launcher's) | restart |
+| [`players.connections_per_address = n`](ref:setting/sv_connections_per_address) | The most connections open at once from one IP address, 1 to 4160. 0 when not set: then the default of 32 holds. Each player's PC holds two (the game's and the launcher's) | restart |
+| [`players.shared_addresses = [...]`](ref:setting/sv_shared_addresses) | The addresses or networks of a proxy or DDoS protection service that forwards players from its own addresses, up to 16: each may hold every slot's connections. Not set: none | restart |
 
 ```toml
 [server]
@@ -284,26 +285,70 @@ can hold more players than the server has slots. `status` counts them (`· 3 con
 ### Connections from one address
 
 Every player's PC opens two connections to the server, the game's and the launcher's, and one
-more for a moment while the game reconnects. However it is set, the server never takes more
-than 32 at once from one address, and it checks that an address is real before a connection
-counts. `players.connections_per_address` lowers that limit, so that one machine cannot fill the
-server with connections that never join:
+more for a moment while the game reconnects. By default the server takes at most 32 at once from
+one address, and about two new ones a second (20 in ten seconds); it checks that an address is
+real before a connection counts. An IPv6 address counts as its whole /64 network.
+`players.connections_per_address` sets another limit, lower or higher:
 
 ```toml
 [players]
-# Two players' PCs behind one home router, with room to reconnect.
-connections_per_address = 6
+# An internet café or a dormitory with up to 40 players behind one address.
+connections_per_address = 120
 ```
 
-One connection more is refused before it costs the server anything, and that player's game says
-the server is full. This PC is never counted, and players who come through
-[your own relays](relay.md) count by their own address.
+Players who are signed in are counted per account, not per address: once a player's launcher or
+game has shown a valid sign-in ticket, its connection no longer counts toward its address (each
+account holds at most four that way: the game, the launcher, and one of each reconnecting). So on
+a server with accounts, any number of signed-in players can share one address with the default
+limit, and it holds only the connections that have not signed in yet. How many new connections an
+address may start in ten seconds still counts for everyone. Players without an account (a server
+with a join key) are always counted by their address.
 
-Leave it off when the server sits behind a proxy or a DDoS protection service that forwards
-players' packets from its own addresses: every player then looks like the same few addresses,
-and a low limit keeps almost everyone out. Players in one household, a dormitory, an internet
-café or behind a mobile network's shared address also share one address: set it high enough for
-them.
+Allow three for each player without an account you expect behind one address: a household, a
+dormitory, an internet café, a campus, or a mobile network that gives many phones one address.
+How fast an address may
+open connections follows the limit: it may open all of them within ten seconds, so a full café
+gets back in quickly after a restart. The limit goes up to 4160, every connection the server
+takes (two for each of 2048 players, and room for those joining). Raise it no further than the
+players behind one address need.
+
+One connection more is refused before it costs the server anything, and that player's game says
+the server is full. When the limit turns connections away, the log says so once a minute
+(`refused 12 connection attempts over the limit per address`): raise it if those are your
+players. This PC is never counted, and players who come through
+[your own relays](relay.md) count by their own address. Read at start.
+
+### Behind a proxy or DDoS protection
+
+How players reach the server through a protection service decides what to set:
+
+1. **The protection keeps players' addresses** (most hosting providers' filtering, which drops
+   attacks in front of your machine and lets players' packets through as they are): nothing to
+   set. Every player is counted by their own address.
+2. **Your own relay on the protected machine** ([Hosting behind a relay](relay.md)): players
+   keep their own addresses at your server, through the relay's sealed link. Nothing to set.
+3. **A service that forwards players from its own addresses** (a UDP proxy): every player
+   then looks like one of a few addresses. List those addresses in `players.shared_addresses`:
+
+```toml
+[players]
+# The proxy's addresses: one address, an IPv4 network and an IPv6 network.
+shared_addresses = ["203.0.113.7", "198.51.100.0/24", "2001:db8:5::/48"]
+```
+
+Each address in the list may hold the connections of every slot (two for each slot of
+`server.max_players` and 64 for those joining: 4160 at 2048 slots) and open them as fast, so a
+full server fills again soon after a restart. The numbers follow `server.max_players` when you
+change it on the console. Inside a listed network each address is still counted on its own (an
+IPv6 address as its /64 network), and every address not in the list keeps the limit of
+`players.connections_per_address`. Up to 16 entries. A network may be no wider than an IPv4 /16
+or an IPv6 /32: a wider one, or an entry that is not an address, stops the server at start with
+a line that says why. Read at start.
+
+List only addresses that the service keeps for itself, never a whole hosting provider's: the
+server takes every connection from them as a player's, and leaves limits per player to the
+service until players sign in. Signed-in players are counted per account as everywhere (see
+[Connections from one address](#connections-from-one-address)).
 
 What more players cost the server is measured under [Population](#population).
 

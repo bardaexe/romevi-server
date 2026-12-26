@@ -12,11 +12,20 @@
 //! flags the title would and a `ret` it goes back to.
 
 use super::slow_time::*;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// A page of memory.
 #[cfg(all(windows, target_arch = "x86_64"))]
 const PAGE: usize = 4096;
+
+#[test]
+fn a_menu_is_open_as_long_as_it_asks_and_a_moment_more() {
+    let asked = Instant::now();
+    let after = |ms| asked + Duration::from_millis(ms);
+    assert!(!super::still_open(None, asked), "never asked");
+    assert!(super::still_open(Some(asked), after(100)), "a slow frame");
+    assert!(!super::still_open(Some(asked), after(500)), "closed");
+}
 
 #[test]
 fn a_hold_is_logged_once_however_long_it_lasts() {

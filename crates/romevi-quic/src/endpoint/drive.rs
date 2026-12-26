@@ -9,6 +9,7 @@ use quinn_proto::{ConnectionHandle, Dir, Event, StreamEvent};
 
 use crate::connection::Reason;
 
+use super::arrivals::Arrived;
 use super::lock;
 use super::state::State;
 
@@ -118,7 +119,12 @@ impl State {
                         let _ = entry.slot.key.set(key);
                     }
                     if self.server && !self.closing {
-                        self.accepted.push_back(handle);
+                        if !self.by_arrival {
+                            self.accepted.push_back(handle);
+                        } else if entry.came_in() {
+                            self.arrivals
+                                .push_back(Arrived::Connected(handle, entry.slot.id));
+                        }
                         self.notify_accept = true;
                     }
                 }
@@ -130,6 +136,11 @@ impl State {
                     while let Some(id) = entry.conn.streams().accept(dir) {
                         if dir == Dir::Bi {
                             entry.incoming.push_back(id);
+                            if self.by_arrival && entry.came_in() {
+                                self.arrivals
+                                    .push_back(Arrived::Stream(handle, entry.slot.id));
+                                self.notify_accept = true;
+                            }
                         }
                     }
                 }

@@ -5,7 +5,12 @@
 use crate::{
     app::{Hub, Lobby},
     identity::auth,
-    net::{accept::accept, connection::word, datagrams, load::Load},
+    net::{
+        accept::accept,
+        connection::{MOST_CONNECTIONS, word},
+        datagrams,
+        load::Load,
+    },
     store::world_file::WorldFile,
     world,
 };
@@ -147,6 +152,7 @@ impl Server {
             endpoint,
             server_key,
             links: Default::default(),
+            vouched: Default::default(),
             stream_workers: AtomicUsize::new(0),
             arrivals: Default::default(),
             lobby: Mutex::new(lobby),
@@ -269,6 +275,25 @@ impl Server {
         }
     }
 
+    /// Applies `players.shared_addresses` of server.toml: the addresses listed may each
+    /// hold the connections of every slot. A value the setting does not take stops the start.
+    pub fn share_addresses(&self, variables: &[(String, String)]) -> anyhow::Result<()> {
+        let networks = crate::net::shared_addresses::read(variables).map_err(anyhow::Error::msg)?;
+        if networks.is_empty() {
+            return Ok(());
+        }
+        let listed: Vec<String> = networks.iter().map(ToString::to_string).collect();
+        self.shared.endpoint.share_addresses(networks);
+        self.shared
+            .follow_slots(self.shared.capacity.load(Ordering::Acquire));
+        info!(
+            "server",
+            "shared addresses (a proxy's): {}; each may hold every slot's connections",
+            listed.join(" ")
+        );
+        Ok(())
+    }
+
     /// The server's key: what the portal lists and games pin.
     pub fn server_key(&self) -> Fingerprint {
         self.shared.server_key
@@ -298,17 +323,11 @@ impl Server {
     }
 }
 
-/// Connections open at once beyond two for each player (its game's and its launcher's): games
-/// joining, launchers asking for leases, listings and lookups.
-const SPARE_CONNECTIONS: usize = 64;
-
-/// The transport as a server uses it: room for every player the protocol carries
-/// ([`PLAYER_CEILING`]), each with a game and a launcher connected, and [`SPARE_CONNECTIONS`].
-/// The slots `sv_maxclients` sets can be raised while the server runs, so the room is the most
-/// slots there may be, not the slots of now. `direct`: who may reach it without a relay.
+/// The transport as a server uses it: room for [`MOST_CONNECTIONS`]. `direct`: who may reach
+/// it without a relay.
 fn quic_config(direct: Direct) -> romevi_quic::Config {
     let mut config = romevi_quic::Config::server();
-    config.limits.max_connections = 2 * PLAYER_CEILING + SPARE_CONNECTIONS;
+    config.limits.max_connections = MOST_CONNECTIONS;
     config.limits.direct = direct;
     config
 }

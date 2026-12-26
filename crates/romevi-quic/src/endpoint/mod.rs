@@ -21,17 +21,20 @@ use mio::Token;
 
 mod accept;
 mod address;
+mod arrivals;
 mod beside;
 mod commands;
 mod drive;
 #[cfg(feature = "server")]
 mod outer;
+mod per_ip;
 mod socket;
 mod start;
 mod state;
 #[cfg(feature = "server")]
 mod tunnel;
 
+pub use arrivals::Arrival;
 pub(crate) use state::Slot;
 use state::{Command, Shared};
 
