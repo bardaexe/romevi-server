@@ -19,7 +19,7 @@ and links the interpreter. There is no fork of mlua.
 | --- | --- |
 | `pluto/` | Upstream's `src/` tree and `LICENSE`, byte for byte, pinned by a hash (`docs/design/refactor/pins/pluto.txt`). Never edited. `UPSTREAM.md` names the tag and the commit. |
 | `patches/` | ROME VI's changes to it, one patch a file. The build applies each to a copy and fails when one does not fit exactly. Today: `in-operator.patch` (`in` on two strings searches in linear time), `interpolated-values.patch` (every value of `$"..."` goes through `tostring`, also one with no text before it) and `safe-navigation-fields.patch` (a keyword is a field's name after `?.`, as after `.`). |
-| `shim/romevi_pluto.cpp` | Our C++: stand-ins for the libraries left out, the four functions of Soup's that kept files name in files left out, and the calls mlua has no name for (compatible mode, the search behind `in`, the count of C++ blocks). |
+| `shim/romevi_pluto.cpp` | Our C++: stand-ins for the libraries left out, the four functions of Soup's that kept files name in files left out, and the calls mlua has no name for (compatible mode, the search behind `in`, the count of C++ blocks, loading a file of our own that is compiled already). |
 | `src/lib.rs` | Those calls for Rust. The script runtime's only `unsafe` is here, so `romevi-script` keeps `#![forbid(unsafe_code)]`. |
 
 `build.rs` makes two static libraries:
@@ -63,7 +63,7 @@ upstream adds a library that has neither a stand-in nor an audit.
 | `PLUTO_NO_OS_EXECUTE` | No `os.execute`, no `io.popen`. |
 | `PLUTO_NO_BINARIES` | No C modules through `require`. |
 | `PLUTO_SAFE_DEBUG_LIB`, `PLUTO_DISABLE_HTTP_COMPLETELY` | Only for the day one of those files is compiled by mistake. |
-| `PLUTO_DISABLE_COMPILED` | The loader refuses bytecode even if a caller forgets text mode. |
+| `PLUTO_DISABLE_COMPILED` | The loader refuses bytecode even if a caller forgets text mode. ROME VI's own API files are the one exception, and do not go through it: see [The API's files](#the-apis-files-compiled-once). |
 | `PLUTO_DISABLE_UNMODERATED_LOAD` | The base library's `load` refuses at the source. |
 | `PLUTO_NO_DEFAULT_TABLE_METATABLE` | Plain tables have no metatable. See below. |
 | `PLUTO_SHORT_ERRORS` | One-line errors in Lua's shape, which `sandbox/failure.rs` reads. |
@@ -182,34 +182,93 @@ The reader looks at `OP_GETTABUP` (11), `OP_SETTABUP` (15) and `OP_ERRNNIL` (82)
 names a global. A test reads chunks of the linked Pluto, so an update that moves the format fails
 there.
 
+## The API's files, compiled once
+
+Every resource has a state of its own, and the whole API (`src/api/*.lua`) runs in it. Compiling
+those files took 37 of the 45 ms a resource's start took. So a process compiles each file once
+(`romevi_pluto::Compiled`, kept by `classes/install.rs`), and every later state, a server resource's
+or a game's, loads the compiled form from memory.
+
+- **No other bytecode gets in.** `Compiled` is made from source text only, in the same process; it has
+  no constructor from bytes. Pluto's loader goes on refusing every binary chunk
+  (`PLUTO_DISABLE_COMPILED`), and nothing a script can reach leads to the shim's
+  `romevi_pluto_load_compiled`.
+- It keeps the files' names and lines, so errors read as before.
+- The files are compiled in Pluto's default mode, for a resource in compatible mode too: that mode
+  only changes how a text is read, and theirs is the same in both.
+- The process's first start compiles them and takes a little longer.
+
 ## Speed
 
-The tables measured on the finished build are added here when they are measured, with the machine
-and the date: `crates/romevi-script/tests/speed.rs` prints them (`speed_report`, an ignored test
-that asserts nothing).
+`crates/romevi-script/tests/speed.rs` prints these tables (`speed_report`, an ignored test that
+asserts nothing). Measured on 2026-12-23 on Windows (Intel Core i7-9700K, MSVC, release), with no
+other build running: the last main with Lua 5.4 (`46cff728`) against main with Pluto (`ab0a395d`)
+and the API compiled once. Each number is the fastest of five rounds, the two runtimes in turn, and
+each case runs five times in a round. Rounds of one build differ by 10 to 20 %, some cases by more:
+read a ratio near 1 as no difference. The cases run without the sandbox's memory limit.
 
-Until then, **the prototype's** numbers (2026-12-21, Windows, MSVC, release, best of five, with
-other builds running on the PC: read the ratio, not the milliseconds). They are not the finished
-build's:
+A server resource:
 
 | Case | Lua 5.4 ms | Pluto ms | Pluto / Lua |
 | --- | --- | --- | --- |
-| `fib(30)` calls | 150 | 119 | 0.79 |
-| integer loop, 20 M | 567 | 430 | 0.76 |
-| float math, 5 M | 398 | 350 | 0.88 |
-| array appends, 400 k | 21 | 13 | 0.62 |
-| hash writes, 2 M | 352 | 272 | 0.77 |
-| field reads, 10 M | 353 | 267 | 0.76 |
-| method calls, 5 M | 377 | 353 | 0.94 |
-| closures, 3 M | 602 | 573 | 0.95 |
-| string building, 100 k | 77 | 77 | 1.00 |
-| `string.format`, 500 k | 337 | 305 | 0.91 |
-| `gsub`, 200 k | 108 | 104 | 0.96 |
-| `pcall`, 3 M | 265 | 307 | 1.16 |
-| a call into Rust, 2 M | 76 | 77 | 1.01 |
-| coroutine switches, 1 M | 1470 | 1310 | 0.89 |
-| `pairs`, 200 keys x 20 k | 208 | 207 | 1.00 |
-| `table.sort`, 200 k | 90 | 79 | 0.88 |
+| `fib(30)` calls | 120 | 114 | 0.95 |
+| integer loop, 20 M | 453 | 425 | 0.94 |
+| float math, 5 M | 325 | 316 | 0.97 |
+| array appends, 400 k | 14.9 | 11.3 | 0.76 |
+| hash writes, 2 M | 259 | 265 | 1.02 |
+| field reads, 10 M | 265 | 257 | 0.97 |
+| method calls, 5 M | 317 | 316 | 1.00 |
+| closures, 3 M | 514 | 506 | 0.98 |
+| string building, 100 k | 35.5 | 28.7 | 0.81 |
+| `string.format`, 500 k | 284 | 291 | 1.02 |
+| `gsub`, 200 k | 94.7 | 95.8 | 1.01 |
+| `pcall`, 3 M | 575 | 576 | 1.00 |
+| a call into Rust, 2 M | 65.4 | 67.5 | 1.03 |
+| coroutine switches, 1 M | 1335 | 1372 | 1.03 |
+| `pairs`, 200 keys x 20 k | 183 | 192 | 1.05 |
+| `table.sort`, 200 k | 81.7 | 73.2 | 0.90 |
+
+In a player's game, where every string pattern is metered too:
+
+| Case | Lua 5.4 ms | Pluto ms | Pluto / Lua |
+| --- | --- | --- | --- |
+| `fib(30)` calls | 120 | 115 | 0.96 |
+| integer loop, 20 M | 452 | 424 | 0.94 |
+| float math, 5 M | 324 | 319 | 0.98 |
+| array appends, 400 k | 14.6 | 11.0 | 0.75 |
+| hash writes, 2 M | 264 | 260 | 0.98 |
+| field reads, 10 M | 264 | 255 | 0.97 |
+| method calls, 5 M | 323 | 315 | 0.98 |
+| closures, 3 M | 510 | 501 | 0.98 |
+| string building, 100 k | 34.9 | 27.1 | 0.78 |
+| `string.format`, 500 k | 287 | 287 | 1.00 |
+| `gsub`, 200 k | 268 | 262 | 0.98 |
+| `pcall`, 3 M | 838 | 810 | 0.97 |
+| a call into Rust, 2 M | 65.4 | 66.2 | 1.01 |
+| coroutine switches, 1 M | 1348 | 1370 | 1.02 |
+| `pairs`, 200 keys x 20 k | 183 | 192 | 1.05 |
+| `table.sort`, 200 k | 82.0 | 74.2 | 0.90 |
+
+Through the API, from the start of a resource until it is done (the two cases below the first row
+hold the same start):
+
+| Case | Lua 5.4 ms | Pluto ms | Pluto / Lua |
+| --- | --- | --- | --- |
+| a resource starts | 13.1 | 7.9 | 0.60 |
+| `Hash.Of`, 100 k | 76.4 | 70.2 | 0.92 |
+| `Thread.Wait(0)`, 10 k | 65.5 | 59.4 | 0.91 |
+
+A start took 39 ms before the API's files were compiled once, in the same report. Where the time
+went was timed apart, twelve starts in a row, with other builds possibly running (read the size of
+the difference, not the tenths):
+
+| A resource's start, ms | Lua 5.4 | Pluto, before | Pluto, compiled once |
+| --- | --- | --- | --- |
+| Compiling the API | 9 | 37 | once a process |
+| Running it | 3 | 4 | not timed alone |
+| All of it | 13.5 | 45 | 10 |
+| The first in the process | 15 | 68 | 83 |
+| In a game, until its first function is ready | 2.2 | not timed | 2.4 |
 
 ## Updating Pluto
 
@@ -219,8 +278,10 @@ build's:
    pin.
 2. Make each patch again against the new file, or drop it when upstream has the change.
 3. Build. A test names a preloaded library that is new: leave it out with a stand-in, or audit it.
-4. Read the kept libraries for functions that own a C++ container, take unbounded time or memory
-   inside one call, or do not check their arguments. Replace them or leave them off the allowlist.
+4. Compare `f_parser` in `ldo.cpp` with the old tag's: `romevi_pluto_load_compiled` in the
+   shim does what its part for binary chunks does. Then read the kept libraries for functions that
+   own a C++ container, take unbounded time or memory inside one call, or do not check their
+   arguments. Replace them or leave them off the allowlist.
 5. Run the tests. The allowlist pin names every new function; the chunk and token tests say whether
    `dump.rs` or `lex.rs` must move; the block count must stay at zero.
 6. Compare `luaconf.h` with the old tag's: every new `PLUTO_*` macro is defined with its reason, or
