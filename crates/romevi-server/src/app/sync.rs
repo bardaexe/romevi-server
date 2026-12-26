@@ -169,7 +169,7 @@ impl Hub {
             }
             None => {}
         }
-        self.expire_lobby(lobby);
+        self.expire_for_sync(lobby, moment.now);
         let seat = lobby
             .seats
             .get_mut(&id)

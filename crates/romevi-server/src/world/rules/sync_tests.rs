@@ -268,3 +268,36 @@ fn a_server_that_stood_still_puts_nobody_out_of_their_seat() {
     }
     assert_eq!(driving(&world).0, None);
 }
+
+#[test]
+fn a_sync_walks_no_table_of_looks_or_sits_unless_something_went() {
+    let start = Instant::now();
+    let mut world = world(start);
+    let car = car(&mut world);
+    let look = romevi_session::VehicleLook::new(7, vec![11]);
+    world.set_vehicle_look(car, look).unwrap();
+    let mut sequence = 1;
+    let mut again = |world: &mut World<()>| {
+        sequence += 1;
+        let now = start + Duration::from_millis(u64::from(sequence));
+        let sync = sync(sequence, Some(at(0.0)), Vec::new());
+        take(world, &sync, now, STRICT).decisions
+    };
+    again(&mut world);
+    let walked = world.forgotten.walks;
+    for _ in 0..10 {
+        assert!(again(&mut world).everyone.is_empty());
+    }
+    assert_eq!(
+        world.forgotten.walks, walked,
+        "nothing went, nothing walked"
+    );
+    assert!(world.vehicle_looks.get(car).is_some());
+    // The car goes: the next sync forgets its look and tells every game, once.
+    world.entities.remove(car);
+    assert_eq!(again(&mut world).everyone.len(), 1);
+    assert!(world.vehicle_looks.get(car).is_none());
+    assert_eq!(world.forgotten.walks, walked + 1);
+    assert!(again(&mut world).everyone.is_empty());
+    assert_eq!(world.forgotten.walks, walked + 1);
+}

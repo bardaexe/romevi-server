@@ -16,6 +16,9 @@ use romevi_session::{FREE_ROAM_WITHIN, PlayerId};
 
 /// Seconds in a minute.
 const SECONDS_PER_MINUTE: u64 = 60;
+/// How often the syncs look at every player's launcher lease: a seat whose launcher closed is
+/// freed at most this much later, unless a join or a request comes first.
+pub(crate) const LEASES_EVERY: Duration = Duration::from_millis(250);
 use std::{
     collections::BTreeMap,
     net::SocketAddr,
@@ -23,7 +26,7 @@ use std::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicUsize, Ordering},
     },
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 /// What every thread of the server shares.
@@ -98,6 +101,8 @@ pub(crate) struct Hub {
     /// The world's `changes`, read without its lock: whether the players and seats the script
     /// host read may have changed since.
     pub(crate) world_changes: Arc<std::sync::atomic::AtomicU64>,
+    /// The world's `playing`, read without its lock: how many players are connected.
+    pub(crate) playing: Arc<AtomicUsize>,
     /// Profiles and sign-in, once set.
     pub(crate) accounts: std::sync::OnceLock<auth::Auth>,
     /// The resources, once set.
@@ -363,12 +368,28 @@ impl Hub {
     /// only once one can be due (`World::expiry_due`); the launcher leases, which end outside the
     /// lobby, are looked at every time.
     pub(crate) fn expire_lobby_at(&self, lobby: &mut Lobby, now: Instant) {
+        self.expire_seats(lobby, now);
+        self.free_unleased(lobby);
+    }
+
+    /// [`Hub::expire_lobby_at`] for a sync, of which there are thousands a second: every
+    /// player's lease is looked at only every [`LEASES_EVERY`], so a sync costs the same however
+    /// many players there are. The syncing player's own lease is looked at apart, every time.
+    pub(crate) fn expire_for_sync(&self, lobby: &mut Lobby, now: Instant) {
+        self.expire_seats(lobby, now);
+        if lobby.next_lease_walk.is_none_or(|next| now >= next) {
+            lobby.next_lease_walk = Some(now + LEASES_EVERY);
+            self.free_unleased(lobby);
+        }
+    }
+
+    /// The seats past their grace, and the games that never reached free roam, once one can be.
+    fn expire_seats(&self, lobby: &mut Lobby, now: Instant) {
         if lobby.expiry_due(now) {
             lobby.expire(now);
             self.free_stuck(lobby, now);
             lobby.plan_expiry(now);
         }
-        self.free_unleased(lobby);
     }
 
     /// Let go of the games that did not reach free roam within [`FREE_ROAM_WITHIN`].

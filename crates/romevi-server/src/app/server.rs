@@ -124,6 +124,7 @@ impl Server {
         let address = endpoint.local_addr().unwrap_or(options.listen);
         let lobby = Lobby::new();
         let world_changes = std::sync::Arc::clone(&lobby.changes);
+        let playing = std::sync::Arc::clone(&lobby.playing);
         let shared = Arc::new(Hub {
             public_name: Default::default(),
             portal_id: Default::default(),
@@ -157,6 +158,7 @@ impl Server {
             arrivals: Default::default(),
             lobby: Mutex::new(lobby),
             world_changes,
+            playing,
             accounts: Default::default(),
             resources: Default::default(),
             voice: Default::default(),

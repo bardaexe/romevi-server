@@ -19,6 +19,7 @@ mod fastened_entities_tests;
 mod fastenings;
 mod fights;
 mod findings;
+mod gone;
 mod happenings;
 pub(crate) mod harm;
 mod lost;
@@ -51,6 +52,7 @@ mod sync_tests;
 pub(crate) mod systems;
 mod vehicles;
 
+pub(crate) use gone::Forgotten;
 pub(crate) use happenings::told;
 
 #[cfg(test)]

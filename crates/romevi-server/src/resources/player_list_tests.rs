@@ -5,7 +5,7 @@
 //! world or the permissions changed what they show. Every list not made again is checked
 //! against a fresh one inside `PlayerList::changed` itself.
 
-use super::exchange::{PlayerList, Seen, script_players};
+use super::exchange::{Listed, PlayerList, Seen, script_players};
 use super::host::Host;
 use super::service::Request;
 use super::tests::{Fixture, seen};
@@ -89,6 +89,7 @@ fn joined(server: &Server, name: &str, x: f32) -> Connection {
 fn turn(server: &Server, list: &mut PlayerList) -> Option<Vec<ScriptPlayer>> {
     let hub = &server.shared;
     hub.world(|lobby| list.changed(hub, lobby))
+        .map(Listed::together)
 }
 
 /// The list made from the world now.
@@ -145,6 +146,7 @@ fn each_change_the_list_shows_makes_it_once_and_a_bucket_does_not() {
     // A join.
     let second = joined(&server, "second", 2.0);
     let players = made_once(&server, &mut list, "a join");
+    let looked_up = list.looked_up;
     assert_eq!(listed(&players, second.player_id).name, "second");
     // A pose.
     first
@@ -156,6 +158,8 @@ fn each_change_the_list_shows_makes_it_once_and_a_bucket_does_not() {
     hub.set_player_health(id, SET_HEALTH).unwrap();
     let players = made_once(&server, &mut list, "health");
     assert_eq!(listed(&players, id).health, Some(SET_HEALTH));
+    // Who moved or was hurt is still who they were: names and rights are not looked up again.
+    assert_eq!(list.looked_up, looked_up);
     // A permission, as the console's `add_principal` changes it.
     assert!(!listed(&players, id).admin);
     let line = format!("add_principal player.{} group.admin", id.get());
@@ -163,6 +167,7 @@ fn each_change_the_list_shows_makes_it_once_and_a_bucket_does_not() {
     hub.permissions.write().unwrap().apply(&change).unwrap();
     let players = made_once(&server, &mut list, "a permission");
     assert!(listed(&players, id).admin);
+    assert_eq!(list.looked_up, looked_up + 1);
     // A routing bucket is not on the list: the list is not made again, and it is still
     // what a fresh one is (checked inside `changed`).
     assert!(hub.set_player_bucket(id, OTHER_BUCKET));

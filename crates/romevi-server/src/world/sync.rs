@@ -69,8 +69,9 @@ pub(crate) struct ViewParts {
     pub(crate) followed: Option<Subject>,
     /// Which shared entity each of the other players sits in.
     pub(crate) rides: Vec<(PlayerId, EntityId)>,
-    /// Each fastened entity and what it hangs from: shown exactly with it.
-    pub(crate) hung: Vec<(EntityId, Subject)>,
+    /// Each fastened entity and what it hangs from in the end (a player's id or an entity's):
+    /// shown exactly with it.
+    pub(crate) hung: Arc<[(EntityId, u64)]>,
     /// What blocks sight, and the resources' marks, as they were under the lock.
     pub(crate) scene: Arc<Scene>,
     pub(crate) marks: Arc<Marks>,
@@ -98,11 +99,14 @@ impl ViewParts {
             marks: &self.marks,
             settings,
         };
+        let subject_of = crate::world::rules::sight::subject_of;
+        let hung = self.hung.iter().map(|(id, root)| (*id, subject_of(*root)));
+        let hung: Vec<(EntityId, Subject)> = hung.collect();
         let seen = Seen {
             others: &mut self.others,
             candidates: &mut self.candidates,
             rides: &self.rides,
-            hung: &self.hung,
+            hung: &hung,
             followed: self.followed,
             shots: &self.shots,
         };
@@ -166,20 +170,8 @@ impl<L> World<L> {
         if !self.carries.is_empty() {
             decisions.extend(self.check_carries(moment.requires_spawn));
         }
-        let entities = &self.entities;
-        if let Some(gone) = self
-            .vehicle_looks
-            .forget_gone(|vehicle| entities.get(vehicle).is_some())
-        {
-            decisions.everyone.push(gone);
-        }
-        if let Some(gone) = self
-            .ped_looks
-            .forget_gone(|ped| entities.get(ped).is_some())
-        {
-            decisions.everyone.push(gone);
-        }
-        self.follow_sits(id, &mut decisions);
+        self.follow_sit(id, &mut decisions);
+        self.forget_gone(&mut decisions);
         Ok(Synced {
             decisions,
             death,
@@ -431,7 +423,7 @@ impl<L> World<L> {
             eye: eye_of.map(|pose| eye(pose, bucket)),
             followed,
             rides,
-            hung: self.hung(),
+            hung: self.fastenings.roots(),
             scene: self.sight.scene(),
             marks: self.sight.marks(),
             shots,
@@ -442,15 +434,6 @@ impl<L> World<L> {
 }
 
 impl<L> World<L> {
-    /// Each fastened entity and what it hangs from in the end.
-    fn hung(&self) -> Vec<(EntityId, Subject)> {
-        self.fastenings
-            .roots()
-            .into_iter()
-            .map(|(entity, root)| (entity, crate::world::rules::sight::subject_of(root)))
-            .collect()
-    }
-
     /// Whose sight player `id`'s view (made from `at`) is judged with, the pose their eye is
     /// at, and what they follow: a spectator who follows a player sees with that player's eye
     /// and marks; one who follows an entity or watches a place sees from there.

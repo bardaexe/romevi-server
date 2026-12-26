@@ -59,7 +59,7 @@ use romevi_session::{Player, PlayerId};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{
     Arc,
-    atomic::{AtomicU64, Ordering},
+    atomic::{AtomicU64, AtomicUsize, Ordering},
 };
 use std::time::Instant;
 
@@ -85,11 +85,17 @@ pub(crate) struct World<L> {
     /// (`Seat::standing`): with `revision` and the permissions' own, what tells the script host
     /// its list of players is still current.
     pub(crate) pose_revision: u64,
+    /// Goes up when a seat changed in what the script host reads of it but the roster does not
+    /// count ([`World::seat_changed`]).
+    pub(crate) seats_revision: u64,
     /// Goes up with `revision` and `pose_revision`, and when a game reports free roam: what the
     /// script host reads of the players and seats may have changed. Raised under the world's
     /// lock and read without it (the hub keeps a copy), so the script host takes the lock
     /// again only when it moved.
     pub(crate) changes: Arc<AtomicU64>,
+    /// The players connected now (those in their seat's grace left out), counted again at every
+    /// change to the roster: read without the world's lock, as `changes` is.
+    pub(crate) playing: Arc<AtomicUsize>,
     /// The resources' fight rules.
     pub(crate) fight_rules: fights::Rules,
     /// The blast referee's book: fires, burns, claims and the resources' blast rules.
@@ -135,6 +141,10 @@ pub(crate) struct World<L> {
     /// roam): the seats are walked for expiry only from then (`rules::seats`). None until the
     /// first walk.
     pub(crate) next_expiry: Option<Instant>,
+    /// When a sync next looks at every player's launcher lease (`Hub::expire_for_sync`).
+    pub(crate) next_lease_walk: Option<Instant>,
+    /// What the looks and sits of the gone were last forgotten at (`rules::Forgotten`).
+    pub(crate) forgotten: rules::Forgotten,
     /// The walks of every seat for expiry so far: what the tests count.
     #[cfg(test)]
     pub(crate) expiry_walks: usize,
@@ -151,7 +161,9 @@ impl<L> World<L> {
             next_connection: 1,
             revision: 0,
             pose_revision: 0,
+            seats_revision: 0,
             changes: Arc::default(),
+            playing: Arc::default(),
             fight_rules: fights::Rules::default(),
             blasts: blasts::Book::default(),
             relations: peds::Relations::default(),
@@ -173,6 +185,8 @@ impl<L> World<L> {
             budgets: budgets::Budgets::default(),
             findings: checks::Findings::default(),
             next_expiry: None,
+            next_lease_walk: None,
+            forgotten: rules::Forgotten::default(),
             #[cfg(test)]
             expiry_walks: 0,
         }
@@ -181,7 +195,21 @@ impl<L> World<L> {
     /// The roster changed: a seat taken, left, taken back or freed.
     pub(crate) fn roster_changed(&mut self) {
         self.revision += 1;
+        self.playing.store(self.count_playing(), Ordering::Release);
         self.changes.fetch_add(1, Ordering::Release);
+    }
+
+    /// The players connected now, counted seat by seat.
+    fn count_playing(&self) -> usize {
+        let here = |seat: &&roster::Seat<L>| seat.left.is_none() && seat.connection != 0;
+        self.seats.values().filter(here).count()
+    }
+
+    /// In the tests: the count kept is the count there is, so no change went by unsaid.
+    #[cfg(test)]
+    pub(crate) fn check_playing(&self) {
+        let kept = self.playing.load(Ordering::Acquire);
+        assert_eq!(kept, self.count_playing(), "a seat changed, not the roster");
     }
 
     /// A player's pose, or the health or death their seat keeps, changed.
@@ -192,7 +220,8 @@ impl<L> World<L> {
 
     /// A seat changed in what the script host reads of it but the roster does not count: its
     /// game's report of free roam.
-    pub(crate) fn seat_changed(&self) {
+    pub(crate) fn seat_changed(&mut self) {
+        self.seats_revision += 1;
         self.changes.fetch_add(1, Ordering::Release);
     }
 }

@@ -48,7 +48,10 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, (requests, heard): (&
             console_ran = false;
         }
         let mut seen = server.world(|lobby| {
-            lobby.expire(Instant::now());
+            let now = Instant::now();
+            if lobby.expiry_due(now) {
+                lobby.expire(now);
+            }
             Seen::read(&server, lobby, &mut list)
         });
         seen.tell(&mut host);

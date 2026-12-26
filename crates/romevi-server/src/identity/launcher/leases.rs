@@ -45,6 +45,19 @@ impl Lease {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many leases this thread looked at ([`Registry::valid`]): the tests count what one
+    /// sync costs with it.
+    static LEASES_CHECKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many leases this thread looked at so far.
+#[cfg(test)]
+pub(crate) fn leases_checked() -> usize {
+    LEASES_CHECKED.with(std::cell::Cell::get)
+}
+
 /// The leases, by token.
 #[derive(Default)]
 pub(crate) struct Registry(pub(crate) Mutex<BTreeMap<String, Lease>>);
@@ -74,6 +87,8 @@ impl Registry {
 
     /// Whether the lease `token` is live and was opened for exactly `profile`.
     pub(crate) fn valid(&self, token: &str, profile: Option<u64>) -> bool {
+        #[cfg(test)]
+        LEASES_CHECKED.with(|count| count.set(count.get() + 1));
         self.0.lock().is_ok_and(|leases| {
             leases
                 .get(token)
