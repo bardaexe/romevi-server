@@ -34,6 +34,8 @@ pub(crate) struct Registry {
     pub(super) last_round: Option<Instant>,
     /// The games that were silent and have not spoken since (`silence`).
     pub(super) quiet: super::silence::Quiet,
+    /// The syncs taken of each player's game (`silence`).
+    pub(super) syncs: super::silence::Syncs,
     /// How many entities each player's game lost in the current minute (`lost`).
     pub(super) losses: super::lost::Losses,
 }
