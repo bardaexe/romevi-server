@@ -123,6 +123,20 @@ impl Events {
             .collect()
     }
 
+    /// Whether a round has nothing to do: the events are off, none runs, and each game that can
+    /// host was told so. Then nobody's place is looked at for them.
+    pub(crate) fn at_rest(&self, rules: &Rules) -> bool {
+        let off = WorldEvents {
+            may_host: false,
+            held: Vec::new(),
+            entities: rules.entities,
+        };
+        let mut hosts = self.hosts.iter().filter(|(_, host)| host.supported);
+        !rules.on
+            && self.running.is_empty()
+            && hosts.all(|(player, _)| self.told.get(player) == Some(&off))
+    }
+
     /// Forget the games of players who left the server (`here` says who did not).
     pub(crate) fn forget_gone(&mut self, here: impl Fn(PlayerId) -> bool) {
         self.hosts.retain(|player, _| here(*player));

@@ -186,7 +186,8 @@ impl Hub {
     ///
     /// The viewers are read once the world's lock is let go: a view being made holds its viewer's
     /// lock, and nobody else may wait for that. They are the seats' own, not what the push streams
-    /// were told ([`Hub::shown_players`]), which begins anew with every stream.
+    /// were told ([`Hub::shown_players`]), which begins anew with every stream; a seat taken back on
+    /// a new connection keeps what it had until its first view.
     pub(crate) fn sights(&self) -> BTreeMap<PlayerId, BTreeSet<PlayerId>> {
         let viewers: Vec<_> = self.world(|world| {
             let viewer = |(id, seat): (&PlayerId, &Seat)| (*id, Arc::clone(&seat.link.viewer));
@@ -194,7 +195,7 @@ impl Hub {
         });
         let shown = |(id, viewer): (PlayerId, Arc<Mutex<Viewer>>)| {
             let viewer = viewer.lock().unwrap_or_else(|e| e.into_inner());
-            (id, viewer.shown().clone())
+            (id, viewer.sighted().clone())
         };
         viewers.into_iter().map(shown).collect()
     }

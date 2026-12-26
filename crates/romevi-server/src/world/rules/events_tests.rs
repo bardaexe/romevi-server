@@ -310,6 +310,21 @@ fn a_kind_can_be_off_for_one_player_or_all_events_for_everyone() {
 }
 
 #[test]
+fn while_the_events_are_off_nobody_is_looked_at_once_each_game_knows() {
+    let mut stage = Stage::new(&[(1, HERE)]);
+    stage.settings = settings(|rules| rules.on = false);
+    assert!(!stage.world.world_events.at_rest(&stage.settings.rules));
+    assert!(!word(&stage.round(), 1).unwrap().may_host);
+    assert!(stage.world.world_events.at_rest(&stage.settings.rules));
+    assert!(stage.round().orders.is_empty());
+    // A game that connects again is told, and so is everyone once they are on.
+    stage.world.event_support(&member(1), true);
+    assert!(!word(&stage.round(), 1).unwrap().may_host);
+    stage.settings = settings(|_| {});
+    assert!(word(&stage.round(), 1).unwrap().may_host);
+}
+
+#[test]
 fn an_event_unknown_or_held_back_and_a_game_of_another_build_are_refused() {
     let mut stage = Stage::new(&[(1, HERE)]);
     stage.world.event_support(&member(1), false);

@@ -70,7 +70,9 @@ pub(crate) fn start(shared: &Arc<Hub>) -> std::io::Result<()> {
         "up to {lanes} threads answer the players, as many as they need at a time ({})",
         match set {
             Some(_) => "server.threads in server.toml".to_owned(),
-            None => format!("this machine gives the server {processors} processors, one is kept for everything else"),
+            None => format!(
+                "this machine gives the server {processors} processors, one is kept for everything else"
+            ),
         }
     );
     shared.endpoint.serve_datagrams((lanes, LANE), |_| {

@@ -110,16 +110,15 @@ impl Hub {
                     entry: *entry,
                 };
                 let settings = self.event_settings();
-                let (asked, decisions) =
-                    self.world(|world| world.event_started(member, start, &settings, moment));
-                self.dispatch(decisions);
+                let asked =
+                    self.in_turn(|world| world.event_started(member, start, &settings, moment));
                 if let Some(asked) = asked {
                     self.ask_event(asked);
                 }
                 Ok(())
             }
             EventReport::Ended { reference } => {
-                self.decide(|world| world.event_ended(member, *reference, moment))
+                self.decide_in_turn(|world| world.event_ended(member, *reference, moment))
             }
             EventReport::Share {
                 event,
@@ -128,10 +127,10 @@ impl Hub {
             } => {
                 let settings = self.event_settings();
                 let shared = (*event, entities.as_slice(), claims.as_slice());
-                self.decide(|world| world.event_shared(member, shared, &settings, moment))
+                self.decide_in_turn(|world| world.event_shared(member, shared, &settings, moment))
             }
             EventReport::Seats { event, seats } => {
-                self.decide(|world| world.event_seated(member, *event, seats, moment))
+                self.decide_in_turn(|world| world.event_seated(member, *event, seats, moment))
             }
         }
     }
@@ -152,8 +151,7 @@ impl Hub {
     /// The resources answered: event `id` runs, or its game is told to end it.
     pub(crate) fn settle_event(&self, id: u32, allowed: bool) {
         let (settings, moment) = (self.event_settings(), self.moment());
-        let decisions = self.world(|world| world.event_settled(id, allowed, &settings, moment));
-        self.dispatch(decisions);
+        self.in_turn(|world| ((), world.event_settled(id, allowed, &settings, moment)));
     }
 
     /// The event cash `player` gains now is from, if they take part in one, with what
@@ -214,13 +212,12 @@ impl Hub {
     /// End event `id`; whether it ran.
     pub(crate) fn cancel_event(&self, id: u32) -> bool {
         let moment = self.moment();
-        let mut decisions = Decisions::default();
-        let ran = self.world(|world| {
-            world.world_events.get(id).is_some()
-                && world.end_event(id, EndReason::Cancelled, moment, &mut decisions)
-        });
-        self.dispatch(decisions);
-        ran
+        self.in_turn(|world| {
+            let mut decisions = Decisions::default();
+            let ran = world.world_events.get(id).is_some()
+                && world.end_event(id, EndReason::Cancelled, moment, &mut decisions);
+            (ran, decisions)
+        })
     }
 
     /// `resource` keeps the event `name` from starting, or takes that back; whether there is one.

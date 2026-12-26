@@ -64,6 +64,20 @@ impl SeatLink {
     }
 }
 
+impl SeatLink {
+    /// The same seat's link on a new connection, taken back with `token`.
+    pub(crate) fn again(&mut self, token: String) -> Self {
+        let viewer = {
+            let old = self.viewer.lock().unwrap_or_else(|e| e.into_inner());
+            views::Viewer::after(&old)
+        };
+        Self {
+            viewer: Arc::new(Mutex::new(viewer)),
+            ..Self::new(token, self.launcher.take())
+        }
+    }
+}
+
 impl Sight for SeatLink {
     fn shows(&self, id: PlayerId) -> bool {
         self.viewer

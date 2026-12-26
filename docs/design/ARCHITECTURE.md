@@ -200,12 +200,20 @@ What holds between them (for a connection's packets, [TRANSPORT.md](TRANSPORT.md
 - **Of several syncs of one player waiting in a turn each is taken, and the newest answered.**
 - **What syncs decided is carried out in the order it was decided under the lock**
   (`app/turnstile.rs`), so orders reach a game's push stream in that order. What other threads
-  decide is not in that order.
+  decide is in that order only when it goes through `Hub::in_turn`, as the street events do: their
+  round is a lane's, and their starts and ends come from streams and scripts. Never call it from
+  within `hub.dispatch`, which may hold a turn already.
+- **The street events' round is made once in a lane's turn**, when it is due, after the turn's syncs
+  were taken. While the events are off and every game knows it, it looks at nobody.
 - **Speech is routed by a picture of where everyone is** (`net/voice/whereabouts.rs`), at most a
   tenth of a second old, and made anew at once when someone joins, leaves, comes back or changes
   routing bucket. What players and resources decide about voice (mutes, channels, who may be
   recorded and on which connection) is never in it: it is read for every frame under the relay's
-  lock, the one it is written under, so a "no" counts for every frame after it.
+  lock, the one it is written under, so a "no" counts for every frame after it. A recording
+  played to players (`net/voice/playing.rs`) is routed by the same picture.
+- **A viewer belongs to a connection.** A seat taken back starts with a new one, so that a view
+  still being made for the old connection cannot touch it; whom its player saw is carried over for
+  the resources' sight hooks until the first new view.
 - **When something came is read at the socket** and judges a sync's pace and how far its player
   went; how long it waited for a lane does not count.
 

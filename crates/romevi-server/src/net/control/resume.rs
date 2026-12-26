@@ -3,7 +3,7 @@
 
 //! `RESUME`: a seat taken back on a new connection.
 use crate::{
-    app::{Hub, Lobby, SeatLink},
+    app::{Hub, Lobby},
     identity::token::{self, key_matches},
     net::control::Member,
     world::roster::Handover,
@@ -54,7 +54,7 @@ impl Hub {
             let away = left.map(|at| at.elapsed());
             let to = lobby.connect();
             let from = lobby.seats.get_mut(&id).map_or(0, |seat| {
-                let link = SeatLink::new(renewed.clone(), seat.link.launcher.take());
+                let link = seat.link.again(renewed.clone());
                 seat.restart(link, to, Instant::now())
             });
             let handover = Handover { id, from, to, away };

@@ -32,6 +32,37 @@ impl Hub {
         Ok(value)
     }
 
+    /// Run a rule under the world's lock and carry out what it decided in its turn among the
+    /// syncs' decisions ([`crate::app::turnstile`]): for what a sync on a lane may go on with or
+    /// take back at once, such as a street event. Never from within [`Hub::dispatch`], which may
+    /// hold a turn of its own.
+    pub(crate) fn in_turn<T>(
+        &self,
+        rule: impl FnOnce(&mut crate::app::Lobby) -> (T, Decisions),
+    ) -> T {
+        let (value, decisions, ticket) = self.world(|world| {
+            let (value, decisions) = rule(world);
+            let ticket = (!decisions.is_empty()).then(|| self.turnstile.ticket());
+            (value, decisions, ticket)
+        });
+        if let Some(ticket) = ticket {
+            ticket.wait();
+            self.dispatch(decisions);
+        }
+        value
+    }
+
+    /// [`Hub::decide`], carried out in its turn ([`Hub::in_turn`]).
+    pub(crate) fn decide_in_turn<E>(
+        &self,
+        rule: impl FnOnce(&mut crate::app::Lobby) -> Result<Decisions, E>,
+    ) -> Result<(), E> {
+        self.in_turn(|world| match rule(world) {
+            Ok(decisions) => (Ok(()), decisions),
+            Err(refused) => (Err(refused), Decisions::default()),
+        })
+    }
+
     /// Ask `player`'s game (none: every game) to write its flight recorder now. False when no
     /// such player is on the server.
     pub(crate) fn ask_flight_record(&self, player: Option<PlayerId>) -> bool {

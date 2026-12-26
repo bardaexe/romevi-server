@@ -45,6 +45,9 @@ pub(crate) struct Viewer {
     pub(super) acked: u32,
     /// Who is in view now.
     pub(super) shown: BTreeSet<PlayerId>,
+    /// Who the game was shown on the connection its player came back from, until this one has its
+    /// first view of the world.
+    pub(super) before: Option<BTreeSet<PlayerId>>,
     /// The entities in range now (sent or waiting for room).
     pub(super) entities: BTreeSet<EntityId>,
     /// How many views each changed entity waited for room.
@@ -122,6 +125,9 @@ impl Viewer {
         }
         listed.sort_by(|a, b| a.0.total_cmp(&b.0));
         self.shown = listed.iter().map(|(_, id, _)| *id).collect();
+        if at.is_some() {
+            self.before = None;
+        }
         self.number = self.number.wrapping_add(1).max(1);
         let base = (ack != 0).then(|| self.sent.get(ack)).flatten();
         let mut view = View {
@@ -288,6 +294,21 @@ impl Viewer {
     /// Who this viewer is sent now.
     pub(crate) fn shown(&self) -> &BTreeSet<PlayerId> {
         &self.shown
+    }
+
+    /// The viewer of a player who comes back on a new connection: its game starts with nothing,
+    /// but whom the player sees did not change by that.
+    pub(crate) fn after(old: &Self) -> Self {
+        Self {
+            before: Some(old.sighted().clone()),
+            ..Self::default()
+        }
+    }
+
+    /// Whom the player sees, as resources are told it: who is sent now, or was before the
+    /// connection was taken up again.
+    pub(crate) fn sighted(&self) -> &BTreeSet<PlayerId> {
+        self.before.as_ref().unwrap_or(&self.shown)
     }
 
     /// The entities in this viewer's range now.

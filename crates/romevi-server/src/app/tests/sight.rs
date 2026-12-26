@@ -67,8 +67,11 @@ fn a_push_stream_that_closes_and_opens_again_loses_nobody() {
     sync([&mut one, &mut two], 4);
     assert!(watch.look(&server.shared.sights()).is_empty());
     drop(stream);
-    // The same for the seat taken back on a new connection.
+    // The same for the seat taken back on a new connection, before its first view and after it.
     one.resume().unwrap();
+    assert!(watch.look(&server.shared.sights()).is_empty());
+    one.report_loaded(0).unwrap();
+    sync([&mut one, &mut two], 5);
     assert!(watch.look(&server.shared.sights()).is_empty());
 }
 

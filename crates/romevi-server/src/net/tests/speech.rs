@@ -141,3 +141,12 @@ fn no_frame_is_marked_once_the_server_has_the_players_no() {
     server.shared.voice_talk(elsewhere).unwrap();
     assert!(!marked(sequence + 1));
 }
+
+#[test]
+fn a_playback_turn_with_nothing_due_looks_at_nobody() {
+    let server = serve(4);
+    let _games = crowd(&server, 2);
+    let before = world_locks();
+    server.shared.play_turn(Instant::now());
+    assert_eq!(world_locks(), before);
+}

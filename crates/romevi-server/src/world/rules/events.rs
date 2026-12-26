@@ -300,6 +300,9 @@ impl<L> World<L> {
         let players = &self.players;
         self.world_events
             .forget_gone(|player| players.contains_key(&player));
+        if self.world_events.at_rest(&settings.rules) {
+            return Decisions::default();
+        }
         let askers = self.event_askers(&settings, moment);
         let rules = (&settings.rules, &self.event_zones);
         let over = self

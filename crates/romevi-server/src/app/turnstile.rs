@@ -6,9 +6,12 @@
 //! decided first reaches a game's push stream first, each takes a ticket while it holds the
 //! lock and is served in the tickets' order.
 //!
-//! Only syncs that decided something take one, and most decide nothing. Nobody waits here with
-//! the world's lock, a viewer's or a connection's held, so whoever is before them can always
-//! finish.
+//! What other threads decide about street events is in that order too (`Hub::in_turn`): a game
+//! must hear that its event runs before it hears from a sync's round that it is over.
+//!
+//! Only those who decided something take a ticket, and most syncs decide nothing. Nobody waits
+//! here with the world's lock, a viewer's or a connection's held, nor while they carry decisions
+//! out, so whoever is before them can always finish.
 
 use std::sync::{
     Condvar, Mutex, MutexGuard,
