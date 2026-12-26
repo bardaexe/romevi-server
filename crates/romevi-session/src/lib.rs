@@ -334,6 +334,8 @@ pub mod state;
 /// ([`entity::Task::Cower`]).
 /// Protocol 42: a resource's fire lasts as long as it says, and the order `fireOut`
 /// ([`order::FireOut`]) puts out what burns at a place.
+/// Protocol 42: a game says when its player starts and stops using a game model's screen that shows
+/// a resource's page (`screen.used`, [`packet::ToServer::ScreenUsed`]).
 /// Only a game and a server that are both 42 talk.
 /// Protocol 42: the picture of a recording of the game may be Motion JPEG in the same file (sample entry
 /// `jpeg`, [`mp4::Codec`]), made when the player's PC has no H.264 encoder that works; the server reads

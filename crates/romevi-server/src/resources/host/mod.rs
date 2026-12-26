@@ -32,6 +32,7 @@ mod players;
 mod presence;
 mod recordings;
 mod scope;
+mod screens;
 pub(crate) use crate::world::decisions::Outgoing;
 use romevi_script::{Outbound, Runtime, ScriptPlayer};
 use romevi_session::Order;
@@ -156,3 +157,6 @@ mod players_tests;
 
 #[cfg(test)]
 mod presence_tests;
+
+#[cfg(test)]
+mod screens_tests;

@@ -206,3 +206,20 @@ Player.OnSpawned(function(player)
     glassInfo:Run(player, { 'prop_am_barrier_rope_01c' })
 end)
 '''
+
+[["ref:method/Dui:WasActionPressed"]]
+title = "Pass a held action of the game on to the page on a used screen"
+lua = '''
+local usedScreen = InGameFunction(function(models, action)
+    local glass = Dui.Create('ui/bank.html', { width = 1024, height = 768 })
+    glass:SetOnModelScreen(models, { use = true, hold = { action } })
+    while true do
+        if glass:WasActionPressed(action) then glass:Send({ accept = true }) end
+        Thread.Wait(0)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    usedScreen:Run(player, { 'prop_am_barrier_rope_01c' }, 'INPUT_PHONE')
+end)
+'''

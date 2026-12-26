@@ -38,6 +38,7 @@ pub(crate) mod respawns;
 pub(crate) mod roster;
 pub(crate) mod routing;
 pub(crate) mod rules;
+pub(crate) mod screens;
 pub(crate) mod service;
 mod settings;
 pub(crate) mod sight;

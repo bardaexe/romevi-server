@@ -18,6 +18,7 @@ fn claim(dui: u32, index: Option<u32>) -> Claim {
         dui,
         models: vec![MACHINE],
         index,
+        ..Claim::default()
     }
 }
 

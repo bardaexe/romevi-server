@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- Copyright (c) 2026 ROME VI and the ROME VI contributors. -->
+<!-- SPDX-License-Identifier: MIT -->
+
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>atm-screen</title>
+  <style>
+    body { margin: 0; width: 1024px; height: 768px; background: #0b1d2a; color: #e8f1f6;
+           font: 40px sans-serif; display: flex; flex-direction: column; justify-content: center;
+           align-items: center; gap: 24px; }
+    .row { padding: 12px 32px; border-radius: 12px; }
+    .row.chosen { background: #2a6f97; }
+    small { font-size: 28px; opacity: 0.7; }
+  </style>
+</head>
+<body>
+  <!-- Drawn into a 1024 x 768 picture on the machine's glass; the in-game function sends the
+       keys. -->
+  <strong id="balances">-</strong>
+  <div class="row" data-to="bank">Deposit $100</div>
+  <div class="row" data-to="cash">Withdraw $100</div>
+  <small>Up and Down to choose, Enter to confirm</small>
+  <script src="bank.js"></script>
+</body>
+</html>

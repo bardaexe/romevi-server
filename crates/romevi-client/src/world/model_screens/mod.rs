@@ -17,6 +17,7 @@ mod game;
 mod step;
 #[cfg(test)]
 mod tests;
+mod used;
 
 use romevi_game::render_targets;
 
@@ -24,7 +25,7 @@ use crate::game::Game;
 use crate::platform::model_screen;
 use crate::platform::settings;
 
-pub(crate) use step::tick;
+pub(crate) use step::{requests, tick};
 
 /// The game's render-target natives checked and detoured, at attach. Whether pages can go on
 /// models' screens in this game.

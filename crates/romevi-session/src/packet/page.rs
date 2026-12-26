@@ -84,6 +84,12 @@ pub struct ModelScreen {
     pub position: [f32; 3],
     /// Whether the screen shows the DUI; false while the game's own picture is still there.
     pub shown: bool,
+    /// Whether the player is using the screen now (a claim with `use`, shown).
+    #[serde(default)]
+    pub used: bool,
+    /// The held actions that went down this frame, by the game's 32-bit ids.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub presses: Vec<u32>,
 }
 
 /// What code running in a player's game (legacy client scripts, in-game functions) does with its
@@ -133,9 +139,15 @@ pub enum Page {
     /// `dui:SetOnModelScreen(models, options)`: from the next time the game puts a screen on an
     /// entity of one of `models` (64-bit model keys; at its target `index`, any when none), the
     /// screen shows the DUI. No models: the screens are the game's again from the next time.
+    /// `used`: the screen being up means the player uses the thing; then the game's actions in
+    /// `hold` (32-bit ids) are the page's while it is.
     DuiModelScreen {
         id: u32,
         models: Vec<u64>,
         index: Option<u32>,
+        #[serde(default)]
+        used: bool,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        hold: Vec<u32>,
     },
 }

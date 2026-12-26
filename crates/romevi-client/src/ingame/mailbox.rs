@@ -61,6 +61,7 @@ pub fn input(keys: &[u32], blocked: bool) {
         return;
     };
     let input = input.get_or_insert_with(Input::default);
+    crate::platform::model_screen::set_input_blocked(blocked);
     let held: BTreeSet<u32> = if blocked {
         BTreeSet::new()
     } else {

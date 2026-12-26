@@ -369,6 +369,19 @@ pub enum ToServer {
     /// that resource goes on there.
     #[serde(rename = "script.effect")]
     ScriptEffect { resource: String, effects: u16 },
+    /// The player uses (`on`: as they start, then every five seconds) or stopped using a game
+    /// model's screen that shows `resource`'s page (`dui:SetOnModelScreen` with `use`, protocol
+    /// 42): the prop's 64-bit model key and where it stands. A claim: the server checks it, ends
+    /// what it hears nothing more of, tells the resources
+    /// (`Player.OnModelScreenOpened`, `Player.OnModelScreenClosed`), and while it is open
+    /// refuses the transfers the game makes by itself.
+    #[serde(rename = "screen.used")]
+    ScreenUsed {
+        resource: String,
+        model: u64,
+        position: [f32; 3],
+        on: bool,
+    },
 }
 
 /// The most ambient entities one `street.propose` carries.

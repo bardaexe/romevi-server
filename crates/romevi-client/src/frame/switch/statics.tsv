@@ -65,6 +65,7 @@ server	combat	romevi-client: static MARKERS: Mutex<Book> = Mutex::new(Book { tar
 run	the player's own overlay, the same on every server	romevi-client: static SOCIAL: Social = Social::new()
 server	screen text	romevi-client: static SCREEN: Mutex<Screen> = Mutex::new(Screen { texts: Texts::new(), told: draw::Told::new(), })
 server	game movies	romevi-client: static STATE: Mutex<State> = Mutex::new(State { movies: None, missing: false, waiting: BTreeMap::new(), last: None, })
+run	the input poll's, the same on every server	romevi-client: static INPUT_BLOCKED: AtomicBool = AtomicBool::new(false)
 run	set once for the game run	romevi-client: static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new()
 server	model screens	romevi-client: static SHARED: Mutex<Option<Shared>> = Mutex::new(None)
 run	set once for the game run	romevi-client: static SUPPORTED: AtomicBool = AtomicBool::new(false)
