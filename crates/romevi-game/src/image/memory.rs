@@ -59,6 +59,11 @@ pub fn check(number: u32) -> Result<(), InUse> {
     imp::check(u64::from(number))
 }
 
+/// The committed memory `address` is in, if it is in any.
+pub fn committed(address: u64) -> Option<Region> {
+    imp::committed(address)
+}
+
 /// Whether the byte at `address` is in committed memory the game may write (read-write, or
 /// copy-on-write, executable or not), so a write there cannot fault.
 pub fn writable(address: u64) -> bool {
@@ -181,17 +186,18 @@ mod imp {
             && WRITABLE.contains(&(info.protect & PROTECTION_BASE))
     }
 
+    pub fn committed(address: u64) -> Option<Region> {
+        query(address).filter(|region| region.state == State::Committed)
+    }
+
     pub fn check(address: u64) -> Result<(), InUse> {
-        let Some(region) = query(address) else {
-            return Ok(());
-        };
-        match region.state {
-            State::Committed => Err(InUse {
+        match committed(address) {
+            Some(region) => Err(InUse {
                 address,
                 base: region.base,
                 size: region.size,
             }),
-            State::Free | State::Reserved => Ok(()),
+            None => Ok(()),
         }
     }
 
@@ -230,8 +236,12 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
-    use super::{Arena, InUse};
+    use super::{Arena, InUse, Region};
     use std::ptr::NonNull;
+
+    pub fn committed(_: u64) -> Option<Region> {
+        None
+    }
 
     pub fn check(_: u64) -> Result<(), InUse> {
         Ok(())

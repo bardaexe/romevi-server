@@ -99,23 +99,25 @@ By the type the reference gives each parameter:
 | `BOOL` | A boolean. | A boolean. |
 | `Hash`, `Hash32` | The 32-bit hash, or the name (hashed as [`Hash.Of`](ref:function/Hash.Of)). | The hash. |
 | `Hash64` named `modelKey` | The model's 64-bit key, or its name (as [`Hash.Model`](ref:function/Hash.Model)). | The key. |
-| Any other `Hash64` | The 64-bit number. | The number. |
+| Any other `Hash64` | The 64-bit number a native returned or the reference lists. | The number. |
 | `ScriptString` | A string (up to 4,096 bytes, no NUL character). The game gets it as its own script string. | `true` when the game made one (the text stays in the game). |
 | `const char*` | A string (up to 4,096 bytes, no NUL character). The game gets the plain characters and a zero byte. | (No native returns one.) |
 | `Vector3` | A `Vector3` (three numbers in a row are accepted too). | A `Vector3`. |
 | `Entity`, `Ped`, `Vehicle`, `Object`, `Pickup` | A handle of that game, or an API object: a `Player`, `Ped`, `Vehicle`, `Object` or `Pickup`. | A handle of that game. |
 | `Cam`, `Blip`, `Volume`, `Prompt`, `Interior`, `ScrHandle` and the game's other handles | What an earlier native returned. | The handle. |
-| `Any` | A number, a boolean or a handle. | A number. |
-| A pointer (`int*`, `Vector3*`, `Any*`...) | `Native.Out(kind)`, a [`Native.Struct`](#structs), or a handle where the native takes a GUID's address (`InventoryGuid*`). Never a string. | What the native wrote, after its own result; a struct comes back filled. |
+| `Any` | A number or a boolean, never text. | A number. |
+| A pointer (`int*`, `Vector3*`, `Any*`...) | `Native.Out(kind)`, a [`Native.Struct`](#structs), or a handle where the native reads one through the pointer (`InventoryGuid*`, `Entity*`). Never a string. | What the native wrote, after its own result; a struct comes back filled. |
 | `void` | | Nothing. |
 
 Text is handed to the game in the form the game's own scripts use, so
-`Native.Misc.GET_HASH_KEY('adder')` works as written. A string given for an `Any` is handed over
-as plain characters. A pointer parameter (`Any*` included) never takes a string: no native of this
-build reads its pointer as text, so the characters would be read as the fields of a struct, and a
-field the game follows as an address would be made of letters. The call is refused with an error
-that names the argument; give a [`Native.Struct`](#structs) or `Native.Out(kind)` instead. The
-natives that do read text say so in their type: `ScriptString` or `const char*`.
+`Native.Misc.GET_HASH_KEY('adder')` works as written. The natives that read text say so in their type: `ScriptString` or
+`const char*`. Nothing else takes a string but a `Hash` and a `modelKey`, where it is a name. For an
+`Any` give a number (for a name its hash, [`Hash.Of`](ref:function/Hash.Of)); for a pointer
+parameter (`Any*` included) a [`Native.Struct`](#structs) or `Native.Out(kind)`. A string there is
+refused with an error that names the argument.
+
+A 64-bit value is taken as the game gave it: a key or a handle made up or put together by a script
+is refused when it cannot be one of the game's. The error says what to give instead.
 
 **Angles are radians.** The game's natives give and take headings and rotations in radians; only a
 camera's field of view is in degrees. Everything else in ROME VI (`player:GetHeading`,
@@ -140,6 +142,20 @@ Command.Register('fillclip', function(player)
     if has then
         player.Native.Weapon.SET_AMMO_IN_CLIP(player, weapon, 12)
     end
+end)
+```
+
+**Handles a native takes and clears.** `DELETE_ENTITY`, `REMOVE_BLIP` and others read a handle
+through a pointer and then clear it. For an `Entity*`, give the handle itself. For an `int*` whose
+reference says how many bytes you may fill, give the number in a [`Native.Struct`](#structs);
+`Native.Out` gives such a native a zero.
+
+```lua
+Command.Register('mark', function(player)
+    if not player then return end
+    local blip = player.Native.Await.Map.BLIP_ADD_FOR_COORDS(0x1857A152, player:GetPosition())
+    Thread.Wait(5000)
+    player.Native.Hud.REMOVE_BLIP(Native.Struct(4):Set(0, 'int', blip))
 end)
 ```
 

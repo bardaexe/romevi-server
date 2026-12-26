@@ -7,13 +7,14 @@
 //! screen fades resources left asked for ([`fades`]), what they left changed of the player's own person
 //! ([`own_ped`]), the pool handles a call carries, held to the game's pools before it runs (`pool_handles`), the vehicle a seat native is given,
 //! held to having seats (`seat_checks`), the vehicle a window native is given, held to its
-//! model's bones being loaded (`window_checks`), and the entity a few natives are given first,
-//! held to their kind (`kind_checks`).
+//! model's bones being loaded (`window_checks`), the entity a few natives are given first,
+//! held to their kind (`kind_checks`), and what a resource may give at all (`given`).
 
 mod execute;
 pub(crate) mod faces;
 pub(crate) mod fades;
 mod fault;
+mod given;
 mod kind_checks;
 mod memory;
 mod named;
@@ -26,5 +27,6 @@ mod window_checks;
 
 pub(crate) use execute::{FRAMEWORK, check_lock, execute, run};
 pub(crate) use fault::{described, faulted, native_fault};
+pub(crate) use given::{forget_handles, hand_out, keeps_handles};
 pub(crate) use named::{NamedNative, NativeName, native};
 pub(crate) use window_checks::vehicle_bones;

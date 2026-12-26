@@ -163,9 +163,10 @@ const STORED_MESSAGE: &str = "the game keeps six counts of stored messages";
 const LOCATION_FLAGS: f64 = 32.0;
 const LOCATION_FLAG: &str = "a content location keeps its state flags in 32 bits";
 
-/// A spawn point's flags: the first 32-bit word at `+8` of the point (`+0x1FC59F3`).
+/// A spawn point's kinds: `_TRY_GET_SPAWN_POINT_FOR_GUID` looks the kind up as a bit of the first
+/// 32-bit word at `+8` of the point (`+0x1FC59F3`).
 const SPAWN_FLAGS: f64 = 32.0;
-const SPAWN_FLAG: &str = "a spawn point keeps these flags in 32 bits";
+const SPAWN_FLAG: &str = "a spawn point keeps its kinds in 32 bits";
 
 /// A player's transient flags: two words at `+0x18` (`+0x5E53D86`); the game's scripts ask for
 /// flags up to 59.
@@ -196,6 +197,15 @@ const PLACE: &str = "a member takes the first free place in the group: give -1";
 const NO_TYRE_PRESET: f64 = -1.0;
 const LAST_TYRE_PRESET: f64 = 3.0;
 const TYRE: &str = "the game has the tyre presets 0 to 3, and -1 for none";
+
+/// The entries of `_CREATE_KEY_SET`: 0 to 32 of them.
+const KEY_SET_COUNTS: f64 = 33.0;
+const KEY_SET: &str = "a key set made here has at most 32 entries";
+
+/// The looks an entity's drawn part names after its first: `_SET_MATERIAL_VECTOR_FOR_ENTITY` reads
+/// the byte at `+0x19` plus the index of a set of six (`+0x18` is the first, `+0x3C24930`).
+const LOOKS_AFTER_FIRST: f64 = 5.0;
+const LOOK: &str = "an entity names five looks beside its first";
 
 /// Every index limit.
 pub const INDEX_LIMITS: &[Limit] = &[
@@ -449,8 +459,8 @@ pub const INDEX_LIMITS: &[Limit] = &[
     index(
         "_SET_MATERIAL_VECTOR_FOR_ENTITY",
         1,
-        EXPRESSIONS,
-        EXPRESSION,
+        LOOKS_AFTER_FIRST,
+        LOOK,
     ),
     index("_GET_NUMBER_OF_BALLS_HIT_FIRST_BY_BALL", 1, BALLS, BALL),
     index("_GET_NUMBER_OF_BALL_CUSHION_HITS", 1, BALLS, BALL),
@@ -481,4 +491,5 @@ pub const INDEX_LIMITS: &[Limit] = &[
         maximum: Some(LAST_TYRE_PRESET),
         why: TYRE,
     },
+    index("_CREATE_KEY_SET", 1, KEY_SET_COUNTS, KEY_SET),
 ];

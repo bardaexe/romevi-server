@@ -11,19 +11,21 @@ use serde_json::{Value, json};
 /// The layouts of the table (`tools/natives/layouts.tsv`), as the layout audit and the hand
 /// reading found them (docs/design/NATIVES-TRACED.md, batch "native buffers"). A new row
 /// fails this list, so that it is looked at.
-const LAYOUTS: [(&str, &str, &str); 67] = [
-    ("_START_PLAYER_MULTI_SWITCH", "any0", "in40"),
-    ("_START_PLAYER_SWITCH_LONG", "any0", "in40"),
+const LAYOUTS: [(&str, &str, &str); 201] = [
     ("TASK_FOLLOW_NAV_MESH_TO_COORD", "args", "at8,in78,ptr70"),
     (
         "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY",
-        "p18",
+        "args",
         "at8,in60,size60",
     ),
-    ("_CONSTRAIN_ENTITY_TO_ENTITY", "any1", "at8,in48,size40"),
-    ("_REPORT_PED_CRIME_WITH_ID", "any1", "at8,in50,ptr20"),
-    ("REPORT_CRIME", "ref0", "at8,ina0"),
-    ("_MAKE_PED_REPORT_CRIME", "ref1", "at8,ina0"),
+    (
+        "_CONSTRAIN_ENTITY_TO_ENTITY",
+        "constraint",
+        "at8,in48,size40",
+    ),
+    ("_REPORT_PED_CRIME_WITH_ID", "crime", "at8,in50,ptr20"),
+    ("REPORT_CRIME", "crime", "at8,ina0"),
+    ("_MAKE_PED_REPORT_CRIME", "crime", "at8,ina0"),
     (
         "_CREATE_SCRIPT_AREA",
         "shape",
@@ -77,14 +79,23 @@ const LAYOUTS: [(&str, &str, &str); 67] = [
     ),
     ("_INVENTORY_GET_ITEM_IS_NEW", "guid", "in10"),
     ("_INVENTORY_IS_WEAPON_ITEM_EQUIPPED", "guid", "in10"),
-    ("_INVENTORY_TRANSFER_ITEM", "any2", "in10"),
-    ("_INVENTORY_TRANSFER_ITEM", "any4", "in10"),
+    ("_INVENTORY_TRANSFER_ITEM", "guid", "in10"),
+    ("_INVENTORY_TRANSFER_ITEM", "otherGuid", "in10"),
     ("_MAKE_PED_DROP_WEAPON_BY_GUID", "guid", "in10"),
     ("_REMOVE_INVENTORY_GUID_FOR_MOVE", "guid", "in10"),
     ("_REMOVE_INVENTORY_ITEMS_BY_GUID", "guid", "in10"),
     ("_REMOVE_INVENTORY_ITEM_BY_GUID", "guid", "in10"),
     ("_SET_ITEM_FOR_ENTITY", "guid", "in10"),
-    ("_TASK_VEHICLE_TRANSFER_INVENTORY_ITEM", "any4", "in10"),
+    (
+        "_TASK_VEHICLE_TRANSFER_INVENTORY_ITEM",
+        "secondItem",
+        "in10",
+    ),
+    // Handles read from their address: an item, two vehicles, an AI group.
+    ("_INVENTORY_GET_FULL_INVENTORY_ITEM_DATA", "guid", "in10"),
+    ("_STATSTRACKER_LOG_VEHICLE", "vehicle", "in10"),
+    ("_STATSTRACKER_LOG_VEHICLE_ITEMS", "vehicle", "in10"),
+    ("_DO_AI_GROUP_CLEANUP", "inOutGroup", "in10"),
     ("_TASK_VEHICLE_TRANSFER_INVENTORY_ITEM", "inData", "in10"),
     ("_TOGGLE_PED_WEAPON_BY_GUID", "guid", "in10"),
     // Batch 36: structs a resource fills (structs.toml): the audit's clean read-only
@@ -103,8 +114,199 @@ const LAYOUTS: [(&str, &str, &str); 67] = [
     ("_INVERSE_KINEMATICS_REQUEST_LOOK_AT", "args", "in78"),
     ("_START_ITEM_INTERACTION", "args", "in60,ptr48"),
     // Batch 40: two more read structs (structs.toml).
-    ("CAN_START_ITEM_INTERACTION", "ref1", "in48"),
+    ("CAN_START_ITEM_INTERACTION", "args", "in48"),
     ("_ROPE_ADD_ATTACHMENT", "attachment", "ind8"),
+    // Four more read structs of values only (structs.toml).
+    ("_TASK_CHECK_ITEM_INTERACTION_STATE", "conditions", "in14"),
+    ("_TASK_WANDER_WITH_SPEED", "speedSettings", "in14"),
+    ("_UPDATE_PED_TASK_TRAVEL_SPEED", "speedSettings", "in14"),
+    ("_TASK_LEAD_PED_WITH_SPEED", "speedSettings", "in14"),
+    ("DELETE_ENTITY", "inOutEntity", "in10"),
+    ("SET_ENTITY_AS_NO_LONGER_NEEDED", "inOutEntity", "in10"),
+    ("DELETE_OBJECT", "inOutObject", "in10"),
+    ("DELETE_PED", "inOutPed", "in10"),
+    ("DELETE_VEHICLE", "inOutVehicle", "in10"),
+    ("DELETE_MISSION_TRAIN", "train", "in10"),
+    ("SET_MISSION_TRAIN_AS_NO_LONGER_NEEDED", "train", "in10"),
+    ("_FLAG_VEHICLE_FOR_DELETION", "vehicle", "in10"),
+    ("_DELETE_SCENARIO_POINT", "scenarioPoint", "in10"),
+    ("_REMOVE_PARTICLE_FX_FROM_OBJECT", "inOutObject", "in10"),
+    ("_ROPE_DELETE", "inOutRope", "in10"),
+    ("REMOVE_BLIP", "inOutBlip", "in4"),
+    ("_REMOVE_BLIP_AND_LINKED_HANDLE", "blip", "in4"),
+    ("_REMOVE_BLIP_AND_LINKED_HANDLE", "linkedHandle", "in4"),
+    ("REMOVE_VEG_MODIFIER_SPHERE", "vegModifierHandle", "in4"),
+    ("CLEAR_SEQUENCE_TASK", "taskSequenceId", "in4"),
+    (
+        "REMOVE_NAVMESH_BLOCKING_OBJECT",
+        "inOutBlockingObject",
+        "in4",
+    ),
+    ("_GET_POINT_OF_ROUTE_IN_GPS_SLOT", "pointIndex", "in4"),
+    ("_CLEAR_GROUP_POI_STATE", "state", "in4"),
+    ("_ADD_TO_SECONDS_SINCE_BASE_YEAR", "timestamp", "in4"),
+    ("_SUBTRACT_FROM_SECONDS_SINCE_BASE_YEAR", "timestamp", "in4"),
+    (
+        "_SUBTRACT_SECONDS_FROM_SECONDS_SINCE_BASE_YEAR",
+        "inOutTimestamp",
+        "in4",
+    ),
+    ("_SET_DAY_OF_MONTH_IN_SECONDS", "inOutSeconds", "in4"),
+    ("_SET_HOURS_IN_SECONDS", "inOutSeconds", "in4"),
+    (
+        "_SET_MINUTES_OF_SECONDS_SINCE_BASE_YEAR",
+        "inOutTimestamp",
+        "in4",
+    ),
+    (
+        "_SET_MONTH_OF_SECONDS_SINCE_BASE_YEAR",
+        "inOutTimestamp",
+        "in4",
+    ),
+    (
+        "_SET_SECONDS_OF_SECONDS_SINCE_BASE_YEAR",
+        "inOutTimestamp",
+        "in4",
+    ),
+    (
+        "_SET_YEAR_OF_SECONDS_SINCE_BASE_YEAR",
+        "inOutTimestamp",
+        "in4",
+    ),
+    ("_LOAD_GUID_ASSET", "guid", "in10"),
+    ("_LOAD_GUID_ASSET_WITH_KEY", "guid", "in10"),
+    ("_REMOVE_LOADED_GUID_ASSET", "guid", "in10"),
+    ("_REMOVE_LOADED_GUID_ASSET_WITH_KEY", "guid", "in10"),
+    ("_WEAPON_GET_OBJECT_FROM_INVENTORY_ITEM", "guid", "in10"),
+    ("_GET_AMMO_IN_CLIP_BY_INVENTORY_UID", "inventoryUid", "in10"),
+    ("_CLEAR_GROUP_POI_INFO", "info", "in10"),
+    ("_ROPE_RELEASE_ATTACHMENT_BY_KEY", "key", "in10"),
+    ("_ROPE_BREAK", "position", "in18"),
+    ("_ROPE_SET_LENGTH", "length", "in24"),
+    (
+        "_POPULATION_PLACE_PERSCHAR_AT_COORDS_FACING",
+        "args",
+        "in20",
+    ),
+    ("_START_PLAYER_HANDOFF_SWITCH", "args", "in28"),
+    ("_START_SHORT_SWITCH", "args", "in24"),
+    ("_START_PLAYER_SWITCH_LONG", "args", "in40"),
+    ("_TASK_ENTER_NEAREST_VEHICLE", "pedAndVehicle", "in20"),
+    ("_FIND_CLOSEST_POINT_ON_ROAD", "args", "in58"),
+    ("_FIND_CLOSEST_VEHICLE_NODE", "args", "in50,ptr40"),
+    (
+        "GET_NTH_CLOSEST_VEHICLE_NODE_FAVOUR_DIRECTION",
+        "nodeFilter",
+        "in50,ptr40",
+    ),
+    ("TASK_CONFRONT", "args", "in28,ptr18"),
+    ("_SET_SPORTS_PED_DATA", "data", "at8,in68"),
+    ("_GET_SPORTS_PED_DATA", "outData", "at8"),
+    ("REQUEST_VOLUME_LOCK_WITH_ARGS", "args", "in50,ptr28,ptr40"),
+    ("_SET_SCRIPT_ENTITY_INTERACTION_TARGET", "target", "in40"),
+    ("_TASK_INVESTIGATION_ADVANCED", "args", "in50"),
+    ("_TASK_DROP_ENTITY", "args", "in80,ptr28,ptr30,ptr38"),
+    ("_DOES_VOLUME_WITH_ARGS_EXIST", "args", "in48,ptr28,ptr40"),
+    ("_GET_ALL_MATCHING_VOLUMES", "args", "in48,ptr28,ptr40"),
+    ("_TRY_ACQUIRE_VOLUME_LOCK", "args", "in48,ptr28,ptr40"),
+    ("_TASK_ENTITY_INTERACTION", "args", "in60"),
+    ("_TASK_HANDOVER", "args", "in60"),
+    ("_TASK_VEHICLE_DOOR_INTERACT", "args", "in60"),
+    ("_TASK_VEHICLE_ENTRY_INTERACT", "args", "in60"),
+    ("_TASK_VEHICLE_STORAGE_INTERACTION", "args", "in60"),
+    ("_TASK_VEHICLE_TRANSFER_INVENTORY_ITEM", "args", "in60"),
+    ("TASK_ENTER_TRANSPORT", "args", "in98,ptr0,ptr8,ptr10"),
+    ("TASK_EXIT_TRANSPORT", "args", "inb0,ptr0,ptr8,ptr10"),
+    ("TASK_ENTER_ANIM_SCENE", "animScene", "in40"),
+    ("_INVERSE_KINEMATICS_POINT_AT", "args", "in4c"),
+    ("_DELETE_FOCUS_FRUSTUM", "frustum", "in8"),
+    ("_DELETE_FOCUS_FRUSTUM_AFTER_TIME", "frustum", "in8"),
+    // Handles, ids, places and structs the entity, object and miscellaneous natives read.
+    ("SET_PED_AS_NO_LONGER_NEEDED", "ped", "in10"),
+    ("SET_VEHICLE_AS_NO_LONGER_NEEDED", "vehicle", "in10"),
+    ("SET_OBJECT_AS_NO_LONGER_NEEDED", "object", "in10"),
+    ("_DELETE_CARRIABLE", "entity", "in10"),
+    ("_RELEASE_CARRIABLE_ENTITY", "entity", "in10"),
+    ("_GET_MODEL_EXTENSION_HASH", "entity", "in10"),
+    ("_GET_OBJECT_ITEM_TYPE_HASH", "entity", "in10"),
+    ("_SET_MODEL_EXTENSION_HASH", "entity", "in10"),
+    ("_STOP_SCRIPT_TIMER", "timer", "in4"),
+    (
+        "_GET_LAST_END_POINT_OF_ROUTE_IN_GPS_SLOT",
+        "distance",
+        "in4",
+    ),
+    ("_ADJUST_COORD_TO_GROUND", "coords", "in10"),
+    ("_IS_POINT_IN_AREA_TYPE", "coords", "in10"),
+    ("_SET_CACHED_ESTATE_GUID", "guid", "in10"),
+    ("_SYNC_GET_REGISTERED_ENTITY_FROM_GUID", "guid", "in10"),
+    ("_SYNC_GET_REGISTERED_ENTITY_BY_KEY", "key", "in8"),
+    ("_GET_PROPERTY_LABEL_HASH", "property", "in4"),
+    ("_CONDITION_ACTIVATE", "condition", "in18"),
+    ("_SET_ENTITY_OWNER", "owner", "in34"),
+    ("_CALCULATE_OBJECT_PATH", "pathParams", "at8,in68"),
+    ("_INSERT_INCIDENT_LOCATION", "data", "in10"),
+    ("_TRY_ADD_LOCATION_STATUS", "statusData", "in4"),
+    // Statistics, gamer handles, triggers and the blocks the interface and player natives read.
+    ("_START_PLAYER_SWITCH_SCENE", "params", "in28"),
+    ("_SHOW_DIALOG_WITH_OPTIONS", "options", "in28"),
+    ("_SET_CAMERA_FILTER_TINT", "tint", "in28"),
+    ("_SET_OUTCOME_COOLDOWN_FOR_INSTANCE", "params", "in28"),
+    ("_TRIGGER_PLAYER_STORED_VEHICLE_REQUEST", "params", "in8"),
+    ("_UNLINK_INTERACTIVE_FOCUS", "focus", "in4"),
+    ("_SET_PLAYER_SPECIAL_ABILITY_PARAMS", "params", "in10,ptr0"),
+    ("_SET_ROBBERY_CONFIG_OVERRIDES", "overrides", "in10,ptr0"),
+    ("_SET_PLAYER_LEAD_AND_CONVERSE_TARGET", "params", "in8"),
+    ("_SET_PLAYER_WORLD_TRIGGER_TARGET", "target", "in30"),
+    ("NETWORK_SET_LOCAL_PLAYER_INVINCIBLE_TIME", "times", "in18"),
+    ("_REGISTER_ENTITY_FOCUS_TARGET", "params", "in20"),
+    ("_REGISTER_GENERIC_INTERACTIVE_FOCUS", "params", "in30"),
+    ("_REGISTER_WORLD_TRIGGER_FROM_STRUCT", "params", "in38"),
+    ("STAT_ID_GET_BOOL", "statId", "in10"),
+    ("STAT_ID_GET_DATE", "statId", "in10"),
+    ("STAT_ID_GET_FLOAT", "statId", "in10"),
+    ("STAT_ID_GET_INT", "statId", "in10"),
+    ("STAT_ID_IS_VALID", "statId", "in10"),
+    ("STAT_ID_SET_BOOL", "statId", "in10"),
+    ("STAT_ID_SET_FLOAT", "statId", "in10"),
+    ("STAT_ID_SET_INT", "statId", "in10"),
+    ("_STAT_ID_GET_UINT64", "statId", "in10"),
+    ("_STAT_ID_INCREMENT_FLOAT", "statId", "in10"),
+    ("_STAT_ID_INCREMENT_INT", "statId", "in10"),
+    ("_STAT_ID_SET_GREATER_INT", "statId", "in10"),
+    ("NETWORK_ARE_HANDLES_THE_SAME", "gamerHandle1", "in10"),
+    ("NETWORK_ARE_HANDLES_THE_SAME", "gamerHandle2", "in10"),
+    (
+        "NETWORK_GET_PLAYER_FROM_GAMER_HANDLE",
+        "gamerHandle",
+        "in10",
+    ),
+    ("NETWORK_HASH_FROM_GAMER_HANDLE", "gamerHandle", "in10"),
+    ("NETWORK_IS_HANDLE_VALID", "gamerHandle", "in10"),
+    ("_NETWORK_CAN_USE_ONLINE_PRIVILEGE", "gamerHandle", "in10"),
+    (
+        "_NETWORK_CHECK_PRIVILEGE_FOR_GAMER_HANDLE",
+        "gamerHandle",
+        "in10",
+    ),
+    (
+        "_NETWORK_GET_DISPLAY_NAME_FROM_HANDLE",
+        "gamerHandle",
+        "in10",
+    ),
+    (
+        "_NETWORK_GET_PROFILE_DATA_FROM_HANDLE",
+        "gamerHandle",
+        "in10",
+    ),
+    (
+        "_CREATE_COMBAT_GROUP",
+        "definition",
+        "in80,ptr50,ptr58,ptr68",
+    ),
+    ("_ADD_BUDDY_AREA", "area", "in30"),
+    ("_REQUEST_RAGDOLL_FOR_PED", "args", "in80"),
+    ("_START_PLAYER_MULTI_SWITCH", "args", "in3c"),
 ];
 
 const SPHERE: u32 = 0xD6B1_6E1E;
@@ -255,7 +457,7 @@ fn the_nav_mesh_struct_s_vectors_are_aligned_for_the_game_s_loads() {
 fn a_class_the_native_checks_is_made_by_the_call() {
     // `cmp word [class+0x70], 0x60`, the class read through offset 0 with no null test.
     let attach = named("ATTACH_ENTITY_TO_ENTITY_PHYSICALLY");
-    let at = index_of(attach, "p18");
+    let at = index_of(attach, "args");
     let mut scratch = Scratch::heap(SCRATCH_BYTES);
     for value in [
         Value::Null,
@@ -369,14 +571,14 @@ fn a_struct_is_checked_against_its_layout_on_both_ends() {
     refused_on_both_ends(area, "shape", Value::Null, "class");
     refused_on_both_ends(
         "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY",
-        "p18",
+        "args",
         json!({"struct": {"size": 0x60, "class": SPHERE}}),
         "takes no class",
     );
     // The header is the call's: a resource cannot put an address there.
     refused_on_both_ends(
         "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY",
-        "p18",
+        "args",
         json!({"struct": {"size": 0x60, "set": [[0, "int64", 0x7FF6_0000_0000u64]]}}),
         "class header",
     );
@@ -433,7 +635,7 @@ fn what_comes_back_holds_no_address_and_goes_round_again() {
     // A class header goes back as zeros.
     drop(call);
     let attach = named("ATTACH_ENTITY_TO_ENTITY_PHYSICALLY");
-    let at = index_of(attach, "p18");
+    let at = index_of(attach, "args");
     let wire = prepare(
         attach,
         &wire_with(attach, at, json!({"struct": {"size": 0x60}})),
@@ -503,7 +705,7 @@ fn a_guid_goes_in_as_sixteen_bytes_and_out_as_a_handle() {
 #[test]
 fn hashes_and_handles_in_a_struct_are_put_in_the_wire_s_form() {
     let native = named("_REPORT_PED_CRIME_WITH_ID");
-    let at = index_of(native, "any1");
+    let at = index_of(native, "crime");
     let value = json!({"struct": {"size": 0x50, "set": [
         [0x08, "hash", "crime"],
         [0x0C, "entity", {"handle": GUID}],

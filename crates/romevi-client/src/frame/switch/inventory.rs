@@ -264,7 +264,11 @@ pub(crate) const PARTS: &[Part] = &[
     Part {
         name: "resources",
         leave: |_| {},
-        holds: || crate::ingame::scripts::running() || crate::pages::dui::any(),
+        holds: || {
+            crate::ingame::scripts::running()
+                || crate::pages::dui::any()
+                || crate::game::natives::keeps_handles()
+        },
     },
     Part {
         name: "model screens",

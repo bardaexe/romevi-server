@@ -95,6 +95,14 @@ pub(crate) fn execute_in(
     Ok(call.results())
 }
 
+/// Who asks for a native. A resource's name comes from the server, so it never decides which
+/// rules a call has to keep.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Caller<'a> {
+    Framework,
+    Resource(&'a str),
+}
+
 /// Run `native` for `resource` now: checked, laid out in the call memory, called in the game.
 /// If the memory for natives runs out, the game ends here ([`crate::platform::fatal::end`]).
 ///
@@ -106,7 +114,23 @@ pub(crate) unsafe fn execute(
     native: &romevi_natives::Native,
     args: &[Value],
 ) -> Result<Vec<Value>, String> {
-    if resource != FRAMEWORK && native.own_ped_only() {
+    // SAFETY: the caller's promise.
+    unsafe { execute_for(image, Caller::Resource(resource), native, args) }
+}
+
+/// # Safety
+/// As [`execute`].
+unsafe fn execute_for(
+    image: &Image,
+    caller: Caller<'_>,
+    native: &romevi_natives::Native,
+    args: &[Value],
+) -> Result<Vec<Value>, String> {
+    let resource = match caller {
+        Caller::Framework => FRAMEWORK,
+        Caller::Resource(name) => name,
+    };
+    if caller != Caller::Framework && native.own_ped_only() {
         // SAFETY: the caller's promise.
         let own = unsafe { run(image, native!("PLAYER_PED_ID"), &[]) }.ok();
         let own = own.as_ref().and_then(|results| results.first());
@@ -116,20 +140,8 @@ pub(crate) unsafe fn execute(
     let name = running_name(resource);
     let previous = RUNNING.with(|running| running.replace(name));
     let outcome = with_memory(&MEMORY, native, resource, |memory| {
-        let check = |call: &Call| {
-            super::pool_handles::check(image, image.base, resource, native, call)?;
-            if resource != FRAMEWORK {
-                // SAFETY: the caller's promise for the thread and scope.
-                let kind = |value| unsafe { super::kind_checks::kind(image, value) };
-                romevi_natives::check_entity_kind(resource, native, call, kind)?;
-            }
-            // SAFETY: the caller's promise for the thread and scope.
-            let seats = |value| unsafe { super::seat_checks::seats(image, value) };
-            super::seat_checks::check(resource, native, call, seats)?;
-            // SAFETY: as above.
-            let bones = |value| unsafe { super::window_checks::vehicle_bones(image, value) };
-            super::window_checks::check(resource, native, call, bones)
-        };
+        // SAFETY: the caller's promise for the thread and scope.
+        let check = |call: &Call| unsafe { checked(image, caller, resource, native, args, call) };
         execute_in(&mut memory.scratch, resource, native, args, check, |call| {
             let (cells, count, results) = call.buffers();
             // Named if the native faults (`native_fault`); `native` and `args` outlive the call.
@@ -156,7 +168,8 @@ pub(crate) unsafe fn execute(
     RUNNING.with(|running| *running.borrow_mut() = previous);
     match outcome {
         Ok(results) => {
-            if resource != FRAMEWORK {
+            if caller != Caller::Framework {
+                super::given::note(image, native, &results);
                 // SAFETY: the caller's promise.
                 unsafe { note(image, resource, native, args) };
             }
@@ -165,6 +178,35 @@ pub(crate) unsafe fn execute(
         Err(Failed::Refused(why)) => Err(why),
         Err(Failed::Fatal(ending)) => crate::platform::fatal::end(ending),
     }
+}
+
+/// Whether `call` of `native`, laid out from `args` for `resource`, keeps to what the game has now.
+///
+/// # Safety
+/// As [`execute`].
+unsafe fn checked(
+    image: &Image,
+    caller: Caller<'_>,
+    resource: &str,
+    native: &romevi_natives::Native,
+    args: &[Value],
+    call: &Call,
+) -> Result<(), String> {
+    if caller != Caller::Framework {
+        super::given::check(image, native, args)?;
+    }
+    super::pool_handles::check(image, image.base, resource, native, call)?;
+    if caller != Caller::Framework {
+        // SAFETY: the caller's promise for the thread and scope.
+        let kind = |value| unsafe { super::kind_checks::kind(image, value) };
+        romevi_natives::check_entity_kind(resource, native, call, kind)?;
+    }
+    // SAFETY: the caller's promise for the thread and scope.
+    let seats = |value| unsafe { super::seat_checks::seats(image, value) };
+    super::seat_checks::check(resource, native, call, seats)?;
+    // SAFETY: as above.
+    let bones = |value| unsafe { super::window_checks::vehicle_bones(image, value) };
+    super::window_checks::check(resource, native, call, bones)
 }
 
 /// `resource` ran `native`, and the game took it: its screen fade, its models and what it changed of the
@@ -197,7 +239,7 @@ pub(crate) unsafe fn run(
     // the end are zero.
     let wire = romevi_natives::prepare(native, args)?;
     // SAFETY: the caller's promise.
-    unsafe { execute(image, FRAMEWORK, native, &wire) }
+    unsafe { execute_for(image, Caller::Framework, native, &wire) }
 }
 
 /// Check the game's native lock once, on the thread natives run on, before the first of them
@@ -313,7 +355,7 @@ mod tests {
             match laid_out(&mut scratch, &request(name, asked_with(number))) {
                 Err(Failed::Refused(error)) => {
                     assert!(
-                        error.starts_with(&format!("{name}: argument 3 (`Any arg`) from hud"))
+                        error.starts_with(&format!("{name}: argument 3 (`Any argument`) from hud"))
                             && error.contains("0x7ffe0010 points into memory in use"),
                         "{error}"
                     );

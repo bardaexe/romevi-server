@@ -9,9 +9,9 @@ use serde_json::{Value, json};
 
 /// What the list holds: natives, arguments, and the hash of its text. Whoever writes it anew
 /// (`tools/natives/plain_numbers.py`) looks at what changed and writes these anew.
-const NATIVES: usize = 2_734;
-const ARGUMENTS: u32 = 3_751;
-const TEXT: u32 = 0x7A12_B594;
+const NATIVES: usize = 2_651;
+const ARGUMENTS: u32 = 3_550;
+const TEXT: u32 = 0x26F6_1548;
 
 /// A hash that a script gave as an `int` and a game refused by chance.
 const HASH: u32 = 0x244D_C378;
