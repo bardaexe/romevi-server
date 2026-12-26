@@ -377,3 +377,78 @@ fn a_car_put_somewhere_else_with_its_driver_is_there_at_once_and_a_fast_one_driv
         assert_eq!(place(&remotes, local), 327.0, "{local}");
     }
 }
+
+/// Car `x` along its way at 28 m/s, simulated by player `simulator`.
+fn fast_car(x: f32, simulator: u64, generation: u32) -> Shared {
+    Shared {
+        id: EntityId::new(u64::from(crate::entity::ENTITY_BASE)).unwrap(),
+        kind: crate::entity::Kind::Vehicle,
+        model: 7,
+        body: Body {
+            velocity: [28.0, 0.0, 0.0],
+            engine: 900.0,
+            ..Body::at([x, 0.0, 0.0], 0.0)
+        },
+        simulator: Some(PlayerId::new(simulator)),
+        generation,
+        take: crate::entity::Take::ALL,
+        seats: vec![],
+        street: false,
+        detail: crate::entity::Detail::None,
+    }
+}
+
+/// A car that player 2 drives at 28 m/s, a view every 50 ms until 350 ms; player 1's game shows it.
+fn shown_fast_car() -> Remotes {
+    let mut remotes = Remotes::default();
+    for n in 0..8u32 {
+        let at = n * 50;
+        remotes.receive(at, f64::from(at), &[], &[fast_car(n as f32 * 1.4, 2, 1)]);
+    }
+    remotes
+}
+
+fn mine(remotes: &Remotes, local: f64) -> Body {
+    remotes.entities(local, Some(PlayerId::new(1)))[0].body
+}
+
+#[test]
+fn a_fast_car_given_to_this_game_goes_on_from_where_it_was_drawn() {
+    let mut remotes = shown_fast_car();
+    let drawn = mine(&remotes, 400.0).position[0];
+    remotes.receive(400, 400.0, &[], &[fast_car(11.2, 1, 2)]);
+    let taken = mine(&remotes, 400.0).position[0];
+    assert!((taken - drawn).abs() < 0.1, "{drawn} to {taken}");
+    // A script moves it by 5 m while it is this game's: there at once.
+    remotes.receive(450, 450.0, &[], &[fast_car(17.6, 1, 3)]);
+    assert_eq!(mine(&remotes, 450.0).position[0], 17.6);
+}
+
+#[test]
+fn a_script_s_change_that_comes_with_the_hand_over_is_taken_up() {
+    // A health: the place is the drawn one, the health the script's.
+    let mut remotes = shown_fast_car();
+    let drawn = mine(&remotes, 400.0).position[0];
+    let mut hurt = fast_car(11.2, 1, 2);
+    hurt.body.engine = 300.0;
+    remotes.receive(400, 400.0, &[], &[hurt]);
+    let taken = mine(&remotes, 400.0);
+    assert_eq!(taken.engine, 300.0);
+    assert!((taken.position[0] - drawn).abs() < 0.1);
+    // A move by 5 m: its speed does not explain that gap.
+    let mut remotes = shown_fast_car();
+    remotes.receive(400, 400.0, &[], &[fast_car(16.2, 1, 2)]);
+    assert_eq!(mine(&remotes, 400.0).position[0], 16.2);
+    // Of something that stands, a move by half a metre.
+    let still = |x: f32, simulator: u64, generation: u32| {
+        let mut car = fast_car(x, simulator, generation);
+        car.body.velocity = [0.0; 3];
+        car
+    };
+    let mut remotes = Remotes::default();
+    for n in 0..8u32 {
+        remotes.receive(n * 50, f64::from(n * 50), &[], &[still(3.0, 2, 1)]);
+    }
+    remotes.receive(400, 400.0, &[], &[still(3.5, 1, 2)]);
+    assert_eq!(mine(&remotes, 400.0).position[0], 3.5);
+}
