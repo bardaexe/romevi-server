@@ -990,8 +990,8 @@ size = [40, 30, 15]
 | [`anticheat.trust_strong = ["names"]`](ref:setting/anticheat_trust_strong) | Resources whose reports may make a player `suspect` | none | `set anticheat_trust_strong` |
 | [`anticheat.trust_proof = ["names"]`](ref:setting/anticheat_trust_proof) | Resources whose reports may make a player `confirmed` | none | `set anticheat_trust_proof` |
 
-The [Anti-cheat](anti-cheat.md) page says what flags are and what to do with them. No setting turns
-the anti-cheat off.
+The [Anti-cheat](anti-cheat.md) page says what flags are and what to do with them. ROME VI's own
+anti-cheat program is not part of this version: the settings are for what your resources report.
 
 ```toml
 [anticheat]
