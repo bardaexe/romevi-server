@@ -174,7 +174,7 @@ log says so for each recording.
   asks a higher `kbps` (and the owner allows it with `recordings_max_screen_kbps`).
 - [`recording:GetCodec()`](ref:method/Recording:GetCodec) says `'h264'` or `'mjpeg'` once the
   first part arrived (about a second in; nil before), and the file's `codec` says it afterwards.
-- Every frame is a key frame, so a player can seek to any frame.
+- Every frame is a key frame, so a desktop player can jump to any frame.
 - It plays in [your pages](pages.md) in the game, in desktop players (VLC, mpv) and ffmpeg, but not
   in a web browser. The server keeps the file as the player's game made it; to hand it to a browser,
   convert it outside the server, for example `ffmpeg -i replay.mp4 -c:v libvpx-vp9 replay.webm`.
@@ -193,6 +193,11 @@ end)
 
 A recording is an MP4 file in your resource's own folder of recordings, apart from its [files](storage.md). Every part written is a whole file, so
 a recording cut off (the player left, the server stopped) still plays.
+
+In a [page](pages.md) in the game a recording plays from its beginning to its end. It cannot jump there: setting
+`currentTime` stops the picture, and `loop` does not begin again. To show it once more, set the video's `src`
+anew. This holds for H.264 and Motion JPEG. Where a page needs to jump, make a plain MP4 of the file outside
+the server first, without loss: `ffmpeg -i replay.mp4 -c copy -movflags +faststart plain.mp4`.
 
 - [`Recording.List()`](ref:function/Recording.List) and
   [`Recording.GetInfo(name)`](ref:function/Recording.GetInfo) say what is kept.
