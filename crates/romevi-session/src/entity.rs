@@ -848,6 +848,7 @@ mod tests {
             seats: Vec::new(),
             detail,
             street: false,
+            event: false,
         };
         let object = |role, flags| Detail::Object(ObjectDetail::new(role, flags));
         for detail in [

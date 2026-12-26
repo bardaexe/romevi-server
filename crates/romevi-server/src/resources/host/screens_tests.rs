@@ -29,6 +29,8 @@ fn transfer(player: u64) -> Proposal {
         account: format!("acc{player}"),
         change: Change::Deposit(100),
         cause: Cause::Transfer,
+        event: None,
+        fill_up: None,
     }
 }
 

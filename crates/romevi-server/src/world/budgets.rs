@@ -102,6 +102,8 @@ pub(crate) fn of(packet: &ToServer) -> Option<Budget> {
         // A batch every half a second while the streets fill, and the looks of the copies.
         ToServer::Street { .. } => budget("street.propose", 8.0, 40.0),
         ToServer::Appearance { .. } => budget("street.appearance", 8.0, 40.0),
+        // What an event's script makes, told in batches, and who gets into its vehicles.
+        ToServer::EventReport(_) => budget("event.report", 8.0, 40.0),
         // Pools that ran full let many go at once.
         ToServer::Lost { .. } => budget("entity.lost", 10.0, 200.0),
         ToServer::MoneyMoved { .. } => budget("money.moved", 4.0, 40.0),

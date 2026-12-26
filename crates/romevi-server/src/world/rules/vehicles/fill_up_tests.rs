@@ -105,7 +105,7 @@ fn an_unpaid_one_leaves_the_tank_as_it_was() {
     let fill = to_pay(full(&mut world, DRIVER_ID, id, OPEN, now));
     let told = world.settle_fill(PlayerId::new(DRIVER_ID), &fill, false, now);
     assert!(told.resources.is_empty());
-    assert!(refused(Judged::Refused(told)));
+    assert!(refused(Judged::Refused(Box::new(told))));
     assert_eq!(world.fuel(id), Some(QUARTER));
     // It may be tried again, and one nobody settled is given up.
     to_pay(full(&mut world, DRIVER_ID, id, OPEN, now));

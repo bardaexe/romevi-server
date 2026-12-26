@@ -45,13 +45,13 @@ fn armour(player: PlayerId, amount: i64) -> Decisions {
 
 #[test]
 fn a_listening_game_hears_its_item_rules_as_they_change_and_on_a_new_stream() {
-    /// Any item: the world keeps the rule, whatever the game calls it.
-    const ITEM: u32 = 0x1234_5678;
+    // One of the game's own: the world takes no other.
+    let item = romevi_natives::joaat("vehiclemod_rim_donk_001");
     let server = serve(4);
     let game = enter(&server, "player", 0.0);
     let set = |open| {
         let id = game.player_id;
-        let rule = |world: &mut Lobby| world.set_unlock("shop", id, ITEM, Some(open));
+        let rule = |world: &mut Lobby| world.set_unlock("shop", id, item, Some(open));
         assert!(server.shared.decide(rule).is_ok());
     };
     let rules = |order: &Order| match order {
@@ -60,13 +60,13 @@ fn a_listening_game_hears_its_item_rules_as_they_change_and_on_a_new_stream() {
     };
     let listener = listen(&server, &game);
     set(true);
-    assert_eq!(heard(&listener, rules), (vec![ITEM], vec![]));
+    assert_eq!(heard(&listener, rules), (vec![item], vec![]));
     set(false);
-    assert_eq!(heard(&listener, rules), (vec![], vec![ITEM]));
+    assert_eq!(heard(&listener, rules), (vec![], vec![item]));
     // A stream opened anew starts with what holds.
     drop(listener);
     let listener = game.listen().unwrap();
-    assert_eq!(heard(&listener, rules), (vec![], vec![ITEM]));
+    assert_eq!(heard(&listener, rules), (vec![], vec![item]));
 }
 
 #[test]

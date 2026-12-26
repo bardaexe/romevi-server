@@ -25,6 +25,10 @@ max_players = 8
 # (romevi-server bot's headless players) may join.
 # development = false
 
+# The most threads that serve the players, 1 to 64; 0 lets the server choose: one less than the
+# machine has processor cores, and only as many as the players need.
+# threads = 0
+
 # How much the log shows: "error", "warn", "info", "debug" or "trace".
 verbosity = "info"
 

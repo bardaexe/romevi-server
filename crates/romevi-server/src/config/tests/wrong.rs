@@ -40,7 +40,7 @@ fn a_name_the_server_does_not_know_says_what_was_meant() {
         ),
         (
             "[voice]\nenabled = true",
-            "2:1: enabled is a key of [assets], [death], [money], [phone] or [visibility], not of [voice]",
+            "2:1: enabled is a key of [assets], [death], [money], [phone], [visibility] or [world_events], not of [voice]",
         ),
         (
             "[server]\nsv_maxclients = 8",

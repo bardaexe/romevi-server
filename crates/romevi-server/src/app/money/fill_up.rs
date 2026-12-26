@@ -35,7 +35,7 @@ impl Hub {
         });
         let fill = match judged {
             Judged::Ignored => return,
-            Judged::Refused(decisions) => return self.dispatch(decisions),
+            Judged::Refused(decisions) => return self.dispatch(*decisions),
             Judged::ToPay(fill) => fill,
         };
         let payer = account
