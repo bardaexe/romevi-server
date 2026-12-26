@@ -167,7 +167,7 @@ fighting, fleeing and cowering go on until another order.
 follows, rides or flees ends that order: the ped stands where it was put, so a resource can place
 it exactly (on a seat for a sitting clip, at a counter).
 
-Every player near sees a ped cower, also when another player's game moves it. If the one it flees
+Every player near sees a ped cower, whichever game moves it. If the one it flees
 from leaves, give it another order: a game that takes the ped over then has nobody to run it from,
 and it stands.
 
@@ -204,6 +204,10 @@ end)
 | `aiFlags` | The game's flags for the animation task, passed as they are. 1 plays the clip as a secondary task, beside what the ped is doing. 0 if left out. |
 | `ikFlags` | The game's IK flags for the clip, passed as they are: `0x8000` is the game's upper-body flag. 0 if left out. |
 | `blendInDuration`, `blendOutDuration` | How long the clip takes to blend in, and to blend out when it ends: 0 to 10000 milliseconds, 125 each if left out. |
+
+Every player near sees the clip, a player who comes later too, and it goes on when another player's
+game takes the ped over. For one who comes in the middle the clip starts from its beginning, so for
+something that lasts use a looping clip (`flags = 1`).
 
 In this example `'your@dictionary'` and `'your_clip'` are placeholders: put the game's names of
 a dictionary and one of its clips in their place.

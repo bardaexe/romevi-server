@@ -152,7 +152,7 @@ fn afraid(game: &Game, me: Option<PlayerId>, ped: Value, task: &Task) -> bool {
 }
 
 /// `ped` cowers where it stands until another task.
-pub(super) fn cower(game: &Game, ped: Value) -> bool {
+fn cower(game: &Game, ped: Value) -> bool {
     game.run(native!("TASK_COWER"), &cower_arguments(ped))
 }
 
@@ -257,19 +257,25 @@ pub(super) fn animation(task: &Task) -> Option<ScriptedAnim> {
     )
 }
 
+/// Whether the animations of `dictionary` are still loading (asked for here). One the game does not
+/// have is not waited for.
+pub(super) fn dictionary_loads(game: &Game, dictionary: &str) -> bool {
+    let hash = json!(romevi_natives::joaat(dictionary));
+    if !game.bool(native!("DOES_ANIM_DICT_EXIST"), std::slice::from_ref(&hash)) {
+        tracing::debug!("no animation dictionary {dictionary}");
+        return false;
+    }
+    game.run(native!("REQUEST_ANIM_DICT"), std::slice::from_ref(&hash));
+    !game.bool(native!("HAS_ANIM_DICT_LOADED"), &[hash])
+}
+
 /// Play `block`, an animation of `dictionary`, on `ped` (this build has no `TASK_PLAY_ANIM`: its
 /// one animation native is `PLAY_ENTITY_SCRIPTED_ANIM`, which takes a block,
 /// docs/design/NATIVES-TRACED.md). Whether it could start now: false while the dictionary
 /// loads. A dictionary the game does not have is not waited for; the task then ends as one the
 /// ped does not run.
 pub(super) fn animate(game: &Game, guid: u128, dictionary: &str, block: &ScriptedAnim) -> bool {
-    let hash = json!(romevi_natives::joaat(dictionary));
-    if !game.bool(native!("DOES_ANIM_DICT_EXIST"), std::slice::from_ref(&hash)) {
-        tracing::debug!("no animation dictionary {dictionary}");
-        return true;
-    }
-    game.run(native!("REQUEST_ANIM_DICT"), std::slice::from_ref(&hash));
-    if !game.bool(native!("HAS_ANIM_DICT_LOADED"), &[hash]) {
+    if dictionary_loads(game, dictionary) {
         return false;
     }
     // SAFETY: the entity's two cells, then the address of the framework's own block, which

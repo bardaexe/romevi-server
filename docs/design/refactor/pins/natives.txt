@@ -197,7 +197,6 @@ src/world/particles/game.rs::end: REMOVE_PARTICLE_FX STOP_PARTICLE_FX_LOOPED
 src/world/peds/copies.rs::damaged: SET_ENTITY_HEALTH/6 SET_PED_ARMOUR/2
 src/world/peds/copies.rs::kill: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_HEALTH/6
 src/world/peds/copies.rs::state: GET_ENTITY_COORDS/2 GET_ENTITY_HEADING GET_ENTITY_SPEED_VECTOR/2 GET_ENTITY_HEALTH IS_PED_DEAD_OR_DYING/2
-src/world/peds/cowering.rs::copy_cowers: CLEAR_PED_TASKS
 src/world/peds/detail.rs::apply: SET_PED_MAX_HEALTH/2 ADD_RELATIONSHIP_GROUP/1 SET_PED_RELATIONSHIP_GROUP_HASH/2 FREEZE_ENTITY_POSITION/2 SET_ENTITY_INVINCIBLE/2
 src/world/peds/falls.rs::out: CLEAR_PED_TASKS_IMMEDIATELY/3
 src/world/peds/records.rs::whole: SET_PED_MAX_HEALTH/2
@@ -207,13 +206,15 @@ src/world/peds/riding.rs::free_seat: GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS/1 IS_V
 src/world/peds/riding.rs::in_a_vehicle: IS_PED_IN_ANY_VEHICLE/4
 src/world/peds/seen.rs::step: SET_ENTITY_VISIBLE/2 RESET_ENTITY_ALPHA/1
 src/world/peds/seen.rs::sits: IS_PED_IN_VEHICLE/6 SET_PED_INTO_VEHICLE/3
+src/world/peds/shown.rs::stop: CLEAR_PED_SECONDARY_TASK CLEAR_PED_TASKS
 src/world/peds/tasks.rs::start: CLEAR_PED_TASKS/3 TASK_STAND_STILL/2 TASK_WANDER_STANDARD/3 TASK_LEAVE_VEHICLE/6 TASK_COMBAT_PED/6
 src/world/peds/tasks.rs::afraid: TASK_FLEE_PED
 src/world/peds/tasks.rs::cower: TASK_COWER
 src/world/peds/tasks.rs::go_to: TASK_GO_TO_COORD_ANY_MEANS/8
 src/world/peds/tasks.rs::follow: TASK_FOLLOW_TO_OFFSET_OF_ENTITY/12
 src/world/peds/tasks.rs::enter: TASK_ENTER_VEHICLE/7
-src/world/peds/tasks.rs::animate: DOES_ANIM_DICT_EXIST REQUEST_ANIM_DICT HAS_ANIM_DICT_LOADED/1 PLAY_ENTITY_SCRIPTED_ANIM
+src/world/peds/tasks.rs::dictionary_loads: DOES_ANIM_DICT_EXIST REQUEST_ANIM_DICT HAS_ANIM_DICT_LOADED/1
+src/world/peds/tasks.rs::animate: PLAY_ENTITY_SCRIPTED_ANIM
 src/world/peds/tasks.rs::ended: CLEAR_PED_SECONDARY_TASK CLEAR_PED_TASKS/3 GET_SCRIPT_TASK_STATUS/2 GET_SCRIPT_TASK_STATUS/2 IS_PED_IN_VEHICLE/6 IS_PED_IN_ANY_VEHICLE/4 GET_ENTITY_HEADING
 src/world/peds/tasks.rs::turn: TASK_ACHIEVE_HEADING
 src/world/peds/tick.rs::relate: ADD_RELATIONSHIP_GROUP/1 SET_RELATIONSHIP_BETWEEN_GROUPS/3
@@ -221,7 +222,7 @@ src/world/peds/tick.rs::hand_over: SET_ENTITY_AS_MISSION_ENTITY/3 SET_BLOCKING_O
 src/world/peds/tick.rs::seat: SET_PED_INTO_VEHICLE/3
 src/world/peds/tick.rs::take_health: SET_ENTITY_HEALTH/6 SET_PED_ARMOUR/2
 src/world/peds/tick.rs::walk_copy: SET_PED_ARMOUR/2
-src/world/peds/tick.rs::far: GET_ENTITY_COORDS
+src/world/peds/tick.rs::apart: GET_ENTITY_COORDS
 src/world/phone/diagnostic.rs::opened: PLAYER_ID/0 PLAYER_PED_ID/0 VI_GET_PLAYER_CHARACTER_HASH/1 _IS_CURRENT_GAME_MODE_USING_AVATAR/0 GET_ENTITY_MODEL/1
 src/world/phone/model.rs::probe: _GET_MOBILE_PHONE_MODEL_FOR_PED/1
 src/world/places/fog.rs::fog_of_war: IS_REVEALED/2 REVEAL/2
