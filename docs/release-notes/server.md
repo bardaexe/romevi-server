@@ -21,7 +21,8 @@
 - Broken and looted objects of the map, torn doors, burst tyres and missing windows are the same in every player's game.
 - Every player sees the same traffic light at a junction at the same moment.
 - You decide whether the items the game lays out can be taken, and whether shops, registers and safes can be robbed.
-- Bots for testing, a relay for servers that cannot open a port, and a container image.
+- Bots for testing, with health and armour: they take hits, die, and shoot at a player with the weapon a resource gives them.
+- A relay for servers that cannot open a port, and a container image.
 - A resource can keep a blip's icon on the big map however far out a player zooms.
 - Resources can draw text on each player's screen in the game's own fonts: https://docs.romevi.net/developers/screen-text
 - Resources can play the game's particle effects, once or lasting, for every player near them: https://docs.romevi.net/developers/particle-effects
