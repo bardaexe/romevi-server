@@ -10,6 +10,8 @@ use romevi_session::mp4::{self, AAC_LC_48000_STEREO, Codec, Writer, codec, jpeg_
 use romevi_session::screen::{SOUND_RATE, SOUND_UNIT, TIMESCALE};
 
 const SHOWN: (u32, u32) = (1920, 1080);
+/// A unit of AAC with nothing to hear in it, on two channels: whole, so that players take the files.
+const SILENCE: [u8; 6] = [0x21, 0x10, 0x04, 0x60, 0x8C, 0x1C];
 
 fn fails(_: u32, _: u32, _: Video) -> Result<Box<dyn encoder::VideoEncoder>, String> {
     Err("none, on purpose".to_owned())
@@ -31,7 +33,7 @@ fn recorded(
     for number in 0..seconds * video.fps {
         let at = u64::from(number * video.ticks_per_frame());
         while units * u64::from(SOUND_UNIT) * u64::from(TIMESCALE) <= at * u64::from(SOUND_RATE) {
-            writer.push_sound(vec![33, 16, 4, 96]).unwrap();
+            writer.push_sound(SILENCE.to_vec()).unwrap();
             units += 1;
         }
         if encoder.due(at) {
