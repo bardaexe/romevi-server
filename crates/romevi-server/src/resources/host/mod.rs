@@ -29,6 +29,7 @@ mod photos;
 mod players;
 mod presence;
 mod scope;
+mod sight;
 pub(crate) use crate::world::decisions::Outgoing;
 use romevi_script::{Outbound, Runtime, ScriptPlayer};
 use romevi_session::Order;
@@ -95,6 +96,8 @@ pub(super) struct Host {
     /// The blips and markers (`resources::marks`).
     pub(super) marks: super::marks::Shared,
     marks_maintained: Option<Instant>,
+    sight_watch: Option<crate::world::sight::Watch>,
+    sight_looked: Option<Instant>,
     /// What the server knows of models (`resources::models`).
     pub(super) models: super::models::Shared,
     /// The game's own phone for the resources.
@@ -150,3 +153,6 @@ mod players_tests;
 
 #[cfg(test)]
 mod presence_tests;
+
+#[cfg(test)]
+mod sight_tests;

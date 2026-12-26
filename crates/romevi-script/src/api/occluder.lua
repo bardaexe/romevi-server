@@ -178,6 +178,17 @@ Player:Method('CanSee', function(self, target)
     return marks('player:CanSee', 'canSee')(self.Id, id) == true
 end)
 
+-- Who came into a player's view and who left it, each direction its own: told only while both
+-- are on the server.
+local function sides(viewer, target)
+    local one, other = api.Player(viewer), api.Player(target)
+    if one and other then return one, other end
+end
+
+Player:Hook('OnSightGained', { from = sides })
+
+Player:Hook('OnSightLost', { from = sides })
+
 Player:Method('SetSeesAll', function(self, enabled)
     local where = 'player:SetSeesAll'
     api.Arg(where, 1, enabled, 'boolean', 'enabled')

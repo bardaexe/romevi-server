@@ -81,8 +81,9 @@ src/
                       (`map.rs`, a ray through it `march.rs`, the shared cache of rays round
                       a pair `cells.rs`) in their scene, resources' marks (always shown,
                       shown to, sees all), each viewer's pairs and their verdicts, the cover
-                      checks' rays, what is heard (`loud.rs`); views leave out what it hides
-                      (`views/seeing.rs`), `views/grid.rs` finds the players near a viewer,
+                      checks' rays, what is heard (`loud.rs`), who came into each player's
+                      view and who left it (`watch.rs`, for the resources' sight hooks);
+                      views leave out what it hides (`views/seeing.rs`), `views/grid.rs` finds the players near a viewer,
                       `views/scope.rs` cuts the looks to what each game shows, and
                       `rules/sight.rs` is its rules (boxes, marks, hit and blast cover)
     fastenings/       players resources fastened to a player or an entity: the table, the

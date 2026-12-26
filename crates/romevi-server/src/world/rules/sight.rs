@@ -4,6 +4,7 @@
 //! Sight's rules (`crate::world::sight`): the occluder boxes of server.cfg, the console and the
 //! resources, the resources' marks, what a player is shown and why, and the cover checks of a
 //! hit and of an explosion.
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use romevi_session::PlayerId;
@@ -176,6 +177,16 @@ impl<L: Sight> World<L> {
             Subject::Player(id) => seat.link.shows(id),
             Subject::Entity(id) => seat.link.in_range(id),
         }
+    }
+
+    /// Who each seated player's game is shown now, by player: what
+    /// `Player.OnSightGained` and `Player.OnSightLost` are told from
+    /// (`crate::world::sight::watch`). Each seat's viewer lock is taken under the world's.
+    pub(crate) fn sights(&self) -> BTreeMap<PlayerId, BTreeSet<PlayerId>> {
+        self.seats
+            .iter()
+            .map(|(id, seat)| (*id, seat.link.shown()))
+            .collect()
     }
 
     /// Why `viewer`'s game is shown `subject` or not: sight's last verdict, or none when it

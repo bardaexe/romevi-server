@@ -10,6 +10,7 @@ use crate::{
     world::{self, roster::Sight, views},
 };
 use romevi_session::{PlayerId, entity::EntityId};
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -64,5 +65,12 @@ impl Sight for SeatLink {
 
     fn reason(&self, subject: Subject) -> Option<Reason> {
         self.viewer.lock().ok()?.reason(subject)
+    }
+
+    fn shown(&self) -> BTreeSet<PlayerId> {
+        self.viewer
+            .lock()
+            .map(|viewer| viewer.shown().clone())
+            .unwrap_or_default()
     }
 }

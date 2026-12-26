@@ -194,6 +194,40 @@ another bucket, behind cover, or hidden.
 params = [{ name = "target", type = "Player|Entity|integer", doc = "The player or entity, or its id." }]
 returns = [{ type = "boolean" }]
 
+[[extend.hook]]
+name = "OnSightGained"
+summary = "A player came into another player's view: the server now shows them to that player's game."
+description = """
+Each direction is its own: `viewer` seeing `target` says nothing of `target` seeing `viewer`.
+Players only; ask about an entity with `player:CanSee`. The server looks every 250 ms, and only
+while a running resource listens to this hook or `Player.OnSightLost`. The first look after a
+handler appears fires nothing: a resource that needs who is in view already reads it with
+`Player.All()` and `player:CanSee`. A player who came and went between two looks is not told,
+and nothing is heard when either player leaves the server (`Player.OnLeft` is).
+"""
+asks = false
+args = [
+  { name = "viewer", type = "Player", doc = "The player who sees." },
+  { name = "target", type = "Player", doc = "The player who came into view." },
+]
+see = ["ref:method/Player:CanSee", "ref:hook/Player.OnSightLost"]
+
+[[extend.hook]]
+name = "OnSightLost"
+summary = "A player left another player's view: the server no longer shows them to that player's game."
+description = """
+Out of range, in another bucket, behind cover or hidden. Each direction is its own, and the
+server looks every 250 ms while a running resource listens to this hook or
+`Player.OnSightGained`; the first look fires nothing. Not heard when either player leaves the
+server: `Player.OnLeft` is.
+"""
+asks = false
+args = [
+  { name = "viewer", type = "Player", doc = "The player who no longer sees." },
+  { name = "target", type = "Player", doc = "The player who left their view." },
+]
+see = ["ref:method/Player:CanSee", "ref:hook/Player.OnSightGained"]
+
 [[extend.method]]
 name = "SetShownTo"
 summary = "Shows the player to one viewer whatever stands between, never shows them, or leaves it to sight."

@@ -87,6 +87,29 @@ fn a_box_keeps_a_player_out_of_another_s_view_until_visibility_is_off() {
 }
 
 #[test]
+fn the_sights_list_only_seated_players() {
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3]), (2, [APART, 0.0, 0.0])], now);
+    // A player the world knows without a seat is not among them.
+    let unseated = PlayerId::new(3);
+    world.players.insert(
+        unseated,
+        Player {
+            id: unseated,
+            name: "player 3".to_owned(),
+            motion: None,
+        },
+    );
+    let sights = world.sights();
+    assert_eq!(
+        sights.keys().copied().collect::<Vec<_>>(),
+        [PlayerId::new(1), PlayerId::new(2)]
+    );
+    // The tests' seats are shown nobody.
+    assert!(sights.values().all(|shown| shown.is_empty()));
+}
+
+#[test]
 fn marks_overrule_sight_and_go_with_their_resource() {
     let now = Instant::now();
     let (one, two) = (PlayerId::new(1), Subject::Player(PlayerId::new(2)));
