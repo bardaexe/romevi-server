@@ -22,7 +22,9 @@ use crate::platform::telemetry::decision;
 use crate::world::registry;
 
 use super::copies::{Copy, PEDS, Peds, kill, publish, record, state};
-use super::detail::apply;
+use super::detail::{apply, fight_style};
+use super::falls::{self, Able, Step};
+use super::falls_game::{Live, supported};
 use super::tasks::{ended, start};
 
 /// Once a frame: the copies of `entities` (the shared peds and vehicles near this player), what
@@ -56,6 +58,8 @@ struct Shown<'a> {
     /// Its ped may have its health written (`crate::game::settling`): not on the frame it was
     /// bound.
     settled: bool,
+    /// It is down or getting up from a fall (`falls`): nothing else moves, seats or holds it.
+    falling: bool,
 }
 
 /// The frame's work of [`tick`], in its steps.
@@ -68,6 +72,7 @@ fn advance(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[entity::S
             return;
         }
     }
+    super::orders::tell_support(peds, supported());
     relate(game, peds);
     drop_gone(game, peds, entities);
     let mut round = Round::default();
@@ -167,7 +172,7 @@ fn show(
     let Some(guid) = copy.body.live() else {
         return;
     };
-    let this = Shown {
+    let mut this = Shown {
         shared,
         detail,
         guid,
@@ -176,21 +181,14 @@ fn show(
         dead: shared.body.flags & ped::DEAD != 0,
         // `making::lost` found it in the game this frame.
         settled: copy.settling.due(guid, Instant::now(), true),
+        falling: copy.fall.active(),
     };
     hand_over(game, copy, &this);
     if super::skins::dress_copy(shared.id.get(), guid, copy.model, &mut copy.worn) {
         return remake(game, peds, shared.id, guid);
     }
-    if copy.applied.as_ref() != Some(detail) {
-        apply(
-            game,
-            &this.ped,
-            detail,
-            copy.applied.as_ref(),
-            this.simulating,
-        );
-        copy.applied = Some(detail.clone());
-    }
+    this.falling = fall(game, copy, &this);
+    apply_detail(game, copy, &this);
     arm(game, guid, detail.weapon, &mut copy.armed, &mut round.gives);
     seat(game, copy, entities, &this);
     if this.simulating {
@@ -203,8 +201,46 @@ fn show(
     revive(game, copy, &this);
 }
 
+/// Its fall on a resource's request: whether it is down or getting up. Once it is up its task
+/// starts again where this game simulates it, and a copy another game simulates is told where
+/// to walk again.
+fn fall(game: &Game, copy: &mut Copy, this: &Shown) -> bool {
+    let able = Able {
+        dead: this.dead,
+        seated: copy.seated.is_some(),
+    };
+    let mut body = Live {
+        game,
+        ped: &this.ped,
+        simulating: this.simulating,
+        frozen: this.detail.flags & ped_flag::FROZEN != 0,
+    };
+    let asked = (this.detail.fall, this.detail.fall_ms);
+    if falls::step(&mut copy.fall, asked, able, &mut body, Instant::now()) == Step::Rose {
+        copy.task = None;
+        copy.tasked = None;
+    }
+    copy.fall.active()
+}
+
+/// What the server decided of the copy, applied when it changed, and its fight style; while it
+/// is down both wait until it is up.
+fn apply_detail(game: &Game, copy: &mut Copy, this: &Shown) {
+    if this.falling {
+        return;
+    }
+    let detail = this.detail;
+    if copy.applied.as_ref() != Some(detail) {
+        let before = copy.applied.as_ref();
+        apply(game, &this.ped, detail, before, this.simulating);
+        copy.applied = Some(detail.clone());
+    }
+    fight_style(game, &this.ped, &mut copy.fight_style, detail.fight_style);
+}
+
 /// A copy this game simulates that rides with a player: seated where the server says, and out
-/// of a vehicle it left it follows its player on foot again (its task starts again).
+/// of a vehicle it left it follows its player on foot again (its task starts again). Not while
+/// it is down.
 fn ride_along(
     game: &Game,
     outgoing: &mut Vec<ToServer>,
@@ -212,6 +248,9 @@ fn ride_along(
     entities: &[entity::Shared],
     this: &Shown,
 ) {
+    if this.falling {
+        return;
+    }
     let ped = (this.shared.id, &this.ped);
     let task = &this.detail.task;
     if super::riding::step(game, outgoing, &mut copy.riding, entities, ped, task) {
@@ -246,6 +285,8 @@ fn copy_of<'a>(copies: &'a mut BTreeMap<EntityId, Copy>, shared: &entity::Shared
         armed: Armed::Unarmed,
         riding: Default::default(),
         worn: None,
+        fall: Default::default(),
+        fight_style: 0,
     });
     copy.place = shared.body.position;
     if matches!(copy.body, making::Body::Resting(0)) {
@@ -275,10 +316,13 @@ fn hand_over(game: &Game, copy: &mut Copy, this: &Shown) {
             native!("SET_PED_KEEP_TASK"),
             &[ped.clone(), json!(!simulating)],
         );
-        game.run(
-            native!("SET_PED_CAN_RAGDOLL"),
-            &[ped.clone(), json!(simulating)],
-        );
+        // Never on a ped that is down: its fall holds it again once it is up.
+        if !copy.fall.active() {
+            game.run(
+                native!("SET_PED_CAN_RAGDOLL"),
+                &[ped.clone(), json!(simulating)],
+            );
+        }
         if !simulating && copy.simulating.is_some() {
             // Its task was this game's: the walk takes over.
             game.run(
@@ -302,8 +346,11 @@ fn hand_over(game: &Game, copy: &mut Copy, this: &Shown) {
 }
 
 /// Its seat, as the server has it: a copy is put there; a simulated ped gets in by its task, or
-/// is put there when no task takes it.
+/// is put there when no task takes it. Not while it is down.
 fn seat(game: &Game, copy: &mut Copy, entities: &[entity::Shared], this: &Shown) {
+    if this.falling {
+        return;
+    }
     let (ped, detail, simulating, dead) = (&this.ped, this.detail, this.simulating, this.dead);
     let seat = entity::Shared::seat_of_ped(entities, this.shared.id)
         .and_then(|(vehicle, seat)| Some((registry::vehicle(vehicle)?, seat)));
@@ -400,7 +447,8 @@ fn take_health(game: &Game, ped: &Value, body: &State, take: Take) {
     }
 }
 
-/// The task: each new number once; its end told once.
+/// The task: each new number once; its end told once. Not while it is down: a limp ped would
+/// read as a task that ended.
 fn follow_task(
     game: &Game,
     outgoing: &mut Vec<ToServer>,
@@ -410,7 +458,7 @@ fn follow_task(
     state: Option<&State>,
 ) {
     let (shared, detail, ped) = (this.shared, this.detail, &this.ped);
-    if !this.dead && detail.flags & ped_flag::TASK_ENDED == 0 {
+    if !this.dead && !this.falling && detail.flags & ped_flag::TASK_ENDED == 0 {
         let number = detail.task_number;
         match copy.task {
             Some((started, since, told)) if started == number => {
@@ -440,7 +488,8 @@ fn follow_task(
 
 /// A copy another game simulates walks where the views have it, as a player's stand-in does:
 /// animated, not put there each frame; a dead or frozen one, or one far from it, is put there.
-/// Each new generation gives it the server's armour.
+/// Each new generation gives it the server's armour. While it is down it is neither walked nor
+/// put.
 fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
     let (shared, ped, dead) = (this.shared, &this.ped, this.dead);
     if copy.generation != shared.generation && !dead {
@@ -451,7 +500,7 @@ fn walk_copy(game: &Game, copy: &mut Copy, this: &Shown) {
         );
     }
     copy.generation = shared.generation;
-    if copy.seated.is_none() {
+    if copy.seated.is_none() && !this.falling {
         let frozen = this.detail.flags & ped_flag::FROZEN != 0;
         let pose = motion::pose_of(
             shared.body.position,
@@ -487,5 +536,8 @@ fn revive(game: &Game, copy: &mut Copy, this: &Shown) {
         copy.task = None;
         copy.seated = None;
         copy.tasked = None;
+        // A new ped in the game: no fall to finish, no style given yet.
+        copy.fall = Default::default();
+        copy.fight_style = 0;
     }
 }

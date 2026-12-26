@@ -51,6 +51,10 @@ pub(super) struct Copy {
     pub(super) riding: Riding,
     /// The skin a resource gave it, as this game's ped is dressed in it.
     pub(super) worn: super::skins::Worn,
+    /// Its fall on a resource's request (`super::falls`).
+    pub(super) fall: super::falls::Fall,
+    /// The fight style this game's ped was last given (its hash; 0 none: its own).
+    pub(super) fight_style: u32,
 }
 
 #[derive(Default)]
@@ -64,6 +68,8 @@ pub(super) struct Peds {
     /// The copies this game simulated that went from the game, with the generation the server
     /// was told of (`making::lost`).
     pub(super) lost: BTreeMap<EntityId, u32>,
+    /// The server was told what this game can do with shared peds this session (`ped.support`).
+    pub(super) support_told: bool,
 }
 
 pub(super) static PEDS: LazyLock<Mutex<Peds>> = LazyLock::new(Mutex::default);
@@ -109,6 +115,8 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         armed: Armed::Unarmed,
         riding: Riding::default(),
         worn: None,
+        fall: Default::default(),
+        fight_style: 0,
     });
     let adopted = match copy.body {
         making::Body::Loading { .. } | making::Body::Resting(_) => {

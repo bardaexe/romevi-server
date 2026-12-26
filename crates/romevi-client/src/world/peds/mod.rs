@@ -24,12 +24,23 @@
 //!   duration.
 //! - **Skins.** A skin a resource gave a ped (the order `pedLooks`) dresses every game's copy of
 //!   it, as other players' stand-ins are dressed in their looks (`skins`).
+//! - **Fight style.** The style a resource gave a ped (its detail's `fight_style`) is given to
+//!   every copy with `_SET_PED_BRAWLING_STYLE`, and `_RESET_PED_BRAWLING_STYLE` gives it its own
+//!   back; each copy keeps what it was last given, so a style taken away during a hand-over is
+//!   still given back.
+//! - **Falls.** A new fall number in the detail lets every copy fall once for the fall's time
+//!   (`falls`, its steps; `falls_game`, the game's side): it is let go, and held again only once
+//!   it stood a steady second; meanwhile its detail, seat, task and walk wait. A copy new to
+//!   this game never replays an old fall. This build has no checked way to make a ped go limp,
+//!   so it tells the server it cannot (`ped.support`, once a session) and no fall reaches it.
 //! - **Relationship groups.** The server's table (the order `relationships`) is applied with
 //!   `ADD_RELATIONSHIP_GROUP` for each group, then `SET_RELATIONSHIP_BETWEEN_GROUPS`; every
 //!   game puts other players' stand-ins in the game's `PLAYER` group.
 
 mod copies;
 mod detail;
+mod falls;
+mod falls_game;
 mod leave;
 mod orders;
 mod riding;
@@ -37,6 +48,8 @@ mod skins;
 mod tasks;
 mod tick;
 
+#[cfg(test)]
+mod falls_tests;
 #[cfg(test)]
 mod tests;
 
