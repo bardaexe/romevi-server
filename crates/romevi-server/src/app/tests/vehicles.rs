@@ -369,3 +369,77 @@ fn a_seated_player_who_leaves_the_server_gives_up_the_car() {
     }));
     assert_eq!(lobby.entities.get(car).unwrap().simulator, None);
 }
+
+#[test]
+fn a_player_on_the_way_into_a_seat_reaches_the_others_with_the_seat() {
+    let server = Server::bind(ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    server.serve_in_background();
+    let shared = Arc::clone(&server.shared);
+    let address = server.local_addr().unwrap();
+    let join = |name: &str, x: f32| {
+        let mut connection = Connection::join(address, name, "").unwrap();
+        connection.report_loaded(0).unwrap();
+        Game {
+            connection,
+            sequence: 0,
+            x,
+        }
+    };
+    let (mut watcher, mut rider) = (join("alice", 0.0), join("bob", 4.0));
+    watcher.sync(&[]);
+    rider.sync(&[]);
+    let rider_stream = rider.connection.listen().unwrap();
+    let rider_id = rider.connection.player_id;
+    let car = shared
+        .create_vehicle("test", MODEL, &Body::at([2.0, 0.0, 0.0], 0.0))
+        .unwrap();
+    // The rider's game asks for the seat as the game's own way in starts: granted.
+    rider
+        .connection
+        .push(&ToServer::Seat {
+            entity: car.get(),
+            seat: 0,
+        })
+        .unwrap();
+    assert_eq!(next(&rider_stream, "seat")["granted"].as_bool(), Some(true));
+    // Its syncs say it is on the way in (not in the vehicle yet): the watcher's view has the flag
+    // as it was sent, and the seat.
+    let boarding = Transform::new([4.0, 0.0, 0.0], 0.0)
+        .unwrap()
+        .with_action(romevi_session::Action {
+            flags: romevi_session::action::BOARDING,
+            ..Default::default()
+        })
+        .unwrap();
+    let until = Instant::now() + Duration::from_secs(5);
+    let mut seen = None;
+    while Instant::now() < until && seen.is_none() {
+        rider.sequence += 1;
+        rider
+            .connection
+            .synchronize_waiting(
+                0,
+                rider.sequence,
+                Some(boarding),
+                &[],
+                Duration::from_secs(5),
+            )
+            .unwrap();
+        let view = watcher.sync(&[]);
+        let flags = view
+            .players
+            .iter()
+            .find(|(id, _)| *id == rider_id)
+            .and_then(|(_, pose)| pose.as_ref())
+            .map(|pose| pose.action().flags);
+        if flags == Some(romevi_session::action::BOARDING) {
+            seen = entity(&view, car).map(|car| car.seats.clone());
+        }
+    }
+    assert_eq!(seen, Some(vec![(0, rider_id)]));
+}

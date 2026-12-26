@@ -6,6 +6,7 @@
 
 pub(crate) mod angles;
 pub(crate) mod arming;
+pub(crate) mod boarding;
 pub(crate) mod calls;
 pub(crate) mod census;
 pub(crate) mod disarm;

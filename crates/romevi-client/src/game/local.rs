@@ -87,7 +87,8 @@ pub(crate) fn read(game: &Game) -> Option<Reading> {
     let phone = game
         .int(native!("_GET_MOBILE_PHONE_STATE_FOR_PED"), &one)
         .map_or(romevi_session::phone::AWAY, |state| state as i32);
-    let flags = with_phone(action_flags(game, &ped, player), phone);
+    let flags = super::boarding::with_boarding(game, &ped, action_flags(game, &ped, player));
+    let flags = with_phone(flags, phone);
     let (ride, vehicle) = if flags & action::IN_VEHICLE != 0 {
         ride(game, &ped).map_or((None, None), |(ride, vehicle)| (Some(ride), Some(vehicle)))
     } else {

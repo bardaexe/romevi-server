@@ -219,7 +219,14 @@ fn shared_entities(
     // What this game's street event made is marked as its script's before copies are made.
     crate::world::events::share(game, me, &view.entities, reading, population);
     crate::world::streets::tick(game, me, view.in_world, &view.entities, reading, population);
-    crate::world::vehicles::tick(game, me, view.in_world, &view.entities, reading);
+    crate::world::vehicles::tick(
+        game,
+        me,
+        view.in_world,
+        &view.entities,
+        &view.others,
+        reading,
+    );
     crate::world::peds::tick(game, me, view.in_world, &view.entities);
     crate::world::objects::tick(game, me, view.in_world, &view.entities, reading);
     // The game's script render targets: which of its models' screens show a resource's page.

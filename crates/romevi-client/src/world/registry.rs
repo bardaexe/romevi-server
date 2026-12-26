@@ -44,6 +44,8 @@ struct Registry {
     stand_ins: BTreeMap<PlayerId, Entry>,
     /// Where each player's stand-in sits, when it sits in a copy of a shared vehicle.
     riders: BTreeMap<PlayerId, (u128, i8)>,
+    /// The players whose stand-ins are on the game's own way into a copy's seat or out of it.
+    ways: Vec<PlayerId>,
     /// The cars of the player's own this game keeps: never proposed, never removed.
     kept: Vec<u128>,
     /// The streets say the player's routing bucket has no population: the game spawns none.
@@ -63,6 +65,7 @@ impl Registry {
             objects: BTreeMap::new(),
             stand_ins: BTreeMap::new(),
             riders: BTreeMap::new(),
+            ways: Vec::new(),
             kept: Vec::new(),
             streets_empty: false,
             fastened: Vec::new(),
@@ -167,6 +170,18 @@ pub(crate) fn write_vehicles(
         registry.riders = riders;
         registry.kept = kept;
     });
+}
+
+/// The vehicles feature's other players on a way into or out of a copy's seat
+/// (`world/vehicles/ways`).
+pub(crate) fn write_ways(players: Vec<PlayerId>) {
+    write(|registry| registry.ways = players);
+}
+
+/// The players whose stand-ins are on the game's own way into or out of a copy's seat: the game's
+/// own animation draws them, not their players' poses.
+pub(crate) fn on_ways() -> Vec<PlayerId> {
+    read(Vec::new(), |registry| registry.ways.clone())
 }
 
 /// The peds feature's entries.
@@ -481,6 +496,7 @@ mod tests {
                 (player(4), entry(Some(0x74), false, Some([0.5, 0.5, 0.5]))),
             ]),
             riders: BTreeMap::new(),
+            ways: Vec::new(),
             kept: vec![0x50, 0x51],
             streets_empty: false,
             fastened: Vec::new(),

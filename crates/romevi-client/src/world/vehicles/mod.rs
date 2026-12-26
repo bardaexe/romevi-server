@@ -82,6 +82,7 @@ mod tick;
 mod track;
 mod turn;
 mod wake;
+mod ways;
 mod ways_game;
 
 #[cfg(test)]
@@ -106,6 +107,8 @@ mod state_tests;
 mod tests;
 #[cfg(test)]
 mod wake_tests;
+#[cfg(test)]
+mod ways_tests;
 
 pub(crate) use body::{parked, state};
 pub(crate) use copies::{adopt, leave_to_script, telemetry_entity};

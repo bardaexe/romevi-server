@@ -100,6 +100,7 @@ pub(crate) fn clear() {
     look::clear();
     others::clear();
     crate::game::every_style::clear();
+    crate::game::boarding::clear();
     crate::combat::fight::clear();
     crate::combat::aim::clear();
     vehicles::clear();

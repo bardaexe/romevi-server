@@ -1,7 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-use std::time::Duration;
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
 
 use romevi_game::pose::{clips, sample};
 use romevi_session::body_pose::{BodyPose, PLACE_LIMIT, Rig};
@@ -10,7 +11,7 @@ use romevi_session::{PlayerId, Transform};
 
 use super::send::{clip_of, pose};
 use super::show::shown_of;
-use super::{AUDIENCE, HIT_HOLD, HIT_RETURN, arrived, outgoing, watched, weight};
+use super::{AUDIENCE, HIT_HOLD, HIT_RETURN, arrived, outgoing, watched, weight, with_ways};
 
 const STILL: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 
@@ -21,6 +22,31 @@ fn a_hit_stand_in_is_the_game_s_and_comes_back_to_the_pose() {
     assert_eq!(weight(Some(HIT_HOLD - Duration::from_millis(1))), 0.0);
     assert_eq!(weight(Some(HIT_HOLD + HIT_RETURN / 2)), 0.5);
     assert_eq!(weight(Some(HIT_HOLD + HIT_RETURN * 2)), 1.0);
+}
+
+#[test]
+fn a_stand_in_on_a_vehicle_s_way_is_the_game_s_and_comes_back_after_it() {
+    let player = PlayerId::new(7);
+    let (start, mut last) = (Instant::now() + HIT_HOLD, BTreeMap::new());
+    let since = |hits: &BTreeMap<PlayerId, Instant>, now: Instant| {
+        hits.get(&player)
+            .map(|at| now.saturating_duration_since(*at))
+    };
+    // On the way: none of its pose.
+    let hits = with_ways(BTreeMap::new(), &mut last, &[player], start);
+    assert_eq!(weight(since(&hits, start)), 0.0);
+    // The way is over: back over the return.
+    let half = start + HIT_RETURN / 2;
+    let hits = with_ways(BTreeMap::new(), &mut last, &[], half);
+    assert_eq!(weight(since(&hits, half)), 0.5);
+    let back = start + HIT_RETURN;
+    assert!(with_ways(BTreeMap::new(), &mut last, &[], back).is_empty());
+    assert!(last.is_empty());
+    // A later hit is kept over an earlier way.
+    with_ways(BTreeMap::new(), &mut last, &[player], start);
+    let hit = start + HIT_RETURN / 4;
+    let hits = with_ways(BTreeMap::from([(player, hit)]), &mut last, &[], hit);
+    assert_eq!(hits.get(&player), Some(&hit));
 }
 
 #[test]
