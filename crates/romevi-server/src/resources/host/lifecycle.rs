@@ -101,6 +101,8 @@ impl Host {
             ui_maintained: None,
             marks,
             marks_maintained: None,
+            sight_watch: None,
+            sight_looked: None,
             models,
             phones,
             connections: BTreeMap::new(),

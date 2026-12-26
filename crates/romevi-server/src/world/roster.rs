@@ -9,6 +9,7 @@ use crate::world::motion::{IdlePose, MotionCheck};
 use crate::world::respawns::{Fallen, Place, Trail};
 use crate::world::sight::{Reason, Subject};
 use romevi_session::{PlayerId, entity::EntityId};
+use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
 /// How long a seat whose connection ended stays, for its game to take it back (`RESUME`). It is
@@ -36,6 +37,8 @@ pub(crate) trait Sight {
     fn saw(&self, subject: Subject, now: Instant, within: Duration) -> bool;
     /// Sight's last verdict of `subject` for this game, if it was judged.
     fn reason(&self, subject: Subject) -> Option<Reason>;
+    /// The players the game has in view.
+    fn shown(&self) -> BTreeSet<PlayerId>;
 }
 
 /// A seat whose server side sees nothing: the world's own tests. It has seen every target, so
@@ -56,6 +59,10 @@ impl Sight for () {
 
     fn reason(&self, _: Subject) -> Option<Reason> {
         None
+    }
+
+    fn shown(&self) -> BTreeSet<PlayerId> {
+        BTreeSet::new()
     }
 }
 

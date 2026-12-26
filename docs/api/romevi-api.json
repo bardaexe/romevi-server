@@ -28,7 +28,7 @@
     "convars": 173,
     "globals": 2,
     "manifest": 14,
-    "members": 862,
+    "members": 864,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -23252,6 +23252,84 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnSightGained",
+          "name": "OnSightGained",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "viewer",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player who sees."
+            },
+            {
+              "name": "target",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player who came into view."
+            }
+          ],
+          "asks": false,
+          "summary": "A player came into another player's view: the server now shows them to that player's game.",
+          "description": "Each direction is its own: `viewer` seeing `target` says nothing of `target` seeing `viewer`.\nPlayers only; ask about an entity with `player:CanSee`. The server looks every 250 ms, and only\nwhile a running resource listens to this hook or `Player.OnSightLost`. The first look after a\nhandler appears fires nothing: a resource that needs who is in view already reads it with\n`Player.All()` and `player:CanSee`. A player who came and went between two looks is not told,\nand nothing is heard when either player leaves the server (`Player.OnLeft` is).",
+          "since": null,
+          "see": [
+            "ref:method/Player:CanSee",
+            "ref:hook/Player.OnSightLost"
+          ],
+          "examples": [
+            {
+              "title": "Count how many players each player can see",
+              "lua": "local inSight = {}\n\n-- The first look fires nothing: start from who is in view already.\nfor _, viewer in ipairs(Player.All()) do\n    inSight[viewer.Id] = 0\n    for _, target in ipairs(Player.All()) do\n        if target ~= viewer and viewer:CanSee(target) then inSight[viewer.Id] = inSight[viewer.Id] + 1 end\n    end\nend\n\nPlayer.OnSightGained(function(viewer, target)\n    inSight[viewer.Id] = (inSight[viewer.Id] or 0) + 1\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnSightLost",
+          "name": "OnSightLost",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "viewer",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player who no longer sees."
+            },
+            {
+              "name": "target",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": "The player who left their view."
+            }
+          ],
+          "asks": false,
+          "summary": "A player left another player's view: the server no longer shows them to that player's game.",
+          "description": "Out of range, in another bucket, behind cover or hidden. Each direction is its own, and the\nserver looks every 250 ms while a running resource listens to this hook or\n`Player.OnSightGained`; the first look fires nothing. Not heard when either player leaves the\nserver: `Player.OnLeft` is.",
+          "since": null,
+          "see": [
+            "ref:method/Player:CanSee",
+            "ref:hook/Player.OnSightGained"
+          ],
+          "examples": [
+            {
+              "title": "Tell a hunter when their quarry slips out of view",
+              "lua": "Player.OnSightLost(function(viewer, target)\n    if viewer:GetData('quarry') == target.Id then\n        print(viewer.Name, 'lost sight of', target.Name)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/occluder.api.toml"
         }
       ],
       "since": null,

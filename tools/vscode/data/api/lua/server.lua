@@ -11429,6 +11429,58 @@ function Player.OnAmmoChanged(fn) end
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnAmmoChanging(fn) end
 
+---A player came into another player's view: the server now shows them to that player's game.
+---
+---Each direction is its own: `viewer` seeing `target` says nothing of `target` seeing `viewer`.
+---Players only; ask about an entity with `player:CanSee`. The server looks every 250 ms, and only
+---while a running resource listens to this hook or `Player.OnSightLost`. The first look after a
+---handler appears fires nothing: a resource that needs who is in view already reads it with
+---`Player.All()` and `player:CanSee`. A player who came and went between two looks is not told,
+---and nothing is heard when either player leaves the server (`Player.OnLeft` is).
+---
+---**Count how many players each player can see**
+---```lua
+---local inSight = {}
+---
+----- The first look fires nothing: start from who is in view already.
+---for _, viewer in ipairs(Player.All()) do
+---    inSight[viewer.Id] = 0
+---    for _, target in ipairs(Player.All()) do
+---        if target ~= viewer and viewer:CanSee(target) then inSight[viewer.Id] = inSight[viewer.Id] + 1 end
+---    end
+---end
+---
+---Player.OnSightGained(function(viewer, target)
+---    inSight[viewer.Id] = (inSight[viewer.Id] or 0) + 1
+---end)
+---```
+---
+---See: ref:method/Player:CanSee, ref:hook/Player.OnSightLost
+---@param fn fun(viewer: Player, target: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnSightGained(fn) end
+
+---A player left another player's view: the server no longer shows them to that player's game.
+---
+---Out of range, in another bucket, behind cover or hidden. Each direction is its own, and the
+---server looks every 250 ms while a running resource listens to this hook or
+---`Player.OnSightGained`; the first look fires nothing. Not heard when either player leaves the
+---server: `Player.OnLeft` is.
+---
+---**Tell a hunter when their quarry slips out of view**
+---```lua
+---Player.OnSightLost(function(viewer, target)
+---    if viewer:GetData('quarry') == target.Id then
+---        print(viewer.Name, 'lost sight of', target.Name)
+---    end
+---end)
+---```
+---
+---See: ref:method/Player:CanSee, ref:hook/Player.OnSightGained
+---@param fn fun(viewer: Player, target: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnSightLost(fn) end
+
 ---One player's phone: `player.Phone`.
 ---
 ---What the server puts in a player's phone: apps of resources (`PhoneApp`), pictures, the stock apps

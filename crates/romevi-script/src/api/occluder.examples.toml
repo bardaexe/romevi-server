@@ -177,6 +177,34 @@ Command.Register('ping', function(player, args)
 end, { params = { { name = 'id', type = 'integer' } } })
 '''
 
+[["ref:hook/Player.OnSightGained"]]
+title = "Count how many players each player can see"
+lua = '''
+local inSight = {}
+
+-- The first look fires nothing: start from who is in view already.
+for _, viewer in ipairs(Player.All()) do
+    inSight[viewer.Id] = 0
+    for _, target in ipairs(Player.All()) do
+        if target ~= viewer and viewer:CanSee(target) then inSight[viewer.Id] = inSight[viewer.Id] + 1 end
+    end
+end
+
+Player.OnSightGained(function(viewer, target)
+    inSight[viewer.Id] = (inSight[viewer.Id] or 0) + 1
+end)
+'''
+
+[["ref:hook/Player.OnSightLost"]]
+title = "Tell a hunter when their quarry slips out of view"
+lua = '''
+Player.OnSightLost(function(viewer, target)
+    if viewer:GetData('quarry') == target.Id then
+        print(viewer.Name, 'lost sight of', target.Name)
+    end
+end)
+'''
+
 [["ref:method/Player:SetShownTo"]]
 title = "Team-mates see each other through walls"
 lua = '''

@@ -842,6 +842,8 @@ entity argument, as a ped's target, as an argument of an in-game function. There
 | `Player.OnDied(fn)` | `fn(player, death)` | They died. `death = { killer, weapon, bone, part }`: `killer` a `Player`, a `Ped` or nil. |
 | `Player.OnCarried(fn)` | `fn(carrier, carried)` | A carry started (`player:Carry`). **New.** |
 | `Player.OnCarryEnded(fn)` | `fn(carrier, carried, reason)` | A carry ended: `reason` `'dropped'`, `'stopped'`, `'died'`, `'left'`, `'in-vehicle'`, `'bucket'`, `'teleported'` or `'too-far'`. Either may have left; their objects' properties still read. **New.** |
+| `Player.OnSightGained(fn)` | `fn(viewer, target)` | The server started sending `target` to `viewer`'s game (3.42). **New.** |
+| `Player.OnSightLost(fn)` | `fn(viewer, target)` | The server stopped sending `target` to `viewer`'s game (3.42). **New.** |
 | `Player.OnMoneyChanged(fn)` | `fn(player, change)` | A balance of theirs changed. `change = { account, old, new, cause }`: `account` `'cash'` or `'bank'`; `cause` `'script'`, `'purchase'`, `'transfer'`, `'gain'`, `'spend'` or `'console'`. Heard after the call that made it, once per balance. **New.** |
 | `Player.OnAmmoChanged(fn)` | `fn(player, change)` | Rounds changed other than by a shot: `{ ammo, old, new, cause }`, `cause` `'script'` or `'gain'`. **New.** |
 | `Player.OnAmmoChanging(fn)` | `fn(player, change)` | **Asks.** The game's own world gave rounds. They are taken back unless a handler returns `true`: the one hook where silence refuses. **New.** |
@@ -1973,6 +1975,12 @@ server's `world/sight`). Boxes are the owner's (`occluder` in server.cfg) and th
   never shown an entity does not simulate it.
 - `player:CanSee(target)`: whether the server shows that player or entity to this player's game
   now, for a resource that sends places itself.
+- `Player.OnSightGained(fn)` and `Player.OnSightLost(fn)`, `fn(viewer, target)`: a player came
+  into another's view or left it, each direction its own, players only (`CanSee` for an entity).
+  The server looks every 250 ms (`world/sight/watch.rs`, `SIGHT_EVERY`) and only while a running
+  resource listens to either; the first look after a handler appears is a baseline that fires
+  nothing (a resource seeds itself with `Player.All()` and `CanSee`); a pair that came and went
+  between two looks fires neither; nothing when either player leaves (`Player.OnLeft`).
 - With `hit_cover` (`log` by default, `refuse`, `off`) a hit is checked against the boxes (3.10).
 
 ### 3.43 `PausePage`

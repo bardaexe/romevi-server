@@ -189,3 +189,43 @@ fn a_cancel_outside_a_handler_or_in_a_hook_that_does_not_ask_is_an_error() {
     assert_eq!(runtime.errors.len(), 1, "{:?}", runtime.errors);
     assert!(runtime.errors[0].contains("this hook cannot be cancelled"));
 }
+
+/// A player the runtime knows, by id.
+fn known(id: u64) -> crate::ScriptPlayer {
+    crate::ScriptPlayer {
+        id,
+        name: format!("p{id}"),
+        identifier: None,
+        coords: None,
+        dead: None,
+        admin: false,
+        account: None,
+        health: None,
+    }
+}
+
+#[test]
+fn the_sight_hooks_hear_two_players_and_not_one_who_is_gone() {
+    let mut runtime = runtime(&[(
+        "sight",
+        "Player.OnSightGained(function(viewer, target) print('gained', viewer.Name, target.Name) end)
+         Player.OnSightLost(function(viewer, target) print('lost', viewer.Name, target.Name) end)",
+    )]);
+    runtime.set_players(&[known(1), known(2)]);
+    let ids = |viewer: u64, target: u64| [serde_json::json!(viewer), serde_json::json!(target)];
+    assert!(runtime.fire("Player.OnSightGained", &ids(1, 2)));
+    assert!(runtime.fire("Player.OnSightLost", &ids(2, 1)));
+    // Player 3 is not on the server: no handler runs.
+    assert!(runtime.fire("Player.OnSightGained", &ids(1, 3)));
+    assert!(runtime.fire("Player.OnSightLost", &ids(3, 2)));
+    assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
+    let printed: Vec<String> = runtime
+        .drain()
+        .into_iter()
+        .filter_map(|outbound| match outbound {
+            Outbound::Log { message, .. } => Some(message),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(printed, ["gained p1 p2", "lost p2 p1"]);
+}

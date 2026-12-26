@@ -32,6 +32,7 @@ pub(crate) mod pairs;
 pub(crate) mod points;
 pub(crate) mod scene;
 pub(crate) mod verdict;
+pub(crate) mod watch;
 
 #[cfg(test)]
 mod tests;
@@ -42,6 +43,7 @@ pub(crate) use marks::Marks;
 pub(crate) use pairs::Pairs;
 pub(crate) use scene::Scene;
 pub(crate) use verdict::{Reason, Subject};
+pub(crate) use watch::{SIGHT_EVERY, Watch};
 
 use std::time::Duration;
 
