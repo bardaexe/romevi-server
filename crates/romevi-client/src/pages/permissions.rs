@@ -25,6 +25,10 @@ use crate::platform::launcher::{self, Link, Request};
 
 /// How often the launcher is asked: a yes taken back there counts within this.
 const ASK_EVERY: Duration = Duration::from_secs(2);
+/// How often the launcher is told later of what it did not answer to: every [`ASK_EVERY`] for the
+/// first while, then this often.
+const TELL_LATER_EVERY: Duration = Duration::from_secs(30);
+const TELL_LATER_WHILE: Duration = Duration::from_secs(60);
 /// The most servers whose last screenshot waits for the launcher.
 const MOST_WAITING: usize = 16;
 /// The steps each wait of [`ASK_EVERY`] is cut into, to see a stop sooner.
@@ -228,44 +232,61 @@ fn send_running(link: &Link, counter: &AtomicU64) {
     listed::heard(answer, Instant::now());
 }
 
-/// Tell the launcher of the screenshots it has not answered to yet: whether none is left.
-fn send_taken(link: &Link, counter: &AtomicU64) -> bool {
-    tell_taken(Instant::now(), |server, ago| {
+/// Tell the launcher of the screenshots it has not answered to yet: whether none is left. `failed` is
+/// whether it did not answer the last time; only the first time is logged.
+fn send_taken(link: &Link, counter: &AtomicU64, failed: &mut bool) -> bool {
+    let told = tell_taken(Instant::now(), |server, ago| {
         let n = counter.fetch_add(1, Ordering::AcqRel) + 1;
         link.request(n, &Request::CaptureTaken { server, ago })
-    })
+    });
+    match told {
+        Ok(none_left) => {
+            *failed = false;
+            none_left
+        }
+        Err(error) => {
+            if !std::mem::replace(failed, true) {
+                tracing::warn!(
+                    "permissions: the launcher was not told of a screenshot yet ({error})"
+                );
+            }
+            false
+        }
+    }
 }
 
 fn tell_taken(
     now: Instant,
     mut tell: impl FnMut(String, u64) -> Result<Value, launcher::Error>,
-) -> bool {
+) -> Result<bool, launcher::Error> {
     let waiting = taken().clone();
     for (server, at) in waiting {
         let ago = now.saturating_duration_since(at).as_secs();
-        if let Err(error) = tell(server.clone(), ago) {
-            tracing::warn!("permissions: the launcher was not told of a screenshot ({error})");
-            return false;
-        }
+        tell(server.clone(), ago)?;
         // One taken meanwhile is told next.
         let mut taken = taken();
         if taken.get(&server) == Some(&at) {
             taken.remove(&server);
         }
     }
-    taken().is_empty()
+    Ok(taken().is_empty())
 }
 
 /// Goes on telling the launcher, after the game left the server, on a thread of its own until it answered.
-fn send_taken_later(link: Link, counter: Arc<AtomicU64>) {
+fn send_taken_later(link: Link, counter: Arc<AtomicU64>, mut failed: bool) {
     if TELLS_LATER.swap(true, Ordering::AcqRel) {
         return;
     }
     let told = std::thread::Builder::new()
         .name("romevi-screenshot-notice".into())
         .spawn(move || {
-            while !send_taken(&link, &counter) {
-                std::thread::sleep(ASK_EVERY);
+            let since = Instant::now();
+            while !send_taken(&link, &counter, &mut failed) {
+                std::thread::sleep(if since.elapsed() < TELL_LATER_WHILE {
+                    ASK_EVERY
+                } else {
+                    TELL_LATER_EVERY
+                });
             }
             TELLS_LATER.store(false, Ordering::Release);
         });
@@ -294,10 +315,11 @@ pub(crate) fn start(link: Link, counter: Arc<AtomicU64>) -> Stop {
 }
 
 fn run(link: Link, counter: Arc<AtomicU64>, stop: &AtomicBool) {
+    let mut failed = false;
     while !stop.load(Ordering::Relaxed) {
         let n = counter.fetch_add(1, Ordering::AcqRel) + 1;
         hear(link.request(n, &Request::Permissions), Instant::now());
-        send_taken(&link, &counter);
+        send_taken(&link, &counter, &mut failed);
         for _ in 0..WAIT_STEPS {
             if stop.load(Ordering::Relaxed) {
                 break;
@@ -306,12 +328,14 @@ fn run(link: Link, counter: Arc<AtomicU64>, stop: &AtomicBool) {
             std::thread::sleep(ASK_EVERY / WAIT_STEPS);
         }
     }
+    // Once more while the launcher still has the game on this server.
+    send_taken(&link, &counter, &mut failed);
     send_running(&link, &counter);
     clear();
     // One without a key would be put down to the next server.
     taken().remove("");
     if !taken().is_empty() {
-        send_taken_later(link, counter);
+        send_taken_later(link, counter, failed);
     }
 }
 
@@ -390,11 +414,11 @@ pub(crate) mod tests {
         let _alone = alone();
         taken().clear();
         let start = Instant::now();
-        assert!(tell_taken(start, |_, _| panic!("nothing to tell")));
+        assert!(tell_taken(start, |_, _| panic!("nothing to tell")).unwrap());
         let on = |key: &str| hear(Ok(json!({ "key": key })), Instant::now());
         on("first");
         took_at(start);
-        assert!(!tell_taken(start, |_, _| Err(launcher::Error::Protocol)));
+        assert!(tell_taken(start, |_, _| Err(launcher::Error::Protocol)).is_err());
         // The player goes on to another server, which takes one too; then the launcher answers again.
         clear();
         assert!(!holds(), "nothing of the first server counts for the next");
@@ -402,19 +426,25 @@ pub(crate) mod tests {
         let later = start + Duration::from_secs(60);
         took_at(later);
         let mut told = Vec::new();
-        assert!(tell_taken(later, |server, ago| {
-            told.push((server, ago));
-            Ok(Value::Null)
-        }));
+        assert!(
+            tell_taken(later, |server, ago| {
+                told.push((server, ago));
+                Ok(Value::Null)
+            })
+            .unwrap()
+        );
         assert_eq!(told, [("first".to_owned(), 60), ("second".to_owned(), 0)]);
         // Another is taken while the launcher answers.
         took_at(later);
         let after = later + Duration::from_secs(1);
-        assert!(!tell_taken(after, |_, _| {
-            took_at(after);
-            Ok(Value::Null)
-        }));
-        assert!(tell_taken(after, |_, _| Ok(Value::Null)));
+        assert!(
+            !tell_taken(after, |_, _| {
+                took_at(after);
+                Ok(Value::Null)
+            })
+            .unwrap()
+        );
+        assert!(tell_taken(after, |_, _| Ok(Value::Null)).unwrap());
         clear();
     }
 
