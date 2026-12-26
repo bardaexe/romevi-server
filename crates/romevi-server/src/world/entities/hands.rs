@@ -8,9 +8,10 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
+use romevi_session::PlayerId;
 use romevi_session::entity::EntityId;
 
-use super::Happening;
+use super::{Happening, Registry};
 
 /// What is counted together.
 const COUNTED_FOR: Duration = Duration::from_secs(60);
@@ -61,8 +62,8 @@ pub(super) struct Hands {
 }
 
 impl Hands {
-    /// Counts what of `happenings` gave something to a game, at `now`. The minute before, once it is over.
-    pub(super) fn count(&mut self, happenings: &[Happening], now: Instant) -> Option<Minute> {
+    /// Counts `handed`, what changed hands at `now`. The minute before, once it is over.
+    pub(super) fn count(&mut self, handed: &[EntityId], now: Instant) -> Option<Minute> {
         let since = *self.since.get_or_insert(now);
         let over = now.saturating_duration_since(since) >= COUNTED_FOR;
         let minute = over.then(|| {
@@ -74,16 +75,33 @@ impl Hands {
                 most: times.into_iter().max_by_key(|(_, times)| *times),
             }
         });
-        for happening in happenings {
-            if let Happening::Simulator {
-                entity,
-                to: Some(_),
-                ..
-            } = happening
-            {
-                *self.times.entry(*entity).or_default() += 1;
-            }
+        for entity in handed {
+            *self.times.entry(*entity).or_default() += 1;
         }
         minute
+    }
+}
+
+impl Registry {
+    /// What `happenings` gave to a game: not a vehicle, with who is in it, that went to the player who
+    /// drives it now. They took the wheel, however often drivers change.
+    pub(super) fn handed(&self, happenings: &[Happening]) -> Vec<EntityId> {
+        let to_its_driver = |id: EntityId, to: PlayerId| {
+            self.unit_of(id)
+                .iter()
+                .filter_map(|member| self.entities.get(member))
+                .any(|entity| entity.player_driver() == Some(to))
+        };
+        happenings
+            .iter()
+            .filter_map(|happening| match happening {
+                Happening::Simulator {
+                    entity,
+                    to: Some(to),
+                    ..
+                } if !to_its_driver(*entity, *to) => Some(*entity),
+                _ => None,
+            })
+            .collect()
     }
 }

@@ -92,7 +92,8 @@ impl Registry {
         }
         hushed.extend(happenings[handed..].iter().cloned());
         self.index(&hushed);
-        if let Some(minute) = self.hands.count(&hushed, now) {
+        let handed = self.handed(&hushed);
+        if let Some(minute) = self.hands.count(&handed, now) {
             minute.say();
             self.last_minute = minute;
         }

@@ -5,15 +5,15 @@
 
 use std::time::Instant;
 
-use romevi_session::PlayerId;
-use romevi_session::entity::{EntityId, Report};
+use romevi_session::entity::{Body, EntityId, Kind, Report};
+use romevi_session::{DRIVER, PlayerId};
 
 use super::settle::Answer;
 use super::tests::{LIMITS, at, lifetimes, ped, settle};
 use crate::world::checks::Check;
 use crate::world::entities::bounds::Receipt;
 use crate::world::entities::hands::Minute;
-use crate::world::entities::{self, Presence, Registry, ReportRules};
+use crate::world::entities::{self, Origin, Presence, Registry, ReportRules};
 
 /// The rounds of upkeep in a little more than a minute.
 const MINUTE: usize = 620;
@@ -213,6 +213,37 @@ fn a_full_game_near_it_does_not_make_it_change_hands() {
         "{minute:?}"
     );
     assert!(street.of(id).0.is_some());
+}
+
+/// Players who take turns at the wheel do not make a car go back and forth.
+#[test]
+fn a_new_driver_is_not_counted() {
+    let mut street = Street::new();
+    let players = [(1, 0.0), (2, 4.0)];
+    let there = Body::at([2.0, 10.0, 0.0], 0.0);
+    let car = street
+        .registry
+        .create(
+            Kind::Vehicle,
+            0xC0FFEE,
+            &there,
+            Origin::Resource("taxi".into()),
+        )
+        .expect("a car");
+    for round in 0..MINUTE {
+        if round % 50 == 0 {
+            let (off, on) = if round % 100 == 0 { (2, 1) } else { (1, 2) };
+            street.registry.leave(PlayerId::new(off));
+            street
+                .registry
+                .sit(PlayerId::new(on), car, DRIVER, None, true, street.now)
+                .expect("at the wheel");
+        }
+        street.round(&players);
+    }
+    assert!(street.of(car).1 > 10, "it did change hands");
+    let minute = street.registry.last_minute;
+    assert!(minute.all <= 1, "{minute:?}");
 }
 
 #[test]
