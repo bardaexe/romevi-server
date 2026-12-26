@@ -605,7 +605,7 @@ The options, each of which may be left out:
 | --- | --- |
 | `bone` | A bone of the target: its name as the game has it, or its 32-bit tag. Nil is the target's origin. |
 | `offset` | A `Vector3`: metres from the bone, in its space. Zero if left out. |
-| `rotation` | A `Vector3`: degrees, in the bone's space. Zero if left out. |
+| `rotation` | A `Vector3`: degrees, in the bone's space (the game is given them in its own unit). Zero if left out. |
 | `collision` | Whether the fastened player collides with the world. False if left out: they pass through everything while fastened. |
 
 `AttachTo` refuses with [`'gone'`](ref:reason/gone) (either is not here),

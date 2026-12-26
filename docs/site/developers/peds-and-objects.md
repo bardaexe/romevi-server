@@ -341,7 +341,11 @@ end)
 - **People in a fastened vehicle stay in it**, and whoever sits at its wheel drives nothing.
 - A towed car hangs stiffly at the offset: it does not swing or roll on its wheels.
 - The bones of a model by name: [Bones and sizes](#bones-and-sizes).
-- **Not tried in the game yet**: how a towed car looks on a slope.
+- **The rotation is in degrees**, as everywhere in the API. A script that runs
+  `ATTACH_ENTITY_TO_ENTITY` itself gives that native radians instead (`math.rad(90)` for a quarter
+  turn).
+- **Not tried in the game yet**: how a towed car looks on a slope, and whether a rotation of
+  `Vector3(0.0, 0.0, 90.0)` shows as an exact quarter turn.
 
 ## Pickups
 

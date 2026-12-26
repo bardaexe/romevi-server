@@ -4899,8 +4899,9 @@ function Native_Entity.APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS(entity, forceType, c
 ---
 ---**Attach the player's ped on top of their vehicle**
 ---```lua
------ boneIndex -1 is the vehicle itself. The last argument is the rotation order, 0 to 5: the
------ game's own scripts pass 2. The four BOOLs set attachment flags (p9 0x10, or 0x20 when only
+----- boneIndex -1 is the vehicle itself. The rotation is in radians (math.rad(90) is a quarter
+----- turn), not degrees. The last argument is the rotation order, 0 to 5: the game's own scripts
+----- pass 2. The four BOOLs set attachment flags (p9 0x10, or 0x20 when only
 ----- the target is a ped; useSoftPinning 0x40, collision 0x200, isPed 0x400).
 ---Command.Register('attachtop', function(player)
 ---    if not player then return end

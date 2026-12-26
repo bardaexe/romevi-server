@@ -68,6 +68,14 @@ fn guid(value: &Value) -> Option<u128> {
         .filter(|guid| *guid != 0)
 }
 
+/// The rotation `ATTACH_ENTITY_TO_ENTITY` is given for a fastening's `rotation`: the wire and the
+/// script API carry degrees, and the native takes radians (its worker takes the sines and cosines
+/// of half the rotation as it is given, with no conversion; `docs/design/NATIVES-TRACED.md`,
+/// batch 56).
+fn turn_for_the_game(rotation: [f32; 3]) -> [f32; 3] {
+    rotation.map(f32::to_radians)
+}
+
 /// A vector as the natives take it.
 fn vector(value: [f32; 3]) -> Value {
     json!({"x": value[0], "y": value[1], "z": value[2]})
@@ -101,7 +109,7 @@ impl Scene for GameScene<'_, '_> {
                 entity(target),
                 json!(bone),
                 vector(how.offset),
-                vector(how.rotation),
+                vector(turn_for_the_game(how.rotation)),
                 json!(false),
                 json!(false),
                 json!(how.collision),
@@ -118,5 +126,19 @@ impl Scene for GameScene<'_, '_> {
                 &[entity(subject), json!(true), json!(true)],
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::f32::consts::{FRAC_PI_2, PI};
+
+    use super::turn_for_the_game;
+
+    #[test]
+    fn a_fastening_s_degrees_reach_the_game_as_radians() {
+        assert_eq!(turn_for_the_game([0.0, 0.0, 90.0]), [0.0, 0.0, FRAC_PI_2]);
+        assert_eq!(turn_for_the_game([-180.0, 180.0, 0.0]), [-PI, PI, 0.0]);
+        assert_eq!(turn_for_the_game([0.0; 3]), [0.0; 3]);
     }
 }

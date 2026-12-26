@@ -3020,6 +3020,10 @@ turns the four BOOLs into bytes (`setne`) and hands everything to the worker.
   `+0x3C36AE1`..`+0x3C36BFF`): the Euler-to-quaternion step. The table holds six entries
   (`+0x66FDDB0`..`+0x66FDE6F`) and then code addresses; nothing compares the order first. The
   game's scripts pass 2 (312 calls) or 0 (10). Now `rotationOrder`, held to 0..5 (`limits/arrays.rs`).
+- `rotation` is in **radians**: the polynomial takes the halves of the three cells as they are,
+  with no conversion from degrees before it. The framework's fastenings carry degrees on the wire
+  and in the script API and convert in the game (`world/others/fastened/game.rs`); a quarter turn
+  seen in the game is still to be checked.
 - `boneIndex` -1 skips the bone lookup (`cmp ebp, -1`, `+0x3C36A0A`); any other value goes to the
   target's virtual `+0x288` and then `+0xAE0B10`. It is kept as 16 bits (`movsx eax, bp`).
 - The BOOLs are attachment flags in the dword at `+0x60` of the attach request (`+0x3C36C11`..

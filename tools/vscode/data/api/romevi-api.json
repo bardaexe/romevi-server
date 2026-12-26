@@ -60007,7 +60007,7 @@
         "examples": [
           {
             "title": "Attach the player's ped on top of their vehicle",
-            "lua": "-- boneIndex -1 is the vehicle itself. The last argument is the rotation order, 0 to 5: the\n-- game's own scripts pass 2. The four BOOLs set attachment flags (p9 0x10, or 0x20 when only\n-- the target is a ped; useSoftPinning 0x40, collision 0x200, isPed 0x400).\nCommand.Register('attachtop', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    player.Native.Entity.ATTACH_ENTITY_TO_ENTITY(player, vehicle, -1, Vector3(0.0, 0.0, 1.5),\n        Vector3(0.0, 0.0, 0.0), false, false, false, true, 2)\nend)\n"
+            "lua": "-- boneIndex -1 is the vehicle itself. The rotation is in radians (math.rad(90) is a quarter\n-- turn), not degrees. The last argument is the rotation order, 0 to 5: the game's own scripts\n-- pass 2. The four BOOLs set attachment flags (p9 0x10, or 0x20 when only\n-- the target is a ped; useSoftPinning 0x40, collision 0x200, isPed 0x400).\nCommand.Register('attachtop', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if not vehicle then return end\n    player.Native.Entity.ATTACH_ENTITY_TO_ENTITY(player, vehicle, -1, Vector3(0.0, 0.0, 1.5),\n        Vector3(0.0, 0.0, 0.0), false, false, false, true, 2)\nend)\n"
           }
         ]
       },
