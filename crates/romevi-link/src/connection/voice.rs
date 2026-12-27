@@ -16,7 +16,7 @@ use std::{
         Arc, Mutex, MutexGuard,
         atomic::{AtomicBool, Ordering},
     },
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 /// Frames of others kept until taken; one more pushes out the oldest (two seconds of four
@@ -27,6 +27,10 @@ const MAX_WAITING: usize = 200;
 /// poses due with it, one datagram each; this holds several syncs' worth while the game's thread
 /// is held up.
 pub(crate) const MAX_OTHERS: usize = 256;
+
+/// How often a waiting voice worker looks whether the game's thread read a frame of the lane: a
+/// quarter of a frame's length.
+const LOOK_AGAIN: Duration = Duration::from_millis(10);
 
 /// What the voice lane and the game's thread share.
 #[derive(Default)]
@@ -116,8 +120,8 @@ impl VoiceLane {
     }
 
     /// The lane's datagrams, oldest first: those the game's thread already read, or else the
-    /// first to arrive before `deadline` with those right behind it. Empty when none came in
-    /// time. A datagram of another lane read meanwhile is kept for the game's thread. A
+    /// first to arrive before `deadline` with those right behind it, whichever thread reads
+    /// them. Empty when none came in time. A datagram of another lane read meanwhile is kept for the game's thread. A
     /// connection that closed is an error: after a resume, the next call waits on the new one.
     pub fn wait(&self, deadline: Instant) -> io::Result<Vec<Vec<u8>>> {
         let waiting = self.take();
@@ -127,18 +131,26 @@ impl VoiceLane {
         // Cloned out of the lock: no lock is held across QUIC.
         let quic = self.quic()?;
         self.shared.pumped.store(true, Ordering::Release);
-        let mut voice = Vec::new();
         loop {
-            match quic.recv_datagram(Some(deadline)) {
-                Ok(bytes) => self.shared.route(&bytes, &mut voice),
+            let until = deadline.min(Instant::now() + LOOK_AGAIN);
+            let read = match quic.recv_datagram(Some(until)) {
+                Ok(bytes) => Some(bytes),
                 Err(error)
                     if error.kind() == io::ErrorKind::TimedOut && Reason::of(&error).is_none() =>
                 {
-                    return Ok(voice);
+                    None
                 }
                 Err(error) => return Err(error),
+            };
+            // What the game's thread read meanwhile came before it.
+            let mut voice = self.take();
+            if let Some(bytes) = &read {
+                self.shared.route(bytes, &mut voice);
             }
             if voice.is_empty() {
+                if read.is_none() && Instant::now() >= deadline {
+                    return Ok(voice);
+                }
                 continue;
             }
             while let Some(bytes) = quic.try_recv_datagram()? {

@@ -86,6 +86,24 @@ fn the_voice_wait_hands_on_its_frames_and_keeps_the_rest() {
     assert!(lane.wait(Instant::now()).unwrap().is_empty());
 }
 
+/// A frame the game's thread reads while the voice worker waits is handed on at once, not with
+/// the next one: that one would come first, and this one would be too old to play.
+#[test]
+fn a_frame_the_game_reads_while_the_worker_waits_is_handed_on_at_once() {
+    let (game, _server_side, _server, _client) = linked(7);
+    let (shared, lane) = lane_over(&game);
+    let start = Instant::now();
+    let worker = std::thread::spawn(move || {
+        let heard = lane.wait(start + Duration::from_secs(5)).unwrap();
+        (heard, start.elapsed())
+    });
+    std::thread::sleep(Duration::from_millis(100));
+    shared.arrived(b"read by the game".to_vec());
+    let (heard, after) = worker.join().unwrap();
+    assert_eq!(heard, [b"read by the game".to_vec()]);
+    assert!(after < Duration::from_secs(3), "{after:?}");
+}
+
 /// The datagrams kept for the game's thread are bounded: the oldest goes.
 #[test]
 fn the_kept_datagrams_drop_their_oldest() {
