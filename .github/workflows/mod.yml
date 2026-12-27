@@ -131,15 +131,16 @@ jobs:
           tool: cargo-about
       - name: List the libraries' licenses
         run: |
-          mkdir -p licenses
+          # Not `licenses`: on Windows that is the repository's own LICENSES.
+          mkdir -p target/third-party-licenses
           for crate in romevi-client romevi-script-plugin romevi-mod; do
-            cargo about generate --locked -c about.toml -m crates/$crate/Cargo.toml --target x86_64-pc-windows-msvc about.hbs -o licenses/THIRD-PARTY-LICENSES-$crate.txt
+            cargo about generate --locked -c about.toml -m crates/$crate/Cargo.toml --target x86_64-pc-windows-msvc about.hbs -o target/third-party-licenses/THIRD-PARTY-LICENSES-$crate.txt
           done
-          cargo about generate --locked -c about.toml -m crates/romevi-nui/Cargo.toml --features media --target x86_64-pc-windows-msvc about.hbs -o licenses/THIRD-PARTY-LICENSES-romevi-nui.txt
+          cargo about generate --locked -c about.toml -m crates/romevi-nui/Cargo.toml --features media --target x86_64-pc-windows-msvc about.hbs -o target/third-party-licenses/THIRD-PARTY-LICENSES-romevi-nui.txt
       - name: Package
         run: |
           python scripts/mod-package.py pack "${{ needs.version.outputs.version }}" fetched out \
-            --built target/release --nui target/nui-runtime --licenses licenses --commit "$GITHUB_SHA"
+            --built target/release --nui target/nui-runtime --licenses target/third-party-licenses --commit "$GITHUB_SHA"
       - uses: actions/upload-artifact@v7
         with:
           name: romevi-mod-windows

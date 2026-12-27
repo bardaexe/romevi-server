@@ -22,6 +22,11 @@ on the console while the server runs, under the console's own names. A few are r
 the license key, the address, the blocked names and the world's weather among them. The tables
 below say which is which.
 
+**Your server still has a `server.cfg`?** This version does not read it, and does not start until these
+files exist, also when it updated by itself. Run `romevi-server init` in the server's folder, move your
+settings over, put the license key in `secrets.toml`, run `romevi-server check`, then start the server.
+[Updating](updating.md#the-configuration-is-toml-now) goes through it step by step.
+
 ## How the files work
 
 They are written in [TOML](https://toml.io): a `[table]` line, then the `key = value` lines that
