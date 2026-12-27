@@ -12,7 +12,7 @@
 use std::arch::asm;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
-use super::{entity_parts, handles, job_waits, ped_parts, streams};
+use super::{entity_parts, handles, job_waits, loading, ped_parts, streams};
 use super::{timed_values, timed_values::COLOUR_BYTES, timed_values::VALUE_BYTES};
 
 /// The test's memory, and where in it are the ways, a third way, the stub and a stand-in
@@ -555,6 +555,41 @@ fn a_pool_without_slots_still_stops_the_game() {
     let stop = (10 + relative) as usize;
     assert_eq!(stub[4..6], [0x0F, 0x8E]);
     assert_eq!((stub[stop], stop + 1), (0xCC, stub.len()));
+}
+
+#[test]
+fn the_loading_screen_is_drawn_once_the_buffer_has_an_address() {
+    static COUNT: AtomicU64 = AtomicU64::new(0);
+    static BUFFER: AtomicU64 = AtomicU64::new(0);
+    let counter = COUNT.as_ptr() as usize;
+    let buffer = BUFFER.as_ptr() as usize;
+    let code = Code::new(|back, exit, _| loading::step_with(buffer, back, exit, counter));
+    // `mov r11b,way; ret`: the step's way, and the way past it, the step's length further on.
+    code.put(BACK, &[0x41, 0xB3, WENT_BACK as u8, 0xC3]);
+    code.put(
+        BACK + loading::STEP_LEN,
+        &[0x41, 0xB3, WENT_OTHER as u8, 0xC3],
+    );
+    let run = |rcx| {
+        code.run(Registers {
+            rax: 0x77,
+            rcx,
+            ..Registers::default()
+        })
+    };
+    for rcx in [0x10, 0] {
+        let skipped = run(rcx);
+        assert_eq!((skipped.r11, skipped.rax), (WENT_OUT, 0x77));
+    }
+    assert_eq!(counted(&COUNT), 2);
+    BUFFER.store(0x1_7190_0000, Ordering::SeqCst);
+    assert_eq!(run(0x10).r11, WENT_BACK, "the step");
+    assert_eq!(
+        (run(0).r11, run(0).rax),
+        (WENT_OTHER, 0x77),
+        "the je over it"
+    );
+    assert_eq!(counted(&COUNT), 2);
 }
 
 /// Puts a guard in by a near jump over a function of the test's own, runs it, and finds it in

@@ -59,6 +59,7 @@ mod job_waits;
 pub(crate) mod kernel;
 mod listeners;
 pub mod live;
+mod loading;
 pub mod missing_parts;
 mod near_calls;
 mod near_jumps;

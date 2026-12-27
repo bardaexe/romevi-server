@@ -166,4 +166,15 @@ pub const CRASHES: &[Crash] = &[
         check: Check::Stub,
         state: State::Guarded,
     },
+    Crash {
+        id: "loading-screen-before-buffers",
+        offsets: &[0x3_1F50],
+        what: "The loading screen is drawn before the frame buffers it builds in exist.",
+        cause: "The render thread can draw before the graphics setup ran, and the buffer stops \
+                the game (`int3`); the guard leaves the picture out until the buffer is there.",
+        reproduce: "a cold start (a few in a hundred on a test machine)",
+        guard: Some("loading-screen-before-buffers"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
 ];

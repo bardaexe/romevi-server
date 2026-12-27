@@ -16,7 +16,7 @@ use super::near_jumps::{self, Around};
 use super::patch::Read;
 use super::place::Outcome;
 use super::sites::Site;
-use super::{engine, entity_parts, handles, job_waits, ped_parts, streams, timed_values};
+use super::{engine, entity_parts, handles, job_waits, loading, ped_parts, streams, timed_values};
 
 pub(crate) const ENTITY_UPDATE: &str = "entity-update-no-object";
 pub(crate) const WHEEL: &str = "wheel-car-instance-missing";
@@ -32,11 +32,12 @@ pub(crate) const VALUE: &str = "timed-value-no-variants";
 pub(crate) const COLOUR: &str = "timed-colour-no-variants";
 pub(crate) const STREAM_ADD: &str = "stream-reference-add-dead-head";
 pub(crate) const JOB_WAIT: &str = "job-wait-slots-full";
+pub(crate) const LOADING: &str = "loading-screen-before-buffers";
 
 /// Every guard of this list, in the order they are put in and their counters kept: its name and
 /// the offset from the image base where the game faulted (or stopped) before it, for the crash
 /// catalogue.
-pub const CRASHES: [(&str, u64); 14] = [
+pub const CRASHES: [(&str, u64); 15] = [
     (ENTITY_UPDATE, entity_parts::UPDATE_FAULT as u64),
     (WHEEL, entity_parts::WHEEL_AT as u64),
     (SIREN, entity_parts::SIREN_FAULT as u64),
@@ -51,6 +52,7 @@ pub const CRASHES: [(&str, u64); 14] = [
     (COLOUR, timed_values::COLOUR_FAULT as u64),
     (STREAM_ADD, streams::ADD_READ as u64),
     (JOB_WAIT, job_waits::FULL_AT as u64),
+    (LOADING, loading::STOP as u64),
 ];
 
 /// How many counters the list keeps: one per guard.
@@ -86,6 +88,7 @@ pub(crate) fn sites(base: usize, counters: usize, sleep: usize) -> Vec<Site> {
     if sleep != 0 {
         sites.push(wait_site(base, sleep, count(JOB_WAIT)));
     }
+    sites.push(loading_site(base, count(LOADING)));
     sites
 }
 
@@ -286,6 +289,14 @@ fn wait_site(base: usize, sleep: usize, counter: usize) -> Site {
     )
     .around(base, SEARCH, &SEARCH_BYTES)
     .around(base, FULL_AT + FULL_BYTES.len(), &FULL_NEXT)
+}
+
+/// The loading screen's first drawing step.
+fn loading_site(base: usize, counter: usize) -> Site {
+    use loading::*;
+    near_jumps::site(LOADING, base + STEP_AT, &STEP_BYTES, step(base, counter))
+        .around(base, STEP_AT + STEP_BYTES.len(), &STEP_NEXT)
+        .around(base, DRAW_END, &DRAW_END_BYTES)
 }
 
 #[cfg(test)]
