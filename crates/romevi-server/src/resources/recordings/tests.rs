@@ -54,7 +54,7 @@ fn page(samples: u64) -> Vec<u8> {
 const VOICE: Of = Of::Voice;
 
 #[test]
-fn a_recording_keeps_its_parts_once_started_and_ends_after_its_grace() {
+fn a_recording_keeps_every_part_and_ends_after_its_grace() {
     let mut base = Base::new(&[]);
     let table = &mut base.1;
     let start = Instant::now();
@@ -64,8 +64,8 @@ fn a_recording_keeps_its_parts_once_started_and_ends_after_its_grace() {
     );
     assert_eq!(
         table.part(7, 1, &page(960), start),
-        Kept::Unknown,
-        "not started yet"
+        Kept::Yes,
+        "the first part came before the word that it started"
     );
     assert_eq!(table.started(8, 1, start), None, "another player's");
     assert_eq!(table.started(7, 1, start).as_deref(), Some("voicemail"));
@@ -73,7 +73,7 @@ fn a_recording_keeps_its_parts_once_started_and_ends_after_its_grace() {
     assert_eq!(table.part(8, 1, &page(48_000), start), Kept::Unknown);
     assert_eq!(
         table.progress("voicemail", 1),
-        Some((page(0).len() as u64, 1.0, None))
+        Some((2 * page(0).len() as u64, 1.0, None))
     );
     assert!(table.under_way("voicemail", "hi.ogg"));
     table.ended(7, 1, "player", start);

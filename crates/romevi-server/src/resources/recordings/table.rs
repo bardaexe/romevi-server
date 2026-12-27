@@ -220,7 +220,9 @@ impl Table {
         }
     }
 
-    /// A part of recording `id` from `player`'s game at `now`.
+    /// A part of recording `id` from `player`'s game at `now`. The parts come on a stream of their own, so
+    /// the first ones can be here before the game's word that it started: they are kept too, and go with the
+    /// file when that word never comes.
     pub(crate) fn part(&mut self, player: u64, id: u64, bytes: &[u8], now: Instant) -> Kept {
         let limits = self.limits();
         let Some(live) = self.live.get(&id).filter(|live| live.player == player) else {
@@ -229,7 +231,7 @@ impl Table {
         let grace = live
             .ending
             .is_none_or(|(_, at)| now.saturating_duration_since(at) < ENDING_GRACE);
-        if live.started.is_none() || !grace {
+        if !grace {
             return Kept::Unknown;
         }
         let used = self.used(&live.resource.clone());
