@@ -28,6 +28,7 @@ mod findings;
 mod gone;
 mod happenings;
 pub(crate) mod harm;
+mod held;
 mod lost;
 mod map_objects;
 mod models;
@@ -70,5 +71,7 @@ pub(crate) use happenings::told;
 mod aim_tests;
 #[cfg(test)]
 mod fastenings_tests;
+#[cfg(test)]
+mod held_tests;
 #[cfg(test)]
 mod tests;

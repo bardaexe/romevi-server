@@ -10643,6 +10643,28 @@ function Player_methods:GetAimPosition() end
 ---@return Player|Ped|Vehicle|Object? # Nil for nothing, the map, or something only their game has.
 function Player_methods:GetAimTarget() end
 
+---The weapon in their hand, as their game last reported it.
+---
+---Their game reports it in every movement sample; this is its word, as a shot's weapon is, not
+---the weapon the server gave (`player:GetWeapon`). The game's own value for bare hands comes back
+---as it is. To make them hold a weapon, call the game's native in their game yourself
+---(`player.Native.Weapon.SET_CURRENT_PED_WEAPON`).
+---
+---**Say which weapon a player holds**
+---```lua
+---Command.Register('holding', function(player)
+---    if not player then return end
+---    local weapon = player:GetHeldWeapon()
+---    if weapon then
+---        print(player.Name .. ' holds weapon ' .. string.format('0x%08X', weapon))
+---    else
+---        print(player.Name .. ' holds nothing')
+---    end
+---end)
+---```
+---@return integer? # The weapon's 32-bit hash; nil before their game reported one since their spawn, when it reported none, while they spectate, and once they left or are out of the world.
+function Player_methods:GetHeldWeapon() end
+
 ---Turns one game system or place type on or off in this player's game only.
 ---
 ---`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,
@@ -12037,6 +12059,23 @@ function Player.OnShot(fn) end
 ---@param fn fun(player: Player, target: Player|Ped|Vehicle|Object?, previous: Player|Ped|Vehicle|Object?) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnAimingAt(fn) end
+
+---The weapon in a player's hand changed.
+---
+---Their game's word (`player:GetHeldWeapon`). The first report after a spawn is the starting point
+---and is not told; a seat taken back after a dropped connection keeps it. A game that changes
+---weapons faster than 4 times a second is not told change by change: the newest is told once
+---there is room. Does not ask. Not heard from a spectator or a player out of the world.
+---
+---**Tell a weapon wheel page which weapon the player holds**
+---```lua
+---Player.OnHeldWeaponChanged(function(player, weapon, previous)
+---    Nui.Send(player, { action = 'held', weapon = weapon, previous = previous })
+---end)
+---```
+---@param fn fun(player: Player, weapon: integer?, previous: integer?) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnHeldWeaponChanged(fn) end
 
 ---A key of a player's shared data changed.
 ---

@@ -69,6 +69,9 @@ mod fastening;
 mod fastening_tests;
 #[cfg(test)]
 mod health_tests;
+mod held;
+#[cfg(test)]
+mod held_tests;
 pub(in crate::resources) mod look;
 pub(in crate::resources) use attachments::attachments_of;
 pub(in crate::resources) use look::{LOOK_MADE, with_looks};
@@ -354,6 +357,7 @@ fn primitives(
     condition::primitives(lua, &primitives, world.as_ref())?;
     fastening::primitives(lua, &primitives, world.as_ref())?;
     aim::primitives(lua, &primitives, world.as_ref())?;
+    held::primitives(lua, &primitives, world.as_ref())?;
     money::money(lua, &primitives, world.as_ref())?;
     data::primitives(name, lua, &primitives, players, world.as_ref())?;
     attributes::primitives(lua, &primitives, players, world.as_ref())?;
@@ -595,6 +599,7 @@ pub(in crate::resources) fn fire(
             hook(runtime, "Player.OnDetached", &event.args);
         }
         aim::PLAYER_SHOT | aim::PLAYER_AIMING_AT => aim::fire(runtime, event, source),
+        held::PLAYER_HELD_WEAPON_CHANGED => held::fire(runtime, event),
         crate::world::ammo::AMMO_CHANGED => ammo::changed(runtime, event, source),
         EXPLOSION => {
             hook(runtime, "World.OnExplosion", &[first, json!(source)]);

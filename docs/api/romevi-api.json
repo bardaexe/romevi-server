@@ -28,7 +28,7 @@
     "convars": 196,
     "globals": 2,
     "manifest": 15,
-    "members": 974,
+    "members": 976,
     "natives": 6829,
     "page": 4,
     "principals": 7,
@@ -22361,6 +22361,33 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:GetHeldWeapon",
+          "name": "GetHeldWeapon",
+          "sides": [
+            "server"
+          ],
+          "summary": "The weapon in their hand, as their game last reported it.",
+          "description": "Their game reports it in every movement sample; this is its word, as a shot's weapon is, not\nthe weapon the server gave (`player:GetWeapon`). The game's own value for bare hands comes back\nas it is. To make them hold a weapon, call the game's native in their game yourself\n(`player.Native.Weapon.SET_CURRENT_PED_WEAPON`).",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": "The weapon's 32-bit hash; nil before their game reported one since their spawn, when it reported none, while they spectate, and once they left or are out of the world."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say which weapon a player holds",
+              "lua": "Command.Register('holding', function(player)\n    if not player then return end\n    local weapon = player:GetHeldWeapon()\n    if weapon then\n        print(player.Name .. ' holds weapon ' .. string.format('0x%08X', weapon))\n    else\n        print(player.Name .. ' holds nothing')\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:SetGameSystem",
           "name": "SetGameSystem",
           "sides": [
@@ -24803,6 +24830,49 @@
             {
               "title": "Say when someone aims at another player",
               "lua": "Player.OnAimingAt(function(player, target, previous)\n    if Player.Is(target) then\n        print(target.Name .. ' is in the sights of ' .. player.Name)\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:hook/Player.OnHeldWeaponChanged",
+          "name": "OnHeldWeaponChanged",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "weapon",
+              "type": "integer?",
+              "optional": false,
+              "variadic": false,
+              "doc": "The weapon's 32-bit hash now; nil for none."
+            },
+            {
+              "name": "previous",
+              "type": "integer?",
+              "optional": false,
+              "variadic": false,
+              "doc": "The one told before; nil for none."
+            }
+          ],
+          "asks": false,
+          "summary": "The weapon in a player's hand changed.",
+          "description": "Their game's word (`player:GetHeldWeapon`). The first report after a spawn is the starting point\nand is not told; a seat taken back after a dropped connection keeps it. A game that changes\nweapons faster than 4 times a second is not told change by change: the newest is told once\nthere is room. Does not ask. Not heard from a spectator or a player out of the world.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Tell a weapon wheel page which weapon the player holds",
+              "lua": "Player.OnHeldWeaponChanged(function(player, weapon, previous)\n    Nui.Send(player, { action = 'held', weapon = weapon, previous = previous })\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"

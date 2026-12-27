@@ -5,6 +5,7 @@
 //! the connection that holds a seat ([`Sight`]).
 use crate::world::ammo::Pouch;
 use crate::world::fights::Standing;
+use crate::world::fights::held::Held;
 use crate::world::motion::{IdlePose, MotionCheck};
 use crate::world::respawns::{Fallen, Place, Trail};
 use crate::world::sight::{Reason, Subject};
@@ -97,6 +98,9 @@ pub(crate) struct Seat<L> {
     /// The shared thing (a player's id or an entity's) their game last said they aim at, as the
     /// server took it (`crate::world::fights::aim`).
     pub(crate) aim: Option<u64>,
+    /// The weapon in their hand as their game reported it since their spawn, and what the
+    /// resources were told of it (`crate::world::fights::held`); none before the first report.
+    pub(crate) held: Option<Held>,
     /// The player's ammunition.
     pub(crate) pouch: Pouch,
     /// When a sync of this seat was last read.
@@ -128,6 +132,7 @@ impl<L> Seat<L> {
             died_at: None,
             condition: 0,
             aim: None,
+            held: None,
             pouch: Pouch::default(),
             heard: None,
             profile: None,
@@ -145,7 +150,7 @@ impl<L> Seat<L> {
 
     /// The seat starts over on `connection` with a new `link`, as at `JOIN` save for what stays
     /// with the player (profile, account, health and a dead
-    /// one's wait, condition, model, when they joined). The
+    /// one's wait, condition, model, the weapon in hand, when they joined). The
     /// connection that held it until now (0 for none) comes back.
     pub(crate) fn restart(&mut self, link: L, connection: u64, now: Instant) -> u64 {
         let mut fresh = Seat::new(link, connection, now);
@@ -158,6 +163,7 @@ impl<L> Seat<L> {
         fresh.trail = std::mem::take(&mut self.trail);
         fresh.died_at = self.died_at;
         fresh.condition = self.condition;
+        fresh.held = self.held;
         fresh.pouch = std::mem::take(&mut self.pouch);
         // The checker keeps what it learned of the player, only starting its watch again.
         fresh.motion = std::mem::take(&mut self.motion);
