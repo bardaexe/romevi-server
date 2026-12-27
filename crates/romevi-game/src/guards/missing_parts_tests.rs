@@ -12,7 +12,8 @@
 use std::arch::asm;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use super::{entity_parts, ped_parts};
+use super::{entity_parts, handles, ped_parts, streams};
+use super::{timed_values, timed_values::COLOUR_BYTES, timed_values::VALUE_BYTES};
 
 /// The test's memory, and where in it are the ways, a third way, the stub and a stand-in
 /// function.
@@ -21,15 +22,15 @@ const BACK: usize = 0;
 const EXIT: usize = 0x40;
 const OTHER: usize = 0x80;
 const STUB: usize = 0x100;
-#[cfg(windows)]
 const FUNCTION: usize = 0x400;
 
 /// What a way's stand-in leaves in `r11`.
 const WENT_BACK: u64 = 1;
 const WENT_OUT: u64 = 2;
 const WENT_OTHER: u64 = 3;
-/// The zero flag, as a bit of the flags register.
+/// The zero and carry flags, as bits of the flags register.
 const ZERO_FLAG: u64 = 1 << 6;
+const CARRY_FLAG: u64 = 1;
 
 /// A way's stand-in: `pushfq; pop r10; mov r11d,way; ret`.
 fn way(went: u64) -> Vec<u8> {
@@ -326,6 +327,114 @@ fn a_scenario_part_without_a_task_tree_has_no_point_type() {
     part[0x650 / 8] = 0;
     assert_eq!(run(&part).r11, WENT_OUT);
     assert_eq!(counted(&COUNT), 1);
+}
+
+#[test]
+fn a_handle_list_that_shrank_ends_the_sweep() {
+    static COUNT: AtomicU64 = AtomicU64::new(0);
+    let counter = COUNT.as_ptr() as usize;
+    let code = Code::new(|back, exit, _| handles::sweep(back, exit, counter));
+    let mut node = [0u64; 0x158 / 8];
+    node[0x150 / 8] = 0xABCD_EF01;
+    // Reached with the carry flag set: the stub keeps it for the code after the site.
+    let entry = [&[0xF9][..], &super::code::jump(code.at(STUB))].concat();
+    code.put(FUNCTION, &entry);
+    let run = |count, left| {
+        // SAFETY: the stand-in entry and the stub, written above.
+        unsafe {
+            call(
+                code.at(FUNCTION),
+                Registers {
+                    rax: count,
+                    rcx: address(&node[0]),
+                    r14: left,
+                    ..Registers::default()
+                },
+            )
+        }
+    };
+    let moved = run(3, 2);
+    assert_eq!(
+        (moved.r11, moved.rdx, moved.rax),
+        (WENT_BACK, 0xABCD_EF01, 6)
+    );
+    assert_ne!(moved.r10 & CARRY_FLAG, 0, "the flags as they came");
+    assert_eq!(run(2, 2).r11, WENT_BACK);
+    assert_eq!(counted(&COUNT), 0);
+    for (count, left) in [(0, 1), (2, 5)] {
+        let ended = run(count, left);
+        assert_eq!((ended.r11, ended.rax), (WENT_OUT, count));
+    }
+    assert_eq!(counted(&COUNT), 2);
+}
+
+#[test]
+fn a_timed_value_or_colour_without_variants_takes_the_unknown_entrys_way() {
+    static COUNTS: [AtomicU64; 2] = [AtomicU64::new(0), AtomicU64::new(0)];
+    for (index, replaced) in [VALUE_BYTES.as_slice(), COLOUR_BYTES.as_slice()]
+        .iter()
+        .enumerate()
+    {
+        let counter = COUNTS[index].as_ptr() as usize;
+        let code = Code::new(|back, exit, other| {
+            timed_values::timed(replaced, back, other, exit, counter)
+        });
+        let item = [0u64, 0, 0, 0x1000];
+        let none = [0u64; 4];
+        // The value adds to `rsi`, the colour to `rdi`.
+        let run = |item: &[u64], flags: u64| {
+            let found = code.run(Registers {
+                rax: flags,
+                rdx: address(&item[0]),
+                rsi: 0x20,
+                rdi: 0x20,
+                ..Registers::default()
+            });
+            (
+                found.r11,
+                if index == 0 { found.rsi } else { found.rdi },
+                found.r8,
+            )
+        };
+        assert_eq!(run(&item, 1), (WENT_BACK, 0x1020, 0), "timed");
+        assert_eq!(run(&item, 3), (WENT_OTHER, 0x1020, 0), "not timed");
+        assert_eq!(counted(&COUNTS[index]), 0);
+        assert_eq!(run(&none, 1), (WENT_OUT, 0x20, 0));
+        assert_eq!(run(&none, 3), (WENT_OUT, 0x20, 0));
+        assert_eq!(counted(&COUNTS[index]), 2);
+    }
+}
+
+#[test]
+fn a_dead_old_head_is_taken_as_an_empty_one() {
+    static COUNT: AtomicU64 = AtomicU64::new(0);
+    let counter = COUNT.as_ptr() as usize;
+    let code = Code::new(|_, exit, _| streams::dead_head(exit, counter));
+    let empty = code.run(Registers {
+        rax: 12,
+        ..Registers::default()
+    });
+    assert_eq!((empty.r11, empty.rax), (WENT_OUT, 12));
+    assert_ne!(
+        empty.r10 & ZERO_FLAG,
+        0,
+        "as the empty test leaves the flags"
+    );
+    assert_eq!(counted(&COUNT), 1);
+}
+
+#[test]
+fn the_dead_heads_way_has_the_empty_head_in_r10() {
+    static COUNT: AtomicU64 = AtomicU64::new(0);
+    let counter = COUNT.as_ptr() as usize;
+    let code = Code::new(|_, exit, _| streams::dead_head(exit, counter));
+    // `mov rax,r10; ret` in place of the way out: what r10 holds there.
+    code.put(EXIT, &[0x4C, 0x89, 0xD0, 0xC3]);
+    let empty = code.run(Registers {
+        rax: 12,
+        ..Registers::default()
+    });
+    assert_eq!(empty.rax, u64::from(streams::EMPTY_HANDLE));
 }
 
 /// Puts a guard in by a near jump over a function of the test's own, runs it, and finds it in

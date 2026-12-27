@@ -556,7 +556,12 @@ src/crashes/parts.rs: 0xBA4B35
 src/crashes/parts.rs: 0x44F41A4
 src/crashes/parts.rs: 0x4F3EA40
 src/crashes/parts.rs: 0x4FEB671
+src/crashes/parts.rs: 0x55057FF
+src/crashes/parts.rs: 0x4BE1A
+src/crashes/parts.rs: 0x4BFF4
+src/crashes/parts.rs: 0x50367EC
 src/crashes/parts.rs: const MANY_ABOUT: &str = "many cars and people made and removed, not on demand (seen once)"
+src/crashes/parts.rs: const FAR_MOVE: &str = "seconds after a far move of the player, not on demand (seen once)"
 src/crashes/parts.rs: const READ_ONLY: &str = "not seen
 src/crashes/parts.rs: const CRASHES: &[Crash] = &[ Crash { id: "entity-update-no-object", offsets: &[0x3BE_2871], what: "The entity update calls through an entity's object pointer, which is empty.", cause: "The pointer is used without a look
 src/crashes/unguarded.rs: 0x2363D4C
@@ -1512,6 +1517,8 @@ src/guards/checked.rs: 0x48
 src/guards/checked.rs: 0x85
 src/guards/checked.rs: 0xC9
 src/guards/checked.rs: 0x74
+src/guards/checked.rs: 0x9C
+src/guards/checked.rs: 0x9D
 src/guards/checked.rs: 0x50
 src/guards/checked.rs: 0x48
 src/guards/checked.rs: 0xB8
@@ -1521,6 +1528,8 @@ src/guards/checked.rs: 0xFF
 src/guards/checked.rs: 0x00
 src/guards/checked.rs: 0x58
 src/guards/checked.rs: const ZERO: u8 = 0x74
+src/guards/checked.rs: const PUSH_FLAGS: u8 = 0x9C
+src/guards/checked.rs: const POP_FLAGS: u8 = 0x9D
 src/guards/code.rs: 0xFF
 src/guards/code.rs: 0x25
 src/guards/code.rs: 0x7F
@@ -2295,6 +2304,44 @@ src/guards/gearbox.rs: const TO_TAIL: Range<usize> = 0x3B..0x4A
 src/guards/gearbox.rs: const NONE: Range<usize> = 0x50..0x57
 src/guards/gearbox.rs: const COUNT_NAME: &str = "vehicle-gears-count-no-gearbox"
 src/guards/gearbox.rs: const SET_NAME: &str = "vehicle-gears-set-no-gearbox"
+src/guards/handles.rs: 0x55057F2
+src/guards/handles.rs: 0x55057FF
+src/guards/handles.rs: 0x48
+src/guards/handles.rs: 0x8B
+src/guards/handles.rs: 0x91
+src/guards/handles.rs: 0x50
+src/guards/handles.rs: 0x01
+src/guards/handles.rs: 0x00
+src/guards/handles.rs: 0x00
+src/guards/handles.rs: 0xFF
+src/guards/handles.rs: 0xC8
+src/guards/handles.rs: 0x48
+src/guards/handles.rs: 0x8D
+src/guards/handles.rs: 0x04
+src/guards/handles.rs: 0x40
+src/guards/handles.rs: 0x44
+src/guards/handles.rs: 0x8B
+src/guards/handles.rs: 0x44
+src/guards/handles.rs: 0x82
+src/guards/handles.rs: 0x08
+src/guards/handles.rs: 0x550577F
+src/guards/handles.rs: 0xC5
+src/guards/handles.rs: 0xF8
+src/guards/handles.rs: 0x28
+src/guards/handles.rs: 0xB4
+src/guards/handles.rs: 0x24
+src/guards/handles.rs: 0xD0
+src/guards/handles.rs: 0x08
+src/guards/handles.rs: 0x00
+src/guards/handles.rs: 0x00
+src/guards/handles.rs: 0x44
+src/guards/handles.rs: 0x39
+src/guards/handles.rs: 0xF0
+src/guards/handles.rs: 0x72
+src/guards/handles.rs: const SWEEP_AT: usize = 0x550_57F2
+src/guards/handles.rs: const SWEEP_FAULT: usize = 0x550_57FF
+src/guards/handles.rs: const SWEEP_END: usize = 0x550_577F
+src/guards/handles.rs: const BELOW: u8 = 0x72
 src/guards/instances.rs: 0x338190
 src/guards/instances.rs: 0x33820A
 src/guards/instances.rs: 0x48
@@ -2546,6 +2593,10 @@ src/guards/missing_parts.rs: const BONE: &str = "new-entity-bone-missing"
 src/guards/missing_parts.rs: const WRITHE: &str = "ped-writhe-part-missing"
 src/guards/missing_parts.rs: const TREE: &str = "task-tree-missing"
 src/guards/missing_parts.rs: const SCENARIO: &str = "scenario-task-tree-missing"
+src/guards/missing_parts.rs: const SWEEP: &str = "handle-sweep-shrunk"
+src/guards/missing_parts.rs: const VALUE: &str = "timed-value-no-variants"
+src/guards/missing_parts.rs: const COLOUR: &str = "timed-colour-no-variants"
+src/guards/missing_parts.rs: const STREAM_ADD: &str = "stream-reference-add-dead-head"
 src/guards/missing_parts.rs: const COUNTED: usize = CRASHES.len()
 src/guards/mod.rs: const NO_LOCKS: &str = "no memory for its locks"
 src/guards/mod.rs: const PROBE_ONLY: &str = "only with the development probe's word forced-save"
@@ -3671,6 +3722,62 @@ src/guards/streams.rs: 0x02
 src/guards/streams.rs: 0x00
 src/guards/streams.rs: 0x00
 src/guards/streams.rs: 0xFFFF
+src/guards/streams.rs: 0x50367D3
+src/guards/streams.rs: 0x42
+src/guards/streams.rs: 0x8B
+src/guards/streams.rs: 0x0C
+src/guards/streams.rs: 0x91
+src/guards/streams.rs: 0xC4
+src/guards/streams.rs: 0xC2
+src/guards/streams.rs: 0x70
+src/guards/streams.rs: 0xF2
+src/guards/streams.rs: 0x4D
+src/guards/streams.rs: 0x30
+src/guards/streams.rs: 0x0F
+src/guards/streams.rs: 0x85
+src/guards/streams.rs: 0x94
+src/guards/streams.rs: 0x06
+src/guards/streams.rs: 0x00
+src/guards/streams.rs: 0x00
+src/guards/streams.rs: 0x5036E77
+src/guards/streams.rs: 0x45
+src/guards/streams.rs: 0x31
+src/guards/streams.rs: 0xD2
+src/guards/streams.rs: 0x5036E7A
+src/guards/streams.rs: 0xE9
+src/guards/streams.rs: 0x6D
+src/guards/streams.rs: 0xF9
+src/guards/streams.rs: 0xFF
+src/guards/streams.rs: 0xFF
+src/guards/streams.rs: 0x50367EC
+src/guards/streams.rs: 0x503669B
+src/guards/streams.rs: 0x41
+src/guards/streams.rs: 0x81
+src/guards/streams.rs: 0xFA
+src/guards/streams.rs: 0xFF
+src/guards/streams.rs: 0xFF
+src/guards/streams.rs: 0x00
+src/guards/streams.rs: 0x00
+src/guards/streams.rs: 0x0F
+src/guards/streams.rs: 0x85
+src/guards/streams.rs: 0x16
+src/guards/streams.rs: 0x01
+src/guards/streams.rs: 0x00
+src/guards/streams.rs: 0x00
+src/guards/streams.rs: 0x50366A8
+src/guards/streams.rs: 0x41
+src/guards/streams.rs: 0xBA
+src/guards/streams.rs: 0xFF
+src/guards/streams.rs: 0xFF
+src/guards/streams.rs: 0x00
+src/guards/streams.rs: 0x00
+src/guards/streams.rs: 0x41
+src/guards/streams.rs: 0x81
+src/guards/streams.rs: 0xFA
+src/guards/streams.rs: 0xFF
+src/guards/streams.rs: 0xFF
+src/guards/streams.rs: 0x00
+src/guards/streams.rs: 0x00
 src/guards/streams.rs: const RELEASE: usize = 0x4E7_F170
 src/guards/streams.rs: const DEAD_READ: usize = 0x4E7_F1A9
 src/guards/streams.rs: const LIVENESS_AT: usize = 0x4E7_F19C
@@ -3679,6 +3786,12 @@ src/guards/streams.rs: const EPILOGUE: usize = 0x4E7_F2F1
 src/guards/streams.rs: const DEAD_WAY: usize = 0x4E7_F339
 src/guards/streams.rs: const LIVE: std::ops::Range<usize> = 6..16
 src/guards/streams.rs: const EMPTY_HANDLE: u32 = 0xFFFF
+src/guards/streams.rs: const ADD_LIVENESS: usize = 0x503_67D3
+src/guards/streams.rs: const ADD_DEAD: usize = 0x503_6E77
+src/guards/streams.rs: const ADD_JUMP_AT: usize = 0x503_6E7A
+src/guards/streams.rs: const ADD_READ: usize = 0x503_67EC
+src/guards/streams.rs: const ADD_EMPTY_TEST: usize = 0x503_669B
+src/guards/streams.rs: const ADD_EMPTY_WAY: usize = 0x503_66A8
 src/guards/teardown.rs: 0x20EAFE
 src/guards/teardown.rs: 0x48
 src/guards/teardown.rs: 0x8B
@@ -3883,6 +3996,93 @@ src/guards/teardown.rs: const CLEAR_EPILOGUE_LEN: usize = 15
 src/guards/teardown.rs: const CLEAR_HELPER: usize = 0x50E_0BD0
 src/guards/teardown.rs: const OWNER_MATCH_AT: usize = 0x530_2110
 src/guards/teardown.rs: const OWNER_MATCH_CALLEE: usize = 0x519_FAE0
+src/guards/timed_values.rs: 0x4BDFE
+src/guards/timed_values.rs: 0x4BE1A
+src/guards/timed_values.rs: 0x4A
+src/guards/timed_values.rs: 0x03
+src/guards/timed_values.rs: 0x74
+src/guards/timed_values.rs: 0x02
+src/guards/timed_values.rs: 0x18
+src/guards/timed_values.rs: 0xA8
+src/guards/timed_values.rs: 0x02
+src/guards/timed_values.rs: 0x75
+src/guards/timed_values.rs: 0x1F
+src/guards/timed_values.rs: 0x4BE26
+src/guards/timed_values.rs: 0x48
+src/guards/timed_values.rs: 0x83
+src/guards/timed_values.rs: 0xC6
+src/guards/timed_values.rs: 0x04
+src/guards/timed_values.rs: 0xC5
+src/guards/timed_values.rs: 0xFA
+src/guards/timed_values.rs: 0x10
+src/guards/timed_values.rs: 0x06
+src/guards/timed_values.rs: 0x48
+src/guards/timed_values.rs: 0x83
+src/guards/timed_values.rs: 0xC4
+src/guards/timed_values.rs: 0x20
+src/guards/timed_values.rs: 0x5E
+src/guards/timed_values.rs: 0xC3
+src/guards/timed_values.rs: 0x4BE2E
+src/guards/timed_values.rs: 0x4BDD5
+src/guards/timed_values.rs: 0xC5
+src/guards/timed_values.rs: 0xF8
+src/guards/timed_values.rs: 0x28
+src/guards/timed_values.rs: 0xC1
+src/guards/timed_values.rs: 0x4BED4
+src/guards/timed_values.rs: 0x4BFF4
+src/guards/timed_values.rs: 0x4A
+src/guards/timed_values.rs: 0x03
+src/guards/timed_values.rs: 0x7C
+src/guards/timed_values.rs: 0x02
+src/guards/timed_values.rs: 0x18
+src/guards/timed_values.rs: 0xA8
+src/guards/timed_values.rs: 0x02
+src/guards/timed_values.rs: 0x0F
+src/guards/timed_values.rs: 0x85
+src/guards/timed_values.rs: 0x20
+src/guards/timed_values.rs: 0x01
+src/guards/timed_values.rs: 0x00
+src/guards/timed_values.rs: 0x00
+src/guards/timed_values.rs: 0x4C001
+src/guards/timed_values.rs: 0x8B
+src/guards/timed_values.rs: 0x47
+src/guards/timed_values.rs: 0x0C
+src/guards/timed_values.rs: 0xE9
+src/guards/timed_values.rs: 0x4BEA3
+src/guards/timed_values.rs: 0x8B
+src/guards/timed_values.rs: 0x05
+src/guards/timed_values.rs: 0x4BEA9
+src/guards/timed_values.rs: 0x89
+src/guards/timed_values.rs: 0x01
+src/guards/timed_values.rs: 0x48
+src/guards/timed_values.rs: 0x83
+src/guards/timed_values.rs: 0xC4
+src/guards/timed_values.rs: 0x20
+src/guards/timed_values.rs: 0x5B
+src/guards/timed_values.rs: 0x5F
+src/guards/timed_values.rs: 0x5E
+src/guards/timed_values.rs: 0xC3
+src/guards/timed_values.rs: 0x4A
+src/guards/timed_values.rs: 0x83
+src/guards/timed_values.rs: 0x7C
+src/guards/timed_values.rs: 0x02
+src/guards/timed_values.rs: 0x18
+src/guards/timed_values.rs: 0x00
+src/guards/timed_values.rs: 0x74
+src/guards/timed_values.rs: 0x75
+src/guards/timed_values.rs: const VALUE_AT: usize = 0x4_BDFE
+src/guards/timed_values.rs: const VALUE_FAULT: usize = 0x4_BE1A
+src/guards/timed_values.rs: const VALUE_FIXED: usize = 0x4_BE26
+src/guards/timed_values.rs: const VALUE_END: usize = 0x4_BE2E
+src/guards/timed_values.rs: const VALUE_ONE: usize = 0x4_BDD5
+src/guards/timed_values.rs: const COLOUR_AT: usize = 0x4_BED4
+src/guards/timed_values.rs: const COLOUR_FAULT: usize = 0x4_BFF4
+src/guards/timed_values.rs: const COLOUR_FIXED: usize = 0x4_C001
+src/guards/timed_values.rs: const COLOUR_DEFAULT: usize = 0x4_BEA3
+src/guards/timed_values.rs: const COLOUR_STORE: usize = 0x4_BEA9
+src/guards/timed_values.rs: const ADD_AND_TEST: usize = 7
+src/guards/timed_values.rs: const ZERO: u8 = 0x74
+src/guards/timed_values.rs: const NOT_ZERO: u8 = 0x75
 src/guards/title.rs: 0x1EC8C2F
 src/guards/title.rs: 0x48
 src/guards/title.rs: 0x8B

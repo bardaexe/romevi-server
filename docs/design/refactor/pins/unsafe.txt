@@ -729,7 +729,7 @@ romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: within the samples the caller vouches for.
-romevi-game: blocks 745, unsafe fn 430, unsafe impl 0
+romevi-game: blocks 746, unsafe fn 430, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -1321,6 +1321,7 @@ romevi-game: SAFETY: the snapshot and an entry of ours.
 romevi-game: SAFETY: the snapshot opened above.
 romevi-game: SAFETY: the snapshot opened above.
 romevi-game: SAFETY: the snapshot opened above.
+romevi-game: SAFETY: the stand-in entry and the stub, written above.
 romevi-game: SAFETY: the stand-in is ours and lives for the calls.
 romevi-game: SAFETY: the stand-in is ours and lives for the calls.
 romevi-game: SAFETY: the stand-in object's first word.

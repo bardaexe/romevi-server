@@ -61,6 +61,10 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 | `ped-writhe-part-missing` | `+0x44F41A4` | `IS_PED_IN_WRITHE` asked about a person without the part it reads. | `ped-writhe-part-missing` | stub test | guarded |
 | `task-tree-missing` | `+0x4F3EA40` | The search of a person's task tree, given no tree (`IS_PED_ACTIVE_IN_SCENARIO`). | `task-tree-missing` | stub test | guarded |
 | `scenario-task-tree-missing` | `+0x4FEB671` | `GET_SCENARIO_POINT_TYPE_PED_IS_USING` asked about a person without a task tree. | `scenario-task-tree-missing` | stub test | guarded |
+| `handle-sweep-shrunk` | `+0x55057FF` | An entity's handle list, swept while what the sweep calls shrinks it. | `handle-sweep-shrunk` | stub test | guarded |
+| `timed-value-no-variants` | `+0x4BE1A` | A named value with time-of-day variants read from an item that has none. | `timed-value-no-variants` | stub test | guarded |
+| `timed-colour-no-variants` | `+0x4BFF4` | A named colour with time-of-day variants read from an item that has none. | `timed-colour-no-variants` | stub test | guarded |
+| `stream-reference-add-dead-head` | `+0x50367EC` | A stream reference added to a chain whose first entry was freed. | `stream-reference-add-dead-head` | stub test | guarded |
 | `list walk` | `+0x1EC8C2F` | A list walk reaches an entry that is gone. | `list walk` | stub test | guarded |
 | `part update` | `+0x506E0A0` | A part's update reads a part that is gone. | `part update` | stub test | guarded |
 | `empty getter` | `+0x4E3FA80` | A getter reads through an object that is empty. | `empty getter` | stub test | guarded |
@@ -213,6 +217,14 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 **`task-tree-missing`.** The native hands the tree on without a look; the guard finds no task. Reached: not seen; found by reading the same code as a crash that was.
 
 **`scenario-task-tree-missing`.** The native reads the tree without a look; the guard answers 0. Reached: not seen; found by reading the same code as a crash that was.
+
+**`handle-sweep-shrunk`.** The count read again can be below the entries still to visit, and at 0 the index wraps; the guard ends the sweep through its own end. Reached: two players and many street people (seen twice).
+
+**`timed-value-no-variants`.** The item's array of variants is read without a look; the guard answers the function's value for an unknown entry. Reached: seconds after a far move of the player, not on demand (seen once).
+
+**`timed-colour-no-variants`.** The same read as the value's; the guard answers the table's default colour. Reached: not seen; found by reading the same code as a crash that was.
+
+**`stream-reference-add-dead-head`.** The old first entry's liveness test finds it dead, and the add reads through it anyway; the guard starts a chain of its own, as for an empty one. Reached: seconds after a far move of the player, not on demand (seen once).
 
 **`list walk`.** The game reads through a pointer it does not check; the guard checks it and takes the function's own way out. Reached: playing with other players near (crash reports).
 

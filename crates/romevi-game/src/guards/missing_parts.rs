@@ -16,7 +16,7 @@ use super::near_jumps::{self, Around};
 use super::patch::Read;
 use super::place::Outcome;
 use super::sites::Site;
-use super::{engine, entity_parts, ped_parts};
+use super::{engine, entity_parts, handles, ped_parts, streams, timed_values};
 
 pub(crate) const ENTITY_UPDATE: &str = "entity-update-no-object";
 pub(crate) const WHEEL: &str = "wheel-car-instance-missing";
@@ -27,11 +27,15 @@ pub(crate) const BONE: &str = "new-entity-bone-missing";
 pub(crate) const WRITHE: &str = "ped-writhe-part-missing";
 pub(crate) const TREE: &str = "task-tree-missing";
 pub(crate) const SCENARIO: &str = "scenario-task-tree-missing";
+pub(crate) const SWEEP: &str = "handle-sweep-shrunk";
+pub(crate) const VALUE: &str = "timed-value-no-variants";
+pub(crate) const COLOUR: &str = "timed-colour-no-variants";
+pub(crate) const STREAM_ADD: &str = "stream-reference-add-dead-head";
 
 /// Every guard of this list, in the order they are put in and their counters kept: its name and
 /// the offset from the image base where the game faulted (or stopped) before it, for the crash
 /// catalogue.
-pub const CRASHES: [(&str, u64); 9] = [
+pub const CRASHES: [(&str, u64); 13] = [
     (ENTITY_UPDATE, entity_parts::UPDATE_FAULT as u64),
     (WHEEL, entity_parts::WHEEL_AT as u64),
     (SIREN, entity_parts::SIREN_FAULT as u64),
@@ -41,6 +45,10 @@ pub const CRASHES: [(&str, u64); 9] = [
     (WRITHE, ped_parts::WRITHE_AT as u64),
     (TREE, ped_parts::TREE_AT as u64),
     (SCENARIO, ped_parts::SCENARIO_FAULT as u64),
+    (SWEEP, handles::SWEEP_FAULT as u64),
+    (VALUE, timed_values::VALUE_FAULT as u64),
+    (COLOUR, timed_values::COLOUR_FAULT as u64),
+    (STREAM_ADD, streams::ADD_READ as u64),
 ];
 
 /// How many counters the list keeps: one per guard.
@@ -68,6 +76,7 @@ pub(crate) fn sites(base: usize, counters: usize) -> Vec<Site> {
     let count = |name: &str| counter_of(counters, name);
     let mut sites = entity_sites(base, &count);
     sites.extend(ped_sites(base, &count));
+    sites.extend(engine_sites(base, &count));
     sites
 }
 
@@ -205,6 +214,51 @@ fn ped_sites(base: usize, count: &dyn Fn(&str) -> usize) -> Vec<Site> {
         .around(base, SCENARIO_AT + SCENARIO_BYTES.len(), &SCENARIO_NEXT)
         .around(base, SCENARIO_NONE, &SCENARIO_NONE_BYTES),
     ]
+}
+
+/// The engine's four: the handle sweep, the timed value and colour, the stream reference's add.
+fn engine_sites(base: usize, count: &dyn Fn(&str) -> usize) -> Vec<Site> {
+    use handles::*;
+    use timed_values::*;
+    let sweep_back = base + SWEEP_AT + SWEEP_BYTES.len();
+    vec![
+        near_jumps::site(
+            SWEEP,
+            base + SWEEP_AT,
+            &SWEEP_BYTES,
+            sweep(sweep_back, base + SWEEP_END, count(SWEEP)),
+        )
+        .around(base, SWEEP_AT + SWEEP_BYTES.len(), &SWEEP_NEXT)
+        .around(base, SWEEP_END, &SWEEP_END_BYTES),
+        near_jumps::site(
+            VALUE,
+            base + VALUE_AT,
+            &VALUE_BYTES,
+            value(base, count(VALUE)),
+        )
+        .around(base, VALUE_FIXED, &VALUE_FIXED_BYTES)
+        .around(base, VALUE_ONE, &VALUE_ONE_BYTES),
+        near_jumps::site(
+            COLOUR,
+            base + COLOUR_AT,
+            &COLOUR_BYTES,
+            colour(base, count(COLOUR)),
+        )
+        .around(base, COLOUR_FIXED, &COLOUR_FIXED_BYTES)
+        .around(base, COLOUR_DEFAULT, &COLOUR_DEFAULT_BYTES)
+        .around(base, COLOUR_STORE, &COLOUR_STORE_BYTES),
+        stream_site(base, count(STREAM_ADD)),
+    ]
+}
+
+/// The stream reference's add side: the dead head's `jmp`.
+fn stream_site(base: usize, counter: usize) -> Site {
+    use streams::*;
+    let stub = dead_head(base + ADD_EMPTY_WAY, counter);
+    near_jumps::site(STREAM_ADD, base + ADD_JUMP_AT, &ADD_JUMP_BYTES, stub)
+        .around(base, ADD_LIVENESS, &ADD_LIVENESS_BYTES)
+        .around(base, ADD_DEAD, &ADD_DEAD_BYTES)
+        .around(base, ADD_EMPTY_TEST, &ADD_EMPTY_TEST_BYTES)
 }
 
 #[cfg(test)]

@@ -12,6 +12,8 @@ use super::{Check, Crash, State};
 
 /// How most of them were reached.
 const MANY_ABOUT: &str = "many cars and people made and removed, not on demand (seen once)";
+/// How the far move ones were reached.
+const FAR_MOVE: &str = "seconds after a far move of the player, not on demand (seen once)";
 /// How the ones found by reading the code were reached.
 const READ_ONLY: &str = "not seen; found by reading the same code as a crash that was";
 
@@ -107,6 +109,49 @@ pub const CRASHES: &[Crash] = &[
         cause: "The native reads the tree without a look; the guard answers 0.",
         reproduce: READ_ONLY,
         guard: Some("scenario-task-tree-missing"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
+    Crash {
+        id: "handle-sweep-shrunk",
+        offsets: &[0x550_57FF],
+        what: "An entity's handle list, swept while what the sweep calls shrinks it.",
+        cause: "The count read again can be below the entries still to visit, and at 0 the \
+                index wraps; the guard ends the sweep through its own end.",
+        reproduce: "two players and many street people (seen twice)",
+        guard: Some("handle-sweep-shrunk"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
+    Crash {
+        id: "timed-value-no-variants",
+        offsets: &[0x4_BE1A],
+        what: "A named value with time-of-day variants read from an item that has none.",
+        cause: "The item's array of variants is read without a look; the guard answers the \
+                function's value for an unknown entry.",
+        reproduce: FAR_MOVE,
+        guard: Some("timed-value-no-variants"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
+    Crash {
+        id: "timed-colour-no-variants",
+        offsets: &[0x4_BFF4],
+        what: "A named colour with time-of-day variants read from an item that has none.",
+        cause: "The same read as the value's; the guard answers the table's default colour.",
+        reproduce: READ_ONLY,
+        guard: Some("timed-colour-no-variants"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
+    Crash {
+        id: "stream-reference-add-dead-head",
+        offsets: &[0x503_67EC],
+        what: "A stream reference added to a chain whose first entry was freed.",
+        cause: "The old first entry's liveness test finds it dead, and the add reads through \
+                it anyway; the guard starts a chain of its own, as for an empty one.",
+        reproduce: FAR_MOVE,
+        guard: Some("stream-reference-add-dead-head"),
         check: Check::Stub,
         state: State::Guarded,
     },

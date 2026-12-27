@@ -16,6 +16,9 @@ pub(crate) const TEST_RAX: [u8; 3] = [0x48, 0x85, 0xC0];
 pub(crate) const TEST_RCX: [u8; 3] = [0x48, 0x85, 0xC9];
 /// `jz` (short form).
 pub(crate) const ZERO: u8 = 0x74;
+/// `pushfq`, `popfq`: the flags kept on the stack across a test of the stub's own.
+pub(crate) const PUSH_FLAGS: u8 = 0x9C;
+pub(crate) const POP_FLAGS: u8 = 0x9D;
 
 /// One stub of this form.
 pub(crate) struct Checked<'a> {

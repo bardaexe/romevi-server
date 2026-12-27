@@ -816,6 +816,9 @@ and the frame logs a guard's count at the first look and when it grew
 | `ped-writhe-part-missing` | `IS_PED_IN_WRITHE` (`+0x44F41A4`) | answers no without the part |
 | `task-tree-missing` | the task tree search (`+0x4F3EA40`) | finds nothing without a tree |
 | `scenario-task-tree-missing` | `GET_SCENARIO_POINT_TYPE_PED_IS_USING` (`+0x4FEB66A`) | answers 0 without a tree |
+| `handle-sweep-shrunk` | the handle sweep's removal (`+0x55057F2`) | a count below the entries still to visit ends the sweep through its own end |
+| `timed-value-no-variants`, `timed-colour-no-variants` | the named values' timed reads (`+0x4BDFE`, `+0x4BED4`) | without an array of variants, the value of an unknown entry (1.0) and the table's default colour |
+| `stream-reference-add-dead-head` | the stream reference's add, the dead head's `jmp` (`+0x5036E7A`) | a freed old head is taken as an empty one: the new entry starts a chain of its own |
 
 None of these places was read in this build's own image yet. To confirm, before or right after
 they are merged: someone with the game reads each function (the bytes, that nothing branches

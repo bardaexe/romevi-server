@@ -52,6 +52,7 @@ mod far_grid;
 pub mod far_world;
 mod forced_save;
 mod gearbox;
+mod handles;
 mod instances;
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub(crate) mod kernel;
@@ -74,6 +75,7 @@ mod scan_list;
 mod sites;
 mod streams;
 mod teardown;
+mod timed_values;
 mod title;
 mod type_files;
 mod update;
