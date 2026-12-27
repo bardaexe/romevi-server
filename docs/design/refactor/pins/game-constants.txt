@@ -8283,11 +8283,9 @@ src/unlocks/table.rs: const SLOT: usize = 16
 src/unlocks/table.rs: const FLAGS_AT: usize = 8
 src/unlocks/table.rs: const MOST_SLOTS: u32 = 1 << 20
 src/unlocks/table.rs: const SLOTS_AT_ONCE: usize = 4096
-src/vehicle_input/drivetrain.rs: 0xA8
 src/vehicle_input/drivetrain.rs: 0xD4
 src/vehicle_input/drivetrain.rs: 0xDC
 src/vehicle_input/drivetrain.rs: 0xE4
-src/vehicle_input/drivetrain.rs: const RPM: usize = 0xA8
 src/vehicle_input/drivetrain.rs: const GEAR: usize = 0xD4
 src/vehicle_input/drivetrain.rs: const NEXT_GEAR: usize = 0xDC
 src/vehicle_input/drivetrain.rs: const GEARS: usize = 0xE4

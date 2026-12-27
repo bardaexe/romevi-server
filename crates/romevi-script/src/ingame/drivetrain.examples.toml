@@ -5,7 +5,7 @@
 # `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
 
 [["ref:class/Drivetrain"]]
-title = "Show a speedometer on the resource's page while the player drives"
+title = "Show the gear on the resource's page while the player drives"
 lua = '''
 local speedometer = InGameFunction(function()
     while true do
@@ -14,7 +14,7 @@ local speedometer = InGameFunction(function()
         if Native.Ped.IS_PED_IN_ANY_VEHICLE(ped, false, false, false) then
             read = Drivetrain.Read(Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false))
         end
-        Nui.Send(read and { rpm = read.rpm, gear = read.gear } or { off = true })
+        Nui.Send(read and { gear = read.gear, nextGear = read.nextGear } or { off = true })
         Thread.Wait(100)
     end
 end)
@@ -26,7 +26,7 @@ end)
 page = '''
 Nui.onMessage(function(data) {
     document.body.textContent = data.off ? ''
-        : (data.gear === 0 ? 'R' : data.gear) + '  ' + Math.round(data.rpm * 100) + '%'
+        : (data.gear === 0 ? 'R' : data.gear) + (data.nextGear !== data.gear ? ' >' : '')
 })
 '''
 

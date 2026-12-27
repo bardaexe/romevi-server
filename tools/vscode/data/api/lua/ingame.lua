@@ -757,17 +757,18 @@
 ---@field position Vector3 Where it left.
 ---@field velocity Vector3 In metres per second.
 
----A car's live engine speed and gears in this player's game, for speedometers and the like.
+---A car's live gears in this player's game, for speedometers and the like.
 ---
----No native gives a car's engine speed or the gear it is in, so `Drivetrain.Read` reads them from
----the car's gearbox as the game has it this frame: what a speedometer or a telemetry page shows.
----It only reads; nothing about the car changes.
+---No native gives the gear a car is in, so `Drivetrain.Read` reads its gears from the car's
+---gearbox as the game has it this frame: what a speedometer's gear display or a telemetry page
+---shows. It only reads; nothing about the car changes. It does not give the engine speed: no value
+---found in the game for it falls when the car slows.
 ---
 ---It reads cars, quad bikes and motorbikes, the player's own and any other this game has, another
 ---player's included. This is new and still needs checking in the game: on a game build whose
 ---gearbox is not the one expected, it reads nothing.
 ---
----**Show a speedometer on the resource's page while the player drives**
+---**Show the gear on the resource's page while the player drives**
 ---```lua
 ---local speedometer = InGameFunction(function()
 ---    while true do
@@ -776,7 +777,7 @@
 ---        if Native.Ped.IS_PED_IN_ANY_VEHICLE(ped, false, false, false) then
 ---            read = Drivetrain.Read(Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false))
 ---        end
----        Nui.Send(read and { rpm = read.rpm, gear = read.gear } or { off = true })
+---        Nui.Send(read and { gear = read.gear, nextGear = read.nextGear } or { off = true })
 ---        Thread.Wait(100)
 ---    end
 ---end)
@@ -790,12 +791,12 @@
 ---@class Drivetrain
 Drivetrain = {}
 
----The engine speed and gears of `vehicle` this frame, or nil.
+---The gears of `vehicle` this frame, or nil.
 ---
 ---`vehicle` is the game's handle of a vehicle, as the natives give it in an in-game function. The
----answer is a table: `rpm` (the engine's speed as a share of its top speed, 0 to 1), `gear` (the
----gear it is in: 0 is reverse, 1 and up forward), `nextGear` (the gear it is shifting into, the
----same as `gear` when it is not shifting) and `gears` (how many forward gears it has).
+---answer is a table: `gear` (the gear it is in: 0 is reverse, 1 and up forward), `nextGear` (the
+---gear it is shifting into, the same as `gear` when it is not shifting) and `gears` (how many
+---forward gears it has).
 ---
 ---Nil when the vehicle is not a car, a quad bike or a motorbike, has no gearbox (a boat, a
 ---bicycle), or on a game build whose gearbox is not the expected one (the game's log says so
@@ -822,7 +823,7 @@ Drivetrain = {}
 ---end)
 ---```
 ---@param vehicle any The vehicle's handle, as the natives give it.
----@return table|nil # `rpm`, `gear`, `nextGear` and `gears`, or nil.
+---@return table|nil # `gear`, `nextGear` and `gears`, or nil.
 function Drivetrain.Read(vehicle) end
 
 ---A page of the resource drawn into the world, on flat surfaces such as a sign or a screen.

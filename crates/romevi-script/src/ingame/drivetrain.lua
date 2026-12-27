@@ -1,11 +1,11 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
 -- SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
--- Drivetrain inside an in-game function: a car's engine speed and gears as this player's game
--- has them this frame, for a speedometer. Runs after ingame/api.lua.
+-- Drivetrain inside an in-game function: a car's gears as this player's game has them this
+-- frame, for a speedometer's gear display. Runs after ingame/api.lua.
 --
--- The game's primitive (ingame/game/drivetrain.rs): drivetrainRead(guid) -> { rpm, gear,
--- nextGear, gears } or nil; it raises past a few vehicles a frame. The game checks the vehicle.
+-- The game's primitive (ingame/game/drivetrain.rs): drivetrainRead(guid) -> { gear, nextGear,
+-- gears } or nil; it raises past a few vehicles a frame. The game checks the vehicle.
 local api, P = ...
 local tostring = tostring
 
@@ -19,5 +19,5 @@ Drivetrain:Function('Read', function(vehicle)
     end
     local read = P.drivetrainRead(guid)
     if read == nil then return nil end
-    return { rpm = read.rpm, gear = read.gear, nextGear = read.nextGear, gears = read.gears }
+    return { gear = read.gear, nextGear = read.nextGear, gears = read.gears }
 end)

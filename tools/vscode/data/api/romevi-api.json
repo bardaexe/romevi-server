@@ -4373,8 +4373,8 @@
       ],
       "extends": null,
       "global": true,
-      "summary": "A car's live engine speed and gears in this player's game, for speedometers and the like.",
-      "description": "No native gives a car's engine speed or the gear it is in, so `Drivetrain.Read` reads them from\nthe car's gearbox as the game has it this frame: what a speedometer or a telemetry page shows.\nIt only reads; nothing about the car changes.\n\nIt reads cars, quad bikes and motorbikes, the player's own and any other this game has, another\nplayer's included. This is new and still needs checking in the game: on a game build whose\ngearbox is not the one expected, it reads nothing.",
+      "summary": "A car's live gears in this player's game, for speedometers and the like.",
+      "description": "No native gives the gear a car is in, so `Drivetrain.Read` reads its gears from the car's\ngearbox as the game has it this frame: what a speedometer's gear display or a telemetry page\nshows. It only reads; nothing about the car changes. It does not give the engine speed: no value\nfound in the game for it falls when the car slows.\n\nIt reads cars, quad bikes and motorbikes, the player's own and any other this game has, another\nplayer's included. This is new and still needs checking in the game: on a game build whose\ngearbox is not the one expected, it reads nothing.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -4385,8 +4385,8 @@
           "sides": [
             "ingame"
           ],
-          "summary": "The engine speed and gears of `vehicle` this frame, or nil.",
-          "description": "`vehicle` is the game's handle of a vehicle, as the natives give it in an in-game function. The\nanswer is a table: `rpm` (the engine's speed as a share of its top speed, 0 to 1), `gear` (the\ngear it is in: 0 is reverse, 1 and up forward), `nextGear` (the gear it is shifting into, the\nsame as `gear` when it is not shifting) and `gears` (how many forward gears it has).\n\nNil when the vehicle is not a car, a quad bike or a motorbike, has no gearbox (a boat, a\nbicycle), or on a game build whose gearbox is not the expected one (the game's log says so\nonce). A function may read at most 8 different vehicles a frame; the next raises \"call it less\noften\". Reading the same vehicle again in the same frame gives the same answer at no cost.\nRaises when `vehicle` is not a handle.",
+          "summary": "The gears of `vehicle` this frame, or nil.",
+          "description": "`vehicle` is the game's handle of a vehicle, as the natives give it in an in-game function. The\nanswer is a table: `gear` (the gear it is in: 0 is reverse, 1 and up forward), `nextGear` (the\ngear it is shifting into, the same as `gear` when it is not shifting) and `gears` (how many\nforward gears it has).\n\nNil when the vehicle is not a car, a quad bike or a motorbike, has no gearbox (a boat, a\nbicycle), or on a game build whose gearbox is not the expected one (the game's log says so\nonce). A function may read at most 8 different vehicles a frame; the next raises \"call it less\noften\". Reading the same vehicle again in the same frame gives the same answer at no cost.\nRaises when `vehicle` is not a handle.",
           "params": [
             {
               "name": "vehicle",
@@ -4399,7 +4399,7 @@
           "returns": [
             {
               "type": "table|nil",
-              "doc": "`rpm`, `gear`, `nextGear` and `gears`, or nil."
+              "doc": "`gear`, `nextGear` and `gears`, or nil."
             }
           ],
           "reasons": [],
@@ -4423,9 +4423,9 @@
       ],
       "examples": [
         {
-          "title": "Show a speedometer on the resource's page while the player drives",
-          "lua": "local speedometer = InGameFunction(function()\n    while true do\n        local ped = Native.Player.PLAYER_PED_ID()\n        local read\n        if Native.Ped.IS_PED_IN_ANY_VEHICLE(ped, false, false, false) then\n            read = Drivetrain.Read(Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false))\n        end\n        Nui.Send(read and { rpm = read.rpm, gear = read.gear } or { off = true })\n        Thread.Wait(100)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    speedometer:Run(player)\nend)\n",
-          "page": "Nui.onMessage(function(data) {\n    document.body.textContent = data.off ? ''\n        : (data.gear === 0 ? 'R' : data.gear) + '  ' + Math.round(data.rpm * 100) + '%'\n})\n"
+          "title": "Show the gear on the resource's page while the player drives",
+          "lua": "local speedometer = InGameFunction(function()\n    while true do\n        local ped = Native.Player.PLAYER_PED_ID()\n        local read\n        if Native.Ped.IS_PED_IN_ANY_VEHICLE(ped, false, false, false) then\n            read = Drivetrain.Read(Native.Ped.GET_VEHICLE_PED_IS_USING(ped, false))\n        end\n        Nui.Send(read and { gear = read.gear, nextGear = read.nextGear } or { off = true })\n        Thread.Wait(100)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    speedometer:Run(player)\nend)\n",
+          "page": "Nui.onMessage(function(data) {\n    document.body.textContent = data.off ? ''\n        : (data.gear === 0 ? 'R' : data.gear) + (data.nextGear !== data.gear ? ' >' : '')\n})\n"
         }
       ],
       "defined_in": "crates/romevi-script/src/ingame/drivetrain.api.toml"

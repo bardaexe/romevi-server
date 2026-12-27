@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A car's engine speed and gears from an in-game function: what `Drivetrain.Read` asks the
+//! A car's gears from an in-game function: what `Drivetrain.Read` asks the
 //! game, what it gives back, and what it refuses.
 
 use super::*;
@@ -15,7 +15,7 @@ fn a_car_s_drivetrain_comes_back_as_a_table_and_anything_else_as_nil() {
             local read = Drivetrain.Read(car)
             local again = Drivetrain.Read(car)
             local ped = Drivetrain.Read(Native.Player.PLAYER_PED_ID())
-            return read.rpm, read.gear, read.nextGear, read.gears, again.gear, ped == nil
+            return read.gear, read.nextGear, read.gears, again.gear, ped == nil
         end)
         Thread.Create(function() Results = { Read:Run(1):Await() } end)
         "#,
@@ -29,7 +29,6 @@ fn a_car_s_drivetrain_comes_back_as_a_table_and_anything_else_as_nil() {
     assert_eq!(
         results,
         [
-            "Number(0.5)",
             "Integer(2)",
             "Integer(3)",
             "Integer(6)",

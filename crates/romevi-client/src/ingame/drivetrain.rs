@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A car's engine speed and gears for an in-game function (`Drivetrain.Read`, through the
+//! A car's gears for an in-game function (`Drivetrain.Read`, through the
 //! runtime's bridge), read from its gearbox component (`romevi_game::vehicle_input::drivetrain`).
 //!
 //! On a build whose functions are not the expected ones nothing is read, and the log says so
@@ -28,7 +28,6 @@ fn vehicle(args: &[Value]) -> Result<u128, String> {
 fn told(read: Option<Drivetrain>) -> Value {
     read.map_or(Value::Null, |read| {
         json!({
-            "rpm": read.rpm,
             "gear": read.gear,
             "nextGear": read.next_gear,
             "gears": read.gears,
@@ -76,14 +75,13 @@ mod tests {
     #[test]
     fn a_reading_is_told_with_the_script_s_names() {
         let read = Drivetrain {
-            rpm: 0.5,
             gear: 0,
             next_gear: 1,
             gears: 6,
         };
         assert_eq!(
             told(Some(read)),
-            json!({"rpm": 0.5, "gear": 0, "nextGear": 1, "gears": 6})
+            json!({"gear": 0, "nextGear": 1, "gears": 6})
         );
         assert_eq!(told(None), Value::Null);
     }

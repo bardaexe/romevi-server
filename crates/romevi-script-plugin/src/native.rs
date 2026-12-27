@@ -13,7 +13,7 @@ use romevi_script::Game;
 /// (`Game::voice`), operation 3 the game's text on the screen (`Game::screen_text`),
 /// operation 4 a game movie (`Game::gfx`, `hash` saying which call of
 /// `romevi_session::gfx::calls`), operation 5 asks for the map's own props near a place
-/// (`Game::map_props`, `hash` 0), and operation 6 for a car's engine speed and gears
+/// (`Game::map_props`, `hash` 0), and operation 6 for a car's gears
 /// (`Game::drivetrain`, `hash` 0); a host without one refuses. It returns the length of the JSON it wrote, or a
 /// negative number on failure; the output buffer has 64 KiB. It is called synchronously, and
 /// must not call back into this library.
@@ -29,7 +29,7 @@ const SCREEN_TEXT: u32 = 3;
 const GFX: u32 = 4;
 /// Find the map's own props near a place.
 const MAP_PROPS: u32 = 5;
-/// Read a car's engine speed and gears.
+/// Read a car's gears.
 const DRIVETRAIN: u32 = 6;
 /// The room for a native's answer: the 64 KiB the bridge's contract promises the host.
 const REPLY: usize = 64 * 1024;

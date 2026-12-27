@@ -100,7 +100,7 @@ impl Game for FakeGame {
             .unwrap_or_default();
         let ours = u128::from_str_radix(vehicle, 16).is_ok_and(|guid| guid >= u128::from(VEHICLES));
         Ok(vec![if ours {
-            json!({"rpm": 0.5, "gear": 2, "nextGear": 3, "gears": 6})
+            json!({"gear": 2, "nextGear": 3, "gears": 6})
         } else {
             serde_json::Value::Null
         }])

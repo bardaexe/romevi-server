@@ -29,8 +29,7 @@
 //! Every function is used only when its first bytes are this build's ([`available`]). Whether the
 //! copies' wheels follow as they should needs checking in game.
 //!
-//! The same vehicles' engine speed and gears are read from their gearbox component
-//! ([`drivetrain`]).
+//! The same vehicles' gears are read from their gearbox component ([`drivetrain`]).
 
 mod calls;
 pub mod drivetrain;

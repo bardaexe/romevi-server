@@ -102,7 +102,7 @@ Inside an in-game function the globals are these, and nothing else:
 | [`Server.Report(data)`](ref:function/Server.Report@ingame), [`Server.OnMessage(fn)`](ref:hook/Server.OnMessage@ingame) | The way to and from the server, below. |
 | [`ScreenText`](ref:class/ScreenText) | The resource's own text on the player's screen, in the game's fonts. See [Text on the screen](screen-text.md). |
 | [`MapProp.FindNear(position, radius, models)`](ref:function/MapProp.FindNear) | The map's own props of these models near a place, nearest first ([Pages in the world](world-pages.md#at-one-of-the-maps-own-props)). |
-| [`Drivetrain.Read(vehicle)`](ref:function/Drivetrain.Read) | A car's live engine speed and gears ([Vehicles](vehicles.md#engine-speed-and-gear-in-a-players-game)). |
+| [`Drivetrain.Read(vehicle)`](ref:function/Drivetrain.Read) | A car's live gears ([Vehicles](vehicles.md#gears-in-a-players-game)). |
 | [`Json`](ref:class/Json), [`Hash`](ref:class/Hash), [`Vector2`](ref:class/Vector2), [`Vector3`](ref:class/Vector3), [`Vector4`](ref:class/Vector4) | As on the server. |
 | [`Resource.Name`](ref:property/Resource.Name) | The resource's name. |
 | [`print`](ref:global/print), and the language's own library | `print` writes to the player's debug log. The library is the server's without `os` ([The language: Pluto](pluto.md#in-game-functions)). |

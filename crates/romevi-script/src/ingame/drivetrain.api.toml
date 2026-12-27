@@ -1,15 +1,16 @@
-# A car's engine speed and gears, from inside an in-game function (ingame/drivetrain.lua): the
+# A car's gears, from inside an in-game function (ingame/drivetrain.lua): the
 # Drivetrain group.
 
 [[class]]
 name = "Drivetrain"
 kind = "group"
 sides = ["ingame"]
-summary = "A car's live engine speed and gears in this player's game, for speedometers and the like."
+summary = "A car's live gears in this player's game, for speedometers and the like."
 description = """
-No native gives a car's engine speed or the gear it is in, so `Drivetrain.Read` reads them from
-the car's gearbox as the game has it this frame: what a speedometer or a telemetry page shows.
-It only reads; nothing about the car changes.
+No native gives the gear a car is in, so `Drivetrain.Read` reads its gears from the car's
+gearbox as the game has it this frame: what a speedometer's gear display or a telemetry page
+shows. It only reads; nothing about the car changes. It does not give the engine speed: no value
+found in the game for it falls when the car slows.
 
 It reads cars, quad bikes and motorbikes, the player's own and any other this game has, another
 player's included. This is new and still needs checking in the game: on a game build whose
@@ -20,12 +21,12 @@ see = ["ref:class/Nui"]
 [[class.function]]
 name = "Read"
 side = "ingame"
-summary = "The engine speed and gears of `vehicle` this frame, or nil."
+summary = "The gears of `vehicle` this frame, or nil."
 description = """
 `vehicle` is the game's handle of a vehicle, as the natives give it in an in-game function. The
-answer is a table: `rpm` (the engine's speed as a share of its top speed, 0 to 1), `gear` (the
-gear it is in: 0 is reverse, 1 and up forward), `nextGear` (the gear it is shifting into, the
-same as `gear` when it is not shifting) and `gears` (how many forward gears it has).
+answer is a table: `gear` (the gear it is in: 0 is reverse, 1 and up forward), `nextGear` (the
+gear it is shifting into, the same as `gear` when it is not shifting) and `gears` (how many
+forward gears it has).
 
 Nil when the vehicle is not a car, a quad bike or a motorbike, has no gearbox (a boat, a
 bicycle), or on a game build whose gearbox is not the expected one (the game's log says so
@@ -36,4 +37,4 @@ Raises when `vehicle` is not a handle.
 params = [
   { name = "vehicle", type = "any", doc = "The vehicle's handle, as the natives give it." },
 ]
-returns = [{ type = "table|nil", doc = "`rpm`, `gear`, `nextGear` and `gears`, or nil." }]
+returns = [{ type = "table|nil", doc = "`gear`, `nextGear` and `gears`, or nil." }]

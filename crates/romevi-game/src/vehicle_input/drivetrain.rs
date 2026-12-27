@@ -11,10 +11,13 @@
 // title's lookup is called through ROME VI's guard under the game's native lock, a fault ending
 // the game as any native's does; the gear ratio, the top engine speed and the clutch are not
 // taken, nor its build check (this folder's entry checks stand for it) or its getters for
-// another platform's scripts.
+// another platform's scripts. Changed again by the ROME VI contributors, 2026: the engine speed
+// (`C10_RPM`) is no longer taken, as the value at that place was seen in the game not to fall when
+// the car slows or stops (a latched value).
 
-//! A car's engine speed and gears as the game has them this frame, read from its gearbox
-//! component: what a speedometer shows. Read only; nothing is written.
+//! A car's gears as the game has them this frame, read from its gearbox component: what a
+//! speedometer's gear display shows. Read only; nothing is written. The engine speed is not
+//! read: no value found for it falls when the car slows.
 //!
 //! Used only when every function this folder calls starts with this build's bytes
 //! ([`available`]), for motor vehicles of the road; a vehicle without a gearbox gives none.
@@ -25,11 +28,9 @@ use crate::image::Image;
 
 use super::{calls, sites};
 
-/// A car's engine and gears, as its gearbox component has them.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// A car's gears, as its gearbox component has them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Drivetrain {
-    /// The engine's speed, a share of its top speed: 0 to 1.
-    pub rpm: f32,
     /// The gear it is in: 0 reverse, 1 to `gears` forward.
     pub gear: u32,
     /// The gear it is shifting into (the same as `gear` when it is not shifting).
@@ -41,8 +42,6 @@ pub struct Drivetrain {
 /// Offsets into the gearbox component. The gear count is the one the gearbox natives read
 /// (`guards/gearbox.rs`); the others were read in the game by the pull request's author.
 pub mod field {
-    /// The engine's speed (f32, a share of its top speed).
-    pub const RPM: usize = 0xA8;
     /// The gear it is in (u32).
     pub const GEAR: usize = 0xD4;
     /// The gear it is shifting into (u32).
@@ -62,18 +61,13 @@ fn word(bytes: &[u8], at: usize) -> Option<u32> {
 }
 
 /// The drivetrain in a gearbox component's first bytes; none when a gear is past
-/// [`MOST_GEARS`], the engine speed is not a number, or there are too few bytes.
+/// [`MOST_GEARS`] or there are too few bytes.
 pub fn parse(bytes: &[u8]) -> Option<Drivetrain> {
     let gear_number = |at| word(bytes, at).filter(|gear| *gear <= MOST_GEARS);
     let gears = gear_number(field::GEARS)?;
     let gear = gear_number(field::GEAR)?;
     let next_gear = gear_number(field::NEXT_GEAR)?;
-    let rpm = word(bytes, field::RPM)
-        .map(f32::from_bits)
-        .filter(|rpm| rpm.is_finite())?
-        .clamp(0.0, 1.0);
     Some(Drivetrain {
-        rpm,
         gear,
         next_gear,
         gears,

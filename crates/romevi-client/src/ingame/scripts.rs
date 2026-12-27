@@ -223,7 +223,7 @@ fn map_props(args: &[Value]) -> Result<Vec<Value>, String> {
     crate::world::map_props::near(unsafe { &*image }, args)
 }
 
-/// A car's engine speed and gears (`Drivetrain.Read`), only from the game's frame.
+/// A car's gears (`Drivetrain.Read`), only from the game's frame.
 fn drivetrain(args: &[Value]) -> Result<Vec<Value>, String> {
     let image = IMAGE.get();
     if image.is_null() {

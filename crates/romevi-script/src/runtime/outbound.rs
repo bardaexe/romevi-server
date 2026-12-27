@@ -253,9 +253,9 @@ pub trait Game: Send + Sync {
         Err("this game cannot look for the map's props".to_owned())
     }
 
-    /// A car's engine speed and gears this frame (`Drivetrain.Read` in an in-game function of
-    /// `resource`): `args` is the vehicle's handle; the answer is one object (`rpm`, `gear`,
-    /// `nextGear`, `gears`) or null when the game cannot read that vehicle, or why not. A game
+    /// A car's gears this frame (`Drivetrain.Read` in an in-game function of
+    /// `resource`): `args` is the vehicle's handle; the answer is one object (`gear`, `nextGear`,
+    /// `gears`) or null when the game cannot read that vehicle, or why not. A game
     /// without it answers null.
     fn drivetrain(
         &self,

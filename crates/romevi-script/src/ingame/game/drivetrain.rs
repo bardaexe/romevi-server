@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! `drivetrainRead`, the primitive of the in-game `Drivetrain.Read` (`ingame/drivetrain.lua`):
-//! the game is asked for a car's engine speed and gears, for a few vehicles a frame per resource;
+//! the game is asked for a car's gears, for a few vehicles a frame per resource;
 //! a vehicle asked again in the same frame is answered from the first time.
 
 use super::*;
@@ -53,7 +53,7 @@ impl Frame {
 }
 
 impl Runner {
-    /// `drivetrainRead(guid)`: `{ rpm, gear, nextGear, gears }` of the vehicle, or nil where
+    /// `drivetrainRead(guid)`: `{ gear, nextGear, gears }` of the vehicle, or nil where
     /// the game cannot read it. Raises past [`MOST_VEHICLES_A_FRAME`] vehicles a frame.
     pub(super) fn drivetrain(
         &self,
