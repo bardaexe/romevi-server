@@ -560,6 +560,7 @@ src/crashes/parts.rs: 0x55057FF
 src/crashes/parts.rs: 0x4BE1A
 src/crashes/parts.rs: 0x4BFF4
 src/crashes/parts.rs: 0x50367EC
+src/crashes/parts.rs: 0xC69488
 src/crashes/parts.rs: const MANY_ABOUT: &str = "many cars and people made and removed, not on demand (seen once)"
 src/crashes/parts.rs: const FAR_MOVE: &str = "seconds after a far move of the player, not on demand (seen once)"
 src/crashes/parts.rs: const READ_ONLY: &str = "not seen
@@ -2515,6 +2516,105 @@ src/guards/instances.rs: const RELEASE_RESUME: usize = 0x51F_382F
 src/guards/instances.rs: const RELEASE_KEEP: usize = 0x51F_383A
 src/guards/instances.rs: const DECREMENT_AND_RETURN: std::ops::Range<usize> = 0..8
 src/guards/instances.rs: const LOAD_AND_TEST: std::ops::Range<usize> = 8..13
+src/guards/job_waits.rs: 0xC69450
+src/guards/job_waits.rs: 0x83
+src/guards/job_waits.rs: 0x79
+src/guards/job_waits.rs: 0x04
+src/guards/job_waits.rs: 0x00
+src/guards/job_waits.rs: 0x7E
+src/guards/job_waits.rs: 0x32
+src/guards/job_waits.rs: 0x45
+src/guards/job_waits.rs: 0x31
+src/guards/job_waits.rs: 0xC0
+src/guards/job_waits.rs: 0x41
+src/guards/job_waits.rs: 0xB9
+src/guards/job_waits.rs: 0x01
+src/guards/job_waits.rs: 0x00
+src/guards/job_waits.rs: 0x00
+src/guards/job_waits.rs: 0x00
+src/guards/job_waits.rs: 0x45
+src/guards/job_waits.rs: 0x31
+src/guards/job_waits.rs: 0xD2
+src/guards/job_waits.rs: 0x48
+src/guards/job_waits.rs: 0x8B
+src/guards/job_waits.rs: 0x51
+src/guards/job_waits.rs: 0x08
+src/guards/job_waits.rs: 0x31
+src/guards/job_waits.rs: 0xC0
+src/guards/job_waits.rs: 0xF0
+src/guards/job_waits.rs: 0x46
+src/guards/job_waits.rs: 0x0F
+src/guards/job_waits.rs: 0xB1
+src/guards/job_waits.rs: 0x4C
+src/guards/job_waits.rs: 0x02
+src/guards/job_waits.rs: 0x10
+src/guards/job_waits.rs: 0x75
+src/guards/job_waits.rs: 0x07
+src/guards/job_waits.rs: 0x4C
+src/guards/job_waits.rs: 0x01
+src/guards/job_waits.rs: 0xC2
+src/guards/job_waits.rs: 0x48
+src/guards/job_waits.rs: 0x89
+src/guards/job_waits.rs: 0xD0
+src/guards/job_waits.rs: 0xC3
+src/guards/job_waits.rs: 0x48
+src/guards/job_waits.rs: 0x63
+src/guards/job_waits.rs: 0x41
+src/guards/job_waits.rs: 0x04
+src/guards/job_waits.rs: 0x49
+src/guards/job_waits.rs: 0xFF
+src/guards/job_waits.rs: 0xC2
+src/guards/job_waits.rs: 0x49
+src/guards/job_waits.rs: 0x83
+src/guards/job_waits.rs: 0xC0
+src/guards/job_waits.rs: 0x18
+src/guards/job_waits.rs: 0x49
+src/guards/job_waits.rs: 0x39
+src/guards/job_waits.rs: 0xC2
+src/guards/job_waits.rs: 0x7C
+src/guards/job_waits.rs: 0xDA
+src/guards/job_waits.rs: 0xC69488
+src/guards/job_waits.rs: 0xCC
+src/guards/job_waits.rs: 0x48
+src/guards/job_waits.rs: 0x8B
+src/guards/job_waits.rs: 0x51
+src/guards/job_waits.rs: 0x08
+src/guards/job_waits.rs: 0xEB
+src/guards/job_waits.rs: 0xE5
+src/guards/job_waits.rs: 0x83
+src/guards/job_waits.rs: 0x79
+src/guards/job_waits.rs: 0x04
+src/guards/job_waits.rs: 0x00
+src/guards/job_waits.rs: 0x8E
+src/guards/job_waits.rs: 0x51
+src/guards/job_waits.rs: 0x41
+src/guards/job_waits.rs: 0x53
+src/guards/job_waits.rs: 0x41
+src/guards/job_waits.rs: 0x5B
+src/guards/job_waits.rs: 0x59
+src/guards/job_waits.rs: 0x88
+src/guards/job_waits.rs: 0x20
+src/guards/job_waits.rs: 0xCC
+src/guards/job_waits.rs: 0xB9
+src/guards/job_waits.rs: 0x11
+src/guards/job_waits.rs: 0x10
+src/guards/job_waits.rs: 0x10
+src/guards/job_waits.rs: 0x0F
+src/guards/job_waits.rs: 0x44
+src/guards/job_waits.rs: 0x24
+src/guards/job_waits.rs: 0x48
+src/guards/job_waits.rs: 0x81
+src/guards/job_waits.rs: 0xEC
+src/guards/job_waits.rs: 0x48
+src/guards/job_waits.rs: 0x81
+src/guards/job_waits.rs: 0xC4
+src/guards/job_waits.rs: const SEARCH: usize = 0xC6_9450
+src/guards/job_waits.rs: const FULL_AT: usize = 0xC6_9488
+src/guards/job_waits.rs: const LESS_OR_EQUAL: u8 = 0x8E
+src/guards/job_waits.rs: const FRAME: u8 = 0x88
+src/guards/job_waits.rs: const XMM_AT: u8 = 0x20
+src/guards/job_waits.rs: const XMM_KEPT: u8 = 6
+src/guards/job_waits.rs: const STOP: u8 = 0xCC
 src/guards/kernel.rs: 0x3000
 src/guards/kernel.rs: 0x8000
 src/guards/kernel.rs: 0x04
@@ -2597,7 +2697,9 @@ src/guards/missing_parts.rs: const SWEEP: &str = "handle-sweep-shrunk"
 src/guards/missing_parts.rs: const VALUE: &str = "timed-value-no-variants"
 src/guards/missing_parts.rs: const COLOUR: &str = "timed-colour-no-variants"
 src/guards/missing_parts.rs: const STREAM_ADD: &str = "stream-reference-add-dead-head"
+src/guards/missing_parts.rs: const JOB_WAIT: &str = "job-wait-slots-full"
 src/guards/missing_parts.rs: const COUNTED: usize = CRASHES.len()
+src/guards/missing_parts.rs: const NO_SLEEP: &str = "no sleep to wait with"
 src/guards/mod.rs: const NO_LOCKS: &str = "no memory for its locks"
 src/guards/mod.rs: const PROBE_ONLY: &str = "only with the development probe's word forced-save"
 src/guards/near_calls.rs: 0xE8

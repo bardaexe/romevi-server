@@ -155,4 +155,15 @@ pub const CRASHES: &[Crash] = &[
         check: Check::Stub,
         state: State::Guarded,
     },
+    Crash {
+        id: "job-wait-slots-full",
+        offsets: &[0xC6_9488],
+        what: "Every slot for a thread that waits for the game's jobs is taken.",
+        cause: "The search for a slot stops the game (`int3`) instead of waiting; the guard \
+                waits a millisecond and searches again.",
+        reproduce: "ten seconds after a player was moved into a new session (seen once)",
+        guard: Some("job-wait-slots-full"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
 ];

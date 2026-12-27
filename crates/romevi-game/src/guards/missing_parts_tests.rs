@@ -10,9 +10,9 @@
 //! returns to the test; so a stub that leaves the stack other than it found it fails the test.
 
 use std::arch::asm;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
-use super::{entity_parts, handles, ped_parts, streams};
+use super::{entity_parts, handles, job_waits, ped_parts, streams};
 use super::{timed_values, timed_values::COLOUR_BYTES, timed_values::VALUE_BYTES};
 
 /// The test's memory, and where in it are the ways, a third way, the stub and a stand-in
@@ -435,6 +435,126 @@ fn the_dead_heads_way_has_the_empty_head_in_r10() {
         ..Registers::default()
     });
     assert_eq!(empty.rax, u64::from(streams::EMPTY_HANDLE));
+}
+
+/// How many times the stand-in for `Sleep` was called, with what, and whether its stack was
+/// aligned for a call each time.
+static SLEEPS: AtomicUsize = AtomicUsize::new(0);
+static SLEPT_MILLISECONDS: AtomicUsize = AtomicUsize::new(0);
+static MISALIGNED: AtomicUsize = AtomicUsize::new(0);
+/// The slot the stand-in gives back on its third call, as another thread would.
+static FREED_SLOT: AtomicUsize = AtomicUsize::new(0);
+/// The sleeps after which a slot comes free.
+const SLEEPS_TO_FREE: usize = 3;
+
+extern "win64" fn sleep(milliseconds: u32) {
+    let stack: usize;
+    // SAFETY: reads the stack pointer only.
+    unsafe { asm!("mov {}, rsp", out(reg) stack, options(nomem)) };
+    if !stack.is_multiple_of(16) {
+        MISALIGNED.fetch_add(1, Ordering::SeqCst);
+    }
+    SLEPT_MILLISECONDS.fetch_add(milliseconds as usize, Ordering::SeqCst);
+    if SLEEPS.fetch_add(1, Ordering::SeqCst) + 1 == SLEEPS_TO_FREE {
+        let slot = FREED_SLOT.load(Ordering::SeqCst) as *const AtomicU64;
+        // SAFETY: a slot of the test's pool, alive while the search runs.
+        unsafe { (*slot).store(0, Ordering::SeqCst) };
+    }
+    // A real `Sleep` may change every volatile register.
+    // SAFETY: changes only registers the calling convention lets a callee change.
+    unsafe {
+        asm!(
+            "pxor xmm0,xmm0", "pxor xmm5,xmm5", "xor r11d,r11d", "xor edx,edx", "xor r8d,r8d",
+            "xor r9d,r9d", "xor r10d,r10d", "xor eax,eax",
+            out("xmm0") _, out("xmm5") _, out("r11") _, out("rdx") _, out("r8") _, out("r9") _,
+            out("r10") _, out("rax") _, options(nostack)
+        );
+    }
+}
+
+/// A search for a free slot like the game's (the pool in `rcx`: the number of slots at `+4`,
+/// the slots at `+8`, 8 bytes each), with its stop over by the guard's near jump to `stub`.
+fn search(at: usize, stub: usize) -> Vec<u8> {
+    let mut code = vec![
+        0x83, 0x79, 0x04, 0x00, // cmp dword [rcx+4],0
+        0x7E, 0x20, // jle stop
+        0x48, 0x8B, 0x51, 0x08, // mov rdx,[rcx+8]
+        0x45, 0x31, 0xC0, // xor r8d,r8d
+        0x31, 0xC0, // next: xor eax,eax
+        0x41, 0xB9, 0x01, 0x00, 0x00, 0x00, // mov r9d,1
+        0xF0, 0x46, 0x0F, 0xB1, 0x0C, 0xC2, // lock cmpxchg [rdx+r8*8],r9d
+        0x74, 0x0E, // je found
+        0x49, 0xFF, 0xC0, // inc r8
+        0x44, 0x3B, 0x41, 0x04, // cmp r8d,[rcx+4]
+        0x7C, 0xE7, // jl next
+    ];
+    let stop = at + code.len();
+    code.extend_from_slice(
+        &super::near_jumps::over(stop, job_waits::FULL_BYTES.len(), stub).unwrap(),
+    );
+    code.extend_from_slice(&[0x4A, 0x8D, 0x04, 0xC2, 0xC3]); // found: lea rax,[rdx+r8*8]; ret
+    code
+}
+
+#[test]
+fn a_full_pool_is_waited_for_and_the_slot_that_comes_free_is_taken() {
+    static COUNT: AtomicU64 = AtomicU64::new(0);
+    let counter = COUNT.as_ptr() as usize;
+    let sleeping = sleep as *const () as usize;
+    let code = Code::new(|_, _, _| Vec::new());
+    let stub = job_waits::wait(code.at(FUNCTION), sleeping, counter);
+    code.put(STUB, &stub);
+    code.put(FUNCTION, &search(code.at(FUNCTION), code.at(STUB)));
+    let slots: [AtomicU64; 4] = std::array::from_fn(|_| AtomicU64::new(1));
+    FREED_SLOT.store(address(&slots[2]) as usize, Ordering::SeqCst);
+    let pool = [4u64 << 32, address(&slots[0])];
+    let kept = 0x5EED_u64;
+    let xmm_kept: u64;
+    let mut registers = Registers {
+        rcx: address(&pool[0]),
+        r11: kept,
+        ..Registers::default()
+    };
+    // SAFETY: the search and the stub written above; `Sleep` is the stand-in.
+    unsafe {
+        asm!(
+            "movq xmm0, r13",
+            "call r12",
+            "movq r13, xmm0",
+            in("r12") code.at(FUNCTION),
+            inlateout("r13") kept => xmm_kept,
+            inout("rax") registers.rax,
+            inout("rcx") registers.rcx,
+            inout("r11") registers.r11,
+            clobber_abi("sysv64", "win64"),
+        );
+    }
+    assert_eq!(registers.rax, address(&slots[2]), "the slot that came free");
+    assert_eq!(registers.rcx, address(&pool[0]), "the pool kept");
+    assert_eq!(
+        (registers.r11, xmm_kept),
+        (kept, kept),
+        "kept across the sleeps"
+    );
+    assert_eq!(SLEEPS.load(Ordering::SeqCst), SLEEPS_TO_FREE);
+    assert_eq!(SLEPT_MILLISECONDS.load(Ordering::SeqCst), SLEEPS_TO_FREE);
+    assert_eq!(
+        MISALIGNED.load(Ordering::SeqCst),
+        0,
+        "the stack aligned for each call"
+    );
+    assert_eq!(counted(&COUNT), SLEEPS_TO_FREE as u64);
+    assert!(slots.iter().all(|slot| slot.load(Ordering::SeqCst) == 1));
+}
+
+#[test]
+fn a_pool_without_slots_still_stops_the_game() {
+    let stub = job_waits::wait(0x1000, 0x2000, 0x3000);
+    // `cmp dword [rcx+4],0; jle` (near): it goes to the stub's own `int3`.
+    let relative = i32::from_le_bytes(stub[6..10].try_into().unwrap());
+    let stop = (10 + relative) as usize;
+    assert_eq!(stub[4..6], [0x0F, 0x8E]);
+    assert_eq!((stub[stop], stop + 1), (0xCC, stub.len()));
 }
 
 /// Puts a guard in by a near jump over a function of the test's own, runs it, and finds it in

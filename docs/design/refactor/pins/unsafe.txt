@@ -729,7 +729,7 @@ romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: within the samples the caller vouches for.
-romevi-game: blocks 746, unsafe fn 430, unsafe impl 0
+romevi-game: blocks 750, unsafe fn 430, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -797,6 +797,7 @@ romevi-game: SAFETY: a readable i64 field of the wallet's cash item, written on 
 romevi-game: SAFETY: a row the game just took from its pool for us; the fields are inside it.
 romevi-game: SAFETY: a slot of `members`, inside it.
 romevi-game: SAFETY: a slot of the pose data being built on this thread.
+romevi-game: SAFETY: a slot of the test's pool, alive while the search runs.
 romevi-game: SAFETY: a snapshot of the threads, closed below.
 romevi-game: SAFETY: a stopped thread this opened, and a 16-byte aligned context of ours.
 romevi-game: SAFETY: a value of eight words and a name of `asked.len()` bytes.
@@ -919,6 +920,7 @@ romevi-game: SAFETY: both are the module's own vtable entries inside the title's
 romevi-game: SAFETY: both functions were checked against their bytes; the prompt is the game's, found by its handle; the words outlive the call (the setter copies them).
 romevi-game: SAFETY: both go to the made-up functions above.
 romevi-game: SAFETY: called from the detour's routine.
+romevi-game: SAFETY: changes only registers the calling convention lets a callee change.
 romevi-game: SAFETY: checked against its bytes; only called after `find` missed, so the slot it makes does not exist (the case it traps on is never reached).
 romevi-game: SAFETY: checked against its bytes; reads the state of a streaming index.
 romevi-game: SAFETY: checked against its bytes; reads the two counts and takes nothing.
@@ -984,6 +986,7 @@ romevi-game: SAFETY: our page.
 romevi-game: SAFETY: our page.
 romevi-game: SAFETY: plain arithmetic on registers.
 romevi-game: SAFETY: plain queries of this process and thread.
+romevi-game: SAFETY: reads the stack pointer only.
 romevi-game: SAFETY: reads this thread's TEB field `ThreadLocalStoragePointer` (`gs:[0x58]`); no memory is touched besides the TEB, which is always mapped for the running thread.
 romevi-game: SAFETY: room for as many addresses as asked for; the hash is not wanted.
 romevi-game: SAFETY: set before the entry was changed.
@@ -1315,6 +1318,7 @@ romevi-game: SAFETY: the runtime checks the entry's bytes before patching; the h
 romevi-game: SAFETY: the runtime checks the prologue bytes before patching; `damage` only reads the registers it is given and writes the two fields documented in `sites::field`.
 romevi-game: SAFETY: the runtime checks the prologue bytes before patching; the callback only counts and touches no register.
 romevi-game: SAFETY: the runtime's read checks the range and writes at most N bytes into ours.
+romevi-game: SAFETY: the search and the stub written above; `Sleep` is the stand-in.
 romevi-game: SAFETY: the setter's own bytes, and that it takes one number, were checked (`Live::here`), and it does nothing without its object. It takes the object's own lock, which the game's update holds too; this runs on the game's main thread.
 romevi-game: SAFETY: the seven bytes of the title's entry, checked above and rechecked with every other thread stopped; the jump leads to a stub that runs them itself.
 romevi-game: SAFETY: the snapshot and an entry of ours.

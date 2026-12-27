@@ -819,13 +819,14 @@ and the frame logs a guard's count at the first look and when it grew
 | `handle-sweep-shrunk` | the handle sweep's removal (`+0x55057F2`) | a count below the entries still to visit ends the sweep through its own end |
 | `timed-value-no-variants`, `timed-colour-no-variants` | the named values' timed reads (`+0x4BDFE`, `+0x4BED4`) | without an array of variants, the value of an unknown entry (1.0) and the table's default colour |
 | `stream-reference-add-dead-head` | the stream reference's add, the dead head's `jmp` (`+0x5036E7A`) | a freed old head is taken as an empty one: the new entry starts a chain of its own |
+| `job-wait-slots-full` | the job wait slots' search (`+0xC69488`, an `int3`) | sleeps a millisecond and searches again; a pool with no slots still stops the game |
 
 None of these places was read in this build's own image yet. To confirm, before or right after
 they are merged: someone with the game reads each function (the bytes, that nothing branches
-into the replaced bytes, that each way out leaves the stack and the saved registers right); in
-the game, every one says `the guard is in`, a session with two games, shared streets, far
-teleports, fastenings and sirens runs as before, and any count that rises is noted with what
-was going on.
+into the replaced bytes, that each way out leaves the stack and the saved registers right; for
+the stream reference's add, the registers its empty way reads); in the game, every one says
+`the guard is in`, a session with two games, shared streets, far teleports, fastenings and
+sirens runs as before, and any count that rises is noted with what was going on.
 
 ## Every style on every body: the kit store and street people's outfits
 

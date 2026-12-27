@@ -16,7 +16,7 @@ use super::near_jumps::{self, Around};
 use super::patch::Read;
 use super::place::Outcome;
 use super::sites::Site;
-use super::{engine, entity_parts, handles, ped_parts, streams, timed_values};
+use super::{engine, entity_parts, handles, job_waits, ped_parts, streams, timed_values};
 
 pub(crate) const ENTITY_UPDATE: &str = "entity-update-no-object";
 pub(crate) const WHEEL: &str = "wheel-car-instance-missing";
@@ -31,11 +31,12 @@ pub(crate) const SWEEP: &str = "handle-sweep-shrunk";
 pub(crate) const VALUE: &str = "timed-value-no-variants";
 pub(crate) const COLOUR: &str = "timed-colour-no-variants";
 pub(crate) const STREAM_ADD: &str = "stream-reference-add-dead-head";
+pub(crate) const JOB_WAIT: &str = "job-wait-slots-full";
 
 /// Every guard of this list, in the order they are put in and their counters kept: its name and
 /// the offset from the image base where the game faulted (or stopped) before it, for the crash
 /// catalogue.
-pub const CRASHES: [(&str, u64); 13] = [
+pub const CRASHES: [(&str, u64); 14] = [
     (ENTITY_UPDATE, entity_parts::UPDATE_FAULT as u64),
     (WHEEL, entity_parts::WHEEL_AT as u64),
     (SIREN, entity_parts::SIREN_FAULT as u64),
@@ -49,10 +50,14 @@ pub const CRASHES: [(&str, u64); 13] = [
     (VALUE, timed_values::VALUE_FAULT as u64),
     (COLOUR, timed_values::COLOUR_FAULT as u64),
     (STREAM_ADD, streams::ADD_READ as u64),
+    (JOB_WAIT, job_waits::FULL_AT as u64),
 ];
 
 /// How many counters the list keeps: one per guard.
 pub(crate) const COUNTED: usize = CRASHES.len();
+
+/// Why the job wait's guard is not in without the system's `Sleep`.
+const NO_SLEEP: &str = "no sleep to wait with";
 
 /// Where guard `index` of [`CRASHES`] counts, in the counter memory at `counters` (0: nowhere).
 fn counter(counters: usize, index: usize) -> usize {
@@ -71,12 +76,16 @@ fn counter_of(counters: usize, name: &str) -> usize {
     counter(counters, index)
 }
 
-/// Every guard of the list for the title at `base`, counting in `counters`.
-pub(crate) fn sites(base: usize, counters: usize) -> Vec<Site> {
+/// Every guard of the list for the title at `base`, counting in `counters`; the job wait's only
+/// with `sleep` (the system's `Sleep`, 0: left out).
+pub(crate) fn sites(base: usize, counters: usize, sleep: usize) -> Vec<Site> {
     let count = |name: &str| counter_of(counters, name);
     let mut sites = entity_sites(base, &count);
     sites.extend(ped_sites(base, &count));
     sites.extend(engine_sites(base, &count));
+    if sleep != 0 {
+        sites.push(wait_site(base, sleep, count(JOB_WAIT)));
+    }
     sites
 }
 
@@ -85,11 +94,16 @@ pub(crate) fn install(
     base: usize,
     read: Read<'_>,
     counters: usize,
+    sleep: usize,
 ) -> Vec<(&'static str, Outcome)> {
-    sites(base, counters)
+    let mut done: Vec<_> = sites(base, counters, sleep)
         .iter()
         .map(|site| (site.name, near_jumps::install(read, base, site)))
-        .collect()
+        .collect();
+    if sleep == 0 {
+        done.push((JOB_WAIT, Outcome::Skipped(NO_SLEEP)));
+    }
+    done
 }
 
 /// What each guard of the list caught since the game started, by name, in [`CRASHES`]'s order:
@@ -261,19 +275,40 @@ fn stream_site(base: usize, counter: usize) -> Site {
         .around(base, ADD_EMPTY_TEST, &ADD_EMPTY_TEST_BYTES)
 }
 
+/// The job wait's full pool.
+fn wait_site(base: usize, sleep: usize, counter: usize) -> Site {
+    use job_waits::*;
+    near_jumps::site(
+        JOB_WAIT,
+        base + FULL_AT,
+        &FULL_BYTES,
+        wait(base + SEARCH, sleep, counter),
+    )
+    .around(base, SEARCH, &SEARCH_BYTES)
+    .around(base, FULL_AT + FULL_BYTES.len(), &FULL_NEXT)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// A made-up image base, and the address given for the counters.
+    /// A made-up image base, and the address given for the counters and `Sleep`.
     const BASE: usize = 0x1_4000_0000;
     const MEMORY: usize = 0x7FF0_0000_0000;
 
     #[test]
     fn every_guard_is_listed_once_and_built() {
-        let built: Vec<_> = sites(BASE, MEMORY).iter().map(|site| site.name).collect();
+        let built: Vec<_> = sites(BASE, MEMORY, MEMORY)
+            .iter()
+            .map(|site| site.name)
+            .collect();
         let listed: Vec<_> = CRASHES.iter().map(|(name, _)| *name).collect();
         assert_eq!(built, listed);
+        let without_sleep: Vec<_> = install(BASE, &|_, _| false, MEMORY, 0)
+            .into_iter()
+            .filter(|(name, _)| *name == JOB_WAIT)
+            .collect();
+        assert_eq!(without_sleep, [(JOB_WAIT, Outcome::Skipped(NO_SLEEP))]);
     }
 
     #[test]
@@ -289,7 +324,7 @@ mod tests {
 
     #[test]
     fn an_unreadable_title_gets_none_of_them() {
-        for (name, outcome) in install(BASE, &|_, _| false, MEMORY) {
+        for (name, outcome) in install(BASE, &|_, _| false, MEMORY, MEMORY) {
             assert!(matches!(outcome, Outcome::Skipped(_)), "{name}: {outcome}");
         }
     }
@@ -300,7 +335,7 @@ mod tests {
             sleep: MEMORY,
             locks: MEMORY,
         };
-        let ours = sites(0, MEMORY);
+        let ours = sites(0, MEMORY, MEMORY);
         let others: Vec<Site> = super::super::sites::first(0)
             .into_iter()
             .chain(super::super::sites::later(0, &helpers))
