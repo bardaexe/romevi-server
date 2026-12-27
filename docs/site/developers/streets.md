@@ -38,6 +38,10 @@ entries count as the game's own, and how the deletions look.
 - When the game simulating a pedestrian or car loses it (the game removed it, or could not make
   it), another game near it takes it over, never straight back to a game that lost it in the last
   30 seconds. One that no other game near can take leaves the world.
+- A car another game takes over drives on at about the speed it had, up to about 120 km/h, so
+  traffic on a fast road does not brake at the handover. Once it has gone slower than about
+  50 km/h for 5 seconds (it left the fast road, or waits in a queue), it drives at the ordinary
+  town speed again. Whether this keeps traffic smooth is **not tried in the game yet**.
 - People in a car count with the car: a cell's and a game's pedestrian limits count pedestrians
   on foot, so a full bus is taken whole. Only the server's 2048 counts everyone.
 - One of them leaves the world 5 seconds after no player is within 250 m (pedestrians) or 300 m

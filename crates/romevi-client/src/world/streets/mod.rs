@@ -61,7 +61,9 @@
 //!   every game puts on its copy (`crate::world::vehicles`). The table has no natives for a
 //!   car's colours, so those are the copy's game's own.
 //! - **Traffic.** A street car's driver this game simulates is told to drive about
-//!   (`TASK_VEHICLE_DRIVE_WANDER`) when it gets it. A cyclist is not ([`cyclists`]).
+//!   (`TASK_VEHICLE_DRIVE_WANDER`) when it gets it, at about the speed the car had, and at the
+//!   ordinary speed again once a fast car has stayed slow for a while ([`pace`]). A cyclist is
+//!   not told ([`cyclists`]).
 //! - **Telemetry.** The cells given, the answers, and the player dealing with the streets' own
 //!   (getting into a street car, hurting a street pedestrian).
 //! - **Refused at the source** (an experiment, off unless the developer switch
@@ -91,6 +93,7 @@ mod leave;
 mod leaving;
 mod look;
 mod orders;
+mod pace;
 mod source;
 mod state;
 mod tick;
@@ -99,6 +102,8 @@ mod tick;
 mod cover_tests;
 #[cfg(test)]
 mod leaving_tests;
+#[cfg(test)]
+mod pace_tests;
 #[cfg(test)]
 mod tests;
 

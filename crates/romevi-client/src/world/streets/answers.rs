@@ -4,7 +4,7 @@
 //! The server's answers carried out, street drivers given their drive, and the player dealing
 //! with the streets' own recorded.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
 
 use romevi_session::entity::{self, EntityId, Kind, status};
@@ -21,14 +21,16 @@ use super::cover::{Clearing, Lane, hold};
 use super::cyclists::{is_bicycle, ride_or_walk, walk_on};
 use super::deletions::{delete, deletes, waits_for_copy};
 use super::leaving::{Leaving, leave};
+use super::pace::cruise_at_handover;
 use super::state::{Proposed, Streets, guid};
 use super::tick::LISTED_WITHIN;
 
 /// A proposal never answered is let be after this many times [`LISTED_WITHIN`].
 const UNANSWERED_FOR: u32 = 5;
 
-/// `TASK_VEHICLE_DRIVE_WANDER`'s speed (metres a second) and driving style (the game's
-/// ordinary careful driving, 786603).
+/// `TASK_VEHICLE_DRIVE_WANDER`'s ordinary speed (metres a second: a car that was slow or stood
+/// when this game got it, and one slow for a while since, `super::pace`) and driving style (the
+/// game's ordinary careful driving, 786603).
 pub(super) const WANDER_SPEED: f32 = 12.0;
 
 pub(super) const WANDER_STYLE: u32 = 786_603;
@@ -154,13 +156,16 @@ fn refused_by_resource(
 }
 
 /// The street drivers this game simulates drive about: told once a generation, once the driver is made
-/// and in the car (told before, the game forgets it, and the car would stand there). A cyclist rides on by
-/// themselves, or gets off when another game had them (`super::cyclists`).
+/// and in the car (told before, the game forgets it, and the car would stand there), at about the
+/// speed the car had (`super::pace`); one told a fast road's speed and slow since is told the ordinary
+/// speed again. A cyclist rides on by themselves, or gets off when another game had them
+/// (`super::cyclists`).
 pub(super) fn drive(
     game: &Game,
     streets: &mut Streets,
     me: Option<PlayerId>,
     entities: &[entity::Shared],
+    now: Instant,
 ) {
     let Some(me) = me else {
         return;
@@ -175,6 +180,7 @@ pub(super) fn drive(
         }
     }
     let mut driving = BTreeMap::new();
+    let mut driven = BTreeSet::new();
     for car in entities
         .iter()
         .filter(|e| e.street && e.kind == Kind::Vehicle && e.simulator == Some(me))
@@ -188,41 +194,57 @@ pub(super) fn drive(
             continue;
         };
         if streets.driving.get(&driver) != Some(&car.generation) {
-            let (Some(ped), Some(vehicle)) = (registry::ped(driver), registry::vehicle(car.id))
-            else {
-                continue;
-            };
-            let arguments = [
-                handle(ped),
-                handle(vehicle),
-                json!(false),
-                json!(false),
-                json!(false),
-            ];
-            if !game.bool(native!("IS_PED_IN_VEHICLE"), &arguments) {
+            if !tell(game, streets, driver, car) {
                 continue;
             }
-            if is_bicycle(game, car.model) {
-                let cyclists = &mut streets.cyclists;
-                ride_or_walk(game, cyclists, (driver, ped), (car.id, vehicle));
-            } else {
-                wander(game, ped, vehicle);
-            }
+        } else if streets.pace.slowed(car.id, car.body.velocity, now)
+            && let (Some(ped), Some(vehicle)) = (registry::ped(driver), registry::vehicle(car.id))
+        {
+            wander(game, ped, vehicle, WANDER_SPEED);
         }
         driving.insert(driver, car.generation);
+        driven.insert(car.id);
     }
     streets.driving = driving;
+    streets.pace.keep(&driven);
     walk_on(game, &mut streets.cyclists);
 }
 
-/// `ped`, at the wheel of `vehicle`, drives about.
-fn wander(game: &Game, ped: u128, vehicle: u128) {
+/// `driver` told to drive `car` at its new generation: false while the driver is not made or not
+/// in the car yet.
+fn tell(game: &Game, streets: &mut Streets, driver: EntityId, car: &entity::Shared) -> bool {
+    let (Some(ped), Some(vehicle)) = (registry::ped(driver), registry::vehicle(car.id)) else {
+        return false;
+    };
+    let arguments = [
+        handle(ped),
+        handle(vehicle),
+        json!(false),
+        json!(false),
+        json!(false),
+    ];
+    if !game.bool(native!("IS_PED_IN_VEHICLE"), &arguments) {
+        return false;
+    }
+    if is_bicycle(game, car.model) {
+        let cyclists = &mut streets.cyclists;
+        ride_or_walk(game, cyclists, (driver, ped), (car.id, vehicle));
+    } else {
+        let speed = cruise_at_handover(car.body.velocity);
+        wander(game, ped, vehicle, speed);
+        streets.pace.given(car.id, speed);
+    }
+    true
+}
+
+/// `ped`, at the wheel of `vehicle`, drives about at `speed` (metres a second).
+fn wander(game: &Game, ped: u128, vehicle: u128, speed: f32) {
     game.run(
         native!("TASK_VEHICLE_DRIVE_WANDER"),
         &[
             handle(ped),
             handle(vehicle),
-            json!(WANDER_SPEED),
+            json!(speed),
             json!(WANDER_STYLE),
             json!(false),
         ],

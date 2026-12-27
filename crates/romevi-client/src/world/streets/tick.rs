@@ -85,7 +85,7 @@ fn advance(
     if let Some(ask) = dress(game, &mut streets.dressing, &listed, now) {
         streets.outgoing.push(ask);
     }
-    drive(game, streets, me, entities);
+    drive(game, streets, me, entities, now);
     let (Some(reading), Some(population)) = (reading, population) else {
         return;
     };

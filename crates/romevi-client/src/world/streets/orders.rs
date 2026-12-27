@@ -118,6 +118,7 @@ pub(super) fn forget_bucket(streets: &mut Streets) {
     streets.dressing = Dressing::default();
     streets.own.clear();
     streets.driving.clear();
+    streets.pace = Default::default();
     streets.cyclists = Default::default();
     streets.dealt.clear();
     streets.seen.clear();
