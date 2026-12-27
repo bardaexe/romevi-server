@@ -97,7 +97,7 @@ struct Bound {
 }
 
 /// What the socket is registered for.
-fn interest(writable: bool) -> Interest {
+pub(crate) fn interest(writable: bool) -> Interest {
     if writable {
         Interest::READABLE | Interest::WRITABLE
     } else {
@@ -106,7 +106,7 @@ fn interest(writable: bool) -> Interest {
 }
 
 /// The smallest receive slot: room for the largest datagram UDP can carry (64 KiB).
-const MIN_RECEIVE_SLOT: usize = 64 * 1024;
+pub(crate) const MIN_RECEIVE_SLOT: usize = 64 * 1024;
 /// The port after which a memory network hands out fresh ports.
 const FIRST_MEMORY_PORT: u16 = 40_000;
 /// The lowest port a memory network hands out once its ports wrap: the well-known ports

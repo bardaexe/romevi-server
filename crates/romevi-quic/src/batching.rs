@@ -70,6 +70,17 @@ impl Batching {
     }
 }
 
+/// Sends `packet` with `send` one datagram at a time, for a link that never batches.
+pub(crate) fn singly(
+    packet: &Packet<'_>,
+    mut send: impl FnMut(&Packet<'_>) -> io::Result<()>,
+) -> io::Result<()> {
+    match batch_size(packet) {
+        Some(size) => one_by_one(packet, size, send),
+        None => send(packet),
+    }
+}
+
 /// The size of each datagram of `packet` when it carries more than one.
 fn batch_size(packet: &Packet<'_>) -> Option<usize> {
     packet

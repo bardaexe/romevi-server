@@ -7,7 +7,7 @@
 use std::{
     io,
     net::SocketAddr,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, atomic::Ordering},
     time::Instant,
 };
 
@@ -77,6 +77,13 @@ impl Endpoint {
     /// without lanes it opens, seals and sends them all.
     pub fn work(&self) -> &Meter {
         &self.shared().own.work
+    }
+
+    /// Datagrams the socket took in since the endpoint started, whatever they were (QUIC's or
+    /// beside it, for a connection or not). Zero after a failed connect means nothing came
+    /// back at all.
+    pub fn heard(&self) -> u64 {
+        self.shared().heard.load(Ordering::Relaxed)
     }
 
     /// Connections open now, handshakes included.

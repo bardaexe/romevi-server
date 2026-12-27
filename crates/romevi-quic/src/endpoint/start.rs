@@ -9,7 +9,7 @@ use std::{
     net::SocketAddr,
     sync::{
         Arc, Condvar,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::Instant,
 };
@@ -24,6 +24,7 @@ use crate::{
     connection::Reason,
     identity::Identity,
     link::{Link, MemoryLink, UdpLink},
+    plain_link::PlainLink,
 };
 
 use super::address::local_toward;
@@ -54,6 +55,14 @@ impl Endpoint {
     /// on this PC (a socket there is never offered to the firewall), on every address otherwise.
     pub fn client_for(server: SocketAddr, config: Config) -> io::Result<Self> {
         Self::client(local_toward(server), config)
+    }
+
+    /// [`Endpoint::client_for`] on a plain UDP socket, without the tuning of the usual one
+    /// (batched sends, ECN, packet info, path MTU discovery): for a network that loses the
+    /// tuned socket's packets.
+    pub fn client_plain_for(server: SocketAddr, config: Config) -> io::Result<Self> {
+        let link = PlainLink::bind(local_toward(server))?;
+        Self::start(Box::new(link), None, config)
     }
 
     /// A client on an in-memory network (tests).
@@ -102,6 +111,7 @@ impl Endpoint {
             #[cfg(feature = "server")]
             tunnelled: AtomicBool::new(false),
             rebind_due: AtomicBool::new(false),
+            heard: AtomicU64::new(0),
             server: identity.is_some(),
             datagram_receive_buffer: config.datagram_receive_buffer,
             routing: Ordered::new(
