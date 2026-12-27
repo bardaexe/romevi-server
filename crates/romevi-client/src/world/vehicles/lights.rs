@@ -142,7 +142,8 @@ pub(super) fn show(
     let doors = wanted.doors & doors_there;
     let mut changes = shown.update(flags, doors, now);
     changes.doors &= doors_there;
-    write(game, vehicle, flags, doors, &changes);
+    write(game, vehicle, flags, &changes);
+    shown.not_written(open_doors(game, vehicle, doors, changes.doors));
     if changes.braked {
         track.braked();
     }
@@ -159,7 +160,7 @@ pub(super) fn silence(game: &Game, vehicle: &Value, shown: &mut Shown) {
     *shown = Shown::default();
 }
 
-fn write(game: &Game, vehicle: &Value, flags: u16, doors: u32, changes: &Changes) {
+fn write(game: &Game, vehicle: &Value, flags: u16, changes: &Changes) {
     let on = |bit: u16| flags & bit != 0;
     let changed = |bits: u16| changes.flags & bits != 0;
     if changed(status::ENGINE) {
@@ -217,7 +218,6 @@ fn write(game: &Game, vehicle: &Value, flags: u16, doors: u32, changes: &Changes
         );
     }
     sound(game, vehicle, changes);
-    open_doors(game, vehicle, doors, changes.doors);
 }
 
 fn sound(game: &Game, vehicle: &Value, changes: &Changes) {
@@ -231,19 +231,25 @@ fn sound(game: &Game, vehicle: &Value, changes: &Changes) {
     }
 }
 
-/// Open or shut each door among `changed` as `doors` has it.
-pub(super) fn open_doors(game: &Game, vehicle: &Value, doors: u32, changed: u32) {
+/// Open or shut each door among `changed` as `doors` has it; the doors the game did not take (a
+/// door native is refused while the car's model is still loading).
+pub(super) fn open_doors(game: &Game, vehicle: &Value, doors: u32, changed: u32) -> u32 {
+    let mut not_written = 0;
     for n in (0..door::COUNT).filter(|n| changed & 1 << n != 0) {
-        if doors & 1 << n != 0 {
+        let written = if doors & 1 << n != 0 {
             game.run(
                 native!("SET_VEHICLE_DOOR_OPEN"),
                 &[vehicle.clone(), json!(n), json!(false), json!(false)],
-            );
+            )
         } else {
             game.run(
                 native!("SET_VEHICLE_DOOR_SHUT"),
                 &[vehicle.clone(), json!(n), json!(false)],
-            );
+            )
+        };
+        if !written {
+            not_written |= 1 << n;
         }
     }
+    not_written
 }

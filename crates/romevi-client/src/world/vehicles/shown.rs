@@ -93,6 +93,13 @@ impl Shown {
         (self.flags, self.doors) = (Some(flags), doors);
         changes
     }
+
+    /// The game did not open or shut `doors` as the last [`Self::update`] said (a native refused
+    /// while the car's model is still loading): they count as not written, so the next update
+    /// writes them again.
+    pub(super) fn not_written(&mut self, doors: u32) {
+        self.doors ^= doors;
+    }
 }
 
 /// The doors to open or shut where the server's `wanted` doors are taken up (`taken`, the doors

@@ -76,6 +76,30 @@ fn a_new_copy_is_shown_everything_then_only_what_changes() {
     assert!(turned.line);
 }
 
+/// A door the game would not open or shut yet (its model was still loading) is written again the
+/// next frame, and again until it is written; the other doors are not.
+#[test]
+fn a_door_the_game_refused_is_written_again_until_it_is_written() {
+    let start = Instant::now();
+    let (front_left, boot) = (1 << 0, 1 << 5);
+    let mut shown = Shown::default();
+    shown.update(0, front_left, start);
+    let soon = start + Duration::from_millis(100);
+    let shut = shown.update(0, boot, soon);
+    assert_eq!(shut.doors, front_left | boot);
+    shown.not_written(front_left);
+    let again = shown.update(0, boot, soon);
+    assert_eq!(again.doors, front_left, "the refused door alone");
+    shown.not_written(front_left);
+    assert_eq!(shown.update(0, boot, soon).doors, front_left);
+    assert_eq!(shown.update(0, boot, soon).doors, 0, "written: done");
+    // Refused on a new copy's first frame too.
+    let mut new = Shown::default();
+    assert_eq!(new.update(0, 0, start).doors, door::KNOWN);
+    new.not_written(boot);
+    assert_eq!(new.update(0, 0, soon).doors, boot);
+}
+
 #[test]
 fn brake_lights_are_counted_not_written_to_the_log_and_the_game_s_resets_are_undone() {
     let start = Instant::now();
