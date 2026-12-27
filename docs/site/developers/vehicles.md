@@ -145,8 +145,9 @@ every other game near it shows a copy, which follows what that game reports:
   drift.
 - **What it shows** follows its driver: headlights and high beams, brake lights, the left and right
   indicators and the hazard lights, the siren, the horn, and each door, the hood and the boot open
-  or shut. A parked car with nobody at the wheel shows no lights, siren or horn; its doors still
-  follow its simulating game (see [Doors](#doors)).
+  or shut. A siren shows its lights and sounds on every copy; one whose driver switched its sound
+  off keeps its lights on and is silent there too. A parked car with nobody at the wheel shows no
+  lights, siren or horn; its doors still follow its simulating game (see [Doors](#doors)).
 - **The driver's controls** (steering, throttle, brake and handbrake) are copied to cars, quads and
   motorbikes, so their wheels turn and spin as the driver's do, standing still too.
 

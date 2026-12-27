@@ -113,10 +113,11 @@ pub(super) fn vehicles_of(entities: &[entity::Shared]) -> impl Iterator<Item = &
 /// Every copy goes (the session ended, or the player is not in the server's world); the cars
 /// the player brought in are kept.
 pub(super) fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
-    for (_, copy) in std::mem::take(&mut vehicles.copies) {
+    for (_, mut copy) in std::mem::take(&mut vehicles.copies) {
         if let Some(guid) = copy.body.live() {
             if copy.adopted {
                 vehicles.kept.insert(guid);
+                give_back(game, &mut copy, guid);
             } else if !copy.scripted {
                 game.delete(guid);
             }
@@ -136,6 +137,14 @@ pub(super) fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
     super::emergency::let_go_all(game, vehicles);
 }
 
+/// A copy this game keeps as its own car (`guid`) shows nothing of another game's any more: its
+/// horn stops and its siren's overrides go, if the game still has it.
+fn give_back(game: &Game, copy: &mut Copy, guid: u128) {
+    if game.valid(guid) {
+        lights::silence(game, &handle(guid), &mut copy.following.shown);
+    }
+}
+
 /// Copies of the vehicles that left this game's view go.
 fn drop_gone(game: &Game, vehicles: &mut Vehicles, entities: &[entity::Shared]) {
     let listed: BTreeSet<EntityId> = vehicles_of(entities).map(|entity| entity.id).collect();
@@ -147,11 +156,12 @@ fn drop_gone(game: &Game, vehicles: &mut Vehicles, entities: &[entity::Shared]) 
         .copied()
         .collect();
     for id in gone {
-        if let Some(copy) = vehicles.copies.remove(&id)
+        if let Some(mut copy) = vehicles.copies.remove(&id)
             && let Some(guid) = copy.body.live()
         {
             if copy.adopted {
                 vehicles.kept.insert(guid);
+                give_back(game, &mut copy, guid);
                 if vehicles.released.len() == KEPT {
                     vehicles.released.pop_front();
                 }

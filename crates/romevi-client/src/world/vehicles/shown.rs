@@ -18,7 +18,8 @@ pub(super) const HORN_SLICE_MS: i32 = 300;
 pub(super) const HORN_AGAIN: Duration = Duration::from_millis(250);
 
 /// The flags written again every [`REWRITE_EVERY`]: those the game puts back by itself. The
-/// engine and the siren are written only when they change (written again, a siren starts over).
+/// engine and the siren (its sound too) are written only when they change (written again, a
+/// siren starts over).
 const REWRITTEN: u16 = status::LIGHTS | status::HIGH_BEAMS | status::HAZARD;
 
 /// The flags whose change is worth a line in the log at once (brake lights change all the
@@ -148,12 +149,17 @@ impl HeldDoors {
 
 /// `flags` and `doors` in words, for the log.
 pub(crate) fn describe(flags: u16, doors: u32) -> String {
+    let siren = if flags & status::SIREN_MUTED != 0 {
+        "siren (muted)"
+    } else {
+        "siren"
+    };
     let mut words: Vec<&str> = [
         (status::ENGINE, "engine"),
         (status::LIGHTS, "lights"),
         (status::HIGH_BEAMS, "high beams"),
         (status::BRAKE_LIGHTS, "brake lights"),
-        (status::SIREN, "siren"),
+        (status::SIREN, siren),
         (status::HORN, "horn"),
     ]
     .into_iter()

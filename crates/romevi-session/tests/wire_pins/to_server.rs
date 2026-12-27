@@ -60,7 +60,11 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             velocity: [5.0, 0.0, 0.0],
             engine: 900.0,
             body: 750.0,
-            flags: entity::status::ENGINE | entity::status::LIGHTS,
+            // A siren with its lights on and its sound off (protocol 43).
+            flags: entity::status::ENGINE
+                | entity::status::LIGHTS
+                | entity::status::SIREN
+                | entity::status::SIREN_MUTED,
             seat: DRIVER,
         },
         ToServer::Seat {

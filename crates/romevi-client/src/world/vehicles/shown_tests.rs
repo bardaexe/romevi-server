@@ -132,3 +132,25 @@ fn what_a_car_shows_is_said_in_words() {
         "siren, horn, hazard lights; doors 0, 5, 7 open"
     );
 }
+
+/// A siren whose sound goes off with its lights left on is a change of its own, worth a line,
+/// and said so; it is not written again with the lights.
+#[test]
+fn a_siren_s_sound_going_off_alone_is_a_change() {
+    let start = Instant::now();
+    let mut shown = Shown::default();
+    shown.update(status::SIREN, 0, start);
+    let muted = shown.update(status::SIREN | status::SIREN_MUTED, 0, start);
+    assert_eq!(muted.flags, status::SIREN_MUTED);
+    assert!(muted.line);
+    let again = shown.update(
+        status::SIREN | status::SIREN_MUTED,
+        0,
+        start + REWRITE_EVERY,
+    );
+    assert_eq!(again.flags & (status::SIREN | status::SIREN_MUTED), 0);
+    assert_eq!(
+        describe(status::LIGHTS | status::SIREN | status::SIREN_MUTED, 0),
+        "lights, siren (muted); doors shut"
+    );
+}

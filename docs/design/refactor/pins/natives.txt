@@ -342,7 +342,8 @@ src/world/vehicles/alarm_game.rs::stop: _STOP_VEHICLE_ALARM SET_VEHICLE_ALARM
 src/world/vehicles/board.rs::place: SET_PED_INTO_VEHICLE/3
 src/world/vehicles/board.rs::instead: CLEAR_PED_TASKS/3 GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS/1
 src/world/vehicles/board.rs::answered: SET_PED_INTO_VEHICLE/3
-src/world/vehicles/body.rs::copy_state: GET_ENTITY_COORDS/2 GET_ENTITY_SPEED_VECTOR/2 GET_VEHICLE_ENGINE_HEALTH GET_VEHICLE_BODY_HEALTH GET_IS_VEHICLE_ENGINE_RUNNING IS_VEHICLE_SIREN_ON
+src/world/vehicles/body.rs::copy_state: GET_ENTITY_COORDS/2 GET_ENTITY_SPEED_VECTOR/2 GET_VEHICLE_ENGINE_HEALTH GET_VEHICLE_BODY_HEALTH GET_IS_VEHICLE_ENGINE_RUNNING
+src/world/vehicles/body.rs::siren: IS_VEHICLE_SIREN_ON IS_VEHICLE_SIREN_AUDIO_ON
 src/world/vehicles/body.rs::driven: GET_PED_IN_VEHICLE_SEAT/2
 src/world/vehicles/body.rs::parked: GET_PED_IN_VEHICLE_SEAT/2
 src/world/vehicles/body.rs::place: SET_ENTITY_VELOCITY/2
@@ -372,8 +373,11 @@ src/world/vehicles/lights.rs::channel: _GET_LIGHTS_STATE/2
 src/world/vehicles/lights.rs::set_channel: _SET_LIGHTS_STATE/6
 src/world/vehicles/lights.rs::read: _IS_PED_PRESSING_HORN
 src/world/vehicles/lights.rs::doors: GET_VEHICLE_DOOR_ANGLE_RATIO/2
+src/world/vehicles/lights.rs::show: IS_VEHICLE_SIREN_ON
 src/world/vehicles/lights.rs::silence: _STOP_VEHICLE_HORN
-src/world/vehicles/lights.rs::write: SET_VEHICLE_ENGINE_ON/5 SET_VEHICLE_LIGHTS/2 SET_VEHICLE_SIREN/2
+src/world/vehicles/lights.rs::run_siren: SET_VEHICLE_HAS_MUTED_SIRENS/2 SET_SIREN_WITH_NO_DRIVER/2 SET_SIREN_BYPASS_MP_DRIVER_CHECK/2 _SET_EMERGENCY_VEHICLE_SIREN_STATE/4
+src/world/vehicles/lights.rs::switch_siren: _SET_VEHICLE_SPECIAL_LIGHTS/2
+src/world/vehicles/lights.rs::write: SET_VEHICLE_ENGINE_ON/5 SET_VEHICLE_LIGHTS/2
 src/world/vehicles/lights.rs::sound: _PLAY_VEHICLE_HORN_FOR_DURATION/2 _STOP_VEHICLE_HORN
 src/world/vehicles/lights.rs::open_doors: SET_VEHICLE_DOOR_OPEN/4 SET_VEHICLE_DOOR_SHUT/3
 src/world/vehicles/looks_game.rs::still_and_empty: GET_ENTITY_SPEED GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS IS_VEHICLE_SEAT_FREE/2
@@ -384,7 +388,6 @@ src/world/vehicles/looks_game.rs::in_slot: _GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHI
 src/world/vehicles/looks_game.rs::fit: VI_APPLY_VEHICLE_LOOK_RECIPE/2
 src/world/vehicles/looks_game.rs::remove: VI_REMOVE_VEHICLE_LOOK_RECIPE/2
 src/world/vehicles/looks_game.rs::siren: IS_VEHICLE_SIREN_ON/1
-src/world/vehicles/looks_game.rs::set_siren: SET_VEHICLE_SIREN/2
 src/world/vehicles/radio.rs::playing: _GET_ENTITY_RADIO_IS_ON/2 _GET_ENTITY_RADIO_STATION
 src/world/vehicles/radio.rs::tune: _TURN_ENTITY_RADIO_OFF/2 _TURN_ENTITY_RADIO_ON/2 _CHANGE_ENTITY_RADIO_STATION/5
 src/world/vehicles/seat.rs::seat: GET_VEHICLE_PED_IS_ENTERING/2 GET_SEAT_PED_IS_TRYING_TO_ENTER

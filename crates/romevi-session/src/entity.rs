@@ -379,6 +379,7 @@ pub mod status {
     pub const ENGINE: u16 = 1 << 0;
     /// The headlights are on.
     pub const LIGHTS: u16 = 1 << 1;
+    /// The siren is on: its lights and, unless [`SIREN_MUTED`], its sound.
     pub const SIREN: u16 = 1 << 2;
     /// Wrecked: it does not drive any more.
     pub const DESTROYED: u16 = 1 << 3;
@@ -397,12 +398,14 @@ pub mod status {
     pub const HAZARD: u16 = INDICATOR_LEFT | INDICATOR_RIGHT;
     /// The horn sounds.
     pub const HORN: u16 = 1 << 9;
+    /// With [`SIREN`]: the siren's lights are on and its sound is off (protocol 43).
+    pub const SIREN_MUTED: u16 = 1 << 10;
     /// What the driver's game shows of the car (lights, siren, horn), as opposed to what the
     /// server decides or keeps (engine, wreck, parked). The server relays these and decides
     /// nothing by them.
-    pub const SHOWN: u16 = LIGHTS | SIREN | HIGH_BEAMS | BRAKE_LIGHTS | HAZARD | HORN;
+    pub const SHOWN: u16 = LIGHTS | SIREN | SIREN_MUTED | HIGH_BEAMS | BRAKE_LIGHTS | HAZARD | HORN;
     /// Every flag this protocol knows; others are dropped when a body is read.
-    pub const KNOWN: u16 = (1 << 10) - 1;
+    pub const KNOWN: u16 = (1 << 11) - 1;
 }
 
 /// A vehicle's doors, as bits of [`Body::doors`]: bit `n` is the game's door `n` open. The game
@@ -750,7 +753,14 @@ mod tests {
             velocity: [20.0, -3.33, 0.0],
             engine: 999.6,
             body: 512.2,
-            flags: status::ENGINE | status::LIGHTS | status::PARKED | status::HAZARD | 0x8000,
+            flags: status::ENGINE
+                | status::LIGHTS
+                | status::PARKED
+                | status::HAZARD
+                | status::SIREN
+                | status::SIREN_MUTED
+                | 1 << 11
+                | 0x8000,
             doors: 0x8002_0041,
             inputs: Inputs {
                 steering: 0.5,
@@ -765,10 +775,17 @@ mod tests {
         assert!((back.rotation[2] - 179.99).abs() < 0.01);
         assert!((back.velocity[1] + 3.33).abs() < 0.01);
         assert_eq!((back.engine, back.body), (1000.0, 512.0));
+        // The muted siren travels; bit 11 and above are dropped.
         assert_eq!(
             back.flags,
-            status::ENGINE | status::LIGHTS | status::PARKED | status::HAZARD
+            status::ENGINE
+                | status::LIGHTS
+                | status::PARKED
+                | status::HAZARD
+                | status::SIREN
+                | status::SIREN_MUTED
         );
+        assert_ne!(status::SHOWN & status::SIREN_MUTED, 0, "relayed as shown");
         // The front left door, door 6, door 17 and door 31: every door id travels.
         assert_eq!(back.doors, 0x8002_0041);
         assert_eq!(back.inputs.throttle, -1.0);

@@ -50,8 +50,8 @@ from round the shooter could have made past the boxes is logged or refused (see
 
 A player who fires is shown to everyone within 250 m for a moment after each shot, behind walls
 too: their game makes the sound of the shot from the shooter. A vehicle whose engine runs while
-it moves is shown within 70 m, one sounding its horn or siren within 150 m. These ranges are
-fixed; you can change how far a weapon is heard, for one with a suppressor or a loud one:
+it moves is shown within 70 m, one sounding its horn or siren within 150 m (a siren whose sound
+the driver switched off, with its lights on, is not heard). These ranges are fixed; you can change how far a weapon is heard, for one with a suppressor or a loud one:
 
 ```lua
 Fight.SetWeaponLoudness('WEAPONSPEC_PISTOL_SERVICE_DEFAULT', 60)
