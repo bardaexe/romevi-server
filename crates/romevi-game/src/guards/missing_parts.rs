@@ -1,0 +1,293 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Written by the ROME VI contributors, 2026; uses the ported guard pieces (`sites.rs`,
+// `place.rs`).
+
+//! The guards put in by a near jump (`near_jumps`): places where the game reads through a part
+//! that is not there, or stops where it could wait, each in its subject's file. Each counts
+//! what it caught in the engine's counter memory (`engine`), one u64 per guard after the
+//! engine's own, so the framework's log can say when a guard acted ([`caught`]).
+//!
+//! None of these places was read in this build's own image yet: the bytes are checked at every
+//! site, after it and at every way out, and a mismatch leaves the guard out.
+
+use super::near_jumps::{self, Around};
+use super::patch::Read;
+use super::place::Outcome;
+use super::sites::Site;
+use super::{engine, entity_parts, ped_parts};
+
+pub(crate) const ENTITY_UPDATE: &str = "entity-update-no-object";
+pub(crate) const WHEEL: &str = "wheel-car-instance-missing";
+pub(crate) const SIREN: &str = "siren-control-part-missing";
+pub(crate) const SIREN_TWIN: &str = "siren-control-part-missing-2";
+pub(crate) const MARK: &str = "attach-mark-part-missing";
+pub(crate) const BONE: &str = "new-entity-bone-missing";
+pub(crate) const WRITHE: &str = "ped-writhe-part-missing";
+pub(crate) const TREE: &str = "task-tree-missing";
+pub(crate) const SCENARIO: &str = "scenario-task-tree-missing";
+
+/// Every guard of this list, in the order they are put in and their counters kept: its name and
+/// the offset from the image base where the game faulted (or stopped) before it, for the crash
+/// catalogue.
+pub const CRASHES: [(&str, u64); 9] = [
+    (ENTITY_UPDATE, entity_parts::UPDATE_FAULT as u64),
+    (WHEEL, entity_parts::WHEEL_AT as u64),
+    (SIREN, entity_parts::SIREN_FAULT as u64),
+    (SIREN_TWIN, entity_parts::SIREN_TWIN_FAULT as u64),
+    (MARK, entity_parts::MARK_AT as u64),
+    (BONE, entity_parts::BONE_FAULT as u64),
+    (WRITHE, ped_parts::WRITHE_AT as u64),
+    (TREE, ped_parts::TREE_AT as u64),
+    (SCENARIO, ped_parts::SCENARIO_FAULT as u64),
+];
+
+/// How many counters the list keeps: one per guard.
+pub(crate) const COUNTED: usize = CRASHES.len();
+
+/// Where guard `index` of [`CRASHES`] counts, in the counter memory at `counters` (0: nowhere).
+fn counter(counters: usize, index: usize) -> usize {
+    if counters == 0 {
+        return 0;
+    }
+    counters + (engine::OWN_COUNTERS + index) * size_of::<u64>()
+}
+
+/// The counter of the guard named `name`.
+fn counter_of(counters: usize, name: &str) -> usize {
+    let index = CRASHES
+        .iter()
+        .position(|(listed, _)| *listed == name)
+        .expect("every guard is listed");
+    counter(counters, index)
+}
+
+/// Every guard of the list for the title at `base`, counting in `counters`.
+pub(crate) fn sites(base: usize, counters: usize) -> Vec<Site> {
+    let count = |name: &str| counter_of(counters, name);
+    let mut sites = entity_sites(base, &count);
+    sites.extend(ped_sites(base, &count));
+    sites
+}
+
+/// Puts every guard of the list in; what came of each, by name.
+pub(crate) fn install(
+    base: usize,
+    read: Read<'_>,
+    counters: usize,
+) -> Vec<(&'static str, Outcome)> {
+    sites(base, counters)
+        .iter()
+        .map(|site| (site.name, near_jumps::install(read, base, site)))
+        .collect()
+}
+
+/// What each guard of the list caught since the game started, by name, in [`CRASHES`]'s order:
+/// all 0 when they are not in.
+pub fn caught() -> Vec<(&'static str, u64)> {
+    let counts = engine::counts();
+    CRASHES
+        .iter()
+        .enumerate()
+        .map(|(index, (name, _))| {
+            let count = counts.get(engine::OWN_COUNTERS + index).copied();
+            (*name, count.unwrap_or(0))
+        })
+        .collect()
+}
+
+/// The entities' and cars' six.
+fn entity_sites(base: usize, count: &dyn Fn(&str) -> usize) -> Vec<Site> {
+    use entity_parts::*;
+    let back = |at: usize, bytes: &[u8]| base + at + bytes.len();
+    vec![
+        near_jumps::site(
+            ENTITY_UPDATE,
+            base + UPDATE_AT,
+            &UPDATE_BYTES,
+            update(
+                back(UPDATE_AT, &UPDATE_BYTES),
+                base + UPDATE_PAST,
+                count(ENTITY_UPDATE),
+            ),
+        )
+        .around(base, UPDATE_AT + UPDATE_BYTES.len(), &UPDATE_NEXT)
+        .around(base, UPDATE_PAST, &UPDATE_PAST_BYTES),
+        near_jumps::site(
+            WHEEL,
+            base + WHEEL_AT,
+            &WHEEL_BYTES,
+            wheel(
+                back(WHEEL_AT, &WHEEL_BYTES),
+                base + WHEEL_NOTHING,
+                count(WHEEL),
+            ),
+        )
+        .around(base, WHEEL_AT + WHEEL_BYTES.len(), &WHEEL_NEXT)
+        .around(base, WHEEL_NOTHING, &WHEEL_NOTHING_BYTES),
+        siren_site(base, SIREN, SIREN_AT, SIREN_RETURN, count(SIREN)),
+        siren_site(
+            base,
+            SIREN_TWIN,
+            SIREN_TWIN_AT,
+            SIREN_TWIN_RETURN,
+            count(SIREN_TWIN),
+        ),
+        near_jumps::site(
+            MARK,
+            base + MARK_AT,
+            &MARK_BYTES,
+            mark(back(MARK_AT, &MARK_BYTES), base + MARK_RETURN, count(MARK)),
+        )
+        .around(base, MARK_AT + MARK_BYTES.len(), &MARK_NEXT)
+        .around(base, MARK_RETURN, &RETURN_BYTES),
+        near_jumps::site(
+            BONE,
+            base + BONE_AT,
+            &BONE_BYTES,
+            bone(back(BONE_AT, &BONE_BYTES), base + BONE_NONE, count(BONE)),
+        )
+        .around(base, BONE_AT + BONE_BYTES.len(), &BONE_NEXT)
+        .around(base, BONE_NONE, &BONE_NONE_BYTES),
+    ]
+}
+
+/// One of the two siren setters, at `at` with its `ret` at `ret`.
+fn siren_site(base: usize, name: &'static str, at: usize, ret: usize, counter: usize) -> Site {
+    use entity_parts::*;
+    let back = base + at + SIREN_BYTES.len();
+    near_jumps::site(
+        name,
+        base + at,
+        &SIREN_BYTES,
+        siren(back, base + ret, counter),
+    )
+    .around(base, at + SIREN_BYTES.len(), &SIREN_NEXT)
+    .around(base, ret, &RETURN_BYTES)
+}
+
+/// The people's three.
+fn ped_sites(base: usize, count: &dyn Fn(&str) -> usize) -> Vec<Site> {
+    use ped_parts::*;
+    let back = |at: usize, bytes: &[u8]| base + at + bytes.len();
+    vec![
+        near_jumps::site(
+            WRITHE,
+            base + WRITHE_AT,
+            &WRITHE_BYTES,
+            writhe(
+                back(WRITHE_AT, &WRITHE_BYTES),
+                base + WRITHE_NO,
+                count(WRITHE),
+            ),
+        )
+        .around(base, WRITHE_AT + WRITHE_BYTES.len(), &WRITHE_NEXT)
+        .around(base, WRITHE_NO, &WRITHE_NO_BYTES),
+        near_jumps::site(
+            TREE,
+            base + TREE_AT,
+            &TREE_BYTES,
+            tree(back(TREE_AT, &TREE_BYTES), base + TREE_NOTHING, count(TREE)),
+        )
+        .around(base, TREE_AT + TREE_BYTES.len(), &TREE_NEXT)
+        .around(base, TREE_NOTHING, &TREE_NOTHING_BYTES),
+        near_jumps::site(
+            SCENARIO,
+            base + SCENARIO_AT,
+            &SCENARIO_BYTES,
+            scenario(
+                back(SCENARIO_AT, &SCENARIO_BYTES),
+                base + SCENARIO_NONE,
+                count(SCENARIO),
+            ),
+        )
+        .around(base, SCENARIO_AT + SCENARIO_BYTES.len(), &SCENARIO_NEXT)
+        .around(base, SCENARIO_NONE, &SCENARIO_NONE_BYTES),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A made-up image base, and the address given for the counters.
+    const BASE: usize = 0x1_4000_0000;
+    const MEMORY: usize = 0x7FF0_0000_0000;
+
+    #[test]
+    fn every_guard_is_listed_once_and_built() {
+        let built: Vec<_> = sites(BASE, MEMORY).iter().map(|site| site.name).collect();
+        let listed: Vec<_> = CRASHES.iter().map(|(name, _)| *name).collect();
+        assert_eq!(built, listed);
+    }
+
+    #[test]
+    fn each_guard_counts_in_its_own_u64_after_the_engines() {
+        let first = counter(MEMORY, 0);
+        assert_eq!(first, MEMORY + engine::OWN_COUNTERS * size_of::<u64>());
+        assert_eq!(
+            counter_of(MEMORY, CRASHES[COUNTED - 1].0),
+            MEMORY + (engine::COUNTERS - 1) * size_of::<u64>()
+        );
+        assert_eq!(counter(0, 3), 0);
+    }
+
+    #[test]
+    fn an_unreadable_title_gets_none_of_them() {
+        for (name, outcome) in install(BASE, &|_, _| false, MEMORY) {
+            assert!(matches!(outcome, Outcome::Skipped(_)), "{name}: {outcome}");
+        }
+    }
+
+    #[test]
+    fn no_guard_replaces_bytes_another_guard_replaces_or_relies_on() {
+        let helpers = super::super::sites::Helpers {
+            sleep: MEMORY,
+            locks: MEMORY,
+        };
+        let ours = sites(0, MEMORY);
+        let others: Vec<Site> = super::super::sites::first(0)
+            .into_iter()
+            .chain(super::super::sites::later(0, &helpers))
+            .chain(engine::engine(0, 0xB06_D000, MEMORY))
+            .chain(super::super::gearbox::gearbox(0))
+            .chain(super::super::ped_health::ped_health(0))
+            .collect();
+        let replaced = |site: &Site| site.at..site.at + site.len;
+        let overlaps = |a: &std::ops::Range<usize>, b: &std::ops::Range<usize>| {
+            a.start < b.end && b.start < a.end
+        };
+        for site in &ours {
+            for other in ours.iter().chain(&others) {
+                if std::ptr::eq(site, other) {
+                    continue;
+                }
+                assert!(
+                    !overlaps(&replaced(site), &replaced(other)),
+                    "{} and {} replace the same bytes",
+                    site.name,
+                    other.name
+                );
+                for (at, bytes) in &other.context {
+                    let relied = *at..*at + bytes.len();
+                    assert!(
+                        !overlaps(&replaced(site), &relied),
+                        "{} replaces bytes {} relies on",
+                        site.name,
+                        other.name
+                    );
+                }
+                for (at, bytes) in &site.context {
+                    let relied = *at..*at + bytes.len();
+                    assert!(
+                        !overlaps(&replaced(other), &relied),
+                        "{} replaces bytes {} relies on",
+                        other.name,
+                        site.name
+                    );
+                }
+            }
+        }
+    }
+}

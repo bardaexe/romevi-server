@@ -9,7 +9,7 @@
 //! ```
 
 use super::{State, crashes, document, known};
-use crate::guards::engine;
+use crate::guards::{engine, missing_parts};
 use std::collections::BTreeSet;
 
 const DOCUMENT: &str = concat!(
@@ -50,7 +50,7 @@ fn every_crash_has_its_own_id() {
 
 #[test]
 fn a_guarded_crash_has_the_offset_its_engine_guard_names() {
-    for (name, offset) in engine::CRASHES {
+    for (name, offset) in engine::CRASHES.into_iter().chain(missing_parts::CRASHES) {
         let crash = crashes()
             .find(|crash| crash.guard == Some(name))
             .unwrap_or_else(|| panic!("no crash for {name}"));

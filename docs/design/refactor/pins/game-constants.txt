@@ -547,6 +547,18 @@ src/crashes/guarded.rs: 0x62568F
 src/crashes/guarded.rs: const CAUSE: &str = "The game reads through a pointer it does not check
 src/crashes/guarded.rs: const REPORTS: &str = "playing with other players near (crash reports)"
 src/crashes/guarded.rs: const CRASHES: &[Crash] = &[ guarded( "list walk", &[0x1EC_8C2F], "A list walk reaches an entry that is gone.", ), guarded( "part update", &[0x506_E0A0], "A part's update reads a part that is gone.", ), guarded( "empty getter", &[0x4E3_FA80], "A getter reads through an object that is empty.", ), guarded( "part place", &[0x5CA_E950], "Placing a part reads a part that is gone.", ), guarded( "vehicle update lookup", &[0x35F_43BA], "A vehicle's update looks up a vehicle that is gone.", ), guarded( "update allocation", &[0x153_7542], "The update queue allocates for an entity that is gone.", ), guarded( "update record", &[0x153_7562], "The update queue writes a record for an entity that is gone.", ), guarded( "update array", &[0x153_73FA], "The update queue's array holds an entry that is gone.", ), guarded( "update array scan", &[0x153_744C], "The update queue's scan reaches an entry that is gone.", ), guarded( "vehicle update boundary", &[0x3D0_12A9], "A vehicle's update reads its bounds without them.", ), guarded( "vehicle later consumer", &[0x388_9977], "A later step reads a vehicle that is gone.", ), guarded( "vehicle motion boundary", &[0x3CF_ED30], "A vehicle's motion reads its bounds without them.", ), guarded( "vehicle motion consumer", &[0x3D0_3745], "A vehicle's motion reads a vehicle that is gone.", ), guarded( "vehicle part set", &[0x518_D3C0], "A vehicle's part set reads a part that is gone.", ), guarded( "vehicle collision target", &[0x505_AC22], "A vehicle's collision reads a target that is gone.", ), guarded( "vehicle part physics", &[0x513_64AE], "A vehicle part's physics reads a part that is gone.", ), guarded( "linked object", &[0x81_2884], "An object's link reads an object that is gone.", ), guarded( "ground check", &[0x33A_E923], "A ground check reads an entity that is gone.", ), guarded( "world unload", &[0x81_0BB0], "Unloading part of the world reads what is gone.", ), guarded( "vehicle contact surface", &[0x2C_7B4C], "A vehicle's contact reads a surface that is gone.", ), guarded( "missing movement", &[0x19E_3406], "A ped's movement is missing when it is copied.", ), guarded( "contacts given back", &[0x4E5_10E0], "The contact lists are given back while in use.", ), guarded( "held object", &[0x518_D310], "An object a ped holds is gone.", ), guarded("vehicle piece", &[0xDE_33DB], "A vehicle's piece is gone."), guarded( "missing list", &[0x519_FF3C], "A list is read that is not there.", ), guarded( "model part", &[0x521_967C], "A model's part is read that is not there.", ), guarded( "driver's animation", &[0x4E6_EA20], "A driver's animation reads a subject that is gone.", ), guarded( "handbrake", &[0x529_9B00], "The handbrake reads a vehicle that is gone.", ), guarded( "vehicle controls", &[0x4EC_2F60], "A vehicle's controls read a vehicle that is gone.", ), guarded( "blip lookup", &[0x548_F2D0], "A blip's lookup reads an entity that is gone.", ), guarded( "frame flip", &[0x9B_2AF4], "The frame's flip reads what is gone.", ), guarded( "missing model info", &[0x62_568F], "An entity's model information is missing.", ), ]
+src/crashes/parts.rs: 0x3BE2871
+src/crashes/parts.rs: 0x1119BD
+src/crashes/parts.rs: 0x3D2051F
+src/crashes/parts.rs: 0x121DDFF
+src/crashes/parts.rs: 0x128ACF0
+src/crashes/parts.rs: 0xBA4B35
+src/crashes/parts.rs: 0x44F41A4
+src/crashes/parts.rs: 0x4F3EA40
+src/crashes/parts.rs: 0x4FEB671
+src/crashes/parts.rs: const MANY_ABOUT: &str = "many cars and people made and removed, not on demand (seen once)"
+src/crashes/parts.rs: const READ_ONLY: &str = "not seen
+src/crashes/parts.rs: const CRASHES: &[Crash] = &[ Crash { id: "entity-update-no-object", offsets: &[0x3BE_2871], what: "The entity update calls through an entity's object pointer, which is empty.", cause: "The pointer is used without a look
 src/crashes/unguarded.rs: 0x2363D4C
 src/crashes/unguarded.rs: 0x2363D20
 src/crashes/unguarded.rs: 0x4DB6340
@@ -1493,6 +1505,22 @@ src/gfx/value.rs: const MOST_TEXT: usize = 1024
 src/gfx/value.rs: const _: () = assert!(std::mem::size_of::<Value>() == 0x30)
 src/gfx/value.rs: const _: () = assert!(std::mem::offset_of!(Value, kind) == 0x18)
 src/gfx/value.rs: const _: () = assert!(std::mem::offset_of!(Value, data) == 0x20)
+src/guards/checked.rs: 0x48
+src/guards/checked.rs: 0x85
+src/guards/checked.rs: 0xC0
+src/guards/checked.rs: 0x48
+src/guards/checked.rs: 0x85
+src/guards/checked.rs: 0xC9
+src/guards/checked.rs: 0x74
+src/guards/checked.rs: 0x50
+src/guards/checked.rs: 0x48
+src/guards/checked.rs: 0xB8
+src/guards/checked.rs: 0xF0
+src/guards/checked.rs: 0x48
+src/guards/checked.rs: 0xFF
+src/guards/checked.rs: 0x00
+src/guards/checked.rs: 0x58
+src/guards/checked.rs: const ZERO: u8 = 0x74
 src/guards/code.rs: 0xFF
 src/guards/code.rs: 0x25
 src/guards/code.rs: 0x7F
@@ -1694,7 +1722,11 @@ src/guards/dependencies.rs: const DEPENDENCY_SLOT_RETRIES: u32 = 64
 src/guards/dependencies.rs: const LOAD: std::ops::Range<usize> = 0..8
 src/guards/dependencies.rs: const DECREMENT: std::ops::Range<usize> = 8..16
 src/guards/dependencies.rs: const SHORT_NOT_EQUAL: u8 = 0x75
-src/guards/engine.rs: const COUNTERS: usize = 2
+src/guards/engine.rs: 0x1000
+src/guards/engine.rs: const COUNTERS: usize = OWN_COUNTERS + missing_parts::COUNTED
+src/guards/engine.rs: const OWN_COUNTERS: usize = 2
+src/guards/engine.rs: const PAGE: usize = 0x1000
+src/guards/engine.rs: const _: () = assert!(COUNTERS * size_of::<u64>() <= PAGE)
 src/guards/engine.rs: const COMMANDS_DROPPED: usize = 0
 src/guards/engine.rs: const IDS_DROPPED: usize = 1
 src/guards/engine.rs: const COUNTERS_VARIABLE: &str = "ROMEVI_GUARD_COUNTERS"
@@ -1711,6 +1743,136 @@ src/guards/engine.rs: const PED_FIRST: &str = "ped-array-first"
 src/guards/engine.rs: const PED_SECOND: &str = "ped-array-second"
 src/guards/engine.rs: const PENDING_SET: &str = "pending-creation-set-full"
 src/guards/engine.rs: const NEW_OBJECT: &str = "new-object-component-copy"
+src/guards/entity_parts.rs: 0x395D732
+src/guards/entity_parts.rs: 0x3BE2871
+src/guards/entity_parts.rs: 0xF6
+src/guards/entity_parts.rs: 0x86
+src/guards/entity_parts.rs: 0x04
+src/guards/entity_parts.rs: 0x02
+src/guards/entity_parts.rs: 0x00
+src/guards/entity_parts.rs: 0x00
+src/guards/entity_parts.rs: 0x02
+src/guards/entity_parts.rs: 0x75
+src/guards/entity_parts.rs: 0x10
+src/guards/entity_parts.rs: 0x395D74B
+src/guards/entity_parts.rs: 0x80
+src/guards/entity_parts.rs: 0x3D
+src/guards/entity_parts.rs: 0x50
+src/guards/entity_parts.rs: 0x48
+src/guards/entity_parts.rs: 0x8B
+src/guards/entity_parts.rs: 0x46
+src/guards/entity_parts.rs: 0x08
+src/guards/entity_parts.rs: 0x48
+src/guards/entity_parts.rs: 0x83
+src/guards/entity_parts.rs: 0xE0
+src/guards/entity_parts.rs: 0xF0
+src/guards/entity_parts.rs: 0x58
+src/guards/entity_parts.rs: 0x1119BD
+src/guards/entity_parts.rs: 0x66
+src/guards/entity_parts.rs: 0x83
+src/guards/entity_parts.rs: 0xB9
+src/guards/entity_parts.rs: 0x14
+src/guards/entity_parts.rs: 0x0B
+src/guards/entity_parts.rs: 0x00
+src/guards/entity_parts.rs: 0x00
+src/guards/entity_parts.rs: 0x10
+src/guards/entity_parts.rs: 0x75
+src/guards/entity_parts.rs: 0x4D
+src/guards/entity_parts.rs: 0x111A14
+src/guards/entity_parts.rs: 0x31
+src/guards/entity_parts.rs: 0xDB
+src/guards/entity_parts.rs: 0x48
+src/guards/entity_parts.rs: 0x89
+src/guards/entity_parts.rs: 0xD8
+src/guards/entity_parts.rs: 0x3D20500
+src/guards/entity_parts.rs: 0x3D2051F
+src/guards/entity_parts.rs: 0x3D20652
+src/guards/entity_parts.rs: 0x121DDE0
+src/guards/entity_parts.rs: 0x121DDFF
+src/guards/entity_parts.rs: 0x121DECF
+src/guards/entity_parts.rs: 0x41
+src/guards/entity_parts.rs: 0x56
+src/guards/entity_parts.rs: 0x56
+src/guards/entity_parts.rs: 0x57
+src/guards/entity_parts.rs: 0x55
+src/guards/entity_parts.rs: 0x53
+src/guards/entity_parts.rs: 0x48
+src/guards/entity_parts.rs: 0x81
+src/guards/entity_parts.rs: 0xEC
+src/guards/entity_parts.rs: 0x90
+src/guards/entity_parts.rs: 0x00
+src/guards/entity_parts.rs: 0x00
+src/guards/entity_parts.rs: 0x00
+src/guards/entity_parts.rs: 0x48
+src/guards/entity_parts.rs: 0x8D
+src/guards/entity_parts.rs: 0x7C
+src/guards/entity_parts.rs: 0x24
+src/guards/entity_parts.rs: 0x38
+src/guards/entity_parts.rs: 0x48
+src/guards/entity_parts.rs: 0x89
+src/guards/entity_parts.rs: 0xCE
+src/guards/entity_parts.rs: 0xC3
+src/guards/entity_parts.rs: 0x128ACF0
+src/guards/entity_parts.rs: 0xC6
+src/guards/entity_parts.rs: 0x41
+src/guards/entity_parts.rs: 0x60
+src/guards/entity_parts.rs: 0x01
+src/guards/entity_parts.rs: 0x84
+src/guards/entity_parts.rs: 0xD2
+src/guards/entity_parts.rs: 0x74
+src/guards/entity_parts.rs: 0x14
+src/guards/entity_parts.rs: 0x48
+src/guards/entity_parts.rs: 0x8B
+src/guards/entity_parts.rs: 0x41
+src/guards/entity_parts.rs: 0x10
+src/guards/entity_parts.rs: 0x128AD0C
+src/guards/entity_parts.rs: 0xBA4B32
+src/guards/entity_parts.rs: 0xBA4B35
+src/guards/entity_parts.rs: 0x48
+src/guards/entity_parts.rs: 0x8B
+src/guards/entity_parts.rs: 0x00
+src/guards/entity_parts.rs: 0x0F
+src/guards/entity_parts.rs: 0xBF
+src/guards/entity_parts.rs: 0x50
+src/guards/entity_parts.rs: 0x04
+src/guards/entity_parts.rs: 0x83
+src/guards/entity_parts.rs: 0xFA
+src/guards/entity_parts.rs: 0xFF
+src/guards/entity_parts.rs: 0x74
+src/guards/entity_parts.rs: 0x12
+src/guards/entity_parts.rs: 0xBA4B50
+src/guards/entity_parts.rs: 0x80
+src/guards/entity_parts.rs: 0x8B
+src/guards/entity_parts.rs: 0xBC
+src/guards/entity_parts.rs: 0x01
+src/guards/entity_parts.rs: 0x00
+src/guards/entity_parts.rs: 0x00
+src/guards/entity_parts.rs: 0x40
+src/guards/entity_parts.rs: 0xBA
+src/guards/entity_parts.rs: 0xFF
+src/guards/entity_parts.rs: 0xFF
+src/guards/entity_parts.rs: 0xFF
+src/guards/entity_parts.rs: 0xFF
+src/guards/entity_parts.rs: 0x48
+src/guards/entity_parts.rs: 0x85
+src/guards/entity_parts.rs: 0xC0
+src/guards/entity_parts.rs: const UPDATE_AT: usize = 0x395_D732
+src/guards/entity_parts.rs: const UPDATE_FAULT: usize = 0x3BE_2871
+src/guards/entity_parts.rs: const UPDATE_PAST: usize = 0x395_D74B
+src/guards/entity_parts.rs: const WHEEL_AT: usize = 0x11_19BD
+src/guards/entity_parts.rs: const WHEEL_NOTHING: usize = 0x11_1A14
+src/guards/entity_parts.rs: const SIREN_AT: usize = 0x3D2_0500
+src/guards/entity_parts.rs: const SIREN_FAULT: usize = 0x3D2_051F
+src/guards/entity_parts.rs: const SIREN_RETURN: usize = 0x3D2_0652
+src/guards/entity_parts.rs: const SIREN_TWIN_AT: usize = 0x121_DDE0
+src/guards/entity_parts.rs: const SIREN_TWIN_FAULT: usize = 0x121_DDFF
+src/guards/entity_parts.rs: const SIREN_TWIN_RETURN: usize = 0x121_DECF
+src/guards/entity_parts.rs: const MARK_AT: usize = 0x128_ACF0
+src/guards/entity_parts.rs: const MARK_RETURN: usize = 0x128_AD0C
+src/guards/entity_parts.rs: const BONE_AT: usize = 0xBA_4B32
+src/guards/entity_parts.rs: const BONE_FAULT: usize = 0xBA_4B35
+src/guards/entity_parts.rs: const BONE_LOAD: usize = 3
+src/guards/entity_parts.rs: const BONE_NONE: usize = 0xBA_4B50
 src/guards/far_grid.rs: 0x45DA40
 src/guards/far_grid.rs: 0x81
 src/guards/far_grid.rs: 0xF9
@@ -2375,6 +2537,16 @@ src/guards/listeners.rs: const SLOT_LOAD: std::ops::Range<usize> = 10..14
 src/guards/live.rs: const CLOSED: u8 = 0
 src/guards/live.rs: const AT_START: u8 = 1
 src/guards/live.rs: const RUNNING: u8 = 2
+src/guards/missing_parts.rs: const ENTITY_UPDATE: &str = "entity-update-no-object"
+src/guards/missing_parts.rs: const WHEEL: &str = "wheel-car-instance-missing"
+src/guards/missing_parts.rs: const SIREN: &str = "siren-control-part-missing"
+src/guards/missing_parts.rs: const SIREN_TWIN: &str = "siren-control-part-missing-2"
+src/guards/missing_parts.rs: const MARK: &str = "attach-mark-part-missing"
+src/guards/missing_parts.rs: const BONE: &str = "new-entity-bone-missing"
+src/guards/missing_parts.rs: const WRITHE: &str = "ped-writhe-part-missing"
+src/guards/missing_parts.rs: const TREE: &str = "task-tree-missing"
+src/guards/missing_parts.rs: const SCENARIO: &str = "scenario-task-tree-missing"
+src/guards/missing_parts.rs: const COUNTED: usize = CRASHES.len()
 src/guards/mod.rs: const NO_LOCKS: &str = "no memory for its locks"
 src/guards/mod.rs: const PROBE_ONLY: &str = "only with the development probe's word forced-save"
 src/guards/near_calls.rs: 0xE8
@@ -2382,6 +2554,14 @@ src/guards/near_calls.rs: 0x40000000
 src/guards/near_calls.rs: const CALL_NEAR: u8 = 0xE8
 src/guards/near_calls.rs: const CALL_LEN: usize = 5
 src/guards/near_calls.rs: const STUB_REACH: usize = 0x4000_0000
+src/guards/near_jumps.rs: 0xE9
+src/guards/near_jumps.rs: 0x90
+src/guards/near_jumps.rs: 0xFF
+src/guards/near_jumps.rs: const JUMP_NEAR: u8 = 0xE9
+src/guards/near_jumps.rs: const NEAR_JUMP_LEN: usize = 5
+src/guards/near_jumps.rs: const NOP: u8 = 0x90
+src/guards/near_jumps.rs: const ABSOLUTE_JUMP_OPCODE: u8 = 0xFF
+src/guards/near_jumps.rs: const AROUND: &str = "the code around it is not as expected"
 src/guards/new_object.rs: 0x50705D0
 src/guards/new_object.rs: 0x4F56F90
 src/guards/new_object.rs: 0xF7F7D0
@@ -3160,6 +3340,64 @@ src/guards/ped_health.rs: const VALUES: std::ops::Range<usize> = 0..11
 src/guards/ped_health.rs: const MAXIMUM: std::ops::Range<usize> = 13..17
 src/guards/ped_health.rs: const NAME: &str = "ped-max-health-no-record"
 src/guards/ped_health.rs: const HEALTH_NAME: &str = "ped-health-no-record"
+src/guards/ped_parts.rs: 0x44F41A4
+src/guards/ped_parts.rs: 0x8A
+src/guards/ped_parts.rs: 0x80
+src/guards/ped_parts.rs: 0x5D
+src/guards/ped_parts.rs: 0x0E
+src/guards/ped_parts.rs: 0x00
+src/guards/ped_parts.rs: 0x00
+src/guards/ped_parts.rs: 0x24
+src/guards/ped_parts.rs: 0x40
+src/guards/ped_parts.rs: 0x44F41B4
+src/guards/ped_parts.rs: 0x31
+src/guards/ped_parts.rs: 0xC0
+src/guards/ped_parts.rs: 0x4F3EA40
+src/guards/ped_parts.rs: 0x44
+src/guards/ped_parts.rs: 0x8B
+src/guards/ped_parts.rs: 0x41
+src/guards/ped_parts.rs: 0x10
+src/guards/ped_parts.rs: 0x41
+src/guards/ped_parts.rs: 0x83
+src/guards/ped_parts.rs: 0xF8
+src/guards/ped_parts.rs: 0xFF
+src/guards/ped_parts.rs: 0x0F
+src/guards/ped_parts.rs: 0x85
+src/guards/ped_parts.rs: 0x12
+src/guards/ped_parts.rs: 0x00
+src/guards/ped_parts.rs: 0x00
+src/guards/ped_parts.rs: 0x00
+src/guards/ped_parts.rs: 0x4F3EA4E
+src/guards/ped_parts.rs: 0x31
+src/guards/ped_parts.rs: 0xC0
+src/guards/ped_parts.rs: 0xC3
+src/guards/ped_parts.rs: 0x4FEB66A
+src/guards/ped_parts.rs: 0x4FEB671
+src/guards/ped_parts.rs: 0x48
+src/guards/ped_parts.rs: 0x8B
+src/guards/ped_parts.rs: 0x80
+src/guards/ped_parts.rs: 0x50
+src/guards/ped_parts.rs: 0x06
+src/guards/ped_parts.rs: 0x00
+src/guards/ped_parts.rs: 0x00
+src/guards/ped_parts.rs: 0x48
+src/guards/ped_parts.rs: 0x63
+src/guards/ped_parts.rs: 0x48
+src/guards/ped_parts.rs: 0x10
+src/guards/ped_parts.rs: 0x48
+src/guards/ped_parts.rs: 0x85
+src/guards/ped_parts.rs: 0xC9
+src/guards/ped_parts.rs: 0x78
+src/guards/ped_parts.rs: 0x4FEB692
+src/guards/ped_parts.rs: 0x31
+src/guards/ped_parts.rs: 0xC0
+src/guards/ped_parts.rs: const WRITHE_AT: usize = 0x44F_41A4
+src/guards/ped_parts.rs: const WRITHE_NO: usize = 0x44F_41B4
+src/guards/ped_parts.rs: const TREE_AT: usize = 0x4F3_EA40
+src/guards/ped_parts.rs: const TREE_NOTHING: usize = 0x4F3_EA4E
+src/guards/ped_parts.rs: const SCENARIO_AT: usize = 0x4FE_B66A
+src/guards/ped_parts.rs: const SCENARIO_FAULT: usize = 0x4FE_B671
+src/guards/ped_parts.rs: const SCENARIO_NONE: usize = 0x4FE_B692
 src/guards/place.rs: 0x90
 src/guards/place.rs: const NOT_EXPECTED: Refused = "the code is not as expected"
 src/guards/place.rs: const NOT_READABLE: Refused = "the code can't be read"

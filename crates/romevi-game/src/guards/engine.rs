@@ -16,12 +16,19 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use super::code::JUMP_LEN;
 use super::sites::Site;
 use super::{
-    commands, creation, dependencies, instances, listeners, new_object, ped_arrays, streams,
+    commands, creation, dependencies, instances, listeners, missing_parts, new_object, ped_arrays,
+    streams,
 };
 
 /// The counters: commands the deferred command queue dropped, ids the pending-creation sets
-/// dropped.
-pub(crate) const COUNTERS: usize = 2;
+/// dropped ([`OWN_COUNTERS`]), then what each guard of `missing_parts` caught.
+pub(crate) const COUNTERS: usize = OWN_COUNTERS + missing_parts::COUNTED;
+/// The engine's own counters, first in the memory.
+pub(crate) const OWN_COUNTERS: usize = 2;
+/// The smallest memory the system hands out (a page): an earlier load's counters, made with
+/// fewer of them, are on a page of their own, so the later counters fit there too.
+const PAGE: usize = 0x1000;
+const _: () = assert!(COUNTERS * size_of::<u64>() <= PAGE);
 const COMMANDS_DROPPED: usize = 0;
 const IDS_DROPPED: usize = 1;
 
@@ -91,6 +98,21 @@ pub fn dropped() -> Dropped {
         commands: counters[COMMANDS_DROPPED].load(Ordering::Relaxed),
         creations: counters[IDS_DROPPED].load(Ordering::Relaxed),
     }
+}
+
+/// Every counter's count since the game started; none when the counters are not there.
+pub(crate) fn counts() -> Vec<u64> {
+    let at = COUNTERS_AT.load(Ordering::Acquire);
+    if at == 0 {
+        return Vec::new();
+    }
+    // SAFETY: as in `dropped`: the counters' memory, never freed, written only with locked
+    // increments.
+    let counters = unsafe { std::slice::from_raw_parts(at as *const AtomicU64, COUNTERS) };
+    counters
+        .iter()
+        .map(|counter| counter.load(Ordering::Relaxed))
+        .collect()
 }
 
 /// The counters' memory: an earlier load's, or new. 0 when there is none.
@@ -307,6 +329,7 @@ pub(crate) fn every_site_name() -> Vec<&'static str> {
         .chain(engine(BASE, SIZE, MEMORY))
         .chain(super::gearbox::gearbox(BASE))
         .chain(super::ped_health::ped_health(BASE))
+        .chain(missing_parts::sites(BASE, MEMORY))
         .map(|site| site.name)
         .chain(["target-scan list", NEW_OBJECT])
         .collect()

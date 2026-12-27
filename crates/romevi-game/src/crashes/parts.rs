@@ -1,0 +1,113 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+//! The crashes the guards put in by a near jump hold: the game reads through a part of an
+//! entity, a car or a person that is not there, or through a list or table entry that went
+//! away, or stops where it could wait. Each guard's crash offset is its guard's
+//! (`crate::guards::missing_parts::CRASHES`). None of these places was read in this build's own
+//! image yet: every guard checks the bytes at its site and its ways out, and stays out on any
+//! other bytes.
+
+use super::{Check, Crash, State};
+
+/// How most of them were reached.
+const MANY_ABOUT: &str = "many cars and people made and removed, not on demand (seen once)";
+/// How the ones found by reading the code were reached.
+const READ_ONLY: &str = "not seen; found by reading the same code as a crash that was";
+
+pub const CRASHES: &[Crash] = &[
+    Crash {
+        id: "entity-update-no-object",
+        offsets: &[0x3BE_2871],
+        what: "The entity update calls through an entity's object pointer, which is empty.",
+        cause: "The pointer is used without a look; the guard takes the update's own way past \
+                the call, as for an entity marked to be passed over.",
+        reproduce: MANY_ABOUT,
+        guard: Some("entity-update-no-object"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
+    Crash {
+        id: "wheel-car-instance-missing",
+        offsets: &[0x11_19BD],
+        what: "A wheel's update looks something up in its car's instance, which is missing.",
+        cause: "The lookup reads the instance without a look; the guard answers nothing found.",
+        reproduce: "many copies of cars made at once, not on demand (seen once)",
+        guard: Some("wheel-car-instance-missing"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
+    Crash {
+        id: "siren-control-part-missing",
+        offsets: &[0x3D2_051F],
+        what: "A setter of a car's controls, reached by the siren native, given no control part.",
+        cause: "A car just made has no control part yet; the guard returns without setting \
+                anything.",
+        reproduce: "the siren native on a car just made (seen once, in a player's report)",
+        guard: Some("siren-control-part-missing"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
+    Crash {
+        id: "siren-control-part-missing-2",
+        offsets: &[0x121_DDFF],
+        what: "The second setter of a car's controls given no control part.",
+        cause: "The same code as the first setter; the same guard.",
+        reproduce: READ_ONLY,
+        guard: Some("siren-control-part-missing-2"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
+    Crash {
+        id: "attach-mark-part-missing",
+        offsets: &[0x128_ACF0],
+        what: "Fastening an entity to one in another place marks a part the entity lacks.",
+        cause: "Most callers check for the part and this one does not; the guard returns \
+                without the mark.",
+        reproduce: "seconds after a player came near another who held something (seen once)",
+        guard: Some("attach-mark-part-missing"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
+    Crash {
+        id: "new-entity-bone-missing",
+        offsets: &[0xBA_4B35],
+        what: "Making a part of a new entity reads a bone's number through an empty pointer.",
+        cause: "The model's bone data is read without a look; the guard takes the function's \
+                way for a model without that bone.",
+        reproduce: "many cars made after a teleport, not on demand (seen once)",
+        guard: Some("new-entity-bone-missing"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
+    Crash {
+        id: "ped-writhe-part-missing",
+        offsets: &[0x44F_41A4],
+        what: "`IS_PED_IN_WRITHE` asked about a person without the part it reads.",
+        cause: "The native reads a flag of the part at once; the guard answers no.",
+        reproduce: "a script asking about a street person (seen in a player's report)",
+        guard: Some("ped-writhe-part-missing"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
+    Crash {
+        id: "task-tree-missing",
+        offsets: &[0x4F3_EA40],
+        what: "The search of a person's task tree, given no tree (`IS_PED_ACTIVE_IN_SCENARIO`).",
+        cause: "The native hands the tree on without a look; the guard finds no task.",
+        reproduce: READ_ONLY,
+        guard: Some("task-tree-missing"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
+    Crash {
+        id: "scenario-task-tree-missing",
+        offsets: &[0x4FE_B671],
+        what: "`GET_SCENARIO_POINT_TYPE_PED_IS_USING` asked about a person without a task tree.",
+        cause: "The native reads the tree without a look; the guard answers 0.",
+        reproduce: READ_ONLY,
+        guard: Some("scenario-task-tree-missing"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
+];

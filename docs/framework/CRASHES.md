@@ -52,6 +52,15 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 | `ranked-parts-full` | `+0x388B7C5` | The frame's list of ranked parts overruns. | `ranked parts` | stub test | guarded |
 | `vehicle-record-missing` | `+0x4FE1A18` | A vehicle's update without its records. | `vehicle record` | stub test | guarded |
 | `closest-vehicle-without-seats` | `+0x4AAD563` | `GET_CLOSEST_VEHICLE` near a vehicle without seats. | none | in the game | guarded |
+| `entity-update-no-object` | `+0x3BE2871` | The entity update calls through an entity's object pointer, which is empty. | `entity-update-no-object` | stub test | guarded |
+| `wheel-car-instance-missing` | `+0x1119BD` | A wheel's update looks something up in its car's instance, which is missing. | `wheel-car-instance-missing` | stub test | guarded |
+| `siren-control-part-missing` | `+0x3D2051F` | A setter of a car's controls, reached by the siren native, given no control part. | `siren-control-part-missing` | stub test | guarded |
+| `siren-control-part-missing-2` | `+0x121DDFF` | The second setter of a car's controls given no control part. | `siren-control-part-missing-2` | stub test | guarded |
+| `attach-mark-part-missing` | `+0x128ACF0` | Fastening an entity to one in another place marks a part the entity lacks. | `attach-mark-part-missing` | stub test | guarded |
+| `new-entity-bone-missing` | `+0xBA4B35` | Making a part of a new entity reads a bone's number through an empty pointer. | `new-entity-bone-missing` | stub test | guarded |
+| `ped-writhe-part-missing` | `+0x44F41A4` | `IS_PED_IN_WRITHE` asked about a person without the part it reads. | `ped-writhe-part-missing` | stub test | guarded |
+| `task-tree-missing` | `+0x4F3EA40` | The search of a person's task tree, given no tree (`IS_PED_ACTIVE_IN_SCENARIO`). | `task-tree-missing` | stub test | guarded |
+| `scenario-task-tree-missing` | `+0x4FEB671` | `GET_SCENARIO_POINT_TYPE_PED_IS_USING` asked about a person without a task tree. | `scenario-task-tree-missing` | stub test | guarded |
 | `list walk` | `+0x1EC8C2F` | A list walk reaches an entry that is gone. | `list walk` | stub test | guarded |
 | `part update` | `+0x506E0A0` | A part's update reads a part that is gone. | `part update` | stub test | guarded |
 | `empty getter` | `+0x4E3FA80` | A getter reads through an object that is empty. | `empty getter` | stub test | guarded |
@@ -186,6 +195,24 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 **`vehicle-record-missing`.** The update tests the first record only and reads the second unchecked. Reached: playing with other players near (crash reports).
 
 **`closest-vehicle-without-seats`.** Its filter reads the seat component lookup's answer unchecked; the call is repaired to give a blank component. Reached: the native near a vehicle without a seat component.
+
+**`entity-update-no-object`.** The pointer is used without a look; the guard takes the update's own way past the call, as for an entity marked to be passed over. Reached: many cars and people made and removed, not on demand (seen once).
+
+**`wheel-car-instance-missing`.** The lookup reads the instance without a look; the guard answers nothing found. Reached: many copies of cars made at once, not on demand (seen once).
+
+**`siren-control-part-missing`.** A car just made has no control part yet; the guard returns without setting anything. Reached: the siren native on a car just made (seen once, in a player's report).
+
+**`siren-control-part-missing-2`.** The same code as the first setter; the same guard. Reached: not seen; found by reading the same code as a crash that was.
+
+**`attach-mark-part-missing`.** Most callers check for the part and this one does not; the guard returns without the mark. Reached: seconds after a player came near another who held something (seen once).
+
+**`new-entity-bone-missing`.** The model's bone data is read without a look; the guard takes the function's way for a model without that bone. Reached: many cars made after a teleport, not on demand (seen once).
+
+**`ped-writhe-part-missing`.** The native reads a flag of the part at once; the guard answers no. Reached: a script asking about a street person (seen in a player's report).
+
+**`task-tree-missing`.** The native hands the tree on without a look; the guard finds no task. Reached: not seen; found by reading the same code as a crash that was.
+
+**`scenario-task-tree-missing`.** The native reads the tree without a look; the guard answers 0. Reached: not seen; found by reading the same code as a crash that was.
 
 **`list walk`.** The game reads through a pointer it does not check; the guard checks it and takes the function's own way out. Reached: playing with other players near (crash reports).
 

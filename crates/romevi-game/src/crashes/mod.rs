@@ -4,8 +4,9 @@
 //! The game's known crashes: where each faulted, why, how it is held and how it is checked.
 //!
 //! [`catalogue`] has the crashes the engine guards, the native checks and the script start
-//! limit hold, and those left open; [`guarded`] the crashes the older guards hold; [`unguarded`]
-//! the crashes no guard holds, which the framework does not reach or refuses. The three lists
+//! limit hold, and those left open; [`parts`] the crashes the guards put in by a near jump hold;
+//! [`guarded`] the crashes the older guards hold; [`unguarded`] the crashes no guard holds,
+//! which the framework does not reach or refuses, or which are still open. The four lists
 //! together are [`crashes`]; [`known`] finds the crash at an offset for the framework's log, and
 //! [`document`] writes the table `docs/framework/CRASHES.md` holds.
 
@@ -13,6 +14,7 @@ pub mod catalogue;
 #[cfg(test)]
 mod catalogue_tests;
 pub mod guarded;
+pub mod parts;
 pub mod unguarded;
 
 /// How a crash's fix is checked.
@@ -67,6 +69,7 @@ pub fn at(base: u64, at: u64) -> Option<&'static Crash> {
 pub fn crashes() -> impl Iterator<Item = &'static Crash> {
     catalogue::CRASHES
         .iter()
+        .chain(parts::CRASHES.iter())
         .chain(guarded::CRASHES.iter())
         .chain(unguarded::CRASHES.iter())
 }

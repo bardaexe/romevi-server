@@ -789,6 +789,41 @@ To confirm in the game: every guard says `the guard is in` at start; no crash at
 in play with other players, model changes near traffic and a hundred and more vehicles made at
 once.
 
+### Guards put in by a near jump
+
+Our absolute jump takes 14 bytes, more than many places of the game's code have in whole
+instructions. `guards/near_jumps.rs` puts a guard in by a `jmp rel32` (5 bytes, the rest of the
+replaced instructions filled with `nop`) to a stub placed within a gigabyte below the image, as
+`near_calls.rs` places its stubs; the stub goes on with absolute jumps. The rules are those of
+every guard: only over this build's exact bytes, with the bytes after them and at every way out
+checked too; written while every other thread is stopped and none is inside the bytes; a near
+jump to a copy of the stub is in from an earlier load and left as it is, any other jump is
+another hook's. A branch from elsewhere into the middle of the replaced bytes is what no byte
+check can see: each guard's file says what is known of that at its site.
+
+The guards of this kind are listed in `guards/missing_parts.rs`, each in its subject's file. Each
+counts what it caught in the engine's counter memory (one u64 per guard after the engine's two),
+and the frame logs a guard's count at the first look and when it grew
+(`crash guard NAME: N caught since the game started`).
+
+| Guard | Where | What it does instead of crashing |
+|---|---|---|
+| `entity-update-no-object` | the entity update (`+0x395D732`) | an entity whose object pointer is nothing but its tags goes past the call that reads it, as an entity marked to be passed over does |
+| `wheel-car-instance-missing` | a wheel's lookup (`+0x1119BD`) | a car without its instance has nothing found |
+| `siren-control-part-missing`, `-2` | two setters of a car's controls (`+0x3D20500`, `+0x121DDE0`) | return at once without the control part |
+| `attach-mark-part-missing` | the fastening's mark (`+0x128ACF0`) | returns at once without the part |
+| `new-entity-bone-missing` | a new entity's bone number (`+0xBA4B32`) | an empty bone pointer takes the way of a model without that bone (-1) |
+| `ped-writhe-part-missing` | `IS_PED_IN_WRITHE` (`+0x44F41A4`) | answers no without the part |
+| `task-tree-missing` | the task tree search (`+0x4F3EA40`) | finds nothing without a tree |
+| `scenario-task-tree-missing` | `GET_SCENARIO_POINT_TYPE_PED_IS_USING` (`+0x4FEB66A`) | answers 0 without a tree |
+
+None of these places was read in this build's own image yet. To confirm, before or right after
+they are merged: someone with the game reads each function (the bytes, that nothing branches
+into the replaced bytes, that each way out leaves the stack and the saved registers right); in
+the game, every one says `the guard is in`, a session with two games, shared streets, far
+teleports, fastenings and sirens runs as before, and any count that rises is noted with what
+was going on.
+
 ## Every style on every body: the kit store and street people's outfits
 
 From ExtendedShops (https://github.com/iMex6K/ExtendedShops, commit `1e21ca9e`, GPL-3.0), for
