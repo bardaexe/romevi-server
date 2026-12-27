@@ -1,0 +1,135 @@
+{
+  "machine": "Intel64 Family 6 Model 158 Stepping 13, GenuineIntel, 8 processors, Windows",
+  "lines": {
+    "one lane, 512 players, crowds of 1, lanes 1": {
+      "name": "one lane",
+      "players": 512,
+      "crowd": 1,
+      "lanes": 1,
+      "syncs_a_second": 333621,
+      "work_us": 2.99,
+      "under_lock_us": 2.03,
+      "waited_us": 0.0
+    },
+    "one lane, 512 players, crowds of 16, lanes 1": {
+      "name": "one lane",
+      "players": 512,
+      "crowd": 16,
+      "lanes": 1,
+      "syncs_a_second": 108264,
+      "work_us": 9.23,
+      "under_lock_us": 3.22,
+      "waited_us": 0.0
+    },
+    "one lane, 512 players, crowds of 64, lanes 1": {
+      "name": "one lane",
+      "players": 512,
+      "crowd": 64,
+      "lanes": 1,
+      "syncs_a_second": 35535,
+      "work_us": 28.14,
+      "under_lock_us": 8.47,
+      "waited_us": 0.0
+    },
+    "one lane, 512 players, crowds of 128, lanes 1": {
+      "name": "one lane",
+      "players": 512,
+      "crowd": 128,
+      "lanes": 1,
+      "syncs_a_second": 24701,
+      "work_us": 40.48,
+      "under_lock_us": 17.03,
+      "waited_us": 0.01
+    },
+    "one lane, 512 players, crowds of 256, lanes 1": {
+      "name": "one lane",
+      "players": 512,
+      "crowd": 256,
+      "lanes": 1,
+      "syncs_a_second": 15301,
+      "work_us": 65.35,
+      "under_lock_us": 36.62,
+      "waited_us": 0.0
+    },
+    "spread, 2048 players, crowds of 16, lanes 1": {
+      "name": "spread",
+      "players": 2048,
+      "crowd": 16,
+      "lanes": 1,
+      "syncs_a_second": 99905,
+      "work_us": 10.0,
+      "under_lock_us": 3.88,
+      "waited_us": 0.01
+    },
+    "spread, 2048 players, crowds of 16, lanes 2": {
+      "name": "spread",
+      "players": 2048,
+      "crowd": 16,
+      "lanes": 2,
+      "syncs_a_second": 178909,
+      "work_us": 10.61,
+      "under_lock_us": 4.17,
+      "waited_us": 0.56
+    },
+    "spread, 2048 players, crowds of 16, lanes 4": {
+      "name": "spread",
+      "players": 2048,
+      "crowd": 16,
+      "lanes": 4,
+      "syncs_a_second": 224935,
+      "work_us": 11.66,
+      "under_lock_us": 4.93,
+      "waited_us": 5.98
+    },
+    "spread, 2048 players, crowds of 16, lanes 8": {
+      "name": "spread",
+      "players": 2048,
+      "crowd": 16,
+      "lanes": 8,
+      "syncs_a_second": 145869,
+      "work_us": 12.69,
+      "under_lock_us": 5.75,
+      "waited_us": 40.22
+    },
+    "spread, 2048 players, crowds of 64, lanes 1": {
+      "name": "spread",
+      "players": 2048,
+      "crowd": 64,
+      "lanes": 1,
+      "syncs_a_second": 34298,
+      "work_us": 29.15,
+      "under_lock_us": 9.27,
+      "waited_us": 0.01
+    },
+    "spread, 2048 players, crowds of 64, lanes 2": {
+      "name": "spread",
+      "players": 2048,
+      "crowd": 64,
+      "lanes": 2,
+      "syncs_a_second": 65062,
+      "work_us": 30.03,
+      "under_lock_us": 9.59,
+      "waited_us": 0.67
+    },
+    "spread, 2048 players, crowds of 64, lanes 4": {
+      "name": "spread",
+      "players": 2048,
+      "crowd": 64,
+      "lanes": 4,
+      "syncs_a_second": 116154,
+      "work_us": 31.12,
+      "under_lock_us": 10.12,
+      "waited_us": 3.08
+    },
+    "spread, 2048 players, crowds of 64, lanes 8": {
+      "name": "spread",
+      "players": 2048,
+      "crowd": 64,
+      "lanes": 8,
+      "syncs_a_second": 78758,
+      "work_us": 33.29,
+      "under_lock_us": 11.22,
+      "waited_us": 64.5
+    }
+  }
+}

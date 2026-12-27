@@ -42,7 +42,7 @@
 - 16 more of the game's native functions are available to resources.
 - `Native.Struct` works for many more natives: about 150 structs are described field by field in the reference.
 - Resources can open, shut, read and take off every door of a vehicle, numbers 0 to 31, not only the first six.
-- A server takes up to 2048 players. How many yours carries depends on its PC, your resources and how many players are in one place. In our test 512 simulated players spread out in small groups kept the full pace; in crowds of 128 they did not.
+- A server takes up to 2048 players. How many yours carries depends on its PC, your resources and how many players are in one place. In our test 512 simulated players kept the full pace, spread out in small groups or standing in crowds of 128, also with 8 of each crowd talking at once; that last case used nearly all of the four processor cores the server had there. More than 512 were not measured.
 - The server answers its players on several processor cores, as many as they need at a time, the network's encryption and speech included; resources' scripts still run one piece at a time. `server.threads` in server.toml limits it, and `status` on the console shows how busy it is.
 - Signed-in players count per account, not per address, so any number of them can share one address.
 - You can set how many connections one address may open at once, up to 4160: `connections_per_address` under `[players]`. The log says when that limit turns connections away.
