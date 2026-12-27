@@ -76793,7 +76793,7 @@
         "confidence": "traced",
         "aliases": [],
         "refused": null,
-        "limit": "A resource may not give `expressionType` less than 0 or more than 5: a material has six expression types.",
+        "limit": "A resource may not give `expressionType` less than 0 or more than 4: an entity names five looks beside its first.",
         "fully_documented": true,
         "docs_page": "docs/natives/ENTITY.md",
         "examples": []

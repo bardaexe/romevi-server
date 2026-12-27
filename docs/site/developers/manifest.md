@@ -173,7 +173,8 @@ the server reads every movie and refuses the resource, naming the tag and where 
   (`gamepad_icons.gfx`);
 - is compressed (its first three bytes must be `GFX` or `FWS`; a compressed file starts with `C`
   or `Z`), or does not declare
-  ActionScript 3 (its first tag is `FileAttributes` with the ActionScript 3 flag);
+  ActionScript 3 (its first tag, after an exporter's own `ExporterInfo`, is `FileAttributes` with
+  the ActionScript 3 flag);
 - is over 1 MiB, or the resource's movies are over 2 MiB together.
 
 A resource lists up to 8 movies; they need not be listed in `files` again. Players download them

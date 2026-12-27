@@ -159,10 +159,6 @@ const TRANSIENT: &str = "a player has 64 of these flags";
 const ENTRANCES: f64 = 23.0;
 const ENTRANCE: &str = "a junction has at most 23 entrances";
 
-/// The expression types of an entity's material: six to a set (`+0x3C24A35`).
-const EXPRESSIONS: f64 = 6.0;
-const EXPRESSION: &str = "a material has six expression types";
-
 /// A pool table's balls: sixteen records of `0xBB90` bytes from `+0x1700` to `+0xBD000`.
 const BALLS: f64 = 16.0;
 const BALL: &str = "a pool table has 16 balls";
@@ -184,8 +180,9 @@ const TYRE: &str = "the game has the tyre presets 0 to 3, and -1 for none";
 const KEY_SET_COUNTS: f64 = 33.0;
 const KEY_SET: &str = "a key set made here has at most 32 entries";
 
-/// The looks an entity's drawn part names after its first: `_SET_MATERIAL_VECTOR_FOR_ENTITY` reads
-/// the byte at `+0x19` plus the index of a set of six (`+0x18` is the first, `+0x3C24930`).
+/// The looks an entity's drawn part names after its first: `_SET_MATERIAL_VECTOR_FOR_ENTITY` and
+/// `_SET_MATERIAL_FILL_LEVEL_FOR_ENTITY` read the byte at `+0x19` plus the index of a set of six
+/// (`+0x18` is the first; `+0x3C24930`, `+0x3C249E0`).
 const LOOKS_AFTER_FIRST: f64 = 5.0;
 const LOOK: &str = "an entity names five looks beside its first";
 
@@ -435,8 +432,8 @@ pub const INDEX_LIMITS: &[Limit] = &[
     index(
         "_SET_MATERIAL_FILL_LEVEL_FOR_ENTITY",
         1,
-        EXPRESSIONS,
-        EXPRESSION,
+        LOOKS_AFTER_FIRST,
+        LOOK,
     ),
     index(
         "_SET_MATERIAL_VECTOR_FOR_ENTITY",

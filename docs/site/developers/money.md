@@ -26,11 +26,17 @@ database, across visits and restarts. Your resources read and change them with m
 
 The player's game shows the server's money as its own. When a player joins, when they are back
 in the world after dying, and whenever their balance changes, the server's cash is written into
-the game's wallet and the server's bank into the game's bank, so the HUD, the shops and the cash
-machines see the amounts your server keeps. When the game changes its own money (a pickup, a
-shop, a robbery, a cash machine), it reports the change to the server, which treats it as a
+the game's wallet and the server's bank into the game's bank, so the HUD and the shops see the
+amounts your server keeps. When the game changes its own money (a pickup, a shop, a robbery), it
+reports the change to the server, which treats it as a
 [change the game made](#refusing-what-the-game-does): your resources may refuse it, and then the
 game gets the server's balances back.
+
+**The game's own cash machines serve nobody yet.** They stand on the map, but the game turns every
+player away with "You need a bank account to use ATMs", whatever the server's bank holds. Until that
+changes, let players move their money in a page of your own: with `atms = false` under `[places]`,
+put it at the machines yourself ([Pages in the world](world-pages.md#at-one-of-the-maps-own-props)).
+What this page says about transfers at a cash machine counts once the game serves players there.
 
 - **The game's bank is set the game's own way.** When the game's bank holds less than the
   server's, the difference is paid in through the game's own bank transaction; when it holds

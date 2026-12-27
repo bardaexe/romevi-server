@@ -258,8 +258,11 @@ the page. Which models carry a screen, and which machines the game's own cash ma
 the developer's to choose.
 
 - The game still runs everything around the screen: the walk-up, the camera, the player's hand
-  and the way out. For the game's cash machines that means `atms` must be **on** in
-  `server.toml`: with it off the game never walks the player up, and no screen is put up.
+  and the way out. **The game's own cash machines put up no screen yet:** the game turns every
+  player away there ("You need a bank account to use ATMs"), so a page set on their models is not
+  seen. For a bank of your own, put the page at the machine yourself
+  ([At one of the map's own props](#at-one-of-the-maps-own-props)). Once the game serves players
+  there, `atms` must be **on** in `server.toml`: with it off the game never walks the player up.
 - `models` is one model or a list of up to 8, by name or 64-bit key. A model is one DUI's at a
   time: another DUI of the same resource takes it over, another resource's raises. A game has
   at most 4 DUIs on models' screens.
@@ -294,8 +297,8 @@ end)
 BankScreen:RunForAll()
 ```
 
-The model names above are props of the game's cash machines as the docs' catalog lists them;
-whether each carries the screen has to be seen in the game.
+The model names above are props of the game's cash machines as the docs' catalog lists them. They
+show how the call is written; the page appears there once the game serves players at them.
 
 ### A screen the player uses
 
@@ -349,8 +352,8 @@ Nui.OnCallback('deposit', function(player, data)
 end)
 ```
 
-The package's example resources include a whole bank page as `atm-screen`. A screen the player
-uses is new and still needs checking in the game.
+The package's example resources include a whole bank page as `atm-screen`. It waits for the game's
+cash machines too. A screen the player uses has not been checked in the game yet.
 
 ### Finding the models that carry a screen
 

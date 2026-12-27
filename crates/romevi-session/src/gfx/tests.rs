@@ -256,3 +256,38 @@ fn a_movie_name_ends_in_gfx_or_swf() {
     assert!(check_name("hud/speed.png").is_err());
     assert!(check_name("../speed.gfx").is_err());
 }
+
+/// The place of the test movies' first tag.
+const FIRST_TAG: usize = 8 + STAGE.len() + 4;
+
+#[test]
+fn a_movie_is_loaded_as_an_exported_one_whatever_wrote_it() {
+    for signature in [b"GFX", b"FWS"] {
+        let written = movie_with(signature, AS3, &[shape()]);
+        let loaded = as_loaded(&written).expect("a whole movie");
+        assert_eq!(&loaded[..4], b"GFX\x0a", "the version stays");
+        let first = u16::from_le_bytes([loaded[FIRST_TAG], loaded[FIRST_TAG + 1]]);
+        assert_eq!(first >> 6, 1000, "the exporter's tag is first");
+        let tag_length = 2 + usize::from(first & 0x3F);
+        assert_eq!(loaded[FIRST_TAG + tag_length..], written[FIRST_TAG..]);
+        assert_eq!(loaded[8..FIRST_TAG], written[8..FIRST_TAG]);
+        // The header's length is right again, and the check takes it.
+        assert_eq!(check(&loaded), check(&written));
+        // An exported movie stays as it is.
+        assert_eq!(as_loaded(&loaded), Some(loaded.clone()));
+    }
+}
+
+#[test]
+fn bytes_that_end_in_the_header_are_no_movie_to_load() {
+    let written = movie(&[]);
+    for length in 0..FIRST_TAG + 2 {
+        assert_eq!(as_loaded(&written[..length]), None, "{length} bytes");
+    }
+}
+
+#[test]
+fn an_exporters_tag_does_not_stand_in_for_file_attributes() {
+    let as2 = as_loaded(&movie_with(b"GFX", AS2, &[])).expect("a whole movie");
+    assert_eq!(check(&as2), Err(Refusal::NotActionScript3));
+}

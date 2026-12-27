@@ -162,6 +162,13 @@ pub const MOVIE_CAPTURE: Slot = slot("movie: capture", MOVIE_TABLE, 0xB8, 0x515_
 pub const MOVIE_CAPTURE_THREAD: Slot = slot("movie: capture thread", MOVIE_TABLE, 0xC8, 0x5F1_AF30);
 /// Shut its rendering down (`fn(movie, wait: u8)`).
 pub const MOVIE_SHUTDOWN: Slot = slot("movie: shut rendering down", MOVIE_TABLE, 0xD8, 0x5E5_77D0);
+/// Whether the render thread has let go of a movie shut down (`fn(movie) -> u8`).
+pub const MOVIE_SHUT: Slot = slot(
+    "movie: rendering is shut down",
+    MOVIE_TABLE,
+    0xE0,
+    0x1AB_9A00,
+);
 /// The background's alpha (`fn(movie, alpha: f32)`).
 pub const MOVIE_BACKGROUND_ALPHA: Slot =
     slot("movie: background alpha", MOVIE_TABLE, 0x100, 0x20F_FB00);
@@ -203,13 +210,14 @@ pub const DRAWABLE_SIZE: Slot = slot(
 );
 
 /// Every class slot this module calls through or copies.
-pub const SLOTS: [&Slot; 17] = [
+pub const SLOTS: [&Slot; 18] = [
     &MOVIE_DEFINITION,
     &MOVIE_SET_VIEWPORT,
     &MOVIE_ADVANCE,
     &MOVIE_CAPTURE,
     &MOVIE_CAPTURE_THREAD,
     &MOVIE_SHUTDOWN,
+    &MOVIE_SHUT,
     &MOVIE_BACKGROUND_ALPHA,
     &MOVIE_SETTING,
     &ROOT_SET,

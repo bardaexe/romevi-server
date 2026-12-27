@@ -12,10 +12,9 @@ use std::sync::Arc;
 use romevi_session::gfx::{calls, limits};
 use serde_json::Value;
 
-/// Frames after a movie left the screen before its rendering is shut down (the game's three
-/// command buffers, and one more), and frames after that before it is released.
-pub(super) const SHUT_DOWN_AFTER: u32 = 4;
-pub(super) const RELEASE_AFTER: u32 = 8;
+/// Frames after a movie left the draw list before it is released (the game's three command buffers,
+/// and one more).
+pub(super) const RELEASE_AFTER: u32 = 4;
 
 /// The game's player, as the movies use it.
 pub(crate) trait Player {
@@ -39,9 +38,13 @@ pub(crate) trait Player {
     ) -> Result<Value, String>;
     /// One frame of `seconds`.
     fn advance(&mut self, movie: &mut Self::Movie, seconds: f32) -> Result<(), String>;
-    /// Off the screen for good (its last draws may still be under way).
-    fn unlist(&mut self, movie: &mut Self::Movie);
+    /// Off the screen for good: the render thread is asked to let go of it. It hears that when it
+    /// next comes to draw the movie, so the movie stays in the draw list until then.
     fn shut_down(&mut self, movie: &mut Self::Movie);
+    /// Whether the render thread has let go of a movie shut down.
+    fn is_shut_down(&mut self, movie: &mut Self::Movie) -> bool;
+    /// Out of the draw list (its last draws may still be under way).
+    fn unlist(&mut self, movie: &mut Self::Movie);
     fn release(&mut self, movie: Self::Movie);
     /// Once a frame, after every movie advanced.
     fn frame(&mut self) {}
@@ -62,10 +65,11 @@ struct Live<M> {
     calls: usize,
 }
 
-/// A movie deleted, waiting for its release.
+/// A movie shut down, waiting for its release.
 struct Leaving<M> {
     movie: M,
-    frames: u32,
+    /// Frames since it left the draw list; none while the render thread still has it.
+    unlisted: Option<u32>,
 }
 
 pub(crate) struct Movies<P: Player> {
@@ -194,10 +198,10 @@ impl<P: Player> Movies<P> {
             return false;
         }
         if let Some(mut live) = self.live.remove(&id) {
-            self.player.unlist(&mut live.movie);
+            self.player.shut_down(&mut live.movie);
             self.leaving.push(Leaving {
                 movie: live.movie,
-                frames: 0,
+                unlisted: None,
             });
         }
         true
@@ -227,7 +231,7 @@ impl<P: Player> Movies<P> {
     }
 
     /// One frame: the movies made again if the game rebuilt its UI, every movie advanced, the
-    /// deleted ones shut down and released in their time. What went wrong, for the log.
+    /// deleted ones released once the render thread let go of them. What went wrong, for the log.
     pub(crate) fn tick(&mut self, seconds: f32) -> Vec<String> {
         let mut problems = Vec::new();
         let screen = self.player.screen();
@@ -254,7 +258,7 @@ impl<P: Player> Movies<P> {
             let Some(mut live) = self.live.remove(&id) else {
                 continue;
             };
-            self.player.unlist(&mut live.movie);
+            self.player.shut_down(&mut live.movie);
             let old = std::mem::take(&mut live.sets);
             let bytes = self
                 .files
@@ -268,14 +272,14 @@ impl<P: Player> Movies<P> {
             else {
                 self.leaving.push(Leaving {
                     movie: live.movie,
-                    frames: 0,
+                    unlisted: None,
                 });
                 continue;
             };
             let before = std::mem::replace(&mut live.movie, movie);
             self.leaving.push(Leaving {
                 movie: before,
-                frames: 0,
+                unlisted: None,
             });
             let replayed = self.player.show(&mut live.movie, live.shown);
             let replayed = old.iter().fold(replayed, |done, (path, value)| {
@@ -292,14 +296,22 @@ impl<P: Player> Movies<P> {
 
     fn release_leaving(&mut self) {
         for leaving in &mut self.leaving {
-            leaving.frames += 1;
-            if leaving.frames == SHUT_DOWN_AFTER {
-                self.player.shut_down(&mut leaving.movie);
+            match &mut leaving.unlisted {
+                Some(frames) => *frames += 1,
+                None if self.player.is_shut_down(&mut leaving.movie) => {
+                    self.player.unlist(&mut leaving.movie);
+                    leaving.unlisted = Some(0);
+                }
+                None => {}
             }
         }
         let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.leaving)
             .into_iter()
-            .partition(|leaving| leaving.frames >= RELEASE_AFTER);
+            .partition(|leaving| {
+                leaving
+                    .unlisted
+                    .is_some_and(|frames| frames >= RELEASE_AFTER)
+            });
         self.leaving = kept;
         for leaving in gone {
             self.player.release(leaving.movie);

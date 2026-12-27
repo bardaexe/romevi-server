@@ -37,6 +37,15 @@ const STILL_SPEED: f32 = 1e-3;
 /// A fire ordered on the ground is not started again where one burns this near, in metres: the
 /// server orders a lasting fire again from time to time, and it only lights one that went out.
 const ALREADY_BURNING: f32 = 3.0;
+/// How long a fire on the ground has to burn, in seconds, and how strong it is, as
+/// `START_SCRIPT_FIRE` takes them (the game's scripts pass 60 and 5). Seen on a road: 1 and 1
+/// is out in 4 seconds and shows next to nothing.
+const FIRE_BURNS: f32 = 30.0;
+const FIRE_STRENGTH: f32 = 5.0;
+/// The ground a fire is lit on is looked for from this high above its place, and taken when it is at
+/// most this far under it, in metres.
+const LOOK_FROM: f32 = 1.0;
+const FALLS_AT_MOST: f32 = 5.0;
 
 pub(super) fn vector(v: [f32; 3]) -> Value {
     json!({"x": v[0], "y": v[1], "z": v[2]})
@@ -299,14 +308,13 @@ fn ignite(
         // Burning players not shown here burn nowhere; a shared vehicle this game has no copy
         // of burns where it is said to be, unless it burns there already.
         None if player.is_none() => {
+            // In the air a fire burns unseen: a place is often a player's, a metre above the ground.
+            let at = on_the_ground(game, at);
             let burning = game
                 .int(native!("GET_NUMBER_OF_FIRES_IN_RANGE"), &burning_args(at))
                 .is_some_and(|fires| fires > 0);
             if !burning {
-                game.run(
-                    native!("START_SCRIPT_FIRE"),
-                    &[vector(at), json!(1.0), json!(""), json!(1.0), json!(0)],
-                );
+                game.run(native!("START_SCRIPT_FIRE"), &fire_args(at));
             }
         }
         None => {}
@@ -314,6 +322,50 @@ fn ignite(
     if let Ok(mut local) = LOCAL.lock() {
         local.remember(at, false, now);
     }
+}
+
+/// `at` moved down to the ground under it, where the game finds one near.
+fn on_the_ground(game: &Game, at: [f32; 3]) -> [f32; 3] {
+    let seen = game.call(
+        native!("GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD"),
+        &ground_args(at),
+    );
+    match seen.as_deref() {
+        Some([found, height, ..]) if found.as_bool() == Some(true) => {
+            lit_at(at, height.as_f64().map(|height| height as f32))
+        }
+        _ => at,
+    }
+}
+
+/// `GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD`'s arguments: the ground under `at`.
+pub(super) fn ground_args(at: [f32; 3]) -> [Value; 3] {
+    [
+        vector([at[0], at[1], at[2] + LOOK_FROM]),
+        json!({"out": "float"}),
+        json!({"out": "vector3"}),
+    ]
+}
+
+/// Where a fire asked for at `at` is lit when the ground there is at `ground`.
+pub(super) fn lit_at(at: [f32; 3], ground: Option<f32>) -> [f32; 3] {
+    match ground {
+        Some(ground) if (at[2] - FALLS_AT_MOST..=at[2] + LOOK_FROM).contains(&ground) => {
+            [at[0], at[1], ground]
+        }
+        _ => at,
+    }
+}
+
+/// `START_SCRIPT_FIRE`'s arguments: a fire on the ground at `at`.
+pub(super) fn fire_args(at: [f32; 3]) -> [Value; 5] {
+    [
+        vector(at),
+        json!(FIRE_BURNS),
+        json!(""),
+        json!(FIRE_STRENGTH),
+        json!(0),
+    ]
 }
 
 /// `GET_NUMBER_OF_FIRES_IN_RANGE`'s arguments: the fires within [`ALREADY_BURNING`] of `at`.

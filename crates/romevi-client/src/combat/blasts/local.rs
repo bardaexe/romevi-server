@@ -34,6 +34,9 @@ const SPREAD_TIME: Duration = Duration::from_secs(20);
 /// An explosion this near one this game already has, this soon, is the same one's chain.
 const CHAIN_REACH: f32 = 5.0;
 
+/// A fire ordered this near a known one is the same, in metres.
+const SAME_FIRE: f32 = 0.1;
+
 pub(super) const CHAIN_TIME: Duration = Duration::from_secs(2);
 
 /// Places kept for [`SPREAD_REACH`].
@@ -117,6 +120,11 @@ impl Local {
     }
 
     pub(super) fn remember(&mut self, at: [f32; 3], explosion: bool, now: Instant) {
+        // A lasting fire is ordered again and again: one entry, not one for each order.
+        if !explosion {
+            self.known
+                .retain(|(place, _, was)| *was || distance(*place, at) > SAME_FIRE);
+        }
         if self.known.len() == KNOWN {
             self.known.pop_front();
         }

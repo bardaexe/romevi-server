@@ -98,13 +98,15 @@ Their damage is computed as any other's. An explosion or a fire of a resource go
 
 ### Fires that last
 
-A fire without a duration is shown once to the games within 250 m, and the server keeps it for
+A fire is lit on the ground under the place you give, up to 5 m below it, so a player's own
+position will do. A fire without a duration is shown once to the games within 250 m, and the server keeps it for
 its damage for 20 seconds; a player who comes near later does not see it. A fire with a duration
 is the server's for that long:
 
 - every game within 250 m is shown it, and a player who comes near later is shown it on arrival;
-- a game near it is told to light it again every 20 seconds, which lights it only where the game
-  let it burn out, so it keeps burning however long the game's own fire lasts;
+- a game near it is told to light it again every 5 seconds, which lights it only where the game
+  let it burn out, so it keeps burning however long the game's own fire lasts. Its flames die down
+  about every 20 seconds and are up again a few seconds later;
 - whoever comes into it is set alight, by the same rules as any other fire, for as long as it
   lasts, and its owner is blamed;
 - when its time is up, when [`World.StopFire`](ref:function/World.StopFire) or

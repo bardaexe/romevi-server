@@ -99,11 +99,10 @@ pub(crate) const MAX_FIRE_SECONDS: u32 = 600;
 pub(crate) const MAX_LASTING_FIRES: usize = 32;
 /// Lasting fires one resource keeps at once.
 pub(crate) const MAX_LASTING_FIRES_PER_RESOURCE: usize = 16;
-/// A game near a lasting fire is ordered to light it again this long after the last time. How
-/// long a script fire burns in the game by itself is not known yet (to be checked in the game):
-/// this is [`FIRE_LIFE`], and an order where the fire still burns starts nothing (the game
-/// checks), so a shorter time costs only orders.
-pub(crate) const RELIGHT_EVERY: Duration = FIRE_LIFE;
+/// A game near a lasting fire is ordered to light it again this long after the last time. A fire
+/// goes out by itself in the game after about [`FIRE_LIFE`]; an order where it still burns starts
+/// nothing (the game checks), so this is the longest a lasting fire is out.
+pub(crate) const RELIGHT_EVERY: Duration = Duration::from_secs(5);
 /// A lasting fire that ends is put out this far round its place: as far as the game's fire is
 /// taken to spread from it (the game's own `SPREAD_REACH`).
 pub(crate) const FIRE_OUT_REACH: f32 = 10.0;

@@ -314,9 +314,10 @@ Where things happen:
    gets as its projectile, or as `ExplosionArgs+0x20`, so a detonation finds its launch. That
    `SHOOT_SINGLE_BULLET_BETWEEN_COORDS` with a launcher or thrown weapon makes a projectile
    owned by the stand-in, and that its blocked detonation leaves nothing behind; that
-   `_REMOVE_ALL_PROJECTILES_OWNED_BY_PED` removes it. The arguments of `START_SCRIPT_FIRE`
-   (`p4`, the sound set, `p7`, `p8`) and `START_ENTITY_FIRE` (intensity, bone, flags), which
-   the client fills with 1, "", 1, 0 and 1, 0, 0. And this build's explosion type numbers, which
+   `_REMOVE_ALL_PROJECTILES_OWNED_BY_PED` removes it. The arguments of `START_ENTITY_FIRE`
+   (intensity, bone, flags), which the client fills with 1, 0, 0 (a player burns for 3 seconds,
+   with 100 as well). `START_SCRIPT_FIRE`'s first is how long it burns, in seconds, its second how
+   strong; a fire a metre above the ground burns unseen. And this build's explosion type numbers, which
    the server's table takes as the previous game's.
 
 ## 8. The join's loading screen

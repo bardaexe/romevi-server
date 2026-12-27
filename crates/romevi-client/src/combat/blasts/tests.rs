@@ -22,7 +22,10 @@ use romevi_session::order::{BLAST_REFUSED as REFUSED, EXPLOSION, FIRE, FIRE_OUT,
 fn read(order: &Option<romevi_session::Order>) -> Option<Order> {
     order.as_ref().and_then(super::orders::read)
 }
-use super::tick::{COPY_RANGE, burning_args, copy_args, explosion_args, put_out_args, vector};
+use super::tick::{
+    COPY_RANGE, burning_args, copy_args, explosion_args, fire_args, ground_args, lit_at,
+    put_out_args, vector,
+};
 
 const ME: u64 = 0x1000;
 const ROCKET: u64 = 0x5000;
@@ -480,15 +483,10 @@ fn the_natives_the_orders_call_take_these_arguments() {
         "START_ENTITY_FIRE",
         &[ped.clone(), json!(1.0), json!(0), json!(0)],
     );
+    check("START_SCRIPT_FIRE", &fire_args([1.0; 3]));
     check(
-        "START_SCRIPT_FIRE",
-        &[
-            vector([1.0; 3]),
-            json!(1.0),
-            json!(""),
-            json!(1.0),
-            json!(0),
-        ],
+        "GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD",
+        &ground_args([1.0; 3]),
     );
     check(
         "_REMOVE_ALL_PROJECTILES_OWNED_BY_PED",
@@ -531,4 +529,29 @@ fn a_fire_put_out_is_read_within_its_radii_and_forgotten_here() {
     assert_eq!(local.fires().collect::<Vec<_>>(), [[50.0, 0.0, 0.0]]);
     // What it forgot no longer covers a fire seen there.
     assert!(!local.consequence([0.0; 3], false, now));
+}
+
+/// A player's place is a metre above the ground, and a fire up there burns unseen.
+#[test]
+fn a_fire_is_lit_on_the_ground_near_its_place() {
+    let at = [10.0, 20.0, 3.0];
+    assert_eq!(lit_at(at, Some(2.0)), [10.0, 20.0, 2.0]);
+    assert_eq!(lit_at(at, Some(3.5)), [10.0, 20.0, 3.5]);
+    // Too far down, or none found: where it was asked for.
+    assert_eq!(lit_at(at, Some(-30.0)), at);
+    assert_eq!(lit_at(at, Some(f32::NAN)), at);
+    assert_eq!(lit_at(at, None), at);
+}
+
+/// A lasting fire is ordered every few seconds: it must not push the other places out.
+#[test]
+fn a_fire_ordered_again_is_remembered_once() {
+    let now = Instant::now();
+    let mut local = Local::new();
+    local.remember([50.0, 0.0, 0.0], false, now);
+    for _ in 0..1000 {
+        local.remember([0.0; 3], false, now);
+    }
+    assert!(local.consequence([50.0, 0.0, 0.0], false, now));
+    assert!(local.consequence([0.0; 3], false, now));
 }

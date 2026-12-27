@@ -682,9 +682,8 @@ working: without a handler of `Player.OnConnecting`, players join as before.
 
 ### The game's own money
 
-A player's game shows the server's cash and bank as its own money: its HUD, its cash machines
-and its shops read what the server keeps. What the game changes by itself (a cash machine,
-money it hands out or takes) is reported to the server, which takes it or gives the game its
+A player's game shows the server's cash and bank as its own money: its HUD and its shops read
+what the server keeps. What the game changes by itself (money it hands out or takes) is reported to the server, which takes it or gives the game its
 balance back. Nothing renamed; nothing you have stops working.
 
 | Where | What changed | What you do |

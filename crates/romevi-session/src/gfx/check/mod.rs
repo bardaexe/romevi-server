@@ -13,7 +13,7 @@
 //! - data the player may run or open: `DefineBinaryData` (87), and the images, gradients and
 //!   sounds a movie names as outside files (the player's own tags 1001, 1003, 1006, 1007, 1009);
 //! - imports from any name but the game's font library and icon movie ([`limits::IMPORTS`]);
-//! - a movie whose first tag does not declare ActionScript 3 (the game's player has no
+//! - a movie whose first tag (after an exporter's own, `ExporterInfo`) does not declare ActionScript 3 (the game's player has no
 //!   ActionScript 2), compressed movies, and broken lengths.
 
 use super::limits;
@@ -34,6 +34,8 @@ mod tag {
     pub const DO_ABC_OLD: u16 = 72;
     pub const DO_ABC: u16 = 82;
     pub const DEFINE_BINARY_DATA: u16 = 87;
+    /// The player's own tag that says which tool wrote the movie: a `GFX` file starts with it.
+    pub const EXPORTER_INFO: u16 = 1000;
     /// The player's own tags that name an outside file.
     pub const EXTERNAL_IMAGE: u16 = 1001;
     pub const EXTERNAL_GRADIENT: u16 = 1003;
@@ -167,7 +169,7 @@ pub fn check(bytes: &[u8]) -> Result<Facts, Refusal> {
 #[derive(Default)]
 struct Walk {
     action_script_3: bool,
-    /// Whether the movie's first tag was read.
+    /// Whether the movie's first tag, after an `ExporterInfo`, was read.
     began: bool,
     imports: Vec<String>,
 }

@@ -181,8 +181,9 @@ walls, cars and people, at a high step or a drop, and a hit ends it. Just after 
 your look, Jump stays a jump for a moment while your game gets ready.
 
 Your money is the server's: the cash in your game's wallet is what the server keeps for you there,
-and your game's bank holds what the server keeps in your bank. What you pick up, spend
-or move at a cash machine counts once the server takes it. A server can refuse such a change,
+and your game's bank holds what the server keeps in your bank. The game's own cash machines do not
+serve anyone online yet ("You need a bank account to use ATMs"); a server can have a bank of its
+own. What you pick up or spend counts once the server takes it. A server can refuse such a change,
 and the money goes back to what it was. A server may also give you
 stamina that never runs out, or show money its own way: the stamina bar or the cash and bank then
 leave your HUD. Focus, which slows the world around you, cannot be

@@ -7754,7 +7754,7 @@ function Native_Entity._SET_LOOT_CASH_AMOUNT(entity, amount) end
 
 ---_SET_MATERIAL_FILL_LEVEL_FOR_ENTITY `0x4D610E569969AA00`. Name known: traced. [Reference](docs/natives/ENTITY.md)
 ---
----A resource may not give `expressionType` less than 0 or more than 5: a material has six expression types.
+---A resource may not give `expressionType` less than 0 or more than 4: an entity names five looks beside its first.
 ---@param entity romevi.native.Entity Entity
 ---@param expressionType integer int
 ---@param dofName integer|string Hash

@@ -17,9 +17,10 @@ const ON_CHANGE_ONLY: u8 = 1;
 /// The most arguments an invoke takes (the player keeps up to ten on its stack).
 pub const MOST_ARGUMENTS: usize = 10;
 
-/// A path under the movie's root as the player takes it.
-fn path_text(path: &str) -> Result<CString, Failure> {
-    CString::new(path).map_err(|_| Failure::BadPath)
+/// A path under the movie's root as the player takes it: it starts from the movie's main timeline,
+/// which is named `root`. Without the name the player finds nothing.
+pub(crate) fn path_text(path: &str) -> Result<CString, Failure> {
+    CString::new(format!("root.{path}")).map_err(|_| Failure::BadPath)
 }
 
 /// A C string at `address`, at most [`value::MOST_TEXT`] bytes, read in the guard.
@@ -37,6 +38,15 @@ unsafe fn read_text(address: u64) -> Option<String> {
         std::slice::from_raw_parts(start, length)
     };
     Some(String::from_utf8_lossy(bytes).into_owned())
+}
+
+/// The word at `address`.
+///
+/// # Safety
+/// Inside a guarded call; `address` is a managed string the player gave.
+unsafe fn read_word(address: u64) -> u64 {
+    // SAFETY: the caller's promise.
+    unsafe { (address as *const u64).read_unaligned() }
 }
 
 impl Movie {
@@ -249,7 +259,9 @@ impl Movie {
                     std::mem::transmute(release as usize);
                 let mut value = Value::empty();
                 if get(self.root, &mut value, path.as_ptr()) != 0 {
-                    found = Some(value.plain(|address| read_text(address)));
+                    found = Some(
+                        value.plain(|address| read_word(address), |address| read_text(address)),
+                    );
                 }
                 if value.managed() {
                     release(&mut value, value.data);
@@ -304,7 +316,9 @@ impl Movie {
                     count,
                 ) != 0
                 {
-                    found = Some(result.plain(|address| read_text(address)));
+                    found = Some(
+                        result.plain(|address| read_word(address), |address| read_text(address)),
+                    );
                 }
                 if result.managed() {
                     release(&mut result, result.data);
@@ -314,10 +328,12 @@ impl Movie {
         Ok(found)
     }
 
-    /// Ask the render thread to let go of the movie (without waiting), before the release.
+    /// Ask the render thread to let go of the movie (without waiting), before the release. The
+    /// render thread hears it when it next draws the movie, so the movie stays in the draw list
+    /// until [`Self::is_shut_down`]; nothing of it is drawn any more.
     ///
     /// # Safety
-    /// The movie is in no draw list any more.
+    /// The movie is live and nothing advances or captures it any more.
     pub unsafe fn shut_down(&self, engine: &Engine) -> Result<(), Failure> {
         let shut = engine.at(super::super::MOVIE_SHUTDOWN.function);
         // SAFETY: the checked function on the checked instance.
@@ -330,10 +346,31 @@ impl Movie {
         .map_err(Failure::from)
     }
 
-    /// Let our reference go (the player deletes the instance with the last one).
+    /// Whether the render thread has let go of the movie after [`Self::shut_down`]; at once for one
+    /// it never drew.
     ///
     /// # Safety
-    /// The movie is in no draw list and its rendering was shut down frames ago.
+    /// The movie is live.
+    pub unsafe fn is_shut_down(&self, engine: &Engine) -> Result<bool, Failure> {
+        let is_shut = engine.at(super::super::MOVIE_SHUT.function);
+        let mut done = false;
+        // SAFETY: the checked function on the checked instance.
+        unsafe {
+            guarded(&mut || {
+                let is_shut: unsafe extern "C" fn(u64) -> u8 =
+                    std::mem::transmute(is_shut as usize);
+                done = is_shut(self.address) != 0;
+            })
+        }?;
+        Ok(done)
+    }
+
+    /// Let our reference go (the player deletes the instance with the last one). The deletion waits
+    /// for the render thread to let go, which it never does for a movie it no longer draws: the
+    /// game would stand still.
+    ///
+    /// # Safety
+    /// [`Self::is_shut_down`] said so, and the movie left the draw list frames ago.
     pub unsafe fn release(&self, engine: &Engine) {
         let release = engine.at(super::super::MOVIE_RELEASE.rva);
         // SAFETY: the checked function, on our reference.

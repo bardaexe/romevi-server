@@ -42,7 +42,8 @@ pub(crate) struct Before {
 /// The signs of a story that runs.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Story {
-    /// The game has started up.
+    /// The game makes its scripts the way the framework knows. This is asked outside the game's frame,
+    /// so not by what is true only inside one ([`script::game_ready`]).
     pub(crate) up: bool,
     /// The player is in the world.
     pub(crate) player: bool,
@@ -55,7 +56,7 @@ pub(crate) struct Story {
 impl Story {
     fn read(image: &'static Image) -> Self {
         Self {
-            up: script::game_ready(image).is_ok(),
+            up: script::factory_known(image),
             player: player::local(image).is_some(),
             script: script::host(image).is_some(),
             loading: saves::load_pending(image),
@@ -102,8 +103,8 @@ pub(crate) fn before(failed: bool) -> Before {
     }
 }
 
-/// How long nothing may have spoken against a join before one is offered. Seen in the game: in the scene that
-/// opens the story every sign was right for about a second, and wrong again.
+/// How long nothing may have spoken against a join before one is offered: while a story comes up, its signs
+/// change from one second to the next.
 const OFFERED_AFTER: Duration = Duration::from_secs(10);
 
 /// What the game said over time, before anything is placed in it.
@@ -239,7 +240,7 @@ mod tests {
             ..FREE
         };
         assert_eq!(offer.why_not(loading, start), Some(WHY_STARTING));
-        // Right for a second in the middle of a scene, as seen in the game.
+        // Right for a second, and wrong again.
         let second = Duration::from_secs(1);
         assert_eq!(offer.why_not(FREE, start + second), Some(WHY_STARTING));
         assert_eq!(

@@ -420,8 +420,6 @@ longer than the server finds its players already back.**
 | While they spectate | It waits until they no longer do |
 | And your resource takes them out with `player:Despawn` | Nothing: they are yours |
 
-The automatic respawn is **not checked in the game yet**.
-
 A spawn brings the player back with full health. A player who left during the wait is no
 problem: `player:Spawn` then does nothing and returns `false`.
 

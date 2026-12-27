@@ -12,7 +12,7 @@ use romevi_game::gfx::draw::Drawable;
 use romevi_game::gfx::movie::{self, Definition, Failure, Movie, Viewport};
 use romevi_game::gfx::value::Plain;
 use romevi_game::gfx::{Engine, UI_SIZE};
-use romevi_session::gfx::calls;
+use romevi_session::gfx::{as_loaded, calls};
 use serde_json::Value;
 
 use super::movies::Player;
@@ -113,8 +113,11 @@ impl Player for GamePlayer {
         place: &calls::Place,
     ) -> Result<Shown, String> {
         let viewport = self.viewport(place);
+        let bytes: Arc<[u8]> = as_loaded(bytes)
+            .ok_or_else(|| "the file ends inside its header".to_owned())?
+            .into();
         // SAFETY: on the frame's thread with the world up; the bytes live in the movie made.
-        let definition = unsafe { movie::load(&self.engine, bytes, file).map_err(said)? };
+        let definition = unsafe { movie::load(&self.engine, &bytes, file).map_err(said)? };
         // SAFETY: as above; the definition is live.
         let made = unsafe { movie::instance(&self.engine, &definition, &viewport) };
         let instance = match made {
@@ -127,7 +130,7 @@ impl Player for GamePlayer {
         };
         let order = drawn_at(place);
         let mut shown = Shown {
-            _bytes: Arc::clone(bytes),
+            _bytes: bytes,
             definition,
             drawable: Drawable::new(&self.engine, instance.address, order),
             movie: instance,
@@ -137,10 +140,14 @@ impl Player for GamePlayer {
             .advance(&mut shown, 0.0)
             .and_then(|()| self.show(&mut shown, true));
         if let Err(why) = first {
-            // Never drawn: nothing of the game's holds it.
+            // Never drawn, so nothing of the game's holds it.
             shown.drawable.unregister();
-            self.shut_down(&mut shown);
-            self.release(shown);
+            // SAFETY: as above.
+            if unsafe { shown.movie.shut_down(&self.engine) }.is_ok()
+                && self.is_shut_down(&mut shown)
+            {
+                self.release(shown);
+            }
             return Err(why);
         }
         Ok(shown)
@@ -224,14 +231,26 @@ impl Player for GamePlayer {
     }
 
     fn shut_down(&mut self, shown: &mut Shown) {
-        // SAFETY: out of the draw list frames ago.
+        // SAFETY: ours and live; nothing advances it from here on.
         if let Err(failure) = unsafe { shown.movie.shut_down(&self.engine) } {
             tracing::warn!("game movie: shutting its rendering down: {failure}");
         }
+        // A hidden one that was drawn before: only a draw tells the render thread, and it draws
+        // nothing now.
+        if !self.is_shut_down(shown)
+            && let Err(why) = self.show(shown, true)
+        {
+            tracing::warn!("game movie: listing it for its last draw: {why}");
+        }
+    }
+
+    fn is_shut_down(&mut self, shown: &mut Shown) -> bool {
+        // SAFETY: ours and live.
+        unsafe { shown.movie.is_shut_down(&self.engine) }.unwrap_or(false)
     }
 
     fn release(&mut self, shown: Shown) {
-        // SAFETY: out of the list and shut down frames ago; the definition after its instance.
+        // SAFETY: shut down, and out of the list frames ago; the definition after its instance.
         unsafe {
             shown.movie.release(&self.engine);
             shown.definition.release(&self.engine);

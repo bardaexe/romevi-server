@@ -107,10 +107,13 @@ fn every_plain_value_comes_back_as_it_went() {
     ] {
         let text = text_of(&plain);
         let value = Value::of(&plain, text.as_deref());
-        let back = value.plain(|address| {
-            assert_eq!(address, text.as_ref().unwrap().as_ptr() as u64);
-            Some(text.as_ref().unwrap().to_str().unwrap().to_owned())
-        });
+        let back = value.plain(
+            |_| panic!("a text of ours is no managed string"),
+            |address| {
+                assert_eq!(address, text.as_ref().unwrap().as_ptr() as u64);
+                Some(text.as_ref().unwrap().to_str().unwrap().to_owned())
+            },
+        );
         assert_eq!(back, plain);
         assert_eq!(value.links, [u64::MAX; 2]);
     }
@@ -119,14 +122,30 @@ fn every_plain_value_comes_back_as_it_went() {
         data: u64::from((-7i32) as u32),
         ..Value::empty()
     };
-    assert_eq!(integer.plain(|_| None), Plain::Number(-7.0));
+    assert_eq!(integer.plain(|_| 0, |_| None), Plain::Number(-7.0));
+    // A managed string holds the address its C string's address is at.
     let managed = Value {
         kind: kind::STRING | value::MANAGED,
-        data: 1,
+        data: 0x100,
         ..Value::empty()
     };
     assert!(managed.managed());
-    assert_eq!(managed.plain(|_| Some("x".into())), Plain::Text("x".into()));
+    let word = |address: u64| if address == 0x100 { 0x200 } else { 0 };
+    let read = |address: u64| (address == 0x200).then(|| "x".to_owned());
+    assert_eq!(managed.plain(word, read), Plain::Text("x".into()));
+    assert_eq!(managed.plain(|_| 0, read), Plain::Nil);
+}
+
+#[test]
+fn a_path_starts_from_the_movies_main_timeline() {
+    for (path, full) in [
+        ("speed.text", "root.speed.text"),
+        ("bar.gotoAndStop", "root.bar.gotoAndStop"),
+    ] {
+        let text = super::movie::path_text(path).expect("no zero in it");
+        assert_eq!(text.to_str(), Ok(full));
+    }
+    assert!(super::movie::path_text("a\0b").is_err());
 }
 
 #[test]

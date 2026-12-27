@@ -98,15 +98,27 @@ impl Value {
         self.kind & MANAGED != 0
     }
 
-    /// The plain value; `read` copies the C string at an address (at most [`MOST_TEXT`] bytes).
-    /// Objects and anything else are nil.
-    pub fn plain(&self, read: impl Fn(u64) -> Option<String>) -> Plain {
+    /// The plain value; `read` copies the C string at an address (at most [`MOST_TEXT`] bytes), and
+    /// `word` reads the address a managed string keeps its C string at. Objects and anything else
+    /// are nil.
+    pub fn plain(&self, word: impl Fn(u64) -> u64, read: impl Fn(u64) -> Option<String>) -> Plain {
         match self.kind & KIND_BITS {
             kind::BOOLEAN => Plain::Bool(self.data as u8 != 0),
             kind::INTEGER => Plain::Number(f64::from(self.data as u32 as i32)),
             kind::UNSIGNED => Plain::Number(f64::from(self.data as u32)),
             kind::NUMBER => Plain::Number(f64::from_bits(self.data)),
-            kind::STRING if self.data != 0 => read(self.data).map_or(Plain::Nil, Plain::Text),
+            kind::STRING if self.data != 0 => {
+                let text = if self.managed() {
+                    word(self.data)
+                } else {
+                    self.data
+                };
+                if text == 0 {
+                    Plain::Nil
+                } else {
+                    read(text).map_or(Plain::Nil, Plain::Text)
+                }
+            }
             _ => Plain::Nil,
         }
     }

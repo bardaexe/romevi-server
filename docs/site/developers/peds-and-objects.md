@@ -79,7 +79,7 @@ still: its task is gone, so give it a new one. Revived, it no longer counts towa
 `ped_dead_remove_seconds`; if it dies again, its time starts again. Its next death is nobody's kill
 until someone hurts it again. [`Ped.OnRevived`](ref:hook/Ped.OnRevived) follows, in every resource.
 Each game that shows the ped makes its copy again, alive, so it stands up at once rather than
-getting up from the ground. Not checked in the game yet.
+getting up from the ground.
 
 ```lua
 local post = Vector3(-990.0, -2700.0, 20.0)

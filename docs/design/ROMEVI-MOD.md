@@ -411,8 +411,8 @@ The launcher hears `covered`, `left`, `cleared`, `joining`, `done`, and `failed`
 `refused` (the player is in their story and reads why). Before, on each `switch` poll, it hears whether the
 game can (`in_place`) and why not: `off`, `mods`, `mission`, `starting`, `saves-folder`, `game`.
 
-It says that it can only once nothing has spoken against it for ten seconds: in the scene that opens the
-story all signs were seen right for a second and wrong again. Every change of them is in `framework.log`
+It says that it can only once nothing has spoken against it for ten seconds: while a story
+comes up, its signs change from one second to the next. Every change of them is in `framework.log`
 (`join in place: the game says ...`).
 
 `ROMEVI_JOIN_IN_PLACE=0`, a development switch, always takes the restart.
@@ -422,8 +422,13 @@ opening's; its marks on the map, its people and cars may still be there when its
 weapon without ammunition that the player carries stays with them (it may be no weapon at all); the time and the
 weather are the story's until the server's come; the places it unlocked are open.
 
-**To be seen in the game**, in this order: the log's times of each part and stage; the story's save files
-byte for byte the same after the server and after closing the game; no mark, person or script of the story
+**Seen in the game** on 2026-12-27, in an unmodified VODKA: a join from a running story, some minutes on the
+server with a death, the server's order to leave, and the game closed. The story's save files (15, by path, size, time
+and checksum) were the same after the join, after leaving and after closing. A save the server's scripts, the
+pause menu or a native asked for was refused. Placing the parts took 38 seconds under the cover, the join after
+it 8.
+
+**Still to be seen**, in this order: no mark, person or script of the story
 left on the server; the phone's apps and the pause menu's pages there; a join refused by the server, and one
 from a scene, that go back to the story, which then saves again; a second join in the same run; a join in a
 mission that asks for the restart; no story weapon or round on the server.

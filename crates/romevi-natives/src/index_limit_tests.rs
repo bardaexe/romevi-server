@@ -369,7 +369,7 @@ const HELD: &[(&str, &str, Option<f64>, Option<f64>)] = &[
         "_SET_MATERIAL_FILL_LEVEL_FOR_ENTITY",
         "expressionType",
         Some(0.0),
-        Some(5.0),
+        Some(4.0),
     ),
     (
         "_SET_MATERIAL_VECTOR_FOR_ENTITY",

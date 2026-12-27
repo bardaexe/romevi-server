@@ -18,10 +18,9 @@ const WARM_UP: Duration = Duration::from_secs(3);
 /// How often the text is counted up, and how often the report is written.
 const COUNT_EVERY: Duration = Duration::from_secs(1);
 const REPORT_EVERY: Duration = Duration::from_secs(30);
-/// Frames after its removal from the draw list before a movie's rendering is shut down (the
-/// game's three command buffers, and one more), and frames after that before its release.
-const SHUT_DOWN_AFTER: u32 = 4;
-const RELEASE_AFTER: u32 = 8;
+/// Frames after its removal from the draw list before a movie is released (the game's three
+/// command buffers, and one more).
+const RELEASE_AFTER: u32 = 4;
 /// The first counts logged one by one; after them every [`LOG_COUNT_EVERY`]th.
 const LOGGED_FIRST: u32 = 5;
 const LOG_COUNT_EVERY: u32 = 10;
@@ -37,10 +36,11 @@ struct Shown {
     made: Instant,
 }
 
-/// A movie out of the draw list, waiting for its release.
+/// A movie shut down, waiting for its release.
 struct Leaving {
-    movie: Movie,
-    frames: u32,
+    shown: Shown,
+    /// Frames since it left the draw list; none while the render thread still has it.
+    unlisted: Option<u32>,
 }
 
 enum State {
@@ -158,7 +158,10 @@ impl Run {
     unsafe fn load(&mut self, engine: &Engine) -> Result<(), Failure> {
         let definition = match &self.probe.source {
             Source::File(path) => {
-                let bytes = read_movie(path).ok_or(Failure::NotLoaded)?;
+                let bytes = read_movie(path)
+                    .and_then(|bytes| romevi_session::gfx::as_loaded(&bytes))
+                    .map(Vec::into_boxed_slice)
+                    .ok_or(Failure::NotLoaded)?;
                 let tag = path
                     .file_stem()
                     .map_or("probe".into(), |stem| stem.to_string_lossy().into_owned());
@@ -305,41 +308,51 @@ impl Run {
         if !due {
             return Ok(());
         }
-        if let Some(mut shown) = self.shown.take() {
-            shown.drawable.unregister();
+        if let Some(shown) = self.shown.take() {
+            // SAFETY: ours and live; nothing advances it from here on.
+            if let Err(failure) = unsafe { shown.movie.shut_down(engine) } {
+                tracing::warn!(
+                    "gfx probe: shut down of {:#X}: {failure}",
+                    shown.movie.address
+                );
+            }
             self.leaving.push(Leaving {
-                movie: shown.movie,
-                frames: 0,
+                shown,
+                unlisted: None,
             });
         }
         // SAFETY: the caller's promise.
         unsafe { self.make(engine, now) }
     }
 
-    /// Shut down and release the movies that left, frames after they left the list.
+    /// Take the movies that left out of the list once the render thread let go of them, and release
+    /// them frames later.
     unsafe fn release_leaving(&mut self, engine: &Engine) {
         for leaving in &mut self.leaving {
-            leaving.frames += 1;
-            if leaving.frames == SHUT_DOWN_AFTER {
-                // SAFETY: the movie left the draw list frames ago.
-                if let Err(failure) = unsafe { leaving.movie.shut_down(engine) } {
-                    tracing::warn!(
-                        "gfx probe: shut down of {:#X}: {failure}",
-                        leaving.movie.address
-                    );
-                }
+            if let Some(frames) = &mut leaving.unlisted {
+                *frames += 1;
+                continue;
+            }
+            // SAFETY: ours and live.
+            if unsafe { leaving.shown.movie.is_shut_down(engine) }.unwrap_or(false) {
+                leaving.shown.drawable.unregister();
+                leaving.unlisted = Some(0);
             }
         }
         let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.leaving)
             .into_iter()
-            .partition(|leaving| leaving.frames >= RELEASE_AFTER);
+            .partition(|leaving| {
+                leaving
+                    .unlisted
+                    .is_some_and(|frames| frames >= RELEASE_AFTER)
+            });
         self.leaving = kept;
         for leaving in gone {
-            // SAFETY: out of the list and shut down frames ago.
-            unsafe { leaving.movie.release(engine) };
+            // SAFETY: shut down, and out of the list frames ago.
+            unsafe { leaving.shown.movie.release(engine) };
             self.released += 1;
             if self.released <= u64::from(LOGGED_FIRST) {
-                tracing::info!("gfx probe: released {:#X}", leaving.movie.address);
+                tracing::info!("gfx probe: released {:#X}", leaving.shown.movie.address);
             }
         }
     }

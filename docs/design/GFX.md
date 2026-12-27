@@ -8,8 +8,18 @@ an offset of the supported image; each function's first bytes and each class slo
 before the first call (`romevi_game::gfx::find`), and against the image file by
 `ROMEVI_GAME_IMAGE=<image> cargo test -p romevi-game gfx::`.
 
-Status: the engine calls and a development probe exist (`ROMEVI_GFX_PROBE`); **nothing has run in
-the game yet**. The probe's tests G1 to G8 answer whether it works.
+Status: movies of resources load, are drawn over the game, answer `Set`, `Get` and `Call`, and go
+away again in the game (seen on 2026-12-27). The development probe (`ROMEVI_GFX_PROBE`) and its tests
+G1 to G8 have not been run; what they would still answer is under "Still unknown".
+
+## What the loader asks of a file
+
+- The signature `GFX` (the header check `+0x45C9600`): a file with `FWS` is refused.
+- The first tag is `ExporterInfo` (1000) with version 0x0404. A file from a Flash compiler has none.
+
+`romevi_session::gfx::as_loaded` gives a file both before the load: the signature, the tag as the
+first one when it is missing, and the length in the header. The checks of a resource's movie file
+allow the tag before `FileAttributes`.
 
 ## A movie's life
 
@@ -20,8 +30,8 @@ the game yet**. The probe's tests G1 to G8 answer whether it works.
 | First steps | As `+0x40420F0`: movie slot `+0x150(0)`; for ActionScript 3 (root `[movie+0x18]`, byte `+0x20` = 2) the two variables `scaleform.gfx.Extensions.noInvisibleAdvance` and `...enabled` set true; background alpha 0 (`+0x100`); the viewport (`+0x60`); one advance (`+0xB0`, 0 s, 2, true) | The frame, the movie held |
 | Hold | Movie slot `+0xC8` with the calling thread's id (Windows's: `+0x4E73670` keeps the same, but VODKA puts its own function there), and 0 to let go: what the game's movie lock does | The frame |
 | Each frame | Advance by the frame's time, at most one frame of the movie (definition slot `+0x48` is its frame rate); capture (`+0xB8`, true). The capture value goes to the drawable's holder (`+0xE8`), as the game's `+0x4042050` does | The frame, the movie held |
-| Variables | Root slots `+0x188` set (sticky), `+0x190` get, `+0x1C8` invoke (up to 10 arguments on the player's stack). Values are 0x30 bytes (type at `+0x18`: 0 undefined, 1 null, 2 bool, 3 int, 4 uint, 5 number, 6 string; 0x40 managed, let go with `+0xEAEC00`) | The frame, the movie held |
-| Release | Out of the draw list; a few frames later `+0xD8(movie, false)` (shut its rendering down); a few more frames later the movie's reference (`+0x525FC10`), then the definition's (`+0xD07710`) | The frame |
+| Variables | Root slots `+0x188` set (sticky), `+0x190` get, `+0x1C8` invoke (up to 10 arguments on the player's stack). A path starts with `root.`, the movie's main timeline: without it the player finds nothing. Values are 0x30 bytes (type at `+0x18`: 0 undefined, 1 null, 2 bool, 3 int, 4 uint, 5 number, 6 string; 0x40 managed, let go with `+0xEAEC00`). A managed string's data is the address of a word that holds the C string's address | The frame, the movie held |
+| Release | `+0xD8(movie, false)` (shut its rendering down) while the movie is **still in the draw list**: the render thread lets go of it when it next comes to draw it. `+0xE0(movie)` says when that has happened; then out of the list, and a few frames later the movie's reference (`+0x525FC10`) and the definition's (`+0xD07710`). The movie's deletion waits for the render thread: released before `+0xE0` says yes, the game stands still for good (seen three times) | The frame |
 
 ## Drawing
 
@@ -64,8 +74,7 @@ Which import name a movie of ours must use is what G5 answers.
 
 ## Still unknown
 
-- Whether the loader takes a movie of ours at all, and whether the instance survives the game's
-  UI rebuilds (language, resolution).
-- Whether the draw command draws it, at which order relative to the HUD, and at what cost.
+- Whether an instance survives the game's UI rebuilds (language, resolution).
+- At which order relative to the HUD a movie is drawn, and at what cost.
 - Whether the loader inflates compressed movies (`CWS`/`CFX`): until then only uncompressed files.
 - How a movie reaches a render target in the world, and how input reaches one.

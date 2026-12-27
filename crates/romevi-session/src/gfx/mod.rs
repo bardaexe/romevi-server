@@ -9,8 +9,10 @@
 pub mod calls;
 pub mod check;
 pub mod limits;
+mod loaded;
 
 pub use check::{Facts, Refusal, check};
+pub use loaded::as_loaded;
 
 #[cfg(test)]
 mod tests;

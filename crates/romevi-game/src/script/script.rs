@@ -13,7 +13,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::image::Image;
 use crate::natives::{self, Verified};
 
-/// `1` once the game has finished booting.
+/// `1` while the game is in the part of a frame that runs its scripts, once it has booted. From any other
+/// thread it reads 0 nearly always (seen in the game: 1 in about 3 of 10,000 reads of a running story).
 const GAME_READY: u64 = 0x98C_1938;
 /// The script factory slot, and the synchronous factory it must hold: the only one the framework's
 /// script start is safe with.
@@ -231,15 +232,50 @@ pub fn host(image: &Image) -> Option<Thread> {
         .find(|t| t.hash == HOST_SCRIPT_HASH && t.state == HOST_RUNNING && t.program != 0)
 }
 
-/// Whether the game has booted and uses the script factory the framework supports.
+/// Whether the game uses the script factory the framework supports: true from its start on, whichever
+/// thread asks.
+pub fn factory_known(image: &Image) -> bool {
+    signs(image).factory()
+}
+
+/// What the game's memory says of its scripts.
+#[derive(Clone, Copy, Debug)]
+struct Signs {
+    /// [`GAME_READY`] as it reads now.
+    flag: Option<u32>,
+    /// The factory in use, and the one the framework knows.
+    in_use: Option<u64>,
+    known: u64,
+}
+
+fn signs(image: &Image) -> Signs {
+    Signs {
+        flag: image.read_u32(image.at(GAME_READY)),
+        in_use: image.read_u64(image.at(SCRIPT_FACTORY_SLOT)),
+        known: image.at(SCRIPT_FACTORY),
+    }
+}
+
+impl Signs {
+    fn factory(self) -> bool {
+        self.in_use == Some(self.known)
+    }
+
+    fn ready(self) -> Result<(), Error> {
+        if self.flag != Some(1) {
+            return Err(Error::NotReady);
+        }
+        if !self.factory() {
+            return Err(Error::Factory);
+        }
+        Ok(())
+    }
+}
+
+/// Whether the game has booted and uses the script factory the framework supports. Only on the thread that
+/// runs the game's scripts, inside a frame; another thread asks [`factory_known`].
 pub fn game_ready(image: &Image) -> Result<(), Error> {
-    if image.read_u32(image.at(GAME_READY)) != Some(1) {
-        return Err(Error::NotReady);
-    }
-    if image.read_u64(image.at(SCRIPT_FACTORY_SLOT)) != Some(image.at(SCRIPT_FACTORY)) {
-        return Err(Error::Factory);
-    }
-    Ok(())
+    signs(image).ready()
 }
 
 /// The thread with `id`, through the game's own lookup.
@@ -459,6 +495,26 @@ mod tests {
         b[field::ID..field::ID + 4].copy_from_slice(&42u32.to_le_bytes());
         b[field::PRIORITY..field::PRIORITY + 4].copy_from_slice(&100u32.to_le_bytes());
         b
+    }
+
+    #[test]
+    fn outside_the_games_frame_only_the_factory_says_that_the_game_is_up() {
+        let inside = Signs {
+            flag: Some(1),
+            in_use: Some(0x1000),
+            known: 0x1000,
+        };
+        assert!(inside.factory() && inside.ready().is_ok());
+        let outside = Signs {
+            flag: Some(0),
+            ..inside
+        };
+        assert!(outside.factory() && matches!(outside.ready(), Err(Error::NotReady)));
+        let other_build = Signs {
+            in_use: Some(0x2000),
+            ..inside
+        };
+        assert!(!other_build.factory() && matches!(other_build.ready(), Err(Error::Factory)));
     }
 
     #[test]

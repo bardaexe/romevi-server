@@ -1364,6 +1364,8 @@ src/gfx/known.rs: 0xC8
 src/gfx/known.rs: 0x5F1AF30
 src/gfx/known.rs: 0xD8
 src/gfx/known.rs: 0x5E577D0
+src/gfx/known.rs: 0xE0
+src/gfx/known.rs: 0x1AB9A00
 src/gfx/known.rs: 0x100
 src/gfx/known.rs: 0x20FFB00
 src/gfx/known.rs: 0x150
@@ -1410,6 +1412,7 @@ src/gfx/known.rs: const MOVIE_ADVANCE: Slot = slot("movie: advance", MOVIE_TABLE
 src/gfx/known.rs: const MOVIE_CAPTURE: Slot = slot("movie: capture", MOVIE_TABLE, 0xB8, 0x515_9190)
 src/gfx/known.rs: const MOVIE_CAPTURE_THREAD: Slot = slot("movie: capture thread", MOVIE_TABLE, 0xC8, 0x5F1_AF30)
 src/gfx/known.rs: const MOVIE_SHUTDOWN: Slot = slot("movie: shut rendering down", MOVIE_TABLE, 0xD8, 0x5E5_77D0)
+src/gfx/known.rs: const MOVIE_SHUT: Slot = slot( "movie: rendering is shut down", MOVIE_TABLE, 0xE0, 0x1AB_9A00, )
 src/gfx/known.rs: const MOVIE_BACKGROUND_ALPHA: Slot = slot("movie: background alpha", MOVIE_TABLE, 0x100, 0x20F_FB00)
 src/gfx/known.rs: const MOVIE_SETTING: Slot = slot("movie: setting 0x150", MOVIE_TABLE, 0x150, 0x45B_CF80)
 src/gfx/known.rs: const ROOT_SET: Slot = slot("root: set variable", ROOT_TABLE, 0x188, 0x1BE_5200)

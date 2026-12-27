@@ -77,7 +77,8 @@ and its place in the file, unless the movie is:
 
 - **uncompressed**: the file starts with `GFX` or `FWS` (a Scaleform or plain SWF header); a
   compressed one starts with `C` or `Z`;
-- **for ActionScript 3**: its first tag is `FileAttributes` with the ActionScript 3 flag set
+- **for ActionScript 3**: its first tag is `FileAttributes` with the ActionScript 3 flag set, or
+  its second after an exporter's own `ExporterInfo`
   (the game's player has no ActionScript 2), though it holds no ActionScript at all;
 - **without script**: no `DoAction`, `DoInitAction` or `DoABC` tag, no button with actions
   (`DefineButton` with an action list, `DefineButton2` with conditions), no placement with clip

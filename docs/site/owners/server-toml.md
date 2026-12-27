@@ -517,7 +517,7 @@ nothing happens there; a resource can still build its own shop in it.
 | [`places.gas_stations = true\|false`](ref:setting/gas_stations) | Gas stations. On, players fill up there and pay `money.fuel_price` (see below) | `false` | `set gas_stations` |
 | [`places.clubs = true\|false`](ref:setting/clubs) | Nightclubs and strip clubs, as places to go | `true` | `set clubs` |
 | [`places.banks = true\|false`](ref:setting/banks) | Bank branches | `true` | `set banks` |
-| [`places.atms = true\|false`](ref:setting/atms) | Cash machines | `true` | `set atms` |
+| [`places.atms = true\|false`](ref:setting/atms) | Cash machines, as places on the map. The game turns players away there for now: they "need a bank account" | `true` | `set atms` |
 | [`places.safehouses = true\|false`](ref:setting/safehouses) | Safehouses | `true` | `set safehouses` |
 | [`places.garages = true\|false`](ref:setting/garages) | Garages | `true` | `set garages` |
 | [`places.real_estate = true\|false`](ref:setting/real_estate) | Property for sale | `false` | `set real_estate` |
@@ -760,8 +760,7 @@ again within 10 seconds of coming back, comes back at the last spawn a resource 
 the grey look is still being confirmed, so a player may see part of it for a moment. A resource
 that spawns the player first always wins, and a game mode with deaths of its own turns the system
 off for its players by itself. `death.enabled = false` leaves everything to your resources: **without
-one that spawns players, the dead stay dead.** The automatic respawn is not checked in the game
-yet. `game.story_door_locks` off (the default) opens the doors the game's story keeps locked,
+one that spawns players, the dead stay dead.** `game.story_door_locks` off (the default) opens the doors the game's story keeps locked,
 within a few seconds of a join; a door a resource locks with the `Door` class stays as your
 server says. About one locked door in ten is held shut by the game in another way and may stay
 shut. Turning it on again gives the opened doors their locks back. Each game logs what it

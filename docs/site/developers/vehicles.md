@@ -277,8 +277,8 @@ end)
 ```
 
 Use `SetFuel`, not `_SET_PETROL_LEVEL_FRACTION` in one player's game: a level that rises there without
-the server's word is put back within seconds. What a car does with an empty tank is not checked in the
-game yet, nor is anything else in this section.
+the server's word is put back within seconds. With an empty tank the engine goes off and the car rolls
+out. Filled up again, the engine stays off until the driver starts it.
 
 ### At the game's gas stations
 

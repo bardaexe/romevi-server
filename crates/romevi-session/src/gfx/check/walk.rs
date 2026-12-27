@@ -34,7 +34,7 @@ impl Walk {
         while reader.at < end {
             let tag = next(reader, end)?;
             let body = &reader.bytes[tag.start..tag.end];
-            if !self.began {
+            if !self.began && tag.code != tag::EXPORTER_INFO {
                 self.began = true;
                 self.action_script_3 = tag.code == tag::FILE_ATTRIBUTES
                     && body

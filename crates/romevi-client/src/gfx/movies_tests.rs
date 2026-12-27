@@ -10,6 +10,8 @@ struct Fake {
     said: Vec<String>,
     made: u32,
     screen: [u32; 2],
+    /// The render thread draws nothing, so it lets go of no movie.
+    no_draws: bool,
 }
 
 /// A movie of the fake player: its number and what it holds.
@@ -65,6 +67,9 @@ impl Player for Fake {
     }
     fn shut_down(&mut self, movie: &mut FakeMovie) {
         self.said.push(format!("shut down {}", movie.number));
+    }
+    fn is_shut_down(&mut self, _: &mut FakeMovie) -> bool {
+        !self.no_draws
     }
     fn release(&mut self, movie: FakeMovie) {
         self.said.push(format!("release {}", movie.number));
@@ -133,11 +138,11 @@ fn a_movie_is_made_driven_and_released_frames_after_its_deletion() {
     assert!(!movies.delete("other", 1));
     assert!(movies.delete("hud", 1));
     assert!(!movies.delete("hud", 1));
-    assert_eq!(said(&mut movies), ["unlist 1"]);
-    for _ in 0..RELEASE_AFTER {
+    assert_eq!(said(&mut movies), ["shut down 1"]);
+    for _ in 0..=RELEASE_AFTER {
         movies.tick(0.016);
     }
-    assert_eq!(said(&mut movies), ["shut down 1", "release 1"]);
+    assert_eq!(said(&mut movies), ["unlist 1", "release 1"]);
     assert_eq!(movies.counts(), (0, 0));
 }
 
@@ -158,6 +163,29 @@ fn a_movie_takes_a_bounded_number_of_calls_a_frame() {
     assert!(movies.set("hud", 1, "a", json!(1)).is_ok());
 }
 
+/// The game's own release waits for the render thread: one before it let go stops the game.
+#[test]
+fn a_movie_the_render_thread_still_has_is_never_released() {
+    let mut movies = movies();
+    movies.create("hud", 1, "speed.gfx", place(0.8)).unwrap();
+    movies.player.no_draws = true;
+    said(&mut movies);
+    assert!(movies.delete("hud", 1));
+    for _ in 0..RELEASE_AFTER * 10 {
+        movies.tick(0.016);
+    }
+    assert_eq!(said(&mut movies), ["shut down 1"]);
+    assert_eq!(movies.counts(), (0, 1));
+    movies.player.no_draws = false;
+    movies.tick(0.016);
+    assert_eq!(said(&mut movies), ["unlist 1"]);
+    for _ in 0..RELEASE_AFTER {
+        movies.tick(0.016);
+    }
+    assert_eq!(said(&mut movies), ["release 1"]);
+    assert_eq!(movies.counts(), (0, 0));
+}
+
 #[test]
 fn a_rebuilt_ui_makes_every_movie_again_with_what_was_asked_of_it() {
     let mut movies = movies();
@@ -172,11 +200,12 @@ fn a_rebuilt_ui_makes_every_movie_again_with_what_was_asked_of_it() {
     assert_eq!(
         said(&mut movies),
         [
-            "unlist 1",
+            "shut down 1",
             "make 2 speed.gfx 0",
             "show 2 false",
             "set 2 speed.text \"90\"",
             "set 2 unit.text \"km/h\"",
+            "unlist 1",
         ]
     );
     assert_eq!(movies.get("hud", 1, "speed.text").unwrap(), json!("90"));
