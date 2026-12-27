@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The pages in the world (`crate::pages::dui`): each DUI's picture in a texture of its own,
-//! and its surfaces drawn into the frame as quads whose corners the camera gives, blended as the
-//! pages over the screen are, before them. Where the game drew something nearer to the camera
+//! and its surfaces drawn as quads whose corners the camera gives, blended as the pages over the
+//! screen are: into the game's own picture ([`super::scene`]), or into the frame before them. Where the game drew something nearer to the camera
 //! ([`super::depth`]), that stays in front.
 
 use std::collections::BTreeMap;
@@ -31,6 +31,7 @@ use crate::pages::dui::Drawn;
 /// texels are compared and their answers blended: an edge is soft and does not tremble.
 const SHADER: &str = r#"
 Texture2D<float> world : register(t1);
+static const int MOST_LOOKS = 4;
 cbuffer Params : register(b0) {
     float4 corners[4];
     float paper_white_nits;
@@ -68,9 +69,27 @@ float seen(float2 at, float ahead) {
     float below = lerp(open(first + int2(0, 1), ahead), open(first + int2(1, 1), ahead), part.x);
     return lerp(above, below, part.y);
 }
+// The page at `uv`: where a pixel covers several of its texels (far away, or from the side), the
+// mean of up to four by four of them, so that writing stays readable and does not flicker.
+float4 look(float2 uv) {
+    float2 size;
+    picture.GetDimensions(size.x, size.y);
+    float2 across = ddx(uv);
+    float2 down = ddy(uv);
+    int columns = clamp(int(ceil(length(across * size))), 1, MOST_LOOKS);
+    int rows = clamp(int(ceil(length(down * size))), 1, MOST_LOOKS);
+    float4 sum = 0.0;
+    for (int row = 0; row < rows; row++) {
+        for (int column = 0; column < columns; column++) {
+            float2 part = (float2(column, row) + 0.5) / float2(columns, rows) - 0.5;
+            sum += picture.SampleLevel(stretch, uv + across * part.x + down * part.y, 0.0);
+        }
+    }
+    return sum / (rows * columns);
+}
 float4 texel(Placed c) : SV_Target {
     float slope = fwidth(c.ahead);
-    float4 colour = shade(c.uv, paper_white_nits, hdr);
+    float4 colour = to_frame(look(c.uv), paper_white_nits, hdr);
     if (behind != 0u) {
         float slack = SLACK_METRES + c.ahead * SLACK_SHARE + slope;
         colour *= seen(c.at.xy, c.ahead - slack);
@@ -241,7 +260,7 @@ impl Quads {
     }
 
     /// Let go of the textures of DUIs that are not in `duis` any more.
-    fn forget_gone(&mut self, duis: &[Drawn], keep: &dyn Fn(*mut c_void)) {
+    pub(super) fn forget_gone(&mut self, duis: &[Drawn], keep: &dyn Fn(*mut c_void)) {
         // The textures of DUIs gone; a list still running may read them.
         let live: Vec<u32> = duis.iter().map(|dui| dui.id).collect();
         let gone: Vec<u32> = self

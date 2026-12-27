@@ -13,7 +13,8 @@ use crate::pages::dui::space::View;
 
 /// Presents after which the most used depth picture is looked for again.
 pub(super) const WINDOW: u64 = 30;
-/// Presents the pages in the world wait for the first depth before they are drawn without.
+/// Presents the pages in the world wait for depth, the first or the next, before they are drawn
+/// without.
 pub(super) const PATIENCE: u64 = 120;
 /// A copy this many presents old is still the current one; an older one only while the camera
 /// stands still (a paused game draws no new depth). With frame generation up to six presents show
@@ -45,6 +46,8 @@ pub(super) struct Follow {
     pub(super) presents: u64,
     /// Depth pictures by address, and how often the game used each in this window.
     pub(super) counts: Vec<(usize, u32)>,
+    /// Whether the game used one since the last present: it draws the world.
+    pub(super) used: bool,
     /// The world's.
     pub(super) main: Option<usize>,
     pub(super) shape: Option<Shape>,
@@ -69,6 +72,7 @@ impl Follow {
             refused: false,
             presents: 0,
             counts: Vec::new(),
+            used: false,
             main: None,
             shape: None,
             slots: Vec::new(),
@@ -113,6 +117,7 @@ impl Follow {
 
     /// The game used the depth picture at `address`.
     pub(super) fn count(&mut self, address: usize) {
+        self.used = true;
         match self.counts.iter_mut().find(|(at, _)| *at == address) {
             Some((_, uses)) => *uses += 1,
             None => self.counts.push((address, 1)),
@@ -178,6 +183,35 @@ impl Follow {
         self.ready = ready;
     }
 
+    /// The copy of the frame seen from `eye`, once its list is submitted.
+    pub(super) fn of(&mut self, eye: &Eye) -> Option<WorldDepth> {
+        let at = self.slots.iter().position(|slot| slot.eye == Some(*eye))?;
+        if self.pending.iter().any(|(_, waits)| *waits == at) {
+            return None;
+        }
+        self.tell(eye);
+        Some(WorldDepth {
+            texture: self.slots[at].texture.clone(),
+            format: self.shape?.family.read,
+            eye: *eye,
+        })
+    }
+
+    /// Say once that there is depth.
+    fn tell(&mut self, eye: &Eye) {
+        if self.told != Some(true) {
+            self.told = Some(true);
+            tracing::info!(
+                "pages in the world: what stands nearer hides them (the world drawn at {}x{}, \
+                 near {} m, far {} m)",
+                eye.size[0],
+                eye.size[1],
+                eye.near,
+                eye.far
+            );
+        }
+    }
+
     pub(super) fn state(&mut self, now: Option<&View>) -> State {
         let held = self.ready.and_then(|(slot, at)| {
             let slot = &self.slots[slot];
@@ -191,20 +225,12 @@ impl Follow {
             })
         });
         if let Some(held) = held {
-            if self.told != Some(true) {
-                self.told = Some(true);
-                tracing::info!(
-                    "pages in the world: what stands nearer hides them (the world drawn at \
-                     {}x{}, near {} m, far {} m)",
-                    held.eye.size[0],
-                    held.eye.size[1],
-                    held.eye.near,
-                    held.eye.far
-                );
-            }
+            self.tell(&held.eye);
             return State::Behind(held);
         }
-        if !self.refused && self.ready.is_none() && self.presents < PATIENCE {
+        // Also for a moment without: where the camera cuts away, or a frame takes long.
+        let since = self.ready.map_or(0, |(_, at)| at);
+        if !self.refused && self.presents.saturating_sub(since) < PATIENCE {
             return State::Wait;
         }
         if self.told != Some(false) {

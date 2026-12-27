@@ -918,7 +918,8 @@ server ── files stream: UI / BLOB (files by hash) ▶ romevi-client.dll ─�
    which holds them until the list has run. The optional `romevi_present_world_v1` comes before it
    with the same struct, when the back buffer has only the game's picture and not yet its HUD and
    menus: the pages in the world are drawn there, behind what the game drew nearer
-   (`pages/compose/depth/`). `romevi_input_v1`, on every input poll, gives the
+   (`pages/compose/depth/`), unless they already are in the game's own picture
+   (`pages/compose/scene/`). `romevi_input_v1`, on every input poll, gives the
    keys, mouse and wheel; the DLL forwards them to the host while a page has the focus and
    answers who has them: `Nui.SetFocus(player, true)` gives the keyboard,
    `Nui.SetFocus(player, true, true)` the mouse as well. Pages that were not drawn in the last few frames hold neither, whatever their

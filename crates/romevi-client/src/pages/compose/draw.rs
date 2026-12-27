@@ -131,6 +131,7 @@ pub unsafe fn present(present: *const Present) -> bool {
     }
     // SAFETY: the caller's contract.
     let present = unsafe { &*present };
+    super::scene::shown_as(present.color, present.paper_white);
     let (Some(hand_over), false) = (present.keep, unusable(present)) else {
         return false;
     };

@@ -126,8 +126,8 @@ end)
 
 - Frames are taken only while the player is at the game: none while another window is in front, and
   after ten seconds of that the recording ends (`hidden`).
-- A page you show on the player's in-game phone is part of the game's picture, so it is in the
-  recording. Pages over the game are not.
+- A page you show on the player's in-game phone or [in the world](world-pages.md) is part of the
+  game's picture, so it is in the recording. Pages over the game are not.
 - The player's own Windows encodes it (H.264) on the processor, whatever their graphics card. The
   encoder is tried before the recording starts; without one that works the game records
   [Motion JPEG](#without-an-h264-encoder). One that stops working later ends the recording

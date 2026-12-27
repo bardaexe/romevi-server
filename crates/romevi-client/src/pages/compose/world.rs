@@ -9,12 +9,13 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
+use romevi_game::viewport::Eye;
 use windows::Win32::Graphics::Direct3D12::*;
 
 use super::device::{BROKEN, COMPOSE, Compose};
 use super::draw::{lent, made_for, unusable};
 use super::quads::Quads;
-use super::{Present, depth};
+use super::{Present, depth, scene};
 use crate::pages::dui::space::View;
 use crate::pages::notice::Place;
 
@@ -43,11 +44,53 @@ pub(super) fn world(width: u32, height: u32) -> World {
         return World::default();
     }
     let now = crate::pages::dui::seen_from(width, height);
+    let place = scene::place(depth::refused());
+    if place == scene::Where::Scene {
+        return World::default();
+    }
+    if place == scene::Where::Waiting {
+        return gathered(None, None);
+    }
     let (view, depth) = match depth::state(now.as_ref()) {
         depth::State::Behind(held) => (Some((&held.eye).into()), Some(held)),
         depth::State::Wait => (None, None),
         depth::State::Over => (now, None),
     };
+    gathered(view, depth)
+}
+
+/// The pages of a test in a frame seen from the eye given.
+#[cfg(test)]
+type InTest = Box<dyn Fn(&Eye) -> World>;
+
+#[cfg(test)]
+thread_local! {
+    /// What a test puts into the game's picture instead of the pages of its resources.
+    pub(super) static IN_TEST: std::cell::RefCell<Option<InTest>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The pages in the world for a frame of the game's, seen from `eye`, drawn into the game's own
+/// picture ([`scene`]).
+pub(super) fn in_scene(eye: &Eye) -> World {
+    #[cfg(test)]
+    if let Some(world) = IN_TEST.with_borrow(|world| world.as_ref().map(|world| world(eye))) {
+        return world;
+    }
+    let covered = crate::pages::notice::shown(Instant::now())
+        .is_some_and(|notice| notice.place == Place::Whole);
+    if covered || crate::platform::join::hides_ui() {
+        return World::default();
+    }
+    match depth::state_of(eye) {
+        depth::State::Behind(held) => gathered(Some((&held.eye).into()), Some(held)),
+        depth::State::Wait => gathered(None, None),
+        depth::State::Over => gathered(Some(eye.into()), None),
+    }
+}
+
+/// The pages seen from `view`, which is what they are seen from now.
+fn gathered(view: Option<View>, depth: Option<depth::WorldDepth>) -> World {
     *SEEN.lock().unwrap_or_else(|e| e.into_inner()) = Some((super::draw::frames(), view));
     World {
         duis: crate::pages::dui::drawn(view.as_ref()),

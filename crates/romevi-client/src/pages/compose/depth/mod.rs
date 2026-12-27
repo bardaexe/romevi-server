@@ -36,7 +36,7 @@ mod tables;
 mod tests;
 
 use follow::Follow;
-pub(super) use hook::install;
+pub(super) use hook::{install, plain_barrier};
 
 /// Whether a page is in the world: only then is anything followed.
 static WANTED: AtomicBool = AtomicBool::new(false);
@@ -50,12 +50,23 @@ fn follow() -> MutexGuard<'static, Follow> {
 pub(crate) fn want(wanted: bool) {
     if WANTED.swap(wanted, Ordering::AcqRel) != wanted {
         follow().begin();
+        super::scene::begin();
     }
 }
 
 /// A frame is presented.
 pub(super) fn presented() {
-    follow().presented();
+    let drawn = {
+        let mut follow = follow();
+        follow.presented();
+        // While its depth is not known, the world counts as drawn: the pages wait no longer then.
+        std::mem::take(&mut follow.used) || follow.main.is_none()
+    };
+    if WANTED.load(Ordering::Acquire) {
+        super::scene::presented(drawn);
+    } else {
+        super::scene::rest();
+    }
 }
 
 /// How the pages in the world are drawn now.
@@ -76,6 +87,20 @@ pub(super) struct WorldDepth {
     pub(super) texture: ID3D12Resource,
     pub(super) format: DXGI_FORMAT,
     pub(super) eye: Eye,
+}
+
+/// Whether the graphics device cannot be followed in this game run.
+pub(super) fn refused() -> bool {
+    follow().refused
+}
+
+/// As [`state`], for a frame of the game's seen from `eye`: its own depth where that is there.
+pub(super) fn state_of(eye: &Eye) -> State {
+    let mut follow = follow();
+    match follow.of(eye) {
+        Some(held) => State::Behind(held),
+        None => follow.state(Some(&eye.into())),
+    }
 }
 
 /// How the pages are drawn in a frame seen from `now` (none when no camera reads).

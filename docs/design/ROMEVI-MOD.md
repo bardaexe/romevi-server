@@ -205,9 +205,19 @@ runtimes of its family do). A command list that is
 open has a table of methods of its own, in the list itself, which D3D12Core fills when it is first
 opened: so the methods are followed in every table of D3D12Core that names them and, at each
 submission, in the submitted lists' own (`depth/tables.rs`). Without such barriers the pages are drawn
-over the picture and the log says so, with what was heard. The
-game's HUD lies under these pages here: only ROME VI's own runtime calls `romevi_present_world_v1`,
-before it lays the HUD over the picture.
+over the picture and the log says so, with what was heard.
+
+They are drawn into the game's own picture, under its HUD (`compose/scene/`), by the same two methods.
+After upscaling, exposure and colouring the game has the world at the size of the screen in one
+R10G10B10A2 render target, begun anew every frame (from the undefined layout) and given to be read at the
+end of a list; later lists lay the HUD over it or into a picture of its own. A command list of ours is
+submitted right after that list, between two of the game's: nothing is put into the game's own lists. The
+picture is display-referred there, so a page has its own colours whatever the exposure is; one step
+earlier, in the light before exposure, a page's white would have to follow the time of day. The page is
+in no motion vectors, and is not in the picture the game blurs behind its menus. Where the picture is not
+found for 120 presents in which the world is drawn, the pages are drawn over the finished one, HUD and
+all, and the log says so; ROME VI's own runtime can then still call `romevi_present_world_v1` before it
+lays the HUD over.
 
 **How smooth pages are.** A page's picture is made in another process, and a page that moves is as
 smooth as the game when every presented frame shows it one even step further. So the engine's frames

@@ -49,7 +49,7 @@ A resource whose manifest does not name `screenshots` gets an error at the call.
 ## The screenshot
 
 - It is the frame as the game drew it, before any page or menu of your server's or of ROME VI's
-  is drawn on it.
+  is drawn on it. A page [in the world](world-pages.md) is part of the game's picture, so it shows.
 - `width` is the widest it is, 64 to 1280 pixels (640 when left out): a wider frame is scaled
   down to fit. A screenshot is at most 4 MiB.
 - The promise resolves with a [`Photo`](ref:shape/Photo) (`width`, `height`, `png`). Beside the reasons

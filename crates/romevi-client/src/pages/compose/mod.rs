@@ -11,10 +11,11 @@
 //! pipeline that blends it over the frame (premultiplied alpha; SDR or HDR10), and when to draw.
 //! The picture comes from `romevi-nui.exe` through shared memory (`crate::pages::host`).
 //!
-//! The pages in the world (`crate::pages::dui`) are drawn here too, under the pages over the
-//! screen ([`quads`]), behind what the game drew nearer to the camera ([`depth`]); a runtime
-//! that calls `romevi_present_world_v1` before it lays the game's HUD over the picture has them
-//! under that too. The framework's own notice (`crate::pages::notice`, such as the reconnect
+//! The pages in the world (`crate::pages::dui`) are drawn into the game's own picture before its
+//! HUD ([`scene`], [`quads`]), behind what the game drew nearer to the camera ([`depth`]). Where
+//! that picture is not found they are drawn here, under the pages over the screen; a runtime that
+//! calls `romevi_present_world_v1` before it lays the game's HUD over the picture has them under
+//! that even then. The framework's own notice (`crate::pages::notice`, such as the reconnect
 //! countdown) is drawn here too, over the pages, with the same pipeline into a panel of the frame. It needs no pages'
 //! host: it shows when no page exists and when the host is down. So is the voice's sign
 //! (`crate::pages::voice_badge`), over everything in its corner. A DUI on the game phone's own
@@ -69,6 +70,7 @@ mod overlay;
 mod phone_screen;
 mod photo;
 mod quads;
+mod scene;
 mod screen_swap;
 mod shapes;
 mod tally;

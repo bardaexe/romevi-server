@@ -8,8 +8,8 @@
 //! `Dui*` words); this module keeps them: each DUI's shared memory (made here at its size and
 //! handed to the host, `crate::pages::host`), its surfaces, and the camera the game draws from
 //! (`romevi_game::viewport`; [`camera`], read in the framework's tick, where that does not
-//! read). `crate::pages::compose` draws the surfaces into each frame, before the pages over the
-//! screen, so those stay on top, and leaves out what something nearer to the camera hides
+//! read). `crate::pages::compose` draws the surfaces into the game's own picture of the world, under
+//! its HUD and the pages over the screen (`crate::pages::compose::scene`), and leaves out what something nearer to the camera hides
 //! (`crate::pages::compose::depth`). One DUI may be on the
 //! game phone's own screen instead ([`phone()`], drawn by `crate::pages::compose::phone_screen`),
 //! and DUIs on game models' own screens ([`model_screen`]).

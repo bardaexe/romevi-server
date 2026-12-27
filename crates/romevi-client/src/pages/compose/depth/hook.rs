@@ -4,7 +4,8 @@
 //! Where the game is done drawing into a depth picture: two methods of Direct3D 12 followed
 //! ([`tables`]) once a page is in the world. `ID3D12GraphicsCommandList7::Barrier`, by which every
 //! runtime says that a texture goes from drawing to being read, gets the copy right behind it in the
-//! same list; `ID3D12CommandQueue::ExecuteCommandLists` says when that list is on its way.
+//! same list; `ID3D12CommandQueue::ExecuteCommandLists` says when that list is on its way. The same two
+//! say when the game's own picture is done, and the pages are drawn into it ([`scene`]).
 
 use std::ffi::c_void;
 use std::mem::offset_of;
@@ -17,7 +18,7 @@ use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC;
 use windows::core::{IUnknown, Interface};
 
-use super::super::device::transition;
+use super::super::{device::transition, scene};
 use super::follow::{Follow, Place, Slot};
 use super::shape::Shape;
 use super::{WANTED, follow, tables};
@@ -189,6 +190,15 @@ unsafe extern "system" fn on_barrier(
             std::slice::from_raw_parts(group.Anonymous.pTextureBarriers, group.NumBarriers as usize)
         };
         for barrier in barriers {
+            if scene::concerns(barrier) {
+                // As below: a panic stays here.
+                let _ = std::panic::catch_unwind(|| {
+                    let eye = Image::get().and_then(viewport::drawn)?;
+                    scene::seen(identity(list), barrier, eye);
+                    Some(())
+                });
+                continue;
+            }
             let drawing = D3D12_BARRIER_LAYOUT_DEPTH_STENCIL_WRITE;
             if barrier.LayoutBefore == drawing || barrier.LayoutAfter == drawing {
                 // A panic must not leave through the game's code; the page is without depth.
@@ -342,11 +352,23 @@ unsafe fn turn(list: &ID3D12GraphicsCommandList7, barrier: &D3D12_TEXTURE_BARRIE
         Subresources: barrier.Subresources,
         Flags: D3D12_TEXTURE_BARRIER_FLAG_NONE,
     };
+    // SAFETY: the caller's contract.
+    unsafe { plain_barrier(list, &ours) };
+}
+
+/// Record `barrier` with the method before ours: nothing here follows it.
+///
+/// # Safety
+/// `list` is open, its methods are followed ([`install`]), and `barrier` is right for it.
+pub(in crate::pages::compose) unsafe fn plain_barrier(
+    list: &ID3D12GraphicsCommandList7,
+    barrier: &D3D12_TEXTURE_BARRIER,
+) {
     let group = D3D12_BARRIER_GROUP {
         Type: D3D12_BARRIER_TYPE_TEXTURE,
         NumBarriers: 1,
         Anonymous: D3D12_BARRIER_GROUP_0 {
-            pTextureBarriers: &ours,
+            pTextureBarriers: barrier,
         },
     };
     let original = BARRIER.load(Ordering::Acquire);
@@ -401,7 +423,8 @@ unsafe fn texture_like(
     made.ok_or_else(windows::core::Error::empty)
 }
 
-/// Every submission: as asked, then the copies in its lists are there.
+/// Every submission: as asked, with the pages in the world between two of its lists where they
+/// belong; then the copies in its lists are there.
 unsafe extern "system" fn on_execute(queue: *mut c_void, count: u32, lists: *const *mut c_void) {
     // SAFETY: set before the slot was changed; the method that was there.
     let original: Execute = unsafe { std::mem::transmute(EXECUTE.load(Ordering::Acquire)) };
@@ -417,21 +440,69 @@ unsafe extern "system" fn on_execute(queue: *mut c_void, count: u32, lists: *con
             }
         }
     }
-    // Named before the call: a list may be gone once it is submitted.
-    let named: Vec<usize> = if PENDING.load(Ordering::Acquire) && !lists.is_null() {
+    let whole = if lists.is_null() {
+        &[][..]
+    } else {
         // SAFETY: the caller's `count` lists.
-        let lists = unsafe { std::slice::from_raw_parts(lists, count as usize) };
-        lists.iter().map(|list| identity(*list)).collect()
+        unsafe { std::slice::from_raw_parts(lists, count as usize) }
+    };
+    // Named before the call: a list may be gone once it is submitted.
+    let named: Vec<usize> = if PENDING.load(Ordering::Acquire) || scene::waits() {
+        whole.iter().map(|list| identity(*list)).collect()
     } else {
         Vec::new()
     };
-    // SAFETY: as the caller called it.
-    unsafe { original(queue, count, lists) };
-    if !named.is_empty() {
-        let mut follow = follow();
-        named.into_iter().for_each(|list| follow.submitted(list));
-        PENDING.store(!follow.pending.is_empty(), Ordering::Release);
+    let submit = |lists: &[*mut c_void], named: &[usize]| {
+        if !lists.is_empty() {
+            // SAFETY: lists of the caller's, in their order.
+            unsafe { original(queue, lists.len() as u32, lists.as_ptr()) };
+        }
+        if !named.is_empty() {
+            let mut follow = follow();
+            named.iter().for_each(|list| follow.submitted(*list));
+            PENDING.store(!follow.pending.is_empty(), Ordering::Release);
+        }
+    };
+    if whole.is_empty() {
+        // SAFETY: as the caller called it.
+        return unsafe { original(queue, count, lists) };
     }
+    let rest = with_pages(queue, &named, |upto| {
+        submit(&whole[..upto], &named[..upto.min(named.len())])
+    });
+    submit(&whole[rest..], &named[rest.min(named.len())..]);
+}
+
+/// Submit the pages in the world where one of the lists `named`, about to go to `queue`, leaves
+/// the game's picture done ([`scene`]); `submit` sends as many of the lists as it is told first,
+/// since what the pages are compared with may be in them. How many it sent.
+fn with_pages(queue: *mut c_void, named: &[usize], submit: impl FnOnce(usize)) -> usize {
+    if named.is_empty() {
+        return 0;
+    }
+    // SAFETY: the caller's live queue.
+    let Some(queue) = (unsafe { ID3D12CommandQueue::from_raw_borrowed(&queue) }) else {
+        return 0;
+    };
+    // SAFETY: as above.
+    if unsafe { queue.GetDesc() }.Type != D3D12_COMMAND_LIST_TYPE_DIRECT {
+        return 0;
+    }
+    let Some((at, place)) = scene::done_after(named) else {
+        return 0;
+    };
+    submit(at + 1);
+    // A panic must not leave through the game's code; the frame is without pages.
+    let pages = std::panic::catch_unwind(|| scene::record(&place)).unwrap_or_default();
+    if let Some(pages) = pages {
+        // SAFETY: as in [`on_execute`]; a closed list of ours, for a queue that takes such.
+        unsafe {
+            let original: Execute = std::mem::transmute(EXECUTE.load(Ordering::Acquire));
+            original(queue.as_raw(), 1, [pages.as_raw()].as_ptr());
+        }
+        scene::submitted(queue);
+    }
+    at + 1
 }
 
 /// What a COM object is told by, whichever of its interfaces `object` is; 0 for none.

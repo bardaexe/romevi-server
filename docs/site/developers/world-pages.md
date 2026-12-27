@@ -462,23 +462,27 @@ buttons, with
 
 ## How it is drawn
 
+- The surface becomes part of the game's own picture of the world. **The game's HUD and menus lie
+  over it**: the minimap, help boxes, money, the weapon wheel, the pause menu. The pages over the
+  screen (HUDs, menus) do too.
 - What stands nearer to the camera **hides** a surface, pixel by pixel: the player, other people,
   vehicles, walls and props.
 - See-through things do not hide it: glass, smoke, rain and water in front of a sign look as if
   they were behind it.
 - Put a sign on a wall at least 2 centimetres in front of it, and a little more for one that is
   seen from far away, so the wall does not hide parts of it.
-- The page has its own light: it does not get darker at night, and it is not blurred with the
-  game's picture. Make a page for a dark place dark itself.
+- The page has its own light, like a screen that is on: its colors are the same by day and by
+  night, and it does not light up what is around it. Make a page for a dark place dark itself.
+- While the game blurs its picture behind the weapon wheel or the pause menu, the surface is not in
+  that blurred picture.
 - When the game's depth cannot be read, with an unknown game build or graphics setup, the surface
   is drawn over everything in the world instead. The game's log then has one line that starts with
-  `pages in the world: they are drawn over the picture` and says why.
+  `pages in the world: they are drawn over the picture` and says why. For a moment without depth,
+  as when the camera cuts to another place, the surface is not drawn.
 - It is drawn from its front only, and up to 60 metres from the camera.
-- The pages over the screen (HUDs, menus) stay on top of the pages in the world. The game's own
-  HUD and menus do too where the game hands them over apart from its picture, which depends on the
-  graphics preset, and only in ROME VI's own game build. Elsewhere a page can cover them.
-- The picture can follow the camera a frame late; a fast turn can show the sign trailing by a
-  little.
+- When the game's own picture cannot be found, the surface is drawn over the finished picture
+  instead, and then it also covers the game's HUD and menus. The log's line for that starts with
+  `pages in the world: they are drawn over the finished picture`.
 
 ## Limits
 
