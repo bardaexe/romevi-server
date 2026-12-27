@@ -3,7 +3,7 @@
 
 -- ROME VI: what LuaLS (Lua.runtime.plugin) reads of each script of a resource.
 --
--- Scripts are Pluto, in .pluto and .lua files alike. LuaLS reads Lua, so this plugin hands it
+-- Scripts are Pluto, in .lua files. LuaLS reads Lua, so this plugin hands it
 -- the script with two passes applied, for LuaLS's analysis only (the file on disk is never
 -- touched):
 --
@@ -17,7 +17,7 @@
 --    `InGameFunction(|...| -> <body>)`, runs in a player's game: it starts with
 --    `local _ENV = _INGAME;`, so its names are the in-game globals.
 --
--- A manifest (manifest.pluto or manifest.lua) has its own words, which the ROME VI extension
+-- A manifest (manifest.lua) has its own words, which the ROME VI extension
 -- checks: LuaLS does not report them as undefined.
 --
 -- Installed by the ROME VI extension; it is rewritten when the extension updates. The plugin
@@ -650,13 +650,11 @@ local function compatibleOf(path)
     local dir = path:match('^(.*)/[^/]*$')
     for _ = 1, 16 do
         if not dir then return false end
-        for _, name in ipairs({ 'manifest.pluto', 'manifest.lua' }) do
-            local ok, file = pcall(io.open, dir .. '/' .. name, 'r')
-            if ok and file then
-                local text = file:read('a') or ''
-                file:close()
-                return text:match("compatible_mode%s*%(?%s*['\"]on['\"]") ~= nil
-            end
+        local ok, file = pcall(io.open, dir .. '/manifest.lua', 'r')
+        if ok and file then
+            local text = file:read('a') or ''
+            file:close()
+            return text:match("compatible_mode%s*%(?%s*['\"]on['\"]") ~= nil
         end
         dir = dir:match('^(.*)/[^/]*$')
     end
@@ -695,7 +693,7 @@ function OnSetText(uri, text)
     if not ok or not path then return nil end
     path = path:gsub('\\', '/')
     local name = path:match('[^/]*$')
-    if name == 'manifest.pluto' or name == 'manifest.lua' then
+    if name == 'manifest.lua' then
         return { { start = 1, finish = 0, text = MANIFEST } }
     end
     local diffs = RomeviLower(text, compatibleOf(path))

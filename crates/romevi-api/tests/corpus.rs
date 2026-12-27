@@ -31,8 +31,7 @@ fn below(folder: &str) -> Vec<PathBuf> {
 }
 
 fn is_script(path: &Path) -> bool {
-    path.extension()
-        .is_some_and(|kind| kind == "lua" || kind == "pluto")
+    path.extension().is_some_and(|kind| kind == "lua")
 }
 
 fn text(path: &Path) -> String {
@@ -60,10 +59,8 @@ fn every_example_resource_compiles_without_a_warning() {
     let mut problems = Vec::new();
     for path in below("examples").into_iter().filter(|path| is_script(path)) {
         let code = text(&path);
-        let manifest = ["manifest.pluto", "manifest.lua"]
-            .iter()
-            .filter_map(|name| std::fs::read_to_string(path.with_file_name(name)).ok())
-            .any(|manifest| manifest.contains(COMPATIBLE));
+        let manifest = std::fs::read_to_string(path.with_file_name("manifest.lua"))
+            .is_ok_and(|manifest| manifest.contains(COMPATIBLE));
         // The example of compatible mode uses a keyword as a name: only its own mode takes it.
         if manifest || code.contains(COMPATIBLE) {
             continue;

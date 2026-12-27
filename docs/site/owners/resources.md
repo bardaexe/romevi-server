@@ -15,17 +15,17 @@ without them. This page shows what a resource is, where it goes, and how to star
 ## What a resource is
 
 Resources live in the `resources` folder beside `server.toml`. Each resource is a folder with a
-`manifest.pluto` in it:
+`manifest.lua` in it:
 
 ```text
 resources/
   chat/
-    manifest.pluto
-    server.pluto
+    manifest.lua
+    server.lua
     ui/index.html
   spawn/
-    manifest.pluto
-    server.pluto
+    manifest.lua
+    server.lua
 ```
 
 - A resource is named after its folder: the folder `chat` is the resource `chat`.
@@ -35,23 +35,21 @@ resources/
 
 ## The manifest
 
-Every resource has a `manifest.pluto`. Resources written earlier have a `manifest.lua`, which is
-read the same way; a folder with both does not start until you delete one. The manifest says what
-the resource is made of:
+Every resource has a `manifest.lua`. It says what the resource is made of:
 
 ```lua
 description 'Spawn points for free roam'
 author 'Ana'
 version '1.0.0'
 
-scripts { 'server.pluto' }
+scripts { 'server.lua' }
 dependency 'chat'
 ```
 
 A folder without one is not started, and the console says so:
 
 ```text
-resources/spawn has no manifest.pluto (or manifest.lua); every resource needs one, listing its scripts (scripts { 'server.pluto' })
+resources/spawn has no manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })
 ```
 
 The manifest takes fourteen keys, and no others:
@@ -150,7 +148,7 @@ A few things to know:
 
 ### Example: update a resource while the server runs
 
-You changed `resources/[gameplay]/shops/server.pluto`. On the console:
+You changed `resources/[gameplay]/shops/server.lua`. On the console:
 
 ```text
 romevi › ensure shops
@@ -251,9 +249,9 @@ A broken resource never stops the server. It is reported on the console and left
 others start normally. The report says what is wrong, in which file and on which line:
 
 ```text
-resource  error: chat did not start: manifest.pluto:9: in `files`, `html/index.html` is not a .pluto, .lua, .json, .txt or .png file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with `ui_page`
-resource  error: jobs did not start: server.pluto line 42: attempt to index a nil value (local 'job')
-resource  error: shops did not start: it depends on `money`, which did not load: `scripts` names money.pluto, which does not exist in resources/[core]/money
+resource  error: chat did not start: manifest.lua:9: in `files`, `html/index.html` is not a .lua, .json, .txt or .png file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with `ui_page`
+resource  error: jobs did not start: server.lua line 42: attempt to index a nil value (local 'job')
+resource  error: shops did not start: it depends on `money`, which did not load: `scripts` names money.lua, which does not exist in resources/[core]/money
 ```
 
 `resources` on the console lists each resource with the same reason. Send that line to the

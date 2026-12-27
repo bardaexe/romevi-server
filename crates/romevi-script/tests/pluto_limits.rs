@@ -68,7 +68,7 @@ impl State {
     /// `code` on a full budget; what it failed with.
     fn fails(&self, code: &str) -> String {
         self.budget.store(BUDGET, Ordering::Relaxed);
-        let run = || self.sandbox.exec(code.as_bytes(), "@hud/server.pluto");
+        let run = || self.sandbox.exec(code.as_bytes(), "@hud/server.lua");
         match bounded(&format!("{}: {code}", self.side), run) {
             Ok(()) => panic!("{}: it ended: {code}", self.side),
             Err(error) => error.to_string(),
@@ -254,7 +254,7 @@ fn nothing_of_a_script_runs_where_the_hook_is_off() {
         let run = || {
             state
                 .sandbox
-                .exec(code.as_bytes(), "@hud/server.pluto")
+                .exec(code.as_bytes(), "@hud/server.lua")
                 .unwrap();
             state.sandbox.lua.gc_collect().unwrap();
             state.sandbox.lua.gc_collect().unwrap();
@@ -323,7 +323,7 @@ fn failures_leave_nothing_on_the_cpp_heap() {
         };
         let before = blocks();
         for _ in 0..TIMES {
-            let chunk = state.load(code).set_name("@hud/server.pluto");
+            let chunk = state.load(code).set_name("@hud/server.lua");
             if compile {
                 assert!(chunk.into_function().is_err(), "it compiles: {code}");
             } else {

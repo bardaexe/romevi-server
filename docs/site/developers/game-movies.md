@@ -25,7 +25,7 @@ it does, an in-game function tells it: set a text, send a clip to a frame, read 
 ## The manifest
 
 ```lua
-scripts { 'server.pluto' }
+scripts { 'server.lua' }
 
 gfx_movie 'hud/speed.gfx'
 ```

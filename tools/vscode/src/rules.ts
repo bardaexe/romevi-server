@@ -6,16 +6,24 @@
 // examples and by reading those files when they change.
 
 /** Script and data paths: what `scripts` and (without a page) `files` take. */
-const SCRIPT_EXTENSIONS = ['.pluto', '.lua', '.json', '.txt', '.png'];
+const SCRIPT_EXTENSIONS = ['.lua', '.json', '.txt', '.png'];
 /** A picture's extension: in a resource with a page the pictures are the page's, not the scripts'. */
 export const PICTURE = '.png';
 
-/** The extensions of a script (and of a map): both are Pluto, the name changes nothing. */
-export const LUA_EXTENSIONS = ['.pluto', '.lua'];
+/** The extension of a script (and of a map). */
+const LUA_EXTENSION = '.lua';
+/** An extension no file of a resource may have: Pluto is the language of the `.lua` files. */
+const NOT_READ = '.pluto';
 
 /** Whether a path names a script by its extension. */
 export function isScriptFile(path: string): boolean {
-  return LUA_EXTENSIONS.some((ext) => path.endsWith(ext));
+  return path.endsWith(LUA_EXTENSION);
+}
+
+/** Why a path that ends in NOT_READ is refused (resource.rs `check_not_read`), or undefined. */
+function checkNotRead(path: string): string | undefined {
+  if (!path.endsWith(NOT_READ)) return undefined;
+  return `\`${path}\` ends in ${NOT_READ}, which is not read: rename the file to \`${path.slice(0, -NOT_READ.length)}${LUA_EXTENSION}\`, and its name here`;
 }
 
 function deviceName(part: string): boolean {
@@ -44,8 +52,10 @@ export function checkScriptPath(path: string): string | undefined {
     if (bad !== undefined) return `\`${path}\` contains \`${bad}\`; paths use letters, digits, \`.\`, \`_\`, \`-\` and \`/\` only`;
     if (part.endsWith('.')) return `\`${path}\` has a name ending in \`.\`, which Windows cannot store`;
   }
+  const notRead = checkNotRead(path);
+  if (notRead) return notRead;
   if (!SCRIPT_EXTENSIONS.some((ext) => path.endsWith(ext))) {
-    return `\`${path}\` is not a .pluto, .lua, .json, .txt or .png file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in \`files\` of a resource with \`ui_page\``;
+    return `\`${path}\` is not a .lua, .json, .txt or .png file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in \`files\` of a resource with \`ui_page\``;
   }
   if (path.split('/').some(deviceName)) return `\`${path}\` uses a Windows device name (CON, PRN, AUX, NUL, COM1-9, LPT1-9)`;
   return undefined;
@@ -73,7 +83,7 @@ export function checkPagePath(path: string): string | undefined {
     if (part.endsWith('.') || part.endsWith(' ')) return `\`${path}\` has a name ending in \`.\`, which Windows cannot store`;
     if (deviceName(part)) return `\`${path}\` uses a Windows device name (CON, PRN, AUX, NUL, COM1-9, LPT1-9)`;
   }
-  return undefined;
+  return checkNotRead(path);
 }
 
 /** Why a `files` entry is refused as a page's file or pattern (manifest.rs), or undefined. */

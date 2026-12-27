@@ -7,7 +7,7 @@
 -- own methods.
 description "A bank page on the game's cash machines"
 
-scripts { 'server.pluto' }
+scripts { 'server.lua' }
 
 dui_page 'ui/bank.html'
 files {

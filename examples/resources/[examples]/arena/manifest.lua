@@ -11,4 +11,4 @@
 -- then, and brings the dead back.
 description 'Two teams, a safe spawn, explosions and air strikes, respawns, a score and its command'
 
-scripts { 'server.pluto' }
+scripts { 'server.lua' }

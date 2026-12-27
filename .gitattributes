@@ -3,6 +3,3 @@
 crates/romevi-pluto/pluto/** -text
 # The patches of those sources match them line for line.
 crates/romevi-pluto/patches/** -text
-
-# GitHub has no Pluto: show it with Lua's colours.
-*.pluto linguist-language=Lua

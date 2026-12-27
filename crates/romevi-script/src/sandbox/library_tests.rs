@@ -133,12 +133,12 @@ fn what_would_end_the_process_is_an_error_at_the_script_s_line() {
     ] {
         let error = lua
             .load(format!("\nlocal value = {call}\n"))
-            .set_name("@hud/server.pluto")
+            .set_name("@hud/server.lua")
             .exec()
             .unwrap_err()
             .to_string();
         assert!(
-            error.contains("hud/server.pluto:2: bad argument"),
+            error.contains("hud/server.lua:2: bad argument"),
             "{call}: {error}"
         );
     }
@@ -158,7 +158,7 @@ fn a_far_start_and_an_endless_table_stop_on_the_limits() {
         "local t = {} t.a = t t.b = t table.clone(t)",
     ] {
         let sandbox = Sandbox::new().unwrap();
-        let error = bounded(code, || sandbox.exec(code.as_bytes(), "@hud/server.pluto"))
+        let error = bounded(code, || sandbox.exec(code.as_bytes(), "@hud/server.lua"))
             .unwrap_err()
             .to_string();
         assert!(
@@ -229,7 +229,7 @@ fn ordinary_loops_fit_in_one_run() {
         assert(#table.concat(t, ',') == 8892)
         assert(#('x'):rep(1 << 20) == 1 << 20)
         assert(#range(10000) == 10000 and #{ table.unpack(range(200)) } == 200)";
-    bounded(code, || sandbox.exec(code.as_bytes(), "@hud/server.pluto")).unwrap();
+    bounded(code, || sandbox.exec(code.as_bytes(), "@hud/server.lua")).unwrap();
 }
 
 /// A length a script makes up, or a range it names, does not hold one call: each stops on the
@@ -276,7 +276,7 @@ fn a_made_up_length_or_range_stops_on_the_limit() {
                 Sandbox::with_budget(budget, false).unwrap()
             };
             let error = bounded(call.as_ref(), || {
-                sandbox.exec(call.as_bytes(), "@hud/server.pluto")
+                sandbox.exec(call.as_bytes(), "@hud/server.lua")
             })
             .unwrap_err()
             .to_string();
@@ -313,11 +313,11 @@ fn a_counted_function_s_errors_name_the_script_s_line() {
     ] {
         let error = lua
             .load(format!("\n{call}\n"))
-            .set_name("@hud/server.pluto")
+            .set_name("@hud/server.lua")
             .exec()
             .unwrap_err()
             .to_string();
-        let expected = format!("hud/server.pluto:2: {words}");
+        let expected = format!("hud/server.lua:2: {words}");
         assert!(error.contains(&expected), "{call}: {error}");
     }
 }

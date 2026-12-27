@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: MIT
 
-// The manifest (manifest.pluto, or manifest.lua): completion of keys, of the resource's files
+// The manifest (manifest.lua): completion of keys, of the resource's files
 // and of `compatible_mode`'s values, hover on keys, and the server's checks as diagnostics.
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -14,8 +14,8 @@ import { COMPATIBLE_MODE, COMPATIBLE_VALUES, ParsedManifest, parseManifest } fro
 import { isScriptFile } from '../rules';
 import { Debouncer, docUrls, markdown, range, toDiagnostics } from '../vscodeUtil';
 
-const MANIFEST: vscode.DocumentSelector = [{ language: 'lua', pattern: '**/{manifest.pluto,manifest.lua}' }];
-const MANIFEST_GLOB = '**/{manifest.pluto,manifest.lua}';
+const MANIFEST: vscode.DocumentSelector = [{ language: 'lua', pattern: '**/manifest.lua' }];
+const MANIFEST_GLOB = '**/manifest.lua';
 
 /** The snippet a key is inserted with. */
 function keySnippet(key: ManifestKey, name: string): vscode.SnippetString {

@@ -7,7 +7,7 @@
 -- the server's money.
 description 'A page of its own at the cash machines, with the server keeping the money'
 
-scripts { 'server.pluto' }
+scripts { 'server.lua' }
 
 dui_page 'ui/atm.html'
 files {

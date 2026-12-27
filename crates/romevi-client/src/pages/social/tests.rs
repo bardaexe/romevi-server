@@ -577,7 +577,7 @@ const READ: [&str; 6] = [
     "tools/skills",
     "README.md",
 ];
-const TEXTS: [&str; 7] = ["rs", "md", "toml", "json", "lua", "pluto", "html"];
+const TEXTS: [&str; 6] = ["rs", "md", "toml", "json", "lua", "html"];
 
 /// Every line under `path` that says `words` where it can be read, comments of the code left out.
 fn saying(path: &Path, words: &str, found: &mut Vec<String>) {

@@ -23,8 +23,8 @@ account, character, economy or world database needs a reset. Shared traffic and 
 character's model are not finished yet.
 
 Resources are written in [Pluto](https://pluto-lang.org/) 0.14, a superset of Lua 5.5, and run on
-the server. A resource is a folder with a `manifest.pluto` (or `manifest.lua`) that lists its
-scripts (`scripts { 'server.pluto' }`); its scripts use the API's classes and groups
+the server. A resource is a folder with a `manifest.lua` that lists its
+scripts (`scripts { 'server.lua' }`); its scripts use the API's classes and groups
 (`Player`, `Vehicle`, `Bucket`, `Http`, `Storage`...), hooks on them
 (`Player.OnSpawned(function(player) ... end)`), the game's natives in a player's game
 (`player.Native.Ped.CLEAR_PED_BLOOD_DAMAGE(player)`), in-game functions for what must run every
@@ -52,7 +52,7 @@ ROME VI portal; the reference is generated from the code into `docs/api`.
 - `crates/romevi-voice`: proximity voice.
 - `crates/romevi-guard-api`: the interface to the anti-cheat, which is a separate program and not
   in this repository. A server built from here runs without it, and says so at start.
-- `resources/`: your resources (not tracked by git). Each has a `manifest.pluto`; a broken
+- `resources/`: your resources (not tracked by git). Each has a `manifest.lua`; a broken
   one is reported and left out, never stopping the server.
 - [Hosting](docs/HOSTING.md): configuration, persistence, modes and deployment.
 - [Moderation](docs/moderation.md): the administrator commands, which need an authenticated

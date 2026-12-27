@@ -4,9 +4,9 @@
 //! Where a resource's files come from (its folder or the portal's assets), read within the
 //! loader's limits, and its page's files.
 use super::{Index, LoadError, Ui};
-use romevi_script::manifest;
+use romevi_script::manifest::{self, Manifest};
 use romevi_session::nui;
-use romevi_session::resource;
+use romevi_session::resource::{self, NOT_READ};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -130,7 +130,7 @@ impl Source<'_> {
         }
     }
 
-    /// The resource's manifest: which of its two names the file has, and its text.
+    /// The resource's manifest: its file's name, and its text.
     pub(super) fn manifest(&self) -> Result<(&'static str, Vec<u8>), LoadError> {
         let found = manifest::find(|name| match self {
             Source::Folder(folder, _) => folder.join(name).is_file(),
@@ -139,15 +139,34 @@ impl Source<'_> {
         let file = match found {
             Ok(Some(file)) => file,
             Ok(None) => return Err(LoadError::NoManifest(self.shown().into())),
-            Err(both) => {
-                return Err(LoadError::BothManifests {
+            Err(wrong) => {
+                return Err(LoadError::WrongName {
                     folder: self.shown().into(),
-                    both,
+                    wrong,
                 });
             }
         };
         Ok((file, self.read("manifest", file)?))
     }
+}
+
+/// What the console says of the files beside `manifest` that are not read because a `.lua` one of the
+/// same name is.
+pub(super) fn left_beside(source: &Source, manifest: &Manifest) -> Vec<String> {
+    let used = std::iter::once(manifest::FILE)
+        .chain(manifest.scripts.iter().map(String::as_str))
+        .chain(manifest.maps.iter().map(String::as_str))
+        .chain(manifest.files.iter().map(String::as_str));
+    used.filter_map(|path| {
+        let stem = path.strip_suffix(manifest::SCRIPT_EXTENSION)?;
+        let other = format!("{stem}{NOT_READ}");
+        let there = match source {
+            Source::Folder(folder, _) => folder.join(&other).is_file(),
+            Source::Memory(files) => files.contains_key(&other),
+        };
+        there.then(|| format!("{other} is not read: {path} is used; delete {other}"))
+    })
+    .collect()
 }
 
 /// The page of a resource: `page` and everything `patterns` (its `files`) name.
@@ -398,5 +417,20 @@ mod tests {
                 folder.display()
             )
         );
+    }
+
+    /// One of the wrong extension beside the file that is used is named, and nothing else is.
+    #[test]
+    fn a_file_left_beside_the_one_that_is_used_is_named() {
+        let files = ["manifest", "server", "alone"]
+            .into_iter()
+            .map(|stem| (format!("{stem}{NOT_READ}"), Vec::new()))
+            .collect();
+        let manifest = Manifest::parse(b"scripts { 'server.lua', 'other.lua' }").unwrap();
+        let said = left_beside(&Source::Memory(&files), &manifest);
+        let expected = ["manifest", "server"].map(|stem| {
+            format!("{stem}{NOT_READ} is not read: {stem}.lua is used; delete {stem}{NOT_READ}")
+        });
+        assert_eq!(said, expected);
     }
 }

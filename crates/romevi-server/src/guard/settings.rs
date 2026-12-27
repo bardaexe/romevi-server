@@ -85,8 +85,8 @@ pub(crate) const SETTINGS: &[Setting] = &[
     Setting::live(
         ON_CONFIRMED,
         place("anticheat", "on_confirmed"),
-        Takes::Choice(&["ban", "kick", "none"]),
-        Value::Word("ban"),
+        Takes::Choice(&["none", "kick", "ban"]),
+        Value::Word("none"),
         module_path!(),
     ),
     Setting::live(
@@ -141,9 +141,11 @@ impl Rules {
             .and_then(|days| days.trim().parse::<u64>().ok())
             .filter(|days| (1..=LONGEST_BAN_DAYS).contains(days));
         let on_confirmed = match () {
-            () if is(ON_CONFIRMED, "none") => None,
+            () if is(ON_CONFIRMED, "ban") => {
+                Some(Action::Ban(days.map(|days| days * SECONDS_PER_DAY)))
+            }
             () if is(ON_CONFIRMED, "kick") => Some(Action::Kick),
-            () => Some(Action::Ban(days.map(|days| days * SECONDS_PER_DAY))),
+            () => None,
         };
         let mut trust = BTreeMap::new();
         for (name, level) in [(TRUST_STRONG, Level::Strong), (TRUST_PROOF, Level::Proof)] {
@@ -227,13 +229,20 @@ mod tests {
     }
 
     #[test]
-    fn by_default_nothing_raises_a_flag_and_a_confirmed_player_would_be_banned_for_ever() {
-        let rules = rules(&[]);
-        assert!(!Category::ALL.iter().any(|category| rules.raises(*category)));
-        assert_eq!(rules.action(&taken(State::Watch, true, true)), None);
-        assert_eq!(rules.action(&taken(State::Suspect, true, true)), None);
-        let confirmed = taken(State::Confirmed, true, true);
-        assert_eq!(rules.action(&confirmed), Some(Action::Ban(None)));
+    fn by_default_nothing_raises_a_flag_and_nobody_is_removed() {
+        let untouched = rules(&[]);
+        assert!(!untouched.live);
+        assert!(!Category::ALL.iter().any(|one| untouched.raises(*one)));
+        // Nor does an owner who only lets flags count remove anybody.
+        for rules in [untouched, rules(&[(MODE, "live")])] {
+            for state in [State::Watch, State::Suspect, State::Confirmed] {
+                assert_eq!(rules.action(&taken(state, true, true)), None);
+            }
+        }
+        for (name, word) in [(MODE, RECORD), (ON_SUSPECT, "none"), (ON_CONFIRMED, "none")] {
+            let setting = SETTINGS.iter().find(|setting| setting.name == name);
+            assert_eq!(setting.unwrap().default, Value::Word(word), "{name}");
+        }
     }
 
     #[test]
@@ -242,6 +251,7 @@ mod tests {
             (MODE, "live"),
             ("anticheat_category_combat", "Record"),
             (ON_SUSPECT, "kick"),
+            (ON_CONFIRMED, "ban"),
             (BAN_DAYS, "2"),
         ]);
         assert!(rules.raises(Category::Movement) && !rules.raises(Category::Combat));
@@ -255,10 +265,12 @@ mod tests {
     }
 
     #[test]
-    fn a_softer_answer_at_a_confirmed_flag_is_the_owner_s() {
+    fn the_answer_at_a_confirmed_flag_is_the_owner_s() {
         let confirmed = taken(State::Confirmed, true, true);
         let kick = rules(&[(ON_CONFIRMED, "kick")]);
         assert_eq!(kick.action(&confirmed), Some(Action::Kick));
+        let ban = rules(&[(ON_CONFIRMED, "ban")]);
+        assert_eq!(ban.action(&confirmed), Some(Action::Ban(None)));
         assert_eq!(rules(&[(ON_CONFIRMED, "none")]).action(&confirmed), None);
     }
 

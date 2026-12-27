@@ -2422,16 +2422,15 @@ The first two are per player. For everyone, call them in `Player.OnJoining` or l
 
 ## 6. The manifest
 
-A resource is a folder with a `manifest.pluto`, or a `manifest.lua`: `manifest.pluto` is looked for
-first. A folder with both does not start (`has both manifest.pluto and manifest.lua: delete one`).
-Whatever its name, the manifest is read in Pluto's compatible mode.
+A resource is a folder with a `manifest.lua`. One with a `manifest.pluto` instead does not start,
+and the error says to rename it. The manifest is read in Pluto's compatible mode.
 
 ```lua
 description 'A HUD that shows your health'
 author 'Ana'
 version '1.0.0'
 
-scripts { 'server.pluto' }
+scripts { 'server.lua' }
 
 ui_page 'ui/index.html'
 files {
@@ -2442,7 +2441,7 @@ files {
 
 | Key | Takes | Meaning |
 | --- | --- | --- |
-| `scripts` (`script`) | A list of paths, `*` allowed | The resource's scripts (`.pluto` or `.lua`), run on the server in this order when it starts. `require` finds these. |
+| `scripts` (`script`) | A list of paths, `*` allowed | The resource's scripts (`.lua`), run on the server in this order when it starts. `require` finds these. |
 | `files` (`file`) | A list of paths, `*` allowed | Other files of the resource: its page's files, and what `Resource.LoadFile` reads. Page files are what players' games download. |
 | `dependencies` (`dependency`) | A list of resource names | Resources that must be running first. |
 | `ui_page` | A path | The resource's page, shown in every player's game. |
@@ -2454,24 +2453,21 @@ files {
 
 **File names.** A file's name never changes how it is read; only `compatible_mode` does.
 
-- Scripts and maps end in `.pluto` or `.lua`, and one resource may mix them.
-- `require(name)` takes a name that ends in `.pluto` or `.lua` as written. Any other has its dots
-  turned into `/` and is looked for as `<name>.pluto`, then `<name>.lua`, among `scripts`.
-- `scripts` that list two files differing only in the extension are refused, because `require`
-  could mean either; `maps` the same.
-- What we write (guides, examples, templates) uses `manifest.pluto` and `.pluto`. The runtime's own
-  files (`src/api/*.lua`) and the LuaLS stubs keep `.lua`.
+- Scripts and maps end in `.lua`. An entry that ends in `.pluto` is an error that says to rename the file; a
+  `.pluto` file beside the `.lua` one that is used is named in a warning.
+- `require(name)` takes a name that ends in `.lua` as written. Any other has its dots turned into `/` and is
+  looked for as `<name>.lua`, among `scripts`.
 
 Changes:
 
 - `server_scripts` becomes `scripts`. There is one kind of script, so the key does not say which.
 - `shared_scripts` is gone: there is nothing to share scripts with. List them first in `scripts`.
 - `client_scripts` and `legacy_client_scripts` are gone with client scripts.
-- The singular spellings stay (`script 'server.pluto'`), because that is how a one-line manifest
+- The singular spellings stay (`script 'server.lua'`), because that is how a one-line manifest
   reads.
 - **Every other key is an error.** Today 33 keys of other platforms are read and ignored, some with
   a warning. Now a key that is not in the table above stops the resource from starting, and the
-  error names the key and its line (`manifest.pluto:2: unknown key 'game'`). For our own renamed key
+  error names the key and its line (`manifest.lua:2: unknown key 'game'`). For our own renamed key
   the error says so: `'server_scripts' is now 'scripts'`.
 - A folder with another platform's manifest and none of ours is simply not a resource. The
   server no longer looks for other names and no longer suggests converting.
@@ -3077,10 +3073,10 @@ Phase 6 took these:
 - In a game, an in-game function's name is found by scanning the globals with `P.fnHashOf`.
 - `Runtime::new()` and `Runtime::start(bundle)` take no side and no game: every runtime is the
   server's.
-- Manifests are strict (section 6): an error reads `manifest.pluto:<line>: <message>`, a key that is
+- Manifests are strict (section 6): an error reads `manifest.lua:<line>: <message>`, a key that is
   no more says what to write instead, and a folder without a manifest is refused with "has no
-  manifest.pluto (or manifest.lua); every resource needs one, listing its scripts (scripts {
-  'server.pluto' })". Only
+  manifest.lua; every resource needs one, listing its scripts (scripts {
+  'server.lua' })". Only
   `files` is read as data. Wildcards in `scripts` are not supported (left for later).
 - A command param may be `'integer'` (`ParamKind::Integer`) beside `'number'`.
 - A bare `coroutine.yield` at a script's top level is an error, not a wait.
@@ -3137,7 +3133,7 @@ Phase 7's tooling (before the examples were written) took these:
   example's length. The length is 3 to 12 non-blank lines, and 16 for an example that defines an
   in-game function: the brief's own model of one (10.2) has 13.
 - Each example starts in the server's resource host, as a resource of its own whose manifest is
-  `script 'server.pluto'`: it starts, runs one tick and stops (`romevi-server`'s
+  `script 'server.lua'`: it starts, runs one tick and stops (`romevi-server`'s
   `reference::start_scripts`), several hosts at once. Hooks and commands are registered, not fired.
 - Coverage (every class, function, method and hook has an example, and no native's is todo) is
   `COVERAGE` in `example_check/report.rs`, on since the examples were written. `-- --missing` lists what is
@@ -3247,7 +3243,7 @@ reference.
 | Page | Action | What it says |
 | --- | --- | --- |
 | `index.md` | Rewritten | What a resource is, what runs where (server scripts, in-game functions, pages), where to start. |
-| `first-resource.md` | Rewritten | A folder, a `manifest.pluto`, a `server.pluto` that spawns the player; start it and see it work. |
+| `first-resource.md` | Rewritten | A folder, a `manifest.lua`, a `server.lua` that spawns the player; start it and see it work. |
 | `api-overview.md` | **New** | How the API is organised: classes, groups and natives; dot and colon; properties and methods; what is returned when something is wrong; what waits. Section 1 for coders. |
 | `manifest.md` | Rewritten | The eight keys, with one manifest that uses them all. |
 | `example-game-mode.md` | Rewritten | One small complete game mode, read top to bottom. |
@@ -3291,7 +3287,7 @@ settings, the commands and the permissions.
 | --- | --- | --- |
 | `index.md` | Edited | Wording. |
 | `install.md` | Edited | Wording; the package no longer contains a converter. |
-| `resources.md` | Rewritten | What a resource folder is, `manifest.pluto`, starting and stopping, what players download (pages only). No client scripts, no converting. |
+| `resources.md` | Rewritten | What a resource folder is, `manifest.lua`, starting and stopping, what players download (pages only). No client scripts, no converting. |
 | `server-toml.md` | Edited | Wording of settings' descriptions (generated parts follow the reference). |
 | `permissions.md` | Edited | Wording; the system is unchanged. |
 | `console.md` | Edited | Wording; the script-related commands' help. |
@@ -3328,8 +3324,8 @@ this section, the reference entry of the thing, and section 3.
 
 1. **One example per reference id**, in the `*.examples.toml` beside the entry, keyed by its id.
    Every function, method and hook gets one; a class gets one that shows its most common use.
-2. **It stands alone.** Pasted into the `server.pluto` of a resource whose manifest is
-   `script 'server.pluto'`, it works. No variable that is not defined in it, no `...`, no "your code
+2. **It stands alone.** Pasted into the `server.lua` of a resource whose manifest is
+   `script 'server.lua'`, it works. No variable that is not defined in it, no `...`, no "your code
    here", no helper from another example.
 3. **It is very basic.** One idea. 3 to 12 lines. One entry point. No configuration tables, no
    framework, no extra features, no error handling unless the entry is about failing.

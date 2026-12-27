@@ -1,4 +1,4 @@
-# manifest.pluto (or manifest.lua): every key manifest/ reads. crates/romevi-api lists the keys from the code
+# manifest.lua: every key manifest/ reads. crates/romevi-api lists the keys from the code
 # (`manifest::KEYS`): a key it reads and this file does not describe, or one described here it
 # no longer reads, fails the check. Any other key in a manifest is an error.
 
@@ -8,17 +8,17 @@ aliases = ["script"]
 takes = "list"
 summary = "The resource's scripts, run on the server in this order when it starts."
 description = """
-Scripts end in `.pluto` or `.lua`; both are read the same way. Paths are written out in full from the resource's folder: no wildcards and no other resource's
+Scripts end in `.lua`. Paths are written out in full from the resource's folder: no wildcards and no other resource's
 files (depend on that resource and use what it exports instead). `require` finds these.
 """
-example = "scripts { 'config.pluto', 'server.pluto' }"
+example = "scripts { 'config.lua', 'server.lua' }"
 see = ["ref:global/require"]
 
 [[manifest]]
 name = "files"
 aliases = ["file"]
 takes = "list"
-summary = "Data the scripts read with `Resource.LoadFile`: .pluto, .lua, .json, .txt and .png only; with `ui_page` or `dui_pages`, the pages' files of any kind."
+summary = "Data the scripts read with `Resource.LoadFile`: .lua, .json, .txt and .png only; with `ui_page` or `dui_pages`, the pages' files of any kind."
 description = """
 With `ui_page` or `dui_pages`, entries may be patterns (`*` inside one folder name, `**` across folders), and
 the page's files are sent to players: 16 MiB a file, 64 MiB and 2048 files a page. The scripts
@@ -160,7 +160,7 @@ see = ["ref:class/Assets"]
 name = "maps"
 aliases = ["map"]
 takes = "list"
-summary = "Map files: scripts (`.pluto` or `.lua`) that return placements the server creates as static objects when the resource starts."
+summary = "Map files: scripts (`.lua`) that return placements the server creates as static objects when the resource starts."
 description = """
 A map file returns a list of placements, each `{ model = 'name', position = { x, y, z },
 heading = 90.0, frozen = true }`, and nothing else runs in it. The maps load before the resource's
@@ -169,7 +169,7 @@ scripts run; each placement becomes an object of the resource (frozen unless it 
 when the resource stops. Models may be stock or streamed by a resource. `Map` loads and unloads
 them by name.
 """
-example = "maps { 'maps/garage.pluto' }"
+example = "maps { 'maps/garage.lua' }"
 see = ["ref:class/Map"]
 
 [[manifest]]

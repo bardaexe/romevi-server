@@ -5,6 +5,7 @@
 
 import importlib.util
 import pathlib
+import tempfile
 import tomllib
 import unittest
 
@@ -29,6 +30,13 @@ class TryServer(unittest.TestCase):
             self.assertTrue(tried.WRONG.search(line), line)
         for line in ("08:33:21  server    warning: development mode: no license", "08:33:21  script    chat \u00b7 no error: fine"):
             self.assertFalse(tried.WRONG.search(line), line)
+
+    def test_the_image_is_started_with_the_files_made_after_it_was_named(self):
+        with tempfile.TemporaryDirectory() as folder:
+            image = tried.Image("some:image", folder)
+            self.assertFalse([part for part in image.start if "server.toml" in part])
+            (pathlib.Path(folder) / "server.toml").write_text("", encoding="utf-8")
+            self.assertEqual(len([part for part in image.start if "server.toml" in part]), 1)
 
 
 if __name__ == "__main__":

@@ -4,19 +4,18 @@
 
 ROME VI's scripts are Pluto 0.14.
 
-- `.pluto` files are scripts like `.lua` files, and both are highlighted with Pluto's own grammar;
-  lines are indented after `class`, `enum` and `switch`.
+- `.lua` files are highlighted with Pluto's own grammar; lines are indented after `class`, `enum` and `switch`.
 - Syntax errors and warnings from Pluto's own parser, as the server compiles the script, with the
   resource's `compatible_mode`. Scripts are never run, and only trusted workspaces are checked. A
   script of any size a server takes is checked, and one that could not be checked says so.
-- `manifest.pluto` beside `manifest.lua` everywhere: completion, hover, checks, New Resource. A
-  folder with both, and a list with both `x.pluto` and `x.lua`, are errors, as on the server.
+- The manifest is `manifest.lua`, and scripts and maps end in `.lua`: any other extension there is an error,
+  as on the server.
 - The manifest key `compatible_mode`, and checks of `maps`.
 - LuaLS reads Pluto's expressions, and no longer marks Pluto's statements as syntax errors. A
   workspace set up by an earlier version gets the new settings by itself.
 - In-game functions may be lambdas: `InGameFunction(|ped| -> ...)`.
-- Snippets for a class, a switch, an enum and a lambda. New Resource writes `manifest.pluto` and
-  `server.pluto`.
+- Snippets for a class, a switch, an enum and a lambda. New Resource writes `manifest.lua` and
+  `server.lua`.
 
 The server's configuration is TOML (romevi-api schema 4):
 

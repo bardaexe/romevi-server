@@ -5,6 +5,7 @@
 //! on the thread's stack, so a chain of dependencies of any depth loads, each resource after
 //! the ones it depends on. A name met again while its own dependencies load is a cycle.
 
+use super::files::left_beside;
 use super::{Assets, Bundle, LoadError, Loader, Source, movies, read_listed, version_of};
 use romevi_script::manifest::Manifest;
 use romevi_session::resource::{self, ResourceInfo, cache::CachedResource};
@@ -121,7 +122,8 @@ impl<'a> Loader<'a, '_> {
             }
         };
         let (file, text) = source.manifest()?;
-        let manifest = Manifest::parse_file(file, &text)?;
+        let mut manifest = Manifest::parse_file(file, &text)?;
+        manifest.notes.extend(left_beside(&source, &manifest));
         Ok(Frame {
             name: name.to_owned(),
             source,

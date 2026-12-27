@@ -41802,17 +41802,17 @@
       "table": "anticheat",
       "key": "on_confirmed",
       "summary": "What the server does itself when a player's flag is `confirmed`.",
-      "description": "`ban` bans the account from this server, for ever or for `anticheat_ban_days`; `unban` lifts it.\nResources hear of the flag (`AntiCheat.OnFlag`) before it. The player is not told why. A ban by\nROME VI holds on every server, whatever this is.",
+      "description": "`none` removes nobody. `ban` bans the account from this server, for ever or for\n`anticheat_ban_days`; `unban` lifts it. Resources hear of the flag (`AntiCheat.OnFlag`) before it. The player is not told why. A ban by\nROME VI holds on every server, whatever this is.",
       "type": "text",
       "file_type": "string",
-      "takes": "`\"ban\"`, `\"kick\"` or `\"none\"`",
+      "takes": "`\"none\"`, `\"kick\"` or `\"ban\"`",
       "range": null,
-      "default": "\"ban\"",
+      "default": "\"none\"",
       "live": true,
       "secret": false,
       "convar": true,
-      "example": "[anticheat]\non_confirmed = \"ban\"",
-      "console_example": "set anticheat_on_confirmed ban",
+      "example": "[anticheat]\non_confirmed = \"kick\"",
+      "console_example": "set anticheat_on_confirmed kick",
       "see": [
         "ref:setting/anticheat_ban_days",
         "ref:setting/anticheat_on_suspect"
@@ -41848,7 +41848,7 @@
       "table": "anticheat",
       "key": "trust_proof",
       "summary": "The resources whose reports (`AntiCheat.Report`) may make a player `confirmed`.",
-      "description": "None by default. Their names, with spaces between. By default the server bans a confirmed player: name only resources whose code you know.",
+      "description": "None by default. Their names, with spaces between. What happens to a confirmed player is `anticheat_on_confirmed`, by default nothing: name only resources whose code you know.",
       "type": "list",
       "file_type": "array",
       "takes": "a list of up to 64 words in quotes (on the console with spaces between)",
@@ -46798,7 +46798,7 @@
       "name": "anticheat_on_confirmed",
       "summary": "What the server does itself when a player's flag is `confirmed`.",
       "type": "text",
-      "default": "ban",
+      "default": "none",
       "setting": "ref:setting/anticheat_on_confirmed"
     },
     {
@@ -48369,7 +48369,7 @@
         "file"
       ],
       "status": "read",
-      "summary": "Data the scripts read with `Resource.LoadFile`: .pluto, .lua, .json, .txt and .png only; with `ui_page` or `dui_pages`, the pages' files of any kind.",
+      "summary": "Data the scripts read with `Resource.LoadFile`: .lua, .json, .txt and .png only; with `ui_page` or `dui_pages`, the pages' files of any kind.",
       "description": "With `ui_page` or `dui_pages`, entries may be patterns (`*` inside one folder name, `**` across folders), and\nthe page's files are sent to players: 16 MiB a file, 64 MiB and 2048 files a page. The scripts\nand the manifest are never sent, whatever a pattern matches.",
       "takes": "list",
       "example": "files { 'data/items.json' }",
@@ -48402,10 +48402,10 @@
         "map"
       ],
       "status": "read",
-      "summary": "Map files: scripts (`.pluto` or `.lua`) that return placements the server creates as static objects when the resource starts.",
+      "summary": "Map files: scripts (`.lua`) that return placements the server creates as static objects when the resource starts.",
       "description": "A map file returns a list of placements, each `{ model = 'name', position = { x, y, z },\nheading = 90.0, frozen = true }`, and nothing else runs in it. The maps load before the resource's\nscripts run; each placement becomes an object of the resource (frozen unless it says\n`frozen = false`), counts toward its entity limit, is streamed to players by distance and goes\nwhen the resource stops. Models may be stock or streamed by a resource. `Map` loads and unloads\nthem by name.",
       "takes": "list",
-      "example": "maps { 'maps/garage.pluto' }",
+      "example": "maps { 'maps/garage.lua' }",
       "see": [
         "ref:class/Map"
       ],
@@ -48449,9 +48449,9 @@
       ],
       "status": "read",
       "summary": "The resource's scripts, run on the server in this order when it starts.",
-      "description": "Scripts end in `.pluto` or `.lua`; both are read the same way. Paths are written out in full from the resource's folder: no wildcards and no other resource's\nfiles (depend on that resource and use what it exports instead). `require` finds these.",
+      "description": "Scripts end in `.lua`. Paths are written out in full from the resource's folder: no wildcards and no other resource's\nfiles (depend on that resource and use what it exports instead). `require` finds these.",
       "takes": "list",
-      "example": "scripts { 'config.pluto', 'server.pluto' }",
+      "example": "scripts { 'config.lua', 'server.lua' }",
       "see": [
         "ref:global/require"
       ],

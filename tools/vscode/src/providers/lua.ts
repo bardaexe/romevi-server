@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: MIT
 
-// Scripts (.pluto and .lua, both language `lua`): the extension's own checks, and the globals of in-game function bodies
+// Scripts (.lua): the extension's own checks, and the globals of in-game function bodies
 // (completion; hover too when LuaLS is not set up). LuaLS does the rest.
 import * as vscode from 'vscode';
 import { ApiFunction, Reference, Side } from '../api';

@@ -98,31 +98,18 @@ export function isServerToml(file: string, text: string): boolean {
   return isDirectory(path.join(folder, 'resources')) && isFile(path.join(folder, 'server.toml'));
 }
 
-/** A resource's manifest: `manifest.pluto`, or the older name `manifest.lua`. */
-export const MANIFEST_PLUTO = 'manifest.pluto';
-export const MANIFEST_LUA = 'manifest.lua';
-export const MANIFEST_NAMES = [MANIFEST_PLUTO, MANIFEST_LUA] as const;
-/** What the server says of a folder with both manifests: it does not start the resource. */
-export const BOTH_MANIFESTS = 'this resource has both manifest.pluto and manifest.lua: delete one';
+/** A resource's manifest. */
+export const MANIFEST_NAME = 'manifest.lua';
 
 /** Whether a file name (not a path) is a manifest's. */
 export function isManifestName(name: string): boolean {
-  return (MANIFEST_NAMES as readonly string[]).includes(name);
+  return name === MANIFEST_NAME;
 }
 
-export interface ManifestFile {
-  /** The manifest the server reads: manifest.pluto if present, else manifest.lua. */
-  file: string;
-  /** Both names are in the folder (the server refuses the resource). */
-  both: boolean;
-}
-
-/** The manifest of the resource folder `dir`, as the server finds it, or undefined. */
-export function manifestOf(dir: string): ManifestFile | undefined {
-  const pluto = isFile(path.join(dir, MANIFEST_PLUTO));
-  const lua = isFile(path.join(dir, MANIFEST_LUA));
-  if (!pluto && !lua) return undefined;
-  return { file: path.join(dir, pluto ? MANIFEST_PLUTO : MANIFEST_LUA), both: pluto && lua };
+/** The manifest of the resource folder `dir`, or undefined. */
+export function manifestOf(dir: string): string | undefined {
+  const file = path.join(dir, MANIFEST_NAME);
+  return isFile(file) ? file : undefined;
 }
 
 /** The resource a file is in: the nearest folder at or above it with a manifest. */

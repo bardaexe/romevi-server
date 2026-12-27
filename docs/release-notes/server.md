@@ -17,7 +17,7 @@
 
 **New**
 - Players can join with ROME VI as a mod in their own game runtime.
-- Resources are written in Pluto, a superset of Lua 5.5. Nearly every resource runs as it is; `compatible_mode 'on'` in its manifest helps one that doesn't.
+- Resources are written in Pluto, a superset of Lua 5.5. Files keep their names: `manifest.lua` and `.lua` scripts. Nearly every resource runs as it is; `compatible_mode 'on'` in its manifest helps one that doesn't.
 - Resources can find the parts of cars and people by name, tune one vehicle's power, top speed and grip, open garage doors, gates and vaults for everyone, attach players to things, choose how voices sound, and add pages to the pause menu.
 - Broken and looted objects of the map, torn doors, burst tyres and missing windows are the same in every player's game.
 - Every player sees the same traffic light at a junction at the same moment.

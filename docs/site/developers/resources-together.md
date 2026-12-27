@@ -26,10 +26,10 @@ A resource `bank`, with this manifest:
 
 ```lua
 description 'Keeps players money'
-scripts { 'server.pluto' }
+scripts { 'server.lua' }
 ```
 
-and this `server.pluto`:
+and this `server.lua`:
 
 ```lua
 local balances = {}
@@ -47,7 +47,7 @@ A resource `shop`, which uses it:
 
 ```lua
 description 'Sells water'
-scripts { 'server.pluto' }
+scripts { 'server.lua' }
 dependencies { 'bank' }
 ```
 

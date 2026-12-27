@@ -27,7 +27,7 @@ or `resource` for what your own resources reported. A flag has a state:
 | --- | --- |
 | `watch` | Worth a second look, no more. Nothing happens by itself |
 | `suspect` | A strong reason. Nothing happens by itself unless you set it |
-| `confirmed` | Certain. The player is banned from your server, unless you set something softer |
+| `confirmed` | Certain. Nothing happens by itself unless you set it |
 
 `watch` and `suspect` fade as the player goes on playing without a new reason; `confirmed` stays
 until you clear it. A flag stays with the account when the player leaves and comes back.
@@ -54,16 +54,16 @@ mode = "live"
 | [`anticheat.mode = "record"\|"live"`](ref:setting/anticheat_mode) | Only record, or raise flags | record |
 | [`anticheat.categories.<category> = "record"\|"live"`](ref:setting/anticheat_category_movement) | The same for one category, while the mode is `live`: `movement`, `combat`, `entity`, `economy`, `protocol`, `integrity`, `environment`, `resource` | live |
 | [`anticheat.on_suspect = "none"\|"kick"`](ref:setting/anticheat_on_suspect) | What the server does when a flag becomes `suspect` | none |
-| [`anticheat.on_confirmed = "ban"\|"kick"\|"none"`](ref:setting/anticheat_on_confirmed) | What it does at `confirmed` | ban |
+| [`anticheat.on_confirmed = "none"\|"kick"\|"ban"`](ref:setting/anticheat_on_confirmed) | What it does at `confirmed` | none |
 | [`anticheat.ban_days = n`](ref:setting/anticheat_ban_days) | How long that ban lasts, 1 to 3650 days; 0 for ever | 0 |
 | [`anticheat.trust_strong = ["names"]`](ref:setting/anticheat_trust_strong) | Resources whose reports may make a player `suspect` | none |
-| [`anticheat.trust_proof = ["names"]`](ref:setting/anticheat_trust_proof) | Resources whose reports may make a player `confirmed`, which bans them | none |
+| [`anticheat.trust_proof = ["names"]`](ref:setting/anticheat_trust_proof) | Resources whose reports may make a player `confirmed` | none |
 
 All of them take effect at once, also on the console. Your resources hear of a flag first
 (`AntiCheat.OnFlag`), then the server does what you set.
 
-Trust a resource with `anticheat_trust_proof` only when you know its code: a mistake in it bans
-people. The names are separated by spaces.
+Trust a resource with `anticheat_trust_proof` only when you know its code: once you set `on_confirmed`,
+a mistake in it removes people. The names are separated by spaces.
 
 ## On the console
 

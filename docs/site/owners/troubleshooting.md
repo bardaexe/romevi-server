@@ -256,8 +256,8 @@ page's [If it does not start](pterodactyl.md#if-it-does-not-start)).
 The console says why, with the file and the line:
 
 ```text
-resource  error: jobs did not start: server.pluto line 42: attempt to index a nil value (local 'job')
-resource  error: shops did not start: it depends on `money`, which did not load: `scripts` names money.pluto, which does not exist in resources/[core]/money
+resource  error: jobs did not start: server.lua line 42: attempt to index a nil value (local 'job')
+resource  error: shops did not start: it depends on `money`, which did not load: `scripts` names money.lua, which does not exist in resources/[core]/money
 ```
 
 `resources` on the console lists every resource with its reason. Some common ones:
@@ -277,22 +277,22 @@ Two folders with one name anywhere in `resources` are refused, naming both. Rena
 ### The folder has no manifest
 
 ```text
-resource  error: spawn did not start: resources/spawn has no manifest.pluto (or manifest.lua); every resource needs one, listing its scripts (scripts { 'server.pluto' })
+resource  error: spawn did not start: resources/spawn has no manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })
 ```
 
-Every resource is a folder with a `manifest.pluto` or a `manifest.lua`, and only those names are
-read. A folder without one is not a resource for this server. If you made the resource, add a
-`manifest.pluto` (see [Resources](resources.md)). If someone else made it, it was not written for
+Every resource is a folder with a `manifest.lua`, and only that name is read. A folder without one is not a resource for this server. If you made the resource, add a
+`manifest.lua` (see [Resources](resources.md)). If someone else made it, it was not written for
 this server: ask its author for a version that is.
 
-### The folder has two manifests
+### The file ends in .pluto
 
 ```text
-resource  error: spawn did not start: resources/spawn has both manifest.pluto and manifest.lua: delete one
+resource  error: spawn did not start: resources/spawn has a manifest.pluto, which is not read: rename it to manifest.lua
 ```
 
-Usually a new version was unpacked over an old one. Delete the old file (`manifest.lua`), and the old
-`.lua` scripts that have a `.pluto` file of the same name beside them.
+The manifest, scripts and maps are `.lua` files. Rename each file the console names, and change its name in
+`scripts` or `maps`. When a `.lua` file of the same name is there too, that one is used, and the console warns of the
+other: delete it.
 
 ### This is not valid Pluto
 
@@ -307,8 +307,8 @@ names no keyword, the script has a mistake: tell its author.
 ### An unknown key in the manifest
 
 ```text
-resource  error: spawn did not start: manifest.pluto:2: unknown key 'game'
-resource  error: spawn did not start: manifest.pluto:1: unknown key 'scirpt' (did you mean 'script'?)
+resource  error: spawn did not start: manifest.lua:2: unknown key 'game'
+resource  error: spawn did not start: manifest.lua:1: unknown key 'scirpt' (did you mean 'script'?)
 ```
 
 A manifest takes fourteen keys and no others; the message names the key and its line. A key
@@ -334,7 +334,7 @@ were too: its author must update it. Renaming the key fixes the manifest, not th
 ### attempt to call a nil value
 
 ```text
-resource  error: shops did not start: server.pluto line 3: attempt to call a nil value (global '<name>')
+resource  error: shops did not start: server.lua line 3: attempt to call a nil value (global '<name>')
 ```
 
 The script calls a function that does not exist on this server. If the resource worked on an
@@ -348,7 +348,7 @@ Errors that happen later (in an event, a command, a page callback) are logged un
 `script` topic with the resource's name:
 
 ```text
-12:31:07  script    error: shops/Player.OnDied: server.pluto line 88: attempt to compare nil with number
+12:31:07  script    error: shops/Player.OnDied: server.lua line 88: attempt to compare nil with number
 ```
 
 A resource written for an older version of ROME VI may start and then fail like this, with

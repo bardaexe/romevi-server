@@ -1,20 +1,19 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What a resource's manifest (`manifest.pluto` or `manifest.lua`) lists, and reading it in a
+//! What a resource's manifest (`manifest.lua`) lists, and reading it in a
 //! sandbox of its own, always in Pluto's compatible mode: it is a list of keys, and a key's name
 //! must never collide with a keyword of a later Pluto.
 
 use super::*;
 use crate::sandbox::{INSTRUCTIONS, Sandbox};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 use std::sync::{Arc, atomic::AtomicUsize};
 
 /// What a resource's manifest lists.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Manifest {
-    /// Scripts (`.pluto` or `.lua`), run on the server in this order when the resource starts.
+    /// Scripts (`.lua`), run on the server in this order when the resource starts.
     pub scripts: Vec<String>,
     /// Data files the scripts may read.
     pub files: Vec<String>,
@@ -72,10 +71,10 @@ impl Manifest {
 
     /// The manifest `manifest.lua` holding `bytes`.
     pub fn parse(bytes: &[u8]) -> Result<Self, ManifestError> {
-        Self::parse_file(FILE_BEFORE, bytes)
+        Self::parse_file(FILE, bytes)
     }
 
-    /// The manifest `file` (`manifest.pluto` or `manifest.lua`) holding `bytes`: errors and
+    /// The manifest `file` (`manifest.lua`) holding `bytes`: errors and
     /// notes name that file.
     pub fn parse_file(file: &'static str, bytes: &[u8]) -> Result<Self, ManifestError> {
         let read = Self::read(bytes, file).map_err(|error| match error {
@@ -85,12 +84,7 @@ impl Manifest {
             }
         });
         match read {
-            Ok(mut manifest) => {
-                for note in &mut manifest.notes {
-                    *note = note.replacen(FILE_BEFORE, file, 1);
-                }
-                Ok(manifest)
-            }
+            Ok(manifest) => Ok(manifest),
             Err(error) => Err(ManifestError { file, ..error }),
         }
     }
@@ -122,10 +116,6 @@ impl Manifest {
         let [scripts, files, dependencies, replace, maps] =
             LISTS_READ.map(|name| reading.lists.remove(name).unwrap_or_default());
         let files = scripts_own(files, ui_page.is_some() || !dui_pages.is_empty());
-        let twins = both_extensions("scripts", &scripts).or_else(|| both_extensions("maps", &maps));
-        if let Some(why) = twins {
-            return Err(Read::Manifest(ManifestError::new(None, why)));
-        }
         if let Some(why) = super::streamed::too_many_replaced(replace.len()) {
             return Err(Read::Manifest(ManifestError::new(None, why)));
         }
@@ -171,37 +161,9 @@ fn scripts_own(mut files: Vec<String>, paged: bool) -> Vec<String> {
     files
 }
 
-/// The extensions a script or a map file may end in; a name without one is looked up with
-/// each, in this order (`require('lib.util')`).
-pub const SCRIPT_EXTENSIONS: [&str; 2] = [".pluto", ".lua"];
-
-/// Why `paths` (the entries of `key`) cannot be used when two of them differ only in their
-/// extension: `require('lib.util')`, or a map's name, could mean either.
-fn both_extensions(key: &str, paths: &[String]) -> Option<String> {
-    let mut by_stem: BTreeMap<&str, &str> = BTreeMap::new();
-    for path in paths {
-        let Some(stem) = SCRIPT_EXTENSIONS
-            .iter()
-            .find_map(|extension| path.strip_suffix(extension))
-        else {
-            continue;
-        };
-        if let Some(other) = by_stem.insert(stem, path)
-            && other != path.as_str()
-        {
-            let (pluto, lua) = if other.ends_with(".pluto") {
-                (other, path.as_str())
-            } else {
-                (path.as_str(), other)
-            };
-            let name = stem.replace('/', ".");
-            return Some(format!(
-                "`{key}` lists both `{pluto}` and `{lua}`: `require('{name}')` could mean either; remove one"
-            ));
-        }
-    }
-    None
-}
+/// How a script's and a map file's path ends; a name without it is looked up with it
+/// (`require('lib.util')`).
+pub const SCRIPT_EXTENSION: &str = ".lua";
 
 /// One entry of `data_files`: a file of the resource and the game's own name it stands in for.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

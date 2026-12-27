@@ -1,10 +1,10 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: MIT
 
-// The files of a new resource ("ROME VI: New Resource"): manifest.pluto and server.pluto.
+// The files of a new resource ("ROME VI: New Resource"): manifest.lua and server.lua.
 
-export const MANIFEST_FILE = 'manifest.pluto';
-export const SERVER_SCRIPT = 'server.pluto';
+export const MANIFEST_FILE = 'manifest.lua';
+export const SERVER_SCRIPT = 'server.lua';
 
 export interface ScaffoldOptions {
   name: string;

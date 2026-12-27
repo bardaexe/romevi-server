@@ -83,7 +83,7 @@ test('a server\'s files are told from other TOML', () => {
   const root = tempTree({
     'server/server.toml': '',
     'server/city.toml': '',
-    'server/resources/chat/manifest.pluto': '',
+    'server/resources/chat/manifest.lua': '',
     'server/resources/chat/data.toml': '',
     'other/server.toml': '',
   });

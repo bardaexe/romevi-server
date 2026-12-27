@@ -43,11 +43,11 @@ fn errors_cross_rust_and_scripts_both_ways() {
     // A script's error under Rust under a script: the message and the traceback arrive.
     let error = lua
         .load("local function deep() error('too deep') end call(deep)")
-        .set_name("@hud/server.pluto")
+        .set_name("@hud/server.lua")
         .exec()
         .unwrap_err()
         .to_string();
-    assert!(error.contains("hud/server.pluto:1: too deep"), "{error}");
+    assert!(error.contains("hud/server.lua:1: too deep"), "{error}");
     assert!(error.contains("stack traceback"), "{error}");
     lua.load(
         "local ok, why = pcall(refuse) assert(not ok and tostring(why):find('refused by Rust'))
@@ -80,15 +80,15 @@ fn a_panic_in_a_callback_does_not_cross_the_interpreter() {
 fn failures_are_told_with_the_file_the_line_and_the_way_out() {
     let fails = |script: &str| {
         let files = [
-            ("manifest.pluto", "script 'server.pluto'"),
-            ("server.pluto", script),
+            ("manifest.lua", "script 'server.lua'"),
+            ("server.lua", script),
         ];
         started(&files).err().expect("it fails")
     };
     let syntax = fails("local a = 1\nlocal b = = 2");
     assert_eq!(
         syntax,
-        "server.pluto line 2: this is not valid Pluto: unexpected symbol near '='"
+        "server.lua line 2: this is not valid Pluto: unexpected symbol near '='"
     );
     let keyword = fails("return new(1)");
     assert!(
@@ -101,7 +101,7 @@ fn failures_are_told_with_the_file_the_line_and_the_way_out() {
     let method = fails("local t = {}\nt:insert(1)");
     assert_eq!(
         method,
-        "server.pluto line 2: attempt to call a nil value (method 'insert'); ROME VI's tables \
+        "server.lua line 2: attempt to call a nil value (method 'insert'); ROME VI's tables \
          have no methods: write table.insert(t, ...)"
     );
     let memory = fails("local s = ('x'):rep(1 << 30)");
@@ -190,9 +190,9 @@ fn a_nil_argument_arrives_in_its_place() {
     let provider =
         "Resource.Export('Count', function(...) return select('#', ...), (select(3, ...)) end)";
     let runtime = started(&[
-        ("manifest.pluto", "script 'server.pluto'"),
+        ("manifest.lua", "script 'server.lua'"),
         (
-            "server.pluto",
+            "server.lua",
             &format!(
                 "{provider}
                  local count, third = Resource.Import(Resource.Name).Count(1, nil, 3, nil)
@@ -216,8 +216,8 @@ fn an_api_that_takes_a_list_refuses_one_with_a_gap() {
         "Promise.Map({ 1, nil, 3 }, print)",
     ] {
         let files = [
-            ("manifest.pluto", "script 'server.pluto'"),
-            ("server.pluto", call),
+            ("manifest.lua", "script 'server.lua'"),
+            ("server.lua", call),
         ];
         let error = started(&files).err().expect("it is refused");
         assert!(error.contains("a list has no gaps"), "{call}: {error}");

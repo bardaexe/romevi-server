@@ -18,14 +18,11 @@ export const PLUTO_SYMBOLS = [
   '??', '?.', '?[', '?:', 'ternary', '->', '|lambda|', 'number_underscore',
 ];
 
-/** Where `require` looks, for go to definition: `.pluto` before `.lua`, as the server does. */
-export const RUNTIME_PATH = ['?.pluto', '?/init.pluto', '?.lua', '?/init.lua'];
+/** Where `require` looks, for go to definition, as the server does. */
+export const RUNTIME_PATH = ['?.lua', '?/init.lua'];
 
 /** Lua's libraries ROME VI's scripts do not have. */
 export const BUILTIN = { io: 'disable', debug: 'disable', package: 'disable' } as const;
-
-/** `.pluto` files are language `lua`: wins over any other extension that claims them. */
-export const FILE_ASSOCIATIONS = { '*.pluto': 'lua' } as const;
 
 /** The runtime version to use, given the versions the installed LuaLS lists (if read). */
 export function runtimeVersion(known: readonly string[] | undefined): string {

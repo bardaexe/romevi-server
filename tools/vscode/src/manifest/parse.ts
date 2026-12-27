@@ -1,10 +1,10 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: MIT
 
-// A manifest (manifest.pluto or manifest.lua) as the editor sees it: each key the manifest
+// A manifest (manifest.lua) as the editor sees it: each key the manifest
 // calls, where, and what it gives. The server runs the manifest as Pluto in compatible mode
 // (crates/romevi-script/src/manifest/); a manifest is a list of calls
-// (`scripts { 'server.pluto' }`, `files { ... }`), which is what is read here.
+// (`scripts { 'server.lua' }`, `files { ... }`), which is what is read here.
 import { isManifestName } from '../folders';
 import { Token, tokenize } from '../lua/tokens';
 

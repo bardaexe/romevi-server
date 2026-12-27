@@ -28,7 +28,7 @@ export class TomlFeatures implements vscode.Disposable {
     d.push(vscode.workspace.onDidOpenTextDocument((doc) => this.check(doc)));
     d.push(vscode.workspace.onDidChangeTextDocument((e) => this.debounce.run(e.document.uri.toString(), () => this.check(e.document))));
     d.push(vscode.workspace.onDidCloseTextDocument((doc) => this.diagnostics.delete(doc.uri)));
-    const watcher = vscode.workspace.createFileSystemWatcher('**/{manifest.pluto,manifest.lua,*.toml}', false, true, false);
+    const watcher = vscode.workspace.createFileSystemWatcher('**/{manifest.lua,*.toml}', false, true, false);
     const again = () => this.debounce.run('all', () => this.checkAll());
     d.push(watcher, watcher.onDidCreate(again), watcher.onDidDelete(again));
     this.checkAll();

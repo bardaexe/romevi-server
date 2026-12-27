@@ -22,7 +22,7 @@ always on, such as a speedometer, a game movie costs far less than a page: see
 ## The manifest
 
 ```lua
-scripts { 'server.pluto' }
+scripts { 'server.lua' }
 
 ui_page 'ui/index.html'
 files {

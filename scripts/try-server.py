@@ -97,7 +97,11 @@ class Image:
         # The image's user is not this one.
         self.folder.chmod(0o777)
         self.name = f"try-server-{uuid.uuid4().hex[:8]}"
-        self.start = ["docker", "run", "--rm", "--name", self.name, "--network", "none", *self.mounts(), image]
+
+    @property
+    def start(self):
+        # Asked for after `init` made the files the server's folder is mounted with.
+        return ["docker", "run", "--rm", "--name", self.name, "--network", "none", *self.mounts(), self.image]
 
     def mounts(self):
         files = [name for name in ("server.toml", "permissions.toml", "secrets.toml") if (self.folder / name).is_file()]

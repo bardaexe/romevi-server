@@ -22,8 +22,8 @@ async function main(): Promise<void> {
   fs.mkdirSync(path.join(server, 'resources', 'broken'));
   fs.writeFileSync(path.join(server, 'resources', 'broken', 'manifest.lua'), "scripts { 'missing.lua' }\nclient_script 'c.lua'\n");
   fs.mkdirSync(path.join(server, 'resources', 'pluto-demo'));
-  fs.writeFileSync(path.join(server, 'resources', 'pluto-demo', 'manifest.pluto'), "scripts { 'server.pluto' }\n");
-  fs.writeFileSync(path.join(server, 'resources', 'pluto-demo', 'server.pluto'), 'class Point\nend\nlocal p = = new Point()\n');
+  fs.writeFileSync(path.join(server, 'resources', 'pluto-demo', 'manifest.lua'), "scripts { 'server.lua' }\n");
+  fs.writeFileSync(path.join(server, 'resources', 'pluto-demo', 'server.lua'), 'class Point\nend\nlocal p = = new Point()\n');
   // The Lua setup is not offered in the test: it would wait for an answer.
   fs.mkdirSync(path.join(server, '.vscode'));
   fs.writeFileSync(path.join(server, '.vscode', 'settings.json'), JSON.stringify({ 'romevi.lua.setup': 'never' }));

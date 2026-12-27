@@ -9,7 +9,7 @@ use std::fmt;
 /// Why a manifest cannot be used: the line, when known, and what is wrong.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ManifestError {
-    /// The manifest's file name: `manifest.pluto` or `manifest.lua`.
+    /// The manifest's file name: `manifest.lua`.
     pub file: &'static str,
     pub line: Option<usize>,
     pub message: String,
@@ -18,7 +18,7 @@ pub struct ManifestError {
 impl ManifestError {
     pub(super) fn new(line: Option<usize>, message: impl Into<String>) -> Self {
         Self {
-            file: FILE_BEFORE,
+            file: FILE,
             line,
             message: message.into(),
         }
@@ -54,7 +54,7 @@ pub(super) fn located(error: &mlua::Error, file: &'static str) -> ManifestError 
             "the manifest ran too long; it should only list files (a loop that never ends?)",
         );
     }
-    // "manifest.pluto:4: syntax error near 'is'"
+    // "manifest.lua:4: syntax error near 'is'"
     let prefix = format!("{file}:");
     if let Some(rest) = text.split_once(&prefix).map(|(_, rest)| rest)
         && let Some((number, message)) = rest.split_once(':')

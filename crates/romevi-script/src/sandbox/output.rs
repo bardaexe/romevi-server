@@ -43,7 +43,7 @@ pub(crate) fn install(resource: &Resource, name: &str) -> mlua::Result<()> {
         Ok(())
     })?;
     lua.globals().set("print", print)?;
-    // Pluto's compile warnings and `warn(...)`: `warning: file.pluto:12: text`.
+    // Pluto's compile warnings and `warn(...)`: `warning: file.lua:12: text`.
     let state = Arc::clone(&resource.state);
     let prefix = format!("{name}/");
     let owner = name.to_owned();

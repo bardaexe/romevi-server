@@ -280,7 +280,7 @@ fn start_all(scripts: &[(String, String)], report: &mut Report) -> anyhow::Resul
     for ((what, _), result) in scripts.iter().zip(results) {
         if let Some(why) = result {
             report.problems.push(format!(
-                "{what}: it does not start as a resource (manifest `script 'server.pluto'`) \
+                "{what}: it does not start as a resource (manifest `script 'server.lua'`) \
                  without an error: {why}"
             ));
         }

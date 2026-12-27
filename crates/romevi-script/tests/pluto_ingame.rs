@@ -30,8 +30,8 @@ fn defined(mode: &str, script: &str) -> Result<Started, String> {
             version_hash: String::new(),
         },
         files: [
-            file("manifest.pluto", format!("{mode}\nscript 'server.pluto'")),
-            file("server.pluto", script.to_owned()),
+            file("manifest.lua", format!("{mode}\nscript 'server.lua'")),
+            file("server.lua", script.to_owned()),
         ]
         .into(),
     };

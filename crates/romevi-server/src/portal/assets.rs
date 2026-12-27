@@ -57,7 +57,7 @@ pub(super) fn unpack(zip: &[u8]) -> anyhow::Result<Files> {
             .to_str()
             .context("asset path is not UTF-8")?
             .replace('\\', "/");
-        romevi_session::resource::validate_path(&path)
+        romevi_session::resource::check_path(&path)
             .with_context(|| format!("asset file {path}"))?;
         let mut bytes = Vec::new();
         let limit = romevi_session::resource::MAX_FILE as u64 + 1;
@@ -74,7 +74,7 @@ pub(super) fn unpack(zip: &[u8]) -> anyhow::Result<Files> {
     match manifest::find(|name| files.contains_key(name)) {
         Ok(Some(_)) => {}
         Ok(None) => bail!("the asset has no {}", manifest::FILE),
-        Err(both) => bail!("the asset {both}"),
+        Err(wrong) => bail!("the asset {wrong}"),
     }
     Ok(files)
 }

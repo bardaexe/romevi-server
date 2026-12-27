@@ -40,9 +40,9 @@ export interface CheckOptions {
   compatible: boolean;
 }
 
-/** Whether a file is one Pluto's check reads: a resource's scripts, and every .pluto file. */
+/** Whether a file is one Pluto's check reads: a resource's scripts. */
 export function isCheckedFile(file: string, inResource: boolean): boolean {
-  return file.endsWith('.pluto') || (file.endsWith('.lua') && inResource);
+  return file.endsWith('.lua') && inResource;
 }
 
 /** Compiles texts in a worker thread, one at a time, each within the time limit. */

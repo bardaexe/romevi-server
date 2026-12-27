@@ -1,7 +1,7 @@
 {
   "name": "romevi",
   "displayName": "ROME VI",
-  "description": "ROME VI resource development: Pluto scripts (.pluto and .lua) with IntelliSense per script kind (through LuaLS), Pluto's own syntax check, manifest and server.toml checks, natives, snippets.",
+  "description": "ROME VI resource development: Pluto scripts with IntelliSense per script kind (through LuaLS), Pluto's own syntax check, manifest and server.toml checks, natives, snippets.",
   "version": "0.2.0",
   "publisher": "romevi",
   "license": "MIT AND CC-BY-4.0",
@@ -29,7 +29,6 @@
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
-    "workspaceContains:**/manifest.pluto",
     "workspaceContains:**/manifest.lua",
     "workspaceContains:**/server.toml",
     "onLanguage:lua"
@@ -48,7 +47,7 @@
       {
         "id": "lua",
         "extensions": [
-          ".pluto"
+          ".lua"
         ]
       }
     ],

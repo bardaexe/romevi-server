@@ -32,8 +32,8 @@ AntiCheat.OnFlag(function(player, flag)
 end)
 ```
 
-The hook runs before the server does what its owner set for the state, which for `'confirmed'` is
-a ban unless they chose otherwise. `AntiCheat.GetFlag(player, 'movement')` reads one at any time,
+The hook runs before the server does what its owner set for the state, which is
+nothing by default. `AntiCheat.GetFlag(player, 'movement')` reads one at any time,
 and `AntiCheat.GetFlags(player)` all of them.
 
 ## Report what only your resource knows

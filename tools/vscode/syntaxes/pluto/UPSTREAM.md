@@ -15,13 +15,12 @@ The files in this folder are taken unmodified from Pluto's official editor integ
 | `language-config.json` | `language-config.json` | `b14515bc3d3e05e4bac07ab5ef3ec379147295eecebed7d045f3d8a4d70f5bc0` |
 | `LICENSE` | `LICENSE` | `71af3149ab5d9e953cfd9c7ac4a77459b094aa70907b364436d2dc37cafa3ae0` |
 
-The test fixture `test/fixtures/pluto/visual-check.pluto` is upstream's `visual-check.pluto` of
+The test fixture `test/fixtures/pluto/visual-check.lua` is upstream's `visual-check.pluto` of
 the same commit (SHA-256 `240a71e874c1a77ba5df7c9ab656eb333336385ad60445331c48d2086e6279a6`).
 
 How the extension uses them:
 
-- `Pluto.tmLanguage` is the grammar of language `lua` (scope `source.pluto`), so `.pluto` and
-  `.lua` files are highlighted as Pluto. `scripts/build.mjs` writes the copy the extension
+- `Pluto.tmLanguage` is the grammar of language `lua` (scope `source.pluto`), so `.lua` files are highlighted as Pluto. `scripts/build.mjs` writes the copy the extension
   loads, `dist/syntaxes/Pluto.tmLanguage`: this file with the patches below applied in order.
 - `language-config.json`: its two indentation patterns are set for language `lua` in a ROME VI
   workspace (`src/pluto/language.ts`).
@@ -38,7 +37,7 @@ order) and is listed here. The pinned file itself is never edited.
 1. Pick the upstream commit; read its history since the commit above.
 2. Fetch it (`git fetch --depth 1 <repository> <commit>`) and copy the three files above with
    `git show <commit>:<path>` (byte for byte: `.gitattributes` keeps git from changing line
-   ends), and `visual-check.pluto` into the fixture folder.
+   ends), and `visual-check.pluto` into the fixture folder as `visual-check.lua`.
 3. Write the new commit, date and hashes in this file and in `test/unit/grammar.test.ts`.
 4. Drop every patch upstream now has; run `npm test` (the grammar test tokenizes the fixture
    and the samples, and checks that the patches apply).

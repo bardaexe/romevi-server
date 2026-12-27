@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // Pluto's own syntax errors and warnings on scripts, as the server would compile them: every
-// .pluto and .lua file of a resource (a folder with a manifest), and every .pluto file anywhere.
+// .lua file of a resource (a folder with a manifest).
 // A .lua file outside a resource may be Lua for something else and is left alone. Only in a
 // trusted workspace: the check runs Pluto's compiler (in a worker, with a time limit).
 import * as path from 'path';

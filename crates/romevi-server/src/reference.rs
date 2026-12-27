@@ -30,10 +30,10 @@ pub fn script_surface() -> anyhow::Result<(Vec<Global>, Vec<ClassRecord>)> {
     let listed = (|| {
         std::fs::write(
             resource.join(romevi_script::manifest::FILE),
-            "script 'main.pluto'\n",
+            "script 'main.lua'\n",
         )?;
         std::fs::write(
-            resource.join("main.pluto"),
+            resource.join("main.lua"),
             romevi_script::surface::PROBE_SCRIPT,
         )?;
         let server = crate::Server::bind(crate::ServerOptions {
@@ -52,7 +52,7 @@ pub fn script_surface() -> anyhow::Result<(Vec<Global>, Vec<ClassRecord>)> {
 }
 
 /// Start each script of `scripts` as a resource of its own, whose manifest is
-/// `script 'server.pluto'`, as the server starts resources (with a world, its entities, storage
+/// `script 'server.lua'`, as the server starts resources (with a world, its entities, storage
 /// and database), one after the other: each starts, runs its first tick and stops. For each, none
 /// when that went without an error, or the error. The reference's examples are checked so
 /// (`crates/romevi-api`).
@@ -75,9 +75,9 @@ pub fn start_scripts(scripts: &[String]) -> anyhow::Result<Vec<Option<String>>> 
                 std::fs::create_dir_all(&folder)?;
                 std::fs::write(
                     folder.join(romevi_script::manifest::FILE),
-                    "script 'server.pluto'\n",
+                    "script 'server.lua'\n",
                 )?;
-                std::fs::write(folder.join("server.pluto"), script)?;
+                std::fs::write(folder.join("server.lua"), script)?;
                 names.push(name);
             }
             chunks.push((

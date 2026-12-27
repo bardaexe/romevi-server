@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import { test } from 'node:test';
-import { BOTH_MANIFESTS, listFolder, manifestOf, resourceFolderOf } from '../../src/folders';
+import { listFolder, manifestOf, resourceFolderOf } from '../../src/folders';
 import { checkManifest } from '../../src/manifest/check';
 import { manifestLists, parseManifest, scriptKind } from '../../src/manifest/parse';
 import { scaffold } from '../../src/scaffold';
@@ -146,7 +146,7 @@ test("the reference's own example of every key has no problem", () => {
 test('paths and names follow the server rules', () => {
   assert.match(check("script '@other/x.lua'")[0]!.message, /names another resource's file/);
   assert.match(check("script '../x.lua'")[0]!.message, /uses `.` or `..`/);
-  assert.match(check("script 'x.js'")[0]!.message, /is not a .pluto, .lua, .json, .txt or .png file/);
+  assert.match(check("script 'x.js'")[0]!.message, /is not a .lua, .json, .txt or .png file/);
   assert.match(check("dependency 'Base'")[0]!.message, /has capital letters/);
   assert.match(check("script 'manifest.lua'")[0]!.message, /lists manifest.lua/);
   // The server takes a script listed in `files` too, and never sends it: no error.
@@ -162,31 +162,20 @@ test('a resource folder on disk is listed as the server lists it', () => {
   }
 });
 
-test('a manifest is manifest.pluto, else manifest.lua; both are found out', () => {
-  const root = tempTree({ 'new/manifest.pluto': '', 'old/manifest.lua': '', 'both/manifest.pluto': '', 'both/manifest.lua': '', 'none/x.lua': '', 'new/lib/a.pluto': '' });
+test('a manifest is manifest.lua, and scripts and maps are .lua files', () => {
+  const root = tempTree({ 'one/manifest.lua': '', 'one/lib/a.lua': '', 'other/manifest.pluto': '' });
   try {
-    const at = (name: string) => manifestOf(path.join(root, name));
-    assert.deepEqual(at('new'), { file: path.join(root, 'new', 'manifest.pluto'), both: false });
-    assert.deepEqual(at('old'), { file: path.join(root, 'old', 'manifest.lua'), both: false });
-    assert.deepEqual(at('both'), { file: path.join(root, 'both', 'manifest.pluto'), both: true });
-    assert.equal(at('none'), undefined);
-    assert.equal(resourceFolderOf(path.join(root, 'new', 'lib', 'a.pluto')), path.join(root, 'new'));
+    assert.equal(manifestOf(path.join(root, 'one')), path.join(root, 'one', 'manifest.lua'));
+    assert.equal(manifestOf(path.join(root, 'other')), undefined);
+    assert.equal(resourceFolderOf(path.join(root, 'one', 'lib', 'a.lua')), path.join(root, 'one'));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
-  const findings = check("scripts { 'a.pluto' }", ['manifest.pluto', 'manifest.lua', 'a.pluto']);
-  assert.deepEqual(findings.map((f) => f.message), [BOTH_MANIFESTS]);
-  assert.match(check("script 'manifest.pluto'")[0]!.message, /lists manifest.pluto/);
-});
-
-test('x.pluto and x.lua in one list are refused; .pluto maps are fine', () => {
-  const text = "scripts { 'lib/util.pluto', 'server.lua', 'lib/util.lua' }";
-  const findings = check(text);
-  assert.deepEqual(findings.map((f) => f.message), ["`scripts` lists both `lib/util.pluto` and `lib/util.lua`: `require('lib.util')` could mean either; remove one"]);
-  assert.equal(covered(text, findings[0]!), "'lib/util.lua'");
-  assert.match(check("maps { 'maps/a.lua', 'maps/a.pluto' }")[0]!.message, /^`maps` lists both `maps\/a.pluto` and `maps\/a.lua`/);
-  assert.deepEqual(check("maps { 'maps/a.pluto' }", ['maps/a.pluto']), []);
-  assert.match(check("maps { 'maps/a.json' }")[0]!.message, /is not a .pluto or .lua file/);
+  for (const list of ['script', 'map', 'file']) {
+    assert.match(check(`${list} 'maps/a.pluto'`)[0]!.message, /`maps\/a.pluto` ends in .pluto, which is not read: rename the file to `maps\/a.lua`/);
+  }
+  assert.deepEqual(check("maps { 'maps/a.lua' }", ['maps/a.lua']), []);
+  assert.match(check("maps { 'maps/a.json' }")[0]!.message, /is not a .lua file/);
 });
 
 test("compatible_mode is 'on' or 'off', once", () => {
@@ -200,11 +189,10 @@ test("compatible_mode is 'on' or 'off', once", () => {
   assert.equal(manifestLists(parseManifest("description 'x'")).compatibleMode, false);
 });
 
-test('a new resource is manifest.pluto and server.pluto, and passes the checks', () => {
+test('a new resource is manifest.lua and server.lua, and passes the checks', () => {
   for (const page of [false, true]) {
     const files = scaffold({ name: 'demo', page });
-    assert.ok(files['manifest.pluto'] && files['server.pluto']);
-    assert.ok(!Object.keys(files).some((f) => f.endsWith('.lua')));
-    assert.deepEqual(check(files['manifest.pluto'], Object.keys(files)), []);
+    assert.ok(files['manifest.lua'] && files['server.lua']);
+    assert.deepEqual(check(files['manifest.lua'], Object.keys(files)), []);
   }
 });

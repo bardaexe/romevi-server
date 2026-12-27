@@ -21,8 +21,6 @@ use std::time::Instant;
 const TEXTURE_EXTENSION: &str = "dds";
 /// How an archetype file's path ends.
 const TYPE_FILE: &str = ".ztyp";
-/// How a script's path ends.
-const SCRIPTS: [&str; 2] = [".lua", ".pluto"];
 /// The in-game class that draws text in the game's own fonts, as a script names it.
 const SCREEN_TEXT: &[u8] = b"ScreenText";
 
@@ -123,7 +121,7 @@ impl Host {
             .running_bundles()
             .flat_map(|bundle| &bundle.scripts.files)
             .any(|(path, bytes)| {
-                SCRIPTS.iter().any(|ending| path.ends_with(ending))
+                path.ends_with(romevi_script::manifest::SCRIPT_EXTENSION)
                     && bytes.windows(SCREEN_TEXT.len()).any(|at| at == SCREEN_TEXT)
             });
         crate::world::wishes::needs_start(type_files, screen_text)

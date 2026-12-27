@@ -193,12 +193,12 @@
           }
         },
         "on_confirmed": {
-          "default": "ban",
+          "default": "none",
           "description": "What the server does itself when a player's flag is `confirmed`.\n\nConsole: `set anticheat_on_confirmed`.",
           "enum": [
-            "ban",
+            "none",
             "kick",
-            "none"
+            "ban"
           ],
           "type": "string",
           "x-taplo": {

@@ -37,7 +37,7 @@ local loaded = {}
 local function pathOf(where, name)
     api.Arg(where, 1, name, 'string', 'name')
     for _, path in ipairs(P.mapFiles or {}) do
-        local stem = path:match('([^/]+)%.pluto$') or path:match('([^/]+)%.lua$')
+        local stem = path:match('([^/]+)%.lua$')
         if path == name or stem == name then return path end
     end
     api.Fail("%s: '%s' is not one of the maps the manifest lists (`maps`)", where, name)

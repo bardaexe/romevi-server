@@ -142,7 +142,7 @@ members = ["identifier.account:9c41-0b..."]
 allow = ["vehicle.spawn"]
 ```
 
-In the resource's `server.pluto`:
+In the resource's `server.lua`:
 
 ```lua
 Command.Register('car', function(player)

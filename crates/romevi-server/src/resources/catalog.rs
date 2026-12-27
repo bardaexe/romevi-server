@@ -86,15 +86,15 @@ pub(super) enum LoadError {
     )]
     Escapes(PathBuf),
     #[error(
-        "{} has no manifest.pluto (or manifest.lua); every resource needs one, listing its \
-         scripts (scripts {{ 'server.pluto' }})",
+        "{} has no manifest.lua; every resource needs one, listing its \
+         scripts (scripts {{ 'server.lua' }})",
         .0.display()
     )]
     NoManifest(PathBuf),
-    #[error("{} {both}", .folder.display())]
-    BothManifests {
+    #[error("{} {wrong}", .folder.display())]
+    WrongName {
         folder: PathBuf,
-        both: manifest::Both,
+        wrong: manifest::WrongName,
     },
     #[error("{0}")]
     Manifest(ManifestError),

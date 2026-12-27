@@ -51,9 +51,11 @@ pub fn validate_path(path: &str) -> Result<(), Error> {
 
 /// The extensions of a resource's scripts and their data. A page's files (`ui_page`) are sent
 /// to players apart and may be of any kind (see [`crate::nui`]).
-pub const EXTENSIONS: [&str; 5] = [".pluto", ".lua", ".json", ".txt", PICTURE];
+pub const EXTENSIONS: [&str; 4] = [".lua", ".json", ".txt", PICTURE];
 /// A picture's extension. In a resource with a page the pictures are the page's, not the scripts'.
 pub const PICTURE: &str = ".png";
+/// An extension no file of a resource may have: Pluto is the language of the `.lua` files.
+pub const NOT_READ: &str = ".pluto";
 
 /// Why a resource name is refused, in words for whoever named it.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -82,7 +84,7 @@ pub enum PathProblem {
     #[error("`{0}` has a name ending in `.`, which Windows cannot store")]
     TrailingDot(String),
     #[error(
-        "`{0}` uses wildcards; list each file by its name (`lib/util.pluto`). Only the \
+        "`{0}` uses wildcards; list each file by its name (`lib/util.lua`). Only the \
          `files` of a resource with `ui_page` may be patterns"
     )]
     Wildcard(String),
@@ -94,11 +96,15 @@ pub enum PathProblem {
     #[error("`{0}` contains `{1}`; paths use letters, digits, `.`, `_`, `-` and `/` only")]
     Character(String, char),
     #[error(
-        "`{0}` is not a .pluto, .lua, .json, .txt or .png file; scripts and their data are only those. A \
+        "`{0}` is not a .lua, .json, .txt or .png file; scripts and their data are only those. A \
          page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with \
          `ui_page`"
     )]
     Extension(String),
+    #[error(
+        "`{0}` ends in {NOT_READ}, which is not read: rename the file to `{1}.lua`, and its name here"
+    )]
+    Pluto(String, String),
     #[error("`{0}` uses a Windows device name (CON, PRN, AUX, NUL, COM1-9, LPT1-9)")]
     Device(String),
 }
@@ -135,6 +141,14 @@ pub(crate) fn is_device(part: &str) -> bool {
     }
 }
 
+/// The problem of a `path` that ends in [`NOT_READ`]: it says what to rename the file to.
+pub(crate) fn check_not_read(path: &str) -> Result<(), PathProblem> {
+    match path.strip_suffix(NOT_READ) {
+        Some(stem) => Err(PathProblem::Pluto(path.to_owned(), stem.to_owned())),
+        None => Ok(()),
+    }
+}
+
 /// Whether `path` may name a resource's script or its data, saying what is wrong when not.
 /// Paths are stored on Windows too, so names Windows refuses are refused here.
 pub fn check_path(path: &str) -> Result<(), PathProblem> {
@@ -163,6 +177,7 @@ pub fn check_path(path: &str) -> Result<(), PathProblem> {
             return problem(PathProblem::TrailingDot);
         }
     }
+    check_not_read(path)?;
     if !EXTENSIONS.iter().any(|extension| path.ends_with(extension)) {
         return problem(PathProblem::Extension);
     }
@@ -242,7 +257,11 @@ mod tests {
     #[test]
     fn refusals_say_what_is_wrong() {
         let path = |p: &str| check_path(p).unwrap_err().to_string();
-        assert!(path("html/index.html").contains("not a .pluto, .lua, .json, .txt or .png file"));
+        assert_eq!(
+            path("lib/main.pluto"),
+            "`lib/main.pluto` ends in .pluto, which is not read: rename the file to `lib/main.lua`, and its name here"
+        );
+        assert!(path("html/index.html").contains("not a .lua, .json, .txt or .png file"));
         assert!(path("lib/*.lua").contains("wildcards"));
         assert!(path("@ox_lib/init.lua").contains("another resource's file"));
         assert!(path("../server.lua").contains("`.` or `..`"));

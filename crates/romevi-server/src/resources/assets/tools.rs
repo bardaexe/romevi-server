@@ -25,7 +25,7 @@ pub fn check_resource(folder: &Path) -> Result<String, String> {
         .canonicalize()
         .map_err(|error| format!("{}: {error}", folder.display()))?;
     let file = manifest::find(|name| folder.join(name).is_file())
-        .map_err(|both| format!("{} {both}", folder.display()))?
+        .map_err(|wrong| format!("{} {wrong}", folder.display()))?
         .ok_or_else(|| format!("{} has no {}", folder.display(), manifest::FILE))?;
     let text = std::fs::read(folder.join(file)).map_err(|error| format!("{file}: {error}"))?;
     let manifest = Manifest::parse_file(file, &text).map_err(|error| error.to_string())?;

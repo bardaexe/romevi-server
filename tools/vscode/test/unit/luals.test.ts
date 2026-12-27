@@ -32,9 +32,9 @@ test('LuaLS finds no undefined globals in the examples, natives in in-game bodie
     // Pluto's statements and expressions: nothing LuaLS says about their syntax is shown.
     const pluto = path.join(ws, 'pluto-probe');
     fs.mkdirSync(pluto);
-    fs.writeFileSync(path.join(pluto, 'manifest.pluto'), "scripts { 'statements.lua', 'expressions.lua' }\n");
+    fs.writeFileSync(path.join(pluto, 'manifest.lua'), "scripts { 'statements.lua', 'expressions.lua' }\n");
     // LuaLS's own `--check` reads .lua files only; the plugin treats both names alike.
-    fs.copyFileSync(path.join(EXT, 'test', 'fixtures', 'pluto', 'samples.pluto'), path.join(pluto, 'statements.lua'));
+    fs.copyFileSync(path.join(EXT, 'test', 'fixtures', 'pluto', 'samples.lua'), path.join(pluto, 'statements.lua'));
     fs.writeFileSync(path.join(pluto, 'expressions.lua'), 'local function f(a: ?number = 1): string return $"{a ?? 2} is {a != 3}" end\nlocal x = f(a = 2) ? 1 : 2 ** 3\nprint(x)\n');
     const config = path.join(work, 'luarc.json');
     fs.writeFileSync(config, JSON.stringify({

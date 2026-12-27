@@ -12,6 +12,7 @@ mod signals;
 mod tests;
 
 use std::collections::BTreeSet;
+use std::path::Path;
 use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 use std::{io, thread};
@@ -34,15 +35,16 @@ const TICK: Duration = Duration::from_secs(1);
 const PLAYED_EVERY: Duration = Duration::from_secs(60);
 
 impl Server {
-    /// Runs the anti-cheat beside the server, when there is one, and keeps the flags. The log
-    /// says which: a server without one runs on its own rules alone.
+    /// Keeps the flags, and runs the anti-cheat beside the server when there is one and the owner
+    /// lets flags count (`anticheat_mode`, off by default) at start. The log says which: a server
+    /// without one runs on its own rules alone.
     pub fn start_anti_cheat(&self) -> io::Result<()> {
         let hub = Arc::downgrade(&self.shared);
         thread::Builder::new()
             .name("romevi-flags".into())
             .spawn(move || upkeep(&hub))?;
         let server = std::env::current_exe()?;
-        let Some(program) = Program::beside(&server) else {
+        let Some(program) = self.shared.anti_cheat(&server) else {
             info!("server", "{NOTICE}");
             return Ok(());
         };
@@ -84,6 +86,12 @@ fn upkeep(hub: &Weak<Hub>) {
 }
 
 impl Hub {
+    /// What [`Server::start_anti_cheat`] starts beside `server` (this program): nothing unless the
+    /// owner lets flags count.
+    fn anti_cheat(&self, server: &Path) -> Option<Program> {
+        self.guard_rules().live.then(|| Program::beside(server))?
+    }
+
     /// What the anti-cheat's process said.
     fn guard_heard(&self, what: Heard) {
         match what {

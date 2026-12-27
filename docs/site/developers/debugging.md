@@ -19,7 +19,7 @@ The console prints each line with the time, a topic and the message:
 ```text
 12:04:31  resource  shops started
 12:04:40  script    shops · loaded 42 items
-12:05:02  script    error: shops/Player.OnDied: server.pluto line 31: attempt to index a nil value (local 'killer')
+12:05:02  script    error: shops/Player.OnDied: server.lua line 31: attempt to index a nil value (local 'killer')
 ```
 
 - [`print`](ref:global/print) in a script writes a `script` line: `<resource> · <text>`. An object
@@ -35,26 +35,26 @@ The console prints each line with the time, a topic and the message:
 An error names where it happened, then the file and the line, then what went wrong:
 
 ```text
-shops/Player.OnDied: server.pluto line 31: attempt to index a nil value (local 'killer')
+shops/Player.OnDied: server.lua line 31: attempt to index a nil value (local 'killer')
 ```
 
 | Part | Meaning |
 | --- | --- |
 | `shops/` | The resource. |
 | `Player.OnDied` | Where it ran: the hook whose handler failed before it first waited. A timer's function says `Timer`; any thread that fails after it has waited says `thread`; a promise nobody handled says `unhandled rejection`. An error while the resource starts has no such part. |
-| `server.pluto line 31` | The file of the resource, and the line. |
+| `server.lua line 31` | The file of the resource, and the line. |
 | The rest | The language's message, or the API's. |
 
 A failing hook handler is logged with the resource, the hook and the traceback (the calls that
 led there), and the other handlers of that hook still run. A file that is not valid Pluto
-says `server.pluto line 1: this is not valid Pluto: ...`, and the resource does not start.
+says `server.lua line 1: this is not valid Pluto: ...`, and the resource does not start.
 
 **Warnings.** Pluto warns about lines that compile and are probably wrong. A warning is printed once,
 when the script is loaded, with the file and the line; the resource starts all the same:
 
 ```text
-warning: server.pluto:12: too many arguments [excessive-arguments]
-warning: server.pluto:3: 'class' is a non-portable name [non-portable-name]; rename it, or put compatible_mode 'on' in the manifest
+warning: server.lua:12: too many arguments [excessive-arguments]
+warning: server.lua:3: 'class' is a non-portable name [non-portable-name]; rename it, or put compatible_mode 'on' in the manifest
 ```
 
 The word in brackets is the kind of warning. A comment on the line before,
@@ -122,10 +122,9 @@ thread simply ends: nothing the script could do next would matter. That is one l
 | `a script ran too long without returning (100,000 instructions); move long work into Thread.Create and Thread.Wait between steps` | A loop that does not wait. A thread may run 100,000 instructions between two waits. |
 | `it used more than 16 MiB of memory; keep less in tables` | A table that only grows. Clear per-player data in `Player.OnLeft`. |
 | `Player.OnDied: a resource has at most 256 handlers; remove some with handler:Remove()` | Handlers registered again and again, such as inside another handler. |
-| `manifest.pluto:1: unknown key 'scirpt' (did you mean 'script'?)` | The manifest has only fourteen keys (see [The manifest](manifest.md)); any other stops the resource from starting. |
-| `<folder> has no manifest.pluto (or manifest.lua); every resource needs one, listing its scripts (scripts { 'server.pluto' })` | A resource folder without a manifest. |
-| `<folder> has both manifest.pluto and manifest.lua: delete one` | Only one can be the manifest. Keep the one you edit. |
-| `` `scripts` lists both `lib/util.pluto` and `lib/util.lua` `` | Two files that differ only in the extension: `require('lib.util')` could mean either. Remove one. |
+| `manifest.lua:1: unknown key 'scirpt' (did you mean 'script'?)` | The manifest has only fourteen keys (see [The manifest](manifest.md)); any other stops the resource from starting. |
+| `<folder> has no manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })` | A resource folder without a manifest. |
+| `` in `scripts`, `server.pluto` ends in .pluto, which is not read: rename the file to `server.lua`, and its name here `` | Scripts, maps and the manifest are `.lua` files. Pluto is the language in them. |
 | `... 'new' is a keyword of Pluto: rename it, or put compatible_mode 'on' in the manifest to write this resource as plain Lua` | The line uses one of Pluto's keywords as a name. See [Keywords and compatible mode](pluto.md#keywords-and-compatible-mode). |
 | `... this resource is in compatible mode (its manifest), where 'class' is a plain name: write pluto_class, or remove compatible_mode` | The line uses Pluto's own syntax in a resource whose manifest says `compatible_mode 'on'`. |
 | `attempt to call a nil value (method 'insert'); ROME VI's tables have no methods: write table.insert(t, ...)` | `t:insert(x)` on a plain table, as Pluto's own documentation writes it. |

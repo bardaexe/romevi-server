@@ -34,15 +34,14 @@ export function exampleResources(): string[] {
   return out;
 }
 
-/** The path of an example's manifest, whichever name it has. */
+/** The path of an example's manifest. */
 export function manifestPath(dir: string): string {
-  return manifestOf(dir)!.file;
+  return manifestOf(dir)!;
 }
 
-/** An example's file by its name without the extension: `.pluto`, else `.lua`. */
+/** An example's file by its name without the extension. */
 export function scriptPath(dir: string, stem: string): string {
-  const pluto = path.join(dir, `${stem}.pluto`);
-  return fs.existsSync(pluto) ? pluto : path.join(dir, `${stem}.lua`);
+  return path.join(dir, `${stem}.lua`);
 }
 
 /** A temporary folder with these files (path → text), removed by the caller. */

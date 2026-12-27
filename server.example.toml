@@ -104,10 +104,10 @@ hit_rewind_ms = 200
 # "record": only keep what the anti-cheat and your resources say; "live": raise flags. See
 # https://docs.romevi.net/owners/anti-cheat
 # mode = "record"
-# What happens at a suspect flag ("none" or "kick") and at a confirmed one ("ban", "kick" or
-# "none"), and how many days that ban lasts (0: for ever).
+# What happens at a suspect flag ("none" or "kick") and at a confirmed one ("none", "kick" or
+# "ban"), and how many days that ban lasts (0: for ever).
 # on_suspect = "none"
-# on_confirmed = "ban"
+# on_confirmed = "none"
 # ban_days = 0
 # Resources (names) whose reports may make a player suspect, or confirmed.
 # trust_strong = []

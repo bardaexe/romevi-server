@@ -50,7 +50,7 @@ test('a keyword conflict depends on compatible mode', async () => {
 });
 
 test('a manifest is read in compatible mode', async () => {
-  const text = "description 'x'\nclass 'y'\nscripts { 'server.pluto' }\n";
+  const text = "description 'x'\nclass 'y'\nscripts { 'server.lua' }\n";
   assert.deepEqual(errors(await check(text, true)), []);
 });
 
@@ -68,7 +68,7 @@ test('a call made while compiling is refused without compiling', async () => {
   // The syntax error of line 2 is not reported: the text never reached the compiler.
   const problems = await check(text);
   assert.deepEqual(problems.map((p) => [p.code, p.line, p.startColumn]), [['compile-time-call', 0, 10]]);
-  assert.equal(compileTimeCalls('$include "x.pluto"', { compatible: false }).length, 1);
+  assert.equal(compileTimeCalls('$include "x.lua"', { compatible: false }).length, 1);
   assert.deepEqual(compileTimeCalls('$define A = 1\n$if A == 1 then\n$end\nprint($"{io.x}", "$io.x()") -- $io.x()', { compatible: false }), []);
 });
 
@@ -136,8 +136,8 @@ parentPort.on('message', (m) => {
   }
 });
 
-test('which files are checked: a resource\'s scripts, and .pluto anywhere', async () => {
-  assert.ok(isCheckedFile('a.pluto', false) && isCheckedFile('a.pluto', true) && isCheckedFile('a.lua', true));
+test('which files are checked: a resource\'s scripts', async () => {
+  assert.ok(isCheckedFile('a.lua', true) && !isCheckedFile('a.pluto', true));
   assert.ok(!isCheckedFile('a.lua', false) && !isCheckedFile('a.json', true));
   const checker = new PlutoChecker(WORKER, GENEROUS_LIMIT_MS);
   try {
@@ -153,7 +153,7 @@ test('the examples and our samples compile', async () => {
     const file = scriptPath(dir, 'server');
     if (fs.existsSync(file)) assert.deepEqual(errors(await check(fs.readFileSync(file, 'utf8'))), [], file);
   }
-  const samples = path.join(EXT, 'test', 'fixtures', 'pluto', 'samples.pluto');
+  const samples = path.join(EXT, 'test', 'fixtures', 'pluto', 'samples.lua');
   assert.deepEqual(errors(await check(fs.readFileSync(samples, 'utf8'))), []);
 });
 

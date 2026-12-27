@@ -197,18 +197,9 @@ What you may use now is in [The language: Pluto](pluto.md).
 
 ### File names
 
-New resources use `manifest.pluto` and scripts that end in `.pluto`. **Renaming a resource you have is
-optional:** `manifest.lua` and `.lua` scripts are read exactly the same and stay supported, and one
-resource may have both kinds of script. If you do rename:
-
-1. Rename the manifest and the scripts, and change the names in `scripts` and `maps`.
-2. Do not leave the old file beside the new one. A folder with both manifests does not start, nor
-   does a resource that lists `lib/util.pluto` and `lib/util.lua`; the console says which.
-3. `require('lib.util')` needs no change: it finds `lib/util.pluto`, then `lib/util.lua`. A
-   `require` that names the extension does.
-
-The in-game functions of a renamed script are sent to players once more. On GitHub, add
-`*.pluto linguist-language=Lua` to the repository's `.gitattributes` to keep the colours.
+They stay as they are: the manifest is `manifest.lua`, and scripts and maps end in `.lua`. Pluto is the
+language inside them. A file that ends in `.pluto` is not read: the console names it and asks you to
+rename it to `.lua`.
 
 ### What changed from Lua 5.4 to 5.5
 
@@ -301,7 +292,6 @@ Most messages are as they were. These differ:
 | Assigning to a loop's variable | Ran | `attempt to assign to const variable 'i'` |
 | Out of instructions | `(100,000 Lua instructions)` | `(100,000 instructions)` |
 | Out of memory | `keep less in Lua tables` | `keep less in tables` |
-| A missing manifest | `has no manifest.lua` | `has no manifest.pluto (or manifest.lua)` |
 
 ## Moving from protocol 18 to 37
 

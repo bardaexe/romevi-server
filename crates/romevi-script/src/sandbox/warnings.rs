@@ -147,14 +147,14 @@ mod tests {
     #[test]
     fn pieces_join_and_the_keyword_warning_shows_once_per_word_and_file() {
         let (warnings, lines) = collected(false);
-        warnings.piece("hud/server.pluto:1: 'class' is a non-portable name ", true);
+        warnings.piece("hud/server.lua:1: 'class' is a non-portable name ", true);
         warnings.piece("[non-portable-name]", false);
         warnings.piece(
-            "hud/server.pluto:4: 'class' is a non-portable name [non-portable-name]",
+            "hud/server.lua:4: 'class' is a non-portable name [non-portable-name]",
             false,
         );
         warnings.piece(
-            "hud/server.pluto:5: 'new' is a non-portable name [non-portable-name]",
+            "hud/server.lua:5: 'new' is a non-portable name [non-portable-name]",
             false,
         );
         warnings.piece("@on", false);
@@ -170,10 +170,10 @@ mod tests {
             *lines.lock().unwrap(),
             [
                 format!(
-                    "hud/server.pluto:1: 'class' is a non-portable name [non-portable-name]; {KEYWORD_HINT}"
+                    "hud/server.lua:1: 'class' is a non-portable name [non-portable-name]; {KEYWORD_HINT}"
                 ),
                 format!(
-                    "hud/server.pluto:5: 'new' is a non-portable name [non-portable-name]; {KEYWORD_HINT}"
+                    "hud/server.lua:5: 'new' is a non-portable name [non-portable-name]; {KEYWORD_HINT}"
                 ),
                 "plain".to_owned(),
             ]
@@ -184,13 +184,13 @@ mod tests {
     fn compatible_mode_drops_the_keyword_warning_only() {
         let (warnings, lines) = collected(true);
         warnings.piece(
-            "a.pluto:1: 'class' is a non-portable name [non-portable-name]",
+            "a.lua:1: 'class' is a non-portable name [non-portable-name]",
             false,
         );
-        warnings.piece("a.pluto:2: too many arguments [excessive-arguments]", false);
+        warnings.piece("a.lua:2: too many arguments [excessive-arguments]", false);
         assert_eq!(
             *lines.lock().unwrap(),
-            ["a.pluto:2: too many arguments [excessive-arguments]"]
+            ["a.lua:2: too many arguments [excessive-arguments]"]
         );
     }
 }

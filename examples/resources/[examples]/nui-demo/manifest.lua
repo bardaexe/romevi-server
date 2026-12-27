@@ -3,10 +3,10 @@
 
 -- nui-demo: a page the server drives.
 --
--- The page below is sent to every player and drawn over their game; server.pluto talks to it.
+-- The page below is sent to every player and drawn over their game; server.lua talks to it.
 description 'A page over the game, driven from the server'
 
-scripts { 'server.pluto' }
+scripts { 'server.lua' }
 
 ui_page 'ui/index.html'
 files {

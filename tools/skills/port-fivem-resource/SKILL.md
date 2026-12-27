@@ -1,6 +1,6 @@
 ---
 name: port-fivem-resource
-description: Port a FiveM resource (fxmanifest.lua, client and server Lua, NUI page) to a ROME VI resource (manifest.pluto or manifest.lua, Pluto scripts), written in its scripting API of classes, groups and hooks, where a resource is one program on the server. Use when asked to port, convert or migrate a FiveM, ESX, QBCore or ox resource to ROME VI, or to fix a resource that still uses FiveM's functions, events or manifest keys.
+description: Port a FiveM resource (fxmanifest.lua, client and server Lua, NUI page) to a ROME VI resource (manifest.lua, Pluto scripts), written in its scripting API of classes, groups and hooks, where a resource is one program on the server. Use when asked to port, convert or migrate a FiveM, ESX, QBCore or ox resource to ROME VI, or to fix a resource that still uses FiveM's functions, events or manifest keys.
 ---
 
 # Port a FiveM resource to ROME VI
@@ -35,10 +35,9 @@ port from memory: a name you cannot find in the reference does not exist.
    the game, asks the game, shows something, listens for input, loops every frame.
 2. **Work on a copy**, never in place, and never inside a running server's `resources` folder
    unless the user says so.
-3. **Write `manifest.pluto`** (below): `scripts` with the shared and server scripts in order,
-   `files`, `ui_page`, `dependencies`. Delete every other key. New scripts end in `.pluto`. When
-   the resource already has ROME VI's `manifest.lua` and `.lua` scripts, leave the names unless the
-   user asks for a rename: both are read the same way.
+3. **Write `manifest.lua`** (below): `scripts` with the shared and server scripts in order,
+   `files`, `ui_page`, `dependencies`. Delete every other key. Scripts end in
+   `.lua`.
 4. **Move the client scripts to the server**, thing by thing:
    - a decision: to the server as it is;
    - something the server keeps (health, armour, weapon, position, seat, bucket, door): the
@@ -72,7 +71,7 @@ port from memory: a name you cannot find in the reference does not exist.
 
 ## The manifest
 
-`fxmanifest.lua` becomes `manifest.pluto`, with only these keys: `scripts` (`script`), `files`
+`fxmanifest.lua` becomes `manifest.lua`, with only these keys: `scripts` (`script`), `files`
 (`file`), `dependencies` (`dependency`), `ui_page`, `dui_pages` (`dui_page`), `ui_sites`
 (`ui_site`), `replace`, `data_files` (`data_file`), `maps` (`map`), `compatible_mode`,
 `description`, `author`, `version`.
@@ -102,7 +101,7 @@ server_script 'server.lua'
 
 ```lua
 description 'A small shop'
-scripts { 'config.pluto', 'server.pluto' }
+scripts { 'config.lua', 'server.lua' }
 ```
 
 ## The mapping

@@ -731,7 +731,7 @@ A category that does not exist is an error naming it. Two categories of one name
 (`[a]/[misc]` and `[b]/[misc]`) count as one. New folders are found by `refresh` and the
 console's resource commands without a restart; Tab completes categories too.
 
-Each resource folder has a `manifest.pluto` naming its scripts, files and dependencies. It has
+Each resource folder has a `manifest.lua` naming its scripts, files and dependencies. It has
 fourteen keys, no more:
 
 ```lua
@@ -739,7 +739,7 @@ description 'Jobs for players'
 author 'Ana'
 version '1.0.0'
 
-scripts { 'config.pluto', 'server/main.pluto', 'server/db.pluto' }
+scripts { 'config.lua', 'server/main.lua', 'server/db.lua' }
 files { 'data/items.json' }
 dependency 'base'
 ui_page 'ui/index.html'
@@ -748,15 +748,15 @@ ui_sites { 'https://cdn.example.com' }
 
 | Key | Takes |
 |---|---|
-| `scripts` (`script`) | The resource's scripts (`.pluto` or `.lua`), run on the server in this order when it starts; `require` finds them |
-| `files` (`file`) | Data the scripts read with `Resource.LoadFile`: `.pluto`, `.lua`, `.json`, `.txt` and `.png` only. With `ui_page`, the page's files of any kind |
+| `scripts` (`script`) | The resource's scripts (`.lua`), run on the server in this order when it starts; `require` finds them |
+| `files` (`file`) | Data the scripts read with `Resource.LoadFile`: `.lua`, `.json`, `.txt` and `.png` only. With `ui_page`, the page's files of any kind |
 | `dependencies` (`dependency`) | Resources that must start first, exactly once |
 | `ui_page` | An HTML page drawn over each player's game (see [Pages over the game](#pages-over-the-game)) |
 | `ui_sites` (`ui_site`) | The sites on the web the page may reach; none by default |
 | `dui_pages` (`dui_page`) | HTML pages an in-game function may draw into the world |
 | `replace` | Files of `stream/` that stand in for the game's own assets of the same name |
 | `data_files` (`data_file`) | Data files and the game file each stands in for |
-| `maps` (`map`) | Map placements: `.pluto` or `.lua` files, placed when the resource starts |
+| `maps` (`map`) | Map placements: `.lua` files, placed when the resource starts |
 | `compatible_mode` | `'on'` or `'off'` (the default): whether Pluto's own keywords (`class`, `new`, `switch`...) are plain names in the resource's scripts |
 | `description`, `author`, `version` | Text for people; the console's `resources` shows the description |
 
@@ -774,12 +774,12 @@ Every other key is an error that stops the resource, naming the key and its line
 closest key when there is one:
 
 ```text
-resource  error: hud did not start: manifest.pluto:1: unknown key 'scirpt' (did you mean 'script'?)
+resource  error: hud did not start: manifest.lua:1: unknown key 'scirpt' (did you mean 'script'?)
 ```
 
 Dependencies start first, exactly once. Paths in `scripts` are written out in full: no
 wildcards (only a page's `files` may be patterns, see [Pages over the game](#pages-over-the-game))
-and no other resource's files (`@base/init.pluto`; depend on the resource and use its exports with
+and no other resource's files (`@base/init.lua`; depend on the resource and use its exports with
 `Resource.Import`). A folder without a manifest is not a resource.
 
 Resources never stop the server. A resource that cannot load (missing folder or
@@ -790,9 +790,9 @@ start normally, and players are never sent a resource that is not running.
 file and on which line, for example:
 
 ```text
-resource  error: chat did not start: manifest.pluto:9: in `files`, `html/index.html` is not a .pluto, .lua, .json, .txt or .png file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with `ui_page`
-resource  error: jobs did not start: server.pluto line 42: attempt to index a nil value (local 'job')
-resource  error: shops did not start: it depends on `money`, which did not load: `scripts` names money.pluto, which does not exist in resources/[core]/money
+resource  error: chat did not start: manifest.lua:9: in `files`, `html/index.html` is not a .lua, .json, .txt or .png file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with `ui_page`
+resource  error: jobs did not start: server.lua line 42: attempt to index a nil value (local 'job')
+resource  error: shops did not start: it depends on `money`, which did not load: `scripts` names money.lua, which does not exist in resources/[core]/money
 ```
 
 `resources` on the console lists each resource with the same reason.
@@ -1092,7 +1092,7 @@ A resource can show an HTML page over each player's game: a HUD, a menu, a shop.
 other end is the resource's server script: the server tells every player's game what to show.
 
 ```lua
-script 'server.pluto'
+script 'server.lua'
 ui_page 'ui/index.html'
 files {
     'ui/index.html',

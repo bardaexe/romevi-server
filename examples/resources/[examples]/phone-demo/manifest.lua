@@ -6,7 +6,7 @@
 -- Messages with replies, and News.
 description 'The phone: apps, pictures, contacts, a call, messages and news from the server'
 
-scripts { 'server.pluto' }
+scripts { 'server.lua' }
 files {
     'pictures/grid.png',
     'pictures/icon.png',

@@ -96,7 +96,7 @@ pub(crate) fn explain_syntax(error: Error, source: &[u8], compatible: bool) -> E
     }
 }
 
-/// The line a syntax error names: `resource/file.pluto:12: ...`.
+/// The line a syntax error names: `resource/file.lua:12: ...`.
 fn line_of(message: &str) -> Option<usize> {
     message
         .split(':')
@@ -192,13 +192,13 @@ mod tests {
     fn a_syntax_error_beside_a_keyword_names_the_way_out_of_each_mode() {
         let source = b"local a = 1\nreturn new(1)";
         let error = |line: usize| mlua::Error::SyntaxError {
-            message: format!("chat/server.pluto:{line}: function arguments expected near '<eof>'"),
+            message: format!("chat/server.lua:{line}: function arguments expected near '<eof>'"),
             incomplete_input: true,
         };
         let shown = describe("chat", &explain_syntax(error(2), source, false));
         assert_eq!(
             shown,
-            "server.pluto line 2: this is not valid Pluto: function arguments expected near \
+            "server.lua line 2: this is not valid Pluto: function arguments expected near \
              '<eof>'. 'new' is a keyword of Pluto: rename it, or put compatible_mode 'on' in the \
              manifest to write this resource as plain Lua"
         );
@@ -207,10 +207,10 @@ mod tests {
         // A line without one, and an error that is not about syntax, stay as they are.
         let shown = describe("chat", &explain_syntax(error(1), source, false));
         assert!(!shown.contains("keyword"), "{shown}");
-        let runtime = mlua::Error::runtime("chat/server.pluto:2: x");
+        let runtime = mlua::Error::runtime("chat/server.lua:2: x");
         assert_eq!(
             describe("chat", &explain_syntax(runtime, source, false)),
-            "server.pluto line 2: x"
+            "server.lua line 2: x"
         );
     }
 

@@ -10,7 +10,7 @@ import * as vscode from 'vscode';
 const server = process.env.ROMEVI_TEST_SERVER!;
 
 /** The hud example's manifest, whichever name it has. */
-const hudManifest = `resources/[examples]/hud-demo/${fs.existsSync(path.join(server, 'resources/[examples]/hud-demo/manifest.pluto')) ? 'manifest.pluto' : 'manifest.lua'}`;
+const hudManifest = `resources/[examples]/hud-demo/manifest.lua`;
 
 async function until<T>(what: string, fn: () => T | undefined | Promise<T | undefined>, ms = 20000): Promise<T> {
   const end = Date.now() + ms;
@@ -49,8 +49,8 @@ const tests: [string, () => Promise<void>][] = [
     await new Promise((r) => setTimeout(r, 1000));
     assert.deepEqual(diagnostics(doc).map((d) => d.message), []);
   }],
-  ['a .pluto file is language lua, and Pluto\'s own parser checks it', async () => {
-    const doc = await open('resources/pluto-demo/server.pluto');
+  ['a .lua file is language lua, and Pluto\'s own parser checks it', async () => {
+    const doc = await open('resources/pluto-demo/server.lua');
     assert.equal(doc.languageId, 'lua');
     const found = await until('Pluto diagnostics', () => {
       const list = vscode.languages.getDiagnostics(doc.uri).filter((d) => d.source?.startsWith('ROME VI (Pluto'));
@@ -59,8 +59,8 @@ const tests: [string, () => Promise<void>][] = [
     assert.equal(found[0]!.range.start.line, 2);
     assert.match(found[0]!.message, /unexpected symbol/);
   }],
-  ['manifest.pluto is checked as a manifest', async () => {
-    const doc = await open('resources/pluto-demo/manifest.pluto');
+  ['manifest.lua is checked as a manifest', async () => {
+    const doc = await open('resources/pluto-demo/manifest.lua');
     assert.equal(doc.languageId, 'lua');
     const editor = vscode.window.activeTextEditor!;
     await editor.edit((e) => e.insert(new vscode.Position(0, 0), "scirpts 'x'\n"));

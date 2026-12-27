@@ -106,6 +106,7 @@ fn a_confirmed_player_is_banned_from_the_server_and_an_owner_may_undo_it() {
     let (server, id, profile) = playing();
     let hub = &server.shared;
     set(hub, "anticheat_mode", "live");
+    set(hub, "anticheat_on_confirmed", "ban");
     hub.library_signal(signal(1, id, profile, Level::Strong));
     let who = Who::Account(profile);
     assert_eq!(hub.flags_of(who), [("movement", "suspect")]);
@@ -130,6 +131,7 @@ fn one_who_left_before_the_word_came_is_banned_all_the_same() {
     let (server, id, profile) = playing();
     let hub = &server.shared;
     set(hub, "anticheat_mode", "live");
+    set(hub, "anticheat_on_confirmed", "ban");
     hub.world(|world| world.remove(id));
     hub.library_signal(signal(1, id, profile, Level::Proof));
     let store = hub.accounts.get().unwrap().store();
@@ -222,6 +224,22 @@ fn what_the_server_does_to_a_player_is_told_with_what_it_explains() {
     let stated = |fact: &(u64, Fact)| matches!(fact.1, Fact::Holding { stated: true, .. });
     assert_eq!(facts.len(), 3);
     assert_eq!(facts.iter().filter(|fact| stated(fact)).count(), 1);
+}
+
+/// By default nothing is started, even with an anti-cheat beside the server.
+#[test]
+fn by_default_an_anti_cheat_beside_the_server_is_not_started() {
+    let folder = std::env::temp_dir().join(format!("romevi-beside-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join(crate::guard::host::FILE), b"none").unwrap();
+    let (server, ..) = playing();
+    let program = folder.join("romevi-server");
+    let untouched = server.shared.anti_cheat(&program);
+    set(&server.shared, "anticheat_mode", "live");
+    let asked = server.shared.anti_cheat(&program);
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!(untouched, None);
+    assert!(asked.is_some());
 }
 
 /// A server as it comes: no anti-cheat lies beside it.

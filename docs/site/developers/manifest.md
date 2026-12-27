@@ -1,6 +1,6 @@
 ---
 title: The manifest
-description: The fifteen keys of manifest.pluto, what each takes, their limits, and what happens when one is wrong.
+description: The fifteen keys of manifest.lua, what each takes, their limits, and what happens when one is wrong.
 audience: developers
 order: 4
 section: Scripting
@@ -8,10 +8,9 @@ section: Scripting
 
 # The manifest
 
-A resource is a folder with a `manifest.pluto`. The manifest says what the resource is made of: its
-scripts, its files, the resources it needs, its page and the game assets it streams. The file is
-`manifest.pluto`; `manifest.lua` is read too. A folder with neither is not a resource, and a folder
-with both does not start.
+A resource is a folder with a `manifest.lua`. The manifest says what the resource is made of: its
+scripts, its files, the resources it needs, its page and the game assets it streams. A folder
+without one is not a resource.
 
 The manifest is Pluto, and it only lists. It has fifteen keys, and nothing else:
 
@@ -20,7 +19,7 @@ description 'Shops for every district'
 author 'Ana'
 version '1.0.0'
 
-scripts { 'config.pluto', 'server.pluto' }
+scripts { 'config.lua', 'server.lua' }
 dependency 'bank'
 
 ui_page 'ui/index.html'
@@ -32,7 +31,7 @@ permissions { sites = 'Pictures for the shop' }
 A one-line manifest is enough for most resources:
 
 ```lua
-script 'server.pluto'
+script 'server.lua'
 ```
 
 ## The keys
@@ -40,7 +39,7 @@ script 'server.pluto'
 | Key | Takes | What it does |
 | --- | --- | --- |
 | [`scripts`](ref:manifest/scripts) / `script` | A list of paths | The resource's scripts, run on the server in this order when it starts. [`require`](ref:global/require) finds these and only these. |
-| [`files`](ref:manifest/files) / `file` | A list of paths | Without `ui_page`: data the scripts read with [`Resource.LoadFile`](ref:function/Resource.LoadFile), `.pluto`, `.lua`, `.json`, `.txt` and `.png` only. With `ui_page` or `dui_pages`: the pages' files, of any kind. |
+| [`files`](ref:manifest/files) / `file` | A list of paths | Without `ui_page`: data the scripts read with [`Resource.LoadFile`](ref:function/Resource.LoadFile), `.lua`, `.json`, `.txt` and `.png` only. With `ui_page` or `dui_pages`: the pages' files, of any kind. |
 | [`dependencies`](ref:manifest/dependencies) / `dependency` | A list of resource names | Resources that must start first, each exactly once. One that fails keeps this one from starting. |
 | [`ui_page`](ref:manifest/ui_page) | A path | The page drawn over each player's game: a HUD, a menu, a shop. See [Pages](pages.md). |
 | [`dui_pages`](ref:manifest/dui_pages) / `dui_page` | A list of paths | HTML pages an in-game function may draw into the world, on a sign or a screen. See [Pages in the world](world-pages.md). |
@@ -49,37 +48,36 @@ script 'server.pluto'
 | [`permissions`](ref:manifest/permissions) | A table of names and reasons | What the resource wants of players, each with the reason they read before they join. See [Permissions](#permissions). |
 | [`replace`](ref:manifest/replace) | A list of file names | Files of `stream/` that stand in for the game's own assets of the same name, `.dds` textures among them. See [Custom assets](custom-assets.md). |
 | [`data_files`](ref:manifest/data_files) / `data_file` | A list of `{ file = ..., as = ... }` | Data files (`.meta`, `.xml`, `.zmt`) and the game file each stands in for. |
-| [`maps`](ref:manifest/maps) / `map` | A list of `.pluto` or `.lua` paths | Map placements: objects the server places in the shared world when the resource starts. |
+| [`maps`](ref:manifest/maps) / `map` | A list of `.lua` paths | Map placements: objects the server places in the shared world when the resource starts. |
 | [`compatible_mode`](ref:manifest/compatible_mode) | `'on'` or `'off'` | Whether Pluto's own keywords are plain names in the resource's scripts. `'off'` by default. |
 | [`description`](ref:manifest/description) | Text | What the resource is, for people: the console's `resources` shows it. |
 | [`author`](ref:manifest/author) | Text | Who made it. |
 | [`version`](ref:manifest/version) | Text | Its version. |
 
-Each list key has a singular spelling for one entry: `script 'server.pluto'` and
-`scripts { 'server.pluto' }` mean the same. A list key may be written more than once; the lists
+Each list key has a singular spelling for one entry: `script 'server.lua'` and
+`scripts { 'server.lua' }` mean the same. A list key may be written more than once; the lists
 add up. `description`, `author` and `version` are one line of at most 200 characters.
 
 ## Scripts
 
-- Scripts end in `.pluto` or `.lua`; both are read the same way, and a resource may have both kinds.
-  Two files that differ only in the extension cannot both be listed.
+- Scripts end in `.lua`. They are written in [Pluto](pluto.md), a superset of Lua.
 - The scripts run on the server, one after the other in the order written, when the resource
-  starts. Put what the others use first: `scripts { 'config.pluto', 'server.pluto' }`.
-- Write every path in full from the resource's folder: `server/main.pluto`. Wildcards are not
+  starts. Put what the others use first: `scripts { 'config.lua', 'server.lua' }`.
+- Write every path in full from the resource's folder: `server/main.lua`. Wildcards are not
   supported in `scripts`: list each file.
-- No other resource's files (`@bank/lib.pluto`). Depend on that resource and use what it exports.
+- No other resource's files (`@bank/lib.lua`). Depend on that resource and use what it exports.
   See [Resources together](resources-together.md).
 
 [Server scripts](server-scripts.md) says how they run.
 
 ## Files
 
-Without `ui_page`, `files` lists data the scripts read with `Resource.LoadFile`: `.pluto`,
-`.lua`, `.json`, `.txt` and `.png` files only, written in full. With `ui_page` or `dui_pages` the
+Without `ui_page`, `files` lists data the scripts read with `Resource.LoadFile`: `.lua`,
+`.json`, `.txt` and `.png` files only, written in full. With `ui_page` or `dui_pages` the
 pictures are the page's, and scripts cannot read them: keep pictures for the phone in a resource without a page.
 
 ```lua
-script 'server.pluto'
+script 'server.lua'
 files { 'data/items.json' }
 ```
 
@@ -90,13 +88,13 @@ games. The scripts and the manifest are never sent, whatever a pattern matches. 
 need not be listed again. Do not list the manifest.
 
 A resource with a page that also has data its players should not read keeps that data in a
-script: a `config.pluto` in `scripts` that returns a table, read with `require`.
+script: a `config.lua` in `scripts` that returns a table, read with `require`.
 
 ## Dependencies
 
 ```lua
 dependencies { 'bank', 'chat' }
-script 'server.pluto'
+script 'server.lua'
 ```
 
 Each dependency starts before this resource, exactly once, however many resources name it. If
@@ -216,29 +214,30 @@ The resource does not start, and the console names the line and what is wrong. E
 is not one of those above stops the resource:
 
 ```text
-manifest.pluto:2: unknown key 'game'
+manifest.lua:2: unknown key 'game'
 ```
 
 A key that is close to a real one is named:
 
 ```text
-manifest.pluto:4: unknown key 'scirpts' (did you mean 'scripts'?)
+manifest.lua:4: unknown key 'scirpts' (did you mean 'scripts'?)
 ```
 
 Other mistakes read the same way:
 
 ```text
-manifest.pluto:5: in `scripts`, `server/*.pluto` uses wildcards; list each file by its name (`lib/util.pluto`). Only the `files` of a resource with `ui_page` may be patterns
+manifest.lua:5: in `scripts`, `server/*.lua` uses wildcards; list each file by its name (`lib/util.lua`). Only the `files` of a resource with `ui_page` may be patterns
 ```
 
 A folder without a manifest is refused:
 
 ```text
-resources/[local]/shops has no manifest.pluto (or manifest.lua); every resource needs one, listing its scripts (scripts { 'server.pluto' })
+resources/[local]/shops has no manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })
 ```
 
-So is one with both names:
+So is a manifest or a script that ends in `.pluto`: rename the file to `.lua`, and its name in the manifest
+too.
 
 ```text
-resources/[local]/shops has both manifest.pluto and manifest.lua: delete one
+resources/[local]/shops has a manifest.pluto, which is not read: rename it to manifest.lua
 ```

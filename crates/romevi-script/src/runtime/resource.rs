@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::{
-    manifest::{Manifest, SCRIPT_EXTENSIONS},
+    manifest::{Manifest, SCRIPT_EXTENSION},
     sandbox::{Sandbox, script_text},
 };
 use mlua::{Table, Value};
@@ -208,25 +208,18 @@ impl Runtime {
 fn manifest_of(bundle: &CachedResource) -> mlua::Result<(&'static str, &[u8])> {
     use crate::manifest;
     let file = manifest::find(|name| bundle.files.contains_key(name))
-        .map_err(|both| mlua::Error::runtime(format!("the resource {both}")))?;
+        .map_err(|wrong| mlua::Error::runtime(format!("the resource {wrong}")))?;
     file.and_then(|file| Some((file, bundle.files.get(file)?.as_slice())))
         .ok_or_else(|| mlua::Error::runtime(format!("the resource has no {}", manifest::FILE)))
 }
 
-/// The scripts `require(wanted)` may mean, in the order they are looked for: a name with an
-/// extension as written, any other with its dots as folders and each extension.
-fn required_paths(wanted: &str) -> Vec<String> {
-    if SCRIPT_EXTENSIONS
-        .iter()
-        .any(|extension| wanted.ends_with(extension))
-    {
-        return vec![wanted.to_owned()];
+/// The script `require(wanted)` means: a name with the extension as written, any other with its
+/// dots as folders and the extension.
+fn required_path(wanted: &str) -> String {
+    if wanted.ends_with(SCRIPT_EXTENSION) {
+        return wanted.to_owned();
     }
-    let stem = wanted.replace('.', "/");
-    SCRIPT_EXTENSIONS
-        .iter()
-        .map(|extension| format!("{stem}{extension}"))
-        .collect()
+    format!("{}{SCRIPT_EXTENSION}", wanted.replace('.', "/"))
 }
 
 /// The resource's `require`, and the table of the scripts that ran: by path, what each returned
@@ -249,15 +242,12 @@ pub(super) fn install_require(
     let compatible = resource.vm.compatible();
     let require = lua.create_function(move |lua, wanted: mlua::String| {
         let wanted = wanted.to_str()?.to_owned();
-        let tried = required_paths(&wanted);
-        let found = tried
-            .iter()
-            .find_map(|path| Some((path.as_str(), scripts.get(path)?)));
-        let Some((path, bytes)) = found else {
+        let path = required_path(&wanted);
+        let path = path.as_str();
+        let Some(bytes) = scripts.get(path) else {
             return Err(mlua::Error::runtime(format!(
                 "require is limited to declared resource scripts: the manifest's `scripts` has \
-                 no {}",
-                tried.join(" or ")
+                 no {path}"
             )));
         };
         let done: Value = table.raw_get(path)?;

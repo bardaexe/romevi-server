@@ -4,12 +4,12 @@
       "romevi-manifest",
       "manifest"
     ],
-    "description": "A new resource's manifest.pluto: what it is and its script.",
+    "description": "A new resource's manifest.lua: what it is and its script.",
     "body": [
       "-- ${1:${TM_DIRECTORY/^.*[\\/\\\\]//}}: ${2:what it does, in a line}.",
       "description '${3:$2}'",
       "",
-      "scripts { '${4:server.pluto}' }",
+      "scripts { '${4:server.lua}' }",
       "$0"
     ]
   },
@@ -18,7 +18,7 @@
       "romevi-server",
       "server-script"
     ],
-    "description": "A new resource's server.pluto: greets players as they join.",
+    "description": "A new resource's server.lua: greets players as they join.",
     "body": [
       "-- ${1:${TM_DIRECTORY/^.*[\\/\\\\]//}}: it runs on the server; players' games do what it tells them.",
       "",

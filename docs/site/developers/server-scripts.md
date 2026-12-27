@@ -9,8 +9,7 @@ section: Scripting
 # Server scripts
 
 A server script is a file of [Pluto](pluto.md), a superset of Lua 5.5, that the manifest's
-[`scripts`](ref:manifest/scripts) lists. Scripts end in `.pluto` or `.lua`; both are read the same
-way. Every resource has its own state: two resources never see each other's variables. This page
+[`scripts`](ref:manifest/scripts) lists. Scripts end in `.lua`. Every resource has its own state: two resources never see each other's variables. This page
 says how the scripts run and what they have to work with.
 
 ## How a resource starts
@@ -50,7 +49,7 @@ If a script fails while the resource starts, the resource does not start, and th
 the file and the line:
 
 ```text
-server.pluto line 3: attempt to index a nil value (local 'player')
+server.lua line 3: attempt to index a nil value (local 'player')
 ```
 
 What its scripts did before the failure is undone as at a stop: the vehicles, peds and objects it
@@ -61,8 +60,7 @@ are given back.
 ## Several files and require
 
 [`require`](ref:global/require) runs another of the resource's scripts and gives what it returns.
-`require('lib.util')` runs `lib/util.pluto`, or `lib/util.lua` when that is the one listed;
-`require('lib/util.pluto')` names the file in full. A manifest that lists both does not start. Only
+`require('lib.util')` runs `lib/util.lua`; `require('lib/util.lua')` names the file in full. Only
 the scripts `scripts` lists can be required. Each runs once: the first time it is required, or in
 its turn in `scripts` if nothing required it before. Later calls give what it returned without
 running it again. A script that returns nothing gives `true`.
@@ -70,10 +68,10 @@ running it again. A script that returns nothing gives `true`.
 A resource of three files:
 
 ```lua
-scripts { 'config.pluto', 'server.pluto' }
+scripts { 'config.lua', 'server.lua' }
 ```
 
-`config.pluto`:
+`config.lua`:
 
 ```lua
 return {
@@ -82,7 +80,7 @@ return {
 }
 ```
 
-`server.pluto`:
+`server.lua`:
 
 ```lua
 local config = require('config')
@@ -93,9 +91,9 @@ Player.OnJoining(function(player)
 end)
 ```
 
-Here `server.pluto` requires `config.pluto`, which already ran in its turn, so `require` gives what
-it returned and does not run it again. Had `server.pluto` come first, its `require` would have run
-`config.pluto` then, and `config.pluto` would not run again in its turn. Either way, every listed
+Here `server.lua` requires `config.lua`, which already ran in its turn, so `require` gives what
+it returned and does not run it again. Had `server.lua` come first, its `require` would have run
+`config.lua` then, and `config.lua` would not run again in its turn. Either way, every listed
 script runs once, so its hooks and commands are registered once.
 
 ## The sandbox

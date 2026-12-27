@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: MIT
 
-// Which resource a file is in and what its manifest (manifest.pluto or manifest.lua) makes of it, read from disk (or from the
+// Which resource a file is in and what its manifest (manifest.lua) makes of it, read from disk (or from the
 // open editor) and kept until the manifest changes.
 import * as fs from 'fs';
 import * as path from 'path';
@@ -19,9 +19,8 @@ export class Resources {
 
   /** The manifest of the resource folder `dir`, from an open editor if there is one. */
   lists(dir: string): ManifestLists | undefined {
-    const found = manifestOf(dir);
-    if (!found) return undefined;
-    const file = found.file;
+    const file = manifestOf(dir);
+    if (!file) return undefined;
     const open = vscode.workspace.textDocuments.find((d) => d.uri.scheme === 'file' && samePath(d.uri.fsPath, file));
     let text: string;
     try {

@@ -159,16 +159,14 @@ if ([System.IO.Directory]::Exists($resources)) {
     }
     $folders = [System.IO.Directory]::GetDirectories($resources) | Sort-Object -CaseSensitive
     foreach ($folder in $folders) {
-        $manifests = 'manifest.pluto', 'manifest.lua' |
-            Where-Object { [System.IO.File]::Exists((Join-Path $folder $_)) }
-        if (-not $manifests) {
+        if (-not [System.IO.File]::Exists((Join-Path $folder 'manifest.lua'))) {
             continue
         }
         foreach ($file in Get-FilesBelow $folder) {
             $relative = Get-RelativePath $resources $file
             $name = [System.IO.Path]::GetFileName($file)
             $extension = [System.IO.Path]::GetExtension($file).ToLowerInvariant()
-            if ($extension -notin '.pluto', '.lua', '.md' -and $name -notin 'LICENSE', 'COPYING', 'NOTICE') {
+            if ($extension -notin '.lua', '.md' -and $name -notin 'LICENSE', 'COPYING', 'NOTICE') {
                 throw "Unexpected resource file type: $relative"
             }
             Copy-PackageFile $file (Join-Path $packageResources $relative)
@@ -181,7 +179,7 @@ if ([System.IO.Directory]::Exists($resources)) {
 $examples = Join-Path $repository 'examples/resources'
 if ([System.IO.Directory]::Exists($examples)) {
     $allowed = '.lua', '.md', '.html', '.css', '.js', '.json', '.png', '.jpg', '.svg', '.woff2',
-        '.dds', '.pluto', '.gfx', '.py'
+        '.dds', '.gfx', '.py'
     foreach ($file in Get-FilesBelow $examples) {
         $relative = Get-RelativePath $examples $file
         # A .keep file only holds an empty folder in git, such as a resource's stream/ folder

@@ -275,8 +275,7 @@ pub mod state;
 /// Protocol 37: a game tells the server what shared thing its player aims at (`fight.aim`,
 /// [`packet::ToServer::Aim`]), on a change.
 /// Protocol 38: in-game functions are Pluto 0.14.0 (they were Lua 5.4), `fn.define` says whether
-/// the resource is in Pluto's compatible mode (`compatible`), and a script's path may end in
-/// `.pluto`.
+/// the resource is in Pluto's compatible mode (`compatible`).
 /// Protocol 39: a look may have a height ([`Look`]'s `height`): the orders `look` and
 /// `lookPreview` have `height`, `looks` and `pedLooks` have `heights`, and `look.made` says when the
 /// game could not give it (`heightless`).

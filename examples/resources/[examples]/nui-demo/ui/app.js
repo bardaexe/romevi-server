@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // The page side. It hears the server through Nui.onMessage and calls it with Nui.call; the
-// other end is server.pluto.
+// other end is server.lua.
 
 const $ = (id) => document.getElementById(id);
 document.title = Nui.resource;

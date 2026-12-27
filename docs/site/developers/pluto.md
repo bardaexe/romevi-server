@@ -434,14 +434,14 @@ As a field or a key they are always fine: `t.new`, `{ class = 'compact' }`, `sho
 console warns once per word and file:
 
 ```text
-warning: server.pluto:3: 'class' is a non-portable name [non-portable-name]; rename it, or put compatible_mode 'on' in the manifest
+warning: server.lua:3: 'class' is a non-portable name [non-portable-name]; rename it, or put compatible_mode 'on' in the manifest
 ```
 
 In that file the word is then a name, and the syntax that needs it does not work there. A script
 that only uses such a global from another file does not compile, and the resource does not start:
 
 ```text
-server.pluto line 2: this is not valid Pluto: function arguments expected near '<eof>'. 'new' is a keyword of Pluto: rename it, or put compatible_mode 'on' in the manifest to write this resource as plain Lua
+server.lua line 2: this is not valid Pluto: function arguments expected near '<eof>'. 'new' is a keyword of Pluto: rename it, or put compatible_mode 'on' in the manifest to write this resource as plain Lua
 ```
 
 Rename the variable, or write in the manifest:
@@ -486,16 +486,8 @@ end)
 
 ## File names
 
-New resources use `manifest.pluto` and scripts that end in `.pluto`. `manifest.lua` and `.lua`
-scripts are read the same way, and a resource may have both kinds of script. The name never
-changes how a file is read; only `compatible_mode` does.
-
-GitHub does not know Pluto and shows `.pluto` files without colours. This line in the repository's
-`.gitattributes` gives them Lua's:
-
-```text
-*.pluto linguist-language=Lua
-```
+The manifest is `manifest.lua`, and scripts end in `.lua`: Pluto is the language in them, not an
+extension. A file that ends in `.pluto` is not read, and the console asks you to rename it.
 
 Formatters and linters made for Lua do not read Pluto's own syntax, whatever the file is called.
 
@@ -505,7 +497,7 @@ Formatters and linters made for Lua do not read Pluto's own syntax, whatever the
 from Pluto's own parser, and completion of the API. You do not need Pluto's own VS Code extension
 beside it.
 
-**Other editors** can colour `.pluto` files with Pluto's official integrations:
+**Other editors** can colour Pluto with its official integrations:
 
 - Sublime Text: the package "Pluto" in Package Control.
 - Visual Studio: search the extensions for `calamity-inc.pluto-vsix`.

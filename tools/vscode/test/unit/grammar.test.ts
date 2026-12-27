@@ -21,7 +21,7 @@ const PINNED_HASHES: Record<string, string> = {
   'syntaxes/pluto/Pluto.tmLanguage': 'e10a91cd2d2fee49517b46cf15c0a8062077affe15ca668478cb6d2502df7ade',
   'syntaxes/pluto/language-config.json': 'b14515bc3d3e05e4bac07ab5ef3ec379147295eecebed7d045f3d8a4d70f5bc0',
   'syntaxes/pluto/LICENSE': '71af3149ab5d9e953cfd9c7ac4a77459b094aa70907b364436d2dc37cafa3ae0',
-  'test/fixtures/pluto/visual-check.pluto': '240a71e874c1a77ba5df7c9ab656eb333336385ad60445331c48d2086e6279a6',
+  'test/fixtures/pluto/visual-check.lua': '240a71e874c1a77ba5df7c9ab656eb333336385ad60445331c48d2086e6279a6',
 };
 
 let loading: Promise<IGrammar> | undefined;
@@ -80,7 +80,7 @@ test('the patches apply cleanly, and each is listed', () => {
 });
 
 test('upstream\'s check file, our samples and a plain script have nothing invalid', async () => {
-  for (const file of ['visual-check.pluto', 'samples.pluto']) {
+  for (const file of ['visual-check.lua', 'samples.lua']) {
     assert.deepEqual(invalid(await scoped(fs.readFileSync(path.join(FIXTURES, file), 'utf8'))), [], file);
   }
   const script = scriptPath(exampleResources().find((d) => path.basename(d) === 'hud-demo')!, 'server');
@@ -100,7 +100,7 @@ function partsOf(tokens: Scoped[], word: string): Scoped[] {
 }
 
 test('the samples show every keyword and operator of Pluto, each with a scope of its own', async () => {
-  const tokens = await scoped(fs.readFileSync(path.join(FIXTURES, 'samples.pluto'), 'utf8'));
+  const tokens = await scoped(fs.readFileSync(path.join(FIXTURES, 'samples.lua'), 'utf8'));
   const bare: string[] = [];
   const code = tokens.filter((t) => !t.scopes.some((s) => s.startsWith('comment') || s.startsWith('string')));
   for (const word of [...plutoTokens.keywords, ...plutoTokens.operators]) {

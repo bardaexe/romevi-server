@@ -4,7 +4,7 @@
 //! A page's file paths: which are allowed, the manifest's patterns over them, and the
 //! content type each file is served with.
 
-use crate::resource::{PathProblem, is_device};
+use crate::resource::{PathProblem, check_not_read, is_device};
 
 /// The longest path of a page's file.
 const MAX_PATH: usize = 192;
@@ -42,7 +42,7 @@ pub fn check_path(path: &str) -> Result<(), PathProblem> {
             return problem(PathProblem::Device);
         }
     }
-    Ok(())
+    check_not_read(path)
 }
 
 /// The content type a page's file is served with, by its extension.
@@ -58,7 +58,7 @@ pub fn mime(path: &str) -> &'static str {
         "css" => "text/css",
         "js" | "mjs" => "text/javascript",
         "json" | "map" => "application/json",
-        "txt" | "lua" | "pluto" => "text/plain",
+        "txt" | "lua" => "text/plain",
         "svg" => "image/svg+xml",
         "png" => "image/png",
         "jpg" | "jpeg" => "image/jpeg",

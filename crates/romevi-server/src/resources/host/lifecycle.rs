@@ -190,10 +190,10 @@ impl Host {
         let index = catalog::Index::scan(&self.root);
         let mut names: std::collections::BTreeSet<String> = self.assets.keys().cloned().collect();
         for (name, folders) in &index.resources {
-            // A folder with both manifests is listed too: starting it says what is wrong.
+            // A folder whose manifest has the wrong name is listed too: starting it says so.
             if folders.iter().any(|folder| {
                 let folder = self.root.join(folder);
-                [manifest::FILE, manifest::FILE_BEFORE]
+                [manifest::FILE, manifest::RENAMED]
                     .iter()
                     .any(|file| folder.join(file).is_file())
             }) {

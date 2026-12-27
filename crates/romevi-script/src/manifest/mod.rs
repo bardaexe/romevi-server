@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! `manifest.pluto` (or `manifest.lua`): a resource's scripts, files, dependencies and page, its
+//! `manifest.lua`: a resource's scripts, files, dependencies and page, its
 //! streamed assets' rules (`replace`, `data_files`) and map files (`maps`), its language mode
 //! (`compatible_mode`), and words about it for people (docs/design/SCRIPT-API.md, 6); any other
 //! key is an error that names it and its line.
@@ -19,41 +19,39 @@ pub use error::ManifestError;
 use error::*;
 use install::*;
 use keys::*;
-pub use read::{DataFile, Manifest, SCRIPT_EXTENSIONS};
+pub use read::{DataFile, Manifest, SCRIPT_EXTENSION};
 use reading::*;
 
 /// The file every resource has.
-pub const FILE: &str = "manifest.pluto";
-/// Its name from before Pluto, read the same way when `manifest.pluto` is not there.
-pub const FILE_BEFORE: &str = "manifest.lua";
+pub const FILE: &str = "manifest.lua";
+/// A name that is not read: a folder with it alone does not start.
+pub const RENAMED: &str = "manifest.pluto";
 
-/// A folder holds both manifests: it does not start (an edit to the one not read would do
-/// nothing).
+/// A folder's manifest is called [`RENAMED`]: it does not start until the file is renamed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Both;
+pub struct WrongName;
 
-impl std::fmt::Display for Both {
+impl std::fmt::Display for WrongName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "has both {FILE} and {FILE_BEFORE}: delete one")
+        write!(f, "has a {RENAMED}, which is not read: rename it to {FILE}")
     }
 }
 
-impl std::error::Error for Both {}
+impl std::error::Error for WrongName {}
 
-/// The manifest of a folder whose files `present` answers for: `manifest.pluto`, else
-/// `manifest.lua`, none when neither is there, and [`Both`] when both are.
-pub fn find(present: impl Fn(&str) -> bool) -> Result<Option<&'static str>, Both> {
-    match (present(FILE), present(FILE_BEFORE)) {
-        (true, true) => Err(Both),
-        (true, false) => Ok(Some(FILE)),
-        (false, true) => Ok(Some(FILE_BEFORE)),
+/// The manifest of a folder whose files `present` answers for: none when it has none, and
+/// [`WrongName`] when it has only one of the name that is not read.
+pub fn find(present: impl Fn(&str) -> bool) -> Result<Option<&'static str>, WrongName> {
+    match (present(FILE), present(RENAMED)) {
+        (true, _) => Ok(Some(FILE)),
+        (false, true) => Err(WrongName),
         (false, false) => Ok(None),
     }
 }
 
-/// Whether `path` is a manifest's name, either of them.
+/// Whether `path` is a manifest's name.
 pub fn is_manifest(path: &str) -> bool {
-    path == FILE || path == FILE_BEFORE
+    path == FILE
 }
 
 /// The most entries one call of a list key takes.
