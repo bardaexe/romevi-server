@@ -56,6 +56,23 @@ impl Fallback {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How long a picture is said to take to encode on this thread, instead of the time it took: a
+    /// test's result is then the same on every PC.
+    pub(in crate::capture::screen) static SAID_TO_TAKE: std::cell::Cell<Option<Duration>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// How long the picture begun at `begun` took to encode.
+fn took(begun: Instant) -> Duration {
+    #[cfg(test)]
+    if let Some(said) = SAID_TO_TAKE.get() {
+        return said;
+    }
+    begun.elapsed()
+}
+
 /// The time from `earlier` to `later` ticks.
 fn between(earlier: u64, later: u64) -> Duration {
     let ticks = later.saturating_sub(earlier);
@@ -87,7 +104,7 @@ impl VideoEncoder for Fallback {
     fn frame(&mut self, nv12: &[u8], at: u64) -> Result<Vec<Sample>, String> {
         let begun = Instant::now();
         let picture = self.encoded(nv12);
-        self.budget.spent(picture.len(), begun.elapsed());
+        self.budget.spent(picture.len(), took(begun));
         self.last_encoded = Some(at);
         Ok(vec![Sample {
             stream: picture,

@@ -13,6 +13,10 @@ const SHOWN: (u32, u32) = (1920, 1080);
 /// A unit of AAC with nothing to hear in it, on two channels: whole, so that players take the files.
 const SILENCE: [u8; 6] = [0x21, 0x10, 0x04, 0x60, 0x8C, 0x1C];
 
+/// What a picture is said to take to encode. An unoptimised build on a slow PC can take over 60 ms, and the
+/// budget then rightly leaves pictures out.
+const TAKES: Duration = Duration::from_millis(20);
+
 fn fails(_: u32, _: u32, _: Video) -> Result<Box<dyn encoder::VideoEncoder>, String> {
     Err("none, on purpose".to_owned())
 }
@@ -64,6 +68,7 @@ fn without_an_h264_encoder_a_recording_starts_all_the_same() {
 #[test]
 fn its_parts_are_what_a_server_keeps_within_the_bitrate_and_with_sound() {
     const SECONDS: u32 = 10;
+    encoder::SAID_TO_TAKE.set(Some(TAKES));
     for kbps in [200, 800, 1500] {
         let video = Video {
             kbps,

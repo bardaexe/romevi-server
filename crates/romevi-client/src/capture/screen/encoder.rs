@@ -13,6 +13,9 @@ pub(super) mod media_foundation;
 pub(super) mod platform;
 pub(super) mod stream;
 
+#[cfg(test)]
+pub(super) use fallback::SAID_TO_TAKE;
+
 use romevi_session::mp4::{Codec, Sample};
 use romevi_session::screen::Video;
 
