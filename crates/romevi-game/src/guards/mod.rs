@@ -65,6 +65,7 @@ mod near_calls;
 mod near_jumps;
 mod new_object;
 mod owners;
+mod part_layers;
 mod parts;
 pub mod patch;
 mod ped_arrays;
@@ -147,7 +148,13 @@ pub fn install(image: &Image) -> Vec<(&'static str, Outcome)> {
     done.push((engine::NEW_OBJECT, new_object::install(base, &read)));
     done.push(("far grid cell", far_grid::install(base, &read)));
     done.push((type_files::NAME, type_files::install(base, &read)));
-    done.extend(missing_parts::install(base, &read, counters, helpers.sleep));
+    done.extend(missing_parts::install(
+        base,
+        image.size as usize,
+        &read,
+        counters,
+        helpers.sleep,
+    ));
     done
 }
 

@@ -177,4 +177,18 @@ pub const CRASHES: &[Crash] = &[
         check: Check::Stub,
         state: State::Guarded,
     },
+    Crash {
+        id: "freed-part-layers",
+        offsets: &[0x11_622F],
+        what: "A drawn part of a car is asked whether it has anything to draw after its list of \
+               layers was freed.",
+        cause: "The drawn part keeps the list's address without a reference, and the list goes \
+                when the part is taken off; the guard answers nothing to draw when the list has \
+                no vtable of the game's before it or holds more than its room.",
+        reproduce: "not reproduced on demand; seen once about a minute and a half after many \
+                    parts of a street car in view were changed",
+        guard: Some("freed-part-layers"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
 ];

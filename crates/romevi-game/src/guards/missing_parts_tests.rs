@@ -12,7 +12,7 @@
 use std::arch::asm;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
-use super::{entity_parts, handles, job_waits, loading, ped_parts, streams};
+use super::{entity_parts, handles, job_waits, loading, part_layers, ped_parts, streams};
 use super::{timed_values, timed_values::COLOUR_BYTES, timed_values::VALUE_BYTES};
 
 /// The test's memory, and where in it are the ways, a third way, the stub and a stand-in
@@ -594,6 +594,50 @@ fn the_loading_screen_is_drawn_once_the_buffer_has_an_address() {
 
 /// Puts a guard in by a near jump over a function of the test's own, runs it, and finds it in
 /// on a second try. Only on Windows, where guards are written.
+#[test]
+fn a_drawn_part_whose_layers_were_freed_has_nothing_to_draw() {
+    /// A made-up image, where the lists' vtables are; the stub only compares with it.
+    const IMAGE: std::ops::Range<usize> = 0x1_4000_0000..0x1_4B06_D000;
+    /// What `rax` and the upper half of `rdi` hold before; `rax` is kept, `rdi` set.
+    const KEPT: u64 = 0x55;
+    const BEFORE: u64 = 0xFFFF_FFFF_0000_0099;
+    static COUNT: AtomicU64 = AtomicU64::new(0);
+    let counter = COUNT.as_ptr() as usize;
+    let code = Code::new(|back, exit, _| part_layers::layers(back, exit, IMAGE, counter));
+    let vtable = (IMAGE.start + IMAGE.len() / 2) as u64;
+    // A list: its object's vtable word, its room and how many it holds, two entries.
+    let run = |vtable: u64, room: u32, held: u32, listed: bool| {
+        let object = [vtable, u64::from(room) | u64::from(held) << 32, 7, 7];
+        let list = if listed { address(&object[1]) } else { 0 };
+        let mut part = [0u64; 0x78 / 8];
+        part[0x70 / 8] = list;
+        let left = code.run(Registers {
+            rax: KEPT,
+            rcx: address(&part[0]),
+            rdi: BEFORE,
+            ..Registers::default()
+        });
+        assert_eq!((left.rax, left.rsi), (KEPT, list));
+        (left.r11, left.rdi)
+    };
+    for (room, held) in [(18, 3), (18, 0), (18, 18), (4, 4), (40, 30)] {
+        assert_eq!(run(vtable, room, held, true), (WENT_BACK, u64::from(held)));
+    }
+    assert_eq!(counted(&COUNT), 0);
+    let freed = [
+        (0, 18, 3, true),
+        (IMAGE.end as u64, 18, 3, true),
+        (IMAGE.start as u64 - 8, 18, 3, true),
+        (vtable, 18, 19, true),
+        (vtable, 0, 1, true),
+        (vtable, 18, 3, false),
+    ];
+    for (count, (vtable, room, held, listed)) in freed.into_iter().enumerate() {
+        assert_eq!(run(vtable, room, held, listed), (WENT_OUT, 0), "{count}");
+        assert_eq!(counted(&COUNT), count as u64 + 1);
+    }
+}
+
 #[cfg(windows)]
 #[test]
 fn a_near_jump_goes_in_once_and_runs_its_stub() {

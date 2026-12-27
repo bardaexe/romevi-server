@@ -5,7 +5,7 @@
 // `place.rs`).
 
 //! The guards put in by a near jump (`near_jumps`): places where the game reads through a part
-//! that is not there, or stops where it could wait, each in its subject's file. Each counts
+//! that is not there or was freed, or stops where it could wait, each in its subject's file. Each counts
 //! what it caught in the engine's counter memory (`engine`), one u64 per guard after the
 //! engine's own, so the framework's log can say when a guard acted ([`caught`]).
 //!
@@ -16,7 +16,10 @@ use super::near_jumps::{self, Around};
 use super::patch::Read;
 use super::place::Outcome;
 use super::sites::Site;
-use super::{engine, entity_parts, handles, job_waits, loading, ped_parts, streams, timed_values};
+use super::{
+    engine, entity_parts, handles, job_waits, loading, part_layers, ped_parts, streams,
+    timed_values,
+};
 
 pub(crate) const ENTITY_UPDATE: &str = "entity-update-no-object";
 pub(crate) const WHEEL: &str = "wheel-car-instance-missing";
@@ -33,11 +36,12 @@ pub(crate) const COLOUR: &str = "timed-colour-no-variants";
 pub(crate) const STREAM_ADD: &str = "stream-reference-add-dead-head";
 pub(crate) const JOB_WAIT: &str = "job-wait-slots-full";
 pub(crate) const LOADING: &str = "loading-screen-before-buffers";
+pub(crate) const LAYERS: &str = "freed-part-layers";
 
 /// Every guard of this list, in the order they are put in and their counters kept: its name and
 /// the offset from the image base where the game faulted (or stopped) before it, for the crash
 /// catalogue.
-pub const CRASHES: [(&str, u64); 15] = [
+pub const CRASHES: [(&str, u64); 16] = [
     (ENTITY_UPDATE, entity_parts::UPDATE_FAULT as u64),
     (WHEEL, entity_parts::WHEEL_AT as u64),
     (SIREN, entity_parts::SIREN_FAULT as u64),
@@ -53,6 +57,7 @@ pub const CRASHES: [(&str, u64); 15] = [
     (STREAM_ADD, streams::ADD_READ as u64),
     (JOB_WAIT, job_waits::FULL_AT as u64),
     (LOADING, loading::STOP as u64),
+    (LAYERS, part_layers::LAYERS_FAULT as u64),
 ];
 
 /// How many counters the list keeps: one per guard.
@@ -78,9 +83,9 @@ fn counter_of(counters: usize, name: &str) -> usize {
     counter(counters, index)
 }
 
-/// Every guard of the list for the title at `base`, counting in `counters`; the job wait's only
-/// with `sleep` (the system's `Sleep`, 0: left out).
-pub(crate) fn sites(base: usize, counters: usize, sleep: usize) -> Vec<Site> {
+/// Every guard of the list for the title at `base` (`size` bytes, where every vtable is),
+/// counting in `counters`; the job wait's only with `sleep` (the system's `Sleep`, 0: left out).
+pub(crate) fn sites(base: usize, size: usize, counters: usize, sleep: usize) -> Vec<Site> {
     let count = |name: &str| counter_of(counters, name);
     let mut sites = entity_sites(base, &count);
     sites.extend(ped_sites(base, &count));
@@ -89,17 +94,19 @@ pub(crate) fn sites(base: usize, counters: usize, sleep: usize) -> Vec<Site> {
         sites.push(wait_site(base, sleep, count(JOB_WAIT)));
     }
     sites.push(loading_site(base, count(LOADING)));
+    sites.push(layers_site(base, size, count(LAYERS)));
     sites
 }
 
 /// Puts every guard of the list in; what came of each, by name.
 pub(crate) fn install(
     base: usize,
+    size: usize,
     read: Read<'_>,
     counters: usize,
     sleep: usize,
 ) -> Vec<(&'static str, Outcome)> {
-    let mut done: Vec<_> = sites(base, counters, sleep)
+    let mut done: Vec<_> = sites(base, size, counters, sleep)
         .iter()
         .map(|site| (site.name, near_jumps::install(read, base, site)))
         .collect();
@@ -299,6 +306,16 @@ fn loading_site(base: usize, counter: usize) -> Site {
         .around(base, DRAW_END, &DRAW_END_BYTES)
 }
 
+/// A drawn part's list of layers.
+fn layers_site(base: usize, size: usize, counter: usize) -> Site {
+    use part_layers::*;
+    let back = base + LAYERS_AT + LAYERS_BYTES.len();
+    let stub = layers(back, base + LAYERS_NOTHING, base..base + size, counter);
+    near_jumps::site(LAYERS, base + LAYERS_AT, &LAYERS_BYTES, stub)
+        .around(base, LAYERS_AT + LAYERS_BYTES.len(), &LAYERS_NEXT)
+        .around(base, LAYERS_NOTHING, &LAYERS_NOTHING_BYTES)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -306,16 +323,18 @@ mod tests {
     /// A made-up image base, and the address given for the counters and `Sleep`.
     const BASE: usize = 0x1_4000_0000;
     const MEMORY: usize = 0x7FF0_0000_0000;
+    /// A made-up image size.
+    const SIZE: usize = 0xB06_D000;
 
     #[test]
     fn every_guard_is_listed_once_and_built() {
-        let built: Vec<_> = sites(BASE, MEMORY, MEMORY)
+        let built: Vec<_> = sites(BASE, SIZE, MEMORY, MEMORY)
             .iter()
             .map(|site| site.name)
             .collect();
         let listed: Vec<_> = CRASHES.iter().map(|(name, _)| *name).collect();
         assert_eq!(built, listed);
-        let without_sleep: Vec<_> = install(BASE, &|_, _| false, MEMORY, 0)
+        let without_sleep: Vec<_> = install(BASE, SIZE, &|_, _| false, MEMORY, 0)
             .into_iter()
             .filter(|(name, _)| *name == JOB_WAIT)
             .collect();
@@ -333,9 +352,55 @@ mod tests {
         assert_eq!(counter(0, 3), 0);
     }
 
+    /// The function's bytes from the part layers' site to the end of its way out, with the byte
+    /// at `changed` (an offset from the site) one higher.
+    fn layers_code(changed: Option<usize>) -> Vec<u8> {
+        use part_layers::*;
+        let mut code = vec![0xCC; LAYERS_NOTHING + LAYERS_NOTHING_BYTES.len() - LAYERS_AT];
+        code[..LAYERS_BYTES.len()].copy_from_slice(&LAYERS_BYTES);
+        let next = LAYERS_BYTES.len();
+        code[next..next + LAYERS_NEXT.len()].copy_from_slice(&LAYERS_NEXT);
+        code[LAYERS_NOTHING - LAYERS_AT..].copy_from_slice(&LAYERS_NOTHING_BYTES);
+        if let Some(at) = changed {
+            code[at] = code[at].wrapping_add(1);
+        }
+        code
+    }
+
+    #[test]
+    fn the_part_layers_guard_goes_in_only_over_this_builds_bytes() {
+        use near_jumps::{Found, found};
+        use part_layers::*;
+        let site = layers_site(BASE, SIZE, MEMORY);
+        // The reads of the title's code, over `code` at the site; never one that matches in
+        // full is installed, which would write to the made-up address.
+        let reader = |code: Vec<u8>| {
+            let start = BASE + LAYERS_AT;
+            move |at: usize, out: &mut [u8]| {
+                let from = at.checked_sub(start);
+                let Some(there) = from.and_then(|from| code.get(from..from + out.len())) else {
+                    return false;
+                };
+                out.copy_from_slice(there);
+                true
+            }
+        };
+        assert_eq!(found(&reader(layers_code(None)), &site), Found::Original);
+        let after = LAYERS_BYTES.len() + LAYERS_NEXT.len() - 1;
+        let way_out = LAYERS_NOTHING - LAYERS_AT;
+        for at in (0..LAYERS_BYTES.len()).chain([after, way_out]) {
+            let read = reader(layers_code(Some(at)));
+            let outcome = near_jumps::install(&read, BASE, &site);
+            assert!(
+                matches!(outcome, Outcome::Skipped(_)),
+                "byte {at}: {outcome}"
+            );
+        }
+    }
+
     #[test]
     fn an_unreadable_title_gets_none_of_them() {
-        for (name, outcome) in install(BASE, &|_, _| false, MEMORY, MEMORY) {
+        for (name, outcome) in install(BASE, SIZE, &|_, _| false, MEMORY, MEMORY) {
             assert!(matches!(outcome, Outcome::Skipped(_)), "{name}: {outcome}");
         }
     }
@@ -346,7 +411,7 @@ mod tests {
             sleep: MEMORY,
             locks: MEMORY,
         };
-        let ours = sites(0, MEMORY, MEMORY);
+        let ours = sites(0, SIZE, MEMORY, MEMORY);
         let others: Vec<Site> = super::super::sites::first(0)
             .into_iter()
             .chain(super::super::sites::later(0, &helpers))
