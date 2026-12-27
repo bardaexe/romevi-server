@@ -103,6 +103,13 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 | `script-fire-owner` | `+0x19F4535` | A fire started with `START_SCRIPT_FIRE` while no game script runs. | none | none | skipped: the framework's natives run in its own script thread's scope |
 | `freed-ped-slot` | `+0x76442A` | A timed job reads a ped slot freed since the game's own prune of its lists. | none | none | open |
 | `stream-name-taken` | `+0x258E3B2` | A streamed file registered under a name the game already has. | none | framework test | refused |
+| `script-null-pointer-read` | `+0x3DE5770`, `+0x3DE5F4F` | The story script reads or writes a field of an object that is not there. | none | none | open |
+| `skeleton-element-past-end` | `+0x4DA10B9` | A skeleton element looked up past the last one, as a breakable object updates. | none | none | open |
+| `entity-lookup-destroyed` | `+0xD3506D` | A script's handle still leads to a car that was destroyed. | none | none | open |
+| `listener-list-unmapped` | `+0x4E98DDF` | The listener broadcast walks a list that is no longer there. | none | none | open |
+| `handling-name-unknown` | `+0x54D0809` | A car whose variation names a handling the game does not have. | none | none | open |
+| `vehicle-part-walk-endless` | `+0x7CA89A` | A car's chassis part that lists no parts is put on again and again. | none | none | open |
+| `freed-model-part` | `+0x5065288` | A person's model part looked up in a model resource that was freed. | none | none | open |
 
 ## Causes
 
@@ -303,3 +310,17 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 **`freed-ped-slot`.** The game prunes freed slots from its ped lists, but a timed job walks the same lists without checking a slot is still in use, and reads through a null object. Reached: seen after a lost connection, and while falling under the map.
 
 **`stream-name-taken`.** The registration (`+0x258E220`) stops the game (`int3`) when the name belongs to one of its own assets. Reached: a server's stream file named like a stock model or texture.
+
+**`script-null-pointer-read`.** Two of the script interpreter's instructions go through a pointer off the script's stack without a look (the read often after a change of the player's model). No guard: the only way out ends or unwinds the script's run inside the interpreter, and the framework's own script thread runs the same program. Reached: player reports, half of them after a change of the player's model.
+
+**`skeleton-element-past-end`.** The walk over the skeleton's parts does not stop at their count. No guard: the function has no answer for "not found", and every caller reads the element at once, so a guard would have to make one up. Reached: one old player report, never seen again.
+
+**`entity-lookup-destroyed`.** The typed lookup calls through what is left of the entity's vtable. No guard: the check would sit in the lookup every entity native goes through, on one report; the framework's natives refuse a handle the game's lookup does not find. Reached: one player report, from a car native.
+
+**`listener-list-unmapped`.** The list pointer looks good and points at nothing. No guard: no stub can tell that without a memory query on a function with more than a thousand callers. Reached: seconds after a far move of the player (one report).
+
+**`handling-name-unknown`.** The handling is looked up by name and copied without a look. No guard yet: only a car a server adds can name one, and servers do not give the game cars yet. Reached: a server with added cars (one player report).
+
+**`vehicle-part-walk-endless`.** Putting a chassis part on calls itself for every part without parts of its own, this one included, until the stack is full. No guard yet: only a car a server adds can have such a chassis. Reached: a server's menu making the same added car (two player reports).
+
+**`freed-model-part`.** The lookup calls through the resource's first field, which a freed block has cleared. No guard: the test would read through a register whose meaning at the place no byte of the game's code there shows, so it could fault where the game does not. Reached: a test with two games and shared traffic (seen once).
