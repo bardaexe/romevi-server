@@ -6,6 +6,7 @@
 //! [`Member`] until the stream ends.
 mod held;
 mod join;
+mod packets;
 mod requests;
 mod resume;
 

@@ -17,16 +17,10 @@ use serde_json::json;
 
 use crate::world::World;
 use crate::world::decisions::Decisions;
-use crate::world::entities::Entity;
 use crate::world::money::{FillUp, cost};
 use crate::world::roster::Requester;
-use crate::world::vehicles::stations::at_station;
 use crate::world::vehicles::{FILLED_UP, event};
 
-/// The fastest a vehicle still counts as standing, in centimetres a second.
-const STANDING: f32 = 100.0;
-/// How near the vehicle its player is, in metres: at a pump, or at its wheel.
-const BESIDE: f32 = 12.0;
 /// A fill-up whose payment is not settled after this long is given up.
 pub(crate) const SETTLED_WITHIN: Duration = Duration::from_secs(30);
 
@@ -47,12 +41,6 @@ pub(crate) enum Judged {
     Refused(Box<Decisions>),
     /// It is to be paid, then settled ([`World::settle_fill`]).
     ToPay(FillUp),
-}
-
-/// Whether `vehicle` stands still at a gas station, not wrecked.
-fn at_a_pump(vehicle: &Entity) -> bool {
-    let [x, y, z] = vehicle.body.velocity.map(f32::from);
-    !vehicle.dead() && x.hypot(y).hypot(z) <= STANDING && at_station(vehicle.position())
 }
 
 impl<L> World<L> {
@@ -94,19 +82,6 @@ impl<L> World<L> {
     fn waits_for_payment(&self, id: EntityId, now: Instant) -> bool {
         let filling = self.entities.get(id).and_then(|entity| entity.tank.filling);
         filling.is_some_and(|since| now.saturating_duration_since(since) < SETTLED_WITHIN)
-    }
-
-    /// Whether vehicle `id` is at a pump with `player` beside it or in it.
-    fn beside_a_pump(&self, player: PlayerId, id: EntityId) -> bool {
-        let Some(vehicle) = self.entities.get(id) else {
-            return false;
-        };
-        let near = self.pose(player).is_some_and(|pose| {
-            let (here, there) = (pose.position(), vehicle.position());
-            let [x, y, z] = [0, 1, 2].map(|axis| here[axis] - there[axis]);
-            x.hypot(y).hypot(z) <= BESIDE
-        });
-        near && at_a_pump(vehicle)
     }
 
     /// Whether `fill` still waits for its payment: its vehicle is there and nobody gave it up.

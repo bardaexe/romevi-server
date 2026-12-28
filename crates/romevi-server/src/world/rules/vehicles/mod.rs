@@ -7,6 +7,7 @@
 mod alarm;
 #[cfg(test)]
 mod alarm_tests;
+mod at_station;
 mod condition;
 #[cfg(test)]
 mod condition_tests;
