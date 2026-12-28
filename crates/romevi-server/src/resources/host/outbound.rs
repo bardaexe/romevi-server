@@ -5,7 +5,7 @@
 //! logged.
 
 use super::{Host, MAX_PASSES, WorldAction};
-use crate::resources::api::{entity, player};
+use crate::resources::api::{entity, personalvehicle, player};
 use romevi_script::Outbound;
 use romevi_session::{
     order::{Order, Teleport},
@@ -28,6 +28,7 @@ impl Host {
             let data = player::data::changes(&self.book);
             let entity_data = entity::data::changes(&self.entity_data);
             let phoned = self.phone_outgoing();
+            let driven = personalvehicle::outgoing(&mut self.runtime, self.world.as_ref());
             let screened = self.screens_outgoing();
             if drained.is_empty()
                 && orders.is_empty()
@@ -35,6 +36,7 @@ impl Host {
                 && data.is_empty()
                 && entity_data.is_empty()
                 && !phoned
+                && !driven
                 && !screened
             {
                 break;

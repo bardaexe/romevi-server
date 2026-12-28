@@ -23,6 +23,7 @@ pub(crate) mod moderation;
 pub(crate) mod money;
 pub(crate) mod occlusion;
 pub(crate) mod owner_relay;
+pub(crate) mod personal_vehicles;
 mod players;
 mod portal;
 mod questions;

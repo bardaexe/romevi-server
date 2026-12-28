@@ -109,6 +109,9 @@ impl<L> World<L> {
             Pending::Seat { player, .. } if self.fastened_to(*player).is_some() => {
                 Err(Refusal::Attached)
             }
+            Pending::Seat { player, entity, .. } if self.turned_away(*player, *entity) => {
+                Err(Refusal::Locked)
+            }
             Pending::Seat {
                 player,
                 entity,

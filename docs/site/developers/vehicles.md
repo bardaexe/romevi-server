@@ -31,6 +31,9 @@ is, who sits in which seat, and which player's game simulates it.
   the network.
 - Collisions are the game's: shared cars crash into each other and into players.
 
+A vehicle that belongs to a player, comes back when they call it and is there after a restart is a
+[personal vehicle](personal-vehicles.md).
+
 Resources can keep their own named values on a vehicle, such as its owner or its fuel, that
 every resource reads: see [Entity data](entity-data.md).
 

@@ -101,8 +101,7 @@ impl Server {
         Ok(Self::on(
             options,
             account_only,
-            endpoint,
-            identity.fingerprint(),
+            (endpoint, identity.fingerprint()),
         ))
     }
 
@@ -112,15 +111,14 @@ impl Server {
         let identity = fresh_identity().expect("a server key");
         let endpoint =
             Endpoint::server_on(link, &identity, quic_config(Direct::All)).expect("endpoint");
-        Self::on(options, false, endpoint, identity.fingerprint())
+        Self::on(options, false, (endpoint, identity.fingerprint()))
     }
 
     /// The server's state before anything is served.
     pub(crate) fn on(
         options: ServerOptions,
         account_only: bool,
-        endpoint: Endpoint,
-        server_key: Fingerprint,
+        (endpoint, server_key): (Endpoint, Fingerprint),
     ) -> Self {
         let lobby = Lobby::new();
         let shared = Arc::new(Hub {
@@ -130,6 +128,7 @@ impl Server {
             account_only: AtomicBool::new(account_only),
             world_store: Default::default(),
             world_file: Default::default(),
+            personal_vehicles: Default::default(),
             money: Default::default(),
             money_was_off: Default::default(),
             player_data: Default::default(),
@@ -217,7 +216,7 @@ impl Server {
         Ok(())
     }
 
-    /// The shared world, the players' money, their kept looks, their persisted data, their
+    /// The shared world, the players' money, their own vehicles, their kept looks, their persisted data, their
     /// attribute ranks and their flags, all in the database at `path`.
     pub fn set_world(&self, path: &std::path::Path, weather: Option<u32>) -> anyhow::Result<()> {
         let wall = crate::app::hub::wall_clock();
@@ -233,6 +232,11 @@ impl Server {
         let money = crate::app::money::Store::open(file)?;
         if self.shared.money.set(money).is_err() {
             anyhow::bail!("the money store is already configured");
+        }
+        let vehicles = crate::app::personal_vehicles::Store::open(file)?;
+        let vehicles = crate::app::personal_vehicles::PersonalVehicles::load(vehicles)?;
+        if self.shared.personal_vehicles.set(vehicles).is_err() {
+            anyhow::bail!("the personal vehicles are already configured");
         }
         self.shared.open_flags(file)?;
         let looks = crate::app::looks::Store::open(file)?;

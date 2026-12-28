@@ -29,6 +29,7 @@ pub(super) mod pauseentry;
 pub(super) mod pausemenu;
 pub(super) mod pausepage;
 pub(super) mod ped;
+pub(super) mod personalvehicle;
 pub(super) mod phone;
 pub(super) mod pickup;
 pub(super) mod player;

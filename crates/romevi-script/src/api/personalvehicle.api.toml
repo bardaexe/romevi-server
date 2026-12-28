@@ -1,0 +1,408 @@
+[[class]]
+name = "PersonalVehicle"
+kind = "class"
+sides = ["server"]
+summary = "A vehicle a player owns: in the world or put away, kept by the server."
+description = """
+The server holds every one of them and keeps them by portal account over restarts, so a resource needs no
+database for them. One that is out in the world is an ordinary [`Vehicle`](ref:class/Vehicle): `GetVehicle` gives it,
+and its fuel, damage and dirt are the vehicle's. Once a second the server writes down how it
+stands, and it comes back that way the next time.
+
+Every resource sees the same vehicles. An owner is a `Player` or a portal account
+(`player.Account`), so an owner who is offline works too. One owner has at most 100 vehicles, 10 of them out at once. The
+vehicles of a player without an account last until they leave.
+
+The game's own personal vehicles are something else: they belong to the story, and
+`game.personal_vehicles` switches them. This class works whatever that setting says.
+"""
+
+[[class.function]]
+name = "Is"
+summary = "Whether a value is a `PersonalVehicle`."
+params = [{ name = "value", type = "any", doc = "Anything." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "Add"
+summary = "Gives an owner a new vehicle. It starts put away."
+params = [
+  { name = "owner", type = "Player|string", doc = "A player, or a portal account." },
+  { name = "options", type = "PersonalVehicleOptions" },
+]
+returns = [{ type = "PersonalVehicle?" }, { type = "reason?" }]
+reasons = ["gone", "full"]
+
+[[class.function]]
+name = "AddFrom"
+summary = "Makes a vehicle that stands in the world somebody's. It stays where it is, and is out."
+description = "Its model, plate, parts and state are read from it. A car of the streets that nobody took yet is refused (`street`)."
+params = [
+  { name = "owner", type = "Player|string", doc = "A player, or a portal account." },
+  { name = "vehicle", type = "Vehicle" },
+  { name = "options", type = "PersonalVehicleFromOptions?" },
+]
+returns = [{ type = "PersonalVehicle?" }, { type = "reason?" }]
+reasons = ["gone", "full", "taken", "street", "destroyed"]
+
+[[class.function]]
+name = "Get"
+summary = "The vehicle with this id."
+params = [{ name = "id", type = "integer" }]
+returns = [{ type = "PersonalVehicle?", doc = "Nil when there is none." }]
+
+[[class.function]]
+name = "All"
+summary = "Every vehicle of every owner, online or not."
+returns = [{ type = "PersonalVehicle[]" }]
+
+[[class.function]]
+name = "GetOf"
+summary = "An owner's vehicles, the oldest first."
+params = [{ name = "owner", type = "Player|string", doc = "A player, or a portal account." }]
+returns = [{ type = "PersonalVehicle[]" }]
+
+[[class.function]]
+name = "FromVehicle"
+summary = "Whose vehicle is this: the personal vehicle a vehicle in the world is."
+params = [{ name = "vehicle", type = "Vehicle" }]
+returns = [{ type = "PersonalVehicle?", doc = "Nil when it is nobody's." }]
+
+[[class.property]]
+name = "Id"
+type = "integer"
+summary = "Its number. It stays the same over restarts, and no other persisted vehicle ever gets it."
+
+[[class.property]]
+name = "Model"
+type = "integer"
+summary = "Its model's key."
+
+[[class.method]]
+name = "Exists"
+summary = "Whether somebody still owns it."
+returns = [{ type = "boolean", doc = "False once it was removed." }]
+
+[[class.method]]
+name = "IsPersisted"
+summary = "Whether the server keeps it over restarts."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "GetInfo"
+summary = "Everything about it in one table."
+returns = [{ type = "PersonalVehicleInfo?", doc = "Nil once it was removed." }]
+
+[[class.method]]
+name = "GetAccount"
+summary = "Its owner's portal account."
+returns = [{ type = "string?", doc = "Nil for an owner without one." }]
+
+[[class.method]]
+name = "GetOwner"
+summary = "Its owner, while they are on the server."
+returns = [{ type = "Player?" }]
+
+[[class.method]]
+name = "SetOwner"
+summary = "Gives it to somebody else."
+params = [
+  { name = "owner", type = "Player|string", doc = "A player, or a portal account." },
+  { name = "options", type = "PersonalVehicleOwnerOptions?" },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "full"]
+
+[[class.method]]
+name = "GetName"
+summary = "The name a resource gave it."
+returns = [{ type = "string?" }]
+
+[[class.method]]
+name = "SetName"
+summary = "Names it."
+params = [{ name = "name", type = "string?", doc = "1 to 64 bytes; nil for no name." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetPlate"
+summary = "The text on its number plate."
+returns = [{ type = "string?", doc = "Nil until one was given or the game made one." }]
+
+[[class.method]]
+name = "SetPlate"
+summary = "Changes its number plate, in the world too."
+params = [{ name = "text", type = "string", doc = "1 to 8 printable ASCII characters." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetParts"
+summary = "Its version, colours, liveries and other parts."
+returns = [{ type = "VehicleParts?", doc = "Nil when it has none. Names come back as their hashes." }]
+
+[[class.method]]
+name = "SetParts"
+summary = "Gives it a version, colours, liveries and other parts, in the world too."
+description = "As [`vehicle:SetParts`](ref:method/Vehicle:SetParts) takes them. A new list replaces the old one."
+params = [{ name = "parts", type = "VehicleParts?", doc = "Nil takes them away." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetState"
+summary = "How it was when the server last saw it: health, fuel, dirt, lock and what is broken."
+returns = [{ type = "PersonalVehicleState?", doc = "Nil once it was removed." }]
+
+[[class.method]]
+name = "SetState"
+summary = "Changes its health, fuel, dirt, lock or broken parts, in the world too."
+params = [{ name = "state", type = "PersonalVehicleState", doc = "What you leave out stays as it is." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "Repair"
+summary = "Makes it whole again, in the world too. A wreck can be taken out again after this."
+description = "Its fuel, dirt and lock stay as they are."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetData"
+summary = "One of the values resources keep with it."
+params = [{ name = "key", type = "string" }]
+returns = [{ type = "any", doc = "Nil when there is none." }]
+
+[[class.method]]
+name = "GetAllData"
+summary = "Every value resources keep with it, by key."
+returns = [{ type = "table?", doc = "Nil once it was removed." }]
+
+[[class.method]]
+name = "SetData"
+summary = "Keeps a value with it, such as its price, its insurance or what is in its trunk."
+description = "Every resource reads it. All values of one vehicle together are at most 16,384 bytes as JSON."
+params = [
+  { name = "key", type = "string", doc = "1 to 64 bytes." },
+  { name = "value", type = "any", doc = "Anything JSON holds; nil takes it away." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetAccess"
+summary = "Who may take a seat."
+returns = [{ type = "'everyone'|'owner'|table|nil", doc = "A list holds accounts, and players who have none." }]
+
+[[class.method]]
+name = "SetAccess"
+summary = "Says who may take a seat. The owner always may."
+description = "The server refuses everyone else. Who sits in it already stays. `Vehicle.OnEntering` can still refuse anyone."
+params = [{ name = "who", type = "'everyone'|'owner'|table", doc = "Or a list of players and portal accounts, at most 64." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "IsOut"
+summary = "Whether it is in the world."
+returns = [{ type = "boolean" }]
+
+[[class.method]]
+name = "GetVehicle"
+summary = "Its vehicle in the world."
+returns = [{ type = "Vehicle?", doc = "Nil while it is put away." }]
+
+[[class.method]]
+name = "GetPosition"
+summary = "Where it was last seen, and its heading. Kept while it is put away."
+returns = [{ type = "Vector3?", doc = "Nil when it was never out." }, { type = "number?" }]
+
+[[class.method]]
+name = "Spawn"
+summary = "Takes it out at a place, at once. No resource is asked."
+params = [
+  { name = "position", type = "Vector3|Vector4", doc = "A `Vector4` gives the heading too." },
+  { name = "heading", type = "number?", doc = "Degrees." },
+  { name = "bucket", type = "Bucket|integer|nil", doc = "Left out: the bucket its owner is in." },
+]
+returns = [{ type = "Vehicle?" }, { type = "reason?" }]
+reasons = ["gone", "out", "many-out", "destroyed"]
+
+[[class.method]]
+name = "Call"
+summary = "Brings it to its owner: beside them, facing as they do."
+description = """
+Every resource is asked first (`PersonalVehicle.OnCalling`). An empty one that stands somewhere else is moved; one
+that is put away is taken out. The place is four metres to their right and is not checked for walls: give a
+place with `Deliver` where that matters.
+"""
+returns = [{ type = "Promise", doc = "Resolves with the `Vehicle`, or with nil and a reason: `gone`, `refused`, `not-spawned`, `occupied`, `many-out` or `destroyed`." }]
+
+[[class.method]]
+name = "Deliver"
+summary = "Brings it to a place. Every resource is asked first, as for `Call`."
+params = [
+  { name = "position", type = "Vector3|Vector4", doc = "A `Vector4` gives the heading too." },
+  { name = "heading", type = "number?", doc = "Degrees." },
+  { name = "bucket", type = "Bucket|integer|nil", doc = "Left out: the bucket its owner is in." },
+]
+returns = [{ type = "Promise", doc = "Resolves as `Call` does." }]
+
+[[class.method]]
+name = "Store"
+summary = "Puts it away as it stands now. Whoever sits in it stands on the street."
+returns = [{ type = "boolean", doc = "False when it was not out." }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "ShowOnMap"
+summary = "Shows it on its owner's map while it is out."
+description = "The icon follows it, and comes back each time it is taken out, until your resource stops."
+params = [{ name = "options", type = "PersonalVehicleIcon|boolean|nil", doc = "`false` takes the icon away." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "Remove"
+summary = "Takes it from its owner for good. Out in the world, it disappears."
+params = [{ name = "options", type = "PersonalVehicleRemoveOptions?" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.hook]]
+name = "OnAdded"
+summary = "Somebody has a new vehicle."
+asks = false
+args = [{ name = "personal", type = "PersonalVehicle" }]
+
+[[class.hook]]
+name = "OnRemoved"
+summary = "A vehicle was taken from its owner."
+description = "A vehicle that is not persisted goes when its owner leaves: this is the moment to write `info` to your own database."
+asks = false
+args = [
+  { name = "personal", type = "PersonalVehicle", doc = "Only its `Id` and `Model` still say something." },
+  { name = "info", type = "PersonalVehicleInfo", doc = "How it was at the end." },
+  { name = "reason", type = "'removed'|'owner-left'" },
+]
+
+[[class.hook]]
+name = "OnChanged"
+summary = "Something about a vehicle changed."
+description = "Not fired for the wear of driving: read `GetState` for that."
+asks = false
+args = [
+  { name = "personal", type = "PersonalVehicle" },
+  { name = "what", type = "'name'|'plate'|'parts'|'data'|'access'|'state'|'owner'" },
+]
+
+[[class.hook]]
+name = "OnCalling"
+summary = "A vehicle is about to be called or delivered; return `false` to refuse."
+description = "One refusal is enough; every handler still runs. A handler that waits before it returns has allowed."
+asks = true
+args = [
+  { name = "personal", type = "PersonalVehicle" },
+  { name = "how", type = "'call'|'deliver'" },
+]
+
+[[class.hook]]
+name = "OnCalled"
+summary = "A vehicle was brought to its owner or to a place."
+asks = false
+args = [
+  { name = "personal", type = "PersonalVehicle" },
+  { name = "vehicle", type = "Vehicle" },
+  { name = "how", type = "'call'|'deliver'" },
+]
+
+[[class.hook]]
+name = "OnStored"
+summary = "A vehicle was put away."
+asks = false
+args = [
+  { name = "personal", type = "PersonalVehicle" },
+  { name = "reason", type = "'stored'|'owner-left'|'gone'", doc = "`owner-left`: its owner left the server and nobody sat in it. `gone`: something deleted its vehicle." },
+]
+
+[[class.hook]]
+name = "OnDestroyed"
+summary = "A vehicle was wrecked. It is no longer out, and needs `Repair` before it is again."
+asks = false
+args = [{ name = "personal", type = "PersonalVehicle" }]
+
+[[shape]]
+name = "PersonalVehicleOptions"
+summary = "What `PersonalVehicle.Add` takes."
+fields = [
+  { name = "model", type = "string|integer", doc = "The model's name or its key." },
+  { name = "name", type = "string", optional = true, doc = "1 to 64 bytes." },
+  { name = "plate", type = "string", optional = true, doc = "Left out: the game makes one, which stays." },
+  { name = "parts", type = "VehicleParts", optional = true, doc = "Its version, colours, liveries and other parts." },
+  { name = "data", type = "table", optional = true, doc = "Values of your own, by key, as `SetData` keeps them." },
+  { name = "state", type = "PersonalVehicleState", optional = true, doc = "Left out: undamaged and unlocked." },
+  { name = "persist", type = "boolean", optional = true, doc = "`false`: the server does not keep it, and it goes when its owner leaves. For a resource with its own database. `true` when left out." },
+]
+
+[[shape]]
+name = "PersonalVehicleFromOptions"
+summary = "What `PersonalVehicle.AddFrom` takes besides the vehicle."
+fields = [
+  { name = "name", type = "string", optional = true, doc = "1 to 64 bytes." },
+  { name = "data", type = "table", optional = true, doc = "Values of your own, by key." },
+  { name = "persist", type = "boolean", optional = true, doc = "As for `Add`." },
+]
+
+[[shape]]
+name = "PersonalVehicleOwnerOptions"
+summary = "What `personal:SetOwner` takes besides the owner."
+fields = [{ name = "persist", type = "boolean", optional = true, doc = "Whether the server keeps it from now on. Left out: as before." }]
+
+[[shape]]
+name = "PersonalVehicleRemoveOptions"
+summary = "What `personal:Remove` takes."
+fields = [{ name = "keepVehicle", type = "boolean", optional = true, doc = "`true`: its vehicle stays in the world as anybody's." }]
+
+[[shape]]
+name = "PersonalVehicleIcon"
+summary = "The icon `personal:ShowOnMap` shows."
+fields = [
+  { name = "sprite", type = "string|integer", optional = true, doc = "A blip texture of the game's, such as `blip_boat`, `blip_motorcycle` or `blip_van`. Left out: `blip_car`." },
+  { name = "colour", type = "string", optional = true, doc = "A colour, as `Blip.Create` takes it." },
+  { name = "label", type = "string", optional = true, doc = "Left out: the vehicle's name." },
+]
+
+[[shape]]
+name = "PersonalVehicleState"
+summary = "How a vehicle stands."
+fields = [
+  { name = "engineHealth", type = "number", optional = true, doc = "-4000 to 1000." },
+  { name = "bodyHealth", type = "number", optional = true, doc = "0 to 1000." },
+  { name = "fuel", type = "number", optional = true, doc = "0 to 1; nil while the server does not know it." },
+  { name = "dirt", type = "number", optional = true, doc = "0 to 1; nil while the server does not know it." },
+  { name = "locked", type = "boolean", optional = true },
+  { name = "destroyed", type = "boolean", optional = true, doc = "It is a wreck." },
+  { name = "doorsOff", type = "integer[]", optional = true, doc = "Doors that are off, as in `vehicle:GetCondition`." },
+  { name = "tyresBurst", type = "integer[]", optional = true },
+  { name = "windowsGone", type = "integer[]", optional = true },
+]
+
+[[shape]]
+name = "PersonalVehicleInfo"
+summary = "Everything about a personal vehicle."
+fields = [
+  { name = "id", type = "integer" },
+  { name = "model", type = "integer" },
+  { name = "account", type = "string", optional = true, doc = "Its owner's portal account." },
+  { name = "name", type = "string", optional = true },
+  { name = "plate", type = "string", optional = true },
+  { name = "parts", type = "VehicleParts", optional = true },
+  { name = "data", type = "table" },
+  { name = "persist", type = "boolean", doc = "Whether the server keeps it over restarts." },
+  { name = "access", type = "'everyone'|'owner'|table" },
+  { name = "state", type = "PersonalVehicleState" },
+  { name = "position", type = "Vector3", optional = true, doc = "Where it was last seen." },
+  { name = "heading", type = "number", optional = true },
+]

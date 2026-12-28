@@ -1173,8 +1173,9 @@ see = ["ref:setting/world_loot", "ref:setting/register_loot", "ref:setting/money
 [[setting]]
 name = "personal_vehicles"
 summary = "The game's own personal vehicles in every player's game. Off: the game holds its personal-vehicle system, as it holds the cash machines when `atms` is off."
-description = "What holding it takes away in free roam needs checking in the game. The game's own prompts to call, find and tow one and a trunk's loadout are switches of their own: `vehicle_call_prompt` and `trunk_prompt`."
+description = "Vehicles that resources give players (the class `PersonalVehicle`) are something else and work either way. What holding it takes away in free roam needs checking in the game. The game's own prompts to call, find and tow one and a trunk's loadout are switches of their own: `vehicle_call_prompt` and `trunk_prompt`."
 example = "off"
+see = ["ref:class/PersonalVehicle", "ref:setting/vehicle_call_prompt"]
 
 [[setting]]
 name = "vehicle_call_prompt"

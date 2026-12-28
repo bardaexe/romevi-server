@@ -142,7 +142,7 @@ end)
 | `shop_loot` | The same in every other shop. Not checked in the game yet. |
 | `register_loot` | Cash registers can be broken open and are empty. Follows `world_loot` likewise. Not checked in the game yet. |
 | `safe_loot` | Safes, lockboxes and locked cash drawers are empty. Follows `world_loot` likewise. Not checked in the game yet. |
-| `personal_vehicles` | The game's own personal-vehicle system is held, as the cash machines are when `atms` is off. What that takes away in free roam is not checked in the game yet. |
+| `personal_vehicles` | The game's own personal-vehicle system is held, as the cash machines are when `atms` is off. Your own [personal vehicles](personal-vehicles.md) work either way. What that takes away in free roam is not checked in the game yet. |
 | `wasted_screen` | No Wasted text and no red screen while the player is dead. Counts only with `death_system` on. While they are dead the game's whole HUD is not drawn (the minimap, the wheels, the pause menu); everything is back the moment they live again. The death sound and the camera stay. Not checked in the game yet. |
 | `combat_roll` | No combat roll (off by default). On: Jump while aiming rolls the player along the way they move, their aim kept. |
 | `reduced_vehicle_damage` | The game's normal vehicle damage (off by default). On: the vehicle this player drives takes less damage and deforms less. The player's own choice in the game's settings has no effect either way. Not checked in the game yet. |

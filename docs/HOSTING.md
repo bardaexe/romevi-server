@@ -209,8 +209,9 @@ A vehicle nobody sits in, with no player within 300 m, is abandoned; after
 `vehicle:SetLifetime(mode)` changes that per vehicle: `'resource'` as just said, and also when
 the resource that made it stops (the default); `'creator'` also when the player who brought it
 in leaves the server; `'forever'` never (until a resource deletes it). The server keeps no
-vehicle across a restart: keeping them is the resources' business (the valet example below
-saves its parked cars in its own storage). A server-side save is not built.
+vehicle across a restart but the ones players own (`PersonalVehicle`, by portal account, in
+`db/world.sqlite`; the example resource `garage`). Keeping any other is the resources' business (the
+valet example below saves its parked cars in its own storage).
 
 ```toml
 [world]

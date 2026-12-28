@@ -41,6 +41,9 @@ pub(crate) struct Hub {
     pub(crate) world_store: std::sync::OnceLock<world::Service>,
     /// The world file, once set: what its stores change is written behind them.
     pub(crate) world_file: std::sync::OnceLock<Arc<crate::store::world_file::WorldFile>>,
+    /// The players' own vehicles, once set.
+    pub(crate) personal_vehicles:
+        std::sync::OnceLock<crate::app::personal_vehicles::PersonalVehicles>,
     /// The players' money, once set.
     pub(crate) money: std::sync::OnceLock<crate::app::money::Store>,
     /// The server kept no money at the last look (`Hub::follow_money`).

@@ -3,7 +3,8 @@
 
 //! One entity: what it is, who brought it, its life, and what happens to it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use romevi_session::entity::{
@@ -215,6 +216,9 @@ pub(crate) struct Entity {
     pub(super) watch: super::silence::Watch,
     /// Fastened to a player or an entity (`crate::world::fastenings`): nobody simulates it.
     pub(super) fastened: bool,
+    /// Who may take a seat, by the keys of `crate::world::rules::vehicles::owners`; none:
+    /// everyone (`personalvehicle:SetAccess`).
+    pub(crate) admitted: Option<Arc<BTreeSet<String>>>,
 }
 
 impl Entity {

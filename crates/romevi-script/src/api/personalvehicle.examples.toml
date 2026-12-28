@@ -1,0 +1,464 @@
+# Examples of the entries personalvehicle.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>`. Each is one table of a `title` and the `lua` of a server script,
+# written as the examples brief says (section 10 of the scripting API's spec).
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/PersonalVehicle"]]
+title = "Give a player a car, and bring it to them"
+lua = '''
+Command.Register('givecar', function(player)
+    PersonalVehicle.Add(player, { model = 'airbus', name = 'My bus' })
+end)
+Command.Register('mycar', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if personal then personal:Call() end
+end)
+'''
+
+[["ref:function/PersonalVehicle.Is"]]
+title = "Tell a personal vehicle from a vehicle"
+lua = '''
+Command.Register('isowned', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    print(PersonalVehicle.Is(personal), PersonalVehicle.Is(personal:GetVehicle()))
+end)
+'''
+
+[["ref:function/PersonalVehicle.Add"]]
+title = "Sell a player a car with its own plate and price"
+lua = '''
+Command.Register('buybus', function(player)
+    local personal, why = PersonalVehicle.Add(player, {
+        model = 'airbus', name = 'Tour bus', plate = 'TOUR 1', data = { price = 25000 },
+    })
+    player:Notify(personal and 'The bus is yours.' or 'No room for it: ' .. why)
+end)
+'''
+
+[["ref:function/PersonalVehicle.AddFrom"]]
+title = "Let a player keep the car they sit in"
+lua = '''
+Command.Register('keepcar', function(player)
+    local vehicle = player:GetVehicle()
+    if not vehicle then return end
+    local personal, why = PersonalVehicle.AddFrom(player, vehicle)
+    player:Notify(personal and 'This car is yours now.' or 'Not possible: ' .. why)
+end)
+'''
+
+[["ref:function/PersonalVehicle.Get"]]
+title = "Find a personal vehicle by its id"
+lua = '''
+Command.Register('carinfo', function(player, args)
+    local personal = PersonalVehicle.Get(math.tointeger(tonumber(args[1])) or 0)
+    print(personal and personal:GetName() or 'no such vehicle')
+end)
+'''
+
+[["ref:function/PersonalVehicle.All"]]
+title = "Count the vehicles everybody owns"
+lua = '''
+Command.Register('countcars', function(player)
+    print(#PersonalVehicle.All(), 'vehicles are owned')
+end)
+'''
+
+[["ref:function/PersonalVehicle.GetOf"]]
+title = "List what a player owns"
+lua = '''
+Command.Register('mycars', function(player)
+    for _, personal in ipairs(PersonalVehicle.GetOf(player)) do
+        print(personal.Id, personal:GetName() or 'unnamed', personal:IsOut() and 'out' or 'put away')
+    end
+end)
+'''
+
+[["ref:function/PersonalVehicle.FromVehicle"]]
+title = "Say whose car a player sits in"
+lua = '''
+Command.Register('whosecar', function(player)
+    local vehicle = player:GetVehicle()
+    local personal = vehicle and PersonalVehicle.FromVehicle(vehicle)
+    local owner = personal and personal:GetOwner()
+    player:Notify(owner and owner.Name or 'Nobody here owns it.')
+end)
+'''
+
+[["ref:property/PersonalVehicle.Id"]]
+title = "Print the ids of the vehicles that are added"
+lua = '''
+PersonalVehicle.OnAdded(function(personal)
+    print('new vehicle', personal.Id)
+end)
+'''
+
+[["ref:property/PersonalVehicle.Model"]]
+title = "Give a player a second car like their first"
+lua = '''
+Command.Register('another', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    PersonalVehicle.Add(player, { model = personal.Model })
+end)
+'''
+
+[["ref:method/PersonalVehicle:Exists"]]
+title = "See that a removed vehicle is gone"
+lua = '''
+Command.Register('scrapcar', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    personal:Remove()
+    print(personal:Exists())
+end)
+'''
+
+[["ref:method/PersonalVehicle:IsPersisted"]]
+title = "Say whether a car is kept over restarts"
+lua = '''
+Command.Register('iskept', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    print(personal:IsPersisted())
+end)
+'''
+
+[["ref:method/PersonalVehicle:GetInfo"]]
+title = "Print the fuel and the plate of a car"
+lua = '''
+Command.Register('describe', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    local info = personal:GetInfo()
+    print(info.name, info.plate, info.state.fuel)
+end)
+'''
+
+[["ref:method/PersonalVehicle:GetAccount"]]
+title = "Print the account a car belongs to"
+lua = '''
+Command.Register('caraccount', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    print(personal:GetAccount())
+end)
+'''
+
+[["ref:method/PersonalVehicle:GetOwner"]]
+title = "Tell the owner that their car was wrecked"
+lua = '''
+PersonalVehicle.OnDestroyed(function(personal)
+    local owner = personal:GetOwner()
+    if owner then owner:Notify('Your car is a wreck.') end
+end)
+'''
+
+[["ref:method/PersonalVehicle:SetOwner"]]
+title = "Give a car to another player"
+lua = '''
+Command.Register('givecarto', function(player, args)
+    local other = Player.Get(math.tointeger(tonumber(args[1])) or 0)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if other and personal then personal:SetOwner(other) end
+end)
+'''
+
+[["ref:method/PersonalVehicle:GetName"]]
+title = "Print the name of a car"
+lua = '''
+Command.Register('carname', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    print(personal:GetName())
+end)
+'''
+
+[["ref:method/PersonalVehicle:SetName"]]
+title = "Name a car"
+lua = '''
+Command.Register('namecar', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    personal:SetName('Weekend car')
+end)
+'''
+
+[["ref:method/PersonalVehicle:GetPlate"]]
+title = "Print the plate of a car"
+lua = '''
+Command.Register('plate', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    print(personal:GetPlate())
+end)
+'''
+
+[["ref:method/PersonalVehicle:SetPlate"]]
+title = "Give a car a new plate"
+lua = '''
+Command.Register('newplate', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    personal:SetPlate('SUNSHINE')
+end)
+'''
+
+[["ref:method/PersonalVehicle:GetParts"]]
+title = "Print how many parts a car has"
+lua = '''
+Command.Register('parts', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    local fitted = personal:GetParts()
+    print(fitted and #fitted.parts or 0)
+end)
+'''
+
+[["ref:method/PersonalVehicle:SetParts"]]
+title = "Give a car the best engine the game has for it"
+lua = '''
+Command.Register('tune', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    local engine = Vehicle.GetUpgrades(personal.Model).engine
+    if engine then personal:SetParts({ parts = { engine[#engine] } }) end
+end)
+'''
+
+[["ref:method/PersonalVehicle:GetState"]]
+title = "Ask a price for the repair"
+lua = '''
+Command.Register('repairprice', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    local state = personal:GetState()
+    print('repair:', math.floor(1000 - state.bodyHealth), 'dollars')
+end)
+'''
+
+[["ref:method/PersonalVehicle:SetState"]]
+title = "Fill and wash a car while it is put away"
+lua = '''
+Command.Register('service', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    personal:SetState({ fuel = 1, dirt = 0 })
+end)
+'''
+
+[["ref:method/PersonalVehicle:Repair"]]
+title = "Repair a wreck and bring it back"
+lua = '''
+Command.Register('fixcar', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    personal:Repair()
+    personal:Call()
+end)
+'''
+
+[["ref:method/PersonalVehicle:GetData"]]
+title = "Read what a car cost"
+lua = '''
+Command.Register('carprice', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    print(personal:GetData('price') or 'never sold')
+end)
+'''
+
+[["ref:method/PersonalVehicle:GetAllData"]]
+title = "Print everything kept with a car"
+lua = '''
+Command.Register('cardata', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    for key, value in pairs(personal:GetAllData()) do print(key, value) end
+end)
+'''
+
+[["ref:method/PersonalVehicle:SetData"]]
+title = "Keep what is in the trunk with the car"
+lua = '''
+Command.Register('loadtrunk', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    personal:SetData('trunk', { water = 2, tools = 1 })
+end)
+'''
+
+[["ref:method/PersonalVehicle:GetAccess"]]
+title = "Print who may enter a car"
+lua = '''
+Command.Register('whomayenter', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    print(personal:GetAccess() == 'everyone' and 'everyone' or 'not everyone')
+end)
+'''
+
+[["ref:method/PersonalVehicle:SetAccess"]]
+title = "Keep everybody but the owner out of a car"
+lua = '''
+Command.Register('justme', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    personal:SetAccess('owner')
+end)
+'''
+
+[["ref:method/PersonalVehicle:IsOut"]]
+title = "Say whether a car is out"
+lua = '''
+Command.Register('isout', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    print(personal:IsOut())
+end)
+'''
+
+[["ref:method/PersonalVehicle:GetVehicle"]]
+title = "Start the engine of a car that is out"
+lua = '''
+Command.Register('startcar', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    local vehicle = personal:GetVehicle()
+    if vehicle then vehicle:SetEngineOn(true) end
+end)
+'''
+
+[["ref:method/PersonalVehicle:GetPosition"]]
+title = "Say where a car was last seen"
+lua = '''
+Command.Register('wherecar', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    print(personal:GetPosition())
+end)
+'''
+
+[["ref:method/PersonalVehicle:Spawn"]]
+title = "Take a car out at a parking space"
+lua = '''
+Command.Register('parkcar', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    local vehicle, why = personal:Spawn(Vector4(-1020.0, -2730.0, 20.0, 90.0))
+    print(vehicle or why)
+end)
+'''
+
+[["ref:method/PersonalVehicle:Call"]]
+title = "Bring a car to its owner"
+lua = '''
+Command.Register('callcar', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    local vehicle, why = personal:Call():Await()
+    if not vehicle then player:Notify('Your car cannot come: ' .. why) end
+end)
+'''
+
+[["ref:method/PersonalVehicle:Deliver"]]
+title = "Have a car delivered to a parking space"
+lua = '''
+Command.Register('deliver', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    personal:Deliver(Vector3(-1020.0, -2730.0, 20.0), 90.0):Then(function(vehicle)
+        if vehicle then player:Notify('Your car is there.') end
+    end)
+end)
+'''
+
+[["ref:method/PersonalVehicle:Store"]]
+title = "Put a car away"
+lua = '''
+Command.Register('storecar', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    if personal:Store() then player:Notify('Your car is in the garage.') end
+end)
+'''
+
+[["ref:method/PersonalVehicle:ShowOnMap"]]
+title = "Show a car on the map of its owner"
+lua = '''
+Command.Register('findcar', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    personal:ShowOnMap({ label = 'My car' })
+end)
+'''
+
+[["ref:method/PersonalVehicle:Remove"]]
+title = "Sell a car for good"
+lua = '''
+Command.Register('sellcar', function(player)
+    local personal = PersonalVehicle.GetOf(player)[1]
+    if not personal then return end
+    if personal:Remove() then player:AddCash(500) end
+end)
+'''
+
+[["ref:hook/PersonalVehicle.OnAdded"]]
+title = "Welcome a new car"
+lua = '''
+PersonalVehicle.OnAdded(function(personal)
+    local owner = personal:GetOwner()
+    if owner then owner:Notify('You have a new car.') end
+end)
+'''
+
+[["ref:hook/PersonalVehicle.OnRemoved"]]
+title = "Write down what became of a car"
+lua = '''
+PersonalVehicle.OnRemoved(function(personal, info, reason)
+    print(personal.Id, reason, info.plate, info.state.bodyHealth)
+end)
+'''
+
+[["ref:hook/PersonalVehicle.OnChanged"]]
+title = "Say what changed"
+lua = '''
+PersonalVehicle.OnChanged(function(personal, what)
+    print('vehicle', personal.Id, 'has another', what)
+end)
+'''
+
+[["ref:hook/PersonalVehicle.OnCalling"]]
+title = "Charge 50 dollars for bringing a car"
+lua = '''
+PersonalVehicle.OnCalling(function(personal, how)
+    local owner = personal:GetOwner()
+    if not owner or not owner:RemoveCash(50) then return false end
+end)
+'''
+
+[["ref:hook/PersonalVehicle.OnCalled"]]
+title = "Start the engine of a car that was brought"
+lua = '''
+PersonalVehicle.OnCalled(function(personal, vehicle, how)
+    vehicle:SetEngineOn(true)
+end)
+'''
+
+[["ref:hook/PersonalVehicle.OnStored"]]
+title = "Say why a car was put away"
+lua = '''
+PersonalVehicle.OnStored(function(personal, reason)
+    print('vehicle', personal.Id, 'was put away:', reason)
+end)
+'''
+
+[["ref:hook/PersonalVehicle.OnDestroyed"]]
+title = "Repair every wreck for free"
+lua = '''
+PersonalVehicle.OnDestroyed(function(personal)
+    personal:Repair()
+end)
+'''
