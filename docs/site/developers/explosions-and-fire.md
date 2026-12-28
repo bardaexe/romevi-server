@@ -28,24 +28,33 @@ shown only in the game that made it, and hurts nobody.
 
 ## Explosion types
 
-An explosion type is the game's number for it, 0 to 1023. The server's damage table numbers the
-types 0 to 35: 0 grenade, 1 grenade launcher, 2 sticky bomb, 3 molotov, 4 rocket, 5 tank shell,
-7 car, 9 petrol pump, 21 tear gas, 23 gas canister, among others. **This build of the game's own
-list has not been checked yet**, so these numbers may change.
+An explosion type is the game's number for it. The game has 68, 0 to 67, and the
+[explosions](/catalog/explosions) of the game catalog list them with their names, radius and
+damage: 0 is a grenade, 1 a sticky bomb, 2 a molotov, 5 a car, 7 a petrol pump, 14 BZ gas, 38 a
+rocket.
+
+Scripts written for an earlier server may use other numbers: see
+[Explosion types](migrating.md#explosion-types-are-the-games-numbers).
 
 ## Damage, from distance
 
-Each explosion type does full damage within an inner radius, falling to nothing at an outer
-radius. Points are of a 100-point health bar, scaled to the victim's maximum:
+Each explosion type hurts by the game's own data for it: its damage at the centre, falling to its
+damage at the edge of its radius, and nothing past that. Points are of a 100-point health bar,
+scaled to the victim's maximum, and no type takes more than a whole bar by itself. Some of them:
 
-| Type | Full damage | Within | Nothing past |
-| --- | --- | --- | --- |
-| Grenade (0) | 100 | 2 m | 8 m |
-| Rocket (4) | 100 | 3 m | 10 m |
-| Car (7) | 80 | 2.5 m | 9 m |
-| Molotov (3) | 15 | 1 m | 4 m |
-| Smoke, flare, extinguisher | 0 | | |
-| A type the table does not know | 50 | 2 m | 8 m |
+| Type | At the centre | A whole bar within | At the edge | Nothing past |
+| --- | --- | --- | --- | --- |
+| Grenade (0) | 100 | | 37.5 | 6 m |
+| Molotov (2) | 15, and it leaves a fire | | 2 | 2 m |
+| Car (5) | 100, and it leaves a fire | 5.2 m | 30 | 7 m |
+| Petrol pump (7) | 100, and it leaves a fire | 6.9 m | 37.5 | 8.5 m |
+| BZ gas (14) | 5 | | 0 | 3 m |
+| Rocket (38) | 100 | 4.7 m | 25 | 7 m |
+| A number the game has no type for | 50 | | 0 | 8 m |
+
+A type that hurts for as long as it lasts in the game (gas, steam, a jet of flame) takes 5 to 20
+points once. A type whose damage you set does all of it within a quarter of its radius, and falls
+to nothing at the radius.
 
 - Distances are judged where each player was when the reporting game saw it. **Walls count
   where there are boxes**: a player an occluder box shields from the centre is not hurt (see
@@ -65,7 +74,7 @@ radius. Points are of a 100-point health bar, scaled to the victim's maximum:
 | Function | What it does |
 | --- | --- |
 | [`World.SetExplosionAllowed(type, allowed)`](ref:function/World.SetExplosionAllowed) | Whether players' games may cause an explosion type; `'all'` for every type (each type's own setting is forgotten). |
-| [`World.SetExplosionDamage(type, damage?, radius?)`](ref:function/World.SetExplosionDamage) | A type's damage at its centre, 0 to 1000 points, and the radius where it falls to nothing, 0.5 to 100 m. nil damage goes back to the table. |
+| [`World.SetExplosionDamage(type, damage?, radius?)`](ref:function/World.SetExplosionDamage) | A type's damage at its centre, 0 to 1000 points, and the radius where it falls to nothing, 0.5 to 100 m; the type's own radius when left out. nil damage goes back to the table. |
 | [`World.SetProjectileAllowed(weapon, allowed)`](ref:function/World.SetProjectileAllowed) | Whether a launcher or thrown weapon's rockets or grenades may be launched: its `WEAPONSPEC_` name, its hash, or `'all'`. |
 | [`World.SetFireAllowed(allowed)`](ref:function/World.SetFireAllowed) | Whether players' games may start fires, and their word that their player burns. |
 | [`World.AddNoBlastZone(name, position, radius)`](ref:function/World.AddNoBlastZone) | A circle on the ground around the position, at any height, where no explosion, launch or fire is taken. A name of 1 to 64 bytes; a radius up to 10000 m. The same name again moves it. |
@@ -73,11 +82,11 @@ radius. Points are of a 100-point health bar, scaled to the victim's maximum:
 
 ```lua
 local grenade = 0
-local tearGas = 21
+local bzGas = 14
 
 World.AddNoBlastZone('spawn', Vector3(-990.0, -2700.0, 20.0), 20.0)
 World.SetExplosionDamage(grenade, 60, 6.0)
-World.SetExplosionAllowed(tearGas, false)
+World.SetExplosionAllowed(bzGas, false)
 ```
 
 The rules a resource set go when it stops.
@@ -138,7 +147,7 @@ end)
 ```
 
 ```lua
-local rocket = 4
+local rocket = 38
 
 Timer.Every(120000, function()
     World.CreateExplosion(Vector3(-990.0, -2700.0, 20.0), rocket, { scale = 1.5 })
@@ -213,4 +222,4 @@ in: a game's in its player's bucket, a resource's in its owner's.
 ## A complete example
 
 The `arena` example resource that comes with the server keeps its spawns free of blasts, weakens
-grenades, forbids tear gas, and drops a rocket in the middle every two minutes.
+grenades, forbids BZ gas, and drops a rocket in the middle every two minutes.

@@ -200,9 +200,9 @@ end)
 | Field | Meaning |
 | --- | --- |
 | `duration` | Milliseconds; as long as the clip lasts if left out. |
-| `flags` | The game's animation flags, passed as they are: looping 1, hold the last frame 2, not interruptible 4, additive 8. |
-| `aiFlags` | The game's flags for the animation task, passed as they are. 1 plays the clip as a secondary task, beside what the ped is doing. 0 if left out. |
-| `ikFlags` | The game's IK flags for the clip, passed as they are: `0x8000` is the game's upper-body flag. 0 if left out. |
+| `flags` | The game's animation flags, passed as they are: looping 1, hold the last frame 2, not interruptible 4, additive 8; [every flag](/natives/values/anim-flags). |
+| `aiFlags` | The game's flags for the animation task, passed as they are. 1 plays the clip as a secondary task, beside what the ped is doing; [every flag](/natives/values/anim-ai-flags). 0 if left out. |
+| `ikFlags` | The game's IK flags for the clip, passed as they are: `0x8000` is the game's upper-body flag; [every flag](/natives/values/anim-ik-flags). 0 if left out. |
 | `blendInDuration`, `blendOutDuration` | How long the clip takes to blend in, and to blend out when it ends: 0 to 10000 milliseconds, 125 each if left out. |
 
 Every player near sees the clip, a player who comes later too, and it goes on when another player's

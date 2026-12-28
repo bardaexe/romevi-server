@@ -33,7 +33,8 @@ end)
 | [`player:GetAllAmmo()`](ref:method/Player:GetAllAmmo) | Every kind they have, by its hash. |
 
 - Rounds belong to the **kind of ammunition**, not to the weapon. Two weapons that take the same
-  kind share them.
+  kind share them. The [ammunition](/catalog/ammo) of the game catalog lists every kind, with its
+  hash, the weapons that take it and what it fires.
 - The most of one kind is 9999.
 - Rounds stay through a death, a spawn and a change of routing bucket. A player with a portal
   account has them again when they come back to this server; each server keeps its own. If your game

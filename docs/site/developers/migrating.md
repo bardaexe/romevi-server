@@ -36,6 +36,19 @@ A call that worked goes on working.
 | Text for an `Any` | Refused, on the server at once: no native reads text there | Give the number the native takes; for a name, `Hash.Of('name')` |
 | 64-bit keys and handles | One the game cannot have given is refused before the call | Give what a native returned or the reference lists ([Arguments and results](natives.md#arguments-and-results)) |
 
+## Explosion types are the game's numbers
+
+The server's table of what an explosion does to players went by numbers that are not this game's.
+It now goes by the game's own, with the game's radius and damage. The number a script gives always
+chose what the games show, and still does. What changes is the damage that goes with it:
+
+| If your script | Then |
+| --- | --- |
+| Gives a rocket as 4, a car as 7, a molotov as 3 or tear gas as 21 | Give 38, 5, 2 and 14. 4 is high octane, 7 a petrol pump, 3 a volatile molotov, 21 a firework |
+| Sets a type's damage with [`World.SetExplosionDamage`](ref:function/World.SetExplosionDamage) | Check the number against the [explosions](/catalog/explosions) of the game catalog. All of the damage is done within a quarter of the radius, for every type |
+| Reads `explosion.type` in [`World.OnExplosion`](ref:hook/World.OnExplosion) | It was the game's number already: compare it with the same list |
+| Sets nothing | Grenades reach 6 m instead of 8 and rockets 7 m instead of 10; steam, water and gas no longer kill |
+
 ## The configuration is TOML
 
 The server reads `server.toml` ([table by table](../owners/server-toml.md)). A resource sees little

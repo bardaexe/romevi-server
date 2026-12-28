@@ -25,6 +25,7 @@ pub mod facts;
 pub mod luals;
 pub mod model;
 pub mod natives;
+pub mod values;
 // The examples' checks are in `example_check/`: a folder named `examples` is Cargo's.
 pub use example_check as examples;
 

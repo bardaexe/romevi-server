@@ -4,7 +4,7 @@
 //! The natives' definitions file.
 
 use super::*;
-use crate::model::{Api, Native};
+use crate::model::{Api, ListValue, Native, ValueList};
 use std::fmt::Write;
 
 /// Every native that runs, by domain (4.7).
@@ -77,6 +77,7 @@ pub(super) fn domains(out: &mut String, api: &Api) {
         .iter()
         .filter(|n| n.refused.is_none())
         .collect();
+    value_aliases(out, &api.natives.value_lists, &callable);
     let mut names: Vec<&str> = callable.iter().map(|n| n.domain.as_str()).collect();
     names.sort_unstable();
     names.dedup();
@@ -172,15 +173,58 @@ fn native_classes(out: &mut String, names: &[&str]) {
     }
 }
 
+/// The alias a list of values is in the definitions: `romevi.values.ped_config_flags`.
+fn values_alias(list: &str) -> String {
+    format!("romevi.values.{}", list.replace('-', "_"))
+}
+
+/// An alias for each list of values a native takes, so that an editor offers them by name while
+/// the argument is written. A flag is offered as its bit's number. Values with no name are left
+/// out.
+fn value_aliases(out: &mut String, lists: &[ValueList], callable: &[&Native]) {
+    let taken: std::collections::BTreeSet<&str> = callable
+        .iter()
+        .flat_map(|native| &native.params)
+        .filter_map(|param| param.values.as_ref())
+        .map(|values| values.list.as_str())
+        .collect();
+    for list in lists.iter().filter(|list| taken.contains(list.id.as_str())) {
+        let named: Vec<(&ListValue, &str)> = list
+            .values
+            .iter()
+            .filter_map(|value| Some((value, value.name.as_deref()?)))
+            .collect();
+        let (alias, about) = (values_alias(&list.id), one_line(&list.about));
+        let _ = writeln!(out, "---{}. {about}", list.title);
+        if named.is_empty() {
+            let _ = writeln!(out, "---@alias {alias} integer\n");
+            continue;
+        }
+        let _ = writeln!(out, "---@alias {alias}");
+        for (value, name) in named {
+            let _ = match list.kind.as_str() {
+                "names" => writeln!(out, "---| '{name}'"),
+                "flags" => writeln!(out, "---| {} # {name}", 1_u64 << value.value),
+                _ => writeln!(out, "---| {} # {name}", value.value),
+            };
+        }
+        out.push('\n');
+    }
+}
+
 /// A native's parameters for the scripting API: name, type, the table's type.
-pub(super) fn native_params(native: &Native) -> Vec<(String, &'static str, String)> {
-    let mut list: Vec<(String, &'static str, String)> = Vec::new();
+pub(super) fn native_params(native: &Native) -> Vec<(String, String, String)> {
+    let mut list: Vec<(String, String, String)> = Vec::new();
     for param in &native.params {
         let mut name = identifier(&param.name);
         while list.iter().any(|(other, _, _)| *other == name) {
             name.push('_');
         }
-        list.push((name, new_param_type(param), param.kind.clone()));
+        let mut kind = new_param_type(param).to_owned();
+        if let Some(values) = &param.values {
+            kind = format!("{kind}|{}", values_alias(&values.list));
+        }
+        list.push((name, kind, param.kind.clone()));
     }
     list
 }
@@ -196,6 +240,8 @@ mod tests {
             kind: kind.into(),
             buffer: None,
             guid: false,
+            values: None,
+            seen: None,
         };
         assert_eq!(new_param_type(&param("ScriptString")), "string");
         assert_eq!(

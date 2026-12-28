@@ -47,7 +47,8 @@ the extension offers to install. Each kind of script gets its own globals:
 
 Natives are classes by domain: completion after `Native.Ped.` (in a game) or
 `player.Native.Ped.` and `player.Native.Await.Ped.` (on the server) lists that domain's natives,
-each with its signature and how its name is known (traced, corroborated, guessed...).
+each with its signature and how its name is known (traced, corroborated, guessed...). A
+parameter that takes flags or one of a fixed set of values offers the list of them by name.
 
 Which file is which comes from the resource's manifest. On top of LuaLS the extension
 reports what it cannot: a server name used where the game runs the code, and a bare native name

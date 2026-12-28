@@ -11,6 +11,8 @@ ROME VI's scripts are Pluto 0.14.
 - The manifest is `manifest.lua`, and scripts and maps end in `.lua`: any other extension there is an error,
   as on the server.
 - The manifest key `compatible_mode`, and checks of `maps`.
+- A native's parameter that takes flags or one of a fixed set of values completes with the list of
+  them, each with its name.
 - LuaLS reads Pluto's expressions, and no longer marks Pluto's statements as syntax errors. A
   workspace set up by an earlier version gets the new settings by itself.
 - In-game functions may be lambdas: `InGameFunction(|ped| -> ...)`.

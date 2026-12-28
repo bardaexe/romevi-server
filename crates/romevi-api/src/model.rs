@@ -313,6 +313,8 @@ pub struct Natives {
     pub fully_documented: usize,
     /// Spellings that once named a native and are refused now.
     pub refused_names: Vec<RefusedName>,
+    /// The lists of values and flags its parameters take.
+    pub value_lists: Vec<ValueList>,
     pub entries: Vec<Native>,
 }
 
@@ -336,6 +338,60 @@ pub struct NativeParam {
     /// Whether it takes a handle as a GUID's address (a weapon's GUID).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub guid: bool,
+    /// The list its values or flags are in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub values: Option<ValueUse>,
+    /// What the game's own scripts give it, for one whose list is not known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seen: Option<SeenValues>,
+}
+
+/// A list of values or flags natives' parameters take
+/// (`crates/romevi-natives/data/natives/value-lists.tsv` and `values.tsv`).
+#[derive(Serialize)]
+pub struct ValueList {
+    pub id: String,
+    pub title: String,
+    /// `values`: a parameter takes one of the numbers; `flags`: the numbers are the bits of a
+    /// mask; `names`: it takes the name.
+    pub kind: String,
+    pub about: String,
+    /// A line of Lua, `{value}` for one of its values and `{combined}` for two flags together.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub example: Option<String>,
+    /// The script API's members that take its values, by id.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub members: Vec<String>,
+    pub values: Vec<ListValue>,
+}
+
+#[derive(Serialize)]
+pub struct ListValue {
+    pub value: i64,
+    /// None for a value the game has and whose meaning is not known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// How the name is known: `proven` or `concluded`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sure: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meaning: Option<String>,
+}
+
+/// Which [`ValueList`] a parameter takes.
+#[derive(Serialize)]
+pub struct ValueUse {
+    pub list: String,
+    /// How it is known that the parameter takes this list: `proven` or `concluded`.
+    pub sure: String,
+}
+
+/// The numbers the game's own scripts give a parameter, the most used first.
+#[derive(Serialize)]
+pub struct SeenValues {
+    /// `values` or `flags`.
+    pub kind: String,
+    pub values: Vec<i64>,
 }
 
 /// The fields of a struct one of a native's parameters reads or fills

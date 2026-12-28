@@ -15,9 +15,15 @@ use crate::world::blasts::MAX_CLAIMS_PER_SECOND;
 use crate::{Server, ServerOptions};
 use romevi_session::order::{BLAST_REFUSED, DAMAGE, EXPLOSION, FIRE, PROJECTILE};
 
-const ROCKET: u32 = 4;
+const ROCKET: u32 = 38;
+const CAR: u32 = 5;
 const MOLOTOV: u32 = 3;
 const LAUNCHER: u32 = 0x9C77_67FE;
+
+/// Whether an order's health is `expected`, but for rounding.
+fn is_health(damage: &serde_json::Value, expected: f64) -> bool {
+    (damage["health"].as_f64().unwrap() - expected).abs() < 0.5
+}
 
 fn explosion(at: [f32; 3]) -> Explosion {
     Explosion {
@@ -144,9 +150,9 @@ fn explosions_are_shown_to_the_others_and_hurt_by_distance_until_death() {
     let flight = copy["id"].as_u64().unwrap();
     assert!(flight > 0);
 
-    // It goes off 6.5 m from the victim (and 16.5 m from the thrower, out of its reach): the
-    // victim's game shows it, the copy ends, and a rocket's 100 points fall to 50 there.
-    let mut detonation = explosion([16.5, 0.0, 0.0]);
+    // It goes off 6 m from the victim (and 16 m from the thrower, out of its reach): the
+    // victim's game shows it, the copy ends, and a rocket's 100 points fall to 57 there.
+    let mut detonation = explosion([16.0, 0.0, 0.0]);
     detonation.seen = server.shared.clock();
     detonation.projectile = Some(1);
     thrower.push(&ToServer::Explosion(detonation)).unwrap();
@@ -162,7 +168,7 @@ fn explosions_are_shown_to_the_others_and_hurt_by_distance_until_death() {
         assert_eq!(damage["target"], victim_id);
         assert_eq!(damage["attacker"], thrower_id);
         assert_eq!(damage["cause"], "explosion");
-        assert_eq!(damage["health"], 100.0);
+        assert!(is_health(&damage, 85.7), "{damage}");
         assert_eq!(damage["dead"], false);
     }
 
@@ -173,9 +179,9 @@ fn explosions_are_shown_to_the_others_and_hurt_by_distance_until_death() {
     assert_eq!(refused["claim"], "explosion");
     assert_eq!(refused["code"], Refusal::Projectile as u32);
 
-    // A grenade of the thrower's at the same place, claimed at twice its scale: taken at 1. A
-    // grenade does 100 points within 2 m and nothing at 8: at 6.5 m, 25 points of 100.
-    let mut grenade = explosion([16.5, 0.0, 0.0]);
+    // A grenade of the thrower's near the same place, claimed at twice its scale: taken at 1. A
+    // grenade does 100 points at its centre and 37.5 at its edge, 6 m away: at 5.9 m, 38.5.
+    let mut grenade = explosion([15.9, 0.0, 0.0]);
     grenade.kind = 0;
     grenade.scale = 2.0;
     grenade.seen = server.shared.clock();
@@ -185,7 +191,7 @@ fn explosions_are_shown_to_the_others_and_hurt_by_distance_until_death() {
     assert_eq!(shown["scale"], 1.0, "a claim is taken at scale 1 at most");
     assert_eq!(shown["projectile"], 0);
     let (_, damage) = order(&victim_stream);
-    assert_eq!(damage["health"], 50.0);
+    assert!(is_health(&damage, 8.6), "{damage}");
     // A rocket at the victim's feet: the rest, and the death.
     let mut close = explosion([10.0, 0.0, 0.0]);
     close.seen = server.shared.clock();
@@ -298,7 +304,7 @@ fn a_resource_s_explosion_and_rules_go_through_the_same_referee() {
         "test",
         Blast::Explode {
             at: [10.0, 0.0, 0.0],
-            kind: 7,
+            kind: CAR,
             scale: 0.5,
             owner: None,
         },
@@ -306,13 +312,13 @@ fn a_resource_s_explosion_and_rules_go_through_the_same_referee() {
     for stream in [&thrower_stream, &victim_stream] {
         let (name, shown) = order(stream);
         assert_eq!(name, EXPLOSION);
-        assert_eq!(shown["kind"], 7);
+        assert_eq!(shown["kind"], CAR);
         assert_eq!(shown["owner"], 0);
     }
-    // A car: 80 points at the centre, at half scale 40 of 200.
+    // A car: 100 points at the centre, at half scale 50: 100 of 200.
     let (name, damage) = order(&victim_stream);
     assert_eq!(name, DAMAGE);
-    assert_eq!(damage["health"], 120.0);
+    assert_eq!(damage["health"], 100.0);
     assert_eq!(damage["attacker"], 0);
     // Rockets forbidden: the thrower's claim is refused and no one else hears of it.
     server.shared.blast_order(

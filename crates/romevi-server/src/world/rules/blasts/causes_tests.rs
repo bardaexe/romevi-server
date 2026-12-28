@@ -20,8 +20,8 @@ use crate::world::fights::Claim;
 use crate::world::roster::{Requester, Seat};
 use crate::world::{Moment, World};
 
-const ROCKET: u32 = 4;
-const CAR: u32 = 7;
+const ROCKET: u32 = 38;
+const CAR: u32 = 5;
 const MODEL: u64 = 0x0123_4567_89AB_CDEF;
 /// Farther from the claimer than a blast needs no cause.
 const FAR: [f32; 3] = [1000.0, 0.0, 0.0];

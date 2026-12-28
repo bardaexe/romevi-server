@@ -10,7 +10,7 @@ use romevi_session::blast::{Burning, Explosion, Ignition, Launch, Refusal};
 use super::book::Exposure;
 use super::*;
 
-const ROCKET: u32 = 4;
+const ROCKET: u32 = 38;
 const LAUNCHER: u32 = 0x9C77_67FE;
 
 fn explosion(at: [f32; 3]) -> Explosion {

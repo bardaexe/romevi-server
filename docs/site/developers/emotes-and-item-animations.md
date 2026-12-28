@@ -39,7 +39,9 @@ The options that matter most:
 | `duration` | How long it plays, in milliseconds; the clip's own length if left out. |
 | `blendInDuration`, `blendOutDuration` | How long the clip takes to blend in, and to blend out when it ends, in milliseconds: 125 each if left out, which is what the game's own scripts use most. 0 starts or ends it at once; 250 to 500 is softer. |
 
-The flags are the game's own and passed as they are; nothing translates another game's.
+The flags are the game's own and passed as they are; nothing translates another game's. Every flag
+has a list: [`flags`](/natives/values/anim-flags), [`aiFlags`](/natives/values/anim-ai-flags) and
+[`ikFlags`](/natives/values/anim-ik-flags). Join several with `|`.
 
 ## Gestures
 

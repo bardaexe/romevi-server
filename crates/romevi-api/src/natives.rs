@@ -59,6 +59,7 @@ pub fn fully_documented(native: &romevi_natives::Native) -> bool {
 pub fn read(root: &Path) -> anyhow::Result<Natives> {
     let table = romevi_natives::table();
     let mut structs = read_structs(root)?;
+    let mut values = crate::values::read(root)?;
     let entries: Vec<Native> = table
         .all()
         .iter()
@@ -86,6 +87,8 @@ pub fn read(root: &Path) -> anyhow::Result<Natives> {
                         kind: p.written.to_owned(),
                         buffer: p.layout.as_ref().map(|layout| buffer(p, layout)),
                         guid: takes_guid(p),
+                        values: values.uses.remove(&(native.name, p.name)),
+                        seen: values.seen.remove(&(native.name, p.name)),
                     })
                     .collect(),
                 returns: native.returns.to_owned(),
@@ -113,6 +116,7 @@ pub fn read(root: &Path) -> anyhow::Result<Natives> {
         fully_documented_rule: FULLY_DOCUMENTED_RULE,
         fully_documented: entries.iter().filter(|n| n.fully_documented).count(),
         refused_names: refused_names(root)?,
+        value_lists: values.lists,
         entries,
     })
 }

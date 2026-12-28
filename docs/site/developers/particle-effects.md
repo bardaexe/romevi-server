@@ -27,6 +27,10 @@ in the way the table says:
 An effect made to play once ends by itself: with `Create` it is started again every few seconds.
 One made to loop belongs with `Create`, which can stop it.
 
+The [particle effects](/catalog/particles) of the game catalog list every effect with its asset,
+and whether it loops. The four above were seen in the game; the others are read from the game's
+files, and some may show little or nothing by themselves.
+
 ## Once, at a place
 
 [`ParticleEffect.Play(asset, name, position, options)`](ref:function/ParticleEffect.Play) plays an

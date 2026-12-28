@@ -7,8 +7,8 @@
 -- Explosion types, by the game's numbers.
 enum class Explosion begin
     GRENADE = 0,
-    ROCKET = 4,
-    TEAR_GAS = 21
+    BZ_GAS = 14,
+    ROCKET = 38
 end
 
 -- The radius around a team's spawn where nothing explodes, is launched or burns.
@@ -42,9 +42,9 @@ end
 local red = new Team('red', Vector4(-1020.0, -2730.0, 20.0, 0.0))
 local blue = new Team('blue', Vector4(-960.0, -2650.0, 20.0, 180.0))
 
--- Grenades hurt less here (80 points at the centre, nothing beyond 6 m), and no tear gas.
+-- Grenades hurt less here (80 points at the centre, nothing beyond 6 m), and there is no BZ gas.
 World.SetExplosionDamage(Explosion.GRENADE, 80, 6.0)
-World.SetExplosionAllowed(Explosion.TEAR_GAS, false)
+World.SetExplosionAllowed(Explosion.BZ_GAS, false)
 -- Teammates do not hurt each other.
 Fight.SetFriendlyFire(false)
 -- One revolver (by its weapon hash) hits harder here than the server's table says (45 of 100).
