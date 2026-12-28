@@ -193,6 +193,7 @@ impl<L> World<L> {
         decisions.extend(self.settle_fastening(id, moment.now));
         decisions.extend(self.settle_fastened_entities(moment.now));
         decisions.extend(self.settle_aim(id));
+        decisions.extend(self.settle_held(id, moment));
         told(happenings, &mut decisions);
         if let Some(lifetimes) = read {
             decisions.extend(self.maintain_map_objects(lifetimes.map_objects, moment));

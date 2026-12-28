@@ -645,6 +645,17 @@ description = "Their game says what it is: something near them, in their routing
 returns = [{ type = "Player|Ped|Vehicle|Object?", doc = "Nil for nothing, the map, or something only their game has." }]
 
 [[class.method]]
+name = "GetHeldWeapon"
+summary = "The weapon in their hand, as their game last reported it."
+description = """
+Their game reports it in every movement sample; this is its word, as a shot's weapon is, not
+the weapon the server gave (`player:GetWeapon`). The game's own value for bare hands comes back
+as it is. To make them hold a weapon, call the game's native in their game yourself
+(`player.Native.Weapon.SET_CURRENT_PED_WEAPON`).
+"""
+returns = [{ type = "integer?", doc = "The weapon's 32-bit hash; nil before their game reported one since their spawn, when it reported none, while they spectate, and once they left or are out of the world." }]
+
+[[class.method]]
 name = "SetGameSystem"
 summary = "Turns one game system or place type on or off in this player's game only."
 description = """
@@ -1046,6 +1057,22 @@ args = [
   { name = "player", type = "Player" },
   { name = "target", type = "Player|Ped|Vehicle|Object?", doc = "What they aim at now." },
   { name = "previous", type = "Player|Ped|Vehicle|Object?", doc = "What they aimed at before." },
+]
+
+[[class.hook]]
+name = "OnHeldWeaponChanged"
+summary = "The weapon in a player's hand changed."
+description = """
+Their game's word (`player:GetHeldWeapon`). The first report after a spawn is the starting point
+and is not told; a seat taken back after a dropped connection keeps it. A game that changes
+weapons faster than 4 times a second is not told change by change: the newest is told once
+there is room. Does not ask. Not heard from a spectator or a player out of the world.
+"""
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "weapon", type = "integer?", doc = "The weapon's 32-bit hash now; nil for none." },
+  { name = "previous", type = "integer?", doc = "The one told before; nil for none." },
 ]
 
 [[shape]]

@@ -833,6 +833,8 @@ A player connected to the server. Server scripts only.
 | `player:GetAimTarget()` | `Player\|Ped\|Vehicle\|Object?` | The shared thing they aim at (their game's word, taken within 300 m and in their bucket); nil for nothing or the game's own. **New.** |
 | `Player.OnShot(fn)` | `Handler` | `fn(player, shot)`: every shot the server takes from their game, before the referee judges it. `shot = { weapon, origin, direction, hit, target, position, bone, part }`. Does not ask; not for peds' shots, a spectator or a player out of the world. **New.** |
 | `Player.OnAimingAt(fn)` | `Handler` | `fn(player, target, previous)`: what they aim at changed; `target` nil when nothing shared or they stopped. **New.** |
+| `player:GetHeldWeapon()` | `integer?` | The 32-bit hash of the weapon in their hand, as their game last reported it (a claim, as a shot's weapon is); nil before the first report since their spawn, when it reported none (0), while they spectate or are out of the world. Bare hands come back as the game's own value. **New.** |
+| `Player.OnHeldWeaponChanged(fn)` | `Handler` | `fn(player, weapon, previous)`: the weapon in their hand changed; either may be nil. The first report after a spawn is the start and is not told; a seat taken back keeps it; at most 4 changes a second (burst 4), the newest told once there is room. Does not ask; not for a spectator or a player out of the world. No method selects a weapon: scripts call the native. **New.** |
 
 A `Player` is also accepted wherever an entity of their game is wanted: as a native's ped or
 entity argument, as a ped's target, as an argument of an in-game function. There is no separate

@@ -47,10 +47,12 @@ impl<L> World<L> {
     }
 
     /// A resource took `id` out of the world until their game confirms a spawn again: their
-    /// motion is gone and the movement check starts over. The seat keeps their model.
+    /// motion is gone and the movement check starts over, and their next report of the weapon in
+    /// hand is a new starting point. The seat keeps their model.
     pub(crate) fn despawned(&mut self, id: PlayerId) {
         if let Some(seat) = self.seats.get_mut(&id) {
             seat.spawned = false;
+            seat.held = None;
             seat.fallen.handled();
             seat.motion.restart();
         }

@@ -1112,6 +1112,13 @@ Player:Method('GetAimTarget', function(self)
     return api.Occupant(P.playerAimTarget(id))
 end)
 
+-- The weapon in their hand as their game last reported it (P.playerHeldWeapon(id) -> hash).
+Player:Method('GetHeldWeapon', function(self)
+    local id, found = now(self)
+    if not found or not P.playerHeldWeapon then return nil end
+    return P.playerHeldWeapon(id)
+end)
+
 -- Game systems: the server gives P.setGameSystem(id, name, on), P.gameSystem(id, name) and
 -- P.gameSystems(id). A name that is no place type and no game system is a mistake in the script.
 local function gameSystems(where)
@@ -1375,6 +1382,12 @@ Player:Hook('OnAimingAt', { from = function(id, target, previous)
     local player = api.Player(id)
     if not player then return end
     return player, api.Occupant(target), api.Occupant(previous)
+end })
+
+Player:Hook('OnHeldWeaponChanged', { from = function(id, weapon, previous)
+    local player = api.Player(id)
+    if not player then return end
+    return player, weapon, previous
 end })
 
 Player:Hook('OnDied', { from = function(id, death)

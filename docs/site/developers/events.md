@@ -155,6 +155,7 @@ Each hook's page tells what its handler gets and when it runs.
 | [`Player.OnSightLost`](ref:hook/Player.OnSightLost) | `fn(viewer, target)` | [Visibility](visibility.md#hearing-who-comes-into-view) |
 | [`Player.OnShot`](ref:hook/Player.OnShot) | `fn(player, shot)` | [Fights](fights.md) |
 | [`Player.OnAimingAt`](ref:hook/Player.OnAimingAt) | `fn(player, target, previous)` | [Fights](fights.md) |
+| [`Player.OnHeldWeaponChanged`](ref:hook/Player.OnHeldWeaponChanged) | `fn(player, weapon, previous)` | [Weapons and ammunition](weapons-and-ammunition.md#the-weapon-in-hand) |
 | [`Player.OnMoneyChanged`](ref:hook/Player.OnMoneyChanged) | `fn(player, change)` | [Money](money.md) |
 | [`Player.OnAmmoChanged`](ref:hook/Player.OnAmmoChanged) | `fn(player, change)` | [Weapons and ammunition](weapons-and-ammunition.md) |
 | [`Player.OnAmmoChanging`](ref:hook/Player.OnAmmoChanging) (asks) | `fn(player, change)` | [Weapons and ammunition](weapons-and-ammunition.md) |
