@@ -8,8 +8,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
-use romevi_session::PlayerId;
 use romevi_session::entity::{self, EntityId, Report, status};
+use romevi_session::{PlayerId, Transform};
 use serde_json::{Value, json};
 
 use romevi_game::script::events;
@@ -18,7 +18,6 @@ use crate::game::local::Reading;
 use crate::game::native;
 use crate::game::{Game, entity as handle, making};
 use crate::platform::telemetry::{self, Entity, Record, decision};
-use crate::world::registry;
 
 use super::body::{record, wreck};
 use super::copies::{Copy, Following, VEHICLES, Vehicles, guid, publish};
@@ -28,6 +27,7 @@ use super::orders::Order;
 use super::orders::{KEPT, LEAVE_AT_ONCE, leave_flags};
 use super::seat::seat;
 use super::simulated::simulate;
+use super::ways_game::{Riding, forget_ways, seat_riders};
 
 /// A car of the player's own let go of this shortly before the player changed routing bucket
 /// left their view because of the change: it goes.
@@ -36,15 +36,17 @@ pub(super) const RELEASED_WITHIN: Duration = Duration::from_secs(2);
 /// Once a frame: the copies of the vehicles among `entities` (the server's entities near this
 /// player, interpolated), what this game simulates read back, and the local player's seat. `me`
 /// is this player's server id; with `shown` false (not in the server's world) there are none.
-/// The registry has the copies afterwards.
+/// `others` are the other players' poses: their flags say when one is on the way into a seat or
+/// out of it. The registry has the copies afterwards.
 pub(crate) fn tick(
     game: &Game,
     me: Option<PlayerId>,
     shown: bool,
     entities: &[entity::Shared],
+    others: &[(PlayerId, Transform)],
     reading: Option<&Reading>,
 ) {
-    advance(game, me, shown, entities, reading);
+    advance(game, me, shown, entities, others, reading);
     if let Ok(vehicles) = VEHICLES.lock() {
         publish(&vehicles);
     }
@@ -57,6 +59,7 @@ fn advance(
     me: Option<PlayerId>,
     shown: bool,
     entities: &[entity::Shared],
+    others: &[(PlayerId, Transform)],
     reading: Option<&Reading>,
 ) {
     let Ok(mut guard) = VEHICLES.lock() else {
@@ -82,7 +85,7 @@ fn advance(
         show(
             game,
             vehicles,
-            me,
+            (me, others),
             shared,
             &mut starts,
             &mut reports,
@@ -90,6 +93,7 @@ fn advance(
         );
     }
     vehicles.reports = reports;
+    forget_ways(&mut vehicles.ways, &riders);
     vehicles.riders = riders;
     if let (Some(me), Some(reading)) = (me, reading) {
         super::board::place(game, vehicles, &reading.ped, Instant::now());
@@ -124,6 +128,7 @@ pub(super) fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
         }
     }
     vehicles.riders.clear();
+    vehicles.ways.clear();
     vehicles.reports.clear();
     vehicles.lost.clear();
     (vehicles.proposal, vehicles.asked, vehicles.out) = (None, None, None);
@@ -174,11 +179,11 @@ fn drop_gone(game: &Game, vehicles: &mut Vehicles, entities: &[entity::Shared]) 
 }
 
 /// One shared vehicle's copy this frame: made, simulated here or put where the views have it,
-/// and the other players in it seated.
+/// and the other players in it seated (`others`: their poses).
 fn show(
     game: &Game,
     vehicles: &mut Vehicles,
-    me: Option<PlayerId>,
+    (me, others): (Option<PlayerId>, &[(PlayerId, Transform)]),
     shared: &entity::Shared,
     starts: &mut usize,
     reports: &mut Vec<Report>,
@@ -219,7 +224,14 @@ fn show(
     };
     let vehicle = handle(guid);
     simulate_or_follow(game, copy, &vehicle, shared, simulating, reports);
-    seat_riders(game, &vehicles.riders, me, shared, guid, &vehicle, riders);
+    let mut riding = Riding {
+        seated: &vehicles.riders,
+        riders,
+        ways: &mut vehicles.ways,
+        others,
+        now: Instant::now(),
+    };
+    seat_riders(game, &mut riding, me, shared, (guid, &vehicle));
 }
 
 /// A new copy of `shared`, its model loading.
@@ -334,34 +346,6 @@ fn own_script(copy: &mut Copy, shared: &entity::Shared, simulating: bool) {
     }
     if copy.scripted && simulating {
         copy.simulating = Some(true);
-    }
-}
-
-/// The other players in it: their stand-ins seated in the copy (`seated`: where they sat last
-/// frame), and listed in `riders`.
-fn seat_riders(
-    game: &Game,
-    seated: &BTreeMap<PlayerId, (u128, i8)>,
-    me: Option<PlayerId>,
-    shared: &entity::Shared,
-    guid: u128,
-    vehicle: &Value,
-    riders: &mut BTreeMap<PlayerId, (u128, i8)>,
-) {
-    for (seat, player) in &shared.seats {
-        if Some(*player) == me {
-            continue;
-        }
-        let Some(stand_in) = registry::stand_in(*player) else {
-            continue;
-        };
-        if seated.get(player) != Some(&(guid, *seat)) {
-            game.run(
-                native!("SET_PED_INTO_VEHICLE"),
-                &[handle(stand_in), vehicle.clone(), json!(seat)],
-            );
-        }
-        riders.insert(*player, (guid, *seat));
     }
 }
 

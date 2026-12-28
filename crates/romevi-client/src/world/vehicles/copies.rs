@@ -76,6 +76,8 @@ pub(super) struct Vehicles {
     pub(super) copies: BTreeMap<EntityId, Copy>,
     /// Stand-ins seated in copies.
     pub(super) riders: BTreeMap<PlayerId, (u128, i8)>,
+    /// The other players' ways into and out of their seats (`super::ways`).
+    pub(super) ways: super::ways::Ways,
     /// The car proposed and not answered: its reference, the car and its model, when.
     pub(super) proposal: Option<(u32, u128, u64, Instant)>,
     pub(super) references: u32,
@@ -138,6 +140,7 @@ pub(super) fn publish(vehicles: &Vehicles) {
         vehicles.riders.clone(),
         vehicles.kept.iter().copied().collect(),
     );
+    registry::write_ways(vehicles.ways.players());
 }
 
 /// The shared vehicle a game entity is the copy of.

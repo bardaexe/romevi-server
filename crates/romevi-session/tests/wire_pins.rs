@@ -416,14 +416,14 @@ fn pin_packets(pins: &mut Pins) {
 
 // ---- Players' and entities' state ----
 
-/// A pose with every part: sprinting while aiming from a car's driver's seat.
+/// A pose with every part: sprinting, aiming from a car's driver's seat on the way out.
 fn pose() -> Transform {
     Transform::new([1.0, -2.5, 30.25], 1.0)
         .unwrap()
         .with_action(Action {
             velocity: [4.2, -0.75, 0.5],
             gait: Gait::Sprint,
-            flags: action::AIMING | action::SHOOTING | action::IN_VEHICLE,
+            flags: action::AIMING | action::SHOOTING | action::IN_VEHICLE | action::BOARDING,
         })
         .unwrap()
         .with_model(0x6B13_B6B4_3F95_9856)

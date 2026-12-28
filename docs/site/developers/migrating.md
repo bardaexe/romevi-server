@@ -1,14 +1,14 @@
 ---
-title: Moving to protocol 43
+title: Moving to protocol 42
 description: What changed for resource authors in protocols 39 and 40 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 43
+# Moving to protocol 42
 
-This build of ROME VI speaks protocol 43. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
+This build of ROME VI speaks protocol 42. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
 
 ## Since protocol 40: what natives take
@@ -31,12 +31,6 @@ of it: [`Server.GetSetting`](ref:function/Server.GetSetting) and the console's n
 | [`Command.Run('exec ...')`](ref:command/exec) | Applies a `.toml` file; it no longer runs a file of console lines | Run the commands one by one |
 | [`Server.GetSetting`](ref:function/Server.GetSetting) of `hit_cover` | Gives `log` when nothing sets it (before: your default) | Nothing |
 | The reference | Schema 4: a setting has `table`, `key`, `file_type`, `secret` and `console_example`; its `example` and `default` are TOML; `status` and `console` are gone from settings and commands. The file's other keys are settings too, such as [`ref:setting/network.listen`](ref:setting/network.listen). `ref:command/endpoint_add_udp`, `endpoint_add_tcp`, `add_blocked_name` and `sets` are gone | A tool that checks the schema accepts 4 |
-
-## What protocol 43 adds
-
-Nothing for your scripts. A car's siren now shows its lights and sounds for every player near it,
-and one whose driver switched its sound off is silent for them too ([How other games show a
-vehicle](vehicles.md#how-other-games-show-a-vehicle)).
 
 ## What protocol 42 adds
 
@@ -65,7 +59,6 @@ radians ([Natives](natives.md)). A plain `player:Notify` shows the game's help b
 | [`Map.SetBounds`](ref:function/Map.SetBounds), [`Map.ClearBounds`](ref:function/Map.ClearBounds), [`Map.GetBounds`](ref:function/Map.GetBounds), [`Map.GetAllBounds`](ref:function/Map.GetAllBounds) | New: a resource says which box its map fills. On a map outside the game's own world, thrown and fired things then live, and nobody dies for being out of bounds | Call it when a resource with such a map starts ([Maps far from the game's own world](custom-assets.md#maps-far-from-the-games-own-world)) |
 | [`vehicle:SetAlarm`](ref:method/Vehicle:SetAlarm), [`vehicle:IsAlarmOn`](ref:method/Vehicle:IsAlarmOn), [`Vehicle.OnAlarmChanged`](ref:hook/Vehicle.OnAlarmChanged) | New: a car's alarm sounds for every player near it, also when the game itself sets one off; the server starts and ends it and tells you | Use them instead of starting an alarm in each player's game ([Alarm](vehicles.md#alarm)) |
 | [`vehicle:GetFuel`](ref:method/Vehicle:GetFuel), [`vehicle:SetFuel`](ref:method/Vehicle:SetFuel), [`Vehicle.OnFilledUp`](ref:hook/Vehicle.OnFilledUp) | New: the server holds what is in every vehicle's tank, the same for whoever drives it next. A level that rises in one player's game without the server's word is put back | Fill a tank with `SetFuel`, not with a native in one player's game ([Fuel](vehicles.md#fuel)) |
-| [`player:GetHeldWeapon`](ref:method/Player:GetHeldWeapon), [`Player.OnHeldWeaponChanged`](ref:hook/Player.OnHeldWeaponChanged) | New: the weapon in a player's hand, as their game says it, and a hook when it changes | Use them instead of asking each player's game ([The weapon in hand](weapons-and-ammunition.md#the-weapon-in-hand)) |
 
 ### Notices are always whole
 

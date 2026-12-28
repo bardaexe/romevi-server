@@ -232,6 +232,7 @@ romevi-client: static RUNNING: RefCell<&'static str> = const { RefCell::new(FRAM
 romevi-client: static RUNNING_NAMES: Mutex<Vec<&'static str>> = Mutex::new(Vec::new())
 romevi-client: static SAID: AtomicBool = AtomicBool::new(false)
 romevi-client: static SAID: AtomicBool = AtomicBool::new(false)
+romevi-client: static SAT: AtomicBool = AtomicBool::new(false)
 romevi-client: static SAVES: Mutex<Saves> = Mutex::new(Saves { auto: 0, script: 0, queued: 0, })
 romevi-client: static SCOPE: OnceLock<Scope> = OnceLock::new()
 romevi-client: static SCREEN: Mutex<Option<Screen>> = Mutex::new(None)

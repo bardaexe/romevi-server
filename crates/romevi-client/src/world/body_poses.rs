@@ -14,14 +14,17 @@
 //! came ([`arrived`]); nothing else crosses.
 //!
 //! A stand-in the game is showing a hit on is left to the game for [`HIT_HOLD`], and comes back
-//! to its player's pose over [`HIT_RETURN`]: the flinch is the game's ([`hit`]).
+//! to its player's pose over [`HIT_RETURN`]: the flinch is the game's ([`hit`]). So is a stand-in
+//! on the game's own way into a vehicle's seat or out of it (`world/vehicles`): its pose comes
+//! back over [`HIT_RETURN`] once the way is over ([`with_ways`]), since the game's way moves the
+//! body itself.
 
 mod send;
 mod show;
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -58,6 +61,8 @@ struct State {
     /// The hooks were turned on.
     on: bool,
     summed: Option<Instant>,
+    /// When each stand-in was last seen on a vehicle's way ([`with_ways`]).
+    ways: BTreeMap<PlayerId, Instant>,
 }
 
 /// The newest pose of the local player's, taken by the session thread to send.
@@ -123,6 +128,28 @@ pub(crate) fn weight(since: Option<Duration>) -> f32 {
     }
 }
 
+/// The hits shown on stand-ins (when, by player) with the stand-ins on a vehicle's way among them
+/// (`on_ways` now; `last`: when each was last on one, kept between frames): one on a way shows
+/// none of its pose, as one just hit, and comes back to it over [`HIT_RETURN`] after the way.
+pub(crate) fn with_ways(
+    mut hits: BTreeMap<PlayerId, Instant>,
+    last: &mut BTreeMap<PlayerId, Instant>,
+    on_ways: &[PlayerId],
+    now: Instant,
+) -> BTreeMap<PlayerId, Instant> {
+    for player in on_ways {
+        last.insert(*player, now);
+    }
+    last.retain(|_, at| now.saturating_duration_since(*at) < HIT_RETURN);
+    for (player, at) in last.iter() {
+        // As a hit shown [`HIT_HOLD`] before: the hold is over, the way back starts.
+        let held = at.checked_sub(HIT_HOLD).unwrap_or(*at);
+        let hit = hits.entry(*player).or_insert(held);
+        *hit = (*hit).max(held);
+    }
+    hits
+}
+
 /// Whether another player is within [`AUDIENCE`] of `me`.
 pub(crate) fn watched(me: [f32; 3], others: &[(PlayerId, Transform)]) -> bool {
     others.iter().any(|(_, pose)| {
@@ -170,7 +197,12 @@ pub(crate) fn tick(game: &Game, session: &Session, view: &FrameView, reading: Op
         .unwrap_or_default();
     let context = show::Context {
         delays: session.delays(),
-        hits: crate::combat::fight::stand_in_hits(),
+        hits: with_ways(
+            crate::combat::fight::stand_in_hits(),
+            &mut state.ways,
+            &crate::world::registry::on_ways(),
+            now,
+        ),
         now,
         local: crate::platform::session::clock(),
     };

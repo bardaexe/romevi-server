@@ -32,6 +32,7 @@ src/frame/switch/weapons.rs::weapon_at: GET_CURRENT_PED_WEAPON/5
 src/game/angles.rs::rotation: GET_ENTITY_ROTATION/2
 src/game/angles.rs::turn: SET_ENTITY_ROTATION
 src/game/arming.rs::select: SET_CURRENT_PED_WEAPON/8
+src/game/boarding.rs::with_boarding: IS_PED_GETTING_INTO_A_VEHICLE IS_PED_SITTING_IN_ANY_VEHICLE
 src/game/calls.rs::ped: PLAYER_PED_ID/0
 src/game/calls.rs::delete: DELETE_ENTITY
 src/game/census.rs::check: GET_ENTITY_COORDS/2
@@ -402,6 +403,14 @@ src/world/vehicles/state_game.rs::set_dirt: SET_VEHICLE_DIRT_LEVEL/2
 src/world/vehicles/state_game.rs::wash: WASH_DECALS_FROM_VEHICLE/2
 src/world/vehicles/tank.rs::fill: _SET_PETROL_LEVEL_FRACTION/2
 src/world/vehicles/tick.rs::simulate_or_follow: SET_ENTITY_AS_MISSION_ENTITY/3 SET_ENTITY_INVINCIBLE/2
-src/world/vehicles/tick.rs::seat_riders: SET_PED_INTO_VEHICLE/3
 src/world/vehicles/tick.rs::seat_answered: TASK_LEAVE_VEHICLE/7 CLEAR_PED_TASKS/3
 src/world/vehicles/tick.rs::put_in_seat: TASK_LEAVE_VEHICLE/7
+src/world/vehicles/ways_game.rs::put: SET_PED_INTO_VEHICLE/3
+src/world/vehicles/ways_game.rs::enter: TASK_ENTER_VEHICLE/7
+src/world/vehicles/ways_game.rs::leave: TASK_LEAVE_VEHICLE/7
+src/world/vehicles/ways_game.rs::stands: GET_ENTITY_SPEED
+src/world/vehicles/ways_game.rs::near: GET_ENTITY_COORDS/2
+src/world/vehicles/ways_game.rs::seat_free: GET_PED_IN_VEHICLE_SEAT/2
+src/world/vehicles/ways_game.rs::able: IS_PED_DEAD_OR_DYING/2 IS_PED_RAGDOLL
+src/world/vehicles/ways_game.rs::getting_in: IS_PED_GETTING_INTO_A_VEHICLE
+src/world/vehicles/ways_game.rs::sits: IS_PED_SITTING_IN_VEHICLE/2
