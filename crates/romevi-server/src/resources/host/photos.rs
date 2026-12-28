@@ -10,7 +10,7 @@ use super::Host;
 use romevi_session::{
     Order,
     permission::{Refusal, SCREENSHOTS},
-    photo::{Assembly, Failed, MAX_WHY, Part},
+    photo::{Assembly, Camera, Failed, MAX_WHY, Part},
 };
 
 /// The most photos waited on per player; past it, the oldest one asked for goes (it fails when
@@ -18,9 +18,10 @@ use romevi_session::{
 const MOST_PER_PLAYER: usize = 16;
 
 impl Host {
-    /// A script's photo `id` of `player`'s game, at most `width` wide: ordered from the game.
-    pub(super) fn photo(&mut self, player: u64, id: u64, width: u32) {
-        let order = Order::Photo(romevi_session::photo::Ask { id, width });
+    /// A script's photo `id` of `player`'s game, at most `width` wide, from `camera` when there is
+    /// one: ordered from the game.
+    pub(super) fn photo(&mut self, player: u64, id: u64, width: u32, camera: Option<Camera>) {
+        let order = Order::Photo(romevi_session::photo::Ask { id, width, camera });
         if !self.enqueue(player, order) {
             self.runtime.photo_result(
                 player,
@@ -111,12 +112,13 @@ mod tests {
         let fixture = Fixture::new();
         let mut host = fixture.host(&[]);
         host.players(vec![player(1), player(2)]);
-        host.photo(1, 40, 320);
-        assert!(
-            host.queues[&1]
-                .iter()
-                .any(|order| *order == Order::Photo(photo::Ask { id: 40, width: 320 }))
-        );
+        host.photo(1, 40, 320, None);
+        let asked = photo::Ask {
+            id: 40,
+            width: 320,
+            camera: None,
+        };
+        assert!(host.queues[&1].contains(&Order::Photo(asked)));
         let parts = photo::parts(40, 320, 180, &png()).unwrap();
         // Another player's game, or a photo nobody asked for, is not taken.
         host.photo_part(2, &parts[0]);
@@ -128,7 +130,7 @@ mod tests {
         host.photo_part(1, &parts[0]);
         assert!(host.photos[&1].is_empty());
         // A failure ends it too; a player who leaves takes theirs with them.
-        host.photo(1, 42, 320);
+        host.photo(1, 42, 320, None);
         host.photo_failed(
             1,
             &photo::Failed {
@@ -137,8 +139,25 @@ mod tests {
             },
         );
         assert!(host.photos[&1].is_empty());
-        host.photo(2, 43, 320);
+        host.photo(2, 43, 320, None);
         host.players(vec![player(1)]);
         assert!(!host.photos.contains_key(&2));
+    }
+
+    #[test]
+    fn a_photo_from_a_place_carries_its_camera_to_the_game() {
+        let fixture = Fixture::new();
+        let mut host = fixture.host(&[]);
+        host.players(vec![player(1)]);
+        let camera = photo::Camera {
+            from: [1.0, 2.0, 40.0],
+            look_at: [1.0, 2.0, 0.0],
+            field_of_view: 60.0,
+        };
+        host.photo(1, 44, 640, Some(camera));
+        let carried = host.queues[&1].iter().any(|order| {
+            matches!(order, Order::Photo(ask) if ask.id == 44 && ask.camera == Some(camera))
+        });
+        assert!(carried);
     }
 }

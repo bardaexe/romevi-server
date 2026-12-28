@@ -63,6 +63,8 @@ world = ["platform", "game", "world", "combat", "gameui"]
 "world/phone" = ["platform", "game", "world/registry"]
 # The spectator's camera and parked body (`Order::Spectate`): it finds what it follows in the registry.
 "world/spectate" = ["platform", "game", "world/registry"]
+# The camera of a photo from a place: the frame tells it what the pages' hold asks for.
+"world/photo_camera" = ["platform", "game"]
 # The local player's sit, told to the server.
 "world/sitting" = ["platform", "game"]
 # Talking faces: the stand-ins' peds come from the registry; who talks is given by the frame.

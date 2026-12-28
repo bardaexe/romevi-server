@@ -11,6 +11,9 @@
 //! scaled down to the width asked for ([`scaled`]), encoded as PNG off the game's threads, and
 //! sent in parts ([`requests`], a few each time the session sends). One photo at a time; the
 //! next order waits for it. Every photo taken is written in `framework.log`, and the launcher is told.
+//!
+//! An order with a camera is a photo from a place: allowed, refused and sent the same way, and taken
+//! while the player keeps their view (`crate::pages::photo_hold`).
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -330,7 +333,11 @@ mod tests {
     }
 
     fn order(id: u64) -> Order {
-        Order::Photo(Ask { id, width: 64 })
+        Order::Photo(Ask {
+            id,
+            width: 64,
+            camera: None,
+        })
     }
 
     fn picture() -> Frame {

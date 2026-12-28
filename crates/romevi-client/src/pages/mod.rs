@@ -17,6 +17,7 @@ pub(crate) mod notice;
 pub(crate) mod opening;
 pub(crate) mod permissions;
 pub(crate) mod photo;
+pub(crate) mod photo_hold;
 pub(crate) mod radio;
 pub(crate) mod screen_grab;
 pub(crate) mod social;

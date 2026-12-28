@@ -40,7 +40,7 @@ packet.to_client.order.money	{"t":"order","order":"money","cash":1500,"bank":200
 packet.to_client.order.mapPart	{"t":"order","order":"mapPart","part":15180641337967018013,"shown":false}
 packet.to_client.order.mapBounds	{"t":"order","order":"mapBounds","boxes":[[[29000.0,-29500.0,-50.0],[29800.0,-28000.0,600.5]]]}
 packet.to_client.order.sceneryHide	{"t":"order","order":"sceneryHide","model":3013873767313607485,"at":[-990.25,-2700.0,20.5],"hidden":true}
-packet.to_client.order.photo	{"t":"order","order":"photo","id":7,"width":640}
+packet.to_client.order.photo	{"t":"order","order":"photo","id":7,"width":640,"camera":{"from":[-990.25,-2700.0,25.5],"lookAt":[-980.0,-2700.0,20.0],"fieldOfView":50.0}}
 packet.to_client.order.record	{"t":"order","order":"record","id":4,"kind":"screen","video":{"width":640,"fps":15,"kbps":800},"sound":true}
 packet.to_client.order.recordStop	{"t":"order","order":"recordStop","id":4}
 packet.to_client.order.model	{"t":"order","order":"model","model":81985529216486895}

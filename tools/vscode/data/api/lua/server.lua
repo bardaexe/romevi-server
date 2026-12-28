@@ -512,6 +512,12 @@
 ---@field height integer Its height in pixels.
 ---@field png string The PNG file's bytes, at most 4 MiB.
 
+---Where `player:TakePhoto` takes a screenshot from: a camera's place, where it looks and how wide it sees.
+---@class PhotoCamera
+---@field from Vector3 Where the camera is: within 200 metres of the player.
+---@field lookAt Vector3 The place the camera looks at; not `from` itself.
+---@field fieldOfView number? How wide the camera sees, 5 to 120 degrees; 50 when left out.
+
 ---What `player:PlayAnimation` takes.
 ---@class PlayerAnimationOptions
 ---@field loop? boolean Repeat until stopped. False if left out.
@@ -11590,6 +11596,15 @@ function Player_methods:GetSeesAll() end
 ---screenshots`, the game could not read its frame (an HDR
 ---picture), or the game did not send the screenshot within 30 seconds.
 ---
+---With a `camera`, the screenshot is taken from that place instead of the player's own view: the
+---player's game shows a camera there for a few frames, takes the screenshot and goes back, while the
+---player keeps seeing their own view, held still for that moment, with every page and menu still
+---live over it. The same permission and the same consent apply, and the player's launcher tells it
+---as any other screenshot. The promise also rejects with why: `the player is not spawned`, `the
+---player is spectating`, the camera is farther than 200 metres from the player (the game has the
+---world loaded only around them), the player's game has no camera it can show, or it did not take
+---the screenshot in time.
+---
 ---The screenshot is personal data: what is on the player's screen. Keep it only as long as your
 ---server needs it.
 ---
@@ -11604,10 +11619,11 @@ function Player_methods:GetSeesAll() end
 ---end, { restricted = true, params = { { name = 'id', type = 'integer' } } })
 ---```
 ---
----See: ref:manifest/permissions, ref:shape/Photo
+---See: ref:manifest/permissions, ref:shape/Photo, ref:shape/PhotoCamera
 ---@param width integer? The widest the screenshot is, 64 to 1280 pixels; 640 when left out. A wider frame is scaled down to fit.
+---@param camera PhotoCamera? Where the screenshot is taken from; the player's own view when left out.
 ---@return Promise # Resolves with a `Photo`.
-function Player_methods:TakePhoto(width) end
+function Player_methods:TakePhoto(width, camera) end
 
 ---Asks the portal for some fields of the player's ROME VI profile; the player decides what this server gets.
 ---

@@ -92,6 +92,8 @@ mod map_parts;
 mod map_parts_tests;
 mod money;
 mod motion;
+#[cfg(test)]
+mod photo_tests;
 mod scenery;
 #[cfg(test)]
 mod scenery_tests;

@@ -33,6 +33,7 @@ pub(crate) mod others;
 pub(crate) mod particles;
 pub(crate) mod peds;
 pub(crate) mod phone;
+pub(crate) mod photo_camera;
 pub(crate) mod places;
 mod received;
 pub(crate) mod registry;

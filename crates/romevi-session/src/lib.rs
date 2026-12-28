@@ -349,11 +349,7 @@ pub mod state;
 /// Protocol 42: the picture of a recording of the game may be Motion JPEG in the same file (sample entry
 /// `jpeg`, [`mp4::Codec`]), made when the player's PC has no H.264 encoder that works; the server reads
 /// the codec from its first part.
-/// Protocol 43: `nui.focus` with `focus: false, cursor: true` gives the resource's page the mouse
-/// alone ([`packet::ToClient::NuiFocus`]): the player keeps the keyboard and walks while they point
-/// at the page. Before, it gave the page nothing.
-/// Only a game and a server that are both 43 talk.
-pub const VERSION: &str = "43";
+pub const VERSION: &str = "42";
 pub mod capture;
 pub mod condition;
 pub mod datagram;

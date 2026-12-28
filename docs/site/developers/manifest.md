@@ -137,7 +137,7 @@ ui_sites { 'https://example.com' }
 
 | Name | What the player allows |
 | --- | --- |
-| `screenshots` | Pictures of their game, for [`player:TakePhoto`](captures.md) |
+| `screenshots` | Pictures of their game, of their own view or from a place, for [`player:TakePhoto`](captures.md) |
 | `microphone` | Recordings of their voice, for [`player:RecordVoice`](recordings.md) |
 | `screen` | Recordings of their game, for [`player:RecordScreen`](recordings.md#recording-the-game) |
 | `email`, `about` | These fields of their ROME VI profile, for [`player:GetProfile`](player-profiles.md) |

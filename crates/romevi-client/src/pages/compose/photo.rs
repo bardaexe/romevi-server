@@ -7,20 +7,26 @@
 //! has run ([`super::Present::keep`]); once it let go, the copy is done and the buffer is read.
 //! Nothing waits on the graphics card.
 //!
+//! A photo from a place (`crate::pages::photo_hold`) is begun here, and each of its steps is done
+//! here at its present: the player's view kept and laid over the frames ([`super::cover`]) and the
+//! frame the camera shows copied as the photo, as any other.
+//!
 //! Needs an in-game check: that the runtime lets go of what it keeps only once the list has run
 //! on the graphics card (the copy is read only then), and the back buffer formats of the game.
 
 use std::ffi::c_void;
 use std::sync::Mutex;
+use std::time::Instant;
 
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::core::{IUnknown, IUnknown_Vtbl, Interface};
 
-use super::Present;
 use super::device::transition;
+use super::{Present, cover};
 use crate::pages::photo::{self, Frame, Layout};
-use romevi_session::photo::Ask;
+use crate::pages::photo_hold::{self, Photo, Place, Step};
+use romevi_session::photo::{Ask, Camera};
 
 /// A pixel of the back buffers read: four bytes.
 const PIXEL_BYTES: u32 = 4;
@@ -62,18 +68,32 @@ pub(super) fn layout_of(format: DXGI_FORMAT) -> Option<Layout> {
     }
 }
 
-/// Whether a photo is asked for, or one copied waits to be read.
+/// Whether a photo is asked for, one copied waits to be read, or a photo from a place runs.
 pub(super) fn wanted() -> bool {
-    photo::waiting() || SHOT.lock().unwrap_or_else(|e| e.into_inner()).is_some()
+    photo::waiting()
+        || photo_hold::busy()
+        || SHOT.lock().unwrap_or_else(|e| e.into_inner()).is_some()
 }
 
-/// At a present, before anything is drawn: a copy finished is read, and a photo asked for is
-/// copied. `present` is the runtime's, checked usable.
+/// At a present, before anything is drawn: a photo from a place goes a step on, a copy finished
+/// is read, and a photo asked for is copied (or, from a place, begun). `present` is the
+/// runtime's, checked usable.
 ///
 /// # Safety
 /// As `super::draw::present`, before anything is drawn into the back buffer; `keep` hands
 /// objects to the runtime.
 pub(super) unsafe fn frame(present: &Present, keep: &dyn Fn(*mut c_void)) {
+    let now = Instant::now();
+    // SAFETY: the caller's contract.
+    let lent = unsafe { super::draw::lent(present) }.map(|(device, list, target)| Lent {
+        device,
+        list,
+        target,
+        present,
+        keep,
+    });
+    // SAFETY: the caller's contract: an open list, nothing drawn yet.
+    unsafe { held(lent.as_ref(), now) };
     let mut slot = SHOT.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(shot) = slot.as_mut() {
         shot.waited += 1;
@@ -89,17 +109,107 @@ pub(super) unsafe fn frame(present: &Present, keep: &dyn Fn(*mut c_void)) {
         }
         return;
     }
-    // SAFETY: the caller's contract.
-    let Some((device, list, target)) = (unsafe { super::draw::lent(present) }) else {
+    let Some(lent) = lent else {
         return;
     };
+    if photo_hold::busy() {
+        return;
+    }
     let Some(ask) = photo::next() else {
         return;
     };
-    // SAFETY: an open list on `device` and the back buffer in the render-target state.
-    match unsafe { copy(device, list, target, present, &ask, keep) } {
+    if let Some(camera) = ask.camera {
+        begin(&lent, &ask, camera, now);
+        return;
+    }
+    // SAFETY: an open list on the lent device and the back buffer in the render-target state.
+    match unsafe { copy(&lent, &ask) } {
         Ok(shot) => *slot = Some(shot),
         Err(why) => photo::failed(ask.id, &why),
+    }
+}
+
+/// The step of the photo from a place under way at this present, if one is: the player's view
+/// kept, the frame covered with it, the photo taken, or the screen let go.
+///
+/// # Safety
+/// As [`frame`].
+unsafe fn held(lent: Option<&Lent<'_>>, now: Instant) {
+    let step = photo_hold::with(|hold| hold.at_present(now));
+    let done = match (step, lent) {
+        (Step::Nothing, _) => Ok(()),
+        (Step::LetGo, _) => {
+            cover::let_go();
+            Ok(())
+        }
+        (_, None) => Err("the game's frame could not be covered".to_owned()),
+        // SAFETY: the caller's contract.
+        (Step::Keep, Some(lent)) => unsafe { cover::keep(lent) },
+        // SAFETY: as above.
+        (Step::Cover, Some(lent)) => unsafe { cover::cover(lent) },
+        (Step::Take { id, width }, Some(lent)) => {
+            // SAFETY: as above; the photo is copied before the frame is covered.
+            unsafe {
+                take(lent, id, width);
+                cover::cover(lent)
+            }
+        }
+    };
+    if let Err(why) = done {
+        photo_hold::with(|hold| ((), hold.lost(&why)));
+        cover::let_go();
+    }
+}
+
+/// A photo from a place begun, when the frame can be read and its camera shown: the hold keeps
+/// the player's view at the next present.
+fn begin(lent: &Lent<'_>, ask: &Ask, camera: Camera, now: Instant) {
+    if lent.present.color != 0 {
+        return photo::failed(ask.id, "the game draws in HDR, which cannot be captured");
+    }
+    // SAFETY: a live resource.
+    let format = unsafe { lent.target.GetDesc() }.Format;
+    if layout_of(format).is_none() {
+        return photo::failed(
+            ask.id,
+            &format!("the game's frame ({}) cannot be read", format.0),
+        );
+    }
+    if !camera.is_sound() {
+        return photo::failed(ask.id, "the camera's place is not one this game can show");
+    }
+    let held = Photo {
+        id: ask.id,
+        width: ask.width,
+        place: Place {
+            from: camera.from,
+            look_at: camera.look_at,
+            field_of_view: camera.field_of_view,
+        },
+    };
+    if !photo_hold::with(|hold| (hold.begin(held, now), None)) {
+        photo::failed(ask.id, "another photo is under way");
+    }
+}
+
+/// The frame, as the game drew it from the camera, copied as photo `id`.
+///
+/// # Safety
+/// As [`frame`].
+unsafe fn take(lent: &Lent<'_>, id: u64, width: u32) {
+    let ask = Ask {
+        id,
+        width,
+        camera: None,
+    };
+    let mut slot = SHOT.lock().unwrap_or_else(|e| e.into_inner());
+    if slot.is_some() {
+        return photo::failed(id, "another photo is still being copied");
+    }
+    // SAFETY: the caller's contract.
+    match unsafe { copy(lent, &ask) } {
+        Ok(shot) => *slot = Some(shot),
+        Err(why) => photo::failed(id, &why),
     }
 }
 
@@ -119,27 +229,13 @@ pub(super) unsafe fn only_ours(buffer: &ID3D12Resource) -> bool {
     left == OURS_ONLY
 }
 
-/// The back buffer copied into a buffer of ours, on `list`.
+/// The back buffer copied into a buffer of ours, on the lent list.
 ///
 /// # Safety
 /// As [`frame`].
-unsafe fn copy(
-    device: &ID3D12Device,
-    list: &ID3D12GraphicsCommandList,
-    target: &ID3D12Resource,
-    present: &Present,
-    ask: &Ask,
-    keep: &dyn Fn(*mut c_void),
-) -> Result<Shot, String> {
-    let lent = Lent {
-        device,
-        list,
-        target,
-        present,
-        keep,
-    };
+unsafe fn copy(lent: &Lent<'_>, ask: &Ask) -> Result<Shot, String> {
     // SAFETY: the caller's contract.
-    let copied = unsafe { copy_frame(&lent, None) }?;
+    let copied = unsafe { copy_frame(lent, None) }?;
     Ok(Shot {
         ask: ask.clone(),
         buffer: copied.buffer,

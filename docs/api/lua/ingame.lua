@@ -512,6 +512,12 @@
 ---@field height integer Its height in pixels.
 ---@field png string The PNG file's bytes, at most 4 MiB.
 
+---Where `player:TakePhoto` takes a screenshot from: a camera's place, where it looks and how wide it sees.
+---@class PhotoCamera
+---@field from Vector3 Where the camera is: within 200 metres of the player.
+---@field lookAt Vector3 The place the camera looks at; not `from` itself.
+---@field fieldOfView number? How wide the camera sees, 5 to 120 degrees; 50 when left out.
+
 ---What `player:PlayAnimation` takes.
 ---@class PlayerAnimationOptions
 ---@field loop? boolean Repeat until stopped. False if left out.
