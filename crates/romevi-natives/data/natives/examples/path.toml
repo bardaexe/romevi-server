@@ -1,0 +1,31 @@
+# Examples of the natives of `Native.Path`, keyed by id (`ref:native/<NAME>`).
+#
+# Each example is a server script, written as the examples brief says (section 10 of the
+# scripting API's spec): `Native.Path.<NAME>(...)` inside an in-game function, or
+# `player.Native.Path.<NAME>(...)` (`player.Native.Await.Path.<NAME>(...)` to wait for the
+# result) on the server. One still to be written is `todo = true` with its title: write its
+# `lua` and remove the todo. `cargo run -p romevi-api -- --examples <this file>` checks it.
+
+[["ref:native/_GET_POINTS_COUNT_OF_ROUTE_IN_GPS_SLOT"]]
+title = "Print how many points the route to the player's waypoint has"
+lua = '''
+Command.Register('routepoints', function(player)
+    if not player then return end
+    -- GPS slot 0 holds the route to the player's waypoint.
+    local count = player.Native.Await.Path._GET_POINTS_COUNT_OF_ROUTE_IN_GPS_SLOT(0)
+    print(count)
+end)
+'''
+
+[["ref:native/_GET_POINT_OF_ROUTE_IN_GPS_SLOT"]]
+title = "Print the first point of the route to the player's waypoint"
+lua = '''
+Command.Register('routestart', function(player)
+    if not player then return end
+    local index = Native.Struct(4):Set(0, 'int', 0)
+    local found, _, position = player.Native.Await.Path._GET_POINT_OF_ROUTE_IN_GPS_SLOT(0, index, Native.Out('vector3'))
+    if found then
+        print(position)
+    end
+end)
+'''

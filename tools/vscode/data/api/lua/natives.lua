@@ -21851,6 +21851,16 @@ function Native_Path._GET_JUNCTION_ENTRANCE_CLOSEST_TO_COORDS(junction, coords) 
 function Native_Path._GET_JUNCTION_ID_CLOSEST_TO_COORDS(coords, outJunctionId) end
 
 ---_GET_POINTS_COUNT_OF_ROUTE_IN_GPS_SLOT `0x5A9D873E78161EBA`. Name known: traced. [Reference](docs/natives/PATH.md)
+---
+---**Print how many points the route to the player's waypoint has**
+---```lua
+---Command.Register('routepoints', function(player)
+---    if not player then return end
+---    -- GPS slot 0 holds the route to the player's waypoint.
+---    local count = player.Native.Await.Path._GET_POINTS_COUNT_OF_ROUTE_IN_GPS_SLOT(0)
+---    print(count)
+---end)
+---```
 ---@param slot integer int
 ---@return integer # int
 function Native_Path._GET_POINTS_COUNT_OF_ROUTE_IN_GPS_SLOT(slot) end
@@ -21858,6 +21868,18 @@ function Native_Path._GET_POINTS_COUNT_OF_ROUTE_IN_GPS_SLOT(slot) end
 ---_GET_POINT_OF_ROUTE_IN_GPS_SLOT `0xD60E129B40A3CD50`. Name known: traced. [Reference](docs/natives/PATH.md)
 ---
 ---`pointIndex`: A struct the native reads: fill up to 0x4 bytes with `Native.Struct`.
+---
+---**Print the first point of the route to the player's waypoint**
+---```lua
+---Command.Register('routestart', function(player)
+---    if not player then return end
+---    local index = Native.Struct(4):Set(0, 'int', 0)
+---    local found, _, position = player.Native.Await.Path._GET_POINT_OF_ROUTE_IN_GPS_SLOT(0, index, Native.Out('vector3'))
+---    if found then
+---        print(position)
+---    end
+---end)
+---```
 ---@param slot integer int
 ---@param pointIndex romevi.native.Struct|romevi.native.Out? int*
 ---@param outCoords romevi.native.Out|romevi.native.Struct? Vector3*

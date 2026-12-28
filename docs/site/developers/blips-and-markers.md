@@ -97,7 +97,8 @@ that player's game through [`player.Native`](natives.md).
 
 - [`_SET_NEW_WAYPOINT_AT_COORD(x, y, z, flags)`](ref:native/_SET_NEW_WAYPOINT_AT_COORD) (domain
   `Task`) puts it at a place, in place of the one they had. Pass `0` as `flags`, the value the
-  game's own scripts pass.
+  game's own scripts pass. The game puts it at the height you give, as it is: a waypoint at `z`
+  0 stands at sea level, under the ground of most of the map. Give the place's real height.
 - [`SET_WAYPOINT_OFF()`](ref:native/SET_WAYPOINT_OFF) (domain `Hud`) takes it away with its
   route.
 
@@ -136,6 +137,47 @@ local function routeTo(player, blip)
     if at then player.Native.Task._SET_NEW_WAYPOINT_AT_COORD(at.x, at.y, at.z, WAYPOINT_FLAGS) end
 end
 ```
+
+**The route's points.** The game keeps the waypoint's route in GPS slot 0, as a list of points
+along the roads. Two natives of the domain `Path` read it in the player's game:
+[`_GET_POINTS_COUNT_OF_ROUTE_IN_GPS_SLOT(slot)`](ref:native/_GET_POINTS_COUNT_OF_ROUTE_IN_GPS_SLOT)
+says how many there are, and
+[`_GET_POINT_OF_ROUTE_IN_GPS_SLOT(slot, index, position)`](ref:native/_GET_POINT_OF_ROUTE_IN_GPS_SLOT)
+gives one, counted from 0. The index goes in a 4-byte [`Native.Struct`](natives.md#structs), and
+the point comes back after the native's own result. The game drops the points the player has
+passed and can make a new route between two calls, so an in-game function reads them all in one
+frame and reads the count again at the end: when it changed, the points are of two routes.
+
+```lua
+-- GPS slot 0 holds the route to the player's waypoint.
+local WAYPOINT_SLOT = 0
+
+local readRoute = InGameFunction(function(slot)
+    local count = Native.Path._GET_POINTS_COUNT_OF_ROUTE_IN_GPS_SLOT(slot)
+    local points = {}
+    for index = 0, count - 1 do
+        local found, _, at = Native.Path._GET_POINT_OF_ROUTE_IN_GPS_SLOT(slot,
+            Native.Struct(4):Set(0, 'int', index), Native.Out('vector3'))
+        if found then points[#points + 1] = { x = at.x, y = at.y, z = at.z } end
+    end
+    if Native.Path._GET_POINTS_COUNT_OF_ROUTE_IN_GPS_SLOT(slot) ~= count then return nil end
+    return points
+end)
+
+Command.Register('route', function(player)
+    if not player then return end
+    local points = readRoute:Run(player, WAYPOINT_SLOT):Await()
+    if not points then
+        print('the route changed while it was read: ask again')
+        return
+    end
+    print(player.Name .. "'s route has " .. #points .. ' points')
+end)
+```
+
+What the function returns goes to the server as JSON, up to 16 KiB, so a very long route is
+better sent in parts with `Server.Report`. Both natives' names are ones ROME VI proposes, and
+this is **not tried in the game yet**.
 
 A route tied to one blip and drawn in its own colour, and a route through several points, are not
 known yet: the game's natives for them take structs whose fields nobody has found.
