@@ -143,7 +143,7 @@ FiveM call on the left, ROME VI on the right. `player`, `vehicle`, `ped`, `entit
 | `entityCreated`, `entityRemoved` | `Entity.OnCreated`, `Entity.OnRemoved` |
 | `explosionEvent` | `World.OnExplosion(function(explosion) end)`; to refuse a type, `World.SetExplosionAllowed` |
 | a death or a hit the client watched for | `Player.OnDied(function(player, death) end)`, `Player.OnDamaged(function(player, hit) end)` |
-| `CancelEvent()` | return `false` from an asking hook: `Vehicle.OnProposed`, `Vehicle.OnEntering`, `Pickup.OnPickingUp`, `Streets.OnProposed` |
+| `CancelEvent()` | return `false` from an asking hook: `Player.OnConnecting`, `Player.OnDamaged`, `Player.OnMoneyChanging`, `Vehicle.OnProposed`, `Vehicle.OnEntering`, `Pickup.OnPickingUp`, `Streets.OnProposed` |
 
 **Players, commands, keys**
 
@@ -310,8 +310,8 @@ Tell the user, rather than working around it badly:
 - `quat`; `vec` (name the size); `GetPlayerPed` (pass the player); `GetGameMode` (a game mode is
   a resource);
 - `-1` for everyone: loop `Player.All()`, `Nui.SendAll`, `fn:RunForAll`;
-- state bags: a table keyed by the object;
-- other manifest keys and loading screens; streamed assets in GTA V's formats (`stream/` takes this
+- state bags that reach the games: `player:SetData` and `entity:SetData` keep values on the server;
+- other manifest keys, and loading pages (`player.LoadingScreen` changes the game's own); streamed assets in GTA V's formats (`stream/` takes this
   game's own formats only, and nothing converts);
 - CfxLua's backtick hashes: they become `Hash.Of('name')` (`a += 1` and `a?.b` are Pluto's too and
   stay);

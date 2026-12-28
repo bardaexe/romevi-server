@@ -96,7 +96,13 @@
         - developers/visibility.md
     - title: Moving over
       pages:
+        - developers/porting-overview.md
         - developers/porting.md
+        - developers/porting-vimp.md
+        - developers/porting-zexm.md
+        - developers/porting-fastermp.md
+        - developers/porting-americasm.md
+        - developers/porting-leonidamp.md
         - developers/migrating.md
     - title: Going further
       pages:

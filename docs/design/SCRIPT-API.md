@@ -3365,7 +3365,7 @@ API, so its pages and the MCP always answer from the same file.
    Pluto that also compiles in compatible mode; every API name and native name in it exists in the
    reference on the side where it is used; a native is called with the right number of arguments;
    and each server example starts as a resource in the test host without an error.
-5. **Words.** No tracked file names another platform, except the porting material the owner kept: `docs/site/developers/porting.md`, `docs/PORTING.md`, `tools/skills/port-fivem-resource/` and the portal's porting prompt. Code blocks in `docs/site` and in the skills
+5. **Words.** No tracked file names another platform, except the porting material the owner kept: `docs/site/developers/porting.md` and the `porting-*.md` pages beside it (one for each platform, owner 2026-12-28), `docs/PORTING.md`, `tools/skills/port-fivem-resource/` and the portal's porting prompt. Code blocks in `docs/site` and in the skills
    pass the same name check as examples, so an old name cannot come back in prose. Neither
    `docs/site` nor any description in the reference (what the docs site and the MCP show) names a
    file of the repository: a path under `docs/`, `tools/` or `crates/`, `README.md`, or a `.rs`
