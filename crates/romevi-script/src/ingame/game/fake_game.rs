@@ -26,7 +26,7 @@ impl Game for FakeGame {
         let table = romevi_natives::table();
         let name = table.by_hash(hash).map(|n| n.name).unwrap_or_default();
         if let Ok(mut calls) = self.calls.lock() {
-            calls.push((name.to_owned(), args));
+            calls.push((name.to_owned(), args.clone()));
         }
         Ok(match name {
             "PLAYER_PED_ID" => vec![json!(format!("{:032X}", 7))],
@@ -34,6 +34,15 @@ impl Game for FakeGame {
             "IS_MODEL_VALID" | "HAS_MODEL_LOADED" => vec![json!(true)],
             "_GET_PED_EQUIPPED_WEAPON_GUID" => vec![json!(GUID)],
             "_GET_RANDOM_POINT_NEAR_COORDS" => vec![json!(true), json!({ "struct": POINT })],
+            // A vehicle of its own for each value of the flags.
+            "GET_CLOSEST_VEHICLE" => vec![json!(format!(
+                "{:032X}",
+                VEHICLES
+                    + args
+                        .last()
+                        .and_then(|flags| flags.as_u64())
+                        .unwrap_or_default()
+            ))],
             _ => vec![],
         })
     }
@@ -74,8 +83,32 @@ impl Game for FakeGame {
             json!({"model": -2, "position": [4.0, 5.0, 6.0], "distance": 2.5}),
         ])
     }
+
+    /// Notes the read as `drivetrain`; a vehicle `GET_CLOSEST_VEHICLE` gave is in second gear,
+    /// anything else is not read.
+    fn drivetrain(
+        &self,
+        _: &str,
+        args: Vec<serde_json::Value>,
+    ) -> Result<Vec<serde_json::Value>, String> {
+        if let Ok(mut calls) = self.calls.lock() {
+            calls.push(("drivetrain".to_owned(), args.clone()));
+        }
+        let vehicle = args
+            .first()
+            .and_then(|guid| guid.as_str())
+            .unwrap_or_default();
+        let ours = u128::from_str_radix(vehicle, 16).is_ok_and(|guid| guid >= u128::from(VEHICLES));
+        Ok(vec![if ours {
+            json!({"gear": 2, "nextGear": 3, "gears": 6})
+        } else {
+            serde_json::Value::Null
+        }])
+    }
 }
 
+/// The first vehicle `GET_CLOSEST_VEHICLE` gives.
+const VEHICLES: u64 = 0x100;
 /// The weapon GUID `_GET_PED_EQUIPPED_WEAPON_GUID` writes.
 pub(super) const GUID: &str = "000000000000000A000000000000000B";
 /// The struct `_GET_RANDOM_POINT_NEAR_COORDS` leaves: the point (4, 5, 6) at offset 8.

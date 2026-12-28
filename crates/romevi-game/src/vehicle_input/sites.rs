@@ -11,6 +11,11 @@
 // contributors, 2026: only the functions ROME VI calls are kept (not the resolver, which ROME VI
 // has of its own, nor the fetch, the key range and the enable helper), named here with where each
 // is in the title.
+//
+// `GEARBOX_OF` is ported from FasterMP, https://git.gtahub.st/FasterMP/FasterMP, pull request 212,
+// commit ad5be080, by Mesyme: `mods/sixm/src/car_handling_read.rs` (`GET_C10`, `GET_C10_BYTES`, as
+// that file has them on FasterMP's main too). Changed by the ROME VI contributors, 2026: named and
+// placed with the other sites here, its kind test said with this file's entity constants.
 
 //! Where the vehicle's control component and its functions are in this build, and what its
 //! records look like. Every offset is from the title's base and holds for build 1.0.2.1 only: a
@@ -71,6 +76,23 @@ pub const STORE: Site = (
 
 /// Every function used, for the entry check.
 pub const ALL: [Site; 6] = [COMPONENT_OF, STEERING, THROTTLE, BRAKE, HANDBRAKE, STORE];
+
+/// A function of the title checked by its first twenty-four bytes: those of the component
+/// lookups are the same for their first twenty, so the last four (the low bytes of the table it
+/// reads) tell them apart.
+pub type LongSite = (u64, [u8; 24]);
+
+/// `gearbox_of(u32 vehicle_id) -> *Gearbox`: a vehicle's gearbox component, 0 for an id of
+/// another kind than a vehicle's (its first instructions test [`entity::ID_KIND_MASK`] against
+/// [`entity::ID_VEHICLE`]) or a vehicle without one (a boat, a bicycle). The gearbox natives'
+/// workers call it (`guards/gearbox.rs`, which reads the same place out of their calls).
+pub const GEARBOX_OF: LongSite = (
+    0x0505_6860,
+    [
+        0x89, 0xC8, 0x25, 0x00, 0x00, 0x3E, 0x00, 0x3D, 0x00, 0x00, 0x04, 0x00, 0x75, 0x3A, 0x81,
+        0xE1, 0xFF, 0xFF, 0x01, 0x00, 0x0F, 0xAF, 0x0D, 0x69,
+    ],
+);
 
 /// Offsets into an entity.
 pub mod entity {

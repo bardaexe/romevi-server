@@ -29,6 +29,8 @@ pub(super) const IN_GAME_SCREEN_TEXT: &str = include_str!("../ingame/screentext.
 pub(super) const IN_GAME_GFX: &str = include_str!("../ingame/gfx.lua");
 /// The in-game `MapProp` group, after the API's own file.
 pub(super) const IN_GAME_MAP_PROP: &str = include_str!("../ingame/mapprop.lua");
+/// The in-game `Drivetrain` group, after the API's own file.
+pub(super) const IN_GAME_DRIVETRAIN: &str = include_str!("../ingame/drivetrain.lua");
 
 /// The primitives of a resource's Lua state in a player's game, for the in-game API: what the
 /// helper needs, JSON, hashes and natives' names. `ingame/game.rs` adds the game's own.
@@ -80,6 +82,7 @@ pub(crate) fn load_game(resource: &Resource) -> mlua::Result<()> {
             ("screentext.lua", IN_GAME_SCREEN_TEXT),
             ("gfx.lua", IN_GAME_GFX),
             ("mapprop.lua", IN_GAME_MAP_PROP),
+            ("drivetrain.lua", IN_GAME_DRIVETRAIN),
         ])
         .collect();
     load_files(resource, &files)

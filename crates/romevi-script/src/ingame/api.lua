@@ -94,6 +94,8 @@ function P.inward(value) return inward(value, 0) end
 function P.outward(value) return outward(value, "the function's results", 0, {}) end
 -- For the other in-game files: `value` as it leaves for the page, `where` naming the call.
 function P.sending(value, where) return outward(value, where, 0, {}) end
+-- For the other in-game files: the game's own value behind a handle, or nil for what is not one.
+function P.guidOf(value) return guids[value] end
 
 -- Native (4.6) -----------------------------------------------------------------------------
 

@@ -252,6 +252,19 @@ pub trait Game: Send + Sync {
         let _ = (resource, args);
         Err("this game cannot look for the map's props".to_owned())
     }
+
+    /// A car's gears this frame (`Drivetrain.Read` in an in-game function of
+    /// `resource`): `args` is the vehicle's handle; the answer is one object (`gear`, `nextGear`,
+    /// `gears`) or null when the game cannot read that vehicle, or why not. A game
+    /// without it answers null.
+    fn drivetrain(
+        &self,
+        resource: &str,
+        args: Vec<serde_json::Value>,
+    ) -> Result<Vec<serde_json::Value>, String> {
+        let _ = (resource, args);
+        Ok(vec![serde_json::Value::Null])
+    }
 }
 
 impl Runtime {

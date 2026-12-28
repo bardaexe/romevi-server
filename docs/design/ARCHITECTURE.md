@@ -282,7 +282,8 @@ src/
                 carrier (the seat's voice lane), talk (the key), scene, settings, report,
                 effects (the server's table of voice effects, for the engine),
                 speech/ (GPL: noise suppression, levelling, the open microphone's gate)
-  ingame/       mailbox, scripts
+  ingame/       mailbox, scripts, drivetrain (a car's gears, for
+                `Drivetrain.Read`)
   gfx/          game movies: movies (the resources' movies, behind a `Player`), apply (the game's
                 Scaleform player as that `Player`), probe/ (the development probe)
   gameui/       mod.rs (GPL), menu, runner, interactions, pause/ (resources' pages in the game's

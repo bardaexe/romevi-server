@@ -6,14 +6,15 @@
 // `mods/sixm/src/carinput.rs` (`read_inputs`, `forced_in`, `waiting_value`, `write_forced`), from
 // GotTwoApples by TideOPL as FasterMP's file says (see `mod.rs`). Changed by the ROME VI
 // contributors, 2026: each call into the title goes through ROME VI's guard under the game's
-// native lock, and the waiting writes are read with the runtime's guarded read.
+// native lock, and the waiting writes are read with the runtime's guarded read. The gearbox's
+// lookup (`gearbox`, `What::Find`) is ROME VI's own, for the drivetrain reading (`drivetrain.rs`).
 
 //! The calls into the title: the component found and read, or written, under the game's native
-//! lock, as the natives that reach it are.
+//! lock, as the natives that reach it are; or the gearbox component only found, the same way.
 
 use std::ffi::c_void;
 
-use crate::image::{Image, plausible};
+use crate::image::{HEAP, Image, plausible};
 
 use super::sites::{self, Value, component, key64};
 
@@ -23,6 +24,8 @@ use super::sites::{self, Value, component, key64};
 enum What {
     Read,
     Write,
+    /// Only the component found: `component_of` is then another lookup.
+    Find,
 }
 
 /// One call into the component: the lock, the functions, the vehicle, and what comes back.
@@ -58,6 +61,7 @@ unsafe extern "C" fn run(argument: *mut c_void) {
             match call.what {
                 What::Read => read_into(call, found),
                 What::Write => store(call, found),
+                What::Find => {}
             }
         }
         release(call.lock);
@@ -201,4 +205,16 @@ pub(super) fn forced_in(entries: &[u8], key: u64) -> Option<usize> {
                     == sites::FORCED.to_le_bytes()
         })
         .map(|index| index * component::WAITING_SIZE)
+}
+
+/// The gearbox component of vehicle `id` ([`sites::GEARBOX_OF`]); none when it has none.
+///
+/// # Safety
+/// As [`guarded`], with [`sites::GEARBOX_OF`] checked too.
+pub(super) unsafe fn gearbox(image: &Image, id: u32) -> Option<u64> {
+    let mut finding = call(image, id, What::Find, [0; 4]);
+    finding.component_of = image.at(sites::GEARBOX_OF.0);
+    // SAFETY: the caller's promise.
+    let done = unsafe { guarded(image, &mut finding) };
+    (done && HEAP.contains(&finding.component)).then_some(finding.component)
 }

@@ -5,6 +5,7 @@
 //! the server sends them and what they give back; [`scripts`] runs them in the Lua runtime in
 //! the framework's tick; [`screen_text`] keeps their texts on the screen and draws them.
 
+mod drivetrain;
 mod effects;
 pub(crate) mod mailbox;
 pub(crate) mod screen_text;
