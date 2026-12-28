@@ -136,6 +136,7 @@ mod tests {
             entities: Vec::new(),
             others: Vec::new(),
             server_clock: Some(SERVER_CLOCK),
+            shared_clock: None,
         }
     }
 
