@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The world as the registry sees it: players' places, life and buckets, entities' places.
+use romevi_session::entity::Kind;
 use romevi_session::gameui::Target;
 
 /// A player as the registry needs them.
@@ -27,10 +28,21 @@ pub(crate) struct EntityView {
     pub bucket: u32,
 }
 
+/// A shared entity somewhere near a player, for the interactions on every one of a kind.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Nearby {
+    pub id: u32,
+    pub kind: Kind,
+    pub model: u64,
+    pub seen: EntityView,
+}
+
 /// The world as the server has it now.
 pub(crate) trait View {
     fn player(&self, id: u64) -> Option<PlayerView>;
     fn entity(&self, id: u32) -> Option<EntityView>;
+    /// The shared entities in `bucket` whose place is within `radius` of `at`.
+    fn near(&self, at: [f32; 3], radius: f32, bucket: u32) -> Vec<Nearby>;
     /// Every player connected.
     fn players(&self) -> Vec<u64>;
 }
@@ -70,12 +82,21 @@ pub(super) fn turned(offset: [f32; 3], [pitch, roll, yaw]: [f32; 3]) -> [f32; 3]
 pub(super) fn target_position(view: &dyn View, target: &Target) -> Option<[f32; 3]> {
     match *target {
         Target::Position(position) => Some(position),
-        Target::Entity { id, offset } => view
-            .entity(id)
-            .map(|e| plus(e.position, turned(offset, e.rotation))),
-        Target::Player { id, offset } => view
-            .player(id)
-            .and_then(|p| Some(plus(p.position?, turned(offset, [0.0, 0.0, p.heading])))),
+        Target::Entity { id, offset } => view.entity(id).map(|e| on_entity(&e, offset)),
+        Target::Player { id, offset } => view.player(id).and_then(|p| on_player(&p, offset)),
         Target::Model { .. } => None,
     }
+}
+
+/// `offset` on an entity, in the world.
+pub(super) fn on_entity(entity: &EntityView, offset: [f32; 3]) -> [f32; 3] {
+    plus(entity.position, turned(offset, entity.rotation))
+}
+
+/// `offset` on a player, in the world; none before their first report.
+pub(super) fn on_player(player: &PlayerView, offset: [f32; 3]) -> Option<[f32; 3]> {
+    Some(plus(
+        player.position?,
+        turned(offset, [0.0, 0.0, player.heading]),
+    ))
 }

@@ -9,8 +9,10 @@ use std::time::Instant;
 use romevi_session::gameui::{Support, Target};
 use romevi_session::packet::ToClient;
 
+use super::asking::{Answer, AskKey};
 use super::dialogs::OpenDialog;
-use super::interactions::Entry;
+use super::faces::{Face, FaceKey, Whom};
+use super::interactions::{Entry, On};
 use super::menus::OpenMenu;
 use super::pause::Pause;
 use super::view::View;
@@ -20,10 +22,12 @@ const MAX_WAITING: usize = 8192;
 
 #[derive(Default)]
 pub(super) struct PlayerUi {
-    /// The interactions this player's game has, and the version it was sent.
-    pub(super) sent: BTreeMap<u32, u64>,
-    /// When they last used each interaction (a use that counted).
-    pub(super) uses: BTreeMap<u32, Instant>,
+    /// The prompts this player's game has, by the number it knows them by.
+    pub(super) faces: BTreeMap<u32, Face>,
+    /// When they last used each (a use that counted).
+    pub(super) uses: BTreeMap<FaceKey, Instant>,
+    /// What the resources last said of the options near them.
+    pub(super) answers: BTreeMap<AskKey, Answer>,
     pub(super) menu: Option<OpenMenu>,
     pub(super) dialog: Option<OpenDialog>,
     pub(super) notices: VecDeque<Instant>,
@@ -40,8 +44,14 @@ impl PlayerUi {
 /// What resources are to hear, as the hooks' ids and arguments.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Fired {
-    /// `Interaction.OnUsed(interaction, player, position)`.
-    Used { id: u32, player: u64, at: [f32; 3] },
+    /// An option's `action` and `Interaction.OnUsed(interaction, player, position, ...)`; first
+    /// its `canInteract`, when it `asks`.
+    Used {
+        key: AskKey,
+        player: u64,
+        at: [f32; 3],
+        asks: bool,
+    },
     /// `Menu.OnSelected(menu, player, selection)`: `row` from 0.
     Selected { menu: u32, player: u64, row: u32 },
     /// `Menu.OnHighlighted`.
@@ -69,10 +79,9 @@ impl Fired {
     pub(crate) fn hook(&self) -> (&'static str, Vec<serde_json::Value>) {
         use serde_json::json;
         match *self {
-            Fired::Used { id, player, at } => (
-                "Interaction.OnUsed",
-                vec![json!(id), json!(player), json!(at)],
-            ),
+            Fired::Used {
+                key, player, at, ..
+            } => ("Interaction.OnUsed", option_args(player, key, Some(at))),
             Fired::Selected { menu, player, row } => (
                 "Menu.OnSelected",
                 vec![json!(menu), json!(player), json!(row + 1)],
@@ -103,6 +112,34 @@ impl Fired {
     }
 }
 
+/// What the hooks about an option are given: the interaction, the player, where, the option's
+/// key, and which entity or player of many it is on.
+pub(crate) fn option_args(
+    player: u64,
+    (id, whom, option): AskKey,
+    at: Option<[f32; 3]>,
+) -> Vec<serde_json::Value> {
+    use serde_json::json;
+    let (entity, other) = match whom {
+        Whom::Own => (None, None),
+        Whom::Entity(entity) => (Some(entity), None),
+        Whom::Player(other) => (None, Some(other)),
+    };
+    vec![
+        json!(id),
+        json!(player),
+        json!(at),
+        json!(option),
+        json!(entity),
+        json!(other),
+    ]
+}
+
+/// The internal hook an option's `canInteract` answers.
+pub(crate) const CAN_INTERACT: &str = "romevi:canInteract";
+/// The internal hook that runs an option's `action`.
+pub(crate) const ACTION: &str = "romevi:interactionAction";
+
 /// The internal hook `Dialog.Ask`'s promises listen on.
 pub(crate) const DIALOG_ANSWERED: &str = "romevi:dialogAnswered";
 
@@ -119,6 +156,8 @@ pub(crate) struct Registry {
     pub(super) players: BTreeMap<u64, PlayerUi>,
     pub(super) out: Vec<(u64, ToClient)>,
     pub(super) fired: Vec<Fired>,
+    /// The options to ask about: when each was last asked, for whom.
+    pub(super) due: Vec<(Option<Instant>, u64, AskKey)>,
     /// Uses that did not count since the last [`Registry::take_refused`], for the log.
     pub(super) refused: u64,
     /// The pause menu's entries and pages.
@@ -182,7 +221,7 @@ impl Registry {
         state.support = Some(support);
         if !support.interactions {
             // Taken away in the game at the next maintain; nothing more is sent.
-            state.sent.clear();
+            state.faces.clear();
         }
     }
 
@@ -202,6 +241,7 @@ impl Registry {
         for entry in self.interactions.values_mut() {
             entry.overrides.remove(&player);
             entry.labels.remove(&player);
+            entry.inside.remove(&player);
         }
     }
 
@@ -282,10 +322,10 @@ impl Registry {
         let lost: Vec<u32> = self
             .interactions
             .iter()
-            .filter(|(_, entry)| match entry.spec.target {
-                Target::Position(_) | Target::Model { .. } => false,
-                Target::Entity { id, .. } => view.entity(id).is_none(),
-                Target::Player { id, .. } => view.player(id).is_none(),
+            .filter(|(_, entry)| match entry.spec.on {
+                On::One(Target::Entity { id, .. }) => view.entity(id).is_none(),
+                On::One(Target::Player { id, .. }) => view.player(id).is_none(),
+                _ => false,
             })
             .map(|(id, _)| *id)
             .collect();
@@ -293,12 +333,15 @@ impl Registry {
             self.interactions.remove(&id);
         }
         self.pause.maintain(&connected, now);
+        self.due.clear();
+        let scene = self.scene(view);
         for player in connected {
             let Some(seen) = view.player(player) else {
                 continue;
             };
             self.maintain_menu(view, now, player, &seen);
-            self.stream(view, player, &seen);
+            self.maintain_list(view, player, &seen);
+            self.stream(view, &scene, now, (player, &seen));
         }
     }
 }

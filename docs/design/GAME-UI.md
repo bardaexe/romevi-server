@@ -145,6 +145,10 @@ down `4403F97F`, accept `43DBF61F`, cancel `308588E6`.
   lasts the session, and `IS_PLAYER_CONTROL_ON(id)` is checked each second: one that is gone is
   made again.
 
+- **Several options** open to a player are one prompt; its press opens the list menu (5.2) with an
+  option a row, hung at the interaction. The server drives both (`world/gameui/faces.rs`,
+  `uses.rs`), so the game has nothing of its own for it.
+
 ### 5.2 The list menu
 
 One menu at a time per game, run by the framework: it reads the menu buttons itself, keeps the

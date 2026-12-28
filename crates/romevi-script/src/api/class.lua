@@ -217,6 +217,9 @@ local THREADS = 'a handler, a command, a timer, Thread.Create or the top level o
 -- call in the error when it cannot wait.
 function api.Wait(ms, where)
     if not api.CanWait() then
+        if P.handling and P.handling.answers then
+            fail('%s: canInteract has to answer at once, so it cannot wait', where)
+        end
         if P.stopping then
             fail('%s: the resource is stopping, so Resource.OnStopping handlers cannot wait', where)
         end

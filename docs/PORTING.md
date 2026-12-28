@@ -236,6 +236,9 @@ has every argument and result.
 | `SetEntityVisible(entity, false)`, to hide a player or an entity from others | `player:SetHidden(hidden)`, `entity:SetHidden(hidden)` | On the server: sent to no game, so nothing can show it. Their own game still draws them. |
 | `AttachEntityToEntity`, `DetachEntity` | `object:AttachTo(target, options)`, `vehicle:AttachTo`, `player:AttachTo` | Once, on the server: every game shows it, later ones too. `Detach()` lets go. |
 | `SetEntityCollision(object, false)` | `object:SetCollision(on)` | For objects; freeze it too. |
+| Target options with `canInteract` and `onSelect` or `action` | `Interaction.Create` with a list of options | `id`, `label`, `canInteract`, `action`, `data` for each. Both functions run on the server. |
+| A target on every vehicle, ped or player | `Interaction.CreateOnEvery` | `'Vehicle'`, `'Ped'`, `'Object'` or `'Player'`. |
+| A target zone | `Interaction.Create(area, options)` | An `Area`, or a place with a `radius`. |
 | A target on a prop model (`addModel`, `AddTargetModel`) | `Interaction.CreateOnModel(model, options)` | Each game finds the objects; `Interaction.OnUsed` gives the place used. One for each model. |
 | `FreezeEntityPosition(vehicle, on)` | `vehicle:SetFrozen(on)` | Peds, objects and players have their own `SetFrozen`. |
 | `SetEntityInvincible(vehicle, on)` | `vehicle:SetInvincible(on)` | Once, on the server. |

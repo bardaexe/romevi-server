@@ -240,6 +240,9 @@ has every argument and result.
 | `SetEntityVisible(entity, false)`, to hide a player or an entity from others | [`player:SetHidden(hidden)`](ref:method/Player:SetHidden), [`entity:SetHidden(hidden)`](ref:method/Entity:SetHidden) | On the server: sent to no game, so nothing can show it. Their own game still draws them. |
 | `AttachEntityToEntity`, `DetachEntity` | [`object:AttachTo(target, options)`](ref:method/Object:AttachTo), [`vehicle:AttachTo`](ref:method/Vehicle:AttachTo), [`player:AttachTo`](ref:method/Player:AttachTo) | Once, on the server: every game shows it, later ones too. `Detach()` lets go. |
 | `SetEntityCollision(object, false)` | [`object:SetCollision(on)`](ref:method/Object:SetCollision) | For objects; freeze it too. |
+| Target options with `canInteract` and `onSelect` or `action` | [`Interaction.Create`](ref:function/Interaction.Create) with a list of options | `id`, `label`, `canInteract`, `action`, `data` for each. Both functions run on the server. |
+| A target on every vehicle, ped or player | [`Interaction.CreateOnEvery`](ref:function/Interaction.CreateOnEvery) | `'Vehicle'`, `'Ped'`, `'Object'` or `'Player'`. |
+| A target zone | `Interaction.Create(area, options)` | An `Area`, or a place with a `radius`. |
 | A target on a prop model (`addModel`, `AddTargetModel`) | [`Interaction.CreateOnModel(model, options)`](ref:function/Interaction.CreateOnModel) | Each game finds the objects; `Interaction.OnUsed` gives the place used. One for each model. |
 | `FreezeEntityPosition(vehicle, on)` | [`vehicle:SetFrozen(on)`](ref:method/Vehicle:SetFrozen) | Peds, objects and players have their own `SetFrozen`. |
 | `SetEntityInvincible(vehicle, on)` | [`vehicle:SetInvincible(on)`](ref:method/Vehicle:SetInvincible) | Once, on the server. |

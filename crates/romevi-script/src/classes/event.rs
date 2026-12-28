@@ -296,6 +296,61 @@ impl Runtime {
         })
     }
 
+    /// Run hook `id` in one resource only, its errors named `what` in the log.
+    pub fn fire_in(
+        &mut self,
+        resource: &str,
+        (id, what): (&str, &str),
+        args: &[serde_json::Value],
+    ) {
+        let (_, errors) = self.ask_in(resource, (id, what), args);
+        for error in errors {
+            self.record(error);
+        }
+    }
+
+    /// Ask one resource a question by hook `id`: whether its handler returned true, or none when
+    /// it failed, ran too long, or the resource has no handler. `what` names it in the log;
+    /// `quiet`: the log was told of its errors before.
+    pub fn question(
+        &mut self,
+        resource: &str,
+        (id, what): (&str, &str),
+        args: &[serde_json::Value],
+        quiet: bool,
+    ) -> Option<bool> {
+        let (said, errors) = self.ask_in(resource, (id, what), args);
+        let failed = said.is_none() || !errors.is_empty();
+        if !quiet {
+            for error in errors {
+                self.record(error);
+            }
+        }
+        said.filter(|_| !failed).map(|said| said.agreed)
+    }
+
+    fn ask_in(
+        &self,
+        name: &str,
+        (id, what): (&str, &str),
+        args: &[serde_json::Value],
+    ) -> (Option<Said>, Vec<String>) {
+        let Some(resource) = self.resources.get(name) else {
+            return (None, Vec::new());
+        };
+        let lua = &resource.vm.lua;
+        let args = args.iter().map(|arg| crate::to_lua(lua, arg));
+        let (said, errors) = match args.collect::<mlua::Result<MultiValue>>() {
+            Ok(args) => {
+                let (said, errors) = fire_hook(resource, name, id, args);
+                (Some(said), errors)
+            }
+            Err(error) => (None, vec![crate::failure::with_traceback(name, id, &error)]),
+        };
+        let named = |error: String| error.replacen(id, what, 1);
+        (said, errors.into_iter().map(named).collect())
+    }
+
     /// [`Runtime::fire`] with arguments made for each resource.
     pub(crate) fn fire_with(
         &mut self,

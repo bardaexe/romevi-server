@@ -6,6 +6,7 @@
 
 use super::Host;
 use crate::resources::api::player;
+use crate::world::gameui::{ACTION, ASK_TIME, AskKey, CAN_INTERACT, Fired, Question, option_args};
 use std::time::Instant;
 
 impl Host {
@@ -55,8 +56,71 @@ impl Host {
             }
         }
         for fired in fired {
+            if let Fired::Used {
+                key,
+                player,
+                at,
+                asks,
+            } = fired
+                && !self.ui_use_option(key, player, at, asks)
+            {
+                continue;
+            }
             let (hook, args) = fired.hook();
             self.runtime.fire(hook, &args);
+        }
+    }
+
+    /// `player` uses an option: its resource is asked once more, then its `action` runs. False
+    /// when the resource says no: nobody hears of the use then.
+    fn ui_use_option(&mut self, key: AskKey, player: u64, at: [f32; 3], asks: bool) -> bool {
+        let question =
+            crate::resources::gameui::lock(&self.ui)
+                .registry
+                .question(player, key, Some(at));
+        // Its interaction or option went since.
+        let Some(question) = question else {
+            return false;
+        };
+        if asks && !self.ui_ask(&question, Instant::now()) {
+            return false;
+        }
+        self.runtime.fire_in(
+            &question.resource,
+            (ACTION, &option_name(&question)),
+            &option_args(player, key, Some(at)),
+        );
+        true
+    }
+
+    /// Ask a resource whether an option is for a player: yes only when its function returned
+    /// true. One that fails is told to the log once.
+    fn ui_ask(&mut self, question: &Question, now: Instant) -> bool {
+        let args = option_args(question.player, question.key, question.place);
+        let what = format!("{}, canInteract", option_name(question));
+        let said = self.runtime.question(
+            &question.resource,
+            (CAN_INTERACT, &what),
+            &args,
+            question.told,
+        );
+        let mut state = crate::resources::gameui::lock(&self.ui);
+        let registry = &mut state.registry;
+        registry.answer(question.player, question.key, said, now);
+        said == Some(true)
+    }
+
+    /// Ask what is due, as long as [`ASK_TIME`] allows: the rest is due again at the next step.
+    fn ui_ask_due(&mut self, now: Instant) {
+        let questions = crate::resources::gameui::lock(&self.ui)
+            .registry
+            .take_questions();
+        let began = Instant::now();
+        for question in questions {
+            self.ui_ask(&question, now);
+            if began.elapsed() >= ASK_TIME {
+                break;
+            }
         }
     }
 
@@ -81,6 +145,7 @@ impl Host {
             registry.maintain(&live, now);
             (registry.take_refused(), registry.pause.take_dropped(now))
         };
+        self.ui_ask_due(now);
         if dropped > 0 {
             debug!(
                 "resource",
@@ -94,4 +159,9 @@ impl Host {
             );
         }
     }
+}
+
+/// An option as the log names it.
+fn option_name(question: &Question) -> String {
+    format!("interaction {}, option '{}'", question.key.0, question.name)
 }

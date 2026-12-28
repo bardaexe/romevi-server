@@ -1,11 +1,9 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
 -- SPDX-License-Identifier: MIT
 
--- coffee-shop: walk to the counter, press the use key, choose a coffee.
+-- coffee-shop: walk to the counter, press the use key, choose what to do, then a coffee.
 
 local COUNTER = Vector3(-990.0, -2700.0, 20.0)
-
-local counter = Interaction.Create(COUNTER, { label = 'Buy a coffee', radius = 2.0 })
 
 local menu = Menu.Create({
     title = 'Coffee',
@@ -17,10 +15,25 @@ local menu = Menu.Create({
     },
 })
 
-Interaction.OnUsed(function(interaction, player)
-    if interaction ~= counter then return end
-    menu:Open(player, { at = counter })
-end)
+Interaction.Create(COUNTER, {
+    {
+        id = 'buy_coffee', label = 'Buy a coffee', radius = 2.0,
+        action = function(player, interaction)
+            menu:Open(player, { at = interaction })
+        end,
+    },
+    {
+        id = 'ask_credit', label = 'Ask for credit', radius = 2.0, data = { most = 3 },
+        -- Only for who has almost nothing left.
+        canInteract = function(player, interaction, option)
+            local cash = player:GetCash()
+            return cash ~= nil and cash < option.data.most
+        end,
+        action = function(player)
+            player:Notify('No credit here.', { kind = 'toast' })
+        end,
+    },
+}, { label = 'Coffee counter' })
 
 Menu.OnSelected(function(m, player, selection)
     if m ~= menu then return end

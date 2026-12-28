@@ -34,23 +34,133 @@ answer `false, 'unsupported'`.
 
 ```lua
 local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
-    label = 'Buy a coffee',
-    radius = 2.0,
+    {
+        id = 'buy_coffee',
+        label = 'Buy a coffee',
+        data = { price = 4 },
+        action = function(player, interaction, option)
+            if player:RemoveCash(option.data.price) then
+                player:Notify('Here you go.')
+            end
+        end,
+    },
+    {
+        id = 'rob',
+        label = 'Rob the till',
+        canInteract = function(player)
+            return player:GetWeapon() ~= nil
+        end,
+        action = function(player)
+            print(player.Name, 'robs the till')
+        end,
+    },
 })
-
-Interaction.OnUsed(function(interaction, player)
-    if interaction ~= counter then return end
-    player:Notify('Here you go.')
-end)
 ```
+
+The first argument is what it is on, the second a **list of options**: what a player can do there.
+
+- **One option open to the player** is a prompt with its words. They press the key, or hold it when
+  the option has a `hold`.
+- **Several** are one prompt, `Interact` or the words you set, that opens the game's list menu with
+  them. The player chooses with the game's menu keys, the mouse wheel or the pad. The list follows what changes while it is open.
+
+An option:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `id` | made up | Its name in your code: a string or a whole number, once in an interaction. |
+| `label` | | The words, 1 to 60 bytes. |
+| `description` | | A second line in the list of several, up to 120 bytes. |
+| `canInteract` | | A function: whether this player may use it ([below](#who-may-use-an-option)). |
+| `action` | | A function: what happens when a player uses it. It runs on the server and may wait. |
+| `data` | `{}` | A table with whatever you want to keep with it. It never leaves the server. |
+| `hold` | `0` | 0 for a press, or 200 to 10000 milliseconds the player holds the key. In the list of several it is chosen with a press. |
+| `radius` | `1.5` | How near a player must be, 0.5 to 10 metres. On every vehicle 3, counted from its middle. |
+| `enabled` | `true` | Shown at all. |
+| `visibleTo` | everyone | A player or a list of players who see it. |
+| `onFoot` | `true` | Hidden from players in a vehicle. |
+
+What counts for the whole interaction goes in a third table:
+`Interaction.Create(target, options, { offset = Vector3(0.0, 0.5, 1.0), label = 'Counter' })`.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `label` | `'Interact'` | The words of the prompt that opens the list of several. |
+| `offset` | | On a vehicle, ped, object, player or a model's object: where on it, in metres to its right, its front and up. It turns with it. |
+| `facing` | `true` | `false` shows it as a button prompt while the player is in reach, wherever they look. |
+| `bucket` | every bucket | A routing bucket. |
+| `enabled` | `true` | Shown at all. |
+| `visibleTo` | everyone | A player or a list of players who see it. |
+
+`action`, `canInteract` and the hook are given the player, the interaction, the option and what it
+is on:
+
+```lua
+action = function(player, interaction, option, target)
+    print(player.Name, option.id, option.data.price, target)
+end
+```
+
+`target` is the vehicle, ped, object, player or area, or the place as a `Vector3`. An error in an `action`
+is written to the log with your resource, the interaction and the option's id.
+
+### What it can be on
+
+| Call | Where players see it |
+| --- | --- |
+| `Interaction.Create(position, options)` | At a place, a `Vector3`. |
+| `Interaction.Create(entity, options)` | On a shared vehicle, ped or object. |
+| `Interaction.Create(player, options)` | On a player: the others see it. |
+| `Interaction.Create(area, options)` | Everywhere in an [`Area`](ref:class/Area), as a button prompt. |
+| [`Interaction.CreateOnEvery(kind, options)`](ref:function/Interaction.CreateOnEvery) | On every shared `'Vehicle'`, `'Ped'` or `'Object'`, or every other `'Player'`: the four nearest in reach. |
+| [`Interaction.CreateOnModel(model, options)`](ref:function/Interaction.CreateOnModel) | On every object, vehicle and ped of a model ([below](#on-every-object-of-a-model)). |
+
+```lua
+Interaction.CreateOnEvery('Vehicle', {
+    {
+        id = 'lock',
+        label = 'Lock or unlock',
+        canInteract = function(player, interaction, option, vehicle)
+            return vehicle:GetData('owner') == player.Id
+        end,
+        action = function(player, interaction, option, vehicle)
+            vehicle:SetLocked(not vehicle:IsLocked())
+        end,
+    },
+})
+```
+
+For one part of a vehicle or a ped, such as its boot, use `offset`.
+
+### Who may use an option
+
+`canInteract` answers whether a player may use the option now. Only `true` is a yes. It runs on the
+server, so your own tables, a player's job or their cash are at hand and nobody can fake the answer.
+
+It is not asked every frame:
+
+- when the player comes within 4 m of the option's radius, so the answer is there when they arrive;
+- again each second while they are near;
+- and always once more right before `action`. A no then means nothing happens, and the option goes.
+
+Until the first answer the option is hidden. When something it looks at changed and players should see it right away,
+call [`interaction:Refresh()`](ref:method/Interaction:Refresh).
+
+Keep it short: compare values you have. It cannot wait, so read from the database before and keep the
+result. One that raises an error, waits or runs too long is a no: the log says so once, and it is asked again
+ten seconds later. All `canInteract` of a server share a small part of its time. When there are more
+questions than fit, the answers get older than a second; the server doesn't get slower.
+
+### Changing one
 
 | Call | Returns | Meaning |
 | --- | --- | --- |
-| [`Interaction.Create(target, options)`](ref:function/Interaction.Create) | `Interaction` | A new interaction at a place (`Vector3`), on a shared vehicle, ped or object, or on a player. |
-| [`Interaction.CreateOnModel(model, options)`](ref:function/Interaction.CreateOnModel) | `Interaction` | A new interaction on every object of a model ([below](#on-every-object-of-a-model)). |
-| [`Interaction.Get(id)`](ref:function/Interaction.Get) | `Interaction?` | This resource's interaction with this id. |
-| [`Interaction.All()`](ref:function/Interaction.All) | `Interaction[]` | Every interaction of this resource. |
-| [`interaction:SetLabel(text)`](ref:method/Interaction:SetLabel) | `boolean` | New words; the games showing it follow. |
+| [`interaction:GetOptions()`](ref:method/Interaction:GetOptions) | `InteractionOption[]` | Its options, in order. |
+| [`interaction:GetOption(id)`](ref:method/Interaction:GetOption) | `InteractionOption?` | One of them. Its `data` may be changed in place. |
+| [`interaction:AddOption(option)`](ref:method/Interaction:AddOption) | `InteractionOption?` | One more, last in the list. |
+| [`interaction:SetOption(id, changes)`](ref:method/Interaction:SetOption) | `boolean` | Changes what is given: words, `hold`, `canInteract` and so on. `false` takes a function away. |
+| [`interaction:RemoveOption(id)`](ref:method/Interaction:RemoveOption) | `boolean` | Takes one away. |
+| [`interaction:SetLabel(text)`](ref:method/Interaction:SetLabel) | `boolean` | New words for its prompt; the games showing it follow. |
 | [`interaction:SetLabelFor(player, text)`](ref:method/Interaction:SetLabelFor) | `boolean` | Other words for one player; `nil` gives them the interaction's own again. |
 | [`interaction:SetEnabled(on)`](ref:method/Interaction:SetEnabled) | `boolean` | Shows it, or hides it from everyone. |
 | [`interaction:SetEnabledFor(player, on)`](ref:method/Interaction:SetEnabledFor) | `boolean` | Shows it to one player, or hides it from them; `nil` follows `SetEnabled` again. |
@@ -58,27 +168,26 @@ end)
 | [`interaction:SetBucket(bucket)`](ref:method/Interaction:SetBucket) | `boolean` | Only players in this routing bucket see it. |
 | [`interaction:Delete()`](ref:method/Interaction:Delete) | `boolean` | Takes it away from every game. |
 
-The options:
+[`Interaction.Get(id)`](ref:function/Interaction.Get) and [`Interaction.All()`](ref:function/Interaction.All)
+find this resource's interactions.
 
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `label` | | The words, 1 to 60 bytes. |
-| `hold` | `0` | 0 for a press, or 200 to 10000 milliseconds the player holds the key. |
-| `radius` | `1.5` | How near a player must be, 0.5 to 10 metres. |
-| `offset` | | On a vehicle, ped, object, player or a model's object: where on it, in metres to its right, its front and up. It turns with it. |
-| `enabled` | `true` | Shown at all. |
-| `visibleTo` | everyone | A player or a list of players who see it. |
-| `bucket` | every bucket | A routing bucket. |
-| `facing` | `true` | `false` shows it as a button prompt while the player is in reach, wherever they look. |
-| `onFoot` | `true` | Hidden from players in a vehicle. |
+### One hook for all
 
-[`Interaction.OnUsed(interaction, player, position)`](ref:hook/Interaction.OnUsed) runs when a player used
-one of this resource's interactions and the server agreed: it is there and enabled, that player
-may see it, they are spawned, alive, on foot when it asks, within its radius (and 2 m of slack)
-by the server's own place for them, and its hold (at least 250 ms) has passed since their last
-use of it. Charge money, give items and open menus in the hook, on the server.
+[`Interaction.OnUsed(interaction, player, position, option, target)`](ref:hook/Interaction.OnUsed) runs
+after the option's `action`, for every interaction of this resource. Use it when many share what they do:
 
-An interaction on a vehicle, ped, object or player goes when they go, and all of a resource's go
+```lua
+Interaction.OnUsed(function(interaction, player, position, option)
+    print(player.Name, 'used', option.id, 'at', position)
+end)
+```
+
+Both run only when the server agreed: the interaction is there and enabled, that player may see it,
+`canInteract` said yes, they are spawned, alive, on foot when it asks, within the radius (and 2 m of slack)
+by the server's own place for them, and the hold (at least 250 ms) has passed since their last use
+of it.
+
+An interaction goes when its vehicle, ped, object, player or area goes, and all of a resource's go
 when it stops. A game is sent the 64 nearest within 60 m. The owner sets how many a server and a
 resource may have with `interaction_limit` and `interaction_resource_limit` in `server.toml` (2048
 and 256).
@@ -94,11 +203,11 @@ local SCREEN = Vector3(0.0, 0.3, 1.2)
 local MACHINES = { 'the_first_model', 'the_second_model' }   -- your models' names
 
 for _, model in ipairs(MACHINES) do
-    Interaction.CreateOnModel(model, { label = 'Use the machine', offset = SCREEN })
+    Interaction.CreateOnModel(model, { { id = 'use', label = 'Use the machine' } }, { offset = SCREEN })
 end
 
-Interaction.OnUsed(function(interaction, player, position)
-    print(player.Name, 'used', interaction:GetLabel(), 'at', position)
+Interaction.OnUsed(function(interaction, player, position, option)
+    print(player.Name, 'used', option.id, 'at', position)
 end)
 ```
 
@@ -106,7 +215,10 @@ The player's game finds the objects, because the server does not know what stand
 `position` is what that game says, and the server checks only that the player is there: a modified game
 could claim a machine where none is. When that matters, compare `position` with places you know. For a
 menu there, pass it: `menu:Open(player, { at = position })`. Only objects the game keeps as objects count;
-a thing that is part of a building does not. A game has at most 64 of these, the first made.
+a thing that is part of a building does not. Shared vehicles and peds of the model have the prompt too. A game has at most 64 of these, the first made.
+
+The server doesn't know who is near such an object. So `canInteract` is asked about every player, every
+five seconds and without a `target`, and once more with the place right before `action`.
 
 ## Menus
 

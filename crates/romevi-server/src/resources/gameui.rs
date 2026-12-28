@@ -19,8 +19,9 @@ use romevi_session::entity::EntityId;
 
 use super::api::{dialog, interaction, menu, notice, pauseentry, pausemenu, pausepage};
 use crate::app::Hub;
+use crate::world::entities::{Entity, distance};
 use crate::world::gameui::pause;
-use crate::world::gameui::{EntityView, PlayerView, Refused, Registry, View};
+use crate::world::gameui::{EntityView, Nearby, PlayerView, Refused, Registry, View};
 
 /// The registry and the players as it last saw them.
 #[derive(Default)]
@@ -42,16 +43,34 @@ pub(super) struct Live<'a> {
     pub world: Option<Arc<Hub>>,
 }
 
+/// An entity as the registry sees it.
+fn seen(entity: &Entity) -> EntityView {
+    EntityView {
+        position: entity.position(),
+        rotation: entity.body.unpack().map_or([0.0; 3], |body| body.rotation),
+        bucket: entity.bucket,
+    }
+}
+
 impl View for Live<'_> {
     fn player(&self, id: u64) -> Option<PlayerView> {
         self.players.get(&id).copied()
     }
     fn entity(&self, id: u32) -> Option<EntityView> {
         let world = self.world.as_ref()?;
-        world.with_entity(EntityId::new(u64::from(id))?, |entity| EntityView {
-            position: entity.position(),
-            rotation: entity.body.unpack().map_or([0.0; 3], |body| body.rotation),
-            bucket: entity.bucket,
+        world.with_entity(EntityId::new(u64::from(id))?, seen)
+    }
+    fn near(&self, at: [f32; 3], radius: f32, bucket: u32) -> Vec<Nearby> {
+        let Some(world) = self.world.as_ref() else {
+            return Vec::new();
+        };
+        world.entities_near(at, radius, |entity| {
+            (entity.bucket == bucket && distance(at, entity.position()) <= radius).then(|| Nearby {
+                id: entity.id.get(),
+                kind: entity.kind,
+                model: entity.model,
+                seen: seen(entity),
+            })
         })
     }
     fn players(&self) -> Vec<u64> {

@@ -19,9 +19,13 @@
 //! [`Registry::take_fired`].
 //!
 //! Here: the world as the registry sees it (`view`), the registry and what it hands out
-//! (`registry`), and its parts: `interactions`, `menus`, `dialogs`, `notices` and `pause` (the
+//! (`registry`), and its parts: `interactions` (what resources made), `faces` (what each game is
+//! sent of them), `asking` (an option's `canInteract`), `uses` (a press, the list of options),
+//! `menus`, `dialogs`, `notices` and `pause` (the
 //! pause menu's entries and pages).
+mod asking;
 mod dialogs;
+mod faces;
 mod interactions;
 mod menus;
 mod notices;
@@ -29,16 +33,18 @@ pub(crate) mod pause;
 mod registry;
 #[cfg(test)]
 mod tests;
+mod uses;
 mod view;
 
 use std::time::Duration;
 
 use crate::config::{Setting, Takes, Value, place};
 
-pub(crate) use interactions::Spec;
+pub(crate) use asking::{ASK_TIME, AskKey, Question};
+pub(crate) use interactions::{Choice, Every, On, Spec};
 pub(crate) use menus::Anchor;
-pub(crate) use registry::{Refused, Registry};
-pub(crate) use view::{EntityView, PlayerView, View};
+pub(crate) use registry::{ACTION, CAN_INTERACT, Fired, Refused, Registry, option_args};
+pub(crate) use view::{EntityView, Nearby, PlayerView, View};
 
 /// How often the host runs [`Registry::maintain`].
 pub(crate) const MAINTAIN_EVERY: Duration = Duration::from_millis(100);
@@ -49,6 +55,16 @@ pub(crate) const STREAM_RADIUS: f32 = 60.0;
 pub(crate) const USE_SLACK: f32 = 2.0;
 /// The shortest time between two uses of one interaction by one player.
 pub(crate) const MIN_USE_GAP: Duration = Duration::from_millis(250);
+/// How far past an option's radius a player is when its resource is first asked whether it is
+/// for them: far enough that the answer is there when they arrive.
+pub(crate) const ASK_AHEAD: f32 = 4.0;
+/// How often a resource is asked again about an option while the player stays near.
+pub(crate) const ASK_EVERY: Duration = Duration::from_secs(1);
+/// The same for one on a model's objects: the server doesn't know who is near one, so it asks
+/// about everyone.
+pub(crate) const ASK_MODELS_EVERY: Duration = Duration::from_secs(5);
+/// The same after its function failed.
+pub(crate) const ASK_FAILED_EVERY: Duration = Duration::from_secs(10);
 /// How far a player may go from where a menu hangs before it closes.
 pub(crate) const MENU_REACH: f32 = 5.0;
 /// Highlight reports a player's game may make in a second.

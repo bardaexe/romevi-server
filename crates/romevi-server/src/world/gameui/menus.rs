@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use romevi_session::gameui::{self as wire, Closed, Row, Support};
 use romevi_session::packet::ToClient;
 
+use super::faces::Whom;
 use super::registry::{Fired, PlayerUi, Refused, Registry};
 use super::view::{PlayerView, View, distance};
 use super::{HIGHLIGHTS_PER_SECOND, MENU_REACH};
@@ -28,6 +29,32 @@ pub(super) struct OpenMenu {
     pub(super) disabled: Vec<bool>,
     pub(super) at: Option<Anchor>,
     pub(super) highlights: VecDeque<Instant>,
+    /// For the options of an interaction: which.
+    pub(super) listed: Option<Listed>,
+}
+
+/// The options of an interaction in the list menu.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Listed {
+    pub(super) interaction: u32,
+    pub(super) whom: Whom,
+    pub(super) at: [f32; 3],
+    /// The option of each row.
+    pub(super) options: Vec<u32>,
+}
+
+impl OpenMenu {
+    pub(super) fn new(resource: String, menu: u32, serial: u32, rows: &[Row]) -> Self {
+        Self {
+            resource,
+            menu,
+            serial,
+            disabled: rows.iter().map(|row| row.disabled).collect(),
+            at: None,
+            highlights: VecDeque::new(),
+            listed: None,
+        }
+    }
 }
 
 impl Registry {
@@ -93,15 +120,24 @@ impl Registry {
         self.replace(player, "replaced");
         let serial = self.next_serial();
         let highlight = highlight.min(rows.len() as u32 - 1);
-        let disabled = rows.iter().map(|row| row.disabled).collect();
-        self.player(player).menu = Some(OpenMenu {
-            resource: resource.to_owned(),
-            menu,
-            serial,
-            disabled,
+        let open = OpenMenu {
             at,
-            highlights: VecDeque::new(),
-        });
+            ..OpenMenu::new(resource.to_owned(), menu, serial, &rows)
+        };
+        self.show_menu(player, open, title, (rows, highlight, at_position));
+        Ok(serial)
+    }
+
+    /// `open` is what `player` has open now, and their game is sent it.
+    pub(super) fn show_menu(
+        &mut self,
+        player: u64,
+        open: OpenMenu,
+        title: &str,
+        (rows, highlight, at): (Vec<Row>, u32, Option<[f32; 3]>),
+    ) {
+        let serial = open.serial;
+        self.player(player).menu = Some(open);
         self.send(
             player,
             ToClient::UiMenu(wire::Menu {
@@ -109,10 +145,9 @@ impl Registry {
                 title: wire::clean(title, wire::MAX_LABEL),
                 rows,
                 highlight,
-                at: at_position,
+                at,
             }),
         );
-        Ok(serial)
     }
 
     /// Close what `player` has open in the game's list menu (a menu, a dialog), as `reason`.
@@ -240,6 +275,9 @@ impl Registry {
             return false;
         }
         let menu = open.menu;
+        if let Some(listed) = self.listed(player, serial) {
+            return self.chose(player, &listed, row);
+        }
         self.fired.push(Fired::Selected { menu, player, row });
         true
     }

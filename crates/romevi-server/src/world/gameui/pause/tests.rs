@@ -10,7 +10,7 @@ use romevi_session::gameui::Closed;
 use romevi_session::gameui::pause::{self as wire, RowKind};
 use romevi_session::packet::ToClient;
 
-use super::super::view::{EntityView, PlayerView, View};
+use super::super::view::{EntityView, Nearby, PlayerView, View};
 use super::spec::Row;
 use super::*;
 
@@ -33,6 +33,9 @@ impl View for Here {
     }
     fn entity(&self, _id: u32) -> Option<EntityView> {
         None
+    }
+    fn near(&self, _at: [f32; 3], _radius: f32, _bucket: u32) -> Vec<Nearby> {
+        Vec::new()
     }
     fn players(&self) -> Vec<u64> {
         vec![1, 2]

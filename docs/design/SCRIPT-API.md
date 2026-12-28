@@ -1742,33 +1742,53 @@ What registering a hook, an event or a page callback returns.
 
 ### 3.32 `Interaction`
 
-A prompt of the game's own ("press E to buy a coffee", with the player's own key) at a place, on
-a shared entity or on a player. **New.**
+A prompt of the game's own ("press E to buy a coffee", with the player's own key) with one option or
+several, at a place, on a shared entity, a player, in an area or on everything of a kind. **New.**
 
 ```lua
-local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Buy a coffee' })
-Interaction.OnUsed(function(interaction, player)
-    if interaction == counter then player:Notify('Here you go.') end
-end)
+Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
+    { id = 'buy_coffee', label = 'Buy a coffee', data = { price = 4 },
+      canInteract = function(player, interaction, option, target) return shopIsOpen end,
+      action = function(player, interaction, option, target) player:Notify('Here you go.') end },
+})
 ```
 
-- `Interaction.Create(target, options)`: `target` is a `Vector3`, a shared `Vehicle`, `Ped` or
-  `Object`, or a `Player`. `Interaction.CreateOnModel(model, options)`: on every object of a model,
-  found by each game. Options (`InteractionOptions`): `label` (1 to 60 bytes), `hold` (0 for
-  a press, else 200 to 10000 ms), `radius` (0.5 to 10 m, 1.5), `offset`, `enabled`, `visibleTo`,
-  `bucket`, `facing` (false: a button prompt shown without the player turned to it), `onFoot`.
-- Methods: `Id`, `GetTarget`, `GetPosition`, `SetPosition`, `GetLabel`/`SetLabel`,
-  `GetHold`/`SetHold`, `GetRadius`/`SetRadius`, `IsEnabled`/`SetEnabled`,
-  `SetEnabledFor(player, enabled|nil)`, `SetLabelFor(player, label|nil)`, `GetVisibleTo`/`SetVisibleTo`, `GetBucket`/`SetBucket`,
-  `Delete`; `Interaction.Get(id)`, `Interaction.All()`.
+- `Interaction.Create(target, options, settings?)`: `target` is a `Vector3`, a shared `Vehicle`, `Ped`
+  or `Object`, a `Player` or an `Area`. `CreateOnModel(model, ...)`: every object of a model, found by
+  each game, and every shared vehicle and ped of it. `CreateOnEvery(kind, ...)`: every shared
+  `'Vehicle'`, `'Ped'`, `'Object'`, or other `'Player'`; a game is sent the four nearest.
+- An option (`InteractionOption`; the owner's names, 2026-12-28): `id`, `label`, `description`,
+  `canInteract`, `action`, `data`, `hold`, `radius`, `enabled`, `visibleTo`, `onFoot`; at most 32. The
+  settings (`InteractionSettings`): `label` (of the prompt that opens the list), `offset`, `facing`,
+  `bucket`, `enabled`, `visibleTo`. A single table in place of the list is the form before; it counts
+  as one option, with one hint in the log per resource.
+- Methods: `GetOptions`, `GetOption(id)`, `AddOption`, `SetOption(id, changes)`, `RemoveOption(id)`,
+  `Refresh(player?)`; `Id`, `GetTarget`, `GetPosition`, `SetPosition`, `GetLabel`/`SetLabel` (the
+  prompt's), `GetHold`/`SetHold`, `GetRadius`/`SetRadius` (every option's), `IsEnabled`/`SetEnabled`,
+  `SetEnabledFor(player, enabled|nil)`, `SetLabelFor(player, label|nil)`,
+  `GetVisibleTo`/`SetVisibleTo`, `GetBucket`/`SetBucket`, `Delete`; `Interaction.Get(id)`,
+  `Interaction.All()`.
+- **What a game shows** (`world/gameui/faces.rs`). With one option open to the player: that option's
+  prompt. With several: one prompt, and its press opens the game's list menu with them, as a menu of
+  the server's own. Both are packets a game had before, so an older game shows the same. A game
+  names a prompt by a number; each option's prompt has another, so a press on what was shown a
+  moment ago is never taken for something else.
+- **`canInteract`** (`asking.rs`) runs on the server and is asked when a player comes within the
+  option's radius + 4 m, again each second while they are near (on a model's objects every 5 s for
+  everyone, as the server does not know who is near one), and right before `action`. Without a yes
+  the option is hidden. Each question is a run of its own with the usual instruction limit; one that fails
+  counts as no, is logged once and asked again after 10 s. A step (100 ms) spends at most about
+  2 ms on questions, the longest unasked first.
 - **The server decides.** A game is sent only the 64 nearest it may see within 60 m, and reports
-  only "interaction N was used". `Interaction.OnUsed(fn(interaction, player, position))` runs only when the
+  only "prompt N was used" or "row N was chosen". The option's `action` and then
+  `Interaction.OnUsed(fn(interaction, player, position, option, target))` run only when the
   interaction is there, enabled and shown to that player, the player is spawned, alive and within
-  `radius` + 2 m by the server's own place for them, on foot when it asks, and the hold (at least
-  250 ms) has passed since their last use.
+  `radius` + 2 m by the server's own place for them, on foot when it asks, the hold (at least
+  250 ms) has passed since their last use, and `canInteract` says yes.
+- `data` and the functions never leave the resource's own Lua state.
 - `offset` is in the frame of what it is on (right, front, up). For one on a model the use names the
   object by its prompt's place, as the game says; the server checks that the player is there.
-- It goes with its entity or player, and with its resource. Limits are settings of server.toml:
+- It goes with its entity, player or area, and with its resource. Limits are settings of server.toml:
   `interaction_limit` (2048 in all) and `interaction_resource_limit` (256 each).
 - A game that cannot show them (another build of the title) says so once a session and is sent
   none.

@@ -1,43 +1,98 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Interactions: what a resource made, the checks of a use, and what each game is sent.
+//! Interactions as the resources made them: what each is on, its options, and the changes
+//! resources make to them. What a game is sent of them is `faces`, whether an option is for a
+//! player `asking`, and a use of one `uses`.
 use std::collections::{BTreeMap, BTreeSet};
-use std::time::{Duration, Instant};
 
-use romevi_session::gameui::{self as wire, Support, Target};
-use romevi_session::packet::ToClient;
+use romevi_session::entity::Kind;
+use romevi_session::gameui::{self as wire, Target};
 
-use super::registry::{Fired, PlayerUi, Refused, Registry};
-use super::view::{PlayerView, View, distance, target_position};
-use super::{MIN_USE_GAP, STREAM_RADIUS, USE_SLACK};
+use super::registry::{Refused, Registry};
+use super::view::{Nearby, PlayerView, View, target_position};
 
-/// The radius an interaction gets when its own is not a number, in metres.
+/// The radius an option gets when its own is not a number, in metres.
 const DEFAULT_RADIUS: f32 = 1.5;
 
-/// The version of an interaction a game has to be sent again: no entry has it.
-const OUTDATED: u64 = 0;
+/// The version of a face a game has to be sent again: no entry has it.
+pub(super) const OUTDATED: u64 = 0;
 
-/// What an interaction is, as a resource made it.
+/// The kinds `Interaction.CreateOnEvery` takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Every {
+    Entity(Kind),
+    Player,
+}
+
+/// What an interaction is on.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Spec {
-    pub target: Target,
+pub(crate) enum On {
+    /// A place, a shared entity, a player, or a model: every object the games have of it, and
+    /// every shared vehicle and ped of it.
+    One(Target),
+    /// Every shared entity of a kind, or every other player.
+    Every { kind: Every, offset: [f32; 3] },
+    /// A resource's area: shown wherever in it the player is. `at`: its middle.
+    Area { at: [f32; 3] },
+}
+
+impl On {
+    /// The offset of a shared entity's prompt when this interaction is on `entity` as one of
+    /// many; none when it is not.
+    pub(super) fn each(&self, entity: &Nearby) -> Option<[f32; 3]> {
+        match *self {
+            On::Every {
+                kind: Every::Entity(kind),
+                offset,
+            } => (entity.kind == kind).then_some(offset),
+            On::One(Target::Model { model, offset }) => {
+                // The games find the objects of a model themselves.
+                (entity.model == model && entity.kind != Kind::Object).then_some(offset)
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether shared entities near a player have to be looked at for it.
+    pub(super) fn looks_at_entities(&self) -> bool {
+        matches!(
+            self,
+            On::Every {
+                kind: Every::Entity(_),
+                ..
+            } | On::One(Target::Model { .. })
+        )
+    }
+}
+
+/// One option of an interaction, as a resource made it.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Choice {
+    /// Its number in its interaction, never given twice; [`FIRST`] for the first one made.
+    pub key: u32,
+    /// Its id, as the resource wrote it: for the log.
+    pub name: String,
     pub label: String,
+    /// The second line in the list, or empty.
+    pub description: String,
     pub hold: u32,
     pub radius: f32,
     pub enabled: bool,
     /// Only these players see it; none: everyone.
     pub visible_to: Option<BTreeSet<u64>>,
-    /// Only players in this routing bucket see it; none: every bucket.
-    pub bucket: Option<u32>,
-    pub facing: bool,
     pub on_foot: bool,
+    /// Whether it has a `canInteract`: the resource is asked.
+    pub asks: bool,
 }
 
-impl Spec {
-    /// The spec with its words cleaned and its numbers in their ranges.
-    pub(crate) fn checked(mut self) -> Self {
+/// The [`Choice::key`] of the first option an interaction was given.
+pub(super) const FIRST: u32 = 1;
+
+impl Choice {
+    fn checked(mut self) -> Self {
         self.label = wire::clean(&self.label, wire::MAX_LABEL);
+        self.description = wire::clean(&self.description, wire::MAX_ROW);
         self.hold = match self.hold {
             0 => 0,
             hold => hold.clamp(wire::MIN_HOLD, wire::MAX_HOLD),
@@ -49,6 +104,51 @@ impl Spec {
         };
         self
     }
+
+    /// Whether it is offered to `player`, not counting its `canInteract` and the distance.
+    pub(super) fn offered_to(&self, player: u64, seen: &PlayerView) -> bool {
+        self.enabled
+            && !(self.on_foot && seen.in_vehicle)
+            && self
+                .visible_to
+                .as_ref()
+                .is_none_or(|to| to.contains(&player))
+    }
+}
+
+/// What an interaction is, as a resource made it.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Spec {
+    pub on: On,
+    /// The words of the prompt that opens the list, when a player has several options.
+    pub label: String,
+    pub options: Vec<Choice>,
+    pub enabled: bool,
+    /// Only these players see it; none: everyone.
+    pub visible_to: Option<BTreeSet<u64>>,
+    /// Only players in this routing bucket see it; none: every bucket.
+    pub bucket: Option<u32>,
+    pub facing: bool,
+}
+
+impl Spec {
+    /// The spec with its words cleaned and its numbers in their ranges.
+    pub(crate) fn checked(mut self) -> Self {
+        self.label = wire::clean(&self.label, wire::MAX_LABEL);
+        self.options = self.options.into_iter().map(Choice::checked).collect();
+        self
+    }
+
+    pub(super) fn option(&self, key: u32) -> Option<&Choice> {
+        self.options.iter().find(|option| option.key == key)
+    }
+
+    /// How far its widest option reaches, in metres.
+    pub(super) fn reach(&self) -> f32 {
+        self.options
+            .iter()
+            .fold(0.0, |widest, option| widest.max(option.radius))
+    }
 }
 
 pub(super) struct Entry {
@@ -56,31 +156,33 @@ pub(super) struct Entry {
     pub(super) spec: Spec,
     /// Per player: enabled or not, over `spec.enabled`.
     pub(super) overrides: BTreeMap<u64, bool>,
-    /// Per player: other words, over `spec.label`.
+    /// Per player: other words, over the prompt's own.
     pub(super) labels: BTreeMap<u64, String>,
+    /// For one in an area: the players in it.
+    pub(super) inside: BTreeSet<u64>,
+    /// The options whose `canInteract` failed, which the log was told.
+    pub(super) failed: BTreeSet<u32>,
     /// Counts every change, so a game is sent it again.
     pub(super) version: u64,
 }
 
 impl Entry {
-    /// Interaction `id` as `player`'s game is given it.
-    fn sent_to(&self, id: u32, player: u64) -> wire::Interaction {
-        let spec = &self.spec;
-        wire::Interaction {
-            id,
-            target: spec.target,
-            label: self.labels.get(&player).unwrap_or(&spec.label).clone(),
-            hold: spec.hold,
-            radius: spec.radius,
-            facing: spec.facing,
-            on_foot: spec.on_foot,
-        }
+    /// Whether `player` may see it at all: not counting where it is and its options.
+    pub(super) fn open_to(&self, player: u64, seen: &PlayerView) -> bool {
+        let enabled = self.overrides.get(&player).copied();
+        enabled.unwrap_or(self.spec.enabled)
+            && seen.spawned
+            && seen.alive
+            && self
+                .spec
+                .visible_to
+                .as_ref()
+                .is_none_or(|to| to.contains(&player))
+            && self.spec.bucket.is_none_or(|b| b == seen.bucket)
     }
 }
 
 impl Registry {
-    // --- Interactions ---------------------------------------------------------------------
-
     /// A new interaction of `resource`: its id, or `'limit'` past `limits` (the server's, the
     /// resource's).
     pub(crate) fn create(
@@ -110,6 +212,8 @@ impl Registry {
                 spec: spec.checked(),
                 overrides: BTreeMap::new(),
                 labels: BTreeMap::new(),
+                inside: BTreeSet::new(),
+                failed: BTreeSet::new(),
                 version: 1,
             },
         );
@@ -123,13 +227,16 @@ impl Registry {
             .is_some_and(|entry| resource.is_none_or(|r| entry.resource == r))
     }
 
-    /// Change interaction `id` of `resource`; false when it is gone.
-    pub(crate) fn update(&mut self, resource: &str, id: u32, spec: Spec) -> bool {
-        let Some(entry) = self
-            .interactions
+    /// Interaction `id`, when it is `resource`'s.
+    fn owned(&mut self, resource: &str, id: u32) -> Option<&mut Entry> {
+        self.interactions
             .get_mut(&id)
             .filter(|entry| entry.resource == resource)
-        else {
+    }
+
+    /// Change interaction `id` of `resource`; false when it is gone.
+    pub(crate) fn update(&mut self, resource: &str, id: u32, spec: Spec) -> bool {
+        let Some(entry) = self.owned(resource, id) else {
             return false;
         };
         let spec = spec.checked();
@@ -148,11 +255,7 @@ impl Registry {
         player: u64,
         enabled: Option<bool>,
     ) -> bool {
-        let Some(entry) = self
-            .interactions
-            .get_mut(&id)
-            .filter(|entry| entry.resource == resource)
-        else {
+        let Some(entry) = self.owned(resource, id) else {
             return false;
         };
         match enabled {
@@ -170,11 +273,7 @@ impl Registry {
         player: u64,
         label: Option<&str>,
     ) -> bool {
-        let Some(entry) = self
-            .interactions
-            .get_mut(&id)
-            .filter(|entry| entry.resource == resource)
-        else {
+        let Some(entry) = self.owned(resource, id) else {
             return false;
         };
         let label = label.map(|label| wire::clean(label, wire::MAX_LABEL));
@@ -184,12 +283,26 @@ impl Registry {
         };
         // Their game is sent it again, nobody else's.
         if before != label
-            && let Some(sent) = self
-                .players
-                .get_mut(&player)
-                .and_then(|state| state.sent.get_mut(&id))
+            && let Some(state) = self.players.get_mut(&player)
         {
-            *sent = OUTDATED;
+            for face in state.faces.values_mut() {
+                if face.interaction == id {
+                    face.version = OUTDATED;
+                }
+            }
+        }
+        true
+    }
+
+    /// `player` entered or left the area interaction `id` is in.
+    pub(crate) fn in_area(&mut self, resource: &str, id: u32, player: u64, inside: bool) -> bool {
+        let Some(entry) = self.owned(resource, id) else {
+            return false;
+        };
+        if inside {
+            entry.inside.insert(player);
+        } else {
+            entry.inside.remove(&player);
         }
         true
     }
@@ -203,138 +316,12 @@ impl Registry {
         true
     }
 
-    /// Where interaction `id` is now; none when its entity or player is not.
+    /// Where interaction `id` is now; none when its entity or player is not, and for one on many.
     pub(crate) fn position_of(&self, view: &dyn View, id: u32) -> Option<[f32; 3]> {
-        target_position(view, &self.interactions.get(&id)?.spec.target)
-    }
-
-    /// Whether `player` sees interaction `entry` (not counting distance).
-    pub(super) fn shown_to(entry: &Entry, player: u64, seen: &PlayerView, view: &dyn View) -> bool {
-        let spec = &entry.spec;
-        let enabled = entry
-            .overrides
-            .get(&player)
-            .copied()
-            .unwrap_or(spec.enabled);
-        let bucket = match spec.target {
-            Target::Position(_) | Target::Model { .. } => Some(seen.bucket),
-            Target::Entity { id, .. } => view.entity(id).map(|e| e.bucket),
-            Target::Player { id, .. } => (id != player)
-                .then(|| view.player(id).map(|p| p.bucket))
-                .flatten(),
-        };
-        enabled
-            && seen.spawned
-            && seen.alive
-            && !(spec.on_foot && seen.in_vehicle)
-            && spec
-                .visible_to
-                .as_ref()
-                .is_none_or(|to| to.contains(&player))
-            && spec.bucket.is_none_or(|b| b == seen.bucket)
-            && bucket == Some(seen.bucket)
-    }
-
-    /// The game of `player` used interaction `id`: whether it counts (and `OnUsed` is raised).
-    /// `claimed`: where the object of a model is, as that game says; the server does not know the
-    /// map's objects, so it checks only that the player is there.
-    pub(crate) fn used(
-        &mut self,
-        view: &dyn View,
-        now: Instant,
-        player: u64,
-        (id, claimed): (u32, Option<[f32; 3]>),
-    ) -> bool {
-        let used = (|| {
-            let seen = view.player(player)?;
-            let entry = self.interactions.get(&id)?;
-            if !Self::shown_to(entry, player, &seen, view) {
-                return None;
-            }
-            let at = match entry.spec.target {
-                Target::Model { .. } => claimed.filter(|at| at.iter().all(|v| v.is_finite()))?,
-                ref target => target_position(view, target)?,
-            };
-            if distance(seen.position?, at) > entry.spec.radius + USE_SLACK {
-                return None;
-            }
-            let gap = Duration::from_millis(u64::from(entry.spec.hold)).max(MIN_USE_GAP);
-            let last = self
-                .players
-                .get(&player)
-                .and_then(|state| state.uses.get(&id).copied());
-            if last.is_some_and(|last| now.saturating_duration_since(last) < gap) {
-                return None;
-            }
-            Some(at)
-        })();
-        match used {
-            Some(at) => {
-                self.player(player).uses.insert(id, now);
-                self.fired.push(Fired::Used { id, player, at });
-            }
-            None => self.refused += 1,
+        match &self.interactions.get(&id)?.spec.on {
+            On::One(target) => target_position(view, target),
+            On::Area { at } => Some(*at),
+            On::Every { .. } => None,
         }
-        used.is_some()
-    }
-
-    /// Send `player`'s game the interactions near them, nearest first, and those on models (which
-    /// it finds itself), oldest first; and take away the others.
-    pub(super) fn stream(&mut self, view: &dyn View, player: u64, seen: &PlayerView) {
-        let support = self
-            .players
-            .get(&player)
-            .map_or(Support::ALL, PlayerUi::support);
-        let mut wanted: Vec<(f32, u32)> = Vec::new();
-        let mut on_models: Vec<u32> = Vec::new();
-        if support.interactions
-            && let Some(position) = seen.position
-        {
-            for (id, entry) in &self.interactions {
-                if !Self::shown_to(entry, player, seen, view) {
-                    continue;
-                }
-                if matches!(entry.spec.target, Target::Model { .. }) {
-                    on_models.push(*id);
-                    continue;
-                }
-                let Some(at) = target_position(view, &entry.spec.target) else {
-                    continue;
-                };
-                let far = distance(position, at);
-                if far <= STREAM_RADIUS {
-                    wanted.push((far, *id));
-                }
-            }
-        }
-        wanted.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        wanted.truncate(wire::MAX_SENT_INTERACTIONS);
-        on_models.truncate(wire::MAX_SENT_MODELS);
-        let wanted: BTreeMap<u32, u64> = wanted
-            .into_iter()
-            .map(|(_, id)| id)
-            .chain(on_models)
-            .filter_map(|id| Some((id, self.interactions.get(&id)?.version)))
-            .collect();
-        let sent = self
-            .players
-            .get(&player)
-            .map(|s| s.sent.clone())
-            .unwrap_or_default();
-        let set: Vec<wire::Interaction> = wanted
-            .iter()
-            .filter(|(id, version)| sent.get(id) != Some(version))
-            .filter_map(|(id, _)| Some(self.interactions.get(id)?.sent_to(*id, player)))
-            .collect();
-        let remove: Vec<u32> = sent
-            .keys()
-            .filter(|id| !wanted.contains_key(id))
-            .copied()
-            .collect();
-        if set.is_empty() && remove.is_empty() {
-            return;
-        }
-        self.player(player).sent = wanted;
-        self.send(player, ToClient::UiInteractions { set, remove });
     }
 }
