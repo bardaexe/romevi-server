@@ -267,7 +267,7 @@ fn act_and_follow(
     if stand_in.acting.ragdoll_allowed
         && game.bool(native!("IS_PED_RAGDOLL"), std::slice::from_ref(ped))
     {
-        lie_limp(&mut stand_in.waiting);
+        lie_limp(&mut stand_in.waiting, seen.now);
         held_still(stand_in, "lie limp");
     } else if registry::fastened(id) {
         // Fastened here ([`super::fastened`]): what it is attached to carries it.

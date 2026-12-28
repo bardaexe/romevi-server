@@ -21,6 +21,10 @@ const LONGEST_GET_UP: Duration = Duration::from_secs(3);
 /// The longest a stand-in waits for a fall to land: an estimate, to tune in the game (a longer
 /// fall is a jump or a drop its player made, which the following shows).
 const LONGEST_FALL: Duration = Duration::from_secs(1);
+/// How long a stand-in that was limp waits as for a get-up while the game does not say it gets
+/// up yet (it may not on the frames right after its ragdoll ends or it is told to get up): an
+/// estimate, to tune in the game.
+const GET_UP_SETTLES: Duration = Duration::from_millis(500);
 
 /// What a stand-in waits for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,6 +57,9 @@ pub(super) enum Waiting {
     /// Not waiting: followed as usual.
     #[default]
     Free,
+    /// Limp until `since`, or told to get up then: the game may not say it gets up on the first
+    /// frames after, so it waits as for a get-up for [`GET_UP_SETTLES`].
+    Risen { since: Instant },
     /// Waiting for `kind` since `began`.
     Since { began: Instant, kind: WaitKind },
     /// Its wait for `kind` ran out while the game still reports it: followed until the game no
@@ -78,19 +85,19 @@ pub(super) struct WaitFlags {
 /// What a stand-in waits for this frame (none: it follows its player), its `waiting` updated.
 pub(super) fn decide(waiting: &mut Waiting, flags: WaitFlags, now: Instant) -> Option<WaitKind> {
     if flags.limp {
+        lie_limp(waiting, now);
+        return None;
+    }
+    if flags.far {
         *waiting = Waiting::Free;
         return None;
     }
     let wanted = if flags.getting_up {
-        Some(WaitKind::GetUp)
+        WaitKind::GetUp
     } else if flags.falling && !flags.player_airborne {
-        Some(WaitKind::Fall)
+        WaitKind::Fall
     } else {
-        None
-    };
-    let Some(wanted) = wanted.filter(|_| !flags.far) else {
-        *waiting = Waiting::Free;
-        return None;
+        return settle(waiting, now);
     };
     match *waiting {
         Waiting::Since { began, kind } if kind == wanted => {
@@ -102,7 +109,7 @@ pub(super) fn decide(waiting: &mut Waiting, flags: WaitFlags, now: Instant) -> O
             }
         }
         Waiting::Spent(kind) if kind == wanted => None,
-        Waiting::Free | Waiting::Since { .. } | Waiting::Spent(_) => {
+        Waiting::Free | Waiting::Risen { .. } | Waiting::Since { .. } | Waiting::Spent(_) => {
             *waiting = Waiting::Since {
                 began: now,
                 kind: wanted,
@@ -112,9 +119,24 @@ pub(super) fn decide(waiting: &mut Waiting, flags: WaitFlags, now: Instant) -> O
     }
 }
 
-/// A stand-in the game has limp: a wait after it starts anew.
-pub(super) fn lie_limp(waiting: &mut Waiting) {
-    *waiting = Waiting::Free;
+/// A stand-in the game reports neither getting up nor falling: one just up from lying limp
+/// waits as for a get-up until [`GET_UP_SETTLES`] has passed, any other is free.
+fn settle(waiting: &mut Waiting, now: Instant) -> Option<WaitKind> {
+    match *waiting {
+        Waiting::Risen { since } if now.saturating_duration_since(since) < GET_UP_SETTLES => {
+            Some(WaitKind::GetUp)
+        }
+        _ => {
+            *waiting = Waiting::Free;
+            None
+        }
+    }
+}
+
+/// A stand-in the game has limp at `now`: once it is up, it waits a moment for the game to say
+/// it gets up, and a wait after that starts anew.
+pub(super) fn lie_limp(waiting: &mut Waiting, now: Instant) {
+    *waiting = Waiting::Risen { since: now };
 }
 
 /// Whether a stand-in on foot (`ped`, following `pose`) waits this frame, and what it is told
@@ -129,8 +151,9 @@ pub(super) fn wait(
 ) -> Option<&'static str> {
     let getting_up = game.bool(native!("IS_PED_GETTING_UP"), std::slice::from_ref(ped));
     let falling = !getting_up && game.bool(native!("IS_PED_FALLING"), std::slice::from_ref(ped));
+    let risen = matches!(stand_in.waiting, Waiting::Risen { .. });
     // Unknown coords: far, so it follows as it did before waits.
-    let far = (getting_up || falling)
+    let far = (getting_up || falling || risen)
         && game
             .vector(native!("GET_ENTITY_COORDS"), &[ped.clone(), json!(true)])
             .is_none_or(|at| distance(at, pose.position()) > PUT_DISTANCE);

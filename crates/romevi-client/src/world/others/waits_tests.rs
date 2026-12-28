@@ -7,6 +7,7 @@ use super::waits::{WaitFlags, WaitKind, Waiting, decide, lie_limp};
 
 const GET_UP_BOUND: Duration = Duration::from_secs(3);
 const FALL_BOUND: Duration = Duration::from_secs(1);
+const SETTLES: Duration = Duration::from_millis(500);
 const MOMENT: Duration = Duration::from_millis(100);
 
 const GETTING_UP: WaitFlags = WaitFlags {
@@ -109,9 +110,10 @@ fn lying_limp_resets_the_wait() {
     let mut waiting = Waiting::default();
     decide(&mut waiting, GETTING_UP, start);
     assert_eq!(decide(&mut waiting, GETTING_UP, start + GET_UP_BOUND), None);
-    lie_limp(&mut waiting);
-    assert_eq!(waiting, Waiting::Free);
-    let up = start + GET_UP_BOUND + MOMENT;
+    let limp = start + GET_UP_BOUND;
+    lie_limp(&mut waiting, limp);
+    assert_eq!(waiting, Waiting::Risen { since: limp });
+    let up = limp + MOMENT;
     assert_eq!(decide(&mut waiting, GETTING_UP, up), Some(WaitKind::GetUp));
 }
 
@@ -125,7 +127,12 @@ fn limp_flag_resets_the_wait() {
         ..GETTING_UP
     };
     assert_eq!(decide(&mut waiting, limp, start + MOMENT), None);
-    assert_eq!(waiting, Waiting::Free);
+    assert_eq!(
+        waiting,
+        Waiting::Risen {
+            since: start + MOMENT
+        }
+    );
 }
 
 #[test]
@@ -178,4 +185,69 @@ fn a_get_up_after_a_fall_that_ran_out_waits_in_full() {
         decide(&mut waiting, GETTING_UP, nearly),
         Some(WaitKind::GetUp)
     );
+}
+
+#[test]
+fn up_from_lying_limp_it_waits_before_the_game_says_it_gets_up() {
+    let limp = Instant::now();
+    let mut waiting = Waiting::default();
+    lie_limp(&mut waiting, limp);
+    assert_eq!(
+        decide(&mut waiting, CLEAR, limp + MOMENT),
+        Some(WaitKind::GetUp)
+    );
+    let said = limp + MOMENT + MOMENT;
+    assert_eq!(
+        decide(&mut waiting, GETTING_UP, said),
+        Some(WaitKind::GetUp)
+    );
+    assert_eq!(
+        waiting,
+        Waiting::Since {
+            began: said,
+            kind: WaitKind::GetUp
+        }
+    );
+    assert_eq!(
+        decide(&mut waiting, GETTING_UP, said + GET_UP_BOUND - MOMENT),
+        Some(WaitKind::GetUp)
+    );
+}
+
+#[test]
+fn up_from_lying_limp_it_follows_after_the_settle_when_the_game_never_says_so() {
+    let limp = Instant::now();
+    let mut waiting = Waiting::default();
+    lie_limp(&mut waiting, limp);
+    assert_eq!(
+        decide(&mut waiting, CLEAR, limp + SETTLES - MOMENT),
+        Some(WaitKind::GetUp)
+    );
+    assert_eq!(decide(&mut waiting, CLEAR, limp + SETTLES), None);
+    assert_eq!(waiting, Waiting::Free);
+}
+
+#[test]
+fn far_ends_the_wait_after_lying_limp() {
+    let limp = Instant::now();
+    let mut waiting = Waiting::default();
+    lie_limp(&mut waiting, limp);
+    let far = WaitFlags { far: true, ..CLEAR };
+    assert_eq!(decide(&mut waiting, far, limp + MOMENT), None);
+    assert_eq!(waiting, Waiting::Free);
+}
+
+#[test]
+fn lying_limp_again_restarts_the_settle() {
+    let first = Instant::now();
+    let mut waiting = Waiting::default();
+    lie_limp(&mut waiting, first);
+    let again = first + SETTLES - MOMENT;
+    assert_eq!(decide(&mut waiting, CLEAR, again), Some(WaitKind::GetUp));
+    lie_limp(&mut waiting, again);
+    assert_eq!(
+        decide(&mut waiting, CLEAR, first + SETTLES + MOMENT),
+        Some(WaitKind::GetUp)
+    );
+    assert_eq!(decide(&mut waiting, CLEAR, again + SETTLES), None);
 }
