@@ -232,8 +232,8 @@ pub(super) fn turn(
     // server's time of what the game shows; once a session, whether the game hooks are on.
     let shots = shots(seen);
     if !shots.is_empty() {
-        match connection.push_all(&shots) {
-            Ok(_) => {}
+        match connection.push_every(&shots) {
+            Ok(()) => {}
             Err(error) if final_error(&error) => return Err(error.to_string()),
             Err(error) => tracing::warn!("reporting shots: {error}"),
         }
@@ -242,8 +242,8 @@ pub(super) fn turn(
     // What the player did with the game's UI for resources among them.
     let asked = crate::world::requests();
     if !asked.is_empty() {
-        match connection.push_all(&asked) {
-            Ok(_) => {}
+        match connection.push_every(&asked) {
+            Ok(()) => {}
             Err(error) if final_error(&error) => return Err(error.to_string()),
             Err(error) => tracing::warn!("asking for a vehicle or a seat: {error}"),
         }
@@ -285,8 +285,8 @@ fn send_photos(connection: &mut Connection) -> Result<(), String> {
     if photos.is_empty() {
         return Ok(());
     }
-    match connection.push_all(&photos) {
-        Ok(_) => Ok(()),
+    match connection.push_every(&photos) {
+        Ok(()) => Ok(()),
         Err(error) if final_error(&error) => Err(error.to_string()),
         Err(error) => {
             tracing::warn!("sending a photo: {error}");
@@ -301,8 +301,8 @@ fn send_recordings(connection: &mut Connection) -> Result<(), String> {
     if told.is_empty() {
         return Ok(());
     }
-    match connection.push_all(&told) {
-        Ok(_) => Ok(()),
+    match connection.push_every(&told) {
+        Ok(()) => Ok(()),
         Err(error) if final_error(&error) => Err(error.to_string()),
         Err(error) => {
             tracing::warn!("telling the server of a recording: {error}");

@@ -147,10 +147,10 @@ unsafe fn held(lent: Option<&Lent<'_>>, now: Instant) {
         (Step::Keep, Some(lent)) => unsafe { cover::keep(lent) },
         // SAFETY: as above.
         (Step::Cover, Some(lent)) => unsafe { cover::cover(lent) },
-        (Step::Take { id, width }, Some(lent)) => {
+        (Step::Take(photo), Some(lent)) => {
             // SAFETY: as above; the photo is copied before the frame is covered.
             unsafe {
-                take(lent, id, width);
+                take(lent, &photo.ask());
                 cover::cover(lent)
             }
         }
@@ -192,24 +192,19 @@ fn begin(lent: &Lent<'_>, ask: &Ask, camera: Camera, now: Instant) {
     }
 }
 
-/// The frame, as the game drew it from the camera, copied as photo `id`.
+/// The frame, as the game drew it from the camera, copied as the photo of `ask`.
 ///
 /// # Safety
 /// As [`frame`].
-unsafe fn take(lent: &Lent<'_>, id: u64, width: u32) {
-    let ask = Ask {
-        id,
-        width,
-        camera: None,
-    };
+unsafe fn take(lent: &Lent<'_>, ask: &Ask) {
     let mut slot = SHOT.lock().unwrap_or_else(|e| e.into_inner());
     if slot.is_some() {
-        return photo::failed(id, "another photo is still being copied");
+        return photo::failed(ask.id, "another photo is still being copied");
     }
     // SAFETY: the caller's contract.
-    match unsafe { copy(lent, &ask) } {
+    match unsafe { copy(lent, ask) } {
         Ok(shot) => *slot = Some(shot),
-        Err(why) => photo::failed(id, &why),
+        Err(why) => photo::failed(ask.id, &why),
     }
 }
 

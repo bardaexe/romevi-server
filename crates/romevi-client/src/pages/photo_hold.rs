@@ -24,6 +24,8 @@
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use romevi_session::photo::{Ask, Camera};
+
 /// The frames the game is given to draw from a camera just shown, and to draw the player's own
 /// view again once it went, before a frame is taken as either.
 ///
@@ -53,6 +55,22 @@ pub(crate) struct Photo {
     pub place: Place,
 }
 
+impl Photo {
+    /// What the server asked for, its camera with it: the photo's parts say by that camera that they are
+    /// from the place, and the server takes no other photo for one.
+    pub(crate) fn ask(&self) -> Ask {
+        Ask {
+            id: self.id,
+            width: self.width,
+            camera: Some(Camera {
+                from: self.place.from,
+                look_at: self.place.look_at,
+                field_of_view: self.place.field_of_view,
+            }),
+        }
+    }
+}
+
 /// What the pages' drawing does at a present, before anything is drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Step {
@@ -63,7 +81,7 @@ pub(crate) enum Step {
     /// Cover the frame with the one kept.
     Cover,
     /// Take the frame as the photo, then cover it.
-    Take { id: u64, width: u32 },
+    Take(Photo),
     /// Uncover: the kept frame is let go.
     LetGo,
 }
@@ -163,10 +181,7 @@ impl Hold {
             Stage::Settling(seen) if seen + 1 >= SETTLE_PRESENTS => {
                 run.stage = Stage::Back;
                 run.done = true;
-                Step::Take {
-                    id: run.photo.id,
-                    width: run.photo.width,
-                }
+                Step::Take(run.photo)
             }
             Stage::Settling(seen) => {
                 run.stage = Stage::Settling(seen + 1);

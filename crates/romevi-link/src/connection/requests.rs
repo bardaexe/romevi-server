@@ -82,6 +82,28 @@ impl Connection {
 
     /// Send the server as many of `packets` as fit in one `PUSH`, in order; how many went.
     pub fn push_all(&mut self, packets: &[packet::ToServer]) -> Result<usize, Error> {
+        let (sent, answer) = self.push_some(packets)?;
+        answer.map(|()| sent)
+    }
+
+    /// Send the server all of `packets`, in order, in as many `PUSH`es as they need. The error is
+    /// the first the server had with one of them; the others count, as they do within one `PUSH`.
+    pub fn push_every(&mut self, mut packets: &[packet::ToServer]) -> Result<(), Error> {
+        let mut told = Ok(());
+        while !packets.is_empty() {
+            let (sent, answer) = self.push_some(packets)?;
+            told = told.and(answer);
+            packets = &packets[sent..];
+        }
+        told
+    }
+
+    /// The first of `packets`, as many as one `PUSH` holds: how many that were, and what the
+    /// server says of them.
+    fn push_some(
+        &mut self,
+        packets: &[packet::ToServer],
+    ) -> Result<(usize, Result<(), Error>), Error> {
         let mut bytes = Vec::new();
         let mut sent = 0;
         for packet in packets {
@@ -96,12 +118,12 @@ impl Connection {
             sent += 1;
         }
         if sent == 0 {
-            return Ok(0);
+            return Ok((0, Ok(())));
         }
         let answer = self
             .control
             .ask_with_bytes(&format!("PUSH {}", bytes.len()), &bytes)?;
-        acknowledged(&answer).map(|()| sent)
+        Ok((sent, acknowledged(&answer)))
     }
 }
 

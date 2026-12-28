@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use romevi_link::Connection;
 use romevi_session::packet::ToServer;
+use romevi_session::photo::{self, Ask, DEFAULT_WIDTH, PART};
 use romevi_session::{Action, Combat, Error, PlayerId, Transform};
 
 use crate::world::budgets::for_resources;
@@ -90,6 +91,27 @@ fn shots_told_together_with_anything_else_all_count() {
     let sent = game.push_all(&[takes(PISTOL), shot(1), shot(2)]).unwrap();
     assert_eq!(sent, 3);
     assert_eq!(server.shared.ammo_now(asking.id, PISTOL), Some(28));
+}
+
+/// A photo of a game is larger than one `PUSH`: its parts behind the first were lost.
+#[test]
+fn what_does_not_fit_in_one_push_goes_in_the_next() {
+    const PARTS: u32 = 5;
+    let (server, mut game, asking) = playing();
+    let ask = Ask {
+        id: 1,
+        width: DEFAULT_WIDTH,
+        camera: None,
+    };
+    let png = vec![0; PART * PARTS as usize];
+    let parts = photo::parts(&ask, 640, 360, &png).unwrap();
+    let mut packets: Vec<ToServer> = parts.into_iter().map(ToServer::PhotoPart).collect();
+    packets.push(takes(PISTOL));
+    // Nobody here asked for a photo: the server refuses its parts, and takes what is behind them.
+    let _ = game.push_all(&packets);
+    assert!(!known(&server, asking.id, PISTOL), "all of it fits in one");
+    assert!(game.push_every(&packets).is_err());
+    assert!(known(&server, asking.id, PISTOL), "the last one came too");
 }
 
 #[test]

@@ -54,13 +54,23 @@ fn shown(start: Instant) -> Hold {
 }
 
 #[test]
+fn the_photo_taken_is_the_one_from_the_place_that_was_asked_for() {
+    let ask = photo(7).ask();
+    let parts = romevi_session::photo::parts(&ask, 320, 180, &[0; 10]).unwrap();
+    assert!(
+        parts.iter().all(|part| part.placed),
+        "or the server refuses it"
+    );
+}
+
+#[test]
 fn the_usual_order_keeps_covers_takes_and_lets_go_once_the_view_is_back() {
     let start = Instant::now();
     let mut hold = shown(start);
     for _ in 1..SETTLE_PRESENTS {
         assert_eq!(step(&mut hold, start), Step::Cover, "the camera settles");
     }
-    assert_eq!(step(&mut hold, start), Step::Take { id: 7, width: 320 });
+    assert_eq!(step(&mut hold, start), Step::Take(photo(7)));
     assert_eq!(
         camera(&mut hold, start),
         None,
@@ -119,7 +129,7 @@ fn after_the_photo_deadline_there_is_no_photo_only_the_way_back() {
     assert_eq!(camera(&mut hold, late), None);
     for _ in 0..SETTLE_PRESENTS * 2 {
         assert!(
-            !matches!(step(&mut hold, late), Step::Take { .. }),
+            !matches!(step(&mut hold, late), Step::Take(_)),
             "never taken"
         );
     }
