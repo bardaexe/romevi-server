@@ -55,8 +55,9 @@ pub(super) enum Waiting {
     Free,
     /// Waiting for `kind` since `began`.
     Since { began: Instant, kind: WaitKind },
-    /// Its wait ran out while the game still reports it: followed until the game no longer does.
-    Spent,
+    /// Its wait for `kind` ran out while the game still reports it: followed until the game no
+    /// longer does. Another kind starts a wait of its own.
+    Spent(WaitKind),
 }
 
 /// What the game and its player say of a stand-in this frame.
@@ -96,18 +97,18 @@ pub(super) fn decide(waiting: &mut Waiting, flags: WaitFlags, now: Instant) -> O
             if now.saturating_duration_since(began) < kind.longest() {
                 Some(kind)
             } else {
-                *waiting = Waiting::Spent;
+                *waiting = Waiting::Spent(kind);
                 None
             }
         }
-        Waiting::Free | Waiting::Since { .. } => {
+        Waiting::Spent(kind) if kind == wanted => None,
+        Waiting::Free | Waiting::Since { .. } | Waiting::Spent(_) => {
             *waiting = Waiting::Since {
                 began: now,
                 kind: wanted,
             };
             Some(wanted)
         }
-        Waiting::Spent => None,
     }
 }
 

@@ -69,12 +69,15 @@ fn no_fall_hold_while_its_player_is_airborne() {
 
 #[test]
 fn releases_at_each_bound_and_stays_released() {
-    for (flags, bound) in [(GETTING_UP, GET_UP_BOUND), (FALLING, FALL_BOUND)] {
+    for (flags, bound, kind) in [
+        (GETTING_UP, GET_UP_BOUND, WaitKind::GetUp),
+        (FALLING, FALL_BOUND, WaitKind::Fall),
+    ] {
         let start = Instant::now();
         let mut waiting = Waiting::default();
         assert!(decide(&mut waiting, flags, start).is_some());
         assert_eq!(decide(&mut waiting, flags, start + bound), None);
-        assert_eq!(waiting, Waiting::Spent);
+        assert_eq!(waiting, Waiting::Spent(kind));
         assert_eq!(decide(&mut waiting, flags, start + bound + bound), None);
     }
 }
@@ -156,5 +159,23 @@ fn a_fall_turning_into_a_get_up_restarts_the_clock() {
     assert_eq!(
         decide(&mut waiting, GETTING_UP, landed + GET_UP_BOUND),
         None
+    );
+}
+
+#[test]
+fn a_get_up_after_a_fall_that_ran_out_waits_in_full() {
+    let start = Instant::now();
+    let mut waiting = Waiting::default();
+    decide(&mut waiting, FALLING, start);
+    assert_eq!(decide(&mut waiting, FALLING, start + FALL_BOUND), None);
+    let landed = start + FALL_BOUND + MOMENT;
+    assert_eq!(
+        decide(&mut waiting, GETTING_UP, landed),
+        Some(WaitKind::GetUp)
+    );
+    let nearly = landed + GET_UP_BOUND - MOMENT;
+    assert_eq!(
+        decide(&mut waiting, GETTING_UP, nearly),
+        Some(WaitKind::GetUp)
     );
 }
