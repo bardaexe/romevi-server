@@ -267,72 +267,68 @@ Settings {
             "off",
         ),
         (
-            "weapon_wheel",
+            "phone",
             "on",
         ),
         (
-            "emote_wheel",
+            "phone_camera",
             "on",
         ),
         (
-            "stunt_jumps",
+            "phone_contacts",
             "on",
         ),
         (
-            "collectibles",
+            "phone_app_messages",
             "on",
         ),
         (
-            "photo_ops",
+            "phone_app_vehicles",
             "on",
         ),
         (
-            "police_incidents",
+            "phone_app_taxi",
             "on",
         ),
         (
-            "police",
-            "off",
-        ),
-        (
-            "arrest_release",
+            "phone_app_camera",
             "on",
         ),
         (
-            "robberies",
-            "off",
-        ),
-        (
-            "rentals",
+            "phone_app_payments",
             "on",
         ),
         (
-            "trunk_loot",
+            "phone_app_fitness",
             "on",
         ),
         (
-            "personal_vehicles",
+            "phone_app_gallery",
             "on",
         ),
         (
-            "body_loot",
+            "phone_app_photos",
             "on",
         ),
         (
-            "weapon_drops",
+            "phone_app_news",
             "on",
         ),
         (
-            "world_loot",
+            "phone_app_weather",
             "on",
         ),
         (
-            "combat_roll",
-            "off",
+            "phone_app_realestate",
+            "on",
         ),
         (
-            "reduced_vehicle_damage",
-            "off",
+            "phone_app_video",
+            "on",
+        ),
+        (
+            "phone_app_settings",
+            "on",
         ),
         (
             "game_hud",
@@ -372,6 +368,74 @@ Settings {
         ),
         (
             "death_filter",
+            "on",
+        ),
+        (
+            "weapon_wheel",
+            "on",
+        ),
+        (
+            "emote_wheel",
+            "on",
+        ),
+        (
+            "police",
+            "off",
+        ),
+        (
+            "police_incidents",
+            "on",
+        ),
+        (
+            "arrest_release",
+            "on",
+        ),
+        (
+            "robberies",
+            "off",
+        ),
+        (
+            "personal_vehicles",
+            "on",
+        ),
+        (
+            "rentals",
+            "on",
+        ),
+        (
+            "reduced_vehicle_damage",
+            "off",
+        ),
+        (
+            "combat_roll",
+            "off",
+        ),
+        (
+            "weapon_drops",
+            "on",
+        ),
+        (
+            "world_loot",
+            "on",
+        ),
+        (
+            "body_loot",
+            "on",
+        ),
+        (
+            "trunk_loot",
+            "on",
+        ),
+        (
+            "collectibles",
+            "on",
+        ),
+        (
+            "photo_ops",
+            "on",
+        ),
+        (
+            "stunt_jumps",
             "on",
         ),
         (
@@ -500,70 +564,6 @@ Settings {
         ),
         (
             "unlock_radio",
-            "on",
-        ),
-        (
-            "phone",
-            "on",
-        ),
-        (
-            "phone_camera",
-            "on",
-        ),
-        (
-            "phone_contacts",
-            "on",
-        ),
-        (
-            "phone_app_messages",
-            "on",
-        ),
-        (
-            "phone_app_vehicles",
-            "on",
-        ),
-        (
-            "phone_app_taxi",
-            "on",
-        ),
-        (
-            "phone_app_camera",
-            "on",
-        ),
-        (
-            "phone_app_payments",
-            "on",
-        ),
-        (
-            "phone_app_fitness",
-            "on",
-        ),
-        (
-            "phone_app_gallery",
-            "on",
-        ),
-        (
-            "phone_app_photos",
-            "on",
-        ),
-        (
-            "phone_app_news",
-            "on",
-        ),
-        (
-            "phone_app_weather",
-            "on",
-        ),
-        (
-            "phone_app_realestate",
-            "on",
-        ),
-        (
-            "phone_app_video",
-            "on",
-        ),
-        (
-            "phone_app_settings",
             "on",
         ),
         (

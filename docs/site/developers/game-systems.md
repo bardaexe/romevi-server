@@ -106,48 +106,117 @@ end)
 
 ## The names
 
-**Game systems:**
+### Game systems
+
+All are on by default but `police`, `robberies`, `combat_roll` and `reduced_vehicle_damage`. A star (*)
+marks what has not been checked in the game yet.
+
+**Phone and menus**
 
 | Name | Off means |
 | --- | --- |
-| `phone` | The phone key is disabled: no phone. One already in hand stays until it is put away. |
-| `phone_camera` | The phone's camera key is disabled. |
-| `weapon_wheel` | The key that opens the weapon wheel is disabled. |
-| `emote_wheel` | The key that opens the emote wheel is disabled. |
-| `stunt_jumps` | Stunt jumps do not trigger; their icons leave the map. |
-| `collectibles` | The collectibles' icons leave the map. |
-| `photo_ops` | The photo ops' icons leave the map. |
-| `police_incidents` | The game is told to start none of its own police incidents, investigations or police that appear on their own. |
-| `police` | No wanted level (off by default). On: this player's game runs its own police, which no other player sees. |
-| `robberies` | The game's own robberies. Not yet active. |
-| `world_events_crimes`, `world_events_encounters`, `world_events_police` | The game's own street events of that kind do not start in this player's game. Not yet active: no street event starts on a server yet. |
-| `world_events_ambient` | The reckless drivers, street crimes and chases of the game's own street population. Not yet active: the game has them whatever this says. |
-| `money_hud` | The cash and the bank leave the HUD. Always off while the server keeps no money (`set money_enabled off`), whatever was set: `player:IsGameSystemEnabled('money_hud')` reads false then. |
-| `health_hud` | The health bar leaves the HUD. Health itself works as before. |
-| `stamina` | Stamina never runs out; its bar leaves the HUD. On again: the game's own stamina. Only resources change it: the owner has no setting for it. |
-| `game_hud` | The game's own HUD leaves the screen whole. On again: it comes back as it was. |
-| `minimap` | The game's minimap leaves the screen whole. On again: it comes back as it was. |
-| `death_system` | No death screen and no respawn by itself: your resource does both ([Respawning after a death](fights.md#respawning-after-a-death)). The game's HUD is not drawn while the player is dead. On: the game's own death screen, then the server brings them back. |
-| `death_filter` | Without the grey look of the death screen. Counts only with `death_system` on. |
-| `minimap_auto_hide` | The minimap stays on when the player stands still. On: as the player chose in the game's settings. |
-| `talking_faces` | This player's game moves no mouths while players talk on voice, theirs or anyone else's. The other games still move this player's mouth by their own setting. Not checked in the game yet. |
-| `arrest_release` | An arrested player stays arrested until a resource lets them go ([A jail after an arrest](#a-jail-after-an-arrest)). On: they are let go after 5 seconds, without stars. |
-| `rentals` | The game's scooter rentals stay held: their icons leave the map. |
-| `trunk_loot` | The items the game stocks in cars' trunks are taken away, car by car. A car emptied stays empty when it is turned on again. |
-| `body_loot` | This player's game offers no search of people who are dead or knocked out, players or not. Bodies already lying there close within a moment. Not checked in the game yet. |
-| `weapon_drops` | In this player's game nobody leaves a weapon behind when they die or are knocked out, in hand or holstered, and none is shot out of a hand. Weapons already on the ground stay. What you give, place or drop yourself is not touched. Not checked in the game yet. |
-| `world_loot` | In this player's game the items the game lays out around its world (guns, ammunition, drugs, jewellery, cash and the like) are hidden and cannot be taken, and its safes and cash registers are empty. Food, drink, phones and notes stay. On again: they are back. What you create or place yourself is not touched. Not checked in the game yet. |
-| `gun_shop_loot` | The guns and other goods in the gun shops are hidden and cannot be taken. Follows `world_loot` while neither the owner nor a resource sets it. Not checked in the game yet. |
-| `jewelry_store_loot` | The same in the jewelry stores. On for a player while `world_loot` is off: they can empty a jeweler's cases, and find nothing elsewhere. Not checked in the game yet. |
-| `shop_loot` | The same in every other shop. Not checked in the game yet. |
-| `register_loot` | Cash registers can be broken open and are empty. Follows `world_loot` likewise. Not checked in the game yet. |
-| `safe_loot` | Safes, lockboxes and locked cash drawers are empty. Follows `world_loot` likewise. Not checked in the game yet. |
-| `personal_vehicles` | The game's own personal-vehicle system is held, as the cash machines are when `atms` is off. Your own [personal vehicles](personal-vehicles.md) work either way. What that takes away in free roam is not checked in the game yet. |
-| `wasted_screen` | No Wasted text and no red screen while the player is dead. Counts only with `death_system` on. While they are dead the game's whole HUD is not drawn (the minimap, the wheels, the pause menu); everything is back the moment they live again. The death sound and the camera stay. Not checked in the game yet. |
-| `combat_roll` | No combat roll (off by default). On: Jump while aiming rolls the player along the way they move, their aim kept. |
-| `reduced_vehicle_damage` | The game's normal vehicle damage (off by default). On: the vehicle this player drives takes less damage and deforms less. The player's own choice in the game's settings has no effect either way. Not checked in the game yet. |
+| `phone` | The phone key is disabled: no phone. One already in hand stays until it is put away |
+| `phone_camera` | The phone's camera key is disabled |
+| `weapon_wheel` | The key that opens the weapon wheel is disabled |
+| `emote_wheel` | The key that opens the emote wheel is disabled |
 
-**Unlocks:** what the game locks behind the story's progress. All are on by default, so everything
+**HUD and map**
+
+| Name | Off means |
+| --- | --- |
+| `game_hud` | The game's own HUD leaves the screen whole. On again: it comes back as it was |
+| `minimap` | The game's minimap leaves the screen whole. On again: it comes back as it was |
+| `minimap_auto_hide` | The minimap stays on when the player stands still. On: as the player chose in the game's settings |
+| `health_hud` | The health bar leaves the HUD. Health itself works as before |
+| `money_hud` | The cash and the bank leave the HUD. Always off while the server keeps no money |
+
+**Player**
+
+| Name | Off means |
+| --- | --- |
+| `stamina` | Stamina never runs out; its bar leaves the HUD. Only resources change it: the owner has no setting for it |
+| `talking_faces` | This player's game moves no mouths while players talk on voice * |
+
+**Death and respawn**
+
+| Name | Off means |
+| --- | --- |
+| `death_system` | No death screen and no respawn by itself: your resource does both |
+| `death_filter` | Without the grey look of the death screen. Counts only with `death_system` on |
+| `wasted_screen` | No Wasted text and no red screen while the player is dead * |
+
+**Police and crime**
+
+| Name | Off means |
+| --- | --- |
+| `police` | Off by default: no wanted level. On: this player's game runs its own police |
+| `police_incidents` | The game is told to start none of its own police incidents, investigations or police that appear on their own |
+| `arrest_release` | An arrested player stays arrested until a resource lets them go. On: 5 seconds |
+| `robberies` | The game's own robberies. Not yet active |
+
+**Vehicles**
+
+| Name | Off means |
+| --- | --- |
+| `personal_vehicles` | The game's own personal vehicles are held back * |
+| `rentals` | The game's scooter rentals stay held: their icons leave the map |
+| `reduced_vehicle_damage` | Off by default: the game's normal vehicle damage. On: the vehicle this player drives takes less * |
+
+**Weapons and combat**
+
+| Name | Off means |
+| --- | --- |
+| `combat_roll` | No combat roll (off by default). On: Jump while aiming rolls the player along the way they move, their aim kept |
+| `weapon_drops` | Nobody leaves a weapon behind when they die or are knocked out * |
+
+**Loot and shops**
+
+| Name | Off means |
+| --- | --- |
+| `world_loot` | The items the game lays out in its world are hidden, and its safes and cash registers are empty * |
+| `gun_shop_loot` | Nothing to take in gun shops. Follows `world_loot` until somebody sets it * |
+| `jewelry_store_loot` | Nothing to take in jewelry stores. Follows `world_loot` likewise * |
+| `shop_loot` | Nothing to take in every other shop. Follows `world_loot` likewise * |
+| `register_loot` | Cash registers are empty. Follows `world_loot` likewise * |
+| `safe_loot` | Safes, lockboxes and locked cash drawers are empty. Follows `world_loot` likewise * |
+| `body_loot` | This player's game offers no search of people who are dead or knocked out * |
+| `trunk_loot` | The items the game stocks in cars' trunks are taken away |
+
+**World and activities**
+
+| Name | Off means |
+| --- | --- |
+| `collectibles` | The collectibles' icons leave the map |
+| `photo_ops` | The photo ops' icons leave the map |
+| `stunt_jumps` | Stunt jumps do not trigger; their icons leave the map |
+| `world_events_crimes`, `world_events_encounters`, `world_events_police` | The game's own street events of that kind do not start in this player's game. Not yet active: no street event starts on a server yet |
+| `world_events_ambient` | The reckless drivers, street crimes and chases of the game's own street population. Not yet active: the game has them whatever this says |
+
+What some of them need more words for:
+
+- **`death_system`.** The game's HUD is not drawn while the player is dead. On: the game's own death
+  screen, then the server brings them back. `death_filter` and `wasted_screen` count only with it on.
+  See [Respawning after a death](fights.md#respawning-after-a-death).
+- **`wasted_screen`.** While they are dead the whole HUD is not drawn (the minimap, the wheels, the
+  pause menu); everything is back the moment they live again. The death sound and the camera stay.
+- **`police`.** No other player sees that police. For a jail after an arrest, turn `arrest_release`
+  off: see [A jail after an arrest](#a-jail-after-an-arrest).
+- **`money_hud`.** `player:IsGameSystemEnabled('money_hud')` reads false while the server keeps no money
+  (`money.enabled = false`), whatever was set.
+- **`personal_vehicles`.** Your own [personal vehicles](personal-vehicles.md) work either way.
+- **`reduced_vehicle_damage`.** The player's own choice in the game's settings has no effect either way.
+- **`talking_faces`.** The other games still move this player's mouth by their own setting.
+- **Loot.** Food, drink, phones and notes stay with `world_loot` off, and turning it on brings
+  everything back. With it off and `jewelry_store_loot` on for a player, they can empty a jeweler's
+  cases and find nothing elsewhere. What you create, give, place or drop yourself is never touched.
+- **`weapon_drops`.** Holstered weapons stay too, and none is shot out of a hand. Weapons already on
+  the ground stay.
+- **`body_loot`.** Bodies already lying there close within a moment.
+- **`trunk_loot`.** A car emptied stays empty when it is turned on again.
+
+### Unlocks
+
+What the game locks behind the story's progress. All are on by default, so everything
 of the kind is open; off, the game's own locks count.
 
 | Name | Off means |
@@ -165,7 +234,9 @@ of the kind is open; off, the game's own locks count.
 | `unlock_tattoos` | Only the tattoos a new game leaves open are open. |
 | `unlock_radio` | The radio plays what a new game has: the station and the songs and shows the story adds later are locked again. |
 
-**The game's prompts:** each turns off the game's own prompt for one of its player actions, and
+### Prompts
+
+Each turns off the game's own prompt for one of its player actions, and
 the action behind it. All are on by default, and a prompt nobody turns off is never touched.
 
 | Name | The game's prompt for |
@@ -196,7 +267,9 @@ off is not known for certain. If a prompt still shows while it is off, or stays 
 on again, the game's switch is the other way round, and a later build fixes it. A player's game
 writes `systems: trunk_prompt off` and the like to its log (`framework.log`).
 
-**Kinds of place:** `gun_shops`, `clothing_shops`, `barbers`, `tattoo_shops`, `pawn_shops`,
+### Kinds of place
+
+`gun_shops`, `clothing_shops`, `barbers`, `tattoo_shops`, `pawn_shops`,
 `jewelry_stores`, `convenience_stores`, `liquor_stores`, `restaurants`, `bars`, `mod_shops`,
 `pay_and_spray`, `car_washes`, `gas_stations`, `clubs`, `banks`, `atms`, `safehouses`, `garages`,
 `real_estate`. Off takes their icons off this player's map where the game can do so (cash

@@ -266,43 +266,27 @@ real_estate = false
 # (player:SetGameSystem). The story's character wheel is always disabled, and other players'
 # bodies always show as their own games drew them.
 
-[game]
-weapon_wheel = true
-emote_wheel = true
-stunt_jumps = true
-collectibles = true
-photo_ops = true
-police_incidents = true
-# true: each player's game runs its own police, not shared with the others.
-police = false
-# An arrested player is let go after 5 seconds. Off: a resource decides, a jail for example.
-arrest_release = true
-# Not yet active.
-robberies = false
-# The game's scooter rentals, the goods in cars' trunks and its personal vehicles.
-rentals = true
-trunk_loot = true
-personal_vehicles = true
-# false: nobody can search a person who is dead or knocked out.
-body_loot = true
-# false: nobody leaves a weapon behind when they die or are knocked out.
-weapon_drops = true
-# false: the items the game lays out around its world to take (guns, drugs, jewellery, cash,
-# ...) are not there, and its safes are empty. Food, drink, phones and notes stay.
-world_loot = true
-# What a player can take in the stores, their cash registers and the safes. Left out, as here,
-# each follows world_loot; true or false decides for that place alone. ([places] says which
-# stores work at all.)
-# gun_shop_loot = true
-# jewelry_store_loot = true
-# shop_loot = true
-# register_loot = true
-# safe_loot = true
-# true: Jump while aiming rolls (a dodge roll the game does not have).
-combat_roll = false
-# true: the vehicle a player drives takes less damage. The player's own game setting has no
-# effect.
-reduced_vehicle_damage = false
+[phone]
+enabled = true
+camera = true
+# false hides the stock Contacts app; its tile opens nothing (or a resource's contacts).
+contacts = true
+
+[phone.apps]
+# The phone's other stock apps; false hides one.
+messages = true
+vehicles = true
+taxi = true
+camera = true
+payments = true
+fitness = true
+gallery = true
+photos = true
+news = true
+weather = true
+realestate = true
+video = true
+settings = true
 
 [hud]
 # The game's own HUD, its minimap, the health bar, and the cash and bank: false takes one off
@@ -326,6 +310,55 @@ respawn_points = []
 wasted_screen = true
 # false, with enabled = true: no grey death look while the player is dead.
 filter = true
+
+[game]
+# Menus: the weapon wheel and the emote wheel.
+weapon_wheel = true
+emote_wheel = true
+
+# Police and crime. police = true: each player's game runs its own police, not shared with the
+# others.
+police = false
+# The police the game sends out by itself, without a player being wanted.
+police_incidents = true
+# An arrested player is let go after 5 seconds. false: a resource decides, a jail for example.
+arrest_release = true
+# Not yet active.
+robberies = false
+
+# Vehicles. The game's own personal vehicles; those your resources give players work either way.
+personal_vehicles = true
+# The game's scooter rentals.
+rentals = true
+# true: the vehicle a player drives takes less damage. The player's own game setting has no
+# effect.
+reduced_vehicle_damage = false
+
+# Weapons and combat. true: Jump while aiming rolls (a dodge roll the game does not have).
+combat_roll = false
+# false: nobody leaves a weapon behind when they die or are knocked out.
+weapon_drops = true
+
+# Loot. false: the items the game lays out around its world to take (guns, drugs, jewellery,
+# cash, ...) are not there, and its safes are empty. Food, drink, phones and notes stay.
+world_loot = true
+# What a player can take in the stores, their cash registers and the safes. Left out, as here,
+# each follows world_loot; true or false decides for that place alone. ([places] says which
+# stores work at all.)
+# gun_shop_loot = true
+# jewelry_store_loot = true
+# shop_loot = true
+# register_loot = true
+# safe_loot = true
+# false: nobody can search a person who is dead or knocked out.
+body_loot = true
+# The goods in cars' trunks.
+trunk_loot = true
+
+# World and activities.
+collectibles = true
+photo_ops = true
+stunt_jumps = true
 
 [prompts]
 # The game's own prompts; false switches the action behind one off.
@@ -367,28 +400,6 @@ makeup = true
 tattoos = true
 # The radio station and the songs and shows the story adds later.
 radio = true
-
-[phone]
-enabled = true
-camera = true
-# false hides the stock Contacts app; its tile opens nothing (or a resource's contacts).
-contacts = true
-
-[phone.apps]
-# The phone's other stock apps; false hides one.
-messages = true
-vehicles = true
-taxi = true
-camera = true
-payments = true
-fitness = true
-gallery = true
-photos = true
-news = true
-weather = true
-realestate = true
-video = true
-settings = true
 
 [radio]
 # The server's own radio station: an https:// stream that cars a resource tunes to it
