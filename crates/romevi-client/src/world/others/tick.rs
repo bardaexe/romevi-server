@@ -19,6 +19,7 @@ use super::stand_in::{
     REMAKE_FRAMES, STAND_INS, StandIn, StandIns, die, leave_car, next_making, own, publish, remove,
     restart,
 };
+use super::waits::{lie_limp, wait};
 use crate::game::census::Population;
 use crate::game::making::{Body, Told, first, step};
 use crate::game::native;
@@ -242,7 +243,8 @@ fn held_still(stand_in: &mut StandIn, told: &'static str) {
 }
 
 /// A live stand-in out of any shared vehicle: what it acts out of its player's flags, then moved
-/// after its player unless the game has it limp or what it is fastened to carries it.
+/// after its player unless the game has it limp, what it is fastened to carries it, or it gets up
+/// or falls.
 fn act_and_follow(
     game: &Game,
     stand_in: &mut StandIn,
@@ -265,10 +267,17 @@ fn act_and_follow(
     if stand_in.acting.ragdoll_allowed
         && game.bool(native!("IS_PED_RAGDOLL"), std::slice::from_ref(ped))
     {
+        lie_limp(&mut stand_in.waiting);
         held_still(stand_in, "lie limp");
     } else if registry::fastened(id) {
         // Fastened here ([`super::fastened`]): what it is attached to carries it.
         held_still(stand_in, "ride fastened");
+    } else if let Some(told) = (pose.ride().is_none() && stand_in.placed)
+        .then(|| wait(game, stand_in, ped, pose, held, seen.now))
+        .flatten()
+    {
+        // Getting up or falling ([`super::waits`]): a walk task now would cut it.
+        held_still(stand_in, told);
     } else {
         follow(game, stand_in, ped, pose, copies, &mut round.starts, held);
     }

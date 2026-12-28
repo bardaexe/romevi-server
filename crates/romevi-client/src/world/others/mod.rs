@@ -15,7 +15,8 @@
 //! swings, jumps, climbs, reloads, crouching, and falling limp while its player is down. It does
 //! not ragdoll until its player first falls; from then on it may, and while the game has it limp
 //! it is never moved, seated or put (the game crashes when a limp ped's ragdoll is ended that
-//! way).
+//! way). Once it is up again, it waits while the game has it getting up or falling off a ledge
+//! its player did not, a bounded while, before it is walked after its player ([`waits`]).
 //!
 //! Vehicles: a stand-in whose player sits in a shared vehicle (phase 2) sits in this game's copy
 //! of it (`crate::world::vehicles`). In a vehicle that is not shared (one the server refused, or
@@ -55,6 +56,7 @@ pub(crate) mod phone;
 pub(crate) mod sit;
 mod stand_in;
 mod tick;
+mod waits;
 
 #[cfg(test)]
 mod acts_tests;
@@ -66,6 +68,8 @@ mod carry_tests;
 mod sit_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod waits_tests;
 
 pub(crate) use leave::{holds, leave};
 pub(crate) use stand_in::kill;
