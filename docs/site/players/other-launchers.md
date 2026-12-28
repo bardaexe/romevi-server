@@ -92,7 +92,8 @@ changes, moves or deletes another mod's files.
 
 ## Updates
 
-New versions come by themselves while you play and are used the next time the game starts. If you close the
+Each time the game starts, ROME VI looks for a new version once. It downloads while you play and is used the
+next time the game starts. If you close the
 game first, ROME VI's icon near the clock stays until the download is done, at most an hour.
 `romevi.dll` in your `mods` folder is renewed after the game has closed, when there is a newer one: you never
 have to replace it yourself. When a file of ROME VI's is missing or changed, it is downloaded again.

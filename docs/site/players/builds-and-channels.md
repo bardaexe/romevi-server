@@ -29,7 +29,7 @@ A channel's page has one main button:
 - **Update** for the moment a newer build of that channel is out and not installed yet.
 
 Installed builds of Release and Dev update by themselves, always: the launcher looks for newer ones when it
-starts and every 15 minutes, and installs them once no game runs. A game you are playing is never
+starts, and installs them once no game runs. A game you are playing is never
 interrupted. Without a connection you play the build you have.
 
 Each build has a version, such as 0.1.32. The launcher checks each download before it installs it.
