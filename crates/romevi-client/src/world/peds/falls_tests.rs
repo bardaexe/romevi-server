@@ -18,14 +18,17 @@ struct Stand {
     able: bool,
     limp: bool,
     getting_up: bool,
+    /// The times it was asked to go limp for, in milliseconds.
+    asked_ms: Vec<u16>,
 }
 
 impl Body for Stand {
     fn release(&mut self) {
         self.calls.push("release");
     }
-    fn go_limp(&mut self, _ms: u16) -> bool {
+    fn go_limp(&mut self, ms: u16) -> bool {
         self.calls.push("limp");
+        self.asked_ms.push(ms);
         if self.able {
             self.limp = true;
         }
@@ -92,6 +95,23 @@ fn a_new_number_lets_go_then_goes_limp() {
     let fall = fallen(&mut body, start);
     assert_eq!(body.calls, ["release", "limp"]);
     assert!(fall.active());
+}
+
+/// A body that can go limp is asked once, for the fall's own time, and through the whole fall
+/// nothing but letting go, going limp and holding again is done to it (its invincibility stays
+/// as the server has it).
+#[test]
+fn a_fall_asks_for_its_time_once_and_holds_after_a_steady_second() {
+    let start = Instant::now();
+    let mut body = able_body();
+    let mut fall = fallen(&mut body, start);
+    let over = after(start, FALL_MS.into());
+    at(&mut fall, &mut body, over);
+    body.limp = false;
+    at(&mut fall, &mut body, over);
+    assert_eq!(at(&mut fall, &mut body, over + STEADY), Step::Rose);
+    assert_eq!(body.asked_ms, [FALL_MS]);
+    assert_eq!(body.calls, ["release", "limp", "hold"]);
 }
 
 #[test]

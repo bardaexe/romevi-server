@@ -4,6 +4,7 @@
 //! The game's side of a ped's fall ([`super::falls::Body`]), and whether this build can make
 //! one.
 
+use romevi_game::pose::limp;
 use serde_json::{Value, json};
 
 use crate::game::Game;
@@ -12,17 +13,16 @@ use crate::game::native;
 use super::falls::Body;
 
 /// Whether this build can make a shared ped fall and get up by itself, as the server is told
-/// (`ped.support`). Not yet: no way of making a ped go limp for a given time has been checked in
-/// this game build. The natives table has no ragdoll call with a known time, its ragdoll request
-/// takes a block nobody has laid out, and the game's knock-out task is not known to let the ped
-/// get up. A checked way goes into [`Live::go_limp`], and this says yes then.
-pub(super) fn supported() -> bool {
-    false
+/// (`ped.support`): the game's message that lets a ped go limp for a time is where it is on the
+/// checked build (`romevi_game::pose::limp::known`). On any other build nothing is called and a
+/// fall is answered `'unsupported'`.
+pub(super) fn supported(game: &Game) -> bool {
+    limp::known(game.image())
 }
 
 /// A copy's ped in the game, for its fall.
-pub(super) struct Live<'a> {
-    pub(super) game: &'a Game,
+pub(super) struct Live<'a, 'image> {
+    pub(super) game: &'a Game<'image>,
     pub(super) ped: &'a Value,
     /// This game simulates it: only then may it fall over by itself once it is held again.
     pub(super) simulating: bool,
@@ -30,7 +30,16 @@ pub(super) struct Live<'a> {
     pub(super) frozen: bool,
 }
 
-impl Body for Live<'_> {
+impl Live<'_, '_> {
+    /// The ped as the game's lookup takes it.
+    fn guid(&self) -> Option<u128> {
+        u128::from_str_radix(self.ped.as_str()?, 16)
+            .ok()
+            .filter(|guid| *guid != 0)
+    }
+}
+
+impl Body for Live<'_, '_> {
     fn release(&mut self) {
         self.game.run(
             native!("SET_PED_CAN_RAGDOLL"),
@@ -44,9 +53,21 @@ impl Body for Live<'_> {
         }
     }
 
-    /// No checked way yet ([`supported`]): nothing is called.
-    fn go_limp(&mut self, _ms: u16) -> bool {
-        false
+    /// Through the game's relax message, `ms` as both its shortest and its longest time; after
+    /// [`Body::release`] let it ragdoll. False, with nothing called, on a build that is not the
+    /// checked one ([`supported`]) or for a ped the game no longer has.
+    fn go_limp(&mut self, ms: u16) -> bool {
+        let image = self.game.image();
+        let Some(guid) = self.guid() else {
+            return false;
+        };
+        // SAFETY: the frame tick, inside the framework's script scope (`Game::new`'s promise).
+        let Some(address) = (unsafe { romevi_game::hooks::entity_address(image, guid) }) else {
+            return false;
+        };
+        let ms = i32::from(ms);
+        // SAFETY: as above; the ped was found this frame.
+        unsafe { limp::relax(image, address, ms, ms) }
     }
 
     fn limp(&self) -> bool {

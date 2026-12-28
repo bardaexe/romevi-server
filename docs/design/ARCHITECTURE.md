@@ -461,10 +461,12 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   game's word `Seat::ped_support`), the Lua primitives `resources/api/ped/fighting.rs`; the
   fight style is plain detail (`set_ped`).
 - The game: `world/peds/falls.rs` (the fall's steps, pure, over a `Body` the tests fake),
-  `falls_game.rs` (the natives, and `supported()`), `detail.rs` (`fight_style`). No way of
-  making a ped go limp is checked yet: `falls_game::Live::go_limp` calls nothing, `supported()`
-  is false, and `ped:KnockDown` answers `'unsupported'`. A checked way goes into those two
-  functions alone; the wire and the API stay.
+  `falls_game.rs` (the natives, and `supported()`), `detail.rs` (`fight_style`). A ped goes
+  limp through the game's relax message, `romevi-game/src/pose/limp.rs` (GPL; its notice in
+  the file and `NOTICE.md`): `supported()` is `limp::known` (the function's 16 entry bytes
+  match, checked once), and `Live::go_limp` calls `limp::relax` with the fall's time as both
+  bounds. On another build nothing is called and `ped:KnockDown` answers `'unsupported'`. Not
+  checked in the game yet.
 
 ## Sizes
 

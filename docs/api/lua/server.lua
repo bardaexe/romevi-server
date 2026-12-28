@@ -7616,8 +7616,8 @@ function Ped_methods:GetFightStyle() end
 ---Every game that shows the ped lets it go limp for `duration`; then it gets up and goes on with
 ---the task it had. A task given meanwhile starts once it is up. Asking again while it is down
 ---changes nothing (`'down'`). `'in-vehicle'` when it sits in a vehicle; `'unsupported'` when no
----game simulates it, or that game cannot make a ped fall, **which no game build can yet**: handle
----it. Raises when `duration` is not a whole number from 250 to 10000.
+---game simulates it, or that game is not the game build the fall was made for (1.0.2.1): handle
+---it. Not tried in the game yet. Raises when `duration` is not a whole number from 250 to 10000.
 ---
 ---**Knock a new ped down for three seconds and print the answer**
 ---```lua

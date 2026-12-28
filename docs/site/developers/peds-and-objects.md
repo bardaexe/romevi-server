@@ -170,8 +170,9 @@ A task given while it is down starts once it is up. `KnockDown` answers
 [`'in-vehicle'`](ref:reason/in-vehicle) for a ped that sits in a vehicle,
 [`'down'`](ref:reason/down) while it is still down from the last fall (nothing changes), and
 [`'unsupported'`](ref:reason/unsupported) when no game simulates the ped or the game that does
-cannot make a ped fall. **No game build can make the fall yet**, so today every call answers
-`false, 'unsupported'`: write the resource so that it does without the fall. A `duration` that
+cannot make a ped fall. A game can when it is the game build the fall was made for (1.0.2.1):
+on any other build it answers `false, 'unsupported'` and nothing falls, so write the resource so
+that it does without the fall. The fall is **not tried in the game yet**. A `duration` that
 is not a whole number from 250 to 10000 is a mistake and raises.
 
 ```lua

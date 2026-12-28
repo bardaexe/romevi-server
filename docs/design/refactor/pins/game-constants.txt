@@ -5989,6 +5989,34 @@ src/pose/hooks.rs: const JOB_CREATURE: u64 = 0x40
 src/pose/hooks.rs: const JOB_MAP: u64 = 0x48
 src/pose/hooks.rs: const CREATURE_SKELETON: u64 = 0x40
 src/pose/hooks.rs: const MAP_START: u64 = 0x20
+src/pose/limp.rs: 0x4BE4600
+src/pose/limp.rs: 0x41
+src/pose/limp.rs: 0x57
+src/pose/limp.rs: 0x41
+src/pose/limp.rs: 0x56
+src/pose/limp.rs: 0x41
+src/pose/limp.rs: 0x55
+src/pose/limp.rs: 0x41
+src/pose/limp.rs: 0x54
+src/pose/limp.rs: 0x56
+src/pose/limp.rs: 0x57
+src/pose/limp.rs: 0x55
+src/pose/limp.rs: 0x53
+src/pose/limp.rs: 0x48
+src/pose/limp.rs: 0x81
+src/pose/limp.rs: 0xEC
+src/pose/limp.rs: 0xB8
+src/pose/limp.rs: 0x1D381118
+src/pose/limp.rs: 0x90
+src/pose/limp.rs: 0x0
+src/pose/limp.rs: 0x4
+src/pose/limp.rs: 0x8
+src/pose/limp.rs: const GIVE_NM_MESSAGE: u64 = 0x4BE_4600
+src/pose/limp.rs: const RELAX_TASK: u32 = 0x1D38_1118
+src/pose/limp.rs: const MESSAGE_BYTES: usize = 0x90
+src/pose/limp.rs: const TASK_AT: usize = 0x0
+src/pose/limp.rs: const SHORTEST_AT: usize = 0x4
+src/pose/limp.rs: const LONGEST_AT: usize = 0x8
 src/pose/math.rs: const UNIT_RANGE: std::ops::Range<f32> = 0.8..1.2
 src/pose/math.rs: const SHORTEST_BLEND: f32 = 0.001
 src/pose/sample.rs: const SHIFTED: f32 = 0.005

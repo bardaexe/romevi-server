@@ -1084,7 +1084,7 @@ A shared ped the server keeps: its health, armour, weapon and task. An `Entity`.
 | `ped:SetGroup(group)` | `boolean` | Puts it in a group: a `RelationshipGroup` or a group's name. |
 | `ped:SetFightStyle(style?)` | `boolean, reason?` | How it fights hand to hand: a style's name or 32-bit hash, nil its own. Kept by the server and given in every game, again after a hand-over or a re-made copy. `gone`. **New (protocol 41).** |
 | `ped:GetFightStyle()` | `integer?` | The style's hash a resource gave it, or nil. **New (protocol 41).** |
-| `ped:KnockDown(duration)` | `boolean, reason?` | It falls for `duration` milliseconds (250 to 10000; out of range raises) and gets up by itself. Not a task: its task goes on once it is up. `gone`, `dead`, `in-vehicle`, `down`, `unsupported` (no game simulates it, or that game cannot make a ped fall: no game build can yet). **New (protocol 41).** |
+| `ped:KnockDown(duration)` | `boolean, reason?` | It falls for `duration` milliseconds (250 to 10000; out of range raises) and gets up by itself. Not a task: its task goes on once it is up. `gone`, `dead`, `in-vehicle`, `down`, `unsupported` (no game simulates it, or that game is not the build the fall was made for, 1.0.2.1). **New (protocol 41).** |
 | `ped:GetVehicle()` | `Vehicle?` | The vehicle it sits in. |
 | `ped:GetSeat()` | `integer?` | The seat it sits in. |
 | `ped:PutInVehicle(vehicle, seat?)` | `boolean, reason?` | Seats it at once. `taken`, `bucket`. |

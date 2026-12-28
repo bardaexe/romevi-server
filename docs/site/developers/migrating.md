@@ -22,7 +22,7 @@ Nothing you have stops working.
 | Where | What changed | What you do |
 | --- | --- | --- |
 | [`ped:SetFightStyle`](ref:method/Ped:SetFightStyle), [`ped:GetFightStyle`](ref:method/Ped:GetFightStyle) | New: how a shared ped fights hand to hand, kept by the server and given in every game | Use it instead of setting the style in the simulating game and again at each `Entity.OnSimulatorChanged` ([Fights: styles and falls](peds-and-objects.md#fights-styles-and-falls)) |
-| [`ped:KnockDown`](ref:method/Ped:KnockDown) | New: a shared ped falls and gets up by itself, then goes on with its task. No game build can make the fall yet: it answers `false, 'unsupported'` | Handle the answer; nothing falls until a game build can |
+| [`ped:KnockDown`](ref:method/Ped:KnockDown) | New: a shared ped falls and gets up by itself, then goes on with its task. A game build other than 1.0.2.1 cannot make the fall: there it answers `false, 'unsupported'` | Handle the answer |
 | The reasons [`'down'`](ref:reason/down), [`'in-vehicle'`](ref:reason/in-vehicle) and [`'unsupported'`](ref:reason/unsupported) | Answers of a ped's method now | Nothing |
 
 ## What protocol 40 adds

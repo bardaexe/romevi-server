@@ -72,7 +72,7 @@ fn advance(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[entity::S
             return;
         }
     }
-    super::orders::tell_support(peds, supported());
+    super::orders::tell_support(peds, supported(game));
     relate(game, peds);
     drop_gone(game, peds, entities);
     let mut round = Round::default();
