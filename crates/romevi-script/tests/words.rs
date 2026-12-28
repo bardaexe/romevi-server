@@ -4,7 +4,7 @@
 //! The words of everything ROME VI ships (rule 5 of the reference's checks):
 //!
 //! - No tracked file names another platform. The porting material the owner kept is the
-//!   exception (the porting page, the porting guide and the porting skill), and so are the
+//!   exception (the porting pages, the porting guide and the porting skill), and so are the
 //!   design notes, which have to name what they replaced.
 //! - What the docs site shows never sends the reader to a file of the repository: no page of the
 //!   site and no description in the reference names one.
@@ -63,6 +63,7 @@ fn read(path: &str) -> Option<String> {
 /// whose code blocks may show that platform's code (a block whose info string is `lua before`).
 fn porting(path: &str) -> bool {
     path == "docs/site/developers/porting.md"
+        || (path.starts_with("docs/site/developers/porting-") && path.ends_with(".md"))
         || path == "docs/PORTING.md"
         || path.starts_with("tools/skills/port-fivem-resource/")
 }

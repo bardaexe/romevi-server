@@ -11,7 +11,8 @@ section: Moving over
 A FiveM resource does not run on ROME VI as it is. Porting it means writing it again against
 ROME VI's API: the same behaviour, in classes, groups and hooks. This page says what changes,
 where each FiveM call goes, and what has no equivalent. Port one resource at a time, and the
-resources it depends on first.
+resources it depends on first. Coming from another platform than FiveM? Start with [Porting from
+another platform](porting-overview.md).
 
 It is not a translation line by line. Most of the work is moving what a client script did to
 the server, where the resource's one program runs.
@@ -68,7 +69,7 @@ the server, where the resource's one program runs.
 
 ## The manifest
 
-`fxmanifest.lua` becomes `manifest.lua`. It takes fourteen keys and nothing else:
+`fxmanifest.lua` becomes `manifest.lua`. It takes fifteen keys and nothing else:
 
 | FiveM | ROME VI | Note |
 | --- | --- | --- |
@@ -83,10 +84,12 @@ the server, where the resource's one program runs.
 | `stream/` folder | `stream/` folder | The game's own formats, checked and downloaded by hash: [Custom assets](custom-assets.md). A file that stands in for one of the game's own is listed in [`replace`](ref:manifest/replace). |
 | `data_file 'TYPE' 'path'` | [`data_file { file = 'path', as = 'game name' }`](ref:manifest/data_files) | Named by the game file it stands in for, not by a type. |
 | `this_is_a_map` and map files | [`maps`](ref:manifest/maps) | Placements are script files of `Map` entries. |
-| `fx_version`, `game`, `lua54`, `loadscreen`, `provide` and every other key | none | Delete the line. An unknown key stops the resource: `manifest.lua:2: unknown key 'game'`. |
+| `loadscreen` | none | No page of your own. [`player.LoadingScreen`](ref:class/PlayerLoadingScreen) keeps the game's loading screen up, sets its line and ends it ([The loading screen](join-camera.md)). |
+| `fx_version`, `game`, `lua54`, `provide` and every other key | none | Delete the line. An unknown key stops the resource: `manifest.lua:2: unknown key 'game'`. |
 | `@resource/file.lua` in a list | none | No other resource's files: depend on that resource and use its exports. |
 
-The key [`ui_sites`](ref:manifest/ui_sites) lists the sites on the web a page may reach.
+The other keys are ROME VI's own: `ui_sites`, `permissions`, `dui_pages`, `gfx_movies`, `replace` and
+`compatible_mode`. `ui_sites` lists the sites on the web a page may reach.
 A page that loads a library, a font or images from the web needs each host there, or ships those
 files in `files`.
 
@@ -182,6 +185,7 @@ has every argument and result.
 | `SaveResourceFile(GetCurrentResourceName(), path, text, -1)` | [`Files.Write(name, text)`](ref:function/Files.Write), read back with [`Files.Read(name)`](ref:function/Files.Read) | A folder of files apart from the resource's own; `Resource.LoadFile` never sees them. |
 | `exports('Balance', fn)` | [`Resource.Export('Balance', fn)`](ref:function/Resource.Export) | |
 | `exports.bank:Balance(player)` | [`Resource.Import('bank').Balance(player)`](ref:function/Resource.Import) | A dot, no `self`. List `bank` under `dependencies`. |
+| `GetInvokingResource()` | [`Resource.GetCaller()`](ref:function/Resource.GetCaller) | In an exported function. |
 | `AddEventHandler(name, fn)` for a resource's own event | [`Event.On(name, fn)`](ref:function/Event.On) | The server's events are hooks ([below](#events)). |
 | `TriggerEvent(name, ...)` | [`Event.Emit(name, ...)`](ref:function/Event.Emit) | Delivered at the next server tick. |
 
@@ -206,7 +210,13 @@ has every argument and result.
 | `SetEntityCoords(GetPlayerPed(id), x, y, z)` | [`player:SetPosition(position)`](ref:method/Player:SetPosition) | |
 | `GetEntityHealth`, `SetEntityHealth` on a player's ped | [`player:GetHealth()`](ref:method/Player:GetHealth), [`player:SetHealth(health)`](ref:method/Player:SetHealth) | |
 | `GetPedArmour`, `SetPedArmour` on a player's ped | [`player:GetArmour()`](ref:method/Player:GetArmour), [`player:SetArmour(armour)`](ref:method/Player:SetArmour) | The server keeps it; 0 to 100. |
-| `GiveWeaponToPed` on a player's ped | [`player:GiveWeapon(weapon)`](ref:method/Player:GiveWeapon) | One weapon, put in their hands. A `WEAPONSPEC_` name or its hash. |
+| `GiveWeaponToPed` on a player's ped | [`player:GiveWeapon(weapon, options?)`](ref:method/Player:GiveWeapon) | One weapon, put in their hands. A `WEAPONSPEC_` name or its hash; `{ ammo = 60 }` for rounds with it. |
+| `SetPedAmmo`, `AddAmmoToPed`, `GetAmmoInPedWeapon` on a player's ped | [`player:SetAmmo(weapon, rounds)`](ref:method/Player:SetAmmo), [`player:GiveAmmo(weapon, rounds)`](ref:method/Player:GiveAmmo), [`player:GetAmmo(weapon)`](ref:method/Player:GetAmmo) | The server keeps the rounds. |
+| `SetEntityInvincible`, `SetPlayerInvincible`, `FreezeEntityPosition` on a player's ped | [`player:SetInvincible(on)`](ref:method/Player:SetInvincible), [`player:SetFrozen(on)`](ref:method/Player:SetFrozen) | |
+| `TaskPlayAnim` on a player's ped | [`player:PlayAnimation(dictionary, clip, options?)`](ref:method/Player:PlayAnimation) | [`player:StopAnimation()`](ref:method/Player:StopAnimation) ends it. |
+| A notification: `ESX.ShowNotification`, `QBCore.Functions.Notify`, `lib.notify` | [`player:Notify(text, options?)`](ref:method/Player:Notify) | The game's own notice. |
+| `Player(id).state`, a framework's metadata | [`player:SetData(key, value, options?)`](ref:method/Player:SetData), [`player:GetData(key)`](ref:method/Player:GetData) | On the server, for every resource; `{ persist = true }` saves it for the account. [`Player.OnDataChanged(fn)`](ref:hook/Player.OnDataChanged) hears it. |
+| A framework's money | [`player:GetCash()`](ref:method/Player:GetCash), [`player:AddCash(amount)`](ref:method/Player:AddCash), [`player:RemoveCash(amount)`](ref:method/Player:RemoveCash), [`player:GetBank()`](ref:method/Player:GetBank) | The server keeps it for the account ([Money](money.md)). |
 | `RemoveWeaponFromPed`, `GetSelectedPedWeapon` on a player's ped | [`player:RemoveWeapon(weapon?)`](ref:method/Player:RemoveWeapon), [`player:GetWeapon()`](ref:method/Player:GetWeapon) | |
 | `IsPlayerDead`, `IsEntityDead` on a player's ped | [`player:IsDead()`](ref:method/Player:IsDead) | |
 | `GetVehiclePedIsIn` on a player's ped | [`player:GetVehicle()`](ref:method/Player:GetVehicle) | nil for none. `player:GetSeat()` for the seat. |
@@ -235,6 +245,7 @@ has every argument and result.
 | `CreateVehicle(model, x, y, z, heading, ...)` | [`Vehicle.Create(model, position, heading?)`](ref:function/Vehicle.Create) | A model name or its 64-bit key. The server keeps it. |
 | `GetAllVehicles()`, `GetAllPeds()`, `GetAllObjects()` | [`Vehicle.All()`](ref:function/Vehicle.All), [`Ped.All()`](ref:function/Ped.All), [`Object.All()`](ref:function/Object.All) | `Entity.All()` for all of them. |
 | `DeleteEntity(entity)` | [`entity:Delete()`](ref:method/Entity:Delete) | |
+| `Entity(entity).state` | [`entity:SetData(key, value)`](ref:method/Entity:SetData), [`entity:GetData(key)`](ref:method/Entity:GetData) | On the server. [`Entity.OnDataChanged(fn)`](ref:hook/Entity.OnDataChanged) hears it. |
 | `DoesEntityExist(entity)` | [`entity:Exists()`](ref:method/Entity:Exists) | By id: `Entity.Get(id) ~= nil`. |
 | `GetEntityCoords`, `SetEntityCoords` | [`entity:GetPosition()`](ref:method/Entity:GetPosition), [`entity:SetPosition(position)`](ref:method/Entity:SetPosition) | |
 | `SetEntityVisible(entity, false)`, to hide a player or an entity from others | [`player:SetHidden(hidden)`](ref:method/Player:SetHidden), [`entity:SetHidden(hidden)`](ref:method/Entity:SetHidden) | On the server: sent to no game, so nothing can show it. Their own game still draws them. |
@@ -266,6 +277,9 @@ has every argument and result.
 | `GetVehicleDoorLockStatus`, `SetVehicleDoorsLocked` | [`vehicle:IsLocked()`](ref:method/Vehicle:IsLocked), [`vehicle:SetLocked(locked)`](ref:method/Vehicle:SetLocked) | A boolean, not a lock status number. |
 | `GetVehicleEngineHealth`, `SetVehicleEngineHealth` | [`vehicle:GetEngineHealth()`](ref:method/Vehicle:GetEngineHealth), [`vehicle:SetEngineHealth(health)`](ref:method/Vehicle:SetEngineHealth) | |
 | `GetVehicleBodyHealth`, `SetVehicleBodyHealth` | [`vehicle:GetBodyHealth()`](ref:method/Vehicle:GetBodyHealth), [`vehicle:SetBodyHealth(health)`](ref:method/Vehicle:SetBodyHealth) | |
+| `SetVehicleFixed`, `SetVehicleDirtLevel` | [`vehicle:Repair()`](ref:method/Vehicle:Repair), [`vehicle:SetDirt(level)`](ref:method/Vehicle:SetDirt) | |
+| `SetVehicleNumberPlateText`, `GetVehicleNumberPlateText` | [`vehicle:SetPlate(text)`](ref:method/Vehicle:SetPlate), [`vehicle:GetPlate()`](ref:method/Vehicle:GetPlate) | |
+| `SetVehicleMod`, `SetVehicleColours`, `lib.setVehicleProperties` | [`vehicle:SetParts(parts)`](ref:method/Vehicle:SetParts), [`vehicle:GetParts()`](ref:method/Vehicle:GetParts) | GTA VI's own parts, by name, not by number ([Vehicles](vehicles.md)). |
 | `GetPedInVehicleSeat(vehicle, seat)` | [`vehicle:GetOccupant(seat)`](ref:method/Vehicle:GetOccupant) | A `Player`, a `Ped` or nil. |
 
 ### Peds
@@ -321,7 +335,7 @@ it for their account and every game shows it. See [Characters and clothing](char
 | `SetPlayerModel` | [`player:SetSkin({ model = name })`](ref:method/Player:SetSkin) | Kept and shown to everyone. |
 | Reading what a ped wears | [`_IS_PED_WEARING_ITEM_IN_CATEGORY`](ref:native/_IS_PED_WEARING_ITEM_IN_CATEGORY), [`_GET_KIT_CATEGORY`](ref:native/_GET_KIT_CATEGORY), [`_GET_ITEMSLOT_KIT_FOR_PED`](ref:native/_GET_ITEMSLOT_KIT_FOR_PED), or [`player:GetSkin()`](ref:method/Player:GetSkin) | The skin is what the server knows. |
 | A clothing shop's try-on | [`player:PreviewSkin(skin, position, heading)`](ref:method/Player:PreviewSkin) | A person only that player sees, not saved. |
-| `DisplayRadar` | [`_SET_SHOW_MINIMAP_OVERRIDE`](ref:native/_SET_SHOW_MINIMAP_OVERRIDE) in an in-game function | Which value hides the radar is not yet confirmed in the game. |
+| `DisplayRadar` | [`player:SetGameSystem('minimap', false)`](ref:method/Player:SetGameSystem) | From the server ([Game systems](game-systems.md)). |
 
 A native that changes clothes in one game changes that game only: the other players keep seeing
 the skin the server keeps. Port an appearance resource by keeping its menus and its saved looks,
@@ -340,6 +354,9 @@ and turning each saved look into a skin: a model and a list of pieces.
 | `RemoveDoorFromSystem(hash)` | [`door:Remove()`](ref:method/Door:Remove) | |
 | `AddBlipForCoord`, `AddBlipForRadius`, `AddBlipForEntity` | [`Blip.Create(target, options)`](ref:function/Blip.Create) | Made on the server, for everyone or `visibleTo`. |
 | `BeginTextCommandSetBlipName` and `EndTextCommandSetBlipName` | The blip's `label`, [`blip:SetLabel(label)`](ref:method/Blip:SetLabel) | Plain words, 1 to 64 bytes. |
+| `SetBlipSprite`, `SetBlipScale`, `SetBlipFlashes` | The blip's `sprite`, `scale` and `flashing`; [`blip:SetSprite(sprite)`](ref:method/Blip:SetSprite), [`blip:SetScale(scale)`](ref:method/Blip:SetScale), [`blip:SetFlashing(flashing)`](ref:method/Blip:SetFlashing) | The sprite is one of the game's `blip_` names, not a number. |
+| `DrawMarker` in a frame loop, with a distance check | [`Marker.Create(position, options?)`](ref:function/Marker.Create) | Once, on the server. [`Marker.OnEntered(fn)`](ref:hook/Marker.OnEntered) and [`Marker.OnLeft(fn)`](ref:hook/Marker.OnLeft) say who is inside. |
+| A zone (PolyZone, `lib.zones`) | [`Area.CreateSphere(center, radius)`](ref:function/Area.CreateSphere), [`Area.CreateBox(center, size, options?)`](ref:function/Area.CreateBox), [`Area.CreatePolygon(corners, options?)`](ref:function/Area.CreatePolygon) | [`Area.OnEntered(fn)`](ref:hook/Area.OnEntered), [`Area.OnLeft(fn)`](ref:hook/Area.OnLeft). |
 | `SetBlipColour` | The blip's `colour`, [`blip:SetColour(colour)`](ref:method/Blip:SetColour) | `red`, `green`, `blue`, `yellow` or `white`, not a number. |
 
 ### Routing buckets
@@ -436,13 +453,15 @@ The server's events become hooks on their class. The handler gets the player, ne
 
 | FiveM | ROME VI | Note |
 | --- | --- | --- |
-| `playerJoining` | [`Player.OnJoining(fn(player))`](ref:hook/Player.OnJoining) | Not for players already here when the resource starts: loop `Player.All()` at the top of the script for those. |
+| `playerConnecting`, with deferrals | [`Player.OnConnecting(fn(arrival))`](ref:hook/Player.OnConnecting) | [`arrival:Hold(message)`](ref:method/Arrival:Hold), [`arrival:Allow()`](ref:method/Arrival:Allow), [`arrival:Refuse(message)`](ref:method/Arrival:Refuse). For whitelists and queues ([Letting players in](joining.md)). |
+| `playerJoining` | [`Player.OnJoining(fn(player))`](ref:hook/Player.OnJoining) | Not for players already here when the resource starts: loop [`Player.All()`](ref:function/Player.All) at the top of the script for those. |
 | `playerDropped` | [`Player.OnLeft(fn(player, reason))`](ref:hook/Player.OnLeft) | `reason` is `'left'`, `'disconnected'`, `'reconnected'`, `'kicked'` or `'crashed'`. |
 | spawnmanager's `playerSpawned` | [`Player.OnSpawned(fn(player))`](ref:hook/Player.OnSpawned) | |
 | `onResourceStart` | [`Resource.OnStarted(fn(name))`](ref:hook/Resource.OnStarted) | |
 | `onResourceStop` | [`Resource.OnStopping(fn(name))`](ref:hook/Resource.OnStopping) | The one handler that cannot wait. |
 | `entityCreated`, `entityRemoved` | [`Entity.OnCreated`](ref:hook/Entity.OnCreated), [`Entity.OnRemoved`](ref:hook/Entity.OnRemoved) | |
 | `explosionEvent` | [`World.OnExplosion(fn(explosion))`](ref:hook/World.OnExplosion) | It hears; to refuse a type, [`World.SetExplosionAllowed`](ref:function/World.SetExplosionAllowed). |
+| `weaponDamageEvent` | [`Player.OnDamaged(fn(player, hit))`](ref:hook/Player.OnDamaged) | Return `false` to refuse the hit. |
 
 ```lua before
 AddEventHandler('playerDropped', function(reason)
@@ -466,11 +485,11 @@ wrecks ([`Vehicle.OnDestroyed`](ref:hook/Vehicle.OnDestroyed)), peds' hits, deat
 [`Ped.OnTaskEnded`](ref:hook/Ped.OnTaskEnded)), pickups, projectiles and fire. See
 [Events](events.md).
 
-Four hooks ask: [`Vehicle.OnProposed`](ref:hook/Vehicle.OnProposed),
-[`Vehicle.OnEntering`](ref:hook/Vehicle.OnEntering),
-[`Pickup.OnPickingUp`](ref:hook/Pickup.OnPickingUp) and
-[`Streets.OnProposed`](ref:hook/Streets.OnProposed). Where a FiveM handler called `CancelEvent()`,
-a handler of one of these returns `false`. One refusal is enough.
+Eight [hooks ask](events.md#hooks-that-ask) before something happens: [`Player.OnConnecting`](ref:hook/Player.OnConnecting),
+[`Player.OnDamaged`](ref:hook/Player.OnDamaged), [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging), [`Player.OnAmmoChanging`](ref:hook/Player.OnAmmoChanging), [`Vehicle.OnEntering`](ref:hook/Vehicle.OnEntering),
+[`Vehicle.OnProposed`](ref:hook/Vehicle.OnProposed), [`Pickup.OnPickingUp`](ref:hook/Pickup.OnPickingUp) and [`Streets.OnProposed`](ref:hook/Streets.OnProposed). Where a FiveM handler called `CancelEvent()`,
+a handler of one of these returns `false`. One refusal is enough. ([`Player.OnAmmoChanging`](ref:hook/Player.OnAmmoChanging) is the other way round:
+without a `true` the rounds are taken back.)
 
 ## Natives
 
@@ -511,10 +530,13 @@ the class's method when there is one (`player:SetHealth`, `player:GiveWeapon`,
 `player:GetVehicle()`, what the script stored), use that. Otherwise
 `player.Native.Await...`, when it matters, not every frame.
 
-**It shows something**: a HUD, a menu, a notification, text. That is a [page](pages.md), fed
-with `Nui.Send`.
+**It shows something.** Much of it the game draws itself, from the server script: a notification is
+[`player:Notify(text)`](ref:method/Player:Notify), a list [`Menu.Create(options)`](ref:function/Menu.Create), a question [`Dialog.Ask(player, options)`](ref:function/Dialog.Ask), a prompt at
+a place [`Interaction.Create(target, options)`](ref:function/Interaction.Create) ([Interactions and menus](interactions-and-menus.md)).
+Text on a HUD can be [`ScreenText`](screen-text.md) in an in-game function. Anything with a layout
+of its own is a [page](pages.md), fed with [`Nui.Send`](ref:function/Nui.Send).
 
-**It listens for input.** A menu is a page with the focus (`Nui.SetFocus`) calling back with
+**It listens for input.** A menu with a layout of its own is a page with the focus (`Nui.SetFocus`) calling back with
 `Nui.call`. A key is [`Key.OnPressed`](ref:hook/Key.OnPressed) on the server:
 
 ```lua
@@ -551,9 +573,9 @@ Player.OnSpawned(function(player)
 end)
 ```
 
-Inside, only these: `Native`, `Thread.Wait`, `Timer.Now`, `Key.IsDown`, `Key.WasPressed`,
-`Key.WasReleased`, `Nui.Send`, `Nui.SetFocus`, `Nui.OnCallback`, `Server.Report`,
-`Server.OnMessage`, `Json`, `Hash`, the vectors, `Resource.Name` and the language's own library. It
+Inside there are only the names in [What the function sees](in-game-functions.md#what-the-function-sees):
+`Native`, [`Thread.Wait`](ref:function/Thread.Wait), the clocks of `Timer`, `Key`, `Nui`, [`Server.Report`](ref:function/Server.Report@ingame), [`Server.OnMessage`](ref:hook/Server.OnMessage@ingame), `ScreenText`,
+`Json`, `Hash`, the vectors, [`Resource.Name`](ref:property/Resource.Name), a few more, and the language's own library. It
 cannot use a local variable of the server script. Where a FiveM client sent `TriggerServerEvent`,
 an in-game function calls [`Server.Report(data)`](ref:function/Server.Report@ingame) and the
 server hears it with [`task:OnReport(fn)`](ref:method/Task:OnReport). What it reports is the
@@ -595,20 +617,22 @@ in-game function: the server keeps nothing of it, so there is no method.
 | FiveM | ROME VI | Note |
 | --- | --- | --- |
 | `ExecuteCommand('add_principal ...')`, a framework's add-permission or add-ACE call | [`Command.Run`](ref:function/Command.Run) with `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | The owner allows the resource each command once in `permissions.toml` (`allow = ["command.add_principal"]` under `[permissions.resource.<name>]`). It runs after the tick, lasts until a restart, and writes nothing to `permissions.toml`: what must last is kept by the resource and added again when it starts. See [Permissions](permissions.md#changing-permissions-while-the-server-runs). |
-| `SaveResourceFile` | [`Storage`](ref:class/Storage), [`Database`](ref:class/Database) | No API writes a resource's own folder, so an update of the resource loses nothing. Created zones, a config edited in game: kept as data and merged over the Lua config when the resource starts. |
+| `SaveResourceFile` to change the resource's own config | `Storage`, `Database`, `Files` | No API writes a resource's own folder, so an update of the resource loses nothing. Created zones, a config edited in game: kept as data and merged over the Lua config when the resource starts. |
 | The `chat` resource, `chat:addMessage`, chat themes | The example resource `chat`, its exports `Send(target, author, text)` and `Clear(target)` | ROME VI has no chat of its own. A command's answer reaches [`Command.OnReply`](ref:hook/Command.OnReply). See [Commands](commands.md#replies). |
-| `loadscreen`, a queue's loading page | none | The game's own loading screen shows while assets download. A page that must be on top (a character screen) is opened by its resource after the others have closed. |
+| `loadscreen`, a queue's loading page | [`player.LoadingScreen`](ref:class/PlayerLoadingScreen), [`arrival:Hold(message, progress?)`](ref:method/Arrival:Hold) | The game's own loading screen, with your words; not a page of yours. A character screen: a page over the sky camera ([The loading screen and the sky camera](join-camera.md)). |
 | `SetPedToRagdoll`, `SetPedCanRagdoll`, `IsPedRagdoll` | Natives: `PED.SET_PED_CAN_RAGDOLL`, `PED.IS_PED_RAGDOLL`, `TASK.TASK_KNOCKED_OUT` | A ragdoll on demand is not known yet. See [Players](players.md#ragdoll-walk-and-other-body-states). |
 | `SetPedMovementClipset`, walk styles | Natives: `PED._SET_PED_WALK_STYLE`, `PED._CLEAR_PED_WALK_STYLE` | Which numbers the game takes is not known yet. GTA V's clip set names do not exist. Set it again in `Player.OnSpawned`. |
 | `GetVehicleFuelLevel`, `SetVehicleFuelLevel`, a fuel resource's state bag | [`vehicle:SetData('fuel', level)`](ref:method/Entity:SetData), [`vehicle:GetData('fuel')`](ref:method/Entity:GetData) | For a resource with a fuel system of its own. The game's own tank is the server's: [`vehicle:GetFuel()`](ref:method/Vehicle:GetFuel), [`vehicle:SetFuel(level)`](ref:method/Vehicle:SetFuel), 0 to 1 ([Vehicles](vehicles.md#fuel)). |
-| `SetVehicleHandlingFloat`, `ModifyVehicleTopSpeed`, `SetVehicleCheatPowerIncrease` | Natives in the simulating game, again on [`Entity.OnSimulatorChanged`](ref:hook/Entity.OnSimulatorChanged) | Only power, top speed and grip have natives. See [Vehicles](vehicles.md#handling). |
-| `GetModelDimensions` | Native `MISC.GET_MODEL_DIMENSIONS` through `player.Native.Await` | One answer per model, kept by the script. See [Natives](natives.md#asking-a-game-what-the-server-cannot-know). |
-| `GetEntityBoneIndexByName`, `GetWorldPositionOfEntityBone` | Natives `ENTITY.GET_ENTITY_BONE_INDEX_BY_NAME`, `ENTITY.GET_WORLD_POSITION_OF_ENTITY_BONE` | Asked of a game that has the entity. GTA V's bone names do not carry over; this game's are not known yet. |
 | `PlaySoundFrontend`, `PlaySoundFromCoord` | A page plays the sound | The game's own named sounds are not usable yet. A sound at a place is a volume by distance. See [Pages](pages.md#playing-a-sound-from-the-server). |
-| `DrawText3D` (`SetDrawOrigin` and `DrawText`) | An in-game function projects the place, a page draws the text | There is no text-drawing native. See [Pages in the world](world-pages.md#text-over-a-place-or-a-player). |
+| `DrawText`, `BeginTextCommandDisplayText` for a HUD line | `ScreenText` in an in-game function | It stays until it is changed: no frame loop. See [Text on the screen](screen-text.md). |
+| `DrawText3D` (`SetDrawOrigin` and `DrawText`) | An in-game function projects the place, a page draws the text | See [Pages in the world](world-pages.md#text-over-a-place-or-a-player). |
+| `lib.registerContext`, `lib.showContext`, qb-menu, `lib.alertDialog` | [`Menu.Create(options)`](ref:function/Menu.Create), [`Dialog.Ask(player, options)`](ref:function/Dialog.Ask) | The game's own list and question. A form with fields is a page. |
+| pma-voice, `Mumble...` natives, radio channels | [`Voice.JoinChannel(player, channel)`](ref:function/Voice.JoinChannel), [`Voice.SetPlayerRange(player, range)`](ref:function/Voice.SetPlayerRange) | [Voice](voice.md) is part of the server. |
+| `SetCanAttackFriendly`, `NetworkSetFriendlyFireOption` | [`Fight.SetFriendlyFire(enabled)`](ref:function/Fight.SetFriendlyFire), [`player:SetTeam(team)`](ref:method/Player:SetTeam) | Judged on the server ([Fights and damage](fights.md)). |
+| `AddExplosion`, `StartScriptFire` | [`World.CreateExplosion(position, type, options?)`](ref:function/World.CreateExplosion), [`World.StartFire(position)`](ref:function/World.StartFire) | The types are GTA VI's numbers. |
 | `SetBlipRoute` | A waypoint at the blip's place | See [Blips and markers](blips-and-markers.md#the-players-waypoint). A route tied to one blip in its own colour is not known yet. |
 | GTA V's weather names (`EXTRASUNNY`, `RAIN`) | [`bucket:SetWeather`](ref:method/Bucket:SetWeather) with GTA VI's | This game's weather names are not known yet. See [Routing buckets](routing-buckets.md). |
-| A phone resource's "open the phone" | none yet | Which natives bring the player's own phone up is not known yet. The server hears the phone open and close. See [The phone](phone.md). |
+| A phone resource | [`player.Phone`](ref:property/Player.Phone) | Contacts, messages, calls and apps of yours in the game's own phone. A script cannot take it out for the player: `app:Open()` shows as soon as they do. See [The phone](phone.md). |
 
 ## What has no equivalent
 
@@ -626,9 +650,10 @@ in-game function: the server keeps nothing of it, so there is no method.
 - **`GetPlayerPed`.** Pass the player: natives and ped orders take a `Player` where a ped goes.
 - **`GetGameMode`.** A game mode is a resource.
 - **`-1` for everyone.** Loop over `Player.All()`, or use `Nui.SendAll` and `fn:RunForAll`.
-- **State bags.** A table in the server script, keyed by the object.
-- **Other manifest keys.** Only the ones above: no loading screens. Assets stream in the game's
-  own formats only; nothing converts GTA V's.
+- **State bags that reach the games.** [`player:SetData(key, value)`](ref:method/Player:SetData) and [`entity:SetData(key, value)`](ref:method/Entity:SetData) keep values
+  on the server, for every resource. Send a page or an in-game function what it shows.
+- **Other manifest keys.** Only the ones above, and no loading page of your own. Assets stream in the
+  game's own formats only; nothing converts GTA V's.
 - **CfxLua's extras.** Backtick hashes become `Hash.Of('name')`. `a += 1` and `a?.b` are Pluto's
   too and stay as they are.
 - **JavaScript and C# resources.** Scripts are Pluto; JavaScript runs only in a page.

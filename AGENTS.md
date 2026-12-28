@@ -47,8 +47,9 @@ request conflicts with a hard rule, the rule wins: stop and say so in your answe
    game's. Use the natives table and the docs' catalog, or say the name still needs finding.
 4. **The script API is ROME VI's own**: classes, groups and hooks (`docs/design/SCRIPT-API.md`),
    no compatibility layer for other platforms. Shipped text (code, comments, messages, docs)
-   names no other multiplayer platform; only the porting guide (`docs/PORTING.md`,
-   `docs/site/developers/porting.md`) and the porting skill in `tools/skills/` do. The API has no
+   names no other multiplayer platform; only the porting guides (`docs/PORTING.md`,
+   `docs/site/developers/porting.md` and `porting-*.md` beside it) and the porting skill in
+   `tools/skills/` do. The API has no
    method that only runs one native in one player's game: scripts call that native themselves
    (`player.Native`). A method may wrap a native when it does more than that call: the server
    stores, decides, syncs or re-applies something, or the method does work a single native
