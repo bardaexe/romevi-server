@@ -7,7 +7,8 @@
 //! The light channels are read and set with the game's `_GET_LIGHTS_STATE` and `_SET_LIGHTS_STATE`
 //! by the channel's hash; a channel set this way stays as set (the game's own steering does not
 //! cancel an indicator). The hashes and door numbers are as read on this game build: needs
-//! checking in game.
+//! checking in game. The high beam channel lights the lamps; `SET_VEHICLE_FULLBEAM` also throws
+//! their long beam on the road, so a copy's high beams are written with both.
 
 use std::time::Instant;
 
@@ -185,13 +186,11 @@ fn write(game: &Game, vehicle: &Value, flags: u16, doors: u32, changes: &Changes
             &[vehicle.clone(), json!(state)],
         );
     }
-    for (bit, hash) in [
-        (status::HIGH_BEAMS, HIGH_BEAMS),
-        (status::BRAKE_LIGHTS, BRAKE_LIGHTS),
-    ] {
-        if changed(bit) {
-            set_channel(game, vehicle, hash, on(bit));
-        }
+    if let Some(high) = high_beams_to_write(flags, changes) {
+        write_high_beams(game, vehicle, high);
+    }
+    if changed(status::BRAKE_LIGHTS) {
+        set_channel(game, vehicle, BRAKE_LIGHTS, on(status::BRAKE_LIGHTS));
     }
     if changed(status::HAZARD) {
         let hazard = flags & status::HAZARD == status::HAZARD;
@@ -218,6 +217,21 @@ fn write(game: &Game, vehicle: &Value, flags: u16, doors: u32, changes: &Changes
     }
     sound(game, vehicle, changes);
     open_doors(game, vehicle, doors, changes.doors);
+}
+
+/// Whether to write a copy's high beams, and as on or off: when they changed, and again with
+/// the flags the game puts back now and then ([`Changes::flags`]).
+pub(super) fn high_beams_to_write(flags: u16, changes: &Changes) -> Option<bool> {
+    (changes.flags & status::HIGH_BEAMS != 0).then_some(flags & status::HIGH_BEAMS != 0)
+}
+
+/// Turn a copy's high beams on or off: the lamps (the channel) and their long beam on the road.
+fn write_high_beams(game: &Game, vehicle: &Value, on: bool) {
+    set_channel(game, vehicle, HIGH_BEAMS, on);
+    game.run(
+        native!("SET_VEHICLE_FULLBEAM"),
+        &[vehicle.clone(), json!(on)],
+    );
 }
 
 fn sound(game: &Game, vehicle: &Value, changes: &Changes) {
