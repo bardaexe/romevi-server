@@ -10,6 +10,10 @@ use super::Program;
 
 /// What a package that is one library alone is called when the server names it nothing.
 const ALONE: &str = "mod.dll";
+/// What a package with entries is called: the server names the files in it, not itself.
+const PACKED: &str = "mod.zip";
+/// The first bytes of a library.
+const LIBRARY_MARK: &[u8] = b"MZ";
 
 /// The files of a program and the paths among them that are loaded.
 #[derive(Debug)]
@@ -24,7 +28,11 @@ pub(super) fn open(program: &Program, bytes: &[u8]) -> Result<Opened, String> {
     if romevi_mods::sha256(bytes) != program.sha256 {
         return Err("its file is not the one the server chose and you allowed".into());
     }
-    let name = program.entry.first().map_or(ALONE, String::as_str);
+    let name = if bytes.starts_with(LIBRARY_MARK) {
+        program.entry.first().map_or(ALONE, String::as_str)
+    } else {
+        PACKED
+    };
     if let Verdict::Refused(why) = judge(name, bytes, MAX_UNPACKED).verdict {
         return Err(why);
     }
@@ -77,6 +85,52 @@ mod tests {
         let mut other = bytes.clone();
         other[0x7F] = 1;
         assert!(open(&program(&bytes, &["menu.asi"]), &other).is_err());
+    }
+
+    fn crc32(bytes: &[u8]) -> u32 {
+        !bytes.iter().fold(!0u32, |crc, byte| {
+            (0..8).fold(crc ^ u32::from(*byte), |crc, _| {
+                (crc >> 1) ^ (0xEDB8_8320 & (crc & 1).wrapping_neg())
+            })
+        })
+    }
+
+    /// A zip of one stored file.
+    fn zip_of(name: &str, bytes: &[u8]) -> Vec<u8> {
+        let size = (bytes.len() as u32).to_le_bytes();
+        let mut about = vec![20, 0, 0, 0, 0, 0, 0, 0, 0x21, 0];
+        about.extend(crc32(bytes).to_le_bytes());
+        about.extend([size, size].concat());
+        about.extend((name.len() as u16).to_le_bytes());
+        about.extend([0, 0]);
+        let mut zip = b"PK\x03\x04".to_vec();
+        zip.extend(&about);
+        zip.extend(name.as_bytes());
+        zip.extend(bytes);
+        let list_at = zip.len() as u32;
+        zip.extend(b"PK\x01\x02\x14\0");
+        zip.extend(&about);
+        zip.extend([0; 14]);
+        zip.extend(name.as_bytes());
+        let list_len = zip.len() as u32 - list_at;
+        zip.extend(b"PK\x05\x06\0\0\0\0\x01\0\x01\0");
+        zip.extend(list_len.to_le_bytes());
+        zip.extend(list_at.to_le_bytes());
+        zip.extend([0, 0]);
+        zip
+    }
+
+    /// The server names the library in the package, which is not the package's own name: a zip was
+    /// taken for that library, and none was ever loaded.
+    #[test]
+    fn a_zip_is_opened_whatever_the_server_names_in_it() {
+        let zip = zip_of("menu.asi", &library());
+        for entry in [&["menu.asi"][..], &[]] {
+            let opened = open(&program(&zip, entry), &zip).unwrap();
+            assert_eq!(opened.entries, ["menu.asi"]);
+            assert_eq!(opened.files[0].bytes, library());
+        }
+        assert!(open(&program(&zip, &["other.asi"]), &zip).is_err());
     }
 
     #[test]
