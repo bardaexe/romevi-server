@@ -1,22 +1,20 @@
-# manifest.lua: every key manifest/ reads. crates/romevi-api lists the keys from the code
+# manifest.toml: every key manifest/ reads. crates/romevi-api lists the keys from the code
 # (`manifest::KEYS`): a key it reads and this file does not describe, or one described here it
 # no longer reads, fails the check. Any other key in a manifest is an error.
 
 [[manifest]]
 name = "scripts"
-aliases = ["script"]
 takes = "list"
 summary = "The resource's scripts, run on the server in this order when it starts."
 description = """
 Scripts end in `.lua`. Paths are written out in full from the resource's folder: no wildcards and no other resource's
 files (depend on that resource and use what it exports instead). `require` finds these.
 """
-example = "scripts { 'config.lua', 'server.lua' }"
+example = 'scripts = ["config.lua", "server.lua"]'
 see = ["ref:global/require"]
 
 [[manifest]]
 name = "files"
-aliases = ["file"]
 takes = "list"
 summary = "Data the scripts read with `Resource.LoadFile`: .lua, .json, .txt and .png only; with `ui_page` or `dui_pages`, the pages' files of any kind."
 description = """
@@ -24,15 +22,14 @@ With `ui_page` or `dui_pages`, entries may be patterns (`*` inside one folder na
 the page's files are sent to players: 16 MiB a file, 64 MiB and 2048 files a page. The scripts
 and the manifest are never sent, whatever a pattern matches.
 """
-example = "files { 'data/items.json' }"
+example = 'files = ["data/items.json"]'
 see = ["ref:function/Resource.LoadFile"]
 
 [[manifest]]
 name = "dependencies"
-aliases = ["dependency"]
 takes = "list"
 summary = "Resources that must start first, exactly once. One that fails keeps this one from starting."
-example = "dependency 'base'"
+example = 'dependencies = ["base"]'
 see = ["ref:function/Resource.Import"]
 
 [[manifest]]
@@ -40,12 +37,11 @@ name = "ui_page"
 takes = "string"
 summary = "An HTML page drawn over each player's game: a HUD, a menu, a shop. Its other end is the server script."
 description = "The page need not be listed in `files` again. Its background is transparent: the game shows through."
-example = "ui_page 'ui/index.html'"
+example = 'ui_page = "ui/index.html"'
 see = ["ref:function/Nui.Send", "ref:hook/Nui.OnCallback", "ref:manifest/ui_sites"]
 
 [[manifest]]
 name = "dui_pages"
-aliases = ["dui_page"]
 takes = "list"
 summary = "HTML pages an in-game function may draw into the world, on a flat surface such as a sign or a screen."
 description = """
@@ -53,12 +49,11 @@ Only the pages named here can be shown with `Dui.Create`; a resource may name up
 need not be listed in `files` again, and they share `files` and `ui_sites` with `ui_page`: a
 resource can have both, or only these. Each page drawn knows its number as `Nui.dui`.
 """
-example = "dui_page 'ui/clock.html'"
+example = 'dui_pages = ["ui/clock.html"]'
 see = ["ref:function/Dui.Create", "ref:manifest/ui_page"]
 
 [[manifest]]
 name = "gfx_movies"
-aliases = ["gfx_movie"]
 takes = "list"
 summary = "Game movies: Scaleform files (`.gfx`, `.swf`) drawn over the game by the game's own UI player, checked when the resource starts."
 description = """
@@ -71,12 +66,11 @@ resource lists up to 8, each at most 1 MiB and 2 MiB together. They need not be 
 `files`; they are sent to players with the pages' files, and an in-game function shows them
 with `Gfx.Create`.
 """
-example = "gfx_movies { 'hud/speed.gfx' }"
+example = 'gfx_movies = ["hud/speed.gfx"]'
 see = ["ref:function/Gfx.Create", "ref:manifest/files"]
 
 [[manifest]]
 name = "ui_sites"
-aliases = ["ui_site"]
 takes = "list"
 summary = "The sites on the web the pages (`ui_page`, `dui_pages`) may reach; none by default."
 description = """
@@ -87,7 +81,7 @@ player's own network. A request anywhere else fails as if the site were down.
 Each player decides before they join: their launcher asks them about the sites listed, and a site they
 have not allowed fails as if it were down. They can take a yes back in the launcher.
 """
-example = "ui_sites { 'https://example.com' }"
+example = 'ui_sites = ["https://example.com"]'
 see = ["ref:manifest/permissions"]
 
 [[manifest]]
@@ -98,32 +92,36 @@ description = """
 The names are `screenshots` (`player:TakePhoto`), `microphone` (`player:RecordVoice`), `screen`
 (`player:RecordScreen`), `email` and `about` (fields of their profile, for `player:GetProfile`), `late_files`
 (files the server adds while they play are downloaded at once) and `sites` (only the reason for the
-sites of `ui_sites`). A reason is one line of 1 to 120 characters.
+sites of `ui_sites`). A reason is one line of 1 to 120 characters. Write the
+`[permissions]` table below the manifest's other keys.
 
 Each player's launcher asks them once, before they join, and they can allow each thing or not. Nothing is
 asked while they play. The resource gets only what its own manifest names: asking for something else is an
 error in the script. What a resource names while players are on is asked about at their next join.
 """
-example = "permissions { email = 'We send your receipts there' }"
+example = '''
+[permissions]
+email = "We send your receipts there"
+'''
 see = ["ref:manifest/ui_sites", "ref:method/Player:GetProfile"]
 
 [[manifest]]
 name = "description"
 takes = "string"
 summary = "What the resource is, for people: the console's `resources` shows it."
-example = "description 'A HUD that shows your health'"
+example = 'description = "A HUD that shows your health"'
 
 [[manifest]]
 name = "author"
 takes = "string"
 summary = "Who made the resource."
-example = "author 'Ana'"
+example = 'author = "Ana"'
 
 [[manifest]]
 name = "version"
 takes = "string"
 summary = "The resource's version."
-example = "version '1.0.0'"
+example = 'version = "1.0.0"'
 
 [[manifest]]
 name = "replace"
@@ -138,27 +136,29 @@ prop can never replace part of the game by accident. Entries are file names (`ga
 player's game; a script's `Textures.Replace` of the same name comes before it. A server's owner can
 forbid replacements altogether (`assets_replace off`).
 """
-example = "replace { 'garage_sign.ztd', 'road_sign_a.dds' }"
+example = 'replace = ["garage_sign.ztd", "road_sign_a.dds"]'
 see = ["ref:class/Assets", "ref:class/Textures"]
 
 [[manifest]]
 name = "data_files"
-aliases = ["data_file"]
 takes = "list"
 summary = "Game data files the resource streams, each with the game's own name it stands in for (`as`)."
 description = """
-Each entry is `{ file = 'data/x.zmt', as = 'name' }`: `file` is the path in the resource, `as` the
+Each entry is a `[[data_files]]` table, written below the manifest's other keys: `file` is the path in the resource, `as` the
 game's name for the file it replaces (the archive path without extension for streamed metadata,
 such as `zion2/handlinginfo`). Up to 64 entries; two may not stand in for the same name. Streamed
 metadata is `.zmt`; text data (`.meta`, `.xml`) is accepted and served, and given to the game once
 this build supports it.
 """
-example = "data_file { file = 'data/shelf_tuning.zmt', as = 'zion2/handlinginfo' }"
+example = '''
+[[data_files]]
+file = "data/shelf_tuning.zmt"
+as = "zion2/handlinginfo"
+'''
 see = ["ref:class/Assets"]
 
 [[manifest]]
 name = "maps"
-aliases = ["map"]
 takes = "list"
 summary = "Map files: scripts (`.lua`) that return placements the server creates as static objects when the resource starts."
 description = """
@@ -169,25 +169,23 @@ scripts run; each placement becomes an object of the resource (frozen unless it 
 when the resource stops. Models may be stock or streamed by a resource. `Map` loads and unloads
 them by name.
 """
-example = "maps { 'maps/garage.lua' }"
+example = 'maps = ["maps/garage.lua"]'
 see = ["ref:class/Map"]
 
 [[manifest]]
 name = "compatible_mode"
-takes = "string"
-summary = "`'on'` makes Pluto's keywords `switch`, `continue`, `enum`, `new`, `class`, `parent` and `export` plain names in every script of the resource; `'off'` is the default."
+takes = "boolean"
+summary = "`true` makes Pluto's keywords `switch`, `continue`, `enum`, `new`, `class`, `parent` and `export` plain names in every script of the resource; `false` is the default."
 description = """
 For a resource written as plain Lua that uses one of those words as a name. Everything else of
 Pluto still works, and the keywords stay reachable as `pluto_switch`, `pluto_class` and so on. The
-resource's in-game functions are read in the same mode. The manifest itself is always read as if
-it were on.
+resource's in-game functions are read in the same mode.
 """
-example = "compatible_mode 'on'"
+example = 'compatible_mode = true'
 see = ["ref:manifest/scripts"]
 
 [[manifest]]
 name = "needs_mods"
-aliases = ["needs_mod"]
 takes = "list"
 summary = "Server mods the resource does not start without, by their ids in the server's `mods.toml`."
 description = """
@@ -195,5 +193,5 @@ For a resource that uses a prop or a texture of a server mod. If the server does
 the resource does not start and the console names it. A resource can never add a mod: only the
 server's owner does, in `mods.toml`.
 """
-example = "needs_mod 'benches'"
+example = 'needs_mods = ["benches"]'
 see = ["ref:manifest/dependencies"]

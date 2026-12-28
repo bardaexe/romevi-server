@@ -15977,7 +15977,7 @@ function TaskGroup_methods:GetTask(player) end
 ---
 ---A replacement belongs to the resource that set it and goes when that resource stops. When two
 ---resources replace the same texture, the last one wins while it runs, and the one before it shows
----again after. A file the manifest's `replace` lists (`replace { 'road_sign_a.dds' }`) replaces the
+---again after. A file the manifest's `replace` lists (`replace = ["road_sign_a.dds"]`) replaces the
 ---game's texture of its own name in the same way, below any script's replacement of that name.
 ---Replacing the game's own textures needs `replace = true` (the default) under `[assets]` in server.toml.
 ---

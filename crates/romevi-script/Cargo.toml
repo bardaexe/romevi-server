@@ -22,6 +22,8 @@ serde_json = "1"
 serde = { version = "1", features = ["derive"] }
 # The error derive the workspace shares.
 thiserror = { workspace = true }
+# manifest.toml, with the place of every key and value.
+toml.workspace = true
 # Requests the `Http` class makes.
 ureq = "3"
 

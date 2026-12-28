@@ -1,9 +1,9 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: MIT
 
-// The files of a new resource ("ROME VI: New Resource"): manifest.lua and server.lua.
+// The files of a new resource ("ROME VI: New Resource"): manifest.toml and server.lua.
 
-export const MANIFEST_FILE = 'manifest.lua';
+export const MANIFEST_FILE = 'manifest.toml';
 export const SERVER_SCRIPT = 'server.lua';
 
 export interface ScaffoldOptions {
@@ -16,11 +16,11 @@ export function scaffold(options: ScaffoldOptions): Record<string, string> {
   const { name, page } = options;
   const files: Record<string, string> = {};
   files[MANIFEST_FILE] = [
-    `-- ${name}: what it does, in a line.`,
-    `description '${name}'`,
+    `# ${name}: what it does, in a line.`,
+    `description = "${name}"`,
     '',
-    `scripts { '${SERVER_SCRIPT}' }`,
-    ...(page ? ['', "ui_page 'ui/index.html'", 'files {', "    'ui/index.html',", "    'ui/style.css',", "    'ui/app.js',", '}'] : []),
+    `scripts = ["${SERVER_SCRIPT}"]`,
+    ...(page ? ['', 'ui_page = "ui/index.html"', 'files = [', '    "ui/index.html",', '    "ui/style.css",', '    "ui/app.js",', ']'] : []),
     '',
   ].join('\n');
   files[SERVER_SCRIPT] = [

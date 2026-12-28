@@ -13,7 +13,7 @@ fn resources_list_a_models_wardrobe() {
     let fixture = Fixture::new();
     fixture.resource(
         "menu",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         r#"
         local BODY = 0xF696E2E66386F821
         local categories = Wardrobe.GetCategories(BODY)

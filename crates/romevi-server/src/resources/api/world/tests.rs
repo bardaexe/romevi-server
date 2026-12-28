@@ -73,8 +73,8 @@ fn resources_read_set_and_put_back_the_map_s_objects_by_bucket() {
         key: String::new(),
     })
     .unwrap();
-    fixture.resource("shop", "script 'server.lua'", SHOP);
-    fixture.resource("watch", "script 'server.lua'", "");
+    fixture.resource("shop", "scripts = ['server.lua']", SHOP);
+    fixture.resource("watch", "scripts = ['server.lua']", "");
     let mut host = host_with(&server, &fixture);
     host.console("shop").unwrap();
     host.outgoing();
@@ -108,8 +108,8 @@ fn the_hook_hears_a_change_with_its_reporter_or_nil() {
         key: String::new(),
     })
     .unwrap();
-    fixture.resource("shop", "script 'server.lua'", "");
-    fixture.resource("watch", "script 'server.lua'", WATCH);
+    fixture.resource("shop", "scripts = ['server.lua']", "");
+    fixture.resource("watch", "scripts = ['server.lua']", WATCH);
     let mut host = host_with(&server, &fixture);
     host.players(vec![player(2)]);
     let event = |broken: bool, looted: bool, bucket: u32| {
@@ -188,7 +188,7 @@ fn resources_start_list_and_put_out_lasting_fires() {
         key: String::new(),
     })
     .unwrap();
-    fixture.resource("camp", "script 'server.lua'", CAMP);
+    fixture.resource("camp", "scripts = ['server.lua']", CAMP);
     let host = Host::with_world(
         fixture.0.clone(),
         fixture.0.join("framework.sqlite"),

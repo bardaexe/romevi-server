@@ -50,8 +50,12 @@ fn commands_change_a_running_server() {
     let root = std::env::temp_dir().join(format!("romevi-console-{}", std::process::id()));
     std::fs::create_dir_all(root.join("greeter")).unwrap();
     std::fs::create_dir_all(root.join("[extras]/waver")).unwrap();
-    std::fs::write(root.join("[extras]/waver/manifest.lua"), "").unwrap();
-    std::fs::write(root.join("greeter/manifest.lua"), "script 'server.lua'").unwrap();
+    std::fs::write(root.join("[extras]/waver/manifest.toml"), "").unwrap();
+    std::fs::write(
+        root.join("greeter/manifest.toml"),
+        "scripts = ['server.lua']",
+    )
+    .unwrap();
     std::fs::write(
         root.join("greeter/server.lua"),
         "Command.Register('greet', function(player, args, raw, options) end, \

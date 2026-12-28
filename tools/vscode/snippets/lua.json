@@ -1,18 +1,4 @@
 {
-  "ROME VI manifest": {
-    "prefix": [
-      "romevi-manifest",
-      "manifest"
-    ],
-    "description": "A new resource's manifest.lua: what it is and its script.",
-    "body": [
-      "-- ${1:${TM_DIRECTORY/^.*[\\/\\\\]//}}: ${2:what it does, in a line}.",
-      "description '${3:$2}'",
-      "",
-      "scripts { '${4:server.lua}' }",
-      "$0"
-    ]
-  },
   "ROME VI server script": {
     "prefix": [
       "romevi-server",
@@ -28,22 +14,6 @@
       "    print(player.Name .. ' joined')",
       "    $0",
       "end)"
-    ]
-  },
-  "ROME VI page in the manifest": {
-    "prefix": [
-      "romevi-page",
-      "ui_page"
-    ],
-    "description": "A page over each player's game: ui_page and its files.",
-    "body": [
-      "ui_page '${1:ui/index.html}'",
-      "files {",
-      "    '$1',",
-      "    '${2:ui/style.css}',",
-      "    '${3:ui/app.js}',",
-      "}",
-      "$0"
     ]
   },
   "ROME VI hook": {

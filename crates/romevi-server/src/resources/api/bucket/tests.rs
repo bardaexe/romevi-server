@@ -37,7 +37,7 @@ impl Folder {
     pub(in crate::resources) fn resource(&self, name: &str, script: &str) {
         let folder = self.0.join(name);
         std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(folder.join("manifest.lua"), "script 'main.lua'").unwrap();
+        std::fs::write(folder.join("manifest.toml"), "scripts = ['main.lua']").unwrap();
         std::fs::write(folder.join("main.lua"), script).unwrap();
     }
 

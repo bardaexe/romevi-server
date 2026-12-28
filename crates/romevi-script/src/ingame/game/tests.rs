@@ -20,7 +20,10 @@ fn bundle(name: &str, script: &str) -> CachedResource {
             version_hash: String::new(),
         },
         files: BTreeMap::from([
-            ("manifest.lua".to_owned(), b"script 'server.lua'".to_vec()),
+            (
+                "manifest.toml".to_owned(),
+                b"scripts = ['server.lua']".to_vec(),
+            ),
             ("server.lua".to_owned(), script.as_bytes().to_vec()),
         ]),
     }

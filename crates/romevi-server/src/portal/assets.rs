@@ -57,8 +57,10 @@ pub(super) fn unpack(zip: &[u8]) -> anyhow::Result<Files> {
             .to_str()
             .context("asset path is not UTF-8")?
             .replace('\\', "/");
-        romevi_session::resource::check_path(&path)
-            .with_context(|| format!("asset file {path}"))?;
+        if !manifest::is_manifest(&path) {
+            romevi_session::resource::check_path(&path)
+                .with_context(|| format!("asset file {path}"))?;
+        }
         let mut bytes = Vec::new();
         let limit = romevi_session::resource::MAX_FILE as u64 + 1;
         (&mut entry).take(limit).read_to_end(&mut bytes)?;

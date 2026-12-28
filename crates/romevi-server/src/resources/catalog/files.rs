@@ -130,12 +130,17 @@ impl Source<'_> {
         }
     }
 
+    /// Whether the resource has a file at `path`.
+    fn has(&self, path: &str) -> bool {
+        match self {
+            Source::Folder(folder, _) => folder.join(path).is_file(),
+            Source::Memory(files) => files.contains_key(path),
+        }
+    }
+
     /// The resource's manifest: its file's name, and its text.
     pub(super) fn manifest(&self) -> Result<(&'static str, Vec<u8>), LoadError> {
-        let found = manifest::find(|name| match self {
-            Source::Folder(folder, _) => folder.join(name).is_file(),
-            Source::Memory(files) => files.contains_key(name),
-        });
+        let found = manifest::find(|name| self.has(name));
         let file = match found {
             Ok(Some(file)) => file,
             Ok(None) => return Err(LoadError::NoManifest(self.shown().into())),
@@ -150,23 +155,19 @@ impl Source<'_> {
     }
 }
 
-/// What the console says of the files beside `manifest` that are not read because a `.lua` one of the
-/// same name is.
-pub(super) fn left_beside(source: &Source, manifest: &Manifest) -> Vec<String> {
-    let used = std::iter::once(manifest::FILE)
-        .chain(manifest.scripts.iter().map(String::as_str))
-        .chain(manifest.maps.iter().map(String::as_str))
-        .chain(manifest.files.iter().map(String::as_str));
-    used.filter_map(|path| {
+/// What the console says of the files that are not read because another is: a manifest beside
+/// `file`, the one that is used, and a file beside a `.lua` one of the same name.
+pub(super) fn left_beside(source: &Source, file: &str, manifest: &Manifest) -> Vec<String> {
+    let mut said = manifest::left_beside(file, |name| source.has(name));
+    let lists = [&manifest.scripts, &manifest.maps, &manifest.files];
+    said.extend(lists.into_iter().flatten().filter_map(|path| {
         let stem = path.strip_suffix(manifest::SCRIPT_EXTENSION)?;
         let other = format!("{stem}{NOT_READ}");
-        let there = match source {
-            Source::Folder(folder, _) => folder.join(&other).is_file(),
-            Source::Memory(files) => files.contains_key(&other),
-        };
-        there.then(|| format!("{other} is not read: {path} is used; delete {other}"))
-    })
-    .collect()
+        source
+            .has(&other)
+            .then(|| format!("{other} is not read: {path} is used; delete {other}"))
+    }));
+    said
 }
 
 /// The page of a resource: `page` and everything `patterns` (its `files`) name.
@@ -426,10 +427,11 @@ mod tests {
             .into_iter()
             .map(|stem| (format!("{stem}{NOT_READ}"), Vec::new()))
             .collect();
-        let manifest = Manifest::parse(b"scripts { 'server.lua', 'other.lua' }").unwrap();
-        let said = left_beside(&Source::Memory(&files), &manifest);
-        let expected = ["manifest", "server"].map(|stem| {
-            format!("{stem}{NOT_READ} is not read: {stem}.lua is used; delete {stem}{NOT_READ}")
+        let manifest = Manifest::parse(b"scripts = ['server.lua', 'other.lua']").unwrap();
+        let said = left_beside(&Source::Memory(&files), manifest::FILE, &manifest);
+        let pairs = [("manifest", manifest::FILE), ("server", "server.lua")];
+        let expected = pairs.map(|(stem, used)| {
+            format!("{stem}{NOT_READ} is not read: {used} is used; delete {stem}{NOT_READ}")
         });
         assert_eq!(said, expected);
     }

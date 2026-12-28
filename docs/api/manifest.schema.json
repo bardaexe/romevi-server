@@ -1,0 +1,277 @@
+{
+  "$id": "https://docs.romevi.net/schema/manifest.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "properties": {
+    "author": {
+      "description": "Who made the resource.",
+      "maxLength": 200,
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+      "type": "string",
+      "x-taplo": {
+        "links": {
+          "key": "https://docs.romevi.net/reference/manifest/author"
+        }
+      }
+    },
+    "compatible_mode": {
+      "default": false,
+      "description": "`true` makes Pluto's keywords `switch`, `continue`, `enum`, `new`, `class`, `parent` and `export` plain names in every script of the resource; `false` is the default.",
+      "type": "boolean",
+      "x-taplo": {
+        "links": {
+          "key": "https://docs.romevi.net/reference/manifest/compatible_mode"
+        }
+      }
+    },
+    "data_files": {
+      "description": "Game data files the resource streams, each with the game's own name it stands in for (`as`).",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "as": {
+            "description": "The game's own name for the file it stands in for.",
+            "type": "string"
+          },
+          "file": {
+            "description": "The file's path in the resource, not under stream/: .meta, .xml or .zmt.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "as"
+        ],
+        "type": "object"
+      },
+      "maxItems": 64,
+      "type": "array",
+      "x-taplo": {
+        "links": {
+          "key": "https://docs.romevi.net/reference/manifest/data_files"
+        }
+      }
+    },
+    "dependencies": {
+      "description": "Resources that must start first, exactly once. One that fails keeps this one from starting.",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 2048,
+      "type": "array",
+      "x-taplo": {
+        "links": {
+          "key": "https://docs.romevi.net/reference/manifest/dependencies"
+        }
+      }
+    },
+    "description": {
+      "description": "What the resource is, for people: the console's `resources` shows it.",
+      "maxLength": 200,
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+      "type": "string",
+      "x-taplo": {
+        "links": {
+          "key": "https://docs.romevi.net/reference/manifest/description"
+        }
+      }
+    },
+    "dui_pages": {
+      "description": "HTML pages an in-game function may draw into the world, on a flat surface such as a sign or a screen.",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array",
+      "x-taplo": {
+        "links": {
+          "key": "https://docs.romevi.net/reference/manifest/dui_pages"
+        }
+      }
+    },
+    "files": {
+      "description": "Data the scripts read with `Resource.LoadFile`: .lua, .json, .txt and .png only; with `ui_page` or `dui_pages`, the pages' files of any kind.",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 2048,
+      "type": "array",
+      "x-taplo": {
+        "links": {
+          "key": "https://docs.romevi.net/reference/manifest/files"
+        }
+      }
+    },
+    "gfx_movies": {
+      "description": "Game movies: Scaleform files (`.gfx`, `.swf`) drawn over the game by the game's own UI player, checked when the resource starts.",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 8,
+      "type": "array",
+      "x-taplo": {
+        "links": {
+          "key": "https://docs.romevi.net/reference/manifest/gfx_movies"
+        }
+      }
+    },
+    "maps": {
+      "description": "Map files: scripts (`.lua`) that return placements the server creates as static objects when the resource starts.",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 2048,
+      "type": "array",
+      "x-taplo": {
+        "links": {
+          "key": "https://docs.romevi.net/reference/manifest/maps"
+        }
+      }
+    },
+    "needs_mods": {
+      "description": "Server mods the resource does not start without, by their ids in the server's `mods.toml`.",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 2048,
+      "type": "array",
+      "x-taplo": {
+        "links": {
+          "key": "https://docs.romevi.net/reference/manifest/needs_mods"
+        }
+      }
+    },
+    "permissions": {
+      "additionalProperties": false,
+      "description": "What the resource wants of players, each name with the reason they read before they join.",
+      "properties": {
+        "about": {
+          "description": "Why, in words the player reads before they join.",
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+          "type": "string"
+        },
+        "email": {
+          "description": "Why, in words the player reads before they join.",
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+          "type": "string"
+        },
+        "late_files": {
+          "description": "Why, in words the player reads before they join.",
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+          "type": "string"
+        },
+        "microphone": {
+          "description": "Why, in words the player reads before they join.",
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+          "type": "string"
+        },
+        "screen": {
+          "description": "Why, in words the player reads before they join.",
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+          "type": "string"
+        },
+        "screenshots": {
+          "description": "Why, in words the player reads before they join.",
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+          "type": "string"
+        },
+        "sites": {
+          "description": "Why, in words the player reads before they join.",
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+          "type": "string"
+        }
+      },
+      "type": "object",
+      "x-taplo": {
+        "links": {
+          "key": "https://docs.romevi.net/reference/manifest/permissions"
+        }
+      }
+    },
+    "replace": {
+      "description": "Files of the resource's `stream/` folder allowed to stand in for a stock asset of the same name.",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 1024,
+      "type": "array",
+      "x-taplo": {
+        "links": {
+          "key": "https://docs.romevi.net/reference/manifest/replace"
+        }
+      }
+    },
+    "scripts": {
+      "description": "The resource's scripts, run on the server in this order when it starts.",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 63,
+      "type": "array",
+      "x-taplo": {
+        "links": {
+          "key": "https://docs.romevi.net/reference/manifest/scripts"
+        }
+      }
+    },
+    "ui_page": {
+      "description": "An HTML page drawn over each player's game: a HUD, a menu, a shop. Its other end is the server script.",
+      "minLength": 1,
+      "type": "string",
+      "x-taplo": {
+        "links": {
+          "key": "https://docs.romevi.net/reference/manifest/ui_page"
+        }
+      }
+    },
+    "ui_sites": {
+      "description": "The sites on the web the pages (`ui_page`, `dui_pages`) may reach; none by default.",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array",
+      "x-taplo": {
+        "links": {
+          "key": "https://docs.romevi.net/reference/manifest/ui_sites"
+        }
+      }
+    },
+    "version": {
+      "description": "The resource's version.",
+      "maxLength": 200,
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+      "type": "string",
+      "x-taplo": {
+        "links": {
+          "key": "https://docs.romevi.net/reference/manifest/version"
+        }
+      }
+    }
+  },
+  "title": "ROME VI resource manifest: manifest.toml",
+  "type": "object"
+}

@@ -19,7 +19,7 @@ fn resources_create_read_change_seat_and_delete_vehicles() {
     .unwrap();
     fixture.resource(
         "garage",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         r#"
         local car = Vehicle.Create(0x1234, Vector3(10.0, 20.0, 1.0), 90.0)
         assert(car.Id >= 1048576)
@@ -143,7 +143,7 @@ fn resources_lock_engines_set_dirt_and_plates() {
     .unwrap();
     fixture.resource(
         "keys",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         r#"
         local car = Vehicle.Create(0x1234, Vector3(10.0, 20.0, 1.0))
         -- The engine lock: locking stops the engine, which cannot be started until unlocked.
@@ -232,7 +232,7 @@ fn doors_open_and_shut_one_by_one_and_the_driver_s_game_has_the_last_word() {
     .unwrap();
     fixture.resource(
         "doors",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         r#"
         local function fails(fn, ...) assert(not pcall(fn, ...)) end
         local car = Vehicle.Create('airbus', Vector3(10.0, 20.0, 1.0))
@@ -364,7 +364,7 @@ fn every_change_to_a_moving_car_is_taken_up_alone() {
     })
     .unwrap();
     let run = |name: &str, script: &str| {
-        fixture.resource(name, "script 'server.lua'", script);
+        fixture.resource(name, "scripts = ['server.lua']", script);
         let host = Host::with_world(
             fixture.0.clone(),
             fixture.0.join(format!("{name}.sqlite")),
@@ -439,7 +439,7 @@ fn an_entity_is_hidden_until_the_resource_lets_go() {
     .unwrap();
     fixture.resource(
         "hider",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         r#"
         local car = Vehicle.Create('airbus', Vector3(10.0, 20.0, 1.0))
         assert(not car:IsHidden())
@@ -475,7 +475,7 @@ fn parts_drop_the_shop_prefix_and_upgrades_come_by_model() {
     .unwrap();
     fixture.resource(
         "tuner",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         r#"
         local car = Vehicle.Create('airbus', Vector3(10.0, 20.0, 1.0))
         assert(car:SetParts({ preset = 'vehiclepreset_some_version', parts = { 'vehiclemod_some_part', 'some_part', 'VEHICLEMOD_other_part' } }))
@@ -600,7 +600,7 @@ fn resources_break_and_repair_parts() {
     .unwrap();
     fixture.resource(
         "garage",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         r#"
         local function shown(car)
             local held = car:GetCondition()

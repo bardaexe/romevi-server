@@ -57,30 +57,30 @@ ui_page 'ui/index.html'
 nui_files { 'ui/**/*.{html,css,js}' }
 ```
 
-```lua
--- manifest.lua
-author 'Ana'
-description 'A shop with a menu'
-version '1.0.0'
+```toml
+# manifest.toml
+author = "Ana"
+description = "A shop with a menu"
+version = "1.0.0"
 
-dependency 'bank'
+dependencies = ["bank"]
 
-scripts { 'shared/config.lua', 'server/main.lua' }
+scripts = ["shared/config.lua", "server/main.lua"]
 
-ui_page 'ui/index.html'
-files { 'ui/**' }
+ui_page = "ui/index.html"
+files = ["ui/**"]
 ```
 
-| `asmanifest.lua` | `manifest.lua` | Note |
+| `asmanifest.lua` | `manifest.toml` | Note |
 | --- | --- | --- |
 | `server_scripts`, `shared_scripts` | [`scripts`](ref:manifest/scripts) | Every file by its full path, in the order they run. |
 | `client_script` | none | |
 | `nui_files` | [`files`](ref:manifest/files) | Patterns are fine here. |
 | `ui_page`, `author`, `description`, `version` | the same names | |
-| `dependency 'bank >= 2.0.0'` | `dependency 'bank'` | A name only, no version. |
+| `dependency 'bank >= 2.0.0'` | `dependencies = ["bank"]` | A name only, no version. |
 | `api_version`, `capabilities`, `game_functions`, `fivem_compat` | none | Take them out: an unknown key stops the resource. |
 
-An `easy` script needs one line: `script 'server.lua'`.
+An `easy` script needs one line: `scripts = ["server.lua"]`.
 
 ## An `easy` script
 
@@ -169,7 +169,7 @@ easy.command("swept", function(player)
 end)
 ```
 
-On ROME VI, with one line in `manifest.lua` (`script 'server.lua'`):
+On ROME VI, with one line in `manifest.toml` (`scripts = ["server.lua"]`):
 
 ```lua
 -- server.lua

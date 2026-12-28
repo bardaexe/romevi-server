@@ -9,8 +9,8 @@ import * as vscode from 'vscode';
 
 const server = process.env.ROMEVI_TEST_SERVER!;
 
-/** The hud example's manifest, whichever name it has. */
-const hudManifest = `resources/[examples]/hud-demo/manifest.lua`;
+/** The hud example's manifest. */
+const hudManifest = `resources/[examples]/hud-demo/manifest.toml`;
 
 async function until<T>(what: string, fn: () => T | undefined | Promise<T | undefined>, ms = 20000): Promise<T> {
   const end = Date.now() + ms;
@@ -38,7 +38,7 @@ const tests: [string, () => Promise<void>][] = [
     assert.ok(ext.isActive);
   }],
   ['a broken manifest gets the server\'s errors', async () => {
-    const doc = await open('resources/broken/manifest.lua');
+    const doc = await open('resources/broken/manifest.toml');
     const found = await until('manifest diagnostics', () => (diagnostics(doc).length >= 2 ? diagnostics(doc) : undefined));
     const messages = found.map((d) => d.message).join('\n');
     assert.match(messages, /missing\.lua, which does not exist/);
@@ -59,25 +59,21 @@ const tests: [string, () => Promise<void>][] = [
     assert.equal(found[0]!.range.start.line, 2);
     assert.match(found[0]!.message, /unexpected symbol/);
   }],
-  ['manifest.lua is checked as a manifest', async () => {
-    const doc = await open('resources/pluto-demo/manifest.lua');
-    assert.equal(doc.languageId, 'lua');
+  ['manifest.toml is checked as a manifest', async () => {
+    const doc = await open('resources/pluto-demo/manifest.toml');
+    assert.equal(doc.languageId, 'toml');
     const editor = vscode.window.activeTextEditor!;
-    await editor.edit((e) => e.insert(new vscode.Position(0, 0), "scirpts 'x'\n"));
+    await editor.edit((e) => e.insert(new vscode.Position(0, 0), 'scirpts = ["x"]\n'));
     const found = await until('manifest diagnostics', () => (diagnostics(doc).length ? diagnostics(doc) : undefined));
     assert.match(found[0]!.message, /did you mean 'scripts'/);
     await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
   }],
-  ['manifest keys complete, with docs', async () => {
+  ['a manifest\'s lists complete the resource\'s files', async () => {
     const doc = await open(hudManifest);
-    const end = doc.lineAt(doc.lineCount - 1).range.end;
-    const editor = vscode.window.activeTextEditor!;
-    await editor.edit((e) => e.insert(end, '\nui_s'));
-    const at = doc.lineAt(doc.lineCount - 1).range.end;
+    const at = doc.positionAt(doc.getText().indexOf('ui/index.html') + 1);
     const list = await vscode.commands.executeCommand<vscode.CompletionList>('vscode.executeCompletionItemProvider', doc.uri, at);
     const labels = list.items.map((i) => (typeof i.label === 'string' ? i.label : i.label.label));
-    assert.ok(labels.includes('ui_sites'), labels.slice(0, 20).join(', '));
-    await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
+    assert.ok(labels.includes('ui/index.html') && !labels.includes('manifest.toml'), labels.slice(0, 20).join(', '));
   }],
   ['server.toml: what its lists name is looked for, and completes', async () => {
     const doc = await open('server.toml');

@@ -176,7 +176,7 @@ mod tests {
             .start(&bundle(
                 PROBE,
                 &[
-                    ("manifest.lua", "script 'main.lua'"),
+                    ("manifest.toml", "scripts = ['main.lua']"),
                     ("main.lua", PROBE_SCRIPT),
                 ],
             ))

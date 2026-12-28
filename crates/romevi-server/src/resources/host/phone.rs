@@ -104,7 +104,7 @@ impl Host {
             if !listed {
                 warn!(
                     "resource",
-                    "{resource}: the phone app's page '{page}' is not one of its `dui_pages`, so no game shows it: add it to manifest.lua"
+                    "{resource}: the phone app's page '{page}' is not one of its `dui_pages`, so no game shows it: add it to manifest.toml"
                 );
             }
         }

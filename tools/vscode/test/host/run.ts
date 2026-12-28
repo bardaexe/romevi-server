@@ -20,9 +20,9 @@ async function main(): Promise<void> {
     'include = ["gone.toml"]\n\n[server]\nname = "Test"\n\n[resources]\nstart = ["[examples]", "nope"]\n',
   );
   fs.mkdirSync(path.join(server, 'resources', 'broken'));
-  fs.writeFileSync(path.join(server, 'resources', 'broken', 'manifest.lua'), "scripts { 'missing.lua' }\nclient_script 'c.lua'\n");
+  fs.writeFileSync(path.join(server, 'resources', 'broken', 'manifest.toml'), 'scripts = ["missing.lua"]\nclient_script = "c.lua"\n');
   fs.mkdirSync(path.join(server, 'resources', 'pluto-demo'));
-  fs.writeFileSync(path.join(server, 'resources', 'pluto-demo', 'manifest.lua'), "scripts { 'server.lua' }\n");
+  fs.writeFileSync(path.join(server, 'resources', 'pluto-demo', 'manifest.toml'), 'scripts = ["server.lua"]\n');
   fs.writeFileSync(path.join(server, 'resources', 'pluto-demo', 'server.lua'), 'class Point\nend\nlocal p = = new Point()\n');
   // The Lua setup is not offered in the test: it would wait for an answer.
   fs.mkdirSync(path.join(server, '.vscode'));

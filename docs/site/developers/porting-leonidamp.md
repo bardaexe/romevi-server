@@ -44,14 +44,14 @@ from](porting-overview.md#what-changes-wherever-you-come-from) first.
 }
 ```
 
-```lua
--- manifest.lua
-description 'A tea stand'
-version '1.0.0'
-scripts { 'server.lua' }
+```toml
+# manifest.toml
+description = "A tea stand"
+version = "1.0.0"
+scripts = ["server.lua"]
 ```
 
-| `resource.json` | `manifest.lua` | Note |
+| `resource.json` | `manifest.toml` | Note |
 | --- | --- | --- |
 | `description`, `version` | the same names | |
 | `server_scripts` | [`scripts`](ref:manifest/scripts) | `.lua` files. |
@@ -184,7 +184,7 @@ end)
 
 ## Checklist
 
-1. Write `manifest.lua` in place of `resource.json`.
+1. Write `manifest.toml` in place of `resource.json`.
 2. Rewrite `.js` scripts in Lua.
 3. Fold each `emitServer` and `onNet` pair into one handler on the server.
 4. Swap the arguments of timers: the time first, then the function.

@@ -21,16 +21,17 @@ always on, such as a speedometer, a game movie costs far less than a page: see
 
 ## The manifest
 
-```lua
-scripts { 'server.lua' }
+```toml
+# manifest.toml
+scripts = ["server.lua"]
 
-ui_page 'ui/index.html'
-files {
-    'ui/index.html',
-    'ui/style.css',
-    'ui/app.js',
-    'ui/assets/**/*',
-}
+ui_page = "ui/index.html"
+files = [
+    "ui/index.html",
+    "ui/style.css",
+    "ui/app.js",
+    "ui/assets/**/*",
+]
 ```
 
 - [`ui_page`](ref:manifest/ui_page) names the page. It need not be listed in `files` again.
@@ -39,8 +40,8 @@ files {
   across folders.
 - The scripts and the manifest are never sent, whatever a pattern matches. `node_modules` and
   dot-folders are skipped.
-- A page built by a bundler ships its **built** folder: `ui_page 'ui/dist/index.html'` and
-  `files { 'ui/dist/**/*' }`.
+- A page built by a bundler ships its **built** folder: `ui_page = "ui/dist/index.html"` and
+  `files = ["ui/dist/**/*"]`.
 - A page's own files are relative paths. A page that wants a library ships it in `files`.
 
 Players download each file once. Files are kept by their content, so a restart or an unchanged
@@ -271,11 +272,12 @@ A page reaches **nothing on the web** unless its manifest lists the site with
 [`ui_sites`](ref:manifest/ui_sites). List each site the page loads a library, a font or an image
 from:
 
-```lua
-ui_sites {
-    'https://example.com',
-    'https://*.example.com',
-}
+```toml
+# manifest.toml
+ui_sites = [
+    "https://example.com",
+    "https://*.example.com",
+]
 ```
 
 - Each entry is `https://` and a host name, with a port if not 443. `https://*.example.com` is
@@ -292,7 +294,7 @@ ui_sites {
 - A request anywhere else fails as if the site were down, and the player's debug log says
   `a page may not reach https://...`.
 - **Each player decides, before they join.** Their launcher asks them about every site your resources
-  list, with the reason your manifest gives (`permissions { sites = '...' }`, see
+  list, with the reason your manifest gives (`permissions = { sites = "..." }`, see
   [Permissions](manifest.md#permissions)). A site they did not allow fails as above. They can take a yes
   back in the launcher at any time; the page is loaded again when that changes. A site you list while
   they are on your server is asked about at their next join. Nothing on the server can answer for them or

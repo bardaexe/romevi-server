@@ -33124,7 +33124,7 @@
       "extends": null,
       "global": true,
       "summary": "Which of the game's textures show a texture a resource streams instead.",
-      "description": "A resource streams a texture by keeping a `.dds` file in its `stream/` folder: `stream/ad_summer.dds`\nis the texture `ad_summer`. `Textures.Replace` makes every player's game show it where another\ntexture was named: one of the game's own, by name or by its 64-bit key (`Hash.Texture`), or\nanother streamed one. The server keeps the map and sends it to every game, a game that joins\nlater too.\n\nA replacement belongs to the resource that set it and goes when that resource stops. When two\nresources replace the same texture, the last one wins while it runs, and the one before it shows\nagain after. A file the manifest's `replace` lists (`replace { 'road_sign_a.dds' }`) replaces the\ngame's texture of its own name in the same way, below any script's replacement of that name.\nReplacing the game's own textures needs `replace = true` (the default) under `[assets]` in server.toml.\n\nA game shows a replacement on what it loads after it: something already on screen may keep its\ntexture until it is loaded again. The custom assets guide on the docs site says which `.dds`\nfiles are taken.",
+      "description": "A resource streams a texture by keeping a `.dds` file in its `stream/` folder: `stream/ad_summer.dds`\nis the texture `ad_summer`. `Textures.Replace` makes every player's game show it where another\ntexture was named: one of the game's own, by name or by its 64-bit key (`Hash.Texture`), or\nanother streamed one. The server keeps the map and sends it to every game, a game that joins\nlater too.\n\nA replacement belongs to the resource that set it and goes when that resource stops. When two\nresources replace the same texture, the last one wins while it runs, and the one before it shows\nagain after. A file the manifest's `replace` lists (`replace = [\"road_sign_a.dds\"]`) replaces the\ngame's texture of its own name in the same way, below any script's replacement of that name.\nReplacing the game's own textures needs `replace = true` (the default) under `[assets]` in server.toml.\n\nA game shows a replacement on what it loads after it: something already on screen may keep its\ntexture until it is loaded again. The custom assets guide on the docs site says which `.dds`\nfiles are taken.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -54454,7 +54454,7 @@
       "summary": "Who made the resource.",
       "description": "",
       "takes": "string",
-      "example": "author 'Ana'",
+      "example": "author = \"Ana\"",
       "see": [],
       "defined_in": "crates/romevi-script/src/manifest.api.toml"
     },
@@ -54463,10 +54463,10 @@
       "name": "compatible_mode",
       "aliases": [],
       "status": "read",
-      "summary": "`'on'` makes Pluto's keywords `switch`, `continue`, `enum`, `new`, `class`, `parent` and `export` plain names in every script of the resource; `'off'` is the default.",
-      "description": "For a resource written as plain Lua that uses one of those words as a name. Everything else of\nPluto still works, and the keywords stay reachable as `pluto_switch`, `pluto_class` and so on. The\nresource's in-game functions are read in the same mode. The manifest itself is always read as if\nit were on.",
-      "takes": "string",
-      "example": "compatible_mode 'on'",
+      "summary": "`true` makes Pluto's keywords `switch`, `continue`, `enum`, `new`, `class`, `parent` and `export` plain names in every script of the resource; `false` is the default.",
+      "description": "For a resource written as plain Lua that uses one of those words as a name. Everything else of\nPluto still works, and the keywords stay reachable as `pluto_switch`, `pluto_class` and so on. The\nresource's in-game functions are read in the same mode.",
+      "takes": "boolean",
+      "example": "compatible_mode = true",
       "see": [
         "ref:manifest/scripts"
       ],
@@ -54475,14 +54475,12 @@
     {
       "id": "ref:manifest/data_files",
       "name": "data_files",
-      "aliases": [
-        "data_file"
-      ],
+      "aliases": [],
       "status": "read",
       "summary": "Game data files the resource streams, each with the game's own name it stands in for (`as`).",
-      "description": "Each entry is `{ file = 'data/x.zmt', as = 'name' }`: `file` is the path in the resource, `as` the\ngame's name for the file it replaces (the archive path without extension for streamed metadata,\nsuch as `zion2/handlinginfo`). Up to 64 entries; two may not stand in for the same name. Streamed\nmetadata is `.zmt`; text data (`.meta`, `.xml`) is accepted and served, and given to the game once\nthis build supports it.",
+      "description": "Each entry is a `[[data_files]]` table, written below the manifest's other keys: `file` is the path in the resource, `as` the\ngame's name for the file it replaces (the archive path without extension for streamed metadata,\nsuch as `zion2/handlinginfo`). Up to 64 entries; two may not stand in for the same name. Streamed\nmetadata is `.zmt`; text data (`.meta`, `.xml`) is accepted and served, and given to the game once\nthis build supports it.",
       "takes": "list",
-      "example": "data_file { file = 'data/shelf_tuning.zmt', as = 'zion2/handlinginfo' }",
+      "example": "[[data_files]]\nfile = \"data/shelf_tuning.zmt\"\nas = \"zion2/handlinginfo\"\n",
       "see": [
         "ref:class/Assets"
       ],
@@ -54491,14 +54489,12 @@
     {
       "id": "ref:manifest/dependencies",
       "name": "dependencies",
-      "aliases": [
-        "dependency"
-      ],
+      "aliases": [],
       "status": "read",
       "summary": "Resources that must start first, exactly once. One that fails keeps this one from starting.",
       "description": "",
       "takes": "list",
-      "example": "dependency 'base'",
+      "example": "dependencies = [\"base\"]",
       "see": [
         "ref:function/Resource.Import"
       ],
@@ -54512,21 +54508,19 @@
       "summary": "What the resource is, for people: the console's `resources` shows it.",
       "description": "",
       "takes": "string",
-      "example": "description 'A HUD that shows your health'",
+      "example": "description = \"A HUD that shows your health\"",
       "see": [],
       "defined_in": "crates/romevi-script/src/manifest.api.toml"
     },
     {
       "id": "ref:manifest/dui_pages",
       "name": "dui_pages",
-      "aliases": [
-        "dui_page"
-      ],
+      "aliases": [],
       "status": "read",
       "summary": "HTML pages an in-game function may draw into the world, on a flat surface such as a sign or a screen.",
       "description": "Only the pages named here can be shown with `Dui.Create`; a resource may name up to 32. They\nneed not be listed in `files` again, and they share `files` and `ui_sites` with `ui_page`: a\nresource can have both, or only these. Each page drawn knows its number as `Nui.dui`.",
       "takes": "list",
-      "example": "dui_page 'ui/clock.html'",
+      "example": "dui_pages = [\"ui/clock.html\"]",
       "see": [
         "ref:function/Dui.Create",
         "ref:manifest/ui_page"
@@ -54536,14 +54530,12 @@
     {
       "id": "ref:manifest/files",
       "name": "files",
-      "aliases": [
-        "file"
-      ],
+      "aliases": [],
       "status": "read",
       "summary": "Data the scripts read with `Resource.LoadFile`: .lua, .json, .txt and .png only; with `ui_page` or `dui_pages`, the pages' files of any kind.",
       "description": "With `ui_page` or `dui_pages`, entries may be patterns (`*` inside one folder name, `**` across folders), and\nthe page's files are sent to players: 16 MiB a file, 64 MiB and 2048 files a page. The scripts\nand the manifest are never sent, whatever a pattern matches.",
       "takes": "list",
-      "example": "files { 'data/items.json' }",
+      "example": "files = [\"data/items.json\"]",
       "see": [
         "ref:function/Resource.LoadFile"
       ],
@@ -54552,14 +54544,12 @@
     {
       "id": "ref:manifest/gfx_movies",
       "name": "gfx_movies",
-      "aliases": [
-        "gfx_movie"
-      ],
+      "aliases": [],
       "status": "read",
       "summary": "Game movies: Scaleform files (`.gfx`, `.swf`) drawn over the game by the game's own UI player, checked when the resource starts.",
       "description": "A movie holds shapes, text fields, fonts and frames, and no script: a movie with ActionScript,\nbuttons or placements with actions, binary data, outside images or sounds, imports from anything\nbut the game's font library (`gfxfontlib.swf`) and icon movie (`gamepad_icons.gfx`), or a\ncompressed header keeps the resource from starting, and the console names the tag. It must be an\nuncompressed ActionScript 3 movie (`FileAttributes` first, with the ActionScript 3 flag). A\nresource lists up to 8, each at most 1 MiB and 2 MiB together. They need not be listed in\n`files`; they are sent to players with the pages' files, and an in-game function shows them\nwith `Gfx.Create`.",
       "takes": "list",
-      "example": "gfx_movies { 'hud/speed.gfx' }",
+      "example": "gfx_movies = [\"hud/speed.gfx\"]",
       "see": [
         "ref:function/Gfx.Create",
         "ref:manifest/files"
@@ -54569,14 +54559,12 @@
     {
       "id": "ref:manifest/maps",
       "name": "maps",
-      "aliases": [
-        "map"
-      ],
+      "aliases": [],
       "status": "read",
       "summary": "Map files: scripts (`.lua`) that return placements the server creates as static objects when the resource starts.",
       "description": "A map file returns a list of placements, each `{ model = 'name', position = { x, y, z },\nheading = 90.0, frozen = true }`, and nothing else runs in it. The maps load before the resource's\nscripts run; each placement becomes an object of the resource (frozen unless it says\n`frozen = false`), counts toward its entity limit, is streamed to players by distance and goes\nwhen the resource stops. Models may be stock or streamed by a resource. `Map` loads and unloads\nthem by name.",
       "takes": "list",
-      "example": "maps { 'maps/garage.lua' }",
+      "example": "maps = [\"maps/garage.lua\"]",
       "see": [
         "ref:class/Map"
       ],
@@ -54585,14 +54573,12 @@
     {
       "id": "ref:manifest/needs_mods",
       "name": "needs_mods",
-      "aliases": [
-        "needs_mod"
-      ],
+      "aliases": [],
       "status": "read",
       "summary": "Server mods the resource does not start without, by their ids in the server's `mods.toml`.",
       "description": "For a resource that uses a prop or a texture of a server mod. If the server does not have the mod,\nthe resource does not start and the console names it. A resource can never add a mod: only the\nserver's owner does, in `mods.toml`.",
       "takes": "list",
-      "example": "needs_mod 'benches'",
+      "example": "needs_mods = [\"benches\"]",
       "see": [
         "ref:manifest/dependencies"
       ],
@@ -54604,9 +54590,9 @@
       "aliases": [],
       "status": "read",
       "summary": "What the resource wants of players, each name with the reason they read before they join.",
-      "description": "The names are `screenshots` (`player:TakePhoto`), `microphone` (`player:RecordVoice`), `screen`\n(`player:RecordScreen`), `email` and `about` (fields of their profile, for `player:GetProfile`), `late_files`\n(files the server adds while they play are downloaded at once) and `sites` (only the reason for the\nsites of `ui_sites`). A reason is one line of 1 to 120 characters.\n\nEach player's launcher asks them once, before they join, and they can allow each thing or not. Nothing is\nasked while they play. The resource gets only what its own manifest names: asking for something else is an\nerror in the script. What a resource names while players are on is asked about at their next join.",
+      "description": "The names are `screenshots` (`player:TakePhoto`), `microphone` (`player:RecordVoice`), `screen`\n(`player:RecordScreen`), `email` and `about` (fields of their profile, for `player:GetProfile`), `late_files`\n(files the server adds while they play are downloaded at once) and `sites` (only the reason for the\nsites of `ui_sites`). A reason is one line of 1 to 120 characters. Write the\n`[permissions]` table below the manifest's other keys.\n\nEach player's launcher asks them once, before they join, and they can allow each thing or not. Nothing is\nasked while they play. The resource gets only what its own manifest names: asking for something else is an\nerror in the script. What a resource names while players are on is asked about at their next join.",
       "takes": "table",
-      "example": "permissions { email = 'We send your receipts there' }",
+      "example": "[permissions]\nemail = \"We send your receipts there\"\n",
       "see": [
         "ref:manifest/ui_sites",
         "ref:method/Player:GetProfile"
@@ -54621,7 +54607,7 @@
       "summary": "Files of the resource's `stream/` folder allowed to stand in for a stock asset of the same name.",
       "description": "Every file in `stream/` is streamed to players by itself; `replace` only says which of them may\ntake the place of one of the game's own (a texture dictionary, a prop, a texture). A file whose\nname the game already knows and that is not listed here is refused in the player's game, so a new\nprop can never replace part of the game by accident. Entries are file names (`garage_sign.ztd`,\n`road_sign_a.dds`), not paths. A listed `.dds` replaces the game's texture of its own name in every\nplayer's game; a script's `Textures.Replace` of the same name comes before it. A server's owner can\nforbid replacements altogether (`assets_replace off`).",
       "takes": "list",
-      "example": "replace { 'garage_sign.ztd', 'road_sign_a.dds' }",
+      "example": "replace = [\"garage_sign.ztd\", \"road_sign_a.dds\"]",
       "see": [
         "ref:class/Assets",
         "ref:class/Textures"
@@ -54631,14 +54617,12 @@
     {
       "id": "ref:manifest/scripts",
       "name": "scripts",
-      "aliases": [
-        "script"
-      ],
+      "aliases": [],
       "status": "read",
       "summary": "The resource's scripts, run on the server in this order when it starts.",
       "description": "Scripts end in `.lua`. Paths are written out in full from the resource's folder: no wildcards and no other resource's\nfiles (depend on that resource and use what it exports instead). `require` finds these.",
       "takes": "list",
-      "example": "scripts { 'config.lua', 'server.lua' }",
+      "example": "scripts = [\"config.lua\", \"server.lua\"]",
       "see": [
         "ref:global/require"
       ],
@@ -54652,7 +54636,7 @@
       "summary": "An HTML page drawn over each player's game: a HUD, a menu, a shop. Its other end is the server script.",
       "description": "The page need not be listed in `files` again. Its background is transparent: the game shows through.",
       "takes": "string",
-      "example": "ui_page 'ui/index.html'",
+      "example": "ui_page = \"ui/index.html\"",
       "see": [
         "ref:function/Nui.Send",
         "ref:hook/Nui.OnCallback",
@@ -54663,14 +54647,12 @@
     {
       "id": "ref:manifest/ui_sites",
       "name": "ui_sites",
-      "aliases": [
-        "ui_site"
-      ],
+      "aliases": [],
       "status": "read",
       "summary": "The sites on the web the pages (`ui_page`, `dui_pages`) may reach; none by default.",
       "description": "Each entry is `https://` and a host name, with a port if not 443; `https://*.example.com` is\nexample.com and every name under it. No path, no `http://`, no address in digits, nothing on the\nplayer's own network. A request anywhere else fails as if the site were down.\n\nEach player decides before they join: their launcher asks them about the sites listed, and a site they\nhave not allowed fails as if it were down. They can take a yes back in the launcher.",
       "takes": "list",
-      "example": "ui_sites { 'https://example.com' }",
+      "example": "ui_sites = [\"https://example.com\"]",
       "see": [
         "ref:manifest/permissions"
       ],
@@ -54684,7 +54666,7 @@
       "summary": "The resource's version.",
       "description": "",
       "takes": "string",
-      "example": "version '1.0.0'",
+      "example": "version = \"1.0.0\"",
       "see": [],
       "defined_in": "crates/romevi-script/src/manifest.api.toml"
     }

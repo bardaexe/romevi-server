@@ -210,8 +210,11 @@ fn compiled_code_is_refused_whatever_its_header() {
 fn a_library_outside_the_resource_is_not_required() {
     for name in ["pluto:json", "crypto", "io", "secret", "../main"] {
         let script = format!("require('{name}')");
-        let error =
-            start(&[("manifest.lua", "script 'main.lua'"), ("main.lua", &script)]).unwrap_err();
+        let error = start(&[
+            ("manifest.toml", "scripts = ['main.lua']"),
+            ("main.lua", &script),
+        ])
+        .unwrap_err();
         assert!(
             error.contains("declared resource scripts"),
             "{name}: {error}"
@@ -223,8 +226,8 @@ fn a_library_outside_the_resource_is_not_required() {
 fn a_resource_starts_and_requires_without_the_extension() {
     let printed = start(&[
         (
-            "manifest.lua",
-            "scripts { 'lib/util.lua', 'old/help.lua', 'main.lua' }",
+            "manifest.toml",
+            "scripts = ['lib/util.lua', 'old/help.lua', 'main.lua']",
         ),
         ("lib/util.lua", "return { twice = |x| -> x * 2 }"),
         ("old/help.lua", "return 'help'"),
@@ -240,12 +243,12 @@ fn a_resource_starts_and_requires_without_the_extension() {
 fn the_extension_that_is_not_read_is_refused_with_what_to_rename() {
     let manifest = start(&[("manifest.pluto", "")]).unwrap_err();
     assert!(
-        manifest.contains("has a manifest.pluto, which is not read: rename it to manifest.lua"),
+        manifest.contains("has a manifest.pluto, which is not read: write it as manifest.toml"),
         "{manifest}"
     );
     for (list, name) in [("scripts", "main"), ("maps", "maps/a"), ("files", "data")] {
-        let listed = format!("{list} {{ '{name}.pluto' }}");
-        let error = start(&[("manifest.lua", &listed)]).unwrap_err();
+        let listed = format!("{list} = ['{name}.pluto']");
+        let error = start(&[("manifest.toml", &listed)]).unwrap_err();
         let expected = format!(
             "in `{list}`, `{name}.pluto` ends in .pluto, which is not read: rename the file to `{name}.lua`"
         );
@@ -253,35 +256,35 @@ fn the_extension_that_is_not_read_is_refused_with_what_to_rename() {
     }
     // The one that is read is used, and the server warns of the other.
     let both = [
-        ("manifest.pluto", "script 'gone.lua'"),
-        ("manifest.lua", "script 'main.lua'"),
+        ("manifest.pluto", "scripts = ['gone.lua']"),
+        ("manifest.toml", "scripts = ['main.lua']"),
         ("main.lua", "print(1)"),
     ];
     assert_eq!(start(&both).unwrap(), ["1"]);
     // The same file listed twice is one file.
-    let twice = "scripts { 'main.lua', 'main.lua' }";
-    let twice = start(&[("manifest.lua", twice), ("main.lua", "print(1)")]);
+    let twice = "scripts = ['main.lua', 'main.lua']";
+    let twice = start(&[("manifest.toml", twice), ("main.lua", "print(1)")]);
     assert_eq!(twice.unwrap(), ["1"]);
     let none = start(&[("main.lua", "")]).unwrap_err();
-    assert!(none.contains("no manifest.lua"), "{none}");
+    assert!(none.contains("no manifest.toml"), "{none}");
 }
 
 #[test]
 fn compatible_mode_makes_the_keywords_names_in_every_script() {
     let script = "class = 'a' new = function(x) return x end print(new(class))";
-    let files = |manifest: &'static str| [("manifest.lua", manifest), ("server.lua", script)];
-    let on = start(&files("compatible_mode 'on'\nscript 'server.lua'")).unwrap();
+    let files = |manifest: &'static str| [("manifest.toml", manifest), ("server.lua", script)];
+    let on = start(&files("compatible_mode = true\nscripts = ['server.lua']")).unwrap();
     assert_eq!(on, ["a"]);
     // Without it, a file that only reads such a global does not compile, and is told why.
     let reads = start(&[
-        ("manifest.lua", "script 'server.lua'"),
+        ("manifest.toml", "scripts = ['server.lua']"),
         ("server.lua", "return new(1)"),
     ])
     .unwrap_err();
-    assert!(reads.contains("compatible_mode 'on'"), "{reads}");
+    assert!(reads.contains("compatible_mode = true"), "{reads}");
     // One that declares it compiles, and is warned once.
     let warned = start(&[
-        ("manifest.lua", "script 'server.lua'"),
+        ("manifest.toml", "scripts = ['server.lua']"),
         (
             "server.lua",
             "local class = 1\nlocal function f(class) return class end",
@@ -311,10 +314,13 @@ fn a_state_moves_between_threads() {
 fn the_warnings_of_a_start_are_counted() {
     let mut runtime = Runtime::new();
     let script = "local class = 1\nwarn('mine')\nprint(class)";
-    let files = [("manifest.lua", "script 'main.lua'"), ("main.lua", script)];
+    let files = [
+        ("manifest.toml", "scripts = ['main.lua']"),
+        ("main.lua", script),
+    ];
     runtime.start(&resource("noisy", &files)).unwrap();
     let files = [
-        ("manifest.lua", "script 'main.lua'"),
+        ("manifest.toml", "scripts = ['main.lua']"),
         ("main.lua", "print(1)"),
     ];
     runtime.start(&resource("quiet", &files)).unwrap();

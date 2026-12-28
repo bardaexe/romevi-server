@@ -61,7 +61,7 @@ impl Garage {
         enter(&server.shared, ADA, Some("account:ada"));
         enter(&server.shared, BOB, None);
         for (name, script) in scripts {
-            fixture.resource(name, "script 'server.lua'", script);
+            fixture.resource(name, "scripts = ['server.lua']", script);
         }
         let mut host = Host::with_world(
             fixture.0.clone(),

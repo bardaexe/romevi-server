@@ -24,13 +24,14 @@ it does, an in-game function tells it: set a text, send a clip to a frame, read 
 
 ## The manifest
 
-```lua
-scripts { 'server.lua' }
+```toml
+# manifest.toml
+scripts = ["server.lua"]
 
-gfx_movie 'hud/speed.gfx'
+gfx_movies = ["hud/speed.gfx"]
 ```
 
-[`gfx_movies`](ref:manifest/gfx_movies) (or `gfx_movie` for one) names the movie files, `.gfx`
+[`gfx_movies`](ref:manifest/gfx_movies) names the movie files, `.gfx`
 or `.swf`. They need not be in `files` too. Players download them with the resource's other
 files. `Gfx.Create` waits for them: a function run for everyone starts as soon as a player joins,
 and its movie shows once the files are there.

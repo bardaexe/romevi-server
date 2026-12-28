@@ -89,7 +89,10 @@ fn talker(name: &str) -> CachedResource {
          for line = 1, {LINES_PER_TURN} do print('{name} ' .. line) end end end)"
     );
     let files: BTreeMap<String, Vec<u8>> = BTreeMap::from([
-        ("manifest.lua".to_owned(), b"script 'main.lua'".to_vec()),
+        (
+            "manifest.toml".to_owned(),
+            b"scripts = ['main.lua']".to_vec(),
+        ),
         ("main.lua".to_owned(), script.into_bytes()),
     ]);
     CachedResource {

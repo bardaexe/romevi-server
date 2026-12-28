@@ -82,7 +82,7 @@ fn a_resource_s_parts_and_hidden_objects_go_back_when_it_stops_or_fails_to_start
     let fixture = Fixture::new();
     fixture.resource(
         "fair",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "assert(Map.SetPartShown('int_ufo_1', true))
         assert(Map.GetPartShown('int_ufo_1') == true)
         assert(Map.GetPartShown(12345) == nil)
@@ -93,7 +93,7 @@ fn a_resource_s_parts_and_hidden_objects_go_back_when_it_stops_or_fails_to_start
     );
     fixture.resource(
         "broken",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "Map.SetPartShown('int_fair', false) Map.HideObject('p_lamp', Vector3(4, 5, 6)) error('broken')",
     );
     let mut host = fixture.host(&["fair", "broken"]);

@@ -57,15 +57,14 @@ in an in-game function, `player.Native.Entity.GET_ENTITY_HEALTH(...)` on the ser
 
 ### The manifest
 
-`manifest.lua`:
+`manifest.toml`:
 
-- Completion of every key, with its docs; inside a list, completion of the resource's files.
-- Hover on each key.
-- The server's checks as you type: unknown keys (with the key you probably meant, and for a key
-  that is no more what to write instead, as the server says it), files that do not exist (and
-  names that differ only in case), `ui_sites` rules (https only, no addresses or local names,
-  at most 32), paths and patterns the server refuses, `compatible_mode` values other than `'on'`
-  and `'off'`.
+- Every key completes, with its description and limits, and unknown keys and wrong values are marked: from
+  the manifest's schema, by the TOML extension below.
+- Inside the quotes of a list, completion of the resource's files.
+- What a schema cannot know, in the server's words: files that do not exist (and names that differ only in
+  case), paths, patterns, names and sites the server refuses, the key you probably meant, what to write for a
+  key that is no more, and a key that is below a table's line and so belongs to the table.
 
 ### server.toml
 
@@ -94,7 +93,7 @@ handler), `romevi-command` (a command), `romevi-ingame` (an in-game function wit
 
 ### Commands
 
-- **ROME VI: New Resource**: a resource folder with `manifest.lua` and `server.lua`, and a
+- **ROME VI: New Resource**: a resource folder with `manifest.toml` and `server.lua`, and a
   page if you want one (also in the Explorer's context menu).
 - **ROME VI: Open Docs for Symbol**: the docs of the class, member, hook, native, command,
   setting or manifest key under the cursor, or a search of all of them.

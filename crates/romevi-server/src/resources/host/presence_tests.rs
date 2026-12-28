@@ -10,7 +10,7 @@ fn the_presence_resources_set_is_handed_to_the_leases_per_player() {
     let fixture = Fixture::new();
     fixture.resource(
         "presence",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         r#"
         Discord.SetDefaultPresence({ state = "In the city" })
         Player.OnJoining(function(player)

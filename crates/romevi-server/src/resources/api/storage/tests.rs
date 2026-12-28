@@ -30,7 +30,7 @@ impl Folder {
     fn resource(&self, name: &str, script: &str) {
         let folder = self.0.join(name);
         std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(folder.join("manifest.lua"), "script 'main.lua'").unwrap();
+        std::fs::write(folder.join("manifest.toml"), "scripts = ['main.lua']").unwrap();
         std::fs::write(folder.join("main.lua"), script).unwrap();
     }
 
@@ -284,7 +284,7 @@ fn without_the_server_the_groups_say_so() {
     // The runtime alone has the classes but not the server's primitives.
     let mut runtime = romevi_script::Runtime::new();
     let files = std::collections::BTreeMap::from([
-        ("manifest.lua".into(), b"script 'main.lua'".to_vec()),
+        ("manifest.toml".into(), b"scripts = ['main.lua']".to_vec()),
         (
             "main.lua".into(),
             br#"

@@ -80,7 +80,7 @@ fn a_panic_in_a_callback_does_not_cross_the_interpreter() {
 fn failures_are_told_with_the_file_the_line_and_the_way_out() {
     let fails = |script: &str| {
         let files = [
-            ("manifest.lua", "script 'server.lua'"),
+            ("manifest.toml", "scripts = ['server.lua']"),
             ("server.lua", script),
         ];
         started(&files).err().expect("it fails")
@@ -93,7 +93,7 @@ fn failures_are_told_with_the_file_the_line_and_the_way_out() {
     let keyword = fails("return new(1)");
     assert!(
         keyword.ends_with(
-            "'new' is a keyword of Pluto: rename it, or put compatible_mode 'on' in the manifest \
+            "'new' is a keyword of Pluto: rename it, or put compatible_mode = true in the manifest \
              to write this resource as plain Lua"
         ),
         "{keyword}"
@@ -113,7 +113,10 @@ fn failures_are_told_with_the_file_the_line_and_the_way_out() {
     assert!(limit.contains("(100,000 instructions)"), "{limit}");
     // In compatible mode the same words are names, and Pluto's statement says what to write.
     let plain = started(&[
-        ("manifest.lua", "compatible_mode 'on' script 'server.lua'"),
+        (
+            "manifest.toml",
+            "compatible_mode = true\nscripts = ['server.lua']",
+        ),
         ("server.lua", "class Car end"),
     ]);
     let plain = plain.err().expect("it fails");
@@ -190,7 +193,7 @@ fn a_nil_argument_arrives_in_its_place() {
     let provider =
         "Resource.Export('Count', function(...) return select('#', ...), (select(3, ...)) end)";
     let runtime = started(&[
-        ("manifest.lua", "script 'server.lua'"),
+        ("manifest.toml", "scripts = ['server.lua']"),
         (
             "server.lua",
             &format!(
@@ -216,7 +219,7 @@ fn an_api_that_takes_a_list_refuses_one_with_a_gap() {
         "Promise.Map({ 1, nil, 3 }, print)",
     ] {
         let files = [
-            ("manifest.lua", "script 'server.lua'"),
+            ("manifest.toml", "scripts = ['server.lua']"),
             ("server.lua", call),
         ];
         let error = started(&files).err().expect("it is refused");

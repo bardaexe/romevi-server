@@ -16,7 +16,7 @@ once, checks them again and gives them to the game.
 ```text
 resources/
   garage-props/
-    manifest.lua
+    manifest.toml
     server.lua
     stream/
       garage_shelf.zdr      a model
@@ -24,9 +24,9 @@ resources/
       garage_shelf.ztd      its textures
 ```
 
-```lua
--- manifest.lua
-scripts { 'server.lua' }
+```toml
+# manifest.toml
+scripts = ["server.lua"]
 ```
 
 ```lua
@@ -131,8 +131,9 @@ distance; one level for signs, screens and decals seen up close.
 A streamed file with the name of one of the game's own adds nothing until you list it in
 `replace`:
 
-```lua
-replace { 'prop_bench_01a.ztd' }
+```toml
+# manifest.toml
+replace = ["prop_bench_01a.ztd"]
 ```
 
 Then it stands in for the game's own in every player's game. An asset the game already has
@@ -141,7 +142,7 @@ state is then `restart` (see below). A server can forbid replacing with
 `replace = false` under `[assets]`.
 
 Textures replace in two ways. A streamed `.dds` listed in `replace` stands in for the game's
-texture of its own name (`replace { 'road_sign_a.dds' }`). And a script can make any texture
+texture of its own name (`replace = ["road_sign_a.dds"]`). And a script can make any texture
 show a streamed one, by the texture's name or by its 64-bit key:
 
 ```lua
@@ -172,14 +173,18 @@ came back).
 
 Data files stand in for one of the game's own data files, named by the game's name for it:
 
-```lua
-data_file { file = 'data/handling.meta', as = 'common:/data/handling.meta' }
+```toml
+# manifest.toml
+[[data_files]]
+file = "data/handling.meta"
+as = "common:/data/handling.meta"
 
-data_files {
-    { file = 'data/carcols.meta', as = 'common:/data/carcols.meta' },
-    { file = 'data/shelf.zmt', as = 'garage/shelf' },
-}
+[[data_files]]
+file = "data/shelf.zmt"
+as = "garage/shelf"
 ```
+
+Each `[[data_files]]` begins the table of one more file. Write them below the manifest's other keys.
 
 - `file` is a path in the resource, not under `stream/`: `.meta`, `.xml` or `.zmt`.
 - `.meta` and `.xml` must be well-formed XML, at most 4 MiB; `.zmt` must have the game's header.
@@ -292,10 +297,10 @@ the player sees it as soon as their game has the files.
 A map file places props the server keeps in the world: list it under
 [`maps`](ref:manifest/maps), and it returns its placements. Nothing else runs in it.
 
-```lua
--- manifest.lua
-scripts { 'server.lua' }
-maps { 'maps/garage.lua' }
+```toml
+# manifest.toml
+scripts = ["server.lua"]
+maps = ["maps/garage.lua"]
 ```
 
 ```lua

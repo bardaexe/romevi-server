@@ -86,7 +86,7 @@ impl Fixture {
         ));
         let game = root.join("game");
         std::fs::create_dir_all(&game).unwrap();
-        std::fs::write(game.join("manifest.lua"), "script 'server.lua'").unwrap();
+        std::fs::write(game.join("manifest.toml"), "scripts = ['server.lua']").unwrap();
         std::fs::write(game.join("server.lua"), script).unwrap();
         let server = Server::bind(ServerOptions {
             listen: "127.0.0.1:0".parse().unwrap(),

@@ -67,7 +67,7 @@ fn seated<'a>(
         .lock()
         .unwrap()
         .insert(id, (member.connection, stream));
-    fixture.resource("mode", "script 'server.lua'", script);
+    fixture.resource("mode", "scripts = ['server.lua']", script);
     let mut host = Host::with_world(
         fixture.0.clone(),
         fixture.0.join("framework.sqlite"),

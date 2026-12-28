@@ -30,16 +30,17 @@ and `-`, up to 64 characters.
 
 ## Step 2: write the manifest
 
-Every resource has a `manifest.lua` that lists its scripts. Create
-`resources/[local]/welcome/manifest.lua`:
+Every resource has a `manifest.toml` that lists its scripts. Create
+`resources/[local]/welcome/manifest.toml`:
 
-```lua
-description 'My first ROME VI resource'
-script 'server.lua'
+```toml
+# manifest.toml
+description = "My first ROME VI resource"
+scripts = ["server.lua"]
 ```
 
-[`script`](ref:manifest/scripts) names the script the server runs. A folder without
-`manifest.lua` is not a resource. [The manifest](manifest.md) has every key.
+[`scripts`](ref:manifest/scripts) lists the scripts the server runs. A folder without
+`manifest.toml` is not a resource. [The manifest](manifest.md) has every key.
 Scripts end in `.lua`.
 
 ## Step 3: spawn the player
@@ -157,7 +158,7 @@ already spawned. Press F5 in the game:
 
 ```text
 resources/[local]/welcome/
-  manifest.lua
+  manifest.toml
   server.lua
 ```
 

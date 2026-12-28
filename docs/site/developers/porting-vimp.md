@@ -51,18 +51,19 @@ files { 'ui/index.html', 'ui/app.js' }
 dependency 'oxmysql'
 ```
 
-```lua
--- manifest.lua
-scripts { 'config.lua', 'server.lua' }
-ui_page 'ui/index.html'
-files { 'ui/index.html', 'ui/app.js' }
+```toml
+# manifest.toml
+scripts = ["config.lua", "server.lua"]
+ui_page = "ui/index.html"
+files = ["ui/index.html", "ui/app.js"]
 ```
 
-| `fxmanifest.lua` | `manifest.lua` | Note |
+| `fxmanifest.lua` | `manifest.toml` | Note |
 | --- | --- | --- |
 | `server_scripts`, `shared_scripts` | [`scripts`](ref:manifest/scripts) | Lua files with their full paths. The manifest is only a list: no loops or conditions in it. |
 | `client_scripts` | none | |
-| `ui_page`, `files`, `dependency` | the same names | |
+| `ui_page`, `files` | the same names | |
+| `dependency` | [`dependencies`](ref:manifest/dependencies) | A list, also for one. |
 | pages in the world (DUI) | [`dui_pages`](ref:manifest/dui_pages) | [Pages in the world](world-pages.md). |
 | `map` files | [`maps`](ref:manifest/maps) | Our own format. |
 | `provide`, `fx_version`, `game` and any other key | none | Take them out: an unknown key stops the resource. |
@@ -200,7 +201,7 @@ end)
 
 ## Checklist
 
-1. Write `manifest.lua`, with Lua scripts only and no unknown key.
+1. Write `manifest.toml`, with Lua scripts only and no unknown key.
 2. Move making vehicles, giving weapons and drawing markers from client scripts to server methods.
 3. Remove callbacks and net events; what a page needs becomes `Nui.OnCallback`.
 4. Turn saved headings into degrees, and health of vehicles into the game's scale.

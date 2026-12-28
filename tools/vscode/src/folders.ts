@@ -99,7 +99,7 @@ export function isServerToml(file: string, text: string): boolean {
 }
 
 /** A resource's manifest. */
-export const MANIFEST_NAME = 'manifest.lua';
+export const MANIFEST_NAME = 'manifest.toml';
 
 /** Whether a file name (not a path) is a manifest's. */
 export function isManifestName(name: string): boolean {

@@ -25,15 +25,19 @@ const DO_ABC: [u8; 6] = [0x84, 0x14, 0, 0, 0, 0];
 #[test]
 fn a_movie_with_script_keeps_its_resource_from_starting_and_the_tag_is_named() {
     let fixture = Fixture::new();
-    fixture.resource("hud", "script 'server.lua'\ngfx_movie 'hud/speed.gfx'", "");
+    fixture.resource(
+        "hud",
+        "scripts = ['server.lua']\ngfx_movies = ['hud/speed.gfx']",
+        "",
+    );
     fixture.resource(
         "scripted",
-        "script 'server.lua'\ngfx_movie 'hud/speed.gfx'",
+        "scripts = ['server.lua']\ngfx_movies = ['hud/speed.gfx']",
         "",
     );
     fixture.resource(
         "missing",
-        "script 'server.lua'\ngfx_movie 'hud/none.gfx'",
+        "scripts = ['server.lua']\ngfx_movies = ['hud/none.gfx']",
         "",
     );
     for (name, bytes) in [("hud", movie(&[])), ("scripted", movie(&DO_ABC))] {
@@ -65,7 +69,11 @@ fn a_movie_with_script_keeps_its_resource_from_starting_and_the_tag_is_named() {
 #[test]
 fn a_changed_movie_changes_the_resource_s_version() {
     let fixture = Fixture::new();
-    fixture.resource("hud", "script 'server.lua'\ngfx_movie 'speed.gfx'", "");
+    fixture.resource(
+        "hud",
+        "scripts = ['server.lua']\ngfx_movies = ['speed.gfx']",
+        "",
+    );
     std::fs::write(fixture.0.join("hud/speed.gfx"), movie(&[])).unwrap();
     let first = fixture.host(&["hud"]).bundles[0].info.version_hash.clone();
     std::fs::write(fixture.0.join("hud/speed.gfx"), movie(&[0x40, 0x00])).unwrap();

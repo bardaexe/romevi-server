@@ -7,7 +7,7 @@ use serde_json::json;
 use std::{collections::BTreeMap, time::Duration};
 
 const MANIFEST: &[u8] =
-    b"script 'main.lua'\npermissions { microphone = 'A voicemail', screen = 'A replay' }";
+    b"scripts = ['main.lua']\npermissions = { microphone = 'A voicemail', screen = 'A replay' }";
 
 fn started(script: &str) -> Runtime {
     started_with(MANIFEST, script)
@@ -15,7 +15,7 @@ fn started(script: &str) -> Runtime {
 
 fn started_with(manifest: &[u8], script: &str) -> Runtime {
     let files = BTreeMap::from([
-        ("manifest.lua".to_owned(), manifest.to_vec()),
+        ("manifest.toml".to_owned(), manifest.to_vec()),
         ("main.lua".to_owned(), script.as_bytes().to_vec()),
     ]);
     let bundle = CachedResource {
@@ -140,7 +140,7 @@ fn unknown_options_and_an_unnamed_permission_are_errors_of_the_script() {
         asked.is_empty() && printed[0].contains("title"),
         "{printed:?}"
     );
-    let mut runtime = started_with(b"script 'main.lua'", script);
+    let mut runtime = started_with(b"scripts = ['main.lua']", script);
     runtime.command(0, "go", true).unwrap();
     let (asked, _, printed) = drained(&mut runtime);
     let why = "voicemail does not name `microphone` in its manifest's `permissions`";

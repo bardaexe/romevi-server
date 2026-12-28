@@ -7,7 +7,7 @@ import * as path from 'path';
 import { test } from 'node:test';
 import { isServerToml, scanResources, serverFolderOf } from '../../src/folders';
 import { checkLists } from '../../src/toml/check';
-import { entryAt, scan } from '../../src/toml/scan';
+import { entryAt, inside, readKeys, scan } from '../../src/toml/scan';
 import { EXT, EXAMPLES, REPO, covered, tempTree } from './helpers';
 
 const values = (text: string, list: 'include' | 'start') => scan(text)[list]?.entries.map((entry) => entry.value);
@@ -51,6 +51,22 @@ test('an entry is found from inside its quotes', () => {
   assert.equal(entryAt(start, text.indexOf('""')), undefined);
 });
 
+test('every key is read with its table, its place and its value', () => {
+  const text = 'mode = true # on\nlist = [{ file = "a" }, "b"]\n[t]\nname = "x"\n[[u]]\n"n" = 5';
+  const keys = readKeys(text);
+  assert.deepEqual(keys.map((key) => [key.table, covered(text, key), key.word]), [
+    ['', 'mode', 'true'], ['', 'list', undefined], ['t', 'name', undefined], ['u', '"n"', '5'],
+  ]);
+  assert.deepEqual(keys[1]!.list!.entries.map((entry) => entry.value), ['b']);
+  assert.equal(keys[2]!.text!.value, 'x');
+});
+
+test('a name is replaced between its quotes, closed or not', () => {
+  for (const [text, name] of [['a = ["chat"]', 'chat'], ["a = ['ch", 'ch'], ['a = ["', '']]) {
+    assert.equal(covered(text!, inside(text!, readKeys(text!)[0]!.list!.entries[0]!)), name);
+  }
+});
+
 test('resources, categories and files that are not there are said', () => {
   const text = 'include = ["there.toml", "gone.toml", "secrets.toml", "old.cfg"]\n[resources]\nstart = ["[examples]", "hud-demo", "hud-dmo", "Bad", "[none]", "hud-demo"]';
   const resources = scanResources(EXAMPLES);
@@ -83,7 +99,7 @@ test('a server\'s files are told from other TOML', () => {
   const root = tempTree({
     'server/server.toml': '',
     'server/city.toml': '',
-    'server/resources/chat/manifest.lua': '',
+    'server/resources/chat/manifest.toml': '',
     'server/resources/chat/data.toml': '',
     'other/server.toml': '',
   });
@@ -107,8 +123,9 @@ test('the schemas the extension names are those the starters name', () => {
     const url = first!.replace('#:schema ', '');
     assert.ok(contributed.some((rule) => rule.url === url), url);
   }
-  for (const [name, schema] of [['server', 'server.schema.json'], ['relay', 'relay.schema.json']]) {
+  for (const [name, schema] of [['server', 'server.schema.json'], ['relay', 'relay.schema.json'], ['manifest', 'manifest.schema.json']]) {
     const { $id } = JSON.parse(fs.readFileSync(path.join(EXT, 'data', 'api', schema!), 'utf8'));
     assert.equal($id, `https://docs.romevi.net/schema/${name}.json`);
+    assert.ok(contributed.some((rule) => rule.url === $id), $id);
   }
 });

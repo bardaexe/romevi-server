@@ -53,19 +53,20 @@ sixm_migrations 'sql/*.sql'
 dependency 'bank'
 ```
 
-```lua
--- manifest.lua
-scripts { 'config.lua', 'server/tables.lua', 'server/main.lua' }
-ui_page 'html/index.html'
-files { 'html/index.html', 'html/*.js' }
-dependency 'bank'
+```toml
+# manifest.toml
+scripts = ["config.lua", "server/tables.lua", "server/main.lua"]
+ui_page = "html/index.html"
+files = ["html/index.html", "html/*.js"]
+dependencies = ["bank"]
 ```
 
-| `fxmanifest.lua` | `manifest.lua` | Note |
+| `fxmanifest.lua` | `manifest.toml` | Note |
 | --- | --- | --- |
 | `server_script`, `shared_script` | [`scripts`](ref:manifest/scripts) | Each file with its full path: no patterns, and no `@other/file.lua`. |
 | `client_script` | none | |
-| `files`, `ui_page`, `dependency`, `description` | the same names | |
+| `files`, `ui_page`, `description` | the same names | |
+| `dependency` | [`dependencies`](ref:manifest/dependencies) | A list, also for one. |
 | `sixm_migrations` | none | Create the tables in a script that is listed first, with `CREATE TABLE IF NOT EXISTS`. |
 | `loadscreen` | none | No page of your own. [`player.LoadingScreen`](ref:class/PlayerLoadingScreen) changes the game's ([Loading screen](join-camera.md)). |
 | `provide` | none | A resource has one name. |
@@ -219,7 +220,7 @@ end)
 
 ## Checklist
 
-1. Write `manifest.lua`: every script by its full path, no unknown key.
+1. Write `manifest.toml`: every script by its full path, no unknown key.
 2. Sort what the client scripts do; move the decisions to the server first.
 3. Delete each net event with its handler, and call the method where the event was sent from.
 4. Replace `SixM.` calls from the tables, ids with objects, and check scales such as engine health.

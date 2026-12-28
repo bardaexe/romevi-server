@@ -23,17 +23,18 @@ points are placeholders near one place of the map.
 
 ```text
 deathmatch/
-  manifest.lua
+  manifest.toml
   server.lua
 ```
 
 ## The manifest
 
-```lua
-description 'A small deathmatch'
-version '1.0.0'
+```toml
+# manifest.toml
+description = "A small deathmatch"
+version = "1.0.0"
 
-scripts { 'server.lua' }
+scripts = ["server.lua"]
 ```
 
 ## The server script

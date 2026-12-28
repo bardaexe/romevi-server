@@ -38,7 +38,7 @@ fn transfer(player: u64) -> Proposal {
 fn bank(fixture: &Fixture) -> Host {
     fixture.resource(
         "bank",
-        "script 'server.lua'\ndui_page 'ui/bank.html'",
+        "scripts = ['server.lua']\ndui_pages = ['ui/bank.html']",
         "
         Player.OnModelScreenOpened(function(player, screen)
             seen('opened', player.Name, screen.model, player:GetModelScreen() ~= nil)

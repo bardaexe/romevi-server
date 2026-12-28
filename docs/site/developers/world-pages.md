@@ -18,18 +18,19 @@ Such a page is called a DUI. Each player's game draws its own copy.
 
 ## The manifest
 
-```lua
-scripts { 'server.lua' }
+```toml
+# manifest.toml
+scripts = ["server.lua"]
 
-dui_page 'ui/clock.html'
-files {
-    'ui/clock.html',
-    'ui/clock.css',
-    'ui/clock.js',
-}
+dui_pages = ["ui/clock.html"]
+files = [
+    "ui/clock.html",
+    "ui/clock.css",
+    "ui/clock.js",
+]
 ```
 
-- [`dui_pages`](ref:manifest/dui_pages) (or `dui_page`) names the pages an in-game function may
+- [`dui_pages`](ref:manifest/dui_pages) names the pages an in-game function may
   draw into the world, up to 32. They need not be listed in `files` again.
 - Their files go in [`files`](ref:manifest/files), as a page's do: files of any kind, and
   patterns. A resource can have `ui_page` and `dui_pages` together, or only `dui_pages`.

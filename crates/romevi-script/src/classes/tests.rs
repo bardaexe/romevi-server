@@ -11,7 +11,10 @@ fn runtime(scripts: &[(&str, &str)]) -> Runtime {
         runtime
             .start(&bundle(
                 name,
-                &[("manifest.lua", "script 'main.lua'"), ("main.lua", script)],
+                &[
+                    ("manifest.toml", "scripts = ['main.lua']"),
+                    ("main.lua", script),
+                ],
             ))
             .unwrap();
     }

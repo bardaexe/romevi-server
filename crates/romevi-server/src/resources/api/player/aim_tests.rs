@@ -38,7 +38,7 @@ fn a_player_s_aim_reads_from_their_sample_and_the_hooks_hand_over_objects() {
     let (one, two) = (ids[0], ids[1]);
     fixture.resource(
         "sights",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "Command.Register('read', function(_, args)
             local p = Player.Get(tonumber(args[1]))
             local at = p:GetAimPosition()

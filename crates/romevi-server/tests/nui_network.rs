@@ -39,8 +39,8 @@ impl Fixture {
         let hud = root.join("[ui]/hud");
         std::fs::create_dir_all(hud.join("ui/assets/Fonts Folder")).unwrap();
         std::fs::write(
-            hud.join("manifest.lua"),
-            "script 'server.lua'\nui_page 'ui/index.html'\nfiles { 'ui/index.html', 'ui/**/*.png', 'ui/assets/**' }",
+            hud.join("manifest.toml"),
+            "scripts = ['server.lua']\nui_page = 'ui/index.html'\nfiles = ['ui/index.html', 'ui/**/*.png', 'ui/assets/**']",
         )
         .unwrap();
         std::fs::write(
@@ -70,8 +70,8 @@ impl Fixture {
         let shop = root.join("shop");
         std::fs::create_dir_all(shop.join("ui")).unwrap();
         std::fs::write(
-            shop.join("manifest.lua"),
-            "script 'server.lua'\nui_page 'ui/index.html'\nfiles { 'ui/index.html' }",
+            shop.join("manifest.toml"),
+            "scripts = ['server.lua']\nui_page = 'ui/index.html'\nfiles = ['ui/index.html']",
         )
         .unwrap();
         std::fs::write(
@@ -88,7 +88,7 @@ impl Fixture {
         .unwrap();
         std::fs::write(shop.join("ui/index.html"), "<html><body>shop</body></html>").unwrap();
         std::fs::create_dir_all(root.join("plain")).unwrap();
-        std::fs::write(root.join("plain/manifest.lua"), "script 'server.lua'").unwrap();
+        std::fs::write(root.join("plain/manifest.toml"), "scripts = ['server.lua']").unwrap();
         std::fs::write(root.join("plain/server.lua"), "").unwrap();
         let server = Server::bind(ServerOptions {
             listen: "127.0.0.1:0".parse().unwrap(),

@@ -17,15 +17,11 @@
 --    `InGameFunction(|...| -> <body>)`, runs in a player's game: it starts with
 --    `local _ENV = _INGAME;`, so its names are the in-game globals.
 --
--- A manifest (manifest.lua) has its own words, which the ROME VI extension
--- checks: LuaLS does not report them as undefined.
---
 -- Installed by the ROME VI extension; it is rewritten when the extension updates. The plugin
 -- is plain Lua that also compiles as Pluto (its tests run it on Pluto): it uses none of
 -- Pluto's keywords as a name.
 
 local INGAME = ' local _ENV = _INGAME;'
-local MANIFEST = '---@diagnostic disable: undefined-global, lowercase-global\n'
 
 -- LuaLS's syntax error codes, kept out of a file that uses Pluto's statements.
 local SYNTAX_CODES = {
@@ -645,16 +641,16 @@ local function inGamePass(tokens)
     return diffs
 end
 
---- Whether the resource `path` is in has `compatible_mode 'on'` in its manifest.
+--- Whether the resource `path` is in has `compatible_mode = true` in its manifest.
 local function compatibleOf(path)
     local dir = path:match('^(.*)/[^/]*$')
     for _ = 1, 16 do
         if not dir then return false end
-        local ok, file = pcall(io.open, dir .. '/manifest.lua', 'r')
+        local ok, file = pcall(io.open, dir .. '/manifest.toml', 'r')
         if ok and file then
             local text = file:read('a') or ''
             file:close()
-            return text:match("compatible_mode%s*%(?%s*['\"]on['\"]") ~= nil
+            return ('\n' .. text):match('\n[ \t]*compatible_mode[ \t]*=[ \t]*true') ~= nil
         end
         dir = dir:match('^(.*)/[^/]*$')
     end
@@ -692,10 +688,6 @@ function OnSetText(uri, text)
     local ok, path = pcall(furi.decode, uri)
     if not ok or not path then return nil end
     path = path:gsub('\\', '/')
-    local name = path:match('[^/]*$')
-    if name == 'manifest.lua' then
-        return { { start = 1, finish = 0, text = MANIFEST } }
-    end
     local diffs = RomeviLower(text, compatibleOf(path))
     if #diffs == 0 then return nil end
     return diffs

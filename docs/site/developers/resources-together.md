@@ -24,9 +24,10 @@ a table of functions.
 
 A resource `bank`, with this manifest:
 
-```lua
-description 'Keeps players money'
-scripts { 'server.lua' }
+```toml
+# manifest.toml
+description = "Keeps players money"
+scripts = ["server.lua"]
 ```
 
 and this `server.lua`:
@@ -45,10 +46,11 @@ end)
 
 A resource `shop`, which uses it:
 
-```lua
-description 'Sells water'
-scripts { 'server.lua' }
-dependencies { 'bank' }
+```toml
+# manifest.toml
+description = "Sells water"
+scripts = ["server.lua"]
+dependencies = ["bank"]
 ```
 
 ```lua
@@ -85,7 +87,7 @@ Arguments and results cross between the two resources' states:
 
 ## Dependencies
 
-The manifest's [`dependencies`](ref:manifest/dependencies) (or `dependency`) lists the resources
+The manifest's [`dependencies`](ref:manifest/dependencies) lists the resources
 that must start first. Each starts once, before this one, and one that fails keeps this one from
 starting. See [The manifest](manifest.md).
 

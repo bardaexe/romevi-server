@@ -59,7 +59,7 @@ fn scan(
 fn a_resource_without_assets_streams_nothing() {
     let root = folder("none");
     assert!(
-        scan(&root, "script 'a.lua'", Rules::default())
+        scan(&root, "scripts = ['a.lua']", Rules::default())
             .unwrap()
             .is_empty()
     );
@@ -77,7 +77,7 @@ fn stream_files_and_data_files_are_checked_hashed_and_described() {
     write(&root, "data/shelf.zmt", &resource_file(0x2000, 0x10, 0, 3));
     let files = scan(
         &root,
-        "replace 'Garage_Sign.ztd'\ndata_file { file = 'data/shelf.zmt', as = 'zion2/handlinginfo' }",
+        "replace = ['Garage_Sign.ztd']\ndata_files = [{ file = 'data/shelf.zmt', as = 'zion2/handlinginfo' }]",
         Rules::default(),
     )
     .unwrap();
@@ -133,8 +133,12 @@ fn each_broken_rule_stops_the_resource_with_its_reason() {
         ..Rules::default()
     };
     assert!(
-        refused(&[("stream/a.ztd", &good)], "replace 'a.ztd'", no_replace)
-            .contains("replace = false")
+        refused(
+            &[("stream/a.ztd", &good)],
+            "replace = ['a.ztd']",
+            no_replace
+        )
+        .contains("replace = false")
     );
     assert!(refused(&[("stream/a.lua", b"code")], "", Rules::default()).contains("a.lua"));
     assert!(
@@ -150,7 +154,7 @@ fn each_broken_rule_stops_the_resource_with_its_reason() {
     assert!(
         refused(
             &[("stream/a.ztd", &good)],
-            "replace 'b.ztd'",
+            "replace = ['b.ztd']",
             Rules::default()
         )
         .contains("`replace` names b.ztd")
@@ -172,7 +176,7 @@ fn each_broken_rule_stops_the_resource_with_its_reason() {
     assert!(
         refused(
             &[],
-            "data_file { file = 'data/x.zmt', as = 'x/y' }",
+            "data_files = [{ file = 'data/x.zmt', as = 'x/y' }]",
             Rules::default()
         )
         .contains("does not exist")
@@ -180,7 +184,7 @@ fn each_broken_rule_stops_the_resource_with_its_reason() {
     assert!(
         refused(
             &[("data/x.xml", b"<a><b></a>")],
-            "data_file { file = 'data/x.xml', as = 'common:/data/x.xml' }",
+            "data_files = [{ file = 'data/x.xml', as = 'common:/data/x.xml' }]",
             Rules::default()
         )
         .contains("well-formed")
@@ -226,7 +230,7 @@ fn published_assets_serve_the_index_and_files_in_pieces_from_disk() {
 #[test]
 fn the_tools_check_a_resource_and_survey_a_folder() {
     let root = folder("tools");
-    write(&root, "manifest.lua", b"script 'server.lua'");
+    write(&root, "manifest.toml", b"scripts = ['server.lua']");
     write(
         &root,
         "stream/garage_shelf.zdr",
@@ -356,7 +360,7 @@ fn dds_file(width: u32, height: u32, four_cc: &[u8; 4], element: u64, levels: u3
 #[test]
 fn a_streamed_texture_is_checked_whole_and_its_shape_is_told() {
     let root = folder("dds");
-    write(&root, "manifest.lua", b"replace { 'road_sign_a.dds' }");
+    write(&root, "manifest.toml", b"replace = ['road_sign_a.dds']");
     write(
         &root,
         "stream/ad_summer.dds",
@@ -367,7 +371,7 @@ fn a_streamed_texture_is_checked_whole_and_its_shape_is_told() {
         "stream/road_sign_a.dds",
         &dds_file(256, 256, b"DXT5", 16, 1),
     );
-    let manifest = "replace { 'road_sign_a.dds' }";
+    let manifest = "replace = ['road_sign_a.dds']";
     let files = scan(&root, manifest, Rules::default()).unwrap();
     assert_eq!(files.len(), 2);
     assert!(

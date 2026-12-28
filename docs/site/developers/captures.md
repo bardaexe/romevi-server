@@ -12,8 +12,9 @@ section: The shared world
 your server the PNG file, if the player allowed your server screenshots before they joined. Your manifest
 names what for, and the player reads it:
 
-```lua
-permissions { screenshots = 'Staff look at your screen when you are reported' }
+```toml
+# manifest.toml
+permissions = { screenshots = "Staff look at your screen when you are reported" }
 ```
 
 ```lua

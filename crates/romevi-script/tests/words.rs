@@ -247,8 +247,6 @@ struct Api {
     natives: BTreeMap<String, BTreeMap<String, usize>>,
     /// The page's `Nui` members.
     page: BTreeSet<String>,
-    /// Manifest keys and their other spellings.
-    manifest: BTreeSet<String>,
     /// Lua's own globals and their members (`string.format`), by side.
     baseline: BTreeMap<Side, BTreeSet<String>>,
     /// The `[[global]]`s by side (`print`, `require`).
@@ -333,13 +331,6 @@ impl Api {
             .iter()
             .map(|member| member["name"].as_str().unwrap().to_owned())
             .collect();
-        let mut manifest = BTreeSet::new();
-        for key in api["manifest"].as_array().unwrap() {
-            manifest.insert(key["name"].as_str().unwrap().to_owned());
-            for alias in key["aliases"].as_array().into_iter().flatten() {
-                manifest.insert(alias.as_str().unwrap().to_owned());
-            }
-        }
         let names = |list: Vec<romevi_script::surface::Global>| {
             list.into_iter()
                 .map(|global| global.name)
@@ -371,7 +362,6 @@ impl Api {
             classes,
             natives,
             page,
-            manifest,
             baseline,
             globals,
         }
@@ -653,28 +643,6 @@ fn check_lua(api: &Api, code: &str) -> Vec<String> {
     let mut problems = Vec::new();
     let tokens = lex(code);
     let locals = declared(&tokens);
-
-    // A manifest: only its keys.
-    if let Some(first) = name(tokens.first())
-        && (api.manifest.contains(first) || !locals.contains(first) && first.contains('_'))
-        && !api.classes.contains_key(first)
-        && !api.baseline[&Side::Server].contains(first)
-    {
-        for (index, token) in tokens.iter().enumerate() {
-            if let Some(n) = name(Some(token))
-                && !punct(tokens.get(index.wrapping_sub(1)), "=")
-                && index > 0
-                && !matches!(tokens.get(index - 1), Some(Token::Punct(p)) if p == "{" || p == ",")
-                && !api.manifest.contains(n)
-            {
-                problems.push(format!("`{n}` is not a key of the manifest"));
-            }
-        }
-        if !api.manifest.contains(first) {
-            problems.push(format!("`{first}` is not a key of the manifest"));
-        }
-        return problems;
-    }
 
     // Where in-game functions are, by block depth.
     let mut depth = 0usize;
@@ -1099,7 +1067,7 @@ end)
             "{bad}: {problems:?}"
         );
     }
-    assert!(check_lua(&api, "scripts { 'server.lua' }\nui_page 'ui/index.html'").is_empty());
+    assert!(!check_lua(&api, "scripts { 'server.lua' }\nui_page 'ui/index.html'").is_empty());
     assert!(!check_lua(&api, "server_script 'server.lua'").is_empty());
     assert!(check_page(&api, "Nui.onMessage((d) => {}); Nui.call('x')").is_empty());
     assert!(!check_page(&api, "Nui.send('x')").is_empty());

@@ -3,13 +3,13 @@
 
 //! A manifest's mistake, with the line it is on.
 
-use super::*;
+use super::FILE;
 use std::fmt;
 
 /// Why a manifest cannot be used: the line, when known, and what is wrong.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ManifestError {
-    /// The manifest's file name: `manifest.lua`.
+    /// The manifest's file name: `manifest.toml`.
     pub file: &'static str,
     pub line: Option<usize>,
     pub message: String,
@@ -36,37 +36,3 @@ impl fmt::Display for ManifestError {
 }
 
 impl std::error::Error for ManifestError {}
-
-/// An error from running the manifest `file`, as a line and a message.
-pub(super) fn located(error: &mlua::Error, file: &'static str) -> ManifestError {
-    let text = match error {
-        mlua::Error::SyntaxError { message, .. } => message.clone(),
-        mlua::Error::RuntimeError(message) => message.clone(),
-        mlua::Error::CallbackError { cause, .. } => return located(cause, file),
-        mlua::Error::MemoryError(_) => {
-            return ManifestError::new(None, "the manifest uses too much memory");
-        }
-        other => other.to_string(),
-    };
-    if text.contains("resource instruction limit") || text.contains("cannot yield") {
-        return ManifestError::new(
-            None,
-            "the manifest ran too long; it should only list files (a loop that never ends?)",
-        );
-    }
-    // "manifest.lua:4: syntax error near 'is'"
-    let prefix = format!("{file}:");
-    if let Some(rest) = text.split_once(&prefix).map(|(_, rest)| rest)
-        && let Some((number, message)) = rest.split_once(':')
-        && let Ok(line) = number.trim().parse::<usize>()
-    {
-        let message = message.trim();
-        let message = if matches!(error, mlua::Error::SyntaxError { .. }) {
-            format!("this is not valid Pluto: {message}")
-        } else {
-            message.to_owned()
-        };
-        return ManifestError::new(Some(line), message);
-    }
-    ManifestError::new(None, text)
-}

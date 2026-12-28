@@ -75,7 +75,7 @@ impl Host {
         let particles = crate::resources::particles::installed(&mut runtime, world.clone());
         let models = crate::resources::models::installed(&mut runtime);
         let phones = crate::resources::api::phone::installed(&mut runtime, world.clone());
-        let mut host = Self {
+        let host = Self {
             world,
             entries: entry::Entries::default(),
             actions: Vec::new(),
@@ -96,6 +96,7 @@ impl Host {
             hashes: crate::resources::assets::hash_cache::HashCache::open(data),
             assets_published: None,
             textures_told: Default::default(),
+            old_manifests: Default::default(),
             listeners: BTreeMap::new(),
             in_world: std::collections::BTreeSet::new(),
             told: Default::default(),
@@ -117,9 +118,14 @@ impl Host {
             #[cfg(test)]
             printed: Vec::new(),
         };
-        let loaded = host.load(&host.starts.clone());
-        host.start_loaded(loaded);
-        Ok(host)
+        Ok(host.started())
+    }
+
+    /// Itself, with the resources of its settings started.
+    fn started(mut self) -> Self {
+        let loaded = self.load(&self.starts.clone());
+        self.start_loaded(loaded);
+        self
     }
 
     /// Start what loaded, dependencies first. A resource that fails to start, or whose
@@ -192,10 +198,11 @@ impl Host {
         let index = catalog::Index::scan(&self.root);
         let mut names: std::collections::BTreeSet<String> = self.assets.keys().cloned().collect();
         for (name, folders) in &index.resources {
-            // A folder whose manifest has the wrong name is listed too: starting it says so.
+            // A folder whose manifest has a name that is not read is listed too: starting it
+            // says so.
             if folders.iter().any(|folder| {
                 let folder = self.root.join(folder);
-                [manifest::FILE, manifest::RENAMED]
+                manifest::NAMES
                     .iter()
                     .any(|file| folder.join(file).is_file())
             }) {

@@ -31,5 +31,37 @@
     "prefix": ["romevi-ace"],
     "description": "Allow a group a command.",
     "body": ["[permissions.group.${1:mod}]", "${2|allow,deny|} = [\"command.${3:kick}\"]"]
+  },
+  "ROME VI manifest": {
+    "prefix": ["romevi-manifest", "manifest"],
+    "description": "A new resource's manifest.toml: what it is and its script.",
+    "body": ["description = \"${1:what it does, in a line}\"", "", "scripts = [\"${2:server.lua}\"]", "$0"]
+  },
+  "ROME VI page in the manifest": {
+    "prefix": ["romevi-page", "ui_page"],
+    "description": "A page over each player's game: ui_page and its files.",
+    "body": [
+      "ui_page = \"${1:ui/index.html}\"",
+      "files = [",
+      "    \"$1\",",
+      "    \"${2:ui/style.css}\",",
+      "    \"${3:ui/app.js}\",",
+      "]",
+      "$0"
+    ]
+  },
+  "ROME VI permissions in the manifest": {
+    "prefix": ["romevi-permissions", "permissions"],
+    "description": "What the resource wants of players, with the reason they read. Below the manifest's other keys.",
+    "body": [
+      "[permissions]",
+      "${1|screenshots,microphone,screen,email,about,late_files,sites|} = \"${2:why, in the player's words}\"",
+      "$0"
+    ]
+  },
+  "ROME VI data file in the manifest": {
+    "prefix": ["romevi-data-file", "data_files"],
+    "description": "A data file and the game file it stands in for. Below the manifest's other keys.",
+    "body": ["[[data_files]]", "file = \"${1:data/shelf.zmt}\"", "as = \"${2:garage/shelf}\"", "$0"]
   }
 }

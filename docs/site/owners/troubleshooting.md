@@ -279,41 +279,51 @@ Two folders with one name anywhere in `resources` are refused, naming both. Rena
 ### The folder has no manifest
 
 ```text
-resource  error: spawn did not start: resources/spawn has no manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })
+resource  error: spawn did not start: resources/spawn has no manifest.toml; every resource needs one, listing its scripts (scripts = ["server.lua"])
 ```
 
-Every resource is a folder with a `manifest.lua`, and only that name is read. A folder without one is not a resource for this server. If you made the resource, add a
-`manifest.lua` (see [Resources](resources.md)). If someone else made it, it was not written for
+Every resource is a folder with a `manifest.toml`. A folder without one is not a resource for this server. If you made the resource, add a
+`manifest.toml` (see [Resources](resources.md)). If someone else made it, it was not written for
 this server: ask its author for a version that is.
 
 ### The file ends in .pluto
 
 ```text
-resource  error: spawn did not start: resources/spawn has a manifest.pluto, which is not read: rename it to manifest.lua
+resource  error: spawn did not start: resources/spawn has a manifest.pluto, which is not read: write it as manifest.toml (scripts = ["server.lua"])
 ```
 
-The manifest, scripts and maps are `.lua` files. Rename each file the console names, and change its name in
-`scripts` or `maps`. When a `.lua` file of the same name is there too, that one is used, and the console warns of the
+The manifest is `manifest.toml`, and scripts and maps are `.lua` files. Rename each script or map the console
+names, and change its name in `scripts` or `maps`. When a `.lua` file of the same name is there too, that one is used, and the console warns of the
 other: delete it.
 
 ### This is not valid Pluto
 
 ```text
-resource  error: shops did not start: server.lua line 2: this is not valid Pluto: function arguments expected near '<eof>'. 'new' is a keyword of Pluto: rename it, or put compatible_mode 'on' in the manifest to write this resource as plain Lua
+resource  error: shops did not start: server.lua line 2: this is not valid Pluto: function arguments expected near '<eof>'. 'new' is a keyword of Pluto: rename it, or put compatible_mode = true in the manifest to write this resource as plain Lua
 ```
 
 The resource was written before ROME VI's scripts became Pluto, and uses one of its new keywords
-as a name. Add the line `compatible_mode 'on'` to its manifest and start it again. If the message
+as a name. Add the line `compatible_mode = true` to its manifest and start it again. If the message
 names no keyword, the script has a mistake: tell its author.
+
+### It still has a manifest.lua
+
+```text
+warning: spawn: it still has a manifest.lua, which only this release reads: the next one does not start the resource. Create a manifest.toml beside it with the text below (your comments are not in it), then delete manifest.lua.
+```
+
+The resource runs. A manifest is `manifest.toml` now, and the console shows the finished text of yours below the
+warning. Copy it into a new file `manifest.toml` in the resource's folder and delete `manifest.lua`, or take a newer
+version of the resource from its author.
 
 ### An unknown key in the manifest
 
 ```text
-resource  error: spawn did not start: manifest.lua:2: unknown key 'game'
-resource  error: spawn did not start: manifest.lua:1: unknown key 'scirpt' (did you mean 'script'?)
+resource  error: spawn did not start: manifest.toml:2: unknown key 'game'
+resource  error: spawn did not start: manifest.toml:1: unknown key 'scirpts' (did you mean 'scripts'?)
 ```
 
-A manifest takes fourteen keys and no others; the message names the key and its line. A key
+A manifest takes sixteen keys and no others; the message names the key and its line. A key
 that is not one of them is a typing mistake, or comes from a resource written for an older
 version of ROME VI, or not for ROME VI at all. You cannot make the server accept it: the resource
 must be updated by its author. If it is your own resource, fix the line; the developer guide's
@@ -324,9 +334,8 @@ must be updated by its author. If it is your own resource, fix the line; the dev
 For a key that this server once read, the message says what to write instead:
 
 ```text
-manifest.lua:2: 'server_scripts' is now 'scripts'
-manifest.lua:1: 'server_script' is now 'script'
-manifest.lua:3: 'shared_scripts' is gone: list those scripts first in 'scripts'
+manifest.toml:2: 'server_scripts' is now 'scripts'
+manifest.toml:3: 'shared_scripts' is gone: list those scripts first in 'scripts'
 ```
 
 The other keys that are no more say in the same way what took their place. A resource whose

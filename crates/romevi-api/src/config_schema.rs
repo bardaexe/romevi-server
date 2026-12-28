@@ -17,7 +17,7 @@ use romevi_server::{
 };
 use serde_json::{Map, Value, json};
 
-/// The draft both schemas are written in: one the TOML extensions of editors read.
+/// The draft the schemas are written in: one the TOML extensions of editors read.
 const DRAFT: &str = "http://json-schema.org/draft-07/schema#";
 /// Where the docs site serves the schemas.
 const SCHEMAS: &str = "https://docs.romevi.net/schema";
@@ -79,7 +79,8 @@ pub fn relay() -> anyhow::Result<String> {
     finish(root, "relay", "ROME VI relay configuration: relay.toml")
 }
 
-fn finish(mut root: Value, name: &str, title: &str) -> anyhow::Result<String> {
+/// The file of `root`: the schema the docs site serves as `name`.
+pub(crate) fn finish(mut root: Value, name: &str, title: &str) -> anyhow::Result<String> {
     root["$schema"] = DRAFT.into();
     root["$id"] = format!("{SCHEMAS}/{name}.json").into();
     root["title"] = title.into();
@@ -89,7 +90,7 @@ fn finish(mut root: Value, name: &str, title: &str) -> anyhow::Result<String> {
 }
 
 /// A table that takes the keys of its `properties` and no other.
-fn table() -> Value {
+pub(crate) fn table() -> Value {
     json!({ "type": "object", "properties": {}, "additionalProperties": false })
 }
 
@@ -103,7 +104,7 @@ fn put(root: &mut Value, path: &str, key: &str, schema: Value) -> anyhow::Result
     Ok(())
 }
 
-fn properties(table: &mut Value) -> anyhow::Result<&mut Map<String, Value>> {
+pub(crate) fn properties(table: &mut Value) -> anyhow::Result<&mut Map<String, Value>> {
     let properties = table.get_mut("properties").and_then(Value::as_object_mut);
     properties.context("a key is in a table that takes keys")
 }

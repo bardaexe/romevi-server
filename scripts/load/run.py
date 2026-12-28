@@ -44,7 +44,10 @@ listen = "127.0.0.1:{port}"
 {voice}[resources]
 start = ["place"]
 """
-MANIFEST = "description 'Places the players of a load test'\n\nscripts { 'server.lua' }\n"
+MANIFEST = """description = "Places the players of a load test"
+
+scripts = ["server.lua"]
+"""
 # Groups stand as the crowd's own table has them (`examples/crowd/main.rs`). With cars, the first
 # two of a group share one, the next two take turns driving a second, and one pedestrian walks.
 PLACES = r"""
@@ -186,7 +189,7 @@ def written(options: argparse.Namespace) -> Path:
     voice = f"[voice]\nradius = {options.voice}\n" if options.voice else ""
     settings = SETTINGS.format(port=PORT, voice=voice, threads=threads)
     (home / "server.toml").write_text(settings, encoding="utf-8")
-    (place / "manifest.lua").write_text(MANIFEST, encoding="utf-8")
+    (place / "manifest.toml").write_text(MANIFEST, encoding="utf-8")
     switches = tuple("true" if on else "false" for on in (options.cars, options.far))
     (place / "server.lua").write_text(PLACES % switches, encoding="utf-8")
     return home

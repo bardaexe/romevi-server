@@ -86,8 +86,8 @@ pub(super) enum LoadError {
     )]
     Escapes(PathBuf),
     #[error(
-        "{} has no manifest.lua; every resource needs one, listing its \
-         scripts (scripts {{ 'server.lua' }})",
+        "{} has no manifest.toml; every resource needs one, listing its \
+         scripts (scripts = [\"server.lua\"])",
         .0.display()
     )]
     NoManifest(PathBuf),
@@ -354,6 +354,13 @@ fn read_listed(
     (file, text): (&'static str, Vec<u8>),
 ) -> Result<(Files, Option<Ui>), LoadError> {
     let mut files = BTreeMap::new();
+    // A page's `files` are looked at as they were written, its patterns and files of any kind.
+    if let Some(path) = manifest.ui_files.iter().find(|p| manifest::is_manifest(p)) {
+        return Err(LoadError::ManifestListed {
+            list: "files",
+            file: path.clone(),
+        });
+    }
     for path in &manifest.files {
         if manifest::is_manifest(path) {
             return Err(LoadError::ManifestListed {

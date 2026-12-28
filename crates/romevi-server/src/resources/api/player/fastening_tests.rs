@@ -68,7 +68,7 @@ fn a_player_attached_reads_back_every_game_is_told_and_detach_lets_go_once() {
     }
     fixture.resource(
         "escort",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "Command.Register('go', function(_, args)
             local one, two = Player.Get(tonumber(args[1])), Player.Get(tonumber(args[2]))
             seen('self', one:AttachTo(one))

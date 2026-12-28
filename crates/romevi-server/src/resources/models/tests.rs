@@ -48,7 +48,11 @@ fn asked(host: &Host) -> Vec<u64> {
 #[test]
 fn a_model_is_learned_from_a_game_and_its_bones_turn_with_the_car() {
     let fixture = Fixture::new();
-    fixture.resource("trunk", "script 'server.lua'", &format!("{SEEN}\n{SCRIPT}"));
+    fixture.resource(
+        "trunk",
+        "scripts = ['server.lua']",
+        &format!("{SEEN}\n{SCRIPT}"),
+    );
     let server = crate::Server::bind(crate::ServerOptions {
         listen: "127.0.0.1:0".parse().unwrap(),
         capacity: 4,

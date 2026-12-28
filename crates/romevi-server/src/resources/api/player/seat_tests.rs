@@ -66,7 +66,7 @@ impl World {
     fn start(&mut self, script: &str) {
         let folder = self.root.join("seats");
         std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(folder.join("manifest.lua"), "script 'server.lua'").unwrap();
+        std::fs::write(folder.join("manifest.toml"), "scripts = ['server.lua']").unwrap();
         std::fs::write(folder.join("server.lua"), script).unwrap();
         let loaded = crate::resources::catalog::load_selected(&self.root, &["seats".to_owned()]);
         self.runtime.start(&loaded.bundles[0].scripts).unwrap();
@@ -261,7 +261,7 @@ fn without_the_server_s_world_a_player_sits_in_nothing() {
     ));
     let folder = root.join("bare");
     std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(folder.join("manifest.lua"), "script 'server.lua'").unwrap();
+    std::fs::write(folder.join("manifest.toml"), "scripts = ['server.lua']").unwrap();
     std::fs::write(
         folder.join("server.lua"),
         r#"

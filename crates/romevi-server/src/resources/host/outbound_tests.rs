@@ -14,7 +14,7 @@ fn a_resource_s_rules_carry_its_name_and_a_stopping_one_s_are_not_taken() {
     let fixture = Fixture::new();
     fixture.resource(
         "arena",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "
         Fight.SetFriendlyFire(false)
         World.SetFireAllowed(false)
@@ -62,7 +62,7 @@ fn resources_set_fight_rules_and_hear_of_damage_and_deaths() {
     let fixture = Fixture::new();
     fixture.resource(
         "arena",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "
         -- Run once the players are here: a team is a player's.
         Command.Register('rules', function()
@@ -146,7 +146,7 @@ fn resources_set_blast_rules_make_explosions_and_fires_and_hear_of_them() {
     let fixture = Fixture::new();
     fixture.resource(
         "range",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "
         -- Run once the players are here: an owner, and who is set alight, are players.
         Command.Register('rules', function()

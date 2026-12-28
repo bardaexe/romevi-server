@@ -36,7 +36,7 @@ export interface PlutoProblem {
 }
 
 export interface CheckOptions {
-  /** The resource's `compatible_mode 'on'`, or a manifest. */
+  /** The resource's `compatible_mode = true`. */
   compatible: boolean;
 }
 

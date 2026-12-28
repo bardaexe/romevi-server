@@ -15,7 +15,7 @@ fn a_game_confirms_its_spawn_through_the_service_and_only_with_its_own_token() {
     let fixture = Fixture::new();
     fixture.resource(
         "spawner",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "
         Player.OnJoining(function(player) player:Spawn(Vector3(5.0, 6.0, 7.0), 0.0) end)
         Player.OnSpawned(function(player) print('spawned ' .. player.Name) end)",
@@ -97,7 +97,7 @@ fn a_held_join_hears_its_hold_then_its_seat_and_a_refusal_carries_its_text() {
     let fixture = Fixture::new();
     fixture.resource(
         "gate",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "
         Player.OnConnecting(function(arrival)
             if arrival.Name == 'banned' then return arrival:Refuse('Banned: cheating') end
@@ -165,7 +165,7 @@ fn a_bot_on_a_development_server_is_spawned_and_leaves_nothing_behind() {
     let fixture = Fixture::new();
     fixture.resource(
         "spawner",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "Player.OnJoining(function(player) player:Spawn(Vector3(5.0, 6.0, 7.0), 0.0) end)",
     );
     let server = crate::Server::bind_accounts(crate::ServerOptions {
@@ -249,7 +249,7 @@ fn an_error_in_a_stop_handler_is_logged_before_the_server_closes() {
     let fixture = Fixture::new();
     fixture.resource(
         "bank",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "
         Resource.OnStopping(function(name)
             if name == 'bank' then error('the last save failed') end
