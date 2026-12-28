@@ -39,10 +39,17 @@
 //! The player passes through the other players resources say ([`pass_through`]), and every
 //! carry the server keeps is shown with the game's own carry ([`carry`]). A player a resource
 //! fastened to something is attached to it here ([`fastened`]).
+//!
+//! Another player's car does not touch another player on foot here while the two are close
+//! ([`crossings`]): this game shows each from a different moment of its own game, so they could
+//! overlap here though they never touched there, and a stand-in knocked limp by that would be
+//! left lying while its player walks on. A fall is still shown when the walker's own game
+//! reports one.
 
 mod acts;
 pub(crate) mod carry;
 mod check;
+mod crossings;
 pub(crate) mod fastened;
 mod follow;
 mod guns;
@@ -62,6 +69,8 @@ mod acts_tests;
 mod bench;
 #[cfg(test)]
 mod carry_tests;
+#[cfg(test)]
+mod crossings_tests;
 #[cfg(test)]
 mod sit_tests;
 #[cfg(test)]

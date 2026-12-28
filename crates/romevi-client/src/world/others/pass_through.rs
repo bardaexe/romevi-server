@@ -25,7 +25,7 @@ use crate::world::registry;
 /// checks (`+0x13B74FC`).
 pub(crate) const NO_COLLISION_LIST_MOST: usize = 20;
 /// The bodies of one player that pass through another's: their ped and their car.
-const BODIES_A_PLAYER: usize = 2;
+pub(super) const BODIES_A_PLAYER: usize = 2;
 /// The nearest players passed through each frame: as many as the player's ped's list holds
 /// with each of them bringing [`BODIES_A_PLAYER`], less one, so a list the game itself added to
 /// this frame still has room.
@@ -33,7 +33,7 @@ pub(crate) const PASS_THROUGH_PLAYERS: usize = NO_COLLISION_LIST_MOST / BODIES_A
 /// `SET_ENTITY_NO_COLLISION_ENTITY`'s `thisFrameOnly`: the entry goes by itself after the frame.
 const THIS_FRAME_ONLY: bool = true;
 /// `GET_VEHICLE_PED_IS_USING`'s second argument, as the framework reads the player's car.
-const USING_ANY_SEAT: bool = false;
+pub(super) const USING_ANY_SEAT: bool = false;
 
 /// What the server said last; none until it says something.
 static TOLD: Mutex<Option<PassThrough>> = Mutex::new(None);
@@ -142,7 +142,7 @@ pub(crate) fn tick(game: &Game, in_world: bool, at: Option<[f32; 3]>) {
 }
 
 /// `one` does not touch `other` this frame.
-fn pass(game: &Game, one: &Value, other: &Value) {
+pub(super) fn pass(game: &Game, one: &Value, other: &Value) {
     game.run(
         native!("SET_ENTITY_NO_COLLISION_ENTITY"),
         &[one.clone(), other.clone(), json!(THIS_FRAME_ONLY)],

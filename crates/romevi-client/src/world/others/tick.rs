@@ -75,6 +75,8 @@ pub(crate) fn tick(game: &Game, shown: bool, players: &[(PlayerId, Transform)], 
     advance(game, shown, players, seen);
     if let Ok(stand_ins) = STAND_INS.lock() {
         publish(&stand_ins);
+        // Remote cars pass remote walkers where they are drawn now.
+        super::crossings::tick(game, &stand_ins.list, players);
     }
     // Resources' animations on the players' peds, this one's and the stand-ins just published.
     crate::world::animations::tick(game);
