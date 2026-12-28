@@ -21,7 +21,7 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 | `ped-max-health-no-record` | `+0x1A44954` | `SET_PED_MAX_HEALTH` on a person the game keeps no health record for. | `ped-max-health-no-record` | stub test | guarded |
 | `ped-health-no-record` | `+0x191D9E0` | `SET_ENTITY_HEALTH` on a person the game keeps no health record for. | `ped-health-no-record` | stub test | guarded |
 | `seat-component-missing` | `+0x4C030B9`, `+0x2145F93` | `SET_PED_INTO_VEHICLE` or `TASK_WARP_PED_INTO_VEHICLE` on a vehicle without seats. | none | framework test | refused |
-| `vehicle-window-bones-missing` | not known | A window of a vehicle whose model is not loaded yet. | none | in the game | refused |
+| `vehicle-window-bones-missing` | not known | A door or window of a vehicle whose model is not loaded yet. | none | in the game | refused |
 | `seat-index` | not known | A seat number past the vehicle's seats. | none | framework test | refused |
 | `script-call-stack-full` | `+0x3DE5877`, `+0x3DE5D73` | A game script restarted itself until its call stack was full. | none | in the game | refused |
 | `story-restart` | not known | The story restarting itself (program `F024C932`). | none | none | refused |
@@ -125,7 +125,7 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 
 **`seat-component-missing`.** The workers read the seat component lookup's answer unchecked. Reached: either native on a vehicle without a seat component.
 
-**`vehicle-window-bones-missing`.** The model is not loaded yet. Reached: a crash report.
+**`vehicle-window-bones-missing`.** The model is not loaded yet: the door and window natives need its bones. Reached: a crash report.
 
 **`seat-index`.** The game checks the number against the vehicle only after it has looked the seat component up; the framework holds the number to -2 to 14. Reached: `SET_PED_INTO_VEHICLE` with seat 40.
 

@@ -190,8 +190,8 @@ pub const CRASHES: &[Crash] = &[
     Crash {
         id: "vehicle-window-bones-missing",
         offsets: &[],
-        what: "A window of a vehicle whose model is not loaded yet.",
-        cause: "The model is not loaded yet.",
+        what: "A door or window of a vehicle whose model is not loaded yet.",
+        cause: "The model is not loaded yet: the door and window natives need its bones.",
         reproduce: "a crash report",
         guard: None,
         check: Check::InGame,

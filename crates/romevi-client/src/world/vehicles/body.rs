@@ -172,8 +172,7 @@ pub(super) fn take_up(
         state.doors,
         take.doors & there,
     );
-    lights::open_doors(game, vehicle, state.doors, doors);
-    doors
+    doors & !lights::open_doors(game, vehicle, state.doors, doors)
 }
 
 /// A vehicle the server made (a resource's, for a player) is a player's own car to the game, never

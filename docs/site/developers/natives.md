@@ -447,6 +447,25 @@ These rules say what a native takes from a resource, and explain the errors you 
   `_SET_PED_MELEE_ONLY` a person, `SET_TAXI_LIGHTS`, `SET_VEHICLE_TURRET_SPEED_THIS_FRAME` and
   `_TRIGGER_VEHICLE_ITEM_EVENT` a vehicle, `SET_OBJECT_FORCE_VEHICLES_TO_AVOID` an object. A call
   with anything else is refused, with an error naming the native and your resource.
+- **Doors and windows wait for the car's model.** Right after a car is made or comes near, its
+  model may still be loading, and the game cannot yet find its doors and windows. Until it can,
+  these natives are refused with an error naming the native, the argument and your resource
+  ("this vehicle's model is not loaded yet"), and the native does not run:
+  [`SET_VEHICLE_DOOR_SHUT`](ref:native/SET_VEHICLE_DOOR_SHUT),
+  [`SET_VEHICLE_DOORS_SHUT`](ref:native/SET_VEHICLE_DOORS_SHUT),
+  [`_FORCE_VEHICLE_DOORS_CLOSED`](ref:native/_FORCE_VEHICLE_DOORS_CLOSED),
+  [`SET_VEHICLE_DOOR_LATCHED`](ref:native/SET_VEHICLE_DOOR_LATCHED),
+  [`SET_VEHICLE_DOOR_CONTROL`](ref:native/SET_VEHICLE_DOOR_CONTROL),
+  [`_SET_CARGO_COMPARTMENT_OPEN`](ref:native/_SET_CARGO_COMPARTMENT_OPEN),
+  [`_SET_CARGO_COMPARTMENT_LOCKED`](ref:native/_SET_CARGO_COMPARTMENT_LOCKED),
+  [`ROLL_DOWN_WINDOW`](ref:native/ROLL_DOWN_WINDOW),
+  [`ROLL_DOWN_WINDOWS`](ref:native/ROLL_DOWN_WINDOWS),
+  [`ROLL_UP_WINDOW`](ref:native/ROLL_UP_WINDOW),
+  [`IS_VEHICLE_WINDOW_INTACT`](ref:native/IS_VEHICLE_WINDOW_INTACT),
+  [`SMASH_VEHICLE_WINDOW`](ref:native/SMASH_VEHICLE_WINDOW) and
+  [`REMOVE_VEHICLE_WINDOW`](ref:native/REMOVE_VEHICLE_WINDOW). Called on such a car, the game
+  could close. A loaded car is not affected. When you get this error, try again a moment later,
+  for example from a `Timer` or the next time your code runs.
 
 ## Trust
 
