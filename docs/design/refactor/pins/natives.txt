@@ -375,6 +375,7 @@ src/world/vehicles/lights.rs::read: _IS_PED_PRESSING_HORN
 src/world/vehicles/lights.rs::doors: GET_VEHICLE_DOOR_ANGLE_RATIO/2
 src/world/vehicles/lights.rs::silence: _STOP_VEHICLE_HORN
 src/world/vehicles/lights.rs::write: SET_VEHICLE_ENGINE_ON/5 SET_VEHICLE_LIGHTS/2 SET_VEHICLE_SIREN/2
+src/world/vehicles/lights.rs::write_high_beams: SET_VEHICLE_FULLBEAM/2
 src/world/vehicles/lights.rs::sound: _PLAY_VEHICLE_HORN_FOR_DURATION/2 _STOP_VEHICLE_HORN
 src/world/vehicles/lights.rs::open_doors: SET_VEHICLE_DOOR_OPEN/4 SET_VEHICLE_DOOR_SHUT/3
 src/world/vehicles/looks_game.rs::still_and_empty: GET_ENTITY_SPEED GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS IS_VEHICLE_SEAT_FREE/2
