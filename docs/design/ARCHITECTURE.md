@@ -388,6 +388,12 @@ arrive. Only `story`, after the server let the player in, ends the player's own 
 it gives the story back (`docs/design/ROMEVI-MOD.md`, "Joining from single player"). What it places in
 the running game is `attach/parts.rs`, the one list a start uses too.
 
+Both are covered by the way over the sky (`world/sky/`, a rule tested without the game): the game's switch
+camera pulls out, its own loading screen is up while the stages go on, and the camera comes down at the
+spawn. It has a tick of its own before the stages', as it outlives them. What the server's resources take over
+of it (`LoadingScreen`, `SkyCamera`) stands beside that rule: `kept.rs` for the loading screen, `held.rs` for
+the camera, by the server's last wish in `platform/sky.rs`. The server's side is `world/sky/`.
+
 `frame/switch/statics.tsv` names every static of the in-game crates (the statics pin) with what
 a switch does with it: `server` and the part that puts it back, `run` (kept for the game run)
 or `thread`, each with its reason. Its tests fail when a static has no row or a `server` row names
@@ -400,8 +406,7 @@ To add a module that holds something of a server: give it a `leave` beside its `
 What is decided or still open:
 
 - **The default.** Switching in place becomes the default once the owner has tested it in the
-  game. To be found out first: whether the game's own loading screen can be raised again as the
-  cover, what the game frees when the framework's script thread ends, whether anything grows over
+  game. To be found out first: what the game frees when the framework's script thread ends, whether anything grows over
   ten switches back and forth (pools, memory, the census), whether the game keeps drawing while
   pages go, whether each undo is seen (map, stamina, weather and clock, police, looks), and
   whether anything shows between the fade and the drawn cover.

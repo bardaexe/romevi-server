@@ -41,6 +41,7 @@ mod requests;
 pub(crate) mod roll;
 pub(crate) mod scenery;
 pub(crate) mod sitting;
+pub(crate) mod sky;
 pub(crate) mod spawn;
 pub(crate) mod spectate;
 pub(crate) mod streets;
@@ -115,6 +116,7 @@ pub(crate) fn clear() {
     crate::combat::blasts::clear();
     crate::platform::shared_world::clear();
     crate::platform::features::clear();
+    crate::platform::sky::clear();
     places::clear();
     systems::clear();
     talking::clear();

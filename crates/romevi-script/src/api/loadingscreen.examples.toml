@@ -1,0 +1,106 @@
+# Examples of the entries loadingscreen.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/PlayerLoadingScreen"]]
+title = "Hide the world while a vehicle is made for the player"
+lua = '''
+Command.Register('bring', function(player)
+    if not player then
+        return
+    end
+    player.LoadingScreen:Show({ text = 'Bringing your car', limit = 20 }):Await()
+    Vehicle.Create('airbus', player:GetPosition())
+    player.LoadingScreen:Hide()
+end)
+'''
+
+[["ref:method/PlayerLoadingScreen:Show"]]
+title = "Show the loading screen around a teleport"
+lua = '''
+Command.Register('pier', function(player)
+    if not player then
+        return
+    end
+    player.LoadingScreen:Show({ text = 'On the way to the pier', limit = 15 }):Await()
+    player:SetPosition(Vector3(-990.0, -2700.0, 20.0))
+    Thread.Wait(3000)
+    player.LoadingScreen:Hide()
+end)
+'''
+
+[["ref:method/PlayerLoadingScreen:Hide"]]
+title = "End the loading screen of a join as soon as the game can"
+lua = '''
+Player.OnJoining(function(player)
+    player.LoadingScreen:Hide():Then(function()
+        print(player.Name, 'sees the map from above')
+    end)
+end)
+'''
+
+[["ref:method/PlayerLoadingScreen:SetText"]]
+title = "Say what the player waits for"
+lua = '''
+Player.OnJoining(function(player)
+    local set, why = player.LoadingScreen:SetText('Getting your character')
+    if not set then
+        print('The line was not set:', why)
+    end
+end)
+'''
+
+[["ref:method/PlayerLoadingScreen:IsShown"]]
+title = "Print whether a player still sees the loading screen"
+lua = '''
+Command.Register('screen', function(player)
+    if not player then
+        return
+    end
+    print(player.Name, player.LoadingScreen:IsShown())
+end)
+'''
+
+[["ref:method/PlayerLoadingScreen:Release"]]
+title = "Let the loading screen go on by itself"
+lua = '''
+Player.OnJoining(function(player)
+    player.LoadingScreen:Show({ text = 'One moment', limit = 30 })
+    Thread.Wait(5000)
+    player.LoadingScreen:Release()
+end)
+'''
+
+[["ref:hook/LoadingScreen.OnShown"]]
+title = "Log when the loading screen comes up"
+lua = '''
+LoadingScreen.OnShown(function(player)
+    print(player.Name, 'sees the loading screen')
+end)
+'''
+
+[["ref:hook/LoadingScreen.OnHidden"]]
+title = "Log when a player sees the world"
+lua = '''
+LoadingScreen.OnHidden(function(player)
+    print(player.Name, 'sees the world')
+end)
+'''
+
+[["ref:class/LoadingScreen"]]
+title = "Print who sees the world"
+lua = '''
+LoadingScreen.OnHidden(function(player)
+    print(player.Name .. ' sees the world now')
+end)
+'''

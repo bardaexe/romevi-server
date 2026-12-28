@@ -137,6 +137,9 @@ impl Host {
             | ToServer::PhoneEvent(_)) => {
                 self.phone_report(source, &packet);
             }
+            packet @ (ToServer::SkySupport { .. } | ToServer::SkyTold(_)) => {
+                self.sky_report(source, &packet);
+            }
             ToServer::AssetsState(report) => self.assets_state(source, report),
             ToServer::ScreenUsed {
                 resource,

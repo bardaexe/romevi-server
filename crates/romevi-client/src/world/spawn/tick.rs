@@ -292,6 +292,8 @@ unsafe fn carry_out(image: &Image, game: &Game, order: &Order, how: How) -> Resu
         _ => {
             if matches!(order, Order::Spawn { .. }) {
                 super::travel::end(game, "a spawn");
+                super::parked::let_go(game);
+                crate::world::sky::landed();
             }
             for (native, args) in steps(order, &ped) {
                 // SAFETY: as above.
@@ -328,6 +330,9 @@ unsafe fn arrive(
     }?;
     // A trip under way lets go first: it may lift a fade of its own, not this spawn's.
     super::travel::end(game, "a spawn");
+    // The camera waits in the sky for this spawn, or the loading screen is up: no fade of its own.
+    let fade = fade && !crate::world::sky::takes_the_arrival();
+    crate::world::sky::aim(position.map(|value| value as f32), *heading as f32);
     if fade {
         arrival::fade_out(game);
     }

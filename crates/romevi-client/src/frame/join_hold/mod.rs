@@ -15,6 +15,7 @@
 //! game's loading screen.
 
 mod rule;
+mod shows;
 mod switching;
 
 use std::sync::Mutex;
@@ -84,6 +85,8 @@ fn facts(game: &Game, isolated: bool, joined: bool, switching: bool) -> Facts {
         spawn_placed: crate::world::spawn::placed(),
         spawn_landed: crate::world::spawn::landed(),
         spawn_held: crate::world::spawn::held(),
+        shows: shows::now(),
+        ended: crate::platform::sky::ends_the_screen(),
     }
 }
 
@@ -152,7 +155,7 @@ fn release(
 ) {
     join::shown();
     if hold.switching {
-        return switching::lowered(game, hold, waited, missing);
+        return switching::lowered(game, (hold, facts), waited, missing);
     }
     if !facts.gate {
         if join::enabled() {
@@ -177,7 +180,7 @@ fn release(
         after(asked, hold.landed),
     );
     match missing {
-        None => tracing::info!("{summary}"),
+        None => tracing::info!("{summary}; ended by {}", rule::ended_by(facts)),
         Some(missing) => tracing::warn!(
             "{summary}: the limit of {} s passed still waiting for {}",
             rule::JOIN_HOLD_LIMIT.as_secs(),

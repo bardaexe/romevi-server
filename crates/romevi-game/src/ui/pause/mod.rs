@@ -14,6 +14,7 @@
 //! the framework's tick reads.
 
 pub mod apps;
+pub mod close;
 pub mod code;
 mod detour;
 pub mod entries;

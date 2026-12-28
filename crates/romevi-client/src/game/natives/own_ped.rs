@@ -123,6 +123,12 @@ pub(crate) fn taken_back(resource: Option<&str>) -> Vec<Setting> {
         .collect()
 }
 
+/// Whether a resource holds `setting` of the player's own person now.
+pub(crate) fn held(setting: Setting) -> bool {
+    let book = CHANGED.lock().unwrap_or_else(PoisonError::into_inner);
+    book.values().any(|held| held.contains(&setting))
+}
+
 /// The call that gives `setting` of `ped` back as a fresh game has it.
 pub(crate) fn back(setting: Setting, ped: &Value) -> (&'static NamedNative, Vec<Value>) {
     match setting {

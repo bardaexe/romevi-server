@@ -57,7 +57,7 @@ impl Host {
             self.looks_gone(id, true);
             self.forget_assets(id);
             let reason = player::left(&self.book, id, self.departure(id));
-            player::screens::left(&self.book, id);
+            self.screens_left(id);
             if let Some(player) = self.players.get(&id).cloned() {
                 player::departed(&self.book, &player, Instant::now());
                 player::leaving(&mut self.runtime, &player, reason);
@@ -79,6 +79,7 @@ impl Host {
         self.players = now;
         for id in joining {
             self.queues.insert(id, VecDeque::new());
+            self.sky_joined(id);
             // Their saved data is there before any resource hears them join.
             let account = self.players.get(&id).and_then(|p| p.account.clone());
             player::data::joined(&self.book, self.world.as_ref(), id, account.as_deref());
@@ -130,6 +131,7 @@ impl Host {
         self.runs_void(source);
         player::reconnected(&self.book, source);
         player::screens::left(&self.book, source);
+        self.sky_joined(source);
         self.looks_gone(source, false);
         crate::resources::gameui::lock(&self.ui)
             .registry
@@ -210,6 +212,7 @@ impl Host {
             self.name(source)
         );
         player::spawned(&self.book, source);
+        player::sky::with_skies(&self.book, |skies| skies.spawned(source, Instant::now()));
         let taken = Order::SpawnTaken(SpawnTaken {
             token: prepared.token().to_owned(),
         });

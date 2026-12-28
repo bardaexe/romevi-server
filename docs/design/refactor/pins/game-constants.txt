@@ -3402,10 +3402,6 @@ src/guards/parts.rs: const RECORD_AT: usize = 0x4FE_1A18
 src/guards/parts.rs: const RECORD_COMPARE_END: usize = 8
 src/guards/parts.rs: const RECORD_EMPTY: usize = 0x4FE_1AB0
 src/guards/patch.rs: 0xE8
-src/guards/patch.rs: 0x4
-src/guards/patch.rs: 0x0008
-src/guards/patch.rs: 0x0002
-src/guards/patch.rs: 0x00100000
 src/guards/patch.rs: 0x40
 src/guards/patch.rs: 0x100001
 src/guards/patch.rs: 0x4D0
@@ -3424,12 +3420,6 @@ src/guards/patch.rs: const TRIES: usize = 50
 src/guards/patch.rs: const TRY_AGAIN: std::time::Duration = std::time::Duration::from_millis(1)
 src/guards/patch.rs: const NEAR_CALL: u8 = 0xE8
 src/guards/patch.rs: const NEAR_CALL_LEN: usize = 5
-src/guards/patch.rs: const INVALID_HANDLE: Handle = -1isize as Handle
-src/guards/patch.rs: const SNAPSHOT_THREADS: u32 = 0x4
-src/guards/patch.rs: const THREAD_GET_CONTEXT: u32 = 0x0008
-src/guards/patch.rs: const THREAD_SUSPEND_RESUME: u32 = 0x0002
-src/guards/patch.rs: const THREAD_SYNCHRONIZE: u32 = 0x0010_0000
-src/guards/patch.rs: const ERROR_INVALID_PARAMETER: u32 = 87
 src/guards/patch.rs: const WAIT_OBJECT_0: u32 = 0
 src/guards/patch.rs: const ENDING_WAIT_MS: u32 = 50
 src/guards/patch.rs: const SUSPEND_FAILED: u32 = u32::MAX
@@ -3660,6 +3650,22 @@ src/guards/ped_parts.rs: const TREE_NOTHING: usize = 0x4F3_EA4E
 src/guards/ped_parts.rs: const SCENARIO_AT: usize = 0x4FE_B66A
 src/guards/ped_parts.rs: const SCENARIO_FAULT: usize = 0x4FE_B671
 src/guards/ped_parts.rs: const SCENARIO_NONE: usize = 0x4FE_B692
+src/guards/peers.rs: 0x4
+src/guards/peers.rs: 0x0008
+src/guards/peers.rs: 0x0002
+src/guards/peers.rs: 0x0800
+src/guards/peers.rs: 0x00100000
+src/guards/peers.rs: 0x8000001Au32
+src/guards/peers.rs: const INVALID_HANDLE: Handle = -1isize as Handle
+src/guards/peers.rs: const SNAPSHOT_THREADS: u32 = 0x4
+src/guards/peers.rs: const THREAD_GET_CONTEXT: u32 = 0x0008
+src/guards/peers.rs: const THREAD_SUSPEND_RESUME: u32 = 0x0002
+src/guards/peers.rs: const THREAD_QUERY_LIMITED_INFORMATION: u32 = 0x0800
+src/guards/peers.rs: const THREAD_SYNCHRONIZE: u32 = 0x0010_0000
+src/guards/peers.rs: const ACCESS: u32 = THREAD_GET_CONTEXT | THREAD_SUSPEND_RESUME | THREAD_QUERY_LIMITED_INFORMATION | THREAD_SYNCHRONIZE
+src/guards/peers.rs: const ERROR_INVALID_PARAMETER: u32 = 87
+src/guards/peers.rs: const SUCCESS: i32 = 0
+src/guards/peers.rs: const NO_MORE_ENTRIES: i32 = 0x8000_001A_u32 as i32
 src/guards/place.rs: 0x90
 src/guards/place.rs: const NOT_EXPECTED: Refused = "the code is not as expected"
 src/guards/place.rs: const NOT_READABLE: Refused = "the code can't be read"
@@ -8412,6 +8418,8 @@ src/ui/pause/apps.rs: const MOST_APPS: u16 = 256
 src/ui/pause/apps.rs: const PHASE: u64 = 0x3A
 src/ui/pause/apps.rs: const PHASE_IDLE: u8 = 1
 src/ui/pause/apps.rs: const PHASE_SHOWN: u8 = 2
+src/ui/pause/close.rs: 0x22FDA60
+src/ui/pause/close.rs: const CLOSE_SCREEN: Code = Code { name: "closing a screen", rva: 0x22F_DA60, bytes: "56 57 48 83 EC 38 48 89 CF 48 8D 4C 24 20 E8", }
 src/ui/pause/code.rs: 0x57E5AB0
 src/ui/pause/code.rs: 0x591110
 src/ui/pause/code.rs: 0x22BEE30

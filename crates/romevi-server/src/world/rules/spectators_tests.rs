@@ -334,3 +334,21 @@ fn a_spectator_neither_sets_off_explosions_nor_is_hurt_by_them() {
     let boom = claim_explosion(&mut world, 1, [3.0, 0.0, 0.0], now);
     assert!(boom.harms.iter().any(|harm| harm.victim == id(2)));
 }
+
+#[test]
+fn one_held_above_is_out_of_the_world_and_sees_it_from_where_the_camera_looks() {
+    let now = Instant::now();
+    let mut world = world(&[(1, [0.0; 3]), (2, [4.0, 0.0, 0.0])], now);
+    let decisions = world.held_above(id(1), true, Some(FAR));
+    assert!(decisions.orders.is_empty(), "their game was told already");
+    assert!(world.spectating(id(1)) && !world.watches(id(1)));
+    assert_eq!(world.viewpoint(id(1)).unwrap().position(), FAR);
+    let refused = world.spectate(id(1), "arena", point(), false).err();
+    assert_eq!(refused, Some(Refused::Above));
+    // On the way down: from their own place.
+    world.held_above(id(1), true, None);
+    assert_eq!(world.viewpoint(id(1)).unwrap().position(), [0.0; 3]);
+    world.held_above(id(1), false, None);
+    assert!(!world.spectating(id(1)));
+    world.spectate(id(1), "arena", point(), false).unwrap();
+}

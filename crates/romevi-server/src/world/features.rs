@@ -344,7 +344,11 @@ impl Features {
             places: named(&PLACES, &self.places),
             activities: self.activities,
             world_events: self.world_events,
-            systems: named(&SYSTEMS, &self.systems),
+            // And that this server has the camera over the sky (`crate::world::sky`).
+            systems: named(&SYSTEMS, &self.systems)
+                .into_iter()
+                .chain([(romevi_session::sky::ANNOUNCED.to_owned(), true)])
+                .collect(),
             voice: self.voice,
         })
     }
@@ -537,7 +541,8 @@ mod tests {
             panic!("the features' order");
         };
         assert_eq!(sent.schema, romevi_session::features::SCHEMA);
-        assert_eq!(sent.systems.len(), SYSTEMS.len());
+        assert_eq!(sent.systems.len(), SYSTEMS.len() + 1);
+        assert!(sent.system(romevi_session::sky::ANNOUNCED));
         assert!(!sent.system("phone"));
         for (name, default) in SYSTEMS.iter().skip(1) {
             assert_eq!(sent.system(name), *default, "{name}");

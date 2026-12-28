@@ -1,26 +1,13 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The switch's cover: the framework's UI hidden and its input withheld (`crate::platform::join`),
-//! the screen faded out under the cover's own owner (so a resource's fade cannot lift it), and
-//! an opaque layer over the whole frame with the cover's words (`crate::pages::notice`). With
-//! the drawing layer off only the fade covers.
+//! The switch's cover: the framework's UI hidden and its input withheld (`crate::platform::join`), the
+//! camera over the sky and the game's own loading screen (`crate::world::sky`), and a small line that says
+//! what goes on (`crate::pages::notice`).
 
-use serde_json::{Value, json};
-
-use crate::game::{Game, NamedNative, native};
-use crate::platform::join;
-
-/// The owner the cover's fade is asked and taken back under: the name hash of
-/// `romevi_switch_cover`, no script's.
-pub(crate) const COVER_OWNER: u32 = 0xDB6B_C32C;
-/// The kind every fade of the game's own scripts asks for, as the arrival's fade
-/// (`crate::world::spawn`).
-const FADE_KIND: i64 = 21;
-/// How long the screen takes to go black, in milliseconds.
-const FADE_OUT_MS: i64 = 500;
-/// How long the screen takes to come back once the new server's spawn landed, in milliseconds.
-const FADE_IN_MS: i64 = 500;
+use crate::game::Game;
+use crate::platform::join::{self, Cover};
+use crate::world::sky;
 
 /// The cover's words while the game joins `name`.
 pub(crate) fn joining(name: &str) -> [String; 2] {
@@ -33,6 +20,11 @@ pub(crate) fn entering(name: &str) -> [String; 2] {
         format!("Joining {name}"),
         "Your story stays at its last save".to_owned(),
     ]
+}
+
+/// The cover's words while the player's story cannot be left yet, and why.
+pub(crate) fn waiting(name: &str, why: &str) -> [String; 2] {
+    [format!("Joining {name}"), why.to_owned()]
 }
 
 /// The cover's words when a join from single player did not come about, and why.
@@ -61,48 +53,29 @@ pub(crate) fn dropped(reason: &str) -> [String; 2] {
     [reason.to_owned(), "Going back to single player".to_owned()]
 }
 
-/// The fade out the cover asks for.
-pub(crate) fn fade_out() -> (&'static NamedNative, Vec<Value>) {
-    (
-        native!("_INITIATE_SCREEN_FADE_OUT"),
-        vec![
-            json!(COVER_OWNER),
-            json!(FADE_OUT_MS),
-            json!(0),
-            json!(0),
-            json!(0),
-            json!(false),
-            json!(0),
-            json!(FADE_KIND),
-        ],
-    )
-}
-
-/// The fade taken back when the cover comes down.
-pub(crate) fn fade_in() -> (&'static NamedNative, Vec<Value>) {
-    (
-        native!("_REVOKE_SCREEN_FADE_OUT"),
-        vec![json!(COVER_OWNER), json!(FADE_IN_MS), json!(FADE_KIND)],
-    )
-}
-
-/// Draw the cover with `lines` over the frame, without the game's own fade: from any thread.
+/// Hide the framework's UI and say `lines`, with the game's picture as it is: from any thread.
 pub(crate) fn draw(lines: [String; 2]) {
     join::set_covered(true);
+    join::set_cover(Cover::Line);
     crate::pages::notice::cover(lines);
 }
 
-/// Take away what [`draw`] drew.
+/// Take away what [`draw`] did.
 pub(crate) fn undraw() {
     crate::pages::notice::uncover();
     join::set_covered(false);
 }
 
-/// Raise the cover with `lines`.
+/// Raise the cover with `lines`: the camera pulls out, then the loading screen.
 pub(crate) fn raise(game: &Game, lines: [String; 2]) {
     draw(lines);
-    let (native, args) = fade_out();
-    game.run(native, &args);
+    sky::rise(game, false);
+}
+
+/// The same for a game that ends soon: the launcher does not wait for long.
+pub(crate) fn raise_to_end(game: &Game, lines: [String; 2]) {
+    draw(lines);
+    sky::rise(game, true);
 }
 
 /// Change the cover's words.
@@ -110,14 +83,24 @@ pub(crate) fn text(lines: [String; 2]) {
     crate::pages::notice::cover(lines);
 }
 
-/// Whether the screen is black under the cover.
-pub(crate) fn faded(game: &Game) -> bool {
-    game.bool(native!("IS_SCREEN_FADED_OUT"), &[])
+/// Whether the world is hidden behind the loading screen.
+pub(crate) fn is_up(game: &Game) -> bool {
+    sky::covers(game)
 }
 
-/// Lower the cover: the fade taken back, the layer gone, the UI and its input back.
+/// Lower the cover: the loading screen goes and the camera comes down onto the player where they stand
+/// now; the UI and its input are back once it is there.
 pub(crate) fn lower(game: &Game) {
-    let (native, args) = fade_in();
-    game.run(native, &args);
-    undraw();
+    if sky::runs() {
+        sky::land_here(game);
+    } else {
+        undraw();
+    }
+}
+
+/// Lower it for the page of a resource that holds the spawn: the loading screen goes, the camera waits.
+pub(crate) fn open(game: &Game) {
+    if !sky::open(game) {
+        lower(game);
+    }
 }

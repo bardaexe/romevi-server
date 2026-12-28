@@ -36,12 +36,17 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     let reading = crate::game::local::read(&game).map(held_aim);
     let ride = reading.as_ref().and_then(|reading| reading.ride.as_ref());
     crate::prompts::ride(&game, ride);
-    session.publish(reading.as_ref().and_then(crate::game::local::transform));
+    let place = reading.as_ref().map(|reading| reading.position);
+    // Where they stood before they came to this server is not said.
+    let parked = crate::world::spawn::parked::hides(&game, place);
+    let pose = reading.as_ref().and_then(crate::game::local::transform);
+    session.publish(pose.filter(|_| !parked));
     let isolated = free_roam(&game, verified, owner, session);
     // SAFETY: as above.
     unsafe { crate::world::tick(image, &view, reading.as_ref()) };
     // A photo from a place: its camera, after the spectator's.
     super::photo_camera::tick(&game, view.in_world);
+    crate::world::sky::may_be_held(isolated && view.me.is_some());
     super::join_hold::tick(&game, isolated, view.me.is_some());
     crate::world::environment(&game);
     crate::world::places::tick(&game, view.in_world);

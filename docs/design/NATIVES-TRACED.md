@@ -456,6 +456,12 @@ where the items lying in the world come from, and the one place they can be stop
 
 ## Blips, fades and passing through
 
+**A fade out can bring the game's loading screen.** With `fadeFlag28` true, the fade starts the
+loading screen once the picture is black, if a fade in has happened since the last time; the fade in that
+follows takes it down. Seen in the game on
+2026-12-28: `_INITIATE_SCREEN_FADE_OUT(owner, 500, 0, 0, 0, true, 0, 21)` shows the loading screen of a start,
+as often as asked, and `_REVOKE_SCREEN_FADE_OUT(owner, 500, 21)` ends it.
+
 Traced for the blip names and colours, the screen fades and passing through other players
 (2026-12-19). The rows are `traced` in the table; their parameters are in
 `tools/natives/generate.py`'s corrections. None of it has run in the game yet.
@@ -3560,6 +3566,15 @@ has not been seen in the game yet.
   `_IS_SWITCH_LOADING_COMPLETE`, on with `_CLEAR_HALT_AFTER_MULTI_SWITCH_LOAD`. With flag 0x20 the end
   may be given until the first stop is left (`_SET_SWITCH_TARGET_POS_AND_HEADING`). The game's scripts
   always give 0x2000000 too.
+- **Seen in the game** (2026-12-28): the long switch with the flags 0x220 rises from the player, looks down
+  and then over the horizon, and waits there in state 6 until it is given its end; with 0x200 alone it looks
+  down on the end from the sky, state 11, until `_CLEAR_HALT_DESCENT`. 17 is its last state. The world goes on
+  under it, and the game's loading screen can lie over it.
+- **The place given later** (read): `_SET_SWITCH_TARGET_POS_AND_HEADING` works in every state of a running long
+  switch that was started with 0x20, needs no other flag, asks for the place's streaming itself, and takes
+  that flag away: **one place for each switch**, a second call does nothing. State 6 waits for nothing else.
+  From there it goes 7, 4 and 8 again, over the place, then 11 (a far one by 9 and 10); the stop there is the
+  one of flag 0x200, where `IS_SWITCH_READY_FOR_DESCENT` says that the place is loaded.
 - A start does nothing while a switch runs (`IS_PLAYER_SWITCH_IN_PROGRESS`); `STOP_PLAYER_SWITCH` ends
   any at once.
 

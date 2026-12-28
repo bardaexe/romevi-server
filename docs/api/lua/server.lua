@@ -11069,8 +11069,10 @@ function Player_methods:PreviewSkin(skin, position, heading) end
 ---While any resource holds a player, a spawn ordered for them (`player:Spawn`) waits, and goes out
 ---once every resource let go: a screen of its own before the player enters the world. A hold goes
 ---by itself when the resource stops, when the player leaves and when their game reconnects. Their
----game is told: a joining player's loading screen comes down for the resource's screen instead of
----waiting for the spawn, and the spawn after it arrives under a short black fade.
+---game is told: a joining player's loading screen comes down once a page has the focus (`Nui.SetFocus`) or a
+---camera of the resource shows, 15 seconds later at the latest, instead of waiting for the spawn, and the spawn after it arrives under a short black fade. A player who came without
+---a restart (from single player or another server) sees the page over the city from the sky, out of sight
+---themselves, and the camera comes down onto them at the spawn.
 ---
 ---**Hold a new player's spawn for a welcome screen of your own**
 ---```lua

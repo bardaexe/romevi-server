@@ -21,13 +21,12 @@ src/combat/shown.rs::show_on_stand_in: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_INVINC
 src/frame/join_hold/mod.rs::facts: GET_IS_LOADING_SCREEN_ACTIVE/0
 src/frame/join_hold/mod.rs::release: SHUTDOWN_LOADING_SCREEN/0 _IS_CUTSCENE_PLAYING/0
 src/frame/player_group.rs::keep_player_group: GET_PED_RELATIONSHIP_GROUP_HASH SET_PED_RELATIONSHIP_GROUP_HASH/2
-src/frame/switch/cover.rs::fade_out: _INITIATE_SCREEN_FADE_OUT
-src/frame/switch/cover.rs::fade_in: _REVOKE_SCREEN_FADE_OUT
-src/frame/switch/cover.rs::faded: IS_SCREEN_FADED_OUT/0
 src/frame/switch/entering/ready.rs::ask: _IS_CUTSCENE_PLAYING/0
 src/frame/switch/player.rs::ped_back: _REMOVE_ALL_PED_AMMO SET_PED_ARMOUR CLEAR_PLAYER_WANTED_LEVEL CLEAR_PED_TASKS_IMMEDIATELY CLEAR_PED_BLOOD_DAMAGE DETACH_ENTITY SET_ENTITY_HEALTH
 src/frame/switch/player.rs::screen_back: RENDER_SCRIPT_CAMS ANIMPOSTFX_STOP_ALL CLEAR_TIMECYCLE_MODIFIER SET_TIME_SCALE CLEAR_FOCUS CLEAR_GPS_PLAYER_WAYPOINT
 src/frame/switch/player.rs::leave: GET_ENTITY_MAX_HEALTH/2
+src/frame/switch/still.rs::hold: GET_VEHICLE_PED_IS_USING
+src/frame/switch/still.rs::set: FREEZE_ENTITY_POSITION SET_ENTITY_INVINCIBLE
 src/frame/switch/weapons.rs::weapon_at: GET_CURRENT_PED_WEAPON/5
 src/game/angles.rs::rotation: GET_ENTITY_ROTATION/2
 src/game/angles.rs::turn: SET_ENTITY_ROTATION
@@ -66,6 +65,7 @@ src/game/natives/execute.rs::execute_for: PLAYER_PED_ID
 src/game/natives/own_ped.rs::change: SET_ENTITY_VISIBLE FREEZE_ENTITY_POSITION SET_ENTITY_INVINCIBLE SET_ENTITY_COLLISION SET_ENTITY_ALPHA RESET_ENTITY_ALPHA SET_ENTITY_CAN_BE_DAMAGED SET_ENTITY_PROOFS
 src/game/natives/own_ped.rs::note: PLAYER_PED_ID
 src/game/natives/own_ped.rs::back: SET_ENTITY_VISIBLE FREEZE_ENTITY_POSITION SET_ENTITY_INVINCIBLE SET_ENTITY_COLLISION RESET_ENTITY_ALPHA SET_ENTITY_CAN_BE_DAMAGED SET_ENTITY_PROOFS
+src/game/natives/script_camera.rs::shows: RENDER_SCRIPT_CAMS
 src/game/ped_flags.rs::get: GET_PED_CONFIG_FLAG/2
 src/game/ped_flags.rs::set: SET_PED_CONFIG_FLAG/3
 src/game/take_up.rs::place: SET_ENTITY_COORDS_NO_OFFSET/7 SET_ENTITY_HEADING/2 SET_ENTITY_VELOCITY/2
@@ -276,6 +276,19 @@ src/world/scenery/game.rs::is_at: GET_ENTITY_COORDS/2 GET_ENTITY_MODEL
 src/world/scenery/game.rs::set: FREEZE_ENTITY_POSITION/2 SET_ENTITY_COLLISION/4 SET_ENTITY_VISIBLE/2
 src/world/sitting.rs::tick: IS_PED_USING_ANY_SCENARIO/2
 src/world/sitting.rs::point_of: _GET_SCENARIO_POINT_TYPE_PED_IS_USING _GET_SCENARIO_POINT_PED_IS_USING/2 _GET_SCENARIO_POINT_COORDS _GET_SCENARIO_POINT_HEADING
+src/world/sky/lens.rs::sees: GET_FINAL_RENDERED_CAM_COORD/0 GET_FINAL_RENDERED_CAM_ROT/1 GET_FINAL_RENDERED_CAM_FOV/0
+src/world/sky/lens.rs::stands: GET_ENTITY_COORDS/2 GET_GAMEPLAY_CAM_COORD/0 GET_GAMEPLAY_CAM_ROT/1 GET_GAMEPLAY_CAM_FOV/0 HAS_COLLISION_LOADED_AROUND_ENTITY/1
+src/world/sky/lens.rs::render: RENDER_SCRIPT_CAMS
+src/world/sky/lens.rs::show: SET_CAM_COORD SET_CAM_ROT SET_CAM_FOV/2 SET_CAM_ACTIVE/2 SET_FOCUS_POS_AND_VEL/2
+src/world/sky/lens.rs::made: DOES_CAM_EXIST/1 CREATE_CAMERA/2
+src/world/sky/lens.rs::ease: CLEAR_FOCUS/0
+src/world/sky/lens.rs::end: CLEAR_FOCUS/0 DESTROY_CAM/2
+src/world/sky/live.rs::stands: GET_ENTITY_COORDS/2 GET_ENTITY_HEADING/1
+src/world/sky/live.rs::pull_out: _START_PLAYER_SWITCH_LONG
+src/world/sky/live.rs::facts: IS_PLAYER_SWITCH_IN_PROGRESS/0 GET_PLAYER_SWITCH_STATE/0 IS_SWITCH_READY_FOR_DESCENT/0 GET_IS_LOADING_SCREEN_ACTIVE/0 IS_SCREEN_FADED_OUT/0 IS_SCREEN_FADED_IN/0
+src/world/sky/live.rs::raise: _INITIATE_SCREEN_FADE_OUT
+src/world/sky/live.rs::lower: _REVOKE_SCREEN_FADE_OUT
+src/world/sky/live.rs::act: _SET_SWITCH_TARGET_POS_AND_HEADING _CLEAR_HALT_DESCENT STOP_PLAYER_SWITCH
 src/world/spawn/arrest.rs::calls: UNCUFF_PED RESET_PLAYER_ARREST_STATE UNCUFF_PED CLEAR_PLAYER_WANTED_LEVEL
 src/world/spawn/arrest.rs::look: IS_PLAYER_BEING_ARRESTED/2 IS_PED_CUFFED IS_ENTITY_DEAD
 src/world/spawn/arrival.rs::fade_out: _INITIATE_SCREEN_FADE_OUT
@@ -292,6 +305,7 @@ src/world/spawn/tick.rs::arrive: RESURRECT_PED SET_ENTITY_HEADING
 src/world/spawn/travel.rs::call: FREEZE_ENTITY_POSITION SET_FOCUS_POS_AND_VEL CLEAR_FOCUS REQUEST_COLLISION_AT_COORD
 src/world/spawn/travel.rs::body: GET_VEHICLE_PED_IS_USING/2 GET_PED_IN_VEHICLE_SEAT/2
 src/world/spawn/travel.rs::whereabouts: GET_ENTITY_COORDS/2
+src/world/spawn/travel.rs::heading: GET_ENTITY_HEADING
 src/world/spawn/travel.rs::reading: HAS_COLLISION_LOADED_AROUND_POSITION/1 HAS_COLLISION_LOADED_AROUND_ENTITY
 src/world/spawn/travel.rs::tick: CLEAR_FOCUS/0
 src/world/spawn/weather.rs::show: SET_CURR_WEATHER_STATE

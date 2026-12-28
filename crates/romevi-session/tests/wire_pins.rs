@@ -31,7 +31,7 @@ use romevi_session::{
     gameui,
     nui::UiIndex,
     order,
-    packet::{self, Ambient, Appearance, Function, Hit, Page, ToClient, ToServer},
+    packet::{self, Ambient, Appearance, Hit, Page, ToClient, ToServer},
     parse_snapshot,
     plate::Plate,
     resource,
@@ -50,6 +50,9 @@ use orders::orders;
 #[path = "wire_pins/pages.rs"]
 mod pages;
 use pages::{page_name, pages};
+#[path = "wire_pins/parts.rs"]
+mod parts;
+use parts::{function, row, sky};
 #[path = "wire_pins/to_server.rs"]
 mod to_server;
 #[path = "wire_pins/voice.rs"]
@@ -90,6 +93,7 @@ fn to_client_name(packet: &ToClient) -> &'static str {
         ToClient::UiPauseForget { .. } => "ui_pause_forget",
         ToClient::UiPauseOpen { .. } => "ui_pause_open",
         ToClient::UiPauseClose { .. } => "ui_pause_close",
+        ToClient::Sky(_) => "sky",
         ToClient::Order(_) => "order",
         ToClient::GuardAsk { .. } => "guard_ask",
     }
@@ -139,6 +143,8 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::UiPauseChanged { .. } => "ui_pause_changed",
         ToServer::UiPauseOpened { .. } => "ui_pause_opened",
         ToServer::UiPauseClosed { .. } => "ui_pause_closed",
+        ToServer::SkySupport { .. } => "sky_support",
+        ToServer::SkyTold(_) => "sky_told",
         ToServer::Spawned(_) => "spawned",
         ToServer::PhoneSupport(_) => "phone_support",
         ToServer::PhoneState { .. } => "phone_state",
@@ -161,27 +167,6 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::ScriptEffect { .. } => "script_effect",
         ToServer::ScreenUsed { .. } => "screen_used",
         ToServer::EventReport(report) => event_report_name(report),
-    }
-}
-
-fn function() -> Function {
-    let source = "function(x) return x + 1 end".to_owned();
-    Function {
-        hash: Function::hash_of("hud/server.lua", 12, &source),
-        source,
-        file: "hud/server.lua".into(),
-        line: 12,
-        names: vec!["AddOne".into()],
-    }
-}
-
-fn row(label: &str) -> gameui::Row {
-    gameui::Row {
-        label: label.into(),
-        description: "Hot".into(),
-        price: "$3".into(),
-        category: "Drinks".into(),
-        disabled: false,
     }
 }
 
@@ -370,7 +355,7 @@ fn to_client() -> Vec<ToClient> {
 }
 
 fn pin_packets(pins: &mut Pins) {
-    for packet in to_client() {
+    for packet in to_client().into_iter().chain([sky()]) {
         let bytes = packet.encode().unwrap();
         assert_eq!(ToClient::decode(&bytes).unwrap(), packet);
         let text = String::from_utf8(bytes).unwrap();

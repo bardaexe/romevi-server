@@ -296,6 +296,13 @@ pub enum ToServer {
         page: u32,
         reason: crate::gameui::Closed,
     },
+    /// This game knows the loading screen and the camera over the sky as the server announced them
+    /// ([`crate::sky::ANNOUNCED`]): sent once a session, `camera` when it can hold a camera of its own.
+    #[serde(rename = "sky.support")]
+    SkySupport { camera: bool },
+    /// Where both are now: sent when it changes.
+    #[serde(rename = "sky.told")]
+    SkyTold(crate::sky::Told),
     /// The game put the player where the spawn of this token said ([`crate::order::Spawn`]).
     #[serde(rename = "spawned")]
     Spawned(crate::order::Spawned),

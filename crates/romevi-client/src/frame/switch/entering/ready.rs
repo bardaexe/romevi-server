@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use romevi_game::image::Image;
 use romevi_game::story::{self, Readiness};
 use romevi_game::ui::open_screens;
+use romevi_game::ui::pause::close;
 use romevi_game::{player, saves, script};
 
 use crate::game::{Game, native};
@@ -144,6 +145,14 @@ pub(crate) fn menu_open() -> bool {
     Image::get().is_some_and(|image| open_screens::now(image).menu)
 }
 
+/// Close the game's pause menu, its map and its settings for the player, if one is open. From any thread.
+pub(crate) fn close_menus() {
+    let closed = Image::get().map_or(0, close::menus);
+    if closed > 0 {
+        tracing::info!("join in place: {closed} of the game's menus asked to close");
+    }
+}
+
 /// How long the player must have been in control without a break.
 const STEADY: Duration = Duration::from_millis(500);
 
@@ -177,6 +186,17 @@ impl Now {
     /// Whether the player is in control of their story and nothing is under way in it.
     fn calm(&self) -> bool {
         self.readiness.ready() && !self.cutscene && !self.mission && !self.menu && !self.loading
+    }
+
+    /// What is waited for before the story can be left, in words for the player; none when nothing is.
+    pub(crate) fn waits_for(&self) -> Option<&'static str> {
+        if self.calm() {
+            None
+        } else if self.cutscene {
+            Some("Waiting for the scene to end")
+        } else {
+            Some("Waiting until you are in control")
+        }
     }
 
     /// Why the player's story could not be left, in words for them.

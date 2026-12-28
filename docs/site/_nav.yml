@@ -65,6 +65,7 @@
       pages:
         - developers/players.md
         - developers/joining.md
+        - developers/join-camera.md
         - developers/emotes-and-item-animations.md
         - developers/characters.md
         - developers/money.md

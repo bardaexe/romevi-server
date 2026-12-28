@@ -14,8 +14,10 @@ use crate::game::Game;
 use crate::platform::launcher::SwitchTo;
 use crate::platform::session;
 use crate::platform::target::{self, Target};
+use crate::world::sky;
 
 use super::super::machine::FAILED;
+use super::super::still::Still;
 use super::super::weapons::Weapons;
 use super::super::{RESTART_WAIT, Way, cover, poll};
 use super::live::Live;
@@ -32,8 +34,9 @@ pub(in crate::frame::switch) struct Entering {
     control: Control,
     /// What the game last said while it was asked whether the story can be left.
     asked: Now,
-    /// The screen was asked to fade, beside the drawn cover.
-    faded: bool,
+    still: Still,
+    /// The cover is on its way down.
+    lowered: bool,
     weapons: Weapons,
     /// The framework's frames ended for good.
     frames_ended: bool,
@@ -82,7 +85,8 @@ impl Entering {
             walk: Walk::new(to, now),
             control: Control::default(),
             asked: Now::default(),
-            faded: false,
+            still: Still::default(),
+            lowered: false,
             weapons: Weapons::default(),
             frames_ended: false,
             over: None,
@@ -92,10 +96,7 @@ impl Entering {
     /// One frame at `now`, inside the framework's script thread.
     pub(in crate::frame::switch) fn frame(&mut self, game: &Game, now: Instant) -> After {
         match &self.over {
-            Some(Over::Back { until }) if now >= *until => {
-                self.uncover(game);
-                return After::Ended { online: false };
-            }
+            Some(Over::Back { until }) if now >= *until => return self.back_down(game),
             Some(Over::Lost { since, reason })
                 if poll::launcher_gone()
                     || now.saturating_duration_since(*since) >= RESTART_WAIT =>
@@ -105,11 +106,13 @@ impl Entering {
             Some(_) => return After::Under { rest: false },
             None => {}
         }
+        let name = self.walk.to.name.clone();
         let mut live = Live {
             game,
             control: &mut self.control,
             asked: &mut self.asked,
-            faded: &mut self.faded,
+            still: &mut self.still,
+            name: &name,
             weapons: &mut self.weapons,
         };
         match self.walk.step(&mut live, now) {
@@ -184,11 +187,17 @@ impl Entering {
         }
     }
 
-    fn uncover(&self, game: &Game) {
-        if self.faded {
+    /// The camera comes down onto the player where the join found them; over once it is there.
+    fn back_down(&mut self, game: &Game) -> After {
+        if !self.lowered {
+            self.lowered = true;
+            self.still.let_go(game);
             cover::lower(game);
+        }
+        if sky::runs() {
+            After::Under { rest: false }
         } else {
-            cover::undraw();
+            After::Ended { online: false }
         }
     }
 }

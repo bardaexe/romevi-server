@@ -7,7 +7,7 @@
 //! (`crate::frame::join_hold`) decides; once per game run. A switch to another server
 //! (`crate::frame::switch`) hides the UI the same way while its cover is up.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 /// Whether the join hold runs (the development switch `ROMEVI_JOIN_HOLD` is not `0`).
 static ENABLED: AtomicBool = AtomicBool::new(false);
@@ -15,6 +15,35 @@ static ENABLED: AtomicBool = AtomicBool::new(false);
 static LOADING: AtomicBool = AtomicBool::new(false);
 /// Whether a switch's cover is up: the framework's UI is hidden as under the loading screen.
 static COVERED: AtomicBool = AtomicBool::new(false);
+
+/// Whether a resource has the loading screen up (`player.LoadingScreen:Show`): the UI is hidden the same way.
+static KEPT: AtomicBool = AtomicBool::new(false);
+
+/// What is drawn of the framework's own over a cover ([`cover`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Cover {
+    /// Its words, as a small line over the game's own loading screen.
+    Line = 0,
+    /// Its words on a plain dark cover: the game's loading screen did not come.
+    Plain = 1,
+    /// Nothing any more: the camera is on its way down.
+    Gone = 2,
+}
+
+static COVER: AtomicU8 = AtomicU8::new(Cover::Line as u8);
+
+pub(crate) fn set_cover(cover: Cover) {
+    COVER.store(cover as u8, Ordering::Release);
+}
+
+/// What is drawn over a cover now.
+pub(crate) fn cover() -> Cover {
+    match COVER.load(Ordering::Acquire) {
+        1 => Cover::Plain,
+        2 => Cover::Gone,
+        _ => Cover::Line,
+    }
+}
 
 /// At attach: the join hold runs, and the UI is hidden until the loading screen comes down.
 pub(crate) fn begin() {
@@ -39,9 +68,21 @@ pub(crate) fn enabled() -> bool {
 }
 
 /// Whether the framework's UI is hidden and takes no input: the join's loading screen is up,
-/// or a switch's cover.
+/// or a switch's cover, or a resource's loading screen.
 pub(crate) fn hides_ui() -> bool {
-    LOADING.load(Ordering::Acquire) || COVERED.load(Ordering::Acquire)
+    [&LOADING, &COVERED, &KEPT]
+        .into_iter()
+        .any(|hidden| hidden.load(Ordering::Acquire))
+}
+
+/// A resource's loading screen went up (`true`) or is gone.
+pub(crate) fn set_kept(kept: bool) {
+    KEPT.store(kept, Ordering::Release);
+}
+
+/// Whether a resource has the loading screen up.
+pub(crate) fn kept() -> bool {
+    KEPT.load(Ordering::Acquire)
 }
 
 /// A switch's cover went up (`true`) or came down.

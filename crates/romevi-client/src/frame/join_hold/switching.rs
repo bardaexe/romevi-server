@@ -6,7 +6,7 @@
 
 use std::time::{Duration, Instant};
 
-use super::rule::{Rule, Stage};
+use super::rule::{self, Facts, Rule, Stage};
 use super::{Hold, after};
 use crate::game::Game;
 
@@ -28,15 +28,20 @@ pub(crate) fn released() -> bool {
     super::hold().rule.stage() == Stage::Shown
 }
 
-/// The cover comes down (`crate::frame::switch`): one line in the log, a warning when `missing`
+/// The cover comes down (`crate::frame::switch`), or, with the spawn held, opens for the resource's
+/// page: one line in the log, a warning when `missing`
 /// was still awaited at the limit.
 pub(super) fn lowered(
     game: &Game,
-    hold: &Hold,
+    (hold, facts): (&Hold, &Facts),
     waited: Duration,
     missing: Option<&[&'static str]>,
 ) {
-    crate::frame::switch::lower(game);
+    if facts.spawn_held || facts.ended && !facts.spawn_landed {
+        crate::frame::switch::open(game);
+    } else {
+        crate::frame::switch::lower(game);
+    }
     let asked = hold.rule.asked_at();
     let summary = format!(
         "switch: the cover comes down {:.1} s after the join (look {}, spawn {}, landing {})",
@@ -46,7 +51,7 @@ pub(super) fn lowered(
         after(asked, hold.landed),
     );
     match missing {
-        None => tracing::info!("{summary}"),
+        None => tracing::info!("{summary}; ended by {}", rule::ended_by(facts)),
         Some(missing) => tracing::warn!("{summary}: still waiting for {}", missing.join(", ")),
     }
 }

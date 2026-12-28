@@ -218,6 +218,7 @@ unsafe fn checked(
 unsafe fn note(image: &Image, resource: &str, native: &romevi_natives::Native, args: &[Value]) {
     super::fades::note(resource, native, args);
     super::faces::note(native, args);
+    super::script_camera::note(native, args);
     crate::game::model_hold::note(resource, native, args);
     // SAFETY: the caller's promise.
     unsafe { super::own_ped::note(image, resource, native, args) };

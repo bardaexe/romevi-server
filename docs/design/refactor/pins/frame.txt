@@ -4,9 +4,11 @@ close_when_lost
 before_the_features
 local::read
 prompts::ride
+parked::hides
 publish
 free_roam
 world::tick
+sky::may_be_held
 world::environment
 places::tick
 systems::tick

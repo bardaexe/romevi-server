@@ -54,8 +54,8 @@ A resource's script sees three kinds of names, and nothing else that ROME VI add
 
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
-| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `PausePage`, `PauseEntry`, `Area`, `ParticleEffect`, `InGameFunction`, `Recording`, `VoicePlayback`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
-| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `PauseMenu`, `Voice`, `Wardrobe`, `Textures` |
+| Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `PersonalVehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `PausePage`, `PauseEntry`, `Area`, `ParticleEffect`, `InGameFunction`, `Recording`, `VoicePlayback`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
+| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `PauseMenu`, `Voice`, `Wardrobe`, `Textures`, `LoadingScreen`, `SkyCamera` |
 | Natives | The game's own functions, by domain. | `Native.Ped.NAME(...)`, `player.Native.Ped.NAME(...)` | `Native` |
 
 Three more classes have objects but no global name, because a script never makes one itself:
@@ -2258,6 +2258,42 @@ says nothing about one, so there is no packet for it.
 - The game's own personal vehicles are items of the story character's inventory. No native adds or
   lists them, and in free roam the scripts that offer them do not run, so this class does not fill
   them. The icon is a `Blip`.
+
+### 3.51 `LoadingScreen` and `SkyCamera`
+
+What a join shows, in a resource's hands, for each player and at any time in play: the game's loading
+screen, and a camera above the map. They are two parts, each held by one resource, apart from each other and
+from the spawn. A server whose resources call neither shows what it always did.
+
+- `player.LoadingScreen` (`PlayerLoadingScreen`): `loadingScreen:Show({ text, limit })` and
+  `loadingScreen:Hide()`, promises, resolved once the player's game shows it or not;
+  `loadingScreen:SetText(text)`, `loadingScreen:IsShown()`, `loadingScreen:Release()`; `.Player`.
+- `player.SkyCamera` (`PlayerSkyCamera`):
+  `skyCamera:Rise({ position, height, angle, heading, seconds, limit })`,
+  `skyCamera:MoveTo(position, { height, angle, heading, seconds })` and
+  `skyCamera:Land(position?, { seconds })`, promises, resolved once the camera is there;
+  `skyCamera:GetState()` (`'down'`, `'rising'`, `'up'`, `'moving'`, `'landing'`),
+  `skyCamera:Release()`, `skyCamera:IsSupported()`; `.Player`.
+- The hooks for every player are the groups', the player first, as `Phone` has them:
+  `LoadingScreen.OnShown(player)`, `LoadingScreen.OnHidden(player)`, `SkyCamera.OnUp(player)`,
+  `SkyCamera.OnLanded(player)`.
+- A promise rejects with `gone`, `not-yours`, `unsupported`, `replaced`, `limit`, `timeout`, `not-up`,
+  `not-spawned` or `spectating`.
+
+**The server decides** (`world/sky/`, pure): who holds what until when. It sends a game its whole wish with a
+growing number, and the game answers with that number, whether the loading screen shows and where the camera is.
+A part ends with its resource, its player and its limit (120 seconds, at most 900); a line on the console says
+so, and the game's own course goes on. While a player's camera is held they are out of the world as a
+spectator is: hidden, frozen, unhurt, and no position of theirs is taken.
+
+**In the game** (`world/sky/`: `held.rs`, `kept.rs`, `flight.rs`) the camera is a script camera of the
+framework's own. The game's switch camera takes one place for each switch, and no height, angle or time.
+It takes the picture over where the switch camera has it. It comes down once the player stands at their place and
+the ground there is loaded, or after 30 seconds.
+
+**Older games.** The protocol's number stays 42. The server names `sky_camera` among the features' systems; a
+game that knows it answers `sky.support`, and only such a game is sent a wish. For any other the calls end with
+`unsupported` 15 seconds after the join at the latest, and at once from then on.
 
 ## 4. Natives
 

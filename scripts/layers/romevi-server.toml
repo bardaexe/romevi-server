@@ -52,6 +52,8 @@ world = ["log", "config", "world"]
 # Which players pass through each other (`player:SetCollidesWith`), and what each game is told.
 "world/collisions" = ["log", "config"]
 "world/screens" = ["log", "config"]
+# The loading screens and cameras over the sky resources hold, and what each game is told of them.
+"world/sky" = ["log", "config"]
 # Who carries whom (`player:Carry`): the checks of a carry, and what every game is told.
 "world/carries" = ["log", "config"]
 # Which players resources fastened to what (`player:AttachTo`), and what every game is told.

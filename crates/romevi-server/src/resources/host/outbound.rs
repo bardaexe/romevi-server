@@ -30,6 +30,7 @@ impl Host {
             let phoned = self.phone_outgoing();
             let driven = personalvehicle::outgoing(&mut self.runtime, self.world.as_ref());
             let screened = self.screens_outgoing();
+            let skied = self.sky_outgoing();
             if drained.is_empty()
                 && orders.is_empty()
                 && changes.is_empty()
@@ -38,6 +39,7 @@ impl Host {
                 && !phoned
                 && !driven
                 && !screened
+                && !skied
             {
                 break;
             }

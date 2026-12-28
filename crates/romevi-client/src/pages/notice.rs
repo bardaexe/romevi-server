@@ -19,6 +19,8 @@ use windows::Win32::Foundation::{COLORREF, RECT};
 use windows::Win32::Graphics::Gdi::*;
 use windows::core::w;
 
+use crate::platform::join::Cover;
+
 /// The panel's background: black, this opaque.
 const DIM: f32 = 0.72;
 
@@ -318,36 +320,66 @@ pub(crate) fn hide() {
     *UNTIL.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
-/// The switch's cover over the whole frame (`crate::frame::switch`): fully opaque.
+/// The plain cover over the whole frame (`crate::frame::switch`): fully opaque.
 const COVER_DIM: f32 = 1.0;
 
-/// The cover's words while a switch to another server is under way.
-static COVER: Mutex<Option<[String; 2]>> = Mutex::new(None);
+/// What a join, a switch or a leave says of itself, while it is under way.
+static WORDS: Mutex<Option<[String; 2]>> = Mutex::new(None);
 
-/// Cover the whole frame with `lines` (a switch to another server).
+/// Say `lines` over the cover of a join, a switch or a leave.
 pub(crate) fn cover(lines: [String; 2]) {
-    *COVER.lock().unwrap_or_else(|e| e.into_inner()) = Some(lines);
+    *WORDS.lock().unwrap_or_else(|e| e.into_inner()) = Some(lines);
 }
 
-/// The switch is over: the cover goes.
+/// The way is over: its words go.
 pub(crate) fn uncover() {
-    *COVER.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *WORDS.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
-/// The cover's words, while it is up.
-pub(crate) fn covered() -> Option<[String; 2]> {
-    COVER.lock().unwrap_or_else(|e| e.into_inner()).clone()
+/// The cover's words and their place, while there are any: those of a resource of the next server while
+/// it holds the join, or the line one of this server set over the loading screen.
+fn covered(now: Instant) -> Option<Shown> {
+    let place = match crate::platform::join::cover() {
+        Cover::Line => Place::Line,
+        Cover::Plain => Place::Whole,
+        Cover::Gone => return None,
+    };
+    if let Some(line) = crate::platform::sky::line() {
+        // The framework's own warnings come before a resource's line.
+        let warned = held().or_else(|| until().and_then(|_| notice(now)));
+        return Some(Shown {
+            lines: warned.unwrap_or([line, String::new()]),
+            place,
+        });
+    }
+    let words = WORDS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    // The plain cover stands in for a resource's loading screen too, which may say nothing.
+    let bare = place == Place::Whole && crate::platform::join::kept();
+    let lines = words.or_else(|| bare.then(Default::default))?;
+    Some(Shown {
+        lines: held().unwrap_or(lines),
+        place,
+    })
 }
 
 /// Where the framework's notice goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Place {
-    /// Over the whole frame (the switch's cover).
+    /// Over the whole frame (the plain cover).
     Whole,
+    /// One small line at the bottom, over the game's own loading screen.
+    Line,
     /// A panel in the middle.
     Middle,
     /// A strip in the top right corner, with one line: the player's own overlay's.
     Corner,
+}
+
+impl Place {
+    /// Whether nothing else of the framework's is shown beside it.
+    pub(crate) fn is_alone(self) -> bool {
+        matches!(self, Place::Whole | Place::Line)
+    }
 }
 
 /// What the framework shows as its notice now: its words and its place.
@@ -357,14 +389,9 @@ pub(crate) struct Shown {
     pub place: Place,
 }
 
-/// The cover while it is up (with the next server's words while a resource of it holds the
-/// join), else the notice at `now`, else the player's own overlay's.
+/// The cover while it is up, else the notice at `now`, else the player's own overlay's.
 pub(crate) fn shown(now: Instant) -> Option<Shown> {
-    covered()
-        .map(|lines| Shown {
-            lines: held().unwrap_or(lines),
-            place: Place::Whole,
-        })
+    covered(now)
         .or_else(|| {
             notice(now).map(|lines| Shown {
                 lines,
@@ -388,6 +415,7 @@ pub(crate) fn place(shown: &Shown, width: u32, height: u32) -> Panel {
             width,
             height,
         },
+        Place::Line => bottom_line(width, height),
         Place::Middle => panel(width, height),
         Place::Corner => corner(width, height),
     }
@@ -414,21 +442,51 @@ fn corner(width: u32, height: u32) -> Panel {
     }
 }
 
+/// The line at the bottom takes this share of the frame's width, and stands this many of its own heights
+/// over the frame's edge; it is as tall as the corner's strip, and its background this opaque.
+const LINE_SHARE: f32 = 0.6;
+const LINE_DIM: f32 = 0.45;
+
+fn bottom_line(width: u32, height: u32) -> Panel {
+    let tall = (height / STRIP_SHARE).max(MIN_STRIP_HEIGHT).min(height);
+    let wide = ((width as f32 * LINE_SHARE) as u32).min(width);
+    Panel {
+        x: (width - wide) / 2,
+        y: height - tall - tall.min(height - tall),
+        width: wide,
+        height: tall,
+    }
+}
+
+/// The two lines as one.
+fn as_one(lines: &[String; 2]) -> String {
+    let said: Vec<&str> = lines
+        .iter()
+        .map(String::as_str)
+        .filter(|line| !line.is_empty())
+        .collect();
+    said.join("  \u{b7}  ")
+}
+
+/// `text` alone on a strip, its letters as large as the strip and the text allow.
+fn strip(text: &str, (width, height): (u32, u32), dim: f32) -> Option<Vec<u8>> {
+    let line = Line {
+        text,
+        top: 0.0,
+        bottom: 1.0,
+        size: fitting(text, STRIP_LETTERS, width, height),
+        weight: FW_SEMIBOLD,
+    };
+    paint_lines(&[line], width, height, dim)
+}
+
 /// `shown`'s picture, `width` x `height`: the cover opaque, the notice dimmed.
 pub(crate) fn paint_shown(shown: &Shown, width: u32, height: u32) -> Option<Vec<u8>> {
     match shown.place {
         Place::Whole => paint_with(&shown.lines, COVER_LINES, (width, height), COVER_DIM),
         Place::Middle => paint_with(&shown.lines, LINES, (width, height), DIM),
-        Place::Corner => {
-            let line = Line {
-                text: &shown.lines[0],
-                top: 0.0,
-                bottom: 1.0,
-                size: STRIP_LETTERS,
-                weight: FW_SEMIBOLD,
-            };
-            paint_lines(&[line], width, height, DIM)
-        }
+        Place::Line => strip(&as_one(&shown.lines), (width, height), LINE_DIM),
+        Place::Corner => strip(&shown.lines[0], (width, height), DIM),
     }
 }
 
@@ -495,6 +553,20 @@ mod tests {
         };
         let pixels = paint_shown(&shown, strip.width, strip.height).expect("text");
         assert!(pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[1] > 200));
+    }
+
+    #[test]
+    fn the_line_under_the_loading_screen_is_small_and_low_and_says_both() {
+        let line = bottom_line(1920, 1080);
+        assert_eq!((line.width, line.height), (1152, 45));
+        assert!(line.y > 900 && line.y + line.height < 1080);
+        for (width, height) in [(200, 20), (100, 2000), (1, 1)] {
+            let line = bottom_line(width, height);
+            assert!(line.x + line.width <= width && line.y + line.height <= height);
+        }
+        let lines = ["Joining Vice".to_owned(), "Leaving the server".to_owned()];
+        assert_eq!(as_one(&lines), "Joining Vice  \u{b7}  Leaving the server");
+        assert_eq!(as_one(&hold_lines("Queue", None)), "Queue");
     }
 
     #[test]

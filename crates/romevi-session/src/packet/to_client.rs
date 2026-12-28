@@ -155,6 +155,10 @@ pub enum ToClient {
     /// Leave this page if it is open (`page:Close`).
     #[serde(rename = "ui.pause.close")]
     UiPauseClose { page: u32 },
+    /// What the server wishes of the loading screen and of the camera over the sky, whole
+    /// ([`crate::sky`]): only to a game that answered `sky.support`.
+    #[serde(rename = "sky")]
+    Sky(crate::sky::Wish),
     /// The anti-cheat's words for the player's PC, which the server and the framework pass on
     /// unread ([`crate::guard`], protocol 39).
     #[serde(rename = "guard.ask")]

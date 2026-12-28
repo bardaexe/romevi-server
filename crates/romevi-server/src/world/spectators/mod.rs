@@ -14,6 +14,9 @@
 //!   feed and lets them go; it lets go of all its spectators when it stops. A game that
 //!   reconnects starts outside the world again, as no spectator.
 //!
+//! Those a resource holds above with the camera over the sky (`crate::world::sky`) are left out of the
+//! world in the same way ([`Spectators::above`]); a player is one or the other.
+//!
 //! Pure rules: no clock, no sending.
 
 use std::collections::BTreeMap;
@@ -61,12 +64,16 @@ pub(crate) enum Refused {
     Bucket,
     /// What to follow is the player themselves, or a spectator.
     Unwatchable,
+    /// The player's camera is over the sky (`SkyCamera`).
+    Above,
 }
 
 /// Every spectator, by player.
 #[derive(Debug, Default)]
 pub(crate) struct Spectators {
     by_player: BTreeMap<PlayerId, Spectator>,
+    /// Those above, and the place their camera looks at; none: their own body.
+    above: BTreeMap<PlayerId, Option<[f32; 3]>>,
 }
 
 impl Spectators {
@@ -75,9 +82,24 @@ impl Spectators {
         self.by_player.get(&id)
     }
 
-    /// Whether player `id` is a spectator.
+    /// Whether player `id`'s body is out of the world: a spectator, or one held above.
     pub(crate) fn is(&self, id: PlayerId) -> bool {
-        self.by_player.contains_key(&id)
+        self.by_player.contains_key(&id) || self.above.contains_key(&id)
+    }
+
+    /// Whether player `id` is held above, and the place their camera looks at (none: themselves).
+    pub(crate) fn above(&self, id: PlayerId) -> Option<Option<[f32; 3]>> {
+        self.above.get(&id).copied()
+    }
+
+    /// Player `id` is held above, looking at `at`. Whether they were not before.
+    pub(crate) fn lift(&mut self, id: PlayerId, at: Option<[f32; 3]>) -> bool {
+        self.above.insert(id, at).is_none()
+    }
+
+    /// Player `id` is no longer held above.
+    pub(crate) fn lower(&mut self, id: PlayerId) {
+        self.above.remove(&id);
     }
 
     /// `owner` makes player `id` a spectator of `feed`, found at `at` now, or moves their feed.
@@ -90,6 +112,9 @@ impl Spectators {
     ) -> Result<bool, Refused> {
         if self.held_by_other(id, owner) {
             return Err(Refused::NotYours);
+        }
+        if self.above.contains_key(&id) {
+            return Err(Refused::Above);
         }
         let spectator = Spectator {
             owner: owner.to_owned(),
@@ -133,6 +158,7 @@ impl Spectators {
     /// follow them stay where they last saw them.
     pub(crate) fn forget(&mut self, id: PlayerId) {
         self.by_player.remove(&id);
+        self.above.remove(&id);
     }
 
     fn held_by_other(&self, id: PlayerId, owner: &str) -> bool {

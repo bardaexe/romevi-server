@@ -22,6 +22,7 @@ mod named;
 mod named_tests;
 pub(crate) mod own_ped;
 mod pool_handles;
+pub(crate) mod script_camera;
 mod seat_checks;
 mod window_checks;
 
