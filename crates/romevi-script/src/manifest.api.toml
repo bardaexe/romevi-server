@@ -184,3 +184,16 @@ it were on.
 """
 example = "compatible_mode 'on'"
 see = ["ref:manifest/scripts"]
+
+[[manifest]]
+name = "needs_mods"
+aliases = ["needs_mod"]
+takes = "list"
+summary = "Server mods the resource does not start without, by their ids in the server's `mods.toml`."
+description = """
+For a resource that uses a prop or a texture of a server mod. If the server does not have the mod,
+the resource does not start and the console names it. A resource can never add a mod: only the
+server's owner does, in `mods.toml`.
+"""
+example = "needs_mod 'benches'"
+see = ["ref:manifest/dependencies"]

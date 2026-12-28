@@ -33,6 +33,7 @@ fn start_checks(settings: &mut Settings) -> Result<usize> {
     } else {
         settings.listen()
     };
+    romevi_server::mods::tool::count(&settings.config_directory)?;
     let relays = RelaySettings::read(&settings.convars, settings.relay_secret.take())?;
     relays.check(settings.development, listen)?;
     if !settings.development && settings.license_key.is_none() {

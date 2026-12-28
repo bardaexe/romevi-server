@@ -115,6 +115,7 @@ impl Hub {
                 return Err(Error::Launcher);
             }
         }
+        self.check_mods(asked.lease)?;
         // The name the game sends counts only where nobody signs in: a development server's bots.
         let shown = match &signed {
             Some((_, name, _)) => name,
@@ -134,6 +135,9 @@ impl Hub {
     pub(crate) fn seat(&self, admitted: &Newcomer) -> Result<(PlayerId, u64, String), Error> {
         let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
         self.expire_lobby(&mut lobby);
+        // Again under the lobby's lock: the owner may have changed the mods since they were
+        // admitted, and whoever changes them empties the lobby under it.
+        self.check_mods(admitted.lease.as_deref())?;
         if let Some(profile) = admitted.profile
             && lobby
                 .seats

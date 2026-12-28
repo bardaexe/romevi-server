@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The files `romevi-server init` writes, and who may read the one with the secrets.
-use super::{CONFIG_FILE, PERMISSIONS_FILE, SECRETS_FILE, Settings};
+use super::{CONFIG_FILE, MODS_FILE, PERMISSIONS_FILE, SECRETS_FILE, Settings};
 use anyhow::Context;
 use std::{
     fs,
@@ -11,7 +11,7 @@ use std::{
 };
 
 /// The starter files `romevi-server init` writes, built into the program.
-const STARTERS: [(&str, &str); 3] = [
+const STARTERS: [(&str, &str); 4] = [
     (CONFIG_FILE, include_str!("../../../../server.example.toml")),
     (
         PERMISSIONS_FILE,
@@ -21,6 +21,7 @@ const STARTERS: [(&str, &str); 3] = [
         SECRETS_FILE,
         include_str!("../../../../secrets.example.toml"),
     ),
+    (MODS_FILE, include_str!("../../../../mods.example.toml")),
 ];
 /// Who may read secrets.toml where files have such permissions: its owner alone.
 #[cfg(unix)]

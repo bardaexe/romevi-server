@@ -17,6 +17,7 @@ use std::sync::{Arc, OnceLock};
 
 mod anticheat;
 mod exec;
+mod mods;
 mod permissions;
 mod players;
 mod reach;
@@ -46,6 +47,7 @@ pub static REGISTRY: Registry = Registry {
         permissions::TABLE,
         resources::TABLE,
         reach::TABLE,
+        mods::TABLE,
         settings::TABLE,
         world_events::TABLE,
         visibility::TABLE,
@@ -122,6 +124,10 @@ pub(super) fn run(shared: &Arc<Hub>, name: &str, args: &[&str]) -> Flow {
         },
         "resources" => resources(shared),
         "reach" => reach::reach(shared),
+        "mods" => mods::list(shared),
+        "mod_update" => mods::update(shared, args[0], args.get(1).copied()),
+        "mod_back" => mods::back(shared, args[0]),
+        "mods_apply" => mods::apply(shared, args.first().copied()),
         "relays" => reach::relays(shared),
         "sv_hostname" => hostname(shared, &args.join(" ")),
         "sv_maxclients" => slots(shared, args.first().copied()),

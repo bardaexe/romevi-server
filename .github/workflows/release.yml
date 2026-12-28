@@ -44,6 +44,7 @@ on:
       - rust-toolchain.toml
       - server.example.toml
       - permissions.example.toml
+      - mods.example.toml
       - secrets.example.toml
       - relay.example.toml
       - docs/HOSTING.md

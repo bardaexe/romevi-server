@@ -194,7 +194,7 @@ fn published_assets_serve_the_index_and_files_in_pieces_from_disk() {
     let big = resource_file(0x1F00, (ASSET_CHUNK as u32) * 2, 0, 7);
     write(&root, "stream/big.zdr", &big);
     let files = scan(&root, "", Rules::default()).unwrap();
-    let published = Published::build([("garage", files.as_slice())]).unwrap();
+    let published = Published::build([("garage", files.as_slice())], Extra::default()).unwrap();
     let frame = published.frame();
     let version = published.version().unwrap().to_owned();
     assert!(frame.starts_with("ASSETS ") && frame.ends_with(&version));

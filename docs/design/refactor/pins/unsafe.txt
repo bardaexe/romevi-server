@@ -1528,6 +1528,7 @@ romevi-mod: SAFETY: the title's thread waits.
 romevi-mod: SAFETY: this DLL's own handle.
 romevi-mod: SAFETY: this process, which has begun nothing yet that it would have to save.
 romevi-mod: SAFETY: two NUL-terminated texts that live through the call; no owner.
+romevi-mods: blocks 0, unsafe fn 0, unsafe impl 0
 romevi-natives: blocks 49, unsafe fn 6, unsafe impl 1
 romevi-natives: SAFETY: 0 is no object.
 romevi-natives: SAFETY: 0x78 bytes of the call's buffer.

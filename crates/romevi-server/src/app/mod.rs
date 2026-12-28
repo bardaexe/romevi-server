@@ -20,6 +20,7 @@ pub(crate) mod lobby;
 pub(crate) mod looks;
 mod models;
 pub(crate) mod moderation;
+pub(crate) mod mods;
 pub(crate) mod money;
 pub(crate) mod occlusion;
 pub(crate) mod owner_relay;

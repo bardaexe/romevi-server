@@ -8,6 +8,7 @@ mod development;
 mod inspect;
 mod keys;
 mod mind;
+mod mods;
 mod occlusion;
 mod serve;
 mod tone;
@@ -95,6 +96,7 @@ fn run(command: Option<Command>) -> Result<()> {
             print!("{}", romevi_server::asset_tools::survey_text(&found));
             Ok(())
         }
+        Some(Command::Mod(command)) => mods::run(command),
         Some(Command::Inspect { server, server_key }) => inspect(server, server_key),
         Some(Command::GuardHost { library }) => Ok(romevi_server::guard::run_host(&library)?),
         Some(Command::Bot(options)) => bot::run(options),

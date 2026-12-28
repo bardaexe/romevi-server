@@ -103,6 +103,28 @@ impl Hub {
         Ok(())
     }
 
+    /// Everyone's seat is taken, those kept for a player to come back too; each reads `why`.
+    pub(crate) fn empty(&self, why: &str) {
+        let mut lobby = self.lobby.lock().unwrap_or_else(|e| e.into_inner());
+        let seats: Vec<(PlayerId, u64)> = lobby
+            .seats
+            .iter()
+            .map(|(id, seat)| (*id, seat.connection))
+            .collect();
+        for (id, connection) in &seats {
+            // A seat kept for someone who may come back has no connection.
+            if *connection != 0 {
+                let shown = Some(why.to_owned());
+                self.removals.remove(*connection, Removal::Kick, shown);
+            }
+            lobby.remove(*id);
+        }
+        drop(lobby);
+        for (_, connection) in seats {
+            self.hang_up_saying(connection, Removal::Kick.close(), Some(why));
+        }
+    }
+
     /// Remove a player at a flag of the anti-cheat, as the owner's settings have it: a ban holds
     /// for their account whether they are still here or not. The log and the ban's record name
     /// the flag; the player is told no reason.

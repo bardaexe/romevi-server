@@ -17,7 +17,7 @@ pub(crate) mod settings;
 mod states;
 pub mod tools;
 
-pub(crate) use published::Published;
+pub(crate) use published::{Extra, Published, Served};
 pub(crate) use settings::{Rules, SETTINGS};
 pub(crate) use states::{Heard, States};
 

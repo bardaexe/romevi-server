@@ -62,12 +62,13 @@ const FILES: usize = 63;
 const TEXT: usize = 200;
 
 /// The lists a manifest fills, each with its singular form (`script 'a.lua'`).
-const LISTS: [(&str, &str); 5] = [
+const LISTS: [(&str, &str); 6] = [
     ("scripts", "script"),
     ("files", "file"),
     ("dependencies", "dependency"),
     ("replace", "replace"),
     ("maps", "map"),
+    ("needs_mods", "needs_mod"),
 ];
 
 /// The key of Pluto's compatible mode, and its two values.
@@ -79,13 +80,15 @@ const OFF: &str = "off";
 const TEXTS: [&str; 3] = ["description", "author", "version"];
 
 /// Every key a manifest has.
-pub const KEYS: [&str; 23] = [
+pub const KEYS: [&str; 25] = [
     "permissions",
     "replace",
     "data_files",
     "data_file",
     "maps",
     "map",
+    "needs_mods",
+    "needs_mod",
     "scripts",
     "script",
     "files",
