@@ -8,6 +8,10 @@
 //! ([`super::holds::holds`]) sets the framework's entries aside from the story's and notes them:
 //! a hold of the framework's that is no longer listed (a new session, a thread started again) is
 //! made again.
+//!
+//! That is how it reads when a listed category is held off the map. When it is switched on
+//! instead ([`super::categories::LISTED_MEANS`]), the same step lists every category with a
+//! switch on and takes the framework's entry off when its switches are all off.
 
 use std::collections::BTreeMap;
 
@@ -15,7 +19,7 @@ use romevi_game::holds::Holder;
 use romevi_session::features::Features;
 use serde_json::json;
 
-use super::categories::{Decision, category, decide, kept};
+use super::categories::{Decision, LISTED_MEANS, Listed, category, decide, kept};
 use super::holds::HOLDS;
 use crate::game::{Game, native};
 
@@ -84,17 +88,30 @@ pub(super) fn set_aside(
 pub(super) fn line(change: Change, features: &Features) -> String {
     let why = |hash: u32| match decide(hash, features) {
         Decision::Keep(why) => why,
-        Decision::Release => "its switch is on",
+        Decision::Release => match LISTED_MEANS {
+            Listed::Held => "its switch is on",
+            Listed::Enabled => "its switches are off",
+        },
     };
     match change {
-        Change::Hold(hash) => format!("places: holding {} (own): {}", category(hash), why(hash)),
+        Change::Hold(hash) => format!(
+            "places: {} {} (own): {}",
+            LISTED_MEANS.adding(),
+            category(hash),
+            why(hash)
+        ),
         Change::HoldAgain(hash) => format!(
             "places: the framework's own hold of {} was gone; held again ({})",
             category(hash),
             why(hash)
         ),
         Change::Release(hash) => {
-            format!("places: released {} (own): {}", category(hash), why(hash))
+            format!(
+                "places: {} {} (own): {}",
+                LISTED_MEANS.removed(),
+                category(hash),
+                why(hash)
+            )
         }
     }
 }

@@ -12,6 +12,10 @@
 //!   calling thread's entry, so a category stays held while another thread still holds it;
 //! - **the held categories**: the plain list `_GET_HELD_LOCATION_CATEGORY` reads, a `u32` each.
 //!
+//! "Held" is one of two readings: a listed category may instead be the category's world system
+//! switched on while it is listed. The lists read the same either way; which one the game means
+//! is decided in the game and kept by the framework's places (`LISTED_MEANS`), not here.
+//!
 //! Nothing here writes either list: a hold is released with the native, in the holder's own
 //! scope. A list that does not read as expected (a count above its capacity, a capacity out of
 //! reason, a pointer that cannot be read) is not this build's and gives nothing.

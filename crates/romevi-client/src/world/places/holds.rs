@@ -12,7 +12,7 @@ use romevi_game::holds::Holder;
 use romevi_game::image::Image;
 use romevi_game::script;
 
-use super::categories::{Decision, category, decide};
+use super::categories::{Decision, LISTED_MEANS, category, decide};
 use super::own::{Own, set_aside};
 use crate::game::native;
 use crate::game::natives::run;
@@ -60,7 +60,7 @@ pub(super) fn held_line(
             };
             let kept = match decide(holder.category) {
                 Decision::Release => String::new(),
-                Decision::Keep(why) => format!(", kept: {why}"),
+                Decision::Keep(why) => format!(", {}: {why}", LISTED_MEANS.leaving()),
             };
             format!(
                 "{} by thread {} ({thread}{kept})",
@@ -211,7 +211,8 @@ pub(crate) unsafe fn holds(image: &Image, framework: u32) {
     }
     if changed {
         tracing::info!(
-            "places: releasing {} holds, each in its holder's scope ({HOLD}(category, false))",
+            "places: {} {} holds, each in its holder's scope ({HOLD}(category, false))",
+            LISTED_MEANS.removing(),
             wanted.len()
         );
     }
@@ -253,18 +254,24 @@ pub(crate) unsafe fn holds(image: &Image, framework: u32) {
         return;
     }
     if changed {
-        tracing::info!(
-            "places: released {} categories the story held: {}",
-            released.len(),
-            released
-                .iter()
-                .map(|hash| category(*hash))
-                .collect::<Vec<_>>()
-                .join(", ")
-        );
+        log_released(&released);
     }
     // What is still held now: a released category still there did not take.
     log_left(&mut state, image, &released);
+}
+
+/// The categories the story listed that were just taken off its list.
+fn log_released(released: &[u32]) {
+    tracing::info!(
+        "places: {} {} categories the story held: {}",
+        LISTED_MEANS.removed(),
+        released.len(),
+        released
+            .iter()
+            .map(|hash| category(*hash))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
 }
 
 /// The categories still held after a release, logged when they change; a released one still
