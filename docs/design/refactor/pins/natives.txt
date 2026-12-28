@@ -80,6 +80,7 @@ src/gameui/groups.rs::close: _UNREGISTER_INTERACTION_GROUP/1
 src/gameui/groups.rs::ambient: _DISABLE_PED_AMBIENT_INTERACTIONS/2
 src/gameui/mod.rs::text_of: _CREATE_LOCALIZED_TEXT/3
 src/gameui/mod.rs::objective: _UILOG_CLEAR_CACHED_OBJECTIVE/0 UILOG_SET_CACHED_OBJECTIVE _UILOG_PRINT_CACHED_OBJECTIVE/1
+src/gameui/mod.rs::hold_controls: DISABLE_CONTROL_ACTION/3
 src/gameui/mod.rs::prompt: _UI_PROMPT_REGISTER_BEGIN/0 _UI_PROMPT_SET_TYPE/2 _UI_PROMPT_SET_TYPE/2 _UI_PROMPT_SET_CONTROL_ACTION/2 _UI_PROMPT_SET_STANDARD_MODE/2 _UI_PROMPT_REGISTER_END _UI_PROMPT_DELETE/1 _UI_PROMPT_SET_ENABLED/2
 src/gameui/mod.rs::plain: _REGISTER_STANDALONE_INTERACTION _UNREGISTER_STANDALONE_INTERACTION/1
 src/gameui/mod.rs::locate: GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS/3
@@ -91,11 +92,17 @@ src/gameui/mod.rs::take_down: _CLOSE_LIST_MENU/0 _TASK_CLEAR_LIST_MENU_ITEMS/0
 src/gameui/mod.rs::show: _INSERT_LIST_MENU_ITEM_WITH_SUBTEXT _INSERT_LIST_MENU_ITEM _UPDATE_LIST_MENU_ITEM_STATE/2 _SET_ENTITY_LIST_MENU_HIGHLIGHT/1 _OPEN_LIST_MENU_AT_COORDS/3
 src/gameui/mod.rs::highlight: _SET_ENTITY_LIST_MENU_HIGHLIGHT/1
 src/gameui/mod.rs::pressed: IS_CONTROL_JUST_PRESSED/2
-src/gameui/mod.rs::hold_controls: DISABLE_CONTROL_ACTION/3
 src/gameui/notices.rs::clear: _CLEAR_MESSAGE_REQUEST/2
 src/gameui/pause/mod.rs::events: IS_CONTROL_JUST_PRESSED/2
 src/gameui/pause/settings.rs::close: _CLOSE_ALL_UIAPPS/0
-src/ingame/screen_text/draw.rs::draw: _DRAW_SCRIPT_SPRITE_WITH_UV
+src/gameui/switcher/portraits.rs::step: _STREAMING_PRESET_REQUEST/1
+src/gameui/switcher/portraits.rs::photograph: _STREAMING_PRESET_ARE_ASSETS_READY/0 _STREAMING_PRESET_RENDER_CHARACTER
+src/gameui/switcher/portraits.rs::texture: _STREAMING_PRESET_GET_CHARACTER_TEXTURE/1
+src/gameui/switcher/state.rs::step: IS_ENTITY_DEAD/1
+src/gameui/switcher/state.rs::buttons: IS_CONTROL_JUST_PRESSED/2
+src/gameui/switcher/state.rs::draw: _GET_ASPECT_RATIO/0
+src/gameui/switcher/tiles.rs::around: _ANIMPOSTFX_PLAY_TAG FORCE_EXPOSURE_READBACK SET_AUDIO_FLAG/2
+src/ingame/screen_text/draw.rs::draw_sprite: _DRAW_SCRIPT_SPRITE_WITH_UV
 src/ingame/scripts.rs::take_back_fades: _REVOKE_SCREEN_FADE_OUT
 src/ingame/scripts.rs::give_back_own_ped: PLAYER_PED_ID
 src/net/telemetry/write.rs::batch: RVTM
@@ -347,6 +354,7 @@ src/world/systems/body_game.rs::restore_stamina: _RESTORE_PED_STAMINA/2
 src/world/systems/body_game.rs::ability_enabled: IS_SPECIAL_ABILITY_ENABLED/2
 src/world/systems/body_game.rs::set_ability_disabled: _SPECIAL_ABILITY_SET_DISABLED/3
 src/world/systems/controls.rs::calls: DISABLE_CONTROL_ACTION
+src/world/systems/controls.rs::tick: IS_CONTROL_PRESSED/2
 src/world/systems/doors.rs::lock: _SET_DOOR_FLAG_ENABLED/3
 src/world/systems/effects.rs::tick: IS_ENTITY_DEAD/1
 src/world/systems/law.rs::calls: _SET_FORCE_SUPPRESS_INCIDENTS _SET_INVESTIGATIONS_SUPPRESSED SET_CREATE_RANDOM_COPS SET_STUNT_JUMPS_CAN_TRIGGER

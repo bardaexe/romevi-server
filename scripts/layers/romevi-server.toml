@@ -43,7 +43,8 @@ world = ["log", "config", "world"]
 # The game's own street events: the owner's limits and the zones kept free of them.
 "world/events" = ["log", "config", "world/decisions", "world/routing", "world/entities"]
 "world/blasts" = ["log", "config", "world/checks", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
-"world/gameui" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
+# The character switcher keeps its pictures as the phone does.
+"world/gameui" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster", "world/phone"]
 "world/money" = ["log", "config", "world/decisions", "world/routing", "world/motion", "world/fights", "world/entities", "world/happening", "world/views", "world/roster"]
 "world/looks" = ["log", "config"]
 "world/marks" = ["log", "config"]

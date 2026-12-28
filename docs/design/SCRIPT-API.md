@@ -55,7 +55,7 @@ A resource's script sees three kinds of names, and nothing else that ROME VI add
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
 | Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `PersonalVehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `PausePage`, `PauseEntry`, `Area`, `ParticleEffect`, `InGameFunction`, `Recording`, `VoicePlayback`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
-| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `PauseMenu`, `Voice`, `Wardrobe`, `Textures`, `LoadingScreen`, `SkyCamera` |
+| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `CharacterSwitcher`, `PauseMenu`, `Voice`, `Wardrobe`, `Textures`, `LoadingScreen`, `SkyCamera` |
 | Natives | The game's own functions, by domain. | `Native.Ped.NAME(...)`, `player.Native.Ped.NAME(...)` | `Native` |
 
 Three more classes have objects but no global name, because a script never makes one itself:
@@ -2294,6 +2294,23 @@ the ground there is loaded, or after 30 seconds.
 **Older games.** The protocol's number stays 42. The server names `sky_camera` among the features' systems; a
 game that knows it answers `sky.support`, and only such a game is sent a wish. For any other the calls end with
 `unsupported` 15 seconds after the join at the latest, and at once from then on.
+
+### 3.52 `PlayerCharacterSwitcher` and `CharacterSwitcher`
+
+The characters a player may switch to, on the story's own key: `player.CharacterSwitcher`, as
+`player.Phone` is their phone. **New**, protocol 42 (older games have none and are never sent it:
+`IsSupported` is false). An entry is no object: it is only words, a skin and an id of the script's.
+No setting: a player with no entries has no switcher.
+
+- `switcher:Add({ id, name, line, skin, picture, locked, current })`: `true`, or `false` and
+  `'exists'`, `'limit'` (eight a player), `'not-png'`, `'too-large'` or `'gone'`.
+  `:Change(id, changes)` (false takes a field off), `:Remove(id)`, `:Clear()`, `:Get(id)`, `:All()`,
+  `:SetCurrent(id)`, `:GetCurrent()`.
+- `:Open()`, `:Close()`, `:IsOpen()`, `:IsSupported()`, `.Player`.
+- For all players, in the group: `CharacterSwitcher.OnChosen(fn(player, id))`, to the entry's resource
+  alone; it changes nothing by itself. `CharacterSwitcher.OnClosed(fn(player, reason))`.
+
+The portrait is made by the player's own game of the entry's skin; no picture leaves their PC.
 
 ## 4. Natives
 

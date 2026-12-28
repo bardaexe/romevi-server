@@ -296,6 +296,20 @@ pub enum ToServer {
         page: u32,
         reason: crate::gameui::Closed,
     },
+    /// This game has the character switcher the server announced
+    /// ([`crate::gameui::switcher::ANNOUNCED`]): sent once a session, `shows` when it can show it.
+    #[serde(rename = "ui.switcher.support")]
+    UiSwitcherSupport { shows: bool },
+    /// The character switcher is on the player's screen.
+    #[serde(rename = "ui.switcher.opened")]
+    UiSwitcherOpened,
+    /// It no longer is, why, and the entry the player chose, when they did.
+    #[serde(rename = "ui.switcher.closed")]
+    UiSwitcherClosed {
+        reason: crate::gameui::switcher::Left,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        key: Option<u32>,
+    },
     /// This game knows the loading screen and the camera over the sky as the server announced them
     /// ([`crate::sky::ANNOUNCED`]): sent once a session, `camera` when it can hold a camera of its own.
     #[serde(rename = "sky.support")]

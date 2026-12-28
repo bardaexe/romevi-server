@@ -281,8 +281,9 @@ are not names a resource can set for one player. The kinds of street event
 (`world_events_crimes` and the others) are names it can set.
 
 Some parts of the game are the same on every server and are no game system at all, so no
-resource can turn them on or off: the story's character switch wheel is always disabled, the
-game's "Explore Leonida" map entry is always removed, other players' bodies always show as their
+resource can turn them on or off: the story's own characters are never there to switch to (the
+switch's key shows [the characters a resource adds](character-switcher.md), and nothing without
+any), the game's "Explore Leonida" map entry is always removed, other players' bodies always show as their
 own games drew them, with the clips each body plays, and the game draws no names over players'
 heads. `player:SetGameSystem('character_wheel', true)` raises the same error as any other name
 that is no game system.

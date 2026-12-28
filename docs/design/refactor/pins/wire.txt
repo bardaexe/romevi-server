@@ -16,6 +16,7 @@ packet.to_client.ui_dialog_close	{"t":"ui.dialog.close","id":2}
 packet.to_client.ui_notice	{"t":"ui.notice","kind":"toast","title":"Bank","text":"Paid $5","ms":4000}
 packet.to_client.ui_notice_clear	{"t":"ui.notice.clear","kind":"tip"}
 packet.to_client.ui_objective	{"t":"ui.objective","text":"Find the car"}
+packet.to_client.guard_ask	{"t":"guard.ask","data":"AQID"}
 packet.to_client.ui_pause_entries	{"t":"ui.pause.entries","entries":[{"id":3,"label":"Garage","pages":[4,5],"in_settings":true}],"game":[{"name":"store","label":"Shop"}]}
 packet.to_client.ui_pause_page	{"t":"ui.pause.page","page":4,"serial":9,"title":"Garage","description":"Your cars","back":"Back","sections":[{"title":"My car","rows":[{"kind":"action","label":"Bring my car","description":"Costs $50.","disabled":true},{"kind":"choice","label":"Colour","value":2,"choices":["Red","Blue"]}]}],"tab":5}
 packet.to_client.ui_pause_forget	{"t":"ui.pause.forget","page":4}
@@ -23,6 +24,9 @@ packet.to_client.ui_pause_open	{"t":"ui.pause.open","page":4,"serial":9}
 packet.to_client.ui_pause_close	{"t":"ui.pause.close","page":4}
 packet.to_client.guard_ask	{"t":"guard.ask","data":"AQID"}
 packet.to_client.sky	{"t":"sky","serial":6,"screen":false,"text":"Choosing","camera":"up","at":[10.0,20.0,5.5],"height":400.0,"angle":60.0,"heading":90.0,"ms":4000}
+packet.to_client.ui_switcher	{"t":"ui.switcher","entries":[{"key":3,"name":"Maya","line":"Level 12","look":{"model":4660,"pieces":[5,6]},"picture":"a1b2","locked":"In prison","current":true}]}
+packet.to_client.ui_switcher_show	{"t":"ui.switcher.show","open":true}
+packet.to_client.ui_switcher_picture	{"t":"ui.switcher.picture","name":"a1b2","png":"iVBORw=="}
 packet.to_client.order.world	{"t":"order","order":"world","schema":2,"id":"0123456789abcdef0123456789abcdef","seconds":43200,"weather":669657108,"revision":7,"crowd":1.0,"traffic":0.5,"telemetry":true,"bucket":2,"frozen":true,"blend":{"from":916995460,"elapsed_ms":12000,"duration_ms":30000},"speed":60.0,"fuel_use":0.5}
 packet.to_client.order.features	{"t":"order","order":"features","schema":2,"revision":3,"mapRevealed":true,"places":{"banks":true,"gun_shops":false},"activities":true,"worldEvents":false,"systems":{"phone":false,"weapon_wheel":true},"voice":true}
 packet.to_client.order.spawn	{"t":"order","order":"spawn","x":1.25,"y":-2.5,"z":30.0,"heading":0.5,"token":"abababababababababababababababab"}
@@ -136,6 +140,9 @@ packet.to_server.ui_support	{"t":"ui.support","interactions":true,"menu":true,"n
 packet.to_server.ui_pause_selected	{"t":"ui.pause.selected","page":4,"serial":9,"row":0}
 packet.to_server.ui_pause_changed	{"t":"ui.pause.changed","page":4,"serial":9,"row":1,"value":10}
 packet.to_server.ui_pause_opened	{"t":"ui.pause.opened","page":4,"serial":9}
+packet.to_server.ui_switcher_support	{"t":"ui.switcher.support","shows":true}
+packet.to_server.ui_switcher_opened	{"t":"ui.switcher.opened"}
+packet.to_server.ui_switcher_closed	{"t":"ui.switcher.closed","reason":"chosen","key":3}
 packet.to_server.ui_pause_closed	{"t":"ui.pause.closed","page":4,"reason":"back"}
 packet.to_server.sky_support	{"t":"sky.support","camera":true}
 packet.to_server.sky_told	{"t":"sky.told","serial":6,"screen":false,"camera":"rising"}

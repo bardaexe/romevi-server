@@ -21,8 +21,8 @@
 //! Here: the world as the registry sees it (`view`), the registry and what it hands out
 //! (`registry`), and its parts: `interactions` (what resources made), `faces` (what each game is
 //! sent of them), `asking` (an option's `canInteract`), `uses` (a press, the list of options),
-//! `menus`, `dialogs`, `notices` and `pause` (the
-//! pause menu's entries and pages).
+//! `menus`, `dialogs`, `notices`, `pause` (the pause menu's entries and pages) and `switcher` (the
+//! characters a player may switch to).
 mod asking;
 mod dialogs;
 mod faces;
@@ -31,6 +31,7 @@ mod menus;
 mod notices;
 pub(crate) mod pause;
 mod registry;
+pub(crate) mod switcher;
 #[cfg(test)]
 mod tests;
 mod uses;

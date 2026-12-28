@@ -25,6 +25,7 @@ use crate::config::registry::{after_prefix, before_suffix, same_text};
 use crate::config::{Place, Setting, Takes, Value, place};
 use follows::OnTheirOwn;
 use romevi_session::Order;
+use romevi_session::gameui::switcher;
 use std::collections::BTreeMap;
 
 /// The order's schema.
@@ -329,7 +330,8 @@ impl Features {
             .map(|at| self.places[at])
     }
 
-    /// The order a game is sent, with `revision` (the server's clock, as the world's).
+    /// The order a game is sent, with `revision` (the server's clock, as the world's). It also
+    /// names the character switcher, which is no game system: how a game learns this server has it.
     pub(crate) fn order(&self, revision: u64) -> Order {
         let named = |list: &[(&str, bool)], values: &[bool]| -> BTreeMap<String, bool> {
             list.iter()
@@ -344,10 +346,14 @@ impl Features {
             places: named(&PLACES, &self.places),
             activities: self.activities,
             world_events: self.world_events,
-            // And that this server has the camera over the sky (`crate::world::sky`).
+            // And that this server has the camera over the sky (`crate::world::sky`) and the character
+            // switcher.
             systems: named(&SYSTEMS, &self.systems)
                 .into_iter()
-                .chain([(romevi_session::sky::ANNOUNCED.to_owned(), true)])
+                .chain([
+                    (romevi_session::sky::ANNOUNCED.to_owned(), true),
+                    (switcher::ANNOUNCED.to_owned(), true),
+                ])
                 .collect(),
             voice: self.voice,
         })
@@ -541,8 +547,10 @@ mod tests {
             panic!("the features' order");
         };
         assert_eq!(sent.schema, romevi_session::features::SCHEMA);
-        assert_eq!(sent.systems.len(), SYSTEMS.len() + 1);
+        assert_eq!(sent.systems.len(), SYSTEMS.len() + 2);
         assert!(sent.system(romevi_session::sky::ANNOUNCED));
+        assert!(sent.system(switcher::ANNOUNCED));
+        assert_eq!(features.switch(switcher::ANNOUNCED), None);
         assert!(!sent.system("phone"));
         for (name, default) in SYSTEMS.iter().skip(1) {
             assert_eq!(sent.system(name), *default, "{name}");

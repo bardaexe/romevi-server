@@ -81,8 +81,9 @@ combat = ["platform", "game", "world/registry", "world/others", "world/peds"]
 # through the runtime's bridge, as the voice's calls do.
 ingame = ["platform", "game", "world/registry", "pages", "voice!", "gfx", "world/map_props"]
 # Exception: gameui/mod.rs (GPL, not edited) asks the key prompts whether the game's own UI is
-# up (`prompts::native_ui`).
-gameui = ["platform", "game", "world/registry", "prompts"]
+# up (`prompts::native_ui`). The character switcher draws with the screen texts and makes its
+# portraits of a ped dressed as `world/look` dresses one.
+gameui = ["platform", "game", "world/registry", "prompts", "ingame", "world/look"]
 prompts = ["platform", "game", "world/registry"]
 # Exception: pages/files.rs routes what the server pushes (`deliver`): natives to run to the
 # natives' queue (`natives::request`), the game UI's words to the game UI (`gameui::deliver`);

@@ -129,6 +129,9 @@ impl Host {
             | ToServer::UiPauseChanged { .. }
             | ToServer::UiPauseOpened { .. }
             | ToServer::UiPauseClosed { .. }
+            | ToServer::UiSwitcherSupport { .. }
+            | ToServer::UiSwitcherOpened
+            | ToServer::UiSwitcherClosed { .. }
             | ToServer::UiSupport(_)) => self.take_ui(source, packet),
             // The phone: what the registry checks before resources hear it
             // (`crate::world::phone`).
@@ -277,6 +280,15 @@ impl Host {
                 registry.answered(source, id, choice);
             }),
             ToServer::UiSupport(support) => self.ui_support(source, support),
+            ToServer::UiSwitcherSupport { shows } => self.ui_report(|registry, _, _| {
+                registry.switcher.supports(source, shows);
+            }),
+            ToServer::UiSwitcherOpened => self.ui_report(|registry, _, _| {
+                registry.switcher.game_opened(source);
+            }),
+            ToServer::UiSwitcherClosed { reason, key } => self.ui_report(|registry, _, _| {
+                registry.switcher.game_closed(source, reason, key);
+            }),
             packet => self.ui_report(|registry, _, now| {
                 pause_report(&mut registry.pause, now, source, &packet);
             }),

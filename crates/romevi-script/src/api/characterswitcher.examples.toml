@@ -1,0 +1,169 @@
+# Examples of the entries characterswitcher.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:method/<Class>:<Name>`, `ref:hook/<Class>.<Name>`. Each is one table of a `title` and the
+# `lua` of a server script, written as the examples brief says (section 10 of the scripting API's
+# spec). `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/CharacterSwitcher"]]
+title = "Two characters to switch between"
+lua = '''
+Player.OnSpawned(function(player)
+    player.CharacterSwitcher:Add({ id = 'maya', name = 'Maya', skin = player:GetSkin(), current = true })
+    player.CharacterSwitcher:Add({ id = 'leo', name = 'Leo', line = 'Mechanic' })
+end)
+
+CharacterSwitcher.OnChosen(function(player, id)
+    player.CharacterSwitcher:SetCurrent(id)
+    print(player.Name, 'is', id, 'now')
+end)
+'''
+
+[["ref:class/PlayerCharacterSwitcher"]]
+title = "Offer a character while the player has none"
+lua = '''
+Player.OnSpawned(function(player)
+    local switcher = player.CharacterSwitcher
+    if #switcher:All() == 0 then
+        switcher:Add({ id = 'maya', name = 'Maya', skin = player:GetSkin(), current = true })
+    end
+end)
+'''
+
+[["ref:method/PlayerCharacterSwitcher:Add"]]
+title = "Add a character with a picture of your own"
+lua = '''
+local photo = Files.Read('photos/maya.png')
+
+Player.OnSpawned(function(player)
+    local added, why = player.CharacterSwitcher:Add({
+        id = 'maya',
+        name = 'Maya',
+        line = 'Police, Vice City',
+        picture = photo,
+    })
+    if not added then print('not added:', why) end
+end)
+'''
+
+[["ref:method/PlayerCharacterSwitcher:Change"]]
+title = "Lock a character for a while"
+lua = '''
+Command.Register('jail', function(player)
+    player.CharacterSwitcher:Change('leo', { locked = 'In prison' })
+    Thread.Wait(60000)
+    player.CharacterSwitcher:Change('leo', { locked = false })
+end)
+'''
+
+[["ref:method/PlayerCharacterSwitcher:Remove"]]
+title = "Delete a character"
+lua = '''
+Command.Register('forgetleo', function(player)
+    if player.CharacterSwitcher:Remove('leo') then
+        print(player.Name, 'has no Leo any more')
+    end
+end)
+'''
+
+[["ref:method/PlayerCharacterSwitcher:Clear"]]
+title = "Turn a player's switcher off"
+lua = '''
+Command.Register('nocharacters', function(player)
+    player.CharacterSwitcher:Clear()
+end)
+'''
+
+[["ref:method/PlayerCharacterSwitcher:Get"]]
+title = "Say whether a character is locked"
+lua = '''
+Command.Register('leo', function(player)
+    local leo = player.CharacterSwitcher:Get('leo')
+    if leo then print(leo.name, leo.locked and 'is locked' or 'is free') end
+end)
+'''
+
+[["ref:method/PlayerCharacterSwitcher:All"]]
+title = "List a player's characters"
+lua = '''
+Command.Register('characters', function(player)
+    for _, character in ipairs(player.CharacterSwitcher:All()) do
+        print(character.id, character.name)
+    end
+end)
+'''
+
+[["ref:method/PlayerCharacterSwitcher:SetCurrent"]]
+title = "Mark who the player is"
+lua = '''
+CharacterSwitcher.OnChosen(function(player, id)
+    player.CharacterSwitcher:SetCurrent(id)
+end)
+'''
+
+[["ref:method/PlayerCharacterSwitcher:GetCurrent"]]
+title = "Say who a player is"
+lua = '''
+Command.Register('whoami', function(player)
+    print(player.Name, 'is', player.CharacterSwitcher:GetCurrent() or 'nobody yet')
+end)
+'''
+
+[["ref:method/PlayerCharacterSwitcher:Open"]]
+title = "Open the switcher with a command"
+lua = '''
+Command.Register('switch', function(player)
+    local opened, why = player.CharacterSwitcher:Open()
+    if not opened then print('not opened:', why) end
+end)
+'''
+
+[["ref:method/PlayerCharacterSwitcher:Close"]]
+title = "Close it after ten seconds"
+lua = '''
+Command.Register('quick', function(player)
+    player.CharacterSwitcher:Open()
+    Thread.Wait(10000)
+    player.CharacterSwitcher:Close()
+end)
+'''
+
+[["ref:method/PlayerCharacterSwitcher:IsOpen"]]
+title = "Do nothing while it is open"
+lua = '''
+Command.Register('dance', function(player)
+    if player.CharacterSwitcher:IsOpen() then return end
+    print(player.Name, 'dances')
+end)
+'''
+
+[["ref:method/PlayerCharacterSwitcher:IsSupported"]]
+title = "Fall back to a command"
+lua = '''
+Player.OnSpawned(function(player)
+    Thread.Wait(5000)
+    if not player.CharacterSwitcher:IsSupported() then
+        print(player.Name, 'uses /switch instead')
+    end
+end)
+'''
+
+[["ref:hook/CharacterSwitcher.OnChosen"]]
+title = "Become the character"
+lua = '''
+local characters = {} -- id -> its skin
+
+CharacterSwitcher.OnChosen(function(player, id)
+    local skin = characters[id]
+    if skin then player:SetSkin(skin):Await() end
+    player.CharacterSwitcher:SetCurrent(id)
+end)
+'''
+
+[["ref:hook/CharacterSwitcher.OnClosed"]]
+title = "Ask again until they choose"
+lua = '''
+CharacterSwitcher.OnClosed(function(player, reason)
+    if reason == 'player' and not player.CharacterSwitcher:GetCurrent() then
+        player.CharacterSwitcher:Open()
+    end
+end)
+'''

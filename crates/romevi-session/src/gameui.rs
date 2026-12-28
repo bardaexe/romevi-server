@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The game's own UI for server resources (`Interaction`, `Menu`, `Dialog`, `player:Notify`, and
-//! the pause menu's entries and pages in [`pause`]):
+//! The game's own UI for server resources (`Interaction`, `Menu`, `Dialog`, `player:Notify`, the
+//! pause menu's entries and pages in [`pause`], and the character switcher in [`switcher`]):
 //! what the server sends a game to show and what the game reports back (the `ui.*` packets of
 //! [`crate::packet`]), with the limits both sides hold to.
 //!
@@ -12,6 +12,7 @@
 //! resource hears it.
 
 pub mod pause;
+pub mod switcher;
 
 use serde::{Deserialize, Serialize};
 

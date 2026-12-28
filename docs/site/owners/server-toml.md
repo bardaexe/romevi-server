@@ -731,8 +731,8 @@ model), and never during the moment a hit is shown on it: the flinch is the game
 ## Game systems
 
 Parts of the game every player has, each a switch like the places'. Defaults keep the game as
-players know it. The story's character switch wheel is always disabled: switching the story's
-characters has no meaning on a server, so it has no switch. A resource can turn any of them (and any
+players know it. The story's character switch has no switch here: its key shows the characters your
+resources give a player, and does nothing for a player with none. A resource can turn any of them (and any
 kind of place) on or off for one player with `player:SetGameSystem`, or for one routing bucket
 with `bucket:SetGameSystem`; what it sets wins over your switch there until the resource takes it
 back or stops.

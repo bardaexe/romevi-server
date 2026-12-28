@@ -17,7 +17,9 @@ use romevi_script::{Runtime, ScriptPlayer};
 use romevi_session::PlayerId;
 use romevi_session::entity::EntityId;
 
-use super::api::{dialog, interaction, menu, notice, pauseentry, pausemenu, pausepage};
+use super::api::{
+    characterswitcher, dialog, interaction, menu, notice, pauseentry, pausemenu, pausepage,
+};
 use crate::app::Hub;
 use crate::world::entities::{Entity, distance};
 use crate::world::gameui::pause;
@@ -173,6 +175,7 @@ fn install(runtime: &mut Runtime, ui: Ui, world: Option<Weak<Hub>>) {
         pausepage::primitives(&primitives)?;
         pauseentry::primitives(&primitives)?;
         pausemenu::primitives(&primitives)?;
+        characterswitcher::primitives(&primitives)?;
         p.set("ui", table)
     });
 }

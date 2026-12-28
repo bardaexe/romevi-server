@@ -269,7 +269,8 @@ begun, `romevi-client/src/world/systems/` carries them out from the frame (right
 places' step):
 
 - **Keys** (`controls.rs`): `phone`, `phone_camera`, `weapon_wheel` and `emote_wheel` off,
-  and the story's character wheel always (it is no game system since protocol 30), run
+  and the story's character wheel always (it is no game system since protocol 30; the switcher of
+  resources, `gameui/switcher/`, reads its key before it is disabled), run
   `DISABLE_CONTROL_ACTION(0, action, true)` every frame for
   `INPUT_PHONE` (`0x4CF871D0`), `INPUT_PHONE_CAMERA_TAP` (`0x360F061B`), `INPUT_OPEN_WHEEL_MENU`
   (`0xAC4BD4F1`), `INPUT_CHARACTER_WHEEL` (`0x972F8D1E`) and `INPUT_OPEN_EMOTE_WHEEL`
@@ -568,6 +569,54 @@ the address of its own 16 bytes holding the entity (`game/calls.rs`, `Game::dele
 animation native, `PLAY_ENTITY_SCRIPTED_ANIM(entity, &block)`, is called the same way, with
 the framework's own 0x90-byte block (`spawn::ScriptedAnim`; its fields are in
 [NATIVES-TRACED.md](../design/NATIVES-TRACED.md#the-animation-block)).
+
+## The character switch and the game's portraits
+
+The game's switch is a part of its HUD page (`hud`), in the bottom right corner: two square tiles side
+by side, each with a portrait, a line and a ground that are light when the tile is marked, and a dark
+cover when it is not to be had. The page fades them in and out and blurs what is behind them. Every
+part of a tile is bound to a field of `UiHudDataProvider._characterSwitchData`, an object the scripts
+give the UI. A tile's picture is a texture dictionary and a texture, so any picture in the game's store
+can be on it. What is fixed is the number: the page has two tiles, written out one by one, and the
+object has one set of fields for each, named for the story's two characters. There is no list, no
+count and no name in either. (The game has the same tile as a component of its own,
+`character_switch_single`, bound to nobody. No page uses it.)
+
+So a server's characters are on the game's own tiles (`romevi-game/src/ui/switch_tiles/`, used by
+`gameui/switcher/tiles.rs`), on the story's key (`INPUT_CHARACTER_WHEEL`), and more than two take
+turns on them:
+
+- The object is found by its name in the UI's table of sources, and followed with the game's own
+  function, since the scripts' memory may move it. Each field written is told to the UI, as the
+  scripts do. The classes of both objects are checked every time.
+- `_visibleSwitchCharacters` is 3: 0 and 1 hide a tile, and 2 puts the mark of the story's two
+  characters' relationship between them.
+- The story's script fills the tiles or takes them down every frame. Two of its functions are made to
+  return at once, on a server only (`switch_tiles/story.rs`), checked as the held respawn is.
+- The page has no names. The highlighted character's name and line are drawn by us left of the tiles.
+- The screen effect and the lowered sound of an open switch are the story's. Its slowed time is not
+  there, because the world is everybody's.
+- With `game_hud` off, or where a check fails, the same two tiles are drawn by us, without the blur
+  (`switcher: drawn by us`).
+
+Read from the game's files and scripts on 2026-12-28, and the object was read in the running game.
+**Not yet seen**: our characters on the tiles, and which mood the mark under a tile shows then (we ask
+for the neutral one).
+
+Its portraits are the game's own. `_STREAMING_PRESET_REQUEST(0xE5D3FEB6)`, then, once
+`_STREAMING_PRESET_ARE_ASSETS_READY()`, `_STREAMING_PRESET_RENDER_CHARACTER(name, ped, variant)`
+photographs a ped; `_STREAMING_PRESET_GET_CHARACTER_TEXTURE(name)` gives 0 until the picture is
+there, then a key that the sprite natives take with the texture `0xA6700457`. Seen in the game on
+2026-12-28:
+
+- `name` is any number: it need not be a character of the story's.
+- Any ped works, the player's own too, and one that `SET_ENTITY_VISIBLE` hides.
+- The picture is square: head and shoulders in studio light, with nothing behind them.
+- Variant 1 gave one in seconds. The one order with variant 0 had given none after twenty.
+
+Not yet seen: whether a picture outlives its ped. The switcher asks for the texture again as it
+draws, says in the log when one is gone (`switcher: the game lost the portrait`), makes it again
+twice, and then shows its outline.
 
 ## Which bone a hit struck
 

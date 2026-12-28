@@ -66,6 +66,7 @@ fn every_example_resource_starts_without_an_error_or_a_warning() {
             "armory",
             "atm-page",
             "atm-screen",
+            "characters",
             "chat",
             "coffee-shop",
             "compatible",

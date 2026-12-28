@@ -10,6 +10,7 @@ pub(super) mod arrival;
 pub(super) mod assets;
 pub(super) mod blip;
 pub(super) mod bucket;
+pub(super) mod characterswitcher;
 pub(super) mod database;
 pub(super) mod dialog;
 pub(super) mod door;

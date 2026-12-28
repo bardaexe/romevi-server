@@ -53,6 +53,9 @@ use pages::{page_name, pages};
 #[path = "wire_pins/parts.rs"]
 mod parts;
 use parts::{function, row, sky};
+#[path = "wire_pins/screens.rs"]
+mod screens;
+use screens::screens;
 #[path = "wire_pins/to_server.rs"]
 mod to_server;
 #[path = "wire_pins/voice.rs"]
@@ -93,6 +96,9 @@ fn to_client_name(packet: &ToClient) -> &'static str {
         ToClient::UiPauseForget { .. } => "ui_pause_forget",
         ToClient::UiPauseOpen { .. } => "ui_pause_open",
         ToClient::UiPauseClose { .. } => "ui_pause_close",
+        ToClient::UiSwitcher { .. } => "ui_switcher",
+        ToClient::UiSwitcherShow { .. } => "ui_switcher_show",
+        ToClient::UiSwitcherPicture(_) => "ui_switcher_picture",
         ToClient::Sky(_) => "sky",
         ToClient::Order(_) => "order",
         ToClient::GuardAsk { .. } => "guard_ask",
@@ -143,6 +149,9 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::UiPauseChanged { .. } => "ui_pause_changed",
         ToServer::UiPauseOpened { .. } => "ui_pause_opened",
         ToServer::UiPauseClosed { .. } => "ui_pause_closed",
+        ToServer::UiSwitcherSupport { .. } => "ui_switcher_support",
+        ToServer::UiSwitcherOpened => "ui_switcher_opened",
+        ToServer::UiSwitcherClosed { .. } => "ui_switcher_closed",
         ToServer::SkySupport { .. } => "sky_support",
         ToServer::SkyTold(_) => "sky_told",
         ToServer::Spawned(_) => "spawned",
@@ -305,49 +314,6 @@ fn to_client() -> Vec<ToClient> {
         ToClient::UiObjective {
             text: Some("Find the car".into()),
         },
-        ToClient::UiPauseEntries {
-            entries: vec![gameui::pause::Entry {
-                id: 3,
-                label: "Garage".into(),
-                pages: vec![4, 5],
-                in_settings: true,
-            }],
-            game: vec![gameui::pause::GameEntry {
-                name: "store".into(),
-                hidden: false,
-                label: Some("Shop".into()),
-            }],
-        },
-        ToClient::UiPausePage(gameui::pause::Page {
-            page: 4,
-            serial: 9,
-            title: "Garage".into(),
-            description: "Your cars".into(),
-            back: "Back".into(),
-            sections: vec![gameui::pause::Section {
-                title: "My car".into(),
-                rows: vec![
-                    gameui::pause::Row {
-                        kind: gameui::pause::RowKind::Action,
-                        label: "Bring my car".into(),
-                        description: "Costs $50.".into(),
-                        disabled: true,
-                        ..Default::default()
-                    },
-                    gameui::pause::Row {
-                        kind: gameui::pause::RowKind::Choice,
-                        label: "Colour".into(),
-                        value: 2,
-                        choices: vec!["Red".into(), "Blue".into()],
-                        ..Default::default()
-                    },
-                ],
-            }],
-            tab: Some(5),
-        }),
-        ToClient::UiPauseForget { page: 4 },
-        ToClient::UiPauseOpen { page: 4, serial: 9 },
-        ToClient::UiPauseClose { page: 4 },
         ToClient::GuardAsk {
             data: "AQID".into(),
         },
@@ -355,7 +321,7 @@ fn to_client() -> Vec<ToClient> {
 }
 
 fn pin_packets(pins: &mut Pins) {
-    for packet in to_client().into_iter().chain([sky()]) {
+    for packet in to_client().into_iter().chain(screens()).chain([sky()]) {
         let bytes = packet.encode().unwrap();
         assert_eq!(ToClient::decode(&bytes).unwrap(), packet);
         let text = String::from_utf8(bytes).unwrap();

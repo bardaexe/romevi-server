@@ -504,7 +504,7 @@ was added, and nothing else renamed.
 | `map_idle_entry` | The game's own "Explore Leonida" entry is never on the map |
 | `body_poses` | Other players' bodies show as their own games drew them |
 | `body_pose_clips` | The clips each player's body plays go with its pose and play on their stand-ins |
-| `character_wheel` | The story's character switch wheel is disabled, always: no resource can turn it on |
+| `character_wheel` | The story's character switch is disabled, always; its key shows the characters a resource adds ([The character switcher](character-switcher.md)) |
 
 | Where | What changed | What you do |
 | --- | --- | --- |

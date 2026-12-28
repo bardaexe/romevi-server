@@ -18,7 +18,8 @@ A resource can use the game's own UI, in the game's own look, without a page of 
 - **Notices**: the game's toasts, tips, cards and banners, and its objective line.
 
 To put pages of your own in the game's pause (Esc) menu, with switches, gauges and choices each
-player sets for themselves, see [The pause menu](pause-menu.md).
+player sets for themselves, see [The pause menu](pause-menu.md). To let players switch between characters of
+yours on the story's own key, see [The character switcher](character-switcher.md).
 
 The server decides everything. A player's game shows what the server sends and reports only
 what the player did: "interaction 12 was used", "row 3 of menu opening 40 was chosen". The server
