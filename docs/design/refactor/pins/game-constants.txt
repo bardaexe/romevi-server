@@ -562,6 +562,7 @@ src/crashes/parts.rs: 0x4BFF4
 src/crashes/parts.rs: 0x50367EC
 src/crashes/parts.rs: 0xC69488
 src/crashes/parts.rs: 0x31F50
+src/crashes/parts.rs: 0x11622F
 src/crashes/parts.rs: const MANY_ABOUT: &str = "many cars and people made and removed, not on demand (seen once)"
 src/crashes/parts.rs: const FAR_MOVE: &str = "seconds after a far move of the player, not on demand (seen once)"
 src/crashes/parts.rs: const READ_ONLY: &str = "not seen
@@ -2760,6 +2761,7 @@ src/guards/missing_parts.rs: const COLOUR: &str = "timed-colour-no-variants"
 src/guards/missing_parts.rs: const STREAM_ADD: &str = "stream-reference-add-dead-head"
 src/guards/missing_parts.rs: const JOB_WAIT: &str = "job-wait-slots-full"
 src/guards/missing_parts.rs: const LOADING: &str = "loading-screen-before-buffers"
+src/guards/missing_parts.rs: const LAYERS: &str = "freed-part-layers"
 src/guards/missing_parts.rs: const COUNTED: usize = CRASHES.len()
 src/guards/missing_parts.rs: const NO_SLEEP: &str = "no sleep to wait with"
 src/guards/mod.rs: const NO_LOCKS: &str = "no memory for its locks"
@@ -3162,6 +3164,51 @@ src/guards/owners.rs: const HANDLE_AT: usize = 0x82_1437
 src/guards/owners.rs: const HANDLE_PAGE_END: usize = 4
 src/guards/owners.rs: const HANDLE_MARK: usize = 51
 src/guards/owners.rs: const HANDLE_END: usize = 0x82_1471
+src/guards/part_layers.rs: 0x116216
+src/guards/part_layers.rs: 0x11622F
+src/guards/part_layers.rs: 0x48
+src/guards/part_layers.rs: 0x8B
+src/guards/part_layers.rs: 0x71
+src/guards/part_layers.rs: 0x70
+src/guards/part_layers.rs: 0x8B
+src/guards/part_layers.rs: 0x7E
+src/guards/part_layers.rs: 0x04
+src/guards/part_layers.rs: 0x48
+src/guards/part_layers.rs: 0x85
+src/guards/part_layers.rs: 0xFF
+src/guards/part_layers.rs: 0x74
+src/guards/part_layers.rs: 0x2A
+src/guards/part_layers.rs: 0x11624C
+src/guards/part_layers.rs: 0x31
+src/guards/part_layers.rs: 0xC0
+src/guards/part_layers.rs: 0x48
+src/guards/part_layers.rs: 0x83
+src/guards/part_layers.rs: 0xC4
+src/guards/part_layers.rs: 0x20
+src/guards/part_layers.rs: 0x48
+src/guards/part_layers.rs: 0x85
+src/guards/part_layers.rs: 0xF6
+src/guards/part_layers.rs: 0x50
+src/guards/part_layers.rs: 0x58
+src/guards/part_layers.rs: 0x48
+src/guards/part_layers.rs: 0x8B
+src/guards/part_layers.rs: 0x46
+src/guards/part_layers.rs: 0xF8
+src/guards/part_layers.rs: 0x8B
+src/guards/part_layers.rs: 0x06
+src/guards/part_layers.rs: 0x39
+src/guards/part_layers.rs: 0x46
+src/guards/part_layers.rs: 0x04
+src/guards/part_layers.rs: 0x77
+src/guards/part_layers.rs: 0x31
+src/guards/part_layers.rs: 0xFF
+src/guards/part_layers.rs: const LAYERS_AT: usize = 0x11_6216
+src/guards/part_layers.rs: const LAYERS_FAULT: usize = 0x11_622F
+src/guards/part_layers.rs: const LIST_LOAD: usize = 4
+src/guards/part_layers.rs: const LAYERS_NOTHING: usize = 0x11_624C
+src/guards/part_layers.rs: const PUSH_RAX: u8 = 0x50
+src/guards/part_layers.rs: const POP_RAX: u8 = 0x58
+src/guards/part_layers.rs: const ABOVE: u8 = 0x77
 src/guards/parts.rs: 0x24F5752
 src/guards/parts.rs: 0x4C
 src/guards/parts.rs: 0x8B

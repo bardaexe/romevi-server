@@ -19,6 +19,7 @@ pub(crate) enum Register {
     Rax = 0,
     Rcx = 1,
     Rdx = 2,
+    Rdi = 7,
     R12 = 12,
     R14 = 14,
 }
