@@ -384,7 +384,7 @@ fn stand_tall(game: &Game, ped: u128, shown: &Shown) -> bool {
 
 /// The preview person stays where it is put, out of sight until it is dressed: the
 /// framework's, frozen, invincible, passed through.
-fn still(game: &Game, ped: u128) {
+pub(super) fn still(game: &Game, ped: u128) {
     let value = entity(ped);
     game.run(
         native!("SET_ENTITY_AS_MISSION_ENTITY"),

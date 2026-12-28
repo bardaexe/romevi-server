@@ -18,6 +18,7 @@ fn told_again(packet: &ToServer) -> Option<&'static str> {
         ToServer::Aim { .. } => Some("combat::aim"),
         ToServer::AmmoType { .. } | ToServer::AmmoReport { .. } => Some("combat::ammo"),
         ToServer::UiSupport(_) => Some("gameui"),
+        ToServer::UiSwitcherSupport { .. } => Some("gameui::switcher"),
         ToServer::PhoneSupport(_) | ToServer::PhoneState { .. } => Some("world::phone"),
         ToServer::AssetsState(_) => Some("assets"),
         ToServer::EventReport(_) => Some("world::events, whether this game can host"),
@@ -60,6 +61,8 @@ fn told_again(packet: &ToServer) -> Option<&'static str> {
         | ToServer::UiPauseChanged { .. }
         | ToServer::UiPauseOpened { .. }
         | ToServer::UiPauseClosed { .. }
+        | ToServer::UiSwitcherOpened
+        | ToServer::UiSwitcherClosed { .. }
         | ToServer::Spawned(_)
         | ToServer::PhoneEvent(_)
         | ToServer::LookMade { .. }

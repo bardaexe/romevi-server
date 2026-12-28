@@ -26,7 +26,7 @@ mod filling;
 mod models;
 mod part_hooks;
 mod parts;
-mod pictures;
+pub(crate) mod pictures;
 mod registry;
 mod reports;
 mod stock;

@@ -16,7 +16,7 @@ use std::sync::Mutex;
 use romevi_game::ui::screen_text::Texts;
 use serde_json::Value;
 
-pub(crate) use draw::tick;
+pub(crate) use draw::{draw_now, draw_sprite, tick};
 
 /// The texts, and what the log was last told of letters left out.
 struct Screen {

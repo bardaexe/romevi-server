@@ -13,6 +13,7 @@ use serde_json::json;
 use std::time::{Duration, Instant};
 
 mod pause;
+mod switcher;
 
 /// A host running `server` as resource `shop`, with player 1 joined and spawned.
 fn shop(fixture: &Fixture, server: &str) -> Host {

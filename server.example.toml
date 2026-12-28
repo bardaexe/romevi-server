@@ -263,8 +263,8 @@ real_estate = false
 # --- Game systems -----------------------------------------------------------------------
 
 # Parts of the game every player has, on or off. A resource can change one for one player
-# (player:SetGameSystem). The story's character wheel is always disabled, and other players'
-# bodies always show as their own games drew them.
+# (player:SetGameSystem). The character switch shows the characters your resources add, and nothing
+# without any. Other players' bodies always show as their own games drew them.
 
 [game]
 weapon_wheel = true

@@ -179,8 +179,9 @@ phone is as you left it, with everything in it.
 A server may turn off the phone, the weapon and emote wheels and other parts of the game, for
 everyone or for you alone (in a lobby, say, or while you do a job). The key that opens such a part
 then does nothing. A server can also take the icons of cash machines, shops, property, stunt
-jumps, collectibles and photo ops off your map. The story's character wheel is off on most
-servers, and the game's wanted level and police are off unless the server turns them on.
+jumps, collectibles and photo ops off your map. The key that switches
+characters in the story shows the characters the server gives you, and does nothing on a server
+without any. The game's wanted level and police are off unless the server turns them on.
 
 A server may also give you a **combat roll**: while you aim, press Jump (Space, or the pad's A)
 and you roll the way you are moving, your weapon still pointed where you aimed. The roll stops at
