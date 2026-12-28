@@ -66,7 +66,8 @@ pub enum ToHost {
     },
     /// The view goes (its page and its picture's memory).
     ViewClose { view: u32 },
-    /// `SetNuiFocus`.
+    /// `Nui.SetFocus`: the resource's page is given the keyboard (`focus`), the mouse (`cursor`)
+    /// or both; neither gives them back.
     Focus {
         resource: String,
         focus: bool,

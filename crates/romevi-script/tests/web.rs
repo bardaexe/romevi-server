@@ -515,3 +515,34 @@ fn a_presence_is_one_table_for_a_player_or_everyone() {
     assert!(runtime.presence(3).is_none());
     clean(&runtime);
 }
+
+/// `Nui.SetFocus(player, false, true)` gives the page the mouse alone; `(player, false)` gives
+/// everything back. A stopped resource's wish for the mouse does not go out.
+#[test]
+fn a_page_may_be_given_the_mouse_alone_and_a_stop_takes_that_wish_back() {
+    let mut runtime = started(&[(
+        "map",
+        r#"
+            Event.On('map:point', function() Nui.SetFocus(3, false, true) end)
+            Event.On('map:done', function() Nui.SetFocus(3, false) end)
+        "#,
+    )]);
+    runtime.set_players(&[player(3)]);
+    runtime.drain();
+    let focus = |out: &[Outbound]| -> Vec<(bool, bool)> {
+        out.iter()
+            .filter_map(|out| match out {
+                Outbound::NuiFocus { focus, cursor, .. } => Some((*focus, *cursor)),
+                _ => None,
+            })
+            .collect()
+    };
+    runtime.fire("event map:point", &[]);
+    runtime.fire("event map:done", &[]);
+    assert_eq!(focus(&runtime.drain()), [(false, true), (false, false)]);
+    runtime.fire("event map:point", &[]);
+    runtime.stop("map").unwrap();
+    runtime.drop_focus("map");
+    assert!(focus(&runtime.drain()).is_empty());
+    clean(&runtime);
+}

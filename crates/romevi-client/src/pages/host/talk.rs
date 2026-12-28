@@ -14,7 +14,7 @@ use romevi_session::{
     resource::hash,
 };
 
-use super::holders::Holder;
+use super::holders::{Grip, Holder};
 use super::process::{Out, Shown, nui};
 
 /// The most page callbacks taken at once.
@@ -138,13 +138,14 @@ pub fn deliver(packet: ToClient) -> bool {
             cursor,
         } => {
             if let Ok(mut focused) = nui.focus.holders.lock() {
-                let page = Holder::Page(resource.clone());
                 if focus {
                     nui.pressed.store(0, Ordering::Release);
-                    focused.give(page, cursor);
-                } else {
-                    focused.take(&page);
                 }
+                let grip = Grip {
+                    keys: focus,
+                    cursor,
+                };
+                focused.give(Holder::Page(resource.clone()), grip);
             }
             nui.refocus();
             nui.send(ToHost::Focus {

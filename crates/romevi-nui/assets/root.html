@@ -155,19 +155,16 @@ window.__nui = (function () {
       if (state.waiting.length >= WAITING) state.waiting.shift();
       state.waiting.push(data);
     },
+    // A page may be given the mouse alone: it takes the clicks and lies above the others, and the
+    // keys stay with the holders (the game has them when there are none).
     focus: function (name, focus, cursor) {
       var frame = frames[name];
       if (!frame) return;
-      frame.style.pointerEvents = focus && cursor ? 'auto' : 'none';
-      if (focus) {
-        without(name);
-        holders.push(name);
-        frame.style.zIndex = String(++top + (name.indexOf(OURS) === 0 ? ABOVE : 0));
-        turn();
-      } else {
-        without(name);
-        if (focused === name) turn();
-      }
+      frame.style.pointerEvents = cursor ? 'auto' : 'none';
+      if (focus || cursor) frame.style.zIndex = String(++top + (name.indexOf(OURS) === 0 ? ABOVE : 0));
+      without(name);
+      if (focus) holders.push(name);
+      if (focus || focused === name) turn();
     },
     names: function () { return Object.keys(frames); },
     // What pages said of the keys they had since the last call, a line each.

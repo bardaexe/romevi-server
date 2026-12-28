@@ -3,8 +3,8 @@
 
 //! The frame holder (`assets/root.html`'s `__nui`), run in Node with a stand-in for the browser:
 //! a page given the keys before it has loaded gets them again once it is in, a page without the
-//! keys is not given them by loading, and the page before has them again when the last gives them
-//! back. Skipped, with a note, where `node` is not installed.
+//! keys is not given them by loading, the page before has them again when the last gives them
+//! back, and a page given the mouse alone takes the clicks and leaves the keys where they were. Skipped, with a note, where `node` is not installed.
 use std::{path::PathBuf, process::Command};
 
 const ROOT: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/root.html"));
@@ -76,6 +76,14 @@ assert.ok(Number(menu.style.zIndex) > Number(hud.style.zIndex), 'the last given 
 assert.ok(Number(question.style.zIndex) > Number(menu.style.zIndex),
   'a resource\'s page never lies over a question of the framework');
 assert.strictEqual(question.style.pointerEvents, 'auto', 'and the question keeps its clicks');
+// A page given the mouse alone takes the clicks and lies above, and the keys stay where they were.
+nui.focus('hud', false, true);
+assert.strictEqual(hud.style.pointerEvents, 'auto', 'the mouse alone takes the clicks');
+assert.ok(Number(hud.style.zIndex) > Number(menu.style.zIndex), 'and lies above');
+assert.strictEqual(hud.given, 3, 'it is not given the keys');
+assert.strictEqual(menu.taken, 1, 'the page that has the keys keeps them');
+nui.focus('hud', false, false);
+assert.strictEqual(hud.style.pointerEvents, 'none', 'given back, it takes no clicks');
 console.log('root ok');
 "#;
 
