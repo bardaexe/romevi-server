@@ -23,11 +23,11 @@
 //! by another object of the game's whose words pass both tests.
 //!
 //! Put in by a near jump (`near_jumps`), over the bytes below and only while the bytes after
-//! them and at the way out are this build's too. None of it was read in this build's own image
-//! yet: that the function and its bytes are as described, that nothing branches to the
-//! `mov edi` inside the replaced bytes, that the way out leaves the stack right with `rdi` 0 (as
-//! the game's own way there has it), and that every maker of such a list puts its vtable 8 bytes
-//! before it, all need reading.
+//! them and at the way out are this build's too. Read in this build's own
+//! image: the function and its bytes, that nothing branches to the `mov edi` inside the replaced
+//! bytes, and that the way out leaves the stack right. In a memory dump of a running game every one
+//! of the 322 lists that drawn parts pointed at had the same vtable of the game's (`+0x65462D0`) 8
+//! bytes before it and held no more than its room.
 
 use std::ops::Range;
 
