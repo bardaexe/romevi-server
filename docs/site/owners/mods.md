@@ -12,33 +12,48 @@ You choose the mods of your server, and every player on it has exactly those. RO
 before they join, asks once and fetches them. **It is all or nothing**: nobody joins without accepting all of
 them, and nobody can take only some. A player's own mods stay where they are and are not used on your server.
 
-Without a `mods.toml` a server has no mods. No resource can add one: only you can.
+The file `mods.toml`, beside `server.toml`, is the only place where mods are chosen. Without it a server has no
+mods. No command and no resource can add one: only you can.
 
 ## Add a mod
 
-In the server's folder, in a terminal:
+Write where it is published:
 
-```text
-romevi-server mod add github:someone/benches
+```toml
+# mods.toml
+[mod.benches]
+source = "github:someone/benches"
 ```
 
-The server reads where the mod is published, fetches its newest version, looks into the file and enters it in
-`mods.toml`. It counts from the server's next start.
+`benches` is a name you choose: small letters, digits, `-` and `_`. Restart the server. It fetches the mod, looks
+into the file and starts with it.
 
-| Address | Where it looks |
+| `source` | Where the mod is |
 | --- | --- |
-| `github:owner/name`, `gitlab:owner/name`, `codeberg:owner/name` | The project's releases |
-| `keystone:...` and `portwatch:id` | The project those lists lead to. ROME VI loads the mod itself: Keystone's own loader is never used |
-| `vicemods:owner/name` | Vice Mods: see [below](#vice-mods) |
-| The address of a page on one of these sites | The same |
-| `own` with `--path my-mods/signs.zip --permission` | Your own file in the server's folder |
+| `"github:owner/name"`, `"gitlab:owner/name"`, `"codeberg:owner/name"` | The project's releases |
+| `"keystone:owner/name"`, `"portwatch:id"` | The project those lists lead to. ROME VI loads the mod itself: Keystone's own loader is never used |
+| `"vicemods:owner/name"` | Vice Mods: see [below](#vice-mods) |
+| `"https://github.com/owner/name"` | The address of a mod's page on one of these sites does the same |
 
-| Command | What it does |
+A file of your own lies in the server's folder and has a `path` instead of a `source`:
+
+```toml
+# mods.toml
+[mod.our-signs]
+path = "my-mods/our-signs.zip"
+permission = true
+```
+
+`permission = true` says that you made it, or that its creator allowed you to hand it to your players.
+
+| You want | Do this |
 | --- | --- |
-| `romevi-server mod add <address>` | Adds one. `--id` names it, `--version` takes another version than the newest, `--file` picks one file of a release, `--second` names a second place to fetch it from, `--license` tells its licence and `--permission` says that you may hand it on |
-| `romevi-server mod check` | Checks every mod as a start does and looks for newer versions |
-| `romevi-server mod update [id] [--version <version>]` | Takes the newest version of one or of all, or the one you name |
-| `romevi-server mod remove <id>` | Takes one out |
+| Add a mod | Write its `[mod.<name>]` |
+| Another version, newer or older | Write `version = "1.4.0"` |
+| Take a mod out | Delete its lines |
+| Know whether the file is good | `romevi-server check`, in a terminal in the server's folder |
+
+**Every change counts from the next start of the server.** Nothing changes while players are on it.
 
 ## Files or a program
 
@@ -86,78 +101,75 @@ Settings a program saves beside itself are gone at the next start: each start us
 
 ## Versions
 
-**A mod never changes its version by itself.** The server looks for newer versions at start and every six
-hours, and only tells you.
+**A mod never changes its version by itself.**
 
-`mods.toml` is yours. Beside it the server writes `mods.lock.json`: the exact version and hash each mod has, and
-the one before. Keep both when you move the server, and leave the second one to the server.
+- With a `version`, the mod has exactly that one.
+- Without, it takes the newest version at its first start and stays at it until you write one.
 
-| You want | Do this |
-| --- | --- |
-| See versions, and what is newer | `mods` on the console |
-| The newest version | `mod_update benches`, or `mod_update all` |
-| One version | `mod_update benches 1.4.0` |
-| The version before | `mod_back benches` |
-| A version that no command changes | `version = "1.4.0"` in `mods.toml` |
+At every start the server looks for newer versions, whether you wrote a version or not, and tells you at the
+end of its start:
 
-**The file wins over the command.** With a `version` in `mods.toml` the mod has that one, and the commands
-tell you to change it there. Without one, the version of the last command stays.
-
-A change counts at the next restart, or by itself as soon as nobody plays, waits or is joining. To have it at
-once, type `mods_apply now`: every player is disconnected and has to join again. `mods_apply` alone reads
-`mods.toml` again.
-
-Players then get the new version before they join. Mods that are only files are not asked about again while
-source and creator stay the same; a changed or new program always is.
-
-**An update is refused, and the old version stays,** when the file is not what its source says or fails the
-check, when it is blocked, when its source or creator changed, when a mod it needs is missing, when it is older
-than the version you pinned, or when the games of several players closed right after loading it. The log says which.
-
-## mods.toml
-
-```toml
-# mods.toml
-[mod.benches]
-source = "github:someone/benches"
-
-[mod.our-signs]
-source = "own"
-path = "my-mods/our-signs.zip"
-creator = "Our server"
-rights = "own"
+```text
+newer versions of mods are out. None is taken by itself: write it in mods.toml, it counts from the next start
+  benches 1.4.0 is in use, 1.5.0 is out: write below [mod.benches] version = "1.5.0"
 ```
+
+A newer version is recommended only when it passed the checks of a start. When it did not, the line says why. A
+site that does not answer is named and nothing more happens: the start does not wait for it.
+
+To go back, write the version before. Its file is still on the server, so that works without the internet.
+
+Beside your file the server writes `mods.lock.json`: the exact version and hash of each mod. Leave that one to
+the server, and keep both when you move it.
+
+After a change, players get the new version before they join. Mods that are only files are not asked about again
+while source and creator stay the same; a changed or new program always is.
+
+## When a mod cannot be used
+
+**The server then does not start**, and says which line of `mods.toml` it is about. It never starts without one
+of your mods, or with another version than you wrote. That is so when:
+
+- the version is not on the server and cannot be fetched. A mod that is on the server already needs no
+  internet to start;
+- its file fails the check, is blocked, or needs a mod you do not have;
+- **the file of the same version is not the same file any more**, or the mod has another creator than before.
+  Look at the mod's page. Write another version, or, if you trust the new file, give the mod another name, such
+  as `[mod.benches-new]`: it then counts as a new mod.
+
+## Every key
 
 | Key | What it is |
 | --- | --- |
-| `source` | Where it comes from, as in the first table. Always needed |
-| `version` | The version that counts. Without it: the one in `mods.lock.json` |
+| `source` | Where the mod is published, as in the first table |
+| `version` | Exactly this version |
 | `file` | Which file of a release, when it has several; `{version}` stands for its version |
-| `path` | A copy in the server's folder: the file itself of `own` |
-| `sha256` | The hash the file must have |
-| `name`, `creator`, `license` | What players are shown. What the source itself says wins over your `creator` |
-| `rights` | `"own"`: you made it. `"permission"`: its creator allowed you to hand it on |
-| `deliver` | `"server"`: your server hands it to players. `"source"`: players fetch it where it is published |
-| `second` | Another `https` address, or `"server"`, for when the first one fails |
-| `entry` | The `.dll` or `.asi` files of a program that are loaded. Without it: every `.asi`, else its only `.dll` |
-| `without` | Mods it asks for that you do without |
-| `order` | A number: lower ones come first |
+| `path` | A file in the server's folder: your own mod, or, beside `source`, your copy of that mod's file |
+| `permission` | `true`: you made it, or its creator allowed you to hand it on |
+| `deliver` | `"server"`: your server hands it to players. `"source"`: players fetch it where it is published. Without it: your server, where that is allowed |
+| `second` | Another `https` address on GitHub, GitLab or Codeberg, or `"server"`, for when the first way fails |
+| `entry` | The `.dll` or `.asi` files of a program that are loaded, such as `["menu.asi"]`. Without it: every `.asi`, else its only `.dll` |
+| `without` | Mods it asks for that you do without, such as `["core"]` |
 
-Your server hands a mod out only when its licence allows it or you wrote `rights`. Never add files copied
-from the game or from other games. For names and signs of real brands you answer yourself, and a mod is
+A mod with `source` or `path` alone is complete; the rest is for special cases. Mods are used in the order of the
+file. What players read as name, creator and licence comes from the mod itself.
+
+Your server hands a mod out only when its licence allows it or you wrote `permission = true`. Never add files
+copied from the game or from other games. For names and signs of real brands you answer yourself, and a mod is
 taken off when its owner complains.
 
 ## Vice Mods
 
 The server reads a mod's name, creator, version and hash there without an account. Each player downloads
-it with their own account at Vice Mods. ROME VI can switch this off for every server. While it is off,
-`mod add vicemods:owner/name` says so and needs one of these:
+it with their own account at Vice Mods. ROME VI can switch this off for every server. While it is off, the
+server does not start with such a mod unless it has one of these:
 
-- `--second <https address>`: the same file somewhere else;
-- `--path <file>` and a licence that allows handing it on, or `--permission`: your server hands it out.
+- `second = "https://..."`: the same file somewhere else;
+- `path = "my-mods/menu.zip"`, and a licence that allows handing it on or `permission = true`: your server hands
+  it out.
 
-Without one of them the mod is not added then. They are worth it at other times too: they save players the
-step below, and your server's mods still arrive when Vice Mods cannot be reached.
+They are worth it at other times too: they save players the step below, and your server's mods still arrive
+when Vice Mods cannot be reached.
 
 Players without a token are asked for one before they join:
 
@@ -175,7 +187,7 @@ in their account there.
 
 | You see | Why |
 | --- | --- |
-| The server does not start and names a mod | Its file is missing, changed, blocked, or holds a part ROME VI cannot use yet. `romevi-server mod check` says it again without starting |
+| The server does not start and names a line of `mods.toml` | See [When a mod cannot be used](#when-a-mod-cannot-be-used). `romevi-server check` says again what is wrong with the file, without starting and without the internet |
 | A player reads "The game has to be started again for this server's mods" | Another set of programs is in their game. Joining from the launcher starts it anew |
 | A player reads that their game did not get the mods ready in time | For five minutes it got no further with the mods' files, and it left so that everyone has the same. They join again |
 | A player reads that a mod could not be loaded | The reason follows: a missing library, a game run as administrator, or a close right after loading it the last time |

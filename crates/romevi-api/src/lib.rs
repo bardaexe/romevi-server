@@ -67,6 +67,7 @@ pub fn outputs(api: &model::Api) -> anyhow::Result<BTreeMap<String, String>> {
         ),
         ("server.schema.json".to_owned(), config_schema::server(api)?),
         ("relay.schema.json".to_owned(), config_schema::relay()?),
+        ("mods.schema.json".to_owned(), config_schema::mods()?),
         ("lua/server.lua".to_owned(), luals::side(api, "server")),
         ("lua/ingame.lua".to_owned(), luals::side(api, "ingame")),
         ("lua/natives.lua".to_owned(), luals::natives(api)),

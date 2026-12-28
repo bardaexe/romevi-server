@@ -80,7 +80,6 @@ How a player left is what their own game or launcher says: useful to know, never
 | [`anticheat`](ref:command/anticheat), `anticheat flags [player]`, `anticheat clear <player> [category]`, `anticheat exempt <player> <what> [seconds]` | How the anti-cheat stands; who has a flag; clear one; tell it what a player may do ([Anti-cheat](anti-cheat.md)) |
 | `reach` | How players reach the server now: the home network's port, UPnP, the address outside and whether players can punch through the router, or the relay in front ([Reach](server-toml.md#reach)) |
 | `relays` | The relays in front of the server (`relays` in `server.toml`): each one linked or not and why, where players connect, the round trip, the players through it and what it refused, and what the server dropped ([Hosting behind a relay](relay.md)) |
-| `mods`, `mod_update <mod\|all> [version]`, `mod_back <mod>`, `mods_apply [now]` | The server's mods and their versions ([Server mods](mods.md#versions)) |
 | `clear`, `quit` | Clear the screen; stop the server |
 
 The console has a name of its own for each setting of `server.toml`: `set visibility_rays 800` is
@@ -253,8 +252,7 @@ The program has a few commands of its own, run from a terminal in the server's f
 | Command | What it does |
 | --- | --- |
 | `romevi-server init [--directory <folder>]` | Writes `server.toml`, `permissions.toml` and `secrets.toml` if they are missing |
-| `romevi-server check [--config <file.toml>]` | Reads the files as a start does and says what is wrong with them, or that they are good. Starts nothing; also works while the server runs |
-| `romevi-server mod add\|check\|update\|remove` | Adds, checks, updates and removes the mods every player gets: see [Server mods](mods.md) |
+| `romevi-server check [--config <file.toml>]` | Reads the files as a start does, [`mods.toml`](mods.md) too, and says what is wrong with them, or that they are good. Starts nothing; also works while the server runs |
 | `romevi-server server-key` | Prints the server key: what the portal lists and players' games check (see [Install](install.md#the-server-key)) |
 | `romevi-server auth-key` | Prints the server's sign-in public key |
 | `romevi-server profiles` | Lists the player profiles in the account database, while the server is stopped (on a running server, `players` shows each player's account id) |

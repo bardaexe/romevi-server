@@ -1500,8 +1500,8 @@ description = """
 Every server installs newer builds of its channel by itself. Read at start. Dev builds are for developers: with `dev` the server asks the portal with its
 license key (in a header, over https), and the portal lists Dev builds only when the account
 that owns the key has the developer role. Any other server set to `dev` says once in its log that
-the key's owner is not a developer and follows `release`, so it still gets fixes; each later
-check asks for Dev again.
+the key's owner is not a developer and follows `release`, so it still gets fixes; each
+start asks for Dev again. The server looks for a newer build when it starts, and only then.
 """
 example = "dev"
 see = ["ref:setting/sv_autoupdate_restart"]
@@ -1510,7 +1510,7 @@ see = ["ref:setting/sv_autoupdate_restart"]
 name = "sv_autoupdate_restart"
 summary = "Whether the server restarts into a newer build as soon as nobody plays or joins."
 description = """
-On (the default): once a newer build is downloaded and checked, and the new program says it can read
+On (the default): once a newer build, looked for when the server starts, is downloaded and checked, and the new program says it can read
 this server's files, the server waits until nobody plays, is joining or may still come back after a
 lost connection. Then it stops as `quit` does (its resources stop, its license is released) and
 starts again on the new build. It never restarts while a player is on. Off: the new build takes over

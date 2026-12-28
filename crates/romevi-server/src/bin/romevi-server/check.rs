@@ -15,16 +15,16 @@ use crate::{
 /// Says what the configuration holds, in counts; the error is all that is wrong with it.
 pub(crate) fn check(options: ServeOptions) -> Result<()> {
     let mut settings = load_settings(&config_file(options)?)?;
-    let relays = start_checks(&mut settings)?;
+    let (relays, mods) = start_checks(&mut settings)?;
     if let Some(warning) = settings.open_secrets() {
         println!("Warning: {warning}");
     }
-    println!("{}", summary(&settings, relays));
+    println!("{}", summary(&settings, relays, mods));
     Ok(())
 }
 
-/// The checks a start makes before it opens anything; how many relays there are.
-fn start_checks(settings: &mut Settings) -> Result<usize> {
+/// The checks a start makes before it opens anything; how many relays and mods there are.
+fn start_checks(settings: &mut Settings) -> Result<(usize, usize)> {
     ReachSettings::read(&settings.convars)?;
     ServerList::read(&settings.convars)?;
     Options::from_variables(&settings.convars)?;
@@ -33,7 +33,7 @@ fn start_checks(settings: &mut Settings) -> Result<usize> {
     } else {
         settings.listen()
     };
-    romevi_server::mods::tool::count(&settings.config_directory)?;
+    let mods = romevi_server::mods::check::check_folder(&settings.config_directory)?;
     let relays = RelaySettings::read(&settings.convars, settings.relay_secret.take())?;
     relays.check(settings.development, listen)?;
     if !settings.development && settings.license_key.is_none() {
@@ -41,11 +41,11 @@ fn start_checks(settings: &mut Settings) -> Result<usize> {
             "the files are good, but there is no license key: a server needs license_key under [server] in secrets.toml, or development = true under [server] in server.toml"
         );
     }
-    Ok(relays.relays.len())
+    Ok((relays.relays.len(), mods))
 }
 
 /// `The configuration is good: ...`, in counts alone.
-fn summary(settings: &Settings, relays: usize) -> String {
+fn summary(settings: &Settings, relays: usize, mods: usize) -> String {
     let permissions = &settings.permissions;
     let mut principals: Vec<&str> = permissions
         .aces()
@@ -60,7 +60,7 @@ fn summary(settings: &Settings, relays: usize) -> String {
         "a server with a license key"
     };
     format!(
-        "The configuration is good: {kind}, {} files read, {} settings and variables, {} resources or categories to start, {} principals, {} occluders, {relays} relays",
+        "The configuration is good: {kind}, {} files read, {} settings and variables, {} resources or categories to start, {} principals, {} occluders, {relays} relays, {mods} mods",
         settings.files.len(),
         settings.convars.len(),
         settings.starts.len(),

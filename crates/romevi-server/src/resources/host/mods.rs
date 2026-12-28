@@ -66,7 +66,7 @@ fn hashes<'a>(mods: impl Iterator<Item = &'a Mod>) -> BTreeSet<String> {
 pub(super) fn extra(set: &Set) -> Extra {
     let here = |one: &&Mod| {
         one.row.deliver == Deliver::Server
-            || one.row.second.as_deref() == Some(crate::mods::settings::SERVER)
+            || one.row.second.as_deref() == Some(crate::mods::keys::SERVER)
     };
     let served = hashes(set.mods.iter().filter(here));
     let mut withheld = hashes(set.mods.iter().filter(|one| !here(one)));

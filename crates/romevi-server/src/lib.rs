@@ -38,6 +38,7 @@ pub mod reference;
 pub mod store;
 pub mod update;
 mod world;
+pub use app::mods::NewerMods;
 pub use app::reach::{RouterPort, forward_port};
 pub use app::server::{Closer, Server, ServerOptions};
 pub use net::owner_relay::RelaySettings;

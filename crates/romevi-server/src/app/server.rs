@@ -102,7 +102,6 @@ fn hub_of(options: ServerOptions, account_only: bool, bound: (Endpoint, Fingerpr
         blobs: Default::default(),
         wishes: Default::default(),
         mods: Default::default(),
-        mods_office: Default::default(),
         streamed: Default::default(),
         asset_states: Default::default(),
         asset_pace: Default::default(),

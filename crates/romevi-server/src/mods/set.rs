@@ -13,9 +13,10 @@ use romevi_mods::listing::{Deliver, MAX_NAME, MAX_PROGRAMS, MAX_VERSION, Row, cl
 use romevi_mods::manifest::Manifest;
 use romevi_session::assets::limits::{MAX_ASSET_FILES, MAX_ASSET_TOTAL};
 
+use super::keys::SERVER;
 use super::license::passes_on;
 use super::lock::Pinned;
-use super::settings::{SERVER, Wanted};
+use super::settings::Wanted;
 use super::source::Source;
 use super::store::{GameFile, Store};
 use super::web::file_address;
@@ -102,7 +103,7 @@ fn agree(mods: &[Mod], wanted: &[Wanted]) -> anyhow::Result<()> {
             };
             if let Some(other) = claimed.insert(name, one).filter(|other| !same(other)) {
                 bail!(
-                    "{} and {} both change {}: take one of them out",
+                    "[mod.{}] and [mod.{}] both change {}: take one of them out",
                     other.row.id,
                     one.row.id,
                     file.leaf
@@ -117,7 +118,8 @@ fn agree(mods: &[Mod], wanted: &[Wanted]) -> anyhow::Result<()> {
             let there = mods.iter().any(|other| other.names.contains(need));
             if !there && !without.iter().any(|name| plain(name) == *need) {
                 bail!(
-                    "{} needs the mod {need}, which is not in mods.toml: add it, or write without = [\"{need}\"] if it does without",
+                    "[mod.{}] needs the mod {need}, which is not in mods.toml: add it, or write without = [\"{need}\"] below [mod.{}] if it does without",
+                    one.row.id,
                     one.row.id
                 );
             }
@@ -133,11 +135,6 @@ fn plain(name: &str) -> String {
         .unwrap_or(name)
         .trim()
         .to_lowercase()
-}
-
-/// The owner's word for it, else what was found, as plain text.
-fn shown(owner: Option<&String>, found: &str, most: usize) -> String {
-    clean(owner.map_or(found, String::as_str), most)
 }
 
 /// The mod `wanted` as `pinned` has it, its package judged anew from the store.
@@ -169,18 +166,13 @@ pub(crate) fn prepare(wanted: &Wanted, pinned: &Pinned, store: &Store) -> anyhow
         Some(judged) if !program => store.files(&pinned.sha256, &judged.files)?,
         _ => Vec::new(),
     };
-    let license = shown(wanted.license.as_ref(), &pinned.license, MAX_VERSION);
     let row = Row {
         id: wanted.id.clone(),
-        name: shown(wanted.name.as_ref(), &pinned.name, MAX_NAME),
+        name: clean(&pinned.name, MAX_NAME),
         version: clean(&pinned.version, MAX_VERSION),
-        // Where its source names one, that one counts: the list of blocked creators goes by it.
-        creator: match pinned.creator.as_str() {
-            "" => shown(wanted.creator.as_ref(), "", MAX_NAME),
-            creator => clean(creator, MAX_NAME),
-        },
-        license,
-        source: wanted.source.site().to_owned(),
+        creator: clean(&pinned.creator, MAX_NAME),
+        license: clean(&pinned.license, MAX_VERSION),
+        source: wanted.source.origin(&pinned.page).site().to_owned(),
         page: pinned.page.clone(),
         program,
         sha256: pinned.sha256.clone(),
@@ -245,8 +237,8 @@ fn libraries(
 
 /// Who hands the mod to players, or why nobody may or can.
 fn deliver(wanted: &Wanted, pinned: &Pinned) -> anyhow::Result<Deliver> {
-    let license = wanted.license.as_ref().unwrap_or(&pinned.license);
-    let free = wanted.rights || passes_on(license);
+    let license = &pinned.license;
+    let free = wanted.permission || passes_on(license);
     let stated = if license.is_empty() {
         "no licence"
     } else {
@@ -257,11 +249,11 @@ fn deliver(wanted: &Wanted, pinned: &Pinned) -> anyhow::Result<Deliver> {
         || wanted.source == Source::Own;
     if by_server && !free {
         bail!(
-            "it has {stated}, which does not let this server hand it on: leave deliver out, or write rights = \"own\" or rights = \"permission\" if you made it or its creator allowed it"
+            "it has {stated}, which does not let this server hand it on: write permission = true if you made it or its creator allowed it, or let players fetch it: deliver = \"source\", and no second = \"server\""
         );
     }
     if by_server && !pinned.seen {
-        bail!("this server has no copy of it to hand out: name one in path");
+        bail!("this server has no copy of it to hand out: write path = \"my-mods/its-file.zip\"");
     }
     let deliver = match wanted.deliver {
         Some(deliver) if wanted.source != Source::Own => deliver,
