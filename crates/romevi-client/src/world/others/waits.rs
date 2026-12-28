@@ -43,7 +43,7 @@ impl WaitKind {
     }
 
     /// What it is told while it waits, for the check line and the flight recorder.
-    fn told(self) -> &'static str {
+    pub(super) fn told(self) -> &'static str {
         match self {
             Self::GetUp => "get up",
             Self::Fall => "fall",
@@ -139,18 +139,45 @@ pub(super) fn lie_limp(waiting: &mut Waiting, now: Instant) {
     *waiting = Waiting::Risen { since: now };
 }
 
-/// Whether a stand-in on foot (`ped`, following `pose`) waits this frame, and what it is told
-/// then; `held`: one of its acts plays.
+/// What the game says of a stand-in's body this frame, asked once before its acts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Posture {
+    /// It is limp.
+    pub limp: bool,
+    /// It is getting up.
+    pub getting_up: bool,
+    /// It is falling (asked only when it is not getting up).
+    pub falling: bool,
+}
+
+/// What the game says of `ped`'s body: limp only asked when its ragdoll is allowed (one that may
+/// not ragdoll is never limp), falling only when it is not getting up.
+pub(super) fn posture(game: &Game, ped: &Value, ragdoll_allowed: bool) -> Posture {
+    let limp = ragdoll_allowed && game.bool(native!("IS_PED_RAGDOLL"), std::slice::from_ref(ped));
+    let getting_up = game.bool(native!("IS_PED_GETTING_UP"), std::slice::from_ref(ped));
+    let falling = !getting_up && game.bool(native!("IS_PED_FALLING"), std::slice::from_ref(ped));
+    Posture {
+        limp,
+        getting_up,
+        falling,
+    }
+}
+
+/// What a stand-in on foot (`ped`, following `pose`, its `body` as the game says) waits for this
+/// frame; `held`: one of its acts plays.
 pub(super) fn wait(
     game: &Game,
     stand_in: &mut StandIn,
     ped: &Value,
-    pose: &Transform,
+    (pose, body): (&Transform, Posture),
     held: bool,
     now: Instant,
-) -> Option<&'static str> {
-    let getting_up = game.bool(native!("IS_PED_GETTING_UP"), std::slice::from_ref(ped));
-    let falling = !getting_up && game.bool(native!("IS_PED_FALLING"), std::slice::from_ref(ped));
+) -> Option<WaitKind> {
+    let Posture {
+        getting_up,
+        falling,
+        ..
+    } = body;
     let risen = matches!(stand_in.waiting, Waiting::Risen { .. });
     // Unknown coords: far, so it follows as it did before waits.
     let far = (getting_up || falling || risen)
@@ -167,5 +194,5 @@ pub(super) fn wait(
                 .has(action::IN_AIR | action::JUMPING | action::CLIMBING),
         far,
     };
-    decide(&mut stand_in.waiting, flags, now).map(WaitKind::told)
+    decide(&mut stand_in.waiting, flags, now)
 }

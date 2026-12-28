@@ -39,17 +39,24 @@ fn still(flags: u16) -> Transform {
 
 /// The acts of `poses`, one frame each, `apart` from each other, with plenty of shots a frame.
 fn frames(poses: &[Transform], apart: Duration) -> Vec<Vec<Act>> {
-    let mut acting = Acting::default();
+    let free: Vec<(Transform, bool)> = poses.iter().map(|pose| (*pose, false)).collect();
+    frames_of(&mut Acting::default(), &free, apart)
+}
+
+/// The acts of `poses` (each with whether the stand-in's body is busy that frame), one frame
+/// each, `apart` from each other, with plenty of shots a frame; `acting` kept.
+fn frames_of(acting: &mut Acting, poses: &[(Transform, bool)], apart: Duration) -> Vec<Vec<Act>> {
     let start = Instant::now();
     poses
         .iter()
         .enumerate()
-        .map(|(frame, pose)| {
+        .map(|(frame, (pose, busy))| {
             let mut shots = SHOTS_PER_FRAME;
             decide(
-                &mut acting,
+                acting,
                 pose,
                 start + apart * frame as u32,
+                *busy,
                 &mut shots,
                 &mut any_gun,
             )
@@ -82,7 +89,14 @@ fn an_act_holds_the_walk_until_it_has_played() {
     let mut acting = Acting::default();
     let mut shots = SHOTS_PER_FRAME;
     let jumping = still(action::JUMPING);
-    decide(&mut acting, &jumping, start, &mut shots, &mut any_gun);
+    decide(
+        &mut acting,
+        &jumping,
+        start,
+        false,
+        &mut shots,
+        &mut any_gun,
+    );
     assert!(held(&acting, &jumping, start + JUMP_HOLD / 2));
     let landed = still(0);
     assert!(!held(&acting, &landed, start + JUMP_HOLD));
@@ -128,6 +142,7 @@ fn shots_are_drawn_at_a_limited_rate_and_only_with_a_weapon() {
             &mut Acting::default(),
             &firing,
             Instant::now(),
+            false,
             &mut none_left,
             &mut any_gun
         )
@@ -160,6 +175,7 @@ fn only_a_gun_s_shots_are_drawn() {
             &mut acting,
             &firing,
             Instant::now(),
+            false,
             &mut shots,
             &mut no_gun
         )
@@ -176,6 +192,7 @@ fn only_a_gun_s_shots_are_drawn() {
             &mut acting,
             &standing,
             Instant::now(),
+            false,
             &mut shots,
             &mut not_asked
         )
@@ -194,6 +211,7 @@ fn a_frame_draws_at_most_its_share_of_shots() {
                 &mut Acting::default(),
                 &firing,
                 now,
+                false,
                 &mut shots,
                 &mut any_gun,
             )
@@ -293,4 +311,75 @@ fn a_swing_reaches_the_nearest_in_reach_but_itself() {
     assert_eq!(nearest_within([0.0; 3], 1, &targets, 2.0), Some(3));
     assert_eq!(nearest_within([0.0; 3], 1, &targets, 0.5), None);
     assert_eq!(nearest_within([0.0; 3], 1, &[], 2.0), None);
+}
+
+#[test]
+fn a_busy_body_is_given_no_jump_climb_swing_reload_or_crouch() {
+    let frame = Duration::from_millis(16);
+    for flag in [
+        action::JUMPING,
+        action::CLIMBING,
+        action::MELEE,
+        action::RELOADING,
+        action::CROUCHING,
+    ] {
+        let mut acting = Acting::default();
+        let acts = frames_of(
+            &mut acting,
+            &[(still(0), false), (still(flag), true), (still(flag), true)],
+            frame,
+        );
+        assert!(acts[1].is_empty() && acts[2].is_empty(), "{flag:#X}");
+        assert_eq!(acting.hold_until, None, "no hold for what was not given");
+        assert_eq!(acting.flags, flag, "its flags are still followed");
+    }
+    // What was dropped is not given late, once the body is free again.
+    let acts = frames_of(
+        &mut Acting::default(),
+        &[
+            (still(action::JUMPING), true),
+            (still(action::JUMPING), false),
+        ],
+        frame,
+    );
+    assert!(acts[1].is_empty());
+}
+
+#[test]
+fn a_crouch_comes_on_the_first_free_frame() {
+    let crouched = still(action::CROUCHING);
+    let mut acting = Acting::default();
+    let acts = frames_of(
+        &mut acting,
+        &[(crouched, true), (crouched, true), (crouched, false)],
+        Duration::from_millis(16),
+    );
+    assert!(acts[0].is_empty() && acts[1].is_empty());
+    assert_eq!(acts[2], vec![Act::Duck]);
+}
+
+#[test]
+fn falling_limp_getting_up_and_shots_are_never_held_back() {
+    let firing = pose(Gait::Still, action::SHOOTING, None);
+    let acts = frames_of(
+        &mut Acting::default(),
+        &[
+            (still(0), true),
+            (still(action::RAGDOLL), true),
+            (still(0), true),
+            (firing, true),
+            (pose(Gait::Run, action::RELOADING, None), true),
+        ],
+        SHOT_EVERY,
+    );
+    assert_eq!(acts[1], vec![Act::FallLimp]);
+    assert_eq!(acts[2], vec![Act::GetUp]);
+    assert_eq!(
+        acts[3],
+        vec![Act::Shoot {
+            aim: None,
+            first: true
+        }]
+    );
+    assert_eq!(acts[4], vec![Act::Reload { standing: false }]);
 }
