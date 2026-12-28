@@ -147,6 +147,7 @@ end)
 | `wasted_screen` | No Wasted text and no red screen while the player is dead. Counts only with `death_system` on. While they are dead the game's whole HUD is not drawn (the minimap, the wheels, the pause menu); everything is back the moment they live again. The death sound and the camera stay. Not checked in the game yet. |
 | `combat_roll` | No combat roll (off by default). On: Jump while aiming rolls the player along the way they move, their aim kept. |
 | `reduced_vehicle_damage` | The game's normal vehicle damage (off by default). On: the vehicle this player drives takes less damage and deforms less. The player's own choice in the game's settings has no effect either way. Not checked in the game yet. |
+| `vehicle_repair_service` | The Repair row of the game's gas stations is not offered to this player, and no repair they buy there counts. On (the default): they buy it as in single player, with the game's own money ([Repair at the game's gas stations](vehicles.md#repair-at-the-games-gas-stations)). Needs the `gas_stations` place type too. Not yet active: the game does not offer its gas stations on a server so far. |
 
 **Unlocks:** what the game locks behind the story's progress. All are on by default, so everything
 of the kind is open; off, the game's own locks count.

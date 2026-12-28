@@ -1,6 +1,6 @@
 **Before you update**
 - The configuration is TOML now: `server.toml`, `permissions.toml` and `secrets.toml` instead of `.cfg` files. The new server does not read a `.cfg` file and does not start without the new ones: `romevi-server init` writes them, and https://docs.romevi.net/owners/server-toml lists every setting.
-- This build speaks protocol 42. A game or a launcher of an older version cannot join it, and a newer game cannot join an older server.
+- This build speaks protocol 50. A game or a launcher of an older version cannot join it, and a newer game cannot join an older server.
 - Keep a copy of your server's folder before the first start.
 - On Windows the server needs the Visual C++ runtime: https://docs.romevi.net/owners/install
 

@@ -218,7 +218,7 @@ end)
 | --- | --- |
 | `account` | `'cash'` or `'bank'`. |
 | `old`, `new` | The balance before and after. |
-| `cause` | Why: `'script'` (a resource), `'console'` (the console's `money`), and from the player's game `'transfer'` (an ATM or the bank app), `'gain'` (money the game handed out: loot, a sale) or `'spend'` (money the game took: a fee, a bet, a purchase in a shop). `'purchase'` is a price the server set itself: a fill-up at a gas station ([Fuel](vehicles.md#fuel)). Refused, the tank is not filled either. |
+| `cause` | Why: `'script'` (a resource), `'console'` (the console's `money`), and from the player's game `'transfer'` (an ATM or the bank app), `'gain'` (money the game handed out: loot, a sale) or `'spend'` (money the game took: a fee, a bet, a purchase in a shop, the game's own Repair at a gas station ([Repair at the game's gas stations](vehicles.md#repair-at-the-games-gas-stations)); refusing that one gives the money back, but the car stays repaired). `'purchase'` is a price the server set itself: a fill-up at a gas station ([Fuel](vehicles.md#fuel)). Refused, the tank is not filled either. |
 
 The hook runs shortly after the change, never in the middle of the call that made it: a
 handler that changes money again does not run inside your own `AddCash`.
