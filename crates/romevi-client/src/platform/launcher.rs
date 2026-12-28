@@ -313,6 +313,10 @@ pub enum Request {
     /// `{server, key, allowed, answered, late_files_left}`, `key` what the launcher knows this server by, `allowed` and `answered` lists of a `kind` and,
     /// for a site, `what` (`crate::pages::permissions`). A game whose launcher refuses it does not join.
     Permissions,
+    /// The program number `at` among the mods of the server this game was started for, as the player
+    /// allowed it (`crate::mods`): answered `{server, mark, count, mod}`, `mod` null past the last one.
+    /// An older launcher does not know it and refuses: it lets nobody on a server with programs.
+    Mods { at: u64 },
     /// Every recording of the player that runs now (none: the last one ended), whatever the player
     /// answered: the launcher's Settings › Privacy lists them. Answered `{listed, end}`, the ids it
     /// lists and those the player ended there (`crate::pages::capture::listed`).

@@ -103,6 +103,12 @@ One you do not allow cannot be reached.
 **Files.** A server's textures, models and map files come to your PC as you allow, within the size you
 were shown. The server learns whether your game has them.
 
+**Mods.** A server can need mods, and you join with all of them or not at all. They come from the server or from
+the site they are published on, which then sees your IP address. **A mod that is a program can read and send
+anything your Windows account can**, which ROME VI cannot prevent; the window says so before you answer
+([A server's mods](joining.md#a-servers-mods)). The server learns that your game has its mods. If your game closed
+right after loading one, it learns which.
+
 **Changing an answer.** **Settings › General › Privacy** in the launcher, and Home in the game, list every
 server with your answers and the recordings that run now, each with **End**
 ([What servers may do](settings.md#what-servers-may-do)). A change counts within seconds, also while you

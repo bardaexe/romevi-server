@@ -62,6 +62,11 @@ impl Seat {
         joined: Joined,
         on_held: &mut dyn FnMut(&Held),
     ) -> Result<Connection, Entry> {
+        // The launcher named this server's mods anew for this join.
+        if let Err(message) = crate::mods::check_join(&self.link, &self.counter) {
+            self.give_back(joined.lease);
+            return Err(Entry::Final(message));
+        }
         let trust = match trust(self.address, joined.key.as_deref()) {
             Ok(trust) => trust,
             Err(message) => {

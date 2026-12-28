@@ -49,6 +49,8 @@ pub(super) fn attach(host: &HostV1) -> Result<(), String> {
     // A native that faults may hold the game's native lock: the game ends, naming it.
     romevi_game::natives::on_fault(crate::game::natives::native_fault);
     parts::at_start(image);
+    // The programs of the server's mods, before the game begins and after ROME VI is in it.
+    crate::mods::load_at_start();
     // Started last, after every patch is placed and before the game's first frame.
     load_natives();
     // The player's own overlay: the launcher is asked for it from here on, so that it opens over
