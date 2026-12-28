@@ -11,12 +11,15 @@
 //! (`phone.support`); it reports how the player holds the phone when that changes
 //! (`phone.state`) and what they did in it (`phone.event`). The phone the server keeps for the
 //! player (`phoneModels`) is pinned in the game ([`model`]). While a resource's page is on the
-//! phone's screen (`crate::platform::phone_screen`) every app of the phone under it is taken.
+//! phone's screen (`crate::platform::phone_screen`) every app of the phone under it is taken. An app
+//! that shows something of its own is handed to the pages when the player launches it
+//! (`crate::platform::phone_apps`).
 
 mod convert;
 mod diagnostic;
 mod leave;
 pub(crate) mod model;
+mod reports;
 #[cfg(test)]
 mod tests;
 mod under_page;
@@ -29,13 +32,11 @@ use std::sync::Mutex;
 use base64::Engine;
 use romevi_session::Order;
 use romevi_session::packet::ToServer;
-use romevi_session::phone::{Picture, Setup, Support};
+use romevi_session::phone::{Picture, Setup};
 
 use crate::game::Game;
 use crate::game::local::Reading;
-
-/// The most reports kept for the server between two of its sends.
-const MOST_REPORTS: usize = 64;
+use crate::platform::{phone_apps, phone_screen};
 
 #[derive(Default)]
 struct State {
@@ -76,6 +77,9 @@ pub(crate) fn orders(received: &[Order]) {
     if setups.is_empty() && pictures.is_empty() {
         return;
     }
+    for picture in &pictures {
+        phone_apps::keep_picture(&picture.name, &picture.png);
+    }
     with(|state| {
         state.pictures.extend(pictures);
         if let Some(setup) = setups.pop() {
@@ -86,7 +90,9 @@ pub(crate) fn orders(received: &[Order]) {
 
 /// The reports for the server.
 pub(crate) fn requests() -> Vec<ToServer> {
-    with(|state| std::mem::take(&mut state.outbox))
+    let mut out = with(|state| std::mem::take(&mut state.outbox));
+    out.extend(phone_apps::take_words());
+    out
 }
 
 /// The session ended: the next server says again what the phone shows.
@@ -98,12 +104,7 @@ pub(crate) fn clear() {
         state.support_sent = false;
         state.told = None;
     });
-}
-
-fn report(state: &mut State, packet: ToServer) {
-    if state.outbox.len() < MOST_REPORTS {
-        state.outbox.push(packet);
-    }
+    phone_apps::clear();
 }
 
 /// The game system that turns the phone off (`phone` in `server.toml`).
@@ -112,6 +113,7 @@ const PHONE_SYSTEM: &str = "phone";
 /// Once a frame on the game's thread. `online`: the player has a seat on the server.
 pub(crate) fn tick(game: &Game, online: bool, reading: Option<&Reading>) {
     let image = game.image();
+    romevi_game::phone::hide_story(online);
     romevi_game::phone::tick(image);
     let mut guard = STATE
         .lock()
@@ -142,6 +144,8 @@ pub(crate) fn tick(game: &Game, online: bool, reading: Option<&Reading>) {
     }
     let events = romevi_game::phone::take_events();
     let now = reading.map_or(romevi_session::phone::AWAY, |reading| reading.phone);
+    phone_screen::set_out(now != romevi_session::phone::AWAY);
+    phone_apps::pressed_back(romevi_game::phone::take_backs());
     if diagnostic::on() {
         let contacts = convert::stock_id(romevi_session::phone::CONTACTS);
         if events.iter().any(|event| {
@@ -154,25 +158,11 @@ pub(crate) fn tick(game: &Game, online: bool, reading: Option<&Reading>) {
     if !online {
         return;
     }
-    if !state.support_sent {
-        state.support_sent = true;
-        let support = romevi_game::phone::support();
-        report(
-            state,
-            ToServer::PhoneSupport(Support {
-                apps: support.apps,
-                pictures: support.pictures,
-            }),
-        );
-    }
-    for event in events {
-        if let Some(event) = convert::event(&event) {
-            report(state, ToServer::PhoneEvent(event));
-        }
-    }
+    reports::support(state);
+    reports::events(state, &events);
     if state.told != Some(now) {
         state.told = Some(now);
-        report(state, ToServer::PhoneState { state: now });
+        reports::report(state, ToServer::PhoneState { state: now });
     }
 }
 

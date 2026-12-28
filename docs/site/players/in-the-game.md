@@ -167,6 +167,18 @@ The pause menu has no **Game** entry on a server: saving, loading and starting a
 the story. It is back when you play the story. To leave, open ROME VI's overlay, which has **Leave
 the server** and **Quit game**, or press Alt+F4.
 
+## Your phone
+
+On a server the phone is yours, not Lucia's or Jason's. The Gallery has the photos you took and
+none of theirs, and Settings has no wallpapers of them. At the top of Settings and Fitness are your
+own name and a portrait of your character, which your game makes a moment after you change your
+look. Contacts, Messages and News show what the server gives you, or say that they are empty. In the
+story your phone is as you left it, with everything in it.
+
+A server can add apps of its own. You use them like the others: with the phone's buttons, and where
+the app asks for it with the mouse. In a line to write in, press Enter to type. Back takes you out
+again; if an app does not react, hold it.
+
 ## Parts of the game a server turns off
 
 A server may turn off the phone, the weapon and emote wheels and other parts of the game, for

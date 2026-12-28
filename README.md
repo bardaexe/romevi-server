@@ -1,6 +1,6 @@
 # ROME VI dedicated server (Runtime Online Modding Engine VI)
 
-Dedicated multiplayer server, using protocol **20**. There is one mode, free roam:
+Dedicated multiplayer server, using protocol **42**. There is one mode, free roam:
 players join, up to the server's player limit, and go around the map using the
 resources the server's owner adds. Each server keeps its own world, characters, balances and
 resource databases (in `db/`), apart from the players' single-player saves.
@@ -26,14 +26,8 @@ server's UDP port: requests, resources and pages on streams, movement and
 shared-world updates as datagrams. Games check the server's key, which the
 portal lists, before they send anything.
 
-Protocol 20 adds the order that asks a game for its flight recorder (the console's
-`flightrecord`), the game systems a server turns off, and whether a player crouches, to
-protocol 19, which sends the server's orders to a game as typed packets instead of named events;
-they follow protocol 17 (QUIC) and protocol 16, which brought this scripting API. A client and a
-server talk only when their protocols match: players need the game client built from the same
-framework commit. A resource's Lua and its manifest do not change for protocol 20. No
-account, character, economy or world database needs a reset. Shared traffic and switching the
-character's model are not finished yet.
+A game and a server talk only when they speak the same protocol. This server speaks protocol 42; an
+addition that an older game can leave out does not raise the number.
 
 Resources are written in [Pluto](https://pluto-lang.org/) 0.14, a superset of Lua 5.5, and run on
 the server. A resource is a folder with a `manifest.lua` that lists its

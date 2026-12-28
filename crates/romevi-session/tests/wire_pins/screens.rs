@@ -1,9 +1,10 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The packets of the pause menu's pages and the character switcher.
+//! The packets of the pause menu's pages, the character switcher and the phone's own apps.
 
 use romevi_session::packet::ToClient;
+use romevi_session::phone::apps;
 use romevi_session::{gameui, phone};
 
 /// One of each packet to the game.
@@ -67,6 +68,61 @@ pub fn screens() -> Vec<ToClient> {
         ToClient::UiSwitcherPicture(phone::Picture {
             name: "a1b2".into(),
             png: "iVBORw==".into(),
+        }),
+        ToClient::PhoneApps {
+            apps: vec![
+                apps::Shown {
+                    app: 4,
+                    content: apps::Content::List,
+                },
+                apps::Shown {
+                    app: 5,
+                    content: apps::Content::Page {
+                        resource: "bank".into(),
+                        page: "phone/index.html".into(),
+                        sideways: true,
+                        keyboard: false,
+                        cursor: true,
+                    },
+                },
+            ],
+        },
+        ToClient::PhoneView(apps::View {
+            app: 4,
+            serial: 9,
+            title: "Garage".into(),
+            back: true,
+            tabs: vec!["Mine".into(), "Shared".into()],
+            tab: 1,
+            rows: vec![apps::Row {
+                key: 12,
+                kind: apps::RowKind::Choice,
+                label: "Sedan".into(),
+                text: "In the garage".into(),
+                note: "12:30".into(),
+                picture: Some(apps::RowPicture::File {
+                    resource: "garage".into(),
+                    path: "phone/car.png".into(),
+                }),
+                button: "Bring".into(),
+                dot: true,
+                disabled: true,
+            }],
+            input: Some(apps::Input {
+                hint: "Search".into(),
+                button: "Go".into(),
+            }),
+            empty: "No cars".into(),
+        }),
+        ToClient::PhoneApp {
+            tell: apps::Tell::Message {
+                app: 5,
+                data: serde_json::json!({"balance": 12}),
+            },
+        },
+        ToClient::PhoneOwner(apps::Owner {
+            name: "Maya".into(),
+            picture: Some("bank.maya".into()),
         }),
     ]
 }

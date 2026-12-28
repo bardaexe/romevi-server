@@ -26,6 +26,7 @@ use crate::config::{Place, Setting, Takes, Value, place};
 use follows::OnTheirOwn;
 use romevi_session::Order;
 use romevi_session::gameui::switcher;
+use romevi_session::phone::apps;
 use std::collections::BTreeMap;
 
 /// The order's schema.
@@ -331,7 +332,8 @@ impl Features {
     }
 
     /// The order a game is sent, with `revision` (the server's clock, as the world's). It also
-    /// names the character switcher, which is no game system: how a game learns this server has it.
+    /// names the character switcher and the phone's own apps, which are no game systems: how a game
+    /// learns this server has them.
     pub(crate) fn order(&self, revision: u64) -> Order {
         let named = |list: &[(&str, bool)], values: &[bool]| -> BTreeMap<String, bool> {
             list.iter()
@@ -346,14 +348,18 @@ impl Features {
             places: named(&PLACES, &self.places),
             activities: self.activities,
             world_events: self.world_events,
-            // And that this server has the camera over the sky (`crate::world::sky`) and the character
-            // switcher.
+            // And that this server has the camera over the sky (`crate::world::sky`), the character
+            // switcher and resources' apps on the phone.
             systems: named(&SYSTEMS, &self.systems)
                 .into_iter()
-                .chain([
-                    (romevi_session::sky::ANNOUNCED.to_owned(), true),
-                    (switcher::ANNOUNCED.to_owned(), true),
-                ])
+                .chain(
+                    [
+                        romevi_session::sky::ANNOUNCED,
+                        switcher::ANNOUNCED,
+                        apps::ANNOUNCED,
+                    ]
+                    .map(|name| (name.to_owned(), true)),
+                )
                 .collect(),
             voice: self.voice,
         })
@@ -547,9 +553,10 @@ mod tests {
             panic!("the features' order");
         };
         assert_eq!(sent.schema, romevi_session::features::SCHEMA);
-        assert_eq!(sent.systems.len(), SYSTEMS.len() + 2);
+        assert_eq!(sent.systems.len(), SYSTEMS.len() + 3);
         assert!(sent.system(romevi_session::sky::ANNOUNCED));
         assert!(sent.system(switcher::ANNOUNCED));
+        assert!(sent.system(apps::ANNOUNCED));
         assert_eq!(features.switch(switcher::ANNOUNCED), None);
         assert!(!sent.system("phone"));
         for (name, default) in SYSTEMS.iter().skip(1) {

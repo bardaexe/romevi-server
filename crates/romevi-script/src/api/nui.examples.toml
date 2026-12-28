@@ -159,3 +159,16 @@ Nui.OnCallback('buy', function(player, data)
     print(player.Name, 'buys', data.item)
 end)
 '''
+
+[["ref:page/phone"]]
+title = "A button that leaves the app for the phone's home screen"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone:AddApp({ id = 'notes', label = 'Notes', page = 'ui/notes.html' })
+end)
+'''
+page = '''
+document.getElementById('done').addEventListener('click', () => {
+    if (Nui.phone) Nui.phone.home();
+});
+'''

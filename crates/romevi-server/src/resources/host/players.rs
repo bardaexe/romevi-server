@@ -78,21 +78,27 @@ impl Host {
         // Before the joining handlers run: one may run in-game functions for the player.
         self.players = now;
         for id in joining {
-            self.queues.insert(id, VecDeque::new());
-            self.sky_joined(id);
-            // Their saved data is there before any resource hears them join.
-            let account = self.players.get(&id).and_then(|p| p.account.clone());
-            player::data::joined(&self.book, self.world.as_ref(), id, account.as_deref());
-            player::attributes::joined(&self.book, self.world.as_ref(), id, account.as_deref());
-            crate::resources::api::phone::lock(&self.phones).joined(id);
-            self.runtime.player_joined(id);
-            self.look_joined(id);
-            // How the wait that let them in ended, if a resource held them: just before.
-            if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {
-                crate::resources::api::arrival::joined(&mut self.runtime, &shared, id);
-            }
-            player::joining(&mut self.runtime, id);
+            self.joins(id);
         }
+    }
+
+    /// Player `id` is on the server now: what is kept for them, then the resources hear it.
+    fn joins(&mut self, id: u64) {
+        self.queues.insert(id, VecDeque::new());
+        self.sky_joined(id);
+        // Their saved data is there before any resource hears them join.
+        let account = self.players.get(&id).and_then(|p| p.account.clone());
+        player::data::joined(&self.book, self.world.as_ref(), id, account.as_deref());
+        player::attributes::joined(&self.book, self.world.as_ref(), id, account.as_deref());
+        let name = self.name(id);
+        crate::resources::api::phone::lock(&self.phones).joined(id, &name);
+        self.runtime.player_joined(id);
+        self.look_joined(id);
+        // How the wait that let them in ended, if a resource held them: just before.
+        if let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) {
+            crate::resources::api::arrival::joined(&mut self.runtime, &shared, id);
+        }
+        player::joining(&mut self.runtime, id);
     }
 
     /// How player `id`'s seat ended, when the world knows.

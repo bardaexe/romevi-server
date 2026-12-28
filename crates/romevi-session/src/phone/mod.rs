@@ -17,6 +17,7 @@
 //! ([`Target`]): a stock app by ROME VI's word for it ([`STOCK_APPS`]), an app of a resource by
 //! the id the server gave it. The game's hashes for the stock apps stay in the game.
 
+pub mod apps;
 mod reports;
 mod setup;
 #[cfg(test)]
@@ -47,8 +48,8 @@ pub const STOCK_APPS: [&str; 14] = [
     "settings",
 ];
 
-/// The stock app that is never shown as the game has it: it ends the game when it opens in free
-/// roam (needs checking in game why). A game hides it unless its setup hides or takes it.
+/// The stock app that is never shown as the game has it: it holds the people of the story. A game
+/// hides it unless its setup hides or takes it.
 pub const CONTACTS: &str = "contacts";
 /// The stock screens an app of a resource can borrow.
 pub const SETTINGS: &str = "settings";

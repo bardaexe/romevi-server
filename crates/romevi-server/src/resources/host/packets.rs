@@ -137,7 +137,9 @@ impl Host {
             // (`crate::world::phone`).
             packet @ (ToServer::PhoneSupport(_)
             | ToServer::PhoneState { .. }
-            | ToServer::PhoneEvent(_)) => {
+            | ToServer::PhoneEvent(_)
+            | ToServer::PhoneAppsSupport { .. }
+            | ToServer::PhoneAct(_)) => {
                 self.phone_report(source, &packet);
             }
             packet @ (ToServer::SkySupport { .. } | ToServer::SkyTold(_)) => {

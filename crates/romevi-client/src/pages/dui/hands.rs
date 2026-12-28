@@ -11,6 +11,7 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use romevi_nui::ipc::PHONE_VIEW;
 use serde_json::json;
 
 use super::space::{View, hit, project};
@@ -153,7 +154,11 @@ pub(super) fn tick(game: &Game) {
         );
     }
     let view = crate::pages::compose::world_seen().flatten();
-    let seen = view.is_some_and(|view| duis().get(&id).is_some_and(|dui| dui.shows(&view)));
+    let seen = if id == PHONE_VIEW {
+        crate::platform::phone_screen::out()
+    } else {
+        view.is_some_and(|view| duis().get(&id).is_some_and(|dui| dui.shows(&view)))
+    };
     let why = if unseen.too_long(seen, Instant::now()) {
         "It is out of sight"
     } else if dead(game) {
@@ -217,6 +222,7 @@ mod tests {
                 fps: 30,
             },
             memory: Arc::new(Memory(Shared::create_sized(400, 100).unwrap())),
+            turned: false,
             surfaces: surfaces
                 .iter()
                 .map(|(name, quad)| ((*name).to_owned(), *quad))

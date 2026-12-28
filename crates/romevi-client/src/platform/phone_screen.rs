@@ -17,6 +17,30 @@ static PAGE: AtomicBool = AtomicBool::new(false);
 static APP: AtomicUsize = AtomicUsize::new(0);
 /// The player's next launch opens the kept app; taken by the phone once.
 static OPEN: AtomicBool = AtomicBool::new(false);
+/// The phone is in the player's hand, as its script says.
+static OUT: AtomicBool = AtomicBool::new(false);
+/// A view the game made of the phone's screen is made on the page's picture.
+static SEEN: AtomicBool = AtomicBool::new(false);
+
+/// The phone is in the player's hand from now, or put away.
+pub(crate) fn set_out(out: bool) {
+    OUT.store(out, Ordering::Release);
+}
+
+/// Whether the phone is in the player's hand.
+pub(crate) fn out() -> bool {
+    OUT.load(Ordering::Acquire)
+}
+
+/// Whether the game's own view of the phone's screen shows the page now.
+pub(crate) fn set_seen(seen: bool) {
+    SEEN.store(seen, Ordering::Release);
+}
+
+/// Whether the player sees the page on the phone in their hand.
+pub(crate) fn seen() -> bool {
+    SEEN.load(Ordering::Acquire)
+}
 
 /// A page is on the phone's screen from now (true), or the screen is the game's (false).
 pub(crate) fn set(on: bool) {

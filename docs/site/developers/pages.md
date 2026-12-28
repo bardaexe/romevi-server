@@ -117,6 +117,7 @@ casing:
 | [`Nui.call(name, data?)`](ref:page/call) | Calls the resource's callback `name` with `data`; returns a promise of the answer, already parsed. |
 | [`Nui.onMessage(fn)`](ref:page/onMessage) | `fn(data)` gets each message the resource sends, already parsed. Every handler given gets every message, in the order they were sent. |
 | [`Nui.dui`](ref:page/dui) | `null` here; in a page drawn into the world, the number of its DUI (see [Pages in the world](world-pages.md)). |
+| [`Nui.phone`](ref:page/phone) | `null` here; in an app on the game's phone, `home()` and `setFocus(focus, cursor?)` (see [The phone](phone.md)). |
 
 ```js
 Nui.onMessage((data) => {

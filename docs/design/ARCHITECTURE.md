@@ -265,6 +265,9 @@ src/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
   pages/        host/, compose/ (with screen_swap: the device's view hook the phone's and the models'
                 screens share), dui/, files, notice, permissions (what the launcher says the player allows), voice_badge (the voice's sign),
+                phone_apps/ (the apps of a server on the phone's screen: `state` and `back` plain
+                code, `open` the view and its life, `list` the framework's list page, `pointer`
+                the mouse on the phone's screen),
                 social/ (the player's own overlay: rule.rs, hands.rs and pad.rs plain code,
                 link.rs the launcher and the host's links; see "The player's own overlay")
                 capture/ (the player's consent to captures, its prompt, the launcher's list of recordings),

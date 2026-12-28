@@ -123,7 +123,9 @@ pub(crate) fn of(packet: &ToServer) -> Option<Budget> {
         | ToServer::UiPauseClosed { .. }
         | ToServer::UiSwitcherOpened
         | ToServer::UiSwitcherClosed { .. } => budget("ui", 60.0, 240.0),
-        ToServer::PhoneState { .. } | ToServer::PhoneEvent(_) => budget("phone", 20.0, 100.0),
+        ToServer::PhoneState { .. } | ToServer::PhoneEvent(_) | ToServer::PhoneAct(_) => {
+            budget("phone", 20.0, 100.0)
+        }
         ToServer::AssetsState(_) => budget("assets.state", 4.0, 20.0),
         // The player changes an answer in their launcher.
         ToServer::VoiceRecordable { .. } => budget("voice.recordable", 1.0, 10.0),
@@ -136,6 +138,7 @@ pub(crate) fn of(packet: &ToServer) -> Option<Budget> {
         | ToServer::SkySupport { .. }
         | ToServer::UiSwitcherSupport { .. }
         | ToServer::PhoneSupport(_)
+        | ToServer::PhoneAppsSupport { .. }
         | ToServer::Check { .. }
         | ToServer::Ended { .. } => budget("session", 1.0, 10.0),
     }
@@ -171,6 +174,8 @@ pub(crate) fn for_resources(packet: &ToServer) -> bool {
             | ToServer::PhoneEvent(_)
             | ToServer::SkySupport { .. }
             | ToServer::SkyTold(_)
+            | ToServer::PhoneAppsSupport { .. }
+            | ToServer::PhoneAct(_)
             | ToServer::Spawned(_)
             | ToServer::LookMade { .. }
             | ToServer::AssetsState(_)

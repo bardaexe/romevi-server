@@ -760,7 +760,7 @@ Each table gives a key in one sentence; what needs more words is under
 | --- | --- | --- | --- |
 | [`phone.enabled = true\|false`](ref:setting/phone) | `false`: the phone cannot be taken out | `true` | `set phone` |
 | [`phone.camera = true\|false`](ref:setting/phone_camera) | `false`: the phone's camera key does nothing | `true` | `set phone_camera` |
-| [`phone.contacts = true\|false`](ref:setting/phone_contacts) | `false`: the Contacts app is hidden. `true`: it opens nothing, or the contacts a resource gives the player | `true` | `set phone_contacts` |
+| [`phone.contacts = true\|false`](ref:setting/phone_contacts) | `false`: the Contacts app is hidden. `true`: it opens the contacts a resource gives the player, or says that there are none | `true` | `set phone_contacts` |
 | `phone.apps.messages = true\|false`, and `phone.apps.vehicles`, `phone.apps.taxi`, `phone.apps.camera`, `phone.apps.payments`, `phone.apps.fitness`, `phone.apps.gallery`, `phone.apps.photos`, [`phone.apps.news`](ref:setting/phone_app_news), `phone.apps.weather`, `phone.apps.realestate`, `phone.apps.video`, `phone.apps.settings` | `false`: that stock app's tile is hidden | `true` | `set phone_app_<name>` |
 | [`game.weapon_wheel = true\|false`](ref:setting/weapon_wheel) | `false`: the weapon wheel does not open; the weapon in hand stays | `true` | `set weapon_wheel` |
 | [`game.emote_wheel = true\|false`](ref:setting/emote_wheel) | `false`: the emote wheel does not open | `true` | `set emote_wheel` |

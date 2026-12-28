@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use romevi_session::phone::{self, Event, Kind, REPORTS_PER_SECOND, Screen, Support, Target};
 use serde_json::{Value, json};
 
-use super::{Part, PartFired, Phone, Registry, app_of};
+use super::{EntryFired, Part, PartFired, Phone, Registry, app_of};
 
 /// How far back the reports' rate counts.
 const RATE_WINDOW: Duration = Duration::from_secs(1);
@@ -76,6 +76,8 @@ pub(crate) enum Fired {
     },
     /// What a player did in a part the server fills.
     Part(PartFired),
+    /// What they did with a resource's entry, or in a list app.
+    Entry(EntryFired),
 }
 
 impl Fired {
@@ -132,12 +134,13 @@ impl Fired {
             Fired::PhoneOpened { player } => ("Phone.OnOpened", vec![json!(player)]),
             Fired::PhoneClosed { player } => ("Phone.OnClosed", vec![json!(player)]),
             Fired::Part(part) => part.hook(),
+            Fired::Entry(entry) => entry.hook(),
         }
     }
 }
 
 /// Whether one more report of `phone` counts at `now`.
-fn within_rate(phone: &mut Phone, now: Instant) -> bool {
+pub(super) fn within_rate(phone: &mut Phone, now: Instant) -> bool {
     while phone
         .reports
         .front()
@@ -213,6 +216,9 @@ impl Registry {
                 fired.push(Fired::Stock { player, app: word });
             }
             Target::Stock(_) => {}
+            Target::App(tile) if let Some(app) = phone.list_app(tile) => {
+                fired.extend(phone.list_event(player, tile, app, &event));
+            }
             Target::App(app) => match phone.part_of(app) {
                 Some(part) => fired.extend(part_event(phone, player, part, app, &event)),
                 None => fired.extend(app_event(phone, player, app, &event)),
@@ -226,6 +232,9 @@ impl Registry {
 fn closed(phone: &mut Phone, player: u64, target: Target) -> Option<Fired> {
     match target {
         Target::Stock(app) => Some(Fired::StockClosed { player, app }),
+        Target::App(tile) if let Some(app) = phone.list_app(tile) => {
+            Some(phone.list_closed(player, tile, app))
+        }
         Target::App(app) => match phone.part_of(app) {
             Some(part) => {
                 part_back(phone, part, true);

@@ -42,6 +42,7 @@ mod talk;
 #[cfg(test)]
 mod tests;
 mod turn;
+mod view;
 mod watchdog;
 mod world_input;
 
@@ -54,8 +55,10 @@ pub use input::{
 pub(crate) use input::{
     LEFT_BUTTON, MIDDLE_BUTTON, NOTCH_PIXELS, RIGHT_BUTTON, flags, keys_of, scrolled, typed,
 };
+pub(crate) use process::possible;
 pub(crate) use process::raise_this_thread;
 pub use process::start;
 pub(crate) use sound::record_sound;
 pub use talk::{callbacks, callbacks_waiting, deliver, fail, page, pages, presented, unload};
-pub(crate) use talk::{reshow_with_sites, view, view_close, view_message};
+pub(crate) use talk::{press, reshow_with_sites, view, view_close, view_message};
+pub(crate) use view::page_file;

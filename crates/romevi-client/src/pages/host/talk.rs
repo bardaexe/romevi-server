@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use romevi_link::nui_cache::Page;
-use romevi_nui::ipc::ToHost;
+use romevi_nui::ipc::{PHONE_VIEW, Press, ToHost};
 use romevi_session::{
     packet::{ToClient, ToServer},
     resource::hash,
@@ -89,6 +89,16 @@ pub(crate) fn view_message(id: u32, resource: String, data: serde_json::Value) {
             resource,
             data,
             view: Some(id),
+        });
+    }
+}
+
+/// A button of the phone, for the page of the app open in it.
+pub(crate) fn press(press: Press) {
+    if let Some(nui) = nui() {
+        nui.send(ToHost::Press {
+            view: PHONE_VIEW,
+            press,
         });
     }
 }

@@ -55,6 +55,8 @@ pub(in crate::gameui) struct Switcher {
     sent: HashMap<String, Vec<u8>>,
     pictures: HashMap<String, Picture>,
     art: Option<Result<Art, String>>,
+    /// The look of the phone's owner, whose portrait is made too ([`super::super::owner`]).
+    owner: Option<Look>,
     /// The server was told what this game can show.
     told: bool,
 }
@@ -102,7 +104,21 @@ impl Switcher {
         self.first = 0;
         self.sent.clear();
         self.pictures.clear();
+        self.owner = None;
         self.told = false;
+    }
+
+    /// The phone shows its owner by the portrait of `look` from now: it is made like an entry's,
+    /// after them.
+    pub(in crate::gameui) fn owner_looks(&mut self, look: Option<Look>) {
+        self.owner = look;
+    }
+
+    /// The key of the owner's portrait in the game's picture store, once it is made.
+    pub(in crate::gameui) fn owner_picture(&mut self, game: &Game) -> Option<u64> {
+        let look = self.owner.as_ref()?;
+        self.portraits.check(game);
+        self.portraits.of(look).map(|(key, _)| key)
     }
 
     /// One frame, for a player with a seat: `reading` once they are in the world.
@@ -167,14 +183,15 @@ impl Switcher {
     /// The textures an entry needs, made while the switcher is down: ours, the server's pictures,
     /// and the portraits, one after another.
     fn prepare(&mut self, game: &Game, at: Option<[f32; 3]>, now: Instant) {
-        if self.wheel.entries().is_empty() && self.portraits.idle() {
+        let entries = !self.wheel.entries().is_empty();
+        if !entries && self.owner.is_none() && self.portraits.idle() {
             return;
         }
         let image = game.image();
         if !romevi_game::phone::picture_store_built(image) {
             return;
         }
-        if self.art.is_none() {
+        if entries && self.art.is_none() {
             let art = Art::put(image);
             if let Err(why) = &art {
                 tracing::warn!("switcher: the game took none of its textures: {why}");
@@ -198,6 +215,7 @@ impl Switcher {
                 .iter()
                 .filter(|entry| entry.picture.is_none())
                 .filter_map(|entry| entry.look.as_ref())
+                .chain(self.owner.as_ref())
                 .collect();
             self.portraits.step(game, &wanted, at, now);
         }

@@ -25,13 +25,13 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering}
 use super::code::{self, Detour};
 use super::{
     App, GALLERY, MOST_APPS, MOST_STOCK, SETTINGS, Screen, Setup, byte, class_of, copy, gallery,
-    picture, put8, put32, put64, screens, text, ui_locked, word, word32,
+    picture, put8, put32, put64, screens, story, text, ui_locked, word, word32,
 };
 use crate::callhook;
 use crate::image::Image;
 
 const HOME_NAME: u32 = 0x5AF9_E133;
-const HOME_CLASS: u32 = 0x910D_6A0F;
+pub(super) const HOME_CLASS: u32 = 0x910D_6A0F;
 const WRAPPER_CLASS: u32 = 0x3300_F2B0;
 const ITEM_CLASS: u32 = 0x5E56_4F80;
 const CARD_COUNTS: [u32; 3] = [0xCC80_8DDD, 0xB779_D600, 0xA785_3678];
@@ -525,6 +525,7 @@ fn after(which: usize, cell: usize) {
             let field = field as usize;
             screens::rows_notified(field);
             screens::settings_notified(field);
+            story::field_notified(field);
             if let Some(home) = home()
                 && let Some(offset) = field.checked_sub(home).filter(|&o| o < HOME_FIELDS)
             {

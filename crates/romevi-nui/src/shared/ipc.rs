@@ -11,6 +11,23 @@ use std::io::{BufRead, Write};
 /// The longest line: a server's message to a page (a packet) with room for its wrapping.
 pub const MAX_LINE: usize = 2 * 1024 * 1024;
 
+/// The view of the app open in the game's phone: one at a time. Its page has `Nui.phone`, and no
+/// `Nui.dui` (`assets/bridge.js` knows it by this number).
+pub const PHONE_VIEW: u32 = u32::MAX;
+
+/// A button of the phone's own, pressed: what the page in the phone is told of the arrows, of
+/// accept and of back, whatever the player holds ([`ToHost::Press`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Press {
+    Up,
+    Down,
+    Left,
+    Right,
+    Accept,
+    Back,
+}
+
 /// The steps of the host's main loop, as [`FromHost::Alive`] names them: `start` (until its
 /// first turn is done: the engine and its graphics are set up, the frame holder loads), `spin` (the engine runs what it has),
 /// `serve` (the pages' loads are answered), `messages` (the game's words), `write` (the host's
@@ -53,7 +70,8 @@ pub enum ToHost {
     /// more; the screen's pages have none) and the page's `Nui.dui`; `frame` is the number of the
     /// handle of its picture's memory in the host (`shm::Shared::create_sized`), which the game
     /// put there. The same number again replaces the view. A view of a resource whose page the
-    /// host was not given yet waits for it.
+    /// host was not given yet waits for it. `turned`: the page lies on its side in the picture, as
+    /// wide as the picture is tall (an app for a phone held sideways).
     View {
         view: u32,
         resource: String,
@@ -63,7 +81,11 @@ pub enum ToHost {
         transparent: bool,
         fps: u32,
         frame: u64,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        turned: bool,
     },
+    /// A button of the phone was pressed, for the page of view `view`.
+    Press { view: u32, press: Press },
     /// The view goes (its page and its picture's memory).
     ViewClose { view: u32 },
     /// `Nui.SetFocus`: the resource's page is given the keyboard (`focus`), the mouse (`cursor`)
@@ -223,6 +245,7 @@ mod tests {
                 transparent: false,
                 fps: 30,
                 frame: 0x1a4,
+                turned: true,
             },
             ToHost::ViewClose { view: 3 },
             ToHost::Focus {

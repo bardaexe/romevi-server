@@ -169,6 +169,19 @@ window.__nui = (function () {
     names: function () { return Object.keys(frames); },
     // What pages said of the keys they had since the last call, a line each.
     keys: function () { return reports.splice(0).join('\n'); },
+    // A button of the phone, for the page of its app: told at once, whether the page listens for
+    // messages or not (the bridge in it hears it).
+    press: function (name, key) {
+      if (!frames[name]) return;
+      try { frames[name].contentWindow.postMessage({ __nui: 'press', key: key }, '*'); } catch (error) {}
+    },
+    // The page lies on its side, as wide as this picture is tall: its top is at the right.
+    turned: function () {
+      var style = document.createElement('style');
+      style.textContent = 'iframe { width: 100vh; height: 100vw; transform-origin: 0 0; ' +
+        'transform: translateX(100vw) rotate(90deg); }';
+      document.head.appendChild(style);
+    },
     // A page drawn into the world that is not transparent: black behind it, as a screen.
     opaque: function () {
       document.documentElement.style.background = '#000';

@@ -5,7 +5,7 @@
 //! process ([`host`]), their picture drawn into the game's frames ([`compose`]), pages drawn
 //! into the world ([`dui`]), their files and their talk with the server ([`files`]), and the
 //! framework's notice ([`notice`]), the player's own overlay ([`social`]) and its place until its
-//! page is there ([`opening`]), what the player allows the server ([`permissions`]) and the server's
+//! page is there ([`opening`]), the pages of a server's apps in the game's phone ([`phone_apps`]), what the player allows the server ([`permissions`]) and the server's
 //! radio station ([`radio`]), and their numbers when asked for ([`stats`]).
 
 pub(crate) mod capture;
@@ -16,6 +16,7 @@ pub mod host;
 pub(crate) mod notice;
 pub(crate) mod opening;
 pub(crate) mod permissions;
+pub(crate) mod phone_apps;
 pub(crate) mod photo;
 pub(crate) mod photo_hold;
 pub(crate) mod radio;

@@ -1,0 +1,425 @@
+# Examples of the entries phoneentries.api.toml describes, keyed by id (see menu.examples.toml for
+# the ids' forms and section 10 of the scripting API's spec for the brief).
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:method/PhoneApp:AddEntry"]]
+title = "A list of jobs, each with its own pay kept on the server"
+lua = '''
+Player.OnSpawned(function(player)
+    local jobs = player.Phone:AddApp({ id = 'jobs', label = 'Jobs', icon = 'taxi', list = true })
+    if not jobs then return end
+    jobs:AddEntry({
+        id = 'delivery',
+        label = 'Delivery',
+        note = '$200',
+        data = { pay = 200 },
+        action = function(who, app, entry)
+            who:Notify('This job pays $' .. entry.data.pay)
+        end,
+    })
+end)
+'''
+
+[["ref:method/PhoneStockApp:AddEntry"]]
+title = "Give every player a mechanic to call"
+lua = '''
+Player.OnSpawned(function(player)
+    local contacts = player.Phone:GetStockApp('contacts')
+    contacts:AddEntry({
+        id = 'mechanic',
+        label = 'Mechanic',
+        number = '555-0100',
+        onCall = function(who, app, entry)
+            who.Phone.Call:Start({ name = entry.label, status = 'Calling' })
+        end,
+    })
+end)
+'''
+
+[["ref:method/PhoneApp:SetEntry"]]
+title = "Mark a job as taken"
+lua = '''
+Player.OnSpawned(function(player)
+    local jobs = player.Phone:AddApp({ id = 'jobs', label = 'Jobs', icon = 'taxi', list = true })
+    if not jobs then return end
+    jobs:AddEntry({ id = 'delivery', label = 'Delivery', note = 'Open' })
+    jobs:SetEntry('delivery', { note = 'Taken', enabled = false })
+end)
+'''
+
+[["ref:method/PhoneStockApp:SetEntry"]]
+title = "Say that a contact is not there"
+lua = '''
+Player.OnSpawned(function(player)
+    local contacts = player.Phone:GetStockApp('contacts')
+    contacts:AddEntry({ id = 'mechanic', label = 'Mechanic' })
+    contacts:SetEntry('mechanic', { text = 'Closed today' })
+end)
+'''
+
+[["ref:method/PhoneApp:RemoveEntry"]]
+title = "Take a job off the list after a minute"
+lua = '''
+Player.OnSpawned(function(player)
+    local jobs = player.Phone:AddApp({ id = 'jobs', label = 'Jobs', icon = 'taxi', list = true })
+    if not jobs then return end
+    jobs:AddEntry({ id = 'delivery', label = 'Delivery' })
+    Thread.Wait(60000)
+    jobs:RemoveEntry('delivery')
+end)
+'''
+
+[["ref:method/PhoneStockApp:RemoveEntry"]]
+title = "Take a contact away after a minute"
+lua = '''
+Player.OnSpawned(function(player)
+    local contacts = player.Phone:GetStockApp('contacts')
+    contacts:AddEntry({ id = 'mechanic', label = 'Mechanic' })
+    Thread.Wait(60000)
+    contacts:RemoveEntry('mechanic')
+end)
+'''
+
+[["ref:method/PhoneApp:ClearEntries"]]
+title = "Fill a list anew"
+lua = '''
+Player.OnSpawned(function(player)
+    local jobs = player.Phone:AddApp({ id = 'jobs', label = 'Jobs', icon = 'taxi', list = true })
+    if not jobs then return end
+    jobs:ClearEntries()
+    for _, name in ipairs({ 'Delivery', 'Repair' }) do
+        jobs:AddEntry({ label = name })
+    end
+end)
+'''
+
+[["ref:method/PhoneStockApp:ClearEntries"]]
+title = "Take every contact of this resource away"
+lua = '''
+Player.OnSpawned(function(player)
+    local contacts = player.Phone:GetStockApp('contacts')
+    contacts:AddEntry({ label = 'Mechanic' })
+    print(contacts:ClearEntries() .. ' contacts taken away')
+end)
+'''
+
+[["ref:method/PhoneApp:AddMessage"]]
+title = "Answer in an entry of an own app"
+lua = '''
+Player.OnSpawned(function(player)
+    local jobs = player.Phone:AddApp({ id = 'jobs', label = 'Jobs', icon = 'taxi', list = true })
+    if not jobs then return end
+    jobs:AddEntry({ id = 'office', label = 'Office', canWrite = true })
+    jobs:AddMessage('office', 'Welcome. Write to us here.')
+end)
+'''
+
+[["ref:method/PhoneStockApp:AddMessage"]]
+title = "Send a player a message with a time beside it"
+lua = '''
+Player.OnSpawned(function(player)
+    local contacts = player.Phone:GetStockApp('contacts')
+    local messages = player.Phone:GetStockApp('messages')
+    messages:AddEntry({ id = 'office', label = 'Office' })
+    messages:AddMessage('office', { text = 'Welcome.', time = 'Now' })
+end)
+'''
+
+[["ref:method/PhoneApp:GetEntry"]]
+title = "Read what an entry keeps"
+lua = '''
+Player.OnSpawned(function(player)
+    local jobs = player.Phone:AddApp({ id = 'jobs', label = 'Jobs', icon = 'taxi', list = true })
+    if not jobs then return end
+    jobs:AddEntry({ id = 'delivery', label = 'Delivery', data = { pay = 200 } })
+    print(jobs:GetEntry('delivery').data.pay)
+end)
+'''
+
+[["ref:method/PhoneStockApp:GetEntry"]]
+title = "Read what a contact keeps"
+lua = '''
+Player.OnSpawned(function(player)
+    local contacts = player.Phone:GetStockApp('contacts')
+    contacts:AddEntry({ id = 'mechanic', label = 'Mechanic', data = { garage = 2 } })
+    print(contacts:GetEntry('mechanic').data.garage)
+end)
+'''
+
+[["ref:method/PhoneApp:GetEntries"]]
+title = "Print the jobs of a list"
+lua = '''
+Player.OnSpawned(function(player)
+    local jobs = player.Phone:AddApp({ id = 'jobs', label = 'Jobs', icon = 'taxi', list = true })
+    if not jobs then return end
+    jobs:AddEntry({ label = 'Delivery' })
+    for _, entry in ipairs(jobs:GetEntries()) do
+        print(entry.id, entry.label)
+    end
+end)
+'''
+
+[["ref:method/PhoneStockApp:GetEntries"]]
+title = "Count this resource's contacts"
+lua = '''
+Player.OnSpawned(function(player)
+    local contacts = player.Phone:GetStockApp('contacts')
+    contacts:AddEntry({ label = 'Mechanic' })
+    print(#contacts:GetEntries())
+end)
+'''
+
+[["ref:method/PhoneApp:Refresh"]]
+title = "Open the jobs a minute after the player came"
+lua = '''
+Player.OnSpawned(function(player)
+    local jobs = player.Phone:AddApp({ id = 'jobs', label = 'Jobs', icon = 'taxi', list = true })
+    if not jobs then return end
+    local open = false
+    jobs:AddEntry({ label = 'Delivery', canInteract = function() return open end })
+    Thread.Wait(60000)
+    open = true
+    jobs:Refresh()
+end)
+'''
+
+[["ref:method/PhoneStockApp:Refresh"]]
+title = "Show a contact a minute after the player came"
+lua = '''
+Player.OnSpawned(function(player)
+    local contacts = player.Phone:GetStockApp('contacts')
+    local open = false
+    contacts:AddEntry({ label = 'Mechanic', canInteract = function() return open end })
+    Thread.Wait(60000)
+    open = true
+    contacts:Refresh()
+end)
+'''
+
+[["ref:method/PhoneApp:Open"]]
+title = "A command that opens an app"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone:AddApp({ id = 'jobs', label = 'Jobs', list = true })
+end)
+
+Command.Register('jobs', function(player)
+    if not player then return end
+    local jobs = player.Phone:FindApp('jobs')
+    if jobs then jobs:Open() end
+end)
+'''
+
+[["ref:method/PhoneStockApp:Open"]]
+title = "Open the contacts with a command"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone:GetStockApp('contacts'):AddEntry({ label = 'Mechanic' })
+end)
+
+Command.Register('contacts', function(player)
+    if not player then return end
+    player.Phone:GetStockApp('contacts'):Open()
+end)
+'''
+
+[["ref:method/PhoneApp:Close"]]
+title = "Close the app once a job is chosen"
+lua = '''
+Player.OnSpawned(function(player)
+    local jobs = player.Phone:AddApp({ label = 'Jobs', list = true })
+    if jobs then jobs:AddEntry({ label = 'Delivery' }) end
+end)
+
+Phone.OnEntryPicked(function(player, app, entry)
+    app:Close()
+    player:Notify('Job: ' .. entry.label)
+end)
+'''
+
+[["ref:method/PhoneStockApp:Close"]]
+title = "Close the contacts once one is called"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone:GetStockApp('contacts'):AddEntry({ label = 'Mechanic' })
+end)
+
+Phone.OnCalled(function(player, app)
+    app:Close()
+end)
+'''
+
+[["ref:property/PhoneStockApp.Name"]]
+title = "Print which app an entry was chosen in"
+lua = '''
+Player.OnSpawned(function(player)
+    local contacts = player.Phone:GetStockApp('contacts')
+    print(contacts.Name)
+end)
+'''
+
+[["ref:property/PhoneStockApp.Player"]]
+title = "Print whose contacts they are"
+lua = '''
+Player.OnSpawned(function(player)
+    local contacts = player.Phone:GetStockApp('contacts')
+    print(contacts.Player.Name)
+end)
+'''
+
+[["ref:method/PhoneStockApp:SetTitle"]]
+title = "Call the contacts People"
+lua = '''
+Player.OnSpawned(function(player)
+    local contacts = player.Phone:GetStockApp('contacts')
+    contacts:AddEntry({ label = 'Mechanic' })
+    contacts:SetTitle('People')
+end)
+'''
+
+[["ref:class/PhoneStockApp"]]
+title = "A bill in Payments"
+lua = '''
+Player.OnSpawned(function(player)
+    local payments = player.Phone:GetStockApp('payments')
+    payments:AddEntry({
+        id = 'rent',
+        label = 'Rent',
+        note = '$500',
+        options = {
+            {
+                id = 'pay',
+                label = 'Pay',
+                action = function(who, app, entry)
+                    app:RemoveEntry(entry.id)
+                    who:Notify('Paid.')
+                end,
+            },
+        },
+    })
+end)
+'''
+
+[["ref:method/PlayerPhone:GetStockApp"]]
+title = "Put an article in News"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone:GetStockApp('news'):AddEntry({
+        label = 'The bridge is open again',
+        body = 'Traffic runs both ways since this morning.',
+    })
+end)
+'''
+
+[["ref:method/PhoneApp:SetFocus"]]
+title = "Give a page the mouse while it is open"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone:AddApp({ id = 'notes', label = 'Notes', page = 'ui/notes.html' })
+end)
+
+Phone.OnAppOpened(function(player, app)
+    if type(app) ~= 'string' and app.Key == 'notes' then
+        app:SetFocus(true, true)
+    end
+end)
+'''
+
+[["ref:hook/Phone.OnEntryPicked"]]
+title = "Print every entry a player chooses"
+lua = '''
+Player.OnSpawned(function(player)
+    local jobs = player.Phone:AddApp({ label = 'Jobs', list = true })
+    if jobs then jobs:AddEntry({ label = 'Delivery' }) end
+end)
+
+Phone.OnEntryPicked(function(player, app, entry)
+    print(player.Name .. ' chose ' .. entry.label)
+end)
+'''
+
+[["ref:hook/Phone.OnOptionPicked"]]
+title = "Answer an option by its id"
+lua = '''
+Player.OnSpawned(function(player)
+    local jobs = player.Phone:AddApp({ label = 'Jobs', list = true })
+    if jobs then jobs:AddEntry({ label = 'Delivery', options = { { id = 'take', label = 'Take it' } } }) end
+end)
+
+Phone.OnOptionPicked(function(player, app, entry, option)
+    if option.id == 'take' then
+        player:Notify(entry.label .. ' is yours.')
+    end
+end)
+'''
+
+[["ref:hook/Phone.OnEntryButton"]]
+title = "A button on every row"
+lua = '''
+Player.OnSpawned(function(player)
+    local jobs = player.Phone:AddApp({ label = 'Jobs', list = true })
+    if jobs then jobs:AddEntry({ label = 'Delivery', button = 'Info' }) end
+end)
+
+Phone.OnEntryButton(function(player, app, entry)
+    player:Notify('About ' .. entry.label)
+end)
+'''
+
+[["ref:hook/Phone.OnCalled"]]
+title = "Show a call when a contact is called"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone:GetStockApp('contacts'):AddEntry({ label = 'Mechanic' })
+end)
+
+Phone.OnCalled(function(player, app, entry)
+    player.Phone.Call:Start({ name = entry.label, status = 'Calling' })
+end)
+'''
+
+[["ref:hook/Phone.OnWritten"]]
+title = "Add what a player writes to a list"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone:AddApp({ label = 'Notes', list = { input = { hint = 'New note', button = 'Add' } } })
+end)
+
+Phone.OnWritten(function(player, app, entry, text)
+    if entry == nil and #text <= 120 then
+        app:AddEntry({ label = text, canDelete = true })
+    end
+end)
+'''
+
+[["ref:hook/Phone.OnEntryDelete"]]
+title = "Let players delete their notes"
+lua = '''
+Player.OnSpawned(function(player)
+    local jobs = player.Phone:AddApp({ label = 'Jobs', list = true })
+    if jobs then jobs:AddEntry({ label = 'Buy water', canDelete = true }) end
+end)
+
+Phone.OnEntryDelete(function(player, app, entry)
+    app:RemoveEntry(entry.id)
+end)
+'''
+
+[["ref:method/PhoneApp:Send"]]
+title = "Send the page its notes when it opens"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone:AddApp({ id = 'notes', label = 'Notes', page = 'ui/notes.html' })
+end)
+
+Phone.OnAppOpened(function(player, app)
+    if type(app) ~= 'string' and app.Key == 'notes' then
+        app:Send({ notes = { 'Buy water' } })
+    end
+end)
+'''
+page = '''
+Nui.onMessage((data) => {
+    document.body.textContent = data.notes.join(', ');
+});
+'''

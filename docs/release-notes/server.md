@@ -13,6 +13,7 @@
 - Interactions can be put on every vehicle, person, object or player, and everywhere in an area.
 - Resources can keep a player's loading screen up and set its text, and hold the player's camera above the map, move it and bring it down: https://docs.romevi.net/developers/join-camera
 - Resources can give a player characters of their own on the key the story uses to switch, each with a name and a portrait. The example `characters` shows it: https://docs.romevi.net/developers/character-switcher
+- Resources can put entries in the phone's Contacts, Messages, News and seven more apps, each with its own data and actions, and make apps of their own: a page on the phone's screen, or a list in the phone's look. The example `phone-apps` shows it: https://docs.romevi.net/developers/phone
 - A page of a resource can have the player's mouse while they go on walking and driving with the keyboard: https://docs.romevi.net/developers/pages
 - Resources can take a screenshot from a place while the player keeps their own view, if the player allowed screenshots: https://docs.romevi.net/developers/captures
 - Resources can read the weapon a player holds, and hear when it changes.

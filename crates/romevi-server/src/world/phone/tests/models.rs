@@ -26,7 +26,7 @@ fn models_sent(registry: &mut Registry) -> Vec<(u64, (u64, u64))> {
 
 fn two_players() -> Registry {
     let mut registry = registry();
-    registry.joined(OTHER);
+    registry.joined(OTHER, "Other");
     registry.support(OTHER, Support::ALL);
     models_sent(&mut registry);
     registry
@@ -72,7 +72,7 @@ fn a_game_that_says_what_its_phone_can_do_hears_every_model() {
     let mut registry = registry();
     registry.set_model(PLAYER, "shop", Some(MODELS[1])).unwrap();
     // A game that has not said what its phone can do is told nothing yet.
-    registry.joined(OTHER);
+    registry.joined(OTHER, "Other");
     let sent = models_sent(&mut registry);
     assert_eq!(sent, vec![(PLAYER, (PLAYER, MODELS[1]))]);
     registry.support(OTHER, Support::ALL);

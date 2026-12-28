@@ -44,6 +44,7 @@ static PAGE: Builtin = Builtin {
         include_bytes!("../../assets/server-radio.html"),
     )],
     sites,
+    in_phone: false,
 };
 
 /// What this game knows of the server's station and what its page plays.

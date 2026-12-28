@@ -223,6 +223,7 @@ fn round(
                 transparent: false,
                 fps: 60,
                 frame,
+                turned: false,
             },
         )
         .unwrap();

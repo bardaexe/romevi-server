@@ -177,7 +177,7 @@ impl Nui {
                 }
             }
             Ok(Out::View(id)) => {
-                if let Some(view) = super::process::view_for(host, id)
+                if let Some(view) = super::view::view_for(host, id)
                     && ipc::write(output, &view).is_err()
                 {
                     return Carried::Broken;

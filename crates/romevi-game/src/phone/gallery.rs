@@ -14,18 +14,19 @@
 //! album with the most photos was chosen ([`STOCK_ALBUM`]), so an album of ours has as many slots
 //! as that one; which of ours was chosen is kept here.
 //!
+//! The same notify keeps the story's albums and wallpapers out of the stock apps on a server
+//! (`story`).
+//!
 //! Ported from FasterMP's `mods/sixm/src/game_home.rs` (pull request #325, by RoxiiCz).
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
+use super::appended::Appended;
 use super::events::{self, Raw};
-use super::home::{
-    self, ARRAY_ELEMENTS, ELEMENT, LIST_CHANGES, LIST_COUNT, LIST_STORAGE, OBJECT_FIELDS,
-    WRAPPER_ITEM,
-};
-use super::{MOST_ALBUMS, MOST_PHOTOS, Screen, class_of, code, put32, put64, text, word, word32};
-use crate::image::{Image, LOWEST_ADDRESS};
+use super::home;
+use super::{MOST_ALBUMS, MOST_PHOTOS, Screen, class_of, code, put32, put64, story, text, word32};
+use crate::image::Image;
 
 /// The Gallery's data object and its two lists' fields: the albums, the photos.
 const GALLERY_CLASS: u32 = 0xC3DE_74CA;
@@ -40,8 +41,6 @@ const ALBUM_LABEL: usize = 0x20;
 /// The stock album the script fills when one of ours is chosen: free roam's second, the one with
 /// the most photos.
 const STOCK_ALBUM: u32 = 1;
-/// The most elements a Gallery list is believed to have.
-const MOST_ELEMENTS: u32 = 256;
 /// Where in a Gallery of ours the phone is: the albums, an album's photos, one photo.
 const AT_ALBUMS: u32 = 0;
 const AT_PHOTOS: u32 = 1;
@@ -142,68 +141,56 @@ pub(super) fn event(raw: Raw, before: u32, after: u32, index: u32) -> (Option<u3
 /// Before the UI hears of an append: whether it is to (false: the element was taken out again).
 fn appended(field: usize) -> bool {
     let app = events::open_app();
-    if app == 0 {
+    let hidden = story::hidden();
+    if app == 0 && !hidden {
         return true;
     }
+    let Some(element) = Appended::read(field) else {
+        return true;
+    };
     let all = galleries();
-    let Some(gallery) = all.iter().find(|gallery| gallery.app == app) else {
-        return true;
+    let ours = all.iter().find(|gallery| app != 0 && gallery.app == app);
+    let keep = match (list_of(field, element.class), ours) {
+        (Some(list), Some(gallery)) => fill(gallery, &element, list),
+        (Some(ALBUMS), None) if hidden => {
+            word32(element.fields + ALBUM_LABEL).is_none_or(story::album_stays)
+        }
+        (None, _) if hidden => story::stays(&element),
+        _ => true,
     };
-    let Some(list_field) = [ALBUMS, PHOTOS]
+    if !keep {
+        element.take_out();
+    }
+    keep
+}
+
+/// Which of the Gallery's two lists `field` is ([`ALBUMS`] or [`PHOTOS`]), for an element of
+/// `class` that belongs in it.
+fn list_of(field: usize, class: u32) -> Option<usize> {
+    [(ALBUMS, ALBUM_CLASS), (PHOTOS, PHOTO_CLASS)]
         .into_iter()
-        .find(|&offset| field.checked_sub(offset).and_then(class_of) == Some(GALLERY_CLASS))
-    else {
-        return true;
-    };
-    let Some(list) = word(field).filter(|&list| list as u64 >= LOWEST_ADDRESS) else {
-        return true;
-    };
-    let (Some(count), Some(changes)) = (word32(list + LIST_COUNT), word32(list + LIST_CHANGES))
-    else {
-        return true;
-    };
-    if count == 0 || count > MOST_ELEMENTS {
-        return true;
-    }
-    let Some(storage) = word(list + LIST_STORAGE).filter(|&s| s as u64 >= LOWEST_ADDRESS) else {
-        return true;
-    };
-    let at = count - 1;
-    let Some(item) = word(storage + ARRAY_ELEMENTS + at as usize * ELEMENT)
-        .filter(|&wrapper| wrapper as u64 >= LOWEST_ADDRESS)
-        .and_then(|wrapper| word(wrapper + WRAPPER_ITEM))
-        .filter(|&item| item as u64 >= LOWEST_ADDRESS)
-    else {
-        return true;
-    };
-    let fields = item + OBJECT_FIELDS;
-    let ours = if list_field == ALBUMS {
-        if class_of(item) != Some(ALBUM_CLASS) {
-            return true;
-        }
-        gallery.albums.get(at as usize).map(|album| {
-            put64(fields + GALLERY_KEY, album.cover as usize);
-            put32(fields + ALBUM_LABEL, album.label);
-        })
-    } else {
-        if class_of(item) != Some(PHOTO_CLASS) {
-            return true;
-        }
-        let album = ALBUM.load(Ordering::Acquire) as usize;
-        gallery
-            .albums
-            .get(album)
-            .and_then(|album| album.photos.get(at as usize))
-            .map(|&key| put64(fields + GALLERY_KEY, key as usize))
-    };
-    if ours.is_some() {
+        .find(|&(offset, _)| field.checked_sub(offset).and_then(class_of) == Some(GALLERY_CLASS))
+        .filter(|&(_, item)| item == class)
+        .map(|(offset, _)| offset)
+}
+
+/// Our picture and title into an element of our `gallery`; false for one past ours.
+fn fill(gallery: &Gallery, element: &Appended, list: usize) -> bool {
+    let at = element.at as usize;
+    if list == ALBUMS {
+        let Some(album) = gallery.albums.get(at) else {
+            return false;
+        };
+        put64(element.fields + GALLERY_KEY, album.cover as usize);
+        put32(element.fields + ALBUM_LABEL, album.label);
         return true;
     }
-    // Past ours: out again, as if never appended (it stays in the array, alive, until the
-    // script's next append takes its place).
-    put32(list + LIST_COUNT, at);
-    put32(list + LIST_CHANGES, changes.wrapping_sub(1));
-    false
+    let chosen = ALBUM.load(Ordering::Acquire) as usize;
+    let photo = gallery.albums.get(chosen).and_then(|a| a.photos.get(at));
+    if let Some(&key) = photo {
+        put64(element.fields + GALLERY_KEY, key as usize);
+    }
+    photo.is_some()
 }
 
 /// The UI's appended notify: a Gallery of ours sees each append first.

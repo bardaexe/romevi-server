@@ -13,7 +13,7 @@
 //! cannot hold up the screen.
 
 use romevi_nui::{
-    ipc::{FromHost, ToHost},
+    ipc::{FromHost, Press, ToHost},
     shm::Shared,
     web::{self, Pages},
 };
@@ -62,6 +62,8 @@ pub(super) struct Order {
     pub(super) transparent: bool,
     pub(super) fps: u32,
     pub(super) picture: Shared,
+    /// Its page lies on its side in the picture.
+    pub(super) turned: bool,
     /// Messages for its page that came while it waited for its resource's page.
     messages: Vec<String>,
 }
@@ -78,6 +80,7 @@ impl Order {
             transparent,
             fps,
             frame,
+            turned,
         } = message
         else {
             return Err("not a view".into());
@@ -101,6 +104,7 @@ impl Order {
             transparent,
             fps: fps.clamp(FPS.0, FPS.1),
             picture,
+            turned,
             messages: Vec::new(),
         })
     }
@@ -167,6 +171,9 @@ impl View {
         )]);
         if !order.transparent {
             scripts.push_back("__nui.opaque()".to_owned());
+        }
+        if order.turned {
+            scripts.push_back("__nui.turned()".to_owned());
         }
         scripts.extend(order.messages);
         let stats = stats.then(|| Stats {
@@ -381,6 +388,16 @@ impl Views {
                 order.messages.remove(0);
             }
             order.messages.push(script);
+        }
+    }
+
+    /// A button of the phone, for the page of view `number`; one that is not open yet misses it.
+    pub(super) fn press(&mut self, number: u32, press: Press) {
+        if let Some(view) = self.open.get_mut(&number) {
+            let quote = |value: serde_json::Result<String>| value.unwrap_or_else(|_| "\"\"".into());
+            let name = quote(serde_json::to_string(&view.resource));
+            let key = quote(serde_json::to_string(&press));
+            view.run(format!("__nui.press({name}, {key})"));
         }
     }
 

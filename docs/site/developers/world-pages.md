@@ -186,6 +186,10 @@ away, so the page is not lost from sight.
 
 ## On the phone's screen
 
+For an app on the phone use [`phone:AddApp`](ref:method/PlayerPhone:AddApp) with a `page`: the phone's
+buttons, the way back and the clean-up are done for you (see [The phone](phone.md)). What follows is
+for a page that takes the place of the whole phone.
+
 A DUI can also be shown on the game phone's own screen, in place of the game's screen, on every
 phone. [`dui:SetOnPhone(true)`](ref:method/Dui:SetOnPhone) puts it there from the next time the
 player takes the phone out; `false`, `dui:Delete()` or the end of the run gives the screen back

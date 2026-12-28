@@ -22,6 +22,7 @@ mod interactions;
 mod menu;
 mod models;
 mod notices;
+mod owner;
 pub(crate) mod pause;
 mod runner;
 mod slots;
@@ -83,6 +84,7 @@ struct State {
     objective: bool,
     pause: pause::Pause,
     switcher: switcher::Switcher,
+    owner: owner::PhoneOwner,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -105,6 +107,7 @@ fn ours(packet: &ToClient) -> bool {
             | ToClient::UiNotice { .. }
             | ToClient::UiNoticeClear { .. }
             | ToClient::UiObjective { .. }
+            | ToClient::PhoneOwner(_)
     ) || pause::ours(packet)
         || switcher::ours(packet)
 }
@@ -184,6 +187,7 @@ pub(crate) fn tick(
         unsafe { list_menu::give_all_back(image) };
         state.pause.clear(game);
         state.switcher.clear(game);
+        state.owner.clear();
     }
     if !online {
         return;
@@ -243,6 +247,7 @@ pub(crate) fn tick(
             ToClient::UiObjective { text } => {
                 state.objective = objective(game, text.as_deref()) && text.is_some();
             }
+            ToClient::PhoneOwner(owner) => state.owner.receive(owner),
             packet if switcher::ours(&packet) => state.switcher.receive(packet),
             packet => state.pause.receive(packet),
         }
@@ -258,6 +263,7 @@ pub(crate) fn tick(
     state.notices.step(&mut notices::Live(game), now);
     state.pause.tick(game, MENU_ACCEPT, now, &mut out);
     let in_the_world = reading.filter(|_| in_world);
+    state.owner.step(game, &mut state.switcher, in_world, now);
     // Up before or after this frame's step: the accept that chooses is still down as it closes.
     let mut switching = state.switcher.is_up();
     state.switcher.step(game, in_the_world, now, &mut out);

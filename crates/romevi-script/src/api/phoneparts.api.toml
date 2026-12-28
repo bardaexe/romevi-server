@@ -4,8 +4,8 @@ kind = "class"
 sides = ["server"]
 summary = "The server's Contacts on one player's phone: `player.Phone.Contacts`."
 description = """
-With contacts, a Contacts app of the server's takes the stock app's place: the game's own list
-screen with the first contact, then every contact a page of 11 at a time (`More` turns the page).
+A Contacts app of the server's stands in the stock app's place and says that it is empty until it
+has contacts. With contacts it is the game's own list screen with the first contact, then every contact a page of 11 at a time (`More` turns the page).
 A contact with actions opens them (`Call`, `Message` or the resource's own) when chosen. It is a
 list of names: the stock Contacts screen, with portraits, is not used yet. `Phone.OnContactSelected`
 and `Phone.OnContactAction` hear the player; nothing else happens by itself (a call is the
@@ -183,8 +183,8 @@ kind = "class"
 sides = ["server"]
 summary = "The server's News on one player's phone: `player.Phone.News`."
 description = """
-With articles, a News app of the server's takes the stock app's place, on the game's own list
-screen: the headlines, and an article's byline and first 120 bytes of text. At most 32 articles.
+A News app of the server's stands in the stock app's place, on the game's own list screen, and
+says that it is empty until it has articles. With articles it shows the headlines, and an article's byline and first 120 bytes of text. At most 32 articles.
 """
 see = ["ref:hook/Phone.OnNewsOpened"]
 

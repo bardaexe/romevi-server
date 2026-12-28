@@ -25,12 +25,14 @@
 //! found by VISE (github.com/letilav0/VISE, Copyright (c) 2026 letilav0, MIT), as FasterMP
 //! carries them; the root `NOTICE.md` holds the notices.
 
+mod appended;
 mod code;
 mod events;
 mod gallery;
 mod home;
 mod picture;
 mod screens;
+mod story;
 #[cfg(test)]
 mod tests;
 mod text;
@@ -40,7 +42,8 @@ pub(crate) use code::NOTIFY_FIELD;
 pub use code::{ALL, STOCK_APPS};
 pub use events::{Event, Kind};
 pub use picture::{decode_png, key_for};
-pub use under::{Hold, app_open, hold, let_open};
+pub use story::{hide as hide_story, set_owner};
+pub use under::{Hold, app_open, hold, let_open, take_backs};
 
 use std::sync::atomic::{AtomicBool, Ordering};
 

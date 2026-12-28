@@ -8,14 +8,18 @@ use std::collections::{BTreeMap, VecDeque};
 use std::time::Instant;
 
 use romevi_session::Order;
+use romevi_session::packet::ToClient;
 use romevi_session::phone::{
     self, Album, App, Icon, MAX_APPS, Picture, Rows, Screen, Setup, Support, Target,
 };
 use serde::Deserialize;
 
+use super::entries::Entry;
+use super::showing::{self, Told};
+use super::views::Place;
 use super::{
-    Defaults, Fired, GONE, INVALID, LIMIT, Mode, OFF, Part, Refused, UNSUPPORTED, parts, pictures,
-    stories,
+    Defaults, Fired, GONE, INVALID, LIMIT, ListSpec, Mode, OFF, OwnerSpec, PageSpec, Part, Refused,
+    UNSUPPORTED, old_look, parts, pictures, stories,
 };
 
 /// An app as a resource describes it: pictures by the names that resource gave them, an icon by
@@ -28,6 +32,13 @@ pub(crate) struct AppSpec {
     pub badge: bool,
     pub rows: Option<Rows>,
     pub gallery: Option<Vec<Album>>,
+    /// Lower stands before the resources' other apps.
+    pub order: i32,
+    /// The number beside its name, 0 for none.
+    pub number: u32,
+    /// Its own page, or its own list (`showing`): in place of a borrowed screen.
+    pub page: Option<PageSpec>,
+    pub list: Option<ListSpec>,
 }
 
 /// One app of a resource on one player's phone.
@@ -65,6 +76,18 @@ pub(super) struct Phone {
     /// it connected (`models`).
     pub(super) model: Option<super::models::Kept>,
     pub(super) models_sent: bool,
+    /// The entries resources put in apps, the numbers of the lists that stand in for stock apps
+    /// and the titles resources gave them, and where the player is in the open one.
+    pub(super) entries: Vec<Entry>,
+    pub(super) stock_tiles: BTreeMap<String, u32>,
+    pub(super) stock_titles: BTreeMap<String, (String, String)>,
+    pub(super) place: Option<Place>,
+    pub(super) serial: u32,
+    /// What the game was told of the apps with a page or a list of their own (`showing`).
+    pub(super) told: Told,
+    /// The player's name, and whose phone a resource says it is.
+    pub(super) name: String,
+    pub(super) owner: Option<(String, OwnerSpec)>,
 }
 
 /// Every player's phone, what the games are to be sent and what resources are to hear.
@@ -73,19 +96,22 @@ pub(crate) struct Registry {
     pub(super) phones: BTreeMap<u64, Phone>,
     pub(super) next_id: u32,
     pub(super) out: Vec<(u64, Order)>,
+    pub(super) packets: Vec<(u64, ToClient)>,
     pub(super) fired: Vec<Fired>,
 }
 
 impl Registry {
-    /// Player `id` came: their phone is empty.
-    pub(crate) fn joined(&mut self, id: u64) {
-        self.phones.entry(id).or_default();
+    /// Player `id` came: their phone is empty, and `name`'s until a resource says whose it is.
+    pub(crate) fn joined(&mut self, id: u64, name: &str) {
+        name.clone_into(&mut self.phones.entry(id).or_default().name);
+        self.name_empty(id);
     }
 
     /// Player `id` left: their phone is forgotten.
     pub(crate) fn left(&mut self, id: u64) {
         let gone = self.phones.remove(&id);
         self.out.retain(|(player, _)| *player != id);
+        self.packets.retain(|(player, _)| *player != id);
         self.model_left(id, gone);
     }
 
@@ -99,8 +125,11 @@ impl Registry {
             phone.open = None;
             phone.reports.clear();
             phone.models_sent = false;
+            phone.told = Told::default();
+            phone.place = None;
         }
         self.out.retain(|(player, _)| *player != id);
+        self.packets.retain(|(player, _)| *player != id);
     }
 
     /// Resource `name` stopped: its apps, what it set of stock apps, the parts it filled and its
@@ -120,6 +149,11 @@ impl Registry {
             for part in filled {
                 phone.clear(part);
             }
+            phone.entries.retain(|entry| entry.resource != name);
+            phone
+                .stock_titles
+                .retain(|_, (resource, _)| resource != name);
+            phone.owner.take_if(|(resource, _)| resource == name);
             phone.pictures.stopped(name);
         }
         self.models_stopped(name);
@@ -153,7 +187,7 @@ impl Registry {
         self.supported(on, player)?;
         let id = self.fresh_id();
         let phone = self.phone(player)?;
-        if phone.apps.len() + phone.parts_shown() >= MAX_APPS {
+        if phone.places_taken() >= MAX_APPS {
             return Err(LIMIT);
         }
         check(id, &spec)?;
@@ -203,6 +237,8 @@ impl Registry {
             return false;
         };
         phone.apps.retain(|app| app.id != id);
+        phone.entries.retain(|entry| entry.app != Target::App(id));
+        phone.place.take_if(|place| place.tile == id);
         if phone.open == Some(Target::App(id)) {
             phone.open = None;
         }
@@ -264,6 +300,10 @@ impl Registry {
             for picture in phone.pictures.take_unsent() {
                 self.out.push((player, Order::PhonePicture(picture)));
             }
+            phone.leave_gone();
+            let packets = phone.untold();
+            self.packets
+                .extend(packets.into_iter().map(|packet| (player, packet)));
             let setup = phone.setup(defaults);
             if phone.sent.as_ref() == Some(&setup) {
                 continue;
@@ -292,6 +332,8 @@ impl Registry {
 
 /// An app as its game is sent it, when it holds.
 pub(super) fn check(id: u32, spec: &AppSpec) -> Result<(), Refused> {
+    spec.page.as_ref().map_or(Ok(()), PageSpec::checked)?;
+    spec.list.as_ref().map_or(Ok(()), ListSpec::checked)?;
     let app = app_of(id, spec, |name| Some(name.to_owned()));
     Setup {
         apps: vec![app],
@@ -327,20 +369,30 @@ pub(super) fn app_of(id: u32, spec: &AppSpec, picture: impl Fn(&str) -> Option<S
     };
     App {
         id,
-        label: spec.label.clone(),
+        label: showing::numbered(&spec.label, spec.number),
         icon,
         screen,
-        badge: spec.badge,
+        badge: spec.badge || spec.number > 0,
     }
 }
 
 impl Phone {
-    /// The resources' apps as the game is sent them.
+    /// The resources' apps as the game is sent them, by their order. One that shows something of
+    /// its own opens nothing of the game's; a game that cannot show it is given a borrowed screen.
     pub(super) fn resource_apps(&self) -> impl Iterator<Item = App> + '_ {
-        self.apps.iter().map(|owned| {
-            app_of(owned.id, &owned.spec, |name| {
+        let mut apps: Vec<&Owned> = self.apps.iter().collect();
+        apps.sort_by_key(|owned| owned.spec.order);
+        apps.into_iter().map(|owned| {
+            let app = app_of(owned.id, &owned.spec, |name| {
                 self.pictures.wire_name(&owned.resource, name)
-            })
+            });
+            let screen = match (&owned.spec.page, &owned.spec.list) {
+                (Some(_), _) if self.shows_apps() => Screen::None,
+                (Some(_), _) => Screen::Settings(old_look::no_page(&owned.spec.label)),
+                (None, Some(_)) => self.old_screen(owned.id, &Target::App(owned.id)),
+                (None, None) => app.screen,
+            };
+            App { screen, ..app }
         })
     }
 }

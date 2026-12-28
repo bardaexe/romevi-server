@@ -21,6 +21,8 @@ pub struct Builtin {
     /// The sites it reaches, read each time it is shown (`https://host`): the host is started
     /// with the network for a page that lists any. Most list none (`Vec::new`).
     pub sites: fn() -> Vec<String>,
+    /// It is an app's page in the game's phone, not one over the screen.
+    pub in_phone: bool,
 }
 
 /// The server the framework's own pages are from.
@@ -36,13 +38,13 @@ pub fn is_framework_page(resource: &str) -> bool {
 
 impl Builtin {
     fn index(&self) -> UiIndex {
+        let shown = self
+            .files
+            .first()
+            .map(|(path, _)| (*path).to_owned())
+            .unwrap_or_default();
         UiIndex {
-            page: Some(
-                self.files
-                    .first()
-                    .map(|(path, _)| (*path).to_owned())
-                    .unwrap_or_default(),
-            ),
+            page: (!self.in_phone).then(|| shown.clone()),
             files: self
                 .files
                 .iter()
@@ -53,7 +55,7 @@ impl Builtin {
                 })
                 .collect(),
             sites: (self.sites)(),
-            dui_pages: Vec::new(),
+            dui_pages: self.in_phone.then_some(shown).into_iter().collect(),
             gfx_movies: Vec::new(),
         }
     }

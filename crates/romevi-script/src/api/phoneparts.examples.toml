@@ -57,7 +57,7 @@ end)
 '''
 
 [["ref:method/PhoneContacts:Clear"]]
-title = "Give the stock Contacts tile its place back"
+title = "Empty the server's Contacts"
 lua = '''
 Command.Register('nocontacts', function(player)
     if not player then return end
