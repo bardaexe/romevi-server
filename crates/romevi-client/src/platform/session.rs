@@ -10,10 +10,12 @@ use std::time::Instant;
 
 use romevi_session::entity::Shared;
 use romevi_session::packet::ToServer;
-use romevi_session::remote::Remotes;
+use romevi_session::remote::{Remotes, SharedClock};
 use romevi_session::{PlayerId, Snapshot, Transform};
 
 use super::server_watch::ServerWatch;
+
+mod shared_clock;
 
 /// Milliseconds since the client started: the clock interpolation runs on.
 pub(crate) fn clock() -> f64 {
@@ -44,6 +46,8 @@ pub(crate) struct State {
     pub(crate) roster: Option<Snapshot>,
     /// The players near this one, as the server's views gave them.
     pub(crate) remotes: Remotes,
+    /// The server's clock as scripts in this game read it (`Timer.ServerNow`).
+    shared_clock: SharedClock,
     /// The server let this game into its world (it reported free roam there).
     in_world: bool,
     status: Option<Status>,
@@ -74,6 +78,9 @@ pub(crate) struct FrameView {
     /// The server's clock now, in its milliseconds (wrapping), as the views let this game
     /// reckon it: the same on every game of the server. None before the first view.
     pub(crate) server_clock: Option<u32>,
+    /// The server's clock as scripts read it: [`FrameView::server_clock`] later by half the
+    /// line's shortest round trip, never running backwards. None before the first view.
+    pub(crate) shared_clock: Option<u32>,
 }
 
 /// What the game tick and the session thread share.
@@ -126,7 +133,7 @@ impl Session {
     /// [`Session::frame_view`] at this game's `local` milliseconds.
     fn frame_view_at(&self, local: f64) -> FrameView {
         match self.lock() {
-            Ok(state) => {
+            Ok(mut state) => {
                 let status = state.status.clone().unwrap_or(Status::Connecting);
                 let me = online(&status);
                 FrameView {
@@ -136,6 +143,7 @@ impl Session {
                     entities: state.remotes.entities(local, me),
                     others: state.remotes.poses(local),
                     server_clock: state.remotes.server_now(local),
+                    shared_clock: state.shared_clock_at(local),
                 }
             }
             Err(_) => FrameView {
@@ -145,6 +153,7 @@ impl Session {
                 entities: Vec::new(),
                 others: Vec::new(),
                 server_clock: None,
+                shared_clock: None,
             },
         }
     }
@@ -310,6 +319,7 @@ impl Session {
             state.in_world = in_world;
             if !in_world {
                 state.remotes.clear();
+                state.shared_clock.clear();
             }
         }
     }
@@ -500,6 +510,7 @@ pub(crate) mod tests {
             entities: session.entities_at(local),
             others: session.others_at(local),
             server_clock: session.server_clock_at(local),
+            shared_clock: session.shared_clock_of(local),
         }
     }
 

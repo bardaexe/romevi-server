@@ -121,6 +121,7 @@ impl Runtime {
             let mut state = lock(&resource.state)?;
             state.players = players;
             state.now = self.now;
+            state.server_clock = self.server_clock.clone();
         }
         crate::output::install(resource, name)?;
         crate::exports::register(resource, name, &self.exports)?;

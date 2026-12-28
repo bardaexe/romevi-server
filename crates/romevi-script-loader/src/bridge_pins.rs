@@ -130,6 +130,7 @@ fn the_requests_are_as_pinned_and_the_runtime_s_reply_reads() {
         },
         Request::Frame {
             milliseconds: 1500,
+            server_clock: Some(86_400_250),
             keys: &keys,
         },
         Request::Callback {

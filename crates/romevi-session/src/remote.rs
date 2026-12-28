@@ -31,6 +31,7 @@ mod catch_up;
 mod curve;
 mod delay;
 mod rotation;
+mod shared_clock;
 #[cfg(test)]
 mod tests;
 mod timing;
@@ -41,6 +42,7 @@ use delay::Delay;
 pub use delay::{
     Arrivals, DELAY_FALL, DELAY_RISE, LATENESS_MARGIN, LEAST_PLAYBACK_DELAY, MAX_PLAYBACK_DELAY,
 };
+pub use shared_clock::{STAND_STILL_MOST, SharedClock, TRIPS_KEPT};
 
 /// How far behind the newest state shared entities are drawn, in milliseconds: two updates.
 pub const INTERPOLATION_DELAY: f64 = 100.0;

@@ -15,12 +15,15 @@ use romevi_script::{Runtime, ScriptPlayer, manifest};
 use romevi_session::packet::ToClient;
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 
-/// A new script runtime, with the settings and the permissions of the server when there is one.
+/// A new script runtime, with the settings, the permissions and the clock of the server when
+/// there is one.
 fn runtime_of(world: Option<&std::sync::Weak<crate::app::Hub>>) -> Runtime {
     let mut runtime = Runtime::new();
     if let Some(shared) = world.and_then(std::sync::Weak::upgrade) {
         runtime.use_convars(Arc::clone(&shared.convars));
         runtime.use_permissions(Arc::clone(&shared.permissions));
+        let started = shared.started;
+        runtime.use_server_clock(move || crate::app::clock_since(started));
     }
     runtime
 }

@@ -97,6 +97,7 @@ Inside an in-game function the globals are these, and nothing else:
 | [`Native`](ref:class/Native) | Every native, called directly (`Native.Entity.GET_ENTITY_HEALTH(ped)`), and [`Native.Out`](ref:function/Native.Out). See [Natives](natives.md). |
 | [`Thread.Wait(ms?)`](ref:function/Thread.Wait) | Pauses the run; 0 or nothing waits for the next frame. |
 | [`Timer.Now()`](ref:function/Timer.Now) | The game's timer, in milliseconds. |
+| [`Timer.ServerNow()`](ref:function/Timer.ServerNow) | The server's clock, in milliseconds, as this game reckons it: the same number the server's scripts read at that moment; `nil` until the game has heard from the server's world ([A clock everyone shares](threads-and-timers.md#a-clock-everyone-shares)). |
 | [`Key.IsDown(key)`](ref:function/Key.IsDown@ingame), [`Key.WasPressed(key)`](ref:function/Key.WasPressed@ingame), [`Key.WasReleased(key)`](ref:function/Key.WasReleased@ingame) | The keyboard and mouse, below. |
 | [`Nui.Send(data)`](ref:function/Nui.Send@ingame), [`Nui.SetFocus(focus, cursor?)`](ref:function/Nui.SetFocus@ingame), [`Nui.OnCallback(name, fn)`](ref:hook/Nui.OnCallback@ingame) | The resource's page in this game, below. |
 | [`Server.Report(data)`](ref:function/Server.Report@ingame), [`Server.OnMessage(fn)`](ref:hook/Server.OnMessage@ingame) | The way to and from the server, below. |

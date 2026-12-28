@@ -1524,6 +1524,7 @@ an error that says so.
 | `Timer.After(ms, fn)` | `Timer` | Calls `fn()` once, after `ms`. |
 | `Timer.Every(ms, fn)` | `Timer` | Calls `fn()` every `ms` until cancelled. **New.** A call that is still waiting when the next is due is not started again until it ends. |
 | `Timer.Now()` | `integer` | Milliseconds since the server started. In an in-game function, the game's timer. |
+| `Timer.ServerNow()` | `integer?` | **New.** The server's clock in milliseconds (wrapping at 2^32, as its views carry it), the same on the server and in every player's game. In an in-game function: the views' clock later by half the shortest of the connection's last round trips, never running backwards; nil before the game's first view. |
 
 | Method | Returns | Meaning |
 | --- | --- | --- |
@@ -2370,6 +2371,7 @@ Inside an in-game function the globals are these, and nothing else:
 | `Native` | Every native, called directly (4.6), `Native.Out` and `Native.Struct`. |
 | `Thread.Wait(ms?)` | Pauses the run; 0 waits one frame. |
 | `Timer.Now()` | The game's timer, in milliseconds. |
+| `Timer.ServerNow()` | The server's clock, as this game reckons it (3.23); nil before the first view. |
 | `Key.IsDown(key)`, `Key.WasPressed(key)`, `Key.WasReleased(key)` | The keyboard and mouse (3.28). |
 | `Nui.Send(data)`, `Nui.SetFocus(focus, cursor?)`, `Nui.OnCallback(name, fn)` | The resource's page in this game (3.26). |
 | `Server.Report(data)`, `Server.OnMessage(fn)` | The way to and from the server (5.3). |
@@ -2982,7 +2984,7 @@ Stream 3f (in-game functions) took these:
   every handler is removed.
 - In a game the class helper runs `class.lua`, `handler.lua`, `hash.lua`, `json.lua`,
   `vectors.lua` and `ingame/api.lua`, and its record is the reference's `ingame` side. The old
-  in-game globals stay beside them. `Timer` is a class there too, with only `Timer.Now`, so that
+  in-game globals stay beside them. `Timer` is a class there too, with only `Timer.Now` and `Timer.ServerNow`, so that
   both sides declare the same kind.
 - In a game `Server.OnMessage(fn)` registers for the running function only; its handlers go when
   the run ends and cannot wait. `Nui.OnCallback(name, fn)`: the first handler's return value is
@@ -3156,7 +3158,7 @@ Writing the documentation (phase 8) showed gaps, closed with these:
 - **`Class.Is(value)`.** `api.finish` gives every class that has a global name and objects
   (values, a `call`, or methods or properties, its own or inherited) the function `Is`, the same
   test as `api.Is`, following `extends`. Groups have none, nor `Task`, `TaskGroup` and `Handler`,
-  which have no global name; in a game, `Timer` (only `Timer.Now` there) has none. Each class's
+  which have no global name; in a game, `Timer` (only `Timer.Now` and `Timer.ServerNow` there) has none. Each class's
   reference has its `Is` entry beside the others.
 - **A `'text'` param is the rest of the line as typed**, from its first word to the end,
   spaces and `--` words included. Options are taken out only before it. `CommandSpec::parse`

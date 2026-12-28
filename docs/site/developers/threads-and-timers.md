@@ -82,6 +82,7 @@ that never waits is stopped (see [Server scripts](server-scripts.md)).
 | [`Timer.After(ms, fn)`](ref:function/Timer.After) | `Timer` | Calls `fn()` once, after `ms`. |
 | [`Timer.Every(ms, fn)`](ref:function/Timer.Every) | `Timer` | Calls `fn()` every `ms`, until cancelled. |
 | [`Timer.Now()`](ref:function/Timer.Now) | `integer` | Milliseconds since the server started. |
+| [`Timer.ServerNow()`](ref:function/Timer.ServerNow) | `integer?` | The server's clock, the same on the server and in every player's game. |
 | [`timer:Cancel()`](ref:method/Timer:Cancel) | `boolean` | Stops it; false when it had already ended. |
 | [`timer:IsActive()`](ref:method/Timer:IsActive) | `boolean` | Whether it will still call. |
 
@@ -117,6 +118,36 @@ end)
   it ends. A call that is late does not make the next ones come sooner.
 - `timer:Cancel()` does not stop a call that is already running: it goes on to its end.
 - A resource's timers stop when it stops.
+
+### A clock everyone shares
+
+`Timer.Now()` is the server's own count on the server, but in an in-game function it is the
+player's game's own timer, which started when that game did. When the server and its players'
+games must agree on a moment (a countdown, a cooldown, "the race starts at"), use
+[`Timer.ServerNow()`](ref:function/Timer.ServerNow): the server's clock in milliseconds, which
+every game reckons from what the server sends it.
+
+- In a game it is within a few milliseconds of the server's on an even line; a line slower one
+  way than the other shifts it by half the difference. It never runs backwards.
+- In a game it is `nil` until the game has heard from the server's world.
+- It counts from 0 when the server starts and starts again at 0 after 4,294,967,296 ms (about
+  49.7 days of running), on both sides alike: compare two readings by their difference.
+
+```lua
+local countdown = InGameFunction(function(startAt)
+    while Timer.ServerNow() == nil or Timer.ServerNow() - startAt < 0 do
+        Thread.Wait(0)
+    end
+    print('Go!')
+end)
+
+Command.Register('race', function()
+    countdown:RunForAll(Timer.ServerNow() + 5000)
+end)
+```
+
+Every player's game prints `Go!` at the same moment, five seconds after the command, however
+long the function took to reach it.
 
 ## Server.OnTick
 

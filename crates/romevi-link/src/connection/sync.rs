@@ -169,4 +169,10 @@ impl Connection {
     pub fn skipped_views(&self) -> u64 {
         self.unread_views
     }
+
+    /// The connection's round-trip estimate now (none while the transport has none): what the
+    /// game's shared clock adds half of to the views' clock.
+    pub fn round_trip(&self) -> Option<std::time::Duration> {
+        self.quic.rtt()
+    }
 }

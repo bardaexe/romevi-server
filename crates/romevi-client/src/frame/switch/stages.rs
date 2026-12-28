@@ -94,7 +94,7 @@ fn resources(game: &Game) {
     crate::game::natives::forget_handles();
     // SAFETY: the switch runs first in the frame, inside the framework's script scope on the
     // game's main thread (`frame/schedule.rs`).
-    unsafe { crate::ingame::scripts::tick(game.image()) };
+    unsafe { crate::ingame::scripts::tick(game.image(), None) };
     crate::pages::dui::clear();
 }
 

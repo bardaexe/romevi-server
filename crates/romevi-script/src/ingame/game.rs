@@ -79,6 +79,8 @@ pub struct Runner {
     budget: Arc<AtomicUsize>,
     game: Option<Arc<dyn Game>>,
     now: Duration,
+    /// The server's clock as the frame gave it (`Timer.ServerNow`); none before the first view.
+    server_clock: Arc<Mutex<Option<u32>>>,
     keys: Arc<Mutex<Keyboard>>,
     /// When the last reports were made, all resources together.
     reports: Arc<Mutex<VecDeque<Duration>>>,
@@ -125,6 +127,7 @@ impl Runner {
             gfxs: Arc::new(Mutex::new(Gfxs::new(game.clone()))),
             game,
             now: Duration::ZERO,
+            server_clock: Arc::default(),
             keys: Arc::default(),
             reports: Arc::default(),
             duis: Arc::default(),

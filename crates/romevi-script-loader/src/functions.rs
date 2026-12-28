@@ -61,13 +61,15 @@ impl Functions {
         }
     }
 
-    /// One frame: hand over what the server sent and what the pages called, then run.
+    /// One frame: hand over what the server sent and what the pages called, then run with the
+    /// frame's keys and the server's clock as scripts read it (none before the first view).
     pub fn turn(
         &mut self,
         bridge: Option<NativeBridge>,
         packets: Vec<ToClient>,
         callbacks: Vec<Callback>,
         keys: &Keys,
+        server_clock: Option<u32>,
     ) -> Turn {
         let mut turn = Turn::default();
         if self.plugin.is_none() && self.refused.is_none() && !packets.is_empty() {
@@ -86,7 +88,7 @@ impl Functions {
             turn.absorb(plugin.callback(&callback));
         }
         let now = self.started.map(|at| at.elapsed()).unwrap_or_default();
-        turn.absorb(plugin.frame(now, keys));
+        turn.absorb(plugin.frame(now, keys, server_clock));
         turn
     }
 

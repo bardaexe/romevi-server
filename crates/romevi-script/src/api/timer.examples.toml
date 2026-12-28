@@ -46,6 +46,21 @@ Command.Register('uptime', function()
 end)
 '''
 
+[["ref:function/Timer.ServerNow"]]
+title = "Start a countdown at the same moment on every screen"
+lua = '''
+local countdown = InGameFunction(function(startAt)
+    while Timer.ServerNow() == nil or Timer.ServerNow() - startAt < 0 do
+        Thread.Wait(0)
+    end
+    print('Go!')
+end)
+
+Command.Register('race', function()
+    countdown:RunForAll(Timer.ServerNow() + 5000)
+end)
+'''
+
 [["ref:method/Timer:Cancel"]]
 title = "Cancel a repeating timer after three calls"
 lua = '''

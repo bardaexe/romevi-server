@@ -104,6 +104,38 @@ fn an_in_game_function_runs_through_the_abi_and_answers_for_the_server() {
     romevi_script_destroy(handle);
 }
 
+/// A frame may carry the server's clock or leave it out: `Timer.ServerNow` is nil without it.
+#[test]
+fn a_frame_carries_the_server_s_clock_or_leaves_it_out() {
+    let handle = romevi_script_create(Some(game));
+    let source = "function()\n  local before = Timer.ServerNow()\n  Thread.Wait(0)\n  return before == nil, Timer.ServerNow()\nend";
+    let function = Function {
+        hash: Function::hash_of("hud/server.lua", 1, source),
+        source: source.into(),
+        file: "hud/server.lua".into(),
+        line: 1,
+        names: vec!["Clock".into()],
+    };
+    let define = serde_json::json!({"op": "define", "resource": "hud", "function": function,
+        "compatible": false});
+    assert_eq!(submit(handle, &define.to_string()).0, 0);
+    let run = serde_json::json!({"op": "run", "resource": "hud", "task": 3,
+        "function": function.hash, "args": []});
+    assert_eq!(submit(handle, &run.to_string()).0, 0);
+    // The run starts in a frame without the clock, and ends in one with it.
+    let without = serde_json::json!({"op": "frame", "milliseconds": 16, "keys": {}});
+    let (_, output) = submit(handle, &without.to_string());
+    assert_eq!(output["packets"], serde_json::json!([]));
+    let with = serde_json::json!({"op": "frame", "milliseconds": 32, "server_clock": 90_000,
+        "keys": {}});
+    let (_, output) = submit(handle, &with.to_string());
+    assert_eq!(
+        output["packets"],
+        serde_json::json!([{"t": "fn.done", "task": 3, "results": [true, 90_000]}])
+    );
+    romevi_script_destroy(handle);
+}
+
 #[test]
 fn a_function_of_the_scripting_api_gets_handles_and_vectors_and_gives_back_vectors() {
     let handle = romevi_script_create(Some(game));

@@ -325,3 +325,44 @@ fn a_tick_runs_the_resources_in_name_order() {
     assert_eq!(turns(&mut runtime), ["able alpha charlie"]);
     assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
 }
+
+/// `Timer.ServerNow` reads the clock the host gave, at each call; without one it is the
+/// runtime's own clock, wrapping at 2^32 milliseconds as the server's does.
+#[test]
+fn the_server_s_clock_is_the_hosts_or_the_runtimes_own() {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicU32, Ordering},
+    };
+    /// What the host's clock says, then later.
+    const FIRST: u32 = 4_000_000_000;
+    const LATER: u32 = 7;
+    let clock = Arc::new(AtomicU32::new(FIRST));
+    let mut runtime = Runtime::new();
+    let given = Arc::clone(&clock);
+    runtime.use_server_clock(move || given.load(Ordering::Relaxed));
+    runtime
+        .start(&bundle(
+            "clock",
+            "Event.On('clock', function() print(Timer.ServerNow()) end)",
+        ))
+        .unwrap();
+    runtime.fire("event clock", &[]);
+    clock.store(LATER, Ordering::Relaxed);
+    runtime.fire("event clock", &[]);
+    assert_eq!(logs(&mut runtime), [FIRST.to_string(), LATER.to_string()]);
+
+    let mut own = Runtime::new();
+    own.start(&bundle(
+        "clock",
+        "Event.On('clock', function() print(Timer.ServerNow()) end)",
+    ))
+    .unwrap();
+    let past_the_wrap = (1u64 << 32) + 25;
+    own.tick(
+        Duration::from_millis(past_the_wrap),
+        Duration::from_millis(100),
+    );
+    own.fire("event clock", &[]);
+    assert_eq!(logs(&mut own), ["25"]);
+}

@@ -7,10 +7,12 @@ use romevi_session::packet::{Function, Keys};
 use std::{path::Path, sync::OnceLock};
 
 use entries::{Destroy, Entries, Read, Submit, open};
+pub use error::Error;
 use messages::Request;
 pub use messages::{Callback, Log, Output};
 
 mod entries;
+mod error;
 pub mod functions;
 mod messages;
 /// The runtime module's ABI this host speaks (`romevi_script.h`).
@@ -37,22 +39,6 @@ pub type NativeBridge = unsafe extern "C" fn(u32, u64, *const u8, usize, *mut u8
 const MAX_REQUEST: usize = 64 * 1024 * 1024;
 /// The largest reply taken from it.
 const MAX_REPLY: usize = 1024 * 1024;
-
-#[derive(Debug, thiserror::Error)]
-pub enum Error {
-    #[error(transparent)]
-    Library(#[from] libloading::Error),
-    #[error(transparent)]
-    Io(#[from] std::io::Error),
-    #[error(transparent)]
-    Json(#[from] serde_json::Error),
-    #[error("runtime DLL ABI mismatch or invalid reply")]
-    Abi,
-    #[error("runtime command failed: {0}")]
-    Runtime(String),
-    #[error("resource files must be UTF-8")]
-    Encoding,
-}
 
 /// Load the runtime the owner installed beside the framework (`ROMEVI_SCRIPT_PLUGIN`).
 pub(crate) fn load_local(bridge: Option<NativeBridge>) -> Result<Plugin, String> {
@@ -142,10 +128,20 @@ impl Plugin {
         self.exchange(&Request::Cancel { resource, task })
     }
 
-    /// One frame, `now` after the runtime was loaded, with the keys of the frame.
-    pub fn frame(&mut self, now: std::time::Duration, keys: &Keys) -> Result<Output, Error> {
+    /// One frame, `now` after the runtime was loaded, with the keys of the frame and the
+    /// server's clock as scripts read it (`Timer.ServerNow`; none before the first view).
+    pub fn frame(
+        &mut self,
+        now: std::time::Duration,
+        keys: &Keys,
+        server_clock: Option<u32>,
+    ) -> Result<Output, Error> {
         let milliseconds = u64::try_from(now.as_millis()).map_err(|_| Error::Abi)?;
-        self.exchange(&Request::Frame { milliseconds, keys })
+        self.exchange(&Request::Frame {
+            milliseconds,
+            server_clock,
+            keys,
+        })
     }
 
     pub fn callback(&mut self, callback: &Callback) -> Result<Output, Error> {
@@ -260,10 +256,20 @@ mod tests {
         let keys = Keys::default();
         let frame = json(&Request::Frame {
             milliseconds: 16,
+            server_clock: None,
             keys: &keys,
         });
         assert!(
             frame.starts_with(r#"{"op":"frame","milliseconds":16,"keys":{"#),
+            "{frame}"
+        );
+        let frame = json(&Request::Frame {
+            milliseconds: 16,
+            server_clock: Some(4_000),
+            keys: &keys,
+        });
+        assert!(
+            frame.starts_with(r#"{"op":"frame","milliseconds":16,"server_clock":4000,"keys":{"#),
             "{frame}"
         );
         assert_eq!(

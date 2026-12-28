@@ -46,6 +46,9 @@ pub(crate) enum Request {
     },
     Frame {
         milliseconds: u64,
+        /// The server's clock as scripts read it (`Timer.ServerNow`); none before the first view.
+        #[serde(default)]
+        server_clock: Option<u32>,
         keys: Keys,
     },
     Callback {
@@ -79,7 +82,12 @@ impl Instance {
                 data,
             } => runner.send(&resource, task, data),
             Request::Cancel { resource, task } => runner.cancel(&resource, task),
-            Request::Frame { milliseconds, keys } => {
+            Request::Frame {
+                milliseconds,
+                server_clock,
+                keys,
+            } => {
+                runner.server_clock(server_clock);
                 runner.frame(Duration::from_millis(milliseconds), keys, FRAME_BUDGET);
             }
             Request::Callback {
