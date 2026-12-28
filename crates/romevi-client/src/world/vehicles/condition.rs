@@ -14,7 +14,9 @@
 //! - **More parts in the views:** those are broken.
 //! - **Keeping** (every [`KEEP_EVERY`]): parts the copy shows whole again, because the game or a
 //!   script repaired it, are broken again. A part it does not take after [`KEEPS_TRIED`] looks is
-//!   logged and left.
+//!   logged and left. At a gas station whose Repair the player may have bought, a copy shown
+//!   whole, or whose health jumped to full, is said repaired (`vehicle.repaired`) and left whole
+//!   for the server's answer first (`super::condition_service`).
 //! - **Reading** (the cars this game simulates, not within [`SETTLE`] of a change made here): a
 //!   part broken here that the views lack is said (`vehicle.condition`), under the views' repair
 //!   count, so the server lets go of one that crossed a repair.
@@ -37,6 +39,8 @@ use std::time::{Duration, Instant};
 use romevi_session::condition::{DOORS, VehicleCondition, WHEELS, WINDOWS};
 use romevi_session::entity::EntityId;
 use romevi_session::packet::ToServer;
+
+use super::condition_service::{Answer, Service};
 
 /// How often the car the local player sits in is read.
 pub(super) const READ_DRIVEN_EVERY: Duration = Duration::from_millis(500);
@@ -68,6 +72,8 @@ pub(super) trait BodyShop {
     fn break_parts(&mut self, car: u128, parts: &VehicleCondition, protected: bool);
     /// The whole copy repaired, where it is.
     fn repair(&mut self, car: u128);
+    /// Its engine and body health.
+    fn health(&mut self, car: u128) -> Option<(f32, f32)>;
 }
 
 /// One shared vehicle's copy as this step sees it.
@@ -92,6 +98,9 @@ pub(super) struct Car {
     /// The doors the copy has, as door bits (`super::doors_there`): no other door is broken,
     /// read or said. None while the game has no list of them: they are broken once it has.
     pub(super) doors: u32,
+    /// The game's own Repair at a gas station may have been bought for it now
+    /// (`super::condition_service::serviced`).
+    pub(super) serviced: bool,
 }
 
 /// What this game did with one copy.
@@ -114,6 +123,8 @@ struct Kept {
     reported: Option<(VehicleCondition, Instant)>,
     /// This game repaired it, and has not read it since.
     repaired: bool,
+    /// Its repair at a gas station, as this game saw it.
+    service: Service,
 }
 
 /// What this game did with every copy, and the parts each model lacks.
@@ -159,6 +170,7 @@ impl Conditions {
     ) -> Vec<ToServer> {
         self.cars
             .retain(|id, _| cars.iter().any(|car| car.id == *id));
+        let mut told = Vec::new();
         for car in cars.iter().filter(|car| !car.wrecked && car.bones) {
             let kept = self.cars.entry(car.id).or_default();
             if kept.guid != car.guid {
@@ -174,10 +186,11 @@ impl Conditions {
             if keep_due(car, kept, now) {
                 learn(&mut self.lacking, shop, car);
                 let lacking = self.lacking.get(&car.model).copied().unwrap_or_default();
-                keep(shop, car, kept, &lacking, now);
+                told.extend(keep(shop, car, kept, &lacking, now));
             }
         }
-        self.read_some(shop, cars, now)
+        told.extend(self.read_some(shop, cars, now));
+        told
     }
 
     /// Read the simulated cars that are due, [`READS_A_FRAME`] at most, going on after the one
@@ -278,6 +291,8 @@ fn put(shop: &mut impl BodyShop, car: &Car, kept: &mut Kept, now: Instant) {
     if repair {
         shop.repair(car.guid);
         (kept.misses, kept.refused) = (0, VehicleCondition::default());
+        // The server's answer, or a repair of its own: a station's repair is over.
+        kept.service = Service::default();
         kept.repaired = car.simulating;
     }
     let on_the_copy = |parts: VehicleCondition| VehicleCondition {
@@ -335,18 +350,36 @@ fn mended(
 }
 
 /// Break again what the copy shows whole; a part it does not take is left after
-/// [`KEEPS_TRIED`] checks.
+/// [`KEEPS_TRIED`] checks. At a gas station it is first said repaired, and left whole for the
+/// server's answer: what to say.
 fn keep(
     shop: &mut impl BodyShop,
     car: &Car,
     kept: &mut Kept,
     lacking: &VehicleCondition,
     now: Instant,
-) {
+) -> Option<ToServer> {
     let mended = mended(shop, car, &kept.refused, lacking);
+    let health = if car.serviced {
+        shop.health(car.guid)
+    } else {
+        None
+    };
+    match kept
+        .service
+        .answer(car.serviced, (!mended.whole(), health), now)
+    {
+        Answer::Say => {
+            return Some(ToServer::Repaired {
+                entity: car.id.get(),
+            });
+        }
+        Answer::Wait => return None,
+        Answer::Usual => {}
+    }
     if mended.whole() {
         kept.misses = 0;
-        return;
+        return None;
     }
     if kept.misses >= KEEPS_TRIED {
         tracing::info!(
@@ -357,11 +390,12 @@ fn keep(
         );
         kept.refused = kept.refused.with(&mended);
         kept.misses = 0;
-        return;
+        return None;
     }
     kept.misses += 1;
     shop.break_parts(car.guid, &mended, car.protected);
     kept.changed_at = Some(now);
+    None
 }
 
 /// The parts that read broken in this game, those the model lacks among them.

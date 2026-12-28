@@ -121,6 +121,11 @@ pub fn keeps(thread: u32) -> bool {
     crate::probe::gas_stations() && state().threads.contains(&thread)
 }
 
+/// Whether a gas station's thread runs in this game, as last pruned by [`running`].
+pub fn station_runs() -> bool {
+    crate::probe::gas_stations() && !state().threads.is_empty()
+}
+
 /// The starts looked at since the last call, for the log.
 pub fn looked() -> Vec<Looked> {
     std::mem::take(&mut state().told)
@@ -182,5 +187,6 @@ mod tests {
     fn nothing_starts_or_stays_while_the_probe_is_off() {
         assert!(!may_start(SHOP_SERVICE, 0x2_0000_0000));
         assert!(!keeps(41));
+        assert!(!station_runs());
     }
 }
