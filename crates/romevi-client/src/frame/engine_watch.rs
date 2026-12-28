@@ -3,7 +3,8 @@
 
 //! What the game's engine has queued, watched from the frame: how many entities the game still
 //! has to create (sampled once a second, told when a set fills past half and when it empties
-//! again), and what the engine's crash guards dropped (told once a minute when it grew).
+//! again), and what the engine's crash guards dropped and the missing-part guards caught (told
+//! at the first look and then once a minute, when it grew).
 //!
 //! Telemetry has no record for these, and the wire gets no new field for them: the log holds
 //! them, with each set's peak.
@@ -13,6 +14,9 @@ use std::time::{Duration, Instant};
 
 use romevi_game::entities::pending::Pending;
 use romevi_game::guards::engine::Dropped;
+
+/// What each missing-part guard caught, by its name.
+type Caught = Vec<(&'static str, u64)>;
 
 /// How often the sets are read.
 const SAMPLE_EVERY: Duration = Duration::from_secs(1);
@@ -28,16 +32,18 @@ pub(crate) struct Watch {
     full: [bool; 3],
     drops_looked: Option<Instant>,
     drops_told: Dropped,
+    caught_told: Caught,
 }
 
 impl Watch {
     /// One frame at `now`: the sets read through `sets` when a second has passed, the drops
-    /// through `dropped` when a minute has; the lines to log.
+    /// through `dropped` and the catches through `caught` when a minute has; the lines to log.
     pub(crate) fn step(
         &mut self,
         now: Instant,
         sets: impl FnOnce() -> Option<[Pending; 3]>,
         dropped: impl FnOnce() -> Dropped,
+        caught: impl FnOnce() -> Caught,
     ) -> Vec<String> {
         let mut lines = Vec::new();
         if due(self.sampled, now, SAMPLE_EVERY) {
@@ -60,7 +66,24 @@ impl Watch {
                     now_dropped.commands, now_dropped.creations
                 ));
             }
+            lines.extend(self.caught(caught()));
         }
+        lines
+    }
+
+    /// The missing-part guards' catches read: a line for each that grew since it was told.
+    fn caught(&mut self, now_caught: Caught) -> Vec<String> {
+        let lines = now_caught
+            .iter()
+            .filter(|(name, count)| {
+                let told = self.caught_told.iter().find(|(told, _)| told == name);
+                *count > told.map_or(0, |(_, count)| *count)
+            })
+            .map(|(name, count)| {
+                format!("crash guard {name}: {count} caught since the game started")
+            })
+            .collect();
+        self.caught_told = now_caught;
         lines
     }
 
@@ -103,6 +126,7 @@ pub(super) fn tick(image: &romevi_game::image::Image) {
         Instant::now(),
         || romevi_game::entities::pending::pending(image),
         romevi_game::guards::engine::dropped,
+        romevi_game::guards::missing_parts::caught,
     );
     for line in lines {
         tracing::warn!("{line}");
@@ -132,26 +156,27 @@ mod tests {
         let start = Instant::now();
         let mut watch = Watch::default();
         let none = Dropped::default;
-        assert!(watch.step(start, || sets(10), none).is_empty());
+        let nothing = Caught::new;
+        assert!(watch.step(start, || sets(10), none, nothing).is_empty());
         let second = |n: u64| start + Duration::from_secs(n);
-        let past = watch.step(second(1), || sets(51), none);
+        let past = watch.step(second(1), || sets(51), none, nothing);
         assert_eq!(
             past,
             ["creation: 51 vehicles wait to be created (limit 100)"]
         );
         assert!(
-            watch.step(second(2), || sets(90), none).is_empty(),
+            watch.step(second(2), || sets(90), none, nothing).is_empty(),
             "told once"
         );
-        assert!(watch.step(second(3), || sets(30), none).is_empty());
-        let back = watch.step(second(4), || sets(20), none);
+        assert!(watch.step(second(3), || sets(30), none, nothing).is_empty());
+        let back = watch.step(second(4), || sets(20), none, nothing);
         assert_eq!(
             back,
             ["creation: 20 vehicles wait to be created again (peak 90 of 100)"]
         );
         assert!(
             watch
-                .step(second(4), || panic!("read once a second"), none)
+                .step(second(4), || panic!("read once a second"), none, nothing)
                 .is_empty(),
             "not read again within the second"
         );
@@ -167,15 +192,40 @@ mod tests {
                 creations: 0,
             }
         };
-        assert!(watch.step(start, || None, dropped(0)).is_empty());
+        assert!(
+            watch
+                .step(start, || None, dropped(0), Caught::new)
+                .is_empty()
+        );
         let minute = start + DROPS_EVERY;
-        let told = watch.step(minute, || None, dropped(3));
+        let told = watch.step(minute, || None, dropped(3), Caught::new);
         assert_eq!(told.len(), 1);
         assert!(told[0].starts_with("crash guards: 3 game commands dropped"));
         assert!(
             watch
-                .step(minute + DROPS_EVERY, || None, dropped(3))
+                .step(minute + DROPS_EVERY, || None, dropped(3), Caught::new)
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn a_guards_catches_are_told_at_the_first_look_and_when_they_grew() {
+        let start = Instant::now();
+        let mut watch = Watch::default();
+        let caught = |count| move || vec![("loading-screen-before-buffers", count), ("other", 0)];
+        let first = watch.step(start, || None, Dropped::default, caught(2));
+        assert_eq!(
+            first,
+            ["crash guard loading-screen-before-buffers: 2 caught since the game started"]
+        );
+        let minute = start + DROPS_EVERY;
+        assert!(
+            watch
+                .step(minute, || None, Dropped::default, caught(2))
+                .is_empty()
+        );
+        let grown = watch.step(minute + DROPS_EVERY, || None, Dropped::default, caught(5));
+        assert_eq!(grown.len(), 1);
+        assert!(grown[0].contains(": 5 caught"));
     }
 }

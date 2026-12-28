@@ -52,6 +52,21 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 | `ranked-parts-full` | `+0x388B7C5` | The frame's list of ranked parts overruns. | `ranked parts` | stub test | guarded |
 | `vehicle-record-missing` | `+0x4FE1A18` | A vehicle's update without its records. | `vehicle record` | stub test | guarded |
 | `closest-vehicle-without-seats` | `+0x4AAD563` | `GET_CLOSEST_VEHICLE` near a vehicle without seats. | none | in the game | guarded |
+| `entity-update-no-object` | `+0x3BE2871` | The entity update calls through an entity's object pointer, which is empty. | `entity-update-no-object` | stub test | guarded |
+| `wheel-car-instance-missing` | `+0x1119BD` | A wheel's update looks something up in its car's instance, which is missing. | `wheel-car-instance-missing` | stub test | guarded |
+| `siren-control-part-missing` | `+0x3D2051F` | A setter of a car's controls, reached by the siren native, given no control part. | `siren-control-part-missing` | stub test | guarded |
+| `siren-control-part-missing-2` | `+0x121DDFF` | The second setter of a car's controls given no control part. | `siren-control-part-missing-2` | stub test | guarded |
+| `attach-mark-part-missing` | `+0x128ACF0` | Fastening an entity to one in another place marks a part the entity lacks. | `attach-mark-part-missing` | stub test | guarded |
+| `new-entity-bone-missing` | `+0xBA4B35` | Making a part of a new entity reads a bone's number through an empty pointer. | `new-entity-bone-missing` | stub test | guarded |
+| `ped-writhe-part-missing` | `+0x44F41A4` | `IS_PED_IN_WRITHE` asked about a person without the part it reads. | `ped-writhe-part-missing` | stub test | guarded |
+| `task-tree-missing` | `+0x4F3EA40` | The search of a person's task tree, given no tree (`IS_PED_ACTIVE_IN_SCENARIO`). | `task-tree-missing` | stub test | guarded |
+| `scenario-task-tree-missing` | `+0x4FEB671` | `GET_SCENARIO_POINT_TYPE_PED_IS_USING` asked about a person without a task tree. | `scenario-task-tree-missing` | stub test | guarded |
+| `handle-sweep-shrunk` | `+0x55057FF` | An entity's handle list, swept while what the sweep calls shrinks it. | `handle-sweep-shrunk` | stub test | guarded |
+| `timed-value-no-variants` | `+0x4BE1A` | A named value with time-of-day variants read from an item that has none. | `timed-value-no-variants` | stub test | guarded |
+| `timed-colour-no-variants` | `+0x4BFF4` | A named colour with time-of-day variants read from an item that has none. | `timed-colour-no-variants` | stub test | guarded |
+| `stream-reference-add-dead-head` | `+0x50367EC` | A stream reference added to a chain whose first entry was freed. | `stream-reference-add-dead-head` | stub test | guarded |
+| `job-wait-slots-full` | `+0xC69488` | Every slot for a thread that waits for the game's jobs is taken. | `job-wait-slots-full` | stub test | guarded |
+| `loading-screen-before-buffers` | `+0x31F50` | The loading screen is drawn before the frame buffers it builds in exist. | `loading-screen-before-buffers` | stub test | guarded |
 | `list walk` | `+0x1EC8C2F` | A list walk reaches an entry that is gone. | `list walk` | stub test | guarded |
 | `part update` | `+0x506E0A0` | A part's update reads a part that is gone. | `part update` | stub test | guarded |
 | `empty getter` | `+0x4E3FA80` | A getter reads through an object that is empty. | `empty getter` | stub test | guarded |
@@ -88,6 +103,13 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 | `script-fire-owner` | `+0x19F4535` | A fire started with `START_SCRIPT_FIRE` while no game script runs. | none | none | skipped: the framework's natives run in its own script thread's scope |
 | `freed-ped-slot` | `+0x76442A` | A timed job reads a ped slot freed since the game's own prune of its lists. | none | none | open |
 | `stream-name-taken` | `+0x258E3B2` | A streamed file registered under a name the game already has. | none | framework test | refused |
+| `script-null-pointer-read` | `+0x3DE5770`, `+0x3DE5F4F` | The story script reads or writes a field of an object that is not there. | none | none | open |
+| `skeleton-element-past-end` | `+0x4DA10B9` | A skeleton element looked up past the last one, as a breakable object updates. | none | none | open |
+| `entity-lookup-destroyed` | `+0xD3506D` | A script's handle still leads to a car that was destroyed. | none | none | open |
+| `listener-list-unmapped` | `+0x4E98DDF` | The listener broadcast walks a list that is no longer there. | none | none | open |
+| `handling-name-unknown` | `+0x54D0809` | A car whose variation names a handling the game does not have. | none | none | open |
+| `vehicle-part-walk-endless` | `+0x7CA89A` | A car's chassis part that lists no parts is put on again and again. | none | none | open |
+| `freed-model-part` | `+0x5065288` | A person's model part looked up in a model resource that was freed. | none | none | open |
 
 ## Causes
 
@@ -187,6 +209,36 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 
 **`closest-vehicle-without-seats`.** Its filter reads the seat component lookup's answer unchecked; the call is repaired to give a blank component. Reached: the native near a vehicle without a seat component.
 
+**`entity-update-no-object`.** The pointer is used without a look; the guard takes the update's own way past the call, as for an entity marked to be passed over. Reached: many cars and people made and removed, not on demand (seen once).
+
+**`wheel-car-instance-missing`.** The lookup reads the instance without a look; the guard answers nothing found. Reached: many copies of cars made at once, not on demand (seen once).
+
+**`siren-control-part-missing`.** A car just made has no control part yet; the guard returns without setting anything. Reached: the siren native on a car just made (seen once, in a player's report).
+
+**`siren-control-part-missing-2`.** The same code as the first setter; the same guard. Reached: not seen; found by reading the same code as a crash that was.
+
+**`attach-mark-part-missing`.** Most callers check for the part and this one does not; the guard returns without the mark. Reached: seconds after a player came near another who held something (seen once).
+
+**`new-entity-bone-missing`.** The model's bone data is read without a look; the guard takes the function's way for a model without that bone. Reached: many cars made after a teleport, not on demand (seen once).
+
+**`ped-writhe-part-missing`.** The native reads a flag of the part at once; the guard answers no. Reached: a script asking about a street person (seen in a player's report).
+
+**`task-tree-missing`.** The native hands the tree on without a look; the guard finds no task. Reached: not seen; found by reading the same code as a crash that was.
+
+**`scenario-task-tree-missing`.** The native reads the tree without a look; the guard answers 0. Reached: not seen; found by reading the same code as a crash that was.
+
+**`handle-sweep-shrunk`.** The count read again can be below the entries still to visit, and at 0 the index wraps; the guard ends the sweep through its own end. Reached: two players and many street people (seen twice).
+
+**`timed-value-no-variants`.** The item's array of variants is read without a look; the guard answers the function's value for an unknown entry. Reached: seconds after a far move of the player, not on demand (seen once).
+
+**`timed-colour-no-variants`.** The same read as the value's; the guard answers the table's default colour. Reached: not seen; found by reading the same code as a crash that was.
+
+**`stream-reference-add-dead-head`.** The old first entry's liveness test finds it dead, and the add reads through it anyway; the guard starts a chain of its own, as for an empty one. Reached: seconds after a far move of the player, not on demand (seen once).
+
+**`job-wait-slots-full`.** The search for a slot stops the game (`int3`) instead of waiting; the guard waits a millisecond and searches again. Reached: ten seconds after a player was moved into a new session (seen once).
+
+**`loading-screen-before-buffers`.** The render thread can draw before the graphics setup ran, and the buffer stops the game (`int3`); the guard leaves the picture out until the buffer is there. Reached: a cold start (a few in a hundred on a test machine).
+
 **`list walk`.** The game reads through a pointer it does not check; the guard checks it and takes the function's own way out. Reached: playing with other players near (crash reports).
 
 **`part update`.** The game reads through a pointer it does not check; the guard checks it and takes the function's own way out. Reached: playing with other players near (crash reports).
@@ -258,3 +310,17 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 **`freed-ped-slot`.** The game prunes freed slots from its ped lists, but a timed job walks the same lists without checking a slot is still in use, and reads through a null object. Reached: seen after a lost connection, and while falling under the map.
 
 **`stream-name-taken`.** The registration (`+0x258E220`) stops the game (`int3`) when the name belongs to one of its own assets. Reached: a server's stream file named like a stock model or texture.
+
+**`script-null-pointer-read`.** Two of the script interpreter's instructions go through a pointer off the script's stack without a look (the read often after a change of the player's model). No guard: the only way out ends or unwinds the script's run inside the interpreter, and the framework's own script thread runs the same program. Reached: player reports, half of them after a change of the player's model.
+
+**`skeleton-element-past-end`.** The walk over the skeleton's parts does not stop at their count. No guard: the function has no answer for "not found", and every caller reads the element at once, so a guard would have to make one up. Reached: one old player report, never seen again.
+
+**`entity-lookup-destroyed`.** The typed lookup calls through what is left of the entity's vtable. No guard: the check would sit in the lookup every entity native goes through, on one report; the framework's natives refuse a handle the game's lookup does not find. Reached: one player report, from a car native.
+
+**`listener-list-unmapped`.** The list pointer looks good and points at nothing. No guard: no stub can tell that without a memory query on a function with more than a thousand callers. Reached: seconds after a far move of the player (one report).
+
+**`handling-name-unknown`.** The handling is looked up by name and copied without a look. No guard yet: only a car a server adds can name one, and servers do not give the game cars yet. Reached: a server with added cars (one player report).
+
+**`vehicle-part-walk-endless`.** Putting a chassis part on calls itself for every part without parts of its own, this one included, until the stack is full. No guard yet: only a car a server adds can have such a chassis. Reached: a server's menu making the same added car (two player reports).
+
+**`freed-model-part`.** The lookup calls through the resource's first field, which a freed block has cleared. No guard: the test would read through a register whose meaning at the place no byte of the game's code there shows, so it could fault where the game does not. Reached: a test with two games and shared traffic (seen once).

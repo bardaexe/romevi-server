@@ -19,7 +19,20 @@
 //! `+0x4E7F33B`, which only the replaced `jne` reaches. The patch is put in before any title
 //! thread runs, and with every other thread stopped and none inside the bytes, so nothing can be
 //! on that way.
+//!
+//! The add side (`+0x5036370`) puts a new entry at the head of a chain in the same pool and
+//! links it to the old head, looked up inline: a liveness test (`+0x50367D3`) whose `jne` goes to
+//! a dead head's way (`+0x5036E77`: `xor r10d,r10d; jmp` back to the read at `+0x50367EC`), which
+//! reads through the null (the fault, a read of `4`, seen once two seconds after a player was
+//! moved five kilometres). An old head that is empty (`0xFFFF`) goes to `+0x50366A8` instead,
+//! where the new entry starts a chain of its own. The guard changes where the dead way's `jmp`
+//! goes (a near jump of the same five bytes, `near_jumps`): a dead old head is taken as an empty
+//! one, with `r10d` and the flags as the empty test leaves them on that way, and the new entry's
+//! index in `rax` kept. A freed chain has nothing left to link to. The guard is put in only while
+//! the liveness test, the dead way and the empty test are this build's; the other registers the
+//! empty way may read, set between the empty test and the dead way, need reading.
 
+use super::checked::count;
 use super::code::{conditional, jump};
 use super::plausible::{NOT_EQUAL, to};
 
@@ -79,6 +92,42 @@ pub(crate) fn stream(resume: usize, epilogue: usize) -> Vec<u8> {
 /// The empty handle.
 pub(crate) const EMPTY_HANDLE: u32 = 0xFFFF;
 
+/// The add side's liveness test of the old head: `mov ecx,[rcx+r10*4]; andn ecx,ecx,[r13+0x30];
+/// jne` to [`ADD_DEAD`].
+pub(crate) const ADD_LIVENESS: usize = 0x503_67D3;
+pub(crate) const ADD_LIVENESS_BYTES: [u8; 16] = [
+    0x42, 0x8B, 0x0C, 0x91, 0xC4, 0xC2, 0x70, 0xF2, 0x4D, 0x30, 0x0F, 0x85, 0x94, 0x06, 0x00, 0x00,
+];
+/// The dead head's way: `xor r10d,r10d`, then the `jmp` the guard changes.
+pub(crate) const ADD_DEAD: usize = 0x503_6E77;
+pub(crate) const ADD_DEAD_BYTES: [u8; 3] = [0x45, 0x31, 0xD2];
+/// The `jmp` to the read through the old head, [`ADD_READ`].
+pub(crate) const ADD_JUMP_AT: usize = 0x503_6E7A;
+pub(crate) const ADD_JUMP_BYTES: [u8; 5] = [0xE9, 0x6D, 0xF9, 0xFF, 0xFF];
+/// `mov ecx,[r10+4]`: where a dead head faulted.
+pub(crate) const ADD_READ: usize = 0x503_67EC;
+/// The empty test of the old head: `cmp r10d,0xFFFF; jne` past [`ADD_EMPTY_WAY`].
+pub(crate) const ADD_EMPTY_TEST: usize = 0x503_669B;
+pub(crate) const ADD_EMPTY_TEST_BYTES: [u8; 13] = [
+    0x41, 0x81, 0xFA, 0xFF, 0xFF, 0x00, 0x00, 0x0F, 0x85, 0x16, 0x01, 0x00, 0x00,
+];
+/// The empty head's way: the new entry starts a chain of its own.
+pub(crate) const ADD_EMPTY_WAY: usize = 0x503_66A8;
+
+/// `mov r10d,0xFFFF; cmp r10d,0xFFFF`: the empty head, and the flags of its test.
+const AS_EMPTY: [u8; 13] = [
+    0x41, 0xBA, 0xFF, 0xFF, 0x00, 0x00, 0x41, 0x81, 0xFA, 0xFF, 0xFF, 0x00, 0x00,
+];
+
+/// The add side's dead way, in place of its `jmp`: counted, then on to the empty head's way.
+pub(crate) fn dead_head(empty_way: usize, counter: usize) -> Vec<u8> {
+    let mut code = Vec::new();
+    count(&mut code, counter);
+    code.extend_from_slice(&AS_EMPTY);
+    code.extend_from_slice(&jump(empty_way));
+    code
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -93,5 +142,23 @@ mod tests {
             u32::from_le_bytes(MARK_EMPTY[2..6].try_into().unwrap()),
             EMPTY_HANDLE
         );
+    }
+
+    #[test]
+    fn the_add_sides_branches_lead_where_the_guard_says() {
+        let rel = |bytes: &[u8]| i64::from(i32::from_le_bytes(bytes.try_into().unwrap()));
+        let liveness_end = ADD_LIVENESS + ADD_LIVENESS_BYTES.len();
+        assert_eq!(
+            liveness_end as i64 + rel(&ADD_LIVENESS_BYTES[12..]),
+            ADD_DEAD as i64
+        );
+        assert_eq!(ADD_DEAD + ADD_DEAD_BYTES.len(), ADD_JUMP_AT);
+        let jump_end = ADD_JUMP_AT + ADD_JUMP_BYTES.len();
+        assert_eq!(jump_end as i64 + rel(&ADD_JUMP_BYTES[1..]), ADD_READ as i64);
+        let empty_end = ADD_EMPTY_TEST + ADD_EMPTY_TEST_BYTES.len();
+        assert_eq!(empty_end, ADD_EMPTY_WAY);
+        // Its `jne` goes to the code before the liveness test.
+        assert!(empty_end + (rel(&ADD_EMPTY_TEST_BYTES[9..]) as usize) < ADD_LIVENESS);
+        assert_eq!(AS_EMPTY[6..], ADD_EMPTY_TEST_BYTES[..7]);
     }
 }

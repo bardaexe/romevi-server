@@ -12,9 +12,10 @@
 // by the ROME VI contributors) goes in after them, by changing where two calls go
 // (`near_calls.rs`). The far grid's change (`far_grid.rs`, from FasterMP's
 // `mods/sixm/src/far_grid.rs`) follows it, and the room for archetype files (`type_files.rs`,
-// written by the ROME VI contributors) is last. The far world's rules (`far_world.rs`, from
-// FasterMP's `mods/sixm/src/stock_world.rs`) are not put in here: the framework asks for them once
-// a frame while a server declares a far map.
+// written by the ROME VI contributors) after it. The guards put in by a near jump
+// (`missing_parts.rs` and the files it lists, written by the ROME VI contributors) are last. The
+// far world's rules (`far_world.rs`, from FasterMP's `mods/sixm/src/stock_world.rs`) are not put
+// in here: the framework asks for them once a frame while a server declares a far map.
 
 //! Guards for faults in the game itself: about forty places where the game reads through a
 //! pointer without looking, each found in crash reports with other players' people and cars
@@ -40,27 +41,35 @@
 //! The stubs are tested by running them (`stub_tests`); whether each guard keeps the game
 //! running where it crashed before can only be seen in the game.
 
+mod checked;
 pub mod code;
 mod commands;
 mod creation;
 mod dependencies;
 pub mod engine;
+mod entity_parts;
 mod far_grid;
 pub mod far_world;
 mod forced_save;
 mod gearbox;
+mod handles;
 mod instances;
+mod job_waits;
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub(crate) mod kernel;
 mod listeners;
 pub mod live;
+mod loading;
+pub mod missing_parts;
 mod near_calls;
+mod near_jumps;
 mod new_object;
 mod owners;
 mod parts;
 pub mod patch;
 mod ped_arrays;
 mod ped_health;
+mod ped_parts;
 pub mod place;
 mod plausible;
 mod reread;
@@ -68,6 +77,7 @@ mod scan_list;
 mod sites;
 mod streams;
 mod teardown;
+mod timed_values;
 mod title;
 mod type_files;
 mod update;
@@ -78,6 +88,8 @@ mod world;
 mod engine_tests;
 #[cfg(all(test, windows, target_arch = "x86_64"))]
 mod gearbox_tests;
+#[cfg(all(test, target_arch = "x86_64", any(windows, target_os = "linux")))]
+mod missing_parts_tests;
 #[cfg(all(test, windows, target_arch = "x86_64"))]
 mod ped_health_tests;
 #[cfg(all(test, windows, target_arch = "x86_64"))]
@@ -135,6 +147,7 @@ pub fn install(image: &Image) -> Vec<(&'static str, Outcome)> {
     done.push((engine::NEW_OBJECT, new_object::install(base, &read)));
     done.push(("far grid cell", far_grid::install(base, &read)));
     done.push((type_files::NAME, type_files::install(base, &read)));
+    done.extend(missing_parts::install(base, &read, counters, helpers.sleep));
     done
 }
 
