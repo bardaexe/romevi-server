@@ -69,6 +69,9 @@ fn read(directory: &Path, file: &str) -> Result<config::Reading, String> {
     let path = config::find(&root, file)?;
     let reading = config::read(&REGISTRY, &root, &path, false);
     if reading.problems.is_empty() {
+        for note in &reading.notes {
+            warn!("setting", "{note}");
+        }
         Ok(reading)
     } else {
         Err(reading.problems.to_string())

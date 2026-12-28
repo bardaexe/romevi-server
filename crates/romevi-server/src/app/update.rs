@@ -29,10 +29,13 @@ impl Server {
             .spawn(move || {
                 loop {
                     let Some(shared) = weak.upgrade() else { break };
-                    let players = shared.public_info().ok().map(|info| info.players);
+                    let present = Some(shared.present());
                     drop(shared);
-                    if let Step::Restart(build) = updater.tick(Instant::now(), players) {
-                        info!("update", "no player is on: restarting into build {build}");
+                    if let Step::Restart(build) = updater.tick(Instant::now(), present) {
+                        info!(
+                            "update",
+                            "nobody plays or joins: restarting into build {build}"
+                        );
                         restart(build);
                         break;
                     }

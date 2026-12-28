@@ -30,6 +30,7 @@ pub(crate) mod reach;
 mod registry;
 mod scope;
 pub(crate) mod server;
+mod server_list;
 mod settings;
 mod sight;
 mod sync;

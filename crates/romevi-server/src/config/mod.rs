@@ -22,6 +22,7 @@ mod own;
 mod permissions;
 mod problems;
 pub mod registry;
+mod retired;
 mod starters;
 mod statement;
 mod text;
@@ -118,6 +119,9 @@ impl Settings {
         let reading = read(registry, &root, &path, true);
         for line in statement::replaced(&reading.statements) {
             info!("setting", "{line}");
+        }
+        for note in &reading.notes {
+            warn!("setting", "{note}");
         }
         let db = root.join("db");
         let settings = Self {

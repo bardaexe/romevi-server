@@ -6,6 +6,8 @@
 //! the resources make about them. Lock order: the desk, then the world's lock; never the other
 //! way round.
 use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::time::Instant;
 
@@ -67,6 +69,8 @@ pub(crate) struct Desk {
     ended: Vec<Ending>,
     /// The player each arrival became, the newest [`MAX_REMEMBERED`].
     became: BTreeMap<u64, PlayerId>,
+    /// How many launchers have announced a game that is starting for this server.
+    starting: Arc<AtomicUsize>,
 }
 
 impl Desk {
@@ -139,6 +143,25 @@ impl Hub {
         let (send, answers) = mpsc::channel();
         desk.answers.insert(id, send);
         Ok((id, answers))
+    }
+
+    /// Everyone a restart would disturb: who plays, whose seat is kept for them to come back, who
+    /// waits to be let in, and whose game is starting for this server.
+    pub(crate) fn present(&self) -> usize {
+        let coming = {
+            let desk = self.desk();
+            desk.book.len() + desk.starting.load(Ordering::Acquire)
+        };
+        let seated = self.world(|lobby| {
+            self.expire_lobby(lobby);
+            lobby.seats.len()
+        });
+        coming + seated
+    }
+
+    /// The count of the games that are starting for this server ([`crate::app::comings::Starting`]).
+    pub(crate) fn games_starting(&self) -> Arc<AtomicUsize> {
+        Arc::clone(&self.desk().starting)
     }
 
     /// Whether someone of this profile is waiting.

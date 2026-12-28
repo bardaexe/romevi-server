@@ -4,7 +4,8 @@
 //! Players coming and going, as the running server hears it: a game's goodbye, its launcher's
 //! word on it, a start announced before the game is there, and the joins that were refused.
 use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use romevi_guard_api::facts::Stage;
@@ -51,16 +52,20 @@ const GAME_JOINS: &str = "joins";
 /// with a line on the console, whatever ends it.
 pub(crate) struct Starting {
     name: String,
+    /// How many are starting on this server, this one among them until it is over.
+    count: Arc<AtomicUsize>,
     since: Instant,
     over: bool,
 }
 
 impl Starting {
-    /// `name`'s launcher starts their game for this server.
-    pub(crate) fn announced(name: &str) -> Self {
+    /// `name`'s launcher starts their game for this server, which counts such starts in `count`.
+    pub(crate) fn announced(name: &str, count: &Arc<AtomicUsize>) -> Self {
         info!("player", "{name} is connecting: their game is starting");
+        count.fetch_add(1, Ordering::AcqRel);
         Self {
             name: name.to_owned(),
+            count: Arc::clone(count),
             since: Instant::now(),
             over: false,
         }
@@ -87,6 +92,7 @@ impl Starting {
 
 impl Drop for Starting {
     fn drop(&mut self) {
+        self.count.fetch_sub(1, Ordering::AcqRel);
         if !self.over {
             info!(
                 "player",
@@ -244,7 +250,7 @@ mod tests {
 
     #[test]
     fn a_start_ends_in_a_join_or_says_what_became_of_it() {
-        let start = Starting::announced("ada");
+        let start = Starting::announced("ada", &Arc::default());
         let ending = |request: Value| start.ending(&request, Duration::from_secs(63));
         assert_eq!(
             ending(json!({ "why": "joins" })),

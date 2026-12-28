@@ -13,6 +13,7 @@ use zeroize::Zeroizing;
 
 use super::options::DEV_CHANNEL;
 use super::release::{Newest, Release, ReleaseSource, newest_in};
+use super::signature::{self, RELEASE_KEYS};
 
 /// The largest answer read other than a package, in bytes.
 const MAX_REPLY: u64 = 4 << 20;
@@ -66,6 +67,8 @@ pub struct PortalDownloads {
     /// when the portal is not reached over https (or http on this machine, a development portal).
     /// Never logged.
     authorization: Option<Zeroizing<String>>,
+    /// The keys a build may be signed with.
+    keys: Vec<String>,
 }
 
 impl PortalDownloads {
@@ -87,6 +90,16 @@ impl PortalDownloads {
             agent,
             origin,
             authorization,
+            keys: RELEASE_KEYS.iter().map(|key| (*key).to_owned()).collect(),
+        }
+    }
+
+    /// The same, taking builds signed with `key` alone.
+    #[cfg(test)]
+    pub(crate) fn signed_with(self, key: String) -> Self {
+        Self {
+            keys: vec![key],
+            ..self
         }
     }
 
@@ -231,6 +244,16 @@ impl ReleaseSource for PortalDownloads {
             );
         }
         let signed = release.channel == DEV_CHANNEL;
+        // Before the package: what is not signed is not fetched.
+        let answer = self.json(
+            &format!("/api/v1/downloads/{}/manifest", release.id),
+            signed,
+        )?;
+        let manifest = answer
+            .get("manifest")
+            .and_then(Value::as_str)
+            .context("the portal has no signature for this build")?;
+        signature::check(manifest, release, &self.keys)?;
         let url = self.link(release, signed)?;
         self.get(&url, DOWNLOAD_TIMEOUT, MAX_PACKAGE, signed)
     }

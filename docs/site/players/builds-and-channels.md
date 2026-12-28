@@ -25,8 +25,12 @@ The **PLAY** page lists the channels on the left. Pick one to see its page.
 A channel's page has one main button:
 
 - **Install** when you do not have it yet;
-- **Update** when a newer build of that channel is out;
-- **Play** when it is ready.
+- **Play** when it is ready;
+- **Update** for the moment a newer build of that channel is out and not installed yet.
+
+Installed builds of Release and Dev update by themselves, always: the launcher looks for newer ones when it
+starts and every 15 minutes, and installs them once no game runs. A game you are playing is never
+interrupted. Without a connection you play the build you have.
 
 Each build has a version, such as 0.1.32. The launcher checks each download before it installs it.
 

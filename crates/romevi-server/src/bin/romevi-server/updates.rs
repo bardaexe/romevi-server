@@ -2,99 +2,106 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The server's updates around a run: a staged build put in place at start, the updater a run
-//! keeps, and the restart into a build it staged.
+//! keeps, the restart into a build it staged, and the way back when that build does not start.
 use anyhow::{Context, Result};
 use romevi_server::identity::auth::portal::DEFAULT_PORTAL;
-use romevi_server::update::{self, Options, PortalDownloads, ThisBuild, Updater};
+use romevi_server::portal::PortalError;
+use romevi_server::update::{
+    self, ConfigFits, Fits, Installed, Options, PortalDownloads, Start, ThisBuild, Updater,
+};
 use romevi_server::{config::Settings, error, info, warn};
-use std::{env, path::PathBuf};
+use std::{
+    env,
+    path::{Path, PathBuf},
+    process::exit,
+    sync::atomic::{AtomicBool, Ordering},
+    thread,
+    time::Duration,
+};
 use zeroize::Zeroizing;
 
-/// What a run knows of its updates.
-pub(crate) struct Updates {
-    options: Options,
-    this: ThisBuild,
+/// The exit code of a minded server that wants the build it staged put in place and run
+/// ([`crate::mind`]).
+pub(crate) const RESTART_CODE: i32 = 75;
+/// How long a build on trial may take from its lease to being ready before it is taken back: a
+/// server with many and large resources needs minutes.
+const READY_WITHIN: Duration = Duration::from_secs(20 * 60);
+
+/// The program of this run, before any setting is read.
+#[derive(Clone)]
+pub(crate) struct Program {
+    pub(crate) this: ThisBuild,
     /// The program this run started from.
-    program: PathBuf,
+    pub(crate) path: PathBuf,
     /// The updates folder beside it.
-    folder: PathBuf,
-    /// The license key, kept only with the Dev channel: the portal lists Dev
-    /// builds only to a server whose key's owner has the developer role. Never logged.
-    license_key: Option<Zeroizing<String>>,
+    pub(crate) folder: PathBuf,
+    /// Another process of the same program started this one and waits for it.
+    minded: bool,
 }
 
-impl Updates {
-    /// Read once server.toml is, before anything is opened or bound: waits for a run of this
-    /// folder that is restarting to be gone, then puts a staged build in place and runs it
-    /// (this run then ends, unless that failed).
-    pub(crate) fn at_start(settings: &Settings) -> Result<Self> {
-        let options = Options::from_variables(&settings.convars).context("server.toml")?;
-        let this = ThisBuild::current();
-        let program = env::current_exe().context("finding the server program")?;
-        let folder = update::folder(&program);
-        update::wait_for_earlier_run(&folder);
-        let license_key = settings
-            .license_key
-            .clone()
-            .filter(|_| options.follows_dev())
-            .map(Zeroizing::new);
-        let updates = Self {
-            options,
-            this,
-            program,
-            folder,
-            license_key,
+impl Program {
+    /// Waits for a run of this folder that is restarting to be gone, and counts this start: a
+    /// build that did not come up in its starts before is taken back here, and the one before
+    /// runs in its place.
+    pub(crate) fn starts() -> Result<Self> {
+        let path = env::current_exe().context("finding the server program")?;
+        let program = Self {
+            this: ThisBuild::current(),
+            folder: update::folder(&path),
+            path,
+            minded: env::var_os(update::MINDED).is_some(),
         };
-        updates.say_how();
-        if updates.options.install
-            && !updates.this.image
-            && let Some(build) = updates.put_staged_in_place()
-        {
-            let error = update::run_again(&updates.program, &updates.folder);
-            warn!(
-                "update",
-                "{error:#}; this run goes on, and build {build} starts at the next start"
-            );
+        if !program.minded {
+            update::wait_for_earlier_run(&program.folder);
+            // The process that minds a server counts its starts itself.
+            if !crate::mind::wanted(&program) && program.begin(program.this.build) == Start::GoBack
+            {
+                program.take_back("it did not come up in its last starts");
+            }
         }
-        Ok(updates)
+        Ok(program)
     }
 
-    /// The updater for this run, asking the portal (with the license key for Dev).
-    pub(crate) fn updater(&self) -> Updater {
-        let license_key = self.license_key.as_deref().map(String::as_str);
-        Updater::new(
-            Box::new(PortalDownloads::new(DEFAULT_PORTAL, license_key)),
-            self.options.clone(),
-            self.this,
-            self.folder.clone(),
-        )
+    /// Counts a start of build `this`.
+    pub(crate) fn begin(&self, this: Option<u64>) -> Start {
+        update::begin(&self.folder, &self.path, this)
     }
 
-    /// Puts the staged build in place and runs it; returns only when the program could not be
-    /// started (the new build's files, once in place, start at the next start).
-    pub(crate) fn restart(&self) {
-        self.put_staged_in_place();
-        let error = update::run_again(&self.program, &self.folder);
-        error!("update", "{error:#}");
+    pub(crate) fn on_trial(&self) -> bool {
+        update::on_trial(&self.folder, self.this.build)
     }
 
-    fn say_how(&self) {
-        let (this, channel) = (self.this.label(), self.options.channel);
-        let how = if self.this.image {
-            "the container image is updated by pulling a new one"
-        } else if !self.options.install {
-            "newer builds are named, not installed (automatic = false under [updates])"
-        } else if self.options.restart_when_empty {
-            "newer builds are installed, and taken up once no player is on"
-        } else {
-            "newer builds are installed, and taken up at the next start"
-        };
-        info!("update", "{this} · channel {channel} · {how}");
+    /// This run ended with `error`. A build on trial is taken back, unless the portal was not
+    /// there; then the build before runs, and this does not return.
+    pub(crate) fn failed(&self, error: anyhow::Error) -> anyhow::Error {
+        if !self.on_trial() {
+            return error;
+        }
+        if portal_is_away(&error) {
+            update::not_its_fault(&self.folder);
+            return error;
+        }
+        romevi_server::error!("update", "{error:#}");
+        if self.minded {
+            // The minding process takes the build back.
+            return error;
+        }
+        self.take_back("it did not start");
+        error
     }
 
-    /// Puts the staged build in place; its number when it did.
-    fn put_staged_in_place(&self) -> Option<u64> {
-        match update::apply_staged(&self.folder, &self.program, self.this.build) {
+    /// Takes this run's build back and runs the one before; returns only when that failed.
+    fn take_back(&self, why: &str) {
+        let Some(this) = self.this.build else { return };
+        if put_back(self, this, why).is_some() {
+            let error = update::run_again(&self.path, &self.folder);
+            error!("update", "{error:#}");
+        }
+    }
+
+    /// Puts the staged build in place of `this` one; its number when it did.
+    pub(crate) fn put_staged_in_place(&self, this: Option<u64>) -> Option<u64> {
+        match update::apply_staged(&self.folder, &self.path, this) {
             Ok(None) => None,
             Ok(Some(build)) => {
                 info!(
@@ -109,5 +116,189 @@ impl Updates {
                 None
             }
         }
+    }
+}
+
+/// Puts the files of the build before back in place of build `this`: the number of the build
+/// before, if it is known. None when the files could not be put back.
+pub(crate) fn put_back(program: &Program, this: u64, why: &str) -> Option<Option<u64>> {
+    match update::go_back(&program.folder, &program.path, this) {
+        Ok(before) => {
+            warn!(
+                "update",
+                "build {this} is taken back ({why}): the build before runs again, and build {this} is not installed again. A newer one will be"
+            );
+            Some(before)
+        }
+        Err(error) => {
+            error!("update", "build {this} could not be taken back: {error:#}");
+            None
+        }
+    }
+}
+
+/// Whether `error` is only that the portal did not answer.
+pub(crate) fn portal_is_away(error: &anyhow::Error) -> bool {
+    error
+        .chain()
+        .filter_map(|cause| cause.downcast_ref::<PortalError>())
+        .any(|cause| matches!(cause, PortalError::Unavailable(_)))
+}
+
+/// Whether the server started itself again, so nobody sees this start fail.
+pub(crate) fn restarted() -> bool {
+    env::var_os(update::RESTARTED).is_some()
+}
+
+/// What a run knows of its updates.
+pub(crate) struct Updates {
+    options: Options,
+    program: Program,
+    /// server.toml, which a new build must be able to read.
+    config: PathBuf,
+    /// The license key, kept only with the Dev channel: the portal lists Dev
+    /// builds only to a server whose key's owner has the developer role. Never logged.
+    license_key: Option<Zeroizing<String>>,
+    /// The server is up.
+    ready: AtomicBool,
+}
+
+impl Updates {
+    /// Read once server.toml (`config`) is, before anything is opened or bound: puts a staged
+    /// build in place and runs it (this run then ends, unless that failed).
+    pub(crate) fn at_start(program: Program, settings: &Settings, config: &Path) -> Result<Self> {
+        let options = Options::from_variables(&settings.convars).context("server.toml")?;
+        let license_key = settings
+            .license_key
+            .clone()
+            .filter(|_| options.follows_dev())
+            .map(Zeroizing::new);
+        let updates = Self {
+            options,
+            program,
+            config: config.to_path_buf(),
+            license_key,
+            ready: false.into(),
+        };
+        updates.say_how();
+        if !updates.program.this.image && updates.staged_fits() {
+            updates.take_over();
+        }
+        Ok(updates)
+    }
+
+    /// Whether a build is staged that can read this server's files; one that cannot stays there,
+    /// and the log says why.
+    fn staged_fits(&self) -> bool {
+        let Some((build, program)) = update::waiting(&self.program.folder, self.program.this.build)
+        else {
+            return false;
+        };
+        match self.fits().fits(&program) {
+            Ok(()) => true,
+            Err(error) => {
+                warn!(
+                    "update",
+                    "build {build} is ready but does not take this server's files, so this start stays on its build. Build {build} says: {error:#}"
+                );
+                false
+            }
+        }
+    }
+
+    fn fits(&self) -> ConfigFits {
+        ConfigFits {
+            config: self.config.clone(),
+        }
+    }
+
+    /// Runs the staged build in place of this one; returns only when that failed, with this
+    /// build's files in place again.
+    fn take_over(&self) {
+        if self.program.minded {
+            romevi_server::log::flush();
+            exit(RESTART_CODE);
+        }
+        let placed = self.program.put_staged_in_place(self.program.this.build);
+        let Some(build) = placed else { return };
+        let error = update::run_again(&self.program.path, &self.program.folder);
+        put_back(&self.program, build, &format!("{error:#}"));
+    }
+
+    /// The updater for this run, asking the portal (with the license key for Dev).
+    pub(crate) fn updater(&self) -> Updater {
+        let license_key = self.license_key.as_deref().map(String::as_str);
+        Updater::new(
+            Box::new(PortalDownloads::new(DEFAULT_PORTAL, license_key)),
+            self.options.clone(),
+            Installed {
+                this: self.program.this,
+                folder: self.program.folder.clone(),
+                fits: Box::new(self.fits()),
+            },
+        )
+    }
+
+    /// Runs the staged build, now that this server is closed; when it could not be put in place
+    /// or run, this build again.
+    pub(crate) fn restart(&self) -> ! {
+        self.take_over();
+        let error = update::run_again(&self.program.path, &self.program.folder);
+        error!("update", "{error:#}");
+        exit(1)
+    }
+
+    /// From here on the start is this program's own work: a build on trial that is not ready in
+    /// time is taken back.
+    pub(crate) fn expect_ready(self: &std::sync::Arc<Self>) {
+        if !self.program.on_trial() {
+            return;
+        }
+        let updates = std::sync::Arc::clone(self);
+        thread::spawn(move || {
+            thread::sleep(READY_WITHIN);
+            if !updates.ready.load(Ordering::Acquire) {
+                updates.failed(anyhow::anyhow!("the server was not ready in time"));
+            }
+        });
+    }
+
+    /// The server is up.
+    pub(crate) fn is_ready(&self) {
+        self.ready.store(true, Ordering::Release);
+    }
+
+    /// The server closed: in the ordinary way (`code` 0), which ends a trial, or because it
+    /// failed, which takes a build on trial back and runs the one before.
+    pub(crate) fn closed(&self, code: i32) {
+        let Some(this) = self.program.this.build.filter(|_| self.program.on_trial()) else {
+            return;
+        };
+        if code == 0 {
+            update::confirm(&self.program.folder, this);
+        } else {
+            self.failed(anyhow::anyhow!("the server failed"));
+        }
+    }
+
+    /// [`Program::failed`], and the end of this process.
+    fn failed(&self, error: anyhow::Error) -> ! {
+        self.program.failed(error);
+        romevi_server::log::flush();
+        exit(1)
+    }
+
+    fn say_how(&self) {
+        let (this, channel) = (self.program.this.label(), self.options.channel);
+        let how = if self.program.this.image {
+            "the container image is updated by pulling a new one"
+        } else if self.program.this.build.is_none() {
+            "a build made by hand does not update itself"
+        } else if self.options.restart_when_empty {
+            "newer builds are installed, and taken up once nobody plays or joins"
+        } else {
+            "newer builds are installed, and taken up at the next start"
+        };
+        info!("update", "{this} · channel {channel} · {how}");
     }
 }

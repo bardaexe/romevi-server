@@ -99,6 +99,9 @@ pub struct Report {
     /// Behind the owner's relays (`sv_relay`): the portal stores no address from the request and
     /// lists the relay a heartbeat names.
     pub relayed: bool,
+    /// The server reports to another list, or to none (`sv_server_list`): the portal leaves it out
+    /// of its own.
+    pub unlisted: bool,
 }
 
 /// What each heartbeat says about reaching the server.
@@ -126,6 +129,10 @@ pub(super) fn session_body(instance: &str, report: &Report, players: usize) -> V
         "key": report.key,
         "relayed": report.relayed,
     });
+    // Left out for a server on the portal's list, as ever.
+    if report.unlisted {
+        body["unlisted"] = true.into();
+    }
     // Left out while the server asks for nothing.
     if let Some(level) = crate::identity::auth::door::Door::asked() {
         body["guard"] = level.into();

@@ -4,13 +4,17 @@
 //! `check`: the configuration read as `serve` reads it, and said to be good or not. It opens no
 //! database and no port, asks nobody, and prints no value.
 use anyhow::{Result, bail};
-use romevi_server::{ReachSettings, RelaySettings, config::Settings, update::Options};
+use romevi_server::{ReachSettings, RelaySettings, ServerList, config::Settings, update::Options};
 
-use crate::{cli::ServeOptions, development::checked_listen, serve::load_settings};
+use crate::{
+    cli::ServeOptions,
+    development::checked_listen,
+    serve::{config_file, load_settings},
+};
 
 /// Says what the configuration holds, in counts; the error is all that is wrong with it.
 pub(crate) fn check(options: ServeOptions) -> Result<()> {
-    let mut settings = load_settings(options)?;
+    let mut settings = load_settings(&config_file(options)?)?;
     let relays = start_checks(&mut settings)?;
     if let Some(warning) = settings.open_secrets() {
         println!("Warning: {warning}");
@@ -22,6 +26,7 @@ pub(crate) fn check(options: ServeOptions) -> Result<()> {
 /// The checks a start makes before it opens anything; how many relays there are.
 fn start_checks(settings: &mut Settings) -> Result<usize> {
     ReachSettings::read(&settings.convars)?;
+    ServerList::read(&settings.convars)?;
     Options::from_variables(&settings.convars)?;
     let listen = if settings.development {
         checked_listen(settings)?

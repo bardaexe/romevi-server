@@ -13,6 +13,7 @@ pub(crate) const SETTINGS: &[&[Setting]] = &[
     crate::net::voice::SETTINGS,
     crate::identity::arrivals::SETTINGS,
     crate::net::reach::SETTINGS,
+    crate::net::server_list::SETTINGS,
     crate::net::address_limit::SETTINGS,
     crate::net::shared_addresses::SETTINGS,
     crate::app::occlusion::SETTINGS,

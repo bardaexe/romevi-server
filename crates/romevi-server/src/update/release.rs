@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::options::build_number;
 
 /// The product name of the dedicated server on the portal.
-const PRODUCT: &str = "server";
+pub(super) const PRODUCT: &str = "server";
 /// A SHA-256 in hex, in characters.
 const SHA256_HEX_LEN: usize = 64;
 /// The longest file id taken from the portal (a UUID is 36 characters).
@@ -52,7 +52,8 @@ impl From<Option<Release>> for Newest {
 pub trait ReleaseSource: Send {
     /// The newest build of `channel` for `platform`, as the portal answers.
     fn newest(&self, channel: &str, platform: &str) -> anyhow::Result<Newest>;
-    /// The package of `release`, as it is stored (checked by [`super::stage`]).
+    /// The package of `release`, whose signature was checked, as it is stored (its bytes are
+    /// checked by [`super::stage`]).
     fn download(&self, release: &Release) -> anyhow::Result<Vec<u8>>;
 }
 

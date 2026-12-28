@@ -6,11 +6,10 @@ use anyhow::bail;
 
 use crate::config::{self, Place, Setting, Takes, Value, place};
 
-/// `automatic = true`: download, check and stage newer builds (off: only say so).
-const AUTOUPDATE: &str = "sv_autoupdate";
 /// `channel = "dev"`: the channel whose builds count.
 const CHANNEL: &str = "sv_updatechannel";
-/// `restart_when_empty = true`: restart into a staged build once no player is on.
+/// `restart_when_empty = false`: a staged build waits for the next start, not for the server to
+/// empty.
 const RESTART: &str = "sv_autoupdate_restart";
 
 /// The channel of the builds everyone gets.
@@ -27,12 +26,6 @@ const DEFAULT_CHANNEL: &str = RELEASE_CHANNEL;
 /// ([`Options::from_variables`]).
 pub const SETTINGS: &[Setting] = &[
     start_setting(
-        AUTOUPDATE,
-        place("updates", "automatic"),
-        Takes::Switch,
-        Value::Switch(false),
-    ),
-    start_setting(
         CHANNEL,
         place("updates", "channel"),
         Takes::Choice(&CHANNELS),
@@ -42,7 +35,7 @@ pub const SETTINGS: &[Setting] = &[
         RESTART,
         place("updates", "restart_when_empty"),
         Takes::Switch,
-        Value::Switch(false),
+        Value::Switch(true),
     ),
 ];
 
@@ -51,11 +44,10 @@ const fn start_setting(name: &'static str, place: Place, takes: Takes, default: 
     Setting::start(name, place, takes, default, module_path!())
 }
 
-/// What server.toml says about updates.
+/// What server.toml says about updates. That newer builds are installed is not among it: every
+/// server does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
-    /// Download, check and stage a newer build; otherwise only say it is out.
-    pub install: bool,
     /// The channel whose newest build counts: release, or dev when the license key's owner is a
     /// developer (release otherwise).
     pub channel: &'static str,
@@ -66,9 +58,8 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Self {
-            install: false,
             channel: DEFAULT_CHANNEL,
-            restart_when_empty: false,
+            restart_when_empty: true,
         }
     }
 }
@@ -87,11 +78,11 @@ impl Options {
                 .find(|(key, _)| key == name)
                 .map(|(_, value)| value.trim())
         };
-        let switch = |name: &str| match value(name) {
-            None => Ok(false),
+        let restart_when_empty = match value(RESTART) {
+            None => true,
             Some(text) => match config::switch(text) {
-                Some(on) => Ok(on),
-                None => bail!("{name} must be on or off"),
+                Some(on) => on,
+                None => bail!("{RESTART} must be on or off"),
             },
         };
         let channel = match value(CHANNEL).filter(|text| !text.is_empty()) {
@@ -102,9 +93,8 @@ impl Options {
             },
         };
         Ok(Self {
-            install: switch(AUTOUPDATE)?,
             channel,
-            restart_when_empty: switch(RESTART)?,
+            restart_when_empty,
         })
     }
 }

@@ -66,6 +66,7 @@ fn report(relayed: bool) -> Report {
         max_players: 8,
         key: "ab".repeat(32),
         relayed,
+        unlisted: false,
     }
 }
 
@@ -107,6 +108,15 @@ fn a_relayed_server_says_so_and_names_its_relay_never_an_outside_port() {
     let heartbeat = heartbeat_body("instance", (1, 8), &[], &direct);
     assert!(heartbeat["relay"].is_null());
     assert_eq!(heartbeat["outside_port"], json!(50000));
+}
+
+#[test]
+fn only_a_server_on_another_list_asks_to_be_left_out() {
+    let mut elsewhere = report(false);
+    elsewhere.unlisted = true;
+    assert_eq!(session_body("i", &elsewhere, 0)["unlisted"], json!(true));
+    let usual = session_body("i", &report(false), 0);
+    assert!(usual.get("unlisted").is_none(), "as before the setting");
 }
 
 #[test]

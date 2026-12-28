@@ -47,6 +47,10 @@ listen = "127.0.0.1:46060"
 # even when no port is forwarded (most home routers).
 # stun = ["stun.cloudflare.com:3478", "stun.l.google.com:19302"]
 
+# The server list this server reports to: the portal's, the https address of another one, or ""
+# for none (players then join by address).
+# server_list = "https://portal.romevi.net"
+
 # Relays you host on a machine with a public address (romevi-relay): the server connects out to
 # them, so no port is forwarded and players see the relay's address, not yours. The secret the
 # relays share with the server is relay_secret in secrets.toml. Behind relays, only this PC and
@@ -488,11 +492,10 @@ max_screen_kbps = 1500
 # --- Updates ----------------------------------------------------------------------------
 
 [updates]
-# The server looks for a newer build at start and every six hours. false: it only says so in the
-# log. true: it downloads and checks the build, which takes over at the next start (your .toml
-# files, resources and db are never touched). In Docker, pull the new image instead.
-automatic = false
+# The server installs newer builds by itself: it looks for one at start and every six hours,
+# downloads and checks it, and goes back to the build before if the new one does not start. Your
+# .toml files, resources and db are never touched. In Docker, pull the new image instead.
 # Which builds count: "release" or "dev".
 channel = "release"
-# true: restart into a downloaded build by itself as soon as no player is on.
-restart_when_empty = false
+# true: restart into a new build as soon as nobody plays or joins. false: wait for the next start.
+restart_when_empty = true

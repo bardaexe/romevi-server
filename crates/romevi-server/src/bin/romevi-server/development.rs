@@ -10,7 +10,7 @@ use romevi_server::config::{DEFAULT_HOSTNAME, Settings};
 use romevi_server::{RelaySettings, Server, ServerOptions, info, warn};
 use std::path::Path;
 
-use crate::serve::{configure, profiles_and_identity, run_until_stopped};
+use crate::serve::{Outside, configure, profiles_and_identity, run_until_stopped};
 
 /// Runs the development server `settings` describe until it is stopped; never returns once it
 /// is up.
@@ -58,7 +58,7 @@ pub(crate) fn serve_development(mut settings: Settings) -> Result<()> {
     );
     server.report_socket_buffers();
     server.start_relays(&relays)?;
-    run_until_stopped(server, None, &db, None, None)
+    run_until_stopped(server, Outside::default(), &db, None)
 }
 
 /// The address a development server listens on: on this PC, and never with a license key.

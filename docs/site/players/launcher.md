@@ -75,9 +75,13 @@ says which: check the connection and try again. The game does not start without 
 
 ## Updates of the launcher itself
 
-The launcher checks for its own updates. **Settings › General › Updates** has **Check now** and
-**Update and restart**, and the release notes. When an update is required to keep playing, the
-launcher shows an update screen when it opens and installs it.
+The launcher updates itself, always. It looks for a newer version when it opens and every 30 minutes
+while it is open, downloads it, checks it, and restarts into it on its own update screen, once no game and no
+job runs. If something fails, it tries again every few minutes. A download that loses the connection,
+of the launcher or of a build, waits and goes on where it stopped as soon as the connection is back, after a
+restart too; meanwhile you can play what is installed. **Settings › General › Updates** has
+**Check now**, **Update and restart** and the release notes. On Linux it tells you of a new version and opens
+its page: download it there.
 
 ## Where it keeps things
 

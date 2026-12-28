@@ -15,6 +15,13 @@ name: Mod release
 # the published file goes out again, byte for byte. The portal offers it alone out of the package.
 # romevi-dll.zip, for sites that take only archives, is a file of the run (Artifacts).
 # On any other branch the package is made and not published.
+#
+# A run that failed is gone on with, by "Re-run failed jobs" or by a new run of the same commit: the
+# tests, the framework and the program that draws pages each leave their result as a part
+# (scripts/part.py: an artifact that names its commit and checksums), and a job whose part is there
+# already takes it and skips its work. The published launcher and the package before are asked for
+# anew in every run. Nothing is published unless the tests passed for this very commit; publishing a
+# second time changes nothing.
 
 on:
   workflow_dispatch:
@@ -35,6 +42,8 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # How long a finished part is kept for another run of its commit.
+  KEPT_DAYS: 14
   # The version series (major.minor); raise it to start a new one at .0. Versions only ever rise.
   SERIES: '1.0'
 
@@ -77,10 +86,220 @@ jobs:
         with:
           name: mod-notes
           path: notes.md
+          overwrite: true
+
+  # First: without a launcher this package may hold, an hour of building would be for nothing.
+  fetch:
+    name: Published launcher
+    needs: version
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      dll: ${{ steps.fetch.outputs.dll }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Fetch the published launcher and the package before
+        id: fetch
+        run: python scripts/mod-package.py fetch fetched >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mod-fetched
+          path: fetched/
+          if-no-files-found: error
+          retention-days: ${{ env.KEPT_DAYS }}
+          overwrite: true
+
+  test:
+    name: Tests
+    needs: fetch
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Look for it in an earlier run of this commit
+        id: part
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/part.py find mod-tested part >> "$GITHUB_OUTPUT"
+      # rust-toolchain.toml pins the toolchain; rustup installs it on first use. What is compiled is
+      # kept when the tests fail too.
+      - uses: Swatinem/rust-cache@v2
+        if: steps.part.outputs.have != 'true'
+        with:
+          # Told apart from the server release's caches, which has jobs of the same name.
+          key: mod
+          cache-on-failure: true
+      - name: Test the framework and romevi.dll
+        if: steps.part.outputs.have != 'true'
+        run: |
+          cargo test --locked -p romevi-client -p romevi-script-plugin -p romevi-mod -p romevi-abi
+          python scripts/part.py pack mod-tested part
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mod-tested
+          path: part/
+          if-no-files-found: error
+          retention-days: ${{ env.KEPT_DAYS }}
+          overwrite: true
+
+  framework:
+    name: Framework
+    needs: fetch
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Look for it in an earlier run of this commit
+        id: part
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DLL: ${{ needs.fetch.outputs.dll }}
+        run: python scripts/part.py find mod-framework part --input "dll=$DLL" >> "$GITHUB_OUTPUT"
+      - uses: Swatinem/rust-cache@v2
+        if: steps.part.outputs.have != 'true'
+        with:
+          key: mod
+          cache-on-failure: true
+      - name: Build the framework
+        if: steps.part.outputs.have != 'true'
+        run: cargo build --release --locked -p romevi-client -p romevi-script-plugin
+      - name: Build romevi.dll
+        if: steps.part.outputs.have != 'true' && needs.fetch.outputs.dll == 'build'
+        run: cargo build --release --locked -p romevi-mod
+      - name: Keep what was built
+        if: steps.part.outputs.have != 'true'
+        env:
+          DLL: ${{ needs.fetch.outputs.dll }}
+        run: |
+          files=(target/release/romevi_client.dll target/release/romevi_script_plugin.dll)
+          [ "$DLL" != build ] || files+=(target/release/romevi.dll)
+          python scripts/part.py pack mod-framework part "${files[@]}" --input "dll=$DLL"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mod-framework
+          path: part/
+          if-no-files-found: error
+          retention-days: ${{ env.KEPT_DAYS }}
+          overwrite: true
+
+  # The browser engine is a long build: kept by what it is built from, whatever the commit. When it
+  # fails, what was compiled of it is kept for the next try.
+  pages:
+    name: Program that draws pages
+    needs: fetch
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Look for it in an earlier run of this commit
+        id: part
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/part.py find mod-pages part >> "$GITHUB_OUTPUT"
+      - name: Look for it by what it is built from
+        id: nui
+        if: steps.part.outputs.have != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            target/release/romevi-nui.exe
+            target/release/romevi-nui-start.exe
+            target/nui-runtime
+          key: nui-${{ hashFiles('crates/romevi-nui/**', 'crates/romevi-session/**', 'crates/romevi-abi/**', 'Cargo.lock', 'rust-toolchain.toml', 'scripts/Get-GStreamer.ps1') }}
+      - name: Restore GStreamer
+        id: gstreamer
+        if: steps.part.outputs.have != 'true' && steps.nui.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/gstreamer
+          key: gstreamer-${{ hashFiles('scripts/Get-GStreamer.ps1') }}
+      - name: Restore what a failed try compiled
+        if: steps.part.outputs.have != 'true' && steps.nui.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            target/release/build
+            target/release/deps
+            target/release/.fingerprint
+          key: nui-state-${{ hashFiles('crates/romevi-nui/**', 'crates/romevi-session/**', 'crates/romevi-abi/**', 'Cargo.lock', 'rust-toolchain.toml', 'scripts/Get-GStreamer.ps1') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: nui-state-${{ hashFiles('crates/romevi-nui/**', 'crates/romevi-session/**', 'crates/romevi-abi/**', 'Cargo.lock', 'rust-toolchain.toml', 'scripts/Get-GStreamer.ps1') }}-
+      - name: Fetch GStreamer
+        if: steps.part.outputs.have != 'true' && steps.nui.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./scripts/Get-GStreamer.ps1 -Sdk "$env:RUNNER_TEMP/gstreamer" -Runtime target/nui-runtime
+      - name: Keep GStreamer
+        if: steps.part.outputs.have != 'true' && steps.nui.outputs.cache-hit != 'true' && steps.gstreamer.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/gstreamer
+          key: gstreamer-${{ hashFiles('scripts/Get-GStreamer.ps1') }}
+      - name: Build the program that draws pages
+        id: build
+        if: steps.part.outputs.have != 'true' && steps.nui.outputs.cache-hit != 'true'
+        run: cargo build --release --locked -p romevi-nui --features media
+      - name: Keep what a failed try compiled
+        if: failure() && steps.build.outcome == 'failure'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            target/release/build
+            target/release/deps
+            target/release/.fingerprint
+          key: nui-state-${{ hashFiles('crates/romevi-nui/**', 'crates/romevi-session/**', 'crates/romevi-abi/**', 'Cargo.lock', 'rust-toolchain.toml', 'scripts/Get-GStreamer.ps1') }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Keep the program
+        if: steps.part.outputs.have != 'true' && steps.nui.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            target/release/romevi-nui.exe
+            target/release/romevi-nui-start.exe
+            target/nui-runtime
+          key: nui-${{ hashFiles('crates/romevi-nui/**', 'crates/romevi-session/**', 'crates/romevi-abi/**', 'Cargo.lock', 'rust-toolchain.toml', 'scripts/Get-GStreamer.ps1') }}
+      - name: Pack it
+        if: steps.part.outputs.have != 'true'
+        run: |
+          (cd target && python -m zipfile -c ../pages.zip nui-runtime release/romevi-nui.exe release/romevi-nui-start.exe)
+          python scripts/part.py pack mod-pages part pages.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mod-pages
+          path: part/
+          if-no-files-found: error
+          retention-days: ${{ env.KEPT_DAYS }}
+          overwrite: true
 
   package:
     name: Package
-    needs: version
+    needs: [version, fetch, framework, pages]
     runs-on: windows-latest
     defaults:
       run:
@@ -90,42 +309,18 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
-      # First: without a launcher this package may hold, an hour of building would be for nothing.
-      - name: Fetch the published launcher and the package before
-        id: fetch
-        run: python scripts/mod-package.py fetch fetched >> "$GITHUB_OUTPUT"
-      # rust-toolchain.toml pins the toolchain; rustup installs it on first use.
-      - uses: Swatinem/rust-cache@v2
-      - name: Test the framework and romevi.dll
-        run: cargo test --locked -p romevi-client -p romevi-script-plugin -p romevi-mod -p romevi-abi
-      - name: Build the framework
-        run: cargo build --release --locked -p romevi-client -p romevi-script-plugin
-      - name: Build romevi.dll
-        if: steps.fetch.outputs.dll == 'build'
-        run: cargo build --release --locked -p romevi-mod
-      # The browser engine is a long build: kept by what it is built from.
-      - name: Cache the program that draws pages
-        id: nui
-        uses: actions/cache@v4
+      - uses: actions/download-artifact@v8
         with:
-          path: |
-            target/release/romevi-nui.exe
-            target/release/romevi-nui-start.exe
-            target/nui-runtime
-          key: nui-${{ hashFiles('crates/romevi-nui/**', 'crates/romevi-session/**', 'crates/romevi-abi/**', 'Cargo.lock', 'rust-toolchain.toml', 'scripts/Get-GStreamer.ps1') }}
-      - name: Cache GStreamer
-        if: steps.nui.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
+          name: mod-fetched
+          path: fetched
+      - uses: actions/download-artifact@v8
         with:
-          path: ${{ runner.temp }}/gstreamer
-          key: gstreamer-${{ hashFiles('scripts/Get-GStreamer.ps1') }}
-      - name: Build the program that draws pages
-        if: steps.nui.outputs.cache-hit != 'true'
-        shell: pwsh
-        run: |
-          ./scripts/Get-GStreamer.ps1 -Sdk "$env:RUNNER_TEMP/gstreamer" -Runtime target/nui-runtime
-          cargo build --release --locked -p romevi-nui --features media
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          name: mod-framework
+          path: parts
+      - uses: actions/download-artifact@v8
+        with:
+          name: mod-pages
+          path: parts
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-about
@@ -138,26 +333,67 @@ jobs:
           done
           cargo about generate --locked -c about.toml -m crates/romevi-nui/Cargo.toml --features media --target x86_64-pc-windows-msvc about.hbs -o target/third-party-licenses/THIRD-PARTY-LICENSES-romevi-nui.txt
       - name: Package
+        env:
+          DLL: ${{ needs.fetch.outputs.dll }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          python scripts/mod-package.py pack "${{ needs.version.outputs.version }}" fetched out \
+          python scripts/part.py open parts --part mod-framework --part mod-pages --input "dll=$DLL"
+          mkdir -p target/release
+          cp parts/*.dll target/release/
+          python -m zipfile -e parts/pages.zip pages
+          mv pages/nui-runtime target/
+          mv pages/*.exe target/release/
+          python scripts/mod-package.py pack "$VERSION" fetched out \
             --built target/release --nui target/nui-runtime --licenses target/third-party-licenses --commit "$GITHUB_SHA"
+          python scripts/part.py pack mod-package package out/romevi-mod-windows.zip --input "version=$VERSION"
       - uses: actions/upload-artifact@v7
         with:
           name: romevi-mod-windows
           path: out/*.zip
           if-no-files-found: error
+          overwrite: true
       # romevi.dll alone, for its own repository: published there by hand.
       - uses: actions/upload-artifact@v7
         with:
           name: mod-github-release
           path: out/github/
           if-no-files-found: error
+          overwrite: true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mod-package
+          path: package/
+          if-no-files-found: error
+          retention-days: ${{ env.KEPT_DAYS }}
+          overwrite: true
+
+  publish:
+    name: Publish
+    needs: [version, test, package]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
       - uses: actions/download-artifact@v8
-        if: needs.version.outputs.publish == 'true'
+        with:
+          name: mod-tested
+          path: parts
+      - uses: actions/download-artifact@v8
+        with:
+          name: mod-package
+          path: parts
+      - uses: actions/download-artifact@v8
         with:
           name: mod-notes
       - name: Publish on the portal
-        if: needs.version.outputs.publish == 'true'
         env:
           PORTAL_RELEASE_TOKEN: ${{ secrets.PORTAL_RELEASE_TOKEN }}
-        run: python scripts/publish-to-portal.py mod "${{ inputs.channel }}" windows "${{ needs.version.outputs.version }}" out/romevi-mod-windows.zip --notes notes.md --source "${{ needs.version.outputs.source }}"
+          CHANNEL: ${{ inputs.channel }}
+          VERSION: ${{ needs.version.outputs.version }}
+          SOURCE: ${{ needs.version.outputs.source }}
+        run: |
+          python scripts/part.py open parts --part mod-tested --part mod-package --input "version=$VERSION"
+          python scripts/publish-to-portal.py mod "$CHANNEL" windows "$VERSION" parts/romevi-mod-windows.zip --notes notes.md --source "$SOURCE"

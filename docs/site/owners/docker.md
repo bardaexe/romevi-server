@@ -200,7 +200,7 @@ docker compose up -d
 ```
 
 Compose stops the old container, keeps the volumes and starts the new image with them.
-`sv_autoupdate` and `sv_autoupdate_restart` have no effect in the image.
+The setting `restart_when_empty` under `[updates]` has no effect in the image.
 
 To update by itself, run a tool that pulls new images and recreates the container, such as
 Watchtower. With Watchtower, label the server and let it watch only labelled containers:

@@ -2,34 +2,68 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! `serve`: the dedicated server from server.toml, until it is stopped.
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
+use romevi_server::update;
 use romevi_server::{
-    ReachSettings, RelaySettings, RouterPort, Server, ServerOptions, error, info, portal, warn,
+    ReachSettings, RelaySettings, Reports, RouterPort, Server, ServerList, ServerOptions, error,
+    info, portal, warn,
 };
 use romevi_server::{
     config::{CONFIG_FILE, DEFAULT_HOSTNAME, SECRETS_FILE, Settings},
     debug,
 };
 use romevi_session::MODE;
+use std::panic::AssertUnwindSafe;
 use std::path::Path;
 use std::{env, path::PathBuf, sync::Arc};
 
 use crate::cli::ServeOptions;
 use crate::keys::{open_accounts, server_identity};
-use crate::updates::Updates;
+use crate::mind;
+use crate::updates::{Program, Updates, portal_is_away, restarted};
 use romevi_server::identity::auth::{Auth, portal::DEFAULT_PORTAL};
 
 /// How long the resources have to stop when the server closes.
 const STOP_RESOURCES_WITHIN: std::time::Duration = std::time::Duration::from_secs(3);
 
-/// Runs the dedicated server until it is stopped; never returns once it is up.
+/// How long a portal that does not answer is left alone after its client gave up.
+const PORTAL_AGAIN: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// Runs the dedicated server until it is stopped; never returns once it is up. When it is a build
+/// just installed and it does not come up, the build before runs in its place.
 pub(crate) fn serve(options: ServeOptions) -> Result<()> {
-    let mut settings = read_settings(options)?;
+    let program = Program::starts()?;
+    if mind::wanted(&program)
+        && let Err(error) = mind::mind(&program)
+    {
+        warn!(
+            "update",
+            "the server runs in one process and cannot replace itself while it runs: {error:#}"
+        );
+    }
+    let run = AssertUnwindSafe(|| serve_from(&program, options));
+    match std::panic::catch_unwind(run) {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(error)) => Err(program.failed(error)),
+        Err(panic) => {
+            // Said already; the build before runs if this one is on trial.
+            program.failed(anyhow!("the server stopped on an error of its own"));
+            std::panic::resume_unwind(panic)
+        }
+    }
+}
+
+/// [`serve`] once the program itself is settled.
+fn serve_from(program: &Program, options: ServeOptions) -> Result<()> {
+    let config = config_file(options)?;
+    let mut settings = read_settings(&config)?;
     if settings.development {
+        // It never updates itself, so it judges no build either.
+        update::not_its_fault(&program.folder);
         return crate::development::serve_development(settings);
     }
     // Before anything is opened: a staged build may take this run's place.
-    let updates = Updates::at_start(&settings)?;
+    let updates = Arc::new(Updates::at_start(program.clone(), &settings, &config)?);
     let license = Arc::new(license(&mut settings)?);
 
     let listen = settings.listen();
@@ -40,29 +74,24 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
         .map(Path::to_path_buf)
         .unwrap_or_default();
     let (profiles, identity) = profiles_and_identity(&settings, &db)?;
-    let server_key = identity.fingerprint();
 
-    let hostname = settings
-        .hostname
-        .clone()
-        .unwrap_or_else(|| DEFAULT_HOSTNAME.to_owned());
+    let hostname = hostname_of(&settings);
     let reach = ReachSettings::read(&settings.convars)?;
     let relays = RelaySettings::read(&settings.convars, settings.relay_secret.take())?;
     relays.check(false, listen)?;
+    let list = ServerList::read(&settings.convars)?;
     let upnp = upnp_wanted(&reach, &relays);
     // The lease comes first: a key runs one server at a time.
     let report = portal::Report {
-        hostname: hostname.clone(),
-        game_mode: MODE.to_owned(),
-        version: romevi_session::VERSION.to_owned(),
-        port: listen.port(),
-        max_players: settings.capacity.unwrap_or(romevi_session::MAX_PLAYERS),
-        key: server_key.to_string(),
+        key: identity.fingerprint().to_string(),
         relayed: relays.on(),
+        unlisted: list.not_on_the_portal(),
+        ..report_of(&settings, &hostname)
     };
     let (router, lease, report) = forward_and_lease(&license, report, upnp)?;
     let capacity = report.max_players;
-    let assets = portal::load_assets(&license).context("loading portal assets")?;
+    let assets = patiently(|| portal::load_assets(&license).context("loading portal assets"))?;
+    updates.expect_ready();
 
     let server = bind(listen, capacity, &identity, &relays)?;
     let licensed = Some((&lease, &license));
@@ -84,9 +113,76 @@ pub(crate) fn serve(options: ServeOptions) -> Result<()> {
     );
     server.report_socket_buffers();
     server.start_relays(&relays)?;
+    let reports = report_elsewhere(&server, &list, report.port, lease.heartbeat)?;
     server.keep_lease(Arc::clone(&license), report, lease)?;
     server.start_reach(reach, router.clone(), Arc::clone(&license))?;
-    run_until_stopped(server, Some(license), &db, Some(updates), router)
+    let outside = Outside {
+        license: Some(license),
+        router,
+        reports,
+        unlisted: list.not_on_the_portal(),
+    };
+    run_until_stopped(server, outside, &db, Some(updates))
+}
+
+fn hostname_of(settings: &Settings) -> String {
+    let named = settings.hostname.clone();
+    named.unwrap_or_else(|| DEFAULT_HOSTNAME.to_owned())
+}
+
+/// What the settings alone say of this server to the portal.
+fn report_of(settings: &Settings, hostname: &str) -> portal::Report {
+    portal::Report {
+        hostname: hostname.to_owned(),
+        game_mode: MODE.to_owned(),
+        version: romevi_session::VERSION.to_owned(),
+        port: settings.listen().port(),
+        max_players: settings.capacity.unwrap_or(romevi_session::MAX_PLAYERS),
+        key: String::new(),
+        relayed: false,
+        unlisted: false,
+    }
+}
+
+/// The reports to the owner's own server list, if server.toml names one, begun; and a line when
+/// the portal's list does not show this server.
+fn report_elsewhere(
+    server: &Server,
+    list: &ServerList,
+    port: u16,
+    every: std::time::Duration,
+) -> Result<Option<Arc<Reports>>> {
+    let url = match list {
+        ServerList::Portal => return Ok(None),
+        ServerList::Nowhere => {
+            info!(
+                "reach",
+                "server_list is empty: no list shows this server, players join by its address"
+            );
+            return Ok(None);
+        }
+        ServerList::At(url) => url.clone(),
+    };
+    info!(
+        "reach",
+        "this server reports to its own server list; the portal's list does not show it"
+    );
+    let reports = Arc::new(Reports::to(url)?);
+    server.report_to_list(Arc::clone(&reports), port, every)?;
+    Ok(Some(reports))
+}
+
+/// Who outside knows of the running server and hears when it closes; all empty on a development
+/// server.
+#[derive(Default)]
+pub(crate) struct Outside {
+    license: Option<Arc<portal::Portal>>,
+    /// The port the router forwards (`upnp = true`), taken back on the way out.
+    router: Option<RouterPort>,
+    /// The reports to a list other than the portal's.
+    reports: Option<Arc<Reports>>,
+    /// The portal's list does not show this server.
+    unlisted: bool,
 }
 
 /// Opens the server's socket. Behind relays without direct joins, only this PC, the home
@@ -124,10 +220,23 @@ fn upnp_wanted(reach: &ReachSettings, relays: &RelaySettings) -> bool {
     reach.upnp
 }
 
-/// The configuration `options` name, else the one in this folder or next to the program, read;
-/// the log shows as much as it says from now on.
-fn read_settings(options: ServeOptions) -> Result<Settings> {
-    let settings = load_settings(options)?;
+/// Does `what`; when the server started itself again and the portal does not answer, it is done
+/// again until it does, because nobody is there to start the server once more.
+fn patiently<T>(what: impl Fn() -> Result<T>) -> Result<T> {
+    loop {
+        match what() {
+            Err(error) if restarted() && portal_is_away(&error) => {
+                warn!("portal", "{error:#}; trying again");
+                std::thread::sleep(PORTAL_AGAIN);
+            }
+            other => return other,
+        }
+    }
+}
+
+/// The configuration that begins at `config`, read; the log shows as much as it says from now on.
+fn read_settings(config: &Path) -> Result<Settings> {
+    let settings = load_settings(config)?;
     if let Some(level) = settings.verbosity {
         romevi_server::log::set_level(level);
     }
@@ -137,15 +246,21 @@ fn read_settings(options: ServeOptions) -> Result<Settings> {
     Ok(settings)
 }
 
-/// The configuration `options` name, else the one in this folder or next to the program.
-pub(crate) fn load_settings(options: ServeOptions) -> Result<Settings> {
+/// The file `options` name, else the one in this folder or next to the program.
+pub(crate) fn config_file(options: ServeOptions) -> Result<PathBuf> {
     let Some(path) = options.config.or_else(find_config) else {
         bail!(
             "No {CONFIG_FILE} in this folder or next to the program, and a server reads nothing else. Run `romevi-server init` to make one, then put your license key in {SECRETS_FILE}."
         );
     };
-    info!("server", "reading {}", path.display());
-    Settings::load(&path, &romevi_server::console::REGISTRY)
+    // Whole: another program of this folder may be asked about it.
+    Ok(std::path::absolute(&path).unwrap_or(path))
+}
+
+/// The configuration that begins at `config`.
+pub(crate) fn load_settings(config: &Path) -> Result<Settings> {
+    info!("server", "reading {}", config.display());
+    Settings::load(config, &romevi_server::console::REGISTRY)
 }
 
 /// The portal client with the license key, which leaves `settings`. Sign-in and the
@@ -192,7 +307,7 @@ fn forward_and_lease(
     if let Some(router) = &router {
         report.port = router.port();
     }
-    match lease_within_portal_slots(license, report) {
+    match patiently(|| lease_within_portal_slots(license, report.clone())) {
         Ok((lease, report)) => Ok((router, lease, report)),
         Err(error) => {
             router.iter().for_each(RouterPort::close);
@@ -286,23 +401,21 @@ pub(crate) fn configure(
 
 /// Runs `server` with its console (its history in `db`) and its updater, if it has `updates`,
 /// until the console, Ctrl+C, the window closing or a restart into a new build stops it, then
-/// closes it once (`Shutdown`), freeing the `license` if it has one and the `router`'s forward
-/// if it made one; never returns.
+/// closes it once (`Shutdown`), and tells who is `outside`: the
+/// license is freed, the router's forward taken back; never returns.
 pub(crate) fn run_until_stopped(
     server: Server,
-    license: Option<Arc<portal::Portal>>,
+    outside: Outside,
     db: &Path,
-    updates: Option<Updates>,
-    router: Option<RouterPort>,
+    updates: Option<Arc<Updates>>,
 ) -> Result<()> {
     romevi_server::log::print_behind();
-    let updater = updates.as_ref().map(Updates::updater);
+    let updater = updates.as_ref().map(|updates| updates.updater());
     let shutdown = Arc::new(Shutdown {
         resources: server.handle(),
         connections: server.closer(),
-        license,
+        outside,
         updates,
-        router,
         started: false.into(),
     });
     if let Some(updater) = updater {
@@ -312,19 +425,28 @@ pub(crate) fn run_until_stopped(
     let on_signal = Arc::clone(&shutdown);
     ctrlc::set_handler(move || on_signal.close("the window closed, or Ctrl+C", 0))
         .context("installing the shutdown handler")?;
+    let alone = Arc::clone(&shutdown);
+    mind::watch(move || alone.close("the process that started it is gone", 0));
     let on_quit = Arc::clone(&shutdown);
     server.console(
         Some(db.join("console_history.txt")),
         Arc::new(move |why: &str| on_quit.close(why, 0)),
     )?;
 
-    if shutdown.license.is_some() {
-        info!("portal", "licensed · listed on the portal while running");
+    if shutdown.outside.license.is_some() {
+        let listed = match shutdown.outside.unlisted {
+            true => "not on the portal's list",
+            false => "listed on the portal while running",
+        };
+        info!("portal", "licensed · {listed}");
     }
     server
         .start_anti_cheat()
         .context("starting the anti-cheat")?;
     info!("server", "ready · type help for commands, quit to stop");
+    if let Some(updates) = &shutdown.updates {
+        updates.is_ready();
+    }
     match server.run().context("running the dedicated server") {
         Ok(()) => shutdown.close("the server stopped", 0),
         Err(error) => {
@@ -340,18 +462,18 @@ struct Shutdown {
     /// Closes every player's connection with "the server is stopping", so games reconnect at
     /// once when it comes back.
     connections: romevi_server::Closer,
-    /// None on a development server.
-    license: Option<Arc<portal::Portal>>,
+    outside: Outside,
     /// None on a development server, which never updates itself.
-    updates: Option<Updates>,
-    /// The port the router forwards (`upnp = true`), taken back on the way out.
-    router: Option<RouterPort>,
+    updates: Option<Arc<Updates>>,
     started: std::sync::atomic::AtomicBool,
 }
 
 impl Shutdown {
     fn close(&self, why: &str, code: i32) -> ! {
         self.stop(why);
+        if let Some(updates) = &self.updates {
+            updates.closed(code);
+        }
         std::process::exit(code);
     }
 
@@ -378,17 +500,20 @@ impl Shutdown {
         info!("server", "stopping ({why})");
         // Windows gives a closing console window about five seconds: free the license first,
         // while the resources stop.
-        let license = self.license.clone();
+        let reports = self.outside.reports.clone();
+        let told = std::thread::spawn(move || reports.map(|reports| reports.close()));
+        let license = self.outside.license.clone();
         let released = std::thread::spawn(move || {
             if let Some(license) = license {
                 license.release();
             }
         });
-        let router = self.router.clone();
+        let router = self.outside.router.clone();
         let unforwarded = std::thread::spawn(move || router.map(|router| router.close()));
         if !self.resources.stop_resources(STOP_RESOURCES_WITHIN) {
             warn!("resource", "not every resource stopped in time");
         }
+        let _ = told.join();
         let _ = released.join();
         let _ = unforwarded.join();
         self.connections.close();
