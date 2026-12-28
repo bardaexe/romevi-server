@@ -2,6 +2,10 @@
 name = "exists"
 summary = "There is one with that id already."
 
+[[reason]]
+name = "empty"
+summary = "The player has no characters to choose from."
+
 [[class]]
 name = "CharacterSwitcher"
 kind = "group"
@@ -173,9 +177,9 @@ name = "SwitcherCharacterChanges"
 summary = "What `switcher:Change` changes of a character. What is left out stays."
 fields = [
   { name = "name", type = "string", optional = true },
-  { name = "line", type = "string|false", optional = true, doc = "False takes it off." },
-  { name = "skin", type = "Skin|false", optional = true, doc = "False takes it off." },
-  { name = "picture", type = "string|false", optional = true, doc = "False takes it off: the portrait is shown again." },
+  { name = "line", type = "string|boolean", optional = true, doc = "False takes it off." },
+  { name = "skin", type = "Skin|boolean", optional = true, doc = "False takes it off." },
+  { name = "picture", type = "string|boolean", optional = true, doc = "False takes it off: the portrait is shown again." },
   { name = "locked", type = "string|boolean", optional = true, doc = "False opens it again." },
   { name = "current", type = "boolean", optional = true },
 ]

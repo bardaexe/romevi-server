@@ -52,6 +52,8 @@ fn a_kept_vehicle_is_there_after_a_restart_and_no_number_comes_back() {
     first.save(two);
     first.book().remove(two, "removed").unwrap();
     first.store.remove(two);
+    // The last one that holds the file writes what waits, as a server that stops does.
+    drop(first);
 
     let again = open();
     assert_eq!(again.book().list(None), [one]);

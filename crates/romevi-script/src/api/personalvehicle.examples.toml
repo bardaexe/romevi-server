@@ -347,7 +347,7 @@ lua = '''
 Command.Register('parkcar', function(player)
     local personal = PersonalVehicle.GetOf(player)[1]
     if not personal then return end
-    local vehicle, why = personal:Spawn(Vector4(-1020.0, -2730.0, 20.0, 90.0))
+    local vehicle, why = personal:Spawn(Vector4(-1005.0, -2715.0, 20.0, 90.0))
     print(vehicle or why)
 end)
 '''
@@ -369,7 +369,7 @@ lua = '''
 Command.Register('deliver', function(player)
     local personal = PersonalVehicle.GetOf(player)[1]
     if not personal then return end
-    personal:Deliver(Vector3(-1020.0, -2730.0, 20.0), 90.0):Then(function(vehicle)
+    personal:Deliver(Vector3(-1005.0, -2715.0, 20.0), 90.0):Then(function(vehicle)
         if vehicle then player:Notify('Your car is there.') end
     end)
 end)

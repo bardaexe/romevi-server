@@ -1,3 +1,15 @@
+[[reason]]
+name = "street"
+summary = "The vehicle belongs to the streets: nobody took it yet."
+
+[[reason]]
+name = "out"
+summary = "The personal vehicle is in the world already."
+
+[[reason]]
+name = "many-out"
+summary = "The owner has as many personal vehicles in the world as one may have."
+
 [[class]]
 name = "PersonalVehicle"
 kind = "class"

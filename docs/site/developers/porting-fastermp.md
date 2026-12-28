@@ -43,7 +43,8 @@ from](porting-overview.md#what-changes-wherever-you-come-from) first.
 ## The manifest
 
 ```toml
-# resource.toml
+# not server.toml
+# resource.toml:
 description = "Notes for the front desk"
 version = "1.0"
 server_scripts = ["server.luau"]

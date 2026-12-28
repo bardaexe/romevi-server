@@ -128,7 +128,7 @@ reasons = ["gone", "not-yours", "unsupported"]
 [[class.method]]
 name = "IsSupported"
 summary = "Whether a player's game has this camera."
-returns = [{ type = "boolean?", doc = "Nil until their game answered, a moment into the join, and for a player who left." }]
+returns = [{ type = "boolean", doc = "False too until their game answered, a moment into the join, and for a player who left. The calls wait for that answer." }]
 
 [[extend]]
 class = "Player"

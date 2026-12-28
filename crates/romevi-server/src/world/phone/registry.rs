@@ -5,6 +5,7 @@
 //! was sent.
 
 use std::collections::{BTreeMap, VecDeque};
+use std::sync::Arc;
 use std::time::Instant;
 
 use romevi_session::Order;
@@ -98,9 +99,25 @@ pub(crate) struct Registry {
     pub(super) out: Vec<(u64, Order)>,
     pub(super) packets: Vec<(u64, ToClient)>,
     pub(super) fired: Vec<Fired>,
+    /// The pictures of the running resources' pages, by their paths: the page's files are not
+    /// among those a script reads, and an icon may be one of them.
+    page_pictures: BTreeMap<String, PagePictures>,
 }
 
+/// The pictures of a resource's pages, by their paths.
+pub(crate) type PagePictures = BTreeMap<String, Arc<Vec<u8>>>;
+
 impl Registry {
+    /// Resource `name` starts, with `pictures` among its pages' files.
+    pub(crate) fn set_page_pictures(&mut self, name: &str, pictures: PagePictures) {
+        self.page_pictures.insert(name.to_owned(), pictures);
+    }
+
+    /// The picture at `path` among the files of resource `name`'s pages.
+    pub(crate) fn page_picture(&self, name: &str, path: &str) -> Option<Arc<Vec<u8>>> {
+        self.page_pictures.get(name)?.get(path).cloned()
+    }
+
     /// Player `id` came: their phone is empty, and `name`'s until a resource says whose it is.
     pub(crate) fn joined(&mut self, id: u64, name: &str) {
         name.clone_into(&mut self.phones.entry(id).or_default().name);
@@ -135,6 +152,7 @@ impl Registry {
     /// Resource `name` stopped: its apps, what it set of stock apps, the parts it filled and its
     /// pictures go.
     pub(crate) fn stopped(&mut self, name: &str) {
+        self.page_pictures.remove(name);
         for phone in self.phones.values_mut() {
             phone.apps.retain(|app| app.resource != name);
             phone.modes.retain(|_, (resource, _)| resource != name);

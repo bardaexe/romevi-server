@@ -352,7 +352,7 @@ fn the_arena_example_sets_its_rules_and_spawns_teams() {
         radius: Some(6.0)
     }));
     assert!(blasts.contains(&&Blast::ExplosionAllowed {
-        kind: Some(21),
+        kind: Some(14),
         allowed: false
     }));
     let rules: Vec<&romevi_script::FightRule> = actions
@@ -423,7 +423,7 @@ fn the_arena_example_sets_its_rules_and_spawns_teams() {
     assert!(
         matches!(
             strikes.as_slice(),
-            [Blast::Explode { kind: 4, owner: None, at, .. }]
+            [Blast::Explode { kind: 38, owner: None, at, .. }]
                 if (at[0] + 990.0).abs() <= 30.0 && (at[1] + 2690.0).abs() <= 30.0
         ),
         "{strikes:?}"

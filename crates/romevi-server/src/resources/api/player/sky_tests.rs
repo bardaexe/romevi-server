@@ -69,7 +69,12 @@ fn calls_reach_the_game_and_its_words_settle_the_promises() {
     run(&mut host, "state");
     assert_eq!(
         seen(&mut host),
-        [vec![json!("state"), json!(null), json!(null), json!(null)]]
+        [vec![
+            json!("state"),
+            json!(false),
+            json!(null),
+            json!(false)
+        ]]
     );
     // Asked before the game answered: sent once it has.
     run(&mut host, "hide");

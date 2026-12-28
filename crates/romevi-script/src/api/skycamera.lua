@@ -105,9 +105,9 @@ end)
 
 PlayerSkyCamera:Method('IsSupported', function(self)
     local id, here = target(self)
-    if not here then return nil end
+    if not here then return false end
     local _, camera = P.skySupport(id)
-    return camera
+    return camera == true
 end)
 
 SkyCamera:Hook('OnUp', { from = api.SkyHookPlayer })

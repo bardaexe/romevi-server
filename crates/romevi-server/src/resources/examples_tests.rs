@@ -72,6 +72,7 @@ fn every_example_resource_starts_without_an_error_or_a_warning() {
             "compatible",
             "compound",
             "emotes",
+            "garage",
             "garage-props",
             "gfx-hud",
             "hud-demo",
@@ -241,6 +242,7 @@ fn the_phone_example_lists_jobs_answers_its_page_and_hears_the_player() {
             .collect()
     };
     let first = told(&mut host);
+    assert!(host.runtime.errors.is_empty(), "{:#?}", host.runtime.errors);
     let setup = first.iter().rev().find_map(|packet| match packet {
         ToClient::Order(Order::Phone(setup)) => Some(setup.clone()),
         _ => None,

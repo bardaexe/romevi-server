@@ -6,11 +6,31 @@
 
 use super::Host;
 use crate::resources::api::phone;
+use crate::resources::catalog::Bundle;
 use romevi_session::packet::{ToClient, ToServer};
+use romevi_session::phone::MAX_PICTURE_BYTES;
 use romevi_session::phone::apps::Content;
+use romevi_session::resource::PICTURE;
+use std::collections::BTreeMap;
 use std::time::Instant;
 
 impl Host {
+    /// Runs `bundle`'s scripts, which find the pictures of its pages for the phone's icons.
+    pub(super) fn run_scripts(&mut self, bundle: &Bundle) -> romevi_script::mlua::Result<()> {
+        let of_its_pages = bundle.ui.as_ref().map_or_else(BTreeMap::new, |ui| {
+            let pictures = ui
+                .index
+                .files
+                .iter()
+                .filter(|file| file.path.ends_with(PICTURE) && file.size <= MAX_PICTURE_BYTES);
+            pictures
+                .filter_map(|file| Some((file.path.clone(), ui.blobs.get(&file.hash)?.clone())))
+                .collect()
+        });
+        phone::lock(&self.phones).set_page_pictures(&bundle.info.name, of_its_pages);
+        self.runtime.start(&bundle.scripts)
+    }
+
     /// A phone report of `source`'s game. False when `packet` is not one.
     pub(super) fn phone_report(&mut self, source: u64, packet: &ToServer) -> bool {
         let now = Instant::now();

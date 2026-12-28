@@ -58,18 +58,18 @@ function api.SkyNumber(where, index, name, value, least, most)
     return value + 0.0
 end
 
-function api.SkyPart(class, name)
+function api.SkyPart(partClass, name)
     local parts = setmetatable({}, { __mode = 'k' })    -- Player -> the part
     api.Extend('Player'):Property(name, function(player)
         local part = parts[player]
         if not part then
-            part = class:New({ id = player.Id, player = player })
+            part = partClass:New({ id = player.Id, player = player })
             parts[player] = part
         end
         return part
     end)
-    class:Property('Player', function(self) return api.Data(self).player end)
-    class:ToString(function(self) return class.name .. ' ' .. api.Data(self).id end)
+    partClass:Property('Player', function(self) return api.Data(self).player end)
+    partClass:ToString(function(self) return partClass.name .. ' ' .. api.Data(self).id end)
 end
 
 function api.SkyPlayer(part)
@@ -120,8 +120,7 @@ end)
 
 PlayerLoadingScreen:Method('IsShown', function(self)
     local id, here = target(self)
-    if not here then return nil end
-    return (P.skyTold(id))
+    return here and P.skyTold(id) == true
 end)
 
 PlayerLoadingScreen:Method('Release', function(self)

@@ -90,7 +90,7 @@ reasons = ["gone", "not-yours", "unsupported", "not-shown"]
 [[class.method]]
 name = "IsShown"
 summary = "Whether the loading screen hides the world from a player."
-returns = [{ type = "boolean?", doc = "Nil before their game said, for a game that does not support it, and for a player who left." }]
+returns = [{ type = "boolean", doc = "False too before their game said, for a game that does not support it, and for a player who left." }]
 
 [[class.method]]
 name = "Release"

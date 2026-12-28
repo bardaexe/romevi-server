@@ -133,8 +133,8 @@ end)
 ```
 
 Early in a join the server may not know yet; the promise then waits, 15 seconds at most.
-[`player.SkyCamera:IsSupported`](ref:method/PlayerSkyCamera:IsSupported) answers at once: true, false, or nil while it is
-not known.
+[`player.SkyCamera:IsSupported`](ref:method/PlayerSkyCamera:IsSupported) answers at once, and is
+false too while it is not known.
 
 ## Good to know
 

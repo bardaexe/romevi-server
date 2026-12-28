@@ -152,7 +152,8 @@ local function picture(where, what, value, playerId)
         return pictureName(where, what, value)
     end
     text(where, what, value, MAX_PATH, true)
-    local png = P.loadFile(value)
+    -- With a page, the pictures `files` lists are the page's: they are looked for there too.
+    local png = P.loadFile(value) or phone(where).pagePicture(value)
     if not png then api.Fail("%s: %s: the resource has no file '%s'", where, what, value) end
     local name = ('file.' .. value:gsub('[^%w_%-%.]', '_')):sub(-MAX_PICTURE_NAME)
     local ok, why = phone(where).picture(playerId, name, png)

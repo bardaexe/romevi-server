@@ -437,7 +437,6 @@ local Jobs = Phone.DefineApp({
     id = 'jobs',
     label = 'Jobs',
     list = true,
-    entries = { { id = 'delivery', label = 'Delivery' } },
 })
 
 Player.OnSpawned(function(player)

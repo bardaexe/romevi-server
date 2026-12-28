@@ -194,6 +194,11 @@ fn model_primitives(lua: &Lua, table: &Table, context: &Context) -> mlua::Result
 
 /// The pictures and the stock apps.
 fn stock_primitives(lua: &Lua, table: &Table, context: &Context) -> mlua::Result<()> {
+    context.add(lua, table, "pagePicture", |lua, path: String, c| {
+        let path = path.trim_start_matches("./").replace('\\', "/");
+        let picture = c.registry().page_picture(&c.resource, &path);
+        picture.map(|png| lua.create_string(&*png)).transpose()
+    })?;
     context.add(
         lua,
         table,

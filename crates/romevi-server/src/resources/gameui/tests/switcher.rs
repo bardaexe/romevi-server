@@ -81,8 +81,8 @@ fn characters_reach_the_game_and_a_choice_reaches_the_hook_with_the_script_s_id(
     assert_eq!(
         seen_named(&mut host),
         [
-            ("chosen".to_owned(), vec![json!(1), json!(7)]),
             ("closed".to_owned(), vec![json!(1), json!("chosen")]),
+            ("chosen".to_owned(), vec![json!(1), json!(7)]),
         ]
     );
 }

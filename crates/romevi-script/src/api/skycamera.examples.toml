@@ -45,7 +45,7 @@ Command.Register('tour', function(player)
     end
     player.SkyCamera:Rise({ height = 500 }):Await()
     player.SkyCamera:MoveTo(Vector3(-990.0, -2700.0, 20.0), { seconds = 6 }):Await()
-    player.SkyCamera:MoveTo(Vector3(1200.0, 300.0, 15.0), { height = 200 }):Await()
+    player.SkyCamera:MoveTo(Vector3(-965.0, -2700.0, 20.0), { height = 200 }):Await()
     player.SkyCamera:Land()
 end)
 '''

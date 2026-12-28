@@ -165,9 +165,16 @@ fn a_place_that_never_loads_does_not_keep_the_player_in_the_sky() {
     assert_eq!(rule.step(&LOADING, up), [Act::Aim]);
     let late = up + LOAD_LIMIT;
     assert_eq!(rule.step(&LOADING, late), [Act::Lower]);
-    assert_eq!(rule.step(&RISING, late), []);
+    let not_seen_yet = Facts {
+        picture: false,
+        ..RISING
+    };
+    assert_eq!(rule.step(&not_seen_yet, late), []);
     let picture_late = late + Duration::from_secs(3);
-    assert_eq!(rule.step(&RISING, picture_late), [Act::Cut, Act::Show]);
+    assert_eq!(
+        rule.step(&not_seen_yet, picture_late),
+        [Act::Cut, Act::Show]
+    );
     assert!(!rule.runs());
 }
 

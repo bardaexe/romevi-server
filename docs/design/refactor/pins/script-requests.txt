@@ -3,5 +3,5 @@ request.forget	{"op":"forget","resource":"hud"}
 request.run	{"op":"run","resource":"hud","task":11,"function":"fd9a43bee19bbcc53157d9fcaa9ac9360bdb8e340c9f52e512abb983385cdf94","args":[1,"two"]}
 request.send	{"op":"send","resource":"hud","task":11,"data":{"step":2}}
 request.cancel	{"op":"cancel","resource":"hud","task":11}
-request.frame	{"op":"frame","milliseconds":1500,"keys":{"held":[1,87],"pressed":[87],"released":[4],"focus":3}}
+request.frame	{"op":"frame","milliseconds":1500,"server_clock":86400250,"keys":{"held":[1,87],"pressed":[87],"released":[4],"focus":3}}
 request.callback	{"op":"callback","resource":"hud","name":"close","id":9,"body":{"why":"done"}}

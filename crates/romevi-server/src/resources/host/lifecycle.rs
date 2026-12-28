@@ -140,8 +140,7 @@ impl Host {
                 None => match self.asset_clash(&bundle) {
                     Some(clash) => Err(clash),
                     None => self
-                        .runtime
-                        .start(&bundle.scripts)
+                        .run_scripts(&bundle)
                         .map_err(|error| romevi_script::describe_failure(&name, &error)),
                 },
             };
@@ -297,8 +296,7 @@ impl Host {
                 None => match self.asset_clash(&bundle) {
                     Some(clash) => Err(clash),
                     None => self
-                        .runtime
-                        .start(&bundle.scripts)
+                        .run_scripts(&bundle)
                         .map_err(|error| romevi_script::describe_failure(&name, &error)),
                 },
             };
@@ -380,7 +378,7 @@ impl Host {
             self.flag(name, &clash);
             anyhow::bail!("{name} did not start: {clash}");
         }
-        if let Err(error) = self.runtime.start(&bundle.scripts) {
+        if let Err(error) = self.run_scripts(&bundle) {
             let reason = romevi_script::describe_failure(name, &error);
             self.stopped(name);
             self.flag(name, &reason);

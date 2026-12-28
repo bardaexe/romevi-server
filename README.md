@@ -5,7 +5,8 @@ players join, up to the server's player limit, and go around the map using the
 resources the server's owner adds. Each server keeps its own world, characters, balances and
 resource databases (in `db/`), apart from the players' single-player saves.
 It needs a license key from the ROME VI portal to start (a development server on the
-owner's own PC, `set development_mode on`, runs without one, for testing with bots).
+owner's own PC, `development = true` under `[server]` in its `server.toml`, runs without one, for testing
+with bots).
 
 ## For players: ROME VI as a mod
 

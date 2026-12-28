@@ -9,9 +9,7 @@ Player.OnSpawned(function(player)
     local jobs = player.Phone:AddApp({ id = 'jobs', label = 'Jobs', icon = 'taxi', list = true })
     if not jobs then return end
     jobs:AddEntry({
-        id = 'delivery',
-        label = 'Delivery',
-        note = '$200',
+        id = 'delivery', label = 'Delivery', note = '$200',
         data = { pay = 200 },
         action = function(who, app, entry)
             who:Notify('This job pays $' .. entry.data.pay)
@@ -283,19 +281,11 @@ lua = '''
 Player.OnSpawned(function(player)
     local payments = player.Phone:GetStockApp('payments')
     payments:AddEntry({
-        id = 'rent',
-        label = 'Rent',
-        note = '$500',
-        options = {
-            {
-                id = 'pay',
-                label = 'Pay',
-                action = function(who, app, entry)
-                    app:RemoveEntry(entry.id)
-                    who:Notify('Paid.')
-                end,
-            },
-        },
+        id = 'rent', label = 'Rent', note = '$500',
+        options = { { id = 'pay', label = 'Pay', action = function(who, app, entry)
+            app:RemoveEntry(entry.id)
+            who:Notify('Paid.')
+        end } },
     })
 end)
 '''

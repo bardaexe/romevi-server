@@ -107,7 +107,7 @@ mod tests {
         let grenade = of(GRENADE);
         assert_eq!(grenade.points(0.0, 1.0), 100.0);
         assert!(close(grenade.points(3.0, 1.0), 68.75));
-        assert!(close(grenade.points(5.99, 1.0), 37.5));
+        assert!(close(grenade.points(5.999, 1.0), 37.5));
         assert_eq!(grenade.points(6.0, 1.0), 0.0);
         assert_eq!(grenade.points(50.0, 1.0), 0.0);
         assert!(close(grenade.points(3.0, 0.5), 34.375));

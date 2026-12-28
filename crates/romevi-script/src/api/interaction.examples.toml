@@ -22,8 +22,7 @@ Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
         action = function(player, interaction, option)
             if player:RemoveCash(option.data.price) then player:Notify('Enjoy your coffee.') end
         end,
-    },
-    {
+    }, {
         id = 'rob', label = 'Rob the till', hold = 2000,
         canInteract = function(player) return player:GetWeapon() ~= nil end,
         action = function(player) print(player.Name, 'robs the till') end,
