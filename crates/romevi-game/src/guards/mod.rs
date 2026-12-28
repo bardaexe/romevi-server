@@ -61,6 +61,8 @@ mod parts;
 pub mod patch;
 mod ped_arrays;
 mod ped_health;
+#[cfg(all(windows, target_arch = "x86_64"))]
+mod peers;
 pub mod place;
 mod plausible;
 mod reread;

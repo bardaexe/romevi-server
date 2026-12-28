@@ -45,7 +45,7 @@ const READ_BACK: usize = 64;
 /// Why a patch is not written now, though it may be a moment later: a thread is there, or one is just
 /// ending (Windows does not open it, stop it or give its registers; it still counts as running, runs no
 /// code of the process any more, and is gone a moment later). Nothing has been changed then.
-const NOT_OPENED: Refused = "peer thread could not be opened";
+pub(super) const NOT_OPENED: Refused = "peer thread could not be opened";
 const NOT_STOPPED: Refused = "peer thread could not be stopped";
 const CONTEXT_UNREAD: Refused = "peer context could not be read";
 const INSIDE: Refused = "peer is inside the patch site";
@@ -115,21 +115,11 @@ fn still_there(at: usize, expected: &[u8], read: Read<'_>) -> Result<(), Refused
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod os {
     use super::{
-        COMES_BACK, CONTEXT_UNREAD, INSIDE, NOT_OPENED, NOT_STOPPED, Read, Refused, still_there,
-        ways_back,
+        COMES_BACK, CONTEXT_UNREAD, INSIDE, NOT_STOPPED, Read, Refused, still_there, ways_back,
     };
+    use crate::guards::peers::{Handle, Threads, peers};
     use std::ffi::c_void;
 
-    type Handle = *mut c_void;
-
-    const INVALID_HANDLE: Handle = -1isize as Handle;
-    const SNAPSHOT_THREADS: u32 = 0x4;
-    const THREAD_GET_CONTEXT: u32 = 0x0008;
-    const THREAD_SUSPEND_RESUME: u32 = 0x0002;
-    /// The right to wait for a thread to end.
-    const THREAD_SYNCHRONIZE: u32 = 0x0010_0000;
-    /// What `OpenThread` fails with for a thread that exited after the snapshot.
-    const ERROR_INVALID_PARAMETER: u32 = 87;
     /// What `WaitForSingleObject` gives when the thread has ended.
     const WAIT_OBJECT_0: u32 = 0;
     /// How long a thread that refuses to be stopped or read is given to end, in milliseconds.
@@ -150,18 +140,6 @@ mod os {
     /// `MEM_COMMIT`, and the protection of a stack.
     const COMMITTED: u32 = 0x1000;
     const PAGE_READWRITE: u32 = 0x04;
-
-    /// `THREADENTRY32`.
-    #[repr(C)]
-    struct ThreadEntry {
-        size: u32,
-        usage: u32,
-        thread: u32,
-        process: u32,
-        base_priority: i32,
-        delta_priority: i32,
-        flags: u32,
-    }
 
     // windows-sys represents CONTEXT with C alignment (8), whereas the Windows x64
     // GetThreadContext contract requires a 16-byte-aligned buffer. Rust's incidental stack
@@ -192,38 +170,10 @@ mod os {
 
     #[link(name = "kernel32")]
     unsafe extern "system" {
-        fn CreateToolhelp32Snapshot(flags: u32, process: u32) -> Handle;
-        fn Thread32First(snapshot: Handle, entry: *mut ThreadEntry) -> i32;
-        fn Thread32Next(snapshot: Handle, entry: *mut ThreadEntry) -> i32;
-        fn CloseHandle(handle: Handle) -> i32;
-        fn GetLastError() -> u32;
-        fn GetCurrentProcessId() -> u32;
-        fn GetCurrentThreadId() -> u32;
-        fn OpenThread(access: u32, inherit: i32, thread: u32) -> Handle;
         fn SuspendThread(thread: Handle) -> u32;
-        fn ResumeThread(thread: Handle) -> u32;
         fn WaitForSingleObject(handle: Handle, milliseconds: u32) -> u32;
         fn GetThreadContext(thread: Handle, context: *mut AlignedContext) -> i32;
         fn VirtualQuery(at: *const c_void, region: *mut Region, size: usize) -> usize;
-    }
-
-    struct Thread {
-        handle: Handle,
-        held: bool,
-    }
-    struct Threads(Vec<Thread>);
-    impl Drop for Threads {
-        fn drop(&mut self) {
-            for thread in self.0.iter().rev() {
-                // SAFETY: handles this opened, resumed if this stopped them.
-                unsafe {
-                    if thread.held {
-                        ResumeThread(thread.handle);
-                    }
-                    CloseHandle(thread.handle);
-                }
-            }
-        }
     }
 
     /// Whether a thread that could not be stopped or read has ended, or ends within
@@ -232,56 +182,6 @@ mod os {
     pub(super) fn exited(handle: Handle) -> bool {
         // SAFETY: a handle this opened with the right to wait for it.
         unsafe { WaitForSingleObject(handle, ENDING_WAIT_MS) == WAIT_OBJECT_0 }
-    }
-
-    /// Every other thread of this process, opened.
-    fn peers() -> Result<Threads, Refused> {
-        let mut threads = Threads(Vec::new());
-        // SAFETY: a snapshot of the threads, closed below.
-        let snapshot = unsafe { CreateToolhelp32Snapshot(SNAPSHOT_THREADS, 0) };
-        if snapshot == INVALID_HANDLE {
-            return Err("thread snapshot failed");
-        }
-        // SAFETY: an all-integer struct, zeroed; its size set as the call asks.
-        let mut entry: ThreadEntry = unsafe { std::mem::zeroed() };
-        entry.size = size_of::<ThreadEntry>() as u32;
-        // SAFETY: the snapshot and an entry of ours.
-        let mut more = unsafe { Thread32First(snapshot, &mut entry) };
-        if more == 0 {
-            // SAFETY: the snapshot opened above.
-            unsafe { CloseHandle(snapshot) };
-            return Err("thread enumeration failed");
-        }
-        // SAFETY: plain queries of this process and thread.
-        let (process, current) = unsafe { (GetCurrentProcessId(), GetCurrentThreadId()) };
-        while more != 0 {
-            if entry.process == process && entry.thread != current {
-                let access = THREAD_GET_CONTEXT | THREAD_SUSPEND_RESUME | THREAD_SYNCHRONIZE;
-                // SAFETY: opens a thread by id; checked below.
-                let handle = unsafe { OpenThread(access, 0, entry.thread) };
-                if handle.is_null() {
-                    // Snapshot entries can exit before OpenThread. An absent thread cannot
-                    // execute the patched bytes; other failures (including denied access to a
-                    // live peer) refuse this try.
-                    // SAFETY: the last error of this thread.
-                    if unsafe { GetLastError() } != ERROR_INVALID_PARAMETER {
-                        // SAFETY: the snapshot opened above.
-                        unsafe { CloseHandle(snapshot) };
-                        return Err(NOT_OPENED);
-                    }
-                } else {
-                    threads.0.push(Thread {
-                        handle,
-                        held: false,
-                    });
-                }
-            }
-            // SAFETY: as above.
-            more = unsafe { Thread32Next(snapshot, &mut entry) };
-        }
-        // SAFETY: the snapshot opened above.
-        unsafe { CloseHandle(snapshot) };
-        Ok(threads)
     }
 
     /// Whether the stack a stopped thread is on, from `stack_pointer` to its end, holds one of `ways_back`.
