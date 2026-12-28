@@ -76,9 +76,9 @@ They are asked each time the app opens and an entry changes; call this when what
 
 [[extend.method]]
 name = "Open"
-summary = "Opens this app on the player's phone, taking the phone out if it is away."
+summary = "Opens this app on the player's phone, or as soon as they take the phone out."
 description = """
-The game may refuse, as when the player is in a vehicle or a scene; `Phone.OnAppOpened` hears it when it is open.
+The phone does not come out by itself. `Phone.OnAppOpened` hears it when the app is open.
 """
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone", "unsupported"]
@@ -232,9 +232,9 @@ They are asked each time the app opens and an entry changes; call this when what
 
 [[class.method]]
 name = "Open"
-summary = "Opens this app on the player's phone, taking the phone out if it is away."
+summary = "Opens this app on the player's phone, or as soon as they take the phone out."
 description = """
-The game may refuse, as when the player is in a vehicle or a scene; `Phone.OnAppOpened` hears it when it is open.
+The phone does not come out by itself. `Phone.OnAppOpened` hears it when the app is open.
 """
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone", "unsupported"]

@@ -2203,6 +2203,32 @@ skin and an id of the script's. No setting: a player with no entries has no swit
 
 The portrait is made by the player's own game of the entry's skin; no picture leaves their PC.
 
+### 3.51 Entries and own apps on `player.Phone`
+
+What a resource puts in one player's phone. **New**, protocol 42: a game that knows it answers
+`phone.apps.support` to the server's `phone_apps`, and only then is sent any of it. An older game is
+given the same tiles with a borrowed list screen, and for a page the words that it needs a newer
+ROME VI.
+
+- `phone:GetStockApp(word)` (a `PhoneStockApp`) and a list app (`PhoneApp`) hold **entries** with the
+  same functions: `AddEntry(entry)`, `SetEntry(id, changes)` (false takes a field off),
+  `RemoveEntry(id)`, `ClearEntries()`, `AddMessage(id, message)`, `GetEntry(id)`, `GetEntries()`,
+  `Refresh()`, `Open()`, `Close()`. The first entry puts the server's list in a stock app's place.
+- An entry is a table of `id`, `label`, `data`, `action`, `canInteract` and what it shows; an option of
+  it has the same names. Their functions get `(player, app, entry, option)`. `data` and the functions
+  stay in the script; the server keeps what is shown.
+- `phone:AddApp({ id, label, icon, badge, order, page = ... | list = ... })`, `FindApp`, `RemoveApp`.
+  `Phone.DefineApp(options)` is a design for everybody, given with `phone:AddApp(design, changes?)`.
+  A page is one of the resource's `dui_pages`, on the phone's screen through the pages' host, with
+  `app:Send(data)` and `app:SetFocus(focus, cursor)`.
+- `phone:SetOwner({ name, picture })`: whose phone Settings and Fitness say it is; without it the
+  player's name and the portrait of their look, made in their own game (the switcher's portraits).
+- Hooks, to the entry's resource alone: `Phone.OnEntryPicked`, `OnOptionPicked`, `OnEntryButton`,
+  `OnCalled`, `OnWritten`, `OnEntryDelete`, each `(player, app, entry, ...)`.
+- **The server decides.** A game says "row K in view S of app A"; the server checks it against the
+  view it sent and runs the script's function. Nothing is added, sent or removed by a player's act.
+- Back always ends at the phone's home screen: the page is asked, and has a moment to answer.
+
 ## 4. Natives
 
 The game's own script functions. ROME VI's classes cover what the server keeps and decides; natives

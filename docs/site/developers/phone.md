@@ -169,8 +169,8 @@ Phone.OnEntryPicked(function(player, app, entry)
 end)
 ```
 
-[`app:Open()`](ref:method/PhoneApp:Open) opens it for the player, taking the phone out if need be, and
-[`app:Close()`](ref:method/PhoneApp:Close) closes it.
+[`app:Open()`](ref:method/PhoneApp:Open) opens it for the player, or as soon as they take the phone out (it
+does not come out by itself), and [`app:Close()`](ref:method/PhoneApp:Close) closes it.
 
 ### A list, without a page
 
