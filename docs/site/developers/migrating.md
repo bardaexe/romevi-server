@@ -152,6 +152,19 @@ Vehicles held in place and invincible vehicles. Nothing you have stops working.
 | [`vehicle:SetInvincible`](ref:method/Vehicle:SetInvincible), [`vehicle:IsInvincible`](ref:method/Vehicle:IsInvincible) | New: a vehicle nothing damages | Use it where you ran `SET_ENTITY_INVINCIBLE` in every game |
 | [`entity:SetShownTo`](ref:method/Entity:SetShownTo), [`entity:GetShownTo`](ref:method/Entity:GetShownTo) | New: a vehicle, ped or object always or never sent to one player | Nothing |
 
+### Interactions with options
+
+An interaction has a list of options, each with its own `action` and `canInteract`. Nothing you have stops
+working: a single table with a `label` counts as one option, and the log hints at it once for each resource.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Interaction.Create`](ref:function/Interaction.Create), [`Interaction.CreateOnModel`](ref:function/Interaction.CreateOnModel) | The second argument is a list of options; `offset`, `facing` and `bucket` are in a third table | Write `{ { id = 'buy', label = 'Buy a coffee' } }` for `{ label = 'Buy a coffee' }` ([Interactions](interactions-and-menus.md#interactions)) |
+| [`Interaction.CreateOnEvery`](ref:function/Interaction.CreateOnEvery), and an [`Area`](ref:class/Area) as the target | New: on every vehicle, ped, object or player, and everywhere in an area | Nothing |
+| [`Interaction.CreateOnModel`](ref:function/Interaction.CreateOnModel) | Shared vehicles and peds of the model have the prompt too | Nothing |
+| [`Interaction.OnUsed`](ref:hook/Interaction.OnUsed) | A fourth and a fifth argument: the option, and what it was used on | Nothing |
+| Options on a ped or a player | They show in the game's focus: the player holds the focus button (L2 or LT on a pad), also for one option. While they are there, the game's own options for that person are off ([Interactions](interactions-and-menus.md#interactions)) | Nothing. Players need the mod of this version for it |
+
 ### Prompts on models
 
 Prompts on every object of a model, words for one player, and an offset that turns with what it is on.

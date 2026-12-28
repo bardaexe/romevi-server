@@ -26,6 +26,17 @@ impl Hub {
         self.world(|world| world.entities.get(id).map(read))
     }
 
+    /// What `pick` makes of the entities around `at`: all within `radius`, and some a little
+    /// farther.
+    pub(crate) fn entities_near<T>(
+        &self,
+        at: [f32; 3],
+        radius: f32,
+        pick: impl FnMut(&Entity) -> Option<T>,
+    ) -> Vec<T> {
+        self.world(|world| world.entities.near(at, radius).filter_map(pick).collect())
+    }
+
     /// Every vehicle, by id.
     #[cfg(test)]
     pub(crate) fn vehicles(&self) -> Vec<EntityId> {

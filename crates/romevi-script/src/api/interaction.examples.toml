@@ -14,22 +14,28 @@
 
 
 [["ref:class/Interaction"]]
-title = "Sell a coffee to whoever presses the counter's prompt"
+title = "A counter that sells coffee, and that only some players can rob"
 lua = '''
-local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Buy a coffee' })
-
-Interaction.OnUsed(function(interaction, player)
-    if interaction == counter then
-        player:Notify('Enjoy your coffee.')
-    end
-end)
+Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
+    {
+        id = 'buy_coffee', label = 'Buy a coffee', data = { price = 4 },
+        action = function(player, interaction, option)
+            if player:RemoveCash(option.data.price) then player:Notify('Enjoy your coffee.') end
+        end,
+    },
+    {
+        id = 'rob', label = 'Rob the till', hold = 2000,
+        canInteract = function(player) return player:GetWeapon() ~= nil end,
+        action = function(player) print(player.Name, 'robs the till') end,
+    },
+})
 '''
 
 [["ref:function/Interaction.Create"]]
 title = "Put a prompt that must be held for a second at a place"
 lua = '''
 local door = Interaction.Create(Vector3(-985.0, -2700.0, 20.0), {
-    label = 'Knock', hold = 1000, radius = 2.0,
+    { id = 'knock', label = 'Knock', hold = 1000, radius = 2.0 },
 })
 print('Made interaction', door.Id)
 '''
@@ -38,7 +44,7 @@ print('Made interaction', door.Id)
 title = "Check whether a value is an interaction"
 lua = '''
 local sign = Interaction.Create(Vector3(-990.0, -2695.0, 20.0), {
-    label = 'Read the sign',
+    { id = 'read', label = 'Read the sign' },
 })
 print(Interaction.Is(sign), Interaction.Is('sign'))
 '''
@@ -59,7 +65,7 @@ end, { params = { { name = 'id', type = 'integer' } } })
 [["ref:function/Interaction.All"]]
 title = "Print every interaction of this resource"
 lua = '''
-Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Buy a coffee' })
+Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { { id = 'buy_coffee', label = 'Buy a coffee' } })
 
 Command.Register('interactions', function()
     for _, interaction in ipairs(Interaction.All()) do
@@ -73,7 +79,9 @@ title = "Print what an interaction was made on"
 lua = '''
 Command.Register('prompthere', function(player)
     if not player then return end
-    local interaction = Interaction.Create(player, { label = 'Say hello', offset = Vector3(0.0, 0.0, 1.0) })
+    local interaction = Interaction.Create(player, {
+        { id = 'hello', label = 'Say hello' },
+    }, { offset = Vector3(0.0, 0.0, 1.0) })
     print(interaction:GetTarget())
 end)
 '''
@@ -83,7 +91,7 @@ title = "Print where an interaction on a player is now"
 lua = '''
 Command.Register('where', function(player)
     if not player then return end
-    local interaction = Interaction.Create(player, { label = 'Say hello' })
+    local interaction = Interaction.Create(player, { { id = 'hello', label = 'Say hello' } })
     print(interaction:GetPosition())
 end)
 '''
@@ -91,7 +99,7 @@ end)
 [["ref:method/Interaction:SetPosition"]]
 title = "Move a prompt to where the player stands"
 lua = '''
-local stall = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Browse the stall' })
+local stall = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { { id = 'browse', label = 'Browse the stall' } })
 
 Command.Register('movestall', function(player)
     if not player then return end
@@ -103,7 +111,7 @@ end)
 title = "Print an interaction's words"
 lua = '''
 local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
-    label = 'Buy a coffee',
+    { id = 'buy_coffee', label = 'Buy a coffee' },
 })
 print(counter:GetLabel())
 '''
@@ -111,7 +119,7 @@ print(counter:GetLabel())
 [["ref:method/Interaction:SetLabel"]]
 title = "Change a prompt's words when the shop closes"
 lua = '''
-local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Buy a coffee' })
+local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { { id = 'buy_coffee', label = 'Buy a coffee' } })
 
 Command.Register('closeshop', function()
     counter:SetLabel('Closed')
@@ -122,7 +130,7 @@ end)
 title = "Print how long a prompt is held"
 lua = '''
 local safe = Interaction.Create(Vector3(-988.0, -2702.0, 20.0), {
-    label = 'Crack the safe', hold = 3000,
+    { id = 'crack', label = 'Crack the safe', hold = 3000 },
 })
 print(safe:GetHold())
 '''
@@ -130,7 +138,7 @@ print(safe:GetHold())
 [["ref:method/Interaction:SetHold"]]
 title = "Make a prompt a press instead of a hold"
 lua = '''
-local safe = Interaction.Create(Vector3(-988.0, -2702.0, 20.0), { label = 'Open the safe', hold = 3000 })
+local safe = Interaction.Create(Vector3(-988.0, -2702.0, 20.0), { { id = 'open', label = 'Open the safe', hold = 3000 } })
 
 Command.Register('easysafe', function()
     safe:SetHold(0)
@@ -141,7 +149,7 @@ end)
 title = "Print how near players must be to a prompt"
 lua = '''
 local well = Interaction.Create(Vector3(-992.0, -2698.0, 20.0), {
-    label = 'Look down the well', radius = 3.0,
+    { id = 'look', label = 'Look down the well', radius = 3.0 },
 })
 print(well:GetRadius())
 '''
@@ -149,7 +157,7 @@ print(well:GetRadius())
 [["ref:method/Interaction:SetRadius"]]
 title = "Let players use a prompt from further away"
 lua = '''
-local well = Interaction.Create(Vector3(-992.0, -2698.0, 20.0), { label = 'Look down the well' })
+local well = Interaction.Create(Vector3(-992.0, -2698.0, 20.0), { { id = 'look', label = 'Look down the well' } })
 
 Command.Register('widewell', function()
     well:SetRadius(5.0)
@@ -160,15 +168,15 @@ end)
 title = "Print whether a prompt is shown"
 lua = '''
 local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
-    label = 'Buy a coffee', enabled = false,
-})
+    { id = 'buy_coffee', label = 'Buy a coffee' },
+}, { enabled = false })
 print(counter:IsEnabled())
 '''
 
 [["ref:method/Interaction:SetEnabled"]]
 title = "Hide or show a prompt with a command"
 lua = '''
-local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Buy a coffee' })
+local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { { id = 'buy_coffee', label = 'Buy a coffee' } })
 
 Command.Register('counter', function(player, args)
     counter:SetEnabled(args[1] == 'on')
@@ -178,7 +186,7 @@ end, { params = { { name = 'state', choices = { 'on', 'off' } } } })
 [["ref:method/Interaction:SetEnabledFor"]]
 title = "Hide a prompt from a player once they used it"
 lua = '''
-local gift = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Take a gift' })
+local gift = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { { id = 'gift', label = 'Take a gift' } })
 
 Interaction.OnUsed(function(interaction, player)
     if interaction == gift then
@@ -192,7 +200,9 @@ title = "Print who may see a prompt"
 lua = '''
 Command.Register('secret', function(player)
     if not player then return end
-    local secret = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Search', visibleTo = player })
+    local secret = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
+        { id = 'search', label = 'Search' },
+    }, { visibleTo = player })
     for _, who in ipairs(secret:GetVisibleTo()) do
         print(who.Name)
     end
@@ -202,7 +212,7 @@ end)
 [["ref:method/Interaction:SetVisibleTo"]]
 title = "Show a prompt only to the player who asked"
 lua = '''
-local locker = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Open your locker' })
+local locker = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { { id = 'locker', label = 'Open your locker' } })
 
 Command.Register('mylocker', function(player)
     if not player then return end
@@ -214,8 +224,8 @@ end)
 title = "Print which routing bucket a prompt is shown in"
 lua = '''
 local prompt = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
-    label = 'Enter the arena', bucket = 1,
-})
+    { id = 'enter', label = 'Enter the arena' },
+}, { bucket = 1 })
 print(prompt:GetBucket())
 '''
 
@@ -223,7 +233,7 @@ print(prompt:GetBucket())
 title = "Show a prompt only in routing bucket 2"
 lua = '''
 local prompt = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
-    label = 'Enter the arena',
+    { id = 'enter', label = 'Enter the arena' },
 })
 prompt:SetBucket(2)
 '''
@@ -231,7 +241,7 @@ prompt:SetBucket(2)
 [["ref:method/Interaction:Delete"]]
 title = "Take a prompt away after its first use"
 lua = '''
-local prize = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Claim the prize' })
+local prize = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { { id = 'claim', label = 'Claim the prize' } })
 
 Interaction.OnUsed(function(interaction, player)
     if interaction == prize then
@@ -244,10 +254,10 @@ end)
 [["ref:hook/Interaction.OnUsed"]]
 title = "Tell a player they used a prompt"
 lua = '''
-Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Ring the bell' })
+Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { { id = 'ring', label = 'Ring the bell' } })
 
-Interaction.OnUsed(function(interaction, player)
-    print(player.Name, 'used', interaction:GetLabel())
+Interaction.OnUsed(function(interaction, player, position, option)
+    print(player.Name, 'used', option.id, 'at', position)
 end)
 '''
 
@@ -255,9 +265,8 @@ end)
 title = "Put a prompt on every barrier of a model"
 lua = '''
 Interaction.CreateOnModel('prop_am_barrier_rope_01c', {
-    label = 'Move the barrier',
-    offset = Vector3(0.0, 0.3, 1.0),
-})
+    { id = 'move', label = 'Move the barrier' },
+}, { offset = Vector3(0.0, 0.3, 1.0) })
 
 Interaction.OnUsed(function(interaction, player, position)
     if interaction:GetTarget() == Hash.Model('prop_am_barrier_rope_01c') then
@@ -269,9 +278,91 @@ end)
 [["ref:method/Interaction:SetLabelFor"]]
 title = "Show each player their own price"
 lua = '''
-local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Coffee: $4' })
+local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { { id = 'coffee', label = 'Coffee: $4' } })
 
 Command.Register('member', function(player)
     if player then counter:SetLabelFor(player, 'Coffee: $3') end
+end)
+'''
+
+[["ref:function/Interaction.CreateOnEvery"]]
+title = "Let players lock every vehicle that is theirs"
+lua = '''
+Interaction.CreateOnEvery('Vehicle', {
+    {
+        id = 'lock', label = 'Lock or unlock',
+        canInteract = function(player, interaction, option, vehicle)
+            return vehicle:GetData('owner') == player.Id
+        end,
+        action = function(player, interaction, option, vehicle)
+            vehicle:SetLocked(not vehicle:IsLocked())
+        end,
+    },
+})
+'''
+
+[["ref:method/Interaction:GetOptions"]]
+title = "Print every option of a counter"
+lua = '''
+local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
+    { id = 'buy_coffee', label = 'Buy a coffee' },
+    { id = 'talk', label = 'Talk' },
+})
+for _, option in ipairs(counter:GetOptions()) do print(option.id, option.label) end
+'''
+
+[["ref:method/Interaction:GetOption"]]
+title = "Change the price an option carries"
+lua = '''
+local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
+    { id = 'buy_coffee', label = 'Buy a coffee', data = { price = 4 } },
+})
+counter:GetOption('buy_coffee').data.price = 5
+print(counter:GetOption('buy_coffee').data.price)
+'''
+
+[["ref:method/Interaction:AddOption"]]
+title = "Sell tea too"
+lua = '''
+local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
+    { id = 'buy_coffee', label = 'Buy a coffee' },
+})
+counter:AddOption({
+    id = 'buy_tea', label = 'Buy a tea',
+    action = function(player) player:Notify('Enjoy your tea.') end,
+})
+'''
+
+[["ref:method/Interaction:SetOption"]]
+title = "Change an option's words and how long it is held"
+lua = '''
+local safe = Interaction.Create(Vector3(-988.0, -2702.0, 20.0), {
+    { id = 'open', label = 'Open the safe' },
+})
+safe:SetOption('open', { label = 'Crack the safe', hold = 3000 })
+'''
+
+[["ref:method/Interaction:RemoveOption"]]
+title = "Sell the last coffee"
+lua = '''
+Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
+    { id = 'buy_coffee', label = 'Buy the last coffee', action = function(player, interaction, option)
+        interaction:RemoveOption(option.id)
+    end },
+    { id = 'talk', label = 'Talk' },
+})
+'''
+
+[["ref:method/Interaction:Refresh"]]
+title = "Show an option at once when the shop opens"
+lua = '''
+local open = false
+local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
+    { id = 'buy_coffee', label = 'Buy a coffee', canInteract = function() return open end },
+})
+
+Command.Register('openshop', function()
+    open = true
+    counter:Refresh()
 end)
 '''

@@ -76,6 +76,11 @@ fn packets_round_trip_in_both_directions() {
                 on_foot: false,
             }],
             remove: vec![2, 3],
+            options: vec![crate::gameui::Offers {
+                of: 4,
+                title: Some("The counter".into()),
+                options: vec![offer(1, false), offer(2, true)],
+            }],
         },
         ToClient::UiMenu(crate::gameui::Menu {
             serial: 7,
@@ -333,10 +338,15 @@ fn packets_round_trip_in_both_directions() {
                 crate::model::Bone("boot".into(), 0, [0.0, -2.0, 0.5], [0.0, 0.0, 90.0]),
             ],
         }),
-        ToServer::UiUsed { id: 4, at: None },
+        ToServer::UiUsed {
+            id: 4,
+            at: None,
+            option: None,
+        },
         ToServer::UiUsed {
             id: 4,
             at: Some([1.0, 2.0, 3.5]),
+            option: Some(2),
         },
         ToServer::UiMenuSelected { serial: 7, row: 0 },
         ToServer::UiMenuHighlighted { serial: 7, row: 1 },
@@ -421,4 +431,92 @@ fn oversized_and_unknown_packets_are_refused() {
     ));
     assert!(ToServer::decode(b"").is_err());
     assert!(ToServer::decode(&vec![b' '; MAX_PACKET + 1]).is_err());
+}
+
+/// An option, plain or with everything it can have.
+fn offer(key: u32, full: bool) -> crate::gameui::Offer {
+    crate::gameui::Offer {
+        key,
+        label: "Buy a coffee".into(),
+        description: if full {
+            "Sold out".into()
+        } else {
+            String::new()
+        },
+        hold: if full { 600 } else { 0 },
+        radius: 1.5,
+        on_foot: !full,
+        greyed: full,
+    }
+}
+
+/// What a game and a server from before the options were sent read (mod 1.0.0, server build 14).
+#[derive(serde::Deserialize)]
+#[serde(tag = "t")]
+enum Older {
+    #[serde(rename = "ui.interactions")]
+    Interactions {
+        #[serde(default)]
+        set: Vec<crate::gameui::Interaction>,
+        #[serde(default)]
+        remove: Vec<u32>,
+    },
+    #[serde(rename = "ui.used")]
+    Used {
+        id: u32,
+        #[serde(default)]
+        at: Option<[f32; 3]>,
+    },
+}
+
+#[test]
+fn an_older_game_reads_the_one_prompt_and_an_older_server_the_use() {
+    let item = crate::gameui::Interaction {
+        id: 4,
+        target: crate::gameui::Target::Position([1.0, 2.0, 3.0]),
+        label: "Interact".into(),
+        hold: 0,
+        radius: 1.5,
+        facing: true,
+        on_foot: true,
+    };
+    let packet = ToClient::UiInteractions {
+        set: vec![item.clone()],
+        remove: vec![9],
+        options: vec![crate::gameui::Offers {
+            of: 4,
+            title: None,
+            options: vec![offer(1, false), offer(2, true)],
+        }],
+    };
+    let older: Older = serde_json::from_slice(&packet.encode().unwrap()).unwrap();
+    assert!(matches!(older, Older::Interactions { set, remove } if set == [item] && remove == [9]));
+    let used = ToServer::UiUsed {
+        id: 4,
+        at: None,
+        option: Some(2),
+    };
+    let older: Older = serde_json::from_slice(&used.encode().unwrap()).unwrap();
+    assert!(matches!(older, Older::Used { id: 4, at: None }));
+}
+
+#[test]
+fn packets_of_an_older_server_and_game_have_no_options() {
+    let packet = ToClient::decode(br#"{"t":"ui.interactions","set":[],"remove":[2]}"#).unwrap();
+    assert_eq!(
+        packet,
+        ToClient::UiInteractions {
+            set: Vec::new(),
+            remove: vec![2],
+            options: Vec::new(),
+        }
+    );
+    let used = ToServer::decode(br#"{"t":"ui.used","id":4}"#).unwrap();
+    let plain = ToServer::UiUsed {
+        id: 4,
+        at: None,
+        option: None,
+    };
+    assert_eq!(used, plain);
+    assert_eq!(plain.encode().unwrap(), br#"{"t":"ui.used","id":4}"#);
 }

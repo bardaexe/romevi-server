@@ -246,6 +246,10 @@ pub enum ToServer {
         id: u32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         at: Option<[f32; 3]>,
+        /// Which of its options ([`crate::gameui::Offer::key`]), when the server sent them. A
+        /// server that never does ignores it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        option: Option<u32>,
     },
     /// The player chose row `row` (from 0, of the rows sent) of the menu of opening `serial`.
     #[serde(rename = "ui.menu.selected")]

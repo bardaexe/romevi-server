@@ -13,9 +13,8 @@
 //! ROMEVI_PIN_WRITE=1 cargo test -p romevi-session --test wire_pins
 //! ```
 //!
-//! Only the crate's public API is used, so the pins hold when the crate is split. The control
-//! lines a `romevi_link::Connection` writes (`JOIN`, `RESUME`, `POLL`, `LOADED`, `PUSH`,
-//! `INSPECT`, `FILES`, `UI`, `BLOB`, `LISTEN`) need a connection or a stream and are not here.
+//! Only the crate's public API is used. The control lines a `romevi_link::Connection` writes
+//! (`JOIN`, `RESUME`, `POLL` and the others) need a connection or a stream and are not here.
 
 use std::collections::BTreeMap;
 
@@ -280,6 +279,7 @@ fn to_client() -> Vec<ToClient> {
                 },
             ],
             remove: vec![9, 10],
+            options: Vec::new(),
         },
         ToClient::UiMenu(gameui::Menu {
             serial: 5,

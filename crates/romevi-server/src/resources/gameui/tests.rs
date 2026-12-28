@@ -12,6 +12,7 @@ use romevi_session::packet::{ToClient, ToServer};
 use serde_json::json;
 use std::time::{Duration, Instant};
 
+mod options;
 mod pause;
 
 /// A host running `server` as resource `shop`, with player 1 joined and spawned.
@@ -71,7 +72,7 @@ fn an_interaction_reaches_the_game_and_a_use_reaches_the_hook_once() {
     let now = Instant::now();
     host.ui_maintain(now);
     let packets = sent(&mut host, 1);
-    let Some(ToClient::UiInteractions { set, remove }) = packets.first() else {
+    let Some(ToClient::UiInteractions { set, remove, .. }) = packets.first() else {
         panic!("no interactions were sent: {packets:?}");
     };
     assert_eq!(set.len(), 1);
@@ -79,9 +80,25 @@ fn an_interaction_reaches_the_game_and_a_use_reaches_the_hook_once() {
     assert_eq!(set[0].label, "Buy a coffee");
     assert_eq!(set[0].hold, 600);
     assert!(remove.is_empty());
-    report(&mut host, 1, ToServer::UiUsed { id, at: None });
+    report(
+        &mut host,
+        1,
+        ToServer::UiUsed {
+            id,
+            at: None,
+            option: None,
+        },
+    );
     // Again at once: within the hold, it does not count.
-    report(&mut host, 1, ToServer::UiUsed { id, at: None });
+    report(
+        &mut host,
+        1,
+        ToServer::UiUsed {
+            id,
+            at: None,
+            option: None,
+        },
+    );
     // An id it does not have.
     report(
         &mut host,
@@ -89,6 +106,7 @@ fn an_interaction_reaches_the_game_and_a_use_reaches_the_hook_once() {
         ToServer::UiUsed {
             id: id + 99,
             at: None,
+            option: None,
         },
     );
     assert_eq!(
@@ -112,7 +130,15 @@ fn an_interaction_is_not_used_from_too_far_and_goes_with_its_resource() {
         panic!("no interactions were sent");
     };
     let id = set[0].id;
-    report(&mut host, 1, ToServer::UiUsed { id, at: None });
+    report(
+        &mut host,
+        1,
+        ToServer::UiUsed {
+            id,
+            at: None,
+            option: None,
+        },
+    );
     assert!(seen_named(&mut host).is_empty());
     host.console("stop shop").unwrap();
     host.ui_maintain(Instant::now() + Duration::from_secs(1));
@@ -146,10 +172,19 @@ fn a_prompt_on_a_model_has_its_place_from_the_game_and_words_of_a_player_s_own()
     let model = (-5i64) as u64;
     assert_eq!(set[0].target, Target::Model { model, offset });
     // Without a place, and from one the player is not at: not counted.
-    report(&mut host, 1, ToServer::UiUsed { id, at: None });
+    report(
+        &mut host,
+        1,
+        ToServer::UiUsed {
+            id,
+            at: None,
+            option: None,
+        },
+    );
     let at = |x| ToServer::UiUsed {
         id,
         at: Some([x, 0.0, 10.0]),
+        option: None,
     };
     report(&mut host, 1, at(50.0));
     report(&mut host, 1, at(1.0));

@@ -2,23 +2,31 @@
 name = "Interaction"
 kind = "class"
 sides = ["server"]
-summary = "A prompt of the game's own at a place, on an entity, a player or every object of a model, that players press or hold."
+summary = "A prompt of the game's own at a place, on an entity, a player, an area or everything of a kind, with one option or several."
 description = """
-Players near it see the game's own prompt with your words and the key they use for the game's
-"use" action (their own binding, or their pad's button). When one presses it, or holds it for
-`hold` milliseconds, `Interaction.OnUsed` runs. The game only reports the use: the server
-raises the hook only when the interaction is there, enabled and shown to that player, the
-player is spawned, alive and within `radius` + 2 m of it by the server's own place for them,
-and long enough has passed since their last use of it (`hold`, at least 250 ms). Decide what a
-use does in the hook, on the server.
+Players near it see the game's own prompts with your words. An interaction has a list of options
+(`InteractionOption`), and each stands there with a button of its own, as the game does it: on a
+person while the player holds the game's focus button (L2 or LT on a pad), on a thing or at a place
+directly. The player presses a button to choose, or holds it for `hold` milliseconds. The game shows
+the buttons of the device in use and the player's own keys. It has four buttons on a person and
+three on a thing; with more options than that the last button says "More" and turns the page.
+
+While a person has options of yours, the game's own for them (greet, threaten, rob) are off.
+A game with a mod from before this shows one prompt for several options, and its press opens a list.
+
+The option's `action` runs on the server when a player uses it, and `Interaction.OnUsed` after it.
+The game only reports the use: the server counts it only when the interaction is there, enabled
+and shown to that player, the option's `canInteract` says yes, the player is spawned, alive and
+within the option's `radius` + 2 m of it by the server's own place for them, and long enough has
+passed since their last use of it (`hold`, at least 250 ms).
 
 An interaction belongs to the resource that made it: another resource's are not in `Get` or
-`All`, and its hook hears only its own. It goes when its entity or player goes, and when its
+`All`, and its hook hears only its own. It goes when its entity, player or area goes, and when its
 resource stops. A server has at most 2,048 interactions and a resource 256, unless the owner set
 `interaction_limit` and `interaction_resource_limit`. A game is sent the 64 nearest within 60 m,
 and beside them the first 64 made on models. A game that cannot show the game's prompts is sent none.
 """
-see = ["ref:shape/InteractionOptions", "ref:hook/Interaction.OnUsed"]
+see = ["ref:shape/InteractionOption", "ref:shape/InteractionSettings", "ref:hook/Interaction.OnUsed"]
 
 [[class.function]]
 name = "Is"
@@ -28,14 +36,15 @@ returns = [{ type = "boolean" }]
 
 [[class.function]]
 name = "Create"
-summary = "A new interaction at a place, on an entity or on a player."
+summary = "A new interaction at a place, on an entity, on a player or in an area."
 description = """
-On an entity or a player it follows them. Raises when the server or the resource is at its
+On an entity or a player it follows them. In an `Area` it is shown wherever in it the player is. Raises when the server or the resource is at its
 interaction limit, or an option is not what it should be.
 """
 params = [
-  { name = "target", type = "Vector3|Vector4|Vehicle|Ped|Object|Player|table", doc = "A place, or what it is on." },
-  { name = "options", type = "InteractionOptions" },
+  { name = "target", type = "Vector3|Vector4|Vehicle|Ped|Object|Player|Area|table", doc = "A place, or what it is on." },
+  { name = "options", type = "InteractionOption[]", doc = "Its options, in the order they are shown: at most 32." },
+  { name = "settings", type = "InteractionSettings", optional = true, doc = "What counts for the whole interaction." },
 ]
 returns = [{ type = "Interaction" }]
 
@@ -43,17 +52,38 @@ returns = [{ type = "Interaction" }]
 name = "CreateOnModel"
 summary = "A new interaction on every object of a model: every cash machine, every bin."
 description = """
-Each player sees it on the nearest object of that model in reach, the map's own or a resource's. The
+Each player sees it on the nearest object of that model in reach, the map's own or a resource's, and
+on shared vehicles and peds of that model. The
 game finds the objects; the server does not know the map's. So the place `Interaction.OnUsed` gives is
 what the player's game says, checked only to be where the player is: when it matters that there is a
 cash machine, compare it with places you know. Make one interaction for each model.
+
+The server does not know who is near such an object, so `canInteract` is asked about every player,
+every five seconds and with no target, and once more with the place when it is used.
 """
 params = [
   { name = "model", type = "string|integer", doc = "The model's name or its 64-bit key (`Hash.Model`)." },
-  { name = "options", type = "InteractionOptions" },
+  { name = "options", type = "InteractionOption[]", doc = "Its options, in the order they are shown: at most 32." },
+  { name = "settings", type = "InteractionSettings", optional = true, doc = "What counts for the whole interaction." },
 ]
 returns = [{ type = "Interaction" }]
 see = ["ref:hook/Interaction.OnUsed"]
+
+[[class.function]]
+name = "CreateOnEvery"
+summary = "A new interaction on every vehicle, ped, object or player."
+description = """
+Each player sees it on the four nearest they can reach; on players, never on themselves. Only what the
+server shares counts: for the map's own objects use `Interaction.CreateOnModel`. `canInteract` and
+`action` are given which one it is as `target`, and it is asked for each.
+"""
+params = [
+  { name = "kind", type = "'Vehicle'|'Ped'|'Object'|'Player'" },
+  { name = "options", type = "InteractionOption[]", doc = "Its options, in the order they are shown: at most 32." },
+  { name = "settings", type = "InteractionSettings", optional = true, doc = "What counts for the whole interaction." },
+]
+returns = [{ type = "Interaction" }]
+see = ["ref:function/Interaction.CreateOnModel"]
 
 [[class.function]]
 name = "Get"
@@ -73,29 +103,81 @@ summary = "The server's id for it."
 
 [[class.method]]
 name = "GetTarget"
-summary = "What it was made on: the place (a `Vector3`), the entity or player, or the model's key."
-returns = [{ type = "Vector3|Vehicle|Ped|Object|Player|integer" }]
+summary = "What it was made on: the place (a `Vector3`), the entity, player or area, the model's key, or the kind."
+returns = [{ type = "Vector3|Vehicle|Ped|Object|Player|Area|integer|string" }]
 
 [[class.method]]
 name = "GetPosition"
 summary = "Where it is now."
-returns = [{ type = "Vector3?", doc = "Nil when it is gone, when its entity or player is not in the world, and for one on a model." }]
+returns = [{ type = "Vector3?", doc = "Nil when it is gone, when its entity or player is not in the world, and for one on a model or on every one of a kind; for an area, a place in it." }]
 
 [[class.method]]
 name = "SetPosition"
 summary = "Moves an interaction made at a place."
-description = "Raises for one made on an entity, a player or a model: it follows them."
+description = "Raises for one made on anything else: it follows that."
 params = [{ name = "position", type = "Vector3|Vector4|table" }]
 returns = [{ type = "boolean", doc = "False when it is gone." }]
 
 [[class.method]]
+name = "GetOptions"
+summary = "Its options, in their order."
+returns = [{ type = "InteractionOption[]" }]
+see = ["ref:method/Interaction:GetOption"]
+
+[[class.method]]
+name = "GetOption"
+summary = "The option with this id."
+description = """
+The same table each time, which `canInteract`, `action` and the hook are given too. Its `data`,
+`canInteract` and `action` may be changed in place; for everything else, and to give an option a
+`canInteract` it did not have, use `SetOption`.
+"""
+params = [{ name = "id", type = "string|integer" }]
+returns = [{ type = "InteractionOption?", doc = "Nil when it has none with this id." }]
+
+[[class.method]]
+name = "AddOption"
+summary = "Adds an option, last in the list."
+description = "Raises when an option has this id already."
+params = [{ name = "option", type = "InteractionOption" }]
+returns = [{ type = "InteractionOption?", doc = "The option; nil when the interaction is gone." }]
+
+[[class.method]]
+name = "SetOption"
+summary = "Changes an option: only what is given."
+description = """
+Every key of an option but its id. `false` for `canInteract`, `action` or `visibleTo` takes it away.
+Raises when the interaction has no option with this id, and changes nothing when a value is not what
+it should be.
+"""
+params = [
+  { name = "id", type = "string|integer" },
+  { name = "changes", type = "table", doc = "Some keys of an `InteractionOption`." },
+]
+returns = [{ type = "boolean", doc = "False when the interaction is gone." }]
+
+[[class.method]]
+name = "RemoveOption"
+summary = "Takes an option away."
+params = [{ name = "id", type = "string|integer" }]
+returns = [{ type = "boolean", doc = "False when it had none with this id, or is gone." }]
+
+[[class.method]]
+name = "Refresh"
+summary = "Asks the options' `canInteract` again at once, not only at the next second."
+description = "Call it when something your `canInteract` looks at changed and players near should see it right away."
+params = [{ name = "player", type = "Player", optional = true, doc = "About this player only; nil: about everyone near." }]
+returns = [{ type = "boolean", doc = "False when it is gone." }]
+
+[[class.method]]
 name = "GetLabel"
-summary = "Its words."
+summary = "The words of its one option, or with several what it is called as a whole."
 returns = [{ type = "string" }]
 
 [[class.method]]
 name = "SetLabel"
-summary = "Changes its words; the games that show it follow."
+summary = "Changes the words of its one option, or what several are called; the games that show it follow."
+description = "With several options it is the name shown in the focus on a person: for an option's own words, `SetOption`."
 params = [{ name = "label", type = "string", doc = "1 to 60 bytes of text: no key names, no colour codes." }]
 returns = [{ type = "boolean", doc = "False when it is gone." }]
 
@@ -111,23 +193,23 @@ returns = [{ type = "boolean", doc = "False when it is gone." }]
 
 [[class.method]]
 name = "GetHold"
-summary = "How long it is held, in milliseconds; 0 for a press."
+summary = "How long its first option is held, in milliseconds; 0 for a press."
 returns = [{ type = "integer" }]
 
 [[class.method]]
 name = "SetHold"
-summary = "Makes it a press (0) or a hold."
+summary = "Makes every option a press (0) or a hold."
 params = [{ name = "hold", type = "integer", doc = "0, or 200 to 10000 milliseconds." }]
 returns = [{ type = "boolean", doc = "False when it is gone." }]
 
 [[class.method]]
 name = "GetRadius"
-summary = "How near a player must be, in metres."
+summary = "How near a player must be to use its first option, in metres."
 returns = [{ type = "number" }]
 
 [[class.method]]
 name = "SetRadius"
-summary = "Changes how near a player must be."
+summary = "Changes how near a player must be, for every option."
 params = [{ name = "radius", type = "number", doc = "0.5 to 10 metres." }]
 returns = [{ type = "boolean", doc = "False when it is gone." }]
 
@@ -181,25 +263,41 @@ returns = [{ type = "boolean", doc = "False when it was gone already." }]
 
 [[class.hook]]
 name = "OnUsed"
-summary = "A player pressed one of this resource's interactions, or held it its time, and the server agreed."
+summary = "A player used an option of one of this resource's interactions, and the server agreed. Its `action` ran before."
 asks = false
 args = [
   { name = "interaction", type = "Interaction" },
   { name = "player", type = "Player" },
   { name = "position", type = "Vector3", doc = "Where it was: for one on a model, which object, as the player's game says." },
+  { name = "option", type = "InteractionOption", doc = "Which option, with its `id` and `data`." },
+  { name = "target", type = "Vector3|Vehicle|Ped|Object|Player|Area", doc = "What it was used on." },
 ]
 
 [[shape]]
-name = "InteractionOptions"
-summary = "What `Interaction.Create` takes about an interaction."
+name = "InteractionOption"
+summary = "One thing a player can do at an interaction."
 fields = [
+  { name = "id", type = "string|integer", optional = true, doc = "Its name in your code, once in an interaction. Made up if left out." },
   { name = "label", type = "string", doc = "Its words: 1 to 60 bytes of text, no key names, no colour codes." },
+  { name = "description", type = "string", optional = true, doc = "Why it is greyed, shown after its label while `enabled` is false; up to 120 bytes. The label and it together show at most 60 bytes." },
+  { name = "canInteract", type = "fun(player: Player, interaction: Interaction, option: InteractionOption, target: Vector3|Vehicle|Ped|Object|Player|Area|nil): boolean", optional = true, doc = "Whether this player may use it: only `true` is a yes. Asked when they come near, each second while they are near, and right before `action`. It cannot wait. One that fails or takes too long is a no, and the log says so once." },
+  { name = "action", type = "fun(player: Player, interaction: Interaction, option: InteractionOption, target: Vector3|Vehicle|Ped|Object|Player|Area)", optional = true, doc = "Runs on the server when a player uses it. It may wait." },
+  { name = "data", type = "table", optional = true, doc = "Whatever you want to keep with it. It stays on the server. An empty table if left out." },
   { name = "hold", type = "integer", optional = true, doc = "0 (a press) or 200 to 10000 milliseconds held. 0 if left out." },
-  { name = "radius", type = "number", optional = true, doc = "How near a player must be: 0.5 to 10 metres. 1.5 if left out." },
+  { name = "radius", type = "number", optional = true, doc = "How near a player must be: 0.5 to 10 metres. 1.5 if left out, 3 on every vehicle." },
+  { name = "enabled", type = "boolean", optional = true, doc = "False shows it greyed with its `description`, and it cannot be used. True if left out." },
+  { name = "visibleTo", type = "Player|Player[]", optional = true, doc = "Only these players see it. Everyone if left out." },
+  { name = "onFoot", type = "boolean", optional = true, doc = "Hidden from players in a vehicle. True if left out." },
+]
+
+[[shape]]
+name = "InteractionSettings"
+summary = "What counts for a whole interaction: the third argument of `Interaction.Create`."
+fields = [
+  { name = "label", type = "string", optional = true, doc = "What it is called as a whole when it has several options: the name shown in the focus on a person. None if left out." },
+  { name = "offset", type = "Vector3|table", optional = true, doc = "On an entity, a player or a model's object: where on it, in metres to its right, its front and up. It turns with it." },
+  { name = "facing", type = "boolean", optional = true, doc = "False shows it without the player turned to it. True if left out: the game's own rule. In an area always false." },
+  { name = "bucket", type = "Bucket|integer", optional = true, doc = "Only players in this routing bucket see it. Every bucket if left out." },
   { name = "enabled", type = "boolean", optional = true, doc = "True if left out." },
   { name = "visibleTo", type = "Player|Player[]", optional = true, doc = "Only these players see it. Everyone if left out." },
-  { name = "bucket", type = "Bucket|integer", optional = true, doc = "Only players in this routing bucket see it. Every bucket if left out." },
-  { name = "offset", type = "Vector3|table", optional = true, doc = "On an entity, a player or a model's object: where on it, in metres to its right, its front and up. It turns with it." },
-  { name = "facing", type = "boolean", optional = true, doc = "False shows it without the player turned to it. True if left out: the game's own rule." },
-  { name = "onFoot", type = "boolean", optional = true, doc = "Hidden from players in a vehicle. True if left out." },
 ]

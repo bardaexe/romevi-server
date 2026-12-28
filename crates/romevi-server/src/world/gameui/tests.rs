@@ -3,8 +3,10 @@
 
 //! The registry against a world of its own: no server, no game, no clock but the one passed in.
 
+use super::faces::Whom;
 use super::registry::Fired;
 use super::*;
+use romevi_session::entity::Kind;
 use romevi_session::gameui::{self as wire, Closed, Row, Support, Target};
 use romevi_session::packet::ToClient;
 use std::collections::BTreeMap;
@@ -14,6 +16,8 @@ use std::time::Instant;
 struct World {
     players: BTreeMap<u64, PlayerView>,
     entities: BTreeMap<u32, EntityView>,
+    /// The kind and model of those that are not vehicles of model 5.
+    kinds: BTreeMap<u32, (Kind, u64)>,
 }
 
 impl View for World {
@@ -23,10 +27,30 @@ impl View for World {
     fn entity(&self, id: u32) -> Option<EntityView> {
         self.entities.get(&id).copied()
     }
+    fn near(&self, at: [f32; 3], radius: f32, bucket: u32) -> Vec<Nearby> {
+        let near = |seen: &EntityView| {
+            seen.bucket == bucket && super::view::distance(at, seen.position) <= radius
+        };
+        self.entities
+            .iter()
+            .filter(|(_, seen)| near(seen))
+            .map(|(id, seen)| {
+                let (kind, model) = self.kinds.get(id).copied().unwrap_or((Kind::Vehicle, 5));
+                Nearby {
+                    id: *id,
+                    kind,
+                    model,
+                    seen: *seen,
+                }
+            })
+            .collect()
+    }
     fn players(&self) -> Vec<u64> {
         self.players.keys().copied().collect()
     }
 }
+
+mod options;
 
 const ENTITY: u32 = 1 << 20;
 
@@ -56,17 +80,31 @@ fn world() -> World {
     world
 }
 
-fn spec(target: Target) -> Spec {
-    Spec {
-        target,
-        label: "Buy a coffee".into(),
+fn option(key: u32, label: &str) -> Choice {
+    Choice {
+        key,
+        name: format!("option{key}"),
+        label: label.into(),
+        description: String::new(),
         hold: 0,
         radius: 1.5,
         enabled: true,
         visible_to: None,
+        on_foot: true,
+        asks: false,
+    }
+}
+
+fn spec(target: Target) -> Spec {
+    Spec {
+        on: On::One(target),
+        label: "Interact".into(),
+        titled: false,
+        options: vec![option(1, "Buy a coffee")],
+        enabled: true,
+        visible_to: None,
         bucket: None,
         facing: true,
-        on_foot: true,
     }
 }
 
@@ -80,7 +118,7 @@ fn at(x: f32) -> Target {
 fn streamed(registry: &mut Registry) -> BTreeMap<u64, (Vec<u32>, Vec<u32>)> {
     let mut out: BTreeMap<u64, (Vec<u32>, Vec<u32>)> = BTreeMap::new();
     for (player, packet) in registry.take_out() {
-        if let ToClient::UiInteractions { set, remove } = packet {
+        if let ToClient::UiInteractions { set, remove, .. } = packet {
             let entry = out.entry(player).or_default();
             entry.0.extend(set.iter().map(|i| i.id));
             entry.1.extend(remove);
@@ -109,7 +147,7 @@ fn an_interaction_is_streamed_to_a_player_near_it_and_not_to_one_far_off() {
     assert!(streamed(&mut registry).is_empty());
     // A change is sent again; a deletion is taken away.
     let mut changed = spec(at(1.0));
-    changed.label = "Buy a tea".into();
+    changed.options[0].label = "Buy a tea".into();
     assert!(registry.update("cafe", id, changed));
     registry.maintain(&world, now);
     assert_eq!(streamed(&mut registry).get(&1), Some(&(vec![id], vec![])));
@@ -177,9 +215,10 @@ fn a_use_counts_once_and_only_when_the_server_agrees() {
     assert_eq!(
         registry.take_fired(),
         vec![Fired::Used {
-            id,
+            key: (id, Whom::Own, 1),
             player: 1,
-            at: [1.0, 0.0, 0.0]
+            at: [1.0, 0.0, 0.0],
+            asks: false,
         }]
     );
     // Too soon after the last.
@@ -211,7 +250,7 @@ fn a_use_counts_once_and_only_when_the_server_agrees() {
 fn a_hold_sets_the_shortest_time_between_uses() {
     let (world, mut registry, now) = (world(), Registry::default(), Instant::now());
     let mut held = spec(at(1.0));
-    held.hold = 1500;
+    held.options[0].hold = 1500;
     let id = registry.create("cafe", held, LIMITS).unwrap();
     assert!(registry.used(&world, now, 1, (id, None)));
     assert!(!registry.used(&world, now + Duration::from_millis(1000), 1, (id, None)));
@@ -260,15 +299,15 @@ fn the_limits_hold_and_a_stopped_resource_takes_its_interactions() {
 fn words_and_numbers_are_kept_in_their_ranges() {
     let mut registry = Registry::default();
     let mut wild = spec(at(1.0));
-    wild.label = format!("Buy\n{}", "x".repeat(100));
-    wild.hold = 50;
-    wild.radius = 99.0;
+    wild.options[0].label = format!("Buy\n{}", "x".repeat(100));
+    wild.options[0].hold = 50;
+    wild.options[0].radius = 99.0;
     let id = registry.create("a", wild, LIMITS).unwrap();
     let entry = registry.interactions.get(&id).unwrap();
-    assert_eq!(entry.spec.label.len(), wire::MAX_LABEL);
-    assert!(!entry.spec.label.contains('\n'));
-    assert_eq!(entry.spec.hold, wire::MIN_HOLD);
-    assert_eq!(entry.spec.radius, wire::MAX_RADIUS);
+    assert_eq!(entry.spec.options[0].label.len(), wire::MAX_LABEL);
+    assert!(!entry.spec.options[0].label.contains('\n'));
+    assert_eq!(entry.spec.options[0].hold, wire::MIN_HOLD);
+    assert_eq!(entry.spec.options[0].radius, wire::MAX_RADIUS);
 }
 
 fn open(registry: &mut Registry, world: &World, player: u64, menu: u32) -> u32 {
@@ -680,9 +719,10 @@ fn an_interaction_on_a_model_goes_to_every_game_and_counts_where_the_player_is()
     assert!(!registry.used(&world, now, 2, (id, Some(not_a_place))));
     assert!(registry.used(&world, now, 2, (id, Some(place))));
     let used = Fired::Used {
-        id,
+        key: (id, Whom::Own, 1),
         player: 2,
         at: place,
+        asks: false,
     };
     assert_eq!(registry.take_fired(), vec![used]);
 }
