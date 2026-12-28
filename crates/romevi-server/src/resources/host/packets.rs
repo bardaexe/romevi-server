@@ -258,8 +258,8 @@ impl Host {
     /// One report of the game's own UI from `source`'s game.
     fn take_ui(&mut self, source: u64, packet: ToServer) {
         match packet {
-            ToServer::UiUsed { id, at } => self.ui_report(|registry, live, now| {
-                registry.used(live, now, source, (id, at));
+            ToServer::UiUsed { id, at, option } => self.ui_report(|registry, live, now| {
+                registry.used_option(live, now, source, (id, option, at));
             }),
             ToServer::UiMenuSelected { serial, row } => self.ui_report(|registry, _, _| {
                 registry.selected(source, serial, row);

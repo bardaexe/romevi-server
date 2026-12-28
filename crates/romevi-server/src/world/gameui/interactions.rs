@@ -74,10 +74,11 @@ pub(crate) struct Choice {
     /// Its id, as the resource wrote it: for the log.
     pub name: String,
     pub label: String,
-    /// The second line in the list, or empty.
+    /// What a greyed one says after its label, and the second line in the list; or empty.
     pub description: String,
     pub hold: u32,
     pub radius: f32,
+    /// False: shown greyed, and no use of it counts.
     pub enabled: bool,
     /// Only these players see it; none: everyone.
     pub visible_to: Option<BTreeSet<u64>>,
@@ -105,10 +106,10 @@ impl Choice {
         self
     }
 
-    /// Whether it is offered to `player`, not counting its `canInteract` and the distance.
-    pub(super) fn offered_to(&self, player: u64, seen: &PlayerView) -> bool {
-        self.enabled
-            && !(self.on_foot && seen.in_vehicle)
+    /// Whether `player` is shown it, not counting its `canInteract` and the distance; one that is
+    /// not `enabled` is shown greyed.
+    pub(super) fn shown_to(&self, player: u64, seen: &PlayerView) -> bool {
+        !(self.on_foot && seen.in_vehicle)
             && self
                 .visible_to
                 .as_ref()
@@ -120,8 +121,11 @@ impl Choice {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Spec {
     pub on: On,
-    /// The words of the prompt that opens the list, when a player has several options.
+    /// Its words as a whole, when a player has several options: the title where the game shows
+    /// one, and the prompt that opens the list in a game that cannot show the options themselves.
     pub label: String,
+    /// Whether its resource wrote `label`: the words everyone gets are no title.
+    pub titled: bool,
     pub options: Vec<Choice>,
     pub enabled: bool,
     /// Only these players see it; none: everyone.

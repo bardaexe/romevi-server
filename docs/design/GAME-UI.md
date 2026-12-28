@@ -75,6 +75,13 @@ the ids are what count.
 | `_REGISTER_STANDALONE_INTERACTION(kind, position, entity, offset, b, b, i, b) -> id` | `80354D9FD1E3C19F` | An interaction; kind `0x86466347` is the plain press |
 | `_GRANT_INTERACTION(id)` | `1E2183CFA8476A5B` | Make it live |
 | `_GET_HAS_INTERACTION_BEEN_COMPLETED(id)` | `BBCAC00C33D6CC3C` | Polled: true while the press is held |
+| `_REGISTER_INTERACTION_GROUP(kind, position, entity, offset, b, b, i, b, b) -> group` | `4C941FA2C85614FE` | Several options on one thing; the arguments of a standalone one and one more. The same kind on the same target gives the group that is there |
+| `_ADD_INTERACTION_OPTION(group, kind) -> id` | `A484B343073ABC02` | One option; its kind decides its button. Its id works wherever an interaction's does |
+| `_UNREGISTER_INTERACTION_GROUP(group)`, `_IS_INTERACTION_GROUP_VALID(group)` | `D00BBC05BA38C563`, `930F936E10AE013E` | Remove it with its options; ask whether it is there |
+| `_HALT_INTERACTION(id)` | `E269CCAD7058F5EE` | Offer it but disabled (greyed); `_GRANT_INTERACTION` takes that back |
+| `_INHIBIT_INTERACTION(id)`, `_INCLUDE_INTERACTION(id)` | `5960D85E51D7D4E1`, `9D6986B2C94D16FD` | Do not offer it at all; offer it again |
+| `_DISABLE_PED_AMBIENT_INTERACTIONS(ped, 1 or 0)` | `4B82B05DFBDE3A99` | Take the game's own options off a person, or give them back |
+| `_SET_PLAYER_ACTION_POINT_CONTEXT_NAME(group, text)` | `9D082B7562BFD308` | A name for a group; the text object as the raw cell |
 | `_UNREGISTER_STANDALONE_INTERACTION(id)` | `00F6E2618E1D85F7` | Remove it |
 | `IS_PLAYER_CONTROL_ON(id)` (misnamed) | `BF3072E0CFFAE89E` | "Is this interaction live" |
 | `_SET_PLAYER_ACTION_PROMPT_HOLD_TIMING(id, a, b)` | `500B1E24F3ADC6D1` | Hold; see 4.2 |
@@ -145,9 +152,33 @@ down `4403F97F`, accept `43DBF61F`, cancel `308588E6`.
   lasts the session, and `IS_PLAYER_CONTROL_ON(id)` is checked each second: one that is gone is
   made again.
 
-- **Several options** open to a player are one prompt; its press opens the list menu (5.2) with an
-  option a row, hung at the interaction. The server drives both (`world/gameui/faces.rs`,
-  `uses.rs`), so the game has nothing of its own for it.
+- **Several options** are shown as the game's scripts show them (`gameui/interactions.rs`,
+  `slots.rs`, `groups.rs`): a group of the interaction manager with an option for each button.
+  - *On a person* (alive, not in a vehicle): a group in the focus, also for one option. The player
+    holds `INPUT_INTERACT_LOCKON` (L2) and each option has one of the game's four buttons. The
+    group's kind `0xE9046CE3` brings no options of its own; the options' kinds are `0xFA7CD27F`
+    (Cross), `0x7C4E820A` (Square), `0xB001E5ED` (Triangle) and `0xF0D89AC9` (Circle).
+  - *On a thing or a place*: the game's scripts use the focus on people only. Here they put
+    several direct prompts in a group of kind `0xAF7C55A7`: `0x86466347` (Triangle, the plain
+    interaction's), `0xCE0D4072` (Cross) and `0x0CEBE815` (Square). One option alone is the plain
+    interaction as before.
+  - *With `facing` off*: button prompts on `INPUT_CONTEXT_A`, `_X`, `_Y` and `_B`; all on the screen
+    share the four buttons.
+- The game has no group with more options than buttons. More go in pages of ours: the last button
+  says "More".
+- Everything on one person is one group, whichever resource or interaction it is of; on a thing, what is at the
+  same offset. An option keeps its button while it is shown. Words, greying, coming and going
+  change the options in place; only a button that goes from a hold to a press makes the group
+  anew, as no script takes a hold back.
+- **The game's own options on a person** go while ours are there, as the game's scripts do before
+  they give a person options (`_DISABLE_PED_AMBIENT_INTERACTIONS`), and come back with the group's
+  end. Joining the game's own group is not possible cleanly: removing ours would remove its. The settings that switch the
+  game's own prompts (`world/systems/prompts.rs`) name other kinds and stay as they are.
+- **The title** is given to the group in the focus as its context name. The game's scripts do that at a
+  few places only: where it shows is for the look in the game.
+- **A greyed option** has its description after its label, as a prompt has one line.
+- **An older game** has none of this: it reads the one prompt of `ui.interactions`, and its press
+  opens the list menu (5.2), driven by the server (`world/gameui/uses.rs`).
 
 ### 5.2 The list menu
 

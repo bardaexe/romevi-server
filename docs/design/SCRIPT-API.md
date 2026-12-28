@@ -1759,7 +1759,7 @@ Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
   `'Vehicle'`, `'Ped'`, `'Object'`, or other `'Player'`; a game is sent the four nearest.
 - An option (`InteractionOption`; the owner's names, 2026-12-28): `id`, `label`, `description`,
   `canInteract`, `action`, `data`, `hold`, `radius`, `enabled`, `visibleTo`, `onFoot`; at most 32. The
-  settings (`InteractionSettings`): `label` (of the prompt that opens the list), `offset`, `facing`,
+  settings (`InteractionSettings`): `label` (what several are called as a whole), `offset`, `facing`,
   `bucket`, `enabled`, `visibleTo`. A single table in place of the list is the form before; it counts
   as one option, with one hint in the log per resource.
 - Methods: `GetOptions`, `GetOption(id)`, `AddOption`, `SetOption(id, changes)`, `RemoveOption(id)`,
@@ -1768,11 +1768,15 @@ Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
   `SetEnabledFor(player, enabled|nil)`, `SetLabelFor(player, label|nil)`,
   `GetVisibleTo`/`SetVisibleTo`, `GetBucket`/`SetBucket`, `Delete`; `Interaction.Get(id)`,
   `Interaction.All()`.
-- **What a game shows** (`world/gameui/faces.rs`). With one option open to the player: that option's
-  prompt. With several: one prompt, and its press opens the game's list menu with them, as a menu of
-  the server's own. Both are packets a game had before, so an older game shows the same. A game
-  names a prompt by a number; each option's prompt has another, so a press on what was shown a
-  moment ago is never taken for something else.
+- **What a game shows** (`world/gameui/faces.rs`; the owner, 2026-12-28: "like it works in the
+  game"). Each option has a button of its own: in the focus on a person, directly on a thing or a
+  place (`GAME-UI.md`, 5.1). `ui.interactions` carries one prompt for each interaction, as before,
+  and beside it (`options`) the options of those that have several or a greyed one; `ui.used` names the
+  option. Both fields are ignored by a game and a server from before them (protocol 42 stays): an older game
+  shows the one prompt, and its use opens the game's list menu with the options, as a menu of the
+  server's own. A game names a prompt by a number, and an option by its key there; a press on what
+  was shown a moment ago is never taken for something else.
+- An option that is not `enabled` is shown greyed with its `description`, and no use of it counts.
 - **`canInteract`** (`asking.rs`) runs on the server and is asked when a player comes within the
   option's radius + 4 m, again each second while they are near (on a model's objects every 5 s for
   everyone, as the server does not know who is near one), and right before `action`. Without a yes
@@ -1780,7 +1784,7 @@ Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
   counts as no, is logged once and asked again after 10 s. A step (100 ms) spends at most about
   2 ms on questions, the longest unasked first.
 - **The server decides.** A game is sent only the 64 nearest it may see within 60 m, and reports
-  only "prompt N was used" or "row N was chosen". The option's `action` and then
+  only "option K of prompt N was used" or "row N was chosen". The option's `action` and then
   `Interaction.OnUsed(fn(interaction, player, position, option, target))` run only when the
   interaction is there, enabled and shown to that player, the player is spawned, alive and within
   `radius` + 2 m by the server's own place for them, on foot when it asks, the hold (at least

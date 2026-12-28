@@ -140,6 +140,7 @@ impl From<ChoiceIn> for Choice {
 struct SpecIn {
     on: OnIn,
     label: String,
+    titled: bool,
     options: Listed<ChoiceIn>,
     enabled: bool,
     #[serde(default)]
@@ -154,6 +155,7 @@ impl From<SpecIn> for Spec {
         Spec {
             on: spec.on.into(),
             label: spec.label,
+            titled: spec.titled,
             options: spec.options.0.into_iter().map(Choice::from).collect(),
             enabled: spec.enabled,
             visible_to: only(spec.visible_to),

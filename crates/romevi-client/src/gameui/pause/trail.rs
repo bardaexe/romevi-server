@@ -124,7 +124,11 @@ mod tests {
             told(&selected).as_deref(),
             Some("the server is told: row 2 of page 4 (serial 9) was pressed")
         );
-        let another = ToServer::UiUsed { id: 1, at: None };
+        let another = ToServer::UiUsed {
+            id: 1,
+            at: None,
+            option: None,
+        };
         assert_eq!(told(&another), None);
     }
 }

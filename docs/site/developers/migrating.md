@@ -146,6 +146,7 @@ working: a single table with a `label` counts as one option, and the log hints a
 | [`Interaction.CreateOnEvery`](ref:function/Interaction.CreateOnEvery), and an [`Area`](ref:class/Area) as the target | New: on every vehicle, ped, object or player, and everywhere in an area | Nothing |
 | [`Interaction.CreateOnModel`](ref:function/Interaction.CreateOnModel) | Shared vehicles and peds of the model have the prompt too | Nothing |
 | [`Interaction.OnUsed`](ref:hook/Interaction.OnUsed) | A fourth and a fifth argument: the option, and what it was used on | Nothing |
+| Options on a ped or a player | They show in the game's focus: the player holds the focus button (L2 or LT on a pad), also for one option. While they are there, the game's own options for that person are off ([Interactions](interactions-and-menus.md#interactions)) | Nothing. Players need the mod of this version for it |
 
 ### Prompts on models
 

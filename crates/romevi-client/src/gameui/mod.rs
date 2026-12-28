@@ -15,25 +15,27 @@
 //! natives follows SixM (`mods/sixm/src/game_prompt.rs`, `game_interaction.rs`, `list_menu.rs`;
 //! GPL-3.0-or-later), whose recipes come from VISE and vise-skate (MIT): the root `NOTICE.md`.
 
+mod groups;
 mod interactions;
 mod menu;
 mod models;
 mod notices;
 pub(crate) mod pause;
 mod runner;
+mod slots;
 
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
 use romevi_game::image::Image;
 use romevi_game::ui::{interaction, list_menu, notice, prompt};
-use romevi_session::gameui::{Interaction, Support, Target};
+use romevi_session::gameui::{Support, Target};
 use romevi_session::packet::{ToClient, ToServer};
 use serde_json::{Value, json};
 
 use crate::game::Game;
 use crate::world::registry;
-use interactions::{Backend, Handle, Interactions, Located, Near};
+use interactions::{Backend, Group, Handle, Interactions, Line, Located, Near, Spot, Style};
 use menu::{Menus, Owner, Screen};
 use runner::{Button, Shown};
 
@@ -42,6 +44,9 @@ pub const POSITION_PROMPTS: &str = "ROMEVI_UI_POSITION_PROMPTS";
 
 /// The game's "use" button.
 const USE: u32 = 0x5181_713D;
+/// The game's four buttons for what is at hand, in the order the options go on them: on a pad
+/// Cross, Square, Triangle and Circle (A, X, Y and B).
+const CONTEXT: [u32; 4] = [USE, 0xE3BF_959B, 0xD51B_784F, 0x3B24_C470];
 /// The menu's buttons.
 const MENU_UP: u32 = 0x911C_B09E;
 const MENU_DOWN: u32 = 0x4403_F97F;
@@ -160,6 +165,7 @@ pub(crate) fn tick(
         game,
         models: &models,
         player,
+        labels_free: false,
     };
     let mut screen = List::new(game);
     if std::mem::take(&mut state.reset) {
@@ -188,7 +194,11 @@ pub(crate) fn tick(
     let mut out = Vec::new();
     for packet in std::mem::take(&mut state.inbox) {
         match packet {
-            ToClient::UiInteractions { set, remove } => state.interactions.receive(set, &remove),
+            ToClient::UiInteractions {
+                set,
+                remove,
+                options,
+            } => state.interactions.receive(set, &remove, options),
             ToClient::UiMenu(m) => {
                 let highlight = m.highlight as usize;
                 state
@@ -244,6 +254,8 @@ pub(crate) fn tick(
         position: player,
         in_vehicle: reading.is_some_and(|r| r.vehicle.is_some()),
     };
+    // An open menu has the labels a title is made with.
+    backend.labels_free = state.menus.owner().is_none();
     let used = state
         .interactions
         .step(&mut backend, near, now, position_prompts());
@@ -252,6 +264,7 @@ pub(crate) fn tick(
         out.extend(used.into_iter().map(|used| ToServer::UiUsed {
             id: used.id,
             at: used.at,
+            option: used.option,
         }));
     }
     state.outbox.extend(out);
@@ -300,6 +313,50 @@ struct Live<'g, 'a> {
     game: &'g Game<'a>,
     models: &'g models::Models,
     player: Option<[f32; 3]>,
+    /// Whether the menu's labels can be lent for a moment.
+    labels_free: bool,
+}
+
+impl Live<'_, '_> {
+    /// Button prompt `button` of the screen.
+    fn prompt(&self, button: usize, line: &Line) -> Option<Handle> {
+        let (game, image) = (self.game, self.game.image());
+        let action = CONTEXT.get(button)?;
+        let handle = game.int("_UI_PROMPT_REGISTER_BEGIN", &[])?;
+        let h = json!(handle);
+        let made = game.run("_UI_PROMPT_SET_TYPE", &[h.clone(), json!(7)])
+            && game.run("_UI_PROMPT_SET_TYPE", &[h.clone(), json!(17)])
+            && game.run("_UI_PROMPT_SET_CONTROL_ACTION", &[h.clone(), json!(action)])
+            && game.run("_UI_PROMPT_SET_STANDARD_MODE", &[h.clone(), json!(0)])
+            // SAFETY: on the game's thread, in the features' tick.
+            && unsafe { prompt::set_words(image, handle as i32, &line.words) }
+            && game.run("_UI_PROMPT_REGISTER_END", std::slice::from_ref(&h));
+        if !made {
+            game.run("_UI_PROMPT_DELETE", &[h]);
+            return None;
+        }
+        if line.greyed {
+            game.run("_UI_PROMPT_SET_ENABLED", &[h, json!(false)]);
+        }
+        Some(Handle::Prompt(handle as i32))
+    }
+
+    /// The game's plain interaction.
+    fn plain(&self, spot: &Spot, line: &Line) -> Option<Handle> {
+        let game = self.game;
+        let mut args = vec![json!(interaction::PLAIN as i32)];
+        args.extend(groups::place(spot));
+        args.extend([json!(false), json!(0), json!(false)]);
+        let id = game.int("_REGISTER_STANDALONE_INTERACTION", &args)? as i32;
+        if id == 0 {
+            return None;
+        }
+        if !groups::say(game, id, line) {
+            game.run("_UNREGISTER_STANDALONE_INTERACTION", &[json!(id)]);
+            return None;
+        }
+        Some(Handle::Interaction(id))
+    }
 }
 
 impl Backend for Live<'_, '_> {
@@ -343,84 +400,93 @@ impl Backend for Live<'_, '_> {
         })
     }
 
-    fn make(&mut self, item: &Interaction, at: &Located, as_prompt: bool) -> Option<Handle> {
-        let game = self.game;
-        let image = game.image();
-        if as_prompt {
-            let handle = game.int("_UI_PROMPT_REGISTER_BEGIN", &[])?;
-            let h = json!(handle);
-            let made = game.run("_UI_PROMPT_SET_TYPE", &[h.clone(), json!(7)])
-                && game.run("_UI_PROMPT_SET_TYPE", &[h.clone(), json!(17)])
-                && game.run("_UI_PROMPT_SET_CONTROL_ACTION", &[h.clone(), json!(USE)])
-                && game.run("_UI_PROMPT_SET_STANDARD_MODE", &[h.clone(), json!(0)])
-                // SAFETY: on the game's thread, in the features' tick.
-                && unsafe { prompt::set_words(image, handle as i32, &item.label) }
-                && game.run("_UI_PROMPT_REGISTER_END", std::slice::from_ref(&h));
-            if !made {
-                game.run("_UI_PROMPT_DELETE", &[h]);
-                return None;
-            }
-            return Some(Handle::Prompt(handle as i32));
-        }
-        let (position, entity, offset) = match (&item.target, at.entity) {
-            (Target::Position(_) | Target::Model { .. }, _) => (at.position, Value::Null, [0.0; 3]),
-            (Target::Entity { offset, .. } | Target::Player { offset, .. }, Some(entity)) => {
-                ([0.0; 3], crate::game::entity(entity), *offset)
-            }
-            _ => return None,
+    fn person(&mut self, entity: u128) -> bool {
+        groups::person(self.game, entity)
+    }
+
+    fn open(&mut self, style: Style, spot: &Spot) -> Option<Group> {
+        let id = match style {
+            Style::Alone | Style::Buttons => 0,
+            Style::Things | Style::Focus => groups::open(self.game, style, spot)?,
         };
-        let id = game.int(
-            "_REGISTER_STANDALONE_INTERACTION",
-            &[
-                json!(interaction::PLAIN as i32),
-                crate::game::motion::vector(position),
-                entity,
-                crate::game::motion::vector(offset),
-                // The offset is in the entity's frame; false, the game takes it for a place in
-                // the world (docs/design/GAME-UI.md, section 4).
-                json!(true),
-                json!(false),
-                json!(0),
-                json!(false),
-            ],
-        )? as i32;
-        if id == 0 {
-            return None;
+        Some(Group {
+            style,
+            spot: *spot,
+            id,
+        })
+    }
+
+    fn button(&mut self, group: &Group, button: usize, line: &Line) -> Option<Handle> {
+        match group.style {
+            Style::Alone => self.plain(&group.spot, line),
+            Style::Buttons => self.prompt(button, line),
+            Style::Things | Style::Focus => groups::option(self.game, group, button, line),
         }
-        let i = json!(id);
+    }
+
+    fn change(&mut self, handle: Handle, line: &Line) -> bool {
+        match handle {
+            Handle::Interaction(id) => {
+                groups::say(self.game, id, line);
+                true
+            }
+            Handle::Prompt(_) => false,
+        }
+    }
+
+    fn hide(&mut self, handle: Handle) -> bool {
+        match handle {
+            Handle::Interaction(id) => groups::hide(self.game, id),
+            Handle::Prompt(handle) => {
+                self.game.run("_UI_PROMPT_DELETE", &[json!(handle)]);
+                false
+            }
+        }
+    }
+
+    fn title(&mut self, group: &Group, title: &str) -> bool {
+        // Only the focus has a place for a name.
+        if group.style != Style::Focus {
+            return true;
+        }
+        let (game, image) = (self.game, self.game.image());
+        if !self.labels_free || !list_menu::supported(image) {
+            return false;
+        }
         // SAFETY: on the game's thread, in the features' tick.
-        let made = unsafe { interaction::set_words(image, id, &item.label) }
-            && (item.hold == 0
-                || game.run(
-                    "_SET_PLAYER_ACTION_PROMPT_HOLD_TIMING",
-                    &[i.clone(), json!(0), json!(item.hold)],
-                ))
-            && game.run(
-                "_SET_PLAYER_ACTION_PROMPT_INTERACT_DISTANCE",
-                &[i.clone(), json!(item.radius)],
-            )
-            && game.run("_GRANT_INTERACTION", std::slice::from_ref(&i));
-        if !made {
-            game.run("_UNREGISTER_STANDALONE_INTERACTION", &[i]);
-            return None;
+        if unsafe { list_menu::lend(image, 0, &[title.to_owned()]) }.is_err() {
+            return false;
         }
-        Some(Handle::Interaction(id))
+        // The game copies the words: the label is given back at once.
+        let named = text_of(game, 0).is_some_and(|text| groups::name(game, group.id, text));
+        // SAFETY: as above.
+        unsafe { list_menu::give_back(image, 0, 1) };
+        named
     }
 
-    fn remove(&mut self, handle: Handle) {
-        match handle {
-            Handle::Interaction(id) => self
-                .game
-                .run("_UNREGISTER_STANDALONE_INTERACTION", &[json!(id)]),
-            Handle::Prompt(handle) => self.game.run("_UI_PROMPT_DELETE", &[json!(handle)]),
-        };
+    fn close(&mut self, group: &Group, buttons: &[Handle]) {
+        if matches!(group.style, Style::Things | Style::Focus) {
+            groups::close(self.game, group);
+            return;
+        }
+        for handle in buttons {
+            match handle {
+                Handle::Interaction(id) => self
+                    .game
+                    .run("_UNREGISTER_STANDALONE_INTERACTION", &[json!(id)]),
+                Handle::Prompt(id) => self.game.run("_UI_PROMPT_DELETE", &[json!(id)]),
+            };
+        }
     }
 
-    fn alive(&mut self, handle: Handle) -> bool {
-        match handle {
+    fn alive(&mut self, group: &Group, buttons: &[Handle]) -> bool {
+        if matches!(group.style, Style::Things | Style::Focus) {
+            return groups::alive(self.game, group.id);
+        }
+        buttons.iter().all(|handle| match handle {
             Handle::Interaction(id) => self.game.bool("IS_PLAYER_CONTROL_ON", &[json!(id)]),
-            Handle::Prompt(handle) => self.game.bool("_UI_PROMPT_IS_VALID", &[json!(handle)]),
-        }
+            Handle::Prompt(id) => self.game.bool("_UI_PROMPT_IS_VALID", &[json!(id)]),
+        })
     }
 
     fn down(&mut self, handle: Handle) -> bool {

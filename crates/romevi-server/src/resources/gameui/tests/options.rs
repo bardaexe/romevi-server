@@ -46,7 +46,15 @@ fn an_option_s_action_runs_with_its_id_and_data_and_the_hook_names_it() {
     let prompt = shown(&mut host, now).remove(0);
     assert_eq!(prompt.label, "Buy a coffee");
     let id = prompt.id;
-    report(&mut host, 1, ToServer::UiUsed { id, at: None });
+    report(
+        &mut host,
+        1,
+        ToServer::UiUsed {
+            id,
+            at: None,
+            option: None,
+        },
+    );
     let seen = seen_named(&mut host);
     assert_eq!(
         seen,
@@ -65,6 +73,45 @@ fn an_option_s_action_runs_with_its_id_and_data_and_the_hook_names_it() {
         ]
     );
     assert!(errors(&mut host).is_empty());
+}
+
+#[test]
+fn a_game_that_shows_the_options_itself_names_the_one_pressed() {
+    let fixture = Fixture::new();
+    let mut host = shop(
+        &fixture,
+        "local door = Interaction.Create(Vector3(1.0, 0.0, 10.0), { \
+            { id = 'open', label = 'Open', enabled = false, description = 'You need a key', \
+              action = function() seen('open') end }, \
+            { id = 'knock', label = 'Knock', action = function(_, _, option) seen(option.id) end } }, \
+            { label = 'The back door' }) \
+         Command.Register('unlock', function() door:SetOption('open', { enabled = true }) end)",
+    );
+    let now = Instant::now();
+    let offers = |host: &mut Host, now| {
+        host.ui_maintain(now);
+        let packets = sent(host, 1).into_iter();
+        let sent = packets.filter_map(|packet| match packet {
+            ToClient::UiInteractions { options, .. } => Some(options),
+            _ => None,
+        });
+        sent.flatten().last().expect("the options were sent")
+    };
+    let door = offers(&mut host, now);
+    assert_eq!(door.title.as_deref(), Some("The back door"));
+    let press = |host: &mut Host, option| {
+        let (id, at, option) = (door.of, None, Some(option));
+        report(host, 1, ToServer::UiUsed { id, at, option });
+        seen_named(host)
+    };
+    assert!(door.options[0].greyed && !door.options[1].greyed);
+    assert!(press(&mut host, door.options[0].key).is_empty());
+    assert_eq!(press(&mut host, door.options[1].key)[0].0, "knock");
+    run(&mut host, "unlock");
+    let unlocked = offers(&mut host, step(now, 1));
+    assert_eq!(unlocked.of, door.of);
+    assert!(!unlocked.options[0].greyed);
+    assert_eq!(press(&mut host, door.options[0].key)[0].0, "open");
 }
 
 #[test]
@@ -98,7 +145,15 @@ fn can_interact_hides_an_option_and_has_the_last_word() {
     assert!(seen[0].1[0].as_u64().unwrap() <= 3, "{seen:?}");
     // Rob is in the list, but shut when it is chosen: nobody hears of it.
     let id = prompts.last().unwrap().id;
-    report(&mut host, 1, ToServer::UiUsed { id, at: None });
+    report(
+        &mut host,
+        1,
+        ToServer::UiUsed {
+            id,
+            at: None,
+            option: None,
+        },
+    );
     let serial = opened(&mut host).serial;
     run(&mut host, "shut");
     report(&mut host, 1, ToServer::UiMenuSelected { serial, row: 1 });
@@ -150,6 +205,7 @@ fn errors_name_the_option_and_a_failing_can_interact_is_told_once() {
         ToServer::UiUsed {
             id: prompt.id,
             at: None,
+            option: None,
         },
     );
     let told = errors(&mut host);
@@ -176,7 +232,15 @@ fn an_action_may_wait_and_open_a_menu() {
     let prompts = shown(&mut host, now);
     let id_of = |label: &str| prompts.iter().find(|p| p.label == label).unwrap().id;
     let id = id_of("Interact");
-    report(&mut host, 1, ToServer::UiUsed { id, at: None });
+    report(
+        &mut host,
+        1,
+        ToServer::UiUsed {
+            id,
+            at: None,
+            option: None,
+        },
+    );
     let serial = opened(&mut host).serial;
     report(&mut host, 1, ToServer::UiMenuSelected { serial, row: 0 });
     let packets = sent(&mut host, 1);
@@ -187,7 +251,15 @@ fn an_action_may_wait_and_open_a_menu() {
     );
     assert_eq!(seen_named(&mut host)[0].1[0], json!(true));
     let id = id_of("Wait");
-    report(&mut host, 1, ToServer::UiUsed { id, at: None });
+    report(
+        &mut host,
+        1,
+        ToServer::UiUsed {
+            id,
+            at: None,
+            option: None,
+        },
+    );
     assert!(errors(&mut host).is_empty());
     // An error after a wait still names the option.
     host.runtime

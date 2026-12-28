@@ -1,8 +1,9 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A use of an interaction: whether a press a game reports counts, the list of options it opens
-//! when several are open to the player, and the choice from it.
+//! A use of an interaction: whether a press a game reports counts, of the options it shows itself
+//! too, and the list of options a press opens in a game that cannot show them, with the choice
+//! from it.
 use std::time::{Duration, Instant};
 
 use romevi_session::gameui::{Closed, Row, Target};
@@ -31,9 +32,8 @@ struct Pressed {
 }
 
 impl Registry {
-    /// The game of `player` used face `id`: whether it counts (and `OnUsed` is raised, or the
-    /// options are listed). `claimed`: where the object of a model is, as that game says; the
-    /// server does not know the map's objects, so it checks only that the player is there.
+    /// [`Registry::used_option`] of a face's one prompt.
+    #[cfg(test)]
     pub(crate) fn used(
         &mut self,
         view: &dyn View,
@@ -41,7 +41,20 @@ impl Registry {
         player: u64,
         (id, claimed): (u32, Option<[f32; 3]>),
     ) -> bool {
-        let Some(pressed) = self.pressed(view, now, player, (id, claimed)) else {
+        self.used_option(view, now, player, (id, None, claimed))
+    }
+
+    /// The game of `player` used face `id`, or `option` of those it shows for it: whether it
+    /// counts (and `OnUsed` is raised, or the options are listed). `claimed`: where the object of a model is, as that game says; the
+    /// server does not know the map's objects, so it checks only that the player is there.
+    pub(crate) fn used_option(
+        &mut self,
+        view: &dyn View,
+        now: Instant,
+        player: u64,
+        (id, option, claimed): (u32, Option<u32>, Option<[f32; 3]>),
+    ) -> bool {
+        let Some(pressed) = self.pressed(view, now, player, (id, option, claimed)) else {
             self.refused += 1;
             return false;
         };
@@ -63,26 +76,34 @@ impl Registry {
         view: &dyn View,
         now: Instant,
         player: u64,
-        (id, claimed): (u32, Option<[f32; 3]>),
+        (id, option, claimed): (u32, Option<u32>, Option<[f32; 3]>),
     ) -> Option<Pressed> {
         let seen = view.player(player)?;
         let state = self.players.get(&player);
-        let (interaction, whom, press) = state
-            .and_then(|state| state.faces.get(&id))
-            .map(|face| (face.interaction, face.whom, face.press))
-            .or_else(|| {
-                self.exists(id, None)
-                    .then_some((id, Whom::Own, Press::Uses(FIRST)))
-            })?;
+        let face = state.and_then(|state| state.faces.get(&id));
+        let (interaction, whom, press) = match (face, option) {
+            // Only an option its game was sent.
+            (Some(face), Some(key)) => face.options.contains(&key).then_some((
+                face.interaction,
+                face.whom,
+                Press::Uses(key),
+            ))?,
+            (Some(face), None) => (face.interaction, face.whom, face.press),
+            (None, option) => (option.is_none() && self.exists(id, None)).then_some((
+                id,
+                Whom::Own,
+                Press::Uses(FIRST),
+            ))?,
+        };
         let entry = self.interactions.get(&interaction)?;
         let at = self.place(view, (entry, whom), (player, &seen), claimed)?;
         let far = distance(seen.position?, at);
         let mut options = self.usable((interaction, entry, whom), (player, &seen), far);
         let mut gap = MIN_USE_GAP;
         if let Press::Uses(key) = press {
+            let choice = entry.spec.option(key).filter(|option| option.enabled)?;
             options.retain(|option| *option == key);
-            let hold = entry.spec.option(key)?.hold;
-            gap = gap.max(Duration::from_millis(u64::from(hold)));
+            gap = gap.max(Duration::from_millis(u64::from(choice.hold)));
         }
         let last = state.and_then(|state| state.uses.get(&(interaction, whom, press)));
         if options.is_empty() || last.is_some_and(|last| now.saturating_duration_since(*last) < gap)
@@ -131,7 +152,7 @@ impl Registry {
         (bucket == seen.bucket).then(|| place_of(view, &entry.spec.on, whom))?
     }
 
-    /// The options `player`, `far` from it, may use now: a little past their radius, since the
+    /// The options `player`, `far` from it, is shown now, the greyed ones too: a little past their radius, since the
     /// server's place for a player lags their game's.
     fn usable(
         &self,
@@ -170,7 +191,7 @@ impl Registry {
             return;
         };
         let title = entry.labels.get(&player).unwrap_or(&entry.spec.label);
-        let (title, resource) = (title.clone(), entry.resource.clone());
+        let (title, resource, version) = (title.clone(), entry.resource.clone(), entry.version);
         let rows = rows(entry, &pressed.options);
         self.replace(player, "replaced");
         let open = OpenMenu::new(resource, LIST, self.next_serial(), &rows);
@@ -182,6 +203,7 @@ impl Registry {
                     whom: pressed.whom,
                     at: pressed.at,
                     options: pressed.options,
+                    version,
                 }),
                 ..open
             },
@@ -199,9 +221,9 @@ impl Registry {
         else {
             return;
         };
-        let options = self
-            .interactions
-            .get(&listed.interaction)
+        let entry = self.interactions.get(&listed.interaction);
+        let version = entry.map_or(listed.version, |entry| entry.version);
+        let options = entry
             .and_then(|entry| {
                 let at = self.place(view, (entry, listed.whom), (player, seen), Some(listed.at))?;
                 let far = distance(seen.position?, at);
@@ -209,7 +231,7 @@ impl Registry {
                 Some(self.usable(on, (player, seen), far))
             })
             .unwrap_or_default();
-        if options == listed.options {
+        if options == listed.options && version == listed.version {
             return;
         }
         let rows = self
@@ -224,7 +246,7 @@ impl Registry {
         if let Some(state) = self.players.get_mut(&player)
             && let Some(listed) = state.menu.as_mut().and_then(|open| open.listed.as_mut())
         {
-            listed.options = options;
+            (listed.options, listed.version) = (options, version);
         }
     }
 
@@ -235,7 +257,8 @@ impl Registry {
         let option = listed.options.get(row as usize).copied().filter(|key| {
             self.interactions
                 .get(&listed.interaction)
-                .is_some_and(|entry| entry.spec.option(*key).is_some())
+                .and_then(|entry| entry.spec.option(*key))
+                .is_some_and(|option| option.enabled)
         });
         let Some(option) = option else {
             return false;
@@ -258,6 +281,7 @@ fn rows(entry: &Entry, options: &[u32]) -> Vec<Row> {
         .map(|option| Row {
             label: option.label.clone(),
             description: option.description.clone(),
+            disabled: !option.enabled,
             ..Row::default()
         })
         .collect()

@@ -59,7 +59,7 @@ impl Registry {
     ) -> Vec<u32> {
         let mut open = Vec::new();
         for option in &entry.spec.options {
-            if !option.offered_to(player, seen) {
+            if !option.shown_to(player, seen) {
                 continue;
             }
             if !option.asks {

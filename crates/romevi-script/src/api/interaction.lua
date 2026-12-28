@@ -26,7 +26,7 @@ local MIN_RADIUS, MAX_RADIUS = 0.5, 10.0
 local MAX_OPTIONS = 32
 -- How near a player must be when an option does not say: a vehicle's place is its middle.
 local RADIUS, VEHICLE_RADIUS = 1.5, 3.0
--- The words of the prompt that opens the list of several options.
+-- What an interaction with several options is called when its script gives it no label.
 local LIST_LABEL = 'Interact'
 local CAN_INTERACT, ACTION = 'romevi:canInteract', 'romevi:interactionAction'
 
@@ -292,8 +292,8 @@ local function send(state)
         }
     end
     return {
-        on = state.on, label = settings.label, options = options, enabled = settings.enabled,
-        visibleTo = settings.visibleTo, bucket = settings.bucket, facing = settings.facing,
+        on = state.on, label = settings.label, titled = settings.label ~= LIST_LABEL, options = options,
+        enabled = settings.enabled, visibleTo = settings.visibleTo, bucket = settings.bucket, facing = settings.facing,
     }
 end
 
@@ -554,7 +554,7 @@ Interaction:Method('SetPosition', function(self, position)
     return ui(where).interactionUpdate(state.id, send(state))
 end)
 
--- The words of its prompt: its one option's, or those that open the list of several.
+-- Its words: its one option's, or the title of several.
 Interaction:Method('GetLabel', function(self)
     local state = api.Data(self)
     return #state.options == 1 and state.options[1].label or state.settings.label

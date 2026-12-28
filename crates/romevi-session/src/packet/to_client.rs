@@ -76,6 +76,11 @@ pub enum ToClient {
         set: Vec<crate::gameui::Interaction>,
         #[serde(default)]
         remove: Vec<u32>,
+        /// The options of those in `set` that have several, which the game shows itself, with a
+        /// button each. A game that does not know this field ignores it and shows the one prompt
+        /// in `set`, whose use opens the server's list of them.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        options: Vec<crate::gameui::Offers>,
     },
     /// Open a menu (`menu:Open`); one open before is replaced.
     #[serde(rename = "ui.menu")]

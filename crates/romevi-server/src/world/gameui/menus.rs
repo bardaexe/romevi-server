@@ -41,6 +41,8 @@ pub(super) struct Listed {
     pub(super) at: [f32; 3],
     /// The option of each row.
     pub(super) options: Vec<u32>,
+    /// Of the interaction when the rows were sent.
+    pub(super) version: u64,
 }
 
 impl OpenMenu {

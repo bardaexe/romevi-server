@@ -199,6 +199,7 @@ pub(crate) fn to_server() -> Vec<ToServer> {
         ToServer::UiUsed {
             id: 1,
             at: Some([1.0, 2.0, 3.0]),
+            option: None,
         },
         ToServer::UiMenuSelected { serial: 5, row: 0 },
         ToServer::UiMenuHighlighted { serial: 5, row: 1 },

@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 724, unsafe fn 245, unsafe impl 17
+romevi-client: blocks 727, unsafe fn 245, unsafe impl 17
 romevi-client: SAFETY: COM for this thread, stopped when this goes.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
@@ -242,6 +242,7 @@ romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
+romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above. The server's streamed assets that arrived go to the game.
 romevi-client: SAFETY: as above. What it found is logged, and kept for the lock's reading.
 romevi-client: SAFETY: as above; `game` is dropped before this returns.
@@ -347,6 +348,7 @@ romevi-client: SAFETY: on the game's main thread, from the frame tick, as `Game`
 romevi-client: SAFETY: on the game's main thread, from the frame tick, as `Game` is.
 romevi-client: SAFETY: on the game's main thread, from the frame tick.
 romevi-client: SAFETY: on the game's main thread; the census just found this vehicle.
+romevi-client: SAFETY: on the game's thread, in the features' tick.
 romevi-client: SAFETY: on the game's thread, in the features' tick.
 romevi-client: SAFETY: on the game's thread, in the features' tick.
 romevi-client: SAFETY: on the game's thread, in the features' tick.
@@ -643,6 +645,7 @@ romevi-client: SAFETY: the method that was in the slot before ours.
 romevi-client: SAFETY: the name's length, then the name into a buffer with room for its ending zero.
 romevi-client: SAFETY: the next block.
 romevi-client: SAFETY: the object the title's call is on, borrowed for this call; then a plain question of it.
+romevi-client: SAFETY: the one address is the object `_CREATE_LOCALIZED_TEXT` just made.
 romevi-client: SAFETY: the one cell is a pointer to `settings`, the framework's own 0x50 aligned bytes (no script's number) that live through the call: what this build's `TASK_MELEE` reads.
 romevi-client: SAFETY: the one cell is the object `_CREATE_LOCALIZED_TEXT` just made.
 romevi-client: SAFETY: the one pointer is into `buffer`, the framework's own bytes laid out as the native reads them (the whole object, sixteen-aligned vectors), which live through the call; the type table it points at is a static.

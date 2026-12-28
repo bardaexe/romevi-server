@@ -6,15 +6,33 @@
 use super::*;
 use std::collections::BTreeSet;
 
-/// What each player's game has of the interactions, as the packets tell it.
+/// What each player's game has of the interactions, as the packets tell it: the prompts, all an
+/// older game reads, and the options a game shows itself.
 #[derive(Default)]
-struct Games(BTreeMap<u64, BTreeMap<u32, wire::Interaction>>);
+struct Games(
+    BTreeMap<u64, BTreeMap<u32, wire::Interaction>>,
+    BTreeMap<u64, BTreeMap<u32, wire::Offers>>,
+);
 
 impl Games {
     fn step(&mut self, registry: &mut Registry, world: &World, now: Instant) {
         registry.maintain(world, now);
         for (player, packet) in registry.take_out() {
-            if let ToClient::UiInteractions { set, remove } = packet {
+            if let ToClient::UiInteractions {
+                set,
+                remove,
+                options,
+            } = packet
+            {
+                let offers = self.1.entry(player).or_default();
+                offers
+                    .retain(|id, _| !remove.contains(id) && !set.iter().any(|item| item.id == *id));
+                assert!(
+                    options
+                        .iter()
+                        .all(|o| set.iter().any(|item| item.id == o.of))
+                );
+                offers.extend(options.into_iter().map(|offers| (offers.of, offers)));
                 let game = self.0.entry(player).or_default();
                 game.retain(|id, _| !remove.contains(id));
                 game.extend(set.into_iter().map(|item| (item.id, item)));
@@ -26,6 +44,11 @@ impl Games {
         self.0.get(&player).map_or_else(Vec::new, |game| {
             game.values().map(|item| item.label.as_str()).collect()
         })
+    }
+
+    /// The options of the only interaction `player` has, which has several.
+    fn offers(&self, player: u64) -> &wire::Offers {
+        &self.1[&player][&self.only(player).id]
     }
 
     fn only(&self, player: u64) -> &wire::Interaction {
@@ -318,4 +341,143 @@ fn a_game_without_the_list_shows_the_first_option() {
     registry.create("cafe", counter(options), LIMITS).unwrap();
     games.step(&mut registry, &world, now);
     assert_eq!(games.labels(1), ["One"]);
+}
+
+#[test]
+fn the_options_are_sent_too_and_a_press_on_one_is_a_use_with_no_list() {
+    let (world, mut registry, now) = (world(), Registry::default(), Instant::now());
+    let mut games = Games::default();
+    let held = Choice {
+        hold: 1500,
+        ..option(2, "Rob")
+    };
+    let options = vec![option(1, "Buy a coffee"), held];
+    let id = registry.create("cafe", counter(options), LIMITS).unwrap();
+    games.step(&mut registry, &world, now);
+    let offers = games.offers(1).clone();
+    // The words every interaction gets are no title.
+    assert_eq!(offers.title, None);
+    let sent: Vec<_> = offers.options.iter().map(|o| (o.key, o.hold)).collect();
+    assert_eq!(sent, [(1, 0), (2, 1500)]);
+    let press = |registry: &mut Registry, option, now| {
+        registry.used_option(&world, now, 1, (offers.of, Some(option), None))
+    };
+    assert!(press(&mut registry, 2, now));
+    let used = |option| Fired::Used {
+        key: (id, Whom::Own, option),
+        player: 1,
+        at: [1.0, 0.0, 0.0],
+        asks: false,
+    };
+    assert_eq!(registry.take_fired(), [used(2)]);
+    assert!(registry.menu_of(1).is_none());
+    // Each option has its own time between two uses.
+    assert!(press(&mut registry, 1, now));
+    assert!(!press(&mut registry, 2, now + Duration::from_secs(1)));
+    assert!(press(&mut registry, 2, now + Duration::from_secs(2)));
+}
+
+#[test]
+fn an_option_that_is_not_enabled_is_greyed_and_cannot_be_used() {
+    let (world, mut registry, now) = (world(), Registry::default(), Instant::now());
+    let mut games = Games::default();
+    let locked = || Choice {
+        enabled: false,
+        description: "You need a key".into(),
+        ..option(1, "Open")
+    };
+    let id = registry
+        .create("door", counter(vec![locked()]), LIMITS)
+        .unwrap();
+    games.step(&mut registry, &world, now);
+    let offers = games.offers(1).clone();
+    assert!(offers.options[0].greyed);
+    assert_eq!(offers.options[0].description, "You need a key");
+    assert!(!registry.used_option(&world, now, 1, (offers.of, Some(1), None)));
+    assert!(!registry.used(&world, now, 1, (id, None)));
+    // An older game lists it, greyed too.
+    assert!(registry.used(&world, now, 1, (offers.of, None)));
+    let list = menu(&mut registry);
+    assert!(list.rows[0].disabled);
+    assert!(!registry.selected(1, list.serial, 0));
+    // Beside another it is greyed as well; unlocked, it is used.
+    let two = vec![locked(), option(2, "Knock")];
+    assert!(registry.update("door", id, counter(two)));
+    games.step(&mut registry, &world, now);
+    let greyed: Vec<_> = games.offers(1).options.iter().map(|o| o.greyed).collect();
+    assert_eq!(greyed, [true, false]);
+    assert!(registry.update("door", id, counter(vec![option(1, "Open")])));
+    games.step(&mut registry, &world, now);
+    assert!(games.1[&1].is_empty());
+    assert_eq!(games.labels(1), ["Open"]);
+    assert!(registry.used(&world, now, 1, (id, None)));
+}
+
+#[test]
+fn an_option_that_is_not_shown_cannot_be_used() {
+    let (world, mut registry, now) = (world(), Registry::default(), Instant::now());
+    let mut games = Games::default();
+    let hidden = Choice {
+        visible_to: Some(BTreeSet::from([2])),
+        ..option(3, "Rob")
+    };
+    let options = vec![
+        option(1, "Buy"),
+        option(2, "Talk"),
+        hidden,
+        asking(4, "Fix"),
+    ];
+    registry.create("cafe", counter(options), LIMITS).unwrap();
+    games.step(&mut registry, &world, now);
+    let offers = games.offers(1).clone();
+    assert_eq!(offers.options.len(), 2);
+    for key in [3, 4, 9] {
+        let named = (offers.of, Some(key), None);
+        assert!(!registry.used_option(&world, now, 1, named), "option {key}");
+    }
+}
+
+#[test]
+fn the_label_of_the_interaction_is_the_title_and_a_player_may_have_another() {
+    let (world, mut registry, now) = (world(), Registry::default(), Instant::now());
+    let mut games = Games::default();
+    let titled = Spec {
+        label: "The counter".into(),
+        titled: true,
+        ..counter(vec![option(1, "Buy"), option(2, "Talk")])
+    };
+    let id = registry.create("cafe", titled, LIMITS).unwrap();
+    games.step(&mut registry, &world, now);
+    assert_eq!(games.offers(1).title.as_deref(), Some("The counter"));
+    assert!(registry.label_for("cafe", id, 1, Some("Your counter")));
+    games.step(&mut registry, &world, now);
+    assert_eq!(games.offers(1).title.as_deref(), Some("Your counter"));
+    assert_eq!(games.offers(1).options[0].label, "Buy");
+}
+
+#[test]
+fn many_options_go_in_several_packets_that_each_fit() {
+    let (world, mut registry, now) = (world(), Registry::default(), Instant::now());
+    const EACH: u32 = 32;
+    let worst = |key| Choice {
+        label: "\"".repeat(wire::MAX_LABEL),
+        description: "\"".repeat(wire::MAX_ROW),
+        ..option(key, "")
+    };
+    for _ in 0..20 {
+        let options = (1..=EACH).map(worst).collect();
+        registry.create("mall", counter(options), LIMITS).unwrap();
+    }
+    registry.maintain(&world, now);
+    let mut shown = 0;
+    for (_, packet) in registry.take_out() {
+        packet.encode().expect("it fits a packet");
+        if let ToClient::UiInteractions { set, options, .. } = packet {
+            assert_eq!(set.len(), options.len());
+            let count: usize = options.iter().map(|o| o.options.len()).sum();
+            assert!(count <= wire::MAX_SENT_OPTIONS);
+            shown += count;
+        }
+    }
+    assert_eq!(shown, 20 * EACH as usize);
 }

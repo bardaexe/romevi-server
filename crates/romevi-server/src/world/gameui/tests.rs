@@ -99,6 +99,7 @@ fn spec(target: Target) -> Spec {
     Spec {
         on: On::One(target),
         label: "Interact".into(),
+        titled: false,
         options: vec![option(1, "Buy a coffee")],
         enabled: true,
         visible_to: None,
@@ -117,7 +118,7 @@ fn at(x: f32) -> Target {
 fn streamed(registry: &mut Registry) -> BTreeMap<u64, (Vec<u32>, Vec<u32>)> {
     let mut out: BTreeMap<u64, (Vec<u32>, Vec<u32>)> = BTreeMap::new();
     for (player, packet) in registry.take_out() {
-        if let ToClient::UiInteractions { set, remove } = packet {
+        if let ToClient::UiInteractions { set, remove, .. } = packet {
             let entry = out.entry(player).or_default();
             entry.0.extend(set.iter().map(|i| i.id));
             entry.1.extend(remove);

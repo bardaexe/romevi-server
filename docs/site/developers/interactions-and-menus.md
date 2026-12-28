@@ -11,7 +11,7 @@ section: The shared world
 A resource can use the game's own UI, in the game's own look, without a page of its own:
 
 - **Interactions**: "press E to buy a coffee" at a place, on a vehicle, ped or object, or on a
-  player, with the key each player uses for the game's "use" action.
+  player, each option on a button of its own, with the player's own keys.
 - **Menus**: a list of items in the game's list menu, with prices, descriptions, categories and
   greyed rows.
 - **Dialogs**: a question with up to five answers.
@@ -59,10 +59,31 @@ local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
 
 The first argument is what it is on, the second a **list of options**: what a player can do there.
 
-- **One option open to the player** is a prompt with its words. They press the key, or hold it when
-  the option has a `hold`.
-- **Several** are one prompt, `Interact` or the words you set, that opens the game's list menu with
-  them. The player chooses with the game's menu keys, the mouse wheel or the pad. The list follows what changes while it is open.
+Players see them the game's own way, each option on a button of its own:
+
+- **On a person** (a ped or another player) the options are in the game's focus: the player goes near, holds the
+  focus button, and the options stand there. That holds for a single option too. Someone who is dead or
+  in a vehicle cannot be focused on: their options show as on a thing.
+- **On a vehicle, an object or at a place** the options stand there directly, with nothing to hold.
+
+The player presses a button to choose, or holds it when the option has a `hold`. Options come and go while
+they are looked at, and each keeps its button.
+
+| Where | Buttons on a PlayStation pad | On an Xbox pad |
+| --- | --- | --- |
+| On a person, holding L2 (LT) | Cross, Square, Triangle, Circle | A, X, Y, B |
+| On a thing or at a place | Triangle, Cross, Square | Y, A, X |
+| With `facing = false` and in an area | Cross, Square, Triangle, Circle | A, X, Y, B |
+
+The options go on the buttons in this order. On a keyboard and mouse the game shows the keys the player has set for the same actions, and the
+pictures change with the device in use. With **more options than buttons** the last button says "More" and turns the page.
+
+While a person has options of yours, what the game itself offers for them (greet, threaten, rob) is off. It comes
+back when yours are gone.
+
+**Players need the mod that comes with this version of the server for a button for each option.** An older
+mod shows one prompt for several options, `Interact` or the interaction's `label`, and its press opens the game's
+list menu with them. Your resource does not have to do anything for it.
 
 An option:
 
@@ -70,13 +91,13 @@ An option:
 | --- | --- | --- |
 | `id` | made up | Its name in your code: a string or a whole number, once in an interaction. |
 | `label` | | The words, 1 to 60 bytes. |
-| `description` | | A second line in the list of several, up to 120 bytes. |
+| `description` | | Why it is greyed: shown after the label while `enabled` is `false`, up to 120 bytes. The game shows 60 bytes of both together, so keep it short. |
 | `canInteract` | | A function: whether this player may use it ([below](#who-may-use-an-option)). |
 | `action` | | A function: what happens when a player uses it. It runs on the server and may wait. |
 | `data` | `{}` | A table with whatever you want to keep with it. It never leaves the server. |
-| `hold` | `0` | 0 for a press, or 200 to 10000 milliseconds the player holds the key. In the list of several it is chosen with a press. |
+| `hold` | `0` | 0 for a press, or 200 to 10000 milliseconds the player holds the button. |
 | `radius` | `1.5` | How near a player must be, 0.5 to 10 metres. On every vehicle 3, counted from its middle. |
-| `enabled` | `true` | Shown at all. |
+| `enabled` | `true` | `false` shows it greyed, and it cannot be used. To hide one, use `canInteract` or `visibleTo`. |
 | `visibleTo` | everyone | A player or a list of players who see it. |
 | `onFoot` | `true` | Hidden from players in a vehicle. |
 
@@ -85,7 +106,7 @@ What counts for the whole interaction goes in a third table:
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `label` | `'Interact'` | The words of the prompt that opens the list of several. |
+| `label` | | What several options are called as a whole: the name in the focus on a person. Things and places show none. |
 | `offset` | | On a vehicle, ped, object, player or a model's object: where on it, in metres to its right, its front and up. It turns with it. |
 | `facing` | `true` | `false` shows it as a button prompt while the player is in reach, wherever they look. |
 | `bucket` | every bucket | A routing bucket. |
@@ -160,7 +181,7 @@ questions than fit, the answers get older than a second; the server doesn't get 
 | [`interaction:AddOption(option)`](ref:method/Interaction:AddOption) | `InteractionOption?` | One more, last in the list. |
 | [`interaction:SetOption(id, changes)`](ref:method/Interaction:SetOption) | `boolean` | Changes what is given: words, `hold`, `canInteract` and so on. `false` takes a function away. |
 | [`interaction:RemoveOption(id)`](ref:method/Interaction:RemoveOption) | `boolean` | Takes one away. |
-| [`interaction:SetLabel(text)`](ref:method/Interaction:SetLabel) | `boolean` | New words for its prompt; the games showing it follow. |
+| [`interaction:SetLabel(text)`](ref:method/Interaction:SetLabel) | `boolean` | New words for its one option, or what several are called; the games showing it follow. |
 | [`interaction:SetLabelFor(player, text)`](ref:method/Interaction:SetLabelFor) | `boolean` | Other words for one player; `nil` gives them the interaction's own again. |
 | [`interaction:SetEnabled(on)`](ref:method/Interaction:SetEnabled) | `boolean` | Shows it, or hides it from everyone. |
 | [`interaction:SetEnabledFor(player, on)`](ref:method/Interaction:SetEnabledFor) | `boolean` | Shows it to one player, or hides it from them; `nil` follows `SetEnabled` again. |

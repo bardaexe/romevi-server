@@ -1,10 +1,11 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What each game is sent of the interactions: a face is one prompt in one player's game. With
-//! one option open to the player it is that option's own prompt; with several it is one prompt
-//! that opens the game's list menu with them (`uses`). An interaction on many things has a face
-//! for each near the player.
+//! What each game is sent of the interactions: a face is one thing of an interaction in one
+//! player's game. With one option open to the player it is that option's own prompt; with several
+//! (or a greyed one) the game is sent them all and shows them itself, with a button each. The same
+//! packet has one prompt for them, all that a game that cannot do that reads: it opens the game's
+//! list menu with them (`uses`). An interaction on many things has a face for each near the player.
 //!
 //! A game names a face by a number. The prompt of an interaction's first option on its own target
 //! has the interaction's id; every other face a number of its own, so a press on what was shown a
@@ -54,8 +55,8 @@ pub(super) struct Face {
     pub(super) interaction: u32,
     pub(super) whom: Whom,
     pub(super) press: Press,
-    /// The options it stands for.
-    options: Vec<u32>,
+    /// The options it stands for, the greyed ones too.
+    pub(super) options: Vec<u32>,
     /// Of the interaction when it was sent.
     pub(super) version: u64,
 }
@@ -79,10 +80,7 @@ impl Face {
             Press::Uses(_) => (&first.label, first.hold),
             Press::Lists => (&spec.label, 0),
         };
-        // A player's own words are for the prompt the interaction has when all of it is shown.
-        let own = (self.press == Press::Lists || spec.options.len() == 1)
-            .then(|| entry.labels.get(&player))
-            .flatten();
+        let own = self.own_label(entry, player);
         let area = matches!(spec.on, On::Area { .. });
         Some(wire::Interaction {
             id,
@@ -98,6 +96,80 @@ impl Face {
             on_foot: shown().iter().all(|option| option.on_foot),
         })
     }
+
+    /// The words `player` alone has for it: for the prompt the interaction has when all of it is
+    /// shown.
+    fn own_label<'a>(&self, entry: &'a Entry, player: u64) -> Option<&'a String> {
+        (self.press == Press::Lists || entry.spec.options.len() == 1)
+            .then(|| entry.labels.get(&player))
+            .flatten()
+    }
+
+    /// Its options, for a game that shows them itself; none for one that is a prompt of its own.
+    fn offers(&self, id: u32, entry: &Entry, player: u64) -> Option<wire::Offers> {
+        if self.press != Press::Lists {
+            return None;
+        }
+        let spec = &entry.spec;
+        let area = matches!(spec.on, On::Area { .. });
+        let own = self.own_label(entry, player).cloned();
+        // An interaction of one option is called what the option is: no title.
+        let titled = spec.options.len() > 1;
+        let options = self.options.iter().filter_map(|key| spec.option(*key));
+        Some(wire::Offers {
+            of: id,
+            title: own
+                .clone()
+                .or_else(|| spec.titled.then(|| spec.label.clone()))
+                .filter(|_| titled),
+            options: options
+                .map(|option| wire::Offer {
+                    key: option.key,
+                    label: own
+                        .clone()
+                        .filter(|_| !titled)
+                        .unwrap_or_else(|| option.label.clone()),
+                    description: option.description.clone(),
+                    hold: option.hold,
+                    radius: if area { EVERYWHERE } else { option.radius },
+                    on_foot: option.on_foot,
+                    greyed: !option.enabled,
+                })
+                .collect(),
+        })
+    }
+}
+
+/// What a game is to be told of its faces, in packets of at most [`wire::MAX_SENT_OPTIONS`]
+/// options; the options of an interaction are in the packet it is in.
+fn packets(
+    changed: Vec<(wire::Interaction, Option<wire::Offers>)>,
+    mut remove: Vec<u32>,
+) -> Vec<ToClient> {
+    let mut out = Vec::new();
+    let (mut set, mut options, mut count) = (Vec::new(), Vec::new(), 0);
+    for (item, offers) in changed {
+        let more = offers.as_ref().map_or(0, |offers| offers.options.len());
+        if count > 0 && count + more > wire::MAX_SENT_OPTIONS {
+            out.push(ToClient::UiInteractions {
+                set: std::mem::take(&mut set),
+                remove: std::mem::take(&mut remove),
+                options: std::mem::take(&mut options),
+            });
+            count = 0;
+        }
+        count += more;
+        set.push(item);
+        options.extend(offers);
+    }
+    if !set.is_empty() || !remove.is_empty() {
+        out.push(ToClient::UiInteractions {
+            set,
+            remove,
+            options,
+        });
+    }
+    out
 }
 
 /// The target a game is given for `whom` of an interaction on `on`.
@@ -191,12 +263,13 @@ impl Registry {
         };
         let faces = self.numbered(player, wanted);
         let state = self.players.entry(player).or_default();
-        let set: Vec<wire::Interaction> = faces
+        let changed: Vec<_> = faces
             .iter()
             .filter(|(id, face)| state.faces.get(id) != Some(face))
             .filter_map(|(id, face)| {
                 let entry = self.interactions.get(&face.interaction)?;
-                face.sent_to(*id, entry, player)
+                let item = face.sent_to(*id, entry, player)?;
+                Some((item, face.offers(*id, entry, player)))
             })
             .collect();
         let remove: Vec<u32> = state
@@ -206,8 +279,8 @@ impl Registry {
             .copied()
             .collect();
         state.faces = faces;
-        if !set.is_empty() || !remove.is_empty() {
-            self.send(player, ToClient::UiInteractions { set, remove });
+        for packet in packets(changed, remove) {
+            self.send(player, packet);
         }
     }
 
@@ -282,13 +355,15 @@ impl Registry {
 
 /// The face for `options`, those open to a player: none without one.
 fn face_of(id: u32, entry: &Entry, whom: Whom, mut options: Vec<u32>, lists: bool) -> Option<Face> {
-    // A game without the list shows the first.
+    let usable = |key: &u32| entry.spec.option(*key).is_some_and(|option| option.enabled);
+    // A game without the list shows the first that can be used.
     if !lists {
+        options.retain(usable);
         options.truncate(1);
     }
     let press = match options.as_slice() {
         [] => return None,
-        [only] => Press::Uses(*only),
+        [only] if usable(only) => Press::Uses(*only),
         _ => Press::Lists,
     };
     Some(Face {

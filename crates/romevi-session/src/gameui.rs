@@ -33,6 +33,8 @@ pub const MAX_CATEGORIES: usize = 32;
 pub const MAX_CHOICES: usize = 5;
 /// The most interactions one `ui.interactions` sets.
 pub const MAX_SENT_INTERACTIONS: usize = 64;
+/// The most options one packet carries: more go in further packets.
+pub const MAX_SENT_OPTIONS: usize = 256;
 /// The most interactions on models a game has, beside those.
 pub const MAX_SENT_MODELS: usize = 64;
 /// The longest hold, in milliseconds (an interaction's `hold` is 0 or [`MIN_HOLD`] to this).
@@ -102,6 +104,39 @@ pub struct Interaction {
 
 fn yes() -> bool {
     true
+}
+
+/// One option of an interaction, as a game that shows them itself is given it. Fields a game does
+/// not know are ignored.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Offer {
+    /// Its number in its interaction: what a use of it names.
+    pub key: u32,
+    pub label: String,
+    /// What a greyed one says after its label, or empty.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    /// As [`Interaction::hold`].
+    #[serde(default)]
+    pub hold: u32,
+    pub radius: f32,
+    /// Hidden from a player in a vehicle.
+    #[serde(default = "yes")]
+    pub on_foot: bool,
+    /// Shown, but cannot be used now.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub greyed: bool,
+}
+
+/// The options of one interaction a game is sent.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Offers {
+    /// The [`Interaction::id`] they are of.
+    pub of: u32,
+    /// The words of the interaction as a whole, shown where the game shows a name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    pub options: Vec<Offer>,
 }
 
 /// A menu row as a game is given it: the item's words, second line, price text, category and
