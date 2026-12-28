@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use romevi_link::Connection;
 use romevi_session::packet::{Hit, ToServer};
-use romevi_session::{Action, Combat, Pushed, Transform};
+use romevi_session::{Action, Combat, Pushed, Ride, Transform, action};
 
 use crate::{Server, ServerOptions};
 
@@ -291,4 +291,87 @@ fn hits_are_put_to_resources_with_the_bone_and_the_part_and_the_last_one_kills()
     assert_eq!(died["killer"], shooter.player_id.get());
     assert_eq!(died["bone"], calf);
     assert_eq!(died["part"], "leftLeg");
+}
+
+#[test]
+fn a_seated_player_s_shots_and_aim_reach_the_others_unchanged() {
+    let server = Server::bind(ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    server.serve_in_background();
+    let address = server.local_addr().unwrap();
+    let join = |name: &str| {
+        let mut connection = Connection::join(address, name, "").unwrap();
+        connection.report_loaded(0).unwrap();
+        connection
+    };
+    let (mut watcher, mut shooter) = (join("alice"), join("bob"));
+    let sync = |game: &mut Connection, sequence: u32, pose: Transform| {
+        game.synchronize_waiting(0, sequence, Some(pose), &[], Duration::from_secs(5))
+            .unwrap()
+    };
+    sync(&mut watcher, 1, pose(0.0));
+    sync(&mut shooter, 1, pose(4.0));
+    // The shooter sits in a car's passenger seat, aiming and shooting out of its window.
+    let model = 0x0123_4567_89AB_CDEF;
+    let car = server
+        .shared
+        .create_vehicle(
+            "test",
+            model,
+            &romevi_session::entity::Body::at([4.0, 0.0, 0.0], 0.0),
+        )
+        .unwrap();
+    let shooter_id = shooter.player_id;
+    server
+        .shared
+        .lobby
+        .lock()
+        .unwrap()
+        .entities
+        .sit(shooter_id, car, 0, None, true, std::time::Instant::now())
+        .unwrap();
+    let flags = action::IN_VEHICLE | action::AIMING | action::SHOOTING;
+    let combat = Combat {
+        weapon: PISTOL,
+        health: 200,
+        max_health: 200,
+        aim: Some([40.0, 12.0, 1.5]),
+    };
+    let seated = Transform::new([4.0, 0.0, 0.0], 0.0)
+        .unwrap()
+        .with_action(Action {
+            flags,
+            ..Action::default()
+        })
+        .unwrap()
+        .with_ride(Some(Ride {
+            model,
+            seat: 0,
+            position: [4.0, 0.0, 0.0],
+            rotation: [0.0; 3],
+            velocity: [0.0; 3],
+        }))
+        .unwrap()
+        .with_combat(Some(combat))
+        .unwrap();
+    // The views carry the newest sample: a few syncs may pass first.
+    let until = std::time::Instant::now() + Duration::from_secs(5);
+    let (mut sequence, mut seen) = (1, None);
+    while std::time::Instant::now() < until && seen.is_none() {
+        sequence += 1;
+        sync(&mut shooter, sequence, seated);
+        seen = sync(&mut watcher, sequence, pose(0.0))
+            .players
+            .into_iter()
+            .find(|(id, pose)| *id == shooter_id && pose.is_some_and(|pose| pose.ride().is_some()))
+            .and_then(|(_, pose)| pose);
+    }
+    let seen = seen.expect("the watcher's view has the seated shooter");
+    assert_eq!(seen.action().flags, flags);
+    assert_eq!(seen.combat(), Some(combat));
+    assert_eq!(seen.ride().map(|ride| ride.seat), Some(0));
 }

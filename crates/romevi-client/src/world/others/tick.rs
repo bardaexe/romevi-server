@@ -218,6 +218,7 @@ fn show(
         leave_car(game, stand_in);
         stand_in.seated = Some(seated);
         held_still(stand_in, "sit in a shared vehicle");
+        act_seated(game, stand_in, (&name, guid), pose, round, seen);
     } else if super::sit::sit(game, &mut stand_in.sitting, (id, &ped), pose, seen.now) {
         // On its player's seat: the scenario holds it there; it is neither walked nor put.
         held_still(stand_in, "sit on its player's seat");
@@ -274,6 +275,29 @@ fn act_and_follow(
     } else {
         follow(game, stand_in, ped, pose, copies, &mut round.starts, held);
     }
+}
+
+/// A live stand-in seated in a shared vehicle's copy: its shots drawn while its player sits there
+/// (none while its player is still on the way in). It is never followed or held here.
+fn act_seated(
+    game: &Game,
+    stand_in: &mut StandIn,
+    (name, guid): (&str, u128),
+    pose: &Transform,
+    round: &mut Round,
+    seen: &Seen,
+) {
+    if !pose.action().has(action::IN_VEHICLE) {
+        return;
+    }
+    act(
+        game,
+        (name, guid),
+        (&mut stand_in.acting, &mut stand_in.armed),
+        pose,
+        round,
+        seen.now,
+    );
 }
 
 /// Whether the stand-in's look changed so that its ped must be made again: then the old ped is

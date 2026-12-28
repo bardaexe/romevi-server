@@ -4,8 +4,9 @@
 //! What a stand-in acts out of its player's flags, decided without the game: jumps and climbs on
 //! the rising edge of their flag, reloads, melee swings, a gun's shots drawn at a limited rate
 //! (no other weapon's: [`super::guns`]), crouching while its player stands crouched, and falling
-//! limp while its player is down. While an action plays the stand-in is not walked (a walk task
-//! would end it). [`super::perform`] carries the acts out in the game.
+//! limp while its player is down. A stand-in whose player sits in a vehicle draws only its shots.
+//! While an action plays the stand-in is not walked (a walk task would end it).
+//! [`super::perform`] carries the acts out in the game.
 
 use std::time::{Duration, Instant};
 
@@ -36,6 +37,9 @@ pub(super) const MUZZLE_AHEAD: f32 = 0.6;
 pub(super) const MUZZLE_HEIGHT: f32 = 0.5;
 /// How far a shot with no aim point (fired from the hip) is drawn, straight ahead.
 pub(super) const STRAIGHT_AHEAD_REACH: f32 = 50.0;
+/// Where a drawn shot from a seat leaves: this far from the stand-in toward where it goes, so it
+/// starts outside the body of the car it sits in (the car's own windows and doors would stop it).
+pub(super) const SEAT_MUZZLE_AHEAD: f32 = 2.0;
 /// A drawn shot ends this far short of the local player: hits on them are the server's to show.
 pub(super) const PLAYER_CLEARANCE: f32 = 1.5;
 /// A drawn shot shorter than this is not drawn.
@@ -69,10 +73,12 @@ pub(super) enum Act {
         standing: bool,
     },
     Swing,
-    /// A shot toward its player's aim point (none: straight ahead); `first` of a burst.
+    /// A shot toward its player's aim point (none: straight ahead); `first` of a burst;
+    /// `seated`: fired from a vehicle's seat.
     Shoot {
         aim: Option<[f32; 3]>,
         first: bool,
+        seated: bool,
     },
     /// Crouch for [`DUCK_FOR`].
     Duck,
@@ -99,7 +105,7 @@ pub(super) fn due(last: Option<Instant>, now: Instant, every: Duration) -> bool 
 
 /// What a stand-in whose player has `pose` does this frame (`shots_left`: the frame's shots not
 /// drawn yet, taken from; `is_gun`: whether a weapon fires bullets, asked only for a shot). A
-/// dead player's or one in a vehicle acts nothing. Only a gun's shots are drawn.
+/// dead player's acts nothing, and one in a vehicle only its shots. Only a gun's shots are drawn.
 pub(super) fn decide(
     acting: &mut Acting,
     pose: &Transform,
@@ -111,7 +117,14 @@ pub(super) fn decide(
     let (before, flags) = (acting.flags, motion.flags);
     acting.flags = flags;
     let mut acts = Vec::new();
-    if motion.has(action::DEAD | action::IN_VEHICLE) {
+    if motion.has(action::DEAD) {
+        return acts;
+    }
+    if motion.has(action::IN_VEHICLE) {
+        // From a seat: no reload, crouch, swing or fall is shown, only the shots.
+        if motion.has(action::SHOOTING) {
+            acts.extend(shot(acting, pose, now, shots_left, is_gun, true));
+        }
         return acts;
     }
     if rose(before, flags, action::RAGDOLL) {
@@ -148,7 +161,7 @@ pub(super) fn decide(
         hold(&mut acts, Act::Swing, SWING_HOLD);
     }
     if motion.has(action::SHOOTING) {
-        acts.extend(shot(acting, pose, now, shots_left, is_gun));
+        acts.extend(shot(acting, pose, now, shots_left, is_gun, false));
     }
     if crouched_still(flags, motion.gait) {
         if due(acting.ducked_at, now, DUCK_EVERY) {
@@ -163,12 +176,14 @@ pub(super) fn decide(
 
 /// The shot a stand-in whose player shoots draws this frame: none while the frame has no shot
 /// left, too soon after its last, or when its player's weapon is no gun (`is_gun`, asked last).
+/// `seated`: its player shoots from a vehicle's seat.
 fn shot(
     acting: &mut Acting,
     pose: &Transform,
     now: Instant,
     shots_left: &mut usize,
     is_gun: &mut dyn FnMut(u32) -> bool,
+    seated: bool,
 ) -> Option<Act> {
     let combat = pose.combat()?;
     let drawn = *shots_left > 0
@@ -184,6 +199,7 @@ fn shot(
     Some(Act::Shoot {
         aim: combat.aim,
         first,
+        seated,
     })
 }
 
@@ -228,6 +244,23 @@ pub(super) fn muzzle(at: [f32; 3], heading: f32, end: [f32; 3]) -> [f32; 3] {
         at[0] + x * MUZZLE_AHEAD,
         at[1] + y * MUZZLE_AHEAD,
         at[2] + MUZZLE_HEIGHT,
+    ]
+}
+
+/// Where a drawn shot from a stand-in seated at `at` toward `end` leaves: [`SEAT_MUZZLE_AHEAD`]
+/// toward it, in three dimensions. An end at the stand-in's own place gives that place (and the
+/// shot is too short to draw).
+pub(super) fn seat_muzzle(at: [f32; 3], end: [f32; 3]) -> [f32; 3] {
+    let line = [end[0] - at[0], end[1] - at[1], end[2] - at[2]];
+    let length = (line[0] * line[0] + line[1] * line[1] + line[2] * line[2]).sqrt();
+    if !length.is_finite() || length <= NO_LENGTH {
+        return at;
+    }
+    let share = SEAT_MUZZLE_AHEAD / length;
+    [
+        at[0] + line[0] * share,
+        at[1] + line[1] * share,
+        at[2] + line[2] * share,
     ]
 }
 

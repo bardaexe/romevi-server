@@ -92,8 +92,10 @@ the server says the player survives never kills them in their game. A health a r
 Other players' copies also show what each player does, from what their own game reports: the
 weapon in hand, their shots with a gun (drawn only: a copy's shot hurts no one, and every hit is
 the server's; a thrown weapon, a launcher or the stun gun is not drawn as a bullet), punches and
-melee swings, jumps, climbs and vaults, reloads, crouching, and falling to the ground. Nothing of
-this is sent as an amount or decided by a game: the server is still the referee of every hit.
+melee swings, jumps, climbs and vaults, reloads, crouching, and falling to the ground. A player
+who shoots from a vehicle's seat, at the wheel or as a passenger, is drawn shooting from the car
+too (only the shots: nothing else of a seated player is acted out). Nothing of this is sent as an
+amount or decided by a game: the server is still the referee of every hit.
 
 ## The weapon table
 
