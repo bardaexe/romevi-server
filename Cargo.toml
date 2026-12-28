@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/romevi-session", "crates/romevi-natives", "crates/romevi-link", "crates/romevi-api", "crates/romevi-server", "crates/romevi-script", "crates/romevi-script-plugin", "crates/romevi-script-loader", "crates/romevi-voice", "crates/romevi-abi", "crates/romevi-game", "crates/romevi-client", "crates/romevi-mod", "crates/romevi-nui", "crates/romevi-quic", "crates/romevi-prompts", "crates/romevi-relay", "crates/romevi-guard-api", "crates/romevi-pluto"]
+members = ["crates/romevi-session", "crates/romevi-natives", "crates/romevi-link", "crates/romevi-api", "crates/romevi-server", "crates/romevi-script", "crates/romevi-script-plugin", "crates/romevi-script-loader", "crates/romevi-voice", "crates/romevi-abi", "crates/romevi-game", "crates/romevi-client", "crates/romevi-mod", "crates/romevi-nui", "crates/romevi-quic", "crates/romevi-prompts", "crates/romevi-relay", "crates/romevi-mods", "crates/romevi-guard-api", "crates/romevi-pluto"]
 
 # Shared by every member. Cargo.lock records this version for each of them.
 [workspace.package]
@@ -33,6 +33,8 @@ romevi-pluto = { path = "crates/romevi-pluto" }
 mlua = { version = "=0.11.6", features = ["send", "serialize", "lua55"] }
 # The relay an owner hosts; the server uses it for its side of the link.
 romevi-relay = { path = "crates/romevi-relay" }
+# Server mods: what a package holds, the list, the block list.
+romevi-mods = { path = "crates/romevi-mods" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 hmac = "0.12"

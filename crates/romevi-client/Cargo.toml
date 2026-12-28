@@ -26,6 +26,8 @@ romevi-nui.workspace = true
 romevi-script-loader.workspace = true
 # Proximity voice: the voice lane's frames, Opus, the audio devices and the mix.
 romevi-voice.workspace = true
+# Server mods: a package judged and unpacked before a program of it is loaded (mods/).
+romevi-mods.workspace = true
 # Noise suppression and speech detection for the microphone (voice/speech, RNNoise).
 nnnoiseless = { version = "=0.5.2", default-features = false }
 serde.workspace = true
