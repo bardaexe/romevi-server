@@ -42,9 +42,8 @@ end
 local red = new Team('red', Vector4(-1020.0, -2730.0, 20.0, 0.0))
 local blue = new Team('blue', Vector4(-960.0, -2650.0, 20.0, 180.0))
 
--- Grenades hurt less here (80 points at the centre, nothing beyond 6 m), a rocket hurts far, and there is no BZ gas.
+-- Grenades hurt less here (80 points at the centre, nothing beyond 6 m), and there is no BZ gas.
 World.SetExplosionDamage(Explosion.GRENADE, 80, 6.0)
-World.SetExplosionDamage(Explosion.ROCKET, 100, 10.0)
 World.SetExplosionAllowed(Explosion.BZ_GAS, false)
 -- Teammates do not hurt each other.
 Fight.SetFriendlyFire(false)

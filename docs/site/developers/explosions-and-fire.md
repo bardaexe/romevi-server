@@ -33,22 +33,28 @@ An explosion type is the game's number for it. The game has 68, 0 to 67, and the
 damage: 0 is a grenade, 1 a sticky bomb, 2 a molotov, 5 a car, 7 a petrol pump, 14 BZ gas, 38 a
 rocket.
 
-**The server's own damage table does not follow that list yet**: it was numbered before the list
-was read, and gives some types another's damage. Until it does, say what the types you use do with
-[`World.SetExplosionDamage`](ref:function/World.SetExplosionDamage).
+Scripts written for an earlier server may use other numbers: see
+[Explosion types](migrating.md#explosion-types-are-the-games-numbers).
 
 ## Damage, from distance
 
-Each explosion type does full damage within an inner radius, falling to nothing at an outer
-radius. Points are of a 100-point health bar, scaled to the victim's maximum:
+Each explosion type hurts by the game's own data for it: its damage at the centre, falling to its
+damage at the edge of its radius, and nothing past that. Points are of a 100-point health bar,
+scaled to the victim's maximum, and no type takes more than a whole bar by itself. Some of them:
 
-| Type | Full damage | Within | Nothing past |
-| --- | --- | --- | --- |
-| Grenade (0) | 100 | 2 m | 8 m |
-| 4 | 100 | 3 m | 10 m |
-| 7 | 80 | 2.5 m | 9 m |
-| 3 | 15 | 1 m | 4 m |
-| A type the table does not know | 50 | 2 m | 8 m |
+| Type | At the centre | A whole bar within | At the edge | Nothing past |
+| --- | --- | --- | --- | --- |
+| Grenade (0) | 100 | | 37.5 | 6 m |
+| Molotov (2) | 15, and it leaves a fire | | 2 | 2 m |
+| Car (5) | 100, and it leaves a fire | 5.2 m | 30 | 7 m |
+| Petrol pump (7) | 100, and it leaves a fire | 6.9 m | 37.5 | 8.5 m |
+| BZ gas (14) | 5 | | 0 | 3 m |
+| Rocket (38) | 100 | 4.7 m | 25 | 7 m |
+| A number the game has no type for | 50 | | 0 | 8 m |
+
+A type that hurts for as long as it lasts in the game (gas, steam, a jet of flame) takes 5 to 20
+points once. A type whose damage you set does all of it within a quarter of its radius, and falls
+to nothing at the radius.
 
 - Distances are judged where each player was when the reporting game saw it. **Walls count
   where there are boxes**: a player an occluder box shields from the centre is not hurt (see
@@ -68,7 +74,7 @@ radius. Points are of a 100-point health bar, scaled to the victim's maximum:
 | Function | What it does |
 | --- | --- |
 | [`World.SetExplosionAllowed(type, allowed)`](ref:function/World.SetExplosionAllowed) | Whether players' games may cause an explosion type; `'all'` for every type (each type's own setting is forgotten). |
-| [`World.SetExplosionDamage(type, damage?, radius?)`](ref:function/World.SetExplosionDamage) | A type's damage at its centre, 0 to 1000 points, and the radius where it falls to nothing, 0.5 to 100 m. nil damage goes back to the table. |
+| [`World.SetExplosionDamage(type, damage?, radius?)`](ref:function/World.SetExplosionDamage) | A type's damage at its centre, 0 to 1000 points, and the radius where it falls to nothing, 0.5 to 100 m; the type's own radius when left out. nil damage goes back to the table. |
 | [`World.SetProjectileAllowed(weapon, allowed)`](ref:function/World.SetProjectileAllowed) | Whether a launcher or thrown weapon's rockets or grenades may be launched: its `WEAPONSPEC_` name, its hash, or `'all'`. |
 | [`World.SetFireAllowed(allowed)`](ref:function/World.SetFireAllowed) | Whether players' games may start fires, and their word that their player burns. |
 | [`World.AddNoBlastZone(name, position, radius)`](ref:function/World.AddNoBlastZone) | A circle on the ground around the position, at any height, where no explosion, launch or fire is taken. A name of 1 to 64 bytes; a radius up to 10000 m. The same name again moves it. |

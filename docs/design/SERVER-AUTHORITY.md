@@ -560,7 +560,8 @@ server checks basic sanity and the resources' rules (`SetExplosionAllowed`,
 `SetExplosionDamage`, `SetProjectileAllowed`, `SetFireAllowed`, `AddNoBlastZone`), orders
 the other games in range to show it (the orders `explosion` within 400 m, `projectile` near
 the path, `fire` within 250 m), and computes the damage from distance with its table by
-explosion type (`romevi-server/src/world/blasts/kinds.rs`), judged at the claimer's time within the
+explosion type (`romevi-server/src/world/blasts/kinds.rs`; the game's own numbers, radii and damage, made by
+`tools/natives/explosions.py` from the game catalog), judged at the claimer's time within the
 rewind window. Fires are kept 20 s and burn a player who comes near for 6 s. Damage goes as
 phase 1's orders with a `cause`; resources hear `romevi:explosion`, `romevi:projectile`,
 `romevi:fire`, and can make their own (`AddExplosion`, `StartFire`, `SetPlayerOnFire`). In the

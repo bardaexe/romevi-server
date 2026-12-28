@@ -283,7 +283,7 @@ fn claim_explosion(world: &mut World<()>, claimer: u64, at: [f32; 3], now: Insta
     use romevi_session::blast::Explosion;
     use romevi_session::packet::ToServer;
     /// The game's number for a rocket's explosion.
-    const ROCKET: u32 = 4;
+    const ROCKET: u32 = 38;
     let member = crate::world::roster::Requester {
         id: id(claimer),
         connection: claimer + 100,

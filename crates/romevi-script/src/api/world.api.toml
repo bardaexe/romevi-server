@@ -82,8 +82,8 @@ name = "SetExplosionDamage"
 summary = "An explosion type's damage at its centre, and how far it reaches."
 params = [
   { name = "type", type = "integer", doc = "An explosion type." },
-  { name = "damage", type = "number", optional = true, doc = "0 to 1000 points of a 100-point health bar; nil goes back to the server's own table." },
-  { name = "radius", type = "number", optional = true, doc = "0.5 to 100 metres, where the damage falls to nothing." },
+  { name = "damage", type = "number", optional = true, doc = "0 to 1000 points of a 100-point health bar; nil goes back to the game's own damage for the type." },
+  { name = "radius", type = "number", optional = true, doc = "0.5 to 100 metres, where the damage falls to nothing; the type's own radius when left out. All of the damage is done within a quarter of it." },
 ]
 returns = [{ type = "boolean" }]
 

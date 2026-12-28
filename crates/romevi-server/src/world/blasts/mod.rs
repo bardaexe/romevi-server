@@ -50,6 +50,7 @@ pub(crate) mod kinds;
 pub(crate) mod lasting;
 pub(crate) mod orders;
 mod rules;
+mod table;
 #[cfg(test)]
 mod tests;
 
