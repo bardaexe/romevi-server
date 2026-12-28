@@ -14,7 +14,7 @@ use std::{
 
 use romevi_nui::{ipc::ToHost, shm::Shared};
 
-use super::holders::{Hands, Holder, Holders};
+use super::holders::{Grip, Hands, Holder, Holders};
 use super::input::ESCAPE_HOLD;
 use super::process::{Nui, nui};
 
@@ -27,7 +27,7 @@ pub(super) struct Focus {
     pub(super) holders: Mutex<Holders>,
     /// A page has the keyboard.
     pub(super) keys: AtomicBool,
-    /// It has the mouse too.
+    /// A page has the mouse (a page over the screen may have it without the keyboard).
     pub(super) cursor: AtomicBool,
     /// The DUI whose page it is; [`NO_VIEW`] when it is one over the screen, or nobody's.
     view: AtomicU32,
@@ -103,7 +103,7 @@ impl Nui {
             .unwrap_or_default();
         let (keys, cursor, view) = match hands {
             Hands::Nobody => (false, false, NO_VIEW),
-            Hands::Screen { cursor } => (true, cursor, NO_VIEW),
+            Hands::Screen { keys, cursor } => (keys, cursor, NO_VIEW),
             Hands::View { id, cursor } => (true, cursor, id),
         };
         self.focus.view.store(view, Ordering::Release);
@@ -123,7 +123,7 @@ impl Nui {
         }
         if let Ok(mut holders) = self.focus.holders.lock() {
             if focus {
-                holders.give(Holder::View(id), cursor);
+                holders.give(Holder::View(id), Grip::keys(cursor));
             } else {
                 holders.take(&Holder::View(id));
             }
@@ -213,15 +213,15 @@ impl Nui {
     /// `resource`'s page was just told to the host, as a new one: the keyboard and mouse it was
     /// given, given again. None when it has none.
     pub(super) fn focus_again(&self, resource: &str) -> Option<ToHost> {
-        let cursor = self.focus.holders.lock().ok()?.page(resource)?;
+        let grip = self.focus.holders.lock().ok()?.page(resource)?;
         Some(ToHost::Focus {
             resource: resource.to_owned(),
-            focus: true,
-            cursor,
+            focus: grip.keys,
+            cursor: grip.cursor,
         })
     }
 
-    /// The pages that were given the keyboard, as a host just started is told.
+    /// The pages that were given the keyboard or the mouse, as a host just started is told.
     pub(super) fn holders(&self) -> Vec<ToHost> {
         let holders: Vec<String> = self
             .focus

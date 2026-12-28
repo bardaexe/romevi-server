@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "42",
+  "protocol": "43",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -4600,7 +4600,7 @@
             "ingame"
           ],
           "summary": "Gives the DUI's page the player's keyboard, and with `cursor` the mouse too, which points at the page where it stands in the world; false gives them back to the game.",
-          "description": "As `Nui.SetFocus` does for the page over the screen. With `cursor` the cursor shows, the camera\nrests and clicks fire no weapon: moving, clicking, dragging, the wheel and the right button reach\nthe page at the spot under the cursor, also on a page that is turned or seen from the side. Beside\nthe page the mouse does nothing. Without `cursor` only the keyboard is the page's, and the mouse\nstays the game's.\n\nOne page has them at a time, over all resources and the pages over the screen: the one given them\nlast, and once it gives them back the one before has them again.\n\nThe DUI must be on a surface (`dui:AddQuad`); on the phone's screen or a model's own screen it\nraises. The focus ends by itself when the player holds Escape for 5 seconds, when the player dies,\nwhen the page was not in sight or farther than 60 metres for 2 seconds, and with the DUI. After\nthat, wishes for it are not heard until none came for half a second, so call this when a key is\npressed, not every frame. Raises when the DUI was deleted.",
+          "description": "As `Nui.SetFocus` does for the page over the screen. With `cursor` the cursor shows, the camera\nrests and clicks fire no weapon: moving, clicking, dragging, the wheel and the right button reach\nthe page at the spot under the cursor, also on a page that is turned or seen from the side. Beside\nthe page the mouse does nothing. Without `cursor` only the keyboard is the page's, and the mouse\nstays the game's. A page in the world is not given the mouse alone: `SetFocus(false, true)` gives\neverything back, as `SetFocus(false)` does.\n\nOne page has them at a time, over all resources and the pages over the screen: the one given them\nlast, and once it gives them back the one before has them again.\n\nThe DUI must be on a surface (`dui:AddQuad`); on the phone's screen or a model's own screen it\nraises. The focus ends by itself when the player holds Escape for 5 seconds, when the player dies,\nwhen the page was not in sight or farther than 60 metres for 2 seconds, and with the DUI. After\nthat, wishes for it are not heard until none came for half a second, so call this when a key is\npressed, not every frame. Raises when the DUI was deleted.",
           "params": [
             {
               "name": "focus",
@@ -11938,8 +11938,8 @@
           "sides": [
             "server"
           ],
-          "summary": "Gives a player's page their keyboard, and with `cursor` their mouse too; `false` gives them back to the game.",
-          "description": "While the page has the keyboard the game gets none. The page keeps it until the server gives it\nback, so always give the player a way out (a Close button, or Escape) that calls the server.\n\nA player can always take the keyboard and mouse back by holding Escape for 5 seconds; the\nresource hears it with `Nui.OnFocusLost`. A short press of Escape reaches the page as usual.",
+          "summary": "Gives a player's page their keyboard, their mouse (`cursor`) or both; neither gives them back to the game.",
+          "description": "Three states:\n\n- `SetFocus(player, true, true)`: the page has the keyboard and the mouse. The game gets neither.\n- `SetFocus(player, true)`: the page has the keyboard; the mouse stays the game's.\n- `SetFocus(player, false, true)`: the page has the mouse alone. A cursor shows, the camera rests\n  and clicks and the wheel are the page's, while the player keeps walking, driving and the game's\n  keys. For typing into the page, give the keyboard too.\n\n`SetFocus(player, false)` gives everything back. The page keeps what it was given until the server\ngives it back, so always give the player a way out (a Close button, or Escape) that calls the\nserver.\n\nA player can always take the keyboard and mouse back by holding Escape for 5 seconds; the\nresource hears it with `Nui.OnFocusLost`. A short press of Escape reaches the page as usual.",
           "params": [
             {
               "name": "player",
@@ -11953,14 +11953,14 @@
               "type": "boolean",
               "optional": false,
               "variadic": false,
-              "doc": "True gives the page the keyboard; false gives it back to the game."
+              "doc": "True gives the page the keyboard; false leaves it to the game."
             },
             {
               "name": "cursor",
               "type": "boolean",
               "optional": true,
               "variadic": false,
-              "doc": "Show a cursor and give the page the mouse too. False if left out."
+              "doc": "Show a cursor and give the page the mouse, with or without the keyboard. False if left out."
             }
           ],
           "returns": [
@@ -12107,8 +12107,8 @@
           "sides": [
             "ingame"
           ],
-          "summary": "Gives the page the keyboard, and the mouse too with `cursor`; false gives them back to the game.",
-          "description": "",
+          "summary": "Gives the page the keyboard, the mouse (`cursor`) or both; neither gives them back to the game.",
+          "description": "As on the server: `SetFocus(false, true)` gives the page the mouse alone, and the player keeps the\nkeyboard and walks while they point at the page. `SetFocus(false)` gives everything back.",
           "params": [
             {
               "name": "focus",
@@ -12122,7 +12122,7 @@
               "type": "boolean",
               "optional": true,
               "variadic": false,
-              "doc": "Whether it has the mouse too."
+              "doc": "Whether it has the mouse, with or without the keyboard."
             }
           ],
           "returns": [],

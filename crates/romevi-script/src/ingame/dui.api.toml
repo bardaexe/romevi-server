@@ -98,7 +98,8 @@ As `Nui.SetFocus` does for the page over the screen. With `cursor` the cursor sh
 rests and clicks fire no weapon: moving, clicking, dragging, the wheel and the right button reach
 the page at the spot under the cursor, also on a page that is turned or seen from the side. Beside
 the page the mouse does nothing. Without `cursor` only the keyboard is the page's, and the mouse
-stays the game's.
+stays the game's. A page in the world is not given the mouse alone: `SetFocus(false, true)` gives
+everything back, as `SetFocus(false)` does.
 
 One page has them at a time, over all resources and the pages over the screen: the one given them
 last, and once it gives them back the one before has them again.

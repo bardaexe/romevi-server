@@ -149,6 +149,9 @@ document.addEventListener('keydown', (event) => {
   page's. A drag that began on the page goes on at its edge until the button is let go.
 - **Without the cursor** (`dui:SetFocus(true)`) the page has only the keyboard, and the mouse still
   turns the camera.
+- **Not the mouse alone**: a page over the screen can have the mouse while the player keeps the
+  keyboard ([Focus](pages.md#focus)), a page in the world cannot yet. `dui:SetFocus(false, true)`
+  gives everything back, as `dui:SetFocus(false)` does.
 - **The keyboard** is the page's: text goes into its fields, and
   [`Key.WasPressed`](ref:function/Key.WasPressed@ingame) sees nothing meanwhile. So the page itself
   needs a way out, as above.

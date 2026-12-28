@@ -225,7 +225,8 @@ impl Host {
         true
     }
 
-    /// `resource`'s page is given the keyboard (and with `cursor` the mouse), or gives them back.
+    /// `resource`'s page is given the keyboard, the mouse (`cursor`) or both, or gives them back. A
+    /// page with the mouse alone takes the clicks and none of the keys (`root.html`).
     fn focus(&mut self, resource: String, focus: bool, cursor: bool) {
         self.presses.focus(&resource, focus);
         let name = serde_json::to_string(&resource).unwrap_or_else(|_| "\"\"".into());

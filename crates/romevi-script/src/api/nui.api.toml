@@ -41,18 +41,27 @@ see = ["ref:function/Nui.Send"]
 [[class.function]]
 name = "SetFocus"
 side = "server"
-summary = "Gives a player's page their keyboard, and with `cursor` their mouse too; `false` gives them back to the game."
+summary = "Gives a player's page their keyboard, their mouse (`cursor`) or both; neither gives them back to the game."
 description = """
-While the page has the keyboard the game gets none. The page keeps it until the server gives it
-back, so always give the player a way out (a Close button, or Escape) that calls the server.
+Three states:
+
+- `SetFocus(player, true, true)`: the page has the keyboard and the mouse. The game gets neither.
+- `SetFocus(player, true)`: the page has the keyboard; the mouse stays the game's.
+- `SetFocus(player, false, true)`: the page has the mouse alone. A cursor shows, the camera rests
+  and clicks and the wheel are the page's, while the player keeps walking, driving and the game's
+  keys. For typing into the page, give the keyboard too.
+
+`SetFocus(player, false)` gives everything back. The page keeps what it was given until the server
+gives it back, so always give the player a way out (a Close button, or Escape) that calls the
+server.
 
 A player can always take the keyboard and mouse back by holding Escape for 5 seconds; the
 resource hears it with `Nui.OnFocusLost`. A short press of Escape reaches the page as usual.
 """
 params = [
   { name = "player", type = "Player|integer", doc = "The player, or their id." },
-  { name = "focus", type = "boolean", doc = "True gives the page the keyboard; false gives it back to the game." },
-  { name = "cursor", type = "boolean", optional = true, doc = "Show a cursor and give the page the mouse too. False if left out." },
+  { name = "focus", type = "boolean", doc = "True gives the page the keyboard; false leaves it to the game." },
+  { name = "cursor", type = "boolean", optional = true, doc = "Show a cursor and give the page the mouse, with or without the keyboard. False if left out." },
 ]
 returns = [{ type = "boolean", doc = "False when the player is not here." }]
 see = ["ref:hook/Nui.OnFocusLost"]

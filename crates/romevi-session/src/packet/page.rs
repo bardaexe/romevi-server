@@ -103,7 +103,7 @@ pub struct ModelScreen {
 pub enum Page {
     /// `SendNUIMessage(data)`.
     Message { resource: String, data: Value },
-    /// `SetNuiFocus(hasFocus, hasCursor)`.
+    /// `Nui.SetFocus(focus, cursor)`: the keyboard, the mouse or both; neither gives them back.
     Focus {
         resource: String,
         focus: bool,

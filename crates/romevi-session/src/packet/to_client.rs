@@ -16,8 +16,9 @@ pub enum ToClient {
     /// `SendNUIMessage`: hand `data` to the resource's page as a `message` event.
     #[serde(rename = "nui.message")]
     NuiMessage { resource: String, data: Value },
-    /// `SetNuiFocus`: whether the resource's page has the keyboard (and the game does not),
-    /// and whether it has the mouse, with a cursor.
+    /// `Nui.SetFocus`: whether the resource's page has the keyboard (and the game does not),
+    /// and whether it has the mouse, with a cursor. The mouse alone (`focus: false, cursor:
+    /// true`) leaves the keyboard to the game; neither gives them back.
     #[serde(rename = "nui.focus")]
     NuiFocus {
         resource: String,

@@ -15,7 +15,7 @@ use romevi_session::resource::hash;
 
 use super::builtin::{Builtin, remove_builtin};
 use super::focus::{focused, picture, release_focus, released};
-use super::holders::Holder;
+use super::holders::{Grip, Holder};
 use super::input::{At, Drawn, ESCAPE, EscapeHold, Input, Polled, changes, kept_from_game};
 use super::process::{Nui, Out, Shown};
 use super::talk::{Waiting, callbacks, callbacks_waiting, pages, unload};
@@ -629,7 +629,11 @@ pub(super) fn arrived(nui: &Nui, resource: &str) {
 /// `resource`'s page is given the keyboard and the mouse.
 pub(super) fn given(nui: &Nui, resource: &str) {
     let page = Holder::Page(resource.into());
-    nui.focus.holders.lock().unwrap().give(page, true);
+    nui.focus
+        .holders
+        .lock()
+        .unwrap()
+        .give(page, Grip::keys(true));
     nui.refocus();
 }
 
@@ -746,7 +750,10 @@ fn a_page_keeps_its_focus_while_the_player_s_own_overlay_is_open_and_the_server_
     );
     assert_eq!(heard.len(), 2);
     assert!(nui.released.lock().unwrap().is_empty());
-    assert_eq!(nui.focus.holders.lock().unwrap().page("shop"), Some(true));
+    assert_eq!(
+        nui.focus.holders.lock().unwrap().page("shop"),
+        Some(Grip::keys(true))
+    );
     // Closed: the page has the input as before.
     let answer = nui.poll(
         &input(&typed[..1], 1, 1, 0, 0),
@@ -756,4 +763,62 @@ fn a_page_keeps_its_focus_while_the_player_s_own_overlay_is_open_and_the_server_
     );
     assert_eq!(answer, has_both);
     assert!(words.try_iter().count() > 0);
+}
+
+/// A page given the mouse alone (`Nui.SetFocus(player, false, true)`) hears the mouse and none of
+/// the keys, and the poll says the game keeps the keyboard. Escape held still takes the mouse back.
+#[test]
+fn a_page_with_the_mouse_alone_leaves_the_keys_to_the_game_and_escape_held_takes_it_back() {
+    let start = Instant::now();
+    let (nui, words) = stand_in();
+    arrived(&nui, "map");
+    let mouse = Grip {
+        keys: false,
+        cursor: true,
+    };
+    nui.focus
+        .holders
+        .lock()
+        .unwrap()
+        .give(Holder::Page("map".into()), mouse);
+    nui.refocus();
+    words.try_iter().count();
+    let walking = [u32::from(b'W') | (u32::from('w') << 8), super::LEFT_BUTTON];
+    let answer = nui.poll(&input(&walking, 10, 20, 0, 0), &walking, OVER, start);
+    assert_eq!(answer, super::POINTER);
+    let heard: Vec<ToHost> = words
+        .try_iter()
+        .filter_map(|out| match out {
+            Out::Say(word) => Some(word),
+            _ => None,
+        })
+        .collect();
+    assert!(heard.iter().any(|word| matches!(
+        word,
+        ToHost::MouseButton {
+            button: 0,
+            down: true
+        }
+    )));
+    assert!(
+        !heard.iter().any(|word| matches!(word, ToHost::Key { .. })),
+        "{heard:?}"
+    );
+    assert!(matches!(
+        nui.focus_again("map"),
+        Some(ToHost::Focus {
+            focus: false,
+            cursor: true,
+            ..
+        })
+    ));
+    // Escape held: the mouse is taken back, and the server hears of it.
+    let escape = [ESCAPE];
+    let after = start + super::ESCAPE_HOLD;
+    nui.poll(&input(&escape, 10, 20, 0, 0), &escape, OVER, start);
+    assert_eq!(
+        nui.poll(&input(&escape, 10, 20, 0, 0), &escape, OVER, after),
+        0
+    );
+    assert_eq!(*nui.released.lock().unwrap(), ["map"]);
 }

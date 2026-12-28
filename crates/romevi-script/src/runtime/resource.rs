@@ -177,10 +177,12 @@ impl Runtime {
         moved.and(removed)
     }
 
-    /// Resource `name` stopped: what still waits to go out gives its page the keyboard no more.
+    /// Resource `name` stopped: what still waits to go out gives its page the keyboard or the
+    /// mouse no more.
     pub fn drop_focus(&mut self, name: &str) {
         self.outgoing.retain(|out| {
-            !matches!(out, Outbound::NuiFocus { resource, focus: true, .. } if resource == name)
+            !matches!(out, Outbound::NuiFocus { resource, focus, cursor, .. }
+                if resource == name && (*focus || *cursor))
         });
     }
 

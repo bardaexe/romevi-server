@@ -14,10 +14,14 @@ params = [{ name = "data", type = "any", doc = "What to send." }]
 [[extend.function]]
 name = "SetFocus"
 side = "ingame"
-summary = "Gives the page the keyboard, and the mouse too with `cursor`; false gives them back to the game."
+summary = "Gives the page the keyboard, the mouse (`cursor`) or both; neither gives them back to the game."
+description = """
+As on the server: `SetFocus(false, true)` gives the page the mouse alone, and the player keeps the
+keyboard and walks while they point at the page. `SetFocus(false)` gives everything back.
+"""
 params = [
   { name = "focus", type = "boolean", doc = "Whether the page has the keyboard." },
-  { name = "cursor", type = "boolean", optional = true, doc = "Whether it has the mouse too." },
+  { name = "cursor", type = "boolean", optional = true, doc = "Whether it has the mouse, with or without the keyboard." },
 ]
 
 [[extend.hook]]
