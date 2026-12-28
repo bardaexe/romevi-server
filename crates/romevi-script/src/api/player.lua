@@ -606,6 +606,7 @@ local function account(where, index, value)
     end
     return key
 end
+api.AccountKey = account
 
 local function balances(where, self)
     bank(where)

@@ -164,13 +164,19 @@ end)
 -- A vehicle's number plate: a resource's, or the one the game made, read back.
 reader('GetPlate', 'plate', nil)
 
+-- A plate's text, checked, in capitals.
+function api.Plate(where, index, text, name)
+    text = api.Arg(where, index, text, 'string', name):upper()
+    if #text < 1 or #text > MAX_PLATE or text:find('[^ -~]') then
+        api.Fail("%s: argument %d (%s) must be 1 to %d letters, digits, spaces or other printable ASCII characters, not '%s'",
+            where, index, name, MAX_PLATE, text)
+    end
+    return text
+end
+
 Vehicle:Method('SetPlate', function(self, text)
     local where = 'vehicle:SetPlate'
-    text = api.Arg(where, 1, text, 'string', 'text'):upper()
-    if #text < 1 or #text > MAX_PLATE or text:find('[^ -~]') then
-        api.Fail("%s: argument 1 (text) must be 1 to %d letters, digits, spaces or other printable ASCII characters, not '%s'",
-            where, MAX_PLATE, text)
-    end
+    text = api.Plate(where, 1, text, 'text')
     local found = api.State(self)
     if not found then return false, 'gone' end
     return api.Answer(where, E(where).setPlate(found.id, text))
@@ -201,23 +207,33 @@ local function partMask(where, list, name, count)
     return mask
 end
 
+-- The three lists of a condition as masks, those left out as `before` has them; and back.
+function api.BrokenParts(where, condition, before)
+    local masks = {}
+    for i, part in ipairs(PARTS) do
+        local list = condition[part[1]]
+        masks[i] = list == nil and before[i] or partMask(where, list, part[1], part[2])
+    end
+    return masks
+end
+
+function api.BrokenLists(condition, masks)
+    for i, part in ipairs(PARTS) do condition[part[1]] = partNumbers(masks[i], part[2]) end
+    return condition
+end
+
 Vehicle:Method('GetCondition', function(self)
     local masks = { 0, 0, 0 }
     local found = api.State(self)
     if found then masks = { E('vehicle:GetCondition').condition(found.id) } end
-    local condition = {}
-    for i, part in ipairs(PARTS) do condition[part[1]] = partNumbers(masks[i], part[2]) end
-    return condition
+    return api.BrokenLists({}, masks)
 end)
 
 Vehicle:Method('SetCondition', function(self, condition)
     local where = 'vehicle:SetCondition'
     api.Arg(where, 1, condition, 'table', 'condition')
-    local masks, known = {}, {}
-    for i, part in ipairs(PARTS) do
-        masks[i] = partMask(where, condition[part[1]], part[1], part[2])
-        known[part[1]] = true
-    end
+    local masks, known = api.BrokenParts(where, condition, { 0, 0, 0 }), {}
+    for _, part in ipairs(PARTS) do known[part[1]] = true end
     for key in pairs(condition) do
         if not known[key] then
             api.Fail('%s: a condition has doorsOff, tyresBurst and windowsGone, not %s', where, tostring(key))
@@ -381,22 +397,29 @@ local function lookHash(where, index, value, name)
     return value & 0xFFFFFFFF
 end
 
-Vehicle:Method('SetParts', function(self, look)
-    local where = 'vehicle:SetParts'
-    api.Arg(where, 1, look, 'table', 'parts')
+-- A table of a version and parts (VehicleParts), checked: the version's hash (0: none given)
+-- and the parts' hashes, each once.
+function api.VehicleParts(where, index, look)
+    api.Arg(where, index, look, 'table', 'parts')
     for key in pairs(look) do
         if key ~= 'preset' and key ~= 'parts' then api.Unknown('A vehicle parts option', key, { 'preset', 'parts' }) end
     end
-    local preset = look.preset ~= nil and lookHash(where, 1, look.preset, 'preset') or 0
+    local preset = look.preset ~= nil and lookHash(where, index, look.preset, 'preset') or 0
     local parts, seen = {}, {}
-    for i, part in ipairs(api.Arg(where, 1, look.parts, 'table?', 'parts') or {}) do
-        local hash = lookHash(where, 1, part, 'parts')
+    for i, part in ipairs(api.Arg(where, index, look.parts, 'table?', 'parts') or {}) do
+        local hash = lookHash(where, index, part, 'parts')
         if not seen[hash] then
             seen[hash] = true
             parts[#parts + 1] = hash
         end
         if i > MAX_PARTS then api.Fail('%s: at most %d parts', where, MAX_PARTS) end
     end
+    return preset, parts
+end
+
+Vehicle:Method('SetParts', function(self, look)
+    local where = 'vehicle:SetParts'
+    local preset, parts = api.VehicleParts(where, 1, look)
     if preset == 0 and #parts == 0 then
         api.Fail('%s: give a preset or a part (ClearParts takes them away)', where)
     end

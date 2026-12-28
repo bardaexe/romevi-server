@@ -55,9 +55,25 @@ pub(crate) const PLACES: [(&str, bool); 20] = [
 ];
 
 /// The game systems, each its own switch, with its default: the list the game reads too. Each
-/// is in [`SETTINGS`].
+/// is in [`SETTINGS`], except [`RESOURCES_ONLY`].
 pub(crate) const SYSTEMS: [(&str, bool); romevi_session::features::SYSTEMS.len()] =
     romevi_session::features::SYSTEMS;
+
+/// The game systems without a setting: the game's own unless a resource changes them for a player
+/// or a bucket.
+const RESOURCES_ONLY: [&str; 1] = ["stamina"];
+
+/// Whether the owner has a setting for game system `name`.
+const fn owner_sets(name: &str) -> bool {
+    let mut index = 0;
+    while index < RESOURCES_ONLY.len() {
+        if same_text(RESOURCES_ONLY[index], name) {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
 
 /// The game system of the game's own money HUD: off while the server keeps no money
 /// (`set money_enabled off`), whatever the owner or a resource set.
@@ -73,7 +89,7 @@ pub(crate) const WORLD_EVENTS: (&str, bool) = ("world_events", false);
 const OTHER_SWITCHES: usize = 3;
 
 /// How many settings this module has.
-const SWITCHES: usize = PLACES.len() + OTHER_SWITCHES + SYSTEMS.len();
+const SWITCHES: usize = PLACES.len() + OTHER_SWITCHES + SYSTEMS.len() - RESOURCES_ONLY.len();
 
 /// The switches of the map, of each place type, of the activities, of the street events and of
 /// each game system, as settings, in the order the console and the reference show them.
@@ -86,10 +102,12 @@ pub(crate) const SETTINGS: [Setting; SWITCHES] = {
     }
     list[1 + PLACES.len()] = switch(ACTIVITIES, place(WORLD, ACTIVITIES.0));
     list[2 + PLACES.len()] = switch(WORLD_EVENTS, place(EVENTS_TABLE, "enabled"));
-    let mut system = 0;
+    let (mut system, mut at) = (0, OTHER_SWITCHES + PLACES.len());
     while system < SYSTEMS.len() {
-        list[OTHER_SWITCHES + PLACES.len() + system] =
-            switch(SYSTEMS[system], system_place(SYSTEMS[system].0));
+        if owner_sets(SYSTEMS[system].0) {
+            list[at] = switch(SYSTEMS[system], system_place(SYSTEMS[system].0));
+            at += 1;
+        }
         system += 1;
     }
     list
@@ -236,6 +254,7 @@ impl Features {
         let switch = |(name, default): (&str, bool)| {
             convars
                 .get(name)
+                .filter(|_| owner_sets(name))
                 .and_then(|value| crate::config::switch(value))
                 .unwrap_or(default)
         };
@@ -360,7 +379,8 @@ mod tests {
         let names = [MAP_REVEALED.0, ACTIVITIES.0, WORLD_EVENTS.0]
             .into_iter()
             .chain(PLACES.map(|(name, _)| name))
-            .chain(SYSTEMS.map(|(name, _)| name));
+            .chain(SYSTEMS.map(|(name, _)| name))
+            .filter(|name| owner_sets(name));
         let base = Features::default();
         for name in names {
             let default = crate::world::default_of(name).is_none_or(|default| default == "on");
@@ -431,6 +451,7 @@ mod tests {
             .into_iter()
             .chain(PLACES.map(|(name, _)| name))
             .chain(SYSTEMS.map(|(name, _)| name))
+            .filter(|name| owner_sets(name))
         {
             let setting = crate::world::setting(name).unwrap_or_else(|| panic!("{name}"));
             assert_eq!(setting.takes, Takes::Switch, "{name}");
@@ -470,7 +491,7 @@ mod tests {
         let features = Features::default();
         for (name, default) in SYSTEMS {
             assert_eq!(features.switch(name), Some(default), "{name}");
-            if follows::follows(name) {
+            if follows::follows(name) || !owner_sets(name) {
                 continue;
             }
             assert_eq!(
@@ -495,6 +516,18 @@ mod tests {
         assert_eq!(set.switch("police"), Some(true));
         assert_eq!(set.switch("money_hud"), Some(false));
         assert_eq!(set.switch("map_revealed"), None);
+    }
+
+    #[test]
+    fn stamina_is_the_game_s_own_unless_a_resource_changes_it() {
+        let owner = Features::from_convars(&convars(&[("stamina", "off")]));
+        assert_eq!(owner.switch("stamina"), Some(true));
+        assert!(crate::world::setting("stamina").is_none());
+        let theirs = owner.with(&Overrides::from([(overridable("stamina").unwrap(), false)]));
+        assert_eq!(theirs.switch("stamina"), Some(false));
+        // The story's doors are always open: nothing names a switch for them.
+        assert_eq!(overridable("story_door_locks"), None);
+        assert!(crate::world::setting("story_door_locks").is_none());
     }
 
     #[test]

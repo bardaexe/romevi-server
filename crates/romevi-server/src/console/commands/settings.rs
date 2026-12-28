@@ -10,7 +10,8 @@ use crate::{
     app::Hub,
     config::{
         Command, MAX_HOSTNAME, MAX_VARIABLE_NAME, MAX_VARIABLE_VALUE, MAX_VARIABLES, MIN_SLOTS,
-        Param, Runs, Table, valid_hostname, valid_variable_name, valid_variable_value,
+        Param, Runs, Table, retired_setting, valid_hostname, valid_variable_name,
+        valid_variable_value,
     },
 };
 use romevi_script::ParamKind;
@@ -161,6 +162,10 @@ pub(super) fn set(shared: &Arc<Hub>, name: Option<&str>, value: &str) {
     let value = (!value.is_empty()).then_some(value);
     if let Some(how) = REGISTRY.only_at_start(name) {
         return fail(&how);
+    }
+    if let Some(says) = retired_setting(name) {
+        warn!("setting", "{name}: {says}");
+        return;
     }
     match (name, value) {
         ("sv_hostname", _) => hostname(shared, value.unwrap_or_default()),
@@ -333,6 +338,22 @@ pub(in crate::console) fn shown(shared: &Hub, name: &str, value: &str) -> String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_setting_that_is_gone_is_said_and_kept_nowhere() {
+        let server = crate::Server::bind(crate::ServerOptions {
+            listen: "127.0.0.1:0".parse().unwrap(),
+            capacity: 4,
+            key: String::new(),
+        })
+        .unwrap();
+        for name in ["stamina", "story_door_locks", "character_wheel"] {
+            assert!(retired_setting(name).is_some());
+            set(&server.shared, Some(name), "on");
+            assert!(server.shared.convars.read().unwrap().get(name).is_none());
+        }
+        assert_eq!(retired_setting("health_hud"), None);
+    }
 
     #[test]
     fn a_setting_that_follows_another_says_so_until_it_is_set() {

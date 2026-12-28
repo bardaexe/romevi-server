@@ -50,9 +50,8 @@ only a few vehicle parts, liveries and wheels. No paint was locked at all, so
 
 ## Doors
 
-The doors the story keeps locked are open by default too, with a switch of their own that works
-the other way round, because it is about the locks: `story_door_locks = true` under `[game]` gives the story's
-locks back. A door a resource locks stays locked either way. About one locked door in ten is held
+The doors the story keeps locked are always open on a server; there is no switch for it. A door a
+resource locks with the `Door` class stays locked. About one locked door in ten is held
 shut by the game in another way and may stay shut. See
 [Deaths and doors](server-toml.md#game-systems).
 

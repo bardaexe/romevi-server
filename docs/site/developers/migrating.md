@@ -24,6 +24,8 @@ The protocol is the same, so older games go on playing on a newer server.
 | [`Timer.ServerNow`](ref:function/Timer.ServerNow@ingame) | New: one clock the server and every player's game share | Use it for countdowns every player sees alike |
 | [`Drivetrain.Read`](ref:function/Drivetrain.Read) | New, in an in-game function: a car's gears | Use it for a gear display ([Gears](vehicles.md#gears-in-a-players-game)) |
 | Door and window natives | Refused until the car's model is loaded | Try again a moment later ([Natives](natives.md)) |
+| `Server.GetSetting('stamina')` | Nil: the owner has no such setting any more | Nothing: `SetGameSystem('stamina', ...)` and `IsGameSystemEnabled('stamina')` work as before |
+| `SetGameSystem('story_door_locks', ...)` | An unknown name, so an error: the story's doors are always open | Take the call out; lock the doors you want locked with [`Door`](ref:class/Door) |
 
 ## Since protocol 40: what natives take
 
@@ -58,6 +60,7 @@ radians ([Natives](natives.md)). A plain `player:Notify` shows the game's help b
 | [`player:TakePhoto`](ref:method/Player:TakePhoto) | Needs `permissions { screenshots = '...' }`; the player allows it in their launcher before they join. A refusal reads `the player did not allow screenshots` | Name it, with the reason ([Screenshots of players](captures.md)) |
 | [`player:RecordVoice`](ref:method/Player:RecordVoice), [`Recording`](ref:class/Recording) | New: a recording of a player's microphone into a file of your resource's, if the player allowed it before they joined | Use it for voicemails and reports ([Recordings of players](recordings.md)) |
 | [`player:RecordScreen`](ref:method/Player:RecordScreen) | New: a recording of a player's game into an MP4 file of your resource's, if the player allowed it before they joined | Use it for replays and reports ([Recordings of players](recordings.md#recording-the-game)) |
+| [`PersonalVehicle`](ref:class/PersonalVehicle) | New: vehicles players own, kept by the server over restarts; given, called, delivered and put away by resources | Use it instead of a table of your own ([Personal vehicles](personal-vehicles.md)) |
 | [`VoicePlayback`](ref:class/VoicePlayback) | New: a voice recording played to players through voice, placed or to chosen players | Use it to play a voicemail or a radio message ([Playing a recording](voice.md#playing-a-recording)) |
 | [`player:GetProfile`](ref:method/Player:GetProfile) | `screenshots` is no field any more: naming it is an error | Take it out |
 | [`player:GetProfile`](ref:method/Player:GetProfile) of `email` or `about` | An error in the script when the manifest does not name the field; a player who was not asked is answered at once, as refused | The same |

@@ -381,6 +381,16 @@ What follows from that:
 - A resource that ran `hostname` or `maxclients` with `Command.Run` needs the new names. Tell
   its author.
 
+## Settings that are gone
+
+| Key (console name) | Now |
+| --- | --- |
+| `game.stamina` (`stamina`) | Stamina is as in the game. A resource changes it for a player or a bucket: `SetGameSystem('stamina', false)` |
+| `game.story_door_locks` (`story_door_locks`) | The doors the story keeps locked are always open, except those a resource locks with the `Door` class |
+
+A line that still sets one, in your files or on the console, counts for nothing: the server starts
+as always and says so in the log, once for each line. Delete it when you like.
+
 ## This version listens on one UDP port
 
 Servers since protocol 21 speak over one port: everything (players' games, their launchers, voice

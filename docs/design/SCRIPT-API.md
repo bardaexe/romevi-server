@@ -2190,6 +2190,51 @@ of the resource's voice recordings through the voice relay, as a speaker no play
 `VoicePlayback.OnEnded(fn(playback, reason))` (`finished`, `stopped`, `missing`). At most 16 on
 the server and 4 a listener.
 
+### 3.50 `PersonalVehicle`
+
+A vehicle a player owns, in the world or put away. **New.** Server only. The server holds every one
+and keeps it by portal account in the world file (table `personal_vehicles`); every resource sees
+the same ones. One that is out is an ordinary `Vehicle`: no second sync, tank or hand-over. A game
+says nothing about one, so there is no packet for it.
+
+| Function | Returns | Meaning |
+| --- | --- | --- |
+| `PersonalVehicle.Add(owner, options)` | `PersonalVehicle?, reason?` | A new one, put away. `owner` is a `Player` or an account. `gone`, `full`. |
+| `PersonalVehicle.AddFrom(owner, vehicle, options?)` | `PersonalVehicle?, reason?` | A vehicle that stands in the world, which stays out. `gone`, `full`, `taken`, `street`, `destroyed`. |
+| `PersonalVehicle.Get(id)`, `.All()`, `.GetOf(owner)` | | One, all, an owner's. |
+| `PersonalVehicle.FromVehicle(vehicle)` | `PersonalVehicle?` | Whose vehicle this is. |
+
+| Property or method | Returns | Meaning |
+| --- | --- | --- |
+| `personal.Id`, `personal.Model` | `integer` | The id holds over restarts. |
+| `personal:GetInfo()` | `table?` | Everything in one table. |
+| `GetOwner`, `GetAccount`, `SetOwner(owner, options?)` | | Whose it is. |
+| `GetName`, `SetName`, `GetPlate`, `SetPlate`, `GetParts`, `SetParts` | | Its looks, changed in the world too. |
+| `GetState`, `SetState(state)`, `Repair()` | | Health, fuel, dirt, lock and what is broken, as last seen. |
+| `GetData(key)`, `GetAllData()`, `SetData(key, value)` | | Values of the resources' own; a trunk is one, the server does not know the game's. |
+| `GetAccess()`, `SetAccess(who)` | | `'everyone'`, `'owner'` or a list; the server refuses the seat to the others. |
+| `IsOut()`, `GetVehicle()`, `GetPosition()` | | Where it is, or was last seen. |
+| `Spawn(position, heading?, bucket?)` | `Vehicle?, reason?` | Out at once; nobody is asked. |
+| `Call()`, `Deliver(position, heading?, bucket?)` | `Promise` | Beside its owner, or to a place; `OnCalling` is asked. |
+| `Store()`, `Remove(options?)`, `ShowOnMap(options?)` | `boolean, reason?` | Put away; gone for good; its icon on the owner's map. |
+| `Exists()`, `IsPersisted()` | `boolean` | |
+
+| Hook | Handler | When |
+| --- | --- | --- |
+| `OnAdded`, `OnDestroyed` | `fn(personal)` | |
+| `OnRemoved` | `fn(personal, info, reason)` | `'removed'`, `'owner-left'`. |
+| `OnChanged` | `fn(personal, what)` | A script changed it; not for wear. |
+| `OnCalling` | `fn(personal, how)` | **Asks.** `'call'`, `'deliver'`. |
+| `OnCalled` | `fn(personal, vehicle, how)` | |
+| `OnStored` | `fn(personal, reason)` | `'stored'`, `'owner-left'`, `'gone'`. |
+
+- `persist = false` keeps one out of the world file; it goes with its owner, and `OnRemoved` hands
+  over everything for the resource's own database. A player without an account has only such ones.
+- At most 100 an owner, 10 of them out, 16 KB of data each. After a restart none is out.
+- The game's own personal vehicles are items of the story character's inventory. No native adds or
+  lists them, and in free roam the scripts that offer them do not run, so this class does not fill
+  them. The icon is a `Blip`.
+
 ## 4. Natives
 
 The game's own script functions. ROME VI's classes cover what the server keeps and decides; natives

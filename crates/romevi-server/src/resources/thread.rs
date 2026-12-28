@@ -110,6 +110,7 @@ fn finish(server: &Hub, host: &mut host::Host) {
     host.models_maintain(Instant::now());
     host.recordings_maintain(Instant::now());
     server.arrivals_maintain(Instant::now());
+    server.personal_vehicles_maintain(Instant::now());
     apply(server, host);
     respawn(server, host);
 }
@@ -221,6 +222,7 @@ fn handle(
 pub(super) fn shut_down(server: &Hub, host: &mut host::Host) {
     host.stop_all();
     apply(server, host);
+    server.close_personal_vehicles();
     publish(server, host);
 }
 

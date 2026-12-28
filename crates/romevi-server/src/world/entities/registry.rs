@@ -4,6 +4,7 @@
 //! The registry: every entity by id, made, changed, indexed and removed.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::Arc;
 use std::time::Instant;
 
 use romevi_session::PlayerId;
@@ -156,6 +157,7 @@ impl Registry {
                 track: Default::default(),
                 watch: Default::default(),
                 fastened: false,
+                admitted: None,
             },
         );
         Ok(id)
@@ -451,6 +453,13 @@ impl Registry {
     pub(crate) fn set_locked(&mut self, id: EntityId, locked: bool) -> Result<(), Refusal> {
         self.entities.get_mut(&id).ok_or(Refusal::Unknown)?.locked = locked;
         Ok(())
+    }
+
+    /// Who may take a seat of `id` from now on; whoever sits in it stays. Nothing when it is gone.
+    pub(crate) fn admit(&mut self, id: EntityId, admitted: Option<Arc<BTreeSet<String>>>) {
+        if let Some(entity) = self.entities.get_mut(&id) {
+            entity.admitted = admitted;
+        }
     }
 
     /// A resource sets an entity's orphan mode (`SetEntityOrphanMode`).

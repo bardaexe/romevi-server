@@ -33,6 +33,21 @@ const RETIRED: &[Retired] = &[
         name: "directory_endpoint",
         says: "it was removed and counts for nothing; the address of the list this server reports to is server_list under [network] now",
     },
+    Retired {
+        table: None,
+        name: "stamina",
+        says: "it is no longer a setting: stamina is as in the game, and a resource changes it with SetGameSystem; this line counts for nothing and can be deleted",
+    },
+    Retired {
+        table: None,
+        name: "story_door_locks",
+        says: "it is no longer a setting: the doors the story keeps locked are always open, except those a resource locks; this line counts for nothing and can be deleted",
+    },
+    Retired {
+        table: None,
+        name: "character_wheel",
+        says: "it is no longer a setting: the story's character wheel is always disabled; this line counts for nothing and can be deleted",
+    },
 ];
 
 /// What the log says of `name`, written in the table at `path`, when it is a key that is gone.
@@ -40,5 +55,14 @@ pub(super) fn retired(path: &str, name: &str) -> Option<&'static str> {
     RETIRED
         .iter()
         .find(|gone| gone.name == name && gone.table.is_none_or(|table| table == path))
+        .map(|gone| gone.says)
+}
+
+/// What the console says of `name`, set there, when it was the console's name of a setting that is
+/// gone.
+pub(crate) fn retired_setting(name: &str) -> Option<&'static str> {
+    RETIRED
+        .iter()
+        .find(|gone| gone.name == name && gone.table.is_none())
         .map(|gone| gone.says)
 }

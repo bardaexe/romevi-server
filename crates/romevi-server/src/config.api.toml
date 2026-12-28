@@ -950,89 +950,6 @@ summary = "The emote wheel in every player's game. Off: the key that opens it do
 example = "off"
 
 [[setting]]
-name = "stunt_jumps"
-summary = "The game's stunt jumps in every player's game. Off: a jump does not trigger, and their icons leave the map."
-example = "off"
-
-[[setting]]
-name = "collectibles"
-summary = "The collectibles' icons on every player's map. Off: their icons leave the map."
-example = "off"
-
-[[setting]]
-name = "photo_ops"
-summary = "The photo spots' icons on every player's map. Off: their icons leave the map."
-example = "off"
-
-[[setting]]
-name = "police_incidents"
-summary = "The game's own police life in every player's game: incidents, investigations and police that appear on their own. Off: the game is told to start none."
-description = "Each game is told on its own, and the streets are shared: what one game's police do is not shared with the others either way."
-example = "off"
-
-[[setting]]
-name = "police"
-summary = "The game's wanted level and police chases. Off (the default): no player is ever wanted. On: each player's game runs its own police, which is not shared with the other players."
-description = "With police off, resources decide what a crime costs (money, a team, a respawn). On gives each game the game's own wanted level and chases; other players do not see that player's police and the server does not know their wanted level."
-example = "on"
-see = ["ref:setting/arrest_release"]
-
-[[setting]]
-name = "arrest_release"
-summary = "Whether an arrested player is let go. On (the default): 5 seconds after the arrest they can move again, without stars. Off: they stay arrested until a resource lets them go."
-description = "It counts for an arrest by the game's own police (`police`) and by a ped a resource told to arrest someone. Cuffs a resource put on before the arrest stay on. Turn it off when a resource decides what comes after an arrest, such as a jail."
-example = "off"
-see = ["ref:setting/police"]
-
-[[setting]]
-name = "robberies"
-summary = "The game's own robberies (cash machines, stores, armored cars and the like) in every player's game. Off by default. Not yet active: it takes effect when the game's robberies can run on a server in a later update."
-example = "on"
-
-[[setting]]
-name = "world_events_crimes"
-summary = "Street events that are crimes: muggings, robberies of passers-by, carjackings, gang attacks. Not yet active, as `world_events`."
-description = "A resource can set it for one player or one routing bucket with `SetGameSystem`."
-example = "off"
-see = ["ref:setting/world_events"]
-
-[[setting]]
-name = "world_events_encounters"
-summary = "Street events with strangers, accidents and oddities. Not yet active, as `world_events`."
-example = "off"
-see = ["ref:setting/world_events"]
-
-[[setting]]
-name = "world_events_police"
-summary = "Street events with police in them. They have officers of their own, so they are there with `police` off too. Not yet active, as `world_events`."
-example = "off"
-see = ["ref:setting/world_events"]
-
-[[setting]]
-name = "world_events_ambient"
-summary = "What the people and drivers on the streets do by themselves: run across the road, drive recklessly, commit crimes, be chased by police. Not yet active: the game does this whatever this says."
-example = "off"
-see = ["ref:setting/world_events"]
-
-[[setting]]
-name = "money_hud"
-summary = "The game's own cash and bank on every player's HUD. Off: both leave the HUD, for a server whose money is shown by its resources."
-description = "The cash and bank on the pause map's own pages are not changed. Each game hides them itself, so a player who joins sees the switch at once."
-example = "off"
-
-[[setting]]
-name = "health_hud"
-summary = "The game's own health bar on every player's HUD. Off: it leaves the HUD, for a server whose health is shown by its resources."
-description = "Health itself is not changed: players are still hurt, healed and killed as before. Each game hides the bar itself, so a player who joins sees the switch at once."
-example = "off"
-
-[[setting]]
-name = "stamina"
-summary = "The game's own stamina in every player's game. Off: stamina never runs out and its bar leaves the HUD."
-description = "On gives each player's character the game's own stamina again, as it was before the switch went off."
-example = "off"
-
-[[setting]]
 name = "game_hud"
 summary = "The game's own HUD in every player's game. Off: it leaves the screen whole, for a server whose resources draw their own."
 description = "Each game takes the HUD off itself and puts it back as it was when the switch is on again. The minimap is its own switch (`minimap`)."
@@ -1045,6 +962,25 @@ summary = "The game's minimap in every player's game. Off: it leaves the screen 
 description = "Each game takes the minimap off itself and puts it back as it was when the switch is on again."
 example = "off"
 see = ["ref:setting/game_hud", "ref:setting/minimap_auto_hide"]
+
+[[setting]]
+name = "minimap_auto_hide"
+summary = "Whether the minimap hides when a player stands still is each player's own choice in the game's settings. On (the default): it stays so. Off: your server keeps the minimap on for everyone."
+description = "A player who turned the minimap off in the game's settings keeps it off either way."
+example = "off"
+see = ["ref:setting/minimap"]
+
+[[setting]]
+name = "health_hud"
+summary = "The game's own health bar on every player's HUD. Off: it leaves the HUD, for a server whose health is shown by its resources."
+description = "Health itself is not changed: players are still hurt, healed and killed as before. Each game hides the bar itself, so a player who joins sees the switch at once."
+example = "off"
+
+[[setting]]
+name = "money_hud"
+summary = "The game's own cash and bank on every player's HUD. Off: both leave the HUD, for a server whose money is shown by its resources."
+description = "The cash and bank on the pause map's own pages are not changed. Each game hides them itself, so a player who joins sees the switch at once."
+example = "off"
 
 [[setting]]
 name = "death_system"
@@ -1074,24 +1010,42 @@ example = "off"
 see = ["ref:setting/death_system"]
 
 [[setting]]
-name = "minimap_auto_hide"
-summary = "Whether the minimap hides when a player stands still is each player's own choice in the game's settings. On (the default): it stays so. Off: your server keeps the minimap on for everyone."
-description = "A player who turned the minimap off in the game's settings keeps it off either way."
+name = "wasted_screen"
+summary = "The game's own Wasted screen, a part of the death screen (`death_system`): its text and its red screen while the player is dead. Off: neither is shown, and players still come back by themselves."
+description = "Counts only with `death_system` on. While it is hidden the game's whole HUD phase is skipped, so the minimap, the wheels and the pause menu are not drawn either until the player lives again; the death sound and the camera stay. Not checked in the game yet."
 example = "off"
-see = ["ref:setting/minimap"]
 
 [[setting]]
-name = "story_door_locks"
-summary = "The doors the game's story keeps locked. Off (the default): every game opens them, except the doors a resource locks with the `Door` class, which stay as the server says."
-description = "Turning it on again gives the opened doors their locks back. About one locked door in ten is held shut by the game in another way and may stay shut. Not checked in the game yet."
+name = "police"
+summary = "The game's wanted level and police chases. Off (the default): no player is ever wanted. On: each player's game runs its own police, which is not shared with the other players."
+description = "With police off, resources decide what a crime costs (money, a team, a respawn). On gives each game the game's own wanted level and chases; other players do not see that player's police and the server does not know their wanted level."
+example = "on"
+see = ["ref:setting/arrest_release"]
+
+[[setting]]
+name = "police_incidents"
+summary = "The game's own police life in every player's game: incidents, investigations and police that appear on their own. Off: the game is told to start none."
+description = "Each game is told on its own, and the streets are shared: what one game's police do is not shared with the others either way."
+example = "off"
+
+[[setting]]
+name = "arrest_release"
+summary = "Whether an arrested player is let go. On (the default): 5 seconds after the arrest they can move again, without stars. Off: they stay arrested until a resource lets them go."
+description = "It counts for an arrest by the game's own police (`police`) and by a ped a resource told to arrest someone. Cuffs a resource put on before the arrest stay on. Turn it off when a resource decides what comes after an arrest, such as a jail."
+example = "off"
+see = ["ref:setting/police"]
+
+[[setting]]
+name = "robberies"
+summary = "The game's own robberies (cash machines, stores, armored cars and the like) in every player's game. Off by default. Not yet active: it takes effect when the game's robberies can run on a server in a later update."
 example = "on"
 
 [[setting]]
-name = "talking_faces"
-summary = "Players' mouths move while they talk on voice. Off: faces stay as the game has them."
-description = "Each game plays the game's own talking clip on the face of every player whose voice it plays, and on its own player's while their voice goes out; nothing more goes over the network, and nobody sees a mouth move whose voice they do not hear. The clip is short and starts again while the player talks, so a mouth may move for up to a second and a half after they stopped. A held talk key without speech moves no mouth, loud noise does. The dead do not talk, and a face a resource animates with `PLAY_FACIAL_ANIM` is left alone for ten seconds. While a resource records a player's game, that game moves only the mouths of those whose voice is in the recording. A resource may turn it off for one player (`player:SetGameSystem`) or a bucket (`bucket:SetGameSystem`): that player's game then moves no face. Not checked in the game yet."
+name = "personal_vehicles"
+summary = "The game's own personal vehicles in every player's game. Off: the game holds its personal-vehicle system, as it holds the cash machines when `atms` is off."
+description = "Vehicles that resources give players (the class `PersonalVehicle`) are something else and work either way. What holding it takes away in free roam needs checking in the game. The game's own prompts to call, find and tow one and a trunk's loadout are switches of their own: `vehicle_call_prompt` and `trunk_prompt`."
 example = "off"
-see = ["ref:setting/voice_radius", "ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
+see = ["ref:class/PersonalVehicle", "ref:setting/vehicle_call_prompt"]
 
 [[setting]]
 name = "rentals"
@@ -1100,17 +1054,18 @@ description = "The game's story holds the rentals and free roam never releases t
 example = "off"
 
 [[setting]]
-name = "trunk_loot"
-summary = "The items the game stocks in cars' trunks in every player's game. Off: each car's stock trunk items are taken away, so players cannot pick up the game's own goods outside your server's economy."
-description = "Each game empties every car it has, a few at a time, and keeps doing so as new cars appear. A trunk still opens and its prompt still shows. Emptying a car is for good: turned on again, the cars already emptied stay empty, and cars the game makes afterwards are stocked as usual."
-example = "off"
+name = "reduced_vehicle_damage"
+summary = "The game's own reduced vehicle damage: the vehicle a player drives takes less damage and deforms less. Off by default: the game's normal damage. On or off, it is the same for everyone, and the player's own choice in the game's settings has no effect."
+description = "The row for it is not in the game's Settings screen while a player is on your server; their own choice counts again off it. A resource can set it for one player or one routing bucket. Not checked in the game yet."
+example = "on"
+see = ["ref:method/Player:SetGameSystem"]
 
 [[setting]]
-name = "body_loot"
-summary = "Searching people who are dead or knocked out, players and the game's own people alike. Off: nobody can, and the game offers no search of them."
-description = "Each game marks everyone who goes down as already searched, so no money and no item comes from them. The mark goes when they are up again, and when the setting is on again. Trunks have their own setting (`trunk_loot`), and `loot_prompt` hides the game's loot prompt everywhere, not only on bodies. Not checked in the game yet."
-example = "off"
-see = ["ref:setting/weapon_drops", "ref:setting/trunk_loot", "ref:setting/loot_prompt", "ref:method/Player:SetGameSystem"]
+name = "combat_roll"
+summary = "A dodge roll the game itself does not have. Off by default. On: a player who presses Jump while aiming rolls the way they move (or face), their aim kept, and the other players see them tumble."
+description = "The roll is a short glide of about a second. It stops at walls, glass, cars and people, at a step higher than 0.45 m, a drop deeper than 0.7 m and wherever the ground is not known, and a hit ends it. The tumble is the player's own pose, which the others see with the rest of it. A player's game learns its character's bones first, so Jump stays a jump for a few seconds after they join or change their look."
+example = "on"
+see = ["ref:method/Player:SetGameSystem"]
 
 [[setting]]
 name = "weapon_drops"
@@ -1198,10 +1153,64 @@ example = "off"
 see = ["ref:setting/world_loot", "ref:setting/register_loot", "ref:setting/money_from_game", "ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
 
 [[setting]]
-name = "personal_vehicles"
-summary = "The game's own personal vehicles in every player's game. Off: the game holds its personal-vehicle system, as it holds the cash machines when `atms` is off."
-description = "What holding it takes away in free roam needs checking in the game. The game's own prompts to call, find and tow one and a trunk's loadout are switches of their own: `vehicle_call_prompt` and `trunk_prompt`."
+name = "body_loot"
+summary = "Searching people who are dead or knocked out, players and the game's own people alike. Off: nobody can, and the game offers no search of them."
+description = "Each game marks everyone who goes down as already searched, so no money and no item comes from them. The mark goes when they are up again, and when the setting is on again. Trunks have their own setting (`trunk_loot`), and `loot_prompt` hides the game's loot prompt everywhere, not only on bodies. Not checked in the game yet."
 example = "off"
+see = ["ref:setting/weapon_drops", "ref:setting/trunk_loot", "ref:setting/loot_prompt", "ref:method/Player:SetGameSystem"]
+
+[[setting]]
+name = "trunk_loot"
+summary = "The items the game stocks in cars' trunks in every player's game. Off: each car's stock trunk items are taken away, so players cannot pick up the game's own goods outside your server's economy."
+description = "Each game empties every car it has, a few at a time, and keeps doing so as new cars appear. A trunk still opens and its prompt still shows. Emptying a car is for good: turned on again, the cars already emptied stay empty, and cars the game makes afterwards are stocked as usual."
+example = "off"
+
+[[setting]]
+name = "collectibles"
+summary = "The collectibles' icons on every player's map. Off: their icons leave the map."
+example = "off"
+
+[[setting]]
+name = "photo_ops"
+summary = "The photo spots' icons on every player's map. Off: their icons leave the map."
+example = "off"
+
+[[setting]]
+name = "stunt_jumps"
+summary = "The game's stunt jumps in every player's game. Off: a jump does not trigger, and their icons leave the map."
+example = "off"
+
+[[setting]]
+name = "world_events_crimes"
+summary = "Street events that are crimes: muggings, robberies of passers-by, carjackings, gang attacks. Not yet active, as `world_events`."
+description = "A resource can set it for one player or one routing bucket with `SetGameSystem`."
+example = "off"
+see = ["ref:setting/world_events"]
+
+[[setting]]
+name = "world_events_encounters"
+summary = "Street events with strangers, accidents and oddities. Not yet active, as `world_events`."
+example = "off"
+see = ["ref:setting/world_events"]
+
+[[setting]]
+name = "world_events_police"
+summary = "Street events with police in them. They have officers of their own, so they are there with `police` off too. Not yet active, as `world_events`."
+example = "off"
+see = ["ref:setting/world_events"]
+
+[[setting]]
+name = "world_events_ambient"
+summary = "What the people and drivers on the streets do by themselves: run across the road, drive recklessly, commit crimes, be chased by police. Not yet active: the game does this whatever this says."
+example = "off"
+see = ["ref:setting/world_events"]
+
+[[setting]]
+name = "talking_faces"
+summary = "Players' mouths move while they talk on voice. Off: faces stay as the game has them."
+description = "Each game plays the game's own talking clip on the face of every player whose voice it plays, and on its own player's while their voice goes out; nothing more goes over the network, and nobody sees a mouth move whose voice they do not hear. The clip is short and starts again while the player talks, so a mouth may move for up to a second and a half after they stopped. A held talk key without speech moves no mouth, loud noise does. The dead do not talk, and a face a resource animates with `PLAY_FACIAL_ANIM` is left alone for ten seconds. While a resource records a player's game, that game moves only the mouths of those whose voice is in the recording. A resource may turn it off for one player (`player:SetGameSystem`) or a bucket (`bucket:SetGameSystem`): that player's game then moves no face. Not checked in the game yet."
+example = "off"
+see = ["ref:setting/voice_radius", "ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
 
 [[setting]]
 name = "vehicle_call_prompt"
@@ -1324,19 +1333,6 @@ description = "Checked again every second while off; on again, it is switched ba
 example = "off"
 
 [[setting]]
-name = "wasted_screen"
-summary = "The game's own Wasted screen, a part of the death screen (`death_system`): its text and its red screen while the player is dead. Off: neither is shown, and players still come back by themselves."
-description = "Counts only with `death_system` on. While it is hidden the game's whole HUD phase is skipped, so the minimap, the wheels and the pause menu are not drawn either until the player lives again; the death sound and the camera stay. Not checked in the game yet."
-example = "off"
-
-[[setting]]
-name = "combat_roll"
-summary = "A dodge roll the game itself does not have. Off by default. On: a player who presses Jump while aiming rolls the way they move (or face), their aim kept, and the other players see them tumble."
-description = "The roll is a short glide of about a second. It stops at walls, glass, cars and people, at a step higher than 0.45 m, a drop deeper than 0.7 m and wherever the ground is not known, and a hit ends it. The tumble is the player's own pose, which the others see with the rest of it. A player's game learns its character's bones first, so Jump stays a jump for a few seconds after they join or change their look."
-example = "on"
-see = ["ref:method/Player:SetGameSystem"]
-
-[[setting]]
 name = "unlock_weapons"
 summary = "Every weapon, weapon kit and weapon variant, open to every player from the start instead of locked behind the story's progress. Off: the game's own locks count again."
 description = "On a server the story never runs, so with this off what a new game keeps locked stays locked, unless a resource opens it for a player or a bucket. It changes what the game's own lists offer (its shops, its wheel, its wardrobe); it opens no shop and gives nobody anything. What comes with a paid edition of the game is not opened."
@@ -1419,13 +1415,6 @@ summary = "The radio station and the songs and shows the game's story adds later
 description = "A new game has 22 stations on its radio wheel and keeps one more, and part of what most stations play, for later in the story. Each game opens them itself in the server's world and locks exactly those again when the setting is off or the player leaves. A game whose save requests are not refused opens nothing. A show may talk about things that happen in the story. The server's own station (`radio_station_url`) is not affected. Not checked in the game yet."
 example = "off"
 see = ["ref:setting/radio_station_url", "ref:method/Player:SetGameSystem", "ref:method/Bucket:SetGameSystem"]
-
-[[setting]]
-name = "reduced_vehicle_damage"
-summary = "The game's own reduced vehicle damage: the vehicle a player drives takes less damage and deforms less. Off by default: the game's normal damage. On or off, it is the same for everyone, and the player's own choice in the game's settings has no effect."
-description = "The row for it is not in the game's Settings screen while a player is on your server; their own choice counts again off it. A resource can set it for one player or one routing bucket. Not checked in the game yet."
-example = "on"
-see = ["ref:method/Player:SetGameSystem"]
 
 [[setting]]
 name = "radio_station_url"

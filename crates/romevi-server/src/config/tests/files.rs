@@ -250,3 +250,22 @@ fn a_key_that_is_gone_is_said_and_stops_nothing() {
 fn a_gone_key_in_another_table_is_unknown() {
     assert_eq!(problems_of("[server]\nautomatic = true").len(), 1);
 }
+
+/// A file of the build before may still name the switches that are gone: the server starts, and
+/// the log says of each line once that it counts for nothing.
+#[test]
+fn switches_that_are_gone_are_said_and_stop_nothing() {
+    let text = "[game]\nstamina = false\nstory_door_locks = true\ncharacter_wheel = true\npolice = true\n\
+        [variables]\nstamina = \"off\"\n";
+    let folder = Scratch::with(&[(CONFIG_FILE, text)]);
+    let settings = folder.load().unwrap();
+    assert_eq!(settings.convars, [("police".to_owned(), "on".to_owned())]);
+    let reading = files::read(&REGISTRY, &folder.0, &folder.0.join(CONFIG_FILE), true);
+    assert_eq!(reading.notes.len(), 4);
+    assert!(reading.notes[0].starts_with("server.toml:2:1: stamina: it is no longer a setting"));
+    assert!(
+        reading.notes[1].contains("always open"),
+        "{:?}",
+        reading.notes
+    );
+}

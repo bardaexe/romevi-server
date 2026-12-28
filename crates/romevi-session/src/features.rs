@@ -26,10 +26,10 @@ const MAX_NAMES: usize = 256;
 const MAX_NAME: usize = 64;
 
 /// Every game system by its setting's name, with its default: what a game takes for a system
-/// the server does not name, and the server's list of settings. A new system is a new entry
-/// here, not a change of the wire. The five `..._loot` systems after `world_loot` follow it on the
+/// the server does not name, and the server's list of settings (`stamina` has none: only a
+/// server's resources change it). A new system is a new entry here, not a change of the wire. The five `..._loot` systems after `world_loot` follow it on the
 /// server while nothing sets them; a game is told each as it is to be.
-pub const SYSTEMS: [(&str, bool); 71] = [
+pub const SYSTEMS: [(&str, bool); 70] = [
     ("phone", true),
     ("phone_camera", true),
     ("weapon_wheel", true),
@@ -98,7 +98,6 @@ pub const SYSTEMS: [(&str, bool); 71] = [
     ("death_system", true),
     ("death_filter", true),
     ("minimap_auto_hide", true),
-    ("story_door_locks", false),
     ("talking_faces", true),
     ("arrest_release", true),
 ];

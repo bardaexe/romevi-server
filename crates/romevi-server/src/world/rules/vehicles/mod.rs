@@ -18,6 +18,7 @@ pub(crate) mod fuel;
 #[cfg(test)]
 mod fuel_tests;
 pub(crate) mod held;
+pub(crate) mod owners;
 mod proposals;
 mod radio;
 mod resources;
