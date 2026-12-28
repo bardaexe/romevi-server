@@ -127909,7 +127909,12 @@
         "refused": null,
         "fully_documented": true,
         "docs_page": "docs/natives/PATH.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Print how many points the route to the player's waypoint has",
+            "lua": "Command.Register('routepoints', function(player)\n    if not player then return end\n    -- GPS slot 0 holds the route to the player's waypoint.\n    local count = player.Native.Await.Path._GET_POINTS_COUNT_OF_ROUTE_IN_GPS_SLOT(0)\n    print(count)\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_GET_POINT_OF_ROUTE_IN_GPS_SLOT",
@@ -127938,7 +127943,12 @@
         "refused": null,
         "fully_documented": true,
         "docs_page": "docs/natives/PATH.md",
-        "examples": []
+        "examples": [
+          {
+            "title": "Print the first point of the route to the player's waypoint",
+            "lua": "Command.Register('routestart', function(player)\n    if not player then return end\n    local index = Native.Struct(4):Set(0, 'int', 0)\n    local found, _, position = player.Native.Await.Path._GET_POINT_OF_ROUTE_IN_GPS_SLOT(0, index, Native.Out('vector3'))\n    if found then\n        print(position)\n    end\nend)\n"
+          }
+        ]
       },
       {
         "id": "ref:native/_GET_POSITION_BY_SIDE_OF_ROAD_USING_HEADING",
