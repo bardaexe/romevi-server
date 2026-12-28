@@ -196,7 +196,8 @@ mod tests {
     use romevi_session::resource::{ResourceInfo, cache::CachedResource, cache::version_hash};
     use std::{collections::BTreeMap, time::Duration};
 
-    const MANIFEST: &[u8] = b"script 'main.lua'\npermissions { screenshots = 'For the gallery' }";
+    const MANIFEST: &[u8] =
+        b"scripts = ['main.lua']\npermissions = { screenshots = 'For the gallery' }";
 
     fn started(script: &str) -> Runtime {
         started_with(MANIFEST, script)
@@ -204,7 +205,7 @@ mod tests {
 
     fn started_with(manifest: &[u8], script: &str) -> Runtime {
         let files = BTreeMap::from([
-            ("manifest.lua".to_owned(), manifest.to_vec()),
+            ("manifest.toml".to_owned(), manifest.to_vec()),
             ("main.lua".to_owned(), script.as_bytes().to_vec()),
         ]);
         let bundle = CachedResource {
@@ -305,7 +306,7 @@ mod tests {
 
     #[test]
     fn a_resource_whose_manifest_does_not_name_screenshots_gets_an_error() {
-        let mut runtime = started_with(b"script 'main.lua'", SCRIPT);
+        let mut runtime = started_with(b"scripts = ['main.lua']", SCRIPT);
         runtime.command(0, "go", true).unwrap();
         let (photos, printed) = drained(&mut runtime);
         assert!(photos.is_empty(), "nothing goes to the game");

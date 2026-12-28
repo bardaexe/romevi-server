@@ -86,7 +86,7 @@ pub(crate) fn explain_syntax(error: Error, source: &[u8], compatible: bool) -> E
         )
     } else {
         format!(
-            "'{word}' is a keyword of Pluto: rename it, or put compatible_mode 'on' in the \
+            "'{word}' is a keyword of Pluto: rename it, or put compatible_mode = true in the \
              manifest to write this resource as plain Lua"
         )
     };
@@ -199,7 +199,7 @@ mod tests {
         assert_eq!(
             shown,
             "server.lua line 2: this is not valid Pluto: function arguments expected near \
-             '<eof>'. 'new' is a keyword of Pluto: rename it, or put compatible_mode 'on' in the \
+             '<eof>'. 'new' is a keyword of Pluto: rename it, or put compatible_mode = true in the \
              manifest to write this resource as plain Lua"
         );
         let shown = describe("chat", &explain_syntax(error(2), source, true));

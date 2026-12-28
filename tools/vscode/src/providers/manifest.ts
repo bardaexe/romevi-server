@@ -1,42 +1,31 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: MIT
 
-// The manifest (manifest.lua): completion of keys, of the resource's files
-// and of `compatible_mode`'s values, hover on keys, and the server's checks as diagnostics.
+// The manifest (manifest.toml): completion of the resource's files inside its lists, and the
+// server's checks as diagnostics. Its keys, their docs and the kinds of their values come from
+// the manifest's schema, through the TOML extension.
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { ManifestKey, Reference } from '../api';
 import { Definitions } from '../data';
-import { manifestKeyMarkdown } from '../docs';
-import { isManifestName, listFolder } from '../folders';
-import { COMPATIBLE_SUMMARY, checkManifest } from '../manifest/check';
-import { COMPATIBLE_MODE, COMPATIBLE_VALUES, ParsedManifest, parseManifest } from '../manifest/parse';
+import { MANIFEST_NAME, isManifestName, listFolder } from '../folders';
+import { checkManifest } from '../manifest/check';
+import { ownKeys } from '../manifest/parse';
 import { isScriptFile } from '../rules';
-import { Debouncer, docUrls, markdown, range, toDiagnostics } from '../vscodeUtil';
+import { Entry, entryAt, inside, readKeys } from '../toml/scan';
+import { Debouncer, range, toDiagnostics } from '../vscodeUtil';
 
-const MANIFEST: vscode.DocumentSelector = [{ language: 'lua', pattern: '**/manifest.lua' }];
-const MANIFEST_GLOB = '**/manifest.lua';
+const MANIFEST_GLOB = `**/${MANIFEST_NAME}`;
+const MANIFEST: vscode.DocumentSelector = [{ language: 'toml', pattern: MANIFEST_GLOB }];
 
-/** The snippet a key is inserted with. */
-function keySnippet(key: ManifestKey, name: string): vscode.SnippetString {
-  if (key.takes === 'list' && name.endsWith('s')) return new vscode.SnippetString(`${name} {\n\t'$1',\n}`);
-  if (key.takes === 'list' || key.takes === 'string') return new vscode.SnippetString(`${name} '$1'`);
-  return new vscode.SnippetString(`${name} '$1'`);
-}
-
-/** Which files a list's entries are, for completing them. */
-const FILE_LISTS: Record<string, (file: string) => boolean> = {
+const isPage = (file: string) => /\.html?$/i.test(file);
+/** Which files a key's names are, for completing them. */
+const FILE_KEYS: Record<string, (file: string) => boolean> = {
   scripts: isScriptFile,
-  script: isScriptFile,
   maps: isScriptFile,
-  map: isScriptFile,
   files: () => true,
-  file: () => true,
-  ui_page: (f) => /\.html?$/i.test(f),
-  dui_page: (f) => /\.html?$/i.test(f),
-  dui_pages: (f) => /\.html?$/i.test(f),
-  gfx_movie: (f) => /\.(gfx|swf)$/i.test(f),
-  gfx_movies: (f) => /\.(gfx|swf)$/i.test(f),
+  ui_page: isPage,
+  dui_pages: isPage,
+  gfx_movies: (file) => /\.(gfx|swf)$/i.test(file),
 };
 
 export class ManifestFeatures implements vscode.Disposable {
@@ -49,7 +38,6 @@ export class ManifestFeatures implements vscode.Disposable {
     const d = this.disposables;
     d.push(this.diagnostics);
     d.push(vscode.languages.registerCompletionItemProvider(MANIFEST, { provideCompletionItems: (doc, pos) => this.complete(doc, pos) }, "'", '"', '/'));
-    d.push(vscode.languages.registerHoverProvider(MANIFEST, { provideHover: (doc, pos) => this.hover(doc, pos) }));
     d.push(vscode.workspace.onDidOpenTextDocument((doc) => this.check(doc)));
     d.push(vscode.workspace.onDidChangeTextDocument((e) => this.debounce.run(e.document.uri.toString(), () => this.check(e.document))));
     d.push(definitions.onDidChange(() => {
@@ -67,10 +55,6 @@ export class ManifestFeatures implements vscode.Disposable {
     d.push(watcher.onDidCreate(recheck), watcher.onDidDelete(recheck));
     this.checkAll();
     void this.checkWorkspace();
-  }
-
-  private get ref(): Reference {
-    return this.definitions.reference;
   }
 
   /** Checks every manifest of the workspace, open or not, so problems show in the Problems view. */
@@ -96,7 +80,7 @@ export class ManifestFeatures implements vscode.Disposable {
   }
 
   private isManifest(doc: vscode.TextDocument): boolean {
-    return doc.languageId === 'lua' && isManifestName(path.basename(doc.uri.fsPath));
+    return doc.languageId === 'toml' && isManifestName(path.basename(doc.uri.fsPath));
   }
 
   check(document: vscode.TextDocument): void {
@@ -105,9 +89,8 @@ export class ManifestFeatures implements vscode.Disposable {
   }
 
   private checkText(uri: vscode.Uri, text: string, document?: vscode.TextDocument): void {
-    const parsed = parseManifest(text);
     const folder = uri.scheme === 'file' ? listFolder(path.dirname(uri.fsPath)) : undefined;
-    const findings = checkManifest(parsed, this.ref, folder);
+    const findings = checkManifest(text, this.definitions.reference, folder);
     if (document) {
       this.diagnostics.set(uri, toDiagnostics(document, findings));
     } else {
@@ -127,86 +110,28 @@ export class ManifestFeatures implements vscode.Disposable {
     }
   }
 
+  /** Inside the quotes of a key that names files: the resource's files of that kind. */
   private complete(document: vscode.TextDocument, position: vscode.Position): vscode.CompletionItem[] | undefined {
-    if (!this.isManifest(document)) return undefined;
-    const offset = document.offsetAt(position);
-    const parsed = parseManifest(document.getText());
-    const inString = this.stringAt(parsed, offset);
-    if (inString) {
-      if (inString.key === COMPATIBLE_MODE) {
-        const replace = range(document, inString.token.contentStart!, inString.token.contentEnd!);
-        return COMPATIBLE_VALUES.map((value) => {
-          const item = new vscode.CompletionItem(value, vscode.CompletionItemKind.EnumMember);
-          item.range = replace;
-          return item;
-        });
-      }
-      const accept = FILE_LISTS[inString.key];
-      if (!accept || document.uri.scheme !== 'file') return undefined;
-      const dir = path.dirname(document.uri.fsPath);
-      const replace = range(document, inString.token.contentStart!, inString.token.contentEnd!);
-      return listFolder(dir)
-        .files.filter((f) => !isManifestName(f) && accept(f))
-        .map((f) => {
-          const item = new vscode.CompletionItem(f, vscode.CompletionItemKind.File);
-          item.range = replace;
-          return item;
-        });
-    }
-    // A key: at the start of a line, a name being typed or nothing yet.
-    const line = document.lineAt(position.line).text.slice(0, position.character);
-    if (!/^\s*[A-Za-z_]*$/.test(line)) return undefined;
-    const word = document.getWordRangeAtPosition(position, /[A-Za-z_]+/);
-    const items: vscode.CompletionItem[] = [];
-    const seen = new Set<string>();
-    for (const key of this.ref.api.manifest) {
-      for (const name of [key.name, ...key.aliases]) {
-        if (seen.has(name)) continue;
-        seen.add(name);
-        const item = new vscode.CompletionItem(
-          { label: name, description: key.summary },
-          vscode.CompletionItemKind.Property,
-        );
-        item.insertText = keySnippet(key, name);
-        item.documentation = markdown(manifestKeyMarkdown(key, docUrls()));
-        item.sortText = `0${name}`;
-        if (word) item.range = word;
-        items.push(item);
-      }
-    }
-    if (!seen.has(COMPATIBLE_MODE)) {
-      // Definitions older than the key: the extension still knows it.
-      const item = new vscode.CompletionItem({ label: COMPATIBLE_MODE, description: COMPATIBLE_SUMMARY }, vscode.CompletionItemKind.Property);
-      item.insertText = new vscode.SnippetString(`${COMPATIBLE_MODE} '\${1|on,off|}'`);
-      item.sortText = `0${COMPATIBLE_MODE}`;
-      if (word) item.range = word;
-      items.push(item);
-    }
-    return items;
+    if (!this.isManifest(document) || document.uri.scheme !== 'file') return undefined;
+    const named = this.nameAt(document.getText(), document.offsetAt(position));
+    if (!named) return undefined;
+    const quoted = inside(document.getText(), named.entry);
+    return listFolder(path.dirname(document.uri.fsPath))
+      .files.filter((file) => !isManifestName(file) && named.accept(file))
+      .map((file) => {
+        const item = new vscode.CompletionItem(file, vscode.CompletionItemKind.File);
+        item.range = range(document, quoted.start, quoted.end);
+        return item;
+      });
   }
 
-  /** The quoted name at `offset`, and the key it is given to. */
-  private stringAt(parsed: ParsedManifest, offset: number) {
-    for (const call of parsed.calls) {
-      for (const value of call.values) {
-        for (const token of value.strings) {
-          if (offset >= token.contentStart! && offset <= token.contentEnd!) return { key: call.key, token };
-        }
-      }
-    }
-    return undefined;
-  }
-
-  private hover(document: vscode.TextDocument, position: vscode.Position): vscode.Hover | undefined {
-    if (!this.isManifest(document)) return undefined;
-    const offset = document.offsetAt(position);
-    const parsed = parseManifest(document.getText());
-    for (const call of parsed.calls) {
-      if (offset >= call.keyStart && offset <= call.keyEnd) {
-        const key = this.ref.manifestKeys.get(call.key);
-        if (!key) return undefined;
-        return new vscode.Hover(markdown(manifestKeyMarkdown(key, docUrls())), range(document, call.keyStart, call.keyEnd));
-      }
+  /** The quoted name at `offset`, and which files it may be. */
+  private nameAt(text: string, offset: number): { entry: Entry; accept: (file: string) => boolean } | undefined {
+    for (const key of ownKeys(readKeys(text))) {
+      const accept = FILE_KEYS[key.name];
+      const list = key.list ?? (key.text && { entries: [key.text], start: key.text.start, end: key.text.end });
+      const entry = entryAt(list, offset);
+      if (accept && entry) return { entry, accept };
     }
     return undefined;
   }

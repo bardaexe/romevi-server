@@ -1,18 +1,127 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The keys a manifest has: the ones that are gone, the closest one to a mistyped key, and
-//! what a value of each may be.
+//! The keys a manifest has and what each takes, the ones that are gone, the closest one to a
+//! mistyped key, and what an entry of each list may be.
 
 use romevi_session::nui;
 use romevi_session::resource::{check_name, check_path};
 
-/// What a key that is no more says instead of "unknown key".
-pub(super) fn gone(key: &str) -> Option<String> {
-    Some(match key {
-        "server_scripts" | "server_script" => {
-            format!("'{key}' is now '{}'", key.replacen("server_", "", 1))
+/// What a key takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Takes {
+    /// A list of names in quotes.
+    List(List),
+    /// One line of text for people.
+    Text,
+    /// The path of one HTML file.
+    Page,
+    /// `true` or `false`.
+    Switch,
+    /// A table: each permission's name with its reason.
+    Permissions,
+    /// A table for each file: `file` and `as`.
+    DataFiles,
+}
+
+/// The keys that take a list of names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum List {
+    Scripts,
+    Files,
+    Dependencies,
+    NeedsMods,
+    DuiPages,
+    GfxMovies,
+    UiSites,
+    Replace,
+    Maps,
+}
+
+impl List {
+    /// The key, as a manifest has it.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Scripts => "scripts",
+            Self::Files => "files",
+            Self::Dependencies => "dependencies",
+            Self::NeedsMods => "needs_mods",
+            Self::DuiPages => "dui_pages",
+            Self::GfxMovies => "gfx_movies",
+            Self::UiSites => "ui_sites",
+            Self::Replace => "replace",
+            Self::Maps => "maps",
         }
+    }
+
+    /// An entry, to show how the list is written.
+    pub(super) fn sample(self) -> &'static str {
+        match self {
+            Self::Scripts => "server.lua",
+            Self::Files => "data/items.json",
+            Self::Dependencies => "bank",
+            Self::NeedsMods => "benches",
+            Self::DuiPages => "ui/screen.html",
+            Self::GfxMovies => "hud/speed.gfx",
+            Self::UiSites => "https://cdn.example.com",
+            Self::Replace => "garage_sign.ztd",
+            Self::Maps => "maps/garage.lua",
+        }
+    }
+}
+
+/// How many keys a manifest has.
+const COUNT: usize = 16;
+
+/// Every key a manifest has, with what it takes.
+pub const TAKES: [(&str, Takes); COUNT] = [
+    ("description", Takes::Text),
+    ("author", Takes::Text),
+    ("version", Takes::Text),
+    ("scripts", Takes::List(List::Scripts)),
+    ("files", Takes::List(List::Files)),
+    ("dependencies", Takes::List(List::Dependencies)),
+    ("needs_mods", Takes::List(List::NeedsMods)),
+    ("ui_page", Takes::Page),
+    ("dui_pages", Takes::List(List::DuiPages)),
+    ("gfx_movies", Takes::List(List::GfxMovies)),
+    ("ui_sites", Takes::List(List::UiSites)),
+    ("permissions", Takes::Permissions),
+    ("replace", Takes::List(List::Replace)),
+    ("data_files", Takes::DataFiles),
+    ("maps", Takes::List(List::Maps)),
+    ("compatible_mode", Takes::Switch),
+];
+
+/// The names of [`TAKES`].
+pub const KEYS: [&str; COUNT] = {
+    let mut names = [""; COUNT];
+    let mut at = 0;
+    while at < COUNT {
+        names[at] = TAKES[at].0;
+        at += 1;
+    }
+    names
+};
+
+/// What the key `name` takes, when a manifest has it.
+pub(super) fn takes(name: &str) -> Option<Takes> {
+    let found = TAKES.iter().find(|(key, _)| *key == name);
+    found.map(|(_, takes)| *takes)
+}
+
+/// What is said of `key`, which a manifest does not have; `names` are those it may have meant.
+pub(super) fn unknown(key: &str, names: &[&str]) -> String {
+    gone(key).unwrap_or_else(|| match near(key, names.iter().copied()) {
+        Some(close) => format!("unknown key '{key}' (did you mean '{close}'?)"),
+        None => format!("unknown key '{key}'"),
+    })
+}
+
+/// What a key that is no more says instead of "unknown key".
+fn gone(key: &str) -> Option<String> {
+    Some(match key {
+        "server_scripts" | "server_script" => format!("'{key}' is now 'scripts'"),
         "shared_scripts" | "shared_script" => {
             format!("'{key}' is gone: list those scripts first in 'scripts'")
         }
@@ -39,7 +148,7 @@ pub(super) fn near<'a>(key: &str, names: impl IntoIterator<Item = &'a str>) -> O
         .map(|(_, name)| name)
 }
 
-pub(super) fn distance(a: &str, b: &str) -> usize {
+fn distance(a: &str, b: &str) -> usize {
     let b: Vec<char> = b.chars().collect();
     let mut row: Vec<usize> = (0..=b.len()).collect();
     for (i, ca) in a.chars().enumerate() {
@@ -56,26 +165,17 @@ pub(super) fn distance(a: &str, b: &str) -> usize {
     row[b.len()]
 }
 
-/// What a Lua value is, in a sentence.
-pub(super) fn kind(value: &mlua::Value) -> &'static str {
-    match value {
-        mlua::Value::Nil => "nothing (nil)",
-        mlua::Value::Boolean(_) => "a boolean",
-        mlua::Value::Integer(_) | mlua::Value::Number(_) => "a number",
-        mlua::Value::Table(_) => "a table",
-        mlua::Value::Function(_) => "a function",
-        _ => "a value of another kind",
-    }
-}
-
-/// One entry of a list, checked: why it cannot be used, if it cannot.
-pub(super) fn check(list: &str, value: &str) -> Result<(), String> {
+/// Whether `value` may be an entry of `list`, for the lists without a rule of their own in
+/// `reading`: why not, if not.
+pub(super) fn check(list: List, value: &str) -> Result<(), String> {
+    let name = list.name();
     match list {
-        "dependencies" => check_name(value).map_err(|why| format!("in `dependencies`, {why}")),
-        "needs_mods" => check_name(value).map_err(|why| format!("in `needs_mods`, {why}")),
-        "replace" => super::streamed::check_replace(value),
-        "maps" => super::streamed::check_map(value),
-        _ => check_path(value).map_err(|why| format!("in `{list}`, {why}")),
+        List::Dependencies | List::NeedsMods => {
+            check_name(value).map_err(|why| format!("in `{name}`, {why}"))
+        }
+        List::Replace => super::streamed::check_replace(value),
+        List::Maps => super::streamed::check_map(value),
+        _ => check_path(value).map_err(|why| format!("in `{name}`, {why}")),
     }
 }
 

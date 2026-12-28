@@ -20,7 +20,7 @@ fn resources_refuse_street_entities_by_model_and_by_event() {
     .unwrap();
     fixture.resource(
         "tidy",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         r#"
         Streets.SetModelAllowed(0x1111, false)
         Streets.SetModelAllowed(0x2222, false)

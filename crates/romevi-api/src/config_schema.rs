@@ -110,7 +110,8 @@ pub fn mods() -> anyhow::Result<String> {
     finish(root, "mods", "ROME VI server mods: mods.toml")
 }
 
-fn finish(mut root: Value, name: &str, title: &str) -> anyhow::Result<String> {
+/// The file of `root`: the schema the docs site serves as `name`.
+pub(crate) fn finish(mut root: Value, name: &str, title: &str) -> anyhow::Result<String> {
     root["$schema"] = DRAFT.into();
     root["$id"] = format!("{SCHEMAS}/{name}.json").into();
     root["title"] = title.into();
@@ -120,7 +121,7 @@ fn finish(mut root: Value, name: &str, title: &str) -> anyhow::Result<String> {
 }
 
 /// A table that takes the keys of its `properties` and no other.
-fn table() -> Value {
+pub(crate) fn table() -> Value {
     json!({ "type": "object", "properties": {}, "additionalProperties": false })
 }
 
@@ -134,7 +135,7 @@ fn put(root: &mut Value, path: &str, key: &str, schema: Value) -> anyhow::Result
     Ok(())
 }
 
-fn properties(table: &mut Value) -> anyhow::Result<&mut Map<String, Value>> {
+pub(crate) fn properties(table: &mut Value) -> anyhow::Result<&mut Map<String, Value>> {
     let properties = table.get_mut("properties").and_then(Value::as_object_mut);
     properties.context("a key is in a table that takes keys")
 }

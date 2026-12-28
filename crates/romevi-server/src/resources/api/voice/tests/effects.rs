@@ -60,7 +60,11 @@ const EFFECTS: &str = r#"
 /// A host with the script above and players 1 and 2, on a server whose voice is still off.
 fn host() -> (Fixture, crate::Server, Host) {
     let fixture = Fixture::new();
-    fixture.resource("fx", "script 'server.lua'", &format!("{SEEN}\n{EFFECTS}"));
+    fixture.resource(
+        "fx",
+        "scripts = ['server.lua']",
+        &format!("{SEEN}\n{EFFECTS}"),
+    );
     let server = crate::Server::bind(crate::ServerOptions {
         listen: "127.0.0.1:0".parse().unwrap(),
         capacity: 4,

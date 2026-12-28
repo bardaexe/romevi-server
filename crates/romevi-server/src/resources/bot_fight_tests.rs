@@ -56,7 +56,7 @@ fn join(server: &crate::Server, name: &str, fire: Option<Fire>) -> Bot {
 
 /// A development server that runs `script`.
 fn server(fixture: &Fixture, script: &str) -> crate::Server {
-    fixture.resource("fight", "script 'server.lua'", script);
+    fixture.resource("fight", "scripts = ['server.lua']", script);
     let server = crate::Server::bind_accounts(crate::ServerOptions {
         listen: "127.0.0.1:0".parse().unwrap(),
         capacity: 4,

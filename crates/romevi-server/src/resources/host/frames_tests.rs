@@ -93,13 +93,13 @@ fn a_focus_taken_back_reaches_the_resource_whose_page_it_was() {
     let fixture = Fixture::new();
     fixture.resource(
         "menu",
-        "script 'server.lua'\nui_page 'ui.html'\nfiles { 'ui.html' }",
+        "scripts = ['server.lua']\nui_page = 'ui.html'\nfiles = ['ui.html']",
         "Nui.OnFocusLost(function(player) seen('lost', player.Id) end)",
     );
     std::fs::write(fixture.0.join("menu/ui.html"), "<!doctype html>").unwrap();
     fixture.resource(
         "tools",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "Nui.OnFocusLost(function(player) seen('tools', player.Id) end)",
     );
     let mut host = fixture.host(&["menu", "tools"]);
@@ -144,7 +144,7 @@ fn a_page_hears_its_resource_s_last_message_when_the_server_closes() {
     let fixture = Fixture::new();
     fixture.resource(
         "menu",
-        "script 'server.lua'\nui_page 'ui.html'\nfiles { 'ui.html' }",
+        "scripts = ['server.lua']\nui_page = 'ui.html'\nfiles = ['ui.html']",
         "Resource.OnStopping(function(name)
             if name == Resource.Name then Nui.SendAll({ type = 'bye' }) end
         end)",
@@ -294,7 +294,7 @@ fn after_a_refresh_a_connected_player_s_game_has_the_in_game_functions_before_th
     let fixture = Fixture::new();
     fixture.resource(
         "mode",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "
         local Clock = InGameFunction(function(hour) while true do Thread.Wait(1000) end end)
         local Effects = InGameFunction(function(accuracy) return accuracy * 2 end)
@@ -401,7 +401,7 @@ fn a_resource_that_stops_gives_the_keyboard_back() {
     let fixture = Fixture::new();
     fixture.resource(
         "menu",
-        "script 'server.lua'\nui_page 'ui.html'\nfiles { 'ui.html' }",
+        "scripts = ['server.lua']\nui_page = 'ui.html'\nfiles = ['ui.html']",
         "Resource.OnStopping(function(name)
             if name ~= 'menu' then return end
             for _, player in ipairs(Player.All()) do Nui.SetFocus(player, true) end
@@ -409,7 +409,7 @@ fn a_resource_that_stops_gives_the_keyboard_back() {
         Command.Register('open', function(player) Nui.SetFocus(player, true) end)",
     );
     std::fs::write(fixture.0.join("menu/ui.html"), "<!doctype html>").unwrap();
-    fixture.resource("tools", "script 'server.lua'", "");
+    fixture.resource("tools", "scripts = ['server.lua']", "");
     let mut host = fixture.host(&["menu", "tools"]);
     assert!(host.failed.is_empty(), "{:?}", host.failed);
     host.players(vec![player(1)]);
@@ -438,7 +438,7 @@ fn a_run_a_game_lacks_the_function_of_is_sent_again_once() {
     let fixture = Fixture::new();
     fixture.resource(
         "mode",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "
         local Effects = InGameFunction(function(accuracy) return accuracy end)
         Command.Register('go', function(player)

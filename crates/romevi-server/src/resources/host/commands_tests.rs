@@ -12,7 +12,7 @@ fn only_admins_run_restricted_commands_and_every_player_gets_an_answer() {
     let fixture = Fixture::new();
     fixture.resource(
         "tools",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "
         Command.Register('heal', function(player) seen('healed') end, { restricted = true })
         Command.Register('wave', function(player) seen('waved') end)
@@ -74,7 +74,7 @@ fn resources_run_commands_and_change_aces_only_as_their_aces_allow() {
     let fixture = Fixture::new();
     fixture.resource(
         "oxlib",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "
         Command.Register('run', function(_, args, raw) Command.Run(raw:sub(5)) end)
         Command.Register('probe', function()
@@ -85,7 +85,7 @@ fn resources_run_commands_and_change_aces_only_as_their_aces_allow() {
     );
     fixture.resource(
         "tools",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "Command.Register('secret', function() seen('secret') end, { restricted = true })
          Command.Register('wave', function() seen('waved') end)
          Command.OnReply(function() seen('reply') end)",
@@ -201,12 +201,12 @@ fn what_a_command_returns_reaches_the_player_through_command_on_reply() {
     let fixture = Fixture::new();
     fixture.resource(
         "chat",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "Command.OnReply(function(player, text) seen('shown', player.Id, text) end)",
     );
     fixture.resource(
         "tools",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "Command.Register('hi', function(player) return 'hello ' .. player.Name end)
          Command.Register('slow', function(player) Thread.Wait(0) return player end)
          Command.Register('none', function() end)",
@@ -254,7 +254,7 @@ fn a_server_script_runs_a_command_as_the_player_who_typed_it() {
     // What the player typed comes from the chat's page.
     fixture.resource(
         "chat",
-        "script 'server.lua'\nui_page 'ui.html'\nfiles { 'ui.html' }",
+        "scripts = ['server.lua']\nui_page = 'ui.html'\nfiles = ['ui.html']",
         "
         Nui.OnCallback('typed', function(player, data) return player:RunCommand(data.line) end)
         Command.OnReply(function(player, text) seen('shown', player.Id, text) end)",
@@ -262,7 +262,7 @@ fn a_server_script_runs_a_command_as_the_player_who_typed_it() {
     std::fs::write(fixture.0.join("chat/ui.html"), "<!doctype html>").unwrap();
     fixture.resource(
         "tools",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "Command.Register('secret', function(player) seen('secret', player.Id) end, { restricted = true })
          Command.Register('wave', function(player) seen('waved', player.Id) end)",
     );

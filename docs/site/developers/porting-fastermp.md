@@ -54,17 +54,17 @@ files = ["ui/index.html", "ui/app.js"]
 dependencies = ["bank"]
 ```
 
-```lua
--- manifest.lua
-description 'Notes for the front desk'
-version '1.0'
-scripts { 'server.lua' }
-ui_page 'ui/index.html'
-files { 'ui/index.html', 'ui/app.js' }
-dependencies { 'bank' }
+```toml
+# manifest.toml
+description = "Notes for the front desk"
+version = "1.0"
+scripts = ["server.lua"]
+ui_page = "ui/index.html"
+files = ["ui/index.html", "ui/app.js"]
+dependencies = ["bank"]
 ```
 
-| `resource.toml` | `manifest.lua` | Note |
+| `resource.toml` | `manifest.toml` | Note |
 | --- | --- | --- |
 | `server_scripts` | [`scripts`](ref:manifest/scripts) | `.lua` files, each with its full path. |
 | `client_scripts` | none | See above. |
@@ -245,7 +245,7 @@ end)
 
 ## Checklist
 
-1. Write `manifest.lua`; rename `server.luau` to `server.lua` and take Luau's own syntax out.
+1. Write `manifest.toml`; rename `server.luau` to `server.lua` and take Luau's own syntax out.
 2. Move each `client.luau` handler to the server, an in-game function or the page.
 3. Replace `net.on` and `net.emit` pairs with one handler.
 4. Replace ids with `Player` objects, and `p.key` with `player.Account`.

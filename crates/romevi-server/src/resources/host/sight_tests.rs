@@ -34,7 +34,7 @@ fn sights(pairs: &[(u64, &[u64])]) -> Sights {
 
 /// A host with `script` running as resource `sight` and players 1 and 2.
 fn host(fixture: &Fixture, script: &str) -> Host {
-    fixture.resource("sight", "script 'server.lua'", script);
+    fixture.resource("sight", "scripts = ['server.lua']", script);
     let mut host = fixture.host(&["sight"]);
     host.players(vec![player(1), player(2)]);
     host.outgoing();

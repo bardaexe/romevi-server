@@ -1,9 +1,9 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: MIT
 
-// The two lists of a server's .toml file whose entries name something on disk: `include`, above
-// the first table, and `start` under [resources]. Everything else is the TOML extension's, from
-// the server's schema. A scanner, not a parser: a file with a mistake in it still gives what can
+// The keys of a .toml file with where they are, and the two lists of a server's file whose entries
+// name something on disk: `include`, above the first table, and `start` under [resources].
+// Everything else is the TOML extension's, from the schemas. A scanner, not a parser: a file with a mistake in it still gives what can
 // be read.
 
 /** One text in quotes: its value and where it is, the quotes included. */
@@ -20,13 +20,22 @@ export interface List {
   end: number;
 }
 
+/** One key and what it is given: a list, a text, or the word that is there (`true`, `5`). */
+export interface Key {
+  /** The table it is in, '' above the first. */
+  table: string;
+  name: string;
+  start: number;
+  end: number;
+  list?: List;
+  text?: Entry;
+  word?: string;
+}
+
 export interface ServerLists {
   include?: List;
   start?: List;
 }
-
-const INCLUDE = 'include';
-const START = 'resources.start';
 
 const ESCAPES: Record<string, string> = { b: '\b', t: '\t', n: '\n', f: '\f', r: '\r', e: '\x1b', '"': '"', '\\': '\\' };
 
@@ -59,7 +68,7 @@ function skipComment(text: string, at: number): number {
   return end < 0 ? text.length : end;
 }
 
-/** The list that begins at `at` (a `[`); the texts of lists inside it are not its own. */
+/** The list that begins at `at` (a `[`); the texts of lists and tables inside it are not its own. */
 function readList(text: string, at: number): List {
   const entries: Entry[] = [];
   let depth = 0;
@@ -72,8 +81,8 @@ function readList(text: string, at: number): List {
       if (depth === 1) entries.push(entry);
       i = Math.max(entry.end, i + 1);
     } else {
-      if (c === '[') depth++;
-      if (c === ']') depth--;
+      if (c === '[' || c === '{') depth++;
+      if (c === ']' || c === '}') depth--;
       i++;
       if (depth === 0) return { entries, start: at, end: i };
     }
@@ -104,9 +113,24 @@ function readKey(text: string, at: number): { name: string; end: number } {
   }
 }
 
-/** The lists of a server's file. */
-export function scan(text: string): ServerLists {
-  const lists: ServerLists = {};
+/** What follows a key's `=`, from `at`, and where it ends. */
+function readValue(text: string, at: number): Pick<Key, 'list' | 'text' | 'word'> & { after: number } {
+  if (text[at] === '[') {
+    const list = readList(text, at);
+    return { list, after: list.end };
+  }
+  if (text[at] === '"' || text[at] === "'") {
+    const entry = readString(text, at);
+    return { text: entry, after: Math.max(entry.end, at + 1) };
+  }
+  const word = /[^\s#]*/y;
+  word.lastIndex = at;
+  return { word: word.exec(text)![0], after: skipComment(text, at) };
+}
+
+/** Every key of the file, in the order written. */
+export function readKeys(text: string): Key[] {
+  const keys: Key[] = [];
   let table = '';
   let i = 0;
   while (i < text.length) {
@@ -117,27 +141,30 @@ export function scan(text: string): ServerLists {
       table = readKey(text, i + (text[i + 1] === '[' ? 2 : 1)).name;
       i = skipComment(text, i);
     } else {
-      const key = readKey(text, i);
-      const name = table ? `${table}.${key.name}` : key.name;
-      i = key.end;
-      if (text[i] !== '=') {
+      const { name, end } = readKey(text, i);
+      if (text[end] !== '=') {
         // Not a key: the rest of the line says nothing here.
-        i = skipComment(text, Math.max(i, key.end));
+        i = skipComment(text, Math.max(i, end));
         continue;
       }
-      i++;
-      while (text[i] === ' ' || text[i] === '\t') i++;
-      if (text[i] === '[') {
-        const list = readList(text, i);
-        if (name === INCLUDE) lists.include = list;
-        if (name === START) lists.start = list;
-        i = list.end;
-      } else if (text[i] === '"' || text[i] === "'") {
-        i = Math.max(readString(text, i).end, i + 1);
-      } else {
-        i = skipComment(text, i);
-      }
+      const written = text.slice(i, end).trimEnd().length;
+      let at = end + 1;
+      while (text[at] === ' ' || text[at] === '\t') at++;
+      const { after, ...value } = readValue(text, at);
+      keys.push({ table, name, start: i, end: i + written, ...value });
+      i = after;
     }
+  }
+  return keys;
+}
+
+/** The lists of a server's file. */
+export function scan(text: string): ServerLists {
+  const lists: ServerLists = {};
+  for (const { table, name, list } of readKeys(text)) {
+    const full = table ? `${table}.${name}` : name;
+    if (list && full === 'include') lists.include = list;
+    if (list && full === 'resources.start') lists.start = list;
   }
   return lists;
 }
@@ -145,4 +172,10 @@ export function scan(text: string): ServerLists {
 /** The entry of `list` that offset `at` is in, its quotes included. */
 export function entryAt(list: List | undefined, at: number): Entry | undefined {
   return list?.entries.find((entry) => at > entry.start && at <= entry.end);
+}
+
+/** What is between the quotes of `entry`, also while the closing one is not typed yet. */
+export function inside(text: string, entry: Entry): { start: number; end: number } {
+  const closed = entry.end > entry.start + 1 && /["']/.test(text[entry.end - 1] ?? '');
+  return { start: entry.start + 1, end: closed ? entry.end - 1 : entry.end };
 }

@@ -54,7 +54,7 @@ when the script is loaded, with the file and the line; the resource starts all t
 
 ```text
 warning: server.lua:12: too many arguments [excessive-arguments]
-warning: server.lua:3: 'class' is a non-portable name [non-portable-name]; rename it, or put compatible_mode 'on' in the manifest
+warning: server.lua:3: 'class' is a non-portable name [non-portable-name]; rename it, or put compatible_mode = true in the manifest
 ```
 
 The word in brackets is the kind of warning. A comment on the line before,
@@ -122,11 +122,11 @@ thread simply ends: nothing the script could do next would matter. That is one l
 | `a script ran too long without returning (100,000 instructions); move long work into Thread.Create and Thread.Wait between steps` | A loop that does not wait. A thread may run 100,000 instructions between two waits. |
 | `it used more than 16 MiB of memory; keep less in tables` | A table that only grows. Clear per-player data in `Player.OnLeft`. |
 | `Player.OnDied: a resource has at most 256 handlers; remove some with handler:Remove()` | Handlers registered again and again, such as inside another handler. |
-| `manifest.lua:1: unknown key 'scirpt' (did you mean 'script'?)` | The manifest has only fourteen keys (see [The manifest](manifest.md)); any other stops the resource from starting. |
-| `<folder> has no manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })` | A resource folder without a manifest. |
-| `` in `scripts`, `server.pluto` ends in .pluto, which is not read: rename the file to `server.lua`, and its name here `` | Scripts, maps and the manifest are `.lua` files. Pluto is the language in them. |
-| `... 'new' is a keyword of Pluto: rename it, or put compatible_mode 'on' in the manifest to write this resource as plain Lua` | The line uses one of Pluto's keywords as a name. See [Keywords and compatible mode](pluto.md#keywords-and-compatible-mode). |
-| `... this resource is in compatible mode (its manifest), where 'class' is a plain name: write pluto_class, or remove compatible_mode` | The line uses Pluto's own syntax in a resource whose manifest says `compatible_mode 'on'`. |
+| `manifest.toml:1: unknown key 'scirpts' (did you mean 'scripts'?)` | The manifest has only sixteen keys (see [The manifest](manifest.md)); any other stops the resource from starting. |
+| `<folder> has no manifest.toml; every resource needs one, listing its scripts (scripts = ["server.lua"])` | A resource folder without a manifest. |
+| `` in `scripts`, `server.pluto` ends in .pluto, which is not read: rename the file to `server.lua`, and its name here `` | Scripts and maps are `.lua` files. Pluto is the language in them. |
+| `... 'new' is a keyword of Pluto: rename it, or put compatible_mode = true in the manifest to write this resource as plain Lua` | The line uses one of Pluto's keywords as a name. See [Keywords and compatible mode](pluto.md#keywords-and-compatible-mode). |
+| `... this resource is in compatible mode (its manifest), where 'class' is a plain name: write pluto_class, or remove compatible_mode` | The line uses Pluto's own syntax in a resource whose manifest says `compatible_mode = true`. |
 | `attempt to call a nil value (method 'insert'); ROME VI's tables have no methods: write table.insert(t, ...)` | `t:insert(x)` on a plain table, as Pluto's own documentation writes it. |
 | `... has no value at 2, but one at 3: a list has no gaps` | A list given to the API has a nil inside. Leave the entry out, so that the list has no empty place. |
 | An in-game function is refused at start, naming a variable | It used a local variable of the server script. Pass the value as an argument of `fn:Run`. See [In-game functions](in-game-functions.md). |

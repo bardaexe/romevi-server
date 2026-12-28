@@ -184,11 +184,11 @@ the functions above, in the look of the phone's own apps.
 phone's screen, 512 by 1024 pixels, or 1024 by 512 with `sideways = true` for an app to read with the
 phone turned.
 
-```lua
--- manifest.lua
-scripts { 'server.lua' }
-dui_page 'ui/notes.html'
-files { 'ui/notes.html', 'pictures/notes.png' }
+```toml
+# manifest.toml
+scripts = ["server.lua"]
+dui_pages = ["ui/notes.html"]
+files = ["ui/notes.html", "pictures/notes.png"]
 ```
 
 ```lua
@@ -245,7 +245,7 @@ the next by answering [`Phone.OnRowSelected`](ref:hook/Phone.OnRowSelected) with
 [`phone:SetPicture(name, png)`](ref:method/PlayerPhone:SetPicture) gives the player's game a PNG of
 at most 512 pixels a side and 160 KiB, under a name an icon or an album then uses.
 [`Resource.LoadFile`](ref:function/Resource.LoadFile) gives the bytes of a file that
-[`files`](ref:manifest/files) in the manifest lists (`files { 'pictures/logo.png' }`, in a resource
+[`files`](ref:manifest/files) in the manifest lists (`files = ["pictures/logo.png"]`, in a resource
 without a page of its own):
 
 ```lua

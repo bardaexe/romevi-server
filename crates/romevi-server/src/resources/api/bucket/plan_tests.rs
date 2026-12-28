@@ -26,7 +26,7 @@ fn a_weather_plan_is_checked_and_its_forecast_read() {
     );
     fixture.resource(
         "weather",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         r#"
         local function fails(pattern, fn, ...)
             local ok, why = pcall(fn, ...)

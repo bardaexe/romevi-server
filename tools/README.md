@@ -7,7 +7,7 @@ work in; the server package has them there already. `mcp.json` connects the assi
 ROME VI docs MCP server, which answers from the same reference as the docs site's pages
 (https://docs.romevi.net).
 
-- `skills/romevi-resources`: writes ROME VI resources in the scripting API: a `manifest.lua`
+- `skills/romevi-resources`: writes ROME VI resources in the scripting API: a `manifest.toml`
   that lists the scripts, and server scripts made of the API's classes, groups and hooks
   (`Player.OnSpawned(function(player) ... end)`), natives run in a player's game
   (`player.Native.<Domain>.<NAME>(...)`), in-game functions and pages.

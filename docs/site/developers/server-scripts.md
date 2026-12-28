@@ -67,8 +67,9 @@ running it again. A script that returns nothing gives `true`.
 
 A resource of three files:
 
-```lua
-scripts { 'config.lua', 'server.lua' }
+```toml
+# manifest.toml
+scripts = ["config.lua", "server.lua"]
 ```
 
 `config.lua`:

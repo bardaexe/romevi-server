@@ -35,7 +35,7 @@ fn resources_create_and_command_peds_and_objects() {
     );
     fixture.resource(
         "guards",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         r#"
         local guard = Ped.Create(0x1234, Vector3(10.0, 20.0, 1.0), 45.0)
         assert(guard.Id >= 1048576 and guard.Kind == 'ped')
@@ -310,7 +310,7 @@ fn a_ped_wears_a_skin_of_its_own_model_until_it_is_taken_away() {
     .unwrap();
     fixture.resource(
         "tailor",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         r#"
         local guard = Ped.Create(0x1234, Vector3(10.0, 20.0, 1.0))
         assert(guard:GetSkin() == nil)
@@ -354,7 +354,7 @@ fn a_dead_ped_is_revived_and_a_living_one_is_refused() {
     .unwrap();
     fixture.resource(
         "medic",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         r#"
         local guard = Ped.Create(0x1234, Vector3(10.0, 20.0, 1.0))
         local ok, why = guard:Revive()
@@ -419,7 +419,7 @@ fn a_ped_flees_from_someone_or_cowers_on_foot() {
     );
     fixture.resource(
         "crowd",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         r#"
         local walker = Ped.Create(0x1234, Vector3(10.0, 20.0, 1.0), 45.0)
         local robber = Ped.Create(0x1234, Vector3(12.0, 20.0, 1.0), 0.0)

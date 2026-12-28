@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 /// The first line of code that is Pluto and not Lua.
 const PLUTO_ONLY: &str = "-- pluto";
 /// Names a resource whose scripts are read in compatible mode.
-const COMPATIBLE: &str = "compatible_mode 'on'";
+const COMPATIBLE: &str = "compatible_mode = true";
 
 fn files(folder: &Path, found: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(folder).unwrap().flatten() {
@@ -59,7 +59,7 @@ fn every_example_resource_compiles_without_a_warning() {
     let mut problems = Vec::new();
     for path in below("examples").into_iter().filter(|path| is_script(path)) {
         let code = text(&path);
-        let manifest = std::fs::read_to_string(path.with_file_name("manifest.lua"))
+        let manifest = std::fs::read_to_string(path.with_file_name("manifest.toml"))
             .is_ok_and(|manifest| manifest.contains(COMPATIBLE));
         // The example of compatible mode uses a keyword as a name: only its own mode takes it.
         if manifest || code.contains(COMPATIBLE) {

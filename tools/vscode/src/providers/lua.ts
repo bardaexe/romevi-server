@@ -80,7 +80,6 @@ export class LuaFeatures implements vscode.Disposable {
     return {
       provideCompletionItems: (document, position) => {
         const analysis = this.analysis(document);
-        if (analysis.kind === 'manifest') return undefined;
         const offset = document.offsetAt(position);
         const side = analysis.sideAt(offset);
         if (side === 'server') return undefined;
@@ -117,7 +116,6 @@ export class LuaFeatures implements vscode.Disposable {
 
   private hover(document: vscode.TextDocument, position: vscode.Position): vscode.Hover | undefined {
     const analysis = this.analysis(document);
-    if (analysis.kind === 'manifest') return undefined;
     const offset = document.offsetAt(position);
     // Bare names: LuaLS shows these when it is set up.
     if (this.luals.active) return undefined;

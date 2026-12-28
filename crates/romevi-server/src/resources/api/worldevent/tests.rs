@@ -75,7 +75,7 @@ struct Stage {
 impl Stage {
     fn new() -> Self {
         let fixture = Fixture::new();
-        fixture.resource("watch", "script 'server.lua'", SCRIPT);
+        fixture.resource("watch", "scripts = ['server.lua']", SCRIPT);
         let server = crate::Server::bind(crate::ServerOptions {
             listen: "127.0.0.1:0".parse().unwrap(),
             capacity: 4,

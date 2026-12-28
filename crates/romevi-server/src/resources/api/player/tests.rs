@@ -29,7 +29,7 @@ impl Fixture {
         std::fs::create_dir_all(&root).unwrap();
         let folder = root.join("mode");
         std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(folder.join("manifest.lua"), "script 'server.lua'").unwrap();
+        std::fs::write(folder.join("manifest.toml"), "scripts = ['server.lua']").unwrap();
         std::fs::write(
             folder.join("server.lua"),
             format!("{}\n{script}", crate::resources::tests::SEEN),

@@ -308,7 +308,7 @@ fn a_spawn_ordered_at_join_reaches_a_game_that_reaches_free_roam_later() {
     let root = std::env::temp_dir().join(format!("romevi-join-spawn-{}", std::process::id()));
     let mode = root.join("mode");
     std::fs::create_dir_all(&mode).unwrap();
-    std::fs::write(mode.join("manifest.lua"), "script 'server.lua'").unwrap();
+    std::fs::write(mode.join("manifest.toml"), "scripts = ['server.lua']").unwrap();
     std::fs::write(
         mode.join("server.lua"),
         "

@@ -70,7 +70,7 @@ fn a_resource_carries_a_player_near_drops_them_and_hears_both() {
     let shared = &server.shared;
     let (one, _seat_one) = joined(shared, "p1", [1.0, 2.0, 3.0]);
     let (two, _seat_two) = joined(shared, "p2", [2.0, 2.0, 3.0]);
-    fixture.resource("rescue", "script 'server.lua'", SCRIPT);
+    fixture.resource("rescue", "scripts = ['server.lua']", SCRIPT);
     let mut host = Host::with_world(
         fixture.0.clone(),
         fixture.0.join("framework.sqlite"),
@@ -104,7 +104,7 @@ fn a_resource_carries_a_player_near_drops_them_and_hears_both() {
 #[test]
 fn the_hooks_name_both_players_also_once_the_carrier_left() {
     let fixture = Fixture::new();
-    fixture.resource("rescue", "script 'server.lua'", SCRIPT);
+    fixture.resource("rescue", "scripts = ['server.lua']", SCRIPT);
     let mut host = Host::with_starts(
         fixture.0.clone(),
         fixture.0.join("framework.sqlite"),

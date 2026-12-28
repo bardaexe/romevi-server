@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 /// A host running `server` as resource `map`, with player 1 joined, spawned and listening.
 fn map(fixture: &Fixture, server: &str) -> (Host, crate::resources::push_queue::PushReceiver) {
-    fixture.resource("map", "script 'server.lua'", server);
+    fixture.resource("map", "scripts = ['server.lua']", server);
     let mut host = fixture.host(&["map"]);
     assert!(host.failed.is_empty(), "{:?}", host.failed);
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);

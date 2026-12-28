@@ -36,7 +36,7 @@ fn the_weapon_in_hand_reads_from_the_world_and_the_hook_hands_over_a_player() {
     let one = member.id;
     fixture.resource(
         "hands",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "Command.Register('read', function(_, args)
             seen('read', Player.Get(tonumber(args[1])):GetHeldWeapon())
         end)

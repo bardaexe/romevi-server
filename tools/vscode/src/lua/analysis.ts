@@ -14,12 +14,12 @@ export class LuaAnalysis {
   readonly bodies: Range[];
 
   /**
-   * `compatible`: the resource's `compatible_mode 'on'`, in which Pluto's keywords are plain
-   * names. A manifest is always read so.
+   * `compatible`: the resource's `compatible_mode = true`, in which Pluto's keywords are plain
+   * names.
    */
   constructor(readonly text: string, readonly kind: ScriptKind, compatible = false) {
-    this.tokens = tokenize(text, { compatible: compatible || kind === 'manifest' });
-    this.bodies = kind === 'manifest' ? [] : inGameBodies(this.tokens, text.length);
+    this.tokens = tokenize(text, { compatible });
+    this.bodies = inGameBodies(this.tokens, text.length);
   }
 
   /** Where code at `offset` runs. */
@@ -136,6 +136,5 @@ function globalFindings(analysis: LuaAnalysis, ref: Reference): Finding[] {
 }
 
 export function checkLua(analysis: LuaAnalysis, ref: Reference): Finding[] {
-  if (analysis.kind === 'manifest') return [];
   return globalFindings(analysis, ref);
 }

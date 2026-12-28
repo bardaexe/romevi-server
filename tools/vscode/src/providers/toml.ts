@@ -9,7 +9,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { isServerToml, scanResources, serverFolderOf } from '../folders';
 import { TomlContext, checkLists } from '../toml/check';
-import { entryAt, scan } from '../toml/scan';
+import { entryAt, inside, scan } from '../toml/scan';
 import { Debouncer, range, toDiagnostics } from '../vscodeUtil';
 
 const TOML: vscode.DocumentSelector = [{ language: 'toml', scheme: 'file' }];
@@ -28,7 +28,7 @@ export class TomlFeatures implements vscode.Disposable {
     d.push(vscode.workspace.onDidOpenTextDocument((doc) => this.check(doc)));
     d.push(vscode.workspace.onDidChangeTextDocument((e) => this.debounce.run(e.document.uri.toString(), () => this.check(e.document))));
     d.push(vscode.workspace.onDidCloseTextDocument((doc) => this.diagnostics.delete(doc.uri)));
-    const watcher = vscode.workspace.createFileSystemWatcher('**/{manifest.lua,*.toml}', false, true, false);
+    const watcher = vscode.workspace.createFileSystemWatcher('**/*.toml', false, true, false);
     const again = () => this.debounce.run('all', () => this.checkAll());
     d.push(watcher, watcher.onDidCreate(again), watcher.onDidDelete(again));
     this.checkAll();
@@ -67,10 +67,9 @@ export class TomlFeatures implements vscode.Disposable {
     const file = entryAt(lists.include, offset);
     const entry = resource ?? file;
     if (!entry) return undefined;
-    const closed = entry.end > entry.start + 1 && /["']/.test(document.getText()[entry.end - 1] ?? '');
-    const inside = range(document, entry.start + 1, closed ? entry.end - 1 : entry.end);
+    const quoted = inside(document.getText(), entry);
     const items = resource ? this.resourceItems(document) : this.fileItems(document);
-    for (const item of items) item.range = inside;
+    for (const item of items) item.range = range(document, quoted.start, quoted.end);
     return items;
   }
 

@@ -90,7 +90,7 @@ pub enum PathProblem {
     Wildcard(String),
     #[error(
         "`{0}` names another resource's file; ROME VI does not load `@resource/file` paths: \
-         add `dependency` on that resource and use its exports"
+         add that resource to `dependencies` and use its exports"
     )]
     OtherResource(String),
     #[error("`{0}` contains `{1}`; paths use letters, digits, `.`, `_`, `-` and `/` only")]

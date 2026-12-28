@@ -49,11 +49,6 @@ test('a keyword conflict depends on compatible mode', async () => {
   assert.ok(problem!.startColumn >= 0 && problem!.endColumn <= 'class A end'.length);
 });
 
-test('a manifest is read in compatible mode', async () => {
-  const text = "description 'x'\nclass 'y'\nscripts { 'server.lua' }\n";
-  assert.deepEqual(errors(await check(text, true)), []);
-});
-
 test('Pluto\'s warnings are warnings, named', async () => {
   const problems = await check('local a = 1\nlocal a = 2\nreturn a\n');
   const shadow = problems.find((p) => p.code === 'var-shadow');

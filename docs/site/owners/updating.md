@@ -201,6 +201,10 @@ This build speaks **protocol 42**. Players need ROME VI of protocol 42 to join; 
 configuration is TOML now: **write your `server.toml` before you update**
 ([The settings](server-toml.md)); a `.cfg` file is not read any more.
 
+A resource's manifest is a `manifest.toml` now. Resources with a `manifest.lua` still start on this release, and the
+console warns of each one with the finished text to copy; **the next release does not start them**
+([what to do](troubleshooting.md#it-still-has-a-manifestlua)).
+
 Every door of a vehicle now opens, shuts and comes off the same for everyone. Resources can now
 find the parts of cars and people by name, tune one vehicle's power,
 top speed and grip for everyone who drives it, and open garage doors, gates and vault doors for
@@ -232,7 +236,7 @@ resource runs as it is. After the update:
 - Read the start log. A line that starts with `warning:` names a script, a line and what is
   doubtful there; the resource runs all the same.
 - A resource that stops starting after this update, with `this is not valid Pluto`, most likely uses
-  one of Pluto's new keywords as a name. Add `compatible_mode 'on'` to its manifest and start it
+  one of Pluto's new keywords as a name. Add `compatible_mode = true` to its manifest and start it
   again. Its author finds every change in [Moving to protocol 38](../developers/migrating.md).
 - Numbers with a fraction may show more digits in a resource's texts (`0.30000000000000004` for
   `0.1 + 0.2`). Its author gives them a format.
@@ -359,7 +363,7 @@ messages. Players notice nothing of it.
 
 Your files keep working:
 
-- Resources need no change: their Lua and their `manifest.lua` work as they are. Their
+- Resources need no change: their Lua and their manifests work as they are. Their
   authors find the details in [Moving between protocols](../developers/migrating.md).
 - No database needs a reset.
 
@@ -422,8 +426,8 @@ fix them with a setting, and the server does not run them as they are.
 Such a resource either does not start, or starts and stops with errors. The console reports
 it under the `resource` and `script` topics, with the file and line:
 
-- In its manifest: `manifest.lua:<line>: unknown key '<key>'`, or a key that is no more
-  naming what took its place, such as `manifest.lua:2: 'server_scripts' is now 'scripts'`.
+- In its manifest: `manifest.toml:<line>: unknown key '<key>'`, or a key that is no more
+  naming what took its place, such as `manifest.toml:2: 'server_scripts' is now 'scripts'`.
 - In its scripts: `attempt to call a nil value (global '<name>')`, when it starts or the
   first time a player does something that runs the old code.
 

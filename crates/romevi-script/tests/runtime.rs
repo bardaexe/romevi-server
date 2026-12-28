@@ -25,7 +25,7 @@ fn bundle(name: &str, script: &str) -> CachedResource {
     files(
         name,
         &[
-            ("manifest.lua", b"script 'main.lua'"),
+            ("manifest.toml", b"scripts = ['main.lua']"),
             ("main.lua", script.as_bytes()),
         ],
     )
@@ -33,7 +33,7 @@ fn bundle(name: &str, script: &str) -> CachedResource {
 
 /// A resource with this manifest and these scripts.
 fn with_manifest(name: &str, manifest: &str, scripts: &[(&str, &str)]) -> CachedResource {
-    let mut all = vec![("manifest.lua", manifest.as_bytes())];
+    let mut all = vec![("manifest.toml", manifest.as_bytes())];
     all.extend(scripts.iter().map(|(path, text)| (*path, text.as_bytes())));
     files(name, &all)
 }
@@ -72,13 +72,13 @@ fn a_resource_is_pluto() {
 #[test]
 fn files_saved_with_a_byte_order_mark_run() {
     let marked = |text: &str| [&[0xEF, 0xBB, 0xBF][..], text.as_bytes()].concat();
-    let manifest = marked("scripts { 'main.lua', 'lib.lua' }");
+    let manifest = marked("scripts = ['main.lua', 'lib.lua']");
     let main = marked("print('main has ' .. require('lib').name)");
     let lib = marked("return { name = 'lib' }");
     let resource = files(
         "marked",
         &[
-            ("manifest.lua", &manifest),
+            ("manifest.toml", &manifest),
             ("main.lua", &main),
             ("lib.lua", &lib),
         ],
@@ -145,12 +145,12 @@ fn the_sandbox_has_no_way_out_and_no_bytecode() {
     let bytecode = files(
         "compiled",
         &[
-            ("manifest.lua", b"script 'main.lua'"),
+            ("manifest.toml", b"scripts = ['main.lua']"),
             ("main.lua", b"\x1bLua\x54\x00\x19\x93\r\n\x1a\n"),
         ],
     );
     assert!(runtime.start(&bytecode).is_err());
-    assert!(Manifest::parse(b"script '../secret.lua'").is_err());
+    assert!(Manifest::parse(b"scripts = ['../secret.lua']").is_err());
     assert!(Manifest::parse(b"while true do end").is_err());
 }
 
@@ -203,7 +203,7 @@ fn require_runs_a_listed_script_once_and_nothing_else() {
     let mut runtime = Runtime::new();
     let modules = with_manifest(
         "modules",
-        "scripts { 'a.lua', 'lib/b.lua', 'flaky.lua' }",
+        "scripts = ['a.lua', 'lib/b.lua', 'flaky.lua']",
         &[
             (
                 "a.lua",

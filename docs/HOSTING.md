@@ -732,38 +732,38 @@ A category that does not exist is an error naming it. Two categories of one name
 (`[a]/[misc]` and `[b]/[misc]`) count as one. New folders are found by `refresh` and the
 console's resource commands without a restart; Tab completes categories too.
 
-Each resource folder has a `manifest.lua` naming its scripts, files and dependencies. It has
-fourteen keys, no more:
+Each resource folder has a `manifest.toml` naming its scripts, files and dependencies. It has
+sixteen keys, no more:
 
-```lua
-description 'Jobs for players'
-author 'Ana'
-version '1.0.0'
+```toml
+# manifest.toml
+description = "Jobs for players"
+author = "Ana"
+version = "1.0.0"
 
-scripts { 'config.lua', 'server/main.lua', 'server/db.lua' }
-files { 'data/items.json' }
-dependency 'base'
-ui_page 'ui/index.html'
-ui_sites { 'https://cdn.example.com' }
+scripts = ["config.lua", "server/main.lua", "server/db.lua"]
+files = ["data/items.json"]
+dependencies = ["base"]
+ui_page = "ui/index.html"
+ui_sites = ["https://cdn.example.com"]
 ```
 
 | Key | Takes |
 |---|---|
-| `scripts` (`script`) | The resource's scripts (`.lua`), run on the server in this order when it starts; `require` finds them |
-| `files` (`file`) | Data the scripts read with `Resource.LoadFile`: `.lua`, `.json`, `.txt` and `.png` only. With `ui_page`, the page's files of any kind |
-| `dependencies` (`dependency`) | Resources that must start first, exactly once |
+| `scripts` | The resource's scripts (`.lua`), run on the server in this order when it starts; `require` finds them |
+| `files` | Data the scripts read with `Resource.LoadFile`: `.lua`, `.json`, `.txt` and `.png` only. With `ui_page`, the page's files of any kind |
+| `dependencies` | Resources that must start first, exactly once |
 | `ui_page` | An HTML page drawn over each player's game (see [Pages over the game](#pages-over-the-game)) |
-| `ui_sites` (`ui_site`) | The sites on the web the page may reach; none by default |
-| `dui_pages` (`dui_page`) | HTML pages an in-game function may draw into the world |
+| `ui_sites` | The sites on the web the page may reach; none by default |
+| `dui_pages` | HTML pages an in-game function may draw into the world |
+| `gfx_movies` | Game movies an in-game function may show |
+| `needs_mods` | Server mods the resource does not start without |
+| `permissions` | What it wants of players, each with the reason they read before they join |
 | `replace` | Files of `stream/` that stand in for the game's own assets of the same name |
-| `data_files` (`data_file`) | Data files and the game file each stands in for |
-| `maps` (`map`) | Map placements: `.lua` files, placed when the resource starts |
-| `compatible_mode` | `'on'` or `'off'` (the default): whether Pluto's own keywords (`class`, `new`, `switch`...) are plain names in the resource's scripts |
+| `data_files` | A `[[data_files]]` table for each data file: `file`, and in `as` the game file it stands in for |
+| `maps` | Map placements: `.lua` files, placed when the resource starts |
+| `compatible_mode` | `true` or `false` (the default): whether Pluto's own keywords (`class`, `new`, `switch`...) are plain names in the resource's scripts |
 | `description`, `author`, `version` | Text for people; the console's `resources` shows the description |
-
-The manifest may also be called `manifest.lua`, and scripts may end in `.lua`: they are read the
-same way. A folder with both manifests does not start, nor does a resource whose `scripts` list
-two files that differ only in the extension.
 
 A resource runs on the server and nowhere else. Its scripts decide what happens and tell
 each player's game what to do: natives with [`player.Native`](#game-natives), pages with
@@ -775,7 +775,7 @@ Every other key is an error that stops the resource, naming the key and its line
 closest key when there is one:
 
 ```text
-resource  error: hud did not start: manifest.lua:1: unknown key 'scirpt' (did you mean 'script'?)
+resource  error: hud did not start: manifest.toml:1: unknown key 'scirpts' (did you mean 'scripts'?)
 ```
 
 Dependencies start first, exactly once. Paths in `scripts` are written out in full: no
@@ -791,7 +791,7 @@ start normally, and players are never sent a resource that is not running.
 file and on which line, for example:
 
 ```text
-resource  error: chat did not start: manifest.lua:9: in `files`, `html/index.html` is not a .lua, .json, .txt or .png file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with `ui_page`
+resource  error: chat did not start: manifest.toml:9: in `files`, `html/index.html` is not a .lua, .json, .txt or .png file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with `ui_page`
 resource  error: jobs did not start: server.lua line 42: attempt to index a nil value (local 'job')
 resource  error: shops did not start: it depends on `money`, which did not load: `scripts` names money.lua, which does not exist in resources/[core]/money
 ```
@@ -1092,15 +1092,16 @@ On the console: `list_aces`, `list_principals`, and `test_ace <principal> <objec
 A resource can show an HTML page over each player's game: a HUD, a menu, a shop. The page's
 other end is the resource's server script: the server tells every player's game what to show.
 
-```lua
-script 'server.lua'
-ui_page 'ui/index.html'
-files {
-    'ui/index.html',
-    'ui/style.css',
-    'ui/app.js',
-    'ui/assets/**/*',
-}
+```toml
+# manifest.toml
+scripts = ["server.lua"]
+ui_page = "ui/index.html"
+files = [
+    "ui/index.html",
+    "ui/style.css",
+    "ui/app.js",
+    "ui/assets/**/*",
+]
 ```
 
 With `ui_page`, `files` may name files of any kind (HTML, CSS, JavaScript, images,
@@ -1165,11 +1166,12 @@ What to know:
 - A page reaches nothing on the web unless its manifest lists the site. Pages that load a
   library, a font or an image from elsewhere list where from:
 
-  ```lua
-  ui_sites {
-      'https://cdn.example.com',
-      'https://*.example.com',
-  }
+  ```toml
+  # manifest.toml
+  ui_sites = [
+      "https://cdn.example.com",
+      "https://*.example.com",
+  ]
   ```
 
   Each entry is `https://` and a host name, with a port if not 443; `*.` in front takes the

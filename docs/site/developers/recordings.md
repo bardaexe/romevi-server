@@ -15,11 +15,11 @@ game refuses a recording they did not allow, whatever your server sends. Their l
 long as it runs. [`player:RecordScreen(options)`](ref:method/Player:RecordScreen) records the player's
 game the same way ([below](#recording-the-game)). Your manifest names what for, and the player reads it:
 
-```lua
-permissions {
-    microphone = 'Leave a voicemail your friends hear later',
-    screen     = 'A replay of your race',
-}
+```toml
+# manifest.toml
+[permissions]
+microphone = "Leave a voicemail your friends hear later"
+screen = "A replay of your race"
 ```
 
 ```lua
@@ -159,11 +159,11 @@ play](voice.md#playing-a-recording), unless you play it with `recordable = true`
 taken back counts from the next moment on, also in the middle of a sentence. For voices to be in it,
 your manifest names `microphone` beside `screen`:
 
-```lua
-permissions {
-    screen     = 'A replay of your race',
-    microphone = 'Your voice in the replay',
-}
+```toml
+# manifest.toml
+[permissions]
+screen = "A replay of your race"
+microphone = "Your voice in the replay"
 ```
 
 - Their Windows volume does not change it, and neither does muting the game in Windows.

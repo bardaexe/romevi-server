@@ -46,8 +46,8 @@ fn a_photo_from_a_place_is_refused_unless_the_player_is_spawned_near_it_and_no_s
     let server = server();
     let fixture = Fixture::new(SCRIPT);
     std::fs::write(
-        fixture.0.join("mode").join("manifest.lua"),
-        "script 'server.lua'\npermissions { screenshots = 'For the tests' }",
+        fixture.0.join("mode").join("manifest.toml"),
+        "scripts = ['server.lua']\npermissions = { screenshots = 'For the tests' }",
     )
     .unwrap();
     let mut host = fixture.host(Some(Arc::downgrade(&server.shared)));

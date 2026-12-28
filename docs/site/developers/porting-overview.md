@@ -73,11 +73,11 @@ place on this game's map from another GTA VI platform means the same here. Check
 
 What the end of a port often looks like: a prompt at a place, a price, a saved count, and no client script.
 
-```lua
--- manifest.lua
-description 'A coffee stand'
-version '1.0.0'
-script 'server.lua'
+```toml
+# manifest.toml
+description = "A coffee stand"
+version = "1.0.0"
+scripts = ["server.lua"]
 ```
 
 ```lua

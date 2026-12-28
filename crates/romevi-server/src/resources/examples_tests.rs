@@ -378,8 +378,8 @@ fn the_examples_are_written_in_the_scripting_api() {
         for word in words {
             assert!(!text.contains(word), "{shown} uses `{word}`");
         }
-        if path.file_name().is_some_and(|name| name == "manifest.lua") {
-            assert!(text.contains("scripts {"), "{shown} lists no `scripts`");
+        if path.file_name().is_some_and(|name| name == "manifest.toml") {
+            assert!(text.contains("scripts = ["), "{shown} lists no `scripts`");
         }
     }
 }

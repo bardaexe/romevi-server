@@ -83,7 +83,7 @@ fn a_resource_declares_its_map_and_the_box_goes_when_it_stops() {
     let fixture = Fixture::new();
     fixture.resource(
         "island",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "assert(Map.GetBounds() == nil)
         assert(Map.SetBounds(Vector3(28000, -29000, -50), Vector3(29500, -26000, 800)))
         assert(Map.SetBounds(Vector3(27000, -29000, -50), Vector3(29500, -26000, 800)), 'set again')
@@ -99,7 +99,7 @@ fn a_resource_declares_its_map_and_the_box_goes_when_it_stops() {
     );
     fixture.resource(
         "spare",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "assert(Map.ClearBounds() == false)",
     );
     let mut host = fixture.host(&["island", "spare"]);
@@ -116,10 +116,10 @@ fn a_resource_declares_its_map_and_the_box_goes_when_it_stops() {
 fn past_the_most_boxes_a_resource_hears_limit() {
     use crate::resources::tests::Fixture;
     let fixture = Fixture::new();
-    fixture.resource("first", "script 'server.lua'", "");
+    fixture.resource("first", "scripts = ['server.lua']", "");
     fixture.resource(
         "late",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "local ok, why = Map.SetBounds(Vector3(0, 0, 0), Vector3(1, 1, 1))
         assert(ok == false and why == 'limit', 'refused for the limit')",
     );

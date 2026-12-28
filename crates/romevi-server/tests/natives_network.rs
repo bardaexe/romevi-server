@@ -35,7 +35,7 @@ impl Fixture {
         ));
         let game = root.join("game");
         std::fs::create_dir_all(&game).unwrap();
-        std::fs::write(game.join("manifest.lua"), "script 'server.lua'").unwrap();
+        std::fs::write(game.join("manifest.toml"), "scripts = ['server.lua']").unwrap();
         std::fs::write(
             game.join("server.lua"),
             r#"

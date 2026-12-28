@@ -8,7 +8,7 @@ section: Getting started
 
 # How a ROME VI resource works
 
-A ROME VI resource is a folder with a `manifest.lua` and scripts. It is **one program, and
+A ROME VI resource is a folder with a `manifest.toml` and scripts. It is **one program, and
 it runs on the server.** Everything else in these guides follows from that.
 
 ## What runs where

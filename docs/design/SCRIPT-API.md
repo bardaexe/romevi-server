@@ -663,14 +663,14 @@ hooks, and the hooks' payloads are `[[shape]]`s.
 | `clr_disable_task_scheduler` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
 | `convar_category` | ignored | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
 | `data_file` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
-| `dependencies` (`dependency`) | read | `dependencies` (`dependency`) |  |
+| `dependencies` | read | `dependencies` (`dependency`) |  |
 | `dependency_escrow` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
 | `description` | ignored | `description` | Text for people; `resources` shows it. |
 | `disable_lazy_natives` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
 | `escrow_ignore` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
 | `export` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
 | `exports` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
-| `files` (`file`) | read | `files` (`file`) | No longer sent to players for scripts; a page's files still are. |
+| `files` | read | `files` (`file`) | No longer sent to players for scripts; a page's files still are. |
 | `fx_version` | ignored | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
 | `game` | ignored | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
 | `games` | ignored | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
@@ -693,7 +693,7 @@ hooks, and the hooks' payloads are `[[shape]]`s.
 | `shared_scripts` (`shared_script`) | read | removed | List them first in `scripts`. |
 | `this_is_a_map` | ignored, with a warning | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
 | `ui_page` | read | `ui_page` |  |
-| `ui_sites` (`ui_site`) | read | `ui_sites` (`ui_site`) |  |
+| `ui_sites` | read | `ui_sites` (`ui_site`) |  |
 | `use_experimental_fxv2_oal` | ignored | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
 | `use_fxv2_oal` | ignored | removed | An unknown key now: the resource does not start, and the error names the key and its line. |
 | `version` | ignored | `version` | Text for people. |
@@ -2024,7 +2024,7 @@ sends the whole map to every game (`textureReplacements`), a joining one too.
 | `Textures.GetReplacements()` | `table[]` | `{ original, texture, resource }`, ordered by key. |
 
 - Of two resources' entries for one original, the last set wins while it runs. A manifest's
-  `replace { 'x.dds' }` is an entry `key(x) -> x` of the resource, below any script's entry.
+  `replace = ["x.dds"]` is an entry `key(x) -> x` of the resource, below any script's entry.
 - A resource's entries go when it stops. The map is the server's: nothing is per player.
 - A game binds names through an alias table of its own, so a replacement shows on what the game
   loads after it; something already on screen may keep its texture until it is loaded again.
@@ -2575,31 +2575,35 @@ The first two are per player. For everyone, call them in `Player.OnJoining` or l
 
 ## 6. The manifest
 
-A resource is a folder with a `manifest.lua`. One with a `manifest.pluto` instead does not start,
-and the error says to rename it. The manifest is read in Pluto's compatible mode.
+A resource is a folder with a `manifest.toml`: TOML in the style of `server.toml`, read as data, so nothing
+in it runs. Servers up to build 14 read a `manifest.lua`; for one release it still starts the resource,
+with a warning that holds the finished `manifest.toml`
+(`crates/romevi-script/src/manifest/old/mod.rs` says how that path is removed). One with a `manifest.pluto` does
+not start.
 
-```lua
-description 'A HUD that shows your health'
-author 'Ana'
-version '1.0.0'
+```toml
+# manifest.toml
+description = "A HUD that shows your health"
+author = "Ana"
+version = "1.0.0"
 
-scripts { 'server.lua' }
+scripts = ["server.lua"]
 
-ui_page 'ui/index.html'
-files {
-    'ui/index.html',
-    'ui/app.js',
-}
+ui_page = "ui/index.html"
+files = [
+    "ui/index.html",
+    "ui/app.js",
+]
 ```
 
 | Key | Takes | Meaning |
 | --- | --- | --- |
-| `scripts` (`script`) | A list of paths, `*` allowed | The resource's scripts (`.lua`), run on the server in this order when it starts. `require` finds these. |
-| `files` (`file`) | A list of paths, `*` allowed | Other files of the resource: its page's files, and what `Resource.LoadFile` reads. Page files are what players' games download. |
-| `dependencies` (`dependency`) | A list of resource names | Resources that must be running first. |
+| `scripts` | A list of paths, `*` allowed | The resource's scripts (`.lua`), run on the server in this order when it starts. `require` finds these. |
+| `files` | A list of paths, `*` allowed | Other files of the resource: its page's files, and what `Resource.LoadFile` reads. Page files are what players' games download. |
+| `dependencies` | A list of resource names | Resources that must be running first. |
 | `ui_page` | A path | The resource's page, shown in every player's game. |
-| `ui_sites` (`ui_site`) | A list of `https://` hosts | The sites on the web the page may reach; none by default. |
-| `compatible_mode` | `'on'` or `'off'` | Pluto's compatible mode: with `'on'`, `switch`, `continue`, `enum`, `new`, `class`, `parent` and `export` are plain names in every script and in-game function of the resource. `'off'` when absent. |
+| `ui_sites` | A list of `https://` hosts | The sites on the web the page may reach; none by default. |
+| `compatible_mode` | `true` or `false` | Pluto's compatible mode: with `true`, `switch`, `continue`, `enum`, `new`, `class`, `parent` and `export` are plain names in every script and in-game function of the resource. `false` when absent. |
 | `description` | Text | What it is, for people; the console's `resources` shows it. |
 | `author` | Text | Who made it. |
 | `version` | Text | Its version. |
@@ -2616,11 +2620,11 @@ Changes:
 - `server_scripts` becomes `scripts`. There is one kind of script, so the key does not say which.
 - `shared_scripts` is gone: there is nothing to share scripts with. List them first in `scripts`.
 - `client_scripts` and `legacy_client_scripts` are gone with client scripts.
-- The singular spellings stay (`script 'server.lua'`), because that is how a one-line manifest
-  reads.
+- Each key has one name. The singular spellings (`script`, `file`) went with `manifest.lua`: a list is a list,
+  also with one entry.
 - **Every other key is an error.** Today 33 keys of other platforms are read and ignored, some with
   a warning. Now a key that is not in the table above stops the resource from starting, and the
-  error names the key and its line (`manifest.lua:2: unknown key 'game'`). For our own renamed key
+  error names the key and its line (`manifest.toml:2: unknown key 'game'`). For our own renamed key
   the error says so: `'server_scripts' is now 'scripts'`.
 - A folder with another platform's manifest and none of ours is simply not a resource. The
   server no longer looks for other names and no longer suggests converting.
@@ -2672,7 +2676,7 @@ class files.
 | `.github/workflows/release.yml`, `scripts/Package-Server.ps1` | The lines that ship the converter (the porting skill still ships). |
 | `tools/vscode` | The legacy environment in `luals/plugin.lua`, legacy data and tests, old snippets. |
 | `README.md`, `tools/README.md`, `permissions.example.toml`, `docs/framework/*.md`, `docs/design/*.md` (not this file), every `*.api.toml` description, every code comment | Every mention of another platform reworded or removed. 109 tracked files have one today. |
-| Example manifests | `fx_version`, `game` lines removed; `server_script` becomes `script`. |
+| Example manifests | `fx_version`, `game` lines removed; `server_script` becomes `scripts`. |
 | Portal (`romevi-portal`) | The MCP's porting prompt is kept and rewritten for this API; the `legacy` reference kind, search by another platform's spelling, and the same words in its pages. |
 
 After this, a check fails the build when a tracked file contains the name of another platform
@@ -3226,10 +3230,10 @@ Phase 6 took these:
 - In a game, an in-game function's name is found by scanning the globals with `P.fnHashOf`.
 - `Runtime::new()` and `Runtime::start(bundle)` take no side and no game: every runtime is the
   server's.
-- Manifests are strict (section 6): an error reads `manifest.lua:<line>: <message>`, a key that is
+- Manifests are strict (section 6): an error reads `manifest.toml:<line>: <message>`, a key that is
   no more says what to write instead, and a folder without a manifest is refused with "has no
-  manifest.lua; every resource needs one, listing its scripts (scripts {
-  'server.lua' })". Only
+  manifest.toml; every resource needs one, listing its scripts (scripts =
+  ["server.lua"])". Only
   `files` is read as data. Wildcards in `scripts` are not supported (left for later).
 - A command param may be `'integer'` (`ParamKind::Integer`) beside `'number'`.
 - A bare `coroutine.yield` at a script's top level is an error, not a wait.
@@ -3286,7 +3290,7 @@ Phase 7's tooling (before the examples were written) took these:
   example's length. The length is 3 to 12 non-blank lines, and 16 for an example that defines an
   in-game function: the brief's own model of one (10.2) has 13.
 - Each example starts in the server's resource host, as a resource of its own whose manifest is
-  `script 'server.lua'`: it starts, runs one tick and stops (`romevi-server`'s
+  `scripts = ["server.lua"]`: it starts, runs one tick and stops (`romevi-server`'s
   `reference::start_scripts`), several hosts at once. Hooks and commands are registered, not fired.
 - Coverage (every class, function, method and hook has an example, and no native's is todo) is
   `COVERAGE` in `example_check/report.rs`, on since the examples were written. `-- --missing` lists what is
@@ -3396,7 +3400,7 @@ reference.
 | Page | Action | What it says |
 | --- | --- | --- |
 | `index.md` | Rewritten | What a resource is, what runs where (server scripts, in-game functions, pages), where to start. |
-| `first-resource.md` | Rewritten | A folder, a `manifest.lua`, a `server.lua` that spawns the player; start it and see it work. |
+| `first-resource.md` | Rewritten | A folder, a `manifest.toml`, a `server.lua` that spawns the player; start it and see it work. |
 | `api-overview.md` | **New** | How the API is organised: classes, groups and natives; dot and colon; properties and methods; what is returned when something is wrong; what waits. Section 1 for coders. |
 | `manifest.md` | Rewritten | The eight keys, with one manifest that uses them all. |
 | `example-game-mode.md` | Rewritten | One small complete game mode, read top to bottom. |
@@ -3440,7 +3444,7 @@ settings, the commands and the permissions.
 | --- | --- | --- |
 | `index.md` | Edited | Wording. |
 | `install.md` | Edited | Wording; the package no longer contains a converter. |
-| `resources.md` | Rewritten | What a resource folder is, `manifest.lua`, starting and stopping, what players download (pages only). No client scripts, no converting. |
+| `resources.md` | Rewritten | What a resource folder is, `manifest.toml`, starting and stopping, what players download (pages only). No client scripts, no converting. |
 | `server-toml.md` | Edited | Wording of settings' descriptions (generated parts follow the reference). |
 | `permissions.md` | Edited | Wording; the system is unchanged. |
 | `console.md` | Edited | Wording; the script-related commands' help. |
@@ -3478,7 +3482,7 @@ this section, the reference entry of the thing, and section 3.
 1. **One example per reference id**, in the `*.examples.toml` beside the entry, keyed by its id.
    Every function, method and hook gets one; a class gets one that shows its most common use.
 2. **It stands alone.** Pasted into the `server.lua` of a resource whose manifest is
-   `script 'server.lua'`, it works. No variable that is not defined in it, no `...`, no "your code
+   `scripts = ["server.lua"]`, it works. No variable that is not defined in it, no `...`, no "your code
    here", no helper from another example.
 3. **It is very basic.** One idea. 3 to 12 lines. One entry point. No configuration tables, no
    framework, no extra features, no error handling unless the entry is about failing.

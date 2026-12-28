@@ -80,7 +80,7 @@ fn linux_files(build: u64) -> Vec<(&'static str, Vec<u8>)> {
         ("LICENSES/MIT.txt", b"mit".to_vec()),
         ("server.example.toml", b"example".to_vec()),
         (
-            "resources/[examples]/chat/manifest.lua",
+            "resources/[examples]/chat/manifest.toml",
             b"name 'chat'".to_vec(),
         ),
     ]
@@ -259,7 +259,7 @@ pub(super) fn server_folder(scratch: &Scratch) -> PathBuf {
         ("romevi-server", "program 4"),
         ("LICENSE", "license 4"),
         ("secrets.toml", "license_key = \"mine\""),
-        ("resources/mine/manifest.lua", "mine"),
+        ("resources/mine/manifest.toml", "mine"),
         ("db/profiles.redb", "data"),
     ] {
         let path = root.join(path);
@@ -288,12 +288,12 @@ fn a_staged_build_replaces_the_program_and_its_files_and_nothing_of_the_owners()
     assert_eq!(read("updates/previous/LICENSE"), "license 4");
     // The owner's files stay as they were; the package's resources wait in updates/package.
     assert_eq!(read("secrets.toml"), "license_key = \"mine\"");
-    assert_eq!(read("resources/mine/manifest.lua"), "mine");
+    assert_eq!(read("resources/mine/manifest.toml"), "mine");
     assert_eq!(read("db/profiles.redb"), "data");
     assert!(!scratch.0.join("resources/[examples]").exists());
     assert!(
         updates
-            .join("package/resources/[examples]/chat/manifest.lua")
+            .join("package/resources/[examples]/chat/manifest.toml")
             .is_file()
     );
     assert!(!updates.join("staged").exists());

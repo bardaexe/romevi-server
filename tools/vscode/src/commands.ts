@@ -11,7 +11,8 @@ import { Definitions } from './data';
 import { referenceUrl } from './docs';
 import { isDirectory, isFile, isManifestName } from './folders';
 import { LuaSetup } from './luals/setup';
-import { parseManifest } from './manifest/parse';
+import { ownKeys } from './manifest/parse';
+import { readKeys } from './toml/scan';
 import { docsUrl } from './natives/model';
 import { checkResourceName } from './rules';
 import { SERVER_SCRIPT, scaffold } from './scaffold';
@@ -66,7 +67,7 @@ async function newResource(clicked?: vscode.Uri): Promise<void> {
   if (!name) return;
   const kind = await vscode.window.showQuickPick(
     [
-      { label: 'Server script', description: 'manifest.lua and server.lua', page: false },
+      { label: 'Server script', description: 'manifest.toml and server.lua', page: false },
       { label: 'Server script and a page', description: 'with ui_page: an HTML page over the game', page: true },
     ],
     { title: 'What the resource has' },
@@ -88,16 +89,15 @@ function symbolAt(definitions: Definitions, editor: vscode.TextEditor): string |
   const ref = definitions.reference;
   const doc = editor.document;
   const offset = doc.offsetAt(editor.selection.active);
+  if (isManifestName(path.basename(doc.uri.fsPath))) {
+    const key = ownKeys(readKeys(doc.getText())).find((k) => offset >= k.start && offset <= k.end);
+    return key && ref.manifestKeys.get(key.name)?.id;
+  }
   if (doc.languageId !== 'lua') return undefined;
-  const manifest = isManifestName(path.basename(doc.uri.fsPath));
-  const tokens = tokenize(doc.getText(), { compatible: manifest });
+  const tokens = tokenize(doc.getText());
   const token = tokenAt(tokens, offset);
   if (!token) return undefined;
   const value = token.value;
-  if (manifest) {
-    const call = parseManifest(doc.getText()).calls.find((c) => offset >= c.keyStart && offset <= c.keyEnd);
-    if (call) return ref.manifestKeys.get(call.key)?.id;
-  }
   if (token.kind === 'string') {
     const native = ref.native(value);
     if (native) return native.id;

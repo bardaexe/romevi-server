@@ -32,7 +32,7 @@ impl Fixture {
         for (name, script) in [("garage", garage), ("hud", hud)] {
             let folder = root.join(name);
             std::fs::create_dir_all(&folder).unwrap();
-            std::fs::write(folder.join("manifest.lua"), "script 'server.lua'").unwrap();
+            std::fs::write(folder.join("manifest.toml"), "scripts = ['server.lua']").unwrap();
             std::fs::write(
                 folder.join("server.lua"),
                 format!("{}\n{script}", crate::resources::tests::SEEN),

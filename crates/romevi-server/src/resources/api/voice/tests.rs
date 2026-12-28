@@ -59,7 +59,7 @@ fn a_script_s_first_line_finds_voice_on() {
     let fixture = Fixture::new();
     fixture.resource(
         "radio",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         &format!("{SEEN} seen(Voice.IsEnabled(), Voice.GetDefaultRange())"),
     );
     let server = crate::Server::bind(crate::ServerOptions {
@@ -83,7 +83,11 @@ fn a_script_s_first_line_finds_voice_on() {
 #[test]
 fn scripts_set_ranges_and_channels_on_the_servers_voice() {
     let fixture = Fixture::new();
-    fixture.resource("radio", "script 'server.lua'", &format!("{SEEN}\n{RADIO}"));
+    fixture.resource(
+        "radio",
+        "scripts = ['server.lua']",
+        &format!("{SEEN}\n{RADIO}"),
+    );
     let server = crate::Server::bind(crate::ServerOptions {
         listen: "127.0.0.1:0".parse().unwrap(),
         capacity: 4,
@@ -210,7 +214,11 @@ const TALKING: &str = r#"
 #[test]
 fn scripts_read_who_is_talking_and_set_a_volume_per_channel() {
     let fixture = Fixture::new();
-    fixture.resource("talk", "script 'server.lua'", &format!("{SEEN}\n{TALKING}"));
+    fixture.resource(
+        "talk",
+        "scripts = ['server.lua']",
+        &format!("{SEEN}\n{TALKING}"),
+    );
     let server = crate::Server::bind(crate::ServerOptions {
         listen: "127.0.0.1:0".parse().unwrap(),
         capacity: 4,

@@ -27,7 +27,7 @@ fn resources_open_set_and_delete_routing_buckets() {
     );
     fixture.resource(
         "instances",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         r#"
         -- Nobody is here: no player to move, and every bucket is 0's.
         assert(Player.Get(1) == nil and #Bucket.Get(3):GetPlayers() == 0)

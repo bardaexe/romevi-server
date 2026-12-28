@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { LuaAnalysis, checkLua } from '../../src/lua/analysis';
 import { callAt, inGameBodies } from '../../src/lua/structure';
 import { tokenAt, tokenize } from '../../src/lua/tokens';
-import { manifestLists, parseManifest, scriptKind } from '../../src/manifest/parse';
+import { manifestLists, scriptKind } from '../../src/manifest/parse';
 import { covered, exampleResources, manifestPath, reference, scriptPath } from './helpers';
 
 test('tokenizes strings, long strings, comments and numbers', () => {
@@ -36,7 +36,7 @@ test('finds in-game function bodies and the call around a position', () => {
 
 test('the shipped examples\' scripts have no problems', () => {
   for (const dir of exampleResources()) {
-    const lists = manifestLists(parseManifest(fs.readFileSync(manifestPath(dir), 'utf8')));
+    const lists = manifestLists(fs.readFileSync(manifestPath(dir), 'utf8'));
     for (const script of lists.scripts) {
       const text = fs.readFileSync(path.join(dir, script), 'utf8');
       const analysis = new LuaAnalysis(text, scriptKind(lists, script, false));

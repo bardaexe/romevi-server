@@ -19,7 +19,7 @@ use crate::{Server, ServerOptions};
 
 /// A server with one player (id 1) and a host that runs the resource `judge` with `script`.
 fn running(fixture: &Fixture, script: &str) -> (Server, Host) {
-    fixture.resource("judge", "script 'server.lua'", script);
+    fixture.resource("judge", "scripts = ['server.lua']", script);
     let server = Server::bind(ServerOptions {
         listen: "127.0.0.1:0".parse().unwrap(),
         capacity: 4,
@@ -241,18 +241,18 @@ fn a_call_no_page_makes_is_a_report() {
     std::fs::write(fixture.0.join("judge/ui/index.html"), "<p>hi</p>").unwrap();
     fixture.resource(
         "judge",
-        "script 'server.lua'
-        ui_page 'ui/index.html'
-        files { 'ui/index.html' }",
+        "scripts = ['server.lua']
+        ui_page = 'ui/index.html'
+        files = ['ui/index.html']",
         "AntiCheat.SetTripwire('addMoney')
         Nui.OnCallback('close', function() return true end)
         Command.Register('flags', function() seen(AntiCheat.GetFlags(1)) end)",
     );
     let script = std::fs::read_to_string(fixture.0.join("judge/server.lua")).unwrap();
-    let manifest = std::fs::read_to_string(fixture.0.join("judge/manifest.lua")).unwrap();
+    let manifest = std::fs::read_to_string(fixture.0.join("judge/manifest.toml")).unwrap();
     let (server, mut host) = running(&fixture, "");
     std::fs::write(fixture.0.join("judge/server.lua"), script).unwrap();
-    std::fs::write(fixture.0.join("judge/manifest.lua"), manifest).unwrap();
+    std::fs::write(fixture.0.join("judge/manifest.toml"), manifest).unwrap();
     host.console("refresh").unwrap();
     live(&server.shared);
     let call = |name: &str| {

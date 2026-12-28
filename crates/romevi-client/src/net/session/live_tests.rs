@@ -123,9 +123,9 @@ impl Server {
         )
         .unwrap();
         std::fs::write(
-            page.join("manifest.lua"),
-            "description 'A page with a large file'\nui_page 'index.html'\n\
-             files { 'index.html', 'large.bin' }\n",
+            page.join("manifest.toml"),
+            "description = 'A page with a large file'\nui_page = 'index.html'\n\
+             files = ['index.html', 'large.bin']\n",
         )
         .unwrap();
         std::fs::write(page.join("index.html"), "<!doctype html>").unwrap();

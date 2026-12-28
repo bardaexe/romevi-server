@@ -1,11 +1,11 @@
 ---
 name: romevi-resources
-description: Write, fix or explain a ROME VI resource (manifest.lua, Pluto scripts: a server script of classes and hooks, in-game functions, pages, natives) or a ROME VI server.toml, checking every name against the ROME VI reference. Use when working on ROME VI scripts or server configuration, or when asked how something works in ROME VI. For porting a resource written for another platform, use port-fivem-resource.
+description: Write, fix or explain a ROME VI resource (manifest.toml, Pluto scripts: a server script of classes and hooks, in-game functions, pages, natives) or a ROME VI server.toml, checking every name against the ROME VI reference. Use when working on ROME VI scripts or server configuration, or when asked how something works in ROME VI. For porting a resource written for another platform, use port-fivem-resource.
 ---
 
 # ROME VI resources and servers
 
-ROME VI is a multiplayer platform for GTA VI. A resource is a folder with a `manifest.lua` and
+ROME VI is a multiplayer platform for GTA VI. A resource is a folder with a `manifest.toml` and
 Pluto scripts that run on the server. The script works with classes, groups and hooks:
 `Player.OnSpawned(function(player) ... end)`, `player:SetArmour(100)`. Look names up instead of
 recalling them: a name that is not in the reference does not exist.
@@ -84,12 +84,13 @@ player's game still needs testing in the game.
 - **Units.** Metres; headings in degrees; durations in milliseconds; speeds in metres per second
   (a ped walks at 1, runs at 2); health and armour in the game's units; seats -1 for the driver,
   0 and up for passengers; ids are integers.
-- **The manifest** is `manifest.lua` with fourteen keys: `scripts` (`script`), `files` (`file`),
-  `dependencies` (`dependency`), `ui_page`, `dui_pages` (`dui_page`), `ui_sites` (`ui_site`),
-  `replace`, `data_files` (`data_file`), `maps` (`map`), `compatible_mode`, `description`, `author`,
-  `version`. Scripts are listed in full, in the order they run; no wildcards. Any other key stops
+- **The manifest** is `manifest.toml`, plain TOML with sixteen keys: `scripts`, `files`, `dependencies`,
+  `needs_mods`, `dui_pages`, `gfx_movies`, `ui_sites`, `replace` and `maps` are lists of names in square brackets
+  (also with one entry); `ui_page`, `description`, `author` and `version` are text; `compatible_mode` is `true` or
+  `false`; `permissions` is a table of names and reasons; each `[[data_files]]` table has `file` and `as`. Write
+  the tables last. Scripts are listed in full, in the order they run; no wildcards. Any other key stops
   the resource from starting.
-- **File names.** The manifest is `manifest.lua`, and scripts and maps end in `.lua`. No other extension is
+- **File names.** The manifest is `manifest.toml`, and scripts and maps end in `.lua`. No other extension is
   read as a script, whatever Pluto syntax the file has.
 - **Game names are GTA VI's own.** Never translate a name or hash from another game. A model is
   its name or its 64-bit key (`Hash.Model`); `Hash.Of` is a 32-bit hash, for weapons
@@ -135,7 +136,7 @@ What not to assume from Pluto's own documentation:
   `Http`, `Hash` and `Storage`.
 - `switch`, `continue`, `enum`, `new`, `class`, `parent` and `export` are keywords: never use one as
   a variable's name. As a field (`t.new`) they are fine. An existing resource that uses them as
-  names gets `compatible_mode 'on'` in its manifest.
+  names gets `compatible_mode = true` in its manifest.
 - A list with a nil inside ends at the gap: use `table.pack(...)` and its `n`. Numbers with a
   fraction print every digit: use `string.format('%.2f', x)`.
 
@@ -237,12 +238,13 @@ player.Native.Await.<Domain>.<NAME>(...)    -- on the server: sent, then waits f
 
 ## Examples
 
-A resource folder holds `manifest.lua`:
+A resource folder holds `manifest.toml`:
 
-```lua
-description 'Spawns every player who joins'
-version '1.0.0'
-scripts { 'server.lua' }
+```toml
+# manifest.toml
+description = "Spawns every player who joins"
+version = "1.0.0"
+scripts = ["server.lua"]
 ```
 
 and `server.lua`:

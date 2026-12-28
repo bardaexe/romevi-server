@@ -17,7 +17,7 @@
 //! - it sits in its entry's examples file: beside the `*.api.toml` that describes the entry, or
 //!   for a native in the file of its domain;
 //! - it starts as a resource of its own in the server's resource host, its manifest
-//!   `script 'server.lua'`, runs its first tick and stops, without an error;
+//!   `scripts = ["server.lua"]`, runs its first tick and stops, without an error;
 //! - with [`COVERAGE`] on, every class, function, method and hook has an example, and no native's
 //!   example is still `todo`.
 

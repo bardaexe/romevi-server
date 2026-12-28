@@ -53,7 +53,7 @@ fn the_condition_is_one_value_every_resource_reads_and_their_game_is_ordered_it(
         .insert(id, (member.connection, stream));
     fixture.resource(
         "zone",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "Command.Register('set', function(_, args)
             local target = Player.Get(tonumber(args[1]))
             seen('inv', target:SetInvincible(true))
@@ -62,7 +62,7 @@ fn the_condition_is_one_value_every_resource_reads_and_their_game_is_ordered_it(
     );
     fixture.resource(
         "admin",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "Command.Register('read', function(_, args)
             local target = Player.Get(tonumber(args[1]))
             seen('read', target:IsInvincible(), target:IsFrozen())
@@ -115,7 +115,7 @@ fn a_player_not_seated_is_gone_and_reads_as_neither_and_a_wrong_argument_raises(
     let server = server();
     fixture.resource(
         "zone",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "local kept
         Command.Register('keep', function(_, args) kept = Player.Get(tonumber(args[1])) end)
         Command.Register('try', function()

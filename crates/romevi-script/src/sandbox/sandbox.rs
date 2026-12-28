@@ -77,7 +77,7 @@ return function(...) return guard(xpcall(...)) end
 /// are counted.
 #[derive(Clone, Copy)]
 struct Kind {
-    /// Pluto's compatible mode (the resource's `compatible_mode 'on'`).
+    /// Pluto's compatible mode (the resource's `compatible_mode = true`).
     compatible: bool,
     /// For a player's game: no `os`, and every string pattern metered.
     game: bool,

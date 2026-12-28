@@ -3,7 +3,7 @@
 
 //! ROME VI's developer reference, generated from the code: the Lua API of server scripts and
 //! in-game functions (its classes and groups, with their hooks), the console's commands,
-//! the keys of server.toml (with its JSON Schema), the manifest's keys, the convars, the ACEs and the natives.
+//! the keys of server.toml (with its JSON Schema), the manifest's keys (with its own), the convars, the ACEs and the natives.
 //!
 //! What only a person can say (what a member is for, its parameters' meaning) is written in
 //! `*.api.toml` files beside the code that registers it, and examples in `*.examples.toml`
@@ -23,6 +23,7 @@ pub mod docs;
 pub mod example_check;
 pub mod facts;
 pub mod luals;
+pub mod manifest_schema;
 pub mod model;
 pub mod natives;
 pub mod values;
@@ -68,6 +69,10 @@ pub fn outputs(api: &model::Api) -> anyhow::Result<BTreeMap<String, String>> {
         ("server.schema.json".to_owned(), config_schema::server(api)?),
         ("relay.schema.json".to_owned(), config_schema::relay()?),
         ("mods.schema.json".to_owned(), config_schema::mods()?),
+        (
+            "manifest.schema.json".to_owned(),
+            manifest_schema::manifest(api)?,
+        ),
         ("lua/server.lua".to_owned(), luals::side(api, "server")),
         ("lua/ingame.lua".to_owned(), luals::side(api, "ingame")),
         ("lua/natives.lua".to_owned(), luals::natives(api)),

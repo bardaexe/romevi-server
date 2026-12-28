@@ -10,7 +10,7 @@ fn a_resource_writes_reads_lists_and_deletes_its_files() {
     let fixture = Fixture::new();
     fixture.resource(
         "maps",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         r#"
         assert(Files.Read('race/one.json') == nil)
         assert(Files.Exists('race/one.json') == false)
@@ -30,7 +30,7 @@ fn a_resource_writes_reads_lists_and_deletes_its_files() {
     );
     fixture.resource(
         "other",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "assert(Files.Read('race/one.json') == nil) assert(#Files.List() == 0)",
     );
     let host = fixture.host(&["maps", "other"]);
@@ -52,7 +52,7 @@ fn a_bad_name_or_a_limit_raises_and_says_why() {
     let fixture = Fixture::new();
     fixture.resource(
         "a",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         r#"
         local function why(f, ...)
             local ok, message = pcall(f, ...)

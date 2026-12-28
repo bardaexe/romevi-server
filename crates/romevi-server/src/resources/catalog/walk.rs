@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 struct Frame<'a> {
     name: String,
     source: Source<'a>,
-    /// Which of the two names the manifest has.
+    /// The manifest's file name.
     file: &'static str,
     /// The manifest's own text, kept for the players' copy.
     text: Vec<u8>,
@@ -123,7 +123,7 @@ impl<'a> Loader<'a, '_> {
         };
         let (file, text) = source.manifest()?;
         let mut manifest = Manifest::parse_file(file, &text)?;
-        manifest.notes.extend(left_beside(&source, &manifest));
+        manifest.notes.extend(left_beside(&source, file, &manifest));
         Ok(Frame {
             name: name.to_owned(),
             source,

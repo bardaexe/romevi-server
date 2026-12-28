@@ -142,8 +142,7 @@ The rules:
   catches errors (`GUARDS`) let the limit's error through.
 - **Text only.** Bytecode is refused.
 - **Compatible mode** holds for a whole state: every script, every `require`, every in-game
-  function. The manifest itself is always read in compatible mode, so that a key can never collide
-  with a later keyword. The game compiles a function's text itself, so `fn.define` carries the mode.
+  function. The manifest is TOML and no part of it. The game compiles a function's text itself, so `fn.define` carries the mode.
 - **Warnings** (`warnings.rs`). A server resource prints Pluto's compile warnings and `warn(...)` as
   `warning:` lines. A game drops them: the server compiled the same text first. The keyword warning
   is dropped in compatible mode and shown once per word and file otherwise.

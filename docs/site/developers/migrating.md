@@ -28,10 +28,58 @@ The protocol is the same, so older games go on playing on a newer server.
 | [`player.CharacterSwitcher`](ref:class/PlayerCharacterSwitcher) | New: characters of your own on the key the story uses to switch, each with a portrait | Use it instead of a page of your own ([The character switcher](character-switcher.md)) |
 | [`phone:GetStockApp`](ref:method/PlayerPhone:GetStockApp), [`phone:AddApp`](ref:method/PlayerPhone:AddApp), [`phone:SetOwner`](ref:method/PlayerPhone:SetOwner) | New: entries in the phone's own apps, apps with a page or a list of yours, and whose phone it is | Nothing: what you have goes on working ([The phone](phone.md)) |
 | [`Interaction.Create`](ref:function/Interaction.Create), [`Interaction.CreateOnModel`](ref:function/Interaction.CreateOnModel) | Take a list of options. The form with one table still works | See [Interactions with options](#interactions-with-options) |
+| A resource's manifest | `manifest.toml` in place of `manifest.lua`, which only this release still reads | Copy the text the console shows. See [The manifest is TOML](#the-manifest-is-toml) |
 | [`World.SetExplosionDamage`](ref:function/World.SetExplosionDamage), and scripts that name an explosion's type | The damage goes by the game's own types | See [Explosion types are the game's numbers](#explosion-types-are-the-games-numbers) |
 | Door and window natives | Refused until the car's model is loaded | Try again a moment later ([Natives](natives.md)) |
 | `Server.GetSetting('stamina')` | Nil: the owner has no such setting any more | Nothing: `SetGameSystem('stamina', ...)` and `IsGameSystemEnabled('stamina')` work as before |
 | `SetGameSystem('story_door_locks', ...)` | An unknown name, so an error: the story's doors are always open | Take the call out; lock the doors you want locked with [`Door`](ref:class/Door) |
+
+### The manifest is TOML
+
+A resource's manifest is `manifest.toml`: a TOML file, read as data, with the same keys, limits and meaning as
+before. Nothing in it runs. **This release still starts a resource with a `manifest.lua`; the next one does not.**
+Until you change it, the console warns of the resource once, with the finished text of its `manifest.toml` (your
+comments are not in it): copy the text into a new file `manifest.toml` in the resource's folder, and delete
+`manifest.lua`. When both files are there, `manifest.toml` counts.
+
+```lua before
+-- manifest.lua
+description 'Shops for every district'
+script 'server.lua'
+dependencies { 'bank' }
+permissions { screenshots = 'Staff look at your screen when you are reported' }
+data_file { file = 'data/shelf.zmt', as = 'garage/shelf' }
+compatible_mode 'on'
+```
+
+```toml
+# manifest.toml
+description = "Shops for every district"
+scripts = ["server.lua"]
+dependencies = ["bank"]
+compatible_mode = true
+
+[permissions]
+screenshots = "Staff look at your screen when you are reported"
+
+[[data_files]]
+file = "data/shelf.zmt"
+as = "garage/shelf"
+```
+
+| Before | Now |
+| --- | --- |
+| `version '1.0.0'` | `version = "1.0.0"`: a `=` between the key and its value |
+| `scripts { 'a.lua', 'b.lua' }` | `scripts = ["a.lua", "b.lua"]`: square brackets |
+| `script`, `file`, `dependency`, `needs_mod`, `dui_page`, `gfx_movie`, `ui_site`, `data_file`, `map` | The list's one name (`scripts`, `files`, `dependencies`...), also for one entry |
+| A key written twice, whose lists added up | One list: a key is written once |
+| `compatible_mode 'on'` or `'off'` | `compatible_mode = true` or `false` |
+| `permissions { name = 'reason' }` | A `[permissions]` table, below the other keys |
+| `data_files { { file = ..., as = ... } }` | A `[[data_files]]` table for each file, below the other keys |
+| `-- a comment` | `# a comment` |
+
+[The manifest](manifest.md) has every key. A tool that reads the reference finds each key's TOML in its `example`;
+`aliases` of the manifest's keys is empty, since each has one name.
 
 ### Explosion types are the game's numbers
 
@@ -89,13 +137,13 @@ radians ([Natives](natives.md)). A plain `player:Notify` shows the game's help b
 | Where | What changed | What you do |
 | --- | --- | --- |
 | The manifest key [`permissions`](ref:manifest/permissions) | New: a resource names what it wants of players, with a reason. Players are asked once, in their launcher, before they join; nothing is asked while they play | Name `email` and `about` there if your scripts ask for them ([Permissions](manifest.md#permissions)) |
-| [`player:TakePhoto`](ref:method/Player:TakePhoto) | Needs `permissions { screenshots = '...' }`; the player allows it in their launcher before they join. A refusal reads `the player did not allow screenshots` | Name it, with the reason ([Screenshots of players](captures.md)) |
+| [`player:TakePhoto`](ref:method/Player:TakePhoto) | Needs `permissions = { screenshots = "..." }`; the player allows it in their launcher before they join. A refusal reads `the player did not allow screenshots` | Name it, with the reason ([Screenshots of players](captures.md)) |
 | [`player:RecordVoice`](ref:method/Player:RecordVoice), [`Recording`](ref:class/Recording) | New: a recording of a player's microphone into a file of your resource's, if the player allowed it before they joined | Use it for voicemails and reports ([Recordings of players](recordings.md)) |
 | [`player:RecordScreen`](ref:method/Player:RecordScreen) | New: a recording of a player's game into an MP4 file of your resource's, if the player allowed it before they joined | Use it for replays and reports ([Recordings of players](recordings.md#recording-the-game)) |
 | [`VoicePlayback`](ref:class/VoicePlayback) | New: a voice recording played to players through voice, placed or to chosen players | Use it to play a voicemail or a radio message ([Playing a recording](voice.md#playing-a-recording)) |
 | [`player:GetProfile`](ref:method/Player:GetProfile) | `screenshots` is no field any more: naming it is an error | Take it out |
 | [`player:GetProfile`](ref:method/Player:GetProfile) of `email` or `about` | An error in the script when the manifest does not name the field; a player who was not asked is answered at once, as refused | The same |
-| [`ui_sites`](ref:manifest/ui_sites) | Counts without a page too; each site is asked about before the join | Give the reason with `permissions { sites = '...' }` |
+| [`ui_sites`](ref:manifest/ui_sites) | Counts without a page too; each site is asked about before the join | Give the reason with `permissions = { sites = "..." }` |
 | [`Blip.Create`](ref:function/Blip.Create), [`blip:SetSeenAtEveryZoom`](ref:method/Blip:SetSeenAtEveryZoom) | New: the option `everyZoom` keeps a blip's icon on the big map however far out the player zooms | Use it for the few places players must always find ([Blips and markers](blips-and-markers.md)) |
 | [`Fight.SetFriendlyFire`](ref:function/Fight.SetFriendlyFire), [`player:SetInvincible`](ref:method/Player:SetInvincible) | The shooter's game shows no hit marker on whoever they cannot hurt | Nothing ([Hit markers](fights.md#hit-markers)) |
 | [`vehicle:IsDoorOpen`](ref:method/Vehicle:IsDoorOpen), [`vehicle:SetDoorOpen`](ref:method/Vehicle:SetDoorOpen), [`vehicle:GetOpenDoors`](ref:method/Vehicle:GetOpenDoors), `doorsOff` of [`VehicleCondition`](ref:shape/VehicleCondition) | Door numbers go to 31, not 5: every door of a vehicle is the same for everyone. 6 and up no longer raise, and both lists can name them | Nothing, unless you count on the six doors ([Doors](vehicles.md#doors)) |
@@ -245,7 +293,7 @@ What you may use now is in [The language: Pluto](pluto.md).
 
 ### File names
 
-They stay as they are: the manifest is `manifest.lua`, and scripts and maps end in `.lua`. Pluto is the
+They stay as they are: scripts and maps end in `.lua`. Pluto is the
 language inside them. A file that ends in `.pluto` is not read: the console names it and asks you to
 rename it to `.lua`.
 
@@ -311,7 +359,7 @@ A script that declares the name itself runs, with a warning. One that reads such
 another file does not compile:
 
 ```text
-server.lua line 2: this is not valid Pluto: function arguments expected near '<eof>'. 'new' is a keyword of Pluto: rename it, or put compatible_mode 'on' in the manifest to write this resource as plain Lua
+server.lua line 2: this is not valid Pluto: function arguments expected near '<eof>'. 'new' is a keyword of Pluto: rename it, or put compatible_mode = true in the manifest to write this resource as plain Lua
 ```
 
 As a field (`t.new`, `{ class = 1 }`, `shop:new()`) or a `goto` label, a word needs nothing. For the
@@ -320,9 +368,10 @@ rest there are three ways out:
 1. **Say so in the manifest.** The seven words are then plain names in every script and in-game
    function of the resource:
 
-   ```lua
-   compatible_mode 'on'
-   script 'server.lua'
+   ```toml
+   # manifest.toml
+   compatible_mode = true
+   scripts = ["server.lua"]
    ```
 
 2. **Rename the variable.** Best for a resource you go on working on.

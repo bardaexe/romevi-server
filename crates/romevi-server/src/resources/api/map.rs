@@ -23,8 +23,8 @@ fn start(map: &str, script: &str) -> Result<(), String> {
     let folder: PathBuf = root.join("garage");
     std::fs::create_dir_all(folder.join("maps")).unwrap();
     std::fs::write(
-        folder.join("manifest.lua"),
-        "script 'server.lua'\nmaps { 'maps/garage.lua' }",
+        folder.join("manifest.toml"),
+        "scripts = ['server.lua']\nmaps = ['maps/garage.lua']",
     )
     .unwrap();
     std::fs::write(folder.join("maps").join("garage.lua"), map).unwrap();

@@ -33,7 +33,11 @@ fn enter(server: &Server, name: &str, x: f32) -> Connection {
 fn a_game_s_speech_starts_talking_and_the_moved_clock_stops_it() {
     let fixture = Fixture::new();
     let script = "Voice.OnTalkingChanged(function(p, talking) seen(p.Id, talking) end)";
-    fixture.resource("talk", "script 'server.lua'", &format!("{SEEN}\n{script}"));
+    fixture.resource(
+        "talk",
+        "scripts = ['server.lua']",
+        &format!("{SEEN}\n{script}"),
+    );
     let server = Server::bind(ServerOptions {
         listen: "127.0.0.1:0".parse().unwrap(),
         capacity: 4,

@@ -25,7 +25,7 @@ fn sqlite_parameters_kvp_isolation_and_sandbox_restrictions() {
     }
     fixture.resource(
         "a",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         r#"
         assert(Database.Scalar("SELECT value FROM resource_kvp WHERE resource = 'a' AND key = 'missing'") == nil)
         Storage.Set('greeting', 'hello')
@@ -44,7 +44,7 @@ fn sqlite_parameters_kvp_isolation_and_sandbox_restrictions() {
     );
     fixture.resource(
         "b",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "assert(Storage.Get('greeting') == nil)",
     );
     let host = fixture.host(&["a", "b"]);
@@ -57,7 +57,7 @@ fn sqlite_parameters_kvp_isolation_and_sandbox_restrictions() {
     storage::install(&mut runtime, storage::open(&database).unwrap(), None);
     fixture.resource(
         "a",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "assert(Storage.Get('greeting') == 'hello')",
     );
     let bundles = crate::resources::catalog::load_selected(&fixture.0, &["a".into()]).bundles;
@@ -72,7 +72,7 @@ fn a_trailing_nil_is_a_null_value_in_every_call() {
     let fixture = Fixture::new();
     fixture.resource(
         "a",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         r#"
         Database.Execute('CREATE TABLE trail (a TEXT NOT NULL, b TEXT)')
         local nothing = nil
@@ -107,7 +107,7 @@ fn a_tables_columns_are_read_without_a_pragma() {
     let fixture = Fixture::new();
     fixture.resource(
         "a",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         r#"
         Database.Execute('CREATE TABLE shape (id INTEGER PRIMARY KEY, name TEXT NOT NULL, note)')
         assert(Database.HasTable('shape') and Database.HasTable('SHAPE'))

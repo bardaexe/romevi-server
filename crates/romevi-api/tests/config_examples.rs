@@ -5,11 +5,19 @@
 //! never shows a key that is gone or a value of the wrong kind.
 //!
 //! A block's first line may be a comment that names its file: `# secrets.toml`, `# relay.toml`,
-//! or `# not server.toml` for TOML that is no file of a server. Any other block is server.toml.
+//! `# manifest.toml` or `# not server.toml` for TOML that is no file of a server. Any other block is server.toml.
+use romevi_script::manifest::Manifest;
 use std::path::{Path, PathBuf};
 
 /// The pages besides the site's that show the files.
-const OTHER_PAGES: [&str; 3] = ["docs/HOSTING.md", "docs/moderation.md", "README.md"];
+const OTHER_PAGES: [&str; 6] = [
+    "docs/HOSTING.md",
+    "docs/PORTING.md",
+    "docs/moderation.md",
+    "README.md",
+    "tools/skills/port-fivem-resource/SKILL.md",
+    "tools/skills/romevi-resources/SKILL.md",
+];
 /// How a page writes a relay's secret, and one of its form.
 const SECRET_SHOWN: &str = "romevi_rs_...";
 const SECRET: &str = "romevi_rs_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
@@ -50,6 +58,9 @@ fn refused(block: &str) -> Option<String> {
         "# mods.toml" => romevi_server::mods::check::check_text(&text)
             .err()
             .map(|error| format!("{error:#}")),
+        "# manifest.toml" => Manifest::parse(text.as_bytes())
+            .err()
+            .map(|error| error.to_string()),
         "# relay.toml" => romevi_relay::RelaySettings::parse(&text)
             .err()
             .map(|error| error.to_string()),

@@ -28,7 +28,7 @@ fn a_profile_call_is_carried_out_without_the_world_lock_held() {
     let fixture = Fixture::new();
     fixture.resource(
         "profiles",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "Command.Register('ask', function(_, args)
             Player.Get(tonumber(args[1])):GetProfile('username')
         end)",

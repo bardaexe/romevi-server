@@ -38,7 +38,7 @@ function deviceName(part: string): boolean {
 export function checkScriptPath(path: string): string | undefined {
   if (path.length > 192) return `\`${path}\` is longer than 192 characters`;
   if (path.startsWith('@')) {
-    return `\`${path}\` names another resource's file; ROME VI does not load \`@resource/file\` paths: add \`dependency\` on that resource and use its exports`;
+    return `\`${path}\` names another resource's file; ROME VI does not load \`@resource/file\` paths: add that resource to \`dependencies\` and use its exports`;
   }
   if (/[*?]/.test(path)) {
     return `\`${path}\` uses wildcards; list each file by its name (\`client/main.lua\`). Only the \`files\` of a resource with \`ui_page\` may be patterns`;
@@ -65,7 +65,7 @@ export function checkScriptPath(path: string): string | undefined {
 export function checkPagePath(path: string): string | undefined {
   if (path.length > 192) return `\`${path}\` is longer than 192 characters`;
   if (path.startsWith('@')) {
-    return `\`${path}\` names another resource's file; ROME VI does not load \`@resource/file\` paths: add \`dependency\` on that resource and use its exports`;
+    return `\`${path}\` names another resource's file; ROME VI does not load \`@resource/file\` paths: add that resource to \`dependencies\` and use its exports`;
   }
   for (const c of path) {
     if (c === '*' || c === '?') {
@@ -86,7 +86,7 @@ export function checkPagePath(path: string): string | undefined {
   return checkNotRead(path);
 }
 
-/** Why a `files` entry is refused as a page's file or pattern (manifest.rs), or undefined. */
+/** Why a `files` entry is refused as a page's file or pattern (manifest/keys.rs), or undefined. */
 export function checkPageFile(value: string): string | undefined {
   const plain = value.replace(/\*/g, 'x');
   if (value.includes('***') || plain === '') return `in \`files\`, \`${value}\` is not a pattern ROME VI reads`;
@@ -121,21 +121,14 @@ export function isCategory(name: string): boolean {
   );
 }
 
-/** The most scripts and data files a manifest lists (romevi-script manifest/mod.rs `FILES`). */
+/** The most scripts and data files a manifest lists (romevi-script manifest/mod.rs `MAX_LISTED`). */
 export const MAX_LISTED_FILES = 63;
-/** The most game movies a resource lists (romevi-session gfx/limits.rs `MAX_LISTED`). */
-export const MAX_MOVIES = 8;
 
 /** Why a game movie is refused by its name (gfx/mod.rs `check_name`), or undefined. */
 export function checkMovieName(path: string): string | undefined {
   if (!/\.(gfx|swf)$/i.test(path)) return `\`${path}\` is not a movie: its name ends in .gfx or .swf`;
   return checkPagePath(path);
 }
-
-/** The most sites a page may reach. */
-export const MAX_SITES = 32;
-/** The most pages a resource draws into the world (romevi-session nui/limits.rs). */
-export const MAX_DUI_PAGES = 32;
 
 /** Why a `ui_sites` entry is refused (nui/sites.rs `check_site`), or undefined. */
 export function checkSite(site: string): string | undefined {
@@ -220,7 +213,7 @@ export function distance(a: string, b: string): number {
   return row[b.length]!;
 }
 
-/** The closest of `names` to a mistyped one, if one is near (manifest.rs `near`). */
+/** The closest of `names` to a mistyped one, if one is near (manifest/keys.rs `near`). */
 export function near(word: string, names: Iterable<string>): string | undefined {
   let best: [number, string] | undefined;
   for (const name of names) {

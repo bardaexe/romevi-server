@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // The reference's entries as Markdown for hovers and completion items.
-import { ApiCommand, ApiFunction, ApiSetting, ManifestKey } from './api';
+import { ApiCommand, ApiFunction, ApiSetting } from './api';
 
 export interface DocUrls {
   /** `{name}`: a native's name. */
@@ -64,16 +64,6 @@ export function functionMarkdown(fn: ApiFunction, urls: DocUrls): string {
     parts.push(`**${example.title}**\n\n\`\`\`lua\n${text(example.lua)}\n\`\`\``);
   }
   const more = [see(fn.see, urls), `[Reference](${referenceUrl(urls, fn.id)})`].filter(Boolean).join(' · ');
-  parts.push(more);
-  return parts.join('\n\n');
-}
-
-export function manifestKeyMarkdown(key: ManifestKey, urls: DocUrls): string {
-  const parts = [`**${key.name}**${key.aliases.length ? ` (also \`${key.aliases.join('`, `')}\`)` : ''}`, links(key.summary, urls)];
-  if (key.description) parts.push(links(key.description, urls));
-  parts.push(`Takes: ${key.takes}`);
-  if (key.example) parts.push('```lua\n' + text(key.example) + '\n```');
-  const more = [see(key.see, urls), `[Reference](${referenceUrl(urls, key.id)})`].filter(Boolean).join(' · ');
   parts.push(more);
   return parts.join('\n\n');
 }

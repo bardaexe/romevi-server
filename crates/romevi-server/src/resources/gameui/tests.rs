@@ -18,7 +18,7 @@ mod switcher;
 
 /// A host running `server` as resource `shop`, with player 1 joined and spawned.
 fn shop(fixture: &Fixture, server: &str) -> Host {
-    fixture.resource("shop", "script 'server.lua'", server);
+    fixture.resource("shop", "scripts = ['server.lua']", server);
     let mut host = fixture.host(&["shop"]);
     assert!(host.failed.is_empty(), "{:?}", host.failed);
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);

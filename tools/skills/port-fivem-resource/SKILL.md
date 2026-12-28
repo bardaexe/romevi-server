@@ -1,6 +1,6 @@
 ---
 name: port-fivem-resource
-description: Port a FiveM resource (fxmanifest.lua, client and server Lua, NUI page) to a ROME VI resource (manifest.lua, Pluto scripts), written in its scripting API of classes, groups and hooks, where a resource is one program on the server. Use when asked to port, convert or migrate a FiveM, ESX, QBCore or ox resource to ROME VI, or to fix a resource that still uses FiveM's functions, events or manifest keys.
+description: Port a FiveM resource (fxmanifest.lua, client and server Lua, NUI page) to a ROME VI resource (manifest.toml, Pluto scripts), written in its scripting API of classes, groups and hooks, where a resource is one program on the server. Use when asked to port, convert or migrate a FiveM, ESX, QBCore or ox resource to ROME VI, or to fix a resource that still uses FiveM's functions, events or manifest keys.
 ---
 
 # Port a FiveM resource to ROME VI
@@ -35,7 +35,7 @@ port from memory: a name you cannot find in the reference does not exist.
    the game, asks the game, shows something, listens for input, loops every frame.
 2. **Work on a copy**, never in place, and never inside a running server's `resources` folder
    unless the user says so.
-3. **Write `manifest.lua`** (below): `scripts` with the shared and server scripts in order,
+3. **Write `manifest.toml`** (below): `scripts` with the shared and server scripts in order,
    `files`, `ui_page`, `dependencies`. Delete every other key. Scripts end in
    `.lua`.
 4. **Move the client scripts to the server**, thing by thing:
@@ -64,31 +64,31 @@ port from memory: a name you cannot find in the reference does not exist.
 7. **Replace every game name** with GTA VI's (below). Never translate a GTA V name or hash.
 8. **Check for keywords.** Scripts are Pluto, where `switch`, `continue`, `enum`, `new`, `class`,
    `parent` and `export` are keywords. Ported code often has `class`, `new` or `parent` as a
-   variable: rename it, or put `compatible_mode 'on'` in the manifest and say so in the report. As
+   variable: rename it, or put `compatible_mode = true` in the manifest and say so in the report. As
    a field (`t.new`) or a `goto` label (`::continue::`) they are fine, and so is `default`.
 9. **Check every name** you wrote against the reference, then list for the user what has no
    equivalent and what needs testing in the game.
 
 ## The manifest
 
-`fxmanifest.lua` becomes `manifest.lua`, with only these keys: `scripts` (`script`), `files`
-(`file`), `dependencies` (`dependency`), `ui_page`, `dui_pages` (`dui_page`), `ui_sites`
-(`ui_site`), `replace`, `data_files` (`data_file`), `maps` (`map`), `compatible_mode`,
-`description`, `author`, `version`.
+`fxmanifest.lua` becomes `manifest.toml`, a TOML file with only these keys: `scripts`, `files`,
+`dependencies`, `needs_mods`, `ui_page`, `dui_pages`, `gfx_movies`, `ui_sites`, `permissions`, `replace`,
+`data_files`, `maps`, `compatible_mode`, `description`, `author`, `version`. Every list is in square brackets,
+also with one entry; tables (`[permissions]`, `[[data_files]]`) come last.
 
 | FiveM | ROME VI |
 | --- | --- |
-| `server_scripts`, `server_script` | `scripts`, `script`: full paths, no wildcards, in the order they run |
+| `server_scripts`, `server_script` | `scripts`: full paths, no wildcards, in the order they run |
 | `shared_scripts`, `shared_script` | first in `scripts` |
 | `client_scripts`, `client_script` | none: their work moves to the server |
 | `files`, `dependencies`, `ui_page`, `description`, `author`, `version` | the same |
 | `exports { ... }`, `server_exports { ... }` | `Resource.Export(name, fn)` in the script |
 | `@oxmysql/lib/MySQL.lua` and other `@resource/file` entries | none: `Database` is built in; another resource's functions come from `Resource.Import` |
-| `data_file 'TYPE' 'path'` | `data_file { file = 'path', as = 'game name' }`: named by the game file it stands in for |
+| `data_file 'TYPE' 'path'` | a `[[data_files]]` table with `file` and `as`: named by the game file it stands in for |
 | `this_is_a_map` and map files | `maps`: script files that return a list of placements |
 | `fx_version`, `game`, `lua54`, `loadscreen`, `provide` and every other key | none: delete the line (an unknown key stops the resource) |
 
-A page that loads anything from the web needs each host in `ui_sites { 'https://host' }`, or
+A page that loads anything from the web needs each host in `ui_sites = ["https://host"]`, or
 those files shipped in `files`.
 
 ```lua before
@@ -99,9 +99,10 @@ client_script 'client.lua'
 server_script 'server.lua'
 ```
 
-```lua
-description 'A small shop'
-scripts { 'config.lua', 'server.lua' }
+```toml
+# manifest.toml
+description = "A small shop"
+scripts = ["config.lua", "server.lua"]
 ```
 
 ## The mapping

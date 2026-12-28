@@ -30,7 +30,7 @@ fn defined(mode: &str, script: &str) -> Result<Started, String> {
             version_hash: String::new(),
         },
         files: [
-            file("manifest.lua", format!("{mode}\nscript 'server.lua'")),
+            file("manifest.toml", format!("{mode}\nscripts = ['server.lua']")),
             file("server.lua", script.to_owned()),
         ]
         .into(),
@@ -143,7 +143,7 @@ fn the_resource_s_language_mode_goes_with_its_functions() {
         local class, parent = new, 1
         return class + parent
     end)";
-    let (functions, _) = defined("compatible_mode 'on'", script).unwrap();
+    let (functions, _) = defined("compatible_mode = true", script).unwrap();
     assert!(functions.iter().all(|(_, compatible)| *compatible));
     assert_eq!(run(&functions, "Names", json!([2])), json!([3]));
     let (functions, _) = defined("", "Plain = InGameFunction(function() return 1 end)").unwrap();
@@ -154,7 +154,7 @@ fn the_resource_s_language_mode_goes_with_its_functions() {
 fn a_resource_that_comes_back_in_the_other_mode_gets_a_new_state() {
     let (before, _) = defined("", "One = InGameFunction(function() return _VERSION end)").unwrap();
     let script = "One = InGameFunction(function() local a = new return a == nil end)";
-    let (after, _) = defined("compatible_mode 'on'", script).unwrap();
+    let (after, _) = defined("compatible_mode = true", script).unwrap();
     // The same game, whose resource restarted with a changed manifest: the old functions are gone
     // with the old state, and the new text compiles.
     let both: Vec<_> = before.into_iter().chain(after).collect();

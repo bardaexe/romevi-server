@@ -33,8 +33,8 @@ fn main() {
     let resource = root.join("pingpong");
     std::fs::create_dir_all(resource.join("ui")).unwrap();
     std::fs::write(
-        resource.join("manifest.lua"),
-        "scripts { 'server.lua' }\nui_page 'ui/index.html'\n",
+        resource.join("manifest.toml"),
+        "scripts = ['server.lua']\nui_page = 'ui/index.html'\n",
     )
     .unwrap();
     std::fs::write(resource.join("ui/index.html"), "<!DOCTYPE html>\n").unwrap();

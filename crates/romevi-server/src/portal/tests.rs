@@ -132,15 +132,15 @@ fn packages_unpack_within_limits() {
     use std::io::Write;
     let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
     let options = zip::write::SimpleFileOptions::default();
-    out.start_file("manifest.lua", options).unwrap();
-    out.write_all(b"script 'server.lua'").unwrap();
+    out.start_file("manifest.toml", options).unwrap();
+    out.write_all(b"scripts = ['server.lua']").unwrap();
     out.start_file("server.lua", options).unwrap();
     out.write_all(b"print(1)").unwrap();
     let zip = out.finish().unwrap().into_inner();
     let files = unpack(&zip).unwrap();
     assert_eq!(
         files.keys().collect::<Vec<_>>(),
-        ["manifest.lua", "server.lua"]
+        ["manifest.toml", "server.lua"]
     );
 
     let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));

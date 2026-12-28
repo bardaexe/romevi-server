@@ -32,12 +32,12 @@ impl Fixture {
         Self(root)
     }
 
-    /// The resource `name`: its `manifest.lua`, and its `server.lua`, which starts with
+    /// The resource `name`: its `manifest.toml`, and its `server.lua`, which starts with
     /// [`SEEN`] on the script's first line.
     pub(super) fn resource(&self, name: &str, manifest: &str, server: &str) {
         let folder = self.0.join(name);
         std::fs::create_dir_all(&folder).unwrap();
-        std::fs::write(folder.join("manifest.lua"), manifest).unwrap();
+        std::fs::write(folder.join("manifest.toml"), manifest).unwrap();
         std::fs::write(folder.join("server.lua"), format!("{SEEN}{server}")).unwrap();
     }
 

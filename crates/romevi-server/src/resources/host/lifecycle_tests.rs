@@ -13,23 +13,27 @@ fn a_broken_resource_is_flagged_and_left_out_while_the_rest_run() {
     let fixture = Fixture::new();
     fixture.resource(
         "good",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "Resource.Export('ready', function() return true end)",
     );
-    fixture.resource("bad_manifest", "script 'server.lua'; this is not lua", "");
+    fixture.resource(
+        "bad_manifest",
+        "scripts = ['server.lua']\nthis is not toml",
+        "",
+    );
     fixture.resource(
         "bad_script",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "error('broken on start')",
     );
     fixture.resource(
         "needs_bad",
-        "dependency 'bad_script'; script 'server.lua'",
+        "dependencies = ['bad_script']\nscripts = ['server.lua']",
         "",
     );
     fixture.resource(
         "needs_good",
-        "dependency 'good'; script 'server.lua'",
+        "dependencies = ['good']\nscripts = ['server.lua']",
         "assert(Resource.Import('good').ready())",
     );
     let starts = [
@@ -67,19 +71,19 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
     let fixture = Fixture::new();
     fixture.resource(
         "bad_script",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "\nlocal x = nil\nx.y = 1",
     );
-    fixture.resource("bad_syntax", "script 'server.lua'", "function(");
-    fixture.resource("missing_file", "script 'nope.lua'", "");
+    fixture.resource("bad_syntax", "scripts = ['server.lua']", "function(");
+    fixture.resource("missing_file", "scripts = ['nope.lua']", "");
     fixture.resource(
         "web_page",
-        "description 'a page'\nfiles {\n  'html/index.html'\n}",
+        "description = 'a page'\nfiles = [\n  'html/index.html'\n]",
         "",
     );
-    fixture.resource("needs_web", "dependency 'web_page'", "");
-    fixture.resource("loop_a", "dependency 'loop_b'", "");
-    fixture.resource("loop_b", "dependency 'loop_a'", "");
+    fixture.resource("needs_web", "dependencies = ['web_page']", "");
+    fixture.resource("loop_a", "dependencies = ['loop_b']", "");
+    fixture.resource("loop_b", "dependencies = ['loop_a']", "");
     std::fs::create_dir_all(fixture.0.join("no_manifest")).unwrap();
     std::fs::write(fixture.0.join("no_manifest/server.lua"), "print('hi')").unwrap();
     let host = fixture.host(&[
@@ -117,14 +121,14 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
     );
     assert!(
         why("web_page").starts_with(
-            "manifest.lua:2: in `files`, `html/index.html` is not a .lua, .json, .txt or .png file"
+            "manifest.toml:3: in `files`, `html/index.html` is not a .lua, .json, .txt or .png file"
         ),
         "{}",
         why("web_page")
     );
     assert!(
         why("needs_web")
-            .starts_with("it depends on `web_page`, which did not load: manifest.lua:2:"),
+            .starts_with("it depends on `web_page`, which did not load: manifest.toml:3:"),
         "{}",
         why("needs_web")
     );
@@ -134,7 +138,7 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
         why("loop_a")
     );
     assert!(
-        why("no_manifest").ends_with("has no manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })"),
+        why("no_manifest").ends_with("has no manifest.toml; every resource needs one, listing its scripts (scripts = [\"server.lua\"])"),
         "{}",
         why("no_manifest")
     );
@@ -154,11 +158,19 @@ fn a_resource_that_does_not_start_says_what_is_wrong_and_where() {
 #[test]
 fn category_folders_hold_resources_and_start_together() {
     let fixture = Fixture::new();
-    fixture.resource("[core]/alpha", "script 'server.lua'", "");
-    fixture.resource("[core]/beta", "dependency 'gamma'; script 'server.lua'", "");
-    fixture.resource("[core]/[deep]/gamma", "script 'server.lua'", "");
-    fixture.resource("[gameplay]/delta", "script 'server.lua'", "");
-    fixture.resource("top", "dependency 'delta'; script 'server.lua'", "");
+    fixture.resource("[core]/alpha", "scripts = ['server.lua']", "");
+    fixture.resource(
+        "[core]/beta",
+        "dependencies = ['gamma']\nscripts = ['server.lua']",
+        "",
+    );
+    fixture.resource("[core]/[deep]/gamma", "scripts = ['server.lua']", "");
+    fixture.resource("[gameplay]/delta", "scripts = ['server.lua']", "");
+    fixture.resource(
+        "top",
+        "dependencies = ['delta']\nscripts = ['server.lua']",
+        "",
+    );
     // A name is its folder's name, wherever the folder is.
     let mut host = fixture.host(&["[core]", "top", "[nothing]"]);
     assert_eq!(
@@ -217,9 +229,9 @@ fn category_folders_hold_resources_and_start_together() {
 #[test]
 fn two_folders_of_one_name_are_refused_naming_both() {
     let fixture = Fixture::new();
-    fixture.resource("[a]/twin", "script 'server.lua'", "");
-    fixture.resource("[b]/[c]/twin", "script 'server.lua'", "");
-    fixture.resource("[b]/single", "script 'server.lua'", "");
+    fixture.resource("[a]/twin", "scripts = ['server.lua']", "");
+    fixture.resource("[b]/[c]/twin", "scripts = ['server.lua']", "");
+    fixture.resource("[b]/single", "scripts = ['server.lua']", "");
     let host = fixture.host(&["twin", "[b]"]);
     assert_eq!(host.runtime.names(), ["single"]);
     let why = &host.failed.iter().find(|(n, _)| n == "twin").unwrap().1;
@@ -241,7 +253,7 @@ fn a_script_reads_the_bytes_of_a_picture_its_manifest_lists() {
     let fixture = Fixture::new();
     fixture.resource(
         "pictures",
-        "script 'server.lua'\nfile 'icon.png'",
+        "scripts = ['server.lua']\nfiles = ['icon.png']",
         "assert(Resource.LoadFile('icon.png') == '\\x89PNG\\0\\xFF')\n\
          assert(Resource.LoadFile('other.png') == nil)",
     );
@@ -256,7 +268,7 @@ fn a_resource_s_scripts_and_files_stay_on_the_server() {
     let fixture = Fixture::new();
     fixture.resource(
         "native",
-        "scripts { 'shared.lua', 'server.lua' }\nfile 'data.json'",
+        "scripts = ['shared.lua', 'server.lua']\nfiles = ['data.json']",
         "assert(Shared == 1 and Resource.LoadFile('data.json') == '{}')",
     );
     std::fs::write(fixture.0.join("native/shared.lua"), "Shared = 1").unwrap();
@@ -280,12 +292,12 @@ fn dependencies_start_first_cycles_fail_and_files_stay_on_the_server() {
     let fixture = Fixture::new();
     fixture.resource(
         "base",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "Resource.Export('ready', function() return true end)",
     );
     fixture.resource(
         "consumer",
-        "dependency 'base'; script 'server.lua'",
+        "dependencies = ['base']\nscripts = ['server.lua']",
         "assert(Resource.Import('base').ready())",
     );
     let mut host = fixture.host(&["consumer"]);
@@ -314,7 +326,11 @@ fn dependencies_start_first_cycles_fail_and_files_stay_on_the_server() {
     drop(host);
 
     // Each depends on the other now: neither loads.
-    fixture.resource("base", "dependency 'consumer'; script 'server.lua'", "");
+    fixture.resource(
+        "base",
+        "dependencies = ['consumer']\nscripts = ['server.lua']",
+        "",
+    );
     let host = Host::with_starts(
         fixture.0.clone(),
         fixture.0.join("again.sqlite"),
@@ -347,9 +363,17 @@ fn a_host_without_a_resources_folder_runs_without_resources() {
 #[test]
 fn only_what_the_start_list_names_starts() {
     let fixture = Fixture::new();
-    fixture.resource("base", "script 'server.lua'", "");
-    fixture.resource("consumer", "dependency 'base'; script 'server.lua'", "");
-    fixture.resource("unused", "script 'server.lua'", "error('never started')");
+    fixture.resource("base", "scripts = ['server.lua']", "");
+    fixture.resource(
+        "consumer",
+        "dependencies = ['base']\nscripts = ['server.lua']",
+        "",
+    );
+    fixture.resource(
+        "unused",
+        "scripts = ['server.lua']",
+        "error('never started')",
+    );
     let mut host = fixture.host(&["consumer"]);
     assert_eq!(host.running_names(), ["base", "consumer"]);
     host.console("refresh").unwrap();
@@ -363,12 +387,16 @@ fn only_what_the_start_list_names_starts() {
 #[test]
 fn a_resource_with_only_pages_for_the_world_offers_them_to_the_games() {
     let fixture = Fixture::new();
-    fixture.resource("signs", "script 'server.lua'\ndui_page 'ui/clock.html'", "");
+    fixture.resource(
+        "signs",
+        "scripts = ['server.lua']\ndui_pages = ['ui/clock.html']",
+        "",
+    );
     std::fs::create_dir_all(fixture.0.join("signs/ui")).unwrap();
     std::fs::write(fixture.0.join("signs/ui/clock.html"), "<!doctype html>").unwrap();
     fixture.resource(
         "missing",
-        "script 'server.lua'\ndui_page 'ui/none.html'",
+        "scripts = ['server.lua']\ndui_pages = ['ui/none.html']",
         "",
     );
     let mut host = fixture.host(&["signs", "missing"]);
@@ -397,7 +425,7 @@ fn a_category_of_hundreds_of_resources_starts_and_is_listed() {
     for index in 0..COUNT {
         fixture.resource(
             &format!("[many]/resource-{index:03}"),
-            "script 'server.lua'",
+            "scripts = ['server.lua']",
             "",
         );
     }
@@ -423,8 +451,8 @@ fn a_category_of_hundreds_of_resources_starts_and_is_listed() {
 /// The resource `link-<index>` of a chain, depending on the next one (the last on none).
 fn chain_link(fixture: &Fixture, index: usize, next: Option<usize>) {
     let manifest = match next {
-        Some(next) => format!("dependency 'link-{next}'; script 'server.lua'"),
-        None => "script 'server.lua'".to_owned(),
+        Some(next) => format!("dependencies = ['link-{next}']\nscripts = ['server.lua']"),
+        None => "scripts = ['server.lua']".to_owned(),
     };
     fixture.resource(&format!("link-{index}"), &manifest, "");
 }
@@ -461,7 +489,7 @@ fn a_cycle_of_dependencies_is_refused_and_named() {
     chain_link(&fixture, 1, Some(2));
     chain_link(&fixture, 2, Some(0));
     chain_link(&fixture, 3, Some(1));
-    fixture.resource("free", "script 'server.lua'", "");
+    fixture.resource("free", "scripts = ['server.lua']", "");
     let starts = ["link-0".to_owned(), "link-3".to_owned(), "free".to_owned()];
     let loaded = crate::resources::catalog::load_selected(&fixture.0, &starts);
     let names: Vec<&str> = loaded
@@ -492,12 +520,12 @@ fn a_resource_that_fails_to_start_gives_back_what_its_scripts_took() {
     let fixture = Fixture::new();
     fixture.resource(
         "broken_club",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "Interior.At(Vector3(1, 2, 3)):SetEntitySet(7, true)\nerror('broken on start')",
     );
     fixture.resource(
         "probe",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "assert(not Interior.At(Vector3(1, 2, 3)):IsEntitySetOn(7), 'the set is still held')",
     );
     let host = fixture.host(&["broken_club", "probe"]);

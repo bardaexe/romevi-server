@@ -15,7 +15,7 @@ const NON_PORTABLE_NAME: &str = "[non-portable-name]";
 /// How the chunk names of the API's own files start.
 const API_CHUNKS: &str = "api/";
 /// What follows that warning in default mode.
-pub(crate) const KEYWORD_HINT: &str = "rename it, or put compatible_mode 'on' in the manifest";
+pub(crate) const KEYWORD_HINT: &str = "rename it, or put compatible_mode = true in the manifest";
 
 /// Where one finished warning goes.
 pub type Sink = Box<dyn Fn(String) + Send>;

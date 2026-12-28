@@ -15,16 +15,16 @@ without them. This page shows what a resource is, where it goes, and how to star
 ## What a resource is
 
 Resources live in the `resources` folder beside `server.toml`. Each resource is a folder with a
-`manifest.lua` in it:
+`manifest.toml` in it:
 
 ```text
 resources/
   chat/
-    manifest.lua
+    manifest.toml
     server.lua
     ui/index.html
   spawn/
-    manifest.lua
+    manifest.toml
     server.lua
 ```
 
@@ -35,37 +35,41 @@ resources/
 
 ## The manifest
 
-Every resource has a `manifest.lua`. It says what the resource is made of:
+Every resource has a `manifest.toml`. It says what the resource is made of:
 
-```lua
-description 'Spawn points for free roam'
-author 'Ana'
-version '1.0.0'
+```toml
+# manifest.toml
+description = "Spawn points for free roam"
+author = "Ana"
+version = "1.0.0"
 
-scripts { 'server.lua' }
-dependency 'chat'
+scripts = ["server.lua"]
+dependencies = ["chat"]
 ```
 
 A folder without one is not started, and the console says so:
 
 ```text
-resources/spawn has no manifest.lua; every resource needs one, listing its scripts (scripts { 'server.lua' })
+resources/spawn has no manifest.toml; every resource needs one, listing its scripts (scripts = ["server.lua"])
 ```
 
-The manifest takes fourteen keys, and no others:
+A resource with a `manifest.lua` was written for an older version. It runs on this release, with a warning
+([what to do](troubleshooting.md#it-still-has-a-manifestlua)).
+
+The manifest takes sixteen keys, and no others:
 
 | Key | What it says |
 | --- | --- |
-| [`scripts`](ref:manifest/scripts) (`script`) | The resource's scripts, run on the server in this order when it starts |
-| [`files`](ref:manifest/files) (`file`) | Its other files: data its scripts read, and its page's files |
-| [`dependencies`](ref:manifest/dependencies) (`dependency`) | Resources that must start before it |
+| [`scripts`](ref:manifest/scripts) | The resource's scripts, run on the server in this order when it starts |
+| [`files`](ref:manifest/files) | Its other files: data its scripts read, and its page's files |
+| [`dependencies`](ref:manifest/dependencies) | Resources that must start before it |
 | [`ui_page`](ref:manifest/ui_page) | Its page, drawn over each player's game |
-| [`ui_sites`](ref:manifest/ui_sites) (`ui_site`) | The sites on the web its page may reach; none by default |
+| [`ui_sites`](ref:manifest/ui_sites) | The sites on the web its page may reach; none by default |
 | [`permissions`](ref:manifest/permissions) | What it wants of players, with the reasons they read before they join |
 | [`replace`](ref:manifest/replace) | Files of its `stream/` folder that stand in for the game's own |
-| [`data_files`](ref:manifest/data_files) (`data_file`) | Data files that stand in for the game's own |
-| [`maps`](ref:manifest/maps) (`map`) | Its map placements |
-| [`dui_pages`](ref:manifest/dui_pages) (`dui_page`) | Pages its in-game functions may draw into the world |
+| [`data_files`](ref:manifest/data_files) | Data files that stand in for the game's own |
+| [`maps`](ref:manifest/maps) | Its map placements |
+| [`dui_pages`](ref:manifest/dui_pages) | Pages its in-game functions may draw into the world |
 | [`compatible_mode`](ref:manifest/compatible_mode) | Whether its scripts are written as plain Lua, with Pluto's own keywords free as names |
 | [`description`](ref:manifest/description) | What it is; `resources` on the console shows it |
 | [`author`](ref:manifest/author) | Who made it |
@@ -249,7 +253,7 @@ A broken resource never stops the server. It is reported on the console and left
 others start normally. The report says what is wrong, in which file and on which line:
 
 ```text
-resource  error: chat did not start: manifest.lua:9: in `files`, `html/index.html` is not a .lua, .json, .txt or .png file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with `ui_page`
+resource  error: chat did not start: manifest.toml:9: in `files`, `html/index.html` is not a .lua, .json, .txt or .png file; scripts and their data are only those. A page's files (HTML, CSS, JavaScript, images, fonts) go in `files` of a resource with `ui_page`
 resource  error: jobs did not start: server.lua line 42: attempt to index a nil value (local 'job')
 resource  error: shops did not start: it depends on `money`, which did not load: `scripts` names money.lua, which does not exist in resources/[core]/money
 ```

@@ -8,16 +8,25 @@ ROME VI's scripts are Pluto 0.14.
 - Syntax errors and warnings from Pluto's own parser, as the server compiles the script, with the
   resource's `compatible_mode`. Scripts are never run, and only trusted workspaces are checked. A
   script of any size a server takes is checked, and one that could not be checked says so.
-- The manifest is `manifest.lua`, and scripts and maps end in `.lua`: any other extension there is an error,
-  as on the server.
-- The manifest key `compatible_mode`, and checks of `maps`.
+- Scripts and maps end in `.lua`: any other extension there is an error, as on the server.
+- Checks of `maps`.
 - A native's parameter that takes flags or one of a fixed set of values completes with the list of
   them, each with its name.
 - LuaLS reads Pluto's expressions, and no longer marks Pluto's statements as syntax errors. A
   workspace set up by an earlier version gets the new settings by itself.
 - In-game functions may be lambdas: `InGameFunction(|ped| -> ...)`.
-- Snippets for a class, a switch, an enum and a lambda. New Resource writes `manifest.lua` and
+- Snippets for a class, a switch, an enum and a lambda. New Resource writes `manifest.toml` and
   `server.lua`.
+
+A resource's manifest is `manifest.toml`:
+
+- It completes, explains and checks itself from the manifest's schema, through the Even Better TOML
+  extension. The files its lists name complete and are looked for, and paths, names and sites are checked
+  by the server's rules.
+- A key that is no more says what to write instead, and a key below a table's line where to put it.
+- Snippets for a manifest, its page, its permissions and its data files.
+- A `manifest.lua` is not read by the extension: the server still starts such a resource for one release
+  and shows the finished `manifest.toml`.
 
 The server's configuration is TOML (romevi-api schema 4):
 

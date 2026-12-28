@@ -263,7 +263,7 @@ fn a_change_one_request_makes_is_seen_by_the_next_at_one_more_lock() {
     let fixture = Fixture::new();
     fixture.resource(
         "mode",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "Command.Register('heal', function(_, args)
             Player.Get(tonumber(args[1])):SetHealth(60)
         end)

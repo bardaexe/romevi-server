@@ -14,7 +14,7 @@ use serde_json::json;
 /// A host running `server` as resource `fx`, with player 1 joined (near the map's middle) and
 /// listening.
 fn effects(fixture: &Fixture, server: &str) -> (Host, PushReceiver) {
-    fixture.resource("fx", "script 'server.lua'", server);
+    fixture.resource("fx", "scripts = ['server.lua']", server);
     let mut host = fixture.host(&["fx"]);
     assert!(host.failed.is_empty(), "{:?}", host.failed);
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);

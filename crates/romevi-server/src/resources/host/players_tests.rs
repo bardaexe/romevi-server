@@ -17,7 +17,7 @@ fn a_resource_spawns_players_and_the_server_shows_them_once_their_game_confirms(
     let fixture = Fixture::new();
     fixture.resource(
         "spawner",
-        "script 'server.lua'",
+        "scripts = ['server.lua']",
         "
         Player.OnJoining(function(player) player:Spawn(Vector3(1.0, 2.0, 10.0), 90.0) end)
         Player.OnSpawned(function(player) seen('welcome', player.Id) end)
@@ -115,7 +115,7 @@ fn answers_are_rate_limited_and_orders_queued_once_and_frame_bounded() {
     use crate::resources::Outgoing;
     use romevi_session::packet;
     let fixture = Fixture::new();
-    fixture.resource("quiet", "script 'server.lua'", "");
+    fixture.resource("quiet", "scripts = ['server.lua']", "");
     let mut host = fixture.host(&["quiet"]);
     host.players(vec![player(1)]);
     // Answers to a spawn that is not waiting: refused, yet counted against the rate.

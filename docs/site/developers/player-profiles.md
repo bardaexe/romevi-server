@@ -19,8 +19,9 @@ field and server by server. The values always come from the portal, never from t
 For `email` and `about`, your manifest names the field with the reason the player reads (see
 [Permissions](manifest.md#permissions)); without it, asking for one is an error in the script:
 
-```lua
-permissions { email = 'We send your receipts there' }
+```toml
+# manifest.toml
+permissions = { email = "We send your receipts there" }
 ```
 
 `player:GetProfile` takes a list of fields, or one field as a string, and returns a
