@@ -5,8 +5,8 @@
 //!
 //! The game asks to take its loading screen down when its world is up (the held screen's gate
 //! notes the ask). From then the screen stays until the story is isolated, the player's look is
-//! not being made, and the join spawn is placed and landed (or a resource holds the spawn: its
-//! screen is to be seen). Past [`JOIN_HOLD_LIMIT`] it comes down all the same, naming what was
+//! not being made, and the join spawn is placed and landed (or a resource holds the spawn:
+//! then until its page has the keyboard, or a camera of its own shows, as [`Shows`] says). Past [`JOIN_HOLD_LIMIT`] it comes down all the same, naming what was
 //! still awaited. Until the server let the player in (a resource may hold the join for as long
 //! as it likes: a queue) the screen stays and the limit does not run: it counts from the later
 //! of the ask and the join. Without the gate (the screen could not be held) the game takes it down itself:
@@ -19,11 +19,21 @@ use std::time::{Duration, Instant};
 /// person and loads the ground at the spawn.
 pub(crate) const JOIN_HOLD_LIMIT: Duration = Duration::from_secs(60);
 
-/// The longest it is held for the page of a resource that holds the spawn, once nothing else is awaited:
-/// a resource may hold it without a page.
-pub(crate) const PAGE_LIMIT: Duration = Duration::from_secs(10);
-/// How [`missing`] names that page.
-const THE_PAGE: &str = "the page";
+/// The longest it is held for what a resource that holds the spawn shows, once nothing else is awaited:
+/// a resource may hold it and show nothing that counts.
+pub(crate) const SHOWS_LIMIT: Duration = Duration::from_secs(15);
+/// How [`missing`] names that.
+const ITS_SCREEN: &str = "a page with the focus or a camera of the resource that holds the spawn";
+
+/// What a resource that holds the spawn has for the player to see. A page without the focus (a chat, a
+/// HUD) says nothing: it is there on every join.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Shows {
+    /// A page that was given the keyboard or the mouse, and is there.
+    Page,
+    /// A camera of its own (`RENDER_SCRIPT_CAMS`).
+    Camera,
+}
 
 /// What the game and the framework say, in one frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -47,8 +57,8 @@ pub(crate) struct Facts {
     pub spawn_landed: bool,
     /// The server says a resource holds the player's spawn.
     pub spawn_held: bool,
-    /// That resource has something to show: a page, or a camera of its own.
-    pub page_shown: bool,
+    /// What a resource has for the player to see before the spawn, if anything.
+    pub shows: Option<Shows>,
 }
 
 /// Where the join's loading screen is.
@@ -85,13 +95,13 @@ pub(crate) struct Rule {
     asked_at: Option<Instant>,
     /// When the session was first seen online.
     joined_at: Option<Instant>,
-    /// Since when only the page of a resource that holds the spawn is awaited.
-    page_from: Option<Instant>,
+    /// Since when only the screen of a resource that holds the spawn is awaited.
+    screen_from: Option<Instant>,
 }
 
 /// What is still awaited, in the words of the log: the server (not joined yet), the story, the look, the
 /// spawn (not placed) or the ground (placed, not landed). A held spawn awaits no spawn, but the
-/// page of the resource that holds it.
+/// screen of the resource that holds it.
 pub(crate) fn missing(facts: &Facts) -> Vec<&'static str> {
     let mut missing = Vec::new();
     if !facts.joined {
@@ -104,8 +114,8 @@ pub(crate) fn missing(facts: &Facts) -> Vec<&'static str> {
         missing.push("the look");
     }
     if facts.spawn_held {
-        if !facts.page_shown {
-            missing.push(THE_PAGE);
+        if facts.shows.is_none() {
+            missing.push(ITS_SCREEN);
         }
     } else if !facts.spawn_placed {
         missing.push("the spawn");
@@ -113,6 +123,16 @@ pub(crate) fn missing(facts: &Facts) -> Vec<&'static str> {
         missing.push("the ground");
     }
     missing
+}
+
+/// What ended the wait, in the words of the log, once nothing is awaited any more.
+pub(crate) fn ended_by(facts: &Facts) -> &'static str {
+    match facts.shows {
+        _ if !facts.spawn_held => "the spawn",
+        Some(Shows::Page) => "a page that took the focus",
+        Some(Shows::Camera) => "a resource's camera",
+        None => "the time limit: no page took the focus and no resource showed a camera",
+    }
 }
 
 impl Rule {
@@ -123,7 +143,7 @@ impl Rule {
             seen_up: false,
             asked_at: None,
             joined_at: None,
-            page_from: None,
+            screen_from: None,
         }
     }
 
@@ -137,7 +157,7 @@ impl Rule {
             seen_up: true,
             asked_at: Some(now),
             joined_at: None,
-            page_from: None,
+            screen_from: None,
         }
     }
 
@@ -192,13 +212,13 @@ impl Rule {
         };
         let waited = now.saturating_duration_since(ready);
         let mut missing = missing(&facts);
-        if missing == [THE_PAGE] {
-            let from = *self.page_from.get_or_insert(now);
-            if now.saturating_duration_since(from) >= PAGE_LIMIT {
+        if missing == [ITS_SCREEN] {
+            let from = *self.screen_from.get_or_insert(now);
+            if now.saturating_duration_since(from) >= SHOWS_LIMIT {
                 missing.clear();
             }
         } else {
-            self.page_from = None;
+            self.screen_from = None;
         }
         if missing.is_empty() {
             self.stage = Stage::Shown;
@@ -290,27 +310,49 @@ mod tests {
     }
 
     #[test]
-    fn a_held_spawn_releases_without_a_spawn_once_its_page_shows() {
+    fn a_held_spawn_releases_once_a_page_has_the_focus_or_a_camera_shows() {
         let start = Instant::now();
-        let mut rule = Rule::new();
-        assert_eq!(rule.step(held_spawn(), start), Step::Wait);
-        let shown = Facts {
-            page_shown: true,
-            ..held_spawn()
-        };
         let waited = Duration::from_secs(1);
-        assert_eq!(rule.step(shown, start + waited), Step::Release { waited });
+        for (shows, by) in [
+            (Shows::Page, "a page that took the focus"),
+            (Shows::Camera, "a resource's camera"),
+        ] {
+            let mut rule = Rule::new();
+            assert_eq!(rule.step(held_spawn(), start), Step::Wait);
+            let shown = Facts {
+                shows: Some(shows),
+                ..held_spawn()
+            };
+            assert_eq!(rule.step(shown, start + waited), Step::Release { waited });
+            assert_eq!(ended_by(&shown), by);
+        }
     }
 
     #[test]
-    fn a_held_spawn_without_a_page_does_not_wait_for_long() {
+    fn a_held_spawn_that_shows_nothing_is_waited_for_until_its_limit() {
         let start = Instant::now();
         let mut rule = Rule::new();
         assert_eq!(rule.step(held_spawn(), start), Step::Wait);
-        assert!(matches!(
-            rule.step(held_spawn(), start + PAGE_LIMIT),
-            Step::Release { .. }
-        ));
+        let just_before = start + SHOWS_LIMIT - Duration::from_millis(1);
+        assert_eq!(rule.step(held_spawn(), just_before), Step::Wait);
+        assert_eq!(
+            rule.step(held_spawn(), start + SHOWS_LIMIT),
+            Step::Release {
+                waited: SHOWS_LIMIT
+            }
+        );
+        assert!(ended_by(&held_spawn()).starts_with("the time limit"));
+    }
+
+    #[test]
+    fn without_a_hold_what_a_resource_shows_does_not_end_the_wait_for_the_spawn() {
+        let shown = Facts {
+            spawn_held: false,
+            shows: Some(Shows::Page),
+            ..held_spawn()
+        };
+        assert_eq!(Rule::new().step(shown, Instant::now()), Step::Wait);
+        assert_eq!(ended_by(&ready()), "the spawn");
     }
 
     #[test]

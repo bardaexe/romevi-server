@@ -449,10 +449,11 @@ and the camera comes down where the player stands then. Both are the game's:
 - Should the loading screen not come within 4 seconds, a plain dark cover stands in for it, with a warning
   in `framework.log`. Every step is told there (`sky: ...`).
 
-With a held spawn the loading screen goes once the resource's page shows something, 10 seconds later at
-the latest, and the page lies over the camera's view from the sky. A camera of the resource's own
-(`RENDER_SCRIPT_CAMS`) ends ours. When the hold ends and the player stands at their spawn, the camera comes
-down.
+With a held spawn the loading screen goes once a page has the focus or a resource's camera shows, 15 seconds
+later at the latest (`frame/join_hold/rule.rs`, `Shows`; the log says which ended it). Pages without the
+focus, as a chat, do not count. The page lies over the camera's view from the sky. A camera of the
+resource's own (`RENDER_SCRIPT_CAMS`) ends ours. When the hold ends and the player stands at their spawn,
+the camera comes down.
 
 A failure before the stage `story` brings the camera down onto the player where they were, and they read
 why. For a leave the camera and the loading screen come first; then the game starts anew.

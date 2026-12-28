@@ -352,10 +352,13 @@ resource holds a player, a spawn ordered for them waits, whichever resource orde
 out once every resource let go. A hold goes by itself when its resource stops, when the player
 leaves and when their game reconnects.
 
-The player's game is told when their spawn is held. A joining player's game keeps its loading
-screen up until their spawn is in place, except while a resource holds it: then the loading
-screen comes down as soon as the game's story is ended, the kept skin is made and one of your pages
-shows something (or a camera of yours does), 10 seconds later at the latest. The spawn that follows once every resource let go arrives under a short black fade: the
+The player's game is told when their spawn is held. A joining player's game keeps its loading screen
+up until their spawn is in place, except while a resource holds it: then the loading screen comes
+down as soon as the game's story is ended, the kept skin is made and one of your pages has the focus
+([`Nui.SetFocus`](ref:function/Nui.SetFocus)), or a camera of yours shows (`RENDER_SCRIPT_CAMS`). A
+page without the focus, as a chat or a HUD, does not end it, and stays hidden under it. When neither
+comes, the loading screen goes 15 seconds later all the same, so give your page the focus as you
+show it. The spawn that follows once every resource let go arrives under a short black fade: the
 player sees the screen go black, then stands at the spawn once the ground there is loaded, and
 `Player.OnSpawned` is heard when the fade lifts.
 

@@ -88,7 +88,8 @@ end)
 6. The player's game keeps its loading screen up until they stand at that spawn as their skin,
    with the ground around them loaded (up to a minute on a slow PC), and shows no page until
    then. A resource that holds the spawn ([`player:SetSpawnHold`](ref:method/Player:SetSpawnHold))
-   gets the loading screen taken down for its own screen instead, as soon as its page shows.
+   gets the loading screen taken down for its own screen instead, as soon as a page of it has the focus or a camera
+   of it shows (15 seconds later at the latest).
 
 A player who comes from single player or from another server without a restart sees the camera pull out
 into the sky, the game's loading screen, and the camera come down at the spawn. Until your server places
