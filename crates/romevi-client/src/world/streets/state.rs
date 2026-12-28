@@ -18,6 +18,7 @@ use super::cyclists::Cyclists;
 use super::ghosts::Watch;
 use super::leaving::Leaving;
 use super::orders::Order;
+use super::pace::Pace;
 
 /// An entity as natives take it.
 pub(super) fn handle_value(guid: u128) -> Value {
@@ -95,6 +96,8 @@ pub(super) struct Streets {
     pub(super) deletions: Deletions,
     /// Street drivers this game was told to drive about, by generation.
     pub(super) driving: BTreeMap<EntityId, u32>,
+    /// The street cars whose drivers were told a fast road's speed (`super::pace`).
+    pub(super) pace: Pace,
     /// The streets' cyclists, who are never told to drive about (`super::cyclists`).
     pub(super) cyclists: Cyclists,
     /// Street entities the player dealt with (telemetry, once each).

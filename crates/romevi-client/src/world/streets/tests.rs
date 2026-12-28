@@ -119,10 +119,11 @@ fn another_bucket_forgets_the_old_one_s_streets() {
     streets.own.insert(7, Instant::now());
     streets.seen.insert(7);
     streets.driving.insert(id, 2);
+    streets.pace.given(id, 27.0);
     streets.dealt.insert((id, 1));
     forget_bucket(&mut streets);
     assert!(streets.own.is_empty() && streets.driving.is_empty() && streets.dealt.is_empty());
-    assert!(streets.seen.is_empty());
+    assert!(streets.seen.is_empty() && streets.pace.is_empty());
     // The cells stay until the server sends the new bucket's.
     assert!(streets.on);
 }
