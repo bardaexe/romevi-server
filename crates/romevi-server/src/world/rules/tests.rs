@@ -16,7 +16,7 @@ use romevi_session::{Error, Motion, Player, PlayerId, Transform};
 use crate::world::decisions::Decisions;
 use crate::world::entities::{Happening, Lifetimes, Origin, Refusal, Removal};
 use crate::world::roster::{GRACE, Requester, Seat};
-use crate::world::routing::Sky;
+use crate::world::routing::{Sky, Step};
 use crate::world::rules::blasts::Timing;
 use crate::world::rules::peds::ResourceLimits;
 use crate::world::rules::told;
@@ -615,11 +615,18 @@ fn buckets_the_main_world_s_sky_is_the_server_s_unless_resources_may_set_it() {
     world.set_player_bucket(PlayerId::new(3), 5, sky).unwrap();
     type Setter =
         fn(&mut World<()>, u32, MainSky, (Sky, Instant)) -> Result<Decisions, &'static str>;
-    let setters: [Setter; 4] = [
+    let setters: [Setter; 5] = [
         |w, b, main, sky| w.set_bucket_time(b, 600, main, sky),
         |w, b, main, sky| w.freeze_bucket_time(b, true, main, sky),
         |w, b, main, sky| w.set_bucket_speed(b, 2.0, main, sky),
         |w, b, main, sky| w.set_bucket_weather(b, (4, Duration::ZERO), main, sky),
+        |w, b, main, sky| {
+            let steps = vec![Step {
+                weather: 4,
+                hours: 1.0,
+            }];
+            w.set_bucket_weather_plan(b, (steps, Duration::ZERO), main, sky)
+        },
     ];
     for set in setters {
         // The server's: refused, and nothing changes.

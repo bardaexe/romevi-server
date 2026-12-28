@@ -33,6 +33,7 @@ pub(in crate::resources) fn primitives(
     weather(lua, &primitives, world)?;
     clock(lua, &primitives, world)?;
     membership(lua, &primitives, world)?;
+    plan::primitives(lua, &primitives, world)?;
     systems::primitives(resource, lua, &primitives, world)
 }
 
@@ -223,9 +224,12 @@ pub(in crate::resources) fn hooks(
     }
 }
 
+mod plan;
 mod systems;
 
 #[cfg(test)]
 mod calls_tests;
+#[cfg(test)]
+mod plan_tests;
 #[cfg(test)]
 pub(in crate::resources) mod tests;

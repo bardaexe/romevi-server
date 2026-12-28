@@ -719,6 +719,17 @@
 ---@class WardrobePieceOptions
 ---@field own? boolean The model's own pieces only, without the styles of other people.
 
+---One entry of `bucket:GetWeatherForecast`.
+---@class WeatherOutlook
+---@field weather integer The weather's hash.
+---@field startsIn number In how many game hours it starts: 0 for the weather now.
+---@field hours? number For how many game hours it lasts; nil for a weather that stays.
+
+---One step of `bucket:SetWeatherPlan`.
+---@class WeatherPlanStep
+---@field weather string|integer The weather's name (`'CLEAR'`) or its hash, as for `SetWeather`.
+---@field hours number How many game hours it lasts, above 0.
+
 ---One event `WorldEvent.GetNames` lists.
 ---@class WorldEventName
 ---@field name string The game's own name.

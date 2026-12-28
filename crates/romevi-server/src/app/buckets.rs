@@ -14,7 +14,7 @@ use romevi_session::entity::EntityId;
 use crate::app::Hub;
 use crate::world::buckets::MainSky;
 use crate::world::entities::Refusal;
-use crate::world::routing::{Lockdown, Place, Sky};
+use crate::world::routing::{Lockdown, Outlook, Place, Sky, Step};
 
 impl Hub {
     /// The server's own sky now, its clock and weather: bucket 0's while it follows them.
@@ -126,6 +126,32 @@ impl Hub {
         let over = over.unwrap_or_else(|| self.weather_change());
         let (main, sky) = (self.main_sky(), self.sky_now());
         self.decide(|world| world.set_bucket_weather(bucket, (weather, over), main, sky))
+    }
+
+    /// `bucket:SetWeatherPlan`: each step changes in over `weather_change_seconds`. Refused for
+    /// bucket 0 while it is the server's, and outside a plan's limits.
+    pub(crate) fn set_bucket_weather_plan(
+        &self,
+        bucket: u32,
+        steps: Vec<Step>,
+    ) -> Result<(), &'static str> {
+        let over = self.weather_change();
+        let (main, sky) = (self.main_sky(), self.sky_now());
+        self.decide(|world| world.set_bucket_weather_plan(bucket, (steps, over), main, sky))
+    }
+
+    /// What comes in `bucket`'s weather for `ahead` game hours (none: as far as its plan goes).
+    pub(crate) fn bucket_forecast(&self, bucket: u32, ahead: Option<f64>) -> Vec<Outlook> {
+        let (zero, now) = self.sky_now();
+        self.world(|world| world.entities.routing.forecast(bucket, ahead, zero, now))
+    }
+
+    /// Change the weather of the buckets whose plan has a step due at `now`
+    /// (`weather_change_seconds` for each change). Every resource tick.
+    pub(crate) fn run_weather_plans(&self, now: Instant) {
+        let (over, zero) = (self.weather_change(), self.zero_sky());
+        let decisions = self.world(|world| world.run_weather_plans(over, (zero, now)));
+        self.dispatch(decisions);
     }
 
     /// Bucket 0 back to the server's clock and weather when the owner has

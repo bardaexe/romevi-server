@@ -10,8 +10,12 @@ use romevi_session::PlayerId;
 use romevi_session::shared_world::{Blend, DEFAULT_CLOCK_SPEED};
 
 mod clock;
+mod plan;
 mod weather;
 use clock::{Clock, DAY};
+#[cfg(test)]
+pub(crate) use plan::MAX_PLAN_STEPS;
+pub(crate) use plan::{Outlook, Plan, Step};
 use weather::Weather;
 
 /// The time of day of a server without a world database: noon.
@@ -110,6 +114,8 @@ pub(crate) struct Bucket {
     pub lockdown: Lockdown,
     /// Its own clock and weather; none for bucket 0 while it follows the server's.
     sky: Option<(Clock, Weather)>,
+    /// The weather plan under way on its own clock, if any.
+    plan: Option<Plan>,
     /// Since when no player is in it, as [`Routing::idle`] last saw.
     empty_since: Option<Instant>,
     /// Changes with each of its settings, and is never the same in two buckets: what a game was
@@ -122,6 +128,15 @@ impl Bucket {
     /// it had none: only bucket 0 has none, until a resource sets its sky.
     fn own_sky(&mut self, zero: Sky, now: Instant) -> &mut (Clock, Weather) {
         self.sky.get_or_insert_with(|| zero.start(now))
+    }
+
+    /// Change its own clock with `edit` at `now`: its plan first banks what ran before.
+    fn edit_clock(&mut self, zero: Sky, now: Instant, edit: impl FnOnce(&mut Clock)) {
+        let (clock, _) = self.sky.get_or_insert_with(|| zero.start(now));
+        if let Some(plan) = &mut self.plan {
+            plan.read_again(clock, now);
+        }
+        edit(clock);
     }
 }
 
@@ -146,6 +161,7 @@ impl Default for Routing {
                     population: true,
                     lockdown: Lockdown::Inactive,
                     sky: None,
+                    plan: None,
                     empty_since: None,
                     revision: 0,
                 },
@@ -170,6 +186,7 @@ impl Routing {
             population: true,
             lockdown: Lockdown::Inactive,
             sky: Some(main.start(now)),
+            plan: None,
             empty_since: Some(now),
             revision: fresh,
         });
@@ -266,9 +283,10 @@ impl Routing {
     /// Set `bucket`'s time of day (seconds after midnight); a frozen clock stays frozen there.
     pub(crate) fn set_time(&mut self, bucket: u32, seconds: u32, zero: Sky, now: Instant) -> bool {
         self.change(bucket, zero, now, |b| {
-            let (clock, _) = b.own_sky(zero, now);
-            clock.seconds = seconds % DAY as u32;
-            clock.since = now;
+            b.edit_clock(zero, now, |clock| {
+                clock.seconds = seconds % DAY as u32;
+                clock.since = now;
+            });
             true
         })
     }
@@ -276,9 +294,10 @@ impl Routing {
     /// Stop or start `bucket`'s clock where it is now.
     pub(crate) fn freeze(&mut self, bucket: u32, frozen: bool, zero: Sky, now: Instant) -> bool {
         self.change(bucket, zero, now, |b| {
-            let (clock, _) = b.own_sky(zero, now);
-            clock.read_again(now);
-            clock.frozen = frozen;
+            b.edit_clock(zero, now, |clock| {
+                clock.read_again(now);
+                clock.frozen = frozen;
+            });
             true
         })
     }
@@ -287,13 +306,12 @@ impl Routing {
     /// clock stays frozen, and runs at it once started.
     pub(crate) fn set_speed(&mut self, bucket: u32, speed: f32, zero: Sky, now: Instant) -> bool {
         self.change(bucket, zero, now, |b| {
-            let (clock, _) = b.own_sky(zero, now);
-            clock.set_speed(speed, now);
+            b.edit_clock(zero, now, |clock| clock.set_speed(speed, now));
             true
         })
     }
 
-    /// Set `bucket`'s weather, changing to it over `over` (at once for zero).
+    /// Set `bucket`'s weather, changing to it over `over` (at once for zero); its plan ends.
     pub(crate) fn set_weather(
         &mut self,
         bucket: u32,
@@ -302,10 +320,78 @@ impl Routing {
         now: Instant,
     ) -> bool {
         self.change(bucket, zero, now, |b| {
+            b.plan = None;
             let (_, own) = b.own_sky(zero, now);
             own.change_to(weather, over, now);
             true
         })
+    }
+
+    /// Give `bucket` `plan`, its first weather coming in over `over`; none ends its plan and
+    /// keeps the weather (no change, and no bucket opened, then).
+    pub(crate) fn set_weather_plan(
+        &mut self,
+        bucket: u32,
+        (plan, over): (Option<Plan>, Duration),
+        zero: Sky,
+        now: Instant,
+    ) -> bool {
+        let Some(plan) = plan else {
+            if let Some(b) = self.buckets.get_mut(&bucket) {
+                b.plan = None;
+            }
+            return false;
+        };
+        self.change(bucket, zero, now, |b| {
+            let (_, own) = b.own_sky(zero, now);
+            own.change_to(plan.first(), over, now);
+            b.plan = Some(plan);
+            true
+        })
+    }
+
+    /// Change the weather of every bucket whose plan has a step due at `now`, over `over`; a
+    /// plan whose steps are all over ends. The buckets whose weather changed, each with a new
+    /// revision.
+    pub(crate) fn run_plans(&mut self, over: Duration, zero: Sky, now: Instant) -> Vec<u32> {
+        let planned: Vec<u32> = (self.buckets.iter())
+            .filter(|(_, b)| b.plan.is_some())
+            .map(|(number, _)| *number)
+            .collect();
+        let mut changed = Vec::new();
+        for bucket in planned {
+            if self.change(bucket, zero, now, |b| run_plan(b, over, now)) {
+                changed.push(bucket);
+            }
+        }
+        changed
+    }
+
+    /// What comes in `bucket`'s weather for `ahead` game hours (none: as far as its plan goes):
+    /// its plan's forecast, or the weather it holds; nothing while the game chooses its own.
+    pub(crate) fn forecast(
+        &self,
+        bucket: u32,
+        ahead: Option<f64>,
+        zero: Sky,
+        now: Instant,
+    ) -> Vec<Outlook> {
+        let planned = self
+            .buckets
+            .get(&bucket)
+            .and_then(|b| Some((b.plan.as_ref()?, b.sky?)));
+        if let Some((plan, (clock, _))) = planned {
+            return plan.forecast(&clock, now, ahead);
+        }
+        let weather = self.sky(bucket, zero, now).weather;
+        (weather != 0)
+            .then_some(Outlook {
+                weather,
+                starts_in: 0.0,
+                hours: None,
+            })
+            .into_iter()
+            .collect()
     }
 
     /// Bucket 0 follows the server's sky again: its own is forgotten, with a new revision.
@@ -314,6 +400,7 @@ impl Routing {
         let Some(main) = self.buckets.get_mut(&0) else {
             return false;
         };
+        main.plan = None;
         if main.sky.take().is_none() {
             return false;
         }
@@ -375,6 +462,23 @@ impl Routing {
         }
         due
     }
+}
+
+/// Run `bucket`'s plan at `now`: its weather changes over `over` when a step fell due, and the
+/// plan ends once its steps are over. Whether the weather changed.
+fn run_plan(bucket: &mut Bucket, over: Duration, now: Instant) -> bool {
+    let (Some(plan), Some((clock, weather))) = (&mut bucket.plan, &mut bucket.sky) else {
+        return false;
+    };
+    let due = plan.due(clock, now);
+    if plan.over(clock, now) {
+        bucket.plan = None;
+    }
+    let Some(next) = due else {
+        return false;
+    };
+    weather.change_to(next, over, now);
+    true
 }
 
 #[cfg(test)]

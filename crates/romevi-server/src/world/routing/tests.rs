@@ -235,3 +235,97 @@ fn a_bucket_that_opens_copies_bucket_0_as_it_is_then() {
     // A bucket not open would start with bucket 0's own sky, not the server's.
     assert_eq!(routing.sky(9, ZERO, start).weather, 8);
 }
+
+/// Clear for one game hour, then rain: a plan started at `now`.
+fn clear_then_rain(now: Instant) -> Option<Plan> {
+    let steps = vec![
+        Step {
+            weather: 11,
+            hours: 1.0,
+        },
+        Step {
+            weather: 22,
+            hours: 1.0,
+        },
+    ];
+    Plan::new(steps, now).unwrap()
+}
+
+#[test]
+fn a_bucket_s_plan_changes_its_weather_until_set_released_or_over() {
+    let mut routing = Routing::default();
+    let start = Instant::now();
+    let hour = 120 * SECOND;
+    let over = 10 * SECOND;
+    // Its first step at once, blending in like any change.
+    assert!(routing.set_weather_plan(3, (clear_then_rain(start), over), ZERO, start));
+    let sky = routing.sky(3, ZERO, start);
+    assert_eq!((sky.weather, sky.blend.unwrap().from), (11, ZERO.weather));
+    assert_eq!(routing.forecast(3, None, ZERO, start).len(), 2);
+    // The next when the first's game hour is over, with a new revision.
+    assert!(
+        routing
+            .run_plans(over, ZERO, start + hour - SECOND)
+            .is_empty()
+    );
+    let before = routing.revision(3);
+    assert_eq!(routing.run_plans(over, ZERO, start + hour), [3]);
+    assert_ne!(routing.revision(3), before);
+    assert_eq!(routing.sky(3, ZERO, start + hour).weather, 22);
+    // The last stays: once it is over the plan ends and the weather holds.
+    assert!(routing.run_plans(over, ZERO, start + 2 * hour).is_empty());
+    let held = routing.forecast(3, None, ZERO, start + 2 * hour);
+    assert_eq!(held.len(), 1);
+    assert_eq!((held[0].weather, held[0].hours), (22, None));
+    // A frozen clock holds a plan, and SetWeather ends one.
+    routing.set_weather_plan(4, (clear_then_rain(start), over), ZERO, start);
+    routing.freeze(4, true, ZERO, start);
+    assert!(routing.run_plans(over, ZERO, start + 10 * hour).is_empty());
+    routing.set_weather(4, (33, Duration::ZERO), ZERO, start + 10 * hour);
+    routing.freeze(4, false, ZERO, start + 10 * hour);
+    assert!(routing.run_plans(over, ZERO, start + 20 * hour).is_empty());
+    assert_eq!(routing.sky(4, ZERO, start + 20 * hour).weather, 33);
+    // No plan ends one and keeps the weather; for a bucket not open it opens nothing.
+    routing.set_weather_plan(4, (clear_then_rain(start), over), ZERO, start);
+    assert!(!routing.set_weather_plan(4, (None, over), ZERO, start));
+    assert_eq!(routing.sky(4, ZERO, start).weather, 11);
+    assert!(routing.run_plans(over, ZERO, start + 10 * hour).is_empty());
+    assert!(!routing.set_weather_plan(8, (None, over), ZERO, start));
+    assert!(!routing.is_open(8));
+}
+
+#[test]
+fn bucket_0_s_plan_starts_its_own_sky_and_ends_when_it_is_the_server_s_again() {
+    let mut routing = Routing::default();
+    let start = Instant::now();
+    let hour = 120 * SECOND;
+    // Following the server's: the server's weather, which stays.
+    let server = routing.forecast(0, None, ZERO, start);
+    assert_eq!((server[0].weather, server[0].hours), (ZERO.weather, None));
+    // The game's own weather: nothing to forecast.
+    let own = Sky { weather: 0, ..ZERO };
+    assert!(routing.forecast(0, None, own, start).is_empty());
+    // A plan gives it its own sky, from the server's.
+    assert!(routing.set_weather_plan(0, (clear_then_rain(start), Duration::ZERO), ZERO, start));
+    assert_eq!(routing.sky(0, ZERO, start).weather, 11);
+    assert_eq!(
+        routing.sky(0, ZERO, start + 10 * SECOND).seconds,
+        3600 + 300
+    );
+    // Given back to the server: the plan goes with its sky.
+    assert!(routing.release_main());
+    assert!(
+        routing
+            .run_plans(Duration::ZERO, ZERO, start + hour)
+            .is_empty()
+    );
+    assert_eq!(routing.sky(0, ZERO, start + hour), ZERO);
+    // A closed bucket's plan goes with it.
+    routing.set_weather_plan(5, (clear_then_rain(start), Duration::ZERO), ZERO, start);
+    assert!(routing.close(5));
+    assert!(
+        routing
+            .run_plans(Duration::ZERO, ZERO, start + hour)
+            .is_empty()
+    );
+}

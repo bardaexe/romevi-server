@@ -72,3 +72,5 @@ mod aim_tests;
 mod fastenings_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod weather_plan_tests;

@@ -110,6 +110,44 @@ params = [
 returns = [{ type = "boolean", doc = "True." }]
 
 [[class.method]]
+name = "SetWeatherPlan"
+summary = "Gives it a plan of weathers, one after another, on its own clock."
+description = """
+Each step is a weather and how many game hours it lasts. The first starts now; each next one starts
+when the one before has had its hours on this bucket's clock; the last stays once its hours are
+over. Each change comes in as `SetWeather` with `seconds` left out does (the server's
+`weather_change_seconds`).
+
+The plan follows the bucket's clock: a frozen clock holds it, a faster one runs it faster
+(`SetTimeSpeed`), and `SetTime` skips none of it. `SetWeather` on the bucket ends its plan, as do
+`nil` or an empty list, which keep the weather it has; so does the bucket closing, and bucket 0
+going back to the server's weather. A plan stays when the resource that set it stops, and ends
+when the server restarts.
+
+At most 48 steps and 168 game hours in all. On bucket 0 only when the owner turned
+`resources_set_weather_time` on: without it, it raises.
+"""
+params = [
+  { name = "steps", type = "WeatherPlanStep[]", optional = true, doc = "The steps in order. Nil or empty ends the plan." },
+]
+returns = [{ type = "boolean", doc = "True." }]
+
+[[class.method]]
+name = "GetWeatherForecast"
+summary = "What comes in its weather: now, then its plan."
+description = """
+A list in order. The first entry is the weather now (`startsIn` 0); with a plan, its `hours` is
+what is left of that step, and each step after it follows with when it starts and how long it
+lasts. Without a plan, one entry without `hours`: the weather stays. Empty while the game chooses
+its own weather (`GetWeather` nil). Every number is in game hours on this bucket's clock: at the
+server's own speed, a game hour is two real minutes.
+"""
+params = [
+  { name = "hours", type = "number", optional = true, doc = "How far ahead, in game hours: the steps that start later are left out. The whole plan if left out." },
+]
+returns = [{ type = "WeatherOutlook[]" }]
+
+[[class.method]]
 name = "GetTime"
 summary = "Its time of day: the hour and the minute."
 description = "For bucket 0, the server's unless a resource set it."
@@ -223,3 +261,20 @@ players are in bucket 0 already and its entities are gone.
 """
 asks = false
 args = [{ name = "bucket", type = "Bucket" }]
+
+[[shape]]
+name = "WeatherPlanStep"
+summary = "One step of `bucket:SetWeatherPlan`."
+fields = [
+  { name = "weather", type = "string|integer", doc = "The weather's name (`'CLEAR'`) or its hash, as for `SetWeather`." },
+  { name = "hours", type = "number", doc = "How many game hours it lasts, above 0." },
+]
+
+[[shape]]
+name = "WeatherOutlook"
+summary = "One entry of `bucket:GetWeatherForecast`."
+fields = [
+  { name = "weather", type = "integer", doc = "The weather's hash." },
+  { name = "startsIn", type = "number", doc = "In how many game hours it starts: 0 for the weather now." },
+  { name = "hours", type = "number", optional = true, doc = "For how many game hours it lasts; nil for a weather that stays." },
+]

@@ -89,6 +89,8 @@ player's bucket. One a resource creates is in bucket 0 until the resource moves 
 | [`bucket:SetEntityLockdown(mode)`](ref:method/Bucket:SetEntityLockdown) | What its players' games may bring into the world. `'inactive'` (the default): cars they drive off in, and their streets' population. `'relaxed'`: their streets' population, but no car of their own. `'strict'`: neither; only what resources make. |
 | [`bucket:GetWeather()`](ref:method/Bucket:GetWeather) | Its weather's hash; nil while the game chooses its own weather. For bucket 0, the server's unless a resource set it. |
 | [`bucket:SetWeather(weather, seconds)`](ref:method/Bucket:SetWeather) | Sets its weather, by name (`'CLEAR'`) or hash. Its players' games change to it at once, or over `seconds` (0 to 600; below). **On bucket 0 only when the owner allows it.** |
+| [`bucket:SetWeatherPlan(steps)`](ref:method/Bucket:SetWeatherPlan) | Gives it weathers one after another, each for some game hours on its own clock (below). `nil` or `{}` ends the plan. **On bucket 0 only when the owner allows it.** |
+| [`bucket:GetWeatherForecast(hours?)`](ref:method/Bucket:GetWeatherForecast) | What comes in its weather: the weather now, then its plan, in game hours (below). |
 | [`bucket:GetTime()`](ref:method/Bucket:GetTime) | Its time of day: the hour (0 to 23) and the minute (0 to 59). For bucket 0, the server's unless a resource set it. |
 | [`bucket:SetTime(hour, minute)`](ref:method/Bucket:SetTime) | Sets its time of day; its clock goes on from there at its speed unless it is frozen. **On bucket 0 only when the owner allows it.** |
 | [`bucket:IsTimeFrozen()`](ref:method/Bucket:IsTimeFrozen) | Whether its clock stands still. |
@@ -169,6 +171,53 @@ Command.Register('storm', function(player)
     Timer.After(10 * 60 * 1000, function()
         bucket:SetWeather('CLEAR', 300)
     end)
+end)
+```
+
+### Weather plan
+
+`bucket:SetWeatherPlan(steps)` gives a bucket its weather for hours or days ahead: a list of
+`{ weather = name or hash, hours = game hours }`. The first step starts now, and each next one when
+the one before has had its hours on the bucket's own clock. Each change comes in as
+`bucket:SetWeather` with `seconds` left out does, over the server's `weather_change_seconds`.
+
+- The plan follows the bucket's clock, not real time: a frozen clock holds it, a clock that runs
+  faster (`SetTimeSpeed`) runs it faster, and setting the time (`SetTime`) skips none of it. At the
+  server's own speed a game hour is two real minutes.
+- The last step stays once its hours are over: the plan ends, and the weather is kept.
+- `bucket:SetWeather` on the bucket ends its plan, and so does `SetWeatherPlan(nil)` or
+  `SetWeatherPlan({})`, which keep the weather the bucket has. A bucket that closes forgets its
+  plan; bucket 0 forgets its own when it goes back to the server's weather.
+- A plan stays when the resource that set it stops; a server restart ends it.
+- At most 48 steps and 168 game hours in all; a step lasts more than 0 hours. Anything else
+  raises, as on bucket 0 without the owner's `resources_set_weather_time`.
+
+`bucket:GetWeatherForecast(hours?)` says what comes: a list whose first entry is the weather now
+(`startsIn` 0), then each step of the plan with `startsIn` (in how many game hours it starts) and
+`hours` (how long it lasts). The first entry's `hours` is what is left of the step under way.
+Without a plan the list has one entry without `hours`, as the weather stays; while the game
+chooses its own weather it is empty. With `hours` given, the steps that start later are left out.
+
+```lua
+-- A game day in the player's bucket: clear in the morning, the weather given (as its hash) in
+-- the afternoon, clear again at night. `/forecast` prints what comes in the next 12 hours.
+Command.Register('day', function(player, args)
+    if not player then return end
+    local bucket = player:GetBucket()
+    if bucket.Id == 0 then return end
+    bucket:SetWeatherPlan({
+        { weather = 'CLEAR', hours = 8 },
+        { weather = args[1], hours = 8 },
+        { weather = 'CLEAR', hours = 8 },
+    })
+end, { restricted = true, params = { { name = 'hash', type = 'integer' } } })
+
+Command.Register('forecast', function(player)
+    if not player then return end
+    for _, entry in ipairs(player:GetBucket():GetWeatherForecast(12)) do
+        local lasts = entry.hours and ('for %.1f h'):format(entry.hours) or 'from then on'
+        print(('in %.1f h: weather %d %s'):format(entry.startsIn, entry.weather, lasts))
+    end
 end)
 ```
 

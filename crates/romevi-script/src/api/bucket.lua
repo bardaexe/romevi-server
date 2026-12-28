@@ -23,6 +23,10 @@ local MAX_WEATHER_CHANGE = 600
 -- The fastest a bucket's clock runs, times real time: a game day in a real minute (the server's
 -- limit).
 local MAX_TIME_SPEED = 1440
+-- The most steps a weather plan has, and the most game hours it lasts in all (the server's
+-- limits).
+local MAX_PLAN_STEPS = 48
+local MAX_PLAN_HOURS = 168
 
 local function server(where)
     if not P.bucketList then api.Fail('%s: routing buckets need the server', where) end
@@ -117,25 +121,71 @@ Bucket:Method('GetWeather', function(self)
     return weather
 end)
 
+-- A weather by name or 32-bit hash (`what` names the argument in a failure): its key.
+local function weatherKey(where, index, weather, what)
+    if type(weather) == 'string' then
+        if weather == '' then api.Fail('%s: argument %d (%s) must not be empty', where, index, what) end
+        return P.hashOf(weather)
+    end
+    local key = api.Arg(where, index, weather, 'integer', what)
+    if key < -2147483648 or key > LAST then
+        api.Fail('%s: argument %d (%s) is a name or a 32-bit hash, not %d', where, index, what, key)
+    end
+    if key < 0 then key = key + 4294967296 end
+    return key
+end
+
 Bucket:Method('SetWeather', function(self, weather, seconds)
     local where = 'bucket:SetWeather'
     seconds = api.Arg(where, 2, seconds, 'number?', 'seconds')
     if seconds ~= nil and not (seconds >= 0 and seconds <= MAX_WEATHER_CHANGE) then
         api.Fail('%s: argument 2 (seconds) is 0 to %d, not %g', where, MAX_WEATHER_CHANGE, seconds)
     end
-    local key
-    if type(weather) == 'string' then
-        if weather == '' then api.Fail('%s: argument 1 (weather) must not be empty', where) end
-        key = P.hashOf(weather)
-    else
-        key = api.Arg(where, 1, weather, 'integer', 'weather')
-        if key < -2147483648 or key > LAST then
-            api.Fail('%s: argument 1 (weather) is a name or a 32-bit hash, not %d', where, key)
-        end
-        if key < 0 then key = key + 4294967296 end
-    end
+    local key = weatherKey(where, 1, weather, 'weather')
     server(where)
     return asked(where, P.bucketSetWeather(id(self), key, seconds))
+end)
+
+-- One step of a weather plan, `{ weather = name|hash, hours = number }`: its key and hours.
+local function planStep(where, index, step)
+    local what = ('steps[%d]'):format(index)
+    if type(step) ~= 'table' then
+        api.Fail('%s: argument 1 (%s) is a table { weather = ..., hours = ... }, not %s', where, what, type(step))
+    end
+    local key = weatherKey(where, 1, step.weather, what .. '.weather')
+    if key == 0 then api.Fail("%s: argument 1 (%s.weather) is a weather, not 0", where, what) end
+    local hours = api.Arg(where, 1, step.hours, 'number', what .. '.hours')
+    if not (hours > 0) then api.Fail('%s: argument 1 (%s.hours) is above 0, not %g', where, what, hours) end
+    return key, hours
+end
+
+Bucket:Method('SetWeatherPlan', function(self, steps)
+    local where = 'bucket:SetWeatherPlan'
+    steps = api.Arg(where, 1, steps, 'table?', 'steps')
+    if steps then api.WholeList(where, 'argument 1 (steps)', steps) end
+    local keys, hours, total = {}, {}, 0
+    for index, step in ipairs(steps or {}) do
+        if index > MAX_PLAN_STEPS then
+            api.Fail('%s: argument 1 (steps) has at most %d steps, not %d', where, MAX_PLAN_STEPS, #steps)
+        end
+        keys[index], hours[index] = planStep(where, index, step)
+        total = total + hours[index]
+    end
+    if total > MAX_PLAN_HOURS then
+        api.Fail('%s: argument 1 (steps) lasts at most %d game hours in all, not %g', where, MAX_PLAN_HOURS, total)
+    end
+    server(where)
+    return asked(where, P.bucketSetWeatherPlan(id(self), keys, hours))
+end)
+
+Bucket:Method('GetWeatherForecast', function(self, hours)
+    local where = 'bucket:GetWeatherForecast'
+    hours = api.Arg(where, 1, hours, 'number?', 'hours')
+    if hours ~= nil and not (hours >= 0) then
+        api.Fail('%s: argument 1 (hours) is 0 or more, not %g', where, hours)
+    end
+    server(where)
+    return P.bucketForecast(id(self), hours)
 end)
 
 Bucket:Method('GetTime', function(self)

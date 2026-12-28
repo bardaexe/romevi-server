@@ -719,6 +719,17 @@
 ---@class WardrobePieceOptions
 ---@field own? boolean The model's own pieces only, without the styles of other people.
 
+---One entry of `bucket:GetWeatherForecast`.
+---@class WeatherOutlook
+---@field weather integer The weather's hash.
+---@field startsIn number In how many game hours it starts: 0 for the weather now.
+---@field hours? number For how many game hours it lasts; nil for a weather that stays.
+
+---One step of `bucket:SetWeatherPlan`.
+---@class WeatherPlanStep
+---@field weather string|integer The weather's name (`'CLEAR'`) or its hash, as for `SetWeather`.
+---@field hours number How many game hours it lasts, above 0.
+
 ---One event `WorldEvent.GetNames` lists.
 ---@class WorldEventName
 ---@field name string The game's own name.
@@ -2154,6 +2165,62 @@ function Bucket_methods:GetWeather() end
 ---@param seconds? number How long the change takes, 0 to 600. The server's `weather_change_seconds` if left out (0, at once, unless the owner set it).
 ---@return boolean # True.
 function Bucket_methods:SetWeather(weather, seconds) end
+
+---Gives it a plan of weathers, one after another, on its own clock.
+---
+---Each step is a weather and how many game hours it lasts. The first starts now; each next one starts
+---when the one before has had its hours on this bucket's clock; the last stays once its hours are
+---over. Each change comes in as `SetWeather` with `seconds` left out does (the server's
+---`weather_change_seconds`).
+---
+---The plan follows the bucket's clock: a frozen clock holds it, a faster one runs it faster
+---(`SetTimeSpeed`), and `SetTime` skips none of it. `SetWeather` on the bucket ends its plan, as do
+---`nil` or an empty list, which keep the weather it has; so does the bucket closing, and bucket 0
+---going back to the server's weather. A plan stays when the resource that set it stops, and ends
+---when the server restarts.
+---
+---At most 48 steps and 168 game hours in all. On bucket 0 only when the owner turned
+---`resources_set_weather_time` on: without it, it raises.
+---
+---**A game day in bucket 5: clear, a weather of your choice, clear again**
+---```lua
+----- The other weather is given as its hash: /weatherplan 123456
+---Command.Register('weatherplan', function(player, args)
+---    Bucket.Get(5):SetWeatherPlan({
+---        { weather = 'CLEAR', hours = 8 },
+---        { weather = args[1], hours = 8 },
+---        { weather = 'CLEAR', hours = 8 },
+---    })
+---end, { restricted = true, params = { { name = 'hash', type = 'integer' } } })
+---
+---Command.Register('weatherplanend', function()
+---    Bucket.Get(5):SetWeatherPlan(nil)
+---end, { restricted = true })
+---```
+---@param steps? WeatherPlanStep[] The steps in order. Nil or empty ends the plan.
+---@return boolean # True.
+function Bucket_methods:SetWeatherPlan(steps) end
+
+---What comes in its weather: now, then its plan.
+---
+---A list in order. The first entry is the weather now (`startsIn` 0); with a plan, its `hours` is
+---what is left of that step, and each step after it follows with when it starts and how long it
+---lasts. Without a plan, one entry without `hours`: the weather stays. Empty while the game chooses
+---its own weather (`GetWeather` nil). Every number is in game hours on this bucket's clock: at the
+---server's own speed, a game hour is two real minutes.
+---
+---**Print bucket 5's weather for the next 12 game hours**
+---```lua
+---Command.Register('forecast', function()
+---    for _, entry in ipairs(Bucket.Get(5):GetWeatherForecast(12)) do
+---        local lasts = entry.hours and ('%.1f h'):format(entry.hours) or 'from then on'
+---        print(('in %.1f h: weather %d, %s'):format(entry.startsIn, entry.weather, lasts))
+---    end
+---end)
+---```
+---@param hours? number How far ahead, in game hours: the steps that start later are left out. The whole plan if left out.
+---@return WeatherOutlook[]
+function Bucket_methods:GetWeatherForecast(hours) end
 
 ---Its time of day: the hour and the minute.
 ---
