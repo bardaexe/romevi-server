@@ -46,7 +46,7 @@ every server sent before. So the server shows whenever it is not sure:
 | Anything within `visibility_near` (10 m) | Everyone that near | Footsteps, bodies that collide, thin cover |
 | A player or a person who fired, for a moment after each shot | Everyone within 250 m (or the weapon's range a resource set) | Gunfire is heard, and the game makes the sound from the shooter |
 | A vehicle with its engine running while it moves | Everyone within 70 m | The engine is heard, and a car must not appear in front of someone crossing a street |
-| A vehicle sounding its horn or siren | Everyone within 150 m | It is heard |
+| A vehicle sounding its horn or siren (not a siren with its sound off) | Everyone within 150 m | It is heard |
 | Explosions, projectiles in flight, fire | Everyone in range | They are loud and bright |
 | Where a speaker is, with each frame of their voice | Everyone who hears them | A voice has a place; no player is sent for it |
 | What a resource marked (`SetAlwaysShown`, `SetShownTo`, `SetSeesAll`) | As marked | Team-mates, objectives, admins |

@@ -349,7 +349,10 @@ pub mod state;
 /// Protocol 42: the picture of a recording of the game may be Motion JPEG in the same file (sample entry
 /// `jpeg`, [`mp4::Codec`]), made when the player's PC has no H.264 encoder that works; the server reads
 /// the codec from its first part.
-pub const VERSION: &str = "42";
+/// Protocol 43: a vehicle's body says that its siren's lights are on and its sound is off
+/// ([`entity::status::SIREN_MUTED`]), so its copies in the other games are silent too.
+/// Only a game and a server that are both 43 talk.
+pub const VERSION: &str = "43";
 pub mod capture;
 pub mod condition;
 pub mod datagram;

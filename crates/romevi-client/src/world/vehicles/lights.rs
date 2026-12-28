@@ -19,6 +19,7 @@ use crate::game::Game;
 use crate::game::native;
 
 use super::shown::{Changes, HORN_SLICE_MS, Shown, describe};
+use super::siren::{self, Step};
 use super::track::Track;
 
 /// The light channels' hashes (`_GET_LIGHTS_STATE`'s and `_SET_LIGHTS_STATE`'s second argument).
@@ -33,8 +34,12 @@ const HAZARD: u32 = 0x4549_7C0D;
 /// `SET_VEHICLE_LIGHTS`' states: always on, always off.
 const LIGHTS_ON: i32 = 2;
 const LIGHTS_OFF: i32 = 1;
-/// `_SET_LIGHTS_STATE`'s last two arguments: no delay.
+/// `_SET_LIGHTS_STATE`'s last two arguments: no delay. Also the delay, in milliseconds, of
+/// `_SET_EMERGENCY_VEHICLE_SIREN_STATE`.
 const NO_DELAY: i32 = 0;
+/// `_SET_EMERGENCY_VEHICLE_SIREN_STATE`'s timing: at once (1 is after a random time, 2 after the
+/// delay).
+const AT_ONCE: i32 = 0;
 /// A door open wider than this share of its swing counts as open.
 const DOOR_OPEN_ABOVE: f32 = 0.1;
 
@@ -63,8 +68,8 @@ fn set_channel(game: &Game, vehicle: &Value, hash: u32, on: bool) {
 }
 
 /// What a driven car shows, as [`status`] flags (lights, indicators, horn; the siren, the engine
-/// and the doors are read with the rest of its state). `driver` is who sits at its wheel: the
-/// horn is theirs.
+/// and the doors are read with the rest of its state, `super::body`). `driver` is who sits at its
+/// wheel: the horn is theirs.
 pub(super) fn read(game: &Game, vehicle: &Value, driver: &Value) -> u16 {
     let mut flags = 0;
     let high = channel(game, vehicle, HIGH_BEAMS);
@@ -141,10 +146,18 @@ pub(super) fn show(
     }
     let doors_there = there & !detail.condition.doors_off;
     let doors = wanted.doors & doors_there;
+    let written = shown.flags;
     let mut changes = shown.update(flags, doors, now);
     changes.doors &= doors_there;
     write(game, vehicle, flags, &changes);
     shown.not_written(open_doors(game, vehicle, doors, changes.doors));
+    let on_here = || {
+        game.bool(
+            native!("IS_VEHICLE_SIREN_ON"),
+            std::slice::from_ref(vehicle),
+        )
+    };
+    run_siren(game, vehicle, &siren::steps(written, flags, on_here));
     if changes.braked {
         track.braked();
     }
@@ -153,12 +166,54 @@ pub(super) fn show(
     }
 }
 
-/// Stop a copy's horn: it is wrecked, or this game drives it now.
+/// Stop a copy's horn and give back its siren's overrides ([`siren::taken_back`]): it is
+/// wrecked, this game drives it now, or this game keeps it.
 pub(super) fn silence(game: &Game, vehicle: &Value, shown: &mut Shown) {
     if shown.flags.is_some_and(|flags| flags & status::HORN != 0) {
         game.run(native!("_STOP_VEHICLE_HORN"), std::slice::from_ref(vehicle));
     }
+    run_siren(game, vehicle, &siren::taken_back(shown.flags));
     *shown = Shown::default();
+}
+
+/// Tell the game each of a copy's siren `steps`, in order.
+fn run_siren(game: &Game, vehicle: &Value, steps: &[Step]) {
+    for step in steps {
+        let vehicle = vehicle.clone();
+        match *step {
+            Step::Muted(muted) => {
+                game.run(
+                    native!("SET_VEHICLE_HAS_MUTED_SIRENS"),
+                    &[vehicle, json!(muted)],
+                );
+            }
+            Step::WithoutDriver(on) => {
+                game.run(native!("SET_SIREN_WITH_NO_DRIVER"), &[vehicle, json!(on)]);
+            }
+            Step::PastDriverCheck(on) => {
+                game.run(
+                    native!("SET_SIREN_BYPASS_MP_DRIVER_CHECK"),
+                    &[vehicle, json!(on)],
+                );
+            }
+            Step::Switch(on) => switch_siren(game, vehicle, on),
+            Step::Pattern(pattern) => {
+                game.run(
+                    native!("_SET_EMERGENCY_VEHICLE_SIREN_STATE"),
+                    &[vehicle, json!(pattern), json!(AT_ONCE), json!(NO_DELAY)],
+                );
+            }
+        }
+    }
+}
+
+/// Switch a car's siren on or off ([`Step::Switch`]): here and where a fitted part turned it off
+/// (`super::looks_game`).
+pub(super) fn switch_siren(game: &Game, vehicle: Value, on: bool) {
+    game.run(
+        native!("_SET_VEHICLE_SPECIAL_LIGHTS"),
+        &[vehicle, json!(on)],
+    );
 }
 
 fn write(game: &Game, vehicle: &Value, flags: u16, changes: &Changes) {
@@ -208,12 +263,6 @@ fn write(game: &Game, vehicle: &Value, flags: u16, changes: &Changes) {
             vehicle,
             INDICATOR_RIGHT,
             !hazard && on(status::INDICATOR_RIGHT),
-        );
-    }
-    if changed(status::SIREN) {
-        game.run(
-            native!("SET_VEHICLE_SIREN"),
-            &[vehicle.clone(), json!(on(status::SIREN))],
         );
     }
     sound(game, vehicle, changes);

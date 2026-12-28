@@ -58,12 +58,7 @@ pub(super) fn copy_state(game: &Game, vehicle: &Value, known: u16, there: u32) -
     ) {
         flags |= status::ENGINE;
     }
-    if game.bool(
-        native!("IS_VEHICLE_SIREN_ON"),
-        std::slice::from_ref(vehicle),
-    ) {
-        flags |= status::SIREN;
-    }
+    flags |= siren(game, vehicle);
     if engine <= ENGINE_DESTROYED {
         flags |= status::DESTROYED;
     }
@@ -85,6 +80,24 @@ pub(super) fn copy_state(game: &Game, vehicle: &Value, known: u16, there: u32) -
         inputs,
     };
     state.valid().then_some(state)
+}
+
+/// A car's siren as [`status`] flags: on, and muted when its lights are on and its sound is not.
+fn siren(game: &Game, vehicle: &Value) -> u16 {
+    if !game.bool(
+        native!("IS_VEHICLE_SIREN_ON"),
+        std::slice::from_ref(vehicle),
+    ) {
+        return 0;
+    }
+    if game.bool(
+        native!("IS_VEHICLE_SIREN_AUDIO_ON"),
+        std::slice::from_ref(vehicle),
+    ) {
+        status::SIREN
+    } else {
+        status::SIREN | status::SIREN_MUTED
+    }
 }
 
 /// What a car shows (its [`status::SHOWN`] flags) and its driver's controls, read while someone

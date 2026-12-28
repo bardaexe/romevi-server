@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! What is heard: a player or a ped who fired, a vehicle whose engine runs while it moves, a
-//! horn, a siren or a car alarm. Each is shown to every viewer within its hearing range, cover or not: the
+//! horn, a siren that sounds or a car alarm. Each is shown to every viewer within its hearing range, cover or not: the
 //! game makes the sound from the stand-in, so it must have one. The ranges are fixed, as the
 //! owner decided; a resource may set a weapon's (`Fight.SetWeaponLoudness`).
 //!
@@ -54,10 +54,11 @@ impl Shots {
 }
 
 /// How far a vehicle is heard by its status `flags`, whether its `alarm` sounds and its
-/// `velocity`: a horn, a siren or an alarm, or a running engine while it moves; none when it is
-/// quiet.
+/// `velocity`: a horn, a siren that sounds (not one with only its lights on,
+/// [`status::SIREN_MUTED`]) or an alarm, or a running engine while it moves; none when it is quiet.
 pub(crate) fn vehicle(flags: u16, alarm: bool, velocity: [f32; 3]) -> Option<f32> {
-    if alarm || flags & (status::HORN | status::SIREN) != 0 {
+    let siren = flags & status::SIREN != 0 && flags & status::SIREN_MUTED == 0;
+    if alarm || siren || flags & status::HORN != 0 {
         return Some(HORN_RANGE);
     }
     let moving = distance(velocity, [0.0; 3]) > ENGINE_MOVING;
@@ -105,6 +106,21 @@ mod tests {
         assert_eq!(
             vehicle(status::SIREN | status::ENGINE, false, driving),
             Some(HORN_RANGE)
+        );
+        assert_eq!(
+            vehicle(status::SIREN | status::SIREN_MUTED, false, still),
+            None,
+            "a siren's lights with its sound off"
+        );
+        assert_eq!(vehicle(status::SIREN_MUTED, false, still), None);
+        assert_eq!(
+            vehicle(
+                status::SIREN | status::SIREN_MUTED | status::HORN,
+                false,
+                still
+            ),
+            Some(HORN_RANGE),
+            "its horn still sounds"
         );
         assert_eq!(
             vehicle(0, true, still),

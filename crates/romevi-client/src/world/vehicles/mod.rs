@@ -45,6 +45,8 @@
 //! - **Broken parts.** Doors off, tyres burst and windows gone are the server's (protocol 34):
 //!   broken or repaired on every copy, the simulated car too, where it is; the game that
 //!   simulates the car says what broke. See `condition`.
+//! - **Sirens.** A siren on in its driver's game shows its lights and sounds on every copy; one
+//!   with its sound off is silent there too (protocol 43). See `siren`.
 //! - **Natives.** A resource's native call naming a shared vehicle reaches this game's copy
 //!   (`crate::world::registry::vehicle`), so `_SET_ENTITY_GHOSTED` and the like work on it.
 
@@ -71,6 +73,7 @@ mod radio;
 mod seat;
 mod shown;
 mod simulated;
+mod siren;
 mod state;
 mod state_fuel;
 #[cfg(test)]
@@ -101,6 +104,8 @@ mod looks_tests;
 mod push_tests;
 #[cfg(test)]
 mod shown_tests;
+#[cfg(test)]
+mod siren_tests;
 #[cfg(test)]
 mod state_tests;
 #[cfg(test)]

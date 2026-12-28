@@ -137,8 +137,9 @@ impl Garage for GameGarage<'_, '_> {
             .bool(native!("IS_VEHICLE_SIREN_ON"), &[self.car(car)])
     }
 
+    /// The switch the copies' siren uses (`super::siren`), so both agree; its sound is left as
+    /// it was.
     fn set_siren(&mut self, car: u128, on: bool) {
-        self.game
-            .run(native!("SET_VEHICLE_SIREN"), &[self.car(car), json!(on)]);
+        super::lights::switch_siren(self.game, self.car(car), on);
     }
 }

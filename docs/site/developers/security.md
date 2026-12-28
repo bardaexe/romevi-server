@@ -133,7 +133,7 @@ view needs:
 - **Voice**: with each frame of a voice the listener hears, where its speaker stands, so the
   voice is placed right without the speaker being sent.
 - **What is heard**: someone who just fired (within 250 m, or the weapon's range), a moving car
-  with its engine on (70 m), a horn or a siren (150 m) is shown through walls: the ears tell as
+  with its engine on (70 m), a horn or a siren that sounds (150 m) is shown through walls: the ears tell as
   much.
 - **The player list**: names and ids of everyone on the server, never a place. Looking at a
   running server from outside (`romevi-server inspect`) reads the same list and needs the
