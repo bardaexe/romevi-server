@@ -139,6 +139,14 @@ exits. A service manager on Windows that restarts the server when its process en
 it with `restart_when_empty = false`: then a restart, by you or by the service manager, installs
 the new build.
 
+[`restart_server`](ref:command/restart_server), typed on the console or run by a resource you
+allow it, restarts the server the same way: on Linux the same process goes on with the new
+program, so systemd, Docker and game panels see no stop; on Windows a new program starts in the
+same console window. Under a Windows service manager that restarts the server when its process
+ends, don't allow resources `command.restart_server`. With `automatic = true`, a build that waits
+to be installed is installed by that start. If the program cannot be started again, the server
+ends with exit code 1, so a service manager that restarts on failure brings it back.
+
 The `updates` folder must be writable by the user the server runs as. A server built by hand
 (not downloaded from the portal) has no build number: it names the newest build and installs
 nothing.

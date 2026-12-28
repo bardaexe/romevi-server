@@ -6,6 +6,7 @@ Server
   verbosity [error|warn|info|debug|trace|default] [topic]  How much the log shows, overall or for one topic
   clear                               Clear the screen
   quit                                Stop the resources, tell the portal, and close the server
+  restart_server                      Stop the resources, close the server and start it again at once; players get no notice
   exec <file>                         Apply a .toml file of the server's folder now
 
 Players
@@ -86,6 +87,10 @@ clear
 # help quit
 quit
   Stop the resources, tell the portal, and close the server
+
+# help restart_server
+restart_server
+  Stop the resources, close the server and start it again at once; players get no notice
 
 # help exec
 exec <file>
@@ -291,6 +296,7 @@ status | Server |  | here
 verbosity | Server | loglevel | here
 clear | Server | cls | here
 quit | Server | exit shutdown | here
+restart_server | Server |  | here
 exec | Server |  | here
 players | Players | who | here
 kick | Players |  | forwarded

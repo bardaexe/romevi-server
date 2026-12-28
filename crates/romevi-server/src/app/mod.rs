@@ -28,6 +28,7 @@ mod portal;
 mod questions;
 pub(crate) mod reach;
 mod registry;
+pub(crate) mod restart;
 mod scope;
 pub(crate) mod server;
 mod settings;

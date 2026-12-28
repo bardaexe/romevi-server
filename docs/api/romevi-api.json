@@ -22,9 +22,9 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 41,
+    "aces": 42,
     "classes": 76,
-    "commands": 40,
+    "commands": 41,
     "convars": 196,
     "globals": 2,
     "manifest": 15,
@@ -41174,6 +41174,29 @@
       "defined_in": "crates/romevi-server/src/console/commands/resources.rs"
     },
     {
+      "id": "ref:command/restart_server",
+      "name": "restart_server",
+      "aliases": [],
+      "contexts": [
+        "console",
+        "resource"
+      ],
+      "group": "Server",
+      "summary": "Stop the resources, close the server and start it again at once; players get no notice",
+      "description": "Restarts the whole server program, not a resource (`restart <resource>` does that). The server\ncloses as with `quit`: every resource stops, what is kept is saved, the license lease is given\nback and the players' connections close; then the program starts again with the same arguments,\nin the same folder. Players get no notice, and their games reconnect by themselves once the\nserver is up. With `automatic = true` under `[updates]`, a build that waits to be installed is\ninstalled by that start. A resource runs it with `Command.Run` when the owner allows it\n`command.restart_server`, and only once the server has run for a minute.",
+      "usage": "restart_server",
+      "params": [],
+      "options": [],
+      "ace": "command.restart_server",
+      "example": null,
+      "see": [
+        "ref:function/Command.Run",
+        "ref:ace/command",
+        "ref:setting/sv_autoupdate_restart"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:command/set",
       "name": "set",
       "aliases": [
@@ -48707,6 +48730,13 @@
       "summary": "Run the console command `restart` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/restart"
+    },
+    {
+      "id": "ref:ace/command.restart_server",
+      "object": "command.restart_server",
+      "summary": "Run the console command `restart_server` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/restart_server"
     },
     {
       "id": "ref:ace/command.set",

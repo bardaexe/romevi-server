@@ -8,7 +8,7 @@ use super::{
     paint::{done, fail},
 };
 use crate::{
-    app::Hub,
+    app::{Hub, restart::RESTART_SERVER},
     config::{Command, Registry, Runs},
     log,
 };
@@ -101,6 +101,7 @@ pub(super) fn run(shared: &Arc<Hub>, name: &str, args: &[&str]) -> Flow {
             }
         }
         "quit" => return Flow::Quit,
+        RESTART_SERVER => server::restart_server(shared),
         "players" => players(shared),
         "admins" => admins(shared),
         "flightrecord" => flight_record(shared, args.first().copied()),

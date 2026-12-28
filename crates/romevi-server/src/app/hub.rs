@@ -156,6 +156,8 @@ pub(crate) struct Hub {
     pub(crate) streams: Mutex<BTreeMap<PlayerId, (u64, resources::push_queue::PushSender)>>,
     /// When the server started: the origin of its clock.
     pub(crate) started: Instant,
+    /// How the program starts again (`restart_server`), and whether it was asked to.
+    pub(crate) restarts: crate::app::restart::Restarts,
     /// The address the endpoint is bound to.
     pub(crate) address: SocketAddr,
     /// Reaching the server: the home network's port, the router's forward and the address

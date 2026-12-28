@@ -336,3 +336,44 @@ fn wait(what: &str, check: &dyn Fn() -> bool) {
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
 }
+
+/// `restart_server` hands the restart to the program once; a resource is refused in the first
+/// minute, and a server that cannot start itself again says so. The clock is passed in.
+#[test]
+fn restart_server_starts_the_program_again_once() {
+    use crate::app::restart::{Asker, RESOURCE_RESTART_AFTER};
+    use std::time::Duration;
+    let bind = || {
+        crate::Server::bind(crate::ServerOptions {
+            listen: "127.0.0.1:0".parse().unwrap(),
+            capacity: 4,
+            key: String::new(),
+        })
+        .unwrap()
+    };
+    assert!(builtin("restart_server").unwrap().spec.params.is_empty());
+    let alone = bind();
+    let refused = alone
+        .shared
+        .restart_program(Asker::Console, alone.shared.started);
+    assert!(refused.unwrap_err().contains("cannot start itself again"));
+
+    let server = bind();
+    let (told, heard) = std::sync::mpsc::channel();
+    server.restart_with(Arc::new(move |why: &str| {
+        let _ = told.send(why.to_owned());
+    }));
+    let shared = Arc::clone(&server.shared);
+    let early = shared.started + Duration::from_secs(59);
+    assert!(
+        shared
+            .restart_program(Asker::Resource("shops"), early)
+            .is_err()
+    );
+    assert!(heard.try_recv().is_err(), "nothing restarted");
+    execute(&shared, "restart_server");
+    assert_eq!(heard.recv().unwrap(), "restart asked on the console");
+    let later = shared.started + RESOURCE_RESTART_AFTER;
+    let again = shared.restart_program(Asker::Resource("shops"), later);
+    assert!(again.unwrap_err().contains("already"));
+}

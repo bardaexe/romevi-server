@@ -338,6 +338,7 @@ fn hub(
         scope: Default::default(),
         streams: Default::default(),
         started: Instant::now(),
+        restarts: Default::default(),
         reach: Default::default(),
         owner_relays: Default::default(),
     }

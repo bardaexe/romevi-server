@@ -138,6 +138,8 @@ pub(super) enum WorldAction {
     Fight(String, romevi_script::FightRule),
     /// An explosion, projectile or fire rule or order, and the resource that gave it.
     Blast(String, romevi_script::Blast),
+    /// Start the whole server again, and the resource that asked.
+    RestartServer(String),
 }
 
 #[cfg(test)]

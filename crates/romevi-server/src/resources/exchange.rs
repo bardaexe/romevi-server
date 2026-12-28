@@ -6,6 +6,7 @@
 
 use super::{entry, host};
 use crate::app::Hub;
+use crate::app::restart::{Asker, RESTART_SERVER};
 use crate::world::decisions::Decisions;
 use crate::world::fastenings::Ended;
 use romevi_guard_api::facts::Stage;
@@ -75,7 +76,7 @@ impl Seen {
 pub(super) fn apply(server: &Hub, host: &mut host::Host) {
     use host::WorldAction;
     let (mut moderation, mut confirmed) = (Vec::new(), Vec::new());
-    let mut despawned = Vec::new();
+    let (mut despawned, mut restarts) = (Vec::new(), Vec::new());
     let (timing, mut decisions) = (server.blast_timing(), Decisions::default());
     let actions = host.outgoing();
     {
@@ -104,6 +105,7 @@ pub(super) fn apply(server: &Hub, host: &mut host::Host) {
                 WorldAction::Teleport(player, coords) => {
                     teleport(&mut lobby, player, coords, &mut decisions);
                 }
+                WorldAction::RestartServer(resource) => restarts.push(resource),
             }
         }
     }
@@ -128,9 +130,24 @@ pub(super) fn apply(server: &Hub, host: &mut host::Host) {
         server.observe_seat(PlayerId::new(player), Stage::Spawned);
         host.entered(player, &prepared);
     }
+    restart_asked(server, restarts);
     host.flush();
     // Everything of this step ran: what failed in it is logged, once.
     host.log_errors();
+}
+
+/// The restarts of the server resources asked for: started, or refused in the log. Never under
+/// the world's lock.
+fn restart_asked(server: &Hub, resources: Vec<String>) {
+    for resource in resources {
+        let asked = server.restart_program(Asker::Resource(&resource), Instant::now());
+        if let Err(why) = asked {
+            warn!(
+                "command",
+                "{resource} ran Command.Run(\"{RESTART_SERVER}\"), refused: {why}"
+            );
+        }
+    }
 }
 
 /// The default death system (`crate::world::respawns`): the players whose wait is over are

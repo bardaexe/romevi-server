@@ -8,12 +8,16 @@ use super::super::{
 };
 use super::{builtin, builtins};
 use crate::{
-    app::{Hub, catalog::State},
+    app::{
+        Hub,
+        catalog::State,
+        restart::{Asker, RESTART_SERVER},
+    },
     config::{Command, Param, Runs, Table},
     log::{self, Level},
 };
 use romevi_script::ParamKind;
-use std::sync::atomic::Ordering;
+use std::{sync::atomic::Ordering, time::Instant};
 
 /// Where `help` lists these.
 const GROUP: &str = "Server";
@@ -83,6 +87,14 @@ pub(super) const TABLE: Table = Table {
             runs: Runs::Here,
         },
         Command {
+            name: RESTART_SERVER,
+            aliases: &[],
+            group: GROUP,
+            help: "Stop the resources, close the server and start it again at once; players get no notice",
+            params: &[],
+            runs: Runs::Here,
+        },
+        Command {
             name: "exec",
             aliases: &[],
             group: GROUP,
@@ -102,6 +114,14 @@ pub(super) const TABLE: Table = Table {
 const NAME_COLUMN: usize = 12;
 /// The width of the usage column in the list of commands.
 const USAGE_COLUMN: usize = 34;
+
+/// `restart_server` typed on the console.
+pub(super) fn restart_server(shared: &Hub) {
+    match shared.restart_program(Asker::Console, Instant::now()) {
+        Ok(()) => done("restarting: the resources stop, then the server starts again"),
+        Err(why) => fail(&why),
+    }
+}
 
 pub(super) fn help(shared: &Hub, about: Option<&str>) {
     match about {

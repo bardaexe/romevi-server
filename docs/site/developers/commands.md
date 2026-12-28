@@ -197,13 +197,45 @@ end)
 - Both return true once the line is queued: it runs after this tick, and the server checks the
   ACEs then. `player:RunCommand` returns false once the player left.
 - A resource needs `command.<name>` allowed for the server's own commands (`restart`, `kick`,
-  `set`...) and for restricted ones. A refused line is logged on the console with the `add_ace`
-  line the owner must add:
+  `set`, `restart_server`...) and for restricted ones. A refused line is logged on the console
+  with the line the owner must add:
 
 ```toml
 [permissions.resource.admin-menu]
 allow = ["command.restart"]
 ```
+
+### Restarting the server
+
+`restart shops` restarts one resource. [`restart_server`](ref:command/restart_server) restarts
+the whole server: every resource stops, the server closes and its program starts again at once,
+with the same settings. A resource may run it only when the owner allows it
+`command.restart_server`:
+
+```toml
+[permissions.resource.admin-menu]
+allow = ["command.restart_server"]
+```
+
+```lua
+Command.Register('restartserver', function()
+    if not Resource.IsAllowed('command.restart_server') then
+        print('Add "command.restart_server" to allow under [permissions.resource.' .. Resource.Name .. '] in permissions.toml')
+        return
+    end
+    Command.Run('restart_server')
+end, { restricted = true })
+```
+
+- Players get no notice and no countdown: their connections close as at any stop, and their
+  games reconnect by themselves once the server is up. A resource that wants to tell them
+  something does it itself first.
+- Every resource gets [`Resource.OnStopping`](ref:hook/Resource.OnStopping), as when the server
+  stops.
+- A resource is refused while the server has run for less than a minute, so a script that asks
+  as it starts cannot keep the server restarting. A second ask while a restart is under way is
+  refused too.
+- `Command.Run` still returns true: a refusal is in the console's log, with its reason.
 
 ## Replies
 

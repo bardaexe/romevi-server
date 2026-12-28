@@ -220,6 +220,28 @@ allow = [
 ]
 ```
 
+`command.restart` restarts a resource (`restart shops`), not the server.
+
+### 7. Let a resource restart the server
+
+[`restart_server`](ref:command/restart_server) stops every resource, closes the server and
+starts it again at once. Players get no notice and no countdown; their games reconnect by
+themselves once it is up. A resource may run it only when you allow it:
+
+```toml
+[permissions.resource.admin-menu]
+allow = ["command.restart_server"]
+```
+
+A resource allowed all of `command` (`allow = ["command"]`) has it too; deny
+`command.restart_server` to keep that one from it. A resource is refused in the first minute
+after the server starts, so a faulty script cannot keep it restarting. Without the permission the
+console logs:
+
+```text
+admin-menu ran Command.Run("restart_server"), refused: it is not allowed command.restart_server; add "command.restart_server" to allow under [permissions.resource.admin-menu] in permissions.toml
+```
+
 ## How players run commands
 
 ROME VI has **no chat of its own**. A player runs a command through a resource: usually a

@@ -7,8 +7,20 @@ use anyhow::{Context, Result};
 use romevi_server::identity::auth::portal::DEFAULT_PORTAL;
 use romevi_server::update::{self, Options, PortalDownloads, ThisBuild, Updater};
 use romevi_server::{config::Settings, error, info, warn};
-use std::{env, path::PathBuf};
+use std::{
+    env,
+    path::{Path, PathBuf},
+};
 use zeroize::Zeroizing;
+
+/// Waits until a run of this program's folder that restarted itself has exited: what
+/// [`Updates::at_start`] does first, for a server that does not go through it (a development
+/// server).
+pub(crate) fn wait_for_earlier_run() -> Result<()> {
+    let program = env::current_exe().context("finding the server program")?;
+    update::wait_for_earlier_run(&update::folder(&program));
+    Ok(())
+}
 
 /// What a run knows of its updates.
 pub(crate) struct Updates {
@@ -68,6 +80,12 @@ impl Updates {
             self.this,
             self.folder.clone(),
         )
+    }
+
+    /// The program this run started from, before any build was put in place (afterwards the
+    /// running program's own path may name the replaced one).
+    pub(crate) fn program(&self) -> &Path {
+        &self.program
     }
 
     /// Puts the staged build in place and runs it; returns only when the program could not be

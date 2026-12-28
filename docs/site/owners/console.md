@@ -81,6 +81,7 @@ How a player left is what their own game or launcher says: useful to know, never
 | `reach` | How players reach the server now: the home network's port, UPnP, the address outside and whether players can punch through the router, or the relay in front ([Reach](server-toml.md#reach)) |
 | `relays` | The relays in front of the server (`relays` in `server.toml`): each one linked or not and why, where players connect, the round trip, the players through it and what it refused, and what the server dropped ([Hosting behind a relay](relay.md)) |
 | `clear`, `quit` | Clear the screen; stop the server |
+| [`restart_server`](ref:command/restart_server) | Stop the server cleanly and start it again at once; players get no notice and reconnect by themselves |
 
 The console has a name of its own for each setting of `server.toml`: `set visibility_rays 800` is
 `rays` under `[visibility]`. [server.toml, table by table](server-toml.md) and each setting's reference

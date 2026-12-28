@@ -283,9 +283,9 @@ pub(crate) fn configure(
 }
 
 /// Runs `server` with its console (its history in `db`) and its updater, if it has `updates`,
-/// until the console, Ctrl+C, the window closing or a restart into a new build stops it, then
-/// closes it once (`Shutdown`), freeing the `license` if it has one and the `router`'s forward
-/// if it made one; never returns.
+/// until the console, Ctrl+C, the window closing, `restart_server` or a restart into a new build
+/// stops it, then closes it once (`Shutdown`), freeing the `license` if it has one and the
+/// `router`'s forward if it made one; never returns.
 pub(crate) fn run_until_stopped(
     server: Server,
     license: Option<Arc<portal::Portal>>,
@@ -295,18 +295,25 @@ pub(crate) fn run_until_stopped(
 ) -> Result<()> {
     romevi_server::log::print_behind();
     let updater = updates.as_ref().map(Updates::updater);
+    let program = match &updates {
+        Some(updates) => updates.program().to_path_buf(),
+        None => env::current_exe().context("finding the server program")?,
+    };
     let shutdown = Arc::new(Shutdown {
         resources: server.handle(),
         connections: server.closer(),
         license,
         updates,
         router,
+        program,
         started: false.into(),
     });
     if let Some(updater) = updater {
         let on_update = Arc::clone(&shutdown);
         server.keep_updated(updater, Arc::new(move |build| on_update.restart(build)))?;
     }
+    let on_restart = Arc::clone(&shutdown);
+    server.restart_with(Arc::new(move |why: &str| on_restart.start_again(why)));
     let on_signal = Arc::clone(&shutdown);
     ctrlc::set_handler(move || on_signal.close("the window closed, or Ctrl+C", 0))
         .context("installing the shutdown handler")?;

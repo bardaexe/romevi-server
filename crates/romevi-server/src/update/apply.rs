@@ -167,6 +167,16 @@ pub fn wait_for_earlier_run(folder: &Path) {
     let _ = fs::remove_file(&path);
 }
 
+/// The restart lock of `folder`, made with its folder (a server that never staged a build has
+/// none yet) and held.
+#[cfg(any(not(unix), test))]
+pub(super) fn hold_restart_lock(folder: &Path) -> std::io::Result<fs::File> {
+    fs::create_dir_all(folder)?;
+    let lock = fs::File::create(folder.join(RESTART_LOCK))?;
+    lock.lock()?;
+    Ok(lock)
+}
+
 /// Runs `program` again with this run's arguments, in place of this process. Returns only when
 /// it could not.
 #[cfg(unix)]
@@ -184,8 +194,7 @@ pub fn run_again(program: &Path, _folder: &Path) -> anyhow::Error {
 #[cfg(not(unix))]
 pub fn run_again(program: &Path, folder: &Path) -> anyhow::Error {
     let started = (|| -> anyhow::Result<fs::File> {
-        let lock = fs::File::create(folder.join(RESTART_LOCK))?;
-        lock.lock()?;
+        let lock = hold_restart_lock(folder)?;
         std::process::Command::new(program)
             .args(std::env::args_os().skip(1))
             .spawn()?;

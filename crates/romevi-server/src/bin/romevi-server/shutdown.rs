@@ -2,15 +2,20 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Closing the server: on the console's quit, Ctrl+C, the window closing, or a restart.
-use romevi_server::{RouterPort, info, portal, warn};
-use std::sync::Arc;
+use romevi_server::update;
+use romevi_server::{RouterPort, error, info, portal, warn};
+use std::{path::PathBuf, sync::Arc};
 
 use crate::updates::Updates;
 
 /// How long the resources have to stop when the server closes.
 const STOP_RESOURCES_WITHIN: std::time::Duration = std::time::Duration::from_secs(3);
+/// The exit code when the program could not be started again after `restart_server`: a
+/// failure, so a service manager set to restart on failure starts the server.
+const START_AGAIN_FAILED: i32 = 1;
 
-/// Closing the server: once, whoever asks first (the console, Ctrl+C, the window closing).
+/// Closing the server: once, whoever asks first (the console, Ctrl+C, the window closing,
+/// `restart_server`).
 pub(crate) struct Shutdown {
     pub(crate) resources: romevi_server::console::Handle,
     /// Closes every player's connection with "the server is stopping", so games reconnect at
@@ -22,6 +27,8 @@ pub(crate) struct Shutdown {
     pub(crate) updates: Option<Updates>,
     /// The port the router forwards (`upnp = true`), taken back on the way out.
     pub(crate) router: Option<RouterPort>,
+    /// The program this run started from, run again by `restart_server`.
+    pub(crate) program: PathBuf,
     pub(crate) started: std::sync::atomic::AtomicBool,
 }
 
@@ -39,6 +46,17 @@ impl Shutdown {
             updates.restart();
         }
         std::process::exit(1);
+    }
+
+    /// Closes the server, then runs this program again with this run's arguments, in its folder.
+    /// A build staged meanwhile is put in place by that start, as at any start. Ends the process
+    /// with [`START_AGAIN_FAILED`] when the program cannot be started.
+    pub(crate) fn start_again(&self, why: &str) {
+        self.stop(why);
+        let error = update::run_again(&self.program, &update::folder(&self.program));
+        error!("server", "{error:#}");
+        romevi_server::log::flush();
+        std::process::exit(START_AGAIN_FAILED);
     }
 
     /// Stops the resources, releases the license, closes every connection and saves, once: a second

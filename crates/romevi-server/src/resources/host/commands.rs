@@ -5,6 +5,7 @@
 //! command, moderation; who may run what.
 
 use super::{Host, NOT_PERMITTED, WorldAction};
+use crate::app::restart::RESTART_SERVER;
 use crate::identity::moderation;
 use crate::resources::api::player;
 use crate::resources::catalog;
@@ -288,6 +289,11 @@ impl Host {
         match builtin {
             Some(command) if command.name == "quit" => {
                 asked.refuse("resources cannot close the server");
+            }
+            Some(command) if command.name == RESTART_SERVER => {
+                info!("command", "{resource} ran {line}");
+                self.actions
+                    .push(WorldAction::RestartServer(resource.to_owned()));
             }
             Some(command) if command.forward => {
                 if let Err(error) = self.console(&format!("{} {rest}", command.name)) {

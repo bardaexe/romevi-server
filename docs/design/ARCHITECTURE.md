@@ -134,7 +134,8 @@ src/
                       arrivals.rs (the arrivals' desk: what each waiting join is told),
                       reach.rs (the home network, UPnP, STUN and punches), owner_relay/ (each
                       relay's link thread and what the hub keeps of it),
-                      update.rs (the updater's worker), tests/ (the server's tests of the rules over loopback)
+                      update.rs (the updater's worker), restart.rs (the program started again
+                      on `restart_server`), tests/ (the server's tests of the rules over loopback)
   reference.rs        typed tables for romevi-api
 ```
 

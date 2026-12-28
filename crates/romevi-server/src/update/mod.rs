@@ -13,7 +13,9 @@
 //! beside the program ([`stage`]). The next start puts it in place ([`apply_staged`]) before
 //! anything else runs, then runs the new program ([`run_again`]); with
 //! `restart_when_empty = true` the server restarts into it by itself as soon as no player is
-//! on. A build is never put in place while the server runs, and the owner's `.toml` files,
+//! on. The console command `restart_server` runs the program again the same way ([`run_again`]),
+//! so a build staged by then is taken up by that start. A build is never put in place while the
+//! server runs, and the owner's `.toml` files,
 //! `resources` and `db` are never touched.
 //!
 //! The container image is updated by pulling a new image, so its server only says when a newer

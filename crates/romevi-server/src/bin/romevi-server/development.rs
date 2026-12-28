@@ -15,6 +15,8 @@ use crate::serve::{configure, profiles_and_identity, run_until_stopped};
 /// Runs the development server `settings` describe until it is stopped; never returns once it
 /// is up.
 pub(crate) fn serve_development(mut settings: Settings) -> Result<()> {
+    // On Windows a restarted server is a new process: the old one must be gone first.
+    crate::updates::wait_for_earlier_run()?;
     let listen = checked_listen(&settings)?;
     let relays = RelaySettings::read(&settings.convars, settings.relay_secret.take())?;
     relays.check(true, listen)?;

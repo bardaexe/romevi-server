@@ -81,6 +81,11 @@ Command.Register('restartshops', function()
 end, { restricted = true })
 ```
 
+`restart shops` restarts the resource `shops`, not the server. A resource that restarts the
+whole server runs [`restart_server`](ref:command/restart_server), and the owner allows it
+`command.restart_server`: one more object, as above. See
+[Restarting the server](commands.md#restarting-the-server).
+
 ## Principals
 
 | Principal | Who it is |
