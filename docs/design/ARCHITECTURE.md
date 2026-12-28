@@ -55,8 +55,9 @@ and the page host has no QUIC, rustls or aws-lc in its build.
 ```
 src/
   lib.rs              the module list and the public names
-  bin/romevi-server/  main.rs, cli.rs, serve.rs, keys.rs, inspect.rs, updates.rs, development.rs
-                      (a server started with development_mode), bot.rs (the bot command)
+  bin/romevi-server/  main.rs, cli.rs, serve.rs, shutdown.rs (closing the server, once), keys.rs,
+                      inspect.rs, updates.rs, development.rs (a server started with
+                      development_mode), bot.rs (the bot command)
   log.rs
   config/             server.toml: registry.rs (what a command, a setting and its Place are,
                       the Registry), keys.rs (the file's keys that are no settings), files.rs
@@ -952,7 +953,7 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/accounts/moderation.rs` (bans, `Reason`) | `src/store/bans.rs` |
 | `romevi-server/src/bin/romevi-server.rs` (`main`) | `src/bin/romevi-server/main.rs` (the `[[bin]]` keeps its name) |
 | `romevi-server/src/bin/romevi-server.rs` (`Cli`, `Command`, `ServeOptions`, `ACCOUNTS`, tests) | `src/bin/romevi-server/cli.rs` |
-| `romevi-server/src/bin/romevi-server.rs` (`serve`, `Shutdown`, `find_config`, `DEFAULT_NAME`) | `src/bin/romevi-server/serve.rs` |
+| `romevi-server/src/bin/romevi-server.rs` (`serve`, `Shutdown`, `find_config`, `DEFAULT_NAME`) | `src/bin/romevi-server/serve.rs`; `Shutdown` and `STOP_RESOURCES_WITHIN` then `src/bin/romevi-server/shutdown.rs` |
 | `romevi-server/src/bin/romevi-server.rs` (`open_accounts`, `server_identity`) | `src/bin/romevi-server/keys.rs` |
 | `romevi-server/src/bin/romevi-server.rs` (`inspect`) | `src/bin/romevi-server/inspect.rs` |
 | `romevi-server/src/world/service.rs`: `Service::open` (the world file) | `src/store/world.rs` (`store::world::open`, `Stored`); `world::Service::new` checks what it read |

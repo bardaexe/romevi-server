@@ -9,6 +9,7 @@ mod inspect;
 mod keys;
 mod occlusion;
 mod serve;
+mod shutdown;
 mod tone;
 mod updates;
 

@@ -16,11 +16,9 @@ use std::{env, path::PathBuf, sync::Arc};
 
 use crate::cli::ServeOptions;
 use crate::keys::{open_accounts, server_identity};
+use crate::shutdown::Shutdown;
 use crate::updates::Updates;
 use romevi_server::identity::auth::{Auth, portal::DEFAULT_PORTAL};
-
-/// How long the resources have to stop when the server closes.
-const STOP_RESOURCES_WITHIN: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// Runs the dedicated server until it is stopped; never returns once it is up.
 pub(crate) fn serve(options: ServeOptions) -> Result<()> {
@@ -331,70 +329,6 @@ pub(crate) fn run_until_stopped(
             error!("server", "{error:#}");
             shutdown.close("it failed", 1)
         }
-    }
-}
-
-/// Closing the server: once, whoever asks first (the console, Ctrl+C, the window closing).
-struct Shutdown {
-    resources: romevi_server::console::Handle,
-    /// Closes every player's connection with "the server is stopping", so games reconnect at
-    /// once when it comes back.
-    connections: romevi_server::Closer,
-    /// None on a development server.
-    license: Option<Arc<portal::Portal>>,
-    /// None on a development server, which never updates itself.
-    updates: Option<Updates>,
-    /// The port the router forwards (`upnp = true`), taken back on the way out.
-    router: Option<RouterPort>,
-    started: std::sync::atomic::AtomicBool,
-}
-
-impl Shutdown {
-    fn close(&self, why: &str, code: i32) -> ! {
-        self.stop(why);
-        std::process::exit(code);
-    }
-
-    /// Closes the server, then runs the build staged in its place (the same program when that
-    /// fails to be put in place); exits when the program cannot be started.
-    fn restart(&self, build: u64) {
-        self.stop(&format!("restarting into build {build}"));
-        if let Some(updates) = &self.updates {
-            updates.restart();
-        }
-        std::process::exit(1);
-    }
-
-    /// Stops the resources, releases the license, closes every connection and saves, once: a second
-    /// caller waits for the first to end the process.
-    fn stop(&self, why: &str) {
-        use std::sync::atomic::Ordering;
-        if self.started.swap(true, Ordering::AcqRel) {
-            // Someone else is closing it; wait for them to exit.
-            loop {
-                std::thread::sleep(std::time::Duration::from_secs(1));
-            }
-        }
-        info!("server", "stopping ({why})");
-        // Windows gives a closing console window about five seconds: free the license first,
-        // while the resources stop.
-        let license = self.license.clone();
-        let released = std::thread::spawn(move || {
-            if let Some(license) = license {
-                license.release();
-            }
-        });
-        let router = self.router.clone();
-        let unforwarded = std::thread::spawn(move || router.map(|router| router.close()));
-        if !self.resources.stop_resources(STOP_RESOURCES_WITHIN) {
-            warn!("resource", "not every resource stopped in time");
-        }
-        let _ = released.join();
-        let _ = unforwarded.join();
-        self.connections.close();
-        self.resources.finish_saves();
-        info!("server", "stopped");
-        romevi_server::console::restore_terminal();
     }
 }
 
