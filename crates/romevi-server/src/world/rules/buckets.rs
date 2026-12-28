@@ -19,7 +19,7 @@ use crate::world::carries::Ended;
 use crate::world::decisions::Decisions;
 use crate::world::entities::{Happening, Refusal, Removal};
 use crate::world::features::rules::Scope;
-use crate::world::routing::{Lockdown, Place, Routing, Sky};
+use crate::world::routing::{Lockdown, Place, Plan, Routing, Sky, Step};
 use crate::world::rules::told;
 use crate::world::vehicles::seat_order;
 
@@ -265,6 +265,38 @@ impl<L> World<L> {
         self.sky_changed(bucket, main, |routing| {
             routing.set_weather(bucket, weather, zero, now)
         })
+    }
+
+    /// `bucket:SetWeatherPlan`: `steps` one after another on the bucket's clock, each coming in
+    /// over `over`; no steps end its plan. Refused outside a plan's limits.
+    pub(crate) fn set_bucket_weather_plan(
+        &mut self,
+        bucket: u32,
+        (steps, over): (Vec<Step>, Duration),
+        main: MainSky,
+        (zero, now): (Sky, Instant),
+    ) -> Result<Decisions, &'static str> {
+        if !main.allows(bucket) {
+            return Err(MAIN_IS_SERVERS);
+        }
+        let plan = Plan::new(steps, now)?;
+        self.sky_changed(bucket, main, |routing| {
+            routing.set_weather_plan(bucket, (plan, over), zero, now)
+        })
+    }
+
+    /// The steps of the buckets' weather plans that fell due at `now`, each coming in over
+    /// `over`: their games are sent their bucket's world again.
+    pub(crate) fn run_weather_plans(
+        &mut self,
+        over: Duration,
+        (zero, now): (Sky, Instant),
+    ) -> Decisions {
+        let mut decisions = Decisions::default();
+        for bucket in self.entities.routing.run_plans(over, zero, now) {
+            decisions.worlds.extend(self.players_in_bucket(bucket));
+        }
+        decisions
     }
 
     /// Bucket 0 follows the server's clock and weather again (the owner turned

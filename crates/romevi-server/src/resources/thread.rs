@@ -56,6 +56,7 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, (requests, heard): (&
         });
         seen.tell(&mut host);
         server.close_idle_buckets(Instant::now());
+        server.run_weather_plans(Instant::now());
         server.follow_main_sky();
         server.follow_money();
         let quiet = server.voice_quiet(Instant::now());

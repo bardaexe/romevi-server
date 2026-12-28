@@ -33,6 +33,16 @@ impl Clock {
         ((f64::from(self.seconds) + advanced) % DAY_SECONDS) as u32
     }
 
+    /// The game seconds the clock, as it is now, ran from `since` to `now`: none while it is
+    /// frozen. Whole milliseconds, as [`Clock::at`].
+    pub(super) fn ran(&self, since: Instant, now: Instant) -> f64 {
+        if self.frozen {
+            return 0.0;
+        }
+        let elapsed = now.saturating_duration_since(since).as_millis() as f64;
+        elapsed * f64::from(self.speed) / MILLIS_PER_SECOND
+    }
+
     /// A new reading at `now`, the time going on from where it is: what every change of the
     /// clock starts from.
     pub(super) fn read_again(&mut self, now: Instant) {

@@ -28,13 +28,13 @@
     "convars": 196,
     "globals": 2,
     "manifest": 15,
-    "members": 974,
+    "members": 976,
     "natives": 6829,
     "page": 4,
     "principals": 7,
     "reasons": 29,
     "settings": 225,
-    "shapes": 102
+    "shapes": 104
   },
   "classes": [
     {
@@ -2909,6 +2909,76 @@
             {
               "title": "Clear weather at once, or rain over a minute, in bucket 5",
               "lua": "Command.Register('clear', function()\n    Bucket.Get(5):SetWeather('CLEAR')\nend)\n\nCommand.Register('rain', function()\n    Bucket.Get(5):SetWeather('RAIN', 60)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
+          "id": "ref:method/Bucket:SetWeatherPlan",
+          "name": "SetWeatherPlan",
+          "sides": [
+            "server"
+          ],
+          "summary": "Gives it a plan of weathers, one after another, on its own clock.",
+          "description": "Each step is a weather and how many game hours it lasts. The first starts now; each next one starts\nwhen the one before has had its hours on this bucket's clock; the last stays once its hours are\nover. Each change comes in as `SetWeather` with `seconds` left out does (the server's\n`weather_change_seconds`).\n\nThe plan follows the bucket's clock: a frozen clock holds it, a faster one runs it faster\n(`SetTimeSpeed`), and `SetTime` skips none of it. `SetWeather` on the bucket ends its plan, as do\n`nil` or an empty list, which keep the weather it has; so does the bucket closing, and bucket 0\ngoing back to the server's weather. A plan stays when the resource that set it stops, and ends\nwhen the server restarts.\n\nAt most 48 steps and 168 game hours in all. On bucket 0 only when the owner turned\n`resources_set_weather_time` on: without it, it raises.",
+          "params": [
+            {
+              "name": "steps",
+              "type": "WeatherPlanStep[]",
+              "optional": true,
+              "variadic": false,
+              "doc": "The steps in order. Nil or empty ends the plan."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "True."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A game day in bucket 5: clear, a weather of your choice, clear again",
+              "lua": "-- The other weather is given as its hash: /weatherplan 123456\nCommand.Register('weatherplan', function(player, args)\n    Bucket.Get(5):SetWeatherPlan({\n        { weather = 'CLEAR', hours = 8 },\n        { weather = args[1], hours = 8 },\n        { weather = 'CLEAR', hours = 8 },\n    })\nend, { restricted = true, params = { { name = 'hash', type = 'integer' } } })\n\nCommand.Register('weatherplanend', function()\n    Bucket.Get(5):SetWeatherPlan(nil)\nend, { restricted = true })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+        },
+        {
+          "id": "ref:method/Bucket:GetWeatherForecast",
+          "name": "GetWeatherForecast",
+          "sides": [
+            "server"
+          ],
+          "summary": "What comes in its weather: now, then its plan.",
+          "description": "A list in order. The first entry is the weather now (`startsIn` 0); with a plan, its `hours` is\nwhat is left of that step, and each step after it follows with when it starts and how long it\nlasts. Without a plan, one entry without `hours`: the weather stays. Empty while the game chooses\nits own weather (`GetWeather` nil). Every number is in game hours on this bucket's clock: at the\nserver's own speed, a game hour is two real minutes.",
+          "params": [
+            {
+              "name": "hours",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "How far ahead, in game hours: the steps that start later are left out. The whole plan if left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "WeatherOutlook[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print bucket 5's weather for the next 12 game hours",
+              "lua": "Command.Register('forecast', function()\n    for _, entry in ipairs(Bucket.Get(5):GetWeatherForecast(12)) do\n        local lasts = entry.hours and ('%.1f h'):format(entry.hours) or 'from then on'\n        print(('in %.1f h: weather %d, %s'):format(entry.startsIn, entry.weather, lasts))\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
@@ -39708,6 +39778,58 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/wardrobe.api.toml"
+    },
+    {
+      "id": "ref:shape/WeatherOutlook",
+      "name": "WeatherOutlook",
+      "summary": "One entry of `bucket:GetWeatherForecast`.",
+      "description": "",
+      "fields": [
+        {
+          "name": "weather",
+          "type": "integer",
+          "optional": false,
+          "doc": "The weather's hash."
+        },
+        {
+          "name": "startsIn",
+          "type": "number",
+          "optional": false,
+          "doc": "In how many game hours it starts: 0 for the weather now."
+        },
+        {
+          "name": "hours",
+          "type": "number",
+          "optional": true,
+          "doc": "For how many game hours it lasts; nil for a weather that stays."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
+    },
+    {
+      "id": "ref:shape/WeatherPlanStep",
+      "name": "WeatherPlanStep",
+      "summary": "One step of `bucket:SetWeatherPlan`.",
+      "description": "",
+      "fields": [
+        {
+          "name": "weather",
+          "type": "string|integer",
+          "optional": false,
+          "doc": "The weather's name (`'CLEAR'`) or its hash, as for `SetWeather`."
+        },
+        {
+          "name": "hours",
+          "type": "number",
+          "optional": false,
+          "doc": "How many game hours it lasts, above 0."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/bucket.api.toml"
     },
     {
       "id": "ref:shape/WorldEventName",

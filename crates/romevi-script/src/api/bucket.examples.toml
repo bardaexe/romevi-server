@@ -96,6 +96,34 @@ Command.Register('rain', function()
 end)
 '''
 
+[["ref:method/Bucket:SetWeatherPlan"]]
+title = "A game day in bucket 5: clear, a weather of your choice, clear again"
+lua = '''
+-- The other weather is given as its hash: /weatherplan 123456
+Command.Register('weatherplan', function(player, args)
+    Bucket.Get(5):SetWeatherPlan({
+        { weather = 'CLEAR', hours = 8 },
+        { weather = args[1], hours = 8 },
+        { weather = 'CLEAR', hours = 8 },
+    })
+end, { restricted = true, params = { { name = 'hash', type = 'integer' } } })
+
+Command.Register('weatherplanend', function()
+    Bucket.Get(5):SetWeatherPlan(nil)
+end, { restricted = true })
+'''
+
+[["ref:method/Bucket:GetWeatherForecast"]]
+title = "Print bucket 5's weather for the next 12 game hours"
+lua = '''
+Command.Register('forecast', function()
+    for _, entry in ipairs(Bucket.Get(5):GetWeatherForecast(12)) do
+        local lasts = entry.hours and ('%.1f h'):format(entry.hours) or 'from then on'
+        print(('in %.1f h: weather %d, %s'):format(entry.startsIn, entry.weather, lasts))
+    end
+end)
+'''
+
 [["ref:method/Bucket:GetTime"]]
 title = "Print the time of day in bucket 5"
 lua = '''
