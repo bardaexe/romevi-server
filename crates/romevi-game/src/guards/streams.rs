@@ -29,8 +29,9 @@
 //! goes (a near jump of the same five bytes, `near_jumps`): a dead old head is taken as an empty
 //! one, with `r10d` and the flags as the empty test leaves them on that way, and the new entry's
 //! index in `rax` kept. A freed chain has nothing left to link to. The guard is put in only while
-//! the liveness test, the dead way and the empty test are this build's; the other registers the
-//! empty way may read, set between the empty test and the dead way, need reading.
+//! the liveness test, the dead way and the empty test are this build's; the empty way
+//! loads every other register it reads from the stack, but `rsi`, `r11` and `r9`, which the way
+//! from the empty test to the dead way leaves alone.
 
 use super::checked::count;
 use super::code::{conditional, jump};

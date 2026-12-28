@@ -19,9 +19,10 @@
 //!
 //! The guard is in before any of the title's threads draws (guards go in before the title
 //! runs); in a game started for the story, no guard is put in. The buffer's address is read at
-//! `+0x77AE318`, which no byte check can confirm: were it not that buffer's, and 0 for good, the
-//! loading screen would show no pictures (the game still starts, and the count says so). That
-//! and whether anything branches to the `je` need reading in this build's image.
+//! `+0x77AE318`: the second of the addresses the piece-giver (`+0x31E30`) indexes from
+//! `+0x77AE310` by the buffer's number. No byte check can confirm that: were it 0 for good, the
+//! loading screen would show no pictures (the game still starts, and the count says so). Nothing
+//! branches to the `je`.
 
 use super::checked::count;
 use super::code::{jump, jump_from, land};

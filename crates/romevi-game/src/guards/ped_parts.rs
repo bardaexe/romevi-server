@@ -42,8 +42,8 @@ pub(crate) fn writhe(back: usize, no: usize, counter: usize) -> Vec<u8> {
 /// with no task (`xor eax,eax; ret` at `+0x4F3EA4E`). The guard "person entering" (`owners`)
 /// calls this function too, with a tree it has tested; it runs the same through the guard.
 ///
-/// `mov r8d,[rcx+0x10]; cmp r8d,-1`, the function's start. Whether anything branches to the
-/// `cmp` needs reading.
+/// `mov r8d,[rcx+0x10]; cmp r8d,-1`, the function's start. Nothing branches to the
+/// `cmp`.
 pub(crate) const TREE_AT: usize = 0x4F3_EA40;
 pub(crate) const TREE_BYTES: [u8; 8] = [0x44, 0x8B, 0x41, 0x10, 0x41, 0x83, 0xF8, 0xFF];
 /// `jne` (near), over [`TREE_NOTHING`].

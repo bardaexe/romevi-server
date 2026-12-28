@@ -9,8 +9,9 @@
 //! what it caught in the engine's counter memory (`engine`), one u64 per guard after the
 //! engine's own, so the framework's log can say when a guard acted ([`caught`]).
 //!
-//! None of these places was read in this build's own image yet: the bytes are checked at every
-//! site, after it and at every way out, and a mismatch leaves the guard out.
+//! Each place was read in this build's own image: the bytes, that nothing branches into the replaced
+//! ones, and that each way out leaves the stack and the registers right. The bytes are checked again at
+//! every site, after it and at every way out, and a mismatch leaves the guard out.
 
 use super::near_jumps::{self, Around};
 use super::patch::Read;

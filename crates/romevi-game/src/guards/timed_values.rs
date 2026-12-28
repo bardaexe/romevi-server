@@ -16,8 +16,8 @@
 //! the array both run the replaced instructions as they were, their `jne` included.
 //!
 //! The value's `add rsi,[rdx+r8+0x18]; test al,2; jne`, the colour's the same with `rdi` and a
-//! near `jne`. Whether anything branches to the `test` or the `jne` needs reading, and so does
-//! whether every way to the value's site passes the 1.0 at `+0x4BDD5`.
+//! near `jne`. Nothing branches to the `test` or the `jne`, and every way to the value's site
+//! passes the 1.0 at `+0x4BDD5`.
 
 use super::checked::count;
 use super::code::{jump, jump_from, land};

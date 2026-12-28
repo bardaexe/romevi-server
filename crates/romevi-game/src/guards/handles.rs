@@ -15,8 +15,8 @@
 //! the walk is done, since every entry it still had to visit is past the list's end now. With
 //! the count as before, the replaced instructions run as they were; the flags are kept for them.
 //!
-//! `mov rdx,[rcx+0x150]; dec eax; lea rax,[rax+rax*2]`. Whether anything branches to the `dec`
-//! or the `lea` needs reading.
+//! `mov rdx,[rcx+0x150]; dec eax; lea rax,[rax+rax*2]`. Nothing branches to the `dec`
+//! or the `lea`.
 
 use super::checked::{POP_FLAGS, PUSH_FLAGS, count};
 use super::code::{jump, jump_from, land};

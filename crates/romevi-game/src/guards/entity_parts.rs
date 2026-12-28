@@ -10,9 +10,8 @@
 //! it, runs the replaced instructions as they were.
 //!
 //! Put in by a near jump (`near_jumps`), over the bytes below and only while the bytes after
-//! them and at each way out are this build's too. Whether a branch elsewhere lands inside the
-//! replaced bytes is said at each site; "needs reading" means it is to be read in this build's
-//! image before the guard can be called checked.
+//! them and at each way out are this build's too. No branch elsewhere lands inside the replaced
+//! bytes (read in this build's image).
 
 use super::checked::{Checked, TEST_RCX, stub};
 
@@ -106,8 +105,8 @@ pub(crate) fn siren(back: usize, ret: usize, counter: usize) -> Vec<u8> {
 /// part in `rcx`), which it can lack (the fault, a write at `0x60`). Most callers check that and
 /// leave the call out; now the function does nothing without the part (its `ret`).
 ///
-/// `mov byte [rcx+0x60],1; test dl,dl`, the function's start. Whether anything branches to the
-/// `test` needs reading.
+/// `mov byte [rcx+0x60],1; test dl,dl`, the function's start. Nothing branches to the
+/// `test`.
 pub(crate) const MARK_AT: usize = 0x128_ACF0;
 pub(crate) const MARK_BYTES: [u8; 6] = [0xC6, 0x41, 0x60, 0x01, 0x84, 0xD2];
 /// `je` to [`MARK_RETURN`]; `mov rax,[rcx+0x10]`.
@@ -130,8 +129,7 @@ pub(crate) fn mark(back: usize, ret: usize, counter: usize) -> Vec<u8> {
 /// has a way for a model without that bone (a number of -1, to `+0xBA4B50`); an empty pointer
 /// takes it, with -1 in `edx` as on that way.
 ///
-/// `mov rax,[rax]; movsx edx,word [rax+4]`. Whether anything branches to the `movsx` needs
-/// reading.
+/// `mov rax,[rax]; movsx edx,word [rax+4]`. Nothing branches to the `movsx`.
 pub(crate) const BONE_AT: usize = 0xBA_4B32;
 pub(crate) const BONE_FAULT: usize = 0xBA_4B35;
 pub(crate) const BONE_BYTES: [u8; 7] = [0x48, 0x8B, 0x00, 0x0F, 0xBF, 0x50, 0x04];

@@ -840,14 +840,12 @@ and the frame logs a guard's count at the first look and when it grew
 | `job-wait-slots-full` | the job wait slots' search (`+0xC69488`, an `int3`) | sleeps a millisecond and searches again; a pool with no slots still stops the game |
 | `loading-screen-before-buffers` | the loading screen's first drawing step (`+0x4FD1C32`) | while the second frame buffer (`+0x77AE318`) has no address, the picture is left out and the draw ends as after a finished one |
 
-None of these places was read in this build's own image yet. To confirm, before or right after
-they are merged: someone with the game reads each function (the bytes, that nothing branches
-into the replaced bytes, that each way out leaves the stack and the saved registers right; for
-the stream reference's add, the registers its empty way reads; for the loading screen, that
-`+0x77AE318` is the second buffer's address); in the game, every one says `the guard is in`, a
-session with two games, shared streets, far teleports, fastenings and sirens runs as before,
-cold starts show the loading screen as before, and any count that rises is noted with what was
-going on.
+Each place was read in this build's own image: the bytes, that nothing branches into the replaced
+ones, and that each way out leaves the stack and the saved registers right (for the stream reference's
+add, the registers its empty way reads; for the loading screen, that `+0x77AE318` is the second
+buffer's address). Still to see in the game: every one says `the guard is in`, a session with two
+games, shared streets, far teleports, fastenings and sirens runs as before, cold starts show the
+loading screen as before, and any count that rises is noted with what was going on.
 
 ## Every style on every body: the kit store and street people's outfits
 
