@@ -591,9 +591,9 @@ see = ["ref:setting/vehicle_repair_from_game", "ref:hook/Entity.OnSimulatorChang
 [[setting]]
 name = "vehicle_repair_from_game"
 summary = "Whether a player's game may repair a shared vehicle by itself: `on`, `log` (it may, and the server's log says so; the default) or `off`."
-description = "`off`: only your resources repair (`vehicle:SetEngineHealth`, `vehicle:SetBodyHealth`). The player's own car stays as their game has it, and the others see the server's value."
+description = "`off`: only your resources repair (`vehicle:SetEngineHealth`, `vehicle:SetBodyHealth`). The player's own car stays as their game has it, and the others see the server's value. A repair bought at a gas station (`vehicle_repair_service`) that the server takes is its own, not a game's: it is never logged here, also while its report is on the way."
 example = "off"
-see = ["ref:method/Vehicle:SetEngineHealth", "ref:method/Vehicle:SetBodyHealth", "ref:setting/entity_report_check"]
+see = ["ref:method/Vehicle:SetEngineHealth", "ref:method/Vehicle:SetBodyHealth", "ref:setting/entity_report_check", "ref:setting/vehicle_repair_service"]
 
 [[setting]]
 name = "silent_travel_check"
@@ -769,9 +769,9 @@ example = "off"
 [[setting]]
 name = "gas_stations"
 summary = "Gas stations in every player's game: off, no blip, no refuelling, no prompt and no payment there; the pumps stay as props. On, players fill up there and pay your `fuel_price` with the money the server keeps. Off unless you turn it on."
-description = "Not yet active: the game does not offer its pumps on a server so far, so nobody can fill up there either way. The server decides everything about a fill-up itself: whether the vehicle stands at a gas station, how much it took and what it costs."
+description = "Not yet active: the game does not offer its pumps on a server so far, so nobody can fill up there either way. The server decides everything about a fill-up itself: whether the vehicle stands at a gas station, how much it took and what it costs. The station's Repair needs this on too, and has its own switch, `vehicle_repair_service`."
 example = "on"
-see = ["ref:setting/fuel_price", "ref:setting/vehicle_fuel_use", "ref:hook/Vehicle.OnFilledUp"]
+see = ["ref:setting/fuel_price", "ref:setting/vehicle_fuel_use", "ref:hook/Vehicle.OnFilledUp", "ref:setting/vehicle_repair_service"]
 
 [[setting]]
 name = "clubs"
@@ -1411,6 +1411,13 @@ summary = "The game's own reduced vehicle damage: the vehicle a player drives ta
 description = "The row for it is not in the game's Settings screen while a player is on your server; their own choice counts again off it. A resource can set it for one player or one routing bucket. Not checked in the game yet."
 example = "on"
 see = ["ref:method/Player:SetGameSystem"]
+
+[[setting]]
+name = "vehicle_repair_service"
+summary = "The game's own Repair at its gas stations: on (the default), a player at a station buys it as in single player, with the game's own price from the game's own money, which the server keeps and saves. Off: the Repair row is not offered, and no repair at a station counts."
+description = "Not yet active: the game does not offer its stations on a server so far, so nobody can repair there either way. It needs `gas_stations` on as well. The server decides whether a repair counts: the vehicle stands still at a station of its own list with the player in it or beside it, at most once in 10 seconds. A repair that counts is the server's own, as `vehicle:Repair`: every game shows the car whole, and `Vehicle.OnConditionChanged` hears of its parts. The payment is a `spend` of the game's money (`Player.OnMoneyChanging`); a resource that refuses it gets the money put back, but the car stays repaired, so to have no repairs turn this off, for everyone or (`player:SetGameSystem`) for one player."
+example = "off"
+see = ["ref:setting/gas_stations", "ref:method/Vehicle:Repair", "ref:hook/Vehicle.OnConditionChanged", "ref:hook/Player.OnMoneyChanging", "ref:method/Player:SetGameSystem"]
 
 [[setting]]
 name = "radio_station_url"

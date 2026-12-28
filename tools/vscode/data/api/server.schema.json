@@ -792,6 +792,16 @@
             }
           }
         },
+        "vehicle_repair_service": {
+          "default": true,
+          "description": "The game's own Repair at its gas stations: on (the default), a player at a station buys it as in single player, with the game's own price from the game's own money, which the server keeps and saves. Off: the Repair row is not offered, and no repair at a station counts.\n\nConsole: `set vehicle_repair_service`.",
+          "type": "boolean",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/vehicle_repair_service"
+            }
+          }
+        },
         "weapon_drops": {
           "default": true,
           "description": "People who die or are knocked out leave their weapons on the ground. Off: nothing falls, neither the weapon in their hand nor a holstered one.\n\nConsole: `set weapon_drops`.",

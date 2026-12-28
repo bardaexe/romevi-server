@@ -308,6 +308,9 @@ combat_roll = false
 # true: the vehicle a player drives takes less damage. The player's own game setting has no
 # effect.
 reduced_vehicle_damage = false
+# false: the game's own Repair at its gas stations is not offered, and no repair there counts.
+# It needs places.gas_stations too, and is not active yet.
+vehicle_repair_service = true
 
 [hud]
 # The game's own HUD, its minimap, the health bar, and the cash and bank: false takes one off

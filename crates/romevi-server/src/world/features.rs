@@ -486,6 +486,8 @@ mod tests {
         assert_eq!(features.switch("robberies"), Some(false));
         assert_eq!(features.switch("combat_roll"), Some(false));
         assert_eq!(features.switch("reduced_vehicle_damage"), Some(false));
+        // The game's own Repair at its stations is not closed by default.
+        assert_eq!(features.switch("vehicle_repair_service"), Some(true));
         let set = Features::from_convars(&convars(&[
             ("phone", "off"),
             ("police", "on"),

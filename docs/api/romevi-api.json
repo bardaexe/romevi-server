@@ -25,7 +25,7 @@
     "aces": 41,
     "classes": 76,
     "commands": 40,
-    "convars": 196,
+    "convars": 197,
     "globals": 2,
     "manifest": 15,
     "members": 974,
@@ -33,7 +33,7 @@
     "page": 4,
     "principals": 7,
     "reasons": 29,
-    "settings": 225,
+    "settings": 226,
     "shapes": 102
   },
   "classes": [
@@ -22367,7 +22367,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `world_events_crimes`, `world_events_encounters`, `world_events_police`,\n`world_events_ambient`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `world_loot`,\n`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,\n`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, `talking_faces`, `arrest_release`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the street events' kinds, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `world_events_crimes`, `world_events_encounters`, `world_events_police`,\n`world_events_ambient`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `world_loot`,\n`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`, `vehicle_repair_service`,\n`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, `talking_faces`, `arrest_release`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the street events' kinds, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -42754,7 +42754,7 @@
       "table": "places",
       "key": "gas_stations",
       "summary": "Gas stations in every player's game: off, no blip, no refuelling, no prompt and no payment there; the pumps stay as props. On, players fill up there and pay your `fuel_price` with the money the server keeps. Off unless you turn it on.",
-      "description": "Not yet active: the game does not offer its pumps on a server so far, so nobody can fill up there either way. The server decides everything about a fill-up itself: whether the vehicle stands at a gas station, how much it took and what it costs.",
+      "description": "Not yet active: the game does not offer its pumps on a server so far, so nobody can fill up there either way. The server decides everything about a fill-up itself: whether the vehicle stands at a gas station, how much it took and what it costs. The station's Repair needs this on too, and has its own switch, `vehicle_repair_service`.",
       "type": "switch",
       "file_type": "boolean",
       "takes": "`true` or `false` (on the console `on` or `off`)",
@@ -42768,7 +42768,8 @@
       "see": [
         "ref:setting/fuel_price",
         "ref:setting/vehicle_fuel_use",
-        "ref:hook/Vehicle.OnFilledUp"
+        "ref:hook/Vehicle.OnFilledUp",
+        "ref:setting/vehicle_repair_service"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -46003,7 +46004,7 @@
       "table": "world",
       "key": "vehicle_repair_from_game",
       "summary": "Whether a player's game may repair a shared vehicle by itself: `on`, `log` (it may, and the server's log says so; the default) or `off`.",
-      "description": "`off`: only your resources repair (`vehicle:SetEngineHealth`, `vehicle:SetBodyHealth`). The player's own car stays as their game has it, and the others see the server's value.",
+      "description": "`off`: only your resources repair (`vehicle:SetEngineHealth`, `vehicle:SetBodyHealth`). The player's own car stays as their game has it, and the others see the server's value. A repair bought at a gas station (`vehicle_repair_service`) that the server takes is its own, not a game's: it is never logged here, also while its report is on the way.",
       "type": "text",
       "file_type": "string",
       "takes": "`\"on\"`, `\"log\"` or `\"off\"`",
@@ -46017,7 +46018,34 @@
       "see": [
         "ref:method/Vehicle:SetEngineHealth",
         "ref:method/Vehicle:SetBodyHealth",
-        "ref:setting/entity_report_check"
+        "ref:setting/entity_report_check",
+        "ref:setting/vehicle_repair_service"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/vehicle_repair_service",
+      "name": "vehicle_repair_service",
+      "table": "game",
+      "key": "vehicle_repair_service",
+      "summary": "The game's own Repair at its gas stations: on (the default), a player at a station buys it as in single player, with the game's own price from the game's own money, which the server keeps and saves. Off: the Repair row is not offered, and no repair at a station counts.",
+      "description": "Not yet active: the game does not offer its stations on a server so far, so nobody can repair there either way. It needs `gas_stations` on as well. The server decides whether a repair counts: the vehicle stands still at a station of its own list with the player in it or beside it, at most once in 10 seconds. A repair that counts is the server's own, as `vehicle:Repair`: every game shows the car whole, and `Vehicle.OnConditionChanged` hears of its parts. The payment is a `spend` of the game's money (`Player.OnMoneyChanging`); a resource that refuses it gets the money put back, but the car stays repaired, so to have no repairs turn this off, for everyone or (`player:SetGameSystem`) for one player.",
+      "type": "switch",
+      "file_type": "boolean",
+      "takes": "`true` or `false` (on the console `on` or `off`)",
+      "range": null,
+      "default": "true",
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[game]\nvehicle_repair_service = false",
+      "console_example": "set vehicle_repair_service off",
+      "see": [
+        "ref:setting/gas_stations",
+        "ref:method/Vehicle:Repair",
+        "ref:hook/Vehicle.OnConditionChanged",
+        "ref:hook/Player.OnMoneyChanging",
+        "ref:method/Player:SetGameSystem"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -48096,6 +48124,14 @@
       "type": "text",
       "default": "log",
       "setting": "ref:setting/vehicle_repair_from_game"
+    },
+    {
+      "id": "ref:convar/vehicle_repair_service",
+      "name": "vehicle_repair_service",
+      "summary": "The game's own Repair at its gas stations: on (the default), a player at a station buys it as in single player, with the game's own price from the game's own money, which the server keeps and saves. Off: the Repair row is not offered, and no repair at a station counts.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/vehicle_repair_service"
     },
     {
       "id": "ref:convar/visibility",
