@@ -18,6 +18,9 @@ pub(crate) enum Use {
 /// What a button was for, and the words it had.
 pub(crate) type Had<'a> = Option<(Use, &'a str)>;
 
+/// Whether the option a button had, with its words, is this offer.
+type Same<'a> = &'a dyn Fn(Of, &str, (Of, &str)) -> bool;
+
 /// What each of `count` buttons is for now: `offers` are the options in order, with their words,
 /// `before` what the buttons were for, `page` the page shown (from 0; past the last, the first).
 pub(crate) fn arrange(
@@ -44,7 +47,7 @@ pub(crate) fn arrange(
         .copied()
         .collect();
     let mut buttons: Vec<Option<Use>> = vec![None; count];
-    let mut keep = |buttons: &mut Vec<Option<Use>>, same: &dyn Fn(Of, &str, (Of, &str)) -> bool| {
+    let mut keep = |buttons: &mut Vec<Option<Use>>, same: Same<'_>| {
         for (button, had) in buttons.iter_mut().zip(before).take(each) {
             let Some((Use::Option(of), words)) = *had else {
                 continue;

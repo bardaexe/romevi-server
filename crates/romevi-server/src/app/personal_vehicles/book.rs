@@ -307,7 +307,7 @@ impl Book {
     // Kept ---------------------------------------------------------------------------------------
 
     /// Vehicle `id` to be written down now; none when it is not one that is kept.
-    pub(super) fn to_save(&mut self, id: u64) -> Option<Record> {
+    pub(super) fn save_now(&mut self, id: u64) -> Option<Record> {
         let entry = self.entries.get_mut(&id)?;
         entry.unsaved = false;
         entry.record.kept.then(|| entry.record.clone())

@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use crate::app::{Hub, Seat, SeatLink};
 use crate::resources::host::Host;
 use crate::resources::tests::{Fixture, player, seen};
-use crate::world::vehicles::Pending;
+use crate::world::{Moment, vehicles::Pending};
 
 const ADA: PlayerId = PlayerId::new(1);
 const BOB: PlayerId = PlayerId::new(2);
