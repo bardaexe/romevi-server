@@ -55,7 +55,7 @@ use pages::{page_name, pages};
 mod to_server;
 #[path = "wire_pins/voice.rs"]
 mod voice;
-use to_server::{event_report_name, to_server};
+use to_server::{to_server, to_server_name};
 
 const GOLDEN: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -93,75 +93,6 @@ fn to_client_name(packet: &ToClient) -> &'static str {
         ToClient::UiPauseClose { .. } => "ui_pause_close",
         ToClient::Order(_) => "order",
         ToClient::GuardAsk { .. } => "guard_ask",
-    }
-}
-
-fn to_server_name(packet: &ToServer) -> &'static str {
-    match packet {
-        ToServer::NuiCallback { .. } => "nui_callback",
-        ToServer::NuiReleased { .. } => "nui_released",
-        ToServer::NativeResult { .. } => "native_result",
-        ToServer::Done { .. } => "done",
-        ToServer::Failed { .. } => "failed",
-        ToServer::Report { .. } => "report",
-        ToServer::Shot { .. } => "shot",
-        ToServer::Aim { .. } => "aim",
-        ToServer::Propose { .. } => "propose",
-        ToServer::Seat { .. } => "seat",
-        ToServer::Leave { .. } => "leave",
-        ToServer::Radio { .. } => "radio",
-        ToServer::Dirt { .. } => "dirt",
-        ToServer::Plate { .. } => "plate",
-        ToServer::Condition { .. } => "condition",
-        ToServer::Alarm { .. } => "alarm",
-        ToServer::FilledUp { .. } => "filled_up",
-        ToServer::Fuel { .. } => "fuel",
-        ToServer::TaskEnded { .. } => "task_ended",
-        ToServer::RideSeat { .. } => "ride_seat",
-        ToServer::Take { .. } => "take",
-        ToServer::Street { .. } => "street",
-        ToServer::Appearance { .. } => "appearance",
-        ToServer::Lost { .. } => "lost",
-        ToServer::Explosion(_) => "explosion",
-        ToServer::Projectile(_) => "projectile",
-        ToServer::Fire(_) => "fire",
-        ToServer::Burning { .. } => "burning",
-        ToServer::Hooks { .. } => "hooks",
-        ToServer::Check { .. } => "check",
-        ToServer::Ended { .. } => "ended",
-        ToServer::Model(_) => "model_facts",
-        ToServer::UiUsed { .. } => "ui_used",
-        ToServer::UiMenuSelected { .. } => "ui_menu_selected",
-        ToServer::UiMenuHighlighted { .. } => "ui_menu_highlighted",
-        ToServer::UiMenuClosed { .. } => "ui_menu_closed",
-        ToServer::UiDialogAnswer { .. } => "ui_dialog_answer",
-        ToServer::UiSupport(_) => "ui_support",
-        ToServer::UiPauseSelected { .. } => "ui_pause_selected",
-        ToServer::UiPauseChanged { .. } => "ui_pause_changed",
-        ToServer::UiPauseOpened { .. } => "ui_pause_opened",
-        ToServer::UiPauseClosed { .. } => "ui_pause_closed",
-        ToServer::Spawned(_) => "spawned",
-        ToServer::PhoneSupport(_) => "phone_support",
-        ToServer::PhoneState { .. } => "phone_state",
-        ToServer::PhoneEvent(_) => "phone_event",
-        ToServer::LookMade { .. } => "look_made",
-        ToServer::AssetsState(_) => "assets_state",
-        ToServer::Sit { .. } => "sit",
-        ToServer::MoneyMoved { .. } => "money_moved",
-        ToServer::AmmoType { .. } => "ammo_type",
-        ToServer::AmmoGained { .. } => "ammo_gained",
-        ToServer::AmmoReport { .. } => "ammo_report",
-        ToServer::PhotoPart(_) => "photo_part",
-        ToServer::PhotoFailed(_) => "photo_failed",
-        ToServer::RecordStarted { .. } => "record_started",
-        ToServer::RecordRefused { .. } => "record_refused",
-        ToServer::RecordEnded { .. } => "record_ended",
-        ToServer::VoiceRecordable { .. } => "voice_recordable",
-        ToServer::MapObject(_) => "map_object",
-        ToServer::GuardNote { .. } => "guard_note",
-        ToServer::ScriptEffect { .. } => "script_effect",
-        ToServer::ScreenUsed { .. } => "screen_used",
-        ToServer::EventReport(report) => event_report_name(report),
     }
 }
 
