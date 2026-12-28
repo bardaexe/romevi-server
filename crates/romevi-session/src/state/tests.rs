@@ -59,7 +59,7 @@ fn a_sample_survives_packing_within_its_quantum() {
 
 #[test]
 fn crouching_and_the_way_into_or_out_of_a_vehicle_travel() {
-    // Every bit of the flags is known: none is dropped (protocol 49).
+    // Every bit of the flags is known: none is dropped.
     assert_eq!(action::KNOWN, u16::MAX);
     for flags in [
         action::CROUCHING | action::BOARDING,

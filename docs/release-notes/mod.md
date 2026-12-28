@@ -1,13 +1,17 @@
 **New**
-- ROME VI is a mod for the game runtime you already use: one file, romevi.dll, in its mods folder. It downloads the rest, checks that ROME VI signed it, and keeps it up to date.
-- Home opens ROME VI over the game: servers, friends, messages, settings and support.
-- Join a server from your story and come back to it. Most joins need no restart of the game; coming back does. ROME VI asks before your story ends.
-- Your story's saves and your other mods stay as they are.
+- A server's page can have your mouse while you go on walking and driving with the keyboard. Your game runtime has to be up to date too.
+
+**Better**
+- You see the shots other players fire from cars, motorcycles and boats.
+- Other players' high beams light the road ahead.
+- Street traffic no longer slows down or speeds up when another player's game takes it over.
+- Another player's car no longer knocks over somebody it never hit.
+- Vehicles, people and objects that a server puts somewhere else appear there at once and no longer slide across the map.
+- If your network refuses the fast way of sending, ROME VI joins with the plain one.
+- The game closes less often: sixteen more places where it could stop by itself are guarded, one of them as the loading screen first appears.
 
 **Good to know**
+- You can still join servers that have not been updated.
 - Only VODKA has been fully played. VIctory Bogdy, larp-more-better and LarpCity are supported, but not fully tested in the game: please tell us what you find.
-- On servers ROME VI is the only mod.
-- A server's pages can't reach your PC or your home network.
-- Windows 10 and 11.
 
 How to install and remove it: https://docs.romevi.net/players/other-launchers

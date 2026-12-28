@@ -398,7 +398,7 @@ pub mod status {
     pub const HAZARD: u16 = INDICATOR_LEFT | INDICATOR_RIGHT;
     /// The horn sounds.
     pub const HORN: u16 = 1 << 9;
-    /// With [`SIREN`]: the siren's lights are on and its sound is off (protocol 43).
+    /// With [`SIREN`]: the siren's lights are on and its sound is off. An older game or server drops it.
     pub const SIREN_MUTED: u16 = 1 << 10;
     /// What the driver's game shows of the car (lights, siren, horn), as opposed to what the
     /// server decides or keeps (engine, wreck, parked). The server relays these and decides

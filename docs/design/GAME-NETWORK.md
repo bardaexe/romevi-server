@@ -179,7 +179,7 @@ What takes their place, all in ROME VI's own code:
 
 A stand-in is seated with natives too, but the server's seat comes long before the game's own way
 ends: a game asks for its seat as soon as its player starts getting in, and a seat stays the
-player's until their game shows them out. So since protocol 49 a player's action flags carry
+player's until their game shows them out. So a player's action flags carry
 `BOARDING` (`romevi-session/src/motion.rs`): set on foot while the game says the player is getting
 into a vehicle (`IS_PED_GETTING_INTO_A_VEHICLE`), and in a vehicle once they sat in it and the game
 no longer has them sitting (`IS_PED_SITTING_IN_ANY_VEHICLE`); a failed read sets nothing
@@ -188,7 +188,8 @@ seats sends the stand-in on the game's own way (`TASK_ENTER_VEHICLE` into that s
 `TASK_LEAVE_VEHICLE`), only on a copy that stands, for a stand-in near it, alive and not limp,
 into a seat that is free or its own, and for a bounded time; whenever one of these fails it puts
 the stand-in in the seat at once, as a game without the bit does
-(`romevi-client/src/world/vehicles/ways.rs`). While the way plays, the stand-in shows none of its
+(`romevi-client/src/world/vehicles/ways.rs`). It does so only with the developer switch
+`ROMEVI_SEAT_WAYS=1`, until it was seen in the game. While the way plays, the stand-in shows none of its
 player's body pose (as after a hit), since the game's way moves the body itself. The bit is
 cosmetic: the seat stays the server's decision, and a watcher is sent nothing it was not sent
 before. Still to see in the game: that the stand-in walks to the right door and sits at about the

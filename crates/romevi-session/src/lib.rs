@@ -349,6 +349,13 @@ pub mod state;
 /// Protocol 42: the picture of a recording of the game may be Motion JPEG in the same file (sample entry
 /// `jpeg`, [`mp4::Codec`]), made when the player's PC has no H.264 encoder that works; the server reads
 /// the codec from its first part.
+/// Protocol 42, since its first release (a side that does not know these drops or leaves them out):
+/// a vehicle's body says that its siren's lights are on and its sound is off
+/// ([`entity::status::SIREN_MUTED`]); a player's action flags say when they are on the game's own way
+/// into a vehicle's seat or out of it ([`action::BOARDING`]); the order `photo` may carry a camera
+/// ([`photo::Camera`]), and a photo's parts say that it was taken from there; `nui.focus` with
+/// `focus: false, cursor: true` gives the resource's page the mouse alone
+/// ([`packet::ToClient::NuiFocus`]), where before it gave the page nothing.
 pub const VERSION: &str = "42";
 pub mod capture;
 pub mod condition;

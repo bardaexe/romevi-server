@@ -176,7 +176,8 @@ for it.
 
 `Nui.SetFocus(player, false)` gives everything back. With the mouse alone the camera rests, and
 clicks and the wheel are the page's (they fire no weapon and change none), while the player's
-keys still move them: a map to point at, or a panel to click while driving. **For typing, give the
+keys still move them (a player whose ROME VI or game runtime is older than this may get no mouse or stand
+still meanwhile): a map to point at, or a panel to click while driving. **For typing, give the
 keyboard too**: with the mouse alone a text field on the page gets no keys.
 
 A page with the focus keeps it until the server gives it back. **Always give players a way out**:

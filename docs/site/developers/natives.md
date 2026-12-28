@@ -448,9 +448,8 @@ These rules say what a native takes from a resource, and explain the errors you 
   `_TRIGGER_VEHICLE_ITEM_EVENT` a vehicle, `SET_OBJECT_FORCE_VEHICLES_TO_AVOID` an object. A call
   with anything else is refused, with an error naming the native and your resource.
 - **Doors and windows wait for the car's model.** Right after a car is made or comes near, its
-  model may still be loading, and the game cannot yet find its doors and windows. Until it can,
-  these natives are refused with an error naming the native, the argument and your resource
-  ("this vehicle's model is not loaded yet"), and the native does not run:
+  model may still be loading. Until it is loaded, these natives are refused with an error naming
+  the native, the argument and your resource ("this vehicle's model is not loaded yet"):
   [`SET_VEHICLE_DOOR_SHUT`](ref:native/SET_VEHICLE_DOOR_SHUT),
   [`SET_VEHICLE_DOORS_SHUT`](ref:native/SET_VEHICLE_DOORS_SHUT),
   [`_FORCE_VEHICLE_DOORS_CLOSED`](ref:native/_FORCE_VEHICLE_DOORS_CLOSED),
@@ -463,8 +462,7 @@ These rules say what a native takes from a resource, and explain the errors you 
   [`ROLL_UP_WINDOW`](ref:native/ROLL_UP_WINDOW),
   [`IS_VEHICLE_WINDOW_INTACT`](ref:native/IS_VEHICLE_WINDOW_INTACT),
   [`SMASH_VEHICLE_WINDOW`](ref:native/SMASH_VEHICLE_WINDOW) and
-  [`REMOVE_VEHICLE_WINDOW`](ref:native/REMOVE_VEHICLE_WINDOW). Called on such a car, the game
-  could close. A loaded car is not affected. When you get this error, try again a moment later,
+  [`REMOVE_VEHICLE_WINDOW`](ref:native/REMOVE_VEHICLE_WINDOW). When you get this error, try again a moment later,
   for example from a `Timer` or the next time your code runs.
 
 ## Trust

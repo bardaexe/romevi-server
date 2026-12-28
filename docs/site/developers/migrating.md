@@ -1,15 +1,29 @@
 ---
-title: Moving to protocol 43
-description: What changed for resource authors in protocols 39, 40 and 43 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
+title: Moving to protocol 42
+description: What changed for resource authors in protocols 39 and 40 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 43
+# Moving to protocol 42
 
-This build of ROME VI speaks protocol 43. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
+This build of ROME VI speaks protocol 42. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
+
+## New since protocol 42 came out
+
+The protocol is the same, so older games go on playing on a newer server.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Nui.SetFocus(player, false, true)`](ref:function/Nui.SetFocus), and [`Nui.SetFocus(false, true)`](ref:function/Nui.SetFocus@ingame) in an in-game function | Gives the page the mouse alone, and the player goes on walking and driving. It used to give the page nothing | To give everything back, call `Nui.SetFocus(player, false)` ([Focus](pages.md#focus)) |
+| [`player:TakePhoto(width, camera)`](ref:method/Player:TakePhoto) | New: a screenshot from a place instead of the player's own view | Use it where the view of the player says too little ([A screenshot from a place](captures.md#a-screenshot-from-a-place)) |
+| [`player:GetHeldWeapon`](ref:method/Player:GetHeldWeapon), [`Player.OnHeldWeaponChanged`](ref:hook/Player.OnHeldWeaponChanged) | New: the weapon a player holds, and when it changes | Use them instead of asking the game |
+| [`bucket:SetWeatherPlan`](ref:method/Bucket:SetWeatherPlan), [`bucket:GetWeatherForecast`](ref:method/Bucket:GetWeatherForecast) | New: a bucket's weather planned ahead, and what comes next | Use them instead of a timer of your own |
+| [`Timer.ServerNow`](ref:function/Timer.ServerNow@ingame) | New: one clock the server and every player's game share | Use it for countdowns every player sees alike |
+| [`Drivetrain.Read`](ref:function/Drivetrain.Read) | New, in an in-game function: a car's gears | Use it for a gear display ([Gears](vehicles.md#gears-in-a-players-game)) |
+| Door and window natives | Refused until the car's model is loaded | Try again a moment later ([Natives](natives.md)) |
 
 ## Since protocol 40: what natives take
 
@@ -31,18 +45,6 @@ of it: [`Server.GetSetting`](ref:function/Server.GetSetting) and the console's n
 | [`Command.Run('exec ...')`](ref:command/exec) | Applies a `.toml` file; it no longer runs a file of console lines | Run the commands one by one |
 | [`Server.GetSetting`](ref:function/Server.GetSetting) of `hit_cover` | Gives `log` when nothing sets it (before: your default) | Nothing |
 | The reference | Schema 4: a setting has `table`, `key`, `file_type`, `secret` and `console_example`; its `example` and `default` are TOML; `status` and `console` are gone from settings and commands. The file's other keys are settings too, such as [`ref:setting/network.listen`](ref:setting/network.listen). `ref:command/endpoint_add_udp`, `endpoint_add_tcp`, `add_blocked_name` and `sets` are gone | A tool that checks the schema accepts 4 |
-
-## What protocol 43 changes
-
-**A page may have the mouse alone.** [`Nui.SetFocus(player, false, true)`](ref:function/Nui.SetFocus)
-used to give the page nothing; now it gives the page the mouse with a cursor while the player keeps
-the keyboard, so they walk and drive while they point at the page. The same holds for
-[`Nui.SetFocus(false, true)`](ref:function/Nui.SetFocus@ingame) in an in-game function.
-
-| Where | What changed | What you do |
-| --- | --- | --- |
-| A call of `Nui.SetFocus(player, false, true)` meant to give everything back | It now takes the player's mouse | Call `Nui.SetFocus(player, false)` |
-| [`dui:SetFocus(false, true)`](ref:method/Dui:SetFocus) | Unchanged: it gives everything back | Nothing |
 
 ## What protocol 42 adds
 
