@@ -15,9 +15,9 @@ const SHORT_RISE: Duration = Duration::from_millis(2_000);
 const STARTS_WITHIN: Duration = Duration::from_millis(700);
 /// How long the loading screen may take to be up before the plain cover stands in for it.
 const SCREEN_LIMIT: Duration = Duration::from_secs(4);
-/// How long the place below may take to load once the player stands there, before the way down is cut
-/// short; and how long the way down itself may take.
-const LOAD_LIMIT: Duration = Duration::from_secs(20);
+/// How long the camera may take over the place below, and that place to load, once the player stands
+/// there, before the way down is cut short; and how long the way down itself may take.
+pub(super) const LOAD_LIMIT: Duration = Duration::from_secs(30);
 const DOWN_LIMIT: Duration = Duration::from_secs(15);
 /// How long the picture may take to come back once the loading screen was let go.
 const PICTURE_LIMIT: Duration = Duration::from_secs(3);
@@ -124,9 +124,12 @@ impl Rule {
         fresh
     }
 
-    /// The place the player comes to is known.
+    /// The place the player comes to is known, or another one than before; the camera hears the last one
+    /// before the way down.
     pub(crate) fn aim(&mut self) {
-        self.aimed = Some(false);
+        if self.aimed != Some(true) {
+            self.aimed = Some(false);
+        }
     }
 
     /// The player stands there: down from `now` on.
@@ -168,7 +171,10 @@ impl Rule {
         let waited = now.saturating_duration_since(since);
         self.seen |= facts.camera;
         let mut acts = Vec::new();
-        if facts.camera && self.aimed == Some(false) && self.stage != Stage::Rising {
+        // The game takes one place for each way, so it hears it only once the player stands there: a
+        // teleport right after the spawn would leave the camera coming down at the spawn.
+        let stands = self.landing.is_some() && self.stage != Stage::Rising;
+        if facts.camera && self.aimed == Some(false) && stands {
             self.aimed = Some(true);
             acts.push(Act::Aim);
         }

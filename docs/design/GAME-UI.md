@@ -229,6 +229,11 @@ at attach.
   app's phase byte (`+0x3A`) is 1 while it is off screen and 2 while it is on. `pause_menu` is
   `0x01C46AD2`, Settings `0x72417E17`. Opening a screen from another thread than the manager's
   queues it (`+0x23098A0`).
+- **Closing a screen** (`romevi-game/src/ui/pause/close.rs`) is a message to the same
+  manager, queued from any other thread. The game closes its pause menu with it itself. The manager keeps
+  which screen opened which; asked so, the opener goes too, so a page (the map, Settings) and
+  the pause menu under it go in one call. The menu's own code for its end runs then, which gives the game
+  its time back.
 - **Where a press on the first list leads** is a state machine in the `pause_menu` app (`+0x68`).
   Its list state (`0x81195955`) maps eleven events to states: `0x0FD0408D` to Settings,
   `0xEA9B3FD6` to the map, `0x0D05CB14` to help.

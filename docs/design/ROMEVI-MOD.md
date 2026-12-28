@@ -465,3 +465,12 @@ The launcher's answer to the `switch` poll may be `leave`. With `way: restart` t
 server (`frame/switch/leaving.rs`). If it does not within 30 seconds, or is gone, the game closes and
 says so. `leave_in_place` is false: going back in the running game is not built. In single player the
 framework is idle and keeps the poll, so that a server can be joined from there, by a restart too.
+
+Why going back in the same run is not built (read in the game's code, 2026-12-28). The story cannot simply go
+on: its scripts were ended, so only loading a save brings it back. The game can load one while it runs, but
+nothing starts that but the state machine of its own save and load screen, which waits for the screen's
+answers at each step; no script function does. What follows is a whole new session: the world, its scripts,
+the framework's own among them, and what a server had added go under it. The story saves are held back for as
+long as anything of the server is in the game, and could only be let through again at the one right moment
+after the load; a moment too early, and a save holds the server's world. The restart has none of these
+risks, and brings the player to the same place: their last save.

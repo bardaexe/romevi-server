@@ -9,8 +9,9 @@ use super::apps::{self, PAGES, PAUSE_MENU, PHASE_SHOWN};
 use crate::image::Image;
 use crate::ui::code::{self, Code};
 
-/// `(manager, screen, at once, whatever lies over it)`: close a screen. On another thread than the
-/// manager's it queues a message under the manager's lock, so it can be called from any (read).
+/// `(manager, screen, a flag the screen itself reads, with its opener)`: close a screen. On another
+/// thread than the manager's it queues a message under the manager's lock, so it can be called from any
+/// (read).
 const CLOSE_SCREEN: Code = Code {
     name: "closing a screen",
     rva: 0x22F_DA60,
@@ -28,7 +29,8 @@ unsafe extern "C" fn close(call: *mut std::ffi::c_void) {
     // checked, and it is made for calls from other threads.
     unsafe {
         let call = &*call.cast::<Call>();
-        (call.close)(call.manager, call.screen, 0, 0);
+        // With the screen that opened it: a page alone would give way to the pause menu under it.
+        (call.close)(call.manager, call.screen, 0, 1);
     }
 }
 

@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use super::rule::{Act, Facts, Rule};
+use super::rule::{Act, Facts, LOAD_LIMIT, Rule};
 
 const PICTURE: Facts = Facts {
     camera: false,
@@ -54,10 +54,15 @@ fn out_over_the_loading_screen_and_down_at_the_new_place() {
     let (mut rule, up) = covered();
     // However long the work takes, the loading screen stays.
     assert_eq!(rule.step(&LOADING, up + Duration::from_secs(600)), []);
+    // The camera takes one place alone, so it hears none before the player stands there.
     rule.aim();
-    assert_eq!(rule.step(&LOADING, up), [Act::Aim]);
-    assert_eq!(rule.step(&BELOW_LOADED, up), []);
+    assert_eq!(rule.step(&LOADING, up), []);
+    rule.aim();
     rule.land(up);
+    assert_eq!(rule.step(&LOADING, up), [Act::Aim]);
+    assert_eq!(rule.step(&LOADING, up), []);
+    // Too late for another one.
+    rule.aim();
     assert_eq!(rule.step(&LOADING, up), []);
     assert_eq!(rule.step(&BELOW_LOADED, up), [Act::Lower]);
     let clear = Facts {
@@ -79,8 +84,9 @@ fn a_held_spawn_is_waited_for_in_the_sky_with_the_page_shown() {
     assert_eq!(rule.step(&IN_THE_SKY, later), []);
     assert!(rule.is_open());
     rule.aim();
-    assert_eq!(rule.step(&IN_THE_SKY, later), [Act::Aim]);
+    assert_eq!(rule.step(&IN_THE_SKY, later), []);
     rule.land(later);
+    assert_eq!(rule.step(&IN_THE_SKY, later), [Act::Aim]);
     let ready = Facts {
         ready: true,
         ..RISING
@@ -141,7 +147,7 @@ fn a_place_that_never_loads_does_not_keep_the_player_in_the_sky() {
     rule.aim();
     rule.land(up);
     assert_eq!(rule.step(&LOADING, up), [Act::Aim]);
-    let late = up + Duration::from_secs(20);
+    let late = up + LOAD_LIMIT;
     assert_eq!(rule.step(&LOADING, late), [Act::Lower]);
     assert_eq!(rule.step(&RISING, late), []);
     let picture_late = late + Duration::from_secs(3);
