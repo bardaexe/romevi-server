@@ -4,6 +4,8 @@
 //! The game's own UI for server resources (`docs/design/GAME-UI.md`): interactions, the list
 //! menu (a resource's menu or a dialog), notices and the objective line.
 //!
+//! The character switcher ([`switcher`]) is the framework's own drawing, in the game's fonts.
+//!
 //! The server decides; the game only shows and reports. Packets from the server are queued by
 //! [`deliver`] (on the session's thread) and acted on in [`tick`] (on the game's); the reports
 //! [`tick`] makes are sent by the session ([`requests`]). The game's parts behind [`Backend`]
@@ -21,6 +23,7 @@ mod models;
 mod notices;
 pub(crate) mod pause;
 mod runner;
+mod switcher;
 
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
@@ -74,6 +77,7 @@ struct State {
     notices: notices::Notices,
     objective: bool,
     pause: pause::Pause,
+    switcher: switcher::Switcher,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -97,6 +101,7 @@ fn ours(packet: &ToClient) -> bool {
             | ToClient::UiNoticeClear { .. }
             | ToClient::UiObjective { .. }
     ) || pause::ours(packet)
+        || switcher::ours(packet)
 }
 
 /// Take a packet from the server; given back when it is not this module's.
@@ -172,6 +177,7 @@ pub(crate) fn tick(
         // SAFETY: on the game's thread, in the features' tick.
         unsafe { list_menu::give_all_back(image) };
         state.pause.clear(game);
+        state.switcher.clear(game);
     }
     if !online {
         return;
@@ -227,6 +233,7 @@ pub(crate) fn tick(
             ToClient::UiObjective { text } => {
                 state.objective = objective(game, text.as_deref()) && text.is_some();
             }
+            packet if switcher::ours(&packet) => state.switcher.receive(packet),
             packet => state.pause.receive(packet),
         }
     }
@@ -240,6 +247,8 @@ pub(crate) fn tick(
     }
     state.notices.step(&mut notices::Live(game), now);
     state.pause.tick(game, MENU_ACCEPT, now, &mut out);
+    let in_the_world = reading.filter(|_| in_world);
+    state.switcher.step(game, in_the_world, now, &mut out);
     let near = Near {
         position: player,
         in_vehicle: reading.is_some_and(|r| r.vehicle.is_some()),
@@ -293,6 +302,16 @@ fn objective(game: &Game, text: Option<&str>) -> bool {
     // SAFETY: the one cell is the object `_CREATE_LOCALIZED_TEXT` just made.
     unsafe { game.raw("UILOG_SET_CACHED_OBJECTIVE", &[handle as u64]) }.is_some()
         && game.run("_UILOG_PRINT_CACHED_OBJECTIVE", &[json!(0)])
+}
+
+/// What the player's buttons do behind an open menu, held for this frame.
+fn hold_controls(game: &Game) {
+    for action in HELD {
+        game.run(
+            "DISABLE_CONTROL_ACTION",
+            &[json!(0), json!(action), json!(true)],
+        );
+    }
 }
 
 /// The interactions' game: natives and the title's text functions.
@@ -548,12 +567,7 @@ impl Screen for List<'_, '_> {
     }
 
     fn hold_controls(&mut self) {
-        for action in HELD {
-            self.game.run(
-                "DISABLE_CONTROL_ACTION",
-                &[json!(0), json!(action), json!(true)],
-            );
-        }
+        hold_controls(self.game);
     }
 
     fn card(&mut self, title: &str, text: &str) {

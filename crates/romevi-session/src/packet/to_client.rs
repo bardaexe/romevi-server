@@ -149,6 +149,18 @@ pub enum ToClient {
     /// Leave this page if it is open (`page:Close`).
     #[serde(rename = "ui.pause.close")]
     UiPauseClose { page: u32 },
+    /// The characters of the player's switcher, whole, each time one changes; none: it does not
+    /// open ([`crate::gameui::switcher`], like the next two only to a game that answered).
+    #[serde(rename = "ui.switcher")]
+    UiSwitcher {
+        entries: Vec<crate::gameui::switcher::Entry>,
+    },
+    /// Show the switcher (`CharacterSwitcher.Open`), or take it down.
+    #[serde(rename = "ui.switcher.show")]
+    UiSwitcherShow { open: bool },
+    /// A picture an entry shows instead of a portrait, once a connection, before the entry.
+    #[serde(rename = "ui.switcher.picture")]
+    UiSwitcherPicture(crate::phone::Picture),
     /// The anti-cheat's words for the player's PC, which the server and the framework pass on
     /// unread ([`crate::guard`], protocol 39).
     #[serde(rename = "guard.ask")]

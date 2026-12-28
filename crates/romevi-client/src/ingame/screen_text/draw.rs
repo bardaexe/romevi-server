@@ -66,15 +66,30 @@ pub(crate) fn tick(game: &Game, shown: bool) {
     let plan = screen_text::sprites::plan(atlas, screen.texts.each(), MOST_SPRITES);
     for sprite in &plan.sprites {
         if let Some(&(key, hash)) = pages.get(sprite.quad.page) {
-            draw(game, key, hash, sprite);
+            draw_sprite(game, (key, hash), sprite);
         }
     }
     screen.told.frame(plan.left_out);
 }
 
-/// One letter: `_DRAW_SCRIPT_SPRITE_WITH_UV` with the page's key and texture hash, its middle and
+/// The framework's own texts, over everything drawn before them: this frame only.
+pub(crate) fn draw_now(game: &Game, texts: &[screen_text::Text]) {
+    let Some(atlas) = screen_text::fonts() else {
+        return;
+    };
+    let Some(pages) = store::pages(game.image()) else {
+        return;
+    };
+    for sprite in &screen_text::sprites::plan(atlas, texts.iter(), MOST_SPRITES).sprites {
+        if let Some(&page) = pages.get(sprite.quad.page) {
+            draw_sprite(game, page, sprite);
+        }
+    }
+}
+
+/// One letter or picture: `_DRAW_SCRIPT_SPRITE_WITH_UV` with the page's key and texture hash, its middle and
 /// size (0 to 1 of the screen), upright, in its colour, and its part of the page.
-fn draw(game: &Game, key: u64, hash: u32, sprite: &Sprite) {
+pub(crate) fn draw_sprite(game: &Game, (key, hash): (u64, u32), sprite: &Sprite) {
     let quad = &sprite.quad;
     let [red, green, blue, alpha] = sprite.colour;
     let cells = [

@@ -19,14 +19,15 @@
 //! [`Registry::take_fired`].
 //!
 //! Here: the world as the registry sees it (`view`), the registry and what it hands out
-//! (`registry`), and its parts: `interactions`, `menus`, `dialogs`, `notices` and `pause` (the
-//! pause menu's entries and pages).
+//! (`registry`), and its parts: `interactions`, `menus`, `dialogs`, `notices`, `pause` (the
+//! pause menu's entries and pages) and `switcher` (the characters a player may switch to).
 mod dialogs;
 mod interactions;
 mod menus;
 mod notices;
 pub(crate) mod pause;
 mod registry;
+pub(crate) mod switcher;
 #[cfg(test)]
 mod tests;
 mod view;

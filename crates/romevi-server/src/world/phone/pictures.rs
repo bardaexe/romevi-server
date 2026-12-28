@@ -1,7 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The pictures resources gave one player's phone. A game keeps a picture under its name for as
+//! The pictures resources gave one player's phone, and those of their character switcher
+//! (`crate::world::gameui::switcher`), each a set of its own. A game keeps a picture under its name for as
 //! long as it runs, so a picture travels under a name of its contents (the resource, its name
 //! for it and its bytes), and one with new contents is another: a game holds at most
 //! [`MAX_PICTURES`] of them a connection.
@@ -23,7 +24,7 @@ const FNV_OFFSET: u64 = 0xCBF2_9CE4_8422_2325;
 const FNV_PRIME: u64 = 0x0100_0000_01B3;
 
 #[derive(Debug, Default)]
-pub(super) struct Pictures {
+pub(crate) struct Pictures {
     /// (resource, its name) -> the name the game knows it by.
     named: BTreeMap<(String, String), String>,
     /// The game's name -> the PNG, for as long as a resource names it.
@@ -63,7 +64,7 @@ pub(super) fn wire_name(resource: &str, name: &str, png: &[u8]) -> String {
 
 impl Pictures {
     /// Picture `name` of `resource` is `png` now.
-    pub(super) fn set(&mut self, resource: &str, name: &str, png: &[u8]) -> Result<(), Refused> {
+    pub(crate) fn set(&mut self, resource: &str, name: &str, png: &[u8]) -> Result<(), Refused> {
         let (width, height) = size(png).ok_or(NOT_PNG)?;
         let sides = 1..=MAX_PICTURE_SIDE;
         if png.len() > MAX_PICTURE_BYTES || !sides.contains(&width) || !sides.contains(&height) {
@@ -91,14 +92,14 @@ impl Pictures {
     }
 
     /// The game's name for picture `name` of `resource`, when it has one.
-    pub(super) fn wire_name(&self, resource: &str, name: &str) -> Option<String> {
+    pub(crate) fn wire_name(&self, resource: &str, name: &str) -> Option<String> {
         self.named
             .get(&(resource.to_owned(), name.to_owned()))
             .cloned()
     }
 
     /// The pictures not sent yet on this connection; they count as sent now.
-    pub(super) fn take_unsent(&mut self) -> Vec<Picture> {
+    pub(crate) fn take_unsent(&mut self) -> Vec<Picture> {
         let mut out = Vec::new();
         for (wire, png) in &self.bytes {
             if self.sent.len() >= MAX_PICTURES {
@@ -112,8 +113,16 @@ impl Pictures {
     }
 
     /// A new connection: every picture goes again.
-    pub(super) fn unsent(&mut self) {
+    pub(crate) fn unsent(&mut self) {
         self.sent.clear();
+    }
+
+    /// `resource` no longer has a picture `name`.
+    pub(crate) fn remove(&mut self, resource: &str, name: &str) {
+        let key = (resource.to_owned(), name.to_owned());
+        if self.named.remove(&key).is_some() {
+            self.forget_unnamed();
+        }
     }
 
     /// Resource `name` stopped: its pictures go.

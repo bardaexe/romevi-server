@@ -13,6 +13,7 @@ use super::dialogs::OpenDialog;
 use super::interactions::Entry;
 use super::menus::OpenMenu;
 use super::pause::Pause;
+use super::switcher::{self, Switchers};
 use super::view::View;
 
 /// The most packets waiting to go out to games; beyond it the oldest is dropped.
@@ -62,6 +63,8 @@ pub(crate) enum Fired {
     },
     /// The pause menu's pages.
     Pause(super::pause::Fired),
+    /// The character switcher.
+    Switcher(switcher::Fired),
 }
 
 impl Fired {
@@ -99,6 +102,7 @@ impl Fired {
                 vec![json!(id), json!(player), json!(choice), json!(left)],
             ),
             Fired::Pause(ref fired) => fired.hook(),
+            Fired::Switcher(ref fired) => fired.hook(),
         }
     }
 }
@@ -123,6 +127,8 @@ pub(crate) struct Registry {
     pub(super) refused: u64,
     /// The pause menu's entries and pages.
     pub(crate) pause: Pause,
+    /// The characters each player may switch to.
+    pub(crate) switcher: Switchers,
 }
 
 impl Registry {
@@ -158,6 +164,7 @@ impl Registry {
     pub(crate) fn take_out(&mut self) -> Vec<(u64, ToClient)> {
         let mut out = std::mem::take(&mut self.out);
         out.extend(self.pause.take_out());
+        out.extend(self.switcher.take_out());
         out
     }
 
@@ -165,6 +172,8 @@ impl Registry {
     pub(crate) fn take_fired(&mut self) -> Vec<Fired> {
         let mut fired = std::mem::take(&mut self.fired);
         fired.extend(self.pause.take_fired().into_iter().map(Fired::Pause));
+        let switched = self.switcher.take_fired().into_iter();
+        fired.extend(switched.map(Fired::Switcher));
         fired
     }
 
@@ -191,6 +200,7 @@ impl Registry {
     pub(crate) fn reconnected(&mut self, player: u64) {
         self.end_player(player);
         self.pause.reconnected(player);
+        self.switcher.reconnected(player);
         self.players.remove(&player);
     }
 
@@ -198,6 +208,7 @@ impl Registry {
     pub(crate) fn left(&mut self, player: u64) {
         self.end_player(player);
         self.pause.left(player);
+        self.switcher.left(player);
         self.players.remove(&player);
         for entry in self.interactions.values_mut() {
             entry.overrides.remove(&player);
@@ -229,6 +240,7 @@ impl Registry {
     /// Resource `name` stopped: its interactions, menus and dialogs go (it hears nothing).
     pub(crate) fn stopped(&mut self, name: &str) {
         self.pause.stopped(name);
+        self.switcher.stopped(name);
         let gone: Vec<u32> = self
             .interactions
             .iter()
@@ -293,6 +305,7 @@ impl Registry {
             self.interactions.remove(&id);
         }
         self.pause.maintain(&connected, now);
+        self.switcher.maintain(view, &connected);
         for player in connected {
             let Some(seen) = view.player(player) else {
                 continue;

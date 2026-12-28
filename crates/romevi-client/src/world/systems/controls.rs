@@ -4,7 +4,8 @@
 //! The game systems that open with a key of the game's: off, the action that opens it is
 //! disabled every frame (`DISABLE_CONTROL_ACTION` lasts one frame), as the game UI for resources
 //! holds the phone while a menu is open. The story's character wheel is disabled on every server
-//! ([`ALWAYS_OFF`]): it is no game system a server or a resource can turn on.
+//! ([`ALWAYS_OFF`]): it is no game system a server or a resource can turn on. Its key is read first
+//! (`crate::gameui::key_held`), for the characters resources offer (`crate::gameui`'s switcher).
 
 use std::sync::Mutex;
 
@@ -104,6 +105,11 @@ pub(super) fn line(off: &[&str]) -> String {
 
 /// Once a frame in free roam: disable the actions of the systems that are off.
 pub(super) fn tick(game: &Game, features: &Features) {
+    let down = game.bool(
+        native!("IS_CONTROL_PRESSED"),
+        &[json!(PLAYER_CONTROLS), json!(CHARACTER_WHEEL)],
+    );
+    crate::gameui::key_held(down);
     for (native, args) in calls(features) {
         game.run(native, &args);
     }
@@ -118,6 +124,7 @@ pub(super) fn tick(game: &Game, features: &Features) {
 
 /// The session ended: the next server's switches are logged again.
 pub(super) fn clear() {
+    crate::gameui::key_held(false);
     if let Ok(mut logged) = LOGGED.lock() {
         *logged = None;
     }

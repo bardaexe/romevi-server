@@ -269,7 +269,8 @@ begun, `romevi-client/src/world/systems/` carries them out from the frame (right
 places' step):
 
 - **Keys** (`controls.rs`): `phone`, `phone_camera`, `weapon_wheel` and `emote_wheel` off,
-  and the story's character wheel always (it is no game system since protocol 30), run
+  and the story's character wheel always (it is no game system since protocol 30; the switcher of
+  resources, `gameui/switcher/`, reads its key before it is disabled), run
   `DISABLE_CONTROL_ACTION(0, action, true)` every frame for
   `INPUT_PHONE` (`0x4CF871D0`), `INPUT_PHONE_CAMERA_TAP` (`0x360F061B`), `INPUT_OPEN_WHEEL_MENU`
   (`0xAC4BD4F1`), `INPUT_CHARACTER_WHEEL` (`0x972F8D1E`) and `INPUT_OPEN_EMOTE_WHEEL`
@@ -550,6 +551,28 @@ the address of its own 16 bytes holding the entity (`game/calls.rs`, `Game::dele
 animation native, `PLAY_ENTITY_SCRIPTED_ANIM(entity, &block)`, is called the same way, with
 the framework's own 0x90-byte block (`spawn::ScriptedAnim`; its fields are in
 [NATIVES-TRACED.md](../design/NATIVES-TRACED.md#the-animation-block)).
+
+## The character switch and the game's portraits
+
+The story's switcher takes no entries: the story's scripts fill its screen's data with two fixed
+records (temperament, whether it is the current one, whether it is available, its portrait), with
+no list and no names. So a server's characters have a switcher of our own (`gameui/switcher/`), on
+the same key (`INPUT_CHARACTER_WHEEL`).
+
+Its portraits are the game's own. `_STREAMING_PRESET_REQUEST(0xE5D3FEB6)`, then, once
+`_STREAMING_PRESET_ARE_ASSETS_READY()`, `_STREAMING_PRESET_RENDER_CHARACTER(name, ped, variant)`
+photographs a ped; `_STREAMING_PRESET_GET_CHARACTER_TEXTURE(name)` gives 0 until the picture is
+there, then a key that the sprite natives take with the texture `0xA6700457`. Seen in the game on
+2026-12-28:
+
+- `name` is any number: it need not be a character of the story's.
+- Any ped works, the player's own too, and one that `SET_ENTITY_VISIBLE` hides.
+- The picture is square: head and shoulders in studio light, with nothing behind them.
+- Variant 1 gave one in seconds. The one order with variant 0 had given none after twenty.
+
+Not yet seen: whether a picture outlives its ped. The switcher asks for the texture again as it
+draws, says in the log when one is gone (`switcher: the game lost the portrait`), makes it again
+twice, and then shows its outline.
 
 ## Which bone a hit struck
 

@@ -234,6 +234,12 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             value: 10,
         },
         ToServer::UiPauseOpened { page: 4, serial: 9 },
+        ToServer::UiSwitcherSupport { shows: true },
+        ToServer::UiSwitcherOpened,
+        ToServer::UiSwitcherClosed {
+            reason: gameui::switcher::Left::Chosen,
+            key: Some(3),
+        },
         ToServer::UiPauseClosed {
             page: 4,
             reason: gameui::Closed::Back,

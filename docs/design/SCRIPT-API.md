@@ -55,7 +55,7 @@ A resource's script sees three kinds of names, and nothing else that ROME VI add
 | Kind | What it is | Called as | Names |
 | --- | --- | --- | --- |
 | Class | Something with objects: a player, a vehicle, a promise. | `Class.Function(...)` to find or make one, `object:Method(...)` on one. | `Player`, `Entity`, `Vehicle`, `Ped`, `Object`, `Pickup`, `Bucket`, `Door`, `RelationshipGroup`, `Interaction`, `Menu`, `PausePage`, `PauseEntry`, `Area`, `ParticleEffect`, `InGameFunction`, `Recording`, `VoicePlayback`, `Promise`, `Timer`, `Vector2`, `Vector3`, `Vector4` |
-| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `PauseMenu`, `Voice`, `Wardrobe`, `Textures` |
+| Group | Functions with no object. | `Group.Function(...)` | `Server`, `Resource`, `Event`, `Command`, `Permission`, `Storage`, `Files`, `Database`, `Json`, `Hash`, `Thread`, `Http`, `Nui`, `Discord`, `Fight`, `World`, `Streets`, `Key`, `Dialog`, `CharacterSwitcher`, `PauseMenu`, `Voice`, `Wardrobe`, `Textures` |
 | Natives | The game's own functions, by domain. | `Native.Ped.NAME(...)`, `player.Native.Ped.NAME(...)` | `Native` |
 
 Three more classes have objects but no global name, because a script never makes one itself:
@@ -2186,6 +2186,22 @@ of the resource's voice recordings through the voice relay, as a speaker no play
 `1 << 62`), a frame every 40 ms; `playback:Stop()`, `.Active`, `.Name`;
 `VoicePlayback.OnEnded(fn(playback, reason))` (`finished`, `stopped`, `missing`). At most 16 on
 the server and 4 a listener.
+
+### 3.50 `CharacterSwitcher`
+
+The characters a player may switch to, on the story's own key. **New**, protocol 42 (older games have
+none and are never sent it: `IsSupported` is false). A group, not a class: an entry is only words, a
+skin and an id of the script's. No setting: a player with no entries has no switcher.
+
+- `CharacterSwitcher.Add(player, { id, name, line, skin, picture, locked, current })`: `true`, or
+  `false` and `'exists'`, `'limit'` (eight a player), `'not-png'`, `'too-large'` or `'gone'`.
+  `Change(player, id, changes)` (false takes a field off), `Remove(player, id)`, `Clear(player)`,
+  `Get(player, id)`, `All(player)`, `SetCurrent(player, id)`, `GetCurrent(player)`.
+- `Open(player)`, `Close(player)`, `IsOpen(player)`, `IsSupported(player)`.
+- `CharacterSwitcher.OnChosen(fn(player, id))`, to the entry's resource alone; it changes nothing by
+  itself. `CharacterSwitcher.OnClosed(fn(player, reason))`.
+
+The portrait is made by the player's own game of the entry's skin; no picture leaves their PC.
 
 ## 4. Natives
 

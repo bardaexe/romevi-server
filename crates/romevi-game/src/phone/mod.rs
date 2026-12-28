@@ -217,6 +217,11 @@ pub fn put_picture(
     picture::put(image, name, width, height, pixels)
 }
 
+/// A PNG's pixels as [`put_picture`] takes them, with its width and height.
+pub fn decode_picture(png: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
+    picture::decode_png(png)
+}
+
 /// Whether the game's picture store is built, so a picture put in now is not refused as too
 /// early.
 pub fn picture_store_built(image: &Image) -> bool {
